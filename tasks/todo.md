@@ -39,7 +39,7 @@ related:
 
 ## შენ გელოდება
 
-- [ ] D-015 — the B2 checklist: Supabase project, sign-up off and 12-character passwords, `ingest_writer` login, access token, new FRED key and the old one revoked, four GitHub secrets, the project ref told to the agent (owner, 2026-11-15) — verify: the agent sees the four secret names in `gh secret list`
+- [ ] D-015 — the B2 checklist: Supabase project, sign-up off and 12-character passwords, `ingest_writer` login, access token, new FRED key and the old one revoked, four GitHub secrets, the project ref told to the agent (owner, 2026-11-15) — still open 2026-11-20: 0 secrets on the repository's Actions tab, ref sent as `<REF>`; also merge PR #13 — verify: the agent sees the four secret names in `gh secret list`
 
 - [ ] D-006 — Claude Code-ის გადატვირთვა: ქვედა ზოლზე „auto mode on" აღარ უნდა ჩანდეს; თუ ჩანს — `Shift+Tab` ან `claude --permission-mode default` — verify: ზოლზე default რეჟიმი
 

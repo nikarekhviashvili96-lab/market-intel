@@ -17,14 +17,20 @@ related:
 ## ახლა
 
 - **Phase and goal:** F4 — build [[PLAN-0001-foundation-walking-skeleton]] (T1–T9) for [[SPEC-0001-foundation-walking-skeleton]]: DGS10 from FRED → Supabase → one chart, with auth, RLS and sharing rules.
-- **Last done:** B1 = T2 merged — the fixture chart page in `web/`, checked by the owner on `127.0.0.1:3000` (PR #12, 2026-11-20).
-- **Next step:** B2a = T3 (live database and pooler proof) after the owner's B2 checklist (D-015); T8 carries three chart items (D-016); ESLint upgrade later (D-017).
-- **Waiting for the owner:** the B2 checklist before B2a (D-015); auto-mode check (D-006); open proposals ([[PROPOSALS]]).
+- **Last done:** B1 = T2 merged — fixture chart page in `web/`, checked by the owner locally (PR #12) ([[EP-2026-11-20-7200127b]]).
+- **Next step:** B2a = T3 → B2b = T4 + T5 → B3 = T6–T8, back to back, one PR each from fresh `main`.
+- **Waiting for the owner:** merge PR #13; the four GitHub Actions secrets on the repository and the real project ref (D-015); auto-mode check (D-006); open proposals ([[PROPOSALS]]).
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-11-20 · [[EP-2026-11-20-7200127b]] · B1 web skeleton merged; B2 blocked on secrets
+- B1 = T2 (Next.js fixture chart page, 27 Vitest tests, `web/` in `lint` / `unit` and CI) merged — PR #12; the owner checked it locally.
+- Deviations: exact npm versions by a lint check (`.npmrc` refused by the harness); approved Tailwind plugin; name "Market Intel".
+- T8 gains three chart items (D-016); ESLint 9 deprecation logged (D-017); bookkeeping in PR #13.
+- B2 stopped: PR #13 unmerged, 0 repository secrets, ref sent as `<REF>`; owner's yes to T5's first live write.
+
 ### 2026-11-15 · [[EP-2026-11-15-876bc843]] · T1 merged, English engine, batches, drill at push
 - T1 (Python foundation, FRED parser, `lint` and `unit` gates) merged — PR #8.
 - Everything the agent reads is English; a spec placeholder regression fixed — PR #9.
