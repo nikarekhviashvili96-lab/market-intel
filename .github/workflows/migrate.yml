@@ -1,0 +1,46 @@
+# Applies supabase/migrations/ to the live Supabase project after a merge to main (ADR-0101: never from a laptop).
+# Secrets: SUPABASE_ACCESS_TOKEN (fine-grained: Project Settings read, Migrations read-write, Connection Pooling read)
+# and SUPABASE_DB_PASSWORD. The project ref is not a secret. A 403 from the Management API means the token lacks a
+# permission — the log names the call; the owner adds the permission, the workflow is not changed to go around it.
+name: migrate
+
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/migrations/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrate
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_PROJECT_REF: idcribhmpkbjtjibqasm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: The Supabase CLI from the pinned web/package-lock.json
+        run: bash scripts/setup_web.sh
+      - name: Link the live project and push the migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          cli=web/node_modules/.bin/supabase
+          "$cli" --version
+          "$cli" link --project-ref "$SUPABASE_PROJECT_REF"
+          "$cli" db push --linked --yes
+          "$cli" migration list --linked

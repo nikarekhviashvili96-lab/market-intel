@@ -109,3 +109,12 @@ Every task is ticked; every gate is green; the `verifier` subagent returns `VERD
   rest of T8. Not built now.
 - 2026-11-20 — T8 tooltip, precisely: T2 already wires Recharts' default tooltip (en-US date and value), untested;
   T8 makes it work by tap on a phone and proves it with a test.
+- 2026-11-28 — Working mode (owner): maximum autonomy for B2a → B2b → B3 (T6) — the agent merges each batch PR
+  itself once the required `gates` check is green (never with `--admin`, never a PR that changes engine files), and
+  stops at T7. The live project is `idcribhmpkbjtjibqasm` (Frankfurt); the four Actions secrets are in place (D-015).
+- 2026-11-28 — T3: the Supabase CLI is `supabase` 2.122.1 in `web/` (devDependency) — the maintained v2 stable line,
+  older than two weeks; v3 is a new major (2 Nov 2026). The throw-away table is `public.pooler_probe`
+  (insert + select for `ingest_writer` only, row-level security on); T4 drops it. The migration refuses to run when
+  `ingest_writer` is missing, superuser or bypasses row-level security. Migrations reach the live project only
+  through `.github/workflows/migrate.yml` after a merge to `main`; the proof is the manual
+  `.github/workflows/pooler-probe.yml` (`ingest/pooler_probe.py`). T3 is ticked in the B2b PR, after the live run.
