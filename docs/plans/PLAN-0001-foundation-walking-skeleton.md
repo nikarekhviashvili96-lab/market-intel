@@ -167,3 +167,14 @@ Every task is ticked; every gate is green; the `verifier` subagent returns `VERD
   session: every table refused, sign-up refused. The owner saw `DGS10` 4.85 % on 2026-11-25. The dev overlay's
   "unstable value `Date.now()`" on `/` came from the auth client's expiry check inside the runtime prefetch;
   `web/lib/supabase/server.ts` now calls `connection()` first.
+- 2026-11-28 — T9 deploy (owner's order: T9 before T8). The Vercel steps were done by the agent with the Vercel CLI
+  65.15.0 through `npx` (not a project dependency; the owner approved the device login): project `market-intel`, root
+  `web`, framework Next.js, Node 24.x (as CI), functions in `fra1`, Vercel Authentication on previews, the public
+  Supabase URL and publishable key for production, preview and development, the GitHub repository connected. The
+  first production build of `main` is Ready at `https://market-intel-gold.vercel.app` (`/` sends to `/login`).
+  Supabase's site URL is now that address; the redirect list holds it and `127.0.0.1:3000`. Smoke so far: sign-up
+  refused (422, T7's check); a direct push to `main` refused by the `main-protection` ruleset ("Changes must be made
+  through a pull request", "Required status check gates"; no bypass actors). The `secrets` and `unit` gates run at
+  pre-commit, so the agent cannot put a planted secret or a failing test into a PR without going around its own hook;
+  the demonstration PR is made by the owner in GitHub's web editor. Not ticked yet: the owner's phone check, the
+  demonstration PR and the verifier.
