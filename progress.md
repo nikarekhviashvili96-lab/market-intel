@@ -16,19 +16,19 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — breadth on the live site (owner, 2026-11-28: engine frozen). [[SPEC-0002-overview-and-economy-us]] built (status `review`, waits for `/approve spec 0002`); PLAN-0001 T6/T8 ticks still open.
-- **Last done:** 19 FRED series backfilled (second run +0); Overview (`/`), Economy (US) (`/economy`) and `/series/<id>` live at `https://market-intel-gold.vercel.app` (PR #26, #28, #29). Security close-out: auth.users = the owner's account only; sign-ups off (live config diff 0); `supabase logout` done.
-- **Next step:** owner looks at Overview and Economy logged in; decides VIX / euro HICP sharing (`fred-third-party`, not shareable); ETF price source; design.
-- **Waiting for the owner:** engine PR #27 (push/merge allow, force-push asks, CI Ubuntu-only), `/approve spec 0002`, D-018 (revoke the 2 Supabase tokens in the dashboard — logout only removed the local one), D-020, D-006.
+- **Phase and goal:** F4 — breadth on the live site, engine frozen (owner, 2026-11-28); [[SPEC-0002-overview-and-economy-us]] built and live, status `review`.
+- **Last done:** 19 FRED series backfilled; Overview, Economy (US) and `/series/<id>` live (PR #26, #28, #29) ([[EP-2026-11-28-fc786150]]).
+- **Next step:** owner looks at the pages logged in; then the ETF price source check (D-027) and design.
+- **Waiting for the owner:** engine PR #27 (D-024), `/approve spec 0002` (D-025), VIX / HICP sharing (D-026), D-018, D-020, D-006.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
-### 2026-11-28 · SPEC-0002 breadth: 19 series, Overview, Economy (US)
-- Security close-out: one account in auth.users (the owner, created 2026-11-28 14:09 UTC, role owner); sign-ups were on because a new hosted Supabase project allows them by default until `config.toml` was pushed; live config diff 0 with `enable_signup = false`; `supabase logout` done (no new CI check).
-- PR #26 data: 18 series as registry rows (VIX and euro HICP on non-shareable `fred-third-party` — FRED tags them third-party copyrighted); the job runs every registry series, monthly/quarterly look back 400 days; backfill 19/19 success, second run 0 rows.
-- PR #28 Overview (curve today / ~1M / ~1Y, 13 tiles, transforms unit-tested; DGS10 page now `/series/<id>`), PR #29 Economy (US). Engine PR #27 waits for the owner. Logged-in pages not seen by the agent (no login).
+### 2026-11-28 · [[EP-2026-11-28-fc786150]] · SPEC-0002 breadth live: 19 series, Overview, Economy
+- Security close-out: only the owner's account in auth.users; sign-ups were on by Supabase's new-project default until `config.toml` was pushed; live diff 0, sign-ups off; `supabase logout` done.
+- PR #26 (18 series as registry rows, VIX + HICP not shareable, job over the registry; backfill 19/19, rerun +0), #28 Overview, #29 Economy (US), #30 progress — merged on green; engine PR #27 waits for the owner.
+- `git worktree remove --force` followed a folder link and emptied the main `.venv` and part of `web/node_modules`; both restored, `lint` + `unit` pass (L-027).
 
 ### 2026-11-28 · [[EP-2026-11-28-2e00ef95]] · T7 live, T9 deployed, T8 checks merged
 - Owner's Supabase and Vercel steps done by CLI; sign-ups were on in the live project — now off (config as code, diff 0).
