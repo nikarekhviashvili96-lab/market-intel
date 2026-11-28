@@ -81,10 +81,10 @@ insert into core.series (
    'Source: U.S. Bureau of Labor Statistics; retrieved from FRED, Federal Reserve Bank of St. Louis',
    'https://fred.stlouisfed.org/series/UNRATE'),
   ('PAYEMS', 'fred', 'All Employees, Total Nonfarm', 'US Nonfarm Payrolls',
-   'Monthly level, seasonally adjusted.', 'Thousands of Persons', 'K', 'Monthly', 'none', 60,
+   'Monthly level, seasonally adjusted.', 'Thousands of Persons', '', 'Monthly', 'none', 60,
    'Source: U.S. Bureau of Labor Statistics; retrieved from FRED, Federal Reserve Bank of St. Louis',
    'https://fred.stlouisfed.org/series/PAYEMS'),
   ('GDPC1', 'fred', 'Real Gross Domestic Product', 'US Real GDP',
-   'Quarterly level, seasonally adjusted annual rate.', 'Billions of Chained 2017 Dollars', '$bn', 'Quarterly', 'none', 160,
+   'Quarterly level, seasonally adjusted annual rate.', 'Billions of Chained 2017 Dollars', '', 'Quarterly', 'none', 160,
    'Source: U.S. Bureau of Economic Analysis; retrieved from FRED, Federal Reserve Bank of St. Louis',
    'https://fred.stlouisfed.org/series/GDPC1');
