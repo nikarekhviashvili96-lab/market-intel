@@ -41,6 +41,7 @@ related:
 - [ ] D-020 — PLAN-0001 T6 check: GitHub → Actions → ingest → Run workflow, tick "simulate_failure" → GitHub's failure email arrives; after 02:17 UTC the first scheduled run is on the Actions tab (owner, 2026-11-28) — verify: the email arrived; the scheduled run is green
 
 - [ ] D-006 — Claude Code-ის გადატვირთვა: ქვედა ზოლზე „auto mode on" აღარ უნდა ჩანდეს; თუ ჩანს — `Shift+Tab` ან `claude --permission-mode default` — verify: ზოლზე default რეჟიმი
+- [ ] D-022 — review and merge the engine PR "chore(engine): allow feature-branch push and squash merge" (`.claude/settings.json`, drill `wiring`) — engine files wait for the owner (owner, 2026-11-28) — verify: PR merged by the owner
 
 ## დასრულებული
 

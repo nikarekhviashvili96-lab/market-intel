@@ -5436,6 +5436,10 @@ STILL_ASKED = (("Edit", "/.claude/settings.json"), ("Write", "/.claude/settings.
                ("Bash", "pip install requests"), ("Bash", "npm install left-pad"), ("Bash", "uv add httpx"),
                ("Bash", "winget install Git.Git"), ("Bash", "brew install gitleaks"), ("Bash", "sudo apt install jq"),
                ("Bash", "git push origin main"), ("Bash", "git merge feature"), ("Bash", "git config core.hooksPath x"),
+               # a feature-branch push and the squash merge are allowed (owner, 2026-11-28); these forms still ask
+               ("Bash", "git push origin +feat/x"), ("Bash", "git push origin --delete feat/x"),
+               ("Bash", "git push origin feat/x:main"), ("Bash", "git push --tags"),
+               ("Bash", "gh pr merge 5 --squash --delete-branch --admin"), ("Bash", "gh pr merge --admin 5 --squash --delete-branch"),
                ("Bash", "rm notes.md"), ("Bash", "rmdir old"), ("Bash", "git rm notes.md"),
                ("Bash", "bash .claude/hooks/py.sh orchestration/run.py code-check 1"), ("Bash", "codex exec x"))
 # The dispatcher's paid run asks only in a copy that has the dispatcher: the public kit ships without it (the drill's last
@@ -5539,12 +5543,17 @@ def g_wiring(tmp: Path, vault: Path) -> None:
            "approval script, the gates, skills, agents, rules); the permissions file, the money switches, installs, push "
            "and merge, deletions and paid runs still ask", "; ".join(drift)[:300])
     gones = ["Edit(/.claude/settings.json)", "Edit(/.claude/settings.local.json)", "Edit(/orchestration/config.toml)",
-             "Bash(git push*)", "Bash(pip install*)", "Bash(rm *)", "Bash(codex *)"]
+             "Bash(git push*main*)", "Bash(git push*+*)", "Bash(gh pr merge*--admin*)", "Bash(pip install*)",
+             "Bash(rm *)", "Bash(codex *)"]
     if DISPATCHER.is_file():  # a copy with the dispatcher keeps its paid run behind a window (DISPATCHER_ASKED)
         gones.append(DISPATCHER_RULE)
     for gone in gones:
         expect(len(window_drift([r for r in ask if r != gone])) > len(drift),
                f"seeded: an ask list without {gone} is caught by the window check", str(window_drift(ask))[:160])
+    routine = ["git push -u origin feat/t9-deploy", "git push", "gh pr merge 20 --squash --delete-branch"]
+    expect(not [c for c in routine if ask_covers(ask, "Bash", c)],
+           "control: a feature-branch push and the squash merge with branch deletion open no window (owner, 2026-11-28)",
+           str([c for c in routine if ask_covers(ask, "Bash", c)]), kind="control")
     bare = [r for r in ask if "orchestration/decide.py" not in r]
     expect(not window_drift(bare, dispatcher=False), "control: a copy without the dispatcher (the public kit) needs no "
            "window for it — its list has no rule for a script that is not there", str(window_drift(bare, dispatcher=False)),
