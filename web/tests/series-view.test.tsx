@@ -5,6 +5,7 @@ import path from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import SeriesView from "@/app/components/SeriesView";
+import { changesInBp, formatBp } from "@/lib/chart-math";
 import { parseFredAnswer } from "@/lib/observations";
 import { DGS10, FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE } from "@/lib/registry";
 
@@ -54,6 +55,14 @@ describe("the chart page", () => {
     // The recording's newest row is 2026-11-12 (11 Nov, Veterans Day, is ".").
     expect(last).toEqual({ date: "2026-11-12", value: 5.1 });
     expect(screen.getByTestId("latest-date").textContent).toBe("Nov 12, 2026");
+  });
+
+  it("shows the 1D and 1Y change in basis points next to the latest value (D-016)", () => {
+    renderView();
+    const { oneDay, oneYear } = changesInBp(series.points);
+    expect(screen.getByTestId("change-1d").textContent).toBe(`1D ${formatBp(oneDay)}`);
+    expect(screen.getByTestId("change-1y").textContent).toBe(`1Y ${formatBp(oneYear)}`);
+    expect(oneDay).not.toBeNull();
   });
 
   it("starts on 1Y and switches range on tap", () => {

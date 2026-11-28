@@ -2,13 +2,29 @@
 
 // The line chart (Recharts, SVG — ADR-0100). Missing days simply have no point: the line joins the neighbouring
 // days and never drops to 0 (AC-001). Colours come from the theme's CSS variables, so dark mode follows.
+import { useSyncExternalStore } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { roundTicks } from "@/lib/chart-math";
 import { formatAxisDate, formatDate, formatValue } from "@/lib/format";
 import type { Point } from "@/lib/observations";
 
 type Props = { points: Point[]; unitSymbol: string };
 
+// A touch screen (coarse pointer): Recharts opens its tooltip on hover or on a touch drag, never on a single tap, so
+// there the tooltip follows a tap (a click) instead (D-016). A mouse keeps hover, and so does a browser without
+// matchMedia.
+const COARSE = "(pointer: coarse)";
+const pointerQuery = () => (typeof window.matchMedia === "function" ? window.matchMedia(COARSE) : null);
+function subscribePointer(onChange: () => void) {
+  const query = pointerQuery();
+  query?.addEventListener("change", onChange);
+  return () => query?.removeEventListener("change", onChange);
+}
+
 export default function SeriesChart({ points, unitSymbol }: Props) {
+  const coarse = useSyncExternalStore(subscribePointer, () => pointerQuery()?.matches ?? false, () => false);
+  const values = points.map((p) => p.value);
+  const ticks = roundTicks(Math.min(...values), Math.max(...values)); // round steps, D-016
   return (
     <div className="h-60 w-full" data-testid="series-chart">
       <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 343, height: 240 }}>
@@ -22,13 +38,16 @@ export default function SeriesChart({ points, unitSymbol }: Props) {
             stroke="var(--line)"
           />
           <YAxis
-            domain={["auto", "auto"]}
+            ticks={ticks}
+            domain={[ticks[0], ticks[ticks.length - 1]]}
+            interval={0}
             width={48}
             tickFormatter={(v: number) => formatValue(v, unitSymbol)}
             tick={{ fill: "var(--muted)", fontSize: 12 }}
             stroke="var(--line)"
           />
           <Tooltip
+            trigger={coarse ? "click" : "hover"}
             labelFormatter={(label) => formatDate(String(label))}
             formatter={(v) => [formatValue(Number(v), unitSymbol), "Yield"]}
             contentStyle={{ background: "var(--background)", borderColor: "var(--line)", color: "var(--foreground)" }}

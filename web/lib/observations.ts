@@ -64,7 +64,7 @@ export function parseFredAnswer(payload: unknown): FredSeries {
 }
 
 /** The date `years` before `isoDate`; 29 February falls back to 28 February. */
-function yearsBefore(isoDate: string, years: number): string {
+export function yearsBefore(isoDate: string, years: number): string {
   const [y, m, d] = isoDate.split("-").map(Number);
   const back = new Date(Date.UTC(y - years, m - 1, d));
   if (back.getUTCMonth() !== m - 1) back.setUTCDate(0);

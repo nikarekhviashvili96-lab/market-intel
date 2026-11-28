@@ -1,0 +1,59 @@
+// D-016 (owner, 2026-11-20; T8): y-axis ticks in round steps, and the 1D and 1Y change in basis points.
+import { describe, expect, it } from "vitest";
+import { changesInBp, formatBp, roundTicks } from "@/lib/chart-math";
+import type { Point } from "@/lib/observations";
+
+describe("round y-axis ticks", () => {
+  it("use a 0.25 step for a narrow range", () => {
+    expect(roundTicks(4.31, 4.92)).toEqual([4.25, 4.5, 4.75, 5]);
+  });
+  it("use a 0.5 step for a middle range", () => {
+    expect(roundTicks(3.62, 5.08)).toEqual([3.5, 4, 4.5, 5, 5.5]);
+  });
+  it("use a 1.0 step for a wide range", () => {
+    expect(roundTicks(0.52, 5.0)).toEqual([0, 1, 2, 3, 4, 5]);
+  });
+  it("keep every tick a multiple of its step and cover the data", () => {
+    for (const [lo, hi] of [[4.31, 4.92], [3.62, 5.08], [0.52, 5.0], [1.37, 4.98], [-0.4, 0.3]] as const) {
+      const ticks = roundTicks(lo, hi);
+      const step = ticks[1] - ticks[0];
+      expect([0.25, 0.5, 1]).toContain(step);
+      expect(ticks[0]).toBeLessThanOrEqual(lo);
+      expect(ticks[ticks.length - 1]).toBeGreaterThanOrEqual(hi);
+      expect(ticks.length).toBeLessThanOrEqual(8);
+      for (const t of ticks) expect(Math.abs(t / step - Math.round(t / step))).toBeLessThan(1e-9);
+    }
+  });
+  it("still give two ticks for a flat line", () => {
+    expect(roundTicks(4.5, 4.5)).toEqual([4.5, 4.75]);
+  });
+});
+
+const p = (date: string, value: number): Point => ({ date, value });
+
+describe("change in basis points", () => {
+  const points = [p("2025-11-24", 4.4), p("2025-11-25", 4.42), p("2025-11-26", 4.41), p("2026-11-24", 4.82), p("2026-11-25", 4.85)];
+  it("1D is the latest value against the observation before it", () => {
+    expect(changesInBp(points).oneDay).toBe(3);
+  });
+  it("1Y is against the last observation on or before the same date a year earlier", () => {
+    expect(changesInBp(points).oneYear).toBe(43); // 4.85 − 4.42
+  });
+  it("1Y uses the nearest earlier day when that date has no observation (a holiday)", () => {
+    const holiday = [p("2025-11-24", 4.4), p("2025-11-26", 4.41), p("2026-11-25", 4.85)];
+    expect(changesInBp(holiday).oneYear).toBe(45); // against 2025-11-24
+  });
+  it("is null when there is no earlier observation to compare with", () => {
+    expect(changesInBp([p("2026-11-25", 4.85)])).toEqual({ oneDay: null, oneYear: null });
+    expect(changesInBp([p("2026-11-24", 4.82), p("2026-11-25", 4.85)]).oneYear).toBeNull();
+  });
+  it("rounds away floating-point noise to whole basis points", () => {
+    expect(changesInBp([p("2026-11-24", 0.1 + 0.2), p("2026-11-25", 0.3)]).oneDay).toBe(0);
+  });
+  it("is written with a sign and bp, in ASCII", () => {
+    expect(formatBp(3)).toBe("+3 bp");
+    expect(formatBp(-12)).toBe("-12 bp");
+    expect(formatBp(0)).toBe("0 bp");
+    expect(formatBp(null)).toBe("n/a");
+  });
+});

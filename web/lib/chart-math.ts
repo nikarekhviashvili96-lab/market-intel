@@ -1,0 +1,46 @@
+// D-016 (owner, 2026-11-20): the chart's y-axis in round steps, and the change of the latest value in basis points.
+import { yearsBefore, type Point } from "./observations";
+
+const STEPS = [0.25, 0.5, 1, 2, 5, 10]; // the first three are the owner's; the rest only for unusually wide ranges
+const MAX_INTERVALS = 6;
+const EPS = 1e-9;
+
+/** Ticks in the smallest round step that covers [lo, hi] in at most six intervals. */
+export function roundTicks(lo: number, hi: number): number[] {
+  for (const step of STEPS) {
+    const first = Math.floor(lo / step + EPS);
+    let last = Math.ceil(hi / step - EPS);
+    if (last === first) last += 1; // a flat line still gets an axis
+    if (last - first <= MAX_INTERVALS || step === STEPS[STEPS.length - 1]) {
+      const ticks: number[] = [];
+      for (let i = first; i <= last; i++) ticks.push(Number((i * step).toFixed(6)));
+      return ticks;
+    }
+  }
+  return [lo, hi];
+}
+
+function bp(from: number, to: number): number {
+  const r = Math.round((to - from) * 100);
+  return r === 0 ? 0 : r; // never "-0"
+}
+
+/** Latest value against the observation before it (1D) and against the last one on or before a year earlier (1Y). */
+export function changesInBp(points: Point[]): { oneDay: number | null; oneYear: number | null } {
+  if (points.length === 0) return { oneDay: null, oneYear: null };
+  const latest = points[points.length - 1];
+  const oneDay = points.length > 1 ? bp(points[points.length - 2].value, latest.value) : null;
+  const target = yearsBefore(latest.date, 1);
+  let yearAgo: Point | null = null;
+  for (const point of points) {
+    if (point.date > target) break;
+    yearAgo = point;
+  }
+  return { oneDay, oneYear: yearAgo ? bp(yearAgo.value, latest.value) : null };
+}
+
+/** 3 → "+3 bp", -12 → "-12 bp", null → "n/a" */
+export function formatBp(value: number | null): string {
+  if (value === null) return "n/a";
+  return `${value > 0 ? "+" : ""}${value} bp`;
+}

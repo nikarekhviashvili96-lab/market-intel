@@ -178,3 +178,22 @@ Every task is ticked; every gate is green; the `verifier` subagent returns `VERD
   pre-commit, so the agent cannot put a planted secret or a failing test into a PR without going around its own hook;
   the demonstration PR is made by the owner in GitHub's web editor. Not ticked yet: the owner's phone check, the
   demonstration PR and the verifier.
+- 2026-11-28 — T9 proof: the owner logged in on the phone at the live address and saw `DGS10`; the demonstration PR
+  #22 (the planted fake key and a failing test, made through GitHub's contents API at the owner's instruction, so no
+  local hook ran) went red on all four systems — `secrets` (gitleaks found the key) and `unit` — its merge state was
+  `BLOCKED` and the merge API answered "Required status check "gates" is failing"; closed unmerged, branch deleted.
+  Merging PR #20 deployed `main` to production by itself (`9a27287`, Ready).
+- 2026-11-28 — T8 (D-016 inside). `@playwright/test` 1.65.1 and `@axe-core/playwright` 4.14.0 (approved; exact;
+  older than two weeks), Chromium. The checks run the production build on `127.0.0.1:3100` against a fake Supabase
+  (`web/e2e/fake-supabase.ts`, the T1 recording as data) — never the live project, no key in CI. 11 checks: network
+  origins (site + database only), 375×812 light and dark (no sideways scroll; value, date and chart on the first
+  screen; screenshots in `web/test-results/screens/`), axe WCAG 2.1 AA incl. contrast and 44×44 px targets on login,
+  chart and change-password pages in both themes, no non-Latin script (pages, login error, tab titles), round y-axis
+  steps, tooltip on tap (phone) and hover (laptop), a scan of `.next` for the project's secret names and secret-shaped
+  values. Found and fixed: the inline "FRED Terms of Use" link was 99×16 px; Recharts opens its tooltip only on hover or
+  a touch drag, so a coarse pointer now uses `trigger="click"` (a tap); supabase-js's own comments name `service_role`
+  in the server's source maps only — the scan allows that word there and nowhere else. Two seeded defects (a secret
+  name in the login page, the tap fix reverted) turned exactly those two checks red. D-016: `web/lib/chart-math.ts`
+  (round ticks 0.25 / 0.5 / 1, 1D and 1Y change in bp against the last observation on or before a year earlier),
+  failing tests first. Not ticked yet: the `e2e` gate is switched on in a separate engine PR (protected file) that waits
+  for the owner; T8's tick follows its green CI.

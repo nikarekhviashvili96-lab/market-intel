@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Playwright (PLAN-0001 T8)
+/test-results/
+/playwright-report/
