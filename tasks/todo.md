@@ -31,7 +31,6 @@ related:
 
 - [ ] D-012 — B3 = PLAN-0001 T6 + T7 + T8: T6 and T7's code merged (PR #17); left: tick T6 after D-020, then T8 (after T9, owner's order) (PLAN-0001 deviations) — verify: their verify lines; PR merged
 - [ ] D-016 — in T8: y-axis ticks in round steps (0.25 / 0.5 / 1.0), 1D and 1Y change in bp next to the latest value, hover / tap tooltip with date and value (owner, 2026-11-20; PLAN-0001 deviations) — code and tests done in the T8 PR; left: the owner's look on the phone after it deploys — verify: a failing test first for each, then green; the owner sees all three on the phone
-- [ ] D-013 — B4 = PLAN-0001 T9: deployed (`https://market-intel-gold.vercel.app`), direct push refused; left: the owner's phone check and demonstration PR (D-021), then the verifier (PLAN-0001 deviations) — verify: T9's verify line; verifier `VERDICT: pass`
 - [ ] D-017 — later chore: eslint 9.39.5 is deprecated (npm warning, 2026-11-20) — move `web/` to a supported ESLint with a matching `eslint-config-next`, after the owner's yes to the install (owner, 2026-11-20) — verify: `npm --prefix web ci` prints no ESLint deprecation; `lint` gate green
 <!-- auto: todo-now:end -->
 
@@ -41,10 +40,11 @@ related:
 - [ ] D-020 — PLAN-0001 T6 check: GitHub → Actions → ingest → Run workflow, tick "simulate_failure" → GitHub's failure email arrives; after 02:17 UTC the first scheduled run is on the Actions tab (owner, 2026-11-28) — verify: the email arrived; the scheduled run is green
 
 - [ ] D-006 — Claude Code-ის გადატვირთვა: ქვედა ზოლზე „auto mode on" აღარ უნდა ჩანდეს; თუ ჩანს — `Shift+Tab` ან `claude --permission-mode default` — verify: ზოლზე default რეჟიმი
-- [ ] D-023 — review and merge the engine PR "switch on the e2e gate" (`tools/gates/gates.toml`) — engine files wait for the owner; T8 is ticked after its CI is green (owner, 2026-11-28) — verify: PR merged by the owner; `e2e` PASS in CI
+- [ ] D-023 — review and merge the engine PR #24 "switch on the e2e gate" (`tools/gates/gates.toml`) — engine files wait for the owner; T8 is ticked after its CI is green (owner, 2026-11-28) — verify: PR merged by the owner; `e2e` PASS in CI
 
 ## დასრულებული
 
+- [x] D-013 — B4 = PLAN-0001 T9 — live at `https://market-intel-gold.vercel.app`; owner's phone check; demo PR #22 blocked; verifier `VERDICT: pass` ✓ 2026-11-28 · 9a27287
 - [x] D-021 — PLAN-0001 T9 owner checks: phone login at the live address (owner: "phone ok"); the demonstration PR #22 made by the agent through the contents API (owner's instruction): `gates` red on four systems, merge blocked, closed ✓ 2026-11-28 · owner
 - [x] D-019 — PLAN-0001 T7 owner steps — done by the agent through the Supabase CLI (owner's instruction); the owner set a password through the recovery email and saw `DGS10` 4.85 % on 2026-11-25 ✓ 2026-11-28 · owner
 - [x] D-011 — B2b = PLAN-0001 T4 + T5 — PR #15 merged; CI ran 66 database tests; live run 46139471202 stored 2,499 dates, newest 2026-11-25 ✓ 2026-11-28 · cb536e0
