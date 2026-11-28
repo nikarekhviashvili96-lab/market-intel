@@ -44,6 +44,17 @@ jobs:
         run: |
           cli=web/node_modules/.bin/supabase
           "$cli" --version
+          # The CLI accepts only a personal access token: sbp_ + 40 hex characters. Report its shape as yes/no only,
+          # never the value; whitespace around a pasted secret is dropped.
+          trimmed="$(printf '%s' "$SUPABASE_ACCESS_TOKEN" | tr -d '[:space:]')"
+          [ "$trimmed" != "$SUPABASE_ACCESS_TOKEN" ] && echo "token shape: surrounding whitespace removed"
+          case "$trimmed" in sbp_*) echo "token shape: starts with sbp_ — yes" ;; *) echo "token shape: starts with sbp_ — no" ;; esac
+          if printf '%s' "$trimmed" | grep -Eq '^sbp_(oauth_|v0_)?[a-f0-9]{40}$'; then
+            echo "token shape: personal access token format — yes"
+          else
+            echo "token shape: personal access token format — no (Account → Access Tokens issues sbp_ tokens)"
+          fi
+          export SUPABASE_ACCESS_TOKEN="$trimmed"
           "$cli" link --project-ref "$SUPABASE_PROJECT_REF"
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
             "$cli" db push --linked --dry-run   # a PR only shows what would be applied
