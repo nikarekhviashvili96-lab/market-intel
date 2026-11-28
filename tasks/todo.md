@@ -31,13 +31,14 @@ related:
 
 - [ ] D-012 — B3 = PLAN-0001 T6 + T7 + T8: T6 and T7's code merged (PR #17); left: tick T6 after D-020, then T8 (after T9, owner's order) (PLAN-0001 deviations) — verify: their verify lines; PR merged
 - [ ] D-016 — in T8: y-axis ticks in round steps (0.25 / 0.5 / 1.0), 1D and 1Y change in bp next to the latest value, hover / tap tooltip with date and value (owner, 2026-11-20; PLAN-0001 deviations) — verify: a failing test first for each, then green; the owner sees all three on the phone
-- [ ] D-013 — B4 = PLAN-0001 T9 (PLAN-0001 deviations) — verify: T9's verify line; verifier `VERDICT: pass`
+- [ ] D-013 — B4 = PLAN-0001 T9: deployed (`https://market-intel-gold.vercel.app`), direct push refused; left: the owner's phone check and demonstration PR (D-021), then the verifier (PLAN-0001 deviations) — verify: T9's verify line; verifier `VERDICT: pass`
 - [ ] D-017 — later chore: eslint 9.39.5 is deprecated (npm warning, 2026-11-20) — move `web/` to a supported ESLint with a matching `eslint-config-next`, after the owner's yes to the install (owner, 2026-11-20) — verify: `npm --prefix web ci` prints no ESLint deprecation; `lint` gate green
 <!-- auto: todo-now:end -->
 
 ## შენ გელოდება
 
 - [ ] D-018 — revoke two Supabase access tokens (Account → Access Tokens): the old `market-intel-ci` and this session's CLI login token; the `SUPABASE_ACCESS_TOKEN` Actions secret is already deleted (2026-11-28, `gh secret list` shows three names) (owner, 2026-11-28) — verify: the Access Tokens page lists neither
+- [ ] D-021 — PLAN-0001 T9 owner checks: (1) on your phone open `https://market-intel-gold.vercel.app`, log in, see the `DGS10` chart; (2) the demonstration PR in GitHub's web editor (the agent gives the steps) shows a red `gates` check and a blocked merge button, then close it (owner, 2026-11-28) — verify: the owner's yes; the PR is closed unmerged
 - [ ] D-020 — PLAN-0001 T6 check: GitHub → Actions → ingest → Run workflow, tick "simulate_failure" → GitHub's failure email arrives; after 02:17 UTC the first scheduled run is on the Actions tab (owner, 2026-11-28) — verify: the email arrived; the scheduled run is green
 
 - [ ] D-006 — Claude Code-ის გადატვირთვა: ქვედა ზოლზე „auto mode on" აღარ უნდა ჩანდეს; თუ ჩანს — `Shift+Tab` ან `claude --permission-mode default` — verify: ზოლზე default რეჟიმი
