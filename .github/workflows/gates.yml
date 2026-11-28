@@ -104,6 +104,17 @@ jobs:
       - name: The site's packages from the pinned web/package-lock.json
         shell: bash
         run: bash scripts/setup_web.sh
+      # Database tests (ADR-0100, PLAN-0001 T4): one system starts the local Supabase from supabase/ (roles.sql, then
+      # every migration) with Docker and hands its address to the tests as TEST_DATABASE_URL; on every other system
+      # they are reported as skipped. Only the database and Auth run — nothing else is needed by the tests.
+      - name: The local Supabase database for the database tests
+        if: runner.os == 'Linux' && matrix.python == '3.12'
+        shell: bash
+        run: |
+          cli=web/node_modules/.bin/supabase
+          "$cli" start -x realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          db_url="$("$cli" status -o json | python -c "import json, sys; print(json.load(sys.stdin)['DB_URL'])")"
+          echo "TEST_DATABASE_URL=$db_url" >> "$GITHUB_ENV"
       - name: Every gate and the drill
         shell: bash
         env:

@@ -20,7 +20,8 @@ Goal: [[PLAN-0001-foundation-walking-skeleton]] done — every task ticked, ever
 
 - [x] T1 Python foundation and gates (PR #8)
 - [x] B1 = T2 fixture chart page (PR #12)
-- [ ] B2a = T3 live pooler proof (after the owner's B2 checklist) · B2b = T4 schema and access rules + T5 ingest
+- [x] B2a = T3 live pooler proof (PR #14, #16)
+- [ ] B2b = T4 schema and access rules + T5 ingest
 - [ ] B3 = T6 schedule and staleness + T7 site through RLS + T8 browser checks · B4 = T9 deploy and live proof
 <!-- auto: current-phase:end -->
 

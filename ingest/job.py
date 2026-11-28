@@ -1,0 +1,144 @@
+"""The daily job: fetch `DGS10` from FRED and append what is new or revised — SPEC-0001 REQ-001, REQ-003; ADR-0101.
+
+- First run (no stored row for the series): 10 years of history; later runs: the last 30 days.
+- A row is inserted only when its date is new or its value differs from the latest stored value for that date;
+  `"."` never becomes a row (ingest/fred.py). Every row carries `as_of` = the retrieval time and the run's id.
+- One run record per run, written at the end: `success` with the rows added, or `failed` with the error. A failed
+  run stores nothing from the answer, keeps earlier data, and makes the command exit 1 so GitHub marks the workflow
+  run failed and emails the owner.
+- The FRED key is never printed and never stored: error texts are built here, not taken from the HTTP library
+  (whose messages hold the request URL with the key).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any
+
+import httpx
+import psycopg
+
+from ingest.fred import FredParseError, Observation, parse_observations
+
+FRED_URL = "https://api.stlouisfed.org/fred/series/observations"
+FIRST_RUN_YEARS = 10
+LATER_RUN_DAYS = 30
+
+Fetch = Callable[[dt.date, dt.date], Any]
+Clock = Callable[[], dt.datetime]
+
+
+class SourceError(RuntimeError):
+    """FRED could not be reached or answered with something that is not a FRED answer."""
+
+
+@dataclass(frozen=True)
+class RunResult:
+    run_id: uuid.UUID
+    result: str
+    rows_added: int
+    error: str | None
+    window: tuple[dt.date, dt.date]
+
+
+def years_back(day: dt.date, years: int) -> dt.date:
+    try:
+        return day.replace(year=day.year - years)
+    except ValueError:  # 29 February
+        return day.replace(year=day.year - years, day=28)
+
+
+def fred_fetch(client: httpx.Client, api_key: str, series_id: str) -> Fetch:
+    def fetch(start: dt.date, end: dt.date) -> Any:
+        params = {
+            "series_id": series_id,
+            "api_key": api_key,
+            "file_type": "json",
+            "observation_start": start.isoformat(),
+            "observation_end": end.isoformat(),
+        }
+        try:
+            response = client.get(FRED_URL, params=params, timeout=30)
+        except httpx.HTTPError as exc:
+            raise SourceError(f"FRED request failed: {type(exc).__name__}") from None
+        try:
+            payload = response.json()
+        except ValueError:
+            raise SourceError(f"FRED answered HTTP {response.status_code} with a body that is not JSON") from None
+        if response.status_code != 200 and not (isinstance(payload, dict) and "error_code" in payload):
+            raise SourceError(f"FRED answered HTTP {response.status_code}")
+        if isinstance(payload, dict) and isinstance(payload.get("error_message"), str):
+            payload["error_message"] = payload["error_message"].replace(api_key, "[key]")
+        return payload  # an error body (error_code) is refused by parse_observations
+
+    return fetch
+
+
+def run(conn: psycopg.Connection, fetch: Fetch, now: Clock, series_id: str = "DGS10") -> RunResult:
+    """One run of the job on `conn` (autocommit in production; each write block is its own transaction)."""
+    run_id = uuid.uuid4()
+    started = now()
+    today = started.date()
+    source_id = conn.execute("select source_id from core.series where id = %s", (series_id,)).fetchone()[0]
+    has_rows = conn.execute(
+        "select exists (select 1 from markets.observations where series_id = %s)", (series_id,)
+    ).fetchone()[0]
+    start = today - dt.timedelta(days=LATER_RUN_DAYS) if has_rows else years_back(today, FIRST_RUN_YEARS)
+    window = (start, today)
+
+    try:
+        parsed = parse_observations(fetch(start, today))
+        as_of = now()
+        latest = dict(
+            conn.execute(
+                "select observation_date, value from markets.observations_latest"
+                " where series_id = %s and observation_date >= %s",
+                (series_id, start),
+            ).fetchall()
+        )
+        rows = [o for o in parsed.observations if start <= o.date <= today and _changed(o, latest)]
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.executemany(
+                    "insert into markets.observations (series_id, observation_date, value, as_of, source_id, run_id)"
+                    " values (%s, %s, %s, %s, %s, %s)",
+                    [(series_id, o.date, o.value, as_of, source_id, run_id) for o in rows],
+                )
+            _record(conn, run_id, source_id, started, now(), "success", len(rows), None)
+        return RunResult(run_id, "success", len(rows), None, window)
+    except (SourceError, FredParseError, psycopg.Error) as exc:
+        error = _describe(exc)
+        _record(conn, run_id, source_id, started, now(), "failed", 0, error)
+        return RunResult(run_id, "failed", 0, error, window)
+
+
+def _changed(o: Observation, latest: dict[dt.date, Decimal]) -> bool:
+    return o.date not in latest or latest[o.date] != o.value
+
+
+def _describe(exc: Exception) -> str:
+    if isinstance(exc, psycopg.Error):
+        return f"database error: {type(exc).__name__}"
+    return str(exc)
+
+
+def _record(
+    conn: psycopg.Connection,
+    run_id: uuid.UUID,
+    source_id: str,
+    started: dt.datetime,
+    ended: dt.datetime,
+    result: str,
+    rows_added: int,
+    error: str | None,
+) -> None:
+    with conn.transaction():
+        conn.execute(
+            "insert into core.job_runs (run_id, source_id, started_at, ended_at, result, rows_added, error_text)"
+            " values (%s, %s, %s, %s, %s, %s, %s)",
+            (run_id, source_id, started, ended, result, rows_added, error),
+        )
