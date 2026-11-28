@@ -1,8 +1,8 @@
 # Applies supabase/migrations/ to the live Supabase project after a merge to main (ADR-0101: never from a laptop);
-# on a pull request it only links and runs a dry run, so a token or password problem shows before the merge.
-# Secrets: SUPABASE_ACCESS_TOKEN (fine-grained: Project Settings read, Migrations read-write, Connection Pooling read)
-# and SUPABASE_DB_PASSWORD. The project ref is not a secret. A 403 from the Management API means the token lacks a
-# permission — the log names the call; the owner adds the permission, the workflow is not changed to go around it.
+# on a pull request it only runs a dry run, so a password or connection problem shows before the merge.
+# No Management API token (owner, 2026-11-28 — least privilege): the CLI connects as `postgres.<ref>` through the
+# session pooler, the host taken from INGEST_DATABASE_URL, the password from SUPABASE_DB_PASSWORD
+# (scripts/pooler_db_url.py; the URL is never printed and its password is masked in the log).
 name: migrate
 
 on:
@@ -37,28 +37,19 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: The Supabase CLI from the pinned web/package-lock.json
         run: bash scripts/setup_web.sh
-      - name: Link the live project and push the migrations
+      - name: Push the migrations through the session pooler
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
           cli=web/node_modules/.bin/supabase
           "$cli" --version
-          # The CLI accepts only a personal access token: sbp_ + 40 hex characters. Report its shape as yes/no only,
-          # never the value; whitespace around a pasted secret is dropped.
-          trimmed="$(printf '%s' "$SUPABASE_ACCESS_TOKEN" | tr -d '[:space:]')"
-          [ "$trimmed" != "$SUPABASE_ACCESS_TOKEN" ] && echo "token shape: surrounding whitespace removed"
-          case "$trimmed" in sbp_*) echo "token shape: starts with sbp_ — yes" ;; *) echo "token shape: starts with sbp_ — no" ;; esac
-          if printf '%s' "$trimmed" | grep -Eq '^sbp_(oauth_|v0_)?[a-f0-9]{40}$'; then
-            echo "token shape: personal access token format — yes"
-          else
-            echo "token shape: personal access token format — no (Account → Access Tokens issues sbp_ tokens)"
-          fi
-          export SUPABASE_ACCESS_TOKEN="$trimmed"
-          "$cli" link --project-ref "$SUPABASE_PROJECT_REF"
+          url_file="$RUNNER_TEMP/db_url"
+          python scripts/pooler_db_url.py "$url_file"
           if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            "$cli" db push --linked --dry-run   # a PR only shows what would be applied
+            "$cli" db push --db-url "$(cat "$url_file")" --dry-run   # a PR only shows what would be applied
           else
-            "$cli" db push --linked --yes
+            "$cli" db push --db-url "$(cat "$url_file")" --yes
           fi
-          "$cli" migration list --linked
+          "$cli" migration list --db-url "$(cat "$url_file")"
+          rm -f "$url_file"
