@@ -20,8 +20,8 @@ Goal: [[PLAN-0001-foundation-walking-skeleton]] done — every task ticked, ever
 
 - [ ] T6 schedule and stale rule — merged (PR #17); tick after the first scheduled run and the failure email (D-020)
 - [x] T7 site through RLS — PR #17 + the T7 setup PR; the owner logged in and saw the live chart (2026-11-28)
-- [ ] T8 browser checks, with the three chart items (D-016)
-- [ ] B4 = T9 deploy and live proof
+- [ ] T8 browser checks, with the three chart items (D-016) — PR #23; ticked after the owner merges the e2e gate PR #24 (D-023)
+- [x] B4 = T9 deploy and live proof — `https://market-intel-gold.vercel.app`, owner's phone check, verifier pass (2026-11-28)
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far

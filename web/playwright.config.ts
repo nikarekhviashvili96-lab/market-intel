@@ -1,0 +1,30 @@
+// Browser checks (PLAN-0001 T8): the production build, served on 127.0.0.1:3100, talking to the fake Supabase of
+// e2e/fake-supabase.ts — never to the live project. Chromium only (approved), a phone-sized screen by default.
+import { defineConfig, devices } from "@playwright/test";
+import { FAKE_URL } from "./e2e/fake-supabase";
+
+export const SITE_URL = "http://127.0.0.1:3100";
+
+export default defineConfig({
+  testDir: "./e2e",
+  outputDir: "./test-results",
+  fullyParallel: false,
+  workers: 1,
+  forbidOnly: true,
+  retries: 0,
+  reporter: [["list"]],
+  globalSetup: "./e2e/global-setup.ts",
+  use: {
+    baseURL: SITE_URL,
+    ...devices["iPhone 13"],
+    browserName: "chromium",
+    viewport: { width: 375, height: 812 },
+  },
+  webServer: {
+    command: "npx next build && npx next start -H 127.0.0.1 -p 3100",
+    url: `${SITE_URL}/login`,
+    timeout: 300_000,
+    reuseExistingServer: false,
+    env: { NEXT_PUBLIC_SUPABASE_URL: FAKE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY: "fake-publishable-key" },
+  },
+});

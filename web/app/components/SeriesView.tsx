@@ -5,6 +5,7 @@
 import { useState } from "react";
 import SeriesChart from "./SeriesChart";
 import StaleBadge from "./StaleBadge";
+import { changesInBp, formatBp } from "@/lib/chart-math";
 import { formatDate, formatValue } from "@/lib/format";
 import { pointsInRange, RANGES, type Point, type RangeKey } from "@/lib/observations";
 import { FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE, type SeriesEntry } from "@/lib/registry";
@@ -15,6 +16,7 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
   const [range, setRange] = useState<RangeKey>("1Y");
   const latest = points[points.length - 1];
   const shown = pointsInRange(points, range);
+  const change = changesInBp(points); // from the whole history, whatever range the chart shows
 
   return (
     <article className="flex flex-col gap-4">
@@ -28,6 +30,10 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
           <span data-testid="latest-date" className="text-sm text-muted">
             {formatDate(latest.date)}
           </span>
+        </p>
+        <p className="flex gap-4 text-sm tabular-nums">
+          <span data-testid="change-1d">1D {formatBp(change.oneDay)}</span>
+          <span data-testid="change-1y">1Y {formatBp(change.oneYear)}</span>
         </p>
         <StaleBadge text={stale} />
       </header>
@@ -62,7 +68,7 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
         <p>{FRED_API_NOTICE}</p>
         <p>
           {TERMS_ACCEPTANCE}{" "}
-          <a href={FRED_TERMS_URL} className="underline" rel="noopener noreferrer">
+          <a href={FRED_TERMS_URL} className="inline-flex min-h-11 items-center underline" rel="noopener noreferrer">
             FRED Terms of Use
           </a>
           .

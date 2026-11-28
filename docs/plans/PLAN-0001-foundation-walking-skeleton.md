@@ -37,7 +37,7 @@ green, and the next task starts only after that merge (owner, 2026-11-15).
 - [ ] T6 — Daily schedule and staleness: workflow `ingest.yml` with cron `17 2 * * *` (02:17 UTC) and a manual button; US federal holiday list from the official source and H.15's publication timing verified and recorded in `docs/domain/` with dates, then the 2-business-day stale rule tested against them; a failed run ends red so GitHub emails the owner (REQ-001, REQ-003, AC-002, AC-003) — verify: gate and CI green; the next scheduled run on GitHub is green and leaves a `success` run record; one deliberately failed manual run (FRED key temporarily wrong in a test run) produces GitHub's failure email in your inbox
 - [x] T7 — The site reads through row-level security: add `@supabase/supabase-js` and `@supabase/ssr` (approved); login page, change-password page and sign-out; the chart reads `markets.observations_latest` with the user's session; viewer of a non-shareable source sees the title and "This data is not available to viewers yet"; stale badge with both dates (only "stale" for a non-shareable source); every label, unit, description and credit line from the registry; failing Vitest tests first; **owner steps before the owner check:** expose the `core` and `markets` schemas in the Supabase dashboard, create your own account there and set its role to `owner` in the SQL editor (I give the exact statement) (REQ-002, REQ-004, REQ-005, REQ-006, REQ-009, AC-003, AC-004, AC-007) — verify: gate and CI green; on your laptop you log in as owner and see the live `DGS10` chart, then log in as your test viewer (you create it in the Supabase dashboard — I give the clicks) and see the same chart
 - [ ] T8 — Browser checks: add `@playwright/test`, `@axe-core/playwright` and Playwright's Chromium (approved); failing tests first: every network request on page load goes only to the site and the database; screenshots at 375×812 in light and dark mode with no horizontal scroll and the first screen holding value, date and chart; 44×44 px tap targets and no contrast error; no non-Latin script on any page, login error or tab title; a scan of the build output finds neither key nor their variable names (including `INGEST_DATABASE_URL`); switch on the `e2e` gate (protected file — owner's yes) (REQ-004, REQ-008, REQ-009, AC-004, AC-005, AC-006) — verify: gate and CI green; I give you the two screenshot file paths to look at
-- [ ] T9 — Deploy and prove it live: **owner steps first (account and publishing):** create the Vercel project (root `web/`, production branch `main`, Vercel Authentication on previews), add the public Supabase URL and anon key as Vercel environment variables; then a smoke test against the live site: sign-up is refused (it has been off since T3); one demonstration PR with a planted fake secret and a failing test is blocked by the `gates` check, and a direct push to `main` is refused (REQ-005, REQ-008, AC-008, AC-010) — verify: you open the live Vercel address on your phone, log in, see the chart; the demonstration PR on GitHub shows a red check and a blocked merge button; the `verifier` subagent returns `VERDICT: pass`
+- [x] T9 — Deploy and prove it live: **owner steps first (account and publishing):** create the Vercel project (root `web/`, production branch `main`, Vercel Authentication on previews), add the public Supabase URL and anon key as Vercel environment variables; then a smoke test against the live site: sign-up is refused (it has been off since T3); one demonstration PR with a planted fake secret and a failing test is blocked by the `gates` check, and a direct push to `main` is refused (REQ-005, REQ-008, AC-008, AC-010) — verify: you open the live Vercel address on your phone, log in, see the chart; the demonstration PR on GitHub shows a red check and a blocked merge button; the `verifier` subagent returns `VERDICT: pass`
 
 ## 3. Gates, tests and evals
 
@@ -178,3 +178,26 @@ Every task is ticked; every gate is green; the `verifier` subagent returns `VERD
   pre-commit, so the agent cannot put a planted secret or a failing test into a PR without going around its own hook;
   the demonstration PR is made by the owner in GitHub's web editor. Not ticked yet: the owner's phone check, the
   demonstration PR and the verifier.
+- 2026-11-28 — T9 proof: the owner logged in on the phone at the live address and saw `DGS10`; the demonstration PR
+  #22 (the planted fake key and a failing test, made through GitHub's contents API at the owner's instruction, so no
+  local hook ran) went red on all four systems — `secrets` (gitleaks found the key) and `unit` — its merge state was
+  `BLOCKED` and the merge API answered "Required status check "gates" is failing"; closed unmerged, branch deleted.
+  Merging PR #20 deployed `main` to production by itself (`9a27287`, Ready).
+- 2026-11-28 — T8 (D-016 inside). `@playwright/test` 1.65.1 and `@axe-core/playwright` 4.14.0 (approved; exact;
+  older than two weeks), Chromium. The checks run the production build on `127.0.0.1:3100` against a fake Supabase
+  (`web/e2e/fake-supabase.ts`, the T1 recording as data) — never the live project, no key in CI. 11 checks: network
+  origins (site + database only), 375×812 light and dark (no sideways scroll; value, date and chart on the first
+  screen; screenshots in `web/test-results/screens/`), axe WCAG 2.1 AA incl. contrast and 44×44 px targets on login,
+  chart and change-password pages in both themes, no non-Latin script (pages, login error, tab titles), round y-axis
+  steps, tooltip on tap (phone) and hover (laptop), a scan of `.next` for the project's secret names and secret-shaped
+  values. Found and fixed: the inline "FRED Terms of Use" link was 99×16 px; Recharts opens its tooltip only on hover or
+  a touch drag, so a coarse pointer now uses `trigger="click"` (a tap); supabase-js's own comments name `service_role`
+  in the server's source maps only — the scan allows that word there and nowhere else. Two seeded defects (a secret
+  name in the login page, the tap fix reverted) turned exactly those two checks red. D-016: `web/lib/chart-math.ts`
+  (round ticks 0.25 / 0.5 / 1, 1D and 1Y change in bp against the last observation on or before a year earlier),
+  failing tests first. Not ticked yet: the `e2e` gate is switched on in a separate engine PR (protected file) that waits
+  for the owner; T8's tick follows its green CI.
+- 2026-11-28 — T9 ticked: the `verifier` subagent returned `VERDICT: pass` (live site 307 → /login and 200; ruleset
+  `main-protection` active, no bypass; PR #22 closed unmerged with `secrets` and `unit` FAIL on all four jobs; PRs #19 and
+  #20 merged; `gate.py` exit 0); sign-up refusal not re-run by it (needs a key; 422 earlier in T7); the phone check is the
+  owner's.
