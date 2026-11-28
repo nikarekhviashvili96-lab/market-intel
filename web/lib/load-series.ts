@@ -9,6 +9,7 @@ const PAGE = 1000; // the data API's default row limit per request
 
 export type LoadedSeries =
   | { kind: "no-role" }
+  | { kind: "not-found" }
   | {
       kind: "readable";
       role: Exclude<AppRole, null>;
@@ -30,8 +31,9 @@ export async function loadSeries(supabase: SupabaseClient, seriesId: string): Pr
   const role = roleAnswer.data as AppRole;
   if (role !== "owner" && role !== "viewer") return { kind: "no-role" };
 
-  const seriesAnswer = await core.from("series").select("*").eq("id", seriesId).single();
+  const seriesAnswer = await core.from("series").select("*").eq("id", seriesId).maybeSingle();
   if (seriesAnswer.error) fail("the registry", seriesAnswer.error);
+  if (seriesAnswer.data === null) return { kind: "not-found" };
   const row = seriesAnswer.data as SeriesRow;
 
   const sourceAnswer = await core.from("sources").select("shareable").eq("id", row.source_id).single();

@@ -8,7 +8,7 @@ import { roundTicks } from "@/lib/chart-math";
 import { formatAxisDate, formatDate, formatValue } from "@/lib/format";
 import type { Point } from "@/lib/observations";
 
-type Props = { points: Point[]; unitSymbol: string };
+type Props = { points: Point[]; unitSymbol: string; label?: string };
 
 // A touch screen (coarse pointer): Recharts opens its tooltip on hover or on a touch drag, never on a single tap, so
 // there the tooltip follows a tap (a click) instead (D-016). A mouse keeps hover, and so does a browser without
@@ -21,7 +21,7 @@ function subscribePointer(onChange: () => void) {
   return () => query?.removeEventListener("change", onChange);
 }
 
-export default function SeriesChart({ points, unitSymbol }: Props) {
+export default function SeriesChart({ points, unitSymbol, label = "Value" }: Props) {
   const coarse = useSyncExternalStore(subscribePointer, () => pointerQuery()?.matches ?? false, () => false);
   const values = points.map((p) => p.value);
   const ticks = roundTicks(Math.min(...values), Math.max(...values)); // round steps, D-016
@@ -49,7 +49,7 @@ export default function SeriesChart({ points, unitSymbol }: Props) {
           <Tooltip
             trigger={coarse ? "click" : "hover"}
             labelFormatter={(label) => formatDate(String(label))}
-            formatter={(v) => [formatValue(Number(v), unitSymbol), "Yield"]}
+            formatter={(v) => [formatValue(Number(v), unitSymbol), label]}
             contentStyle={{ background: "var(--background)", borderColor: "var(--line)", color: "var(--foreground)" }}
           />
           <Line

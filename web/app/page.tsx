@@ -1,40 +1,36 @@
-// The chart page reads the database as the logged-in user (PLAN-0001 T7): every label from the registry, the data
-// through row-level security, never an outside API (REQ-004).
+// Overview (SPEC-0002 REQ-105): the Treasury yield curve today, about a month and a year ago, and a tile per series
+// or derived figure. Read per request as the logged-in user through row-level security; labels from the registry.
 import Link from "next/link";
 import { Suspense } from "react";
-import NotShared from "./components/NotShared";
-import SeriesView from "./components/SeriesView";
-import SignOutButton from "./components/SignOutButton";
-import { loadSeries } from "@/lib/load-series";
-import { pageState, staleBadge, toEntry } from "@/lib/series-data";
+import AppNav, { AccountLinks } from "./components/AppNav";
+import LinesChart from "./components/LinesChart";
+import Sparkline from "./components/Sparkline";
+import { formatDate } from "@/lib/format";
+import { loadMany, type SeriesData } from "@/lib/load-many";
+import { buildTile, DAILY_IDS, SLOW_IDS, TENORS, TILES, type Tile } from "@/lib/overview";
+import { FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE } from "@/lib/registry";
 import { createClient } from "@/lib/supabase/server";
+import { curveDates as curveDatesOf } from "@/lib/transforms";
 
-const SERIES_ID = "DGS10";
-
-function AccountLinks() {
-  return (
-    <nav className="flex items-center gap-4 text-sm">
-      <Link href="/account/password" className="inline-flex min-h-11 items-center underline">
-        Change password
-      </Link>
-      <SignOutButton />
-    </nav>
-  );
-}
-
-// Everything on this page belongs to the logged-in user, so it is read per request and streamed in.
-export default function Home() {
+export default function Overview() {
   return (
     <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
-      <SeriesPage />
+      <OverviewPage />
     </Suspense>
   );
 }
 
-async function SeriesPage() {
-  const supabase = await createClient();
-  const loaded = await loadSeries(supabase, SERIES_ID);
+function daysBefore(now: Date, days: number): string {
+  return new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+}
 
+async function OverviewPage() {
+  const supabase = await createClient(); // request time first (connection()), then the clock
+  const now = new Date();
+  const loaded = await loadMany(supabase, [
+    { ids: DAILY_IDS, since: daysBefore(now, 400) },
+    { ids: SLOW_IDS, since: daysBefore(now, 800) },
+  ]);
   if (loaded.kind === "no-role") {
     return (
       <main className="flex flex-col gap-4">
@@ -43,53 +39,91 @@ async function SeriesPage() {
       </main>
     );
   }
-
-  const entry = toEntry(loaded.row);
-  const state = pageState({ role: loaded.role, shareable: loaded.shareable, pointCount: loaded.points.length });
-  const now = new Date();
-
-  if (state === "not-shared") {
-    const stale = staleBadge({
-      latestDate: null,
-      lastUpdate: null,
-      threshold: loaded.row.stale_after_business_days,
-      now,
-      lastRunFailed: loaded.lastRunFailed,
-    });
-    return (
-      <main className="flex flex-col gap-6">
-        <NotShared entry={entry} stale={stale} />
-        <AccountLinks />
-      </main>
-    );
-  }
-
-  if (state === "no-data") {
-    return (
-      <main className="flex flex-col gap-4">
-        <h1 className="text-lg font-semibold">{entry.shortTitle}</h1>
-        <p>No data has been loaded yet.</p>
-        <AccountLinks />
-      </main>
-    );
-  }
-
-  const latest = loaded.points[loaded.points.length - 1];
-  const stale = staleBadge({
-    latestDate: latest.date,
-    lastUpdate: loaded.lastUpdate,
-    threshold: loaded.row.stale_after_business_days,
-    now,
-  });
+  const tiles = TILES.map((def) => buildTile(def, loaded.series, loaded.role, now));
+  const credits = [...new Set([...loaded.series.values()].map((s) => s.row.credit_line))].sort();
   return (
     <main className="flex flex-col gap-6">
-      <SeriesView
-        entry={entry}
-        points={loaded.points}
-        retrievedOn={(loaded.lastUpdate ?? latest.date).slice(0, 10)}
-        stale={stale}
-      />
+      <AppNav current="/" />
+      <h1 className="text-lg font-semibold">Overview</h1>
+      <Curve series={loaded.series} />
+      <section aria-label="Latest figures" className="grid grid-cols-2 gap-3">
+        {tiles.map((t) => (
+          <TileCard key={t.key} tile={t} />
+        ))}
+      </section>
+      <footer className="flex flex-col gap-2 border-t border-line pt-4 text-xs text-muted">
+        {credits.map((c) => (
+          <p key={c}>{c}.</p>
+        ))}
+        <p>{FRED_API_NOTICE}</p>
+        <p>
+          {TERMS_ACCEPTANCE}{" "}
+          <a href={FRED_TERMS_URL} className="inline-flex min-h-11 items-center underline" rel="noopener noreferrer">
+            FRED Terms of Use
+          </a>
+          .
+        </p>
+      </footer>
       <AccountLinks />
     </main>
+  );
+}
+
+function Curve({ series }: { series: Map<string, SeriesData> }) {
+  const tenors = TENORS.map(([id, label]) => ({ label, points: series.get(id)?.points ?? [] }));
+  const dates = curveDatesOf(tenors.map((t) => t.points));
+  if (!dates) {
+    return <p className="text-sm text-muted">The yield curve has no data for every tenor yet.</p>;
+  }
+  const at = (points: { date: string; value: number }[], date: string | null) =>
+    date === null ? null : (points.find((p) => p.date === date)?.value ?? null);
+  const data = tenors.map((t) => ({
+    tenor: t.label,
+    latest: at(t.points, dates.latest),
+    monthAgo: at(t.points, dates.monthAgo),
+    yearAgo: at(t.points, dates.yearAgo),
+  }));
+  const lines = [
+    { key: "latest", name: formatDate(dates.latest), color: "var(--accent)" },
+    ...(dates.monthAgo ? [{ key: "monthAgo", name: formatDate(dates.monthAgo), color: "var(--series-2)" }] : []),
+    ...(dates.yearAgo ? [{ key: "yearAgo", name: formatDate(dates.yearAgo), color: "var(--muted)", dashed: true }] : []),
+  ];
+  return (
+    <section aria-label="US Treasury yield curve" className="flex flex-col gap-2">
+      <h2 className="font-semibold">US Treasury yield curve</h2>
+      <LinesChart data={data} xKey="tenor" lines={lines} unitSymbol="%" testId="yield-curve" />
+    </section>
+  );
+}
+
+
+function TileCard({ tile }: { tile: Tile }) {
+  return (
+    <Link
+      href={tile.href}
+      className="flex flex-col gap-1 rounded-md border border-line p-3 text-sm hover:border-accent"
+      data-testid="tile"
+    >
+      <span className="font-medium leading-tight">{tile.title}</span>
+      {tile.value === null ? (
+        <span className="text-muted">{tile.note}</span>
+      ) : (
+        <>
+          <span className="text-xl font-semibold tabular-nums">{tile.value}</span>
+          <span className="text-xs text-muted">
+            {tile.date}
+            {tile.stale ? <span className="ml-1 text-warn">· stale</span> : null}
+          </span>
+          <span className="flex gap-3 text-xs tabular-nums">
+            {tile.changes.map((c) => (
+              <span key={c.label}>
+                {c.label} {c.text}
+              </span>
+            ))}
+          </span>
+          <Sparkline points={tile.spark} />
+        </>
+      )}
+    </Link>
   );
 }
