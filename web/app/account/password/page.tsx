@@ -1,0 +1,60 @@
+"use client";
+
+// Change your own password (REQ-005): at least 12 characters, checked here and again by Supabase Auth.
+import Link from "next/link";
+import { useState } from "react";
+import { checkNewPassword, MIN_PASSWORD_LENGTH, passwordErrorMessage } from "@/lib/auth-text";
+import { createClient } from "@/lib/supabase/browser";
+
+export default function ChangePasswordPage() {
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const password = String(form.get("password") ?? "");
+    const problem = checkNewPassword(password, String(form.get("confirm") ?? ""));
+    if (problem) {
+      setMessage({ ok: false, text: problem });
+      return;
+    }
+    setBusy(true);
+    const { error } = await createClient().auth.updateUser({ password });
+    setBusy(false);
+    if (error) {
+      setMessage({ ok: false, text: passwordErrorMessage(error) });
+      return;
+    }
+    formElement.reset();
+    setMessage({ ok: true, text: "Your password has been changed." });
+  }
+
+  return (
+    <main className="flex flex-col gap-4">
+      <h1 className="text-lg font-semibold">Change password</h1>
+      <form onSubmit={onSubmit} className="flex flex-col gap-3">
+        <label className="flex flex-col gap-1 text-sm">
+          New password (at least {MIN_PASSWORD_LENGTH} characters)
+          <input name="password" type="password" autoComplete="new-password" required className="min-h-11 rounded-md border border-line bg-background px-3" />
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          Repeat the new password
+          <input name="confirm" type="password" autoComplete="new-password" required className="min-h-11 rounded-md border border-line bg-background px-3" />
+        </label>
+        {message && (
+          <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-sm" : "text-sm text-warn"}>
+            {message.text}
+          </p>
+        )}
+        <button type="submit" disabled={busy} className="min-h-11 rounded-md bg-accent px-3 font-medium text-on-accent">
+          {busy ? "Saving…" : "Change password"}
+        </button>
+      </form>
+      <Link href="/" className="inline-flex min-h-11 items-center text-sm underline">
+        Back to the chart
+      </Link>
+    </main>
+  );
+}

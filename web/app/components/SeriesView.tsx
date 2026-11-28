@@ -4,13 +4,14 @@
 // description and credit line with FRED's notice and terms (REQ-004). Every word comes from the registry entry.
 import { useState } from "react";
 import SeriesChart from "./SeriesChart";
+import StaleBadge from "./StaleBadge";
 import { formatDate, formatValue } from "@/lib/format";
 import { pointsInRange, RANGES, type Point, type RangeKey } from "@/lib/observations";
 import { FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE, type SeriesEntry } from "@/lib/registry";
 
-type Props = { entry: SeriesEntry; points: Point[]; retrievedOn: string };
+type Props = { entry: SeriesEntry; points: Point[]; retrievedOn: string; stale?: string | null };
 
-export default function SeriesView({ entry, points, retrievedOn }: Props) {
+export default function SeriesView({ entry, points, retrievedOn, stale = null }: Props) {
   const [range, setRange] = useState<RangeKey>("1Y");
   const latest = points[points.length - 1];
   const shown = pointsInRange(points, range);
@@ -28,6 +29,7 @@ export default function SeriesView({ entry, points, retrievedOn }: Props) {
             {formatDate(latest.date)}
           </span>
         </p>
+        <StaleBadge text={stale} />
       </header>
 
       <div role="group" aria-label="Chart range" className="flex gap-2">
