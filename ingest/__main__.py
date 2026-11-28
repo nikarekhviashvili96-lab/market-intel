@@ -1,7 +1,8 @@
-"""`python -m ingest` — the daily job (PLAN-0001 T5, run by `.github/workflows/ingest.yml`).
+"""`python -m ingest` — the daily job (PLAN-0001 T5, SPEC-0002 REQ-103; run by `.github/workflows/ingest.yml`).
 
-Environment: `FRED_API_KEY` and `INGEST_DATABASE_URL` (GitHub Secrets; never printed). Exit 0 when the run record
-says `success`, 1 when it says `failed` or the database cannot be reached, 2 when configuration is missing.
+Runs every FRED series in the registry (`core.series` rows of the FRED sources), one after another; one run record
+per series. Environment: `FRED_API_KEY` and `INGEST_DATABASE_URL` (GitHub Secrets; never printed). Exit 0 when every
+run record says `success`, 1 when any says `failed` or the database cannot be reached, 2 when configuration is missing.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ import psycopg
 
 from ingest.job import fred_fetch, run
 
-SERIES_ID = "DGS10"
+FRED_SOURCES = ("fred", "fred-third-party")
 
 
 def main() -> int:
@@ -32,19 +33,30 @@ def main() -> int:
     except psycopg.OperationalError as exc:
         print(f"database connect failed: {type(exc).__name__}", file=sys.stderr)
         return 1
+    failed: list[str] = []
     with conn, httpx.Client() as client:
-        result = run(conn, fred_fetch(client, api_key, SERIES_ID), lambda: dt.datetime.now(dt.timezone.utc), SERIES_ID)
-        count, newest = conn.execute(
-            "select count(*), max(observation_date) from markets.observations_latest where series_id = %s",
-            (SERIES_ID,),
-        ).fetchone()
-    start, end = result.window
-    print(f"run {result.run_id}: {result.result}, window {start} .. {end}, rows added {result.rows_added}")
-    print(f"{SERIES_ID}: {count} dates stored, newest {newest}")
-    if result.result != "success":
-        print(f"error: {result.error}", file=sys.stderr)
-        return 1
-    return 0
+        series_ids = [
+            r[0]
+            for r in conn.execute(
+                "select id from core.series where source_id = any(%s) order by id", (list(FRED_SOURCES),)
+            ).fetchall()
+        ]
+        for series_id in series_ids:
+            result = run(conn, fred_fetch(client, api_key, series_id), lambda: dt.datetime.now(dt.timezone.utc), series_id)
+            count, newest = conn.execute(
+                "select count(*), max(observation_date) from markets.observations_latest where series_id = %s",
+                (series_id,),
+            ).fetchone()
+            start, end = result.window
+            print(
+                f"{series_id}: {result.result}, window {start} .. {end}, rows added {result.rows_added};"
+                f" {count} dates stored, newest {newest}"
+            )
+            if result.result != "success":
+                print(f"{series_id} error: {result.error}", file=sys.stderr)
+                failed.append(series_id)
+    print(f"{len(series_ids)} series, {len(failed)} failed{': ' + ', '.join(failed) if failed else ''}")
+    return 1 if failed or not series_ids else 0
 
 
 if __name__ == "__main__":

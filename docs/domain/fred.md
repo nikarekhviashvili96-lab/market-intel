@@ -3,8 +3,9 @@ id: fred
 type: domain
 title: FRED — terms of use, API, series DGS10, missing values
 status: living
-updated: 2026-11-15
+updated: 2026-11-28
 related:
+  - "[[SPEC-0002-overview-and-economy-us]]"
   - "[[SPEC-0001-foundation-walking-skeleton]]"
 ---
 
@@ -93,3 +94,26 @@ Source: <https://fred.stlouisfed.org/docs/api/fred/series_observations.html>.
   **Confirmed 2026-11-15 from FRED's own API answer** (`tests/fixtures/fred_dgs10.json`, `DGS10`, 2016-11-13 …
   2026-11-13): 110 dates carry `"value": "."` — US holidays such as 4 July, Thanksgiving and Christmas — and no
   other non-numeric value appears. Rule: `"."` is stored as no observation (skipped or null), never as 0.
+
+## SPEC-0002 series
+
+Checked 2026-11-28 on each series' FRED page (`https://fred.stlouisfed.org/series/<id>`: title, units, frequency,
+tags) and its newest value on FRED's public CSV (`fredgraph.csv?id=<id>`).
+
+| id | Units | Frequency | FRED copyright tag | Newest on 2026-11-28 |
+|---|---|---|---|---|
+| DGS1MO, DGS3MO, DGS6MO, DGS1, DGS2, DGS3, DGS5, DGS7, DGS20, DGS30 | Percent, NSA | Daily | public domain | 2026-11-25 |
+| DFF (Federal Funds Effective Rate) | Percent, NSA | Daily, 7-day | public domain | 2026-11-26 |
+| CPIAUCSL, CPILFESL (CPI-U all items / less food and energy) | Index 1982-1984=100, SA | Monthly | public domain | 2026-10-01 |
+| UNRATE | Percent, SA | Monthly | public domain | 2026-10-01 |
+| PAYEMS (All Employees, Total Nonfarm) | Thousands of Persons, SA | Monthly | public domain | 2026-10-01 |
+| GDPC1 (Real GDP) | Billions of Chained 2017 Dollars, SAAR | Quarterly | public domain | 2026-07-01 |
+| VIXCLS (CBOE Volatility Index: VIX) | Index, NSA | Daily, close | **copyrighted: citation required** | 2026-11-26 |
+| CP0000EZ19M086NEST (HICP, euro area 19) | Index 2025=100, NSA | Monthly | **copyrighted: citation required** | 2026-10-01 |
+
+`CP0000EZ20M086NEST` (euro area 20) does not exist on FRED (404, 2026-11-28).
+
+Sharing (agent's default, 2026-11-28, until the owner decides): the US-government series follow the owner's DGS10
+reasoning (above) and stay on source `fred` (shareable). VIXCLS (Cboe) and the HICP (Eurostat) are third-party
+copyrighted, so they sit on source `fred-third-party`, **not shareable**: the owner sees them, viewers do not.
+Flipping it is one row (`core.sources.shareable`) and the owner's call.
