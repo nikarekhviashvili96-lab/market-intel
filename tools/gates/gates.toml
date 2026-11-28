@@ -177,7 +177,6 @@ what = "no known-vulnerable dependency"
 [[gate]]
 id = "e2e"
 level = 3
-enabled = false
-cmd = ["npx", "playwright", "test"]
-reason = "no web surface yet"
-what = "end-to-end: the product's main flows pass in a real browser (a site, a web game, a web interface)"
+enabled = true  # owner's yes in PLAN-0001 T8 (protected file: this PR waits for the owner)
+cmd = ["bash", "scripts/e2e.sh"]
+what = "end-to-end: the site's production build in Chromium against a fake Supabase — network origins, phone screen in light and dark, accessibility and 44 px targets, English only, chart tooltip and axis, no secret in the build (PLAN-0001 T8)"
