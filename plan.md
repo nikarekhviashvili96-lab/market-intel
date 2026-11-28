@@ -19,13 +19,13 @@ related:
 Goal: [[PLAN-0001-foundation-walking-skeleton]] done — every task ticked, every gate green, verifier pass, owner saw the live chart.
 
 - [ ] T6 schedule and stale rule — merged (PR #17); tick after the first scheduled run and the failure email (D-020)
-- [x] T7 site through RLS — PR #17 + the T7 setup PR; the owner logged in and saw the live chart (2026-11-28)
-- [ ] T8 browser checks, with the three chart items (D-016) — PR #23; ticked after the owner merges the e2e gate PR #24 (D-023)
-- [x] B4 = T9 deploy and live proof — `https://market-intel-gold.vercel.app`, owner's phone check, verifier pass (2026-11-28)
+- [ ] T8 browser checks with D-016 — merged (PR #23); tick after the owner merges the `e2e` gate PR #24 (D-023)
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far
 
+- [x] T7 site through RLS — PR #17 + PR #19; the owner logged in and saw the live chart (2026-11-28)
+- [x] B4 = T9 deploy and live proof — PR #20; `https://market-intel-gold.vercel.app`, owner's phone check, verifier pass (2026-11-28)
 - [x] T1 Python foundation and gates (PR #8)
 - [x] B1 = T2 fixture chart page (PR #12)
 - [x] B2a = T3 live pooler proof (PR #14, #16)
