@@ -25,11 +25,11 @@ related:
 <!-- auto: todo-now:start -->
 ## ახლა
 
-- Stage 4/6 — build PLAN-0001 in batches (B1, B2a, B2b, B3, B4 — PLAN-0001 deviations), one branch and PR per batch, each merged before the next.
+- Stage 4/6 — PLAN-0001: T1–T5 done; T6 and T7's code merged (PR #17) and wait for the owner's checks D-019 (T7) and D-020 (T6).
 
 ## შემდეგი
 
-- [ ] D-012 — B3 = PLAN-0001 T6 + T7 + T8 (PLAN-0001 deviations) — verify: their verify lines; PR merged
+- [ ] D-012 — B3 = PLAN-0001 T6 + T7 + T8: T6 and T7's code merged (PR #17); left: tick T6 after D-020, tick T7 after D-019, then T8 (PLAN-0001 deviations) — verify: their verify lines; PR merged
 - [ ] D-016 — in T8: y-axis ticks in round steps (0.25 / 0.5 / 1.0), 1D and 1Y change in bp next to the latest value, hover / tap tooltip with date and value (owner, 2026-11-20; PLAN-0001 deviations) — verify: a failing test first for each, then green; the owner sees all three on the phone
 - [ ] D-013 — B4 = PLAN-0001 T9 (PLAN-0001 deviations) — verify: T9's verify line; verifier `VERDICT: pass`
 - [ ] D-017 — later chore: eslint 9.39.5 is deprecated (npm warning, 2026-11-20) — move `web/` to a supported ESLint with a matching `eslint-config-next`, after the owner's yes to the install (owner, 2026-11-20) — verify: `npm --prefix web ci` prints no ESLint deprecation; `lint` gate green
