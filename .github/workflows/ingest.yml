@@ -1,0 +1,36 @@
+# The daily job (PLAN-0001 T5; ADR-0101): `python -m ingest` fetches DGS10 from FRED and appends what is new or
+# revised to the live database as `ingest_writer` through the session pooler. A failed run exits 1, so GitHub marks
+# the workflow run failed and emails the owner. Secrets: FRED_API_KEY, INGEST_DATABASE_URL — never printed.
+name: ingest
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ingest/requirements.txt
+      - name: The project's .venv from the pinned ingest/requirements.txt
+        run: bash scripts/setup_venv.sh
+      - name: Fetch DGS10 and append to the live database
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+        run: |
+          "$(bash scripts/venv_python.sh)" -m ingest

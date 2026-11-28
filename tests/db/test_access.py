@@ -294,4 +294,5 @@ def test_append_only_even_for_the_database_owner(s, table: str) -> None:
     s.admin()
     s.refused(UPDATES[table], error=psycopg.errors.RaiseException)
     s.refused(f"delete from {table}", error=psycopg.errors.RaiseException)
+    s.conn.execute("set constraints all immediate")  # TRUNCATE refuses to run while the deferred run-id check waits
     s.refused(f"truncate {table} cascade", error=psycopg.errors.RaiseException)
