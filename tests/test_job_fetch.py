@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from ingest.fred import FredParseError, parse_observations
-from ingest.job import SourceError, fred_fetch, years_back
+from ingest.job import SourceError, fred_fetch, later_run_days, years_back
 
 KEY = "k" * 32
 DAY = (dt.date(2026, 1, 1), dt.date(2026, 1, 2))
@@ -59,3 +59,7 @@ def test_error_body_is_refused_without_the_key() -> None:
 def test_years_back_handles_leap_day() -> None:
     assert years_back(dt.date(2028, 2, 29), 10) == dt.date(2018, 2, 28)
     assert years_back(dt.date(2026, 11, 14), 10) == dt.date(2016, 11, 14)
+
+
+def test_later_run_look_back_follows_the_frequency() -> None:  # SPEC-0002 REQ-103
+    assert [later_run_days(f) for f in ("Daily", "Daily, 7-Day", "Monthly", "Quarterly")] == [30, 30, 400, 400]

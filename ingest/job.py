@@ -1,6 +1,8 @@
-"""The daily job: fetch `DGS10` from FRED and append what is new or revised — SPEC-0001 REQ-001, REQ-003; ADR-0101.
+"""The daily job: fetch one FRED series and append what is new or revised — SPEC-0001 REQ-001, REQ-003;
+SPEC-0002 REQ-103; ADR-0101.
 
-- First run (no stored row for the series): 10 years of history; later runs: the last 30 days.
+- First run (no stored row for the series): 10 years of history; later runs: the last 30 days for a daily series,
+  the last 400 days for a monthly or quarterly one, so revisions to earlier months and quarters are stored.
 - A row is inserted only when its date is new or its value differs from the latest stored value for that date;
   `"."` never becomes a row (ingest/fred.py). Every row carries `as_of` = the retrieval time and the run's id.
 - One run record per run, written at the end: `success` with the rows added, or `failed` with the error. A failed
@@ -27,6 +29,7 @@ from ingest.fred import FredParseError, Observation, parse_observations
 FRED_URL = "https://api.stlouisfed.org/fred/series/observations"
 FIRST_RUN_YEARS = 10
 LATER_RUN_DAYS = 30
+LATER_RUN_DAYS_SLOW = 400  # monthly and quarterly series: revisions reach back months (SPEC-0002 REQ-103)
 
 Fetch = Callable[[dt.date, dt.date], Any]
 Clock = Callable[[], dt.datetime]
@@ -50,6 +53,11 @@ def years_back(day: dt.date, years: int) -> dt.date:
         return day.replace(year=day.year - years)
     except ValueError:  # 29 February
         return day.replace(year=day.year - years, day=28)
+
+
+def later_run_days(frequency: str) -> int:
+    """How far back a later run looks, by the registry's `frequency` ("Daily", "Monthly", "Quarterly")."""
+    return LATER_RUN_DAYS if frequency.strip().lower().startswith("daily") else LATER_RUN_DAYS_SLOW
 
 
 def fred_fetch(client: httpx.Client, api_key: str, series_id: str) -> Fetch:
@@ -83,11 +91,13 @@ def run(conn: psycopg.Connection, fetch: Fetch, now: Clock, series_id: str = "DG
     run_id = uuid.uuid4()
     started = now()
     today = started.date()
-    source_id = conn.execute("select source_id from core.series where id = %s", (series_id,)).fetchone()[0]
+    source_id, frequency = conn.execute(
+        "select source_id, frequency from core.series where id = %s", (series_id,)
+    ).fetchone()
     has_rows = conn.execute(
         "select exists (select 1 from markets.observations where series_id = %s)", (series_id,)
     ).fetchone()[0]
-    start = today - dt.timedelta(days=LATER_RUN_DAYS) if has_rows else years_back(today, FIRST_RUN_YEARS)
+    start = today - dt.timedelta(days=later_run_days(frequency)) if has_rows else years_back(today, FIRST_RUN_YEARS)
     window = (start, today)
 
     try:

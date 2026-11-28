@@ -35,7 +35,7 @@ jobs:
           cache-dependency-path: ingest/requirements.txt
       - name: The project's .venv from the pinned ingest/requirements.txt
         run: bash scripts/setup_venv.sh
-      - name: Fetch DGS10 and append to the live database
+      - name: Fetch every FRED series in the registry and append to the live database
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
