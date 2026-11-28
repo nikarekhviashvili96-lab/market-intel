@@ -2,10 +2,15 @@
 // as that user under row-level security.
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import { supabaseEnv } from "./env";
 
 export async function createClient() {
-  const cookieStore = await cookies(); // first: reading cookies keeps the page from being prerendered at build time
+  // A per-user client is request-time work: never prerendered, not even in the runtime prefetch that cacheComponents
+  // runs with the cookies at hand. Without this, the auth client's session-expiry check (Date.now()) runs inside that
+  // prerender and Next.js reports "unstable value Date.now()" on the chart page.
+  await connection();
+  const cookieStore = await cookies();
   const { url, anonKey } = supabaseEnv();
   return createServerClient(url, anonKey, {
     cookies: {

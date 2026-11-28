@@ -19,7 +19,7 @@ related:
 Goal: [[PLAN-0001-foundation-walking-skeleton]] done — every task ticked, every gate green, verifier pass, owner saw the live chart.
 
 - [ ] T6 schedule and stale rule — merged (PR #17); tick after the first scheduled run and the failure email (D-020)
-- [ ] T7 site through RLS — code merged (PR #17); tick after the owner's steps and laptop check (D-019)
+- [x] T7 site through RLS — PR #17 + the T7 setup PR; the owner logged in and saw the live chart (2026-11-28)
 - [ ] T8 browser checks, with the three chart items (D-016)
 - [ ] B4 = T9 deploy and live proof
 <!-- auto: current-phase:end -->
