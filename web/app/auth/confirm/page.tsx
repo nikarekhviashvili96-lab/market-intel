@@ -1,0 +1,44 @@
+"use client";
+
+// The link in the password-recovery email (REQ-005): stores the session it carries, then opens the change-password
+// page. A used, expired or foreign link shows a plain message and a way back to login.
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { readRecoveryHash, RECOVERY_LANDING } from "@/lib/auth-confirm";
+import { createClient } from "@/lib/supabase/browser";
+
+export default function ConfirmRecoveryPage() {
+  const router = useRouter();
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const tokens = readRecoveryHash(window.location.hash);
+    window.history.replaceState(null, "", window.location.pathname); // the tokens leave the address bar at once
+    const stored = tokens ? createClient().auth.setSession(tokens) : Promise.resolve({ error: true });
+    stored.then(({ error }) => {
+      if (error) setFailed(true);
+      else router.replace(RECOVERY_LANDING);
+    });
+  }, [router]);
+
+  return (
+    <main className="flex flex-col gap-4">
+      <h1 className="text-lg font-semibold">Set your password</h1>
+      {failed ? (
+        <>
+          <p role="alert" className="text-sm text-warn">
+            This link is used or has expired. Ask the site owner for a new one.
+          </p>
+          <Link href="/login" className="inline-flex min-h-11 items-center text-sm underline">
+            Go to login
+          </Link>
+        </>
+      ) : (
+        <p role="status" className="text-sm">
+          Checking the link…
+        </p>
+      )}
+    </main>
+  );
+}
