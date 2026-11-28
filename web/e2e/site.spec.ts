@@ -45,7 +45,7 @@ for (const scheme of ["light", "dark"] as const) {
 
 const PAGES = [
   { name: "login", path: "/login", loggedIn: false },
-  { name: "chart", path: "/", loggedIn: true },
+  { name: "chart", path: "/series/DGS10", loggedIn: true },
   { name: "change password", path: "/account/password", loggedIn: true },
 ];
 
@@ -79,7 +79,7 @@ test("no non-Latin script on any page, login error or tab title (AC-004)", async
   await expect(page.locator("main [role=alert]")).toHaveText("Email or password is incorrect.");
   const seen: string[] = [await page.title(), await page.locator("body").innerText()];
   await logIn(page);
-  for (const path of ["/", "/account/password"]) {
+  for (const path of ["/series/DGS10", "/account/password"]) {
     await page.goto(path);
     await page.waitForLoadState("networkidle");
     seen.push(await page.title(), await page.locator("body").innerText());

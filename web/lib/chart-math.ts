@@ -1,7 +1,8 @@
 // D-016 (owner, 2026-11-20): the chart's y-axis in round steps, and the change of the latest value in basis points.
 import { yearsBefore, type Point } from "./observations";
 
-const STEPS = [0.25, 0.5, 1, 2, 5, 10]; // the first three are the owner's; the rest only for unusually wide ranges
+// the first three are the owner's; the rest only for wider ranges (SPEC-0002: payrolls in thousands, GDP in billions)
+const STEPS = [0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
 const MAX_INTERVALS = 6;
 const EPS = 1e-9;
 

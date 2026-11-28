@@ -52,7 +52,7 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
         ))}
       </div>
 
-      <SeriesChart points={shown} unitSymbol={entry.unitSymbol} />
+      <SeriesChart points={shown} unitSymbol={entry.unitSymbol} label={entry.shortTitle} />
 
       <section className="flex flex-col gap-2 text-sm">
         <p>

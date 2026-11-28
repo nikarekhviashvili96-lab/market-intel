@@ -12,6 +12,8 @@
   --accent: #1d4ed8;
   --on-accent: #ffffff;
   --warn: #b45309; /* 5.0:1 on white */
+  --series-2: #c2410c;
+  --series-3: #047857;
   color-scheme: light;
 }
 
@@ -23,6 +25,8 @@
   --accent: #60a5fa;
   --on-accent: #0a0a0a;
   --warn: #fbbf24; /* 11:1 on #0a0a0a */
+  --series-2: #fb923c;
+  --series-3: #34d399;
   color-scheme: dark;
 }
 
