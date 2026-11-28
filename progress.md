@@ -3,7 +3,7 @@ id: progress
 type: progress
 title: პროგრესი — სად ვართ ახლა და სესიების ჟურნალი
 status: living
-updated: 2026-11-20
+updated: 2026-11-28
 related:
   - "[[plan]]"
   - "[[memory/episodes/INDEX]]"
@@ -16,15 +16,26 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — build [[PLAN-0001-foundation-walking-skeleton]] (T1–T9) for [[SPEC-0001-foundation-walking-skeleton]]: DGS10 from FRED → Supabase → one chart, with auth, RLS and sharing rules.
-- **Last done:** T3–T5 live, T6 and T7's code merged (PR #14–#17); the live database holds 2,499 `DGS10` dates ([[EP-2026-11-28-9c5d3cd4]]).
-- **Next step:** T7 — the owner's steps (D-019: expose `core` and `markets`, create the owner account and set its role, the public key in the site's local env file, a test viewer), then the owner's laptop check → tick T7; T6's tick after D-020; then T8 (with D-016) and B4 = T9.
-- **Waiting for the owner:** D-019 (T7 steps), D-020 (failure-email check), D-018 (revoke the unused Supabase access token), D-006; open proposals ([[PROPOSALS]]).
+- **Phase and goal:** F4 — finish [[PLAN-0001-foundation-walking-skeleton]] (DGS10 from FRED → Supabase → one chart, live).
+- **Last done:** T7 live, T9 deployed at `https://market-intel-gold.vercel.app`, T8 checks + D-016 merged (PR #19, #20, #23) ([[EP-2026-11-28-2e00ef95]]).
+- **Next step:** tick T8 after PR #24; tick T6 after D-020; then F5 — show and pilot.
+- **Waiting for the owner:** PR #24 and #21 (engine, D-023, D-022), D-016 phone look, D-018 (revoke 2 Supabase tokens, `supabase logout`), D-020, D-006.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-11-28 · [[EP-2026-11-28-2e00ef95]] · T7 live, T9 deployed, T8 checks merged
+- Owner's Supabase and Vercel steps done by CLI; sign-ups were on in the live project — now off (config as code, diff 0).
+- PR #19 T7 (recovery page, `Date.now()` fix), #20 T9 (live site; demo PR #22 blocked; verifier pass), #23 T8 + D-016.
+- Engine PRs #21 (push / squash-merge allow) and #24 (`e2e` gate, CI PASS on four systems) wait for the owner.
+
+<!-- ep:EP-2026-11-28-7bf19bc4:start -->
+### 2026-11-28 · [[EP-2026-11-28-7bf19bc4]] · B2 ingest work: migrations, schema, job, token fix _(auto — to be checked)_
+- done: Cleaned up stale files and set up the B2a branch on top of the already merged PR #13.; Built T3: a first migration (checks the `ingest_writer` role, creates a throw-away probe table with insert/select only), a probe script, a migrate workflow with PR dry-run and a manual probe workflow; added a deviation note to PLAN-0001 and opened PR #14.; Chose Supabase CLI 2.122.1 for the workflows.; Wrote the T4 schema migration, a local-only role stand-in in `supabase/roles.sql` (`ingest_writer`, `ai_reader`), config settings (sign-up off, 12-character passwords, exposed schemas) and database tests; opened a draft PR for B2b stacked on B2a.; Wrote the T5 ingest job with command-line entry point, FRED key scrubbing in error messages, and tests; the no-network fetch tests passed locally.; Merged main into B2b instead of rebasing, to avoid a force-push, and resolved the config conflict with B2b's version.; For T6: wrote a domain fact file and a test-first stale rule that passed 9/9; the T6 files were kept back for B3.; Fixed a failing database test seen in the Ubuntu CI job and committed only that fix to B2b.; Started reworking the migrate workflow on a separate branch from main to use `--db-url` instead of `supabase link`; the transcript does not show it finished or run.
+- next: Finish the migrate workflow fix using `supabase db push --db-url`, rerun it to get the T3 live proof, and tell the owner whether the access token can be revoked.
+<!-- ep:EP-2026-11-28-7bf19bc4:end -->
+
 ### 2026-11-28 · [[EP-2026-11-28-9c5d3cd4]] · B2a, B2b, B3 merged; live DGS10 data
 - Autonomous run (owner's mode): PRs #14, #16, #15, #17 merged on green `gates`; stopped at T7's owner steps.
 - T3 proven live through the session pooler; migrations go over the pooler with the database password — the owner refused widening the Supabase token (D-018: revoke it).
