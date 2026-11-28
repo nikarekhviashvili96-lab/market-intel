@@ -17,9 +17,9 @@ related:
 ## ახლა
 
 - **Phase and goal:** F4 — build [[PLAN-0001-foundation-walking-skeleton]] (T1–T9) for [[SPEC-0001-foundation-walking-skeleton]]: DGS10 from FRED → Supabase → one chart, with auth, RLS and sharing rules.
-- **Last done:** B1 = T2 merged — fixture chart page in `web/`, checked by the owner locally (PR #12) ([[EP-2026-11-20-7200127b]]).
-- **Next step:** B2a = T3 → B2b = T4 + T5 → B3 = T6–T8, back to back, one PR each from fresh `main`.
-- **Waiting for the owner:** merge PR #13; the four GitHub Actions secrets on the repository and the real project ref (D-015); auto-mode check (D-006); open proposals ([[PROPOSALS]]).
+- **Last done:** B2a = T3 proven live — `ingest_writer` through the session pooler: insert ok, update and delete refused (PR #14; migrations over the pooler without a Management API token, PR #16).
+- **Next step:** B2b = T4 + T5 (PR #15) → its migration on `main` → the first live FRED write → B3 (T6, then T7's code up to the owner's account step).
+- **Waiting for the owner:** revoke the unused Supabase access token (D-018); auto-mode check (D-006); open proposals ([[PROPOSALS]]).
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)

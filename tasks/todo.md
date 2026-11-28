@@ -29,7 +29,6 @@ related:
 
 ## შემდეგი
 
-- [ ] D-010 — B2a = PLAN-0001 T3 alone, after the owner's B2 checklist (D-015) (PLAN-0001 deviations) — verify: T3's verify line; PR merged
 - [ ] D-011 — B2b = PLAN-0001 T4 + T5 (PLAN-0001 deviations) — verify: T4's and T5's verify lines; PR merged
 - [ ] D-012 — B3 = PLAN-0001 T6 + T7 + T8 (PLAN-0001 deviations) — verify: their verify lines; PR merged
 - [ ] D-016 — in T8: y-axis ticks in round steps (0.25 / 0.5 / 1.0), 1D and 1Y change in bp next to the latest value, hover / tap tooltip with date and value (owner, 2026-11-20; PLAN-0001 deviations) — verify: a failing test first for each, then green; the owner sees all three on the phone
@@ -39,12 +38,14 @@ related:
 
 ## შენ გელოდება
 
-- [ ] D-015 — the B2 checklist: Supabase project, sign-up off and 12-character passwords, `ingest_writer` login, access token, new FRED key and the old one revoked, four GitHub secrets, the project ref told to the agent (owner, 2026-11-15) — still open 2026-11-20: 0 secrets on the repository's Actions tab, ref sent as `<REF>`; also merge PR #13 — verify: the agent sees the four secret names in `gh secret list`
+- [ ] D-018 — revoke the Supabase access token and delete the `SUPABASE_ACCESS_TOKEN` Actions secret: nothing uses it since PR #16 (migrations go over the session pooler with the database password) (owner, 2026-11-28) — verify: `gh secret list` shows three names
 
 - [ ] D-006 — Claude Code-ის გადატვირთვა: ქვედა ზოლზე „auto mode on" აღარ უნდა ჩანდეს; თუ ჩანს — `Shift+Tab` ან `claude --permission-mode default` — verify: ზოლზე default რეჟიმი
 
 ## დასრულებული
 
+- [x] D-010 — B2a = PLAN-0001 T3 — PR #14 merged; migrations over the pooler (PR #16); live probe run 46137876798: "insert ok, update refused, delete refused" ✓ 2026-11-28 · eb3786c
+- [x] D-015 — the B2 checklist: project `idcribhmpkbjtjibqasm` (Frankfurt), `ingest_writer`, four Actions secrets (the FRED key kept, no rotation — owner) ✓ 2026-11-28 · owner
 - [x] D-008 — B1 = PLAN-0001 T2 — PR #12 merged after green `gates`; the owner checked the page locally ✓ 2026-11-20 · 2756a3e
 - [x] D-009 — push `chore/session-close-2026-11-15` and merge its PR (owner, 2026-11-15) — PR #6 merged ✓ 2026-11-15 · 0817545
 - [x] D-014 — `gh auth login` in the browser (P-010, the owner's step) ✓ 2026-11-15 · owner
