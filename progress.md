@@ -16,15 +16,20 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — finish [[PLAN-0001-foundation-walking-skeleton]] (DGS10 from FRED → Supabase → one chart, live).
-- **Last done:** T7 live, T9 deployed at `https://market-intel-gold.vercel.app`, T8 checks + D-016 merged (PR #19, #20, #23) ([[EP-2026-11-28-2e00ef95]]).
-- **Next step:** tick T8 after PR #24; tick T6 after D-020; then F5 — show and pilot.
-- **Waiting for the owner:** PR #24 and #21 (engine, D-023, D-022), D-016 phone look, D-018 (revoke 2 Supabase tokens, `supabase logout`), D-020, D-006.
+- **Phase and goal:** F4 — breadth on the live site (owner, 2026-11-28: engine frozen). [[SPEC-0002-overview-and-economy-us]] built (status `review`, waits for `/approve spec 0002`); PLAN-0001 T6/T8 ticks still open.
+- **Last done:** 19 FRED series backfilled (second run +0); Overview (`/`), Economy (US) (`/economy`) and `/series/<id>` live at `https://market-intel-gold.vercel.app` (PR #26, #28, #29). Security close-out: auth.users = the owner's account only; sign-ups off (live config diff 0); `supabase logout` done.
+- **Next step:** owner looks at Overview and Economy logged in; decides VIX / euro HICP sharing (`fred-third-party`, not shareable); ETF price source; design.
+- **Waiting for the owner:** engine PR #27 (push/merge allow, force-push asks, CI Ubuntu-only), `/approve spec 0002`, D-018 (revoke the 2 Supabase tokens in the dashboard — logout only removed the local one), D-020, D-006.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-11-28 · SPEC-0002 breadth: 19 series, Overview, Economy (US)
+- Security close-out: one account in auth.users (the owner, created 2026-11-28 14:09 UTC, role owner); sign-ups were on because a new hosted Supabase project allows them by default until `config.toml` was pushed; live config diff 0 with `enable_signup = false`; `supabase logout` done (no new CI check).
+- PR #26 data: 18 series as registry rows (VIX and euro HICP on non-shareable `fred-third-party` — FRED tags them third-party copyrighted); the job runs every registry series, monthly/quarterly look back 400 days; backfill 19/19 success, second run 0 rows.
+- PR #28 Overview (curve today / ~1M / ~1Y, 13 tiles, transforms unit-tested; DGS10 page now `/series/<id>`), PR #29 Economy (US). Engine PR #27 waits for the owner. Logged-in pages not seen by the agent (no login).
+
 ### 2026-11-28 · [[EP-2026-11-28-2e00ef95]] · T7 live, T9 deployed, T8 checks merged
 - Owner's Supabase and Vercel steps done by CLI; sign-ups were on in the live project — now off (config as code, diff 0).
 - PR #19 T7 (recovery page, `Date.now()` fix), #20 T9 (live site; demo PR #22 blocked; verifier pass), #23 T8 + D-016.
