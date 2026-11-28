@@ -14,12 +14,13 @@ related:
 ეს არის პროექტის დიდი რუკა: რა ეტაპებად მივდივართ და სად ვართ ახლა. ეტაპები ძრავის სამუშაო ციკლია ([[ADR-0001-foundation-and-sdlc-loop]]); სად ხარ, ყოველი სესიის დასაწყისში და სტატუსის ზოლში ჩანს (🧭, [[ADR-0011-idea-first-stage-conductor]]). კონკრეტული ფუნქციის დეტალური გეგმა ცალკე ფაილია — `docs/plans/PLAN-NNNN-…` ([[docs/plans/README]]) — და მხოლოდ დამტკიცებულ სპეციფიკაციაზე დგება; აგენტის კონკრეტული დავალებები — [[todo]]. ქვემოთ, `auto` მარკერებს შორის ბლოკი ყოველ სესიის დაწყებაზე და ყოველი compact-ის შემდეგ ავტომატურად ეწოდება აგენტს, როგორც სამუშაო მეხსიერება — ამიტომ მოკლე და ზუსტი უნდა იყოს. აახლებს `/session-close`.
 
 <!-- auto: current-phase:start -->
-## Current stage: F4 — plan and build (SPEC-0001)
+## Current stage: F4 — plan and build (SPEC-0001, SPEC-0002)
 
-Goal: [[PLAN-0001-foundation-walking-skeleton]] done — every task ticked, every gate green, verifier pass, owner saw the live chart.
+Goal: [[PLAN-0001-foundation-walking-skeleton]] closed and [[SPEC-0002-overview-and-economy-us]] approved — breadth on the live site, engine frozen (owner, 2026-11-28).
 
 - [ ] T6 schedule and stale rule — merged (PR #17); tick after the first scheduled run and the failure email (D-020)
-- [ ] T8 browser checks with D-016 — merged (PR #23); tick after the owner merges the `e2e` gate PR #24 (D-023)
+- [ ] T8 browser checks with D-016 — merged (PR #23); the `e2e` gate PR #24 was closed by the owner (engine frozen) — tick on the owner's word
+- [ ] SPEC-0002 — built and live (PR #26, #28, #29); waits for `/approve spec 0002` and the owner's look (D-025)
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far
@@ -68,6 +69,8 @@ Goal: [[PLAN-0001-foundation-walking-skeleton]] done — every task ticked, ever
 - დისპეჩერის ჩართვა კალიბრაციის შემდეგ — P-004, [[ADR-0009-decision-model-dispatcher]]
 - პირველი eval-ნაკრები — პირველი სპეციფიკაციის მიღების კრიტერიუმებიდან ([[evals/README]])
 - SPEC-0002 — the remaining v1 pages (Overview, Economy US/Georgia, News), owner MFA, an email service only if viewers need self-service reset, page-speed target, old-dashboard replacement rule; remaining [[intent]] §5 items (GDP definition, series IDs, units, Yahoo/Alpha Vantage/NBG/Geostat/news-source terms)
+- ETF prices — a free source with terms that allow the use; candidates Tiingo, Alpha Vantage, FMP, not verified (D-027)
+- Georgia / NBG and News pages — the rest of v1 after SPEC-0002
 - Stage 6: monthly check that the scheduled job is still enabled (GitHub disables it after 60 days without activity — [[github]])
 
 ## მფლობელის გადაწყვეტილებების მოლოდინში
