@@ -74,7 +74,8 @@ is about six weeks old when published and up to ~11 weeks before the next one; G
   — one tile per series or derived figure: title, latest value and date, 1D and 1Y change, a 1-year sparkline;
   a stale tile shows "stale".
 - **Economy (US) (`/economy`):** chart 1 — CPI YoY, core CPI YoY and the Fed funds rate (monthly average of DFF),
-  10 years; chart 2 — monthly payrolls change (bars) and the unemployment rate (line), 10 years.
+  10 years; chart 2 — monthly payrolls change (bars) and the unemployment rate (line), 5 years (10 would include
+  April 2020's −20 million, which flattens every other bar).
 - **10Y chart (`/series/DGS10`):** the SPEC-0001 page, unchanged.
 - Every label and credit line comes from the registry; the FRED notice stays in the footer; RLS unchanged.
 
