@@ -29,7 +29,6 @@ related:
 
 ## შემდეგი
 
-- [ ] D-011 — B2b = PLAN-0001 T4 + T5 (PLAN-0001 deviations) — verify: T4's and T5's verify lines; PR merged
 - [ ] D-012 — B3 = PLAN-0001 T6 + T7 + T8 (PLAN-0001 deviations) — verify: their verify lines; PR merged
 - [ ] D-016 — in T8: y-axis ticks in round steps (0.25 / 0.5 / 1.0), 1D and 1Y change in bp next to the latest value, hover / tap tooltip with date and value (owner, 2026-11-20; PLAN-0001 deviations) — verify: a failing test first for each, then green; the owner sees all three on the phone
 - [ ] D-013 — B4 = PLAN-0001 T9 (PLAN-0001 deviations) — verify: T9's verify line; verifier `VERDICT: pass`
@@ -39,11 +38,14 @@ related:
 ## შენ გელოდება
 
 - [ ] D-018 — revoke the Supabase access token and delete the `SUPABASE_ACCESS_TOKEN` Actions secret: nothing uses it since PR #16 (migrations go over the session pooler with the database password) (owner, 2026-11-28) — verify: `gh secret list` shows three names
+- [ ] D-019 — PLAN-0001 T7 owner steps, in the Supabase dashboard of `idcribhmpkbjtjibqasm`: (1) Integrations → Data API → Settings → Exposed schemas: add `core` and `markets`; (2) Authentication → Users → Add user → your email and a password of 12+ characters, auto-confirm on; (3) SQL editor: `update core.user_roles set role = 'owner' where user_id = (select id from auth.users where email = 'YOUR-EMAIL');`; (4) Project Settings → API Keys → copy the anon (public) key and create the file `web/.env.local` with two lines: `NEXT_PUBLIC_SUPABASE_URL=https://idcribhmpkbjtjibqasm.supabase.co` and `NEXT_PUBLIC_SUPABASE_ANON_KEY=` followed by that key; (5) `npm --prefix web run dev`, open `http://127.0.0.1:3000`, log in, see the live chart; (6) add a second user as your test viewer and log in with it (owner, 2026-11-28) — verify: owner and viewer both see the `DGS10` chart with its newest date from the database
+- [ ] D-020 — PLAN-0001 T6 check: GitHub → Actions → ingest → Run workflow, tick "simulate_failure" → GitHub's failure email arrives; after 02:17 UTC the first scheduled run is on the Actions tab (owner, 2026-11-28) — verify: the email arrived; the scheduled run is green
 
 - [ ] D-006 — Claude Code-ის გადატვირთვა: ქვედა ზოლზე „auto mode on" აღარ უნდა ჩანდეს; თუ ჩანს — `Shift+Tab` ან `claude --permission-mode default` — verify: ზოლზე default რეჟიმი
 
 ## დასრულებული
 
+- [x] D-011 — B2b = PLAN-0001 T4 + T5 — PR #15 merged; CI ran 66 database tests; live run 46139471202 stored 2,499 dates, newest 2026-11-25 ✓ 2026-11-28 · cb536e0
 - [x] D-010 — B2a = PLAN-0001 T3 — PR #14 merged; migrations over the pooler (PR #16); live probe run 46137876798: "insert ok, update refused, delete refused" ✓ 2026-11-28 · eb3786c
 - [x] D-015 — the B2 checklist: project `idcribhmpkbjtjibqasm` (Frankfurt), `ingest_writer`, four Actions secrets (the FRED key kept, no rotation — owner) ✓ 2026-11-28 · owner
 - [x] D-008 — B1 = PLAN-0001 T2 — PR #12 merged after green `gates`; the owner checked the page locally ✓ 2026-11-20 · 2756a3e

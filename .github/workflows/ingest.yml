@@ -1,10 +1,17 @@
-# The daily job (PLAN-0001 T5; ADR-0101): `python -m ingest` fetches DGS10 from FRED and appends what is new or
+# The daily job (PLAN-0001 T5, T6; ADR-0101): `python -m ingest` fetches DGS10 from FRED and appends what is new or
 # revised to the live database as `ingest_writer` through the session pooler. A failed run exits 1, so GitHub marks
 # the workflow run failed and emails the owner. Secrets: FRED_API_KEY, INGEST_DATABASE_URL — never printed.
 name: ingest
 
 on:
+  schedule:
+    - cron: "17 2 * * *"  # 02:17 UTC every day, weekends too (ADR-0101); runs only on the default branch
   workflow_dispatch:
+    inputs:
+      simulate_failure:
+        description: "Test the failure email: run once with a wrong FRED key (leaves one failed run record)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,5 +39,10 @@ jobs:
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          SIMULATE_FAILURE: ${{ inputs.simulate_failure || false }}
         run: |
+          if [ "$SIMULATE_FAILURE" = "true" ]; then
+            echo "simulate_failure: this run uses a wrong FRED key on purpose (PLAN-0001 T6)"
+            export FRED_API_KEY=00000000000000000000000000000000
+          fi
           "$(bash scripts/venv_python.sh)" -m ingest

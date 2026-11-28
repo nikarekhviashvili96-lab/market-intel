@@ -11,6 +11,7 @@
   --line: #d1d5db;
   --accent: #1d4ed8;
   --on-accent: #ffffff;
+  --warn: #b45309; /* 5.0:1 on white */
   color-scheme: light;
 }
 
@@ -21,6 +22,7 @@
   --line: #3f3f46;
   --accent: #60a5fa;
   --on-accent: #0a0a0a;
+  --warn: #fbbf24; /* 11:1 on #0a0a0a */
   color-scheme: dark;
 }
 
@@ -31,6 +33,7 @@
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
+  --color-warn: var(--warn);
 }
 
 body {
