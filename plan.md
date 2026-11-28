@@ -18,12 +18,18 @@ related:
 
 Goal: [[PLAN-0001-foundation-walking-skeleton]] done — every task ticked, every gate green, verifier pass, owner saw the live chart.
 
+- [ ] T6 schedule and stale rule — merged (PR #17); tick after the first scheduled run and the failure email (D-020)
+- [ ] T7 site through RLS — code merged (PR #17); tick after the owner's steps and laptop check (D-019)
+- [ ] T8 browser checks, with the three chart items (D-016)
+- [ ] B4 = T9 deploy and live proof
+<!-- auto: current-phase:end -->
+
+### F4 — done so far
+
 - [x] T1 Python foundation and gates (PR #8)
 - [x] B1 = T2 fixture chart page (PR #12)
 - [x] B2a = T3 live pooler proof (PR #14, #16)
 - [x] B2b = T4 schema and access rules + T5 ingest (PR #15; first live write 2,499 dates)
-- [ ] B3 = T6 schedule and staleness + T7 site through RLS + T8 browser checks · B4 = T9 deploy and live proof
-<!-- auto: current-phase:end -->
 
 ### F3 — done
 

@@ -17,7 +17,7 @@ related:
 ## ახლა
 
 - **Phase and goal:** F4 — build [[PLAN-0001-foundation-walking-skeleton]] (T1–T9) for [[SPEC-0001-foundation-walking-skeleton]]: DGS10 from FRED → Supabase → one chart, with auth, RLS and sharing rules.
-- **Last done (2026-11-28, autonomous run):** T3 proven live (PR #14, #16); T4 schema + RLS and T5 job merged (PR #15) — the live database holds 2,499 `DGS10` dates, newest 2026-11-25; B3 PR: T6 daily schedule 02:17 UTC + stale rule, and T7's code (the chart reads Supabase through RLS; login, change password, sign out).
+- **Last done:** T3–T5 live, T6 and T7's code merged (PR #14–#17); the live database holds 2,499 `DGS10` dates ([[EP-2026-11-28-9c5d3cd4]]).
 - **Next step:** T7 — the owner's steps (D-019: expose `core` and `markets`, create the owner account and set its role, the public key in the site's local env file, a test viewer), then the owner's laptop check → tick T7; T6's tick after D-020; then T8 (with D-016) and B4 = T9.
 - **Waiting for the owner:** D-019 (T7 steps), D-020 (failure-email check), D-018 (revoke the unused Supabase access token), D-006; open proposals ([[PROPOSALS]]).
 <!-- auto: current-state:end -->
@@ -25,6 +25,12 @@ related:
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-11-28 · [[EP-2026-11-28-9c5d3cd4]] · B2a, B2b, B3 merged; live DGS10 data
+- Autonomous run (owner's mode): PRs #14, #16, #15, #17 merged on green `gates`; stopped at T7's owner steps.
+- T3 proven live through the session pooler; migrations go over the pooler with the database password — the owner refused widening the Supabase token (D-018: revoke it).
+- T4 schema + RLS (66 database tests in CI), T5 first live write: 2,499 dates, newest 2026-11-25; a second run added 0.
+- T6 cron 02:17 UTC and the US business-day stale rule; T7's code reads Supabase through RLS — not yet seen live (D-019, D-020).
+
 ### 2026-11-20 · [[EP-2026-11-20-7200127b]] · B1 web skeleton merged; B2 blocked on secrets
 - B1 = T2 (Next.js fixture chart page, 27 Vitest tests, `web/` in `lint` / `unit` and CI) merged — PR #12; the owner checked it locally.
 - Deviations: exact npm versions by a lint check (`.npmrc` refused by the harness); approved Tailwind plugin; name "Market Intel".
