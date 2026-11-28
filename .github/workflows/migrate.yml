@@ -1,4 +1,5 @@
-# Applies supabase/migrations/ to the live Supabase project after a merge to main (ADR-0101: never from a laptop).
+# Applies supabase/migrations/ to the live Supabase project after a merge to main (ADR-0101: never from a laptop);
+# on a pull request it only links and runs a dry run, so a token or password problem shows before the merge.
 # Secrets: SUPABASE_ACCESS_TOKEN (fine-grained: Project Settings read, Migrations read-write, Connection Pooling read)
 # and SUPABASE_DB_PASSWORD. The project ref is not a secret. A 403 from the Management API means the token lacks a
 # permission — the log names the call; the owner adds the permission, the workflow is not changed to go around it.
@@ -8,6 +9,8 @@ on:
   push:
     branches: [main]
     paths: ["supabase/migrations/**"]
+  pull_request:
+    paths: ["supabase/migrations/**", ".github/workflows/migrate.yml"]
   workflow_dispatch:
 
 permissions:
@@ -42,5 +45,9 @@ jobs:
           cli=web/node_modules/.bin/supabase
           "$cli" --version
           "$cli" link --project-ref "$SUPABASE_PROJECT_REF"
-          "$cli" db push --linked --yes
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            "$cli" db push --linked --dry-run   # a PR only shows what would be applied
+          else
+            "$cli" db push --linked --yes
+          fi
           "$cli" migration list --linked
