@@ -17,9 +17,9 @@ related:
 ## ახლა
 
 - **Phase and goal:** F4 — build [[PLAN-0001-foundation-walking-skeleton]] (T1–T9) for [[SPEC-0001-foundation-walking-skeleton]]: DGS10 from FRED → Supabase → one chart, with auth, RLS and sharing rules.
-- **Last done:** B2a = T3 proven live — `ingest_writer` through the session pooler: insert ok, update and delete refused (PR #14; migrations over the pooler without a Management API token, PR #16).
-- **Next step:** B2b = T4 + T5 (PR #15) → its migration on `main` → the first live FRED write → B3 (T6, then T7's code up to the owner's account step).
-- **Waiting for the owner:** revoke the unused Supabase access token (D-018); auto-mode check (D-006); open proposals ([[PROPOSALS]]).
+- **Last done (2026-11-28, autonomous run):** T3 proven live (PR #14, #16); T4 schema + RLS and T5 job merged (PR #15) — the live database holds 2,499 `DGS10` dates, newest 2026-11-25; B3 PR: T6 daily schedule 02:17 UTC + stale rule, and T7's code (the chart reads Supabase through RLS; login, change password, sign out).
+- **Next step:** T7 — the owner's steps (D-019: expose `core` and `markets`, create the owner account and set its role, the public key in the site's local env file, a test viewer), then the owner's laptop check → tick T7; T6's tick after D-020; then T8 (with D-016) and B4 = T9.
+- **Waiting for the owner:** D-019 (T7 steps), D-020 (failure-email check), D-018 (revoke the unused Supabase access token), D-006; open proposals ([[PROPOSALS]]).
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
