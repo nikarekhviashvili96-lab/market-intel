@@ -25,8 +25,8 @@ function daysBefore(now: Date, days: number): string {
 }
 
 async function OverviewPage() {
+  const supabase = await createClient(); // request time first (connection()), then the clock
   const now = new Date();
-  const supabase = await createClient();
   const loaded = await loadMany(supabase, [
     { ids: DAILY_IDS, since: daysBefore(now, 400) },
     { ids: SLOW_IDS, since: daysBefore(now, 800) },
