@@ -15,3 +15,4 @@ title: ფუნქციების გეგმები — ინდექ�
 | გეგმა | სათაური | სპეციფიკაცია | სტატუსი |
 |---|---|---|---|
 | [[PLAN-0001-foundation-walking-skeleton]] | Foundation and walking skeleton — build plan for SPEC-0001 | [[SPEC-0001-foundation-walking-skeleton]] | draft |
+| [[PLAN-0002-georgia-and-etfs]] | Economy (Georgia) and ETF tiles — build plan for SPEC-0003 | [[SPEC-0003-georgia-and-etfs]] | draft |
