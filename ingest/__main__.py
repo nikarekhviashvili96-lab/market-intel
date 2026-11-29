@@ -2,7 +2,8 @@
 
 Runs every series in the registry of the FRED, NBG and Geostat sources (`core.series`), one after another; one run
 record per series. FRED series go through ingest/job.py's FRED fetch, the Georgia ones through ingest/georgia.py
-(SPEC-0003). Environment: `FRED_API_KEY` and `INGEST_DATABASE_URL` (GitHub Secrets; never printed). Exit 0 when every
+(SPEC-0003), the ETF prices through ingest/fmp.py. `FMP_API_KEY` is optional: without it the FMP
+series are skipped with a note (not a failure) until the owner adds the secret. Environment: `FRED_API_KEY` and `INGEST_DATABASE_URL` (GitHub Secrets; never printed). Exit 0 when every
 run record says `success`, 1 when any says `failed` or the database cannot be reached, 2 when configuration is missing.
 """
 
@@ -15,11 +16,12 @@ import sys
 import httpx
 import psycopg
 
-from ingest import georgia
+from ingest import fmp, georgia
 from ingest.job import fred_fetch, run
 
 FRED_SOURCES = ("fred", "fred-third-party")
 GEORGIA_SOURCES = ("nbg", "geostat")
+FMP_SOURCES = ("fmp",)
 
 
 def main() -> int:
@@ -27,6 +29,7 @@ def main() -> int:
         stream.reconfigure(encoding="utf-8")  # L-001
     api_key = os.environ.get("FRED_API_KEY", "").strip()
     url = os.environ.get("INGEST_DATABASE_URL", "").strip()
+    fmp_key = os.environ.get("FMP_API_KEY", "").strip()
     missing = [name for name, value in (("FRED_API_KEY", api_key), ("INGEST_DATABASE_URL", url)) if not value]
     if missing:
         print(f"not set: {', '.join(missing)}", file=sys.stderr)
@@ -40,15 +43,19 @@ def main() -> int:
     with conn, httpx.Client() as client:
         rows = conn.execute(
             "select id, source_id from core.series where source_id = any(%s) order by id",
-            (list(FRED_SOURCES + GEORGIA_SOURCES),),
+            (list(FRED_SOURCES + GEORGIA_SOURCES + FMP_SOURCES),),
         ).fetchall()
+        if not fmp_key and any(r[1] in FMP_SOURCES for r in rows):
+            print("FMP_API_KEY not set: the ETF series are skipped")
+            rows = [r for r in rows if r[1] not in FMP_SOURCES]
         series_ids = [r[0] for r in rows]
         for series_id, source_id in rows:
-            fetch = (
-                fred_fetch(client, api_key, series_id)
-                if source_id in FRED_SOURCES
-                else georgia.fetch_for(client, series_id)
-            )
+            if source_id in FRED_SOURCES:
+                fetch = fred_fetch(client, api_key, series_id)
+            elif source_id in FMP_SOURCES:
+                fetch = fmp.fmp_fetch(client, fmp_key, series_id)
+            else:
+                fetch = georgia.fetch_for(client, series_id)
             result = run(conn, fetch, lambda: dt.datetime.now(dt.timezone.utc), series_id)
             count, newest = conn.execute(
                 "select count(*), max(observation_date) from markets.observations_latest where series_id = %s",

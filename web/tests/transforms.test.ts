@@ -4,6 +4,7 @@ import {
   annualizedGrowth,
   changes,
   monthlyStep,
+  percentChanges,
   rowsByDate,
   curveDates,
   difference,
@@ -125,5 +126,23 @@ describe("rowsByDate", () => {
     expect(rowsByDate({ a: [{ date: "2026-01-01", value: 1 }], b: [] }, "2025-01-01")).toEqual([
       { date: "2026-01-01", a: 1, b: null },
     ]);
+  });
+});
+
+describe("percentChanges (SPEC-0003: ETF 1D % and 1Y %)", () => {
+  it("compares the latest close with the one before and with the last on or before a year earlier", () => {
+    const pts = [
+      { date: "2025-11-26", value: 600 },
+      { date: "2025-11-28", value: 640 },
+      { date: "2026-11-25", value: 716.7 },
+      { date: "2026-11-27", value: 728.32 },
+    ];
+    const c = percentChanges(pts);
+    expect(c.previous).toBeCloseTo(1.621320, 5);
+    expect(c.oneYear).toBeCloseTo(21.386667, 5); // against 2025-11-26 (the 27th was a holiday), not the 28th
+  });
+  it("has no change without an earlier close", () => {
+    expect(percentChanges([{ date: "2026-11-27", value: 728.32 }])).toEqual({ previous: null, oneYear: null });
+    expect(percentChanges([])).toEqual({ previous: null, oneYear: null });
   });
 });

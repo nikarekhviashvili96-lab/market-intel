@@ -5,7 +5,7 @@
 import { useState } from "react";
 import SeriesChart from "./SeriesChart";
 import StaleBadge from "./StaleBadge";
-import { changesInBp, formatBp } from "@/lib/chart-math";
+import { changesInBp, formatBp, minStepFor } from "@/lib/chart-math";
 import { digitsFor, formatDate, formatValue } from "@/lib/format";
 import { pointsInRange, RANGES, type Point, type RangeKey } from "@/lib/observations";
 import { changes } from "@/lib/transforms";
@@ -61,7 +61,7 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
         ))}
       </div>
 
-      <SeriesChart points={shown} unitSymbol={entry.unitSymbol} label={entry.shortTitle} />
+      <SeriesChart points={shown} unitSymbol={entry.unitSymbol} label={entry.shortTitle} minStep={minStepFor(entry.units)} />
 
       <section className="flex flex-col gap-2 text-sm">
         <p>

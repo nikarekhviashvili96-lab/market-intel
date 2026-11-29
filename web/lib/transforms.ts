@@ -120,6 +120,18 @@ export function changes(points: Point[]): Changes {
   return { previous, oneYear: yearAgo ? round(latest.value - yearAgo.value) : null };
 }
 
+/** Latest against the observation before it and against the last one on or before a year earlier, in % (ETF prices). */
+export function percentChanges(points: Point[]): Changes {
+  if (points.length === 0) return { previous: null, oneYear: null };
+  const latest = points[points.length - 1];
+  const pct = (from: number) => (from > 0 ? round((latest.value / from - 1) * 100) : null);
+  const yearAgo = lastOnOrBefore(points, yearsBefore(latest.date, 1));
+  return {
+    previous: points.length > 1 ? pct(points[points.length - 2].value) : null,
+    oneYear: yearAgo ? pct(yearAgo.value) : null,
+  };
+}
+
 /** The date `months` calendar months before `isoDate`; a day past the month's end falls back to its last day. */
 export function monthsBefore(isoDate: string, months: number): string {
   const [y, m, d] = isoDate.split("-").map(Number);
