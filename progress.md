@@ -16,16 +16,17 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — v1 Markets live; v2 Portfolio + Watchlist built: [[SPEC-0005-portfolio-and-watchlist]] (`review`, waits for `/approve spec 0005`).
-- **Last done** ([[EP-2026-11-29-724b5671]]): Portfolio section — Watchlist and Portfolios, owner-only `portfolio` schema, ticker check with Yahoo, backfill through `workflow_dispatch` (`backfill` input, no ticker names), time-weighted performance; ADR-0102 proposed; one PR.
-- **Next step:** the owner's three setup steps (D-043); then add a real ticker and watch its backfill run; D-031 — record the 2026-11-30 02:17 UTC scheduled run.
-- **Waiting for the owner:** D-043 (expose `portfolio`, `GITHUB_DISPATCH_TOKEN` in Vercel, `/approve spec 0005`); `/approve plan 0002` (D-033); D-020, D-018, D-006.
+- **Phase and goal:** F4 — v1 Markets and v2 Portfolio + Watchlist live: [[SPEC-0005-portfolio-and-watchlist]] and [[ADR-0102-portfolio-records-and-dispatch-token]] approved.
+- **Last done** ([[EP-2026-11-29-724b5671]]): PR #45 Portfolio section (Watchlist, Portfolios, name-free backfill, time-weighted performance) · #46 approvals; owner set up the schema and token; live test passed — prices, 1D, market cap, 52W and sparkline shown; site-started backfills green (runs 46300982511, 46301286562), log names no ticker.
+- **Next step:** D-031 — record the 2026-11-30 02:17 UTC scheduled run; later D-045 named watchlists (a short SPEC first).
+- **Waiting for the owner:** `/approve plan 0002` (D-033); D-020, D-018, D-006.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
 ### 2026-11-29 · [[EP-2026-11-29-724b5671]] · v2 Portfolio + Watchlist (SPEC-0005)
+- Live (owner, 2026-11-29): `portfolio` exposed, `GITHUB_DISPATCH_TOKEN` in Vercel; SPEC-0005 and ADR-0102 approved (PR #46); adding two tickers started backfills that finished green with 10 years each, logged as "a private ticker".
 - New top-nav section **Portfolio**: Watchlist (`/portfolio`) and Portfolios (`/portfolio/portfolios`), the Markets design; Markets untouched apart from the shared tab bar.
 - Data: schema `portfolio` (watchlist, portfolios, lots) owner-only by RLS; a new ticker becomes an owner-only `core.series` row (hidden from viewers); `markets.quotes` holds Yahoo's name, market cap and 52-week range (append-only). The job sees only the tracked-ticker list.
 - A new ticker is checked with Yahoo on the site's server (unknown, non-USD, crypto/index refused), then `ingest.yml` runs with the new `backfill` input: only tracked tickers lacking their 10 years, no FRED/News/Radar; no ticker name goes to GitHub and owner-only tickers are logged as "a private ticker" (the repository and its Actions logs are public); own concurrency group, so it never cancels the daily run. Tracked tickers keep 10 years (owner), the Markets ETFs still 13 months.
