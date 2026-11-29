@@ -21,3 +21,4 @@ status: living
 | 2026-11-29 15:47 +0400 | SPEC-0003 | review → approved | docs/specs/SPEC-0003-georgia-and-etfs.md | — |
 | 2026-11-29 20:54 +0400 | SPEC-0004 | draft → approved | docs/specs/SPEC-0004-prices-news-radar.md | — |
 | 2026-11-29 23:30 +0400 | ADR-0102 | proposed → accepted | docs/adr/ADR-0102-portfolio-records-and-dispatch-token.md | — |
+| 2026-11-29 23:31 +0400 | SPEC-0005 | review → approved | docs/specs/SPEC-0005-portfolio-and-watchlist.md | — |
