@@ -10,6 +10,8 @@ const NAMES = ["FRED_API_KEY", "INGEST_DATABASE_URL", "SUPABASE_DB_PASSWORD", "S
 // Supabase's generic words: nowhere the browser receives, nor in server code. supabase-js's own source comments warn
 // about them, and those comments survive only in the server's source maps (2026-11-28), which are never served.
 const LIBRARY_WORDS = ["SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEY", "service_role"];
+// The site's one server secret (SPEC-0005 REQ-503): its name is in server code by design, never in what the browser gets.
+const SERVER_ONLY = ["GITHUB_DISPATCH_TOKEN"];
 const SHAPES = [/sb_secret_[A-Za-z0-9_-]{10,}/, /sbp_[a-f0-9]{20,}/, /postgres(ql)?:\/\/[^\s"']+@/];
 
 function files(dir: string): string[] {
@@ -27,7 +29,8 @@ test("the build output holds no secret value and no secret variable name (REQ-00
   for (const file of scanned) {
     const text = readFileSync(file, "latin1");
     const serverMap = file.startsWith(path.join(BUILD, "server")) && file.endsWith(".map");
-    const words = serverMap ? NAMES : [...NAMES, ...LIBRARY_WORDS];
+    const browser = file.startsWith(path.join(BUILD, "static"));
+    const words = serverMap ? NAMES : [...NAMES, ...LIBRARY_WORDS, ...(browser ? SERVER_ONLY : [])];
     for (const name of words) if (text.includes(name)) hits.push(`${path.relative(BUILD, file)}: ${name}`);
     for (const shape of SHAPES) if (shape.test(text)) hits.push(`${path.relative(BUILD, file)}: ${shape.source}`);
   }

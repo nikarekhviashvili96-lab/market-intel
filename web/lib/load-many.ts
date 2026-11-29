@@ -49,9 +49,10 @@ export async function loadMany(supabase: SupabaseClient, windows: { ids: string[
   return { kind: "readable", role, series };
 }
 
-type Row = { series_id: string; observation_date: string; value: number | string; as_of: string };
+export type ObservationRow = { series_id: string; observation_date: string; value: number | string; as_of: string };
+type Row = ObservationRow;
 
-async function readObservations(supabase: SupabaseClient, ids: string[], since: string): Promise<Row[]> {
+export async function readObservations(supabase: SupabaseClient, ids: string[], since: string): Promise<Row[]> {
   const out: Row[] = [];
   for (let from = 0; ; from += PAGE) {
     const page = await supabase

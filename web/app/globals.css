@@ -32,6 +32,10 @@
   --chart-1: #257de0;
   --chart-2: #f47230;
   --chart-3: #00a383;
+  --chart-4: #7c3aed; /* SPEC-0005: a portfolio's tickers need more lines than Markets */
+  --chart-5: #db2777;
+  --chart-6: #4d7c0f;
+  --chart-7: #0e7490;
   --chart-grid: #ecebe7;
   --radius: 0.625rem;
   color-scheme: light;
@@ -61,6 +65,10 @@
   --chart-1: #338ced;
   --chart-2: #e76624;
   --chart-3: #00a888;
+  --chart-4: #a78bfa;
+  --chart-5: #f472b6;
+  --chart-6: #a3e635;
+  --chart-7: #22d3ee;
   --chart-grid: #242427;
   color-scheme: dark;
 }

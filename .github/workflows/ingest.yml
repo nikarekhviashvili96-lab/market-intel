@@ -12,12 +12,19 @@ on:
         description: "Test the failure email: run once with a wrong FRED key (leaves one failed run record)"
         type: boolean
         default: false
+      backfill:
+        description: "Only the tracked tickers still without their 10 years of prices (SPEC-0005: the site starts this after the owner adds a ticker; no ticker names are sent, the repository is public)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+# A queued run replaces an older queued run of its group (docs/domain/github.md), so backfills get their own group and
+# can never cancel the daily run; a replaced backfill is not lost, because every backfill takes every tracked ticker
+# that still lacks its history.
 concurrency:
-  group: ingest
+  group: ${{ inputs.backfill && 'ingest-backfill' || 'ingest' }}
   cancel-in-progress: false
 
 jobs:
@@ -42,9 +49,14 @@ jobs:
           FMP_API_KEY: ${{ secrets.FMP_API_KEY }}  # optional: the price fallback after Yahoo (SPEC-0004); unset = none
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}  # optional: News (SPEC-0004); unset = News skipped
           SIMULATE_FAILURE: ${{ inputs.simulate_failure || false }}
+          BACKFILL: ${{ inputs.backfill || false }}
         run: |
           if [ "$SIMULATE_FAILURE" = "true" ]; then
             echo "simulate_failure: this run uses a wrong FRED key on purpose (PLAN-0001 T6)"
             export FRED_API_KEY=00000000000000000000000000000000
           fi
-          "$(bash scripts/venv_python.sh)" -m ingest
+          if [ "$BACKFILL" = "true" ]; then
+            "$(bash scripts/venv_python.sh)" -m ingest --backfill
+          else
+            "$(bash scripts/venv_python.sh)" -m ingest
+          fi

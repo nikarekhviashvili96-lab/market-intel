@@ -1,0 +1,159 @@
+"""SPEC-0005 AC-501 — the owner's Watchlist and portfolios: only the owner reads or changes them; the daily job sees
+the tracked tickers only; a viewer never sees an owner-only registry row; quotes are owner-only and append-only."""
+
+from __future__ import annotations
+
+import uuid
+
+import psycopg
+import pytest
+
+TABLES = ["portfolio.watchlist", "portfolio.portfolios", "portfolio.lots"]
+
+
+def owner_with_records(s) -> tuple[uuid.UUID, uuid.UUID]:
+    """An owner who tracks TESTA (registered through track_symbol) in the Watchlist and holds one lot of it."""
+    owner = s.new_account()
+    s.make_owner(owner)
+    s.user(owner)
+    s.conn.execute("select portfolio.track_symbol('TESTA', 'Test A Corp')")
+    s.conn.execute("insert into portfolio.watchlist (symbol) values ('TESTA')")
+    pid = s.rows("insert into portfolio.portfolios (name) values ('Core') returning id")[0][0]
+    s.conn.execute(
+        "insert into portfolio.lots (portfolio_id, symbol, quantity, buy_price, buy_date)"
+        " values (%s, 'TESTA', 10, 100, '2026-01-05')",
+        (pid,),
+    )
+    return owner, pid
+
+
+def test_the_owner_reads_changes_and_deletes_their_records(s) -> None:
+    owner, pid = owner_with_records(s)
+    s.user(owner)
+    assert s.rows("select symbol from portfolio.watchlist") == [("TESTA",)]
+    s.conn.execute("update portfolio.portfolios set name = 'Renamed' where id = %s", (pid,))
+    s.conn.execute("update portfolio.lots set quantity = 12")
+    assert s.rows("select name from portfolio.portfolios") == [("Renamed",)]
+    s.conn.execute("delete from portfolio.portfolios where id = %s", (pid,))
+    assert s.rows("select count(*) from portfolio.lots") == [(0,)]  # the lots go with their portfolio
+    s.conn.execute("delete from portfolio.watchlist")
+    assert s.rows("select count(*) from portfolio.watchlist") == [(0,)]
+
+
+def test_a_lot_dated_in_the_future_or_in_someone_elses_portfolio_is_refused(s) -> None:
+    owner, pid = owner_with_records(s)
+    s.user(owner)
+    s.refused(
+        "insert into portfolio.lots (portfolio_id, symbol, quantity, buy_price, buy_date)"
+        " values (%s, 'TESTA', 1, 1, current_date + 1)",
+        (pid,),
+    )
+    s.refused(
+        "insert into portfolio.lots (portfolio_id, symbol, quantity, buy_price, buy_date)"
+        " values (%s, 'TESTA', 1, 1, '2026-01-05')",
+        (uuid.uuid4(),),
+        error=psycopg.Error,
+    )
+    s.refused(
+        "insert into portfolio.lots (portfolio_id, symbol, quantity, buy_price, buy_date)"
+        " values (%s, 'TESTA', 0, 1, '2026-01-05')",
+        (pid,),
+        error=psycopg.errors.CheckViolation,
+    )
+
+
+@pytest.mark.parametrize("who", ["viewer", "no-role", "anon", "ai_reader", "ingest_writer"])
+def test_nobody_else_reads_or_writes_the_owners_records(s, who: str) -> None:
+    _, pid = owner_with_records(s)
+    if who == "viewer":
+        s.user(s.new_account())  # the first accounts become viewers
+    elif who == "no-role":
+        account = s.new_account()
+        s.admin()
+        s.conn.execute("delete from core.user_roles where user_id = %s", (account,))
+        s.user(account)
+    elif who == "anon":
+        s.anon()
+    else:
+        s.role(who)
+    for table in TABLES:
+        try:
+            with s.conn.transaction():
+                assert s.rows(f"select * from {table}") == [], table  # RLS: no rows
+        except psycopg.errors.InsufficientPrivilege:
+            pass  # no grant at all: refused outright
+    for sql in (
+        "insert into portfolio.watchlist (symbol) values ('TESTA')",
+        "insert into portfolio.portfolios (name) values ('Mine')",
+    ):
+        s.refused(sql, error=psycopg.Error)  # no grant, or the row fails the owner-only check
+    for sql in ("update portfolio.lots set quantity = 1", "delete from portfolio.portfolios"):
+        try:
+            with s.conn.transaction():
+                touched = s.conn.execute(sql).rowcount
+        except psycopg.errors.InsufficientPrivilege:
+            continue  # no grant at all
+        assert touched == 0, f"{who}: {sql} changed {touched} rows"  # RLS hides every row
+    s.admin()
+    assert s.rows("select count(*) from portfolio.lots where portfolio_id = %s", (pid,)) == [(1,)]
+    assert s.rows("select name from portfolio.portfolios where id = %s", (pid,)) == [("Core",)]
+
+
+def test_the_job_sees_tracked_tickers_only(s) -> None:
+    owner_with_records(s)
+    s.role("ingest_writer")
+    assert s.rows("select symbol from portfolio.tracked_symbols") == [("TESTA",)]
+    s.refused("select quantity from portfolio.lots")
+    s.user(s.new_account())
+    s.refused("select symbol from portfolio.tracked_symbols")
+
+
+def test_only_the_owner_registers_tickers_and_viewers_never_see_them(s) -> None:
+    owner_with_records(s)
+    viewer = s.new_account()
+    s.user(viewer)
+    s.refused("select portfolio.track_symbol('TESTB', 'x')")
+    assert s.rows("select id from core.series where id = 'TESTA'") == []  # owner-only row
+    assert s.rows("select id from core.series where id = 'DGS10'") == [("DGS10",)]
+    s.admin()
+    owner = s.rows("select user_id from core.user_roles where role = 'owner'")[0][0]
+    s.user(owner)
+    assert s.rows("select owner_only, source_id from core.series where id = 'TESTA'") == [(True, "yahoo")]
+    s.refused("select portfolio.track_symbol('DGS10', 'x')", error=psycopg.errors.UniqueViolation)
+    s.refused("select portfolio.track_symbol('bad ticker', 'x')", error=psycopg.errors.InvalidParameterValue)
+    s.conn.execute("select portfolio.track_symbol('SPY', 'x')")  # already a price series: nothing changes
+    assert s.rows("select owner_only from core.series where id = 'SPY'") == [(False,)]
+
+
+def test_a_viewer_never_reads_an_owner_only_tickers_prices_even_from_a_shareable_source(s) -> None:
+    owner_with_records(s)
+    s.admin()
+    run = uuid.uuid4()
+    s.conn.execute(
+        "insert into core.job_runs (run_id, source_id, started_at, ended_at, result) values (%s, 'fred', now(), now(), 'success')",
+        (run,),
+    )
+    s.conn.execute(  # a TESTA row tagged with the shareable FRED source: only owner_only can hide it
+        "insert into markets.observations (series_id, observation_date, value, as_of, source_id, run_id)"
+        " values ('TESTA', '2026-11-27', 101, now(), 'fred', %s)",
+        (run,),
+    )
+    s.user(s.new_account())
+    assert s.rows("select * from markets.observations_latest where series_id = 'TESTA'") == []
+    assert s.rows("select count(*) from markets.observations_latest where series_id = 'DGS10'")[0][0] >= 0
+
+
+def test_quotes_are_owner_only_and_append_only(s) -> None:
+    owner, _ = owner_with_records(s)
+    s.role("ingest_writer")
+    s.conn.execute(
+        "insert into markets.quotes (series_id, as_of, source_id, currency, market_cap, low_52w, high_52w)"
+        " values ('TESTA', now(), 'yahoo', 'USD', 1000000, 80, 120)"
+    )
+    s.user(owner)
+    assert s.rows("select currency, low_52w from markets.quotes_latest where series_id = 'TESTA'") == [("USD", 80)]
+    s.user(s.new_account())
+    assert s.rows("select * from markets.quotes_latest") == []
+    s.admin()
+    s.refused("update markets.quotes set currency = 'EUR'", error=psycopg.errors.RaiseException)
+    s.refused("delete from markets.quotes", error=psycopg.errors.RaiseException)

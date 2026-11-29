@@ -92,7 +92,7 @@ def test_every_table_has_row_level_security(s) -> None:
     rows = s.rows(
         "select n.nspname || '.' || c.relname, c.relrowsecurity from pg_class c"
         " join pg_namespace n on n.oid = c.relnamespace"
-        " where c.relkind in ('r', 'p') and n.nspname in ('core', 'markets', 'public')"
+        " where c.relkind in ('r', 'p') and n.nspname in ('core', 'markets', 'portfolio', 'public')"
     )
     tables = {name for name, _ in rows}
     assert set(TABLES) <= tables
