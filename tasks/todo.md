@@ -25,11 +25,12 @@ related:
 <!-- auto: todo-now:start -->
 ## ახლა
 
-- Stage 4/6 — SPEC-0002 fixed and live (PR #33), SPEC-0003 Georgia page and ETF tiles (FMP, owner-only) built, both `review`; PLAN-0001 T6 waits for D-020, T8 for the owner's word.
+- Stage 4/6 — SPEC-0002 and SPEC-0003 approved and live (PR #33–#39); PLAN-0002 ticked, waits for `/approve plan 0002`; PLAN-0001 T6 waits for D-020, T8 for the owner's word.
 
 ## შემდეგი
 
-- [ ] D-031 — record the 2026-11-30 02:17 UTC scheduled ingest run (event `schedule`: fired? green? the six ETFs loaded?) in progress.md "ახლა" (owner, 2026-11-29) — verify: progress.md names the run's id and result
+- [ ] D-031 — record the 2026-11-30 02:17 UTC scheduled ingest run (event `schedule`: fired? green? SPY added a day?) in progress.md "ახლა" (owner, 2026-11-29) — verify: progress.md names the run's id and result
+- [ ] D-034 — design pass of the site, after D-031 (owner, 2026-11-29) — verify: the owner's look
 - [ ] D-012 — PLAN-0001 close: tick T6 after D-020; tick T8 on the owner's word (the `e2e` gate PR #24 closed, engine frozen, 2026-11-28) — verify: both ticked in PLAN-0001
 - [ ] D-017 — later chore: eslint 9.39.5 is deprecated (npm warning, 2026-11-20) — move `web/` to a supported ESLint with a matching `eslint-config-next`, after the owner's yes to the install (owner, 2026-11-20) — verify: `npm --prefix web ci` prints no ESLint deprecation; `lint` gate green
 <!-- auto: todo-now:end -->
