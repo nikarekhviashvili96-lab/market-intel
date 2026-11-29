@@ -34,6 +34,8 @@ FIRST_RUN_YEARS = 10
 LATER_RUN_DAYS = 30
 LATER_RUN_DAYS_SLOW = 400  # monthly and quarterly series: revisions reach back months (SPEC-0002 REQ-103)
 YOY_EXTRA_MONTHS = 13  # monthly and quarterly series: the year before the chart's first YoY point, plus a month
+# A source whose terms restrict accumulating its data looks back this many months at most (owner, 2026-11-29: FMP)
+HISTORY_MONTHS_BY_SOURCE = {"fmp": 13}
 HISTORY_SLACK_DAYS = 100  # a quarterly series' first observation can fall up to a quarter after the history start
 
 Fetch = Callable[[dt.date, dt.date], Any]
@@ -77,16 +79,19 @@ def months_back(day: dt.date, months: int) -> dt.date:
     raise ValueError(day)  # unreachable: every month has a 28th
 
 
-def history_start(today: dt.date, frequency: str) -> dt.date:
-    """Where a series' stored history begins: 10 years back, 13 months more for a monthly or quarterly series."""
+def history_start(today: dt.date, frequency: str, source_id: str = "") -> dt.date:
+    """Where a series' stored history begins: 10 years back, 13 months more for a monthly or quarterly series; a
+    source in HISTORY_MONTHS_BY_SOURCE only that many months back."""
+    if source_id in HISTORY_MONTHS_BY_SOURCE:
+        return months_back(today, HISTORY_MONTHS_BY_SOURCE[source_id])
     start = years_back(today, FIRST_RUN_YEARS)
     return start if is_daily(frequency) else months_back(start, YOY_EXTRA_MONTHS)
 
 
-def run_start(today: dt.date, frequency: str, oldest_stored: dt.date | None) -> dt.date:
+def run_start(today: dt.date, frequency: str, oldest_stored: dt.date | None, source_id: str = "") -> dt.date:
     """The first date this run asks for: the history start when nothing (or too little) is stored, else the recent
     window that catches new values and revisions."""
-    begin = history_start(today, frequency)
+    begin = history_start(today, frequency, source_id)
     if oldest_stored is None or oldest_stored > begin + dt.timedelta(days=HISTORY_SLACK_DAYS):
         return begin
     return today - dt.timedelta(days=later_run_days(frequency))
@@ -134,7 +139,7 @@ def run(conn: psycopg.Connection, fetch: Fetch, now: Clock, series_id: str = "DG
     oldest = conn.execute(
         "select min(observation_date) from markets.observations where series_id = %s", (series_id,)
     ).fetchone()[0]
-    start = run_start(today, frequency, oldest)
+    start = run_start(today, frequency, oldest, source_id)
     window = (start, today)
 
     try:

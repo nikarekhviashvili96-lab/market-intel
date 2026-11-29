@@ -36,10 +36,7 @@ related:
 
 ## შენ გელოდება
 
-- [ ] D-029 — review and merge engine PR #32: a commit runs only the secret scan and lint/unit of the staged files; CI runs every gate and the drill (owner, 2026-11-29) — verify: PR merged by the owner
-- [ ] D-032 — FMP plan: QQQ, IWM, GLD, TLT, BNO answer HTTP 402 (only SPY is covered); upgrade the FMP plan, or keep SPY only (owner, 2026-11-29) — verify: an ingest run lists all six ETFs as success, or SPEC-0003 records SPY-only
-- [ ] D-025 — look at Overview and Economy (US) logged in, then `/approve spec 0002` (owner, 2026-11-28) — verify: SPEC-0002 `approved` in the ledger
-- [ ] D-026 — decide whether VIX (Cboe) and euro area HICP (Eurostat) are shared with viewers (`fred-third-party`, now not shareable; [[fred]]) (owner, 2026-11-28) — verify: the owner's decision recorded in `docs/domain/fred.md`
+- [ ] D-033 — close PLAN-0002 (every task ticked): after the owner's `/approve plan 0002` the agent sets it `done` (owner, 2026-11-29) — verify: PLAN-0002 `done`
 - [ ] D-016 — in T8: y-axis ticks in round steps (0.25 / 0.5 / 1.0), 1D and 1Y change in bp next to the latest value, hover / tap tooltip with date and value (owner, 2026-11-20; PLAN-0001 deviations) — merged in PR #23 and live (`fc9383e`); left: the owner's look on the phone — verify: a failing test first for each, then green; the owner sees all three on the phone
 - [ ] D-018 — revoke two Supabase access tokens (Account → Access Tokens): the old `market-intel-ci` and this session's CLI login token; the `SUPABASE_ACCESS_TOKEN` Actions secret is already deleted (2026-11-28, `gh secret list` shows three names) (owner, 2026-11-28) — verify: the Access Tokens page lists neither
 - [ ] D-020 — PLAN-0001 T6 check: GitHub → Actions → ingest → Run workflow, tick "simulate_failure" → GitHub's failure email arrives; after 02:17 UTC the first scheduled run is on the Actions tab (owner, 2026-11-28). 2026-11-29: the 02:17 UTC schedule did not fire at all (no `schedule` run on record, workflow `active`), so no email could fire; look again after 2026-11-30 02:17 UTC — verify: the email arrived; the scheduled run is green
@@ -48,6 +45,10 @@ related:
 
 ## დასრულებული
 
+- [x] D-032 — SPY only, no FMP upgrade; the five other ETFs removed from the registry and the job, their tiles gone; FMP history kept to 13 months ✓ 2026-11-29 · docs/domain/georgia-sources.md
+- [x] D-026 — every non-shareable source (VIX, HICP, NBG, FMP) stays owner-only until the owner invites viewers ✓ 2026-11-29 · docs/domain/fred.md
+- [x] D-025 — the owner looked and approved SPEC-0002 ✓ 2026-11-29 · aa9408e
+- [x] D-029 — engine PR #32 merged by the owner ✓ 2026-11-29 · 549fb52
 - [x] D-028 — ETF price source: FMP, owner-only (Stooq blocks scripts, Alpha Vantage free too short and unadjusted); the owner added `FMP_API_KEY` ✓ 2026-11-29 · docs/specs/SPEC-0003-georgia-and-etfs.md
 - [x] D-030 — Georgia series loaded live (FX 3,050 days each, 90 decisions in the window, CPI 132 months) and a rerun added 0 (ingest runs 46250196833, 46250319957) ✓ 2026-11-29 · progress.md
 - [x] D-027 — ETF price source checked: Tiingo's free plan forbids storage and display; recorded with sources and options ✓ 2026-11-29 · docs/domain/georgia-sources.md

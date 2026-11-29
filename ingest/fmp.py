@@ -22,7 +22,7 @@ from ingest.georgia import GeorgiaParseError, _number, _plain, _series
 from ingest.job import SourceError
 
 FMP_URL = "https://financialmodelingprep.com/stable/historical-price-eod/dividend-adjusted"
-SYMBOLS = ("SPY", "QQQ", "IWM", "GLD", "TLT", "BNO")  # registry id = ticker
+SYMBOLS = ("SPY",)  # registry id = ticker; SPY only (owner, 2026-11-29, D-032); history 13 months (ingest/job.py)
 # The error text of a symbol the plan does not cover: the run is recorded as failed (the site shows it), but the job
 # does not exit 1 for it — a plan limit is the owner's subscription choice, not a daily breakage to email about.
 PLAN_LIMIT = "FMP plan:"

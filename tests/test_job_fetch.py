@@ -90,3 +90,13 @@ def test_run_start_backfills_a_series_stored_too_short_once() -> None:
     assert run_start(today, "Quarterly", dt.date(2016, 1, 1)) == today - dt.timedelta(days=400)
     # a daily series stored for 10 years: a later run
     assert run_start(today, "Daily", dt.date(2016, 11, 28)) == today - dt.timedelta(days=30)
+
+
+def test_fmp_history_is_capped_at_13_months() -> None:
+    # owner, 2026-11-29: FMP's terms restrict accumulating its data, so ETF prices look back 13 months at most
+    today = dt.date(2026, 11, 29)
+    assert history_start(today, "Daily", "fmp") == dt.date(2025, 10, 29)
+    assert run_start(today, "Daily", None, "fmp") == dt.date(2025, 10, 29)
+    # 13 months stored: an ordinary later run, no backfill toward 10 years
+    assert run_start(today, "Daily", dt.date(2025, 10, 29), "fmp") == today - dt.timedelta(days=30)
+    assert history_start(today, "Daily", "fred") == dt.date(2016, 11, 29)

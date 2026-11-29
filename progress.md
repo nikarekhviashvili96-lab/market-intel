@@ -19,14 +19,18 @@ related:
 - **Phase and goal:** F4 — breadth on the live site; [[SPEC-0002-overview-and-economy-us]] fixed and live, [[SPEC-0003-georgia-and-etfs]] Georgia page and ETF tiles (FMP, owner-only) built; both status `review`.
 - **Last done:** PR #33 chart fixes, #34 Economy (Georgia), the ETF batch (FMP fetcher, six tiles, FX y-axis step 0.05) ([[EP-2026-11-29-aed64532]]); engine PR #32 open.
 - **Scheduled ingest:** cron `17 2 * * *` is on `main` (the default branch), valid, workflow `active` (checked 2026-11-29 ~11:00 UTC). The 2026-11-29 02:17 UTC run never fired. **2026-11-30 02:17 UTC run: not yet due at this writing — status unknown;** check Actions → ingest for an event `schedule` (D-020).
-- **ETFs:** SPY live (2,513 days); QQQ, IWM, GLD, TLT, BNO refused by FMP with HTTP 402 — the owner's FMP plan does not cover them (D-032). They show "No data has been loaded yet" and load by themselves once the plan covers them.
-- **Next step:** the owner looks at `/`, `/economy`, `/georgia` logged in; the next session records the 2026-11-30 scheduled run here.
-- **Waiting for the owner:** merge engine PR #32 (D-029), `/approve spec 0002` (D-025), `/approve spec 0003`, NBG / VIX / HICP sharing (D-026), D-020, D-018, D-006.
+- **ETFs:** SPY only (owner, D-032), last 13 months kept (FMP's terms); the other five removed. SPEC-0002 and SPEC-0003 approved; PLAN-0002 tasks all ticked.
+- **Next step:** the next session records the 2026-11-30 scheduled run here (D-031).
+- **Waiting for the owner:** `/approve plan 0002` to close it (D-033), D-020, D-018, D-006.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-11-29 · [[EP-2026-11-29-aed64532]] · SPY only, 13 months; sharing closed; PLAN-0002 ticked
+- Owner's decisions: SPY only (D-032), FMP history 13 months, every non-shareable source owner-only (D-026); SPEC-0002 and SPEC-0003 approved.
+- Process rule: no retroactive plans or specs, and no new stage after an `/approve` unless the owner asks.
+
 ### 2026-11-29 · [[EP-2026-11-29-aed64532]] · ETF tiles from FMP (owner-only); FX y-axis step; cron checked
 - ETF source (D-028): Stooq blocks scripts (JavaScript browser check); Alpha Vantage free has no adjusted prices and only 100 days; FMP chosen, owner-only (licence personal — secondary source, its pages refuse scripts); the owner added `FMP_API_KEY`.
 - Y-axis minimum step per series: exchange rates 0.05, rates and percent 0.25.
