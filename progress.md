@@ -3,7 +3,7 @@ id: progress
 type: progress
 title: პროგრესი — სად ვართ ახლა და სესიების ჟურნალი
 status: living
-updated: 2026-11-28
+updated: 2026-11-29
 related:
   - "[[plan]]"
   - "[[memory/episodes/INDEX]]"
@@ -25,6 +25,18 @@ related:
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+<!-- ep:EP-2026-11-28-9c5d3cd4:start -->
+### 2026-11-28 · [[EP-2026-11-28-9c5d3cd4]] · Session close, PR #18 merged, T7 next _(auto — to be checked)_
+- done: Closed the session: session record, progress dashboard, plan, task list and new proposal P-012 committed on branch `chore/session-close-2026-11-28`; Pushed the session-close branch, opened PR #18 and merged it after the `gates` check passed on all four systems; local `main` is up to date with it; Reported that earlier work of the day is merged to `main`: T3–T5 run live, database holds 2,499 `DGS10` dates; T6 and T7 code merged but not ticked because not yet seen working live; Left two empty session records in `memory/episodes/` uncommitted
+- next: Owner does the T7 steps in D-019 (`tasks/todo.md`): expose the `core` and `markets` schemas in Supabase, create the account, run the SQL line making it owner, copy the public key into the site's local env file, and log in on the laptop.
+<!-- ep:EP-2026-11-28-9c5d3cd4:end -->
+
+<!-- ep:EP-2026-11-28-fc786150:start -->
+### 2026-11-28 · [[EP-2026-11-28-fc786150]] · Session close merged after FRED series backfill _(auto — to be checked)_
+- done: Backfilled the 19 FRED series; Overview, Economy (US) and `/series/<id>` pages are live; Opened engine PR #27 and recorded the worktree folder-link lesson as L-027; Updated progress.md, plan.md and tasks/todo.md, using Python scripts rather than the Edit tool the project rules ask for; gates and graph check passed; Committed only this session's files as `5fec49a` on `chore/session-close-2026-11-28-c`, leaving the other session's episode files and INDEX.md unstaged; After the user's approval, pushed the branch, merged PR #31 on green checks and deleted its remote branch; Observed that engine PR #27 had already been merged (D-024), so CI now runs a single Ubuntu job
+- next: Check the terms of the ETF price sources (D-027).
+<!-- ep:EP-2026-11-28-fc786150:end -->
+
 ### 2026-11-28 · [[EP-2026-11-28-fc786150]] · SPEC-0002 breadth live: 19 series, Overview, Economy
 - Security close-out: only the owner's account in auth.users; sign-ups were on by Supabase's new-project default until `config.toml` was pushed; live diff 0, sign-ups off; `supabase logout` done.
 - PR #26 (18 series as registry rows, VIX + HICP not shareable, job over the registry; backfill 19/19, rerun +0), #28 Overview, #29 Economy (US), #30 progress — merged on green; engine PR #27 waits for the owner.

@@ -29,7 +29,8 @@ async function OverviewPage() {
   const now = new Date();
   const loaded = await loadMany(supabase, [
     { ids: DAILY_IDS, since: daysBefore(now, 400) },
-    { ids: SLOW_IDS, since: daysBefore(now, 800) },
+    // a YoY tile's 1Y change needs the YoY of a year earlier, which needs the index a year before that: 3 years + slack
+    { ids: SLOW_IDS, since: daysBefore(now, 1200) },
   ]);
   if (loaded.kind === "no-role") {
     return (
@@ -84,9 +85,14 @@ function Curve({ series }: { series: Map<string, SeriesData> }) {
     yearAgo: at(t.points, dates.yearAgo),
   }));
   const lines = [
-    { key: "latest", name: formatDate(dates.latest), color: "var(--accent)" },
-    ...(dates.monthAgo ? [{ key: "monthAgo", name: formatDate(dates.monthAgo), color: "var(--series-2)" }] : []),
-    ...(dates.yearAgo ? [{ key: "yearAgo", name: formatDate(dates.yearAgo), color: "var(--muted)", dashed: true }] : []),
+    // legend in this order (the chart keeps it): latest → about a month ago → about a year ago
+    { key: "latest", name: `Latest (${formatDate(dates.latest)})`, color: "var(--accent)" },
+    ...(dates.monthAgo
+      ? [{ key: "monthAgo", name: `1M ago (${formatDate(dates.monthAgo)})`, color: "var(--series-2)" }]
+      : []),
+    ...(dates.yearAgo
+      ? [{ key: "yearAgo", name: `1Y ago (${formatDate(dates.yearAgo)})`, color: "var(--muted)", dashed: true }]
+      : []),
   ];
   return (
     <section aria-label="US Treasury yield curve" className="flex flex-col gap-2">
@@ -121,7 +127,10 @@ function TileCard({ tile }: { tile: Tile }) {
               </span>
             ))}
           </span>
-          <Sparkline points={tile.spark} />
+          <span className="flex items-center gap-2">
+            <span className="text-[10px] uppercase tracking-wide text-muted">1Y</span>
+            <Sparkline points={tile.spark} />
+          </span>
         </>
       )}
     </Link>

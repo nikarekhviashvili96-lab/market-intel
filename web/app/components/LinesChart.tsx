@@ -5,6 +5,7 @@
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { roundTicks } from "@/lib/chart-math";
 import { formatValue } from "@/lib/format";
+import { timeTicksOf, toTime } from "@/lib/time-axis";
 
 export type LineDef = { key: string; name: string; color: string; dashed?: boolean };
 type Row = Record<string, string | number | null>;
@@ -17,26 +18,40 @@ type Props = {
   testId?: string;
 };
 
-const axisDate = new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: "UTC" });
 const tipDate = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
-const asDate = (s: string) => new Date(`${s}T00:00:00Z`);
 
 export default function LinesChart({ data, xKey, lines, unitSymbol, xFormat = "category", testId }: Props) {
   const values = data.flatMap((r) => lines.map((l) => r[l.key])).filter((v): v is number => typeof v === "number");
   const ticks = values.length ? roundTicks(Math.min(...values), Math.max(...values)) : [0, 1];
-  const fmtX = (v: string) => (xFormat === "date" ? axisDate.format(asDate(v)) : v);
+  // A date axis is a real time scale (lib/time-axis.ts): ticks on Jan 1, one label per year.
+  const isDate = xFormat === "date";
+  const time = timeTicksOf(isDate ? data.map((r) => String(r[xKey])) : []);
+  const rows = isDate ? data.map((r) => ({ ...r, __t: toTime(String(r[xKey])) })) : data;
   return (
     <div className="h-64 w-full" data-testid={testId}>
       <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 343, height: 256 }}>
-        <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <LineChart data={rows} margin={{ top: 8, right: isDate ? 20 : 8, bottom: 0, left: 0 }}>
           <CartesianGrid stroke="var(--line)" vertical={false} />
-          <XAxis
-            dataKey={xKey}
-            tickFormatter={fmtX}
-            minTickGap={xFormat === "date" ? 40 : 4}
-            tick={{ fill: "var(--muted)", fontSize: 12 }}
-            stroke="var(--line)"
-          />
+          {isDate ? (
+            <XAxis
+              dataKey="__t"
+              type="number"
+              scale="time"
+              domain={time.domain}
+              ticks={time.ticks}
+              interval={0}
+              tickFormatter={time.format}
+              tick={{ fill: "var(--muted)", fontSize: 12 }}
+              stroke="var(--line)"
+            />
+          ) : (
+            <XAxis
+              dataKey={xKey}
+              minTickGap={4}
+              tick={{ fill: "var(--muted)", fontSize: 12 }}
+              stroke="var(--line)"
+            />
+          )}
           <YAxis
             ticks={ticks}
             domain={[ticks[0], ticks[ticks.length - 1]]}
@@ -47,11 +62,11 @@ export default function LinesChart({ data, xKey, lines, unitSymbol, xFormat = "c
             stroke="var(--line)"
           />
           <Tooltip
-            labelFormatter={(label) => (xFormat === "date" ? tipDate.format(asDate(String(label))) : String(label))}
+            labelFormatter={(label) => (isDate ? tipDate.format(new Date(Number(label))) : String(label))}
             formatter={(v, name) => [formatValue(Number(v), unitSymbol), String(name)]}
             contentStyle={{ background: "var(--background)", borderColor: "var(--line)", color: "var(--foreground)" }}
           />
-          <Legend wrapperStyle={{ fontSize: 12 }} />
+          <Legend wrapperStyle={{ fontSize: 12 }} itemSorter={null} />
           {lines.map((l) => (
             <Line
               key={l.key}
