@@ -2,7 +2,7 @@
 id: SPEC-0004
 type: spec
 title: Markets section — ETF prices from Yahoo Finance, News from Finnhub, Regulatory Radar from regulators' feeds
-status: draft
+status: approved
 created: 2026-11-29
 updated: 2026-11-29
 intent: "[[intent]]"
