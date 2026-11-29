@@ -2,7 +2,7 @@
 id: ADR-0102
 type: adr
 title: Portfolio records — owner-editable tables, owner-only registry rows, and the site's first server secret
-status: proposed
+status: accepted
 date: 2026-11-29
 deciders: owner (`/approve`); proposed by Claude Opus 5.5
 related:

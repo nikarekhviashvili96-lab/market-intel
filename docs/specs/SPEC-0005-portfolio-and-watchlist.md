@@ -2,7 +2,7 @@
 id: SPEC-0005
 type: spec
 title: Portfolio section — Watchlist and Portfolios (holdings, P&L, time-weighted performance)
-status: review
+status: approved
 created: 2026-11-29
 updated: 2026-11-29
 intent: "[[intent]]"
