@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   annualizedGrowth,
   changes,
+  monthlyStep,
+  rowsByDate,
   curveDates,
   difference,
   monthlyAverage,
@@ -85,5 +87,43 @@ describe("yield curve dates", () => {
   it("steps a month back to the month's last day when the day does not exist", () => {
     expect(monthsBefore("2026-03-31", 1)).toBe("2026-02-28");
     expect(monthsBefore("2026-01-15", 1)).toBe("2025-12-15");
+  });
+});
+
+describe("monthlyStep (SPEC-0003: the NBG policy rate beside monthly CPI)", () => {
+  const decisions = [
+    { date: "2026-03-25", value: 8 },
+    { date: "2026-05-06", value: 8.25 },
+    { date: "2026-05-20", value: 8.5 },
+  ];
+  it("carries the rate in force at each month's end, dated the 1st, never interpolated", () => {
+    expect(monthlyStep(decisions, "2026-07-01")).toEqual([
+      { date: "2026-03-01", value: 8 },
+      { date: "2026-04-01", value: 8 },
+      { date: "2026-05-01", value: 8.5 },
+      { date: "2026-06-01", value: 8.5 },
+      { date: "2026-07-01", value: 8.5 },
+    ]);
+  });
+  it("crosses a year end and returns nothing for no decisions", () => {
+    expect(monthlyStep([{ date: "2025-11-05", value: 8 }], "2026-01-01").map((p) => p.date)).toEqual([
+      "2025-11-01",
+      "2025-12-01",
+      "2026-01-01",
+    ]);
+    expect(monthlyStep([], "2026-01-01")).toEqual([]);
+  });
+});
+
+describe("rowsByDate", () => {
+  it("joins series by date with null where one has no value, from a date on", () => {
+    const rows = rowsByDate(
+      { a: [{ date: "2026-01-01", value: 1 }, { date: "2026-02-01", value: 2 }], b: [{ date: "2026-02-01", value: 5 }] },
+      "2026-01-15",
+    );
+    expect(rows).toEqual([{ date: "2026-02-01", a: 2, b: 5 }]);
+    expect(rowsByDate({ a: [{ date: "2026-01-01", value: 1 }], b: [] }, "2025-01-01")).toEqual([
+      { date: "2026-01-01", a: 1, b: null },
+    ]);
   });
 });

@@ -56,6 +56,49 @@ export function monthlyAverage(points: Point[]): Point[] {
   return [...months.entries()].map(([date, m]) => ({ date, value: round(m.sum / m.n) }));
 }
 
+/**
+ * A rate set at irregular dates (a central bank's decisions) as a monthly step series: for each month from the first
+ * decision's month to `until`'s month, the rate in force at the month's end, dated the 1st — to sit beside a monthly
+ * series. Never interpolated: a month with no decision carries the previous rate.
+ */
+export function monthlyStep(points: Point[], until: string): Point[] {
+  if (points.length === 0) return [];
+  const out: Point[] = [];
+  let [y, m] = points[0].date.split("-").map(Number);
+  const [ey, em] = until.split("-").map(Number);
+  let i = 0;
+  let value = points[0].value;
+  while (y < ey || (y === ey && m <= em)) {
+    const monthEnd = `${y}-${String(m).padStart(2, "0")}-31`;
+    while (i < points.length && points[i].date <= monthEnd) value = points[i++].value;
+    out.push({ date: `${y}-${String(m).padStart(2, "0")}-01`, value });
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
+  return out;
+}
+
+export type ChartRow = Record<string, string | number | null>;
+
+/** Rows by date for a chart: one key per series, null where a series has no value on that date; dates ≥ `from`. */
+export function rowsByDate(series: Record<string, Point[]>, from: string): ChartRow[] {
+  const rows = new Map<string, ChartRow>();
+  for (const [key, points] of Object.entries(series)) {
+    for (const p of points) {
+      if (p.date < from) continue;
+      const row = rows.get(p.date) ?? { date: p.date };
+      row[key] = p.value;
+      rows.set(p.date, row);
+    }
+  }
+  return [...rows.values()]
+    .map((r) => ({ ...Object.fromEntries(Object.keys(series).map((k) => [k, null])), ...r }))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+}
+
 /** The last point on or before `date`, or null. */
 export function lastOnOrBefore(points: Point[], date: string): Point | null {
   let found: Point | null = null;

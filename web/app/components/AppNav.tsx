@@ -5,6 +5,7 @@ import SignOutButton from "./SignOutButton";
 const PAGES = [
   ["/", "Overview"],
   ["/economy", "Economy (US)"],
+  ["/georgia", "Economy (Georgia)"],
   ["/series/DGS10", "10Y chart"],
 ] as const;
 

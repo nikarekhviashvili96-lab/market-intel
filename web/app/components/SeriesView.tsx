@@ -6,8 +6,9 @@ import { useState } from "react";
 import SeriesChart from "./SeriesChart";
 import StaleBadge from "./StaleBadge";
 import { changesInBp, formatBp } from "@/lib/chart-math";
-import { formatDate, formatValue } from "@/lib/format";
+import { digitsFor, formatDate, formatValue } from "@/lib/format";
 import { pointsInRange, RANGES, type Point, type RangeKey } from "@/lib/observations";
+import { changes } from "@/lib/transforms";
 import { FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE, type SeriesEntry } from "@/lib/registry";
 
 type Props = { entry: SeriesEntry; points: Point[]; retrievedOn: string; stale?: string | null };
@@ -20,10 +21,11 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
   // a rate (%) changes in basis points; an index or a level in its own unit. The first change is against the previous
   // observation, named by the series' frequency (a monthly CPI has no "1D").
   const inBp = entry.unitSymbol === "%";
-  const show = (bp: number | null) =>
-    inBp || bp === null ? formatBp(bp) : `${bp > 0 ? "+" : ""}${formatValue(bp / 100, entry.unitSymbol)}`;
+  const digits = digitsFor(entry.units); // an exchange rate: 4 places
+  const exact = changes(points); // in the value's own unit, unrounded (an exchange rate moves by 0.0006)
+  const level = (v: number | null) => (v === null ? "n/a" : `${v > 0 ? "+" : ""}${formatValue(v, entry.unitSymbol, digits)}`);
   const freq = entry.frequency.split(",")[0].trim().toLowerCase();
-  const prior = freq === "monthly" ? "1M" : freq === "quarterly" ? "1Q" : "1D";
+  const prior = freq === "daily" ? "1D" : freq === "monthly" ? "1M" : freq === "quarterly" ? "1Q" : "Prior";
 
   return (
     <article className="flex flex-col gap-4">
@@ -32,15 +34,15 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
         <p className="text-sm text-muted">{entry.title}</p>
         <p className="mt-2 flex items-baseline gap-3">
           <span data-testid="latest-value" className="text-4xl font-semibold tabular-nums">
-            {formatValue(latest.value, entry.unitSymbol)}
+            {formatValue(latest.value, entry.unitSymbol, digits)}
           </span>
           <span data-testid="latest-date" className="text-sm text-muted">
             {formatDate(latest.date)}
           </span>
         </p>
         <p className="flex gap-4 text-sm tabular-nums">
-          <span data-testid="change-1d">{prior} {show(change.oneDay)}</span>
-          <span data-testid="change-1y">1Y {show(change.oneYear)}</span>
+          <span data-testid="change-1d">{prior} {inBp ? formatBp(change.oneDay) : level(exact.previous)}</span>
+          <span data-testid="change-1y">1Y {inBp ? formatBp(change.oneYear) : level(exact.oneYear)}</span>
         </p>
         <StaleBadge text={stale} />
       </header>
@@ -72,14 +74,19 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
         <p>
           {entry.creditLine}. Retrieved {formatDate(retrievedOn)}.
         </p>
-        <p>{FRED_API_NOTICE}</p>
-        <p>
-          {TERMS_ACCEPTANCE}{" "}
-          <a href={FRED_TERMS_URL} className="inline-flex min-h-11 items-center underline" rel="noopener noreferrer">
-            FRED Terms of Use
-          </a>
-          .
-        </p>
+        {/* FRED's notice and terms only for data retrieved from FRED (an NBG or Geostat series names its own source) */}
+        {entry.creditLine.includes("FRED") ? (
+          <>
+            <p>{FRED_API_NOTICE}</p>
+            <p>
+              {TERMS_ACCEPTANCE}{" "}
+              <a href={FRED_TERMS_URL} className="inline-flex min-h-11 items-center underline" rel="noopener noreferrer">
+                FRED Terms of Use
+              </a>
+              .
+            </p>
+          </>
+        ) : null}
       </footer>
     </article>
   );

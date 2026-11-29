@@ -1,6 +1,6 @@
 // REQ-009, AC-004: every date and number on the page is formatted for en-US.
 import { describe, expect, it } from "vitest";
-import { formatAxisDate, formatDate, formatValue } from "@/lib/format";
+import { digitsFor, formatAxisDate, formatDate, formatValue } from "@/lib/format";
 
 describe("en-US formatting", () => {
   it("writes a date like Nov 14, 2026", () => {
@@ -21,5 +21,16 @@ describe("en-US formatting", () => {
     expect(formatValue(4.1, "%")).toBe("4.10%");
     expect(formatValue(1234.5, "")).toBe("1,234.50");
     expect(formatValue(-0.25, "%")).toBe("-0.25%");
+  });
+});
+
+describe("decimal places by unit (SPEC-0003)", () => {
+  it("give an exchange rate four places and a percent or index two", () => {
+    expect(digitsFor("Georgian lari per US dollar")).toBe(4);
+    expect(digitsFor("Percent")).toBe(2);
+    expect(digitsFor("Percent change from a year earlier")).toBe(2);
+    expect(digitsFor("Index 1982-1984=100")).toBe(2);
+    expect(formatValue(2.5911, "", 4)).toBe("2.5911");
+    expect(formatValue(-0.0006, "", 4)).toBe("-0.0006");
   });
 });

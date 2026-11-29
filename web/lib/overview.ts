@@ -3,7 +3,7 @@
 // suffix, its credit line the registry's.
 import { isStale, easternDate } from "./business-days";
 import { formatBp } from "./chart-math";
-import { formatDate, formatValue } from "./format";
+import { digitsFor, formatDate, formatValue } from "./format";
 import { yearsBefore, type Point } from "./observations";
 import type { SeriesData } from "./load-many";
 import { annualizedGrowth, changes, difference, spread, yoy } from "./transforms";
@@ -23,7 +23,7 @@ export const TENORS = [
 ] as const;
 
 type Derive = "raw" | "yoy" | "growth" | "change" | "2s10s";
-type TileDef = { base: string; derive: Derive; suffix?: string };
+export type TileDef = { base: string; derive: Derive; suffix?: string };
 
 export const TILES: TileDef[] = [
   { base: "DGS3MO", derive: "raw" },
@@ -80,17 +80,18 @@ export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "ow
   const latest = points[points.length - 1];
   const raw = base.points[base.points.length - 1];
   // Rates and percentages change in basis points; payrolls in thousands; any other index in its own unit.
+  const digits = def.derive === "raw" ? digitsFor(base.row.units) : 2; // an exchange rate: 4 places
   const thousands = (v: number) => `${v > 0 ? "+" : ""}${Math.round(v).toLocaleString("en-US")}K`;
   const inBp = def.derive !== "change" && (base.row.unit_symbol === "%" || def.derive !== "raw");
   const show = (v: number) =>
     def.derive === "2s10s" ? formatBp(Math.round(v * 100))
     : def.derive === "change" ? thousands(v)
-    : formatValue(v, def.derive === "raw" ? base.row.unit_symbol : "%");
+    : formatValue(v, def.derive === "raw" ? base.row.unit_symbol : "%", digits);
   const delta = (v: number | null) =>
     v === null ? "n/a"
     : inBp ? formatBp(Math.round(v * 100))
     : def.derive === "change" ? thousands(v)
-    : `${v > 0 ? "+" : ""}${formatValue(v, "")}`;
+    : `${v > 0 ? "+" : ""}${formatValue(v, "", digits)}`;
   const c = changes(points);
   const period = PERIOD[base.row.frequency.split(",")[0].trim().toLowerCase()] ?? "Prior";
   const cutoff = yearsBefore(latest.date, 1);

@@ -25,28 +25,31 @@ related:
 <!-- auto: todo-now:start -->
 ## ახლა
 
-- Stage 4/6 — SPEC-0002 live (PR #26, #28, #29), status `review`; PLAN-0001 T6 waits for D-020, T8 for the owner's word (PR #24 closed).
+- Stage 4/6 — SPEC-0002 fixed and live (PR #33), SPEC-0003 Georgia page built, both `review`; ETFs wait for the owner's source decision (D-028); PLAN-0001 T6 waits for D-020, T8 for the owner's word.
 
 ## შემდეგი
 
 - [ ] D-012 — PLAN-0001 close: tick T6 after D-020; tick T8 on the owner's word (the `e2e` gate PR #24 closed, engine frozen, 2026-11-28) — verify: both ticked in PLAN-0001
-- [ ] D-027 — ETF price source: check the terms, limits and viewer sharing of Tiingo, Alpha Vantage and FMP on their official pages; record in `docs/domain/` and propose one (owner, 2026-11-28) — verify: a dated domain file with sources
+- [ ] D-030 — after the Georgia PR's migration runs: dispatch `ingest`, confirm the four Georgia series load (NBG FX 10 years, 174 decisions, Geostat CPI) and a rerun adds 0 (owner, 2026-11-29) — verify: the run log lists NBGGELUSD, NBGGELEUR, NBGPOLICYRATE, GEOSTATCPIYOY as success
 - [ ] D-017 — later chore: eslint 9.39.5 is deprecated (npm warning, 2026-11-20) — move `web/` to a supported ESLint with a matching `eslint-config-next`, after the owner's yes to the install (owner, 2026-11-20) — verify: `npm --prefix web ci` prints no ESLint deprecation; `lint` gate green
 <!-- auto: todo-now:end -->
 
 ## შენ გელოდება
 
-- [ ] D-024 — review and merge engine PR #27 (feature-branch push + squash merge allowed, force push asks, CI Ubuntu-only) (owner, 2026-11-28) — verify: PR merged by the owner
+- [ ] D-029 — review and merge engine PR #32: a commit runs only the secret scan and lint/unit of the staged files; CI runs every gate and the drill (owner, 2026-11-29) — verify: PR merged by the owner
+- [ ] D-028 — ETF price source for SPY, QQQ, IWM, GLD, TLT, BNO: Tiingo's free plan forbids storing or charting its data ([[georgia-sources]]); choose (a) a paid Tiingo plan with a written storage/display licence, (b) check Alpha Vantage (named in the intent's G1), or (c) no ETFs in v1 (owner, 2026-11-29) — verify: the owner's choice recorded in SPEC-0003 §2
 - [ ] D-025 — look at Overview and Economy (US) logged in, then `/approve spec 0002` (owner, 2026-11-28) — verify: SPEC-0002 `approved` in the ledger
 - [ ] D-026 — decide whether VIX (Cboe) and euro area HICP (Eurostat) are shared with viewers (`fred-third-party`, now not shareable; [[fred]]) (owner, 2026-11-28) — verify: the owner's decision recorded in `docs/domain/fred.md`
 - [ ] D-016 — in T8: y-axis ticks in round steps (0.25 / 0.5 / 1.0), 1D and 1Y change in bp next to the latest value, hover / tap tooltip with date and value (owner, 2026-11-20; PLAN-0001 deviations) — merged in PR #23 and live (`fc9383e`); left: the owner's look on the phone — verify: a failing test first for each, then green; the owner sees all three on the phone
 - [ ] D-018 — revoke two Supabase access tokens (Account → Access Tokens): the old `market-intel-ci` and this session's CLI login token; the `SUPABASE_ACCESS_TOKEN` Actions secret is already deleted (2026-11-28, `gh secret list` shows three names) (owner, 2026-11-28) — verify: the Access Tokens page lists neither
-- [ ] D-020 — PLAN-0001 T6 check: GitHub → Actions → ingest → Run workflow, tick "simulate_failure" → GitHub's failure email arrives; after 02:17 UTC the first scheduled run is on the Actions tab (owner, 2026-11-28) — verify: the email arrived; the scheduled run is green
+- [ ] D-020 — PLAN-0001 T6 check: GitHub → Actions → ingest → Run workflow, tick "simulate_failure" → GitHub's failure email arrives; after 02:17 UTC the first scheduled run is on the Actions tab (owner, 2026-11-28). 2026-11-29: the 02:17 UTC schedule did not fire at all (no `schedule` run on record, workflow `active`), so no email could fire; look again after 2026-11-30 02:17 UTC — verify: the email arrived; the scheduled run is green
 
 - [ ] D-006 — Claude Code-ის გადატვირთვა: ქვედა ზოლზე „auto mode on" აღარ უნდა ჩანდეს; თუ ჩანს — `Shift+Tab` ან `claude --permission-mode default` — verify: ზოლზე default რეჟიმი
 
 ## დასრულებული
 
+- [x] D-027 — ETF price source checked: Tiingo's free plan forbids storage and display; recorded with sources and options ✓ 2026-11-29 · docs/domain/georgia-sources.md
+- [x] D-024 — engine PR #27 merged by the owner ✓ 2026-11-28 · 1acfe19
 - [x] D-023 — engine PR #24 (`e2e` gate): closed by the owner on purpose (engine frozen) ✓ 2026-11-28 · owner
 - [x] D-013 — B4 = PLAN-0001 T9 — live at `https://market-intel-gold.vercel.app`; owner's phone check; demo PR #22 blocked; verifier `VERDICT: pass` ✓ 2026-11-28 · 9a27287
 - [x] D-021 — PLAN-0001 T9 owner checks: phone login at the live address (owner: "phone ok"); the demonstration PR #22 made by the agent through the contents API (owner's instruction): `gates` red on four systems, merge blocked, closed ✓ 2026-11-28 · owner

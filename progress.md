@@ -16,15 +16,22 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — breadth on the live site, engine frozen (owner, 2026-11-28); [[SPEC-0002-overview-and-economy-us]] built and live, status `review`.
-- **Last done:** 19 FRED series backfilled; Overview, Economy (US) and `/series/<id>` live (PR #26, #28, #29) ([[EP-2026-11-28-fc786150]]).
-- **Next step:** owner looks at the pages logged in; then the ETF price source check (D-027) and design.
-- **Waiting for the owner:** engine PR #27 (D-024), `/approve spec 0002` (D-025), VIX / HICP sharing (D-026), D-018, D-020, D-006.
+- **Phase and goal:** F4 — breadth on the live site; [[SPEC-0002-overview-and-economy-us]] fixed and live, [[SPEC-0003-georgia-and-etfs]] Georgia page built; both status `review`.
+- **Last done:** chart fixes live (PR #33: time axes, CPI YoY backfill +13 months, latest dates, labels); Economy (Georgia) from NBG + Geostat (this session's Georgia PR); engine PR #32 (fast commit hook) open ([[EP-2026-11-29-aed64532]]).
+- **Next step:** the owner looks at `/`, `/economy`, `/georgia` logged in; decides the ETF price source (D-028) — Tiingo's free plan forbids storing its data.
+- **Waiting for the owner:** merge engine PR #32 (D-029), `/approve spec 0002` (D-025), `/approve spec 0003`, ETF source (D-028), NBG / VIX / HICP sharing (D-026), first scheduled ingest never fired (D-020), D-018, D-006.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-11-29 · [[EP-2026-11-29-aed64532]] · Chart fixes live; Economy (Georgia); engine PR #32
+- Housekeeping: main folder moved from the stale `chore/session-close-2026-11-28-c` to `main` with the other session's episode files kept (committed in PR #33); `mi-engine` worktree removed after checking it held no folder links.
+- The 02:17 UTC schedule of 2026-11-29 never fired (no `schedule` run exists; workflow active) — so no failure email either; manual runs at 08:38 and 09:01 succeeded.
+- PR #33 merged: one UTC time-axis helper (Jan 1 ticks, one label per year) for every date chart; monthly/quarterly history 10 years + 13 months (backfill run: CPI, Core CPI, payrolls +13 rows, GDP +4); "Latest" = last plotted YoY month; tile "1Y" label; curve legend Latest → 1M → 1Y (Recharts 3 sorted it); index changes in their own unit on `/series`; CPI tiles' 1Y no longer n/a.
+- Georgia PR: `ingest/georgia.py` (NBG FX CSV export, NBG decisions, Geostat XLSX), 4 registry rows, `/georgia` page; NBG not shareable pending the owner, Geostat shareable. ETFs not built: Tiingo free plan forbids storage and display ([[georgia-sources]]).
+- Engine PR #32 (owner merges): commit runs the secret scan + lint/unit of staged files (1.1 s measured); CI runs every gate and the drill again.
+
 <!-- ep:EP-2026-11-28-9c5d3cd4:start -->
 ### 2026-11-28 · [[EP-2026-11-28-9c5d3cd4]] · Session close, PR #18 merged, T7 next _(auto — to be checked)_
 - done: Closed the session: session record, progress dashboard, plan, task list and new proposal P-012 committed on branch `chore/session-close-2026-11-28`; Pushed the session-close branch, opened PR #18 and merged it after the `gates` check passed on all four systems; local `main` is up to date with it; Reported that earlier work of the day is merged to `main`: T3–T5 run live, database holds 2,499 `DGS10` dates; T6 and T7 code merged but not ticked because not yet seen working live; Left two empty session records in `memory/episodes/` uncommitted
