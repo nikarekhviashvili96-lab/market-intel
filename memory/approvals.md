@@ -19,3 +19,4 @@ status: living
 | 2026-11-15 11:40 +0400 | PLAN-0001 | draft → approved | docs/plans/PLAN-0001-foundation-walking-skeleton.md | — |
 | 2026-11-29 15:29 +0400 | SPEC-0002 | review → approved | docs/specs/SPEC-0002-overview-and-economy-us.md | — |
 | 2026-11-29 15:47 +0400 | SPEC-0003 | review → approved | docs/specs/SPEC-0003-georgia-and-etfs.md | — |
+| 2026-11-29 20:54 +0400 | SPEC-0004 | draft → approved | docs/specs/SPEC-0004-prices-news-radar.md | — |

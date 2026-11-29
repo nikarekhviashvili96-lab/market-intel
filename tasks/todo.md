@@ -29,7 +29,6 @@ related:
 
 ## შემდეგი
 
-- [ ] D-035 — after the SPEC-0004 PR merges: run the ingest workflow by hand; check six ETF tiles, the Radar's six regulators, and News once D-036 is done (owner, 2026-11-29) — verify: the run's log names `via yahoo` for six symbols and `success` for bis, fsb, ecb, eba, fed, boe
 - [ ] D-031 — record the 2026-11-30 02:17 UTC scheduled ingest run (event `schedule`: fired? green? SPY added a day?) in progress.md "ახლა" (owner, 2026-11-29) — verify: progress.md names the run's id and result
 - [ ] D-034 — design pass of the site, after D-031 (owner, 2026-11-29) — verify: the owner's look
 - [ ] D-012 — PLAN-0001 close: tick T6 after D-020; tick T8 on the owner's word (the `e2e` gate PR #24 closed, engine frozen, 2026-11-28) — verify: both ticked in PLAN-0001
@@ -38,8 +37,6 @@ related:
 
 ## შენ გელოდება
 
-- [ ] D-036 — add the GitHub secret `FINNHUB_API_KEY` (free key: https://finnhub.io/register; add it at https://github.com/nikarekhviashvili96-lab/market-intel/settings/secrets/actions/new) (owner, 2026-11-29) — verify: `gh secret list` shows it
-- [ ] D-037 — `/approve spec 0004` (owner, 2026-11-29) — verify: SPEC-0004 `approved`
 
 - [ ] D-033 — close PLAN-0002 (every task ticked): after the owner's `/approve plan 0002` the agent sets it `done` (owner, 2026-11-29) — verify: PLAN-0002 `done`
 - [ ] D-016 — in T8: y-axis ticks in round steps (0.25 / 0.5 / 1.0), 1D and 1Y change in bp next to the latest value, hover / tap tooltip with date and value (owner, 2026-11-20; PLAN-0001 deviations) — merged in PR #23 and live (`fc9383e`); left: the owner's look on the phone — verify: a failing test first for each, then green; the owner sees all three on the phone
@@ -49,6 +46,10 @@ related:
 - [ ] D-006 — Claude Code-ის გადატვირთვა: ქვედა ზოლზე „auto mode on" აღარ უნდა ჩანდეს; თუ ჩანს — `Shift+Tab` ან `claude --permission-mode default` — verify: ზოლზე default რეჟიმი
 
 ## დასრულებული
+
+- [x] D-037 — `/approve spec 0004` ✓ 2026-11-29 · owner
+- [x] D-036 — GitHub secret `FINNHUB_API_KEY` added; the ingest run 46286199415 stored 100 news items ✓ 2026-11-29 · owner
+- [x] D-035 — ingest runs 46280723830 and 46286199415: six ETFs via yahoo, bis/fsb/ecb/eba/fed/boe and finnhub success, 0 failed ✓ 2026-11-29 · progress.md
 
 - [x] D-032 — SPY only, no FMP upgrade; the five other ETFs removed from the registry and the job, their tiles gone; FMP history kept to 13 months ✓ 2026-11-29 · docs/domain/georgia-sources.md
 - [x] D-026 — every non-shareable source (VIX, HICP, NBG, FMP) stays owner-only until the owner invites viewers ✓ 2026-11-29 · docs/domain/fred.md
