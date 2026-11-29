@@ -30,27 +30,27 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex flex-col gap-4">
-      <h1 className="text-lg font-semibold">Log in</h1>
+    <main className="mx-auto mt-6 flex w-full max-w-sm flex-col gap-4 rounded-xl border bg-card p-6 shadow-xs sm:mt-12">
+      <h1 className="font-serif text-2xl font-semibold">Log in</h1>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-sm">
           Email
-          <input name="email" type="email" autoComplete="email" required className="min-h-11 rounded-md border border-line bg-background px-3" />
+          <input name="email" type="email" autoComplete="email" required className="min-h-11 rounded-md border border-input bg-card px-3" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Password
-          <input name="password" type="password" autoComplete="current-password" required className="min-h-11 rounded-md border border-line bg-background px-3" />
+          <input name="password" type="password" autoComplete="current-password" required className="min-h-11 rounded-md border border-input bg-card px-3" />
         </label>
         {error && (
           <p role="alert" className="text-sm text-warn">
             {error}
           </p>
         )}
-        <button type="submit" disabled={busy} className="min-h-11 rounded-md bg-accent px-3 font-medium text-on-accent">
+        <button type="submit" disabled={busy} className="min-h-11 rounded-md bg-primary px-3 font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
           {busy ? "Logging in…" : "Log in"}
         </button>
       </form>
-      <p className="text-sm text-muted">Accounts are created by the site owner.</p>
+      <p className="text-sm text-muted-foreground">Accounts are created by the site owner.</p>
     </main>
   );
 }

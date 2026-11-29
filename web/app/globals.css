@@ -3,45 +3,120 @@
 /* Dark mode follows <html data-theme="dark">, set before the first paint by layout.tsx. */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
-/* Text colours keep at least 4.5:1 contrast on their background (WCAG AA, REQ-004). */
+/*
+ * Design tokens (shadcn/ui names). Calm, editorial: warm neutrals, one blue accent; green and red only for a change's
+ * sign; chart hues from the dataviz skill's validated order (blue, orange, aqua). Text keeps at least 4.5:1 on its
+ * background (WCAG AA, REQ-004).
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-  --muted: #4b5563;
-  --line: #d1d5db;
-  --accent: #1d4ed8;
-  --on-accent: #ffffff;
+  --background: #f7f7f5;
+  --foreground: #1a1a19;
+  --card: #ffffff;
+  --card-foreground: #1a1a19;
+  --popover: #ffffff;
+  --popover-foreground: #1a1a19;
+  --primary: #1d4ed8; /* the accent: links, active nav, selected range — 6.7:1 on white */
+  --primary-foreground: #ffffff;
+  --secondary: #efefec;
+  --secondary-foreground: #1a1a19;
+  --muted: #efefec;
+  --muted-foreground: #5c5b57; /* 6.6:1 on white, 6.2:1 on the page */
+  --accent: #efefec;
+  --accent-foreground: #1a1a19;
+  --border: #e3e2de;
+  --input: #e3e2de;
+  --ring: #1d4ed8;
+  --up: #15803d; /* 5.0:1 on white */
+  --down: #b91c1c; /* 6.5:1 on white */
   --warn: #b45309; /* 5.0:1 on white */
-  --series-2: #c2410c;
-  --series-3: #047857;
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00a383;
+  --chart-grid: #ecebe7;
+  --radius: 0.625rem;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --background: #0a0a0a;
-  --foreground: #ededed;
-  --muted: #a3a3a3;
-  --line: #3f3f46;
-  --accent: #60a5fa;
-  --on-accent: #0a0a0a;
-  --warn: #fbbf24; /* 11:1 on #0a0a0a */
-  --series-2: #fb923c;
-  --series-3: #34d399;
+  --background: #0e0e0f;
+  --foreground: #ececea;
+  --card: #161618;
+  --card-foreground: #ececea;
+  --popover: #1c1c1f;
+  --popover-foreground: #ececea;
+  --primary: #7eaaff; /* 7.9:1 on the card */
+  --primary-foreground: #0e0e0f;
+  --secondary: #232326;
+  --secondary-foreground: #ececea;
+  --muted: #232326;
+  --muted-foreground: #a3a29e; /* 7.6:1 on the card */
+  --accent: #232326;
+  --accent-foreground: #ececea;
+  --border: #2a2a2d;
+  --input: #2a2a2d;
+  --ring: #7eaaff;
+  --up: #4ade80;
+  --down: #f87171;
+  --warn: #fbbf24;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-grid: #242427;
   color-scheme: dark;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
-  --color-line: var(--line);
+  --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-on-accent: var(--on-accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-up: var(--up);
+  --color-down: var(--down);
   --color-warn: var(--warn);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: var(--font-plex-sans), system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-serif: var(--font-source-serif), Georgia, "Times New Roman", serif;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: "tnum" 1; /* every figure lines up in columns */
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* The page nav scrolls sideways on a phone without showing a scrollbar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

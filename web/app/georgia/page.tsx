@@ -1,11 +1,12 @@
 // Economy (Georgia) (SPEC-0003): the NBG policy rate, the official GEL/USD and GEL/EUR rates and Georgia's annual
 // inflation as tiles, and one chart — CPI year on year against the policy rate over 10 years. Read per request as the
-// logged-in user through row-level security; labels and credit lines from the registry.
+// logged-in user through row-level security; labels and credit lines from the registry. Geostat publishes annual
+// inflation to one decimal, so the tile and the chart show it that way (lib/headline.ts).
 import { Suspense } from "react";
-import AppNav, { AccountLinks } from "@/app/components/AppNav";
 import LinesChart from "@/app/components/LinesChart";
+import { ChartCard, NoAccess, NoData, PageHeader, SourcesFooter, TileGrid } from "@/app/components/Page";
 import TileCard from "@/app/components/TileCard";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatPeriod } from "@/lib/format";
 import { loadMany } from "@/lib/load-many";
 import { buildTile, type TileDef } from "@/lib/overview";
 import { createClient } from "@/lib/supabase/server";
@@ -20,7 +21,7 @@ const TILES: TileDef[] = [
 
 export default function Georgia() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
       <GeorgiaPage />
     </Suspense>
   );
@@ -35,14 +36,7 @@ async function GeorgiaPage() {
     { ids: ["NBGPOLICYRATE", "GEOSTATCPIYOY"], since: monthsBefore(today, 12 * 12) },
     { ids: ["NBGGELUSD", "NBGGELEUR"], since: monthsBefore(today, 14) },
   ]);
-  if (loaded.kind === "no-role") {
-    return (
-      <main className="flex flex-col gap-4">
-        <p>Your account does not have access yet. Please ask the site owner.</p>
-        <AccountLinks />
-      </main>
-    );
-  }
+  if (loaded.kind === "no-role") return <NoAccess />;
   const s = loaded.series;
   const pts = (id: string) => s.get(id)?.points ?? [];
   const title = (id: string) => s.get(id)?.row.short_title ?? id;
@@ -55,7 +49,9 @@ async function GeorgiaPage() {
     monthsBefore(today, 12 * 10),
   );
   const lastPlotted = (key: string) => {
-    for (let i = rows.length - 1; i >= 0; i--) if (typeof rows[i][key] === "number") return formatDate(String(rows[i].date));
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (typeof rows[i][key] === "number") return formatPeriod(String(rows[i].date), "Monthly");
+    }
     return "no data";
   };
   const decisions = pts("NBGPOLICYRATE");
@@ -63,22 +59,28 @@ async function GeorgiaPage() {
   const credits = [...new Set(TILES.map((t) => s.get(t.base)?.row.credit_line).filter(Boolean))].sort() as string[];
 
   return (
-    <main className="flex flex-col gap-6">
-      <AppNav current="/georgia" />
-      <h1 className="text-lg font-semibold">Economy (Georgia)</h1>
+    <main className="flex flex-col gap-8">
+      <PageHeader
+        title="Economy (Georgia)"
+        description="The National Bank of Georgia's policy rate and official lari rates, and Geostat's annual inflation."
+      />
 
-      <section aria-label="Latest figures" className="grid grid-cols-2 gap-3">
+      <TileGrid label="Latest figures">
         {tiles.map((t) => (
           <TileCard key={t.key} tile={t} />
         ))}
-      </section>
+      </TileGrid>
 
-      <section aria-label="Inflation and the policy rate" className="flex flex-col gap-2">
-        <h2 className="font-semibold">Inflation vs the policy rate</h2>
-        <p className="text-xs text-muted">
-          {title("GEOSTATCPIYOY")}, %; {title("NBGPOLICYRATE")}, the rate in force at each month&apos;s end. 10 years.
-          Latest: CPI {lastPlotted("cpi")}, policy rate decision {lastDecision}.
-        </p>
+      <ChartCard
+        label="Inflation and the policy rate"
+        title="Inflation vs the policy rate"
+        caption={
+          <>
+            {title("GEOSTATCPIYOY")}, %; {title("NBGPOLICYRATE")}, the rate in force at each month&apos;s end. 10
+            years. Latest: CPI {lastPlotted("cpi")}, policy rate decision {lastDecision}.
+          </>
+        }
+      >
         {rows.length ? (
           <LinesChart
             data={rows}
@@ -87,21 +89,16 @@ async function GeorgiaPage() {
             unitSymbol="%"
             testId="georgia-chart"
             lines={[
-              { key: "cpi", name: "CPI YoY", color: "var(--accent)" },
-              { key: "rate", name: "Policy rate", color: "var(--series-3)", dashed: true, step: true },
+              { key: "cpi", name: "CPI YoY", color: "var(--chart-1)", digits: 1 },
+              { key: "rate", name: "Policy rate", color: "var(--chart-3)", dashed: true, step: true },
             ]}
           />
         ) : (
-          <p className="text-sm text-muted">No data has been loaded yet.</p>
+          <NoData />
         )}
-      </section>
+      </ChartCard>
 
-      <footer className="flex flex-col gap-2 border-t border-line pt-4 text-xs text-muted">
-        {credits.map((c) => (
-          <p key={c}>{c}.</p>
-        ))}
-      </footer>
-      <AccountLinks />
+      <SourcesFooter credits={credits} fred={false} />
     </main>
   );
 }

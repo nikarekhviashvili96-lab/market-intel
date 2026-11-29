@@ -5,7 +5,7 @@ export default function ErrorPage({ reset }: { error: Error; reset: () => void }
   return (
     <main className="flex flex-col gap-4">
       <p>Something went wrong while loading the data.</p>
-      <button type="button" onClick={reset} className="min-h-11 w-fit rounded-md border border-line px-3 text-sm font-medium">
+      <button type="button" onClick={reset} className="min-h-11 w-fit rounded-md border border-input bg-card px-3 text-sm font-medium hover:bg-accent">
         Try again
       </button>
     </main>

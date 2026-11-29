@@ -1,15 +1,25 @@
 "use client";
 
-// The line chart (Recharts, SVG — ADR-0100). Missing days simply have no point: the line joins the neighbouring
-// days and never drops to 0 (AC-001). Colours come from the theme's CSS variables, so dark mode follows.
+// The line chart (Recharts, SVG — ADR-0100) on the shadcn/ui chart wrapper. Missing days simply have no point: the
+// line joins the neighbouring days and never drops to 0 (AC-001). Colours come from the theme's variables.
 import { useSyncExternalStore } from "react";
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
+import { ChartContainer, ChartTooltipContent } from "@/components/ui/chart";
 import { roundTicks } from "@/lib/chart-math";
-import { formatDate, formatValue } from "@/lib/format";
+import { formatPeriod, formatTick, formatValue } from "@/lib/format";
 import type { Point } from "@/lib/observations";
 import { timeTicksOf, toTime } from "@/lib/time-axis";
+import { useMaxTimeTicks } from "@/lib/use-narrow";
 
-type Props = { points: Point[]; unitSymbol: string; label?: string; minStep?: number };
+type Props = {
+  points: Point[];
+  unitSymbol: string;
+  label?: string;
+  minStep?: number;
+  /** The registry frequency: the tooltip names a monthly value "Oct 2026", a daily one "Nov 27, 2026". */
+  frequency?: string;
+  digits?: number;
+};
 
 // A touch screen (coarse pointer): Recharts opens its tooltip on hover or on a touch drag, never on a single tap, so
 // there the tooltip follows a tap (a click) instead (D-016). A mouse keeps hover, and so does a browser without
@@ -22,17 +32,37 @@ function subscribePointer(onChange: () => void) {
   return () => query?.removeEventListener("change", onChange);
 }
 
-export default function SeriesChart({ points, unitSymbol, label = "Value", minStep = 0.25 }: Props) {
+const AXIS_TICK = { fontSize: 12 };
+
+export default function SeriesChart({
+  points,
+  unitSymbol,
+  label = "Value",
+  minStep = 0.25,
+  frequency = "Daily",
+  digits = 2,
+}: Props) {
   const coarse = useSyncExternalStore(subscribePointer, () => pointerQuery()?.matches ?? false, () => false);
   const values = points.map((p) => p.value);
   const ticks = roundTicks(Math.min(...values), Math.max(...values), minStep); // round steps, D-016; FX 0.05
-  const time = timeTicksOf(points.map((p) => p.date)); // calendar ticks, lib/time-axis.ts
+  const maxTicks = useMaxTimeTicks();
+  const time = timeTicksOf(points.map((p) => p.date), maxTicks); // calendar ticks, lib/time-axis.ts
   const rows = points.map((p) => ({ ...p, t: toTime(p.date) }));
   return (
-    <div className="h-60 w-full" data-testid="series-chart">
-      <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 343, height: 240 }}>
-        <LineChart data={rows} margin={{ top: 8, right: 24, bottom: 0, left: 0 }}>
-          <CartesianGrid stroke="var(--line)" vertical={false} />
+    <div data-testid="series-chart">
+      <ChartContainer
+        config={{ value: { label, color: "var(--chart-1)" } }}
+        className="h-64 sm:h-80"
+        initialDimension={{ width: 343, height: 256 }}
+      >
+        <AreaChart data={rows} margin={{ top: 8, right: 28, bottom: 0, left: 0 }}>
+          <defs>
+            <linearGradient id="series-fill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--color-value)" stopOpacity={0.16} />
+              <stop offset="100%" stopColor="var(--color-value)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid vertical={false} />
           <XAxis
             dataKey="t"
             type="number"
@@ -41,34 +71,48 @@ export default function SeriesChart({ points, unitSymbol, label = "Value", minSt
             ticks={time.ticks}
             interval={0}
             tickFormatter={time.format}
-            tick={{ fill: "var(--muted)", fontSize: 12 }}
-            stroke="var(--line)"
+            tick={AXIS_TICK}
+            tickLine={false}
+            axisLine={false}
+            tickMargin={8}
           />
           <YAxis
             ticks={ticks}
             domain={[ticks[0], ticks[ticks.length - 1]]}
             interval={0}
             width={48}
-            tickFormatter={(v: number) => formatValue(v, unitSymbol)}
-            tick={{ fill: "var(--muted)", fontSize: 12 }}
-            stroke="var(--line)"
+            tickFormatter={(v: number) => formatTick(v, unitSymbol, ticks)}
+            tick={AXIS_TICK}
+            tickLine={false}
+            axisLine={false}
           />
           <Tooltip
             trigger={coarse ? "click" : "hover"}
-            labelFormatter={(label) => formatDate(new Date(Number(label)).toISOString().slice(0, 10))}
-            formatter={(v) => [formatValue(Number(v), unitSymbol), label]}
-            contentStyle={{ background: "var(--background)", borderColor: "var(--line)", color: "var(--foreground)" }}
+            cursor={{ strokeWidth: 1 }}
+            content={({ active, payload, label: at }) => (
+              <ChartTooltipContent
+                active={active}
+                payload={payload}
+                label={at}
+                labelFormatter={(l) => formatPeriod(new Date(Number(l)).toISOString().slice(0, 10), frequency)}
+                valueFormatter={(v) => formatValue(v, unitSymbol, digits)}
+              />
+            )}
           />
-          <Line
+          <Area
             type="linear"
             dataKey="value"
-            stroke="var(--accent)"
+            name={label}
+            stroke="var(--color-value)"
             strokeWidth={2}
+            fill="url(#series-fill)"
+            baseValue={ticks[0]}
             dot={false}
+            activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--card)" }}
             isAnimationActive={false}
           />
-        </LineChart>
-      </ResponsiveContainer>
+        </AreaChart>
+      </ChartContainer>
     </div>
   );
 }

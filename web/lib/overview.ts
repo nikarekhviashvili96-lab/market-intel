@@ -3,7 +3,8 @@
 // suffix, its credit line the registry's.
 import { isStale, easternDate } from "./business-days";
 import { formatBp } from "./chart-math";
-import { digitsFor, formatDate, formatValue } from "./format";
+import { formatPeriod, formatPp, formatValue, periodOf } from "./format";
+import { headlineOf } from "./headline";
 import { yearsBefore, type Point } from "./observations";
 import type { SeriesData } from "./load-many";
 import { annualizedGrowth, changes, difference, percentChanges, spread, yoy } from "./transforms";
@@ -29,25 +30,42 @@ export type TileDef = { base: string; derive: Derive; suffix?: string };
 // SPY only: the owner keeps the FMP plan that covers it (D-032, 2026-11-29)
 export const ETFS = ["SPY"];
 
-export const TILES: TileDef[] = [
-  ...ETFS.map((base): TileDef => ({ base, derive: "price" })),
-  { base: "DGS3MO", derive: "raw" },
-  { base: "DGS2", derive: "raw" },
-  { base: "DGS10", derive: "raw" },
-  { base: "DGS30", derive: "raw" },
-  { base: "DGS10", derive: "2s10s" },
-  { base: "DFF", derive: "raw" },
-  { base: "VIXCLS", derive: "raw" },
-  { base: "CPIAUCSL", derive: "yoy", suffix: "YoY" },
-  { base: "CPILFESL", derive: "yoy", suffix: "YoY" },
-  { base: "CP0000EZ19M086NEST", derive: "yoy", suffix: "YoY" },
-  { base: "UNRATE", derive: "raw" },
-  { base: "PAYEMS", derive: "change", suffix: "monthly change" },
-  { base: "GDPC1", derive: "growth", suffix: "QoQ annualised" },
+// The Overview's tiles in three groups, each under its own heading; the order inside a group is the reading order.
+export const TILE_GROUPS: { title: string; tiles: TileDef[] }[] = [
+  {
+    title: "Markets",
+    tiles: [...ETFS.map((base): TileDef => ({ base, derive: "price" })), { base: "VIXCLS", derive: "raw" }],
+  },
+  {
+    title: "Rates",
+    tiles: [
+      { base: "DFF", derive: "raw" },
+      { base: "DGS3MO", derive: "raw" },
+      { base: "DGS2", derive: "raw" },
+      { base: "DGS10", derive: "raw" },
+      { base: "DGS30", derive: "raw" },
+      { base: "DGS10", derive: "2s10s" },
+    ],
+  },
+  {
+    title: "Economy",
+    tiles: [
+      { base: "CPIAUCSL", derive: "yoy", suffix: "YoY" },
+      { base: "CPILFESL", derive: "yoy", suffix: "YoY" },
+      { base: "CP0000EZ19M086NEST", derive: "yoy", suffix: "YoY" },
+      { base: "UNRATE", derive: "raw" },
+      { base: "PAYEMS", derive: "change", suffix: "monthly change" },
+      { base: "GDPC1", derive: "growth", suffix: "QoQ annualised" },
+    ],
+  },
 ];
+
+export const TILES: TileDef[] = TILE_GROUPS.flatMap((g) => g.tiles);
 
 export const DAILY_IDS = [...new Set([...TENORS.map(([id]) => id), "DFF", "VIXCLS", ...ETFS])];
 export const SLOW_IDS = ["CPIAUCSL", "CPILFESL", "CP0000EZ19M086NEST", "UNRATE", "PAYEMS", "GDPC1"];
+
+export type Change = { label: string; text: string; sign: 1 | 0 | -1 | null };
 
 export type Tile = {
   key: string;
@@ -55,14 +73,35 @@ export type Tile = {
   href: string;
   /** null when the reader may not see the series, or it has no data yet. */
   value: string | null;
+  /** The latest observation's period: "Nov 27, 2026" for a daily figure, "Oct 2026" for a monthly one. */
   date: string | null;
-  changes: { label: string; text: string }[];
+  changes: Change[];
   spark: Point[];
   stale: boolean;
   note: string | null;
 };
 
-const PERIOD: Record<string, string> = { daily: "1D", monthly: "1M", quarterly: "1Q" };
+// The first change is against the observation before, named by the series' frequency (a monthly CPI has no "1D").
+const PERIOD: Record<string, string> = { daily: "1D", monthly: "1M", quarterly: "1Q", decision: "vs prior decision:" };
+
+/** The label of the first change for a registry frequency. */
+export function priorLabel(frequency: string): string {
+  return PERIOD[periodOf(frequency)] ?? "Prior";
+}
+
+/** The sign a change is shown with, read from its text, so a change that rounds to zero is flat. */
+export function signOf(text: string): Change["sign"] {
+  if (text === "n/a") return null;
+  if (text.startsWith("+")) return 1;
+  return text.startsWith("-") ? -1 : 0;
+}
+
+/** A signed value: 0.0006 → "+0.0006", a value that rounds to zero → "0.0000" (never "-0.0000"). */
+export function signed(v: number, unit: string, digits: number): string {
+  const t = formatValue(v, unit, digits);
+  if (/^-?0(\.0+)?\D*$/.test(t)) return t.replace(/^-/, "");
+  return `${v > 0 ? "+" : ""}${t}`;
+}
 
 export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "owner" | "viewer", now: Date): Tile {
   const base = data.get(def.base);
@@ -84,35 +123,40 @@ export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "ow
   if (points.length === 0) return empty("No data has been loaded yet");
   const latest = points[points.length - 1];
   const raw = base.points[base.points.length - 1];
-  // Rates and percentages change in basis points; payrolls in thousands; any other index in its own unit.
-  const digits = def.derive === "raw" ? digitsFor(base.row.units) : 2; // an exchange rate: 4 places
-  const thousands = (v: number) => `${v > 0 ? "+" : ""}${Math.round(v).toLocaleString("en-US")}K`;
-  const inBp = def.derive !== "change" && (base.row.unit_symbol === "%" || def.derive !== "raw");
-  const pct = (v: number | null) => (v === null ? "n/a" : `${v > 0 ? "+" : ""}${formatValue(v, "%")}`);
+  // lib/headline.ts: a derived percent change or a one-decimal headline changes in pp, a rate in bp, an index or an
+  // exchange rate in its own unit; payrolls in thousands; an ETF in % of its price.
+  const head =
+    def.derive === "raw" ? headlineOf(def.base, base.row.units, base.row.unit_symbol) : { digits: 1, change: "pp" };
+  const thousands = (v: number) => {
+    const r = Math.round(v);
+    return `${r > 0 ? "+" : ""}${r.toLocaleString("en-US")}K`;
+  };
   const show = (v: number) =>
     def.derive === "price" ? `$${formatValue(v, "")}`
     : def.derive === "2s10s" ? formatBp(Math.round(v * 100))
     : def.derive === "change" ? thousands(v)
-    : formatValue(v, def.derive === "raw" ? base.row.unit_symbol : "%", digits);
+    : formatValue(v, def.derive === "raw" ? base.row.unit_symbol : "%", head.digits);
   const delta = (v: number | null) =>
     v === null ? "n/a"
-    : inBp ? formatBp(Math.round(v * 100))
+    : def.derive === "price" ? signed(v, "%", 2)
+    : def.derive === "2s10s" ? formatBp(Math.round(v * 100))
     : def.derive === "change" ? thousands(v)
-    : `${v > 0 ? "+" : ""}${formatValue(v, "", digits)}`;
+    : head.change === "pp" ? formatPp(v)
+    : head.change === "bp" ? formatBp(Math.round(v * 100))
+    : signed(v, "", head.digits);
   const c = def.derive === "price" ? percentChanges(points) : changes(points);
-  const text = (v: number | null) => (def.derive === "price" ? pct(v) : delta(v));
-  const period = PERIOD[base.row.frequency.split(",")[0].trim().toLowerCase()] ?? "Prior";
+  const change = (label: string, v: number | null): Change => {
+    const text = delta(v);
+    return { label, text, sign: signOf(text) };
+  };
   const cutoff = yearsBefore(latest.date, 1);
   return {
     key,
     title,
     href: `/series/${def.base}`,
     value: show(latest.value),
-    date: formatDate(latest.date),
-    changes: [
-      { label: period, text: text(c.previous) },
-      { label: "1Y", text: text(c.oneYear) },
-    ],
+    date: formatPeriod(latest.date, base.row.frequency),
+    changes: [change(priorLabel(base.row.frequency), c.previous), change("1Y", c.oneYear)],
     spark: points.filter((p) => p.date >= cutoff),
     stale: isStale(raw.date, easternDate(now), base.row.stale_after_business_days),
     note: null,
