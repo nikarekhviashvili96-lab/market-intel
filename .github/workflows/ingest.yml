@@ -35,11 +35,12 @@ jobs:
           cache-dependency-path: ingest/requirements.txt
       - name: The project's .venv from the pinned ingest/requirements.txt
         run: bash scripts/setup_venv.sh
-      - name: Fetch every FRED series in the registry and append to the live database
+      - name: Fetch every series in the registry, then News and the Radar, and append to the live database
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
-          FMP_API_KEY: ${{ secrets.FMP_API_KEY }}  # optional (ETF prices, owner-only source); unset = skipped
+          FMP_API_KEY: ${{ secrets.FMP_API_KEY }}  # optional: the price fallback after Yahoo (SPEC-0004); unset = none
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}  # optional: News (SPEC-0004); unset = News skipped
           SIMULATE_FAILURE: ${{ inputs.simulate_failure || false }}
         run: |
           if [ "$SIMULATE_FAILURE" = "true" ]; then

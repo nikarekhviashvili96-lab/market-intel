@@ -1,4 +1,4 @@
-// Economy (US) (SPEC-0002 REQ-106): inflation against the Fed funds rate over 10 years, and monthly payroll change
+// US Economy, /markets/us-economy (SPEC-0002 REQ-106; was /economy): inflation against the Fed funds rate over 10 years, and monthly payroll change
 // with the unemployment rate over 5 years. Read per request as the logged-in user through row-level security.
 import { Suspense } from "react";
 import BarsLineChart from "@/app/components/BarsLineChart";
@@ -50,7 +50,7 @@ async function EconomyPage() {
 
   return (
     <main className="flex flex-col gap-8">
-      <PageHeader title="Economy (US)" description="Inflation against the policy rate, and the labour market." />
+      <PageHeader title="US Economy" description="Inflation against the policy rate, and the labour market." />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <ChartCard

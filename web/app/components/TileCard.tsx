@@ -11,7 +11,14 @@ const VARIANT = { 1: "up", 0: "flat", [-1]: "down" } as const;
 function ChangeBadge({ change }: { change: Change }) {
   return (
     <span className="flex items-center gap-1.5">
-      <span className="text-muted-foreground">{change.label}</span>
+      {change.short ? (
+        <span className="text-muted-foreground">
+          <span className="sm:hidden">{change.short}</span>
+          <span className="hidden sm:inline">{change.label}</span>
+        </span>
+      ) : (
+        <span className="text-muted-foreground">{change.label}</span>
+      )}
       <Badge variant={change.sign === null ? "flat" : VARIANT[change.sign]}>{change.text}</Badge>
     </span>
   );

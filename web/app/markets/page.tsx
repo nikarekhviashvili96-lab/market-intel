@@ -1,10 +1,10 @@
-// Overview (SPEC-0002 REQ-105): the Treasury yield curve today, about a month and a year ago, and a tile per series
+// Overview, /markets (SPEC-0002 REQ-105; was /): the Treasury yield curve today, about a month and a year ago, and a tile per series
 // or derived figure, grouped. Read per request as the logged-in user through row-level security; labels from the
 // registry.
 import { Suspense } from "react";
-import LinesChart from "./components/LinesChart";
-import { ChartCard, NoAccess, NoData, PageHeader, SourcesFooter, TileGrid } from "./components/Page";
-import TileCard from "./components/TileCard";
+import LinesChart from "@/app/components/LinesChart";
+import { ChartCard, NoAccess, NoData, PageHeader, SourcesFooter, TileGrid } from "@/app/components/Page";
+import TileCard from "@/app/components/TileCard";
 import { formatDate } from "@/lib/format";
 import { loadMany, type SeriesData } from "@/lib/load-many";
 import { buildTile, DAILY_IDS, SLOW_IDS, TENORS, TILE_GROUPS } from "@/lib/overview";

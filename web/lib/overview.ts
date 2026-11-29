@@ -27,8 +27,8 @@ export const TENORS = [
 type Derive = "raw" | "yoy" | "growth" | "change" | "2s10s" | "price";
 export type TileDef = { base: string; derive: Derive; suffix?: string };
 
-// SPY only: the owner keeps the FMP plan that covers it (D-032, 2026-11-29)
-export const ETFS = ["SPY"];
+// The six ETFs, from Yahoo Finance with FMP as fallback (SPEC-0004, owner 2026-11-29, D-033; replaces D-032's SPY only)
+export const ETFS = ["SPY", "QQQ", "IWM", "GLD", "TLT", "BNO"];
 
 // The Overview's tiles in three groups, each under its own heading; the order inside a group is the reading order.
 export const TILE_GROUPS: { title: string; tiles: TileDef[] }[] = [
@@ -65,7 +65,8 @@ export const TILES: TileDef[] = TILE_GROUPS.flatMap((g) => g.tiles);
 export const DAILY_IDS = [...new Set([...TENORS.map(([id]) => id), "DFF", "VIXCLS", ...ETFS])];
 export const SLOW_IDS = ["CPIAUCSL", "CPILFESL", "CP0000EZ19M086NEST", "UNRATE", "PAYEMS", "GDPC1"];
 
-export type Change = { label: string; text: string; sign: 1 | 0 | -1 | null };
+/** `short`: the label on a phone, where the long one would wrap ("vs prior:" for "vs prior decision:"). */
+export type Change = { label: string; short?: string; text: string; sign: 1 | 0 | -1 | null };
 
 export type Tile = {
   key: string;
@@ -147,7 +148,7 @@ export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "ow
   const c = def.derive === "price" ? percentChanges(points) : changes(points);
   const change = (label: string, v: number | null): Change => {
     const text = delta(v);
-    return { label, text, sign: signOf(text) };
+    return { label, ...(label === PERIOD.decision ? { short: "vs prior:" } : {}), text, sign: signOf(text) };
   };
   const cutoff = yearsBefore(latest.date, 1);
   return {

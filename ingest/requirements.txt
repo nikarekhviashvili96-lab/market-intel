@@ -1,19 +1,39 @@
 # Pinned Python dependencies of the daily job and its tests (ADR-0100: every version exact, transitive ones too).
 # Direct (approved by the owner, 2026-11-15): pytest, httpx, psycopg[binary].
+# Direct (owner, 2026-11-29, D-033 / SPEC-0004): yfinance — ETF prices from Yahoo Finance; the rest of its block
+# below are its own dependencies (pandas, numpy, curl_cffi, …).
 # Install: {venv_python} -m pip install -r ingest/requirements.txt
 anyio==4.16.0
+beautifulsoup4==4.15.0
 certifi==2026.10.23
+cffi==2.1.1
+charset-normalizer==3.5.3
 colorama==0.4.6
+curl_cffi==0.17.0
 h11==0.16.0
 httpcore==1.0.9
 httpx==0.28.1
 idna==3.20
 iniconfig==2.3.1
+lxml==6.2.0
+numpy==2.5.5
 packaging==26.3
+pandas==3.1.1
+peewee==4.5.3
+platformdirs==4.14.9
 pluggy==1.7.0
+protobuf==7.36.2
 psycopg==3.3.9
 psycopg-binary==3.3.9
+pycparser==3.12
 Pygments==2.21.0
 pytest==9.2.0
+python-dateutil==4.0.0
+pytz==2026.6
+requests==2.34.2
+soupsieve==4.1.3
 typing_extensions==4.16.0
 tzdata==2026.6
+urllib3==2.8.0
+websockets==17.4
+yfinance==1.8.0
