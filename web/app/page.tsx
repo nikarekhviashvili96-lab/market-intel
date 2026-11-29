@@ -1,19 +1,19 @@
 // Overview (SPEC-0002 REQ-105): the Treasury yield curve today, about a month and a year ago, and a tile per series
-// or derived figure. Read per request as the logged-in user through row-level security; labels from the registry.
+// or derived figure, grouped. Read per request as the logged-in user through row-level security; labels from the
+// registry.
 import { Suspense } from "react";
-import AppNav, { AccountLinks } from "./components/AppNav";
 import LinesChart from "./components/LinesChart";
+import { ChartCard, NoAccess, NoData, PageHeader, SourcesFooter, TileGrid } from "./components/Page";
 import TileCard from "./components/TileCard";
 import { formatDate } from "@/lib/format";
 import { loadMany, type SeriesData } from "@/lib/load-many";
-import { buildTile, DAILY_IDS, SLOW_IDS, TENORS, TILES } from "@/lib/overview";
-import { FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE } from "@/lib/registry";
+import { buildTile, DAILY_IDS, SLOW_IDS, TENORS, TILE_GROUPS } from "@/lib/overview";
 import { createClient } from "@/lib/supabase/server";
 import { curveDates as curveDatesOf } from "@/lib/transforms";
 
 export default function Overview() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
       <OverviewPage />
     </Suspense>
   );
@@ -31,43 +31,28 @@ async function OverviewPage() {
     // a YoY tile's 1Y change needs the YoY of a year earlier, which needs the index a year before that: 3 years + slack
     { ids: SLOW_IDS, since: daysBefore(now, 1200) },
   ]);
-  if (loaded.kind === "no-role") {
-    return (
-      <main className="flex flex-col gap-4">
-        <p>Your account does not have access yet. Please ask the site owner.</p>
-        <AccountLinks />
-      </main>
-    );
-  }
+  if (loaded.kind === "no-role") return <NoAccess />;
   // an ETF tile without data is left out, not shown empty (owner, 2026-11-29)
-  const tiles = TILES.map((def) => ({ def, tile: buildTile(def, loaded.series, loaded.role, now) }))
-    .filter(({ def, tile }) => def.derive !== "price" || tile.value !== null)
-    .map(({ tile }) => tile);
+  const groups = TILE_GROUPS.map((g) => ({
+    title: g.title,
+    tiles: g.tiles
+      .map((def) => ({ def, tile: buildTile(def, loaded.series, loaded.role, now) }))
+      .filter(({ def, tile }) => def.derive !== "price" || tile.value !== null)
+      .map(({ tile }) => tile),
+  })).filter((g) => g.tiles.length > 0);
   const credits = [...new Set([...loaded.series.values()].map((s) => s.row.credit_line))].sort();
   return (
-    <main className="flex flex-col gap-6">
-      <AppNav current="/" />
-      <h1 className="text-lg font-semibold">Overview</h1>
+    <main className="flex flex-col gap-8">
+      <PageHeader title="Overview" description="US rates and markets at a glance, with the latest inflation and labour figures." />
       <Curve series={loaded.series} />
-      <section aria-label="Latest figures" className="grid grid-cols-2 gap-3">
-        {tiles.map((t) => (
-          <TileCard key={t.key} tile={t} />
-        ))}
-      </section>
-      <footer className="flex flex-col gap-2 border-t border-line pt-4 text-xs text-muted">
-        {credits.map((c) => (
-          <p key={c}>{c}.</p>
-        ))}
-        <p>{FRED_API_NOTICE}</p>
-        <p>
-          {TERMS_ACCEPTANCE}{" "}
-          <a href={FRED_TERMS_URL} className="inline-flex min-h-11 items-center underline" rel="noopener noreferrer">
-            FRED Terms of Use
-          </a>
-          .
-        </p>
-      </footer>
-      <AccountLinks />
+      {groups.map((g) => (
+        <TileGrid key={g.title} label={g.title === "Markets" ? "Latest figures" : g.title} title={g.title}>
+          {g.tiles.map((t) => (
+            <TileCard key={t.key} tile={t} />
+          ))}
+        </TileGrid>
+      ))}
+      <SourcesFooter credits={credits} fred />
     </main>
   );
 }
@@ -75,31 +60,39 @@ async function OverviewPage() {
 function Curve({ series }: { series: Map<string, SeriesData> }) {
   const tenors = TENORS.map(([id, label]) => ({ label, points: series.get(id)?.points ?? [] }));
   const dates = curveDatesOf(tenors.map((t) => t.points));
-  if (!dates) {
-    return <p className="text-sm text-muted">The yield curve has no data for every tenor yet.</p>;
-  }
   const at = (points: { date: string; value: number }[], date: string | null) =>
     date === null ? null : (points.find((p) => p.date === date)?.value ?? null);
-  const data = tenors.map((t) => ({
-    tenor: t.label,
-    latest: at(t.points, dates.latest),
-    monthAgo: at(t.points, dates.monthAgo),
-    yearAgo: at(t.points, dates.yearAgo),
-  }));
-  const lines = [
-    // legend in this order (the chart keeps it): latest → about a month ago → about a year ago
-    { key: "latest", name: `Latest (${formatDate(dates.latest)})`, color: "var(--accent)" },
-    ...(dates.monthAgo
-      ? [{ key: "monthAgo", name: `1M ago (${formatDate(dates.monthAgo)})`, color: "var(--series-2)" }]
-      : []),
-    ...(dates.yearAgo
-      ? [{ key: "yearAgo", name: `1Y ago (${formatDate(dates.yearAgo)})`, color: "var(--muted)", dashed: true }]
-      : []),
-  ];
+  const data = dates
+    ? tenors.map((t) => ({
+        tenor: t.label,
+        latest: at(t.points, dates.latest),
+        monthAgo: at(t.points, dates.monthAgo),
+        yearAgo: at(t.points, dates.yearAgo),
+      }))
+    : [];
+  const lines = dates
+    ? [
+        // legend in this order: latest → about a month ago → about a year ago
+        { key: "latest", name: `Latest (${formatDate(dates.latest)})`, color: "var(--chart-1)" },
+        ...(dates.monthAgo
+          ? [{ key: "monthAgo", name: `1M ago (${formatDate(dates.monthAgo)})`, color: "var(--chart-2)" }]
+          : []),
+        ...(dates.yearAgo
+          ? [{ key: "yearAgo", name: `1Y ago (${formatDate(dates.yearAgo)})`, color: "var(--muted-foreground)", dashed: true }]
+          : []),
+      ]
+    : [];
   return (
-    <section aria-label="US Treasury yield curve" className="flex flex-col gap-2">
-      <h2 className="font-semibold">US Treasury yield curve</h2>
-      <LinesChart data={data} xKey="tenor" lines={lines} unitSymbol="%" testId="yield-curve" />
-    </section>
+    <ChartCard
+      label="US Treasury yield curve"
+      title="US Treasury yield curve"
+      caption="Constant-maturity yields from 1 month to 30 years, %: the latest day against about a month and a year earlier."
+    >
+      {dates ? (
+        <LinesChart data={data} xKey="tenor" lines={lines} unitSymbol="%" testId="yield-curve" />
+      ) : (
+        <NoData>The yield curve has no data for every tenor yet.</NoData>
+      )}
+    </ChartCard>
   );
 }

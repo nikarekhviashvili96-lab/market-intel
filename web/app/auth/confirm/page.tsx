@@ -23,8 +23,8 @@ export default function ConfirmRecoveryPage() {
   }, [router]);
 
   return (
-    <main className="flex flex-col gap-4">
-      <h1 className="text-lg font-semibold">Set your password</h1>
+    <main className="mx-auto mt-6 flex w-full max-w-sm flex-col gap-4 rounded-xl border bg-card p-6 shadow-xs sm:mt-12">
+      <h1 className="font-serif text-2xl font-semibold">Set your password</h1>
       {failed ? (
         <>
           <p role="alert" className="text-sm text-warn">

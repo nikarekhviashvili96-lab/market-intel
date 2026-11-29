@@ -1,0 +1,94 @@
+// The parts every data page shares, so /, /economy, /georgia and /series look like one site: the page title, a
+// section card for a chart, the tile grid, the sources footer and the account links.
+import { AccountLinks } from "./AppNav";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE } from "@/lib/registry";
+
+export function PageHeader({ title, description }: { title: string; description?: string }) {
+  return (
+    <header className="flex flex-col gap-1">
+      <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
+      {description ? <p className="max-w-2xl text-sm text-muted-foreground">{description}</p> : null}
+    </header>
+  );
+}
+
+export function ChartCard({
+  label,
+  title,
+  caption,
+  children,
+}: {
+  label: string;
+  title: string;
+  caption: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section aria-label={label}>
+      <Card className="gap-3">
+        <CardHeader>
+          <CardTitle>
+            <h2 className="text-base font-semibold">{title}</h2>
+          </CardTitle>
+          <CardDescription className="text-xs leading-relaxed">{caption}</CardDescription>
+        </CardHeader>
+        <CardContent className="px-2 sm:px-4">{children}</CardContent>
+      </Card>
+    </section>
+  );
+}
+
+export function TileGrid({ label, title, children }: { label: string; title?: string; children: React.ReactNode }) {
+  return (
+    <section aria-label={label} className="flex flex-col gap-3">
+      {title ? (
+        <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{title}</h2>
+      ) : null}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">{children}</div>
+    </section>
+  );
+}
+
+export function NoData({ children = "No data has been loaded yet." }: { children?: React.ReactNode }) {
+  return <p className="px-2 py-10 text-center text-sm text-muted-foreground">{children}</p>;
+}
+
+/** The credit lines; FRED's notice and terms only when some data came from FRED (an NBG or Geostat page names its own). */
+export function SourcesFooter({ credits, fred }: { credits: string[]; fred: boolean }) {
+  return (
+    <footer className="flex flex-col gap-4 border-t pt-6 text-xs text-muted-foreground sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex max-w-3xl flex-col gap-1.5">
+        {credits.map((c) => (
+          <p key={c}>{c}.</p>
+        ))}
+        {fred ? (
+          <>
+            <p>{FRED_API_NOTICE}</p>
+            <p>
+              {TERMS_ACCEPTANCE}{" "}
+              <a
+                href={FRED_TERMS_URL}
+                className="inline-flex min-h-11 items-center text-primary underline underline-offset-2 sm:min-h-0"
+                rel="noopener noreferrer"
+              >
+                FRED Terms of Use
+              </a>
+              .
+            </p>
+          </>
+        ) : null}
+      </div>
+      <AccountLinks />
+    </footer>
+  );
+}
+
+export function NoAccess() {
+  return (
+    <main className="flex flex-col gap-4">
+      <p>Your account does not have access yet. Please ask the site owner.</p>
+      <AccountLinks />
+    </main>
+  );
+}

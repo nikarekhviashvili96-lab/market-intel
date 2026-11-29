@@ -32,23 +32,23 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <main className="flex flex-col gap-4">
-      <h1 className="text-lg font-semibold">Change password</h1>
+    <main className="mx-auto mt-6 flex w-full max-w-sm flex-col gap-4 rounded-xl border bg-card p-6 shadow-xs sm:mt-12">
+      <h1 className="font-serif text-2xl font-semibold">Change password</h1>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-sm">
           New password (at least {MIN_PASSWORD_LENGTH} characters)
-          <input name="password" type="password" autoComplete="new-password" required className="min-h-11 rounded-md border border-line bg-background px-3" />
+          <input name="password" type="password" autoComplete="new-password" required className="min-h-11 rounded-md border border-input bg-card px-3" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Repeat the new password
-          <input name="confirm" type="password" autoComplete="new-password" required className="min-h-11 rounded-md border border-line bg-background px-3" />
+          <input name="confirm" type="password" autoComplete="new-password" required className="min-h-11 rounded-md border border-input bg-card px-3" />
         </label>
         {message && (
           <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-sm" : "text-sm text-warn"}>
             {message.text}
           </p>
         )}
-        <button type="submit" disabled={busy} className="min-h-11 rounded-md bg-accent px-3 font-medium text-on-accent">
+        <button type="submit" disabled={busy} className="min-h-11 rounded-md bg-primary px-3 font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
           {busy ? "Saving…" : "Change password"}
         </button>
       </form>

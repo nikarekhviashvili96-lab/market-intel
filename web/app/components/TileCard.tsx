@@ -1,34 +1,59 @@
-// A figure's tile (SPEC-0002 REQ-105, SPEC-0003): title, latest value and date, stale mark, changes, 1-year sparkline.
+// A figure's tile (SPEC-0002 REQ-105, SPEC-0003): title, latest value and its period, stale mark, the two changes
+// (green up, red down, grey flat) and a 1-year sparkline. The whole tile opens the series' chart.
 import Link from "next/link";
 import Sparkline from "./Sparkline";
-import type { Tile } from "@/lib/overview";
+import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import type { Change, Tile } from "@/lib/overview";
+
+const VARIANT = { 1: "up", 0: "flat", [-1]: "down" } as const;
+
+function ChangeBadge({ change }: { change: Change }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className="text-muted-foreground">{change.label}</span>
+      <Badge variant={change.sign === null ? "flat" : VARIANT[change.sign]}>{change.text}</Badge>
+    </span>
+  );
+}
 
 export default function TileCard({ tile }: { tile: Tile }) {
   return (
     <Link
       href={tile.href}
-      className="flex flex-col gap-1 rounded-md border border-line p-3 text-sm hover:border-accent"
       data-testid="tile"
+      className="group flex min-h-40 flex-col gap-2 rounded-xl border bg-card p-4 text-card-foreground shadow-xs transition-colors hover:border-primary/50 focus-visible:border-primary"
     >
-      <span className="font-medium leading-tight">{tile.title}</span>
+      <span className="flex items-start justify-between gap-2">
+        <span className="text-sm leading-snug font-medium text-muted-foreground group-hover:text-foreground">
+          {tile.title}
+        </span>
+        {tile.stale ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Badge variant="warn" tabIndex={-1}>
+                stale
+              </Badge>
+            </TooltipTrigger>
+            <TooltipContent>The newest value is older than this series usually is. Open the chart for details.</TooltipContent>
+          </Tooltip>
+        ) : null}
+      </span>
       {tile.value === null ? (
-        <span className="text-muted">{tile.note}</span>
+        <span className="mt-auto text-sm text-muted-foreground">{tile.note}</span>
       ) : (
         <>
-          <span className="text-xl font-semibold tabular-nums">{tile.value}</span>
-          <span className="text-xs text-muted">
-            {tile.date}
-            {tile.stale ? <span className="ml-1 text-warn">· stale</span> : null}
+          <span className="flex flex-col">
+            <span className="text-2xl font-semibold tracking-tight tabular-nums">{tile.value}</span>
+            <span className="text-xs text-muted-foreground">{tile.date}</span>
           </span>
-          <span className="flex gap-3 text-xs tabular-nums">
+          <span className="flex flex-col gap-1 text-xs tabular-nums">
             {tile.changes.map((c) => (
-              <span key={c.label}>
-                {c.label} {c.text}
-              </span>
+              <ChangeBadge key={c.label} change={c} />
             ))}
           </span>
-          <span className="flex items-center gap-2">
-            <span className="text-[10px] uppercase tracking-wide text-muted">1Y</span>
+          <span className="mt-auto flex items-end gap-2 pt-1">
+            <span className="pb-0.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">1Y</span>
             <Sparkline points={tile.spark} />
           </span>
         </>

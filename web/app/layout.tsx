@@ -1,7 +1,14 @@
 import type { Metadata, Viewport } from "next";
+import { IBM_Plex_Sans, Source_Serif_4 } from "next/font/google";
+import { Suspense } from "react";
+import AppNav, { NavList } from "./components/AppNav";
 import ThemeToggle from "./components/ThemeToggle";
 import { SITE_NAME } from "@/lib/site";
 import "./globals.css";
+
+// Self-hosted at build time by next/font: no request to Google from a visitor's browser.
+const sans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-plex-sans" });
+const serif = Source_Serif_4({ subsets: ["latin"], weight: ["600"], variable: "--font-source-serif" });
 
 export const metadata: Metadata = {
   title: SITE_NAME,
@@ -20,18 +27,26 @@ document.documentElement.dataset.theme=t;})();`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning className="h-full antialiased">
+    <html lang="en" suppressHydrationWarning className={`${sans.variable} ${serif.variable} h-full antialiased`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full">
-        <div className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-4">
-          <div className="flex items-center justify-between">
-            <span className="text-base font-semibold">{SITE_NAME}</span>
-            <ThemeToggle />
+        <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
+          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 px-4 sm:px-6 md:flex-nowrap">
+            <span className="flex min-h-14 items-center font-serif text-lg font-semibold tracking-tight">{SITE_NAME}</span>
+            <div className="order-last -mx-4 w-[calc(100%+2rem)] min-w-0 border-t sm:-mx-6 sm:w-[calc(100%+3rem)] md:order-none md:mx-0 md:w-auto md:flex-1 md:border-t-0">
+              {/* the current page is known only at request time: the links stream in with it */}
+              <Suspense fallback={<NavList path={null} />}>
+                <AppNav />
+              </Suspense>
+            </div>
+            <div className="ml-auto md:ml-0">
+              <ThemeToggle />
+            </div>
           </div>
-          {children}
-        </div>
+        </header>
+        <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</div>
       </body>
     </html>
   );

@@ -20,13 +20,22 @@ related:
 - **Last done** ([[EP-2026-11-29-aed64532]]): #32 fast commit hook (engine, owner-merged) · #33 chart fixes · #34 Economy (Georgia) · #35 SPY tile from FMP, FX y-axis step 0.05 · #36 FMP plan limit does not fail the job · #37, #38 SPEC-0002/0003 approved · #39 SPY only, 13 months.
 - **Decisions (owner, 2026-11-29):** D-032 SPY only; FMP history 13 months (older rows deleted once; the span grows again day by day — a daily trim would need an exception to ADR-0101's append-only rule); D-026 every non-shareable source owner-only until viewers are invited; no retroactive plans or specs, no new stage after an `/approve` unless asked.
 - **Scheduled ingest:** cron `17 2 * * *` on `main`, valid, workflow `active`. The 2026-11-29 02:17 UTC run never fired; the 2026-11-30 run is not yet due — status unknown.
-- **Next step:** D-031 — check the 2026-11-30 02:17 UTC scheduled run (Actions → ingest, event `schedule`); then a design pass of the site (D-034).
+- **Design pass (D-034, [[EP-2026-11-29-d91d6f57]]):** shadcn/ui + one design system across `/`, `/economy`, `/georgia`, `/series`; format fixes (monthly "Oct 2026", one-decimal headlines with changes in pp, "vs prior decision:", "15%" axis ticks); "10Y chart" nav link removed (owner, 2026-11-29 — SPEC-0002's nav line now reads two links + Georgia); GEL/USD early-March 2026 rise checked against NBG — real, not a data error. Waits for the owner's look on the live site.
+- **Next step:** D-031 — check the 2026-11-30 02:17 UTC scheduled run (Actions → ingest, event `schedule`); the owner's look at the redesign (D-034).
 - **Waiting for the owner:** `/approve plan 0002` to close it (D-033), D-020, D-018, D-006.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-11-29 · [[EP-2026-11-29-d91d6f57]] · Design pass: shadcn/ui, editorial theme, format fixes
+- UI UX Pro Max skill installed at user level (`~/.claude/skills/ui-ux-pro-max`, commit 968fb31) after reading SKILL.md and scanning its scripts (standard-library Python, local CSV search, no network or shell); used for direction only — its gold/purple palette was not taken.
+- shadcn/ui pieces written into `web/components/ui/` (card, badge, tooltip, chart wrapper) on `radix-ui`, `clsx`, `tailwind-merge`, `class-variance-authority` (exact versions); Recharts kept. IBM Plex Sans + Source Serif 4 self-hosted by `next/font`; neutral palette, one blue accent, green/red only for changes; chart hues from the dataviz skill's validated order.
+- Header nav on every page, one line, scrolls sideways on a phone; Overview tiles grouped Markets · Rates · Economy; payrolls and unemployment split into two panels (no dual axis).
+- Formats: monthly dates "Oct 2026", quarterly "Q3 2026"; Geostat CPI and unemployment to one decimal as published, CPI/HICP YoY and GDP growth too, their changes in pp; policy rate "vs prior decision: 0 bp"; axis ticks without needless decimals.
+- GEL/USD: the only jump in the last year (2026-02-27 2.6741 → 03-05 2.7234 → 03-10 2.7470) matches NBG's own API day by day — no fix.
+- Checked: lint, types, 99 unit tests, production build; screenshots at 375 and 1440 (light and dark) from a local build against a stand-in database with real FRED/NBG/Geostat data (no SPY there).
+
 ### 2026-11-29 · [[EP-2026-11-29-aed64532]] · SPY only, 13 months; sharing closed; PLAN-0002 ticked
 - Owner's decisions: SPY only (D-032), FMP history 13 months, every non-shareable source owner-only (D-026); SPEC-0002 and SPEC-0003 approved.
 - Process rule: no retroactive plans or specs, and no new stage after an `/approve` unless the owner asks.
