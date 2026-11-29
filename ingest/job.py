@@ -27,7 +27,7 @@ from typing import Any
 import httpx
 import psycopg
 
-from ingest.fred import FredParseError, Observation, parse_observations
+from ingest.fred import FredParseError, Observation, ParsedSeries, parse_observations
 
 FRED_URL = "https://api.stlouisfed.org/fred/series/observations"
 FIRST_RUN_YEARS = 10
@@ -138,7 +138,8 @@ def run(conn: psycopg.Connection, fetch: Fetch, now: Clock, series_id: str = "DG
     window = (start, today)
 
     try:
-        parsed = parse_observations(fetch(start, today))
+        answer = fetch(start, today)  # a FRED answer, or observations a non-FRED fetcher parsed (ingest/georgia.py)
+        parsed = answer if isinstance(answer, ParsedSeries) else parse_observations(answer)
         as_of = now()
         latest = dict(
             conn.execute(

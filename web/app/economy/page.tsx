@@ -6,10 +6,9 @@ import BarsLineChart from "@/app/components/BarsLineChart";
 import LinesChart from "@/app/components/LinesChart";
 import { formatDate } from "@/lib/format";
 import { loadMany } from "@/lib/load-many";
-import type { Point } from "@/lib/observations";
 import { FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE } from "@/lib/registry";
 import { createClient } from "@/lib/supabase/server";
-import { difference, monthlyAverage, monthsBefore, yoy } from "@/lib/transforms";
+import { difference, monthlyAverage, monthsBefore, rowsByDate as byDate, yoy } from "@/lib/transforms";
 
 const IDS = ["CPIAUCSL", "CPILFESL", "DFF", "PAYEMS", "UNRATE"];
 
@@ -19,22 +18,6 @@ export default function Economy() {
       <EconomyPage />
     </Suspense>
   );
-}
-
-/** Rows by date for a chart: one key per series, null where a series has no value that month. */
-function byDate(series: Record<string, Point[]>, from: string): Record<string, string | number | null>[] {
-  const rows = new Map<string, Record<string, string | number | null>>();
-  for (const [key, points] of Object.entries(series)) {
-    for (const p of points) {
-      if (p.date < from) continue;
-      const row = rows.get(p.date) ?? { date: p.date };
-      row[key] = p.value;
-      rows.set(p.date, row);
-    }
-  }
-  return [...rows.values()]
-    .map((r) => ({ ...Object.fromEntries(Object.keys(series).map((k) => [k, null])), ...r }))
-    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
 }
 
 async function EconomyPage() {

@@ -14,13 +14,14 @@ related:
 ეს არის პროექტის დიდი რუკა: რა ეტაპებად მივდივართ და სად ვართ ახლა. ეტაპები ძრავის სამუშაო ციკლია ([[ADR-0001-foundation-and-sdlc-loop]]); სად ხარ, ყოველი სესიის დასაწყისში და სტატუსის ზოლში ჩანს (🧭, [[ADR-0011-idea-first-stage-conductor]]). კონკრეტული ფუნქციის დეტალური გეგმა ცალკე ფაილია — `docs/plans/PLAN-NNNN-…` ([[docs/plans/README]]) — და მხოლოდ დამტკიცებულ სპეციფიკაციაზე დგება; აგენტის კონკრეტული დავალებები — [[todo]]. ქვემოთ, `auto` მარკერებს შორის ბლოკი ყოველ სესიის დაწყებაზე და ყოველი compact-ის შემდეგ ავტომატურად ეწოდება აგენტს, როგორც სამუშაო მეხსიერება — ამიტომ მოკლე და ზუსტი უნდა იყოს. აახლებს `/session-close`.
 
 <!-- auto: current-phase:start -->
-## Current stage: F4 — plan and build (SPEC-0001, SPEC-0002)
+## Current stage: F4 — plan and build (SPEC-0001, SPEC-0002, SPEC-0003)
 
-Goal: [[PLAN-0001-foundation-walking-skeleton]] closed and [[SPEC-0002-overview-and-economy-us]] approved — breadth on the live site, engine frozen (owner, 2026-11-28).
+Goal: [[PLAN-0001-foundation-walking-skeleton]] closed, [[SPEC-0002-overview-and-economy-us]] and [[SPEC-0003-georgia-and-etfs]] approved — breadth on the live site, engine frozen except the fast commit hook (owner, 2026-11-29).
 
-- [ ] T6 schedule and stale rule — merged (PR #17); tick after the first scheduled run and the failure email (D-020)
+- [ ] T6 schedule and stale rule — merged (PR #17); tick after the first scheduled run and the failure email (D-020; the 2026-11-29 schedule never fired)
 - [ ] T8 browser checks with D-016 — merged (PR #23); the `e2e` gate PR #24 was closed by the owner (engine frozen) — tick on the owner's word
-- [ ] SPEC-0002 — built and live (PR #26, #28, #29); waits for `/approve spec 0002` and the owner's look (D-025)
+- [ ] SPEC-0002 — live (PR #26, #28, #29), chart bugs fixed (PR #33); waits for `/approve spec 0002` and the owner's look (D-025)
+- [ ] SPEC-0003 — Economy (Georgia) built; ETFs wait for the owner's source decision (D-028); waits for `/approve spec 0003`
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far

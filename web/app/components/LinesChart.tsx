@@ -7,7 +7,8 @@ import { roundTicks } from "@/lib/chart-math";
 import { formatValue } from "@/lib/format";
 import { timeTicksOf, toTime } from "@/lib/time-axis";
 
-export type LineDef = { key: string; name: string; color: string; dashed?: boolean };
+// `step`: a rate that holds until the next decision is drawn as steps, never as a slope between them
+export type LineDef = { key: string; name: string; color: string; dashed?: boolean; step?: boolean };
 type Row = Record<string, string | number | null>;
 type Props = {
   data: Row[];
@@ -70,7 +71,7 @@ export default function LinesChart({ data, xKey, lines, unitSymbol, xFormat = "c
           {lines.map((l) => (
             <Line
               key={l.key}
-              type="linear"
+              type={l.step ? "stepAfter" : "linear"}
               dataKey={l.key}
               name={l.name}
               stroke={l.color}
