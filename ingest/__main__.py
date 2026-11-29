@@ -40,6 +40,7 @@ def main() -> int:
         print(f"database connect failed: {type(exc).__name__}", file=sys.stderr)
         return 1
     failed: list[str] = []
+    not_in_plan: list[str] = []
     with conn, httpx.Client() as client:
         rows = conn.execute(
             "select id, source_id from core.series where source_id = any(%s) order by id",
@@ -68,8 +69,13 @@ def main() -> int:
             )
             if result.result != "success":
                 print(f"{series_id} error: {result.error}", file=sys.stderr)
-                failed.append(series_id)
+                if (result.error or "").startswith(fmp.PLAN_LIMIT):
+                    not_in_plan.append(series_id)  # recorded as failed in core.job_runs; not a reason to exit 1
+                else:
+                    failed.append(series_id)
     print(f"{len(series_ids)} series, {len(failed)} failed{': ' + ', '.join(failed) if failed else ''}")
+    if not_in_plan:
+        print(f"{len(not_in_plan)} not in the FMP plan (owner's subscription): {', '.join(not_in_plan)}")
     return 1 if failed or not series_ids else 0
 
 

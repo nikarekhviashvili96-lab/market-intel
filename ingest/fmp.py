@@ -23,6 +23,9 @@ from ingest.job import SourceError
 
 FMP_URL = "https://financialmodelingprep.com/stable/historical-price-eod/dividend-adjusted"
 SYMBOLS = ("SPY", "QQQ", "IWM", "GLD", "TLT", "BNO")  # registry id = ticker
+# The error text of a symbol the plan does not cover: the run is recorded as failed (the site shows it), but the job
+# does not exit 1 for it — a plan limit is the owner's subscription choice, not a daily breakage to email about.
+PLAN_LIMIT = "FMP plan:"
 
 Fetch = Callable[[dt.date, dt.date], ParsedSeries]
 
@@ -60,6 +63,9 @@ def fmp_fetch(client: httpx.Client, api_key: str, symbol: str) -> Fetch:
             response = client.get(FMP_URL, params=params, timeout=60)
         except httpx.HTTPError as exc:
             raise SourceError(f"FMP request failed: {type(exc).__name__}") from None
+        if response.status_code == 402:  # a symbol the account's plan does not cover (free: SPY yes, QQQ no — 2026-11-29)
+            reason = " ".join(response.text.replace(api_key, "[key]").split())[:200]
+            raise SourceError(f"{PLAN_LIMIT} {symbol} is not in this FMP subscription (HTTP 402: {reason})")
         try:
             payload = response.json()
         except ValueError:
