@@ -61,6 +61,12 @@ async function EconomyPage() {
     { cpi: yoy(pts("CPIAUCSL")), core: yoy(pts("CPILFESL")), ff: monthlyAverage(pts("DFF")) },
     monthsBefore(today, 12 * 10),
   );
+  // "Latest" names the newest point the chart draws (a YoY value needs the month a year earlier too), not the raw
+  // index's newest month.
+  const lastPlotted = (rows: Record<string, string | number | null>[], key: string) => {
+    for (let i = rows.length - 1; i >= 0; i--) if (typeof rows[i][key] === "number") return formatDate(String(rows[i].date));
+    return "no data";
+  };
   const labour = byDate({ jobs: difference(pts("PAYEMS")), unrate: pts("UNRATE") }, monthsBefore(today, 12 * 5));
   const credits = [...new Set(IDS.map((id) => s.get(id)?.row.credit_line).filter(Boolean))].sort() as string[];
 
@@ -73,7 +79,7 @@ async function EconomyPage() {
         <h2 className="font-semibold">Inflation vs the Fed funds rate</h2>
         <p className="text-xs text-muted">
           {title("CPIAUCSL")} and {title("CPILFESL")}, year-on-year %; {title("DFF")}, monthly average. 10 years.
-          Latest: CPI {latest("CPIAUCSL")}, Fed funds {latest("DFF")}.
+          Latest: CPI {lastPlotted(inflation, "cpi")}, Fed funds {latest("DFF")}.
         </p>
         {inflation.length ? (
           <LinesChart

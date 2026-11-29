@@ -1,8 +1,11 @@
 """The daily job: fetch one FRED series and append what is new or revised — SPEC-0001 REQ-001, REQ-003;
 SPEC-0002 REQ-103; ADR-0101.
 
-- First run (no stored row for the series): 10 years of history; later runs: the last 30 days for a daily series,
-  the last 400 days for a monthly or quarterly one, so revisions to earlier months and quarters are stored.
+- First run (no stored row for the series): 10 years of history — for a monthly or quarterly series 13 months more,
+  so a year-on-year figure covers the whole 10-year chart (owner, 2026-11-29); later runs: the last 30 days for a
+  daily series, the last 400 days for a monthly or quarterly one, so revisions to earlier months and quarters are
+  stored. A series whose oldest stored date is later than its history start (stored before the 13 months were
+  added) is fetched from the history start once more; afterwards it is a later run again.
 - A row is inserted only when its date is new or its value differs from the latest stored value for that date;
   `"."` never becomes a row (ingest/fred.py). Every row carries `as_of` = the retrieval time and the run's id.
 - One run record per run, written at the end: `success` with the rows added, or `failed` with the error. A failed
@@ -30,6 +33,8 @@ FRED_URL = "https://api.stlouisfed.org/fred/series/observations"
 FIRST_RUN_YEARS = 10
 LATER_RUN_DAYS = 30
 LATER_RUN_DAYS_SLOW = 400  # monthly and quarterly series: revisions reach back months (SPEC-0002 REQ-103)
+YOY_EXTRA_MONTHS = 13  # monthly and quarterly series: the year before the chart's first YoY point, plus a month
+HISTORY_SLACK_DAYS = 100  # a quarterly series' first observation can fall up to a quarter after the history start
 
 Fetch = Callable[[dt.date, dt.date], Any]
 Clock = Callable[[], dt.datetime]
@@ -55,9 +60,41 @@ def years_back(day: dt.date, years: int) -> dt.date:
         return day.replace(year=day.year - years, day=28)
 
 
+def is_daily(frequency: str) -> bool:
+    return frequency.strip().lower().startswith("daily")
+
+
+def months_back(day: dt.date, months: int) -> dt.date:
+    """The same day `months` calendar months earlier; a day past that month's end falls back to its last day."""
+    index = day.year * 12 + day.month - 1 - months
+    year, month = divmod(index, 12)
+    month += 1
+    for d in (day.day, 30, 29, 28):
+        try:
+            return dt.date(year, month, d)
+        except ValueError:
+            continue
+    raise ValueError(day)  # unreachable: every month has a 28th
+
+
+def history_start(today: dt.date, frequency: str) -> dt.date:
+    """Where a series' stored history begins: 10 years back, 13 months more for a monthly or quarterly series."""
+    start = years_back(today, FIRST_RUN_YEARS)
+    return start if is_daily(frequency) else months_back(start, YOY_EXTRA_MONTHS)
+
+
+def run_start(today: dt.date, frequency: str, oldest_stored: dt.date | None) -> dt.date:
+    """The first date this run asks for: the history start when nothing (or too little) is stored, else the recent
+    window that catches new values and revisions."""
+    begin = history_start(today, frequency)
+    if oldest_stored is None or oldest_stored > begin + dt.timedelta(days=HISTORY_SLACK_DAYS):
+        return begin
+    return today - dt.timedelta(days=later_run_days(frequency))
+
+
 def later_run_days(frequency: str) -> int:
     """How far back a later run looks, by the registry's `frequency` ("Daily", "Monthly", "Quarterly")."""
-    return LATER_RUN_DAYS if frequency.strip().lower().startswith("daily") else LATER_RUN_DAYS_SLOW
+    return LATER_RUN_DAYS if is_daily(frequency) else LATER_RUN_DAYS_SLOW
 
 
 def fred_fetch(client: httpx.Client, api_key: str, series_id: str) -> Fetch:
@@ -94,10 +131,10 @@ def run(conn: psycopg.Connection, fetch: Fetch, now: Clock, series_id: str = "DG
     source_id, frequency = conn.execute(
         "select source_id, frequency from core.series where id = %s", (series_id,)
     ).fetchone()
-    has_rows = conn.execute(
-        "select exists (select 1 from markets.observations where series_id = %s)", (series_id,)
+    oldest = conn.execute(
+        "select min(observation_date) from markets.observations where series_id = %s", (series_id,)
     ).fetchone()[0]
-    start = today - dt.timedelta(days=later_run_days(frequency)) if has_rows else years_back(today, FIRST_RUN_YEARS)
+    start = run_start(today, frequency, oldest)
     window = (start, today)
 
     try:

@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 from ingest.fred import FredParseError, parse_observations
-from ingest.job import SourceError, fred_fetch, later_run_days, years_back
+from ingest.job import SourceError, fred_fetch, history_start, later_run_days, months_back, run_start, years_back
 
 KEY = "k" * 32
 DAY = (dt.date(2026, 1, 1), dt.date(2026, 1, 2))
@@ -63,3 +63,30 @@ def test_years_back_handles_leap_day() -> None:
 
 def test_later_run_look_back_follows_the_frequency() -> None:  # SPEC-0002 REQ-103
     assert [later_run_days(f) for f in ("Daily", "Daily, 7-Day", "Monthly", "Quarterly")] == [30, 30, 400, 400]
+
+
+def test_months_back_falls_back_to_the_month_end() -> None:
+    assert months_back(dt.date(2016, 11, 29), 13) == dt.date(2015, 10, 29)
+    assert months_back(dt.date(2017, 3, 31), 1) == dt.date(2017, 2, 28)
+    assert months_back(dt.date(2016, 1, 15), 13) == dt.date(2014, 12, 15)
+
+
+def test_history_start_adds_13_months_for_monthly_and_quarterly_series() -> None:
+    today = dt.date(2026, 11, 29)
+    assert history_start(today, "Daily") == dt.date(2016, 11, 29)
+    assert history_start(today, "Monthly") == dt.date(2015, 10, 29)
+    assert history_start(today, "Quarterly") == dt.date(2015, 10, 29)
+
+
+def test_run_start_backfills_a_series_stored_too_short_once() -> None:
+    today = dt.date(2026, 11, 29)
+    # nothing stored: the full history
+    assert run_start(today, "Monthly", None) == dt.date(2015, 10, 29)
+    # CPI stored from Dec 2016 (10 years only): fetched again from the history start
+    assert run_start(today, "Monthly", dt.date(2016, 12, 1)) == dt.date(2015, 10, 29)
+    # after that backfill (first month Nov 2015): an ordinary later run
+    assert run_start(today, "Monthly", dt.date(2015, 11, 1)) == today - dt.timedelta(days=400)
+    # GDP's first quarter after the history start (Jan 1) is not "too short"
+    assert run_start(today, "Quarterly", dt.date(2016, 1, 1)) == today - dt.timedelta(days=400)
+    # a daily series stored for 10 years: a later run
+    assert run_start(today, "Daily", dt.date(2016, 11, 28)) == today - dt.timedelta(days=30)

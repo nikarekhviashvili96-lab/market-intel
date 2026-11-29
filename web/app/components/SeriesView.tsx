@@ -17,6 +17,13 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
   const latest = points[points.length - 1];
   const shown = pointsInRange(points, range);
   const change = changesInBp(points); // from the whole history, whatever range the chart shows
+  // a rate (%) changes in basis points; an index or a level in its own unit. The first change is against the previous
+  // observation, named by the series' frequency (a monthly CPI has no "1D").
+  const inBp = entry.unitSymbol === "%";
+  const show = (bp: number | null) =>
+    inBp || bp === null ? formatBp(bp) : `${bp > 0 ? "+" : ""}${formatValue(bp / 100, entry.unitSymbol)}`;
+  const freq = entry.frequency.split(",")[0].trim().toLowerCase();
+  const prior = freq === "monthly" ? "1M" : freq === "quarterly" ? "1Q" : "1D";
 
   return (
     <article className="flex flex-col gap-4">
@@ -32,8 +39,8 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
           </span>
         </p>
         <p className="flex gap-4 text-sm tabular-nums">
-          <span data-testid="change-1d">1D {formatBp(change.oneDay)}</span>
-          <span data-testid="change-1y">1Y {formatBp(change.oneYear)}</span>
+          <span data-testid="change-1d">{prior} {show(change.oneDay)}</span>
+          <span data-testid="change-1y">1Y {show(change.oneYear)}</span>
         </p>
         <StaleBadge text={stale} />
       </header>
