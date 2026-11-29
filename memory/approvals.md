@@ -18,3 +18,4 @@ status: living
 | 2026-11-15 11:33 +0400 | ADR-0101 | proposed → accepted | docs/adr/ADR-0101-data-and-access-model.md | — |
 | 2026-11-15 11:40 +0400 | PLAN-0001 | draft → approved | docs/plans/PLAN-0001-foundation-walking-skeleton.md | — |
 | 2026-11-29 15:29 +0400 | SPEC-0002 | review → approved | docs/specs/SPEC-0002-overview-and-economy-us.md | — |
+| 2026-11-29 15:47 +0400 | SPEC-0003 | review → approved | docs/specs/SPEC-0003-georgia-and-etfs.md | — |

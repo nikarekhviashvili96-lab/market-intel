@@ -2,7 +2,7 @@
 id: SPEC-0003
 type: spec
 title: Economy (Georgia) page from NBG and Geostat; ETF tiles from FMP, owner-only
-status: review
+status: approved
 created: 2026-11-29
 updated: 2026-11-29
 intent: "[[intent]]"
