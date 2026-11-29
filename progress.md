@@ -16,19 +16,20 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — breadth on the live site; [[SPEC-0002-overview-and-economy-us]] and [[SPEC-0003-georgia-and-etfs]] approved and live; [[PLAN-0002-georgia-and-etfs]] all tasks ticked.
-- **Last done** ([[EP-2026-11-29-aed64532]]): #32 fast commit hook (engine, owner-merged) · #33 chart fixes · #34 Economy (Georgia) · #35 SPY tile from FMP, FX y-axis step 0.05 · #36 FMP plan limit does not fail the job · #37, #38 SPEC-0002/0003 approved · #39 SPY only, 13 months.
-- **Decisions (owner, 2026-11-29):** D-032 SPY only; FMP history 13 months (older rows deleted once; the span grows again day by day — a daily trim would need an exception to ADR-0101's append-only rule); D-026 every non-shareable source owner-only until viewers are invited; no retroactive plans or specs, no new stage after an `/approve` unless asked.
-- **Scheduled ingest:** cron `17 2 * * *` on `main`, valid, workflow `active`. The 2026-11-29 02:17 UTC run never fired; the 2026-11-30 run is not yet due — status unknown.
-- **Design pass (D-034, [[EP-2026-11-29-d91d6f57]]):** shadcn/ui + one design system across `/`, `/economy`, `/georgia`, `/series`; format fixes (monthly "Oct 2026", one-decimal headlines with changes in pp, "vs prior decision:", "15%" axis ticks); "10Y chart" nav link removed (owner, 2026-11-29 — SPEC-0002's nav line now reads two links + Georgia); GEL/USD early-March 2026 rise checked against NBG — real, not a data error. Waits for the owner's look on the live site.
-- **Markets section, Yahoo prices, News, Radar ([[SPEC-0004-prices-news-radar]], approved, live — PR #42, [[EP-2026-11-29-d91d6f57]]):** ingest runs 46280723830 and 46286199415 green — six ETFs via Yahoo from the GitHub runner, 203 Radar items, 100 Finnhub news items; the owner's look at News pending. Two-level nav — top nav "Markets", sub-tabs Overview · US Economy · Georgia · News · Radar under `/markets/…`, old URLs redirect; six ETF tiles back from Yahoo Finance (one batch, one retry, FMP fallback, never fails the job — D-033 replaces D-032); News from Finnhub; Radar from BIS, FSB, ECB, EBA, Fed, BoE feeds (NBG has no feed — left out); only title, link, source, category, date stored ([[news-and-radar-sources]]).
-- **Next step:** D-031 — the 2026-11-30 02:17 UTC scheduled run (now with Yahoo, News and Radar).
-- **Waiting for the owner:** a look at `/markets/news` on the live site; `/approve plan 0002` to close it (D-033), D-020, D-018, D-006.
+- **Phase and goal:** F4 — v1 Markets live: [[SPEC-0002-overview-and-economy-us]], [[SPEC-0003-georgia-and-etfs]], [[SPEC-0004-prices-news-radar]] approved. Next: v2 Portfolio + Watchlist.
+- **Last done** ([[EP-2026-11-29-d91d6f57]]): PR #41 design pass · #42 Markets section, Yahoo prices, News, Radar · #43 SPEC-0004 approved; `FINNHUB_API_KEY` added; manual ingest 46286199415 — 29 series, 0 failed, News 100, Radar 203.
+- **Next step:** next session — v2 Portfolio + Watchlist (`/spec`, D-038); D-031 — record the 2026-11-30 02:17 UTC scheduled run.
+- **Waiting for the owner:** a look at `/markets/news` on the live site; `/approve plan 0002` (D-033); D-020, D-018, D-006.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-11-29 · [[EP-2026-11-29-d91d6f57]] · Session close: v1 Markets live, News on Finnhub
+- PR #41 (design pass), #42 (Markets section, Yahoo prices, News, Radar), #43 (SPEC-0004 approved) merged on green.
+- The owner added `FINNHUB_API_KEY`; manual ingest runs 46280723830 and 46286199415: 29 series, 0 failed; six ETFs via Yahoo from the GitHub runner; News 100 items, Radar 203 items.
+- Backlog (owner): Overview tile sizes uneven; News visually weak; filter lifestyle noise from Finnhub general news; C (replace the old dashboard) moved after v3. Next session: v2 Portfolio + Watchlist.
+
 ### 2026-11-29 · [[EP-2026-11-29-d91d6f57]] · Markets section; Yahoo prices; News; Regulatory Radar
 - Navigation (owner): top nav shows sections (only "Markets" today); sub-tabs Overview · US Economy · Georgia · News · Radar, each its own server-rendered route; `/` → `/markets` (temporary), `/economy` and `/georgia` → their new pages (permanent); `/series/<id>` unchanged; the sub-tab bar scrolls sideways on a phone.
 - Prices (D-033): `ingest/prices.py` — one adapter, Yahoo Finance (`yfinance` 1.8.0, pinned with its dependencies) in one batch with one retry, FMP per symbol as fallback; a symbol neither gives is a note, not a job failure. The five ETFs removed by D-032 come back as Yahoo rows; titles name what each tracks ("Gold (GLD)").

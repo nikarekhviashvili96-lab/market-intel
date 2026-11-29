@@ -25,15 +25,23 @@ related:
 <!-- auto: todo-now:start -->
 ## ახლა
 
-- Stage 4/6 — SPEC-0002 and SPEC-0003 approved and live (PR #33–#39); PLAN-0002 ticked, waits for `/approve plan 0002`; PLAN-0001 T6 waits for D-020, T8 for the owner's word.
+- Stage 4/6 — v1 Markets live: SPEC-0002, SPEC-0003, SPEC-0004 approved (PR #41–#43); PLAN-0002 waits for `/approve plan 0002`; PLAN-0001 T6 waits for D-020, T8 for the owner's word.
 
 ## შემდეგი
 
-- [ ] D-031 — record the 2026-11-30 02:17 UTC scheduled ingest run (event `schedule`: fired? green? SPY added a day?) in progress.md "ახლა" (owner, 2026-11-29) — verify: progress.md names the run's id and result
-- [ ] D-034 — design pass of the site, after D-031 (owner, 2026-11-29) — verify: the owner's look
-- [ ] D-012 — PLAN-0001 close: tick T6 after D-020; tick T8 on the owner's word (the `e2e` gate PR #24 closed, engine frozen, 2026-11-28) — verify: both ticked in PLAN-0001
-- [ ] D-017 — later chore: eslint 9.39.5 is deprecated (npm warning, 2026-11-20) — move `web/` to a supported ESLint with a matching `eslint-config-next`, after the owner's yes to the install (owner, 2026-11-20) — verify: `npm --prefix web ci` prints no ESLint deprecation; `lint` gate green
+- [ ] D-038 — next session: v2 Portfolio + Watchlist — write its spec with `/spec` from intent.md (owner, 2026-11-29) — verify: a SPEC draft for Portfolio + Watchlist reviewed by spec-reviewer
+- [ ] D-031 — record the 2026-11-30 02:17 UTC scheduled ingest run (event `schedule`: fired? green? Yahoo, News, Radar?) in progress.md "ახლა" (owner, 2026-11-29) — verify: progress.md names the run's id and result
+- [ ] D-012 — PLAN-0001 close: tick T6 after D-020; tick T8 on the owner's word — verify: both ticked in PLAN-0001
+- D-017 · D-039 · D-040 · D-041 · D-042 — later, see the queue
 <!-- auto: todo-now:end -->
+
+## რიგი
+
+- [ ] D-039 — Overview grid: tile sizes uneven — a layout pass (owner, 2026-11-29) — verify: screenshots at 375 and 1440 show even tiles; the owner's look
+- [ ] D-040 — News page visually weak — a design pass (owner, 2026-11-29) — verify: the owner's look
+- [ ] D-041 — filter lifestyle noise out of Finnhub general news (e.g. CNBC personal-life pieces) (owner, 2026-11-29) — verify: a parser test drops a lifestyle item and keeps a markets item
+- [ ] D-042 — C (replace the old dashboard) moved after v3 (owner, 2026-11-29) — verify: picked up after v3 ships
+- [ ] D-017 — eslint 9.39.5 is deprecated (npm warning, 2026-11-20) — move `web/` to a supported ESLint with a matching `eslint-config-next`, after the owner's yes to the install (owner, 2026-11-20) — verify: `npm --prefix web ci` prints no ESLint deprecation; `lint` gate green
 
 ## შენ გელოდება
 
@@ -46,6 +54,8 @@ related:
 - [ ] D-006 — Claude Code-ის გადატვირთვა: ქვედა ზოლზე „auto mode on" აღარ უნდა ჩანდეს; თუ ჩანს — `Shift+Tab` ან `claude --permission-mode default` — verify: ზოლზე default რეჟიმი
 
 ## დასრულებული
+
+- [x] D-034 — design pass of the site: shadcn/ui, editorial theme, format fixes (PR #41) ✓ 2026-11-29 · a868d08
 
 - [x] D-037 — `/approve spec 0004` ✓ 2026-11-29 · owner
 - [x] D-036 — GitHub secret `FINNHUB_API_KEY` added; the ingest run 46286199415 stored 100 news items ✓ 2026-11-29 · owner
