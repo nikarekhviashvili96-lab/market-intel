@@ -19,6 +19,7 @@ related:
 - **Phase and goal:** F4 — breadth on the live site; [[SPEC-0002-overview-and-economy-us]] fixed and live, [[SPEC-0003-georgia-and-etfs]] Georgia page and ETF tiles (FMP, owner-only) built; both status `review`.
 - **Last done:** PR #33 chart fixes, #34 Economy (Georgia), the ETF batch (FMP fetcher, six tiles, FX y-axis step 0.05) ([[EP-2026-11-29-aed64532]]); engine PR #32 open.
 - **Scheduled ingest:** cron `17 2 * * *` is on `main` (the default branch), valid, workflow `active` (checked 2026-11-29 ~11:00 UTC). The 2026-11-29 02:17 UTC run never fired. **2026-11-30 02:17 UTC run: not yet due at this writing — status unknown;** check Actions → ingest for an event `schedule` (D-020).
+- **ETFs:** SPY live (2,513 days); QQQ, IWM, GLD, TLT, BNO refused by FMP with HTTP 402 — the owner's FMP plan does not cover them (D-032). They show "No data has been loaded yet" and load by themselves once the plan covers them.
 - **Next step:** the owner looks at `/`, `/economy`, `/georgia` logged in; the next session records the 2026-11-30 scheduled run here.
 - **Waiting for the owner:** merge engine PR #32 (D-029), `/approve spec 0002` (D-025), `/approve spec 0003`, NBG / VIX / HICP sharing (D-026), D-020, D-018, D-006.
 <!-- auto: current-state:end -->

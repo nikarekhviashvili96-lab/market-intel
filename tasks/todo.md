@@ -37,6 +37,7 @@ related:
 ## შენ გელოდება
 
 - [ ] D-029 — review and merge engine PR #32: a commit runs only the secret scan and lint/unit of the staged files; CI runs every gate and the drill (owner, 2026-11-29) — verify: PR merged by the owner
+- [ ] D-032 — FMP plan: QQQ, IWM, GLD, TLT, BNO answer HTTP 402 (only SPY is covered); upgrade the FMP plan, or keep SPY only (owner, 2026-11-29) — verify: an ingest run lists all six ETFs as success, or SPEC-0003 records SPY-only
 - [ ] D-025 — look at Overview and Economy (US) logged in, then `/approve spec 0002` (owner, 2026-11-28) — verify: SPEC-0002 `approved` in the ledger
 - [ ] D-026 — decide whether VIX (Cboe) and euro area HICP (Eurostat) are shared with viewers (`fred-third-party`, now not shareable; [[fred]]) (owner, 2026-11-28) — verify: the owner's decision recorded in `docs/domain/fred.md`
 - [ ] D-016 — in T8: y-axis ticks in round steps (0.25 / 0.5 / 1.0), 1D and 1Y change in bp next to the latest value, hover / tap tooltip with date and value (owner, 2026-11-20; PLAN-0001 deviations) — merged in PR #23 and live (`fc9383e`); left: the owner's look on the phone — verify: a failing test first for each, then green; the owner sees all three on the phone
