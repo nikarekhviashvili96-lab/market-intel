@@ -98,4 +98,9 @@ Read 2026-11-29 on `https://www.tiingo.com/about/pricing`, `https://www.tiingo.c
   QQQ, IWM, GLD, TLT and BNO answered HTTP 402 on the same endpoint and window — a symbol limit of the plan, not a
   history or endpoint limit. The job records them as failed runs but does not exit 1 for them; they load once the
   plan covers them.
+- **Owner's decision, 2026-11-29 (D-032):** SPY only, no FMP upgrade; the five other rows are removed from the
+  registry. FMP's terms restrict storing and accumulating its data, so SPY is kept for the last 13 months only:
+  older rows were deleted once (migration `20261129000300_fmp_spy_only_13_months.sql`) and the job looks back 13
+  months for source `fmp`. Later runs append new days, so the stored span slowly grows past 13 months again;
+  trimming it each day would need a standing exception to the append-only rule ([[ADR-0101-data-and-access-model]]).
 - To re-verify by hand: read FMP's terms in a browser (`/terms-of-service`, `/pricing-plans`) for a storage clause.

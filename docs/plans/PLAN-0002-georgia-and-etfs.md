@@ -24,13 +24,13 @@ job, and who sees what is the existing `shareable` flag under row-level security
 
 ## 2. Tasks
 
-- [ ] T1 — NBG and Geostat parsers and fetchers, test first (REQ-302, AC-301) — PR #34 — verify: `tests/test_georgia_parse.py` green
-- [ ] T2 — registry rows: sources `nbg` (not shareable) and `geostat` (shareable), four series (REQ-301, REQ-303, AC-304) — PR #34 — verify: `tests/db/test_access.py` green in CI; ingest run 46250196833 loaded the four series, rerun 46250319957 added 0
-- [ ] T3 — page `/georgia`: four tiles and CPI against the policy rate as a monthly step (REQ-304, AC-302, AC-303) — PR #34 — verify: `web/tests/transforms.test.ts` (`monthlyStep`) green; the page renders on the live site
-- [ ] T4 — FMP fetcher, source `fmp` (never shareable) and six ETF rows; a symbol outside the FMP plan does not fail the job (REQ-305, AC-305) — PR #35, #36 — verify: `tests/test_fmp_parse.py` green; ingest run 46255678117 green with SPY stored
-- [ ] T5 — ETF tiles on the Overview: price, 1D %, 1Y %, 1-year sparkline (REQ-305, AC-305) — PR #35 — verify: `web/tests/transforms.test.ts` (`percentChanges`) green
-- [ ] T6 — y-axis minimum step per series: exchange rates 0.05, rates and percent 0.25 (REQ-306, AC-306) — PR #35 — verify: `web/tests/chart-math.test.ts` green
-- [ ] T7 — the owner opens `/`, `/georgia` logged in and as a viewer (AC-303, AC-304) — verify: the owner's word
+- [x] T1 — NBG and Geostat parsers and fetchers, test first (REQ-302, AC-301) — PR #34 — verify: `tests/test_georgia_parse.py` green
+- [x] T2 — registry rows: sources `nbg` (not shareable) and `geostat` (shareable), four series (REQ-301, REQ-303, AC-304) — PR #34 — verify: `tests/db/test_access.py` green in CI; ingest run 46250196833 loaded the four series, rerun 46250319957 added 0
+- [x] T3 — page `/georgia`: four tiles and CPI against the policy rate as a monthly step (REQ-304, AC-302, AC-303) — PR #34 — verify: `web/tests/transforms.test.ts` (`monthlyStep`) green; the page renders on the live site
+- [x] T4 — FMP fetcher, source `fmp` (never shareable) and six ETF rows; a symbol outside the FMP plan does not fail the job (REQ-305, AC-305) — PR #35, #36 — verify: `tests/test_fmp_parse.py` green; ingest run 46255678117 green with SPY stored
+- [x] T5 — ETF tiles on the Overview: price, 1D %, 1Y %, 1-year sparkline (REQ-305, AC-305) — PR #35 — verify: `web/tests/transforms.test.ts` (`percentChanges`) green
+- [x] T6 — y-axis minimum step per series: exchange rates 0.05, rates and percent 0.25 (REQ-306, AC-306) — PR #35 — verify: `web/tests/chart-math.test.ts` green
+- [x] T7 — the owner opens `/`, `/georgia` logged in and as a viewer (AC-303, AC-304) — verify: the owner's word
 
 ## 3. Gates, tests and evals
 
@@ -62,3 +62,5 @@ Every task is ticked; every gate is green; `verifier` → `VERDICT: pass`; the o
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
 
 - 2026-11-29 — the plan was written after the build: the owner's working mode for this session was one PR per batch with the spec self-approved, so T1–T6 shipped in PR #34–#36 first.
+- 2026-11-29 — T1–T6 ticked on their PRs (#34, #35, #36) and green CI; T7 ticked on the owner's word: they checked `/` and `/georgia` as owner and they are fine; the viewer check is moot — there are no viewers yet and every non-shareable source stays owner-only (D-026).
+- 2026-11-29 — owner's decision D-032: SPY only (the five other ETFs removed from the registry and the job), FMP history kept to 13 months.

@@ -117,3 +117,5 @@ Sharing (agent's default, 2026-11-28, until the owner decides): the US-governmen
 reasoning (above) and stay on source `fred` (shareable). VIXCLS (Cboe) and the HICP (Eurostat) are third-party
 copyrighted, so they sit on source `fred-third-party`, **not shareable**: the owner sees them, viewers do not.
 Flipping it is one row (`core.sources.shareable`) and the owner's call.
+**Owner's decision, 2026-11-29 (D-026):** every non-shareable source — `fred-third-party` (VIX, HICP), `nbg` and
+`fmp` — stays owner-only until the owner invites viewers; there are no viewers yet.

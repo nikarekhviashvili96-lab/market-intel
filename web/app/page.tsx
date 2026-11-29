@@ -39,7 +39,10 @@ async function OverviewPage() {
       </main>
     );
   }
-  const tiles = TILES.map((def) => buildTile(def, loaded.series, loaded.role, now));
+  // an ETF tile without data is left out, not shown empty (owner, 2026-11-29)
+  const tiles = TILES.map((def) => ({ def, tile: buildTile(def, loaded.series, loaded.role, now) }))
+    .filter(({ def, tile }) => def.derive !== "price" || tile.value !== null)
+    .map(({ tile }) => tile);
   const credits = [...new Set([...loaded.series.values()].map((s) => s.row.credit_line))].sort();
   return (
     <main className="flex flex-col gap-6">

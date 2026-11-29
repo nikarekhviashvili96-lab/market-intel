@@ -26,7 +26,8 @@ export const TENORS = [
 type Derive = "raw" | "yoy" | "growth" | "change" | "2s10s" | "price";
 export type TileDef = { base: string; derive: Derive; suffix?: string };
 
-export const ETFS = ["SPY", "QQQ", "IWM", "GLD", "TLT", "BNO"];
+// SPY only: the owner keeps the FMP plan that covers it (D-032, 2026-11-29)
+export const ETFS = ["SPY"];
 
 export const TILES: TileDef[] = [
   ...ETFS.map((base): TileDef => ({ base, derive: "price" })),
