@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Pre-commit gate (ADR-0006): runs the level-0 gates marked pre_commit in tools/gates/gates.toml —
-# knowledge graph, JSON/TOML/Python/shell syntax, line endings, a secrets scan of the staged files
-# (gitleaks, or the engine's own scanner where gitleaks is not installed — ADR-0011), and the drill's
-# floor. The drill itself runs at push (.githooks/pre-push) and in CI (owner, 2026-11-15). Any FAIL or
-# INCONCLUSIVE stops the commit.
+# Pre-commit gate (ADR-0006; owner, 2026-11-29: a commit takes under 60 s). Two fast steps:
+#   1. tools/gates/gate.py --pre-commit: the gates marked pre_commit in tools/gates/gates.toml — the secrets scan of
+#      the staged files (gitleaks, or the engine's own scanner where gitleaks is not installed — ADR-0011) — and the
+#      drill's floor held;
+#   2. scripts/precommit_changed.sh: lint and unit tests for the staged files only.
+# Every gate (graph, syntax, line endings, tasks, budget, the full lint and unit runs) and the drill run in CI on
+# every PR and push to main; the drill also runs at push (.githooks/pre-push); the Stop hook checks a session's own
+# edits. Any FAIL or INCONCLUSIVE stops the commit.
 # Bypassing it (--no-verify, commit -n, core.hooksPath override) is denied by the project's settings
 # and by the guard. Fix what failed instead.
 set -u
@@ -12,6 +15,12 @@ bash "$ROOT/.claude/hooks/py.sh" tools/gates/gate.py --pre-commit --quiet
 rc=$?
 if [ "$rc" -ne 0 ]; then
   echo "pre-commit: gates did not pass (exit $rc) — commit stopped. Details: bash .claude/hooks/py.sh tools/gates/gate.py --pre-commit" >&2
+  exit 1
+fi
+bash "$ROOT/scripts/precommit_changed.sh"
+rc=$?
+if [ "$rc" -ne 0 ]; then
+  echo "pre-commit: lint/unit of the staged files did not pass (exit $rc) — commit stopped. Details: bash scripts/precommit_changed.sh" >&2
   exit 1
 fi
 exit 0

@@ -1,7 +1,8 @@
 # The project's pull-request check. Every PR — and every push to main — runs one job on Ubuntu with Python 3.12: the
-# secrets gate (gitleaks 8.30.1, a pinned release whose sha256 is checked against the release's own checksum list) and
-# the unit gate (Python, Vitest, and the database tests against a local Supabase). Owner, 2026-11-28: the engine is
-# frozen, so the Windows/macOS/3.13 matrix, the drill and the other gates left CI; they run on the owner's machine.
+# every enabled gate and the drill: secrets (gitleaks 8.30.1, a pinned release whose sha256 is checked against the
+# release's own checksum list), lint, unit (Python, Vitest, and the database tests against a local Supabase), the
+# knowledge graph, syntax, line endings, tasks and budget. Owner, 2026-11-28: one system only (the Windows/macOS/3.13
+# matrix left CI); owner, 2026-11-29: the full gates are CI's, a local commit runs the fast subset.
 # The job named `gates` is the required status check of main's branch protection. A gitleaks download that fails or
 # does not match stops the job; a GITLEAKS_BIN that names no file makes the secrets gate INCONCLUSIVE.
 name: gates
@@ -93,9 +94,9 @@ jobs:
           "$cli" start -x realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
           db_url="$("$cli" status -o json | python -c "import json, sys; print(json.load(sys.stdin)['DB_URL'])")"
           echo "TEST_DATABASE_URL=$db_url" >> "$GITHUB_ENV"
-      # owner, 2026-11-28 (engine frozen): CI runs only the secret scan and the unit tests; every other gate and the
-      # drill run on the owner's machine (pre-commit, pre-push).
-      - name: The secrets and unit gates
+      # owner, 2026-11-29: CI runs every enabled gate and the drill; a local commit runs only the secret scan and
+      # lint/unit for the staged files (.githooks/pre-commit), so it stays under 60 s.
+      - name: Every gate and the drill
         shell: bash
         env:
           PYTHONUTF8: "1"
@@ -103,7 +104,7 @@ jobs:
           "${GITLEAKS_BIN:?the gitleaks step set no GITLEAKS_BIN}" version
           export ENGINE_PYTHON="$(command -v python)"
           "$ENGINE_PYTHON" --version
-          bash .claude/hooks/py.sh tools/gates/gate.py --only secrets,unit
+          bash .claude/hooks/py.sh tools/gates/gate.py
 
   gates:
     if: always()
