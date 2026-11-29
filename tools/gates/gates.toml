@@ -30,7 +30,7 @@ id = "graph"
 level = 0
 enabled = true
 builtin = "graph"
-pre_commit = true
+pre_commit = false  # owner, 2026-11-29: CI runs it, the commit stays under 60 s
 stop = true
 what = "knowledge graph: links resolve, frontmatter valid, statuses legal, approval chain, owner ledger"
 
@@ -39,7 +39,7 @@ id = "json"
 level = 0
 enabled = true
 builtin = "json"
-pre_commit = true
+pre_commit = false  # owner, 2026-11-29: CI runs it, the commit stays under 60 s
 stop = true
 what = "every project .json parses (settings, Obsidian config, eval data); tsconfig/jsconfig and .vscode/.devcontainer files as JSON with comments; the product's own code folder is left to its lint"
 
@@ -48,7 +48,7 @@ id = "toml"
 level = 0
 enabled = true
 builtin = "toml"
-pre_commit = true
+pre_commit = false  # owner, 2026-11-29: CI runs it, the commit stays under 60 s
 stop = true
 what = "every project .toml parses (gate and orchestration config)"
 
@@ -57,7 +57,7 @@ id = "python"
 level = 0
 enabled = true
 builtin = "python"
-pre_commit = true
+pre_commit = false  # owner, 2026-11-29: CI runs it, the commit stays under 60 s
 stop = true
 what = "every project .py compiles (syntax)"
 
@@ -66,7 +66,7 @@ id = "shell"
 level = 0
 enabled = true
 builtin = "shell"
-pre_commit = true
+pre_commit = false  # owner, 2026-11-29: CI runs it, the commit stays under 60 s
 stop = true
 what = "every shell script passes bash -n (syntax); a .githooks hook is stored in git as executable (100755)"
 
@@ -75,7 +75,7 @@ id = "eol"
 level = 0
 enabled = true
 builtin = "eol"
-pre_commit = true
+pre_commit = false  # owner, 2026-11-29: CI runs it, the commit stays under 60 s
 stop = true
 what = "no CRLF line endings in project text files (CRLF breaks bash and pollutes diffs)"
 
@@ -93,7 +93,7 @@ id = "instructions"
 level = 0
 enabled = true
 builtin = "instructions"
-pre_commit = true
+pre_commit = false  # owner, 2026-11-29: CI runs it, the commit stays under 60 s
 stop = false  # whole-project scan: belongs at commit, not the per-session Stop hook (would blame this session for another's files — L-007)
 what = "no hidden characters (Unicode tags, bidi controls) in project text; no other tool's block or footprint in instruction files and the root (ADR-0007)"
 
@@ -102,7 +102,7 @@ id = "tasks"
 level = 0
 enabled = true
 builtin = "tasks"
-pre_commit = true
+pre_commit = false  # owner, 2026-11-29: CI runs it, the commit stays under 60 s
 stop = false  # whole-project scan of tasks/*.md: belongs at commit, not the per-session Stop hook (L-007)
 what = "tasks/*.md: every task has a unique D-NNN id; a ticked task carries a dated receipt, and a commit it cites exists"
 
@@ -112,7 +112,7 @@ level = 0
 enabled = true
 builtin = "budget"
 max_bytes = 33716
-pre_commit = true
+pre_commit = false  # owner, 2026-11-29: CI runs it, the commit stays under 60 s
 stop = false  # one number for the whole project: belongs at commit; the guard (G7) holds it at every edit
 what = "the text every session loads (CLAUDE.md and its imports, unscoped rules, skill and agent listings) stays within max_bytes; only the owner raises it (`/approve budget N`)"
 
@@ -137,7 +137,7 @@ id = "lint"
 level = 1
 enabled = true  # owner's yes, 2026-11-15 (PLAN-0001 T1)
 cmd = ["bash", "scripts/lint.sh"]
-pre_commit = true
+pre_commit = false  # owner, 2026-11-29: CI runs it, the commit stays under 60 s
 what = "the stack's linter (ADR-0100): Python syntax of ingest/ and tests/; web/ joins in T2"
 
 [[gate]]
@@ -145,7 +145,7 @@ id = "unit"
 level = 1
 enabled = true  # owner's yes, 2026-11-15 (PLAN-0001 T1)
 cmd = ["bash", "scripts/test.sh"]
-pre_commit = true
+pre_commit = false  # owner, 2026-11-29: CI runs it, the commit stays under 60 s
 what = "the stack's tests (ADR-0100): pytest for the job, database tests skipped without TEST_DATABASE_URL; Vitest joins in T2"
 
 # ── Level 2 — behaviour evals (switched on when the agent answers questions) ──
