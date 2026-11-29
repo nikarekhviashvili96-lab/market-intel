@@ -33,15 +33,17 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body className="min-h-full">
         <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
-          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-x-6 px-4 sm:px-6 md:flex-nowrap">
-            <span className="flex min-h-14 items-center font-serif text-lg font-semibold tracking-tight">{SITE_NAME}</span>
-            <div className="order-last -mx-4 w-[calc(100%+2rem)] min-w-0 border-t sm:-mx-6 sm:w-[calc(100%+3rem)] md:order-none md:mx-0 md:w-auto md:flex-1 md:border-t-0">
+          <div className="mx-auto flex w-full max-w-6xl items-center gap-x-4 px-4 sm:gap-x-6 sm:px-6">
+            <span className="flex min-h-14 shrink-0 items-center font-serif text-lg font-semibold tracking-tight">
+              {SITE_NAME}
+            </span>
+            <div className="min-w-0 flex-1">
               {/* the current page is known only at request time: the links stream in with it */}
               <Suspense fallback={<NavList path={null} />}>
                 <AppNav />
               </Suspense>
             </div>
-            <div className="ml-auto md:ml-0">
+            <div className="shrink-0">
               <ThemeToggle />
             </div>
           </div>

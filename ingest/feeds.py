@@ -1,0 +1,286 @@
+"""News (Finnhub general market news) and the Regulatory Radar (regulators' RSS/Atom feeds) — SPEC-0004 REQ-404–REQ-407.
+
+Only five facts of an item are stored: title, link, source (the publisher), category and date (owner, 2026-11-29);
+never a summary, a body or an image. One table, `markets.feed_items`, append-only, one row per link (a link already
+stored is skipped). One run record per source in `core.job_runs`.
+
+- Finnhub: `GET https://finnhub.io/api/v1/news?category=general&token=…` → a JSON list of
+  `{category, datetime (unix seconds), headline, id, image, related, source, summary, url}`; the token
+  (`FINNHUB_API_KEY`) is never printed or stored: error texts are built here and an error body has it replaced.
+- Regulators: the feeds in FEEDS (checked 2026-11-29, docs/domain/news-and-radar-sources.md) — RSS 2.0, RSS 1.0
+  (RDF, BIS) or Atom. A feed with an entity declaration is refused before parsing (no entity expansion), and so is
+  one larger than MAX_BYTES. A regulator with no working feed (the National Bank of Georgia) is not listed.
+
+News and Radar never fail the daily job: a source that fails is recorded as failed and printed as a note.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import email.utils
+import re
+import uuid
+import xml.etree.ElementTree as ET
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import httpx
+import psycopg
+
+from ingest.fred import FredParseError
+from ingest.job import SourceError
+
+FINNHUB_URL = "https://finnhub.io/api/v1/news"
+MAX_BYTES = 5_000_000
+MAX_TITLE = 500
+USER_AGENT = "market-intel/1.0 (personal dashboard; RSS reader)"
+
+
+@dataclass(frozen=True)
+class Feed:
+    label: str  # the category shown when the item carries none of its own
+    url: str
+    item_category: bool = False  # the feed's own <category> names the topic (the Fed's does)
+
+
+# source id (core.sources) → its feeds; the publisher shown is the source's short name
+FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
+    "bis": ("BIS", (
+        Feed("Press release", "https://www.bis.org/doclist/all_pressrels.rss"),
+        Feed("Speech", "https://www.bis.org/doclist/mgmtspeeches.rss"),
+        Feed("Publication", "https://www.bis.org/doclist/bis_fsi_publs.rss"),
+    )),
+    "fsb": ("FSB", (Feed("Publication", "https://www.fsb.org/feed/"),)),
+    "ecb": ("ECB", (
+        Feed("Press release", "https://www.ecb.europa.eu/rss/press.html"),
+        Feed("Publication", "https://www.ecb.europa.eu/rss/pub.html"),
+    )),
+    "eba": ("EBA", (Feed("News", "https://www.eba.europa.eu/news-press/news/rss.xml"),)),
+    "fed": ("Federal Reserve", (Feed("Press release", "https://www.federalreserve.gov/feeds/press_all.xml", True),)),
+    "boe": ("Bank of England", (
+        Feed("News", "https://www.bankofengland.co.uk/rss/news"),
+        Feed("Publication", "https://www.bankofengland.co.uk/rss/publications"),
+    )),
+}
+
+_ATOM = "{http://www.w3.org/2005/Atom}"
+_RSS1 = "{http://purl.org/rss/1.0/}"
+_DC = "{http://purl.org/dc/elements/1.1/}"
+_ENTITY = re.compile(rb"<!ENTITY", re.I)
+
+
+class FeedParseError(FredParseError):
+    """The answer is not a feed (or a news list); nothing from it may be stored."""
+
+
+@dataclass(frozen=True)
+class FeedItem:
+    title: str
+    link: str
+    publisher: str
+    category: str
+    published_at: dt.datetime  # timezone-aware, UTC
+
+
+def _clean(text: str | None) -> str:
+    return " ".join((text or "").split())
+
+
+def _link_ok(link: str) -> bool:
+    return bool(re.fullmatch(r"https?://[^\s\"'<>]{3,2000}", link))
+
+
+def _parse_date(text: str) -> dt.datetime | None:
+    text = text.strip()
+    if not text:
+        return None
+    try:
+        stamp = dt.datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        try:
+            stamp = email.utils.parsedate_to_datetime(text)
+        except (TypeError, ValueError, IndexError):
+            return None
+    if stamp is None:
+        return None
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=dt.timezone.utc)
+    return stamp.astimezone(dt.timezone.utc)
+
+
+def parse_feed(data: bytes, publisher: str, feed: Feed) -> list[FeedItem]:
+    """An RSS 2.0, RSS 1.0 (RDF) or Atom document → its items with a title, an http(s) link and a date."""
+    if len(data) > MAX_BYTES:
+        raise FeedParseError(f"{publisher}: the feed is larger than {MAX_BYTES} bytes")
+    if _ENTITY.search(data):
+        raise FeedParseError(f"{publisher}: the feed declares XML entities; refused")
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError:
+        raise FeedParseError(f"{publisher}: the feed is not well-formed XML") from None
+
+    entries: list[tuple[str, str, str, str]] = []  # title, link, date text, own category
+    if root.tag == "rss":
+        for item in root.iter("item"):
+            entries.append((
+                item.findtext("title") or "",
+                (item.findtext("link") or "").strip(),
+                item.findtext("pubDate") or item.findtext(f"{_DC}date") or "",
+                item.findtext("category") or "",
+            ))
+    elif root.tag.endswith("RDF"):
+        for item in root.iter(f"{_RSS1}item"):
+            entries.append((
+                item.findtext(f"{_RSS1}title") or item.findtext(f"{_DC}title") or "",
+                (item.findtext(f"{_RSS1}link") or "").strip(),
+                item.findtext(f"{_DC}date") or "",
+                "",
+            ))
+    elif root.tag == f"{_ATOM}feed":
+        for entry in root.iter(f"{_ATOM}entry"):
+            link = ""
+            for el in entry.findall(f"{_ATOM}link"):
+                if el.get("rel", "alternate") == "alternate" and el.get("href"):
+                    link = el.get("href", "").strip()
+                    break
+            entries.append((
+                entry.findtext(f"{_ATOM}title") or "",
+                link,
+                entry.findtext(f"{_ATOM}published") or entry.findtext(f"{_ATOM}updated") or "",
+                "",
+            ))
+    else:
+        raise FeedParseError(f"{publisher}: not an RSS or Atom feed")
+
+    items: list[FeedItem] = []
+    for title, link, date_text, own_category in entries:
+        title = _clean(title)[:MAX_TITLE]
+        when = _parse_date(date_text)
+        if not title or not _link_ok(link) or when is None:
+            continue  # an item without a title, a usable link or a date is not shown
+        category = _clean(own_category)[:60] if feed.item_category and _clean(own_category) else feed.label
+        items.append(FeedItem(title, link, publisher, category, when))
+    if not items:
+        raise FeedParseError(f"{publisher}: the feed has no item with a title, a link and a date")
+    return items
+
+
+def parse_finnhub(payload: object) -> list[FeedItem]:
+    """Finnhub's general news list → items; the publisher is the article's own source (Reuters, CNBC, …)."""
+    if isinstance(payload, dict):
+        raise FeedParseError(f"Finnhub: {str(payload.get('error') or 'an object, not a news list')[:200]}")
+    if not isinstance(payload, list):
+        raise FeedParseError("Finnhub: the answer is not a list")
+    items: list[FeedItem] = []
+    for rec in payload:
+        if not isinstance(rec, dict):
+            raise FeedParseError("Finnhub: an entry that is not an object")
+        title = _clean(str(rec.get("headline") or ""))[:MAX_TITLE]
+        link = str(rec.get("url") or "").strip()
+        stamp = rec.get("datetime")
+        if not title or not _link_ok(link) or not isinstance(stamp, int) or isinstance(stamp, bool) or stamp <= 0:
+            continue
+        items.append(FeedItem(
+            title,
+            link,
+            _clean(str(rec.get("source") or ""))[:80] or "Unknown",
+            _clean(str(rec.get("category") or ""))[:60] or "general",
+            dt.datetime.fromtimestamp(stamp, dt.timezone.utc),
+        ))
+    if payload and not items:
+        raise FeedParseError("Finnhub: no entry has a headline, a link and a date")
+    return items
+
+
+# ── fetching and storing ───────────────────────────────────────────────────────────────────────────────────────────
+def fetch_feed(client: httpx.Client, url: str) -> bytes:
+    host = httpx.URL(url).host
+    try:
+        response = client.get(url, timeout=30, follow_redirects=True, headers={"User-Agent": USER_AGENT})
+    except httpx.HTTPError as exc:
+        raise SourceError(f"request to {host} failed: {type(exc).__name__}") from None
+    if response.status_code != 200:
+        raise SourceError(f"{host} answered HTTP {response.status_code}")
+    return response.content
+
+
+def fetch_finnhub(client: httpx.Client, token: str) -> object:
+    try:
+        response = client.get(FINNHUB_URL, params={"category": "general", "token": token}, timeout=30)
+    except httpx.HTTPError as exc:
+        raise SourceError(f"Finnhub request failed: {type(exc).__name__}") from None
+    if response.status_code != 200:
+        reason = " ".join(response.text.replace(token, "[key]").split())[:160]
+        raise SourceError(f"Finnhub answered HTTP {response.status_code}: {reason}")
+    try:
+        return response.json()
+    except ValueError:
+        raise SourceError("Finnhub answered with a body that is not JSON") from None
+
+
+@dataclass(frozen=True)
+class FeedRun:
+    source_id: str
+    result: str
+    rows_added: int
+    error: str | None
+
+
+def store(
+    conn: psycopg.Connection,
+    source_id: str,
+    kind: str,
+    load: Callable[[], list[FeedItem]],
+    now: Callable[[], dt.datetime],
+) -> FeedRun:
+    """One source's run: load its items, insert those whose link is new, write one run record."""
+    run_id = uuid.uuid4()
+    started = now()
+    try:
+        items = load()
+        as_of = now()
+        with conn.transaction():
+            added = 0
+            with conn.cursor() as cur:
+                for it in items:
+                    cur.execute(
+                        "insert into markets.feed_items"
+                        " (link, source_id, kind, title, publisher, category, published_at, as_of, run_id)"
+                        " values (%s, %s, %s, %s, %s, %s, %s, %s, %s) on conflict (link) do nothing",
+                        (it.link, source_id, kind, it.title, it.publisher, it.category, it.published_at, as_of, run_id),
+                    )
+                    added += cur.rowcount
+            _record(conn, run_id, source_id, started, now(), "success", added, None)
+        return FeedRun(source_id, "success", added, None)
+    except (SourceError, FredParseError, psycopg.Error) as exc:
+        error = f"database error: {type(exc).__name__}" if isinstance(exc, psycopg.Error) else str(exc)
+        _record(conn, run_id, source_id, started, now(), "failed", 0, error)
+        return FeedRun(source_id, "failed", 0, error)
+
+
+def _record(conn: psycopg.Connection, run_id: uuid.UUID, source_id: str, started: dt.datetime, ended: dt.datetime,
+            result: str, rows_added: int, error: str | None) -> None:
+    with conn.transaction():
+        conn.execute(
+            "insert into core.job_runs (run_id, source_id, started_at, ended_at, result, rows_added, error_text)"
+            " values (%s, %s, %s, %s, %s, %s, %s)",
+            (run_id, source_id, started, ended, result, rows_added, error),
+        )
+
+
+def run_all(
+    conn: psycopg.Connection, client: httpx.Client, finnhub_key: str, now: Callable[[], dt.datetime]
+) -> list[FeedRun]:
+    """Finnhub (when its key is set), then every regulator in FEEDS; each source is its own run."""
+    runs: list[FeedRun] = []
+    if finnhub_key:
+        runs.append(store(conn, "finnhub", "news", lambda: parse_finnhub(fetch_finnhub(client, finnhub_key)), now))
+    for source_id, (publisher, feeds) in FEEDS.items():
+        def load(publisher: str = publisher, feeds: tuple[Feed, ...] = feeds) -> list[FeedItem]:
+            items: list[FeedItem] = []
+            for feed in feeds:
+                items += parse_feed(fetch_feed(client, feed.url), publisher, feed)
+            return items
+
+        runs.append(store(conn, source_id, "radar", load, now))
+    return runs

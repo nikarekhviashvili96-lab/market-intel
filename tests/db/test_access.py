@@ -156,7 +156,10 @@ def test_viewer_reads_registry_status_and_shareable_rows_only(s) -> None:
     seed(s)
     uid = s.new_account()
     s.user(uid)
-    assert {r[0] for r in s.rows("select id from core.sources")} == {"fred", "fred-third-party", "closed", "nbg", "geostat", "fmp"}
+    assert {r[0] for r in s.rows("select id from core.sources")} == {
+        "fred", "fred-third-party", "closed", "nbg", "geostat", "fmp",
+        "yahoo", "finnhub", "bis", "fsb", "ecb", "eba", "fed", "boe",  # SPEC-0004
+    }
     assert {"DGS10", "DGS2", "CPIAUCSL", "VIXCLS", "CLOSED1"} <= {r[0] for r in s.rows("select id from core.series")}
     assert {r[0] for r in s.rows("select distinct series_id from markets.observations")} == {"DGS10"}
     assert {r[0] for r in s.rows("select distinct series_id from markets.observations_latest")} == {"DGS10"}

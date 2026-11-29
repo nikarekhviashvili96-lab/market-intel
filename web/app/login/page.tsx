@@ -25,7 +25,7 @@ export default function LoginPage() {
       setError(loginErrorMessage(failure));
       return;
     }
-    router.replace("/");
+    router.replace("/markets");
     router.refresh();
   }
 

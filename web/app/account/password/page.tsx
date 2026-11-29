@@ -52,7 +52,7 @@ export default function ChangePasswordPage() {
           {busy ? "Saving…" : "Change password"}
         </button>
       </form>
-      <Link href="/" className="inline-flex min-h-11 items-center text-sm underline">
+      <Link href="/markets" className="inline-flex min-h-11 items-center text-sm underline">
         Back to the chart
       </Link>
     </main>

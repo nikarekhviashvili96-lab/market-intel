@@ -1,4 +1,4 @@
-// Economy (Georgia) (SPEC-0003): the NBG policy rate, the official GEL/USD and GEL/EUR rates and Georgia's annual
+// Georgia, /markets/georgia (SPEC-0003; was /georgia): the NBG policy rate, the official GEL/USD and GEL/EUR rates and Georgia's annual
 // inflation as tiles, and one chart — CPI year on year against the policy rate over 10 years. Read per request as the
 // logged-in user through row-level security; labels and credit lines from the registry. Geostat publishes annual
 // inflation to one decimal, so the tile and the chart show it that way (lib/headline.ts).
@@ -61,7 +61,7 @@ async function GeorgiaPage() {
   return (
     <main className="flex flex-col gap-8">
       <PageHeader
-        title="Economy (Georgia)"
+        title="Georgia"
         description="The National Bank of Georgia's policy rate and official lari rates, and Geostat's annual inflation."
       />
 

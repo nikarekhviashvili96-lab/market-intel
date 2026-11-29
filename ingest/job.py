@@ -34,8 +34,9 @@ FIRST_RUN_YEARS = 10
 LATER_RUN_DAYS = 30
 LATER_RUN_DAYS_SLOW = 400  # monthly and quarterly series: revisions reach back months (SPEC-0002 REQ-103)
 YOY_EXTRA_MONTHS = 13  # monthly and quarterly series: the year before the chart's first YoY point, plus a month
-# A source whose terms restrict accumulating its data looks back this many months at most (owner, 2026-11-29: FMP)
-HISTORY_MONTHS_BY_SOURCE = {"fmp": 13}
+# A source whose terms restrict accumulating its data looks back this many months at most (owner, 2026-11-29: FMP;
+# Yahoo Finance the same, SPEC-0004)
+HISTORY_MONTHS_BY_SOURCE = {"fmp": 13, "yahoo": 13}
 HISTORY_SLACK_DAYS = 100  # a quarterly series' first observation can fall up to a quarter after the history start
 
 Fetch = Callable[[dt.date, dt.date], Any]
@@ -44,6 +45,15 @@ Clock = Callable[[], dt.datetime]
 
 class SourceError(RuntimeError):
     """FRED could not be reached or answered with something that is not a FRED answer."""
+
+
+@dataclass(frozen=True)
+class Sourced:
+    """Observations with the source that actually supplied them, when that can differ from the series' registry
+    source (ingest/prices.py: Yahoo first, FMP as fallback); each stored row names it."""
+
+    series: ParsedSeries
+    source_id: str
 
 
 @dataclass(frozen=True)
@@ -144,6 +154,9 @@ def run(conn: psycopg.Connection, fetch: Fetch, now: Clock, series_id: str = "DG
 
     try:
         answer = fetch(start, today)  # a FRED answer, or observations a non-FRED fetcher parsed (ingest/georgia.py)
+        row_source = source_id
+        if isinstance(answer, Sourced):
+            row_source, answer = answer.source_id, answer.series
         parsed = answer if isinstance(answer, ParsedSeries) else parse_observations(answer)
         as_of = now()
         latest = dict(
@@ -159,7 +172,7 @@ def run(conn: psycopg.Connection, fetch: Fetch, now: Clock, series_id: str = "DG
                 cur.executemany(
                     "insert into markets.observations (series_id, observation_date, value, as_of, source_id, run_id)"
                     " values (%s, %s, %s, %s, %s, %s)",
-                    [(series_id, o.date, o.value, as_of, source_id, run_id) for o in rows],
+                    [(series_id, o.date, o.value, as_of, row_source, run_id) for o in rows],
                 )
             _record(conn, run_id, source_id, started, now(), "success", len(rows), None)
         return RunResult(run_id, "success", len(rows), None, window)
