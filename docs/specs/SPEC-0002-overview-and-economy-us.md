@@ -2,9 +2,9 @@
 id: SPEC-0002
 type: spec
 title: Overview and Economy (US) pages — the v1 FRED series on the DGS10 pipeline
-status: review
+status: approved
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-29
 intent: "[[intent]]"
 adrs: []
 related:
