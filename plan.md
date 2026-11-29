@@ -14,17 +14,22 @@ related:
 ეს არის პროექტის დიდი რუკა: რა ეტაპებად მივდივართ და სად ვართ ახლა. ეტაპები ძრავის სამუშაო ციკლია ([[ADR-0001-foundation-and-sdlc-loop]]); სად ხარ, ყოველი სესიის დასაწყისში და სტატუსის ზოლში ჩანს (🧭, [[ADR-0011-idea-first-stage-conductor]]). კონკრეტული ფუნქციის დეტალური გეგმა ცალკე ფაილია — `docs/plans/PLAN-NNNN-…` ([[docs/plans/README]]) — და მხოლოდ დამტკიცებულ სპეციფიკაციაზე დგება; აგენტის კონკრეტული დავალებები — [[todo]]. ქვემოთ, `auto` მარკერებს შორის ბლოკი ყოველ სესიის დაწყებაზე და ყოველი compact-ის შემდეგ ავტომატურად ეწოდება აგენტს, როგორც სამუშაო მეხსიერება — ამიტომ მოკლე და ზუსტი უნდა იყოს. აახლებს `/session-close`.
 
 <!-- auto: current-phase:start -->
-## Current stage: F4 — plan and build (SPEC-0001, SPEC-0002, SPEC-0003)
+## Current stage: F4 — plan and build (v1 Markets done; next v2 Portfolio + Watchlist)
 
-Goal: [[PLAN-0001-foundation-walking-skeleton]] closed, [[SPEC-0002-overview-and-economy-us]] and [[SPEC-0003-georgia-and-etfs]] approved — breadth on the live site, engine frozen except the fast commit hook (owner, 2026-11-29).
+Goal: v1 Markets live — [[SPEC-0002-overview-and-economy-us]], [[SPEC-0003-georgia-and-etfs]], [[SPEC-0004-prices-news-radar]] approved; next session starts v2 Portfolio + Watchlist (owner, 2026-11-29). Engine frozen except the fast commit hook.
 
-- [ ] T6 schedule and stale rule — merged (PR #17); tick after the first scheduled run and the failure email (D-020; the 2026-11-29 schedule never fired)
-- [ ] T8 browser checks with D-016 — merged (PR #23); the `e2e` gate PR #24 was closed by the owner (engine frozen) — tick on the owner's word
-- [ ] SPEC-0002 — live (PR #26, #28, #29), chart bugs fixed (PR #33); waits for `/approve spec 0002` and the owner's look (D-025)
-- [ ] SPEC-0003 — Economy (Georgia) live (PR #34); ETF tiles from FMP, owner-only; waits for `/approve spec 0003`
+- [ ] T6 schedule and stale rule — merged (PR #17); tick after the first scheduled run and the failure email (D-020)
+- [ ] T8 browser checks with D-016 — merged (PR #23); tick on the owner's word
+- [ ] PLAN-0002 — every task ticked; closes on `/approve plan 0002` (D-033)
+- [ ] v2 Portfolio + Watchlist — next session: `/spec` from [[intent]]
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far
+
+- [x] SPEC-0004 — Markets section, Yahoo prices, News, Radar; approved and live (PR #42, #43, 2026-11-29)
+- [x] Design pass — shadcn/ui, editorial theme, format fixes (PR #41, 2026-11-29)
+- [x] SPEC-0003 — Economy (Georgia) live (PR #34); approved (PR #38, 2026-11-29)
+- [x] SPEC-0002 — live (PR #26, #28, #29, #33); approved (PR #37, 2026-11-29)
 
 - [x] T7 site through RLS — PR #17 + PR #19; the owner logged in and saw the live chart (2026-11-28)
 - [x] B4 = T9 deploy and live proof — PR #20; `https://market-intel-gold.vercel.app`, owner's phone check, verifier pass (2026-11-28)
@@ -70,8 +75,10 @@ Goal: [[PLAN-0001-foundation-walking-skeleton]] closed, [[SPEC-0002-overview-and
 - დისპეჩერის ჩართვა კალიბრაციის შემდეგ — P-004, [[ADR-0009-decision-model-dispatcher]]
 - პირველი eval-ნაკრები — პირველი სპეციფიკაციის მიღების კრიტერიუმებიდან ([[evals/README]])
 - SPEC-0002 — the remaining v1 pages (Overview, Economy US/Georgia, News), owner MFA, an email service only if viewers need self-service reset, page-speed target, old-dashboard replacement rule; remaining [[intent]] §5 items (GDP definition, series IDs, units, Yahoo/Alpha Vantage/NBG/Geostat/news-source terms)
-- ETF prices — a free source with terms that allow the use; candidates Tiingo, Alpha Vantage, FMP, not verified (D-027)
-- Georgia / NBG and News pages — the rest of v1 after SPEC-0002
+- Overview grid: tile sizes uneven — a layout pass (owner, 2026-11-29)
+- News page looks visually weak — a design pass (owner, 2026-11-29)
+- News: filter lifestyle noise out of Finnhub general news (e.g. CNBC personal-life pieces) (owner, 2026-11-29)
+- C — replace the old dashboard: moved after v3 (owner, 2026-11-29)
 - Stage 6: monthly check that the scheduled job is still enabled (GitHub disables it after 60 days without activity — [[github]])
 
 ## მფლობელის გადაწყვეტილებების მოლოდინში
