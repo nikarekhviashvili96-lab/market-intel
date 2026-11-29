@@ -5,6 +5,16 @@ run record per series. FRED series go through ingest/job.py's FRED fetch, the Ge
 (SPEC-0003), the ETF prices through the price adapter ingest/prices.py (SPEC-0004: Yahoo Finance in one batch, FMP as
 fallback). Then News (Finnhub) and the Regulatory Radar (regulators' feeds) through ingest/feeds.py.
 
+`python -m ingest --backfill` (SPEC-0005 REQ-503; the site starts it through `workflow_dispatch` when the owner adds a
+ticker): only the tracked tickers (the owner's Watchlist and portfolios, `portfolio.tracked_symbols`) that do not yet
+have their 10 years, and their quote fields — no FRED, NBG, Geostat, News or Radar, so the FRED key is not needed.
+Tracked tickers keep 10 years in the daily run too and get their quote fields; an owner-only ticker no longer tracked
+is not fetched.
+
+Privacy (REQ-508): this repository is public, so its Actions logs are public. An owner-only ticker is never printed
+by name — it appears as "a private ticker" — and the site never sends ticker names to the workflow; yfinance's own
+error log is silenced for the same reason.
+
 Environment: `FRED_API_KEY` and `INGEST_DATABASE_URL` (GitHub Secrets; never printed); `FMP_API_KEY` and
 `FINNHUB_API_KEY` are optional — without them the FMP fallback, or the News source, is skipped with a note.
 
@@ -15,7 +25,9 @@ or Radar failure are recorded as failed runs and printed as notes, but never mak
 
 from __future__ import annotations
 
+import argparse
 import datetime as dt
+import logging
 import os
 import sys
 from collections.abc import Callable
@@ -24,21 +36,57 @@ import httpx
 import psycopg
 
 from ingest import feeds, fmp, georgia, prices
-from ingest.job import Sourced, SourceError, fred_fetch, history_start, run
+from ingest.job import Sourced, SourceError, fred_fetch, history_start, run, run_start
 
 FRED_SOURCES = ("fred", "fred-third-party")
 GEORGIA_SOURCES = ("nbg", "geostat")
 PRICE_SOURCES = ("yahoo", "fmp")
+PRIVATE = "a private ticker"
+
+# (id, source, owner_only, oldest stored date)
+Row = tuple[str, str, bool, "dt.date | None"]
 
 
-def main() -> int:
+def tracked_symbols(conn: psycopg.Connection) -> set[str]:
+    """The tickers in the owner's Watchlist and portfolios — names only (portfolio.tracked_symbols)."""
+    return {r[0] for r in conn.execute("select symbol from portfolio.tracked_symbols").fetchall()}
+
+
+def needs_history(today: dt.date, source: str, oldest: dt.date | None) -> bool:
+    """A tracked ticker without its 10 years: nothing stored, or (a Markets ETF just added) only 13 months."""
+    return run_start(today, "Daily", oldest, source, True) == history_start(today, "Daily", source, True)
+
+
+def select_series(rows: list[Row], tracked: set[str], backfill: bool, today: dt.date) -> list[tuple[str, str]]:
+    """Which registry rows this run fetches. Daily run: every row except an owner-only ticker no longer tracked.
+    Backfill run: only tracked price series that do not yet have their 10 years."""
+    if not backfill:
+        return [(sid, src) for sid, src, owner_only, _ in rows if not owner_only or sid in tracked]
+    return [
+        (sid, src)
+        for sid, src, _, oldest in rows
+        if src in PRICE_SOURCES and sid in tracked and needs_history(today, src, oldest)
+    ]
+
+
+def label(series_id: str, owner_only: set[str]) -> str:
+    """What the public log may say about a series."""
+    return PRIVATE if series_id in owner_only else series_id
+
+
+def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")  # L-001
+    logging.getLogger("yfinance").setLevel(logging.CRITICAL + 1)  # its failure lines name tickers (REQ-508)
+    parser = argparse.ArgumentParser(prog="python -m ingest")
+    parser.add_argument("--backfill", action="store_true", help="only tracked tickers still without their 10 years")
+    backfill = parser.parse_args(argv).backfill
     api_key = os.environ.get("FRED_API_KEY", "").strip()
     url = os.environ.get("INGEST_DATABASE_URL", "").strip()
     fmp_key = os.environ.get("FMP_API_KEY", "").strip()
     finnhub_key = os.environ.get("FINNHUB_API_KEY", "").strip()
-    missing = [name for name, value in (("FRED_API_KEY", api_key), ("INGEST_DATABASE_URL", url)) if not value]
+    needed = [("INGEST_DATABASE_URL", url)] if backfill else [("FRED_API_KEY", api_key), ("INGEST_DATABASE_URL", url)]
+    missing = [name for name, value in needed if not value]
     if missing:
         print(f"not set: {', '.join(missing)}", file=sys.stderr)
         return 2
@@ -51,23 +99,35 @@ def main() -> int:
     failed: list[str] = []
     notes: list[str] = []
     with conn, httpx.Client() as client:
-        rows = conn.execute(
-            "select id, source_id from core.series where source_id = any(%s) order by id",
+        registry: list[Row] = conn.execute(
+            "select s.id, s.source_id, s.owner_only,"
+            " (select min(o.observation_date) from markets.observations o where o.series_id = s.id)"
+            " from core.series s where s.source_id = any(%s) order by s.id",
             (list(FRED_SOURCES + GEORGIA_SOURCES + PRICE_SOURCES),),
         ).fetchall()
+        owner_only = {sid for sid, _, private, _ in registry if private}
+        oldest_of = {sid: oldest for sid, _, _, oldest in registry}
+        tracked = tracked_symbols(conn)
+        today = now().date()
+        rows = select_series(registry, tracked, backfill, today)
         series_ids = [r[0] for r in rows]
+        if backfill and not series_ids:
+            print("nothing to backfill")
+            return 0
 
-        # Prices: one batch for every symbol, over the longest window any of them needs (each run keeps its own)
-        symbols = [sid for sid, source in rows if source in PRICE_SOURCES]
+        # Prices: one batch per distinct start date — a tracked ticker without its 10 years asks for them, the rest
+        # only for the recent window (each series' run then keeps its own window)
+        starts: dict[dt.date, list[str]] = {}
+        for sid, source in rows:
+            if source in PRICE_SOURCES:
+                starts.setdefault(run_start(today, "Daily", oldest_of[sid], source, sid in tracked), []).append(sid)
         price_results: dict[str, prices.PriceResult] = {}
-        if symbols:
+        if starts:
             if not fmp_key:
                 print("FMP_API_KEY not set: no FMP fallback for prices")
-            today = now().date()
             fallback = prices.FmpSource(client, fmp_key) if fmp_key else None
-            price_results = prices.fetch_prices(
-                symbols, history_start(today, "Daily", "yahoo"), today, prices.YahooSource(), fallback
-            )
+            for start, symbols in sorted(starts.items()):
+                price_results.update(prices.fetch_prices(symbols, start, today, prices.YahooSource(), fallback))
 
         for series_id, source_id in rows:
             if source_id in FRED_SOURCES:
@@ -76,7 +136,7 @@ def main() -> int:
                 fetch = _price_fetch(price_results[series_id])
             else:
                 fetch = georgia.fetch_for(client, series_id)
-            result = run(conn, fetch, now, series_id)
+            result = run(conn, fetch, now, series_id, series_id in tracked)
             count, newest = conn.execute(
                 "select count(*), max(observation_date) from markets.observations_latest where series_id = %s",
                 (series_id,),
@@ -85,25 +145,37 @@ def main() -> int:
             via = ""
             if source_id in PRICE_SOURCES and price_results[series_id].source_id:
                 via = f" via {price_results[series_id].source_id}"
+            name = label(series_id, owner_only)
             print(
-                f"{series_id}: {result.result}{via}, window {start} .. {end}, rows added {result.rows_added};"
+                f"{name}: {result.result}{via}, window {start} .. {end}, rows added {result.rows_added};"
                 f" {count} dates stored, newest {newest}"
             )
             if result.result != "success":
                 error = result.error or ""
-                print(f"{series_id} error: {error}", file=sys.stderr)
+                # a price error names its symbol: an owner-only one is kept to the database's run record
+                shown = error if series_id not in owner_only else error.split(":", 1)[0] + ": (details in the run record)"
+                print(f"{name} error: {shown}", file=sys.stderr)
                 if error.startswith((fmp.PLAN_LIMIT, prices.SOFT_FAIL)):
-                    notes.append(series_id)  # recorded as failed in core.job_runs; not a reason to exit 1
+                    notes.append(name)  # recorded as failed in core.job_runs; not a reason to exit 1
                 else:
-                    failed.append(series_id)
+                    failed.append(name)
 
-        if not finnhub_key:
-            print("FINNHUB_API_KEY not set: News is skipped")
-        for fr in feeds.run_all(conn, client, finnhub_key, now):
-            print(f"{fr.source_id}: {fr.result}, items added {fr.rows_added}")
-            if fr.result != "success":
-                print(f"{fr.source_id} note: {fr.error}")
-                notes.append(fr.source_id)
+        # Quote fields for this run's tracked tickers (soft: a ticker Yahoo did not answer keeps its last stored ones)
+        quoted = sorted(sid for sid, source in rows if source in PRICE_SOURCES and sid in tracked)
+        if quoted:
+            written = prices.store_quotes(conn, prices.fetch_quotes(quoted), now())
+            print(f"quotes: {written} of {len(quoted)} tickers")
+            if written < len(quoted):
+                notes.append("quotes")
+
+        if not backfill:  # a backfill run has no News and no Radar
+            if not finnhub_key:
+                print("FINNHUB_API_KEY not set: News is skipped")
+            for fr in feeds.run_all(conn, client, finnhub_key, now):
+                print(f"{fr.source_id}: {fr.result}, items added {fr.rows_added}")
+                if fr.result != "success":
+                    print(f"{fr.source_id} note: {fr.error}")
+                    notes.append(fr.source_id)
 
     print(f"{len(series_ids)} series, {len(failed)} failed{': ' + ', '.join(failed) if failed else ''}")
     if notes:

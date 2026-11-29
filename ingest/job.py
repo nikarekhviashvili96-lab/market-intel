@@ -89,19 +89,22 @@ def months_back(day: dt.date, months: int) -> dt.date:
     raise ValueError(day)  # unreachable: every month has a 28th
 
 
-def history_start(today: dt.date, frequency: str, source_id: str = "") -> dt.date:
+def history_start(today: dt.date, frequency: str, source_id: str = "", full_history: bool = False) -> dt.date:
     """Where a series' stored history begins: 10 years back, 13 months more for a monthly or quarterly series; a
-    source in HISTORY_MONTHS_BY_SOURCE only that many months back."""
-    if source_id in HISTORY_MONTHS_BY_SOURCE:
+    source in HISTORY_MONTHS_BY_SOURCE only that many months back — unless the ticker is in the owner's Watchlist or
+    a portfolio (`full_history`), which keeps 10 years whatever its source (SPEC-0005 REQ-503, owner 2026-11-29)."""
+    if source_id in HISTORY_MONTHS_BY_SOURCE and not full_history:
         return months_back(today, HISTORY_MONTHS_BY_SOURCE[source_id])
     start = years_back(today, FIRST_RUN_YEARS)
     return start if is_daily(frequency) else months_back(start, YOY_EXTRA_MONTHS)
 
 
-def run_start(today: dt.date, frequency: str, oldest_stored: dt.date | None, source_id: str = "") -> dt.date:
+def run_start(
+    today: dt.date, frequency: str, oldest_stored: dt.date | None, source_id: str = "", full_history: bool = False
+) -> dt.date:
     """The first date this run asks for: the history start when nothing (or too little) is stored, else the recent
     window that catches new values and revisions."""
-    begin = history_start(today, frequency, source_id)
+    begin = history_start(today, frequency, source_id, full_history)
     if oldest_stored is None or oldest_stored > begin + dt.timedelta(days=HISTORY_SLACK_DAYS):
         return begin
     return today - dt.timedelta(days=later_run_days(frequency))
@@ -138,7 +141,9 @@ def fred_fetch(client: httpx.Client, api_key: str, series_id: str) -> Fetch:
     return fetch
 
 
-def run(conn: psycopg.Connection, fetch: Fetch, now: Clock, series_id: str = "DGS10") -> RunResult:
+def run(
+    conn: psycopg.Connection, fetch: Fetch, now: Clock, series_id: str = "DGS10", full_history: bool = False
+) -> RunResult:
     """One run of the job on `conn` (autocommit in production; each write block is its own transaction)."""
     run_id = uuid.uuid4()
     started = now()
@@ -149,7 +154,7 @@ def run(conn: psycopg.Connection, fetch: Fetch, now: Clock, series_id: str = "DG
     oldest = conn.execute(
         "select min(observation_date) from markets.observations where series_id = %s", (series_id,)
     ).fetchone()[0]
-    start = run_start(today, frequency, oldest, source_id)
+    start = run_start(today, frequency, oldest, source_id, full_history)
     window = (start, today)
 
     try:

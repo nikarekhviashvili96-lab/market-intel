@@ -1,7 +1,7 @@
 "use client";
 
-// Two-level navigation (owner, 2026-11-29). The header's nav lists the site's sections — today only Markets (later
-// Portfolio and Companies, shown once they are built); a section's own sub-tabs sit under the header (MarketsTabs).
+// Two-level navigation (owner, 2026-11-29). The header's nav lists the site's sections — Markets and Portfolio
+// (SPEC-0005; Companies later, shown once it is built); a section's own sub-tabs sit under the header (SectionTabs).
 // Both stay on one line at every width and scroll sideways on a phone. Hidden on the login and password-setting pages.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -10,6 +10,7 @@ import SignOutButton from "./SignOutButton";
 /** [href, label, the paths that belong to the section] */
 export const SECTIONS: readonly (readonly [string, string, readonly string[]])[] = [
   ["/markets", "Markets", ["/markets", "/series"]],
+  ["/portfolio", "Portfolio", ["/portfolio"]],
 ];
 
 /** Markets' sub-tabs: each its own route, loading only its own data. */
@@ -20,6 +21,14 @@ export const MARKETS_TABS = [
   ["/markets/news", "News"],
   ["/markets/radar", "Radar"],
 ] as const;
+
+/** Portfolio's sub-tabs (SPEC-0005 REQ-500). */
+export const PORTFOLIO_TABS = [
+  ["/portfolio", "Watchlist"],
+  ["/portfolio/portfolios", "Portfolios"],
+] as const;
+
+type Tabs = readonly (readonly [string, string])[];
 
 const WITHOUT_NAV = ["/login", "/auth"];
 
@@ -59,10 +68,20 @@ export function MarketsTabs() {
 }
 
 export function TabList({ path }: { path: string | null }) {
+  return <SectionTabList path={path} label="Markets" tabs={MARKETS_TABS} />;
+}
+
+/** Portfolio's sub-tab bar, the same as Markets'. */
+export function PortfolioTabs() {
+  const path = usePathname() ?? "";
+  return <SectionTabList path={path} label="Portfolio" tabs={PORTFOLIO_TABS} />;
+}
+
+export function SectionTabList({ path, label, tabs }: { path: string | null; label: string; tabs: Tabs }) {
   return (
-    <nav aria-label="Markets" className="no-scrollbar -mx-4 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0">
+    <nav aria-label={label} className="no-scrollbar -mx-4 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0">
       <ul className="flex min-w-max gap-1">
-        {MARKETS_TABS.map(([href, label]) => (
+        {tabs.map(([href, label]) => (
           <li key={href} className="flex">
             <Link
               href={href}

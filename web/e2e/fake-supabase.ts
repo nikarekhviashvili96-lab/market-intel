@@ -33,10 +33,63 @@ const ACCESS_TOKEN = `${b64url({ alg: "HS256", typ: "JWT" })}.${b64url({ sub: US
 
 const recording = JSON.parse(readFileSync(path.resolve(__dirname, "../../tests/fixtures/fred_dgs10.json"), "utf-8"));
 const OBSERVATIONS = parseFredAnswer(recording).points.map((p) => ({
+  series_id: DGS10.id,
   observation_date: p.date,
   value: p.value,
   as_of: `${recording.realtime_start}T06:00:00Z`,
 }));
+
+// SPEC-0005's screenshots: a made-up demo portfolio — never the owner's holdings. Prices are a deterministic random
+// walk over the last ten years of weekdays, so every run draws the same lines.
+const DEMO_TICKERS: [string, string, number, number, number | null, number][] = [
+  // ticker, name, start price, yearly drift, market cap, seed
+  ["VOO", "Vanguard S&P 500 ETF", 190, 0.11, null, 1],
+  ["MSFT", "Microsoft Corporation", 60, 0.2, 3.66e12, 2],
+  ["AGG", "iShares Core US Aggregate Bond ETF", 108, -0.01, null, 3],
+  ["IEUR", "iShares Core MSCI Europe ETF", 42, 0.04, null, 4],
+  ["EWJ", "iShares MSCI Japan ETF", 50, 0.05, null, 5],
+  ["JNJ", "Johnson & Johnson", 115, 0.04, 3.9e11, 6],
+  ["HYG", "iShares iBoxx $ High Yield Corporate Bond ETF", 87, -0.005, null, 7],
+];
+
+function demoCloses(start: number, drift: number, seed: number): { date: string; value: number }[] {
+  let s = seed * 7919;
+  const rand = () => ((s = (s * 48271) % 2147483647) / 2147483647) - 0.5;
+  const out: { date: string; value: number }[] = [];
+  const end = new Date();
+  end.setUTCDate(end.getUTCDate() - 1);
+  let value = start;
+  for (let d = new Date(Date.UTC(end.getUTCFullYear() - 10, end.getUTCMonth(), end.getUTCDate())); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+    if (d.getUTCDay() === 0 || d.getUTCDay() === 6) continue;
+    value *= 1 + drift / 252 + rand() * 0.024;
+    out.push({ date: d.toISOString().slice(0, 10), value: Math.round(value * 100) / 100 });
+  }
+  return out;
+}
+
+const DEMO_PORTFOLIO = "00000000-0000-4000-8000-0000000000d1";
+const DEMO_OBSERVATIONS = DEMO_TICKERS.flatMap(([ticker, , start, drift, , seed]) =>
+  demoCloses(start, drift, seed).map((p) => ({ series_id: ticker, observation_date: p.date, value: p.value, as_of: "2026-11-29T03:00:00Z" })),
+);
+const closeOn = (ticker: string, date: string) =>
+  DEMO_OBSERVATIONS.filter((o) => o.series_id === ticker && o.observation_date <= date).at(-1)?.value ?? 1;
+const year = (n: number) => `${new Date().getUTCFullYear() - n}`;
+const DEMO_LOTS = [
+  ["VOO", 900, `${year(8)}-03-01`],
+  ["VOO", 400, `${year(3)}-06-15`],
+  ["MSFT", 600, `${year(6)}-01-10`],
+  ["AGG", 1500, `${year(5)}-09-01`],
+  ["IEUR", 1800, `${year(4)}-02-03`],
+  ["EWJ", 1200, `${year(2)}-05-20`],
+].map(([symbol, quantity, buy_date], i) => ({
+  id: `00000000-0000-4000-8000-00000000010${i}`, portfolio_id: DEMO_PORTFOLIO, symbol, quantity,
+  buy_price: closeOn(String(symbol), String(buy_date)), buy_date,
+}));
+const quotesOf = () =>
+  DEMO_TICKERS.map(([ticker, name, , , cap]) => {
+    const year1 = DEMO_OBSERVATIONS.filter((o) => o.series_id === ticker).slice(-252).map((o) => o.value);
+    return { series_id: ticker, as_of: "2026-11-29T03:00:00Z", name, market_cap: cap, low_52w: Math.min(...year1), high_52w: Math.max(...year1) };
+  });
 
 const TABLES: Record<string, Record<string, unknown>[]> = {
   "core.series": [
@@ -45,11 +98,37 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
       units: DGS10.units, unit_symbol: DGS10.unitSymbol, frequency: DGS10.frequency, transformation: "none",
       stale_after_business_days: 2, credit_line: DGS10.creditLine, source_url: DGS10.sourceUrl,
     },
+    ...DEMO_TICKERS.map(([id, title]) => ({ id, source_id: "yahoo", title })),
   ],
   "core.sources": [{ id: "fred", shareable: true }],
   "core.run_status": [{ source_id: "fred", result: "success" }],
-  "markets.observations_latest": OBSERVATIONS,
+  "markets.observations_latest": [...OBSERVATIONS, ...DEMO_OBSERVATIONS],
+  "markets.quotes_latest": quotesOf(),
+  "portfolio.watchlist": ["VOO", "MSFT", "JNJ", "IEUR", "EWJ", "AGG", "HYG"].map((symbol, i) => ({ symbol, added_at: `2026-11-0${i + 1}T00:00:00Z` })),
+  "portfolio.portfolios": [{ id: DEMO_PORTFOLIO, name: "Demo portfolio (sample data)" }],
+  "portfolio.lots": DEMO_LOTS,
 };
+
+const NOT_FILTERS = new Set(["select", "order", "offset", "limit"]);
+
+/** PostgREST's eq., in.(…) and gte. filters, the only ones the site sends; a column a row lacks never filters it. */
+function filtered(rows: Record<string, unknown>[], params: URLSearchParams): Record<string, unknown>[] {
+  let out = rows;
+  for (const [column, spec] of params) {
+    if (NOT_FILTERS.has(column)) continue;
+    const [op, ...rest] = spec.split(".");
+    const arg = rest.join(".");
+    const keep = (v: unknown) => {
+      if (v === undefined) return true;
+      if (op === "eq") return String(v) === arg;
+      if (op === "in") return arg.replace(/^\(|\)$/g, "").split(",").map((x) => x.replace(/^"|"$/g, "")).includes(String(v));
+      if (op === "gte") return String(v) >= arg;
+      return true;
+    };
+    out = out.filter((r) => keep(r[column]));
+  }
+  return out;
+}
 
 function send(req: IncomingMessage, res: ServerResponse, status: number, body?: unknown) {
   res.writeHead(status, {
@@ -97,7 +176,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
 
   const table = /^\/rest\/v1\/(\w+)$/.exec(url.pathname)?.[1];
   const schema = String(req.headers["accept-profile"] ?? "public");
-  const rows = table ? TABLES[`${schema}.${table}`] : undefined;
+  const all = table ? TABLES[`${schema}.${table}`] : undefined;
+  const rows = all ? filtered(all, url.searchParams) : undefined;
   if (req.method === "GET" && rows) {
     if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
     const offset = Number(url.searchParams.get("offset") ?? 0);

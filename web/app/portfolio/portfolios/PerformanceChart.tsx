@@ -1,0 +1,99 @@
+"use client";
+
+// The performance chart (SPEC-0005 REQ-507): periods 1M … 10Y; views Tickers (each ticker = 100, one small chart
+// each), All (every ticker and the portfolio on one chart) and Portfolio (the time-weighted line alone). Total return
+// on adjusted closes; the lines come from lib/portfolio-math.ts and the chart only draws them.
+import { useMemo, useState } from "react";
+import LinesChart, { type LineDef } from "@/app/components/LinesChart";
+import Sparkline from "@/app/components/Sparkline";
+import { formatDate } from "@/lib/format";
+import { signedPct } from "@/lib/money-format";
+import type { Point } from "@/lib/observations";
+import { PERIODS, mergeLines, normalise, periodStart, portfolioLine, type Lot, type Period } from "@/lib/portfolio-math";
+import { colorAt } from "./colors";
+
+const VIEWS = ["Tickers", "All", "Portfolio"] as const;
+type View = (typeof VIEWS)[number];
+
+const SEGMENT =
+  "min-h-11 min-w-12 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs sm:min-h-9";
+
+function Segments<T extends string>({ label, items, value, onChange }: { label: string; items: readonly T[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div role="group" aria-label={label} className="no-scrollbar inline-flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-muted p-1">
+      {items.map((key) => (
+        <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)} className={SEGMENT}>
+          {key}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export default function PerformanceChart({ lots, history, symbols }: { lots: Lot[]; history: Record<string, Point[]>; symbols: string[] }) {
+  const [period, setPeriod] = useState<Period>("1Y");
+  const [view, setView] = useState<View>("Portfolio");
+  const map = useMemo(() => new Map(Object.entries(history)), [history]);
+  const latest = useMemo(
+    () => Object.values(history).reduce<string | null>((m, pts) => {
+      const d = pts[pts.length - 1]?.date ?? null;
+      return d !== null && (m === null || d > m) ? d : m;
+    }, null),
+    [history],
+  );
+  const start = latest ? periodStart(latest, period) : null;
+  const portfolio = useMemo(() => (start ? portfolioLine(lots, map, start) : { points: [], missing: [] }), [lots, map, start]);
+  const tickers = useMemo(
+    () => symbols.map((s, i) => ({ symbol: s, key: `t${i}`, color: colorAt(i), points: start ? normalise(map.get(s), start) : [] })),
+    [symbols, map, start],
+  );
+
+  const lines: { def: LineDef; points: Point[] }[] = [];
+  if (view === "All") for (const t of tickers) lines.push({ def: { key: t.key, name: t.symbol, color: t.color, digits: 1 }, points: t.points });
+  if (view !== "Tickers") {
+    lines.push({ def: { key: "portfolio", name: "Portfolio (time-weighted)", color: "var(--foreground)", digits: 1, dashed: view === "All" }, points: portfolio.points });
+  }
+  const data = mergeLines(lines.map((l) => ({ key: l.def.key, points: l.points })));
+  const back = (p: Point[]) => (p.length > 1 ? p[p.length - 1].value - 100 : null);
+
+  return (
+    <div className="flex flex-col gap-4" data-testid="performance">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Segments label="View" items={VIEWS} value={view} onChange={setView} />
+        <Segments label="Period" items={PERIODS} value={period} onChange={setPeriod} />
+      </div>
+      {view === "Tickers" ? (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {tickers.map((t) => (
+            <li key={t.symbol} className="flex flex-col gap-1 rounded-lg border p-3">
+              <span className="flex items-baseline justify-between gap-2 text-sm">
+                <span className="font-semibold">{t.symbol}</span>
+                <span className="text-xs tabular-nums text-muted-foreground">{signedPct(back(t.points))}</span>
+              </span>
+              {t.points.length > 1 ? <Sparkline points={t.points} /> : <span className="py-2 text-xs text-muted-foreground">no prices in this period</span>}
+            </li>
+          ))}
+        </ul>
+      ) : data.length > 1 ? (
+        <LinesChart data={data} xKey="date" xFormat="date" lines={lines.map((l) => l.def)} unitSymbol="" digits={1} testId="performance-chart" />
+      ) : (
+        <p className="py-10 text-center text-sm text-muted-foreground">No prices for this period yet.</p>
+      )}
+      <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+        <p>
+          Total return: closes adjusted for dividends and splits, each line = 100 at the start of the period
+          {start ? ` (${formatDate(start)})` : ""}. The portfolio line is time-weighted — it uses the quantities you held
+          each day, so a purchase never moves it.
+          {view !== "Tickers" && portfolio.points.length > 1 ? ` Portfolio over the period: ${signedPct(back(portfolio.points))}.` : ""}
+        </p>
+        {portfolio.missing.map((m) => (
+          <p key={m.symbol} className="text-[var(--warn)]" data-testid="missing-history">
+            {m.firstDate
+              ? `History for ${m.symbol} starts ${formatDate(m.firstDate)}; before that the portfolio line leaves it out.`
+              : `No prices for ${m.symbol} yet; the portfolio line leaves it out.`}
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+}

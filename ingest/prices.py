@@ -28,7 +28,7 @@ import httpx
 from ingest import fmp
 from ingest.fred import Observation, ParsedSeries
 from ingest.georgia import GeorgiaParseError, _plain, _series
-from ingest.job import SourceError
+from ingest.job import HISTORY_MONTHS_BY_SOURCE, SourceError, months_back
 
 # An error text that starts with this is recorded as a failed run but never makes the job exit 1.
 SOFT_FAIL = "Prices:"
@@ -169,6 +169,9 @@ class FmpSource:
         self.notes: dict[str, str] = {}
 
     def fetch(self, symbols: list[str], start: dt.date, end: dt.date) -> dict[str, ParsedSeries]:
+        # FMP's terms restrict accumulating its data: never more than its 13 months, even for a tracked ticker whose
+        # 10 years Yahoo could not give (SPEC-0005; job.HISTORY_MONTHS_BY_SOURCE)
+        start = max(start, months_back(end, HISTORY_MONTHS_BY_SOURCE["fmp"]))
         got: dict[str, ParsedSeries] = {}
         for symbol in symbols:
             try:
@@ -200,3 +203,86 @@ def fetch_prices(
             tail = "" if fallback is None else f"; {fallback.source_id}: {getattr(fallback, 'notes', {}).get(symbol, 'no prices')}"
             results[symbol] = PriceResult(None, None, f"{SOFT_FAIL} {symbol}: {primary.source_id}: {primary_note}{tail}")
     return results
+
+
+# ---------------------------------------------------------------- quote fields (SPEC-0005 REQ-501, REQ-506)
+
+QUOTE_TYPES = ("EQUITY", "ETF", "MUTUALFUND")
+
+
+@dataclass(frozen=True)
+class Quote:
+    """What the adjusted history cannot give: the name, currency and type, market cap and the 52-week range, as
+    Yahoo quotes them. A field Yahoo did not give (an ETF has no market cap) is None."""
+
+    name: str | None
+    currency: str | None
+    quote_type: str | None
+    market_cap: Decimal | None
+    low_52w: Decimal | None
+    high_52w: Decimal | None
+
+
+def _positive(value: object) -> Decimal | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float, str, Decimal)):
+        return None
+    try:
+        number = Decimal(str(value))
+    except InvalidOperation:
+        return None
+    return number if number.is_finite() and number > 0 else None
+
+
+def _text(value: object, limit: int) -> str | None:
+    return value.strip()[:limit] or None if isinstance(value, str) else None
+
+
+def parse_quote(info: object) -> Quote | None:
+    """A yfinance `Ticker.info` dict → the quote fields; anything that is not a dict with at least one field → None."""
+    if not isinstance(info, dict):
+        return None
+    quote = Quote(
+        name=_text(info.get("longName"), 200) or _text(info.get("shortName"), 200),
+        currency=_text(info.get("currency"), 8),
+        quote_type=_text(info.get("quoteType"), 20),
+        market_cap=_positive(info.get("marketCap")),
+        low_52w=_positive(info.get("fiftyTwoWeekLow")),
+        high_52w=_positive(info.get("fiftyTwoWeekHigh")),
+    )
+    return quote if any(v is not None for v in vars(quote).values()) else None
+
+
+def _yfinance_info(symbol: str) -> object:
+    import yfinance  # imported here: the rest of the job (and its tests) never needs pandas
+
+    return yfinance.Ticker(symbol).info
+
+
+def fetch_quotes(symbols: list[str], info: Callable[[str], object] = _yfinance_info) -> dict[str, Quote]:
+    """Each symbol's quote fields; a symbol Yahoo did not answer for is left out (the page keeps the last stored ones)."""
+    got: dict[str, Quote] = {}
+    for symbol in symbols:
+        try:
+            quote = parse_quote(info(symbol))
+        except Exception:  # noqa: BLE001 — a library error of any kind means "no answer"; never its text
+            continue
+        if quote is not None:
+            got[symbol] = quote
+    return got
+
+
+def store_quotes(conn: Any, quotes: dict[str, Quote], as_of: dt.datetime, source_id: str = "yahoo") -> int:
+    """One markets.quotes row per symbol (append-only); returns how many were written."""
+    rows = [
+        (symbol, as_of, source_id, q.name, q.currency, q.quote_type, q.market_cap, q.low_52w, q.high_52w)
+        for symbol, q in sorted(quotes.items())
+    ]
+    if rows:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.executemany(
+                    "insert into markets.quotes (series_id, as_of, source_id, name, currency, quote_type, market_cap,"
+                    " low_52w, high_52w) values (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    rows,
+                )
+    return len(rows)

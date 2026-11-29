@@ -3,7 +3,7 @@ id: github
 type: domain
 title: GitHub — main-protection ruleset and workflow failure notifications
 status: living
-updated: 2026-11-15
+updated: 2026-11-29
 related:
   - "[[SPEC-0001-foundation-walking-skeleton]]"
 ---
@@ -61,3 +61,19 @@ Source: <https://docs.github.com/en/actions/concepts/workflows-and-actions/notif
 - "Notifications for scheduled workflows are sent to the user who initially created the workflow." If another user
   changes the cron syntax, later notifications go to that user; if a disabled scheduled workflow is re-enabled, they
   go to the user who re-enabled it.
+
+## Starting a workflow from the site (workflow_dispatch)
+
+Sources: <https://docs.github.com/en/rest/actions/workflows> and
+<https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/control-the-concurrency-of-workflows-and-jobs>,
+read 2026-11-29 (used by [[SPEC-0005-portfolio-and-watchlist]]).
+
+- `POST /repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches` with `ref` (a branch or tag) and `inputs`;
+  "The maximum number of properties is 25"; the answer includes the run's id and URLs. The workflow must declare
+  `workflow_dispatch`.
+- The REST page names only the classic scope ("personal access tokens (classic) need the repo scope"); the
+  fine-grained permission used here — Actions: read and write, this repository only — is the owner's instruction
+  (2026-11-29), **not verified** against GitHub's permission table.
+- Concurrency: "any existing `pending` job or workflow in the same concurrency group will be canceled and the new
+  queued job or workflow will take its place" (the default `queue: single`). So a backfill run must not depend on its
+  own input alone: it also backfills every tracked ticker that still has no prices.

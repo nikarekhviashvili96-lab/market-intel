@@ -1,0 +1,165 @@
+"use client";
+
+// The holdings table (SPEC-0005 REQ-505): one row per ticker — weight, ticker and name, quantity, average buy price,
+// latest close, market value, P&L $ and % — its lots under it (edit, delete), and a total row whose weights are 100%.
+// Every number comes from lib/portfolio-math.ts; this component only lays them out.
+import { Fragment, useActionState, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { formatDate } from "@/lib/format";
+import { money, quantity, signOf, signedMoney, signedPct, weightPct } from "@/lib/money-format";
+import type { HoldingRow, LotRow, Totals } from "@/lib/portfolio-math";
+import { deleteLot, updateLot, type ActionState } from "../actions";
+import { ActionMessage, buttonClass, inputClass } from "../ui";
+
+const VARIANT = { 1: "up", 0: "flat", [-1]: "down" } as const;
+
+function Pnl({ value, pct }: { value: number | null; pct: number | null }) {
+  const sign = signOf(value);
+  return (
+    <span className="flex flex-col items-end gap-0.5">
+      <span className={sign === 1 ? "text-[var(--up)]" : sign === -1 ? "text-[var(--down)]" : undefined}>{signedMoney(value)}</span>
+      <Badge variant={sign === null ? "flat" : VARIANT[sign]}>{signedPct(pct)}</Badge>
+    </span>
+  );
+}
+
+const TH = "px-3 py-3 font-medium";
+const TD = "px-3 py-3 text-right whitespace-nowrap tabular-nums";
+
+export default function HoldingsTable({ holdings, totals, names, today }: { holdings: HoldingRow[]; totals: Totals; names: Record<string, string>; today: string }) {
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+      <div className="relative overflow-x-auto">
+        <table className="w-full min-w-[860px] text-sm" data-testid="holdings">
+          <thead className="border-b text-xs text-muted-foreground">
+            <tr>
+              <th scope="col" className={`${TH} pl-4 text-right`}>Weight</th>
+              <th scope="col" className={`${TH} text-left`}>Ticker</th>
+              <th scope="col" className={`${TH} text-right`}>Quantity</th>
+              <th scope="col" className={`${TH} text-right`}>Avg buy</th>
+              <th scope="col" className={`${TH} text-right`}>Latest close</th>
+              <th scope="col" className={`${TH} text-right`}>Market value</th>
+              <th scope="col" className={`${TH} text-right`}>P&amp;L</th>
+              <th scope="col" className="px-2 py-3"><span className="sr-only">Lots</span></th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {holdings.map((h) => (
+              <Fragment key={h.symbol}>
+                <tr>
+                  <td className={`${TD} pl-4 font-medium`}>{weightPct(h.weight)}</td>
+                  <th scope="row" className="max-w-52 px-3 py-3 text-left font-normal">
+                    <span className="block font-semibold">{h.symbol}</span>
+                    <span className="block truncate text-xs text-muted-foreground" title={names[h.symbol]}>{names[h.symbol] ?? h.symbol}</span>
+                  </th>
+                  <td className={TD}>{quantity(h.quantity)}</td>
+                  <td className={TD}>{money(h.avgBuyPrice)}</td>
+                  <td className={TD}>
+                    {h.latestClose === null ? (
+                      <span className="text-xs text-muted-foreground" data-testid="loading-prices">loading prices…</span>
+                    ) : (
+                      <>
+                        <span className="block">{money(h.latestClose)}</span>
+                        <span className="block text-xs text-muted-foreground">{h.latestDate ? formatDate(h.latestDate) : ""}</span>
+                      </>
+                    )}
+                  </td>
+                  <td className={`${TD} font-medium`}>{money(h.marketValue)}</td>
+                  <td className={TD}><Pnl value={h.pnl} pct={h.pnlPct} /></td>
+                  <td className="px-2 py-3 text-right">
+                    <button
+                      type="button"
+                      className={buttonClass("ghost", "px-3 text-xs")}
+                      aria-expanded={open === h.symbol}
+                      onClick={() => setOpen(open === h.symbol ? null : h.symbol)}
+                    >
+                      {h.lots.length} {h.lots.length === 1 ? "lot" : "lots"}
+                      <svg viewBox="0 0 16 16" className={`size-3.5 transition-transform ${open === h.symbol ? "rotate-180" : ""}`} aria-hidden="true">
+                        <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                      </svg>
+                    </button>
+                  </td>
+                </tr>
+                {open === h.symbol ? h.lots.map((l) => <LotLine key={l.id} lot={l} today={today} />) : null}
+              </Fragment>
+            ))}
+          </tbody>
+          <tfoot className="border-t-2 bg-muted/40 font-medium">
+            <tr>
+              <td className={`${TD} pl-4`} data-testid="total-weight">{weightPct(totals.weight)}</td>
+              <th scope="row" className="px-3 py-3 text-left">Total</th>
+              <td className={TD} />
+              <td className={TD} />
+              <td className={`${TD} text-xs font-normal text-muted-foreground`}>cost {money(totals.cost)}</td>
+              <td className={TD}>{money(totals.marketValue)}</td>
+              <td className={TD}><Pnl value={totals.pnl} pct={totals.pnlPct} /></td>
+              <td />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function LotLine({ lot, today }: { lot: LotRow; today: string }) {
+  const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [state, action, pending] = useActionState<ActionState, FormData>(async (prev, form) => {
+    const r = await updateLot(prev, form);
+    if (r?.ok) setEditing(false);
+    return r;
+  }, null);
+  if (editing) {
+    return (
+      <tr className="bg-muted/30">
+        <td colSpan={8} className="px-4 py-3">
+          <form action={action} className="flex flex-wrap items-end gap-2" aria-label={`Edit lot of ${lot.symbol}`}>
+            <input type="hidden" name="id" value={lot.id} />
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              Quantity
+              <input name="quantity" inputMode="decimal" defaultValue={lot.quantity} required className={`${inputClass} w-28`} />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              Buy price
+              <input name="buyPrice" inputMode="decimal" defaultValue={lot.buyPrice} required className={`${inputClass} w-28`} />
+            </label>
+            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+              Buy date
+              <input name="buyDate" type="date" max={today} defaultValue={lot.buyDate} required className={`${inputClass} w-40`} />
+            </label>
+            <button type="submit" disabled={pending} className={buttonClass("primary")}>Save</button>
+            <button type="button" className={buttonClass("outline")} onClick={() => setEditing(false)}>Cancel</button>
+            <ActionMessage state={state} />
+          </form>
+        </td>
+      </tr>
+    );
+  }
+  return (
+    <tr className="bg-muted/30 text-xs text-muted-foreground">
+      <td className="px-3 py-2 pl-4" />
+      <td className="px-3 py-2 text-left">bought {formatDate(lot.buyDate)}</td>
+      <td className="px-3 py-2 text-right tabular-nums">{quantity(lot.quantity)}</td>
+      <td className="px-3 py-2 text-right tabular-nums">{money(lot.buyPrice)}</td>
+      <td className="px-3 py-2" />
+      <td className="px-3 py-2 text-right tabular-nums">{money(lot.marketValue)}</td>
+      <td className="px-3 py-2 text-right tabular-nums">{signedMoney(lot.pnl)} · {signedPct(lot.pnlPct)}</td>
+      <td className="px-2 py-2 text-right">
+        {confirming ? (
+          <form action={deleteLot} className="inline-flex gap-1">
+            <input type="hidden" name="id" value={lot.id} />
+            <button type="submit" className={buttonClass("danger", "px-3 text-xs")}>Delete lot</button>
+            <button type="button" className={buttonClass("outline", "px-3 text-xs")} onClick={() => setConfirming(false)}>Keep</button>
+          </form>
+        ) : (
+          <span className="inline-flex gap-1">
+            <button type="button" className={buttonClass("ghost", "px-3 text-xs")} onClick={() => setEditing(true)}>Edit</button>
+            <button type="button" className={buttonClass("ghost", "px-3 text-xs")} onClick={() => setConfirming(true)}>Delete</button>
+          </span>
+        )}
+      </td>
+    </tr>
+  );
+}
