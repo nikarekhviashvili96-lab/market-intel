@@ -1,14 +1,22 @@
 // D-016 (owner, 2026-11-20): the chart's y-axis in round steps, and the change of the latest value in basis points.
+import { digitsFor } from "./format";
 import { yearsBefore, type Point } from "./observations";
 
-// the first three are the owner's; the rest only for wider ranges (SPEC-0002: payrolls in thousands, GDP in billions)
-const STEPS = [0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
+// 0.25 / 0.5 / 1 are the owner's (D-016); 0.05 / 0.1 only for an exchange rate (owner, 2026-11-29: FX step 0.05);
+// the rest only for wider ranges (SPEC-0002: payrolls in thousands, GDP in billions)
+const STEPS = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
 const MAX_INTERVALS = 6;
 const EPS = 1e-9;
 
-/** Ticks in the smallest round step that covers [lo, hi] in at most six intervals. */
-export function roundTicks(lo: number, hi: number): number[] {
+/** The smallest y-axis step for a series (owner, 2026-11-29): an exchange rate 0.05, rates and everything else 0.25. */
+export function minStepFor(units: string): number {
+  return digitsFor(units) === 4 ? 0.05 : 0.25;
+}
+
+/** Ticks in the smallest round step (at least `minStep`) that covers [lo, hi] in at most six intervals. */
+export function roundTicks(lo: number, hi: number, minStep = 0.25): number[] {
   for (const step of STEPS) {
+    if (step < minStep - EPS) continue;
     const first = Math.floor(lo / step + EPS);
     let last = Math.ceil(hi / step - EPS);
     if (last === first) last += 1; // a flat line still gets an axis

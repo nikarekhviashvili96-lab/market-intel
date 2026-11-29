@@ -6,7 +6,7 @@ import { formatBp } from "./chart-math";
 import { digitsFor, formatDate, formatValue } from "./format";
 import { yearsBefore, type Point } from "./observations";
 import type { SeriesData } from "./load-many";
-import { annualizedGrowth, changes, difference, spread, yoy } from "./transforms";
+import { annualizedGrowth, changes, difference, percentChanges, spread, yoy } from "./transforms";
 
 export const TENORS = [
   ["DGS1MO", "1M"],
@@ -22,10 +22,14 @@ export const TENORS = [
   ["DGS30", "30Y"],
 ] as const;
 
-type Derive = "raw" | "yoy" | "growth" | "change" | "2s10s";
+// "price": an ETF's adjusted close in dollars, its changes in % (SPEC-0003 REQ-305)
+type Derive = "raw" | "yoy" | "growth" | "change" | "2s10s" | "price";
 export type TileDef = { base: string; derive: Derive; suffix?: string };
 
+export const ETFS = ["SPY", "QQQ", "IWM", "GLD", "TLT", "BNO"];
+
 export const TILES: TileDef[] = [
+  ...ETFS.map((base): TileDef => ({ base, derive: "price" })),
   { base: "DGS3MO", derive: "raw" },
   { base: "DGS2", derive: "raw" },
   { base: "DGS10", derive: "raw" },
@@ -41,7 +45,7 @@ export const TILES: TileDef[] = [
   { base: "GDPC1", derive: "growth", suffix: "QoQ annualised" },
 ];
 
-export const DAILY_IDS = [...new Set([...TENORS.map(([id]) => id), "DFF", "VIXCLS"])];
+export const DAILY_IDS = [...new Set([...TENORS.map(([id]) => id), "DFF", "VIXCLS", ...ETFS])];
 export const SLOW_IDS = ["CPIAUCSL", "CPILFESL", "CP0000EZ19M086NEST", "UNRATE", "PAYEMS", "GDPC1"];
 
 export type Tile = {
@@ -83,8 +87,10 @@ export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "ow
   const digits = def.derive === "raw" ? digitsFor(base.row.units) : 2; // an exchange rate: 4 places
   const thousands = (v: number) => `${v > 0 ? "+" : ""}${Math.round(v).toLocaleString("en-US")}K`;
   const inBp = def.derive !== "change" && (base.row.unit_symbol === "%" || def.derive !== "raw");
+  const pct = (v: number | null) => (v === null ? "n/a" : `${v > 0 ? "+" : ""}${formatValue(v, "%")}`);
   const show = (v: number) =>
-    def.derive === "2s10s" ? formatBp(Math.round(v * 100))
+    def.derive === "price" ? `$${formatValue(v, "")}`
+    : def.derive === "2s10s" ? formatBp(Math.round(v * 100))
     : def.derive === "change" ? thousands(v)
     : formatValue(v, def.derive === "raw" ? base.row.unit_symbol : "%", digits);
   const delta = (v: number | null) =>
@@ -92,7 +98,8 @@ export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "ow
     : inBp ? formatBp(Math.round(v * 100))
     : def.derive === "change" ? thousands(v)
     : `${v > 0 ? "+" : ""}${formatValue(v, "", digits)}`;
-  const c = changes(points);
+  const c = def.derive === "price" ? percentChanges(points) : changes(points);
+  const text = (v: number | null) => (def.derive === "price" ? pct(v) : delta(v));
   const period = PERIOD[base.row.frequency.split(",")[0].trim().toLowerCase()] ?? "Prior";
   const cutoff = yearsBefore(latest.date, 1);
   return {
@@ -102,8 +109,8 @@ export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "ow
     value: show(latest.value),
     date: formatDate(latest.date),
     changes: [
-      { label: period, text: delta(c.previous) },
-      { label: "1Y", text: delta(c.oneYear) },
+      { label: period, text: text(c.previous) },
+      { label: "1Y", text: text(c.oneYear) },
     ],
     spark: points.filter((p) => p.date >= cutoff),
     stale: isStale(raw.date, easternDate(now), base.row.stale_after_business_days),
@@ -115,6 +122,7 @@ function derive(def: TileDef, data: Map<string, SeriesData>): Point[] {
   const pts = data.get(def.base)?.points ?? [];
   switch (def.derive) {
     case "raw":
+    case "price":
       return pts;
     case "yoy":
       return yoy(pts);

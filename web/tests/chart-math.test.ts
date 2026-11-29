@@ -1,6 +1,6 @@
 // D-016 (owner, 2026-11-20; T8): y-axis ticks in round steps, and the 1D and 1Y change in basis points.
 import { describe, expect, it } from "vitest";
-import { changesInBp, formatBp, roundTicks } from "@/lib/chart-math";
+import { changesInBp, formatBp, minStepFor, roundTicks } from "@/lib/chart-math";
 import type { Point } from "@/lib/observations";
 
 describe("round y-axis ticks", () => {
@@ -55,5 +55,20 @@ describe("change in basis points", () => {
     expect(formatBp(-12)).toBe("-12 bp");
     expect(formatBp(0)).toBe("0 bp");
     expect(formatBp(null)).toBe("n/a");
+  });
+});
+
+describe("y-axis step per series (owner, 2026-11-29)", () => {
+  it("gives an exchange rate a 0.05 step and keeps 0.25 for rates and percent", () => {
+    expect(minStepFor("Georgian lari per US dollar")).toBe(0.05);
+    expect(minStepFor("Percent")).toBe(0.25);
+    expect(roundTicks(2.585, 2.75, 0.05)).toEqual([2.55, 2.6, 2.65, 2.7, 2.75]);
+    expect(roundTicks(2.585, 2.75)).toEqual([2.5, 2.75]);
+    expect(roundTicks(4.31, 4.92, 0.25)).toEqual([4.25, 4.5, 4.75, 5]);
+  });
+  it("widens the step when the range needs it, never below the minimum", () => {
+    const t = roundTicks(2.5, 3.4, 0.05);
+    expect(t[1] - t[0]).toBeCloseTo(0.25);
+    expect(t.length - 1).toBeLessThanOrEqual(6);
   });
 });

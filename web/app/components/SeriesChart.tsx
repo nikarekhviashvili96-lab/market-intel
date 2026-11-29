@@ -9,7 +9,7 @@ import { formatDate, formatValue } from "@/lib/format";
 import type { Point } from "@/lib/observations";
 import { timeTicksOf, toTime } from "@/lib/time-axis";
 
-type Props = { points: Point[]; unitSymbol: string; label?: string };
+type Props = { points: Point[]; unitSymbol: string; label?: string; minStep?: number };
 
 // A touch screen (coarse pointer): Recharts opens its tooltip on hover or on a touch drag, never on a single tap, so
 // there the tooltip follows a tap (a click) instead (D-016). A mouse keeps hover, and so does a browser without
@@ -22,10 +22,10 @@ function subscribePointer(onChange: () => void) {
   return () => query?.removeEventListener("change", onChange);
 }
 
-export default function SeriesChart({ points, unitSymbol, label = "Value" }: Props) {
+export default function SeriesChart({ points, unitSymbol, label = "Value", minStep = 0.25 }: Props) {
   const coarse = useSyncExternalStore(subscribePointer, () => pointerQuery()?.matches ?? false, () => false);
   const values = points.map((p) => p.value);
-  const ticks = roundTicks(Math.min(...values), Math.max(...values)); // round steps, D-016
+  const ticks = roundTicks(Math.min(...values), Math.max(...values), minStep); // round steps, D-016; FX 0.05
   const time = timeTicksOf(points.map((p) => p.date)); // calendar ticks, lib/time-axis.ts
   const rows = points.map((p) => ({ ...p, t: toTime(p.date) }));
   return (

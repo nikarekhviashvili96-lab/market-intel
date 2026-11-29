@@ -39,6 +39,7 @@ jobs:
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          FMP_API_KEY: ${{ secrets.FMP_API_KEY }}  # optional (ETF prices, owner-only source); unset = skipped
           SIMULATE_FAILURE: ${{ inputs.simulate_failure || false }}
         run: |
           if [ "$SIMULATE_FAILURE" = "true" ]; then

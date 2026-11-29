@@ -16,15 +16,21 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — breadth on the live site; [[SPEC-0002-overview-and-economy-us]] fixed and live, [[SPEC-0003-georgia-and-etfs]] Georgia page built; both status `review`.
-- **Last done:** chart fixes live (PR #33: time axes, CPI YoY backfill +13 months, latest dates, labels); Economy (Georgia) from NBG + Geostat (this session's Georgia PR); engine PR #32 (fast commit hook) open ([[EP-2026-11-29-aed64532]]).
-- **Next step:** the owner looks at `/`, `/economy`, `/georgia` logged in; decides the ETF price source (D-028) — Tiingo's free plan forbids storing its data.
-- **Waiting for the owner:** merge engine PR #32 (D-029), `/approve spec 0002` (D-025), `/approve spec 0003`, ETF source (D-028), NBG / VIX / HICP sharing (D-026), first scheduled ingest never fired (D-020), D-018, D-006.
+- **Phase and goal:** F4 — breadth on the live site; [[SPEC-0002-overview-and-economy-us]] fixed and live, [[SPEC-0003-georgia-and-etfs]] Georgia page and ETF tiles (FMP, owner-only) built; both status `review`.
+- **Last done:** PR #33 chart fixes, #34 Economy (Georgia), the ETF batch (FMP fetcher, six tiles, FX y-axis step 0.05) ([[EP-2026-11-29-aed64532]]); engine PR #32 open.
+- **Scheduled ingest:** cron `17 2 * * *` is on `main` (the default branch), valid, workflow `active` (checked 2026-11-29 ~11:00 UTC). The 2026-11-29 02:17 UTC run never fired. **2026-11-30 02:17 UTC run: not yet due at this writing — status unknown;** check Actions → ingest for an event `schedule` (D-020).
+- **Next step:** the owner looks at `/`, `/economy`, `/georgia` logged in; the next session records the 2026-11-30 scheduled run here.
+- **Waiting for the owner:** merge engine PR #32 (D-029), `/approve spec 0002` (D-025), `/approve spec 0003`, NBG / VIX / HICP sharing (D-026), D-020, D-018, D-006.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-11-29 · [[EP-2026-11-29-aed64532]] · ETF tiles from FMP (owner-only); FX y-axis step; cron checked
+- ETF source (D-028): Stooq blocks scripts (JavaScript browser check); Alpha Vantage free has no adjusted prices and only 100 days; FMP chosen, owner-only (licence personal — secondary source, its pages refuse scripts); the owner added `FMP_API_KEY`.
+- Y-axis minimum step per series: exchange rates 0.05, rates and percent 0.25.
+- Ingest cron on `main` valid and active; the 2026-11-30 02:17 UTC run is not yet due — status to be recorded next session.
+
 ### 2026-11-29 · [[EP-2026-11-29-aed64532]] · Chart fixes live; Economy (Georgia); engine PR #32
 - Housekeeping: main folder moved from the stale `chore/session-close-2026-11-28-c` to `main` with the other session's episode files kept (committed in PR #33); `mi-engine` worktree removed after checking it held no folder links.
 - The 02:17 UTC schedule of 2026-11-29 never fired (no `schedule` run exists; workflow active) — so no failure email either; manual runs at 08:38 and 09:01 succeeded.

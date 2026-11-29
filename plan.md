@@ -21,7 +21,7 @@ Goal: [[PLAN-0001-foundation-walking-skeleton]] closed, [[SPEC-0002-overview-and
 - [ ] T6 schedule and stale rule — merged (PR #17); tick after the first scheduled run and the failure email (D-020; the 2026-11-29 schedule never fired)
 - [ ] T8 browser checks with D-016 — merged (PR #23); the `e2e` gate PR #24 was closed by the owner (engine frozen) — tick on the owner's word
 - [ ] SPEC-0002 — live (PR #26, #28, #29), chart bugs fixed (PR #33); waits for `/approve spec 0002` and the owner's look (D-025)
-- [ ] SPEC-0003 — Economy (Georgia) built; ETFs wait for the owner's source decision (D-028); waits for `/approve spec 0003`
+- [ ] SPEC-0003 — Economy (Georgia) live (PR #34); ETF tiles from FMP, owner-only; waits for `/approve spec 0003`
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far

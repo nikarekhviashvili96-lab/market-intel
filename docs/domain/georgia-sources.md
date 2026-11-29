@@ -75,3 +75,23 @@ Read 2026-11-29 on `https://www.tiingo.com/about/pricing`, `https://www.tiingo.c
   even for an owner-only, non-shareable source (§1.6(a) forbids the storage itself). The owner decides the next step
   (SPEC-0003 "Open").
 - Part of the `/tos` page was read through a summary, not verbatim; the three quotes above are verbatim.
+
+### The other three, checked 2026-11-29 (owner: pick the first that allows storage + charts for a single-user app)
+
+- **Stooq** — not usable: `https://stooq.com/q/d/l/?s=spy.us&i=d` answers a script with an HTML "This site requires
+  JavaScript to verify your browser" challenge, not the CSV; no terms page could be read. Getting past a bot check is
+  not something the job does.
+- **Alpha Vantage free** — not usable for the tiles: `https://www.alphavantage.co/documentation/` marks
+  TIME_SERIES_DAILY_ADJUSTED "premium API function", and for TIME_SERIES_DAILY "The "compact" outputsize is available
+  to both free and premium API keys. The "full" outputsize is available to premium keys" (compact = the latest 100
+  points, too short for a 1Y change); free limit "25 API requests per day" (`/support/`). Its terms are a PDF this
+  check could not decode.
+- **Financial Modeling Prep (FMP)** — chosen, owner-only. Its pricing and terms pages answer a script with HTTP 403,
+  so the terms below come from search-result summaries — **secondary source**: the licence is personal to the
+  customer; integrating the data into tools third parties can access, and reselling or distributing data derived
+  from it, are barred; displaying or redistributing to others needs FMP's Data Display and Licensing Agreement; no
+  clear clause on storage was found. Hence source `fmp` is never shareable with viewers. Endpoint (seen through the
+  owner's FMP connection for SPY): `https://financialmodelingprep.com/stable/historical-price-eod/dividend-adjusted?symbol=SPY&from=…&to=…&apikey=…`
+  → a list, newest first, of `{symbol, date, adjOpen, adjHigh, adjLow, adjClose, volume}`; SPY adjClose 728.32 on
+  2026-11-27. The key is the GitHub secret `FMP_API_KEY` (added by the owner 2026-11-29).
+- To re-verify by hand: read FMP's terms in a browser (`/terms-of-service`, `/pricing-plans`) for a storage clause.
