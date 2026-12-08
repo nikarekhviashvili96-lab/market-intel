@@ -22,7 +22,8 @@ Goal: v1 Markets and v2 Portfolio + Watchlist live — [[SPEC-0002-overview-and-
 - [ ] T8 browser checks with D-016 — all green again (PR #49); tick on the owner's word
 - [ ] PLAN-0002 — every task ticked; closes on `/approve plan 0002` (D-033)
 - [ ] Grid/visual pass (PR #49) — the owner's look (D-039, D-040)
-- [ ] Next: D-045 named watchlists — a short SPEC first
+- [ ] Named watchlists, logos, News/Radar cards (PR #51) — built and live; [[SPEC-0006-named-watchlists]] waits for `/approve spec 0006`; the owner's look (D-046)
+- [ ] News picture hosts from real data (D-047)
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far

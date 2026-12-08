@@ -25,12 +25,13 @@ related:
 <!-- auto: todo-now:start -->
 ## ახლა
 
-- Stage 4/6 — v1 Markets and v2 Portfolio live; grid/visual pass merged (PR #49, 91a3a12) and deployed; waits for the owner's look (D-039, D-040).
+- Stage 4/6 — Markets and Portfolio live; PR #49 (grid pass) and PR #51 (instant add, named watchlists, logos, News/Radar cards) merged and deployed; SPEC-0006 waits for `/approve spec 0006`.
 
 ## შემდეგი
 
+- [ ] D-047 — News pictures: list which picture hosts the stored `image_url`s really use and add them to `web/lib/logos.ts` IMAGE_HOSTS (found 2026-12-08: the first list is a guess) — verify: News cards on live show pictures for the common publishers
 - [ ] D-012 — PLAN-0001 close: tick T6 after D-020; tick T8 on the owner's word — verify: both ticked in PLAN-0001
-- D-045 · D-017 · D-042 — later, see the queue
+- D-046 · D-039 · D-040 · D-017 · D-042 — see the queue
 <!-- auto: todo-now:end -->
 
 ## რიგი
@@ -38,7 +39,8 @@ related:
 - [ ] D-039 — Overview grid: tile sizes uneven — a layout pass (owner, 2026-11-29); built in PR #49 (91a3a12), screenshots at 375 and 1440 show every tile 176 px — verify: the owner's look on live
 - [ ] D-040 — News page visually weak — a design pass (owner, 2026-11-29); built in PR #49 (91a3a12): categorised feed, Market Snapshot, donut — verify: the owner's look on live
 - [ ] D-042 — C (replace the old dashboard) moved after v3 (owner, 2026-11-29) — verify: picked up after v3 ships
-- [ ] D-045 — Named watchlists — several watchlists (e.g. MAG7 with all 7 tickers, other themed lists), switch via dropdown, create/rename/delete like Portfolios. New table → short SPEC (owner, 2026-11-29; future, not now) — verify: an approved SPEC for named watchlists
+- [ ] D-045 — Named watchlists — several watchlists (e.g. MAG7 with all 7 tickers, other themed lists), switch via dropdown, create/rename/delete like Portfolios. New table → short SPEC (owner, 2026-11-29); built in PR #51 (f8aed6a), SPEC-0006 draft — verify: an approved SPEC for named watchlists
+- [ ] D-046 — the owner's look on live at PR #51: Watchlist (lists, instant add, logos), News cards and chips, Radar themes and sorting (owner, 2026-12-08) — verify: the owner's word; also whether a ticker was removed between ingest runs 48114294128 and 48128537743 (32 → 31 series)
 - [ ] D-017 — eslint 9.39.5 is deprecated (npm warning, 2026-11-20) — move `web/` to a supported ESLint with a matching `eslint-config-next`, after the owner's yes to the install (owner, 2026-11-20) — verify: `npm --prefix web ci` prints no ESLint deprecation; `lint` gate green
 
 ## შენ გელოდება
