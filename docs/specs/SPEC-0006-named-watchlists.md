@@ -2,7 +2,7 @@
 id: SPEC-0006
 type: spec
 title: Named watchlists — several Watchlist lists, a default "General"
-status: draft
+status: approved
 created: 2026-12-08
 updated: 2026-12-08
 intent: "[[intent]]"
