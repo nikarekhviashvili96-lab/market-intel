@@ -3,7 +3,7 @@ id: progress
 type: progress
 title: პროგრესი — სად ვართ ახლა და სესიების ჟურნალი
 status: living
-updated: 2026-11-29
+updated: 2026-12-08
 related:
   - "[[plan]]"
   - "[[memory/episodes/INDEX]]"
@@ -16,15 +16,25 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — v1 Markets and v2 Portfolio + Watchlist live: [[SPEC-0005-portfolio-and-watchlist]] and [[ADR-0102-portfolio-records-and-dispatch-token]] approved.
-- **Last done** ([[EP-2026-11-29-724b5671]]): PR #45 Portfolio section (Watchlist, Portfolios, name-free backfill, time-weighted performance) · #46 approvals; owner set up the schema and token; live test passed — prices, 1D, market cap, 52W and sparkline shown; site-started backfills green (runs 46300982511, 46301286562), log names no ticker.
-- **Next step:** D-031 — record the 2026-11-30 02:17 UTC scheduled run; later D-045 named watchlists (a short SPEC first).
-- **Waiting for the owner:** `/approve plan 0002` (D-033); D-020, D-018, D-006.
+- **Phase and goal:** F4 — v1 Markets and v2 Portfolio + Watchlist live; grid/visual pass shipped.
+- **Last done** ([[EP-2026-12-08-93a873b8]]): PR #49 (91a3a12) — new Overview and News layouts, lifestyle filter, browser checks green, Geostat CPI link fix; ingest run 48114294128 green (32 series, 0 failed).
+- **Next step:** the owner's look at Overview and News on live (D-039, D-040); then D-045 named watchlists (a short SPEC first).
+- **Waiting for the owner:** `/approve plan 0002` (D-033); D-020 (failure emails 12-04…12-08?), D-018, D-006.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-08 · [[EP-2026-12-08-93a873b8]] · Grid and visual pass; Geostat fix
+- D-031: the 02:17 UTC schedule fires (hours late). Green: 46412390390 (11-30), 46726775945 (12-01), 47004834972 (12-03). Red: 47257961637, 47511465464, 47638747220, 47812721513, 48069496367 (12-04…12-08) — Geostat's CPI workbook moved to a new media id (404). Ingest now reads the link off Geostat's page; run 48114294128 green. No Vercel Cron needed.
+- PR #49 (91a3a12): Overview — Markets cards (price, 1D $ and %, green/red sparkline), curve + 8 headlines, Rates and Economy on one grid, every tile 176 px; News — categorised feed, Market Snapshot, category donut; Finnhub lifestyle filter (D-041); site.spec waits for /markets, all 17 browser checks green (D-044); light-mode badge contrast fixed; gitleaks allow on the fake test password.
+- Checked: gates, 97 pytest, 154 vitest, 17 Playwright; screenshots at 375 and 1440 against the test fake (sample data). Not checked: the live pages behind login (deploy completed, `/login` 200).
+<!-- ep:EP-2026-11-29-724b5671:start -->
+### 2026-11-29 · [[EP-2026-11-29-724b5671]] · v2 Portfolio and Watchlist built, merged, live _(auto — to be checked)_
+- done: Built the new Portfolio section (Watchlist and Portfolios tabs) as SPEC-0005: `portfolio` schema with owner-only tables and `markets.quotes`, ingest backfill mode with 10-year history for tracked tickers, quote fields in the price adapter, and tested pure functions including a mid-period second-lot no-jump test.; Ran independent reviews and changed the design: `--backfill` replaced `--tickers`, tickers kept out of public logs, FMP history capped, explicit owner check added, viewer access to prices respects the owner-only flag; wrote ADR-0102.; Took screenshots with demo data of Watchlist and Portfolios at 375 and 1440.; Merged PR #45 after all checks passed (CI ran 133 Python tests, 154 web tests); the database migration was applied to the live database.; Recorded the owner's approvals of ADR-0102 and SPEC-0005 on main through PR #46.; Confirmed that the MSFT backfill started by the site succeeded, with no ticker named in the public log.; Added named watchlists to `tasks/todo.md` as D-045, updated `progress.md`, and merged PR #47; no dev or test server left running.
+- next: Fix the nine pre-existing failing browser tests logged as D-044, starting with the login step that now lands on Markets.
+<!-- ep:EP-2026-11-29-724b5671:end -->
+
 ### 2026-11-29 · [[EP-2026-11-29-724b5671]] · v2 Portfolio + Watchlist (SPEC-0005)
 - Live (owner, 2026-11-29): `portfolio` exposed, `GITHUB_DISPATCH_TOKEN` in Vercel; SPEC-0005 and ADR-0102 approved (PR #46); adding two tickers started backfills that finished green with 10 years each, logged as "a private ticker".
 - New top-nav section **Portfolio**: Watchlist (`/portfolio`) and Portfolios (`/portfolio/portfolios`), the Markets design; Markets untouched apart from the shared tab bar.
