@@ -14,14 +14,15 @@ related:
 ეს არის პროექტის დიდი რუკა: რა ეტაპებად მივდივართ და სად ვართ ახლა. ეტაპები ძრავის სამუშაო ციკლია ([[ADR-0001-foundation-and-sdlc-loop]]); სად ხარ, ყოველი სესიის დასაწყისში და სტატუსის ზოლში ჩანს (🧭, [[ADR-0011-idea-first-stage-conductor]]). კონკრეტული ფუნქციის დეტალური გეგმა ცალკე ფაილია — `docs/plans/PLAN-NNNN-…` ([[docs/plans/README]]) — და მხოლოდ დამტკიცებულ სპეციფიკაციაზე დგება; აგენტის კონკრეტული დავალებები — [[todo]]. ქვემოთ, `auto` მარკერებს შორის ბლოკი ყოველ სესიის დაწყებაზე და ყოველი compact-ის შემდეგ ავტომატურად ეწოდება აგენტს, როგორც სამუშაო მეხსიერება — ამიტომ მოკლე და ზუსტი უნდა იყოს. აახლებს `/session-close`.
 
 <!-- auto: current-phase:start -->
-## Current stage: F4 — plan and build (v1 Markets done; next v2 Portfolio + Watchlist)
+## Current stage: F4 — plan and build (v1 Markets and v2 Portfolio + Watchlist live)
 
-Goal: v1 Markets live — [[SPEC-0002-overview-and-economy-us]], [[SPEC-0003-georgia-and-etfs]], [[SPEC-0004-prices-news-radar]] approved; next session starts v2 Portfolio + Watchlist (owner, 2026-11-29). Engine frozen except the fast commit hook.
+Goal: v1 Markets and v2 Portfolio + Watchlist live — [[SPEC-0002-overview-and-economy-us]], [[SPEC-0003-georgia-and-etfs]], [[SPEC-0004-prices-news-radar]], [[SPEC-0005-portfolio-and-watchlist]] approved. Engine frozen except the fast commit hook.
 
-- [ ] T6 schedule and stale rule — merged (PR #17); tick after the first scheduled run and the failure email (D-020)
-- [ ] T8 browser checks with D-016 — merged (PR #23); tick on the owner's word
+- [ ] T6 schedule and stale rule — the schedule fires (runs since 2026-11-30); tick after the failure email is confirmed (D-020)
+- [ ] T8 browser checks with D-016 — all green again (PR #49); tick on the owner's word
 - [ ] PLAN-0002 — every task ticked; closes on `/approve plan 0002` (D-033)
-- [ ] v2 Portfolio + Watchlist — next session: `/spec` from [[intent]]
+- [ ] Grid/visual pass (PR #49) — the owner's look (D-039, D-040)
+- [ ] Next: D-045 named watchlists — a short SPEC first
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far

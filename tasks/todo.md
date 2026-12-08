@@ -25,23 +25,20 @@ related:
 <!-- auto: todo-now:start -->
 ## ახლა
 
-- Stage 4/6 — v1 Markets live: SPEC-0002, SPEC-0003, SPEC-0004 approved (PR #41–#43); PLAN-0002 waits for `/approve plan 0002`; PLAN-0001 T6 waits for D-020, T8 for the owner's word.
+- Stage 4/6 — v1 Markets and v2 Portfolio live; grid/visual pass merged (PR #49, 91a3a12) and deployed; waits for the owner's look (D-039, D-040).
 
 ## შემდეგი
 
-- [ ] D-031 — record the 2026-11-30 02:17 UTC scheduled ingest run (event `schedule`: fired? green? Yahoo, News, Radar?) in progress.md "ახლა" (owner, 2026-11-29) — verify: progress.md names the run's id and result
 - [ ] D-012 — PLAN-0001 close: tick T6 after D-020; tick T8 on the owner's word — verify: both ticked in PLAN-0001
-- D-017 · D-039 · D-040 · D-041 · D-042 · D-044 · D-045 — later, see the queue
+- D-045 · D-017 · D-042 — later, see the queue
 <!-- auto: todo-now:end -->
 
 ## რიგი
 
-- [ ] D-039 — Overview grid: tile sizes uneven — a layout pass (owner, 2026-11-29) — verify: screenshots at 375 and 1440 show even tiles; the owner's look
-- [ ] D-040 — News page visually weak — a design pass (owner, 2026-11-29) — verify: the owner's look
-- [ ] D-041 — filter lifestyle noise out of Finnhub general news (e.g. CNBC personal-life pieces) (owner, 2026-11-29) — verify: a parser test drops a lifestyle item and keeps a markets item
+- [ ] D-039 — Overview grid: tile sizes uneven — a layout pass (owner, 2026-11-29); built in PR #49 (91a3a12), screenshots at 375 and 1440 show every tile 176 px — verify: the owner's look on live
+- [ ] D-040 — News page visually weak — a design pass (owner, 2026-11-29); built in PR #49 (91a3a12): categorised feed, Market Snapshot, donut — verify: the owner's look on live
 - [ ] D-042 — C (replace the old dashboard) moved after v3 (owner, 2026-11-29) — verify: picked up after v3 ships
 - [ ] D-045 — Named watchlists — several watchlists (e.g. MAG7 with all 7 tickers, other themed lists), switch via dropdown, create/rename/delete like Portfolios. New table → short SPEC (owner, 2026-11-29; future, not now) — verify: an approved SPEC for named watchlists
-- [ ] D-044 — the older browser checks (`web/e2e/site.spec.ts`) wait for the chart page after login, but login has landed on `/markets` since PR #42, so 9 of them fail; the `e2e` gate is off, so CI never runs them (found 2026-11-29, SPEC-0005 session) — verify: `npx playwright test` in `web/` all green
 - [ ] D-017 — eslint 9.39.5 is deprecated (npm warning, 2026-11-20) — move `web/` to a supported ESLint with a matching `eslint-config-next`, after the owner's yes to the install (owner, 2026-11-20) — verify: `npm --prefix web ci` prints no ESLint deprecation; `lint` gate green
 
 ## შენ გელოდება
@@ -50,11 +47,15 @@ related:
 - [ ] D-033 — close PLAN-0002 (every task ticked): after the owner's `/approve plan 0002` the agent sets it `done` (owner, 2026-11-29) — verify: PLAN-0002 `done`
 - [ ] D-016 — in T8: y-axis ticks in round steps (0.25 / 0.5 / 1.0), 1D and 1Y change in bp next to the latest value, hover / tap tooltip with date and value (owner, 2026-11-20; PLAN-0001 deviations) — merged in PR #23 and live (`fc9383e`); left: the owner's look on the phone — verify: a failing test first for each, then green; the owner sees all three on the phone
 - [ ] D-018 — revoke two Supabase access tokens (Account → Access Tokens): the old `market-intel-ci` and this session's CLI login token; the `SUPABASE_ACCESS_TOKEN` Actions secret is already deleted (2026-11-28, `gh secret list` shows three names) (owner, 2026-11-28) — verify: the Access Tokens page lists neither
-- [ ] D-020 — PLAN-0001 T6 check: GitHub → Actions → ingest → Run workflow, tick "simulate_failure" → GitHub's failure email arrives; after 02:17 UTC the first scheduled run is on the Actions tab (owner, 2026-11-28). 2026-11-29: the 02:17 UTC schedule did not fire at all (no `schedule` run on record, workflow `active`), so no email could fire; look again after 2026-11-30 02:17 UTC — verify: the email arrived; the scheduled run is green
+- [ ] D-020 — PLAN-0001 T6 check: GitHub → Actions → ingest → Run workflow, tick "simulate_failure" → GitHub's failure email arrives; after 02:17 UTC the first scheduled run is on the Actions tab (owner, 2026-11-28). 2026-11-29: the 02:17 UTC schedule did not fire at all (no `schedule` run on record, workflow `active`), so no email could fire; look again after 2026-11-30 02:17 UTC. 2026-12-08: the schedule fires (first 46412390390, 11-30, green); scheduled runs 12-04…12-08 failed (Geostat 404, fixed in 91a3a12), so GitHub should have emailed the owner — verify: the email arrived; the scheduled run is green
 
 - [ ] D-006 — Claude Code-ის გადატვირთვა: ქვედა ზოლზე „auto mode on" აღარ უნდა ჩანდეს; თუ ჩანს — `Shift+Tab` ან `claude --permission-mode default` — verify: ზოლზე default რეჟიმი
 
 ## დასრულებული
+
+- [x] D-031 — scheduled ingest runs recorded: schedule fires; green 11-30/12-01/12-03, red 12-04…12-08 (Geostat 404), fixed and run 48114294128 green; no Vercel Cron needed ✓ 2026-12-08 · progress.md
+- [x] D-041 — lifestyle filter for Finnhub general news, parser test drops a lifestyle item and keeps a markets item ✓ 2026-12-08 · 91a3a12
+- [x] D-044 — `site.spec.ts` waits for /markets after login; `npx playwright test` 17/17 green ✓ 2026-12-08 · 91a3a12
 
 - [x] D-043 — Portfolio section live: `portfolio` exposed, `GITHUB_DISPATCH_TOKEN` in Vercel, SPEC-0005 + ADR-0102 approved; live test passed ✓ 2026-11-29 · owner
 - [x] D-038 — v2 Portfolio + Watchlist: SPEC-0005 built and merged (PR #45) ✓ 2026-11-29 · 1616c31

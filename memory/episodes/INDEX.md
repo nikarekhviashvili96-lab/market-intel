@@ -11,9 +11,13 @@ _Generated automatically (`.claude/hooks/episodic.py index`) — never edited by
 
 | date | episode | title | status | closed by | compact | ⚠ |
 |---|---|---|---|---|---|---|
+| 2026-12-08 | [[EP-2026-12-08-eb92fa29]] | — | open | — | 0 |  |
+| 2026-12-08 | [[EP-2026-12-08-93a873b8]] | Grid and visual pass; Geostat fix | open | session-close | 0 |  |
+| 2026-11-29 | [[EP-2026-11-29-d91d6f57]] | Design pass; Markets section, Yahoo, News, Radar | closed | session-close | 1 |  |
 | 2026-11-29 | [[EP-2026-11-29-aed64532]] | Charts fixed; Georgia page; SPY from FMP (13 months); SPEC-0002/0003 approved | closed | session-close | 1 |  |
-| 2026-11-28 | [[EP-2026-11-28-fc786150]] | SPEC-0002 breadth live: 19 series, Overview, Economy | closed | session-close | 0 | ⚠ |
-| 2026-11-28 | [[EP-2026-11-28-9c5d3cd4]] | B2a, B2b, B3 merged; live DGS10 data | closed | session-close | 0 | ⚠ |
+| 2026-11-29 | [[EP-2026-11-29-724b5671]] | v2 Portfolio and Watchlist built, merged, live | closed | auto | 1 |  |
+| 2026-11-28 | [[EP-2026-11-28-fc786150]] | SPEC-0002 breadth live: 19 series, Overview, Economy | closed | session-close | 0 |  |
+| 2026-11-28 | [[EP-2026-11-28-9c5d3cd4]] | B2a, B2b, B3 merged; live DGS10 data | closed | session-close | 0 |  |
 | 2026-11-28 | [[EP-2026-11-28-7bf19bc4]] | B2 ingest work: migrations, schema, job, token fix | closed | auto | 0 |  |
 | 2026-11-28 | [[EP-2026-11-28-2e00ef95]] | T7 live, T9 deployed, T8 checks merged | closed | session-close | 0 |  |
 | 2026-11-20 | [[EP-2026-11-20-7200127b]] | B1 web skeleton merged; B2 blocked on secrets | closed | session-close | 0 |  |
