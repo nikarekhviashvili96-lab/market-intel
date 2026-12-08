@@ -151,13 +151,19 @@ export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "ow
     return { label, ...(label === PERIOD.decision ? { short: "vs prior:" } : {}), text, sign: signOf(text) };
   };
   const cutoff = yearsBefore(latest.date, 1);
+  const first = change(priorLabel(base.row.frequency), c.previous);
+  // an ETF's 1D change in dollars and in percent (D-039, owner 2026-12-08): "+$1.23 (+0.45%)"
+  if (def.derive === "price" && c.previous !== null && points.length > 1) {
+    const dollars = signed(latest.value - points[points.length - 2].value, "", 2).replace(/^([+-]?)/, "$1$");
+    first.text = `${dollars} (${first.text})`;
+  }
   return {
     key,
     title,
     href: `/series/${def.base}`,
     value: show(latest.value),
     date: formatPeriod(latest.date, base.row.frequency),
-    changes: [change(priorLabel(base.row.frequency), c.previous), change("1Y", c.oneYear)],
+    changes: [first, change("1Y", c.oneYear)],
     spark: points.filter((p) => p.date >= cutoff),
     stale: isStale(raw.date, easternDate(now), base.row.stale_after_business_days),
     note: null,

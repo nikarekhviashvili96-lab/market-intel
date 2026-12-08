@@ -165,6 +165,28 @@ def parse_feed(data: bytes, publisher: str, feed: Feed) -> list[FeedItem]:
     return items
 
 
+# D-041 (owner, 2026-11-29): Finnhub's "general" list mixes in lifestyle and personal-finance pieces (CNBC Make It,
+# Select and the like) that say nothing about markets. A headline matching any of these patterns is dropped before it
+# is stored. Plain keyword rules, no model: a false drop costs one headline, a miss shows one off-topic item.
+_LIFESTYLE = re.compile(
+    r"\b(?:"
+    r"retire(?:d|e|es|ment)? (?:at|early|with|on)|millionaires? (?:share|say|reveal)|self-made|side hustles?"
+    r"|happiest|happiness|psychologist|parenting|my (?:parents|kids|husband|wife|boss|mom|dad)"
+    r"|i (?:quit|retired|moved|tried|spent|paid|earn|make|live|asked)|i'm \d\d|gen z(?:ers)?|boomers?"
+    r"|dating|wedding|divorce|vacation|travel(?:ers|ing)? tips?|best (?:credit cards?|savings accounts?|travel)"
+    r"|credit card (?:offer|deal|bonus)|(?:money|career|habit|productivity) (?:tips?|mistakes?|advice)"
+    r"|frugal|budget(?:ing)? tips?|how to (?:save|budget|negotiate|retire|get rich)|net worth of"
+    r"|morning routine|work[- ]life balance|introverts?|extroverts?|harvard (?:study|researcher)"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def is_lifestyle(headline: str) -> bool:
+    """True when a Finnhub headline is a lifestyle or personal-finance piece rather than market news (D-041)."""
+    return _LIFESTYLE.search(headline) is not None
+
+
 def parse_finnhub(payload: object) -> list[FeedItem]:
     """Finnhub's general news list → items; the publisher is the article's own source (Reuters, CNBC, …)."""
     if isinstance(payload, dict):
@@ -180,6 +202,8 @@ def parse_finnhub(payload: object) -> list[FeedItem]:
         stamp = rec.get("datetime")
         if not title or not _link_ok(link) or not isinstance(stamp, int) or isinstance(stamp, bool) or stamp <= 0:
             continue
+        if is_lifestyle(title):
+            continue  # D-041: not market news
         items.append(FeedItem(
             title,
             link,
@@ -187,7 +211,7 @@ def parse_finnhub(payload: object) -> list[FeedItem]:
             _clean(str(rec.get("category") or ""))[:60] or "general",
             dt.datetime.fromtimestamp(stamp, dt.timezone.utc),
         ))
-    if payload and not items:
+    if payload and not items and not any(isinstance(r, dict) and is_lifestyle(str(r.get("headline") or "")) for r in payload):
         raise FeedParseError("Finnhub: no entry has a headline, a link and a date")
     return items
 

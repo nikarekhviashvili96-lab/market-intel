@@ -10,7 +10,7 @@ import { DGS10 } from "../lib/registry";
 export const FAKE_PORT = 54399;
 export const FAKE_URL = `http://127.0.0.1:${FAKE_PORT}`;
 export const TEST_EMAIL = "owner@example.test";
-export const TEST_PASSWORD = "e2e-password-long";
+export const TEST_PASSWORD = "e2e-password-long"; // gitleaks:allow — a fake password for the fake Supabase below, never a real credential
 
 const USER = {
   id: "00000000-0000-4000-8000-000000000001",
@@ -85,6 +85,33 @@ const DEMO_LOTS = [
   id: `00000000-0000-4000-8000-00000000010${i}`, portfolio_id: DEMO_PORTFOLIO, symbol, quantity,
   buy_price: closeOn(String(symbol), String(buy_date)), buy_date,
 }));
+// D-039 / D-040 screenshots: the six tracked ETFs as made-up random walks and a dozen made-up headlines (sample data,
+// newest first), so Overview and News show their cards, snapshot and donut; never real prices or real articles.
+const DEMO_ETFS: [string, number, number, number][] = [
+  ["SPY", 210, 0.1, 11], ["QQQ", 110, 0.15, 12], ["IWM", 120, 0.05, 13],
+  ["GLD", 120, 0.07, 14], ["TLT", 120, -0.02, 15], ["BNO", 15, 0.03, 16],
+];
+const ETF_OBSERVATIONS = DEMO_ETFS.flatMap(([ticker, start, drift, seed]) =>
+  demoCloses(start, drift, seed).map((p) => ({ series_id: ticker, observation_date: p.date, value: p.value, as_of: "2026-11-29T03:00:00Z" })),
+);
+const SAMPLE_HEADLINES = [
+  ["Stocks edge higher as Treasury yields ease before the jobs report", "Sample Wire"],
+  ["Fed officials signal patience on further rate cuts", "Sample Wire"],
+  ["Chipmaker beats quarterly earnings estimates, raises guidance", "Sample Daily"],
+  ["Oil slips as crude inventories rise for a third week", "Sample Wire"],
+  ["Inflation cools in November, core prices steady", "Sample Daily"],
+  ["Retailer announces acquisition of a smaller rival", "Sample Daily"],
+  ["Dollar firms against the yen after central bank meeting", "Sample Wire"],
+  ["Local festival draws record crowds this weekend", "Sample Gazette"],
+  ["Gold holds near record as investors weigh growth risks", "Sample Wire"],
+  ["Carmaker CEO outlines plans for a new factory", "Sample Daily"],
+  ["Unemployment claims fall to a two-month low", "Sample Wire"],
+  ["Small caps lag as bond market volatility returns", "Sample Daily"],
+].map(([title, publisher], i) => ({
+  link: `https://example.test/news/${i + 1}`, title, publisher, category: "top news", source_id: "finnhub", kind: "news",
+  published_at: new Date(Date.UTC(2026, 10, 29, 12) - i * 47 * 60_000).toISOString(),
+}));
+
 const quotesOf = () =>
   DEMO_TICKERS.map(([ticker, name, , , cap]) => {
     const year1 = DEMO_OBSERVATIONS.filter((o) => o.series_id === ticker).slice(-252).map((o) => o.value);
@@ -99,10 +126,15 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
       stale_after_business_days: 2, credit_line: DGS10.creditLine, source_url: DGS10.sourceUrl,
     },
     ...DEMO_TICKERS.map(([id, title]) => ({ id, source_id: "yahoo", title })),
+    ...DEMO_ETFS.map(([id]) => ({
+      id, source_id: "yahoo", title: `${id} (sample data)`, short_title: id, units: "US dollars", unit_symbol: "",
+      frequency: "Daily, Close", stale_after_business_days: 9999, credit_line: "Sample prices for the browser checks",
+    })),
   ],
-  "core.sources": [{ id: "fred", shareable: true }],
+  "core.sources": [{ id: "fred", shareable: true }, { id: "finnhub", name: "Finnhub", shareable: false }],
   "core.run_status": [{ source_id: "fred", result: "success" }],
-  "markets.observations_latest": [...OBSERVATIONS, ...DEMO_OBSERVATIONS],
+  "markets.observations_latest": [...OBSERVATIONS, ...DEMO_OBSERVATIONS, ...ETF_OBSERVATIONS],
+  "markets.feed_items": SAMPLE_HEADLINES,
   "markets.quotes_latest": quotesOf(),
   "portfolio.watchlist": ["VOO", "MSFT", "JNJ", "IEUR", "EWJ", "AGG", "HYG"].map((symbol, i) => ({ symbol, added_at: `2026-11-0${i + 1}T00:00:00Z` })),
   "portfolio.portfolios": [{ id: DEMO_PORTFOLIO, name: "Demo portfolio (sample data)" }],

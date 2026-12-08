@@ -1,5 +1,6 @@
-// A tile's 1-year line (SPEC-0002 REQ-105): plain SVG drawn on the server, no axes; the first chart hue, with a soft
-// fill under it and a dot on the latest value.
+// A tile's 1-year line (SPEC-0002 REQ-105): plain SVG drawn on the server, no axes, with a soft fill under it and a
+// dot on the latest value. Green when the line ends at or above where it starts, red when below (D-039, owner
+// 2026-12-08) — the same up/down colours as the change badges.
 import type { Point } from "@/lib/observations";
 import { toTime } from "@/lib/time-axis";
 
@@ -24,11 +25,12 @@ export default function Sparkline({ points }: { points: Point[] }) {
   const d = sparkPath(points, 100, 28);
   if (!d) return null;
   const end = d.slice(d.lastIndexOf("L") + 1).split(",").map(Number);
+  const color = points[points.length - 1].value >= points[0].value ? "var(--up)" : "var(--down)";
   return (
-    <svg viewBox="-1 -2 102 32" preserveAspectRatio="none" className="h-9 w-full overflow-visible" aria-hidden="true">
-      <path d={`${d} L100,30 L0,30 Z`} fill="var(--chart-1)" fillOpacity={0.08} stroke="none" />
-      <path d={d} fill="none" stroke="var(--chart-1)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-      <circle cx={end[0]} cy={end[1]} r={1.6} fill="var(--chart-1)" vectorEffect="non-scaling-stroke" />
+    <svg viewBox="-1 -2 102 32" preserveAspectRatio="none" className="h-9 w-full overflow-visible" aria-hidden="true" data-trend={color === "var(--up)" ? "up" : "down"}>
+      <path d={`${d} L100,30 L0,30 Z`} fill={color} fillOpacity={0.08} stroke="none" />
+      <path d={d} fill="none" stroke={color} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+      <circle cx={end[0]} cy={end[1]} r={1.6} fill={color} vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }

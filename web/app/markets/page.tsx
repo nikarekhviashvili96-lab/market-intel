@@ -1,11 +1,15 @@
 // Overview, /markets (SPEC-0002 REQ-105; was /): the Treasury yield curve today, about a month and a year ago, and a tile per series
 // or derived figure, grouped. Read per request as the logged-in user through row-level security; labels from the
-// registry.
+// registry. Layout (D-039, owner 2026-12-08): the Markets cards on top; below them the curve on the left and the latest
+// eight headlines on the right; then Rates and Economy on one grid. Every tile has the same height.
 import { Suspense } from "react";
 import LinesChart from "@/app/components/LinesChart";
-import { ChartCard, NoAccess, NoData, PageHeader, SourcesFooter, TileGrid } from "@/app/components/Page";
+import Link from "next/link";
+import { ChartCard, NoAccess, NoData, PageHeader, SourcesFooter, TILE_COLUMNS, TileGrid } from "@/app/components/Page";
 import TileCard from "@/app/components/TileCard";
-import { formatDate } from "@/lib/format";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { formatDate, timeAgo } from "@/lib/format";
+import { loadFeed, NEWS_SOURCES, type FeedItem } from "@/lib/load-feed";
 import { loadMany, type SeriesData } from "@/lib/load-many";
 import { buildTile, DAILY_IDS, SLOW_IDS, TENORS, TILE_GROUPS } from "@/lib/overview";
 import { createClient } from "@/lib/supabase/server";
@@ -26,10 +30,14 @@ function daysBefore(now: Date, days: number): string {
 async function OverviewPage() {
   const supabase = await createClient(); // request time first (connection()), then the clock
   const now = new Date();
-  const loaded = await loadMany(supabase, [
-    { ids: DAILY_IDS, since: daysBefore(now, 400) },
-    // a YoY tile's 1Y change needs the YoY of a year earlier, which needs the index a year before that: 3 years + slack
-    { ids: SLOW_IDS, since: daysBefore(now, 1200) },
+  const [loaded, feed] = await Promise.all([
+    loadMany(supabase, [
+      { ids: DAILY_IDS, since: daysBefore(now, 400) },
+      // a YoY tile's 1Y change needs the YoY of a year earlier, which needs the index a year before that: 3 years + slack
+      { ids: SLOW_IDS, since: daysBefore(now, 1200) },
+    ]),
+    // the headlines are a side panel: if they cannot be read, the Overview still shows, with the panel's empty note
+    loadFeed(supabase, "news", NEWS_SOURCES, 8).catch(() => null),
   ]);
   if (loaded.kind === "no-role") return <NoAccess />;
   // an ETF tile without data is left out, not shown empty (owner, 2026-11-29)
@@ -40,20 +48,88 @@ async function OverviewPage() {
       .filter(({ def, tile }) => def.derive !== "price" || tile.value !== null)
       .map(({ tile }) => tile),
   })).filter((g) => g.tiles.length > 0);
+  const [top, ...rest] = groups;
   const credits = [...new Set([...loaded.series.values()].map((s) => s.row.credit_line))].sort();
+  const headlines = feed?.kind === "readable" ? feed.items : [];
   return (
     <main className="flex flex-col gap-8">
       <PageHeader title="Overview" description="US rates and markets at a glance, with the latest inflation and labour figures." />
-      <Curve series={loaded.series} />
-      {groups.map((g) => (
-        <TileGrid key={g.title} label={g.title === "Markets" ? "Latest figures" : g.title} title={g.title}>
-          {g.tiles.map((t) => (
+      {top ? (
+        <TileGrid label={top.title === "Markets" ? "Latest figures" : top.title} title={top.title}>
+          {top.tiles.map((t) => (
             <TileCard key={t.key} tile={t} />
           ))}
         </TileGrid>
-      ))}
-      <SourcesFooter credits={credits} fred />
+      ) : null}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+        <div className="min-w-0 lg:col-span-3">
+          <Curve series={loaded.series} />
+        </div>
+        <div className="min-w-0 lg:col-span-2">
+          <Headlines items={headlines} now={now} />
+        </div>
+      </div>
+      {rest.length ? (
+        <div className={TILE_COLUMNS}>
+          {rest.map((g) => (
+            <section key={g.title} aria-label={g.title} className="contents">
+              <h2 className="col-span-full pt-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                {g.title}
+              </h2>
+              {g.tiles.map((t) => (
+                <TileCard key={t.key} tile={t} />
+              ))}
+            </section>
+          ))}
+        </div>
+      ) : null}
+      <SourcesFooter
+        credits={headlines.length ? [...credits, "Headlines: Finnhub (finnhub.io); each headline belongs to its publisher"] : credits}
+        fred
+      />
     </main>
+  );
+}
+
+/** The latest eight headlines beside the curve (D-039), each opening on the publisher's site. */
+function Headlines({ items, now }: { items: FeedItem[]; now: Date }) {
+  return (
+    <section aria-label="Latest headlines" className="h-full">
+      <Card className="h-full gap-3">
+        <CardHeader className="flex flex-row items-baseline justify-between gap-2">
+          <CardTitle>
+            <h2 className="text-base font-semibold">Latest headlines</h2>
+          </CardTitle>
+          <Link href="/markets/news" className="inline-flex min-h-11 items-center text-xs text-primary underline-offset-2 hover:underline">
+            All news
+          </Link>
+        </CardHeader>
+        <CardContent>
+          {items.length ? (
+            <ul className="flex flex-col divide-y">
+              {items.map((it) => (
+                <li key={it.link} className="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0 lg:py-1.5">
+                  <a
+                    href={it.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={it.title}
+                    className="line-clamp-2 text-sm leading-snug font-medium lg:line-clamp-1 decoration-primary/60 underline-offset-2 hover:underline"
+                  >
+                    {it.title}
+                  </a>
+                  <span className="text-xs text-muted-foreground">
+                    {it.publisher} · <time dateTime={it.published_at}>{timeAgo(it.published_at, now)}</time>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <NoData>No headlines have been loaded yet.</NoData>
+          )}
+        </CardContent>
+      </Card>
+    </section>
   );
 }
 

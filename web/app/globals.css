@@ -26,9 +26,9 @@
   --border: #e3e2de;
   --input: #e3e2de;
   --ring: #1d4ed8;
-  --up: #15803d; /* 5.0:1 on white */
-  --down: #b91c1c; /* 6.5:1 on white */
-  --warn: #b45309; /* 5.0:1 on white */
+  --up: #166534; /* 7.1:1 on white, above 4.5:1 on its own 10% tint too (D-044 axe) */
+  --down: #991b1b; /* 8.3:1 on white, above 4.5:1 on its tint */
+  --warn: #92400e; /* 7.1:1 on white, above 4.5:1 on its tint */
   --chart-1: #257de0;
   --chart-2: #f47230;
   --chart-3: #00a383;

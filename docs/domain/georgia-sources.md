@@ -40,13 +40,14 @@ fact that has changed hands since.
 
 ## Geostat — consumer price index, year on year
 
-- `https://geostat.ge/media/83814/consumer-price-index-to-the-same-month-of-previous-year.xlsx`, linked from
+- `https://www.geostat.ge/media/<id>/consumer-price-index-to-the-same-month-of-previous-year.xlsx`, linked from
   `https://www.geostat.ge/en/modules/categories/26/consumer-price-index-inflation` (the page's CSV links are
-  `javascript:void`, unusable).
+  `javascript:void`, unusable). The media id changes with each monthly upload (83814 in November 2026, 84610 on
+  2026-12-08; the old id answers 404), so ingest reads the link off the category page on every run (checked 2026-12-08).
 - Sheet `Georgia` (then Tbilisi, Kutaisi, Batumi, Gori, Telavi, Zugdidi): row 3 `Level | Code | Groups | 2004 …` with
   the year only at each January column, row 4 the months `I … XII`, row 5 `Total` = the index with the same month of
   the previous year = 100. Annual inflation = Total − 100. Unpublished months hold `...`. From January 2004.
-- Latest seen: October 2026, 105.8512 (5.85%); NBG's own headline (`.../MonetaryPolicy/AnnualInflation`) says 5.9.
+- Latest seen: November 2026, 5.8525% (checked 2026-12-08); earlier October 2026, 105.8512 (5.85%); NBG's own headline (`.../MonetaryPolicy/AnnualInflation`) says 5.9.
 
 ## Terms
 
