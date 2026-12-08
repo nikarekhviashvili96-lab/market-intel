@@ -183,9 +183,9 @@ def test_named_watchlists_are_the_owners_own_and_general_stays(s) -> None:  # SP
 def test_existing_watchlist_rows_move_into_general(s) -> None:  # SPEC-0006 AC-602
     owner, _ = owner_with_records(s)
     s.admin()  # the table as it was before the migration: rows without a list, no General yet
+    s.conn.execute("alter table portfolio.watchlist drop constraint watchlist_pkey")
     s.conn.execute("alter table portfolio.watchlist alter column watchlist_id drop not null")
     s.conn.execute("alter table portfolio.watchlist disable trigger watchlist_default_list")
-    s.conn.execute("alter table portfolio.watchlist drop constraint watchlist_pkey")
     s.conn.execute("update portfolio.watchlist set watchlist_id = null")
     s.conn.execute("delete from portfolio.watchlists")
     s.conn.execute("insert into portfolio.watchlist (user_id, symbol) values (%s, 'SPY')", (owner,))
