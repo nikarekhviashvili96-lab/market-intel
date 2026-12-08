@@ -96,14 +96,19 @@ alter table portfolio.watchlist drop constraint watchlist_pkey;
 alter table portfolio.watchlist add primary key (watchlist_id, symbol);
 create index watchlist_user on portfolio.watchlist (user_id);
 
+-- Is this list the caller's own? Volatile on purpose: a row written without a list gets its General list from the
+-- trigger above, in the same statement, and only a fresh snapshot sees a list made that way (a plain sub-query in
+-- the policy reads the table as it was when the statement began).
+create function portfolio.owns_list(p_list uuid) returns boolean
+language sql volatile security definer set search_path = ''
+as $$ select exists (select 1 from portfolio.watchlists l where l.id = p_list and l.user_id = auth.uid()) $$;
+revoke all on function portfolio.owns_list(uuid) from public, anon;
+grant execute on function portfolio.owns_list(uuid) to authenticated;
+
 drop policy watchlist_owner on portfolio.watchlist;
 create policy watchlist_owner on portfolio.watchlist for all to authenticated
   using (core.app_role() = 'owner' and user_id = auth.uid())
-  with check (
-    core.app_role() = 'owner'
-    and user_id = auth.uid()
-    and exists (select 1 from portfolio.watchlists l where l.id = watchlist.watchlist_id and l.user_id = auth.uid())
-  );
+  with check (core.app_role() = 'owner' and user_id = auth.uid() and portfolio.owns_list(watchlist_id));
 
 -- ---------------------------------------------------------------- the one-call add (owner, 2026-12-08)
 
