@@ -14,3 +14,4 @@ title: სპეციფიკაციები — ინდექსი დ�
 |---|---|---|
 | [[SPEC-0001-foundation-walking-skeleton]] | Foundation and walking skeleton — US 10Y from FRED to one chart, with auth, RLS and sharing rules | review |
 | [[SPEC-0005-portfolio-and-watchlist]] | Portfolio section — Watchlist and Portfolios (holdings, P&L, time-weighted performance) | review |
+| [[SPEC-0006-named-watchlists]] | Named watchlists — several Watchlist lists, a default "General" | draft |

@@ -108,8 +108,27 @@ const SAMPLE_HEADLINES = [
   ["Unemployment claims fall to a two-month low", "Sample Wire"],
   ["Small caps lag as bond market volatility returns", "Sample Daily"],
 ].map(([title, publisher], i) => ({
-  link: `https://example.test/news/${i + 1}`, title, publisher, category: "top news", source_id: "finnhub", kind: "news",
+  link: `https://example.test/news/${i + 1}`, title, publisher, category: "top news", source_id: "finnhub", kind: "news", image_url: null,
   published_at: new Date(Date.UTC(2026, 10, 29, 12) - i * 47 * 60_000).toISOString(),
+}));
+
+const DEMO_GENERAL = "00000000-0000-4000-8000-0000000000e1";
+const DEMO_SECOND = "00000000-0000-4000-8000-0000000000e2";
+// The Radar's screenshots: made-up regulator items (sample data), one or more per theme the rules know.
+const SAMPLE_RADAR = [
+  ["fsb", "FSB", "Sample: report on resolvability of banks and bail-in execution"],
+  ["ecb", "ECB", "Sample: supervisory priorities for the coming year"],
+  ["bis", "BIS", "Sample: stablecoins and the future of tokenised payments"],
+  ["eba", "EBA", "Sample: guidelines on liquidity risk and funding plans"],
+  ["boe", "BoE", "Sample: climate transition plans for insurers"],
+  ["fed", "Fed", "Sample: capital requirements and stress test results"],
+  ["ecb", "ECB", "Sample: speech on the digital euro and instant payments"],
+  ["eba", "EBA", "Sample: report on money laundering and terrorist financing risks"],
+  ["boe", "BoE", "Sample: consumer duty and fair value for mortgage customers"],
+  ["bis", "BIS", "Sample: annual economic report"],
+].map(([source_id, publisher, title], i) => ({
+  link: `https://example.test/radar/${i + 1}`, title, publisher, category: "Press release", source_id, kind: "radar", image_url: null,
+  published_at: new Date(Date.UTC(2026, 10, 28, 12) - i * 5 * 3_600_000).toISOString(),
 }));
 
 const quotesOf = () =>
@@ -131,12 +150,25 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
       frequency: "Daily, Close", stale_after_business_days: 9999, credit_line: "Sample prices for the browser checks",
     })),
   ],
-  "core.sources": [{ id: "fred", shareable: true }, { id: "finnhub", name: "Finnhub", shareable: false }],
+  "core.sources": [
+    { id: "fred", shareable: true },
+    { id: "finnhub", name: "Finnhub", shareable: false },
+    ...[["bis", "Bank for International Settlements"], ["fsb", "Financial Stability Board"], ["ecb", "European Central Bank"],
+      ["eba", "European Banking Authority"], ["fed", "Federal Reserve Board"], ["boe", "Bank of England"]].map(([id, name]) => ({ id, name, shareable: false })),
+  ],
   "core.run_status": [{ source_id: "fred", result: "success" }],
   "markets.observations_latest": [...OBSERVATIONS, ...DEMO_OBSERVATIONS, ...ETF_OBSERVATIONS],
-  "markets.feed_items": SAMPLE_HEADLINES,
+  "markets.feed_items": [...SAMPLE_HEADLINES, ...SAMPLE_RADAR],
   "markets.quotes_latest": quotesOf(),
-  "portfolio.watchlist": ["VOO", "MSFT", "JNJ", "IEUR", "EWJ", "AGG", "HYG"].map((symbol, i) => ({ symbol, added_at: `2026-11-0${i + 1}T00:00:00Z` })),
+  // SPEC-0006: General holds the seven demo tickers, a second sample list holds two of them
+  "portfolio.watchlists": [
+    { id: DEMO_GENERAL, name: "General", is_default: true },
+    { id: DEMO_SECOND, name: "Big tech (sample)", is_default: false },
+  ],
+  "portfolio.watchlist": [
+    ...["VOO", "MSFT", "JNJ", "IEUR", "EWJ", "AGG", "HYG"].map((symbol, i) => ({ watchlist_id: DEMO_GENERAL, symbol, added_at: `2026-11-0${i + 1}T00:00:00Z` })),
+    ...["MSFT", "VOO"].map((symbol, i) => ({ watchlist_id: DEMO_SECOND, symbol, added_at: `2026-12-0${i + 1}T00:00:00Z` })),
+  ],
   "portfolio.portfolios": [{ id: DEMO_PORTFOLIO, name: "Demo portfolio (sample data)" }],
   "portfolio.lots": DEMO_LOTS,
 };

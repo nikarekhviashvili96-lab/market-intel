@@ -80,6 +80,7 @@ class FeedItem:
     publisher: str
     category: str
     published_at: dt.datetime  # timezone-aware, UTC
+    image_url: str | None = None  # Finnhub's picture (owner, 2026-12-08); https only, the site shows it via its image route
 
 
 def _clean(text: str | None) -> str:
@@ -187,6 +188,12 @@ def is_lifestyle(headline: str) -> bool:
     return _LIFESTYLE.search(headline) is not None
 
 
+def _image(value: object) -> str | None:
+    """An https picture URL of sane length, or nothing (the database checks the same)."""
+    url = str(value or "").strip()
+    return url if url.startswith("https://") and len(url) <= 2000 and not any(c.isspace() for c in url) else None
+
+
 def parse_finnhub(payload: object) -> list[FeedItem]:
     """Finnhub's general news list → items; the publisher is the article's own source (Reuters, CNBC, …)."""
     if isinstance(payload, dict):
@@ -210,6 +217,7 @@ def parse_finnhub(payload: object) -> list[FeedItem]:
             _clean(str(rec.get("source") or ""))[:80] or "Unknown",
             _clean(str(rec.get("category") or ""))[:60] or "general",
             dt.datetime.fromtimestamp(stamp, dt.timezone.utc),
+            _image(rec.get("image")),
         ))
     if payload and not items and not any(isinstance(r, dict) and is_lifestyle(str(r.get("headline") or "")) for r in payload):
         raise FeedParseError("Finnhub: no entry has a headline, a link and a date")
@@ -269,9 +277,10 @@ def store(
                 for it in items:
                     cur.execute(
                         "insert into markets.feed_items"
-                        " (link, source_id, kind, title, publisher, category, published_at, as_of, run_id)"
-                        " values (%s, %s, %s, %s, %s, %s, %s, %s, %s) on conflict (link) do nothing",
-                        (it.link, source_id, kind, it.title, it.publisher, it.category, it.published_at, as_of, run_id),
+                        " (link, source_id, kind, title, publisher, category, published_at, as_of, run_id, image_url)"
+                        " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) on conflict (link) do nothing",
+                        (it.link, source_id, kind, it.title, it.publisher, it.category, it.published_at, as_of, run_id,
+                         it.image_url),
                     )
                     added += cur.rowcount
             _record(conn, run_id, source_id, started, now(), "success", added, None)

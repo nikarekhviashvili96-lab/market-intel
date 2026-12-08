@@ -2,6 +2,7 @@
 // (green up, red down, grey flat) and a 1-year sparkline. The whole tile opens the series' chart. Every tile has the
 // same fixed height (D-039, owner 2026-12-08): a long title is cut to one line and shown whole on hover.
 import Link from "next/link";
+import { TickerLogo } from "./Logo";
 import Sparkline from "./Sparkline";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -34,8 +35,11 @@ export default function TileCard({ tile }: { tile: Tile }) {
       className="group flex h-44 min-w-0 flex-col gap-1.5 overflow-hidden rounded-xl border bg-card p-4 text-card-foreground shadow-xs transition-colors hover:border-primary/50 focus-visible:border-primary"
     >
       <span className="flex min-w-0 items-start justify-between gap-2">
-        <span className="truncate text-sm leading-snug font-medium text-muted-foreground group-hover:text-foreground">
-          {tile.title}
+        <span className="flex min-w-0 items-center gap-2">
+          {tile.ticker ? <TickerLogo ticker={tile.ticker} size={20} /> : null}
+          <span className="truncate text-sm leading-snug font-medium text-muted-foreground group-hover:text-foreground">
+            {tile.title}
+          </span>
         </span>
         {tile.stale ? (
           <Tooltip>

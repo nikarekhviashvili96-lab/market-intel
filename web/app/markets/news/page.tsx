@@ -2,11 +2,12 @@
 // time ago, link. Read per request as the logged-in user through row-level security; nothing is fetched from Finnhub
 // here (the daily job stores the items). Layout (D-040, owner 2026-12-08): the feed on the left; on the right a Market
 // Snapshot (the tracked ETFs' 1-day change) and the headlines by category as a donut. The category comes from keyword
-// rules on the headline (lib/news-category.ts), not from a model.
+// rules on the headline (lib/news-category.ts), not from a model. Cards and category chips (owner, 2026-12-08): a
+// picture or the publisher's logo on each card; chips filter by category (?c=<name>), each with its count.
 import Link from "next/link";
 import { Suspense } from "react";
 import Donut from "@/app/components/Donut";
-import FeedList from "@/app/components/FeedList";
+import FeedCards, { Chips } from "@/app/components/FeedCards";
 import { NoAccess, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,15 +18,18 @@ import { categorize, categoryCounts } from "@/lib/news-category";
 import { ETFS, signed, signOf } from "@/lib/overview";
 import { createClient } from "@/lib/supabase/server";
 
-export default function News() {
+type Props = { searchParams: Promise<{ c?: string | string[] }> };
+
+export default function News({ searchParams }: Props) {
   return (
     <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-      <NewsPage />
+      <NewsPage searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function NewsPage() {
+async function NewsPage({ searchParams }: Props) {
+  const asked = (await searchParams).c;
   const supabase = await createClient(); // request time first (connection()), then the clock
   const now = new Date();
   const since = new Date(now.getTime() - 14 * 86_400_000).toISOString().slice(0, 10); // two weeks hold two trading days
@@ -37,6 +41,9 @@ async function NewsPage() {
   const finnhub = loaded.sources.get("finnhub");
   const run = finnhub?.lastRun ?? null;
   const slices = categoryCounts(loaded.items.map((it) => it.title));
+  const all = loaded.items.map((it) => ({ ...it, label: categorize(it.title) }));
+  const chosen = slices.find((c) => c.name === asked)?.name ?? null; // anything else: all categories
+  const items = chosen ? all.filter((it) => it.label === chosen) : all;
   return (
     <main className="flex flex-col gap-6">
       <PageHeader title="News" description="General market news, newest first. Headlines open on the publisher's site." />
@@ -47,9 +54,23 @@ async function NewsPage() {
         </p>
       ) : null}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-        <div className="min-w-0 lg:col-span-2">
-          {loaded.items.length ? (
-            <FeedList items={loaded.items} now={now} label="Market news" category={(it) => categorize(it.title)} />
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+          {all.length ? (
+            <>
+              <Chips
+                label="Category"
+                chips={[
+                  { href: "/markets/news", text: "All", count: all.length, current: chosen === null },
+                  ...slices.map((c) => ({
+                    href: `/markets/news?c=${encodeURIComponent(c.name)}`,
+                    text: c.name,
+                    count: c.count,
+                    current: chosen === c.name,
+                  })),
+                ]}
+              />
+              <FeedCards items={items} now={now} label="Market news" pictures />
+            </>
           ) : (
             <NoData>No news has been loaded yet.</NoData>
           )}

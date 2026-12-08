@@ -71,6 +71,8 @@ export type Change = { label: string; short?: string; text: string; sign: 1 | 0 
 export type Tile = {
   key: string;
   title: string;
+  /** An ETF's ticker, for its logo (owner, 2026-12-08); null for an economic series. */
+  ticker: string | null;
   href: string;
   /** null when the reader may not see the series, or it has no data yet. */
   value: string | null;
@@ -114,8 +116,9 @@ export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "ow
         ? `${base.row.short_title}, ${def.suffix}`
         : base.row.short_title
     : def.base;
+  const ticker = def.derive === "price" ? def.base : null;
   const empty = (note: string): Tile => ({
-    key, title, href: `/series/${def.base}`, value: null, date: null, changes: [], spark: [], stale: false, note,
+    key, title, ticker, href: `/series/${def.base}`, value: null, date: null, changes: [], spark: [], stale: false, note,
   });
   if (!base) return empty("Not in the registry");
   if (role === "viewer" && !base.shareable) return empty("This data is not available to viewers yet");
@@ -160,6 +163,7 @@ export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "ow
   return {
     key,
     title,
+    ticker,
     href: `/series/${def.base}`,
     value: show(latest.value),
     date: formatPeriod(latest.date, base.row.frequency),

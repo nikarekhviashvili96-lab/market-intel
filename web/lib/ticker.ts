@@ -73,10 +73,34 @@ export function judgeChartAnswer(ticker: string, status: number, body: unknown):
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<{ status: number; json(): Promise<unknown> }>;
 
+/** The daily closes in the same chart answer (UTC dates), for the instant preview of a new ticker (owner, 2026-12-08):
+ *  shown once, never stored — the daily job stays the only writer of prices. */
+export function closesOf(body: unknown): { date: string; value: number }[] {
+  const result = (body as { chart?: { result?: unknown } } | null)?.chart?.result;
+  const r = Array.isArray(result) ? (result[0] as { timestamp?: unknown; indicators?: { quote?: { close?: unknown }[] } }) : null;
+  const times = Array.isArray(r?.timestamp) ? r.timestamp : [];
+  const closes = r?.indicators?.quote?.[0]?.close;
+  if (!Array.isArray(closes)) return [];
+  return times.flatMap((t, i) => {
+    const v = closes[i];
+    return typeof t === "number" && typeof v === "number" && Number.isFinite(v) && v > 0
+      ? [{ date: new Date(t * 1000).toISOString().slice(0, 10), value: v }]
+      : [];
+  });
+}
+
 /** Normalise, then ask Yahoo once (8 s at most). Never throws: an outage is "try again", not an unknown ticker. */
 export async function checkTicker(input: string, fetchFn: FetchLike = fetch): Promise<TickerCheck> {
+  return (await checkTickerWithCloses(input, fetchFn)).check;
+}
+
+/** checkTicker, plus the last five daily closes from the same answer (one call validates and previews). */
+export async function checkTickerWithCloses(
+  input: string,
+  fetchFn: FetchLike = fetch,
+): Promise<{ check: TickerCheck; closes: { date: string; value: number }[] }> {
   const n = normaliseTicker(input);
-  if (!n.ok) return n;
+  if (!n.ok) return { check: n, closes: [] };
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(n.ticker)}?range=5d&interval=1d`;
   try {
     const res = await fetchFn(url, {
@@ -90,8 +114,9 @@ export async function checkTicker(input: string, fetchFn: FetchLike = fetch): Pr
     } catch {
       body = null;
     }
-    return judgeChartAnswer(n.ticker, res.status, body);
+    const check = judgeChartAnswer(n.ticker, res.status, body);
+    return { check, closes: check.ok ? closesOf(body) : [] };
   } catch {
-    return retry(n.ticker);
+    return { check: retry(n.ticker), closes: [] };
   }
 }

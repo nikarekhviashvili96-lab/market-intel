@@ -4,6 +4,7 @@
 // latest close, market value, P&L $ and % — its lots under it (edit, delete), and a total row whose weights are 100%.
 // Every number comes from lib/portfolio-math.ts; this component only lays them out.
 import { Fragment, useActionState, useState } from "react";
+import { TickerLogo } from "@/app/components/Logo";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/format";
 import { money, quantity, signOf, signedMoney, signedPct, weightPct } from "@/lib/money-format";
@@ -49,9 +50,14 @@ export default function HoldingsTable({ holdings, totals, names, today }: { hold
               <Fragment key={h.symbol}>
                 <tr>
                   <td className={`${TD} pl-4 font-medium`}>{weightPct(h.weight)}</td>
-                  <th scope="row" className="max-w-52 px-3 py-3 text-left font-normal">
-                    <span className="block font-semibold">{h.symbol}</span>
-                    <span className="block truncate text-xs text-muted-foreground" title={names[h.symbol]}>{names[h.symbol] ?? h.symbol}</span>
+                  <th scope="row" className="max-w-60 px-3 py-3 text-left font-normal">
+                    <span className="flex items-center gap-3">
+                      <TickerLogo ticker={h.symbol} />
+                      <span className="min-w-0">
+                        <span className="block font-semibold">{h.symbol}</span>
+                        <span className="block truncate text-xs text-muted-foreground" title={names[h.symbol]}>{names[h.symbol] ?? h.symbol}</span>
+                      </span>
+                    </span>
                   </th>
                   <td className={TD}>{quantity(h.quantity)}</td>
                   <td className={TD}>{money(h.avgBuyPrice)}</td>
