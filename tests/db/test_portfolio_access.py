@@ -8,7 +8,7 @@ import uuid
 import psycopg
 import pytest
 
-TABLES = ["portfolio.watchlist", "portfolio.portfolios", "portfolio.lots"]
+TABLES = ["portfolio.watchlist", "portfolio.watchlists", "portfolio.portfolios", "portfolio.lots"]
 
 
 def owner_with_records(s) -> tuple[uuid.UUID, uuid.UUID]:
@@ -157,3 +157,42 @@ def test_quotes_are_owner_only_and_append_only(s) -> None:
     s.admin()
     s.refused("update markets.quotes set currency = 'EUR'", error=psycopg.errors.RaiseException)
     s.refused("delete from markets.quotes", error=psycopg.errors.RaiseException)
+
+
+def test_named_watchlists_are_the_owners_own_and_general_stays(s) -> None:  # SPEC-0006 AC-601
+    owner, _ = owner_with_records(s)
+    s.user(owner)
+    general = s.rows("select id from portfolio.watchlists where is_default")[0][0]
+    assert s.rows("select watchlist_id from portfolio.watchlist where symbol = 'TESTA'") == [(general,)]
+    mag = s.rows("insert into portfolio.watchlists (name) values ('MAG7') returning id")[0][0]
+    s.conn.execute("insert into portfolio.watchlist (watchlist_id, symbol) values (%s, 'TESTA')", (mag,))
+    assert s.rows("select count(*) from portfolio.watchlist where symbol = 'TESTA'") == [(2,)]  # one ticker, two lists
+    assert s.conn.execute("delete from portfolio.watchlists where id = %s", (general,)).rowcount == 0  # General stays
+    s.conn.execute("delete from portfolio.watchlists where id = %s", (mag,))
+    assert s.rows("select watchlist_id from portfolio.watchlist") == [(general,)]  # only MAG7's row went
+    s.admin()  # another account's list, made behind RLS: the owner may not put a row into it
+    other = s.new_account()
+    foreign = s.rows("insert into portfolio.watchlists (user_id, name) values (%s, 'Theirs') returning id", (other,))[0][0]
+    s.user(owner)
+    s.refused("insert into portfolio.watchlist (watchlist_id, symbol) values (%s, 'TESTA')", (foreign,), error=psycopg.Error)
+    s.user(other)  # a viewer reads no list, not even one stored under their own id
+    assert s.rows("select * from portfolio.watchlists") == []
+    s.refused("insert into portfolio.watchlists (name) values ('Mine')", error=psycopg.Error)
+
+
+def test_existing_watchlist_rows_move_into_general(s) -> None:  # SPEC-0006 AC-602
+    owner, _ = owner_with_records(s)
+    s.admin()  # the table as it was before the migration: rows without a list, no General yet
+    s.conn.execute("alter table portfolio.watchlist drop constraint watchlist_pkey")
+    s.conn.execute("alter table portfolio.watchlist alter column watchlist_id drop not null")
+    s.conn.execute("alter table portfolio.watchlist disable trigger watchlist_default_list")
+    s.conn.execute("update portfolio.watchlist set watchlist_id = null")
+    s.conn.execute("delete from portfolio.watchlists")
+    s.conn.execute("insert into portfolio.watchlist (user_id, symbol) values (%s, 'SPY')", (owner,))
+    s.conn.execute("select portfolio.adopt_into_general()")  # what the migration ran
+    rows = s.rows(
+        "select w.symbol, l.name, l.is_default from portfolio.watchlist w join portfolio.watchlists l on l.id = w.watchlist_id"
+        " order by w.symbol"
+    )
+    assert rows == [("SPY", "General", True), ("TESTA", "General", True)]
+    assert s.rows("select count(*) from portfolio.watchlist where watchlist_id is null") == [(0,)]

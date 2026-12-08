@@ -18,7 +18,8 @@ export type Instrument = { symbol: string; name: string; quote: Quote | null; po
 export type Portfolio = { id: string; name: string };
 
 export type Gate = { kind: "no-role" } | { kind: "not-owner" } | { kind: "not-set-up" };
-export type WatchlistData = Gate | { kind: "ok"; rows: Instrument[] };
+export type WatchList = { id: string; name: string; isDefault: boolean };
+export type WatchlistData = Gate | { kind: "ok"; lists: WatchList[]; selected: WatchList | null; rows: Instrument[] };
 export type PortfoliosData =
   | Gate
   | { kind: "ok"; portfolios: Portfolio[]; selected: Portfolio | null; lots: Lot[]; instruments: Map<string, Instrument> };
@@ -83,15 +84,39 @@ export async function loadInstruments(supabase: SupabaseClient, symbols: string[
   return out;
 }
 
-export async function loadWatchlist(supabase: SupabaseClient, since: string): Promise<WatchlistData> {
+/** The owner's lists (General first), the chosen one (`wanted`, else General) and its rows. The role check runs beside
+ *  the first read instead of before it (SPEC-0006; owner, 2026-12-08: one round trip less on every refresh). */
+export async function loadWatchlist(supabase: SupabaseClient, since: string, wanted: string | null = null): Promise<WatchlistData> {
   try {
-    const g = await gate(supabase);
+    const readLists = () =>
+      supabase.schema("portfolio").from("watchlists").select("id, name, is_default").order("is_default", { ascending: false }).order("created_at");
+    const [g, first] = await Promise.all([gate(supabase), readLists()]);
     if (g) return g;
-    const list = await supabase.schema("portfolio").from("watchlist").select("symbol, added_at").order("added_at");
-    if (list.error) fail("the watchlist", list.error);
-    const symbols = (list.data as { symbol: string }[]).map((r) => r.symbol);
+    let answer = first;
+    if (answer.error) fail("the lists", answer.error);
+    if (!(answer.data as unknown[]).length) {
+      const made = await supabase.schema("portfolio").rpc("general_list"); // a new owner's first visit
+      if (made.error) fail("the lists", made.error);
+      answer = await readLists();
+      if (answer.error) fail("the lists", answer.error);
+    }
+    const lists = (answer.data as { id: string; name: string; is_default: boolean }[]).map((l) => ({
+      id: l.id,
+      name: l.name,
+      isDefault: l.is_default,
+    }));
+    const selected = lists.find((l) => l.id === wanted) ?? lists.find((l) => l.isDefault) ?? lists[0] ?? null;
+    if (!selected) return { kind: "ok", lists, selected, rows: [] };
+    const rows = await supabase
+      .schema("portfolio")
+      .from("watchlist")
+      .select("symbol, added_at")
+      .eq("watchlist_id", selected.id)
+      .order("added_at");
+    if (rows.error) fail("the watchlist", rows.error);
+    const symbols = (rows.data as { symbol: string }[]).map((r) => r.symbol);
     const instruments = await loadInstruments(supabase, symbols, since);
-    return { kind: "ok", rows: symbols.map((s) => instruments.get(s)!) };
+    return { kind: "ok", lists, selected, rows: symbols.map((s) => instruments.get(s)!) };
   } catch (e) {
     if (e instanceof NotSetUp) return { kind: "not-set-up" };
     throw e;

@@ -1,0 +1,74 @@
+// News and Radar items as cards (owner, 2026-12-08): a picture (News, through the image route) or the publisher's
+// logo, the headline as a link to the publisher's own page (new tab), then the source with its logo, the
+// category or theme as a badge, and how long ago it was published. Only stored facts are shown.
+import Link from "next/link";
+import { SourceLogo, Thumbnail } from "./Logo";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { formatDate, timeAgo } from "@/lib/format";
+import type { FeedItem } from "@/lib/load-feed";
+import { cn } from "@/lib/utils";
+
+export type CardItem = FeedItem & { label: string };
+
+export default function FeedCards({ items, now, label, pictures }: { items: CardItem[]; now: Date; label: string; pictures: boolean }) {
+  return (
+    <Card className="gap-0 py-0">
+      <ul aria-label={label} className="divide-y">
+        {items.map((it) => (
+          <li key={it.link} className="flex gap-3.5 px-4 py-3.5">
+            {pictures ? <Thumbnail src={it.image_url} publisher={it.publisher} /> : <SourceLogo name={it.publisher} size={36} className="mt-0.5" />}
+            <span className="flex min-w-0 flex-col gap-1.5">
+              <a
+                href={it.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="line-clamp-3 text-[15px] leading-snug font-medium text-foreground decoration-primary/60 underline-offset-2 hover:underline"
+              >
+                {it.title}
+              </a>
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                <span className="flex items-center gap-1.5 font-medium text-foreground/80">
+                  {pictures ? <SourceLogo name={it.publisher} size={16} /> : null}
+                  {it.publisher}
+                </span>
+                <Badge variant="secondary" className="font-normal">
+                  {it.label}
+                </Badge>
+                <time dateTime={it.published_at} title={formatDate(it.published_at.slice(0, 10))}>
+                  {timeAgo(it.published_at, now)}
+                </time>
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+/** A row of filter chips, each a link that keeps the other filters (server-rendered, no script). */
+export function Chips({ label, chips }: { label: string; chips: { href: string; text: string; count?: number; current: boolean }[] }) {
+  return (
+    <nav aria-label={label}>
+      <ul className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+        {chips.map((c) => (
+          <li key={c.href} className="shrink-0">
+            <Link
+              href={c.href}
+              scroll={false}
+              aria-current={c.current ? "page" : undefined}
+              className={cn(
+                "inline-flex min-h-11 items-center gap-1.5 rounded-full border bg-card px-3.5 text-sm text-muted-foreground transition-colors hover:text-foreground sm:min-h-9",
+                "aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground",
+              )}
+            >
+              {c.text}
+              {c.count !== undefined ? <span className="tabular-nums">{c.count}</span> : null}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}

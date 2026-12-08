@@ -11,6 +11,8 @@ export type FeedItem = {
   category: string;
   published_at: string;
   source_id: string;
+  /** Finnhub's picture (News only; null for older rows and for the Radar). */
+  image_url: string | null;
 };
 export type SourceInfo = { id: string; name: string; lastRun: { result: string; ended_at: string } | null };
 export type LoadedFeed =
@@ -49,7 +51,7 @@ export async function loadFeed(
     supabase
       .schema("markets")
       .from("feed_items")
-      .select("link, title, publisher, category, published_at, source_id")
+      .select("link, title, publisher, category, published_at, source_id, image_url")
       .eq("kind", kind)
       .in("source_id", [...sourceIds])
       .order("published_at", { ascending: false })

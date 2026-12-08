@@ -1,74 +1,142 @@
 "use server";
 
-// Every change in the Portfolio section (SPEC-0005 REQ-502 – REQ-505). Each runs as the logged-in user, so row-level
-// security decides (only the owner's own rows); the inputs are checked first by the pure functions in lib/ticker.ts
-// and lib/lot-input.ts. A newly registered ticker starts its price download (lib/dispatch.ts). Nothing is logged.
+// Every change in the Portfolio section (SPEC-0005 REQ-502 – REQ-505, SPEC-0006). Each runs as the logged-in user, so
+// row-level security decides (only the owner's own rows); the inputs are checked first by the pure functions in
+// lib/ticker.ts and lib/lot-input.ts. Nothing is logged.
+//
+// Adding a ticker is on the fast path (owner, 2026-12-08): no separate role check (the database refuses anyone but
+// the owner); a ticker already registered is inserted with no outside call; a new one costs one Yahoo call that both
+// checks it and gives the preview the page shows at once (never stored), and one database call that registers and
+// inserts it. The stored-price check and the GitHub download start run after the answer is sent (next/server after()).
+import { after } from "next/server";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { backfillMessage, startBackfill } from "@/lib/dispatch";
+import { startBackfill } from "@/lib/dispatch";
 import { checkLot, checkPortfolioName } from "@/lib/lot-input";
 import { createClient } from "@/lib/supabase/server";
-import { checkTicker, normaliseTicker } from "@/lib/ticker";
+import { checkTickerWithCloses, normaliseTicker } from "@/lib/ticker";
 
 export type ActionState = { ok: boolean; message: string } | null;
+export type Preview = { name: string; points: { date: string; value: number }[] };
+export type AddResult = { ok: false; message: string } | { ok: true; ticker: string; message: string; preview: Preview | null };
+
+type Client = Awaited<ReturnType<typeof createClient>>;
 
 const SORRY = "That did not work — reload the page and try again.";
+const NOT_OWNER = "Only the site's owner can add tickers.";
 const today = () => new Date().toISOString().slice(0, 10);
+const denied = (code: string | undefined) => code === "42501";
 
-/** A known price series, or a ticker Yahoo accepts that is then registered; returns its id or the reason it is not. */
-async function resolveTicker(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  input: string,
-): Promise<{ ok: true; ticker: string; isNew: boolean } | { ok: false; message: string }> {
-  // the owner only, before anything leaves the server (Yahoo, the GitHub dispatch); the database refuses others too
-  const role = await supabase.schema("core").rpc("app_role");
-  if (role.error || role.data !== "owner") return { ok: false, message: "Only the site's owner can add tickers." };
+/** The registry row for a ticker: a price series, an economic series (refused), or none yet. */
+async function registered(supabase: Client, ticker: string): Promise<"price" | "economic" | "none" | "error"> {
+  const known = await supabase.schema("core").from("series").select("source_id").eq("id", ticker).maybeSingle();
+  if (known.error) return "error";
+  if (!known.data) return "none";
+  const source = (known.data as { source_id: string }).source_id;
+  return source === "yahoo" || source === "fmp" ? "price" : "economic";
+}
+
+/** After the answer is sent: start the 10-year download when the ticker has no stored prices yet. */
+function ensurePricesLater(supabase: Client, ticker: string): void {
+  after(async () => {
+    const stored = await supabase.schema("markets").from("observations_latest").select("observation_date").eq("series_id", ticker).limit(1);
+    if (!stored.error && stored.data.length === 0) await startBackfill();
+  });
+}
+
+/** A known price series, or a ticker Yahoo accepts that is then registered (for a holding: lots need the registry row). */
+async function resolveTicker(supabase: Client, input: string): Promise<{ ok: true; ticker: string } | { ok: false; message: string }> {
   const n = normaliseTicker(input);
   if (!n.ok) return n;
-  const known = await supabase.schema("core").from("series").select("id, source_id").eq("id", n.ticker).maybeSingle();
-  if (known.error) return { ok: false, message: SORRY };
-  if (known.data) {
-    const source = (known.data as { source_id: string }).source_id;
-    if (source === "yahoo" || source === "fmp") return { ok: true, ticker: n.ticker, isNew: false };
-    return { ok: false, message: `${n.ticker} is the name of an economic series here, not a ticker.` };
-  }
-  const check = await checkTicker(n.ticker);
+  const kind = await registered(supabase, n.ticker);
+  if (kind === "error") return { ok: false, message: SORRY };
+  if (kind === "economic") return { ok: false, message: `${n.ticker} is the name of an economic series here, not a ticker.` };
+  if (kind === "price") return { ok: true, ticker: n.ticker };
+  const { check } = await checkTickerWithCloses(n.ticker);
   if (!check.ok) return check;
   const tracked = await supabase.schema("portfolio").rpc("track_symbol", { p_symbol: check.ticker, p_name: check.name });
-  if (tracked.error) return { ok: false, message: SORRY };
-  return { ok: true, ticker: check.ticker, isNew: true };
+  if (tracked.error) return { ok: false, message: denied(tracked.error.code) ? NOT_OWNER : SORRY };
+  return { ok: true, ticker: check.ticker };
 }
 
-/** After a ticker is saved: start the download when it has no stored prices yet. */
-async function afterSaved(supabase: Awaited<ReturnType<typeof createClient>>, ticker: string): Promise<string> {
-  const stored = await supabase
-    .schema("markets")
-    .from("observations_latest")
-    .select("observation_date")
-    .eq("series_id", ticker)
-    .limit(1);
-  if (!stored.error && stored.data.length) return `Added ${ticker}.`;
-  return backfillMessage(ticker, await startBackfill());
-}
-
-export async function addToWatchlist(_prev: ActionState, form: FormData): Promise<ActionState> {
+/** Add a ticker to a list (`listId` empty: General). Called straight from the page's optimistic form. */
+export async function addToWatchlist(listId: string, input: string): Promise<AddResult> {
+  const n = normaliseTicker(input);
+  if (!n.ok) return n;
   const supabase = await createClient();
-  const resolved = await resolveTicker(supabase, String(form.get("ticker") ?? ""));
-  if (!resolved.ok) return { ok: false, message: resolved.message };
-  const added = await supabase.schema("portfolio").from("watchlist").insert({ symbol: resolved.ticker });
-  if (added.error) {
-    if (added.error.code === "23505") return { ok: false, message: `${resolved.ticker} is already on the watchlist.` };
-    return { ok: false, message: SORRY };
+  const list = listId || null;
+  const kind = await registered(supabase, n.ticker);
+  if (kind === "error") return { ok: false, message: SORRY };
+  if (kind === "economic") return { ok: false, message: `${n.ticker} is the name of an economic series here, not a ticker.` };
+  const already = { ok: false as const, message: `${n.ticker} is already in this list.` };
+  if (kind === "price") {
+    const added = await supabase.schema("portfolio").from("watchlist").insert({ symbol: n.ticker, ...(list ? { watchlist_id: list } : {}) });
+    if (added.error) {
+      if (added.error.code === "23505") return already;
+      return { ok: false, message: denied(added.error.code) ? NOT_OWNER : SORRY };
+    }
+    ensurePricesLater(supabase, n.ticker);
+    refresh();
+    return { ok: true, ticker: n.ticker, message: `Added ${n.ticker}.`, preview: null };
   }
-  const message = await afterSaved(supabase, resolved.ticker);
+  const { check, closes } = await checkTickerWithCloses(n.ticker);
+  if (!check.ok) return check;
+  const watched = await supabase
+    .schema("portfolio")
+    .rpc("watch_symbol", { p_list: list, p_symbol: check.ticker, p_name: check.name });
+  if (watched.error) return { ok: false, message: denied(watched.error.code) ? NOT_OWNER : SORRY };
+  if (watched.data === false) return already;
+  ensurePricesLater(supabase, check.ticker);
   refresh();
-  return { ok: true, message };
+  return {
+    ok: true,
+    ticker: check.ticker,
+    message: `Added ${check.ticker} — the 10-year history is downloading; the price shown is Yahoo's latest.`,
+    preview: { name: check.name, points: closes },
+  };
 }
 
 export async function removeFromWatchlist(form: FormData): Promise<void> {
   const supabase = await createClient();
-  await supabase.schema("portfolio").from("watchlist").delete().eq("symbol", String(form.get("symbol") ?? ""));
+  await supabase
+    .schema("portfolio")
+    .from("watchlist")
+    .delete()
+    .eq("watchlist_id", String(form.get("list") ?? ""))
+    .eq("symbol", String(form.get("symbol") ?? ""));
   refresh();
+}
+
+export async function createWatchlist(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const name = checkPortfolioName(String(form.get("name") ?? ""));
+  if (!name.ok) return { ok: false, message: name.message };
+  const supabase = await createClient();
+  const made = await supabase.schema("portfolio").from("watchlists").insert({ name: name.value }).select("id").single();
+  if (made.error) {
+    if (made.error.code === "23505") return { ok: false, message: `There is already a list called “${name.value}”.` };
+    return { ok: false, message: SORRY };
+  }
+  redirect(`/portfolio?list=${(made.data as { id: string }).id}`);
+}
+
+export async function renameWatchlist(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const name = checkPortfolioName(String(form.get("name") ?? ""));
+  if (!name.ok) return { ok: false, message: name.message };
+  const supabase = await createClient();
+  const done = await supabase.schema("portfolio").from("watchlists").update({ name: name.value }).eq("id", String(form.get("id") ?? ""));
+  if (done.error) {
+    if (done.error.code === "23505") return { ok: false, message: `There is already a list called “${name.value}”.` };
+    return { ok: false, message: SORRY };
+  }
+  refresh();
+  return { ok: true, message: "Renamed." };
+}
+
+/** Deletes a list and only its rows (General is refused by the database). */
+export async function deleteWatchlist(form: FormData): Promise<void> {
+  const supabase = await createClient();
+  await supabase.schema("portfolio").from("watchlists").delete().eq("id", String(form.get("id") ?? ""));
+  redirect("/portfolio");
 }
 
 export async function createPortfolio(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -116,9 +184,9 @@ export async function addLot(_prev: ActionState, form: FormData): Promise<Action
     buy_date: lot.value.buyDate,
   });
   if (added.error) return { ok: false, message: SORRY };
-  const message = await afterSaved(supabase, resolved.ticker);
+  ensurePricesLater(supabase, resolved.ticker);
   refresh();
-  return { ok: true, message };
+  return { ok: true, message: `Added ${resolved.ticker}.` };
 }
 
 export async function updateLot(_prev: ActionState, form: FormData): Promise<ActionState> {
