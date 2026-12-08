@@ -11,7 +11,7 @@ _Generated automatically (`.claude/hooks/episodic.py index`) — never edited by
 
 | date | episode | title | status | closed by | compact | ⚠ |
 |---|---|---|---|---|---|---|
-| 2026-12-08 | [[EP-2026-12-08-93a873b8]] | Grid and visual pass; Geostat fix | open | session-close | 0 |  |
+| 2026-12-08 | [[EP-2026-12-08-93a873b8]] | Grid pass, Geostat fix, watchlists, logos | open | session-close | 0 |  |
 | 2026-11-29 | [[EP-2026-11-29-d91d6f57]] | Design pass; Markets section, Yahoo, News, Radar | closed | session-close | 1 |  |
 | 2026-11-29 | [[EP-2026-11-29-aed64532]] | Charts fixed; Georgia page; SPY from FMP (13 months); SPEC-0002/0003 approved | closed | session-close | 1 |  |
 | 2026-11-29 | [[EP-2026-11-29-724b5671]] | v2 Portfolio and Watchlist built, merged, live | closed | auto | 1 |  |

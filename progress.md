@@ -16,15 +16,20 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — v1 Markets and v2 Portfolio + Watchlist live; grid/visual pass shipped.
-- **Last done** ([[EP-2026-12-08-93a873b8]]): PR #49 (91a3a12) — new Overview and News layouts, lifestyle filter, browser checks green, Geostat CPI link fix; ingest run 48114294128 green (32 series, 0 failed).
-- **Next step:** the owner's look at Overview and News on live (D-039, D-040); then D-045 named watchlists (a short SPEC first).
-- **Waiting for the owner:** `/approve plan 0002` (D-033); D-020 (failure emails 12-04…12-08?), D-018, D-006.
+- **Phase and goal:** F4 — Markets and Portfolio live; named watchlists, logos, News/Radar cards shipped (PR #51).
+- **Last done** ([[EP-2026-12-08-93a873b8]]): PR #51 (f8aed6a) — instant ticker add, named watchlists ([[SPEC-0006-named-watchlists]], draft), logos, News pictures and chips, Radar themes; migration and ingest runs green.
+- **Next step:** the owner's look on live (D-039, D-040, D-046); extend the News picture hosts from real data (D-047).
+- **Waiting for the owner:** `/approve spec 0006`; `/approve plan 0002` (D-033); D-020, D-018, D-006.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-08 · [[EP-2026-12-08-93a873b8]] · Portfolio speed, named watchlists, logos, News and Radar cards
+- PR #51 (f8aed6a): optimistic ticker add (row on screen at once; a refusal removes it with the reason); no role call on the add path; known ticker = one insert; new ticker = one Yahoo call (check + 5-day preview, never stored) + one `watch_symbol` call; stored-price check and backfill dispatch in `after()`.
+- Named watchlists ([[SPEC-0006-named-watchlists]], draft): `portfolio.watchlists`, General per owner, rows moved in; picker with `?list=`. Logos: FMP through `next/image` (listed hosts, 31-day cache), publisher/regulator logos as static files. News: Finnhub picture column, cards, category chips. Radar: keyword themes, logos, chips, two sort orders.
+- Live: migration 48128328347 and ingest 48128537743 green (31 series, 0 failed — one owner-only ticker fewer than before; not explained, the logs hide names). Checked: gates, 97 pytest, 155 vitest, 15 Playwright, DB tests in CI (13 red at first: the row check could not see a list made in the same statement — fixed). Not checked: live pages behind login; add time on live.
+
 ### 2026-12-08 · [[EP-2026-12-08-93a873b8]] · Grid and visual pass; Geostat fix
 - D-031: the 02:17 UTC schedule fires (hours late). Green: 46412390390 (11-30), 46726775945 (12-01), 47004834972 (12-03). Red: 47257961637, 47511465464, 47638747220, 47812721513, 48069496367 (12-04…12-08) — Geostat's CPI workbook moved to a new media id (404). Ingest now reads the link off Geostat's page; run 48114294128 green. No Vercel Cron needed.
 - PR #49 (91a3a12): Overview — Markets cards (price, 1D $ and %, green/red sparkline), curve + 8 headlines, Rates and Economy on one grid, every tile 176 px; News — categorised feed, Market Snapshot, category donut; Finnhub lifestyle filter (D-041); site.spec waits for /markets, all 17 browser checks green (D-044); light-mode badge contrast fixed; gitleaks allow on the fake test password.
