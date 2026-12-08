@@ -9,7 +9,7 @@ from decimal import Decimal
 
 import pytest
 
-from ingest.georgia import GeorgiaParseError, parse_cpi_yoy_xlsx, parse_fx_csv, parse_policy_rates
+from ingest.georgia import GeorgiaParseError, cpi_link, parse_cpi_yoy_xlsx, parse_fx_csv, parse_policy_rates
 
 FX = (
     "﻿Code,Quantity,Rate,Diff,Name,Date,ValidFromDate\n"
@@ -119,3 +119,11 @@ def test_cpi_yoy_xlsx_refuses_a_changed_layout() -> None:
     ):
         with pytest.raises(GeorgiaParseError):
             parse_cpi_yoy_xlsx(bad)
+
+
+def test_cpi_link_follows_the_monthly_media_id_and_refuses_a_page_without_it() -> None:
+    page = '<a href="/media/84609/consumer-price-index-2010%3D100.xlsx">x</a>' \
+        '<a href="/media/84610/consumer-price-index-to-the-same-month-of-previous-year.xlsx">y</a>'
+    assert cpi_link(page) == "https://www.geostat.ge/media/84610/consumer-price-index-to-the-same-month-of-previous-year.xlsx"
+    with pytest.raises(GeorgiaParseError):
+        cpi_link("<html>moved</html>")

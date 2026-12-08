@@ -13,7 +13,15 @@ async function logIn(page: Page) {
   await page.getByLabel("Email").fill(TEST_EMAIL);
   await page.getByLabel("Password").fill(TEST_PASSWORD);
   await page.getByRole("button", { name: "Log in" }).click();
+  await page.waitForURL("**/markets"); // login lands on Overview since PR #42 (D-044)
+}
+
+/** Log in, then open the chart page these checks were written for. */
+async function openChart(page: Page) {
+  await logIn(page);
+  await page.goto("/series/DGS10");
   await expect(page.getByTestId("latest-value")).toBeVisible();
+  await expect(page.getByTestId("series-chart")).toBeVisible();
 }
 
 test("every request on page load goes only to the site and the database (REQ-008)", async ({ page }) => {
@@ -21,7 +29,7 @@ test("every request on page load goes only to the site and the database (REQ-008
   page.on("request", (r) => {
     if (!r.url().startsWith("data:")) origins.add(new URL(r.url()).origin);
   });
-  await logIn(page);
+  await openChart(page);
   await page.reload();
   await expect(page.getByTestId("latest-value")).toBeVisible();
   expect([...origins].sort()).toEqual([FAKE_URL, SITE].sort());
@@ -30,7 +38,7 @@ test("every request on page load goes only to the site and the database (REQ-008
 for (const scheme of ["light", "dark"] as const) {
   test(`375×812 in ${scheme} mode: no sideways scroll, value, date and chart on the first screen (AC-005)`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
-    await logIn(page);
+    await openChart(page);
     expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe(scheme);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
@@ -92,7 +100,7 @@ test("no non-Latin script on any page, login error or tab title (AC-004)", async
 });
 
 test("the y-axis ticks are round steps of 0.25, 0.5 or 1 (D-016)", async ({ page }) => {
-  await logIn(page);
+  await openChart(page);
   // the y-axis labels are the tick values written with the unit symbol (the x-axis ones are months)
   const labels = (await page.locator("[data-testid=series-chart] .recharts-cartesian-axis-tick-value").allTextContents()).filter((t) => t.endsWith("%"));
   const values = labels.map((t) => Number(t.replace("%", "")));
@@ -103,7 +111,7 @@ test("the y-axis ticks are round steps of 0.25, 0.5 or 1 (D-016)", async ({ page
 });
 
 test("a tap on the chart shows the date and the value (D-016, phone)", async ({ page }) => {
-  await logIn(page);
+  await openChart(page);
   const chart = page.getByTestId("series-chart");
   const box = (await chart.boundingBox())!;
   await page.touchscreen.tap(box.x + box.width * 0.6, box.y + box.height * 0.5);
@@ -116,7 +124,7 @@ test("a tap on the chart shows the date and the value (D-016, phone)", async ({ 
 test("hovering the chart with a mouse shows the date and the value (D-016, laptop)", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false });
   const page = await context.newPage();
-  await logIn(page);
+  await openChart(page);
   const box = (await page.getByTestId("series-chart").boundingBox())!;
   await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
   const tip = page.locator(".recharts-tooltip-wrapper");

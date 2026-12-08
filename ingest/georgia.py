@@ -31,7 +31,10 @@ from ingest.job import SourceError
 NBG_API = "https://nbg.gov.ge/gw/api/ct"
 FX_CSV = f"{NBG_API}/monetarypolicy/currencies/export/csv"
 POLICY_RATES = f"{NBG_API}/MonetaryPolicy/Rates"
-GEOSTAT_CPI_YOY = "https://geostat.ge/media/83814/consumer-price-index-to-the-same-month-of-previous-year.xlsx"
+# Geostat re-uploads the workbook every month under a new media id (83814 → 84610 between Nov and Dec 2026, so the
+# fixed link answered 404 from 2026-12-04): the job reads the current link off the category page each run.
+GEOSTAT_CPI_PAGE = "https://www.geostat.ge/en/modules/categories/26/consumer-price-index-inflation"
+_CPI_LINK = re.compile(r"media/\d+/consumer-price-index-to-the-same-month-of-previous-year\.xlsx", re.I)
 PAGE = 99  # the rates endpoint refuses take >= 100
 
 # registry id → what to fetch
@@ -234,9 +237,18 @@ def parse_cpi_yoy_xlsx(data: bytes) -> ParsedSeries:
     return _series(out, "Geostat CPI")
 
 
+def cpi_link(page_html: str) -> str:
+    """The current year-on-year CPI workbook's absolute URL, read from Geostat's CPI category page."""
+    found = _CPI_LINK.search(page_html)
+    if found is None:
+        raise GeorgiaParseError("Geostat CPI: the category page no longer links the year-on-year workbook")
+    return f"https://www.geostat.ge/{found.group(0)}"
+
+
 def cpi_fetch(client: httpx.Client) -> Fetch:
     def fetch(start: dt.date, end: dt.date) -> ParsedSeries:  # one workbook holds the whole history
-        return parse_cpi_yoy_xlsx(_get(client, GEOSTAT_CPI_YOY).content)
+        url = cpi_link(_get(client, GEOSTAT_CPI_PAGE).text)
+        return parse_cpi_yoy_xlsx(_get(client, url).content)
 
     return fetch
 

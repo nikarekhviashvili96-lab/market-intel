@@ -126,3 +126,11 @@ def test_finnhub_empty_list_is_no_news_not_an_error() -> None:
 def test_finnhub_error_or_unusable_answer_is_refused(payload: object) -> None:
     with pytest.raises(FeedParseError):
         parse_finnhub(payload)
+
+
+def test_finnhub_drops_a_lifestyle_item_and_keeps_a_markets_item() -> None:  # D-041
+    lifestyle = {"category": "top news", "datetime": 1795941000, "source": "CNBC", "url": "https://www.cnbc.com/a",
+                 "headline": "I retired at 45 with $1 million: here are my best money tips"}
+    markets = {"category": "top news", "datetime": 1795941000, "source": "Reuters", "url": "https://www.reuters.com/b",
+               "headline": "Treasury yields climb as Fed signals fewer rate cuts"}
+    assert [it.title for it in parse_finnhub([lifestyle, markets])] == [markets["headline"]]

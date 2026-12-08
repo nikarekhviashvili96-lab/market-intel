@@ -83,16 +83,16 @@ export function formatPp(value: number | null): string {
   return `${r > 0 ? "+" : ""}${formatValue(r, "", 1)} pp`;
 }
 
-/** How long ago a moment was, the way a news list says it: "just now", "12 min ago", "5 h ago", "3 d ago", else the
+/** How long ago a moment was, the way a news list says it: "just now", "12m ago", "5h ago", "3d ago", else the
  * date ("Nov 2, 2026"). Both are ISO timestamps or Dates; a moment in the future counts as just now. */
 export function timeAgo(when: string | Date, now: Date): string {
   const then = typeof when === "string" ? new Date(when) : when;
   const minutes = Math.floor((now.getTime() - then.getTime()) / 60_000);
   if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
+  if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} d ago`;
+  if (days < 7) return `${days}d ago`;
   return formatDate(then.toISOString().slice(0, 10));
 }

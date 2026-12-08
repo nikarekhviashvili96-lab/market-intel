@@ -1,5 +1,6 @@
 // A figure's tile (SPEC-0002 REQ-105, SPEC-0003): title, latest value and its period, stale mark, the two changes
-// (green up, red down, grey flat) and a 1-year sparkline. The whole tile opens the series' chart.
+// (green up, red down, grey flat) and a 1-year sparkline. The whole tile opens the series' chart. Every tile has the
+// same fixed height (D-039, owner 2026-12-08): a long title is cut to one line and shown whole on hover.
 import Link from "next/link";
 import Sparkline from "./Sparkline";
 import { Badge } from "@/components/ui/badge";
@@ -29,10 +30,11 @@ export default function TileCard({ tile }: { tile: Tile }) {
     <Link
       href={tile.href}
       data-testid="tile"
-      className="group flex min-h-40 flex-col gap-2 rounded-xl border bg-card p-4 text-card-foreground shadow-xs transition-colors hover:border-primary/50 focus-visible:border-primary"
+      title={tile.title}
+      className="group flex h-44 min-w-0 flex-col gap-1.5 overflow-hidden rounded-xl border bg-card p-4 text-card-foreground shadow-xs transition-colors hover:border-primary/50 focus-visible:border-primary"
     >
-      <span className="flex items-start justify-between gap-2">
-        <span className="text-sm leading-snug font-medium text-muted-foreground group-hover:text-foreground">
+      <span className="flex min-w-0 items-start justify-between gap-2">
+        <span className="truncate text-sm leading-snug font-medium text-muted-foreground group-hover:text-foreground">
           {tile.title}
         </span>
         {tile.stale ? (
@@ -50,11 +52,11 @@ export default function TileCard({ tile }: { tile: Tile }) {
         <span className="mt-auto text-sm text-muted-foreground">{tile.note}</span>
       ) : (
         <>
-          <span className="flex flex-col">
+          <span className="flex items-baseline justify-between gap-2">
             <span className="text-2xl font-semibold tracking-tight tabular-nums">{tile.value}</span>
-            <span className="text-xs text-muted-foreground">{tile.date}</span>
+            <span className="truncate text-xs text-muted-foreground">{tile.date}</span>
           </span>
-          <span className="flex flex-col gap-1 text-xs tabular-nums">
+          <span className="flex flex-wrap gap-x-2 gap-y-1 text-xs tabular-nums">
             {tile.changes.map((c) => (
               <ChangeBadge key={c.label} change={c} />
             ))}
