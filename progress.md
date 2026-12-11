@@ -17,14 +17,19 @@ related:
 ## ახლა
 
 - **Phase and goal:** F4 — Markets, Portfolio, WM Analytics and the AI Digest live.
-- **Last done** ([[EP-2026-12-11-27bd8398]]): PR #71 positioning from the percentile, per-asset tone; PR #72 v2.1 any market, any currency (NBG FX to USD) — live.
-- **Next step:** the owner adds a non-USD ticker (e.g. BGEO.L) on live and looks at Watchlist, Portfolios, Analytics.
-- **Waiting for the owner:** `/approve spec 0010`, `/approve spec 0007`; 1Y on live (D-050); Cboe consent or not (D-053).
+- **Last done** ([[EP-2026-12-11-afa98c64]]): PR #75 Watchlist add flow — ticker search, logos tied to the company, a full row at once; migration live.
+- **Next step:** the owner adds VWRA.L and a non-USD stock on live and looks at Watchlist, Portfolios, Analytics (D-058, D-059).
+- **Waiting for the owner:** that look; `/approve spec 0007`; 1Y on live (D-050); Cboe consent or not (D-053).
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-11 · [[EP-2026-12-11-afa98c64]] · Watchlist add flow: search, logos, speed
+- PR #75 (15f7b3b): Add box suggests up to 8 Yahoo listings (exchange, type, currency, price); VWRA → VWRA.L instead of "Unknown ticker"; keyboard and phone; crypto refused with the reason.
+- Logos from the company's website or fund issuer (Hunter), FMP for US tickers only, else initials; `website` / `fund_family` stored by the job (migration applied live). Terms: [[logos]].
+- Add to full row (fake backend): 0.62 s USD, 0.74 s new currency (NBG's latest, not stored), 0.63 s GBP; before, USD 1.14 s or never and no 1Y line. Not checked logged in on live.
+
 ### 2026-12-11 · [[EP-2026-12-11-27bd8398]] · Positioning fix and v2.1 any market, any currency
 - PR #71 (d5073af): positioning direction from the 3-year percentile (70/30), a label per asset from the same sentiment call, arrow only on agreement; [[SPEC-0010-multi-currency-and-positioning-fix]] draft (SPEC-0009 frozen).
 - PR #72 (889ee3d): any Yahoo ticker in its own currency, minor units ÷ 100, NBG rates per currency (ECB fallback), Watchlist USD column, Portfolios local/FX/USD returns, Analytics USD + union alignment, EWU/EFA/EWJ classes. First CI run failed: the `ecb` source already existed — reused.

@@ -16,9 +16,10 @@ related:
 <!-- auto: current-phase:start -->
 ## Current stage: F4 — plan and build (v1 Markets, v2 Portfolio, v3 WM Analytics live, v6a AI Digest merged)
 
-Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SPEC-0002 … SPEC-0006, SPEC-0008, SPEC-0009 approved; [[SPEC-0007-wm-analytics]] and [[SPEC-0010-multi-currency-and-positioning-fix]] built, draft. Engine frozen except the fast commit hook.
+Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SPEC-0002 … SPEC-0006, SPEC-0008 … SPEC-0010 approved; [[SPEC-0007-wm-analytics]] built, draft. Engine frozen except the fast commit hook.
 
-- [ ] v2.1 any market, any currency (PR #71/#72, live): the owner adds a non-USD ticker, looks, `/approve spec 0010` (D-058)
+- [ ] v2.1 on live with a real non-USD ticker: its NBG rate series downloads (D-058)
+- [ ] Watchlist add flow (PR #75): the owner's look on live — search, VWRA.L, logos (D-059)
 - [ ] T8 browser checks with D-016 — all green (PR #49, #56); tick on the owner's word
 - [ ] Grid/visual pass (PR #49) and PR #51 cards — the owner's look (D-039, D-040, D-046)
 - [ ] WM Analytics (PR #56, fixes PR #58) — the owner's look at 1Y and `/approve spec 0007` (D-048, D-050)
@@ -27,6 +28,8 @@ Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SP
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far
+
+- [x] Watchlist add flow — ticker search, logos tied to the company, a full row at once — PR #75 (15f7b3b), migration live (2026-12-11)
 
 - [x] Positioning from the percentile and per-asset tone (PR #71, d5073af); v2.1 any market, any currency (PR #72, 889ee3d), migration and EWU/EFA/EWJ backfill live (2026-12-11)
 - [x] AI Digest (live; Market read, one per date, per-asset sentiment PR #66/#67): `/approve spec 0008` and `/approve spec 0009` by the owner (2026-12-11)

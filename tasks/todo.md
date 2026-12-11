@@ -25,11 +25,12 @@ related:
 <!-- auto: todo-now:start -->
 ## ახლა
 
-- Stage 4/6 — v2.1 any market, any currency live (PR #71 positioning fix, PR #72 multi-currency; migration and EWU/EFA/EWJ backfill done). Waits for the owner to add a non-USD ticker and `/approve spec 0010` (D-058).
+- Stage 4/6 — v2.1 any market, any currency live, SPEC-0010 approved; Watchlist add flow (search, logos, speed) live in PR #75. Waits for the owner to add tickers on live and look (D-058, D-059).
 
 ## შემდეგი
 
-- [ ] D-058 — v2.1 on live with real data: add BGEO.L (or another non-USD ticker), check that its NBG rate series downloads and the Watchlist / Portfolios / Analytics figures look right; `/approve spec 0010` (owner, 2026-12-11) — verify: a stored `NBGGEL<X>` series on live and the owner's word
+- [ ] D-058 — v2.1 on live with real data: add BGEO.L (or another non-USD ticker), check that its NBG rate series downloads and the Watchlist / Portfolios / Analytics figures look right (owner, 2026-12-11; spec approved) — verify: a stored `NBGGEL<X>` series on live and the owner's word
+- [ ] D-059 — Watchlist add flow on live (PR #75): type VWRA → VWRA.L suggested in USD; add it — row at once with price, USD, 1Y and "loading history"; logos after the next quote run (Vanguard V, Lion Finance lion) (owner, 2026-12-11) — verify: the owner's word; a stored `website` / `fund_family` for BGEO.L in `markets.quotes`
 - [ ] D-047 — News pictures: list which picture hosts the stored `image_url`s really use and add them to `web/lib/logos.ts` IMAGE_HOSTS (found 2026-12-08: the first list is a guess) — verify: News cards on live show pictures for the common publishers
 - [ ] D-012 — PLAN-0001 close: T6 ticked 2026-12-11; tick T8 on the owner's word — verify: both ticked in PLAN-0001
 - D-050 · D-053 · D-048 · D-049 · D-046 · D-039 · D-040 · D-017 · D-042 — see the queue
