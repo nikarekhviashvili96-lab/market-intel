@@ -17,14 +17,19 @@ related:
 ## ახლა
 
 - **Phase and goal:** F4 — Markets, Portfolio, WM Analytics and the AI Digest live.
-- **Last done** ([[EP-2026-12-11-7e2b67da]]): PR #61 digest card redesign + market sentiment; live run 48777540489 stored a good digest.
-- **Next step:** the owner's look at the real card on `/markets`; then the next item from the owner.
+- **Last done** ([[EP-2026-12-11-7e2b67da]]): PR #63/#64 full digest page, trends, archive, Regenerate; live run 48786247393 green.
+- **Next step:** the owner presses Regenerate once on live and looks at `/markets/digest`.
 - **Waiting for the owner:** `/approve spec 0007`, `/approve spec 0008`; 1Y on live (D-050); Cboe consent or not (D-053).
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-11 · [[EP-2026-12-11-7e2b67da]] · Digest page depth and Regenerate
+- PR #63 (09d83d3): a short and a full digest from one run (Our read, risks, context, changes); the full `/markets/digest` page with trends and archive; owner-only Regenerate (route, button, `regenerate.yml`), with the cooldown and 6-a-day limit read from GitHub's run list.
+- Live Regenerate 48784403355 was rejected under "sections" (cause unknown; only the owner can read the reason). PR #64 (93a0c09) logs which block failed (counts only) and counts sentences around abbreviations. Live Regenerate 48786247393 then passed.
+- Reused `GITHUB_DISPATCH_TOKEN` (ADR-0102), so the owner had no token step.
+
 ### 2026-12-11 · [[EP-2026-12-11-7e2b67da]] · AI Digest redesigned with market sentiment
 - The owner set the token; the first good digest (run 48768995243) gave an unsourced cause.
 - PR #61 (f60392e): sections with `cause_id`. The guard rejects unknown ids, uncited causes, double signs and "z-score". The engine's card numbers are stored under `body.engine`. The new card has a 2×2 section grid, a sentiment box (VIX band, AI-scored headlines, breadth) and a watch-next callout, in light and dark.

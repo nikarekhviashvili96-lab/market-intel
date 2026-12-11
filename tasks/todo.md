@@ -25,7 +25,7 @@ related:
 <!-- auto: todo-now:start -->
 ## ახლა
 
-- Stage 4/6 — AI Digest live and redesigned (PR #61); live run 48777540489 green. Waits for the owner's look at the real card and `/approve spec 0008` (D-051).
+- Stage 4/6 — AI Digest live with the full page and Regenerate (PR #63/#64); live Regenerate 48786247393 green. Waits for the owner's Regenerate on live, a look and `/approve spec 0008` (D-051).
 
 ## შემდეგი
 
@@ -56,6 +56,8 @@ related:
 - [ ] D-006 — Claude Code-ის გადატვირთვა: ქვედა ზოლზე „auto mode on" აღარ უნდა ჩანდეს; თუ ჩანს — `Shift+Tab` ან `claude --permission-mode default` — verify: ზოლზე default რეჟიმი
 
 ## დასრულებული
+
+- [x] D-055 — Digest page depth + Regenerate (owner, 2026-12-11): full digest, Our read, risks, trends, archive, owner-only Regenerate with cooldown and daily limit ✓ 2026-12-11 · 09d83d3
 
 - [x] D-054 — Digest card redesign + market sentiment (owner, 2026-12-11): sections with `cause_id`, guard rules (cause, double sign, jargon), engine card numbers, sentiment box, light/dark ✓ 2026-12-11 · f60392e
 - [x] D-052 — the secret `CLAUDE_CODE_OAUTH_TOKEN` set by the owner; `gh secret list` shows the name (11:00 UTC) ✓ 2026-12-11 · owner
