@@ -1,0 +1,81 @@
+"use client";
+
+// SPEC-0007: the Analytics tab's portfolio picker and window switch (both kept in the address: ?p=…&w=…), and the
+// per-ticker asset class choice that saves at once.
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { Portfolio } from "@/lib/load-portfolio";
+import { ASSET_CLASSES, classInfo, type AssetClass } from "@/lib/wm/classes";
+import { WINDOWS, type Window } from "@/lib/wm/series";
+import { setAssetClass } from "../actions";
+import { inputClass } from "../ui";
+import { cn } from "@/lib/utils";
+
+const href = (p: string, w: Window) => `/portfolio/analytics?p=${p}&w=${w}`;
+
+export function Picker({ portfolios, selected, window }: { portfolios: Portfolio[]; selected: Portfolio; window: Window }) {
+  const router = useRouter();
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-muted-foreground sm:max-w-xs sm:flex-none">
+        Portfolio
+        <select className={inputClass} value={selected.id} onChange={(e) => router.push(href(e.target.value, window))}>
+          {portfolios.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <nav aria-label="Window" className="inline-flex gap-1 rounded-lg bg-muted p-1">
+        {WINDOWS.map((w) => (
+          <Link
+            key={w}
+            href={href(selected.id, w)}
+            aria-current={w === window ? "page" : undefined}
+            className="inline-flex min-h-11 min-w-12 items-center justify-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-xs sm:min-h-9"
+          >
+            {w}
+          </Link>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+export type ClassRow = { symbol: string; assetClass: AssetClass; defaultClass: AssetClass; overridden: boolean; guessed: boolean };
+
+export function ClassTable({ rows }: { rows: ClassRow[] }) {
+  return (
+    <ul className="flex flex-col divide-y text-sm" data-testid="asset-classes">
+      {rows.map((r) => (
+        <li key={r.symbol} className="flex flex-wrap items-center justify-between gap-2 py-2">
+          <span className="min-w-0">
+            <span className="font-semibold">{r.symbol}</span>{" "}
+            <span className="text-xs text-muted-foreground">
+              → {classInfo(r.assetClass).etf}
+              {r.overridden ? " · your choice" : r.guessed ? " · a guess — choose one" : " · from Yahoo"}
+            </span>
+          </span>
+          <form action={setAssetClass} className="flex items-center gap-2">
+            <input type="hidden" name="symbol" value={r.symbol} />
+            <select
+              name="assetClass"
+              aria-label={`Asset class of ${r.symbol}`}
+              className={cn(inputClass, "h-9 w-52")}
+              defaultValue={r.overridden ? r.assetClass : ""}
+              onChange={(e) => e.currentTarget.form?.requestSubmit()}
+            >
+              <option value="">Default ({classInfo(r.defaultClass).label})</option>
+              {ASSET_CLASSES.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.label} ({c.etf})
+                </option>
+              ))}
+            </select>
+          </form>
+        </li>
+      ))}
+    </ul>
+  );
+}

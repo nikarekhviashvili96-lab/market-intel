@@ -8,7 +8,11 @@ import uuid
 import psycopg
 import pytest
 
-TABLES = ["portfolio.watchlist", "portfolio.watchlists", "portfolio.portfolios", "portfolio.lots"]
+TABLES = [
+    "portfolio.watchlist", "portfolio.watchlists", "portfolio.portfolios", "portfolio.lots",
+    "portfolio.asset_classes", "portfolio.targets",
+]
+BENCHMARKS = {"SPY", "AGG", "HYG", "IEUR", "IEMG", "EMB", "GLD", "BIL"}
 
 
 def owner_with_records(s) -> tuple[uuid.UUID, uuid.UUID]:
@@ -85,6 +89,8 @@ def test_nobody_else_reads_or_writes_the_owners_records(s, who: str) -> None:
     for sql in (
         "insert into portfolio.watchlist (symbol) values ('TESTA')",
         "insert into portfolio.portfolios (name) values ('Mine')",
+        "insert into portfolio.asset_classes (symbol, asset_class) values ('TESTA', 'cash')",
+        f"insert into portfolio.targets (portfolio_id, asset_class, target_pct) values ('{pid}', 'cash', 10)",
     ):
         s.refused(sql, error=psycopg.Error)  # no grant, or the row fails the owner-only check
     for sql in ("update portfolio.lots set quantity = 1", "delete from portfolio.portfolios"):
@@ -102,7 +108,8 @@ def test_nobody_else_reads_or_writes_the_owners_records(s, who: str) -> None:
 def test_the_job_sees_tracked_tickers_only(s) -> None:
     owner_with_records(s)
     s.role("ingest_writer")
-    assert s.rows("select symbol from portfolio.tracked_symbols") == [("TESTA",)]
+    tracked = {r[0] for r in s.rows("select symbol from portfolio.tracked_symbols")}
+    assert tracked == {"TESTA"} | BENCHMARKS  # SPEC-0007 REQ-702: the benchmark ETFs keep 10 years too
     s.refused("select quantity from portfolio.lots")
     s.user(s.new_account())
     s.refused("select symbol from portfolio.tracked_symbols")
@@ -196,3 +203,35 @@ def test_existing_watchlist_rows_move_into_general(s) -> None:  # SPEC-0006 AC-6
     )
     assert rows == [("SPY", "General", True), ("TESTA", "General", True)]
     assert s.rows("select count(*) from portfolio.watchlist where watchlist_id is null") == [(0,)]
+
+
+def test_class_overrides_and_targets_are_the_owners_own(s) -> None:  # SPEC-0007 AC-702
+    owner, pid = owner_with_records(s)
+    s.user(owner)
+    s.conn.execute("insert into portfolio.asset_classes (symbol, asset_class) values ('TESTA', 'em_equity')")
+    s.conn.execute("insert into portfolio.targets (portfolio_id, asset_class, target_pct) values (%s, 'cash', 10)", (pid,))
+    s.conn.execute("update portfolio.targets set target_pct = 15 where portfolio_id = %s", (pid,))
+    assert s.rows("select asset_class from portfolio.asset_classes") == [("em_equity",)]
+    assert s.rows("select target_pct from portfolio.targets") == [(15,)]
+    s.refused(
+        "insert into portfolio.asset_classes (symbol, asset_class) values ('TESTA', 'crypto')",
+        error=psycopg.Error,
+    )
+    s.refused(
+        "insert into portfolio.targets (portfolio_id, asset_class, target_pct) values (%s, 'cash', 101)",
+        (pid,),
+        error=psycopg.Error,
+    )
+    other = s.new_account()
+    s.admin()  # one owner at a time: the role moves to another account, which still cannot use the first one's portfolio
+    s.conn.execute("update core.user_roles set role = 'viewer' where user_id = %s", (owner,))
+    s.make_owner(other)
+    s.user(other)
+    s.refused(
+        "insert into portfolio.targets (portfolio_id, asset_class, target_pct) values (%s, 'us_equity', 50)",
+        (pid,),
+        error=psycopg.Error,
+    )
+    assert s.rows("select * from portfolio.targets") == []
+    s.user(s.new_account())  # a viewer reads the benchmark list (public ETFs) but no owner row
+    assert {r[0] for r in s.rows("select symbol from markets.benchmark_etfs")} == BENCHMARKS

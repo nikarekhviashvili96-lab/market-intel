@@ -15,6 +15,8 @@ import { startBackfill } from "@/lib/dispatch";
 import { checkLot, checkPortfolioName } from "@/lib/lot-input";
 import { createClient } from "@/lib/supabase/server";
 import { checkTickerWithCloses, normaliseTicker } from "@/lib/ticker";
+import { CLASS_KEYS, classInfo, isAssetClass } from "@/lib/wm/classes";
+import { checkTargets } from "@/lib/wm/targets";
 
 export type ActionState = { ok: boolean; message: string } | null;
 export type Preview = { name: string; points: { date: string; value: number }[] };
@@ -207,4 +209,36 @@ export async function deleteLot(form: FormData): Promise<void> {
   const supabase = await createClient();
   await supabase.schema("portfolio").from("lots").delete().eq("id", String(form.get("id") ?? ""));
   refresh();
+}
+
+// ---------------------------------------------------------------- Analytics (SPEC-0007)
+
+/** The owner's asset class for a ticker (REQ-701); an empty choice goes back to the default from the quote. */
+export async function setAssetClass(form: FormData): Promise<void> {
+  const symbol = String(form.get("symbol") ?? "");
+  const choice = String(form.get("assetClass") ?? "");
+  const supabase = await createClient();
+  if (isAssetClass(choice)) {
+    await supabase
+      .schema("portfolio")
+      .from("asset_classes")
+      .upsert({ symbol, asset_class: choice, updated_at: new Date().toISOString() }, { onConflict: "user_id,symbol" });
+  } else {
+    await supabase.schema("portfolio").from("asset_classes").delete().eq("symbol", symbol);
+  }
+  refresh();
+}
+
+/** A portfolio's target per asset class (REQ-706 panel 4): every class saved, blank = 0. */
+export async function saveTargets(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const portfolioId = String(form.get("portfolioId") ?? "");
+  const checked = checkTargets((k) => String(form.get(k) ?? ""), (k) => classInfo(k).label);
+  if (!checked.ok) return { ok: false, message: checked.message };
+  const supabase = await createClient();
+  const rows = CLASS_KEYS.map((k) => ({ portfolio_id: portfolioId, asset_class: k, target_pct: checked.value.get(k) ?? 0 }));
+  const saved = await supabase.schema("portfolio").from("targets").upsert(rows, { onConflict: "portfolio_id,asset_class" });
+  if (saved.error) return { ok: false, message: denied(saved.error.code) ? "Only the site's owner can save targets." : SORRY };
+  refresh();
+  const total = [...checked.value.values()].reduce((a, v) => a + v, 0);
+  return { ok: true, message: Math.abs(total - 100) > 0.005 ? `Saved — the targets add up to ${total.toFixed(2)}%, not 100%.` : "Saved." };
 }

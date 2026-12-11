@@ -83,6 +83,16 @@ def test_quote_fields_are_read_and_bad_numbers_dropped() -> None:
     assert prices.parse_quote("<html>") is None
 
 
+def test_the_fund_category_is_kept_for_the_default_asset_class() -> None:
+    """SPEC-0007 AC-703: Yahoo's fund category (an ETF's) is stored with the quote fields; a stock has none."""
+    etf = prices.parse_quote({"shortName": "iShares Core US Aggregate Bond", "quoteType": "ETF",
+                              "category": " Intermediate Core Bond "})
+    assert etf is not None and etf.category == "Intermediate Core Bond"
+    stock = prices.parse_quote({"longName": "Alphabet Inc.", "quoteType": "EQUITY", "category": None})
+    assert stock is not None and stock.category is None
+    assert prices.parse_quote({"category": 7}) is None  # not text: no field at all
+
+
 def test_a_ticker_yahoo_does_not_answer_is_left_out() -> None:
     def info(symbol: str) -> object:
         if symbol == "BAD":

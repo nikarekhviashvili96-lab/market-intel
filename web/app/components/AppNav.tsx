@@ -26,6 +26,7 @@ export const MARKETS_TABS = [
 export const PORTFOLIO_TABS = [
   ["/portfolio", "Watchlist"],
   ["/portfolio/portfolios", "Portfolios"],
+  ["/portfolio/analytics", "Analytics"],
 ] as const;
 
 type Tabs = readonly (readonly [string, string])[];

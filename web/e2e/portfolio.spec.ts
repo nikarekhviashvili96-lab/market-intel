@@ -49,11 +49,41 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(page.getByTestId("holdings").locator("tbody tr")).toHaveCount(5); // five tickers, VOO in two lots
       await expect(page.getByTestId("performance-chart")).toBeVisible();
       await page.getByRole("group", { name: "View" }).getByRole("button", { name: "All" }).click();
-      await page.getByRole("group", { name: "Period" }).getByRole("button", { name: "5Y" }).click();
+      await page.getByRole("group", { name: "Period", exact: true }).getByRole("button", { name: "5Y" }).click();
       await expect(page.getByTestId("performance-chart").locator(".recharts-line")).toHaveCount(6); // 5 tickers + portfolio
       await noSidewaysScroll(page);
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: `${SCREENS}/portfolios-${width}.png`, fullPage: true });
+    });
+
+    // SPEC-0007 AC-704: the Analytics tab with the demo portfolio — the six panels, EWJ's young-enough history, the
+    // sample targets at 100 %, and the Portfolios tab's benchmark chart with its three lines
+    test(`Analytics at ${width} px`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: "light" });
+      await logIn(page);
+      await page.goto("/portfolio/analytics");
+      await expect(page.getByRole("navigation", { name: "Portfolio" }).getByRole("link", { name: "Analytics" })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByTestId("risk-tiles")).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId("risk-tiles").locator("li")).toHaveCount(8);
+      await expect(page.getByTestId("as-of")).toContainText("daily returns");
+      await expect(page.getByTestId("composition")).toContainText("SPY");
+      await expect(page.getByTestId("correlation").locator("tbody tr")).toHaveCount(5);
+      await expect(page.getByTestId("scatter")).toBeVisible();
+      await expect(page.getByTestId("targets-total")).toHaveText("100.00%");
+      await expect(page.getByTestId("monte-carlo")).toContainText("Illustrative, not a forecast.");
+      await expect(page.getByTestId("fee-impact").locator("tbody tr")).toHaveCount(4);
+      await expect(page.getByRole("link", { name: "5Y" })).toHaveAttribute("href", /w=5Y/);
+      await noSidewaysScroll(page);
+      for (const id of ["rebalancer", "fee-impact"]) {
+        const cut = await page.getByTestId(id).locator("table").evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth);
+        expect(cut, `${id} table fits its card`).toBeLessThanOrEqual(0);
+      }
+      await page.screenshot({ path: `${SCREENS}/analytics-${width}.png`, fullPage: true });
+
+      await page.goto("/portfolio/portfolios");
+      await expect(page.getByTestId("benchmark-chart").locator(".recharts-line")).toHaveCount(3, { timeout: 20_000 });
+      await page.getByTestId("benchmark-chart").scrollIntoViewIfNeeded();
+      await page.getByTestId("benchmark-chart").locator("..").locator("..").screenshot({ path: `${SCREENS}/benchmark-chart-${width}.png` });
     });
   });
 }

@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { readObservations } from "./load-many";
 import type { Point } from "./observations";
 import type { History, Lot } from "./portfolio-math";
+import { BENCHMARK_ETFS } from "./wm/classes";
 import type { AppRole } from "./series-data";
 
 export type Quote = {
@@ -13,6 +14,9 @@ export type Quote = {
   low52w: number | null;
   high52w: number | null;
   asOf: string;
+  /** Yahoo's quote type and fund category: the default asset class (SPEC-0007 REQ-701). */
+  quoteType: string | null;
+  category: string | null;
 };
 export type Instrument = { symbol: string; name: string; quote: Quote | null; points: Point[] };
 export type Portfolio = { id: string; name: string };
@@ -53,7 +57,7 @@ export async function loadInstruments(supabase: SupabaseClient, symbols: string[
     supabase
       .schema("markets")
       .from("quotes_latest")
-      .select("series_id, as_of, name, market_cap, low_52w, high_52w")
+      .select("series_id, as_of, name, market_cap, low_52w, high_52w, quote_type, category")
       .in("series_id", symbols),
     ...symbols.map((s) => readObservations(supabase, [s], since)),
   ]);
@@ -69,6 +73,8 @@ export async function loadInstruments(supabase: SupabaseClient, symbols: string[
         low52w: num(q.low_52w),
         high52w: num(q.high_52w),
         asOf: String(q.as_of),
+        quoteType: (q.quote_type as string | null) ?? null,
+        category: (q.category as string | null) ?? null,
       } satisfies Quote,
     ]),
   );
@@ -159,4 +165,36 @@ export async function loadPortfolios(supabase: SupabaseClient, wanted: string | 
 
 export function historyOf(instruments: Map<string, Instrument>): History {
   return new Map([...instruments.entries()].map(([s, i]) => [s, i.points]));
+}
+
+export type AnalyticsInputs = {
+  /** The owner's asset class per ticker, where they chose one (SPEC-0007 REQ-701). */
+  overrides: Map<string, string>;
+  /** The portfolio's target % per asset class (REQ-706 panel 4). */
+  targets: Map<string, number>;
+  /** The eight benchmark ETFs' closes and DGS3MO (% a year) since `since`. */
+  benchmarks: History;
+  riskFree: Point[];
+};
+
+/** What the Analytics tab and the Portfolios chart need beyond the holdings, read as the owner through RLS. */
+export async function loadAnalyticsInputs(supabase: SupabaseClient, portfolioId: string | null, since: string): Promise<AnalyticsInputs> {
+  const [overrides, targets, closes, rates] = await Promise.all([
+    supabase.schema("portfolio").from("asset_classes").select("symbol, asset_class"),
+    portfolioId
+      ? supabase.schema("portfolio").from("targets").select("asset_class, target_pct").eq("portfolio_id", portfolioId)
+      : Promise.resolve({ data: [], error: null }),
+    readObservations(supabase, [...BENCHMARK_ETFS], since),
+    readObservations(supabase, ["DGS3MO"], since),
+  ]);
+  if (overrides.error) fail("the asset classes", overrides.error);
+  if (targets.error) fail("the targets", targets.error);
+  const benchmarks: History = new Map(BENCHMARK_ETFS.map((s) => [s, [] as Point[]]));
+  for (const o of closes) benchmarks.get(o.series_id)?.push({ date: o.observation_date, value: Number(o.value) });
+  return {
+    overrides: new Map((overrides.data as { symbol: string; asset_class: string }[]).map((r) => [r.symbol, r.asset_class])),
+    targets: new Map((targets.data as { asset_class: string; target_pct: number | string }[]).map((r) => [r.asset_class, Number(r.target_pct)])),
+    benchmarks,
+    riskFree: rates.map((o) => ({ date: o.observation_date, value: Number(o.value) })),
+  };
 }

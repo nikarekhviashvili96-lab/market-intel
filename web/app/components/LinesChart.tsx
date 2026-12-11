@@ -11,7 +11,8 @@ import { timeTicksOf, toTime } from "@/lib/time-axis";
 import { useMaxTimeTicks } from "@/lib/use-narrow";
 
 // `step`: a rate that holds until the next decision is drawn as steps, never as a slope between them
-export type LineDef = { key: string; name: string; color: string; dashed?: boolean; step?: boolean; digits?: number };
+// `faded`: a reference line drawn thinner and paler (SPEC-0007: SPY behind the portfolio and its benchmark)
+export type LineDef = { key: string; name: string; color: string; dashed?: boolean; step?: boolean; digits?: number; faded?: boolean };
 type Row = Record<string, string | number | null>;
 type Props = {
   data: Row[];
@@ -90,7 +91,8 @@ export default function LinesChart({ data, xKey, lines, unitSymbol, xFormat = "c
               dataKey={l.key}
               name={l.name}
               stroke={`var(--color-${l.key})`}
-              strokeWidth={2}
+              strokeWidth={l.faded ? 1.5 : 2}
+              strokeOpacity={l.faded ? 0.45 : 1}
               strokeDasharray={l.dashed ? "4 3" : undefined}
               dot={xFormat === "category" ? { r: 3, strokeWidth: 0, fill: `var(--color-${l.key})` } : false}
               activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--card)" }}
