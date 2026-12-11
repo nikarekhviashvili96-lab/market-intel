@@ -42,19 +42,22 @@ async function WatchlistPage({ searchParams }: Props) {
     low52w: r.quote?.low52w ?? null,
     high52w: r.quote?.high52w ?? null,
     points: r.points.filter((p) => p.date >= yearAgo),
+    logo: { website: r.quote?.website ?? null, fundFamily: r.quote?.fundFamily ?? null },
   }));
+  // the latest rate of each currency already loaded: a row chosen from the search shows its USD value at once
+  const known = Object.fromEntries([...rates.keys()].flatMap((c) => { const v = latestRate(c, rates, today); return v === null ? [] : [[c, v]]; }));
   return (
     <main className="flex flex-col gap-6">
       <AutoRefresh active={rows.some((r) => r.points.length === 0)} />
       <PageHeader title="Watchlist" description="Tickers you follow, on any market: the latest close and daily move in the ticker's own currency, its value in US dollars at the official rate, size and 52-week range." />
       {data.selected ? <WatchlistBar lists={data.lists} selected={data.selected} count={rows.length} /> : null}
       {/* keyed by the list, so switching lists starts with a clean table */}
-      <WatchlistTable key={data.selected?.id ?? "none"} listId={data.selected?.id ?? ""} rows={rows} />
+      <WatchlistTable key={data.selected?.id ?? "none"} listId={data.selected?.id ?? ""} rows={rows} rates={{ USD: 1, ...known }} />
       <SourcesFooter
         credits={[
           "Source: Yahoo Finance (prices and quote fields, personal use)",
           "USD values: official rates of the National Bank of Georgia (ECB reference rates where NBG publishes none)",
-          "Logos: Financial Modeling Prep",
+          "Logos: the company's own, by its website or fund issuer, through Hunter (logos.hunter.io); else Financial Modeling Prep for US tickers",
         ]}
         fred={false}
       />

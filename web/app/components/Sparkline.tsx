@@ -27,7 +27,7 @@ export default function Sparkline({ points }: { points: Point[] }) {
   const end = d.slice(d.lastIndexOf("L") + 1).split(",").map(Number);
   const color = points[points.length - 1].value >= points[0].value ? "var(--up)" : "var(--down)";
   return (
-    <svg viewBox="-1 -2 102 32" preserveAspectRatio="none" className="h-9 w-full overflow-visible" aria-hidden="true" data-trend={color === "var(--up)" ? "up" : "down"}>
+    <svg viewBox="-1 -2 102 32" preserveAspectRatio="none" className="h-9 w-full overflow-visible" aria-hidden="true" data-points={points.length} data-trend={color === "var(--up)" ? "up" : "down"}>
       <path d={`${d} L100,30 L0,30 Z`} fill={color} fillOpacity={0.08} stroke="none" />
       <path d={d} fill="none" stroke={color} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
       <circle cx={end[0]} cy={end[1]} r={1.6} fill={color} vectorEffect="non-scaling-stroke" />

@@ -1,0 +1,70 @@
+// Which logo a ticker gets (owner, 2026-12-11): the company's website's, else its fund issuer's, else FMP's for a US
+// ticker only, else none (the initials badge) — never a picture that cannot be tied to the company.
+import { describe, expect, it } from "vitest";
+import { domainOf, initialsOf, isAllowedImage, issuerDomain, logoSources } from "@/lib/logos";
+
+describe("logoSources", () => {
+  it("a company with a website: its domain's logo first, FMP after it for a US ticker", () => {
+    expect(logoSources("MSFT", { website: "https://www.microsoft.com" })).toEqual([
+      { src: "https://logos.hunter.io/microsoft.com", source: "website" },
+      { src: "https://financialmodelingprep.com/image-stock/MSFT.png", source: "fmp" },
+    ]);
+  });
+
+  it("BGEO.L: its website's logo only — never FMP's picture for a non-US ticker", () => {
+    expect(logoSources("BGEO.L", { website: "https://lionfinancegroup.uk" })).toEqual([
+      { src: "https://logos.hunter.io/lionfinancegroup.uk", source: "website" },
+    ]);
+  });
+
+  it("a fund: its issuer's logo (VWRA.L → Vanguard)", () => {
+    expect(logoSources("VWRA.L", { fundFamily: "Vanguard Group (Ireland) Limited" })).toEqual([
+      { src: "https://logos.hunter.io/vanguard.com", source: "issuer" },
+    ]);
+    expect(logoSources("SPY", { fundFamily: "State Street Investment Management" }).map((s) => s.source)).toEqual(["issuer", "fmp"]);
+  });
+
+  it("nothing that ties it: FMP for a US ticker, none (the initials) for any other", () => {
+    expect(logoSources("AAPL")).toEqual([{ src: "https://financialmodelingprep.com/image-stock/AAPL.png", source: "fmp" }]);
+    expect(logoSources("BRK-B").map((s) => s.source)).toEqual(["fmp"]);
+    expect(logoSources("BGEO.L")).toEqual([]);
+    expect(logoSources("7203.T", { website: null, fundFamily: "Some Unknown Asset Manager" })).toEqual([]);
+    expect(logoSources("^FTSE")).toEqual([]);
+  });
+
+  it("every source is a host the image route allows", () => {
+    for (const s of [...logoSources("MSFT", { website: "microsoft.com", fundFamily: "iShares" })]) expect(isAllowedImage(s.src)).toBe(true);
+  });
+});
+
+describe("domainOf and issuerDomain", () => {
+  it.each([
+    ["https://www.microsoft.com", "microsoft.com"],
+    ["http://WWW.TBCBankGroup.com/en/", "tbcbankgroup.com"],
+    ["lionfinancegroup.uk", "lionfinancegroup.uk"],
+    ["https://investors.example.co.uk/path?x=1", "investors.example.co.uk"],
+  ])("%s → %s", (site, domain) => expect(domainOf(site)).toBe(domain));
+
+  it.each([null, "", "localhost", "javascript:alert(1)", "ftp://files.example.com", "https://exa mple.com"])("refuses %j", (site) =>
+    expect(domainOf(site as string | null)).toBeNull(),
+  );
+
+  it("maps known fund families to their issuer, others to none", () => {
+    expect(issuerDomain("iShares")).toBe("ishares.com");
+    expect(issuerDomain("BlackRock Asset Management Ireland - ETF")).toBe("ishares.com");
+    expect(issuerDomain("Invesco")).toBe("invesco.com");
+    expect(issuerDomain("Acme Capital")).toBeNull();
+    expect(issuerDomain(null)).toBeNull();
+  });
+});
+
+describe("initialsOf", () => {
+  it.each([
+    ["BGEO.L", "Lion Finance Group PLC", "LF"],
+    ["MSFT", "Microsoft Corporation", "MI"],
+    ["VWRA.L", "Vanguard FTSE All-World UCITS ETF USD Accumulation", "VF"],
+    ["BGEO.L", "", "BG"],
+    ["^FTSE", null, "FT"],
+    ["V", "V", "V"],
+  ])("%s / %j → %s", (ticker, name, out) => expect(initialsOf(ticker, name)).toBe(out));
+});

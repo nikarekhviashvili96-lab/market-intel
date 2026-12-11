@@ -6,6 +6,7 @@
 // and P&L in USD; average buy and latest close in the ticker's own currency; local, FX and USD returns per holding.
 import { Fragment, useActionState, useState } from "react";
 import { TickerLogo } from "@/app/components/Logo";
+import type { LogoProfile } from "@/lib/logos";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/format";
 import { localMoney } from "@/lib/fx";
@@ -57,6 +58,7 @@ export default function HoldingsTable({
   holdings,
   totals,
   names,
+  logos,
   today,
   local,
   localBuy,
@@ -64,6 +66,8 @@ export default function HoldingsTable({
   holdings: HoldingRow[];
   totals: Totals;
   names: Record<string, string>;
+  /** What ties each logo to the company (lib/logos.ts). */
+  logos: Record<string, LogoProfile>;
   today: string;
   /** Each holding in its own currency (lib/multi-currency.ts). */
   local: Record<string, LocalView>;
@@ -98,7 +102,7 @@ export default function HoldingsTable({
                   <td className={`${TD} pl-4 font-medium`}>{weightPct(h.weight)}</td>
                   <th scope="row" className="max-w-60 px-3 py-3 text-left font-normal">
                     <span className="flex items-center gap-3">
-                      <TickerLogo ticker={h.symbol} />
+                      <TickerLogo ticker={h.symbol} name={names[h.symbol]} profile={logos[h.symbol]} />
                       <span className="min-w-0">
                         <span className="block font-semibold">{h.symbol}</span>
                         <span className="block truncate text-xs text-muted-foreground" title={names[h.symbol]}>{names[h.symbol] ?? h.symbol}</span>

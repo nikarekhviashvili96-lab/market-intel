@@ -20,6 +20,9 @@ export type Quote = {
   category: string | null;
   /** Yahoo's country of a company ("United Kingdom") — the default asset class reads it (SPEC-0010 REQ-1016). */
   country: string | null;
+  /** What ties the logo to the company (lib/logos.ts): its website, a fund's issuer. */
+  website: string | null;
+  fundFamily: string | null;
 };
 /** `points` are the stored closes in the ticker's own currency (major units); `currency` is that currency ("GBP"),
  *  `type` EQUITY / ETF / MUTUALFUND / INDEX, `exchange` as Yahoo names it (SPEC-0010 REQ-1011). */
@@ -70,7 +73,7 @@ export async function loadInstruments(supabase: SupabaseClient, symbols: string[
     supabase
       .schema("markets")
       .from("quotes_latest")
-      .select("series_id, as_of, name, market_cap, low_52w, high_52w, quote_type, category, country")
+      .select("series_id, as_of, name, market_cap, low_52w, high_52w, quote_type, category, country, website, fund_family")
       .in("series_id", symbols),
     ...symbols.map((s) => readObservations(supabase, [s], since)),
   ]);
@@ -90,6 +93,8 @@ export async function loadInstruments(supabase: SupabaseClient, symbols: string[
         quoteType: (q.quote_type as string | null) ?? null,
         category: (q.category as string | null) ?? null,
         country: (q.country as string | null) ?? null,
+        website: (q.website as string | null) ?? null,
+        fundFamily: (q.fund_family as string | null) ?? null,
       } satisfies Quote,
     ]),
   );

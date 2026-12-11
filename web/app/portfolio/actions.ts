@@ -4,23 +4,42 @@
 // row-level security decides (only the owner's own rows); the inputs are checked first by the pure functions in
 // lib/ticker.ts and lib/lot-input.ts. Nothing is logged.
 //
-// Adding a ticker is on the fast path (owner, 2026-12-08): no separate role check (the database refuses anyone but
-// the owner); a ticker already registered is inserted with no outside call; a new one costs one Yahoo call that both
-// checks it and gives the preview the page shows at once (never stored), and one database call that registers and
-// inserts it. The stored-price check and the GitHub download start run after the answer is sent (next/server after()).
+// Adding a ticker is on the fast path (owner, 2026-12-08; 2026-12-11): no separate role check (the database refuses
+// anyone but the owner); one Yahoo call — started beside the registry read — both checks the ticker and gives the row
+// the page shows at once (a year of daily closes and the 52-week range, never stored), with its USD value at the
+// latest stored rate (or, for a currency with none yet, NBG's latest, also never stored); one database call registers
+// and inserts it. The page itself is re-read by the browser afterwards (router.refresh), not inside this answer. The
+// stored-price check and the GitHub download start run after the answer is sent (next/server after()).
 import { after } from "next/server";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { startBackfill } from "@/lib/dispatch";
 import { checkLot, checkPortfolioName } from "@/lib/lot-input";
 import { createClient } from "@/lib/supabase/server";
+import { fxSeriesFor, stepAt, usdPerUnit } from "@/lib/fx";
+import { nbgUsdRateToday } from "@/lib/fx-today";
+import { readObservations } from "@/lib/load-many";
 import { checkTickerWithCloses, normaliseTicker } from "@/lib/ticker";
+import { nearMatches, type Suggestion } from "@/lib/ticker-search";
 import { CLASS_KEYS, classInfo, isAssetClass } from "@/lib/wm/classes";
 import { checkTargets } from "@/lib/wm/targets";
 
 export type ActionState = { ok: boolean; message: string } | null;
-export type Preview = { name: string; currency: string; isIndex: boolean; points: { date: string; value: number }[] };
-export type AddResult = { ok: false; message: string } | { ok: true; ticker: string; message: string; preview: Preview | null };
+/** A new row's first look, from the one Yahoo call that checked it (never stored). `rateNote`: where a USD rate that
+ *  is not yet stored came from. */
+export type Preview = {
+  name: string;
+  currency: string;
+  isIndex: boolean;
+  points: { date: string; value: number }[];
+  low52w: number | null;
+  high52w: number | null;
+  usdRate: number | null;
+  rateNote: string | null;
+};
+export type AddResult =
+  | { ok: false; message: string; suggestions?: Suggestion[] }
+  | { ok: true; ticker: string; message: string; preview: Preview | null };
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -75,12 +94,36 @@ async function resolveTicker(supabase: Client, input: string): Promise<{ ok: tru
   return { ok: true, ticker: check.ticker };
 }
 
-/** Add a ticker to a list (`listId` empty: General). Called straight from the page's optimistic form. */
+/** USD per one unit of `currency` today: the latest stored official rate, else NBG's latest (a new currency's rates
+ *  are still downloading; shown, never stored), else none. */
+async function usdRateNow(supabase: Client, currency: string): Promise<{ rate: number | null; note: string | null }> {
+  if (currency === "USD") return { rate: 1, note: null };
+  const ids = fxSeriesFor(currency);
+  if (!ids) return { rate: null, note: null };
+  const day = today();
+  const from = new Date(Date.parse(`${day}T00:00:00Z`) - 31 * 86_400_000).toISOString().slice(0, 10);
+  try {
+    const rows = await readObservations(supabase, ids, from);
+    const fx = new Map<string, { date: string; value: number }[]>(ids.map((id) => [id, []]));
+    for (const o of rows) fx.get(o.series_id)?.push({ date: o.observation_date, value: Number(o.value) });
+    const stored = stepAt(usdPerUnit(currency, fx), day);
+    if (stored !== null) return { rate: stored, note: null };
+  } catch {
+    // no stored rate readable: try today's
+  }
+  const live = await nbgUsdRateToday(currency);
+  return { rate: live, note: live === null ? null : "NBG's latest rate; its history is downloading" };
+}
+
+/** Add a ticker to a list (`listId` empty: General). Called straight from the page's form; the browser re-reads the
+ *  page afterwards. A ticker Yahoo does not know exactly (VWRA) answers with the listings that match (VWRA.L …). */
 export async function addToWatchlist(listId: string, input: string): Promise<AddResult> {
   const n = normaliseTicker(input);
   if (!n.ok) return n;
   const supabase = await createClient();
   const list = listId || null;
+  // the check and its first look start beside the registry read (it never throws)
+  const yahoo = checkTickerWithCloses(n.ticker, fetch, "1y");
   const kind = await registered(supabase, n.ticker);
   if (kind === "error") return { ok: false, message: SORRY };
   if (kind === "economic") return { ok: false, message: `${n.ticker} is the name of an economic series here, not a ticker.` };
@@ -92,26 +135,48 @@ export async function addToWatchlist(listId: string, input: string): Promise<Add
       return { ok: false, message: denied(added.error.code) ? NOT_OWNER : SORRY };
     }
     ensurePricesLater(supabase, n.ticker);
-    refresh();
-    return { ok: true, ticker: n.ticker, message: `Added ${n.ticker}.`, preview: null };
+    const { check, closes, range52w } = await yahoo;
+    const preview = check.ok ? await previewOf(supabase, check, closes, range52w) : null;
+    return { ok: true, ticker: n.ticker, message: `Added ${n.ticker}.`, preview };
   }
-  const { check, closes } = await checkTickerWithCloses(n.ticker);
-  if (!check.ok) return check;
-  const watched = await supabase
-    .schema("portfolio")
-    .rpc("watch_symbol", { p_list: list, ...trackArgs(check) });
+  const { check, closes, range52w } = await yahoo;
+  if (!check.ok) {
+    if (!check.message.startsWith("Unknown ticker")) return check;
+    const suggestions = await nearMatches(n.ticker);
+    return suggestions.length
+      ? { ok: false, message: `No listing is called ${n.ticker} exactly — pick one of these.`, suggestions }
+      : check;
+  }
+  const [watched, preview] = await Promise.all([
+    supabase.schema("portfolio").rpc("watch_symbol", { p_list: list, ...trackArgs(check) }),
+    previewOf(supabase, check, closes, range52w),
+  ]);
   if (watched.error) return { ok: false, message: denied(watched.error.code) ? NOT_OWNER : SORRY };
   if (watched.data === false) return already;
   ensurePricesLater(supabase, check.ticker);
-  refresh();
   return {
     ok: true,
     ticker: check.ticker,
-    message: `Added ${check.ticker} — the 10-year history is downloading; the price shown is Yahoo's latest.`,
-    preview: { name: check.name, currency: check.currency, isIndex: check.type === "INDEX", points: closes },
+    message: `Added ${check.ticker} — the price is Yahoo's latest; the 10-year history is downloading.`,
+    preview,
   };
 }
 
+async function previewOf(
+  supabase: Client,
+  check: { name: string; currency: string; type: string },
+  points: { date: string; value: number }[],
+  range52w: { low: number | null; high: number | null },
+): Promise<Preview> {
+  const isIndex = check.type === "INDEX";
+  const usd = isIndex ? { rate: null, note: null } : await usdRateNow(supabase, check.currency);
+  return {
+    name: check.name, currency: check.currency, isIndex, points, low52w: range52w.low, high52w: range52w.high,
+    usdRate: usd.rate, rateNote: usd.note,
+  };
+}
+
+/** Removes a ticker from a list (called with the list and the symbol from the row). */
 export async function removeFromWatchlist(form: FormData): Promise<void> {
   const supabase = await createClient();
   await supabase

@@ -23,6 +23,8 @@ sharing flag changes or a feed is added.
   owner's personal use only (owner, 2026-11-29, D-033). Source `yahoo` is not shareable.
 - Yahoo may throttle shared cloud addresses (GitHub runners): secondary source — the owner's experience with the old
   dashboard, not measured here.
+- Yahoo's search endpoint (the Watchlist's Add box), the `website` and `fundFamily` profile fields, and where ticker
+  logos come from: [[logos]] (2026-12-11).
 
 ## Finnhub (News)
 

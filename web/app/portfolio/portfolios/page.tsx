@@ -56,6 +56,7 @@ async function PortfoliosPage({ searchParams }: Props) {
   const symbols = [...instruments.keys()].sort();
   const colorOf = (s: string) => colorAt(symbols.indexOf(s));
   const names = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, i.name]));
+  const logos = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, { website: i.quote?.website ?? null, fundFamily: i.quote?.fundFamily ?? null }]));
   // SPEC-0007 REQ-707: portfolio vs blended benchmark vs SPY, 1Y / 3Y / 5Y
   const fiveYears = new Date(Date.UTC(now.getUTCFullYear() - 5, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10);
   const inputs = lots.length ? await loadAnalyticsInputs(supabase, null, fiveYears) : null;
@@ -105,7 +106,7 @@ async function PortfoliosPage({ searchParams }: Props) {
               </ChartCard>
               <section aria-label="Holdings" className="flex flex-col gap-3">
                 <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Holdings</h2>
-                <HoldingsTable holdings={summary.holdings} totals={summary.totals} names={names} today={today} local={local} localBuy={localBuy} />
+                <HoldingsTable holdings={summary.holdings} totals={summary.totals} names={names} logos={logos} today={today} local={local} localBuy={localBuy} />
               </section>
               <ChartCard label="Performance" title="Performance" caption="Total return, time-weighted for the portfolio.">
                 <PerformanceChart lots={lots} history={Object.fromEntries(history)} symbols={symbols} />
@@ -131,7 +132,7 @@ async function PortfoliosPage({ searchParams }: Props) {
         </p>
       )}
       <SourcesFooter
-        credits={["Source: Yahoo Finance (prices, personal use)", "Exchange rates: National Bank of Georgia (official), ECB reference rates as fallback"]}
+        credits={["Source: Yahoo Finance (prices, personal use)", "Exchange rates: National Bank of Georgia (official), ECB reference rates as fallback", "Logos: the company's own, by its website or fund issuer, through Hunter (logos.hunter.io); else Financial Modeling Prep for US tickers"]}
         fred={false}
       />
     </main>

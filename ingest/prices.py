@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import datetime as dt
 import math
+import re
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -246,6 +247,8 @@ class Quote:
     category: str | None = None  # an ETF's fund category ("Intermediate Core Bond"); SPEC-0007's default asset class
     exchange: str | None = None  # "LSE", "JPX" (SPEC-0010 REQ-1011)
     country: str | None = None  # a company's country ("United Kingdom"); the default asset class reads it (REQ-1016)
+    website: str | None = None  # a company's own site ("https://lionfinancegroup.uk"): ties its logo to it (docs/domain/logos.md)
+    fund_family: str | None = None  # a fund's issuer ("Vanguard Group (Ireland) Limited"): the fund's logo
 
 
 def _positive(value: object) -> Decimal | None:
@@ -262,6 +265,12 @@ def _text(value: object, limit: int) -> str | None:
     return value.strip()[:limit] or None if isinstance(value, str) else None
 
 
+def _website(value: object) -> str | None:
+    """An http(s) address of at most 200 characters, else None (the column refuses anything else)."""
+    text = value.strip() if isinstance(value, str) else ""
+    return text if len(text) <= 200 and re.match(r"(?i)^https?://[^\s/]+\.[^\s]+$", text) else None
+
+
 def parse_quote(info: object) -> Quote | None:
     """A yfinance `Ticker.info` dict → the quote fields; anything that is not a dict with at least one field → None."""
     if not isinstance(info, dict):
@@ -276,6 +285,8 @@ def parse_quote(info: object) -> Quote | None:
         category=_text(info.get("category"), 80),
         exchange=_text(info.get("exchange"), 20),
         country=_text(info.get("country"), 60),
+        website=_website(info.get("website")),
+        fund_family=_text(info.get("fundFamily"), 100),
     )
     return quote if any(v is not None for v in vars(quote).values()) else None
 
@@ -309,7 +320,7 @@ def store_quotes(conn: Any, quotes: dict[str, Quote], as_of: dt.datetime, source
 
     rows = [
         (symbol, as_of, source_id, q.name, q.currency, q.quote_type, q.market_cap, major(q.low_52w, q),
-         major(q.high_52w, q), q.category, q.exchange, q.country)
+         major(q.high_52w, q), q.category, q.exchange, q.country, q.website, q.fund_family)
         for symbol, q in sorted(quotes.items())
     ]
     if rows:
@@ -317,8 +328,8 @@ def store_quotes(conn: Any, quotes: dict[str, Quote], as_of: dt.datetime, source
             with conn.cursor() as cur:
                 cur.executemany(
                     "insert into markets.quotes (series_id, as_of, source_id, name, currency, quote_type, market_cap,"
-                    " low_52w, high_52w, category, exchange, country)"
-                    " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    " low_52w, high_52w, category, exchange, country, website, fund_family)"
+                    " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                     rows,
                 )
     return len(rows)

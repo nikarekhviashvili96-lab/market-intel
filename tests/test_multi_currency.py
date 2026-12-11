@@ -69,7 +69,22 @@ def test_quote_keeps_exchange_and_country_and_stores_the_range_in_pounds() -> No
     row = conn.rows[0]
     assert row[4] == "GBp" and row[6] == Decimal("5327680512")  # market cap already in pounds
     assert row[7] == Decimal("88.4") and row[8] == Decimal("129")  # the 52-week range in pounds
-    assert row[10:] == ("LSE", "United Kingdom")
+    assert row[10:12] == ("LSE", "United Kingdom")
+
+
+def test_quote_keeps_what_ties_the_logo_to_the_company() -> None:
+    # Yahoo's profile fields on 2026-12-11: BGEO.L has a website; VWRA.L, a fund, has its issuer instead
+    bgeo = prices.parse_quote({"longName": "Lion Finance Group PLC", "website": "https://lionfinancegroup.uk"})
+    vwra = prices.parse_quote({"longName": "Vanguard FTSE All-World UCITS ETF USD Accumulation", "quoteType": "ETF",
+                               "fundFamily": "Vanguard Group (Ireland) Limited"})
+    assert bgeo is not None and bgeo.website == "https://lionfinancegroup.uk" and bgeo.fund_family is None
+    assert vwra is not None and vwra.website is None and vwra.fund_family == "Vanguard Group (Ireland) Limited"
+    for junk in ("javascript:alert(1)", "lionfinancegroup", "ftp://x.example", "https://" + "a" * 200 + ".com", 7):
+        assert prices.parse_quote({"longName": "X", "website": junk}).website is None  # type: ignore[union-attr]
+    conn = Conn()
+    prices.store_quotes(conn, {"BGEO.L": bgeo, "VWRA.L": vwra}, dt.datetime(2026, 12, 11, tzinfo=dt.timezone.utc))
+    assert conn.rows[0][12:] == ("https://lionfinancegroup.uk", None)
+    assert conn.rows[1][12:] == (None, "Vanguard Group (Ireland) Limited")
 
 
 def test_any_nbg_currency_by_its_registry_id() -> None:

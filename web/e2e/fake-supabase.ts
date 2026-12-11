@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import path from "node:path";
+import { majorUnits } from "../lib/fx";
 import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
 
@@ -290,13 +291,19 @@ const SAMPLE_RADAR = [
   published_at: new Date(Date.UTC(2026, 10, 28, 12) - i * 5 * 3_600_000).toISOString(),
 }));
 
+// what ties each demo logo to its company (lib/logos.ts): the real websites and fund issuers Yahoo gives
+const DEMO_PROFILE: Record<string, { website?: string; fund_family?: string }> = {
+  MSFT: { website: "https://www.microsoft.com" }, JNJ: { website: "https://www.jnj.com" }, "BGEO.L": { website: "https://lionfinancegroup.uk" },
+  VOO: { fund_family: "Vanguard" }, AGG: { fund_family: "iShares" }, IEUR: { fund_family: "iShares" }, EWJ: { fund_family: "iShares" }, HYG: { fund_family: "iShares" },
+};
+
 const quotesOf = () =>
   DEMO_TICKERS.map(([ticker, name, , , cap]) => {
     const year1 = DEMO_OBSERVATIONS.filter((o) => o.series_id === ticker).slice(-252).map((o) => o.value);
     const [quote_type, category] = QUOTE_TYPES[ticker] ?? [null, null];
     return {
       series_id: ticker, as_of: "2026-11-29T03:00:00Z", name, market_cap: cap, low_52w: Math.min(...year1), high_52w: Math.max(...year1),
-      quote_type, category, country: ccyOf(ticker)[2], exchange: ccyOf(ticker)[1],
+      quote_type, category, country: ccyOf(ticker)[2], exchange: ccyOf(ticker)[1], ...(DEMO_PROFILE[ticker] ?? {}),
     };
   });
 
@@ -346,6 +353,60 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
     ["us_equity", 55], ["us_ig_bonds", 20], ["europe_equity", 15], ["em_equity", 5], ["cash", 5],
   ].map(([asset_class, target_pct]) => ({ portfolio_id: DEMO_PORTFOLIO, asset_class, target_pct })),
 };
+
+// The Watchlist add flow's outside answers (search, quote, today's NBG rate), made up, so adding a ticker runs with no
+// network: the site reads them when E2E_YAHOO_BASE_URL / E2E_NBG_BASE_URL point here (playwright.config.ts).
+// [symbol, name, exchange, quote currency, Yahoo type, price in the quote currency]
+const FAKE_MARKET: [string, string, string, string, string, number][] = [
+  ["AAPL", "Apple Inc. (sample)", "NMS", "USD", "EQUITY", 231.5],
+  ["SAP.DE", "SAP SE (sample)", "GER", "EUR", "EQUITY", 241.2],
+  ["BARC.L", "Barclays PLC (sample)", "LSE", "GBp", "EQUITY", 312.4],
+  ["VWRA.L", "Vanguard FTSE All-World UCITS ETF USD Accumulation (sample)", "LSE", "USD", "ETF", 177.72],
+  ["VWRA.SW", "Vanguard FTSE All-World UCITS ETF (sample)", "EBS", "USD", "ETF", 177.1],
+  ["BTC-USD", "Bitcoin USD (sample)", "CCC", "USD", "CRYPTOCURRENCY", 91000],
+];
+const TYPE_DISP: Record<string, string> = { EQUITY: "Equity", ETF: "ETF", CRYPTOCURRENCY: "Cryptocurrency" };
+const EXCH_DISP: Record<string, string> = { NMS: "NASDAQ", GER: "XETRA", LSE: "London", EBS: "Swiss", CCC: "CCC" };
+
+function fakeChart(symbol: string, range: string): unknown {
+  const m = FAKE_MARKET.find((x) => x[0] === symbol);
+  if (!m) return { chart: { result: null, error: { code: "Not Found", description: "No data found, symbol may be delisted" } } };
+  const days = range === "1y" ? 252 : 5;
+  const closes = demoCloses(m[5], 0.05, symbol.length + 30).slice(-days);
+  const scale = m[5] / closes[closes.length - 1].value;
+  const values = closes.map((p) => Math.round(p.value * scale * 100) / 100);
+  return {
+    chart: {
+      result: [{
+        meta: {
+          currency: m[3], symbol, exchangeName: m[2], instrumentType: m[4], regularMarketPrice: m[5], longName: m[1], shortName: m[1].toUpperCase(),
+          fiftyTwoWeekHigh: Math.max(...values) * 1.02, fiftyTwoWeekLow: Math.min(...values) * 0.98,
+        },
+        timestamp: closes.map((p) => Date.parse(`${p.date}T16:00:00Z`) / 1000),
+        indicators: { quote: [{ close: values }] },
+      }],
+      error: null,
+    },
+  };
+}
+
+function fakeSearch(q: string): unknown {
+  const want = q.trim().toUpperCase();
+  const quotes = FAKE_MARKET.filter(([s, name]) => s.startsWith(want) || name.toUpperCase().includes(want)).map(([symbol, longname, exchange, , quoteType]) => ({
+    exchange, shortname: longname.toUpperCase(), quoteType, symbol, index: "quotes", score: 1000, typeDisp: TYPE_DISP[quoteType] ?? quoteType,
+    longname, exchDisp: EXCH_DISP[exchange] ?? exchange, isYahooFinance: true,
+  }));
+  return { explains: [], count: quotes.length, quotes, news: [] };
+}
+
+const FAKE_NBG: Record<string, [number, number]> = { USD: [2.7, 1], EUR: [3.15, 1], GBP: [3.6, 1] };
+
+// the tables the add flow writes, as they start; POST /__fake/reset puts them back between tests
+const PRISTINE = { series: [...TABLES["core.series"]], watchlist: [...TABLES["portfolio.watchlist"]] };
+function resetTables() {
+  TABLES["core.series"] = [...PRISTINE.series];
+  TABLES["portfolio.watchlist"] = [...PRISTINE.watchlist];
+}
 
 const NOT_FILTERS = new Set(["select", "order", "offset", "limit"]);
 
@@ -400,6 +461,28 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (latency > 0) await new Promise((r) => setTimeout(r, latency));
   if (req.method === "OPTIONS") return send(req, res, 204);
 
+  // the outside answers of the add flow, each with its own wait: FAKE_YAHOO_MS and FAKE_NBG_MS, stand-ins for the
+  // round trips (measured from here 2026-12-11: Yahoo 0.23–0.41 s, NBG 0.03–0.05 s)
+  if (url.pathname.startsWith("/yahoo/") || url.pathname.startsWith("/nbg/")) {
+    const outside = Number((url.pathname.startsWith("/nbg/") ? process.env.FAKE_NBG_MS : process.env.FAKE_YAHOO_MS) ?? 0);
+    if (outside > 0) await new Promise((r) => setTimeout(r, outside));
+    const chart = /^\/yahoo\/v8\/finance\/chart\/([^/]+)$/.exec(url.pathname);
+    if (chart) {
+      const body = fakeChart(decodeURIComponent(chart[1]), url.searchParams.get("range") ?? "5d");
+      return send(req, res, (body as { chart: { error: unknown } }).chart.error ? 404 : 200, body);
+    }
+    if (url.pathname === "/yahoo/v1/finance/search") return send(req, res, 200, fakeSearch(url.searchParams.get("q") ?? ""));
+    if (url.pathname.startsWith("/nbg/gw/api/ct/monetarypolicy/currencies/en/json")) {
+      const codes = url.searchParams.getAll("currencies").filter((c) => FAKE_NBG[c]);
+      return send(req, res, 200, [{ date: new Date().toISOString(), currencies: codes.map((code) => ({ code, quantity: FAKE_NBG[code][1], rate: FAKE_NBG[code][0] })) }]);
+    }
+    return send(req, res, 404, { message: "not found" });
+  }
+  if (req.method === "POST" && url.pathname === "/__fake/reset") {
+    resetTables();
+    return send(req, res, 204);
+  }
+
   if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "password") {
     const body = await readBody(req);
     if (body.email !== TEST_EMAIL || body.password !== TEST_PASSWORD) {
@@ -414,6 +497,32 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (url.pathname === "/auth/v1/logout") return send(req, res, 204);
 
   if (url.pathname === "/rest/v1/rpc/app_role") return authorized(req) ? send(req, res, 200, "owner") : send(req, res, 200, null);
+
+  // the add flow's writes (SPEC-0010 REQ-1011): register a checked ticker and put it in a list
+  if (req.method === "POST" && (url.pathname === "/rest/v1/rpc/watch_symbol" || url.pathname === "/rest/v1/rpc/track_symbol")) {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
+    const b = await readBody(req);
+    const symbol = String(b.p_symbol);
+    const series = TABLES["core.series"];
+    if (!series.some((s) => s.id === symbol)) {
+      series.push({ id: symbol, source_id: "yahoo", title: b.p_name, currency: majorUnits(String(b.p_quote_currency))?.currency ?? "USD", exchange: b.p_exchange, instrument_type: b.p_type });
+    }
+    if (url.pathname.endsWith("track_symbol")) return send(req, res, 200, null);
+    const list = String(b.p_list ?? DEMO_GENERAL);
+    const rows = TABLES["portfolio.watchlist"];
+    if (rows.some((r) => r.watchlist_id === list && r.symbol === symbol)) return send(req, res, 200, false);
+    rows.push({ watchlist_id: list, symbol, added_at: new Date().toISOString() });
+    return send(req, res, 200, true);
+  }
+  if (req.method === "POST" && url.pathname === "/rest/v1/watchlist") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
+    const b = await readBody(req);
+    const list = String(b.watchlist_id ?? DEMO_GENERAL);
+    const rows = TABLES["portfolio.watchlist"];
+    if (rows.some((r) => r.watchlist_id === list && r.symbol === b.symbol)) return send(req, res, 409, { code: "23505", message: "duplicate" });
+    rows.push({ watchlist_id: list, symbol: b.symbol, added_at: new Date().toISOString() });
+    return send(req, res, 201);
+  }
 
   const table = /^\/rest\/v1\/(\w+)$/.exec(url.pathname)?.[1];
   const schema = String(req.headers["accept-profile"] ?? "public");
