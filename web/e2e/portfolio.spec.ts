@@ -61,11 +61,30 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
     test(`Analytics at ${width} px`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: "light" });
       await logIn(page);
+      // D-050: with no ?p= only the picker shows and nothing is computed
       await page.goto("/portfolio/analytics");
       await expect(page.getByRole("navigation", { name: "Portfolio" }).getByRole("link", { name: "Analytics" })).toHaveAttribute("aria-current", "page");
+      await expect(page.getByTestId("choose-portfolio")).toHaveText("Choose a portfolio to analyse.");
+      await expect(page.getByRole("combobox", { name: "Portfolio" })).toHaveValue("");
+      await expect(page.getByTestId("risk-tiles")).toHaveCount(0);
+      await expect(page.getByRole("navigation", { name: "Window" })).toHaveCount(0);
+      await noSidewaysScroll(page);
+      await page.screenshot({ path: `${SCREENS}/analytics-empty-${width}.png`, fullPage: true });
+      await page.getByRole("combobox", { name: "Portfolio" }).selectOption("00000000-0000-4000-8000-0000000000d1");
+      await page.waitForURL(/p=00000000-0000-4000-8000-0000000000d1/);
+
+      for (const w of ["1Y", "3Y", "5Y"] as const) {
+        await page.goto(`/portfolio/analytics?p=00000000-0000-4000-8000-0000000000d1&w=${w}`);
+        await expect(page.getByTestId("risk-tiles")).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByTestId("risk-tiles").locator("li")).toHaveCount(8);
+        await expect(page.getByTestId("as-of")).toContainText("daily returns");
+        await expect(page.getByRole("navigation", { name: "Window" }).getByRole("link", { name: w })).toHaveAttribute("aria-current", "page");
+        await noSidewaysScroll(page);
+        await page.screenshot({ path: `${SCREENS}/analytics-${w}-${width}.png`, fullPage: true });
+      }
+
+      await page.goto("/portfolio/analytics?p=00000000-0000-4000-8000-0000000000d1");
       await expect(page.getByTestId("risk-tiles")).toBeVisible({ timeout: 20_000 });
-      await expect(page.getByTestId("risk-tiles").locator("li")).toHaveCount(8);
-      await expect(page.getByTestId("as-of")).toContainText("daily returns");
       await expect(page.getByTestId("composition")).toContainText("SPY");
       await expect(page.getByTestId("correlation").locator("tbody tr")).toHaveCount(5);
       await expect(page.getByTestId("scatter")).toBeVisible();
@@ -78,7 +97,6 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         const cut = await page.getByTestId(id).locator("table").evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth);
         expect(cut, `${id} table fits its card`).toBeLessThanOrEqual(0);
       }
-      await page.screenshot({ path: `${SCREENS}/analytics-${width}.png`, fullPage: true });
 
       await page.goto("/portfolio/portfolios");
       await expect(page.getByTestId("benchmark-chart").locator(".recharts-line")).toHaveCount(3, { timeout: 20_000 });

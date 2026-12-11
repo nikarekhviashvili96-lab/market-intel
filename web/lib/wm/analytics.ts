@@ -16,7 +16,7 @@ import {
   volatility,
   type Drawdown,
 } from "./metrics";
-import { MIN_OBSERVATIONS, alignReturns, constantMix, indexLine, monthlyReturns, observationsSince, windowStart, type Window } from "./series";
+import { alignReturns, constantMix, indexLine, monthlyReturns, minObservations, observationsSince, windowStart, type Window } from "./series";
 
 export type HoldingInput = { symbol: string; marketValue: number; assetClass: AssetClass };
 export type Composition = { etf: string; assetClass: AssetClass; label: string; weight: number }[];
@@ -44,15 +44,19 @@ export type Metrics = {
   maxDrawdown: Drawdown;
   informationRatio: number;
   var95: number;
+  /** VaR % × the value of the holdings in the calculation (left-out holdings are not in it). */
   var95Usd: number;
+  /** That value, USD. */
+  includedValue: number;
 };
 export type ScatterPoint = { label: string; kind: "holding" | "portfolio" | "benchmark"; volatility: number; ret: number; weight: number };
 
 export type Analytics =
-  | { kind: "empty"; reason: string; window: Window; flagged: { symbol: string; observations: number }[] }
+  | { kind: "empty"; reason: string; window: Window; minimum: number; flagged: { symbol: string; observations: number }[] }
   | {
       kind: "ok";
       window: Window;
+      minimum: number;
       start: string;
       asOf: string;
       observations: number;
@@ -88,31 +92,33 @@ export function computeAnalytics(input: {
   const value = holdings.reduce((a, h) => a + h.marketValue, 0);
   const priced = holdings.filter((h) => h.marketValue > 0 && (history.get(h.symbol)?.length ?? 0) > 0);
   const latest = commonLatest(history, priced.map((h) => h.symbol));
-  if (!priced.length || !latest) return { kind: "empty", reason: "No priced holdings yet.", window, flagged: [] };
+  if (!priced.length || !latest) return { kind: "empty", reason: "No priced holdings yet.", window, minimum: minObservations(window), flagged: [] };
   const start = windowStart(latest, window);
+  const minimum = minObservations(window);
   const flagged = priced
     .map((h) => ({ symbol: h.symbol, observations: observationsSince(history.get(h.symbol), start) }))
-    .filter((f) => f.observations < MIN_OBSERVATIONS);
+    .filter((f) => f.observations < minimum);
   const included = priced.filter((h) => !flagged.some((f) => f.symbol === h.symbol));
   if (!included.length) {
-    return { kind: "empty", reason: `No holding has ${MIN_OBSERVATIONS} daily returns in this window.`, window, flagged };
+    return { kind: "empty", reason: `No holding has ${minimum} daily returns in this window.`, window, minimum, flagged };
   }
   const composition = benchmarkComposition(included);
   const etfs = composition.map((c) => c.etf);
-  const shortEtf = etfs.find((e) => observationsSince(history.get(e), start) < MIN_OBSERVATIONS);
+  const shortEtf = etfs.find((e) => observationsSince(history.get(e), start) < minimum);
   if (shortEtf) {
-    return { kind: "empty", reason: `The benchmark ETF ${shortEtf} has no ${window} history yet — it arrives with the next daily update.`, window, flagged };
+    return { kind: "empty", reason: `The benchmark ETF ${shortEtf} has no ${window} history yet — it arrives with the next daily update.`, window, minimum, flagged };
   }
   const symbols = [...new Set([...included.map((h) => h.symbol), ...etfs])];
   const end = commonLatest(history, symbols) ?? latest;
   const { dates, returns } = alignReturns(history, symbols, start, end);
-  if (dates.length < 3) return { kind: "empty", reason: "Too few common dates in this window.", window, flagged };
+  if (dates.length < 3) return { kind: "empty", reason: "Too few common dates in this window.", window, minimum, flagged };
 
   const rp = constantMix(returns, new Map(included.map((h) => [h.symbol, h.marketValue])));
   const rb = constantMix(returns, new Map(composition.map((c) => [c.etf, c.weight])));
   const rf = input.riskFree.filter((p) => p.date >= dates[0] && p.date <= end).map((p) => p.value / 100);
   const riskFree = rf.length ? mean(rf) : 0;
   const var95 = historicalVar95(rp);
+  const includedValue = included.reduce((a, h) => a + h.marketValue, 0);
   const metrics: Metrics = {
     portfolioReturn: annualisedReturn(rp),
     benchmarkReturn: annualisedReturn(rb),
@@ -125,12 +131,12 @@ export function computeAnalytics(input: {
     maxDrawdown: maxDrawdown(dates, rp),
     informationRatio: informationRatio(rp, rb),
     var95,
-    var95Usd: var95 * value,
+    var95Usd: var95 * includedValue,
+    includedValue,
   };
 
   const held = included.map((h) => h.symbol).sort();
   const matrix = held.map((a) => held.map((b) => (a === b ? 1 : correlation(returns.get(a)!, returns.get(b)!))));
-  const includedValue = included.reduce((a, h) => a + h.marketValue, 0);
   const scatter: ScatterPoint[] = [
     ...included.map((h) => ({
       label: h.symbol,
@@ -146,6 +152,7 @@ export function computeAnalytics(input: {
   return {
     kind: "ok",
     window,
+    minimum,
     start: dates[0],
     asOf: end,
     observations: rp.length,

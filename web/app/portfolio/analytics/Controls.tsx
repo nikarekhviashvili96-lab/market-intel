@@ -13,13 +13,19 @@ import { cn } from "@/lib/utils";
 
 const href = (p: string, w: Window) => `/portfolio/analytics?p=${p}&w=${w}`;
 
-export function Picker({ portfolios, selected, window }: { portfolios: Portfolio[]; selected: Portfolio; window: Window }) {
+/** With `selected` null (no ?p=) the list starts on "Choose a portfolio to analyse" and the window switch is hidden. */
+export function Picker({ portfolios, selected, window }: { portfolios: Portfolio[]; selected: Portfolio | null; window: Window }) {
   const router = useRouter();
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-muted-foreground sm:max-w-xs sm:flex-none">
         Portfolio
-        <select className={inputClass} value={selected.id} onChange={(e) => router.push(href(e.target.value, window))}>
+        <select className={inputClass} value={selected?.id ?? ""} onChange={(e) => e.target.value && router.push(href(e.target.value, window))}>
+          {selected ? null : (
+            <option value="" disabled>
+              Choose a portfolio to analyse
+            </option>
+          )}
           {portfolios.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}
@@ -27,18 +33,20 @@ export function Picker({ portfolios, selected, window }: { portfolios: Portfolio
           ))}
         </select>
       </label>
-      <nav aria-label="Window" className="inline-flex gap-1 rounded-lg bg-muted p-1">
-        {WINDOWS.map((w) => (
-          <Link
-            key={w}
-            href={href(selected.id, w)}
-            aria-current={w === window ? "page" : undefined}
-            className="inline-flex min-h-11 min-w-12 items-center justify-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-xs sm:min-h-9"
-          >
-            {w}
-          </Link>
-        ))}
-      </nav>
+      {selected ? (
+        <nav aria-label="Window" className="inline-flex gap-1 rounded-lg bg-muted p-1">
+          {WINDOWS.map((w) => (
+            <Link
+              key={w}
+              href={href(selected.id, w)}
+              aria-current={w === window ? "page" : undefined}
+              className="inline-flex min-h-11 min-w-12 items-center justify-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-xs sm:min-h-9"
+            >
+              {w}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
     </div>
   );
 }
