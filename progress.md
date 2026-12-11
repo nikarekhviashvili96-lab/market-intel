@@ -17,14 +17,19 @@ related:
 ## ახლა
 
 - **Phase and goal:** F4 — Markets, Portfolio, WM Analytics and the AI Digest live.
-- **Last done** ([[EP-2026-12-11-7e2b67da]]): PR #63/#64 full digest page, trends, archive, Regenerate; live run 48786247393 green.
-- **Next step:** the owner presses Regenerate once on live and looks at `/markets/digest`.
-- **Waiting for the owner:** `/approve spec 0007`, `/approve spec 0008`; 1Y on live (D-050); Cboe consent or not (D-053).
+- **Last done** ([[EP-2026-12-11-7e2b67da]]): PR #66/#67 Market read, one digest per date, guard retry, faster Regenerate, CFTC positioning; live run 48808573497 green.
+- **Next step:** the owner looks at the Overview and `/markets/digest` on live.
+- **Waiting for the owner:** `/approve spec 0007`, `/approve spec 0008`, `/approve spec 0009`; 1Y on live (D-050); Cboe consent or not (D-053).
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-11 · [[EP-2026-12-11-7e2b67da]] · Market read, one digest per date, speed, positioning
+- PR #66 (f51c3dd): Market read on the Overview; one digest per data date (migration applied); hard vs format guard rules with one retry; Regenerate on one runner with a cached `.venv`; parallel page loaders; per-asset news tone and CFTC positioning (SPEC-0009, new source). Prediction markets left out (terms).
+- PR #67 (73df8c2): the 30-minute news check reads `feed_items` (live run 48806696241 had failed on `job_runs`). Live run 48808573497: 81 s, before 176 s.
+- Overview load with a simulated 40 ms database delay: 996 → 790 ms (1440 px, cold), 1506 → 1039 ms (throttled phone, cold).
+
 ### 2026-12-11 · [[EP-2026-12-11-7e2b67da]] · Digest page depth and Regenerate
 - PR #63 (09d83d3): a short and a full digest from one run (Our read, risks, context, changes); the full `/markets/digest` page with trends and archive; owner-only Regenerate (route, button, `regenerate.yml`), with the cooldown and 6-a-day limit read from GitHub's run list.
 - Live Regenerate 48784403355 was rejected under "sections" (cause unknown; only the owner can read the reason). PR #64 (93a0c09) logs which block failed (counts only) and counts sentences around abbreviations. Live Regenerate 48786247393 then passed.

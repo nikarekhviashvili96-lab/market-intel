@@ -25,7 +25,7 @@ related:
 <!-- auto: todo-now:start -->
 ## ახლა
 
-- Stage 4/6 — AI Digest live with the full page and Regenerate (PR #63/#64); live Regenerate 48786247393 green. Waits for the owner's Regenerate on live, a look and `/approve spec 0008` (D-051).
+- Stage 4/6 — AI Digest with Market read, one digest per date and CFTC positioning live (PR #66/#67); live Regenerate 48808573497 green. Waits for the owner's look, `/approve spec 0008` and `/approve spec 0009` (D-051).
 
 ## შემდეგი
 
@@ -56,6 +56,8 @@ related:
 - [ ] D-006 — Claude Code-ის გადატვირთვა: ქვედა ზოლზე „auto mode on" აღარ უნდა ჩანდეს; თუ ჩანს — `Shift+Tab` ან `claude --permission-mode default` — verify: ზოლზე default რეჟიმი
 
 ## დასრულებული
+
+- [x] D-056 — Market read, one digest per date, guard retry, Regenerate speed, per-asset sentiment (owner, 2026-12-11) ✓ 2026-12-11 · f51c3dd
 
 - [x] D-055 — Digest page depth + Regenerate (owner, 2026-12-11): full digest, Our read, risks, trends, archive, owner-only Regenerate with cooldown and daily limit ✓ 2026-12-11 · 09d83d3
 
