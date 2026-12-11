@@ -33,14 +33,8 @@ order by q.series_id, q.as_of desc;
 
 -- ---------------------------------------------------------------- official rates (REQ-1013)
 
-insert into core.sources (id, name, terms_url, shareable, sharing_basis, sharing_decided) values (
-  'ecb',
-  'European Central Bank',
-  'https://www.ecb.europa.eu/home/disclaimer/html/index.en.html',
-  false,
-  'Agent''s default of 2026-12-11 pending a re-read of the ECB''s reuse terms: only the FX fallback for a currency NBG does not publish (docs/domain/georgia-sources.md)',
-  date '2026-12-11'
-);
+-- Source 'ecb' exists already (SPEC-0004, the Regulatory Radar's ECB feed; not shareable): the FX fallback's series
+-- reuse that row and its sharing decision.
 
 -- The currencies a price may be in, and whose official rate converts it: NBG's 42 (2026-12-11), else the ECB's.
 create table markets.fx_currencies (
