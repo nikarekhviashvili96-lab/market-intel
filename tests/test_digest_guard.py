@@ -230,6 +230,12 @@ def test_full_shape_rules() -> None:
 
 def test_sentences_ignore_abbreviations() -> None:
     assert G.sentences("The U.S. 10-year yield rose 23 bp. Stocks rose.") == 2
+    assert G.sentences("Gold beat stocks vs. last week, e.g. by 1.23%. Oil fell. Since Dec. 1 it is lower.") == 3
+
+
+def test_a_length_failure_logs_where_and_how_many_but_no_words() -> None:
+    v = G.check(full_section("macro", "Only one sentence here."), FACTS)
+    assert v.counts == ["full macro: 1 sentences, 23 characters, 1 line(s)"]
 
 
 def test_not_an_object() -> None:

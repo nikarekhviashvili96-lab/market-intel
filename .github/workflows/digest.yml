@@ -78,9 +78,11 @@ jobs:
               `cause_id`, otherwise `cause_id` null. watch_next: one line on what to watch next.
 
             Full digest (`full`, the digest page):
-            - full.sections: the same four sections, each 3 to 5 sentences: the day's move, then context — the 1W, 1M
+            - Length is checked by counting sentences (a full stop, ? or ! followed by a space ends one), so write each
+              text as one paragraph on one line, with no line breaks, lists or semicolon-joined fragments.
+            - full.sections: the same four sections, each exactly 4 sentences: the day's move, then context — the 1W, 1M
               and YTD moves and where the level sits in its 1-year range (`range_1y`). Same cause rule as above.
-            - full.our_read: 3 to 5 sentences of interpretation that connect moves across these series (stocks and
+            - full.our_read: exactly 4 sentences of interpretation that connect moves across these series (stocks and
               gold together, the curve against the lari, breadth against the index move) and what such a pattern
               usually suggests. Pattern words ("risk-off", "risk-on", "flight to safety", "de-risking") are allowed
               here and only here. Outside events still need a `cause_id`.

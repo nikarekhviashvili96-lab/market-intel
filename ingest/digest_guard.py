@@ -83,6 +83,12 @@ DOUBLE_SIGN = re.compile(
 JARGON = re.compile(r"\bz[\s-]?scores?\b|\bsigma\b|\bstandard deviations?\b", re.IGNORECASE)
 # a sentence ends at . ! ? before a space or the end — not after a lone capital ("U.S.", "Q. ")
 SENTENCE_END = re.compile(r"(?<!\b[A-Z])[.!?](?:\s|$)")
+# abbreviations whose full stop ends no sentence ("vs. last week", "e.g. gold", "since Dec. 1")
+ABBREVIATION = re.compile(
+    r"\b(vs|e\.g|i\.e|approx|etc|incl|Inc|Corp|Co|Ltd|Jr|Sr|Mr|Mrs|Ms|Dr|St|No"
+    r"|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\.",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -131,6 +137,7 @@ def number_ok(t: Token, ok: set[Token]) -> bool:
 class Verdict:
     problems: list[str] = field(default_factory=list)  # stored for the owner; may quote the digest
     rules: list[str] = field(default_factory=list)  # printed to the public log: rule names only
+    counts: list[str] = field(default_factory=list)  # printed too: where and how many, never a word of the digest
 
     def fail(self, rule: str, detail: str) -> None:
         self.problems.append(f"{rule}: {detail}")
@@ -148,7 +155,7 @@ def one_line(v: Any, limit: int) -> bool:
 
 def sentences(text: str) -> int:
     """Sentences in one line: each end mark followed by a space or the end (decimals like 2.93 are not ends)."""
-    return max(1, len(SENTENCE_END.findall(text.strip())))
+    return max(1, len(SENTENCE_END.findall(ABBREVIATION.sub(lambda m: m.group(1), text.strip()))))
 
 
 def block(v: Verdict, where: str, item: Any, known: list[str], sizes: tuple[int, int], limit: int, kind: str,
@@ -164,6 +171,9 @@ def block(v: Verdict, where: str, item: Any, known: list[str], sizes: tuple[int,
     if not one_line(text, limit) or not lo <= sentences(text) <= hi:
         v.fail("sections" if kind == "section" else where.split(" ")[0],
                f"{where}: must be {lo}–{hi} sentences on one line of at most {limit} characters")
+        if isinstance(text, str):
+            lines = text.count("\n") + 1
+            v.counts.append(f"{where}: {sentences(text)} sentences, {len(text)} characters, {lines} line(s)")
         return None
     texts.append(text)
     if cause is not None and cause not in known:
@@ -369,6 +379,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     # rule names and counts only — the problems themselves are stored for the owner
     print(f"digest rejected and stored as rejected: {len(verdict.problems)} problem(s) — {', '.join(verdict.rules)}")
+    for c in verdict.counts:  # where and how many only — the texts stay in the stored reason
+        print(f"  {c}")
     return 1
 
 
