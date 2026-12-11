@@ -199,7 +199,9 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if failed or not series_ids else 0
 
 
-SQL_LAST_NEWS = "select max(ended_at) from core.job_runs where source_id = 'finnhub' and result = 'success'"
+# when News was last stored: the job's role reads markets.feed_items, not the run log (least privilege). A fetch that
+# added nothing leaves this older, so the next Regenerate fetches again — never fresher than the truth.
+SQL_LAST_NEWS = "select max(as_of) from markets.feed_items where source_id = 'finnhub'"
 
 
 def feeds_only(url: str, finnhub_key: str, fresh_minutes: int = 0) -> int:
