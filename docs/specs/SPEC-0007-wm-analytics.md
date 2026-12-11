@@ -1,0 +1,73 @@
+---
+id: SPEC-0007
+type: spec
+title: WM Analytics — a blended benchmark and six risk tools for a portfolio
+status: draft
+created: 2026-12-11
+updated: 2026-12-11
+intent: "[[intent]]"
+adrs:
+  - "[[ADR-0101-data-and-access-model]]"
+  - "[[ADR-0102-portfolio-records-and-dispatch-token]]"
+related:
+  - "[[SPEC-0005-portfolio-and-watchlist]]"
+  - "[[SPEC-0006-named-watchlists]]"
+---
+
+# SPEC-0007: WM Analytics
+
+The owner's instruction of 2026-12-11 ("v3 — WM Analytics"): a Portfolio → Analytics tab like the old dashboard's WM
+Analytics, computed from the stored adjusted closes, with no new paid source. Two new owner-only tables, so a short
+spec; built in the same PR, it waits for `/approve spec 0007`.
+
+## 1. Requirements
+
+- **REQ-701 Asset classes.** Eight classes, each with one benchmark ETF: US equity → SPY, US IG bonds → AGG, US high
+  yield → HYG, Europe equity → IEUR, EM equity → IEMG, EM bonds → EMB, gold/commodities → GLD, cash → BIL. A ticker's
+  default class comes from Yahoo's quote type and fund category (stored with its quote fields; a fixed list for
+  well-known ETFs first); the owner can override it per ticker — `portfolio.asset_classes (user_id, symbol,
+  asset_class)`, owner-only like `portfolio.lots`.
+- **REQ-702 Benchmark history.** The eight ETFs are registered as Yahoo price series and listed in
+  `markets.benchmark_etfs`; `portfolio.tracked_symbols` includes them, so the daily job and the backfill give them 10
+  years through the existing path. No ticker of the owner's is added to any public log.
+- **REQ-703 Blended benchmark.** Weights = the portfolio's current market-value weights summed by benchmark ETF;
+  benchmark return = those weights rebalanced daily. The page says so in one line ("today's mix applied to history").
+- **REQ-704 Engine.** Pure TypeScript in `web/lib/wm/`, run on the server (owner data never leaves Vercel and the
+  owner's browser; nothing logged). Daily simple returns from adjusted closes; dates aligned across the holdings and
+  benchmark ETFs (inner join); window 3Y default, 1Y and 5Y; as-of date and number of observations shown. The
+  portfolio series is the current weights rebalanced daily, like the benchmark. A holding with fewer than 252
+  observations in the window is flagged, left out of the portfolio series, the correlation and the scatter, with a note.
+- **REQ-705 Metrics.** Annualised return (geometric); volatility (daily σ × √252); Sharpe ((Rp − Rf) / σ, Rf = average
+  DGS3MO over the window); beta (cov / var vs the blended benchmark); Jensen's alpha, annualised (Rp − [Rf + β(Rb −
+  Rf)]); tracking error (σ of active daily returns × √252); information ratio ((Rp − Rb) / TE); max drawdown with peak
+  and trough dates; 1-day historical VaR 95 % in % and USD on the current value. Each tile names its method in a tooltip.
+- **REQ-706 Six panels** on `/portfolio/analytics?p=<portfolio>`: (1) Risk — 8 tiles (Sharpe, Alpha, Beta, Tracking
+  error, Volatility, Max drawdown, Information ratio, VaR 95 %), benchmark composition under the title; (2)
+  correlation heatmap of daily returns, −1 red … +1 green; (3) risk vs return scatter, bubble = weight, portfolio and
+  benchmark as extra points; (4) rebalancer — classes current vs editable target, drift, two donuts, a flag when targets
+  ≠ 100 %, targets saved per portfolio in `portfolio.targets (portfolio_id, asset_class, target_pct)`, owner-only;
+  (5) Monte Carlo — 1,000 paths, monthly steps, bootstrap of the portfolio's historical monthly returns, fixed seed,
+  sliders for monthly contribution and horizon, a 10th–90th percentile fan, cards median / 90th "good case" / 10th
+  "bad case" / probability final ≥ 2 × (start + contributions), labelled "illustrative, not a forecast"; (6) fee impact —
+  expense ratio and expected return in, vs a 0.03 % alternative, cost at 5 / 10 / 15 / 20 years.
+- **REQ-707 Portfolios tab.** A chart of portfolio (time-weighted, as today) vs blended benchmark vs SPY (faded),
+  1Y / 3Y / 5Y, with a composition bar of the benchmark under it.
+
+## 2. Acceptance criteria
+
+- **AC-701** (REQ-704, REQ-705) Every metric has a unit test on a small hand-computed fixture —
+  `web/tests/wm-*.test.ts`; one formula broken on purpose turns its test red, then restored (recorded in the PR).
+- **AC-702** (REQ-701, REQ-706) A database test: a viewer, an account with no role and `anon` read and write no
+  `asset_classes` or `targets` row; the owner cannot set a target on another account's portfolio; the job's tracked
+  list holds the eight benchmark ETFs — `tests/db/test_portfolio_access.py`.
+- **AC-703** (REQ-701) Default class from quote type and category — `web/tests/wm-classes.test.ts`; the category is
+  parsed from Yahoo's quote — `tests/test_prices.py`.
+- **AC-704** (REQ-706, REQ-707) Screenshots at 375 and 1440 px of the Analytics tab with a demo portfolio (the fake
+  Supabase of `web/e2e/`), and the owner's look on live.
+
+## 3. Known limits
+
+- Today's mix applied to history: neither series is the portfolio's real past (the Portfolios tab keeps that line).
+- A ticker without a stored quote category defaults to US equity until the owner overrides it.
+- Monthly returns for Monte Carlo come from the chosen window only (36 months at 3Y); fees are applied once a year.
+- Prices are in US dollars as Yahoo quotes them; no currency conversion.

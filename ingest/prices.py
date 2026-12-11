@@ -221,6 +221,7 @@ class Quote:
     market_cap: Decimal | None
     low_52w: Decimal | None
     high_52w: Decimal | None
+    category: str | None = None  # an ETF's fund category ("Intermediate Core Bond"); SPEC-0007's default asset class
 
 
 def _positive(value: object) -> Decimal | None:
@@ -248,6 +249,7 @@ def parse_quote(info: object) -> Quote | None:
         market_cap=_positive(info.get("marketCap")),
         low_52w=_positive(info.get("fiftyTwoWeekLow")),
         high_52w=_positive(info.get("fiftyTwoWeekHigh")),
+        category=_text(info.get("category"), 80),
     )
     return quote if any(v is not None for v in vars(quote).values()) else None
 
@@ -274,7 +276,7 @@ def fetch_quotes(symbols: list[str], info: Callable[[str], object] = _yfinance_i
 def store_quotes(conn: Any, quotes: dict[str, Quote], as_of: dt.datetime, source_id: str = "yahoo") -> int:
     """One markets.quotes row per symbol (append-only); returns how many were written."""
     rows = [
-        (symbol, as_of, source_id, q.name, q.currency, q.quote_type, q.market_cap, q.low_52w, q.high_52w)
+        (symbol, as_of, source_id, q.name, q.currency, q.quote_type, q.market_cap, q.low_52w, q.high_52w, q.category)
         for symbol, q in sorted(quotes.items())
     ]
     if rows:
@@ -282,7 +284,7 @@ def store_quotes(conn: Any, quotes: dict[str, Quote], as_of: dt.datetime, source
             with conn.cursor() as cur:
                 cur.executemany(
                     "insert into markets.quotes (series_id, as_of, source_id, name, currency, quote_type, market_cap,"
-                    " low_52w, high_52w) values (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    " low_52w, high_52w, category) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                     rows,
                 )
     return len(rows)

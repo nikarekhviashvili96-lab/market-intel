@@ -4,9 +4,14 @@
 import { Suspense } from "react";
 import { ChartCard, PageHeader, SourcesFooter } from "@/app/components/Page";
 import { Card } from "@/components/ui/card";
-import { historyOf, loadPortfolios } from "@/lib/load-portfolio";
+import { historyOf, loadAnalyticsInputs, loadPortfolios } from "@/lib/load-portfolio";
 import { money, signOf, signedMoney, signedPct } from "@/lib/money-format";
-import { summarise, type Totals } from "@/lib/portfolio-math";
+import { normalise, portfolioLine, summarise, type Totals } from "@/lib/portfolio-math";
+import { benchmarkComposition, benchmarkLine } from "@/lib/wm/analytics";
+import { classifiedHoldings } from "@/lib/wm/holdings";
+import { WINDOWS, windowStart } from "@/lib/wm/series";
+import CompositionBar from "../analytics/CompositionBar";
+import BenchmarkChart, { type BenchmarkLines } from "./BenchmarkChart";
 import { createClient } from "@/lib/supabase/server";
 import AutoRefresh from "../AutoRefresh";
 import { GateMessage } from "../ui";
@@ -42,6 +47,19 @@ async function PortfoliosPage({ searchParams }: Props) {
   const symbols = [...instruments.keys()].sort();
   const colorOf = (s: string) => colorAt(symbols.indexOf(s));
   const names = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, i.name]));
+  // SPEC-0007 REQ-707: portfolio vs blended benchmark vs SPY, 1Y / 3Y / 5Y
+  const fiveYears = new Date(Date.UTC(now.getUTCFullYear() - 5, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10);
+  const inputs = lots.length ? await loadAnalyticsInputs(supabase, null, fiveYears) : null;
+  const composition = inputs ? benchmarkComposition(classifiedHoldings(summary.holdings, instruments, inputs.overrides)) : [];
+  const latest = [...history.values()].map((p) => p.at(-1)?.date ?? "").reduce((m, d) => (d > m ? d : m), "");
+  const benchmarkLines = inputs && latest
+    ? (Object.fromEntries(
+        WINDOWS.map((w) => {
+          const start = windowStart(latest, w);
+          return [w, { portfolio: portfolioLine(lots, history, start).points, benchmark: benchmarkLine(composition, inputs.benchmarks, start), spy: normalise(inputs.benchmarks.get("SPY"), start) }];
+        }),
+      ) as BenchmarkLines)
+    : null;
 
   return (
     <main className="flex flex-col gap-6">
@@ -73,6 +91,14 @@ async function PortfoliosPage({ searchParams }: Props) {
               <ChartCard label="Performance" title="Performance" caption="Total return, time-weighted for the portfolio.">
                 <PerformanceChart lots={lots} history={Object.fromEntries(history)} symbols={symbols} />
               </ChartCard>
+              {benchmarkLines ? (
+                <ChartCard label="Against the benchmark" title="Against the benchmark" caption="The portfolio against its blended benchmark (each holding's asset-class ETF at today's weights) and SPY.">
+                  <div className="flex flex-col gap-4">
+                    <BenchmarkChart lines={benchmarkLines} />
+                    <CompositionBar composition={composition} />
+                  </div>
+                </ChartCard>
+              ) : null}
             </>
           ) : (
             <p className="rounded-xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">

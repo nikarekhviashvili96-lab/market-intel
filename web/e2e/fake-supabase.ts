@@ -90,7 +90,15 @@ const DEMO_LOTS = [
 const DEMO_ETFS: [string, number, number, number][] = [
   ["SPY", 210, 0.1, 11], ["QQQ", 110, 0.15, 12], ["IWM", 120, 0.05, 13],
   ["GLD", 120, 0.07, 14], ["TLT", 120, -0.02, 15], ["BNO", 15, 0.03, 16],
+  // SPEC-0007: the benchmark ETFs not already above (AGG, HYG and IEUR are demo holdings)
+  ["IEMG", 50, 0.04, 17], ["EMB", 100, 0.01, 18], ["BIL", 91, 0.0, 19],
 ];
+// SPEC-0007's risk-free rate: a made-up flat 3-month yield of 4 % on every weekday
+const DGS3MO_OBSERVATIONS = demoCloses(4, 0, 20).map((p) => ({ series_id: "DGS3MO", observation_date: p.date, value: 4, as_of: "2026-11-29T03:00:00Z" }));
+const QUOTE_TYPES: Record<string, [string, string | null]> = {
+  VOO: ["ETF", "Large Blend"], MSFT: ["EQUITY", null], AGG: ["ETF", "Intermediate Core Bond"], IEUR: ["ETF", "Europe Stock"],
+  EWJ: ["ETF", "Japan Stock"], JNJ: ["EQUITY", null], HYG: ["ETF", "High Yield Bond"],
+};
 const ETF_OBSERVATIONS = DEMO_ETFS.flatMap(([ticker, start, drift, seed]) =>
   demoCloses(start, drift, seed).map((p) => ({ series_id: ticker, observation_date: p.date, value: p.value, as_of: "2026-11-29T03:00:00Z" })),
 );
@@ -134,7 +142,11 @@ const SAMPLE_RADAR = [
 const quotesOf = () =>
   DEMO_TICKERS.map(([ticker, name, , , cap]) => {
     const year1 = DEMO_OBSERVATIONS.filter((o) => o.series_id === ticker).slice(-252).map((o) => o.value);
-    return { series_id: ticker, as_of: "2026-11-29T03:00:00Z", name, market_cap: cap, low_52w: Math.min(...year1), high_52w: Math.max(...year1) };
+    const [quote_type, category] = QUOTE_TYPES[ticker] ?? [null, null];
+    return {
+      series_id: ticker, as_of: "2026-11-29T03:00:00Z", name, market_cap: cap, low_52w: Math.min(...year1), high_52w: Math.max(...year1),
+      quote_type, category,
+    };
   });
 
 const TABLES: Record<string, Record<string, unknown>[]> = {
@@ -157,7 +169,7 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
       ["eba", "European Banking Authority"], ["fed", "Federal Reserve Board"], ["boe", "Bank of England"]].map(([id, name]) => ({ id, name, shareable: false })),
   ],
   "core.run_status": [{ source_id: "fred", result: "success" }],
-  "markets.observations_latest": [...OBSERVATIONS, ...DEMO_OBSERVATIONS, ...ETF_OBSERVATIONS],
+  "markets.observations_latest": [...OBSERVATIONS, ...DEMO_OBSERVATIONS, ...ETF_OBSERVATIONS, ...DGS3MO_OBSERVATIONS],
   "markets.feed_items": [...SAMPLE_HEADLINES, ...SAMPLE_RADAR],
   "markets.quotes_latest": quotesOf(),
   // SPEC-0006: General holds the seven demo tickers, a second sample list holds two of them
@@ -171,6 +183,11 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
   ],
   "portfolio.portfolios": [{ id: DEMO_PORTFOLIO, name: "Demo portfolio (sample data)" }],
   "portfolio.lots": DEMO_LOTS,
+  // SPEC-0007: no class overrides; sample targets that add up to 100 %
+  "portfolio.asset_classes": [],
+  "portfolio.targets": [
+    ["us_equity", 55], ["us_ig_bonds", 20], ["europe_equity", 15], ["em_equity", 5], ["cash", 5],
+  ].map(([asset_class, target_pct]) => ({ portfolio_id: DEMO_PORTFOLIO, asset_class, target_pct })),
 };
 
 const NOT_FILTERS = new Set(["select", "order", "offset", "limit"]);

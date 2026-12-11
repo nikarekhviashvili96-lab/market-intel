@@ -7,7 +7,8 @@ const R = 40; // the ring's middle radius in a 100×100 box
 const STROKE = 16;
 const CIRC = 2 * Math.PI * R;
 
-export default function Donut({ slices, label }: { slices: Slice[]; label: string }) {
+/** `shares`: the counts are already percentages (SPEC-0007 rebalancer), so the legend shows only the share. */
+export default function Donut({ slices, label, shares = false }: { slices: Slice[]; label: string; shares?: boolean }) {
   const total = slices.reduce((sum, s) => sum + s.count, 0);
   if (total === 0) return null;
   const gap = slices.length > 1 ? 2 : 0;
@@ -42,7 +43,7 @@ export default function Donut({ slices, label }: { slices: Slice[]; label: strin
               <span aria-hidden="true" className="size-2.5 shrink-0 rounded-sm" style={{ background: s.color }} />
               <span className="whitespace-nowrap text-foreground">{s.name}</span>
               <span className="whitespace-nowrap text-muted-foreground tabular-nums">
-                {s.count} · {Math.round((s.count / total) * 100)}%
+                {shares ? `${((s.count / total) * 100).toFixed(1)}%` : `${s.count} · ${Math.round((s.count / total) * 100)}%`}
               </span>
             </li>
           ))}
