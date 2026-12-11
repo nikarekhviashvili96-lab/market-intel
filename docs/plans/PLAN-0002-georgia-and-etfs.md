@@ -2,9 +2,9 @@
 id: PLAN-0002
 type: plan
 title: Economy (Georgia) and ETF tiles — build plan for SPEC-0003
-status: draft
+status: approved
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-12-11
 spec: "[[SPEC-0003-georgia-and-etfs]]"
 adrs:
   - "[[ADR-0100-stack-and-hosting]]"
