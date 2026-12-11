@@ -127,61 +127,87 @@ const tile = (id: string, name: string, value: string, change: string | null, ex
   direction: change === null ? null : change.startsWith("+") ? "up" : change.startsWith("-") ? "down" : "flat",
   unusual: false, ...extra,
 });
-const sampleEngine = (closeDate: string) => ({
-  close_date: closeDate,
+const NETS = [17, -15, 30, 8, -40, 22, 5, -10, 45, 12, -25, 0, 35, -5];
+const VIXES = [17.85, 21.4, 16.2, 15.1, 24.6, 19.3, 14.2, 13.8, 18.9, 22.7, 31.2, 26.5, 17.1, 16.6];
+const UPS = [7, 4, 10, 8, 2, 9, 6, 5, 11, 7, 3, 6, 9, 6];
+const bandOf = (v: number) => (v < 15 ? "calm" : v < 20 ? "normal" : v <= 30 ? "elevated" : "stress");
+// fourteen made-up data dates, newest first
+const SAMPLE_DATES = NETS.map((_, i) => new Date(Date.UTC(2026, 10, 28) - i * 86_400_000).toISOString().slice(0, 10));
+const ctx = (w: string, m: string, ytd: string, pct: string, lo: string, hi: string) => `1W ${w} · 1M ${m} · YTD ${ytd} · ${pct} percentile of 1Y range (${lo}–${hi})`;
+const sampleEngine = (i: number) => ({
+  close_date: SAMPLE_DATES[i],
+  news_to: new Date(Date.parse(`${SAMPLE_DATES[i]}T00:00:00Z`) + 2 * 86_400_000 + 12 * 3_600_000 + 10 * 60_000).toISOString(),
+  changes: i + 1 < NETS.length
+    ? {
+        since_close_date: SAMPLE_DATES[i + 1],
+        net: { now: NETS[i], prev: NETS[i + 1], delta: NETS[i] - NETS[i + 1] },
+        vix_band: { now: bandOf(VIXES[i]), prev: bandOf(VIXES[i + 1]), now_level: VIXES[i].toFixed(2), prev_level: VIXES[i + 1].toFixed(2) },
+        breadth: { now: `${UPS[i]} of 13 up`, prev: `${UPS[i + 1]} of 13 up` },
+      }
+    : null,
   sections: {
-    equities: [tile("SPY", "S&P 500 (SPY)", "602.15", "+0.42%"), tile("QQQ", "Nasdaq 100 (QQQ)", "521.30", "+0.61%"),
-      tile("IWM", "Russell 2000 (IWM)", "231.04", "-0.35%")],
-    rates_fx: [tile("DGS2", "2-Year Treasury", "3.60%", "-3 bp"), tile("DGS10", "10-Year Treasury", "4.12%", "-6 bp"),
-      tile("2s10s", "US 2s10s Spread", "52 bp", "-3 bp"), tile("NBGGELUSD", "GEL per USD", "2.7012", "0.00%")],
-    commodities: [tile("GLD", "Gold (GLD)", "245.60", "+1.85%", { unusual: true }), tile("BNO", "Brent Oil (BNO)", "29.85", "-2.93%")],
+    equities: [tile("SPY", "S&P 500 (SPY)", "602.15", "+0.42%", { context: ctx("+1.10%", "+2.35%", "+15.20%", "92nd", "480.10", "610.40") }),
+      tile("QQQ", "Nasdaq 100 (QQQ)", "521.30", "+0.61%", { context: ctx("+1.40%", "+3.05%", "+18.75%", "95th", "402.00", "525.10") }),
+      tile("IWM", "Russell 2000 (IWM)", "231.04", "-0.35%", { context: ctx("-0.80%", "+0.95%", "+6.10%", "71st", "190.20", "245.70") })],
+    rates_fx: [tile("DGS2", "2-Year Treasury", "3.60%", "-3 bp", { context: ctx("-8 bp", "-15 bp", "-62 bp", "18th", "3.48%", "4.32%") }),
+      tile("DGS10", "10-Year Treasury", "4.12%", "-6 bp", { context: ctx("-11 bp", "-19 bp", "-45 bp", "24th", "3.95%", "4.79%") }),
+      tile("2s10s", "US 2s10s Spread", "52 bp", "-3 bp", { context: ctx("-3 bp", "-4 bp", "+17 bp", "88th", "21 bp", "61 bp") }),
+      tile("NBGGELUSD", "GEL per USD", "2.7012", "0.00%", { context: ctx("+0.05%", "-0.12%", "-1.40%", "35th", "2.6810", "2.7590") })],
+    commodities: [tile("GLD", "Gold (GLD)", "245.60", "+1.85%", { unusual: true, context: ctx("+2.60%", "+4.10%", "+28.40%", "99th", "180.30", "245.60") }),
+      tile("BNO", "Brent Oil (BNO)", "29.85", "-2.93%", { context: ctx("-4.20%", "-6.75%", "-9.10%", "12th", "28.70", "35.40") })],
     macro: [
       { id: "CPIAUCSL", name: "US CPI", value: "2.9% YoY", change: null, direction: null, previous: "3.0% YoY", period: "2026-10-01", new: false },
       { id: "PAYEMS", name: "US Nonfarm Payrolls", value: "+119k", change: null, direction: null, previous: "+100k", period: "2026-11-01", new: true },
       { id: "UNRATE", name: "US Unemployment Rate", value: "4.50%", change: "+10 bp", direction: "up", previous: "4.40%", period: "2026-11-01", new: true },
     ],
   },
-  vix: { level_text: "17.85", band: "normal" },
-  breadth: { up: 7, down: 5, flat: 1, total: 13, text: "7 of 13 up" },
+  vix: { level_text: VIXES[i].toFixed(2), band: bandOf(VIXES[i]) },
+  breadth: { up: UPS[i], down: 12 - UPS[i], flat: 1, total: 13, text: `${UPS[i]} of 13 up` },
   sentiment: {
-    counts: { Bullish: 3, Neutral: 1, Bearish: 2 }, total: 6, net: 17,
+    counts: { Bullish: 3, Neutral: 1, Bearish: 2 }, total: 6, net: NETS[i],
     top_bullish: [1, 5, 3].map((n) => ({ title: SAMPLE_HEADLINES[n - 1].title, link: `https://example.test/news/${n}`, confidence: 0.7 })),
     top_bearish: [4, 12].map((n) => ({ title: SAMPLE_HEADLINES[n - 1].title, link: `https://example.test/news/${n}`, confidence: 0.7 })),
   },
-  causes: { n0000sample: { title: SAMPLE_HEADLINES[3].title, link: "https://example.test/news/4" } },
+  causes: {
+    n0000sample: { title: SAMPLE_HEADLINES[3].title, link: "https://example.test/news/4" },
+    n0000second: { title: SAMPLE_HEADLINES[11].title, link: "https://example.test/news/12" },
+  },
+});
+const SHORT = {
+  equities: { text: "Sample text: the S&P 500 rose 0.42% and the Nasdaq 100 0.61%; small caps slipped 0.35%.", cause_id: null },
+  rates_fx: { text: "Sample text: the 10-year yield fell 6 bp to 4.12%. The lari held at 2.7012.", cause_id: null },
+  commodities: { text: "Sample text: gold rose 1.85%, an unusual move; Brent fell 2.93% on rising inventories.", cause_id: "n0000sample" },
+  macro: { text: "Sample text: payrolls grew by 119k and unemployment rose to 4.50%, both new since the last digest.", cause_id: null },
+};
+const FULL = {
+  sections: {
+    equities: { text: "Sample text: the S&P 500 rose 0.42% to 602.15 and the Nasdaq 100 added 0.61%. Small caps slipped 0.35%, so the gain was narrow. Over the month the S&P 500 is up 2.35% and 15.20% this year. It sits at the 92nd percentile of its 1-year range.", cause_id: null },
+    rates_fx: { text: "Sample text: the 10-year yield fell 6 bp to 4.12%, and the 2-year 3 bp to 3.60%. The 2s10s spread narrowed 3 bp to 52 bp. Yields are 45 bp lower this year. The lari was flat at 2.7012.", cause_id: null },
+    commodities: { text: "Sample text: gold rose 1.85%, an unusual move that puts it at the top of its 1-year range. Brent fell 2.93% as inventories rose for a third week. Brent is down 9.10% this year.", cause_id: "n0000sample" },
+    macro: { text: "Sample text: payrolls grew by 119k, up from 100k. Unemployment rose 10 bp to 4.50%. CPI inflation was 2.9% YoY, unchanged since the last release.", cause_id: null },
+  },
+  our_read: { text: "Sample text: gold at its 1-year high while stocks also rose is not a classic flight to safety. Falling yields with a flat lari point to easing at home rather than dollar strength. Breadth of 7 of 13 up is weaker than the index move suggests, so the rally is narrow.", cause_id: null },
+  risks: [
+    { text: "Sample text: a 10-year yield back above 4.12% would undo the week's easing.", cause_id: null },
+    { text: "Sample text: further inventory builds could push Brent below its 1-year low of 28.70.", cause_id: "n0000second" },
+  ],
+};
+const digestRow = (id: number, i: number, createdAt: string, headline: string, full: boolean) => ({
+  id, digest_date: createdAt.slice(0, 10), created_at: createdAt, model: "sample", status: "ok",
+  body: { headline, sections: SHORT, watch_next: "Sample text: Friday's payrolls report and whether the 10-year holds near 4.12%.",
+    full: full ? FULL : null, engine: sampleEngine(i) },
 });
 const SAMPLE_DIGESTS = [
-  {
-    id: 2, digest_date: "2026-11-30", created_at: "2026-11-30T02:40:00Z", model: "sample", status: "ok",
-    body: {
-      headline: "Sample digest: stocks edge up while yields ease before payrolls",
-      sections: {
-        equities: { text: "Sample text: the S&P 500 rose 0.42% and the Nasdaq 100 0.61%; small caps slipped 0.35%.", cause_id: null },
-        rates_fx: { text: "Sample text: the 10-year yield fell 6 bp to 4.12%. The lari held at 2.7012.", cause_id: null },
-        commodities: { text: "Sample text: gold rose 1.85%, an unusual move; Brent fell 2.93% on rising inventories.", cause_id: "n0000sample" },
-        macro: { text: "Sample text: payrolls grew by 119k and unemployment rose to 4.50%, both new since the last digest.", cause_id: null },
-      },
-      watch_next: "Sample text: Friday's payrolls report and whether the 10-year holds near 4.12%.",
-      engine: sampleEngine("2026-11-28"),
-    },
-  },
-  {
-    id: 1, digest_date: "2026-11-29", created_at: "2026-11-29T02:40:00Z", model: "sample", status: "ok",
-    body: {
-      headline: "Sample digest: a quiet session ahead of the holiday",
-      sections: {
-        equities: { text: "Sample text one.", cause_id: null },
-        rates_fx: { text: "Sample text two.", cause_id: null },
-        commodities: { text: "Sample text three.", cause_id: null },
-        macro: { text: "Sample text four.", cause_id: null },
-      },
-      watch_next: "Sample text: next week's inflation data.",
-      engine: sampleEngine("2026-11-27"),
-    },
-  },
+  // the newest data date has two versions: the second came from a Regenerate
+  digestRow(100, 0, "2026-11-30T12:40:00Z", "Sample digest: stocks edge up while yields ease before payrolls", true),
+  digestRow(99, 0, "2026-11-30T02:40:00Z", "Sample digest, first version: stocks edge up", true),
+  ...SAMPLE_DATES.slice(1).map((d, k) =>
+    // the oldest one predates the full texts: the page shows its short texts
+    digestRow(98 - k, k + 1, new Date(Date.parse(`${d}T02:40:00Z`) + 2 * 86_400_000).toISOString(), `Sample digest for the close of ${d}`, k + 1 < SAMPLE_DATES.length - 1),
+  ),
   {
     // the first, bulleted shape (before 2026-12-11): never shown
-    id: 0, digest_date: "2026-11-28", created_at: "2026-11-28T02:40:00Z", model: "sample", status: "ok",
+    id: 0, digest_date: "2026-11-01", created_at: "2026-11-01T02:40:00Z", model: "sample", status: "ok",
     body: { headline: "Sample digest in the old shape", bullets: ["a", "b", "c", "d"], watch_next: "Sample." },
   },
 ];
@@ -195,7 +221,7 @@ const SAMPLE_SENTIMENT = (
     [12, "Bearish", "Bond volatility weighs on small caps (sample)."],
   ] as const
 ).map(([n, label, reason]) => ({
-  item_link: `https://example.test/news/${n}`, digest_id: 2, label, confidence: 0.7, assets: ["SPY"], reason,
+  item_link: `https://example.test/news/${n}`, digest_id: 100, label, confidence: 0.7, assets: ["SPY"], reason,
 }));
 
 const DEMO_GENERAL = "00000000-0000-4000-8000-0000000000e1";

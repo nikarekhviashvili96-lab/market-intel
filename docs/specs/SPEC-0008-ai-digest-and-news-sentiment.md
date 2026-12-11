@@ -69,6 +69,44 @@ waits for `/approve spec 0008`.
   between category and sentiment (`?d=sentiment`).
 - **REQ-806 Sentiment gauges** — availability only, no build: whether the AAII survey, CNN Fear & Greed and the CBOE
   put/call ratio can be read by a script for free and on what terms, in `docs/domain/sentiment-sources.md`. VIX stays.
+- **REQ-808 Two outputs from one run** (owner, 2026-12-11). The same writer run, facts and guard give the short digest
+  (the Overview card, unchanged) and a `full` one for `/markets/digest`:
+  - four sections of 3–5 sentences each;
+  - "Our read": 3–5 sentences of interpretation that connect moves across our own series, shown as "Our read —
+    interpretation, not fact";
+  - 2–3 risks, each naming a facts number or citing a headline.
+
+  The facts add, per series, the YTD move and the level's place in its 1-year range (low, high, percentile). They also
+  add the newest headline time (`news_to`) and the previous digest of an earlier data date (net sentiment, VIX band,
+  breadth). The engine stores "what changed since the last digest" and a context line per tile under `body.engine`.
+
+  Guard: the same number check everywhere. Pattern words ("risk-off", "flight to safety", "de-risking") are allowed only
+  in "Our read". Outside events, policies and people ("Fed", "tariffs", "hawkish") need a cited headline in every block.
+- **REQ-809 The digest page.** `/markets/digest` shows:
+  - the full digest of the selected data date (`?date=YYYY-MM-DD`, newest version; `&v=N` for an older one): header
+    with its dates and version links, the sections with tiles, context line and full text, "Our read", the changes,
+    the market sentiment box, the risks, and watch next;
+  - three small charts over the last 30 digests: net sentiment around zero, VIX over the bands, and breadth, with a
+    table view;
+  - the archive: date, version, writing time, headline and net-sentiment chip for each digest. Each archived digest opens
+    on the same page with its own day's figures.
+
+  The card's archive link sits beside the headline (below it on a phone).
+- **REQ-810 Regenerate** (owner only, on the card and the page). `.github/workflows/regenerate.yml` runs
+  `python -m ingest --feeds-only` (News and Radar; prices stay at the last close), then `digest.yml` (now also a
+  reusable workflow). The card shows "Prices: close of … · news to … · written … Tbilisi · vN of M".
+
+  A server route (`/api/digest/regenerate`) checks the session's role (owner only; 401/403 otherwise). It calls
+  workflow_dispatch with `GITHUB_DISPATCH_TOKEN`, the existing Sensitive Vercel variable of ADR-0102 (fine-grained, this
+  repository only, Actions read and write).
+
+  Limits, read from the workflow's own run list on GitHub: a 15-minute cooldown, at most 6 runs a Tbilisi day, none
+  while one is running. Concurrency: group `regenerate`, and the digest job shares `digest-writer` with the scheduled
+  digest. The button shows the runs left, then "Running…" with the elapsed time while it polls; it reloads on success
+  and links the run on failure.
+
+  A regenerated digest is a new row: version N of the same data date, never an overwrite. The newest is shown and older
+  versions stay in the archive. **The same token will later go into Supabase Vault for the ④b schedule.**
 
 ## 2. Acceptance criteria
 
@@ -84,6 +122,15 @@ waits for `/approve spec 0008`.
   Overview card shows the stored digest.
 - **AC-805** (REQ-805) Playwright at 375 and 1440 px with made-up sample data: the digest card, the archive, a
   sentiment chip with its reason, the donut in both modes; no sideways scroll.
+- **AC-806** (REQ-808) Guard unit tests: a pattern word passes in "Our read" and is rejected in a section; an outside
+  event without a cited headline is rejected in a section, in "Our read" and in a risk, and passes with one; a risk tied
+  to no number and no headline is rejected. Facts tests: YTD, 1-year percentile, the previous digest of an earlier date.
+- **AC-807** (REQ-810) Route unit tests: a viewer gets 403 and no login 401, with no call to GitHub; the cooldown, the
+  daily limit and a running run refuse a dispatch; the owner's dispatch goes to `regenerate.yml`. `--feeds-only` test:
+  News and Radar run, no series is fetched.
+- **AC-808** (REQ-809, REQ-810) Playwright at 375 and 1440 px, light and dark, with made-up samples: the card (dates
+  line, versions, Regenerate with runs left, the link beside the headline), the full page (context, Our read, changes,
+  risks, versions, trends, archive), an older version and an archived day. One real Regenerate on live.
 
 ## 3. Out of scope
 

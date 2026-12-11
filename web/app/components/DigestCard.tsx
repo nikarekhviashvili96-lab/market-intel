@@ -7,11 +7,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import RegenerateButton from "@/app/components/RegenerateButton";
+import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
 import { formatDate } from "@/lib/format";
 import {
   SECTION_KEYS,
   SECTION_TITLE,
+  tbilisiClock,
   tbilisiTime,
   type Digest,
   type Engine,
@@ -22,24 +24,54 @@ import {
 } from "@/lib/load-digest";
 import { cn } from "@/lib/utils";
 
-export default function DigestCard({ digest, title, archiveLink }: { digest: Digest; title: string; archiveLink: boolean }) {
+/** "Prices: close of Dec 10, 2026 · news to 16:40 · written Dec 11, 16:42 Tbilisi · v2 of 3" */
+export function DigestDates({ digest }: { digest: Digest }) {
+  const e = digest.body.engine;
+  const sameDay = (a: string, b: string) => tbilisiTime(a).split(",")[0] === tbilisiTime(b).split(",")[0];
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="digest-dates">
+      {e.close_date ? <>Prices: close of {formatDate(e.close_date)} · </> : null}
+      {e.news_to ? (
+        <>
+          news to <time dateTime={e.news_to}>{sameDay(e.news_to, digest.createdAt) ? tbilisiClock(e.news_to) : tbilisiTime(e.news_to)}</time> ·{" "}
+        </>
+      ) : null}
+      written <time dateTime={digest.createdAt}>{tbilisiTime(digest.createdAt)}</time> Tbilisi
+      {digest.versions > 1 ? <> · v{digest.version} of {digest.versions}</> : null}
+    </p>
+  );
+}
+
+export default function DigestCard({
+  digest,
+  title,
+  archiveLink,
+  owner,
+}: {
+  digest: Digest;
+  title: string;
+  archiveLink: boolean;
+  owner: boolean;
+}) {
   const b = digest.body;
   const e = b.engine;
   return (
     <Card className="gap-4" data-testid="digest">
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-x-4 gap-y-1">
+      <CardHeader className="gap-x-4 gap-y-1">
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{title}</span>
           <h2 className="text-xl leading-snug font-semibold text-balance sm:text-2xl">{b.headline}</h2>
-          <p className="text-xs text-muted-foreground" data-testid="digest-dates">
-            {e.close_date ? <>Close of {formatDate(e.close_date)} · </> : null}
-            written <time dateTime={digest.createdAt}>{tbilisiTime(digest.createdAt)}</time> Tbilisi
-          </p>
+          <DigestDates digest={digest} />
         </div>
-        {archiveLink ? (
-          <Link href="/markets/digest" className="inline-flex min-h-11 items-center text-sm text-primary underline-offset-2 hover:underline">
-            All digests
-          </Link>
+        {archiveLink || owner ? (
+          <CardAction className="col-start-1 row-span-1 row-start-auto flex flex-wrap items-center gap-x-4 justify-self-start sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:flex-col sm:items-end sm:justify-self-end">
+            {archiveLink ? (
+              <Link href="/markets/digest" className="inline-flex min-h-11 items-center text-sm text-primary underline-offset-2 hover:underline">
+                Full digest and archive
+              </Link>
+            ) : null}
+            {owner ? <RegenerateButton /> : null}
+          </CardAction>
         ) : null}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -49,24 +81,49 @@ export default function DigestCard({ digest, title, archiveLink }: { digest: Dig
           ))}
         </div>
         <MarketSentiment engine={e} />
-        <aside data-testid="watch-next" className="rounded-r-lg border-l-4 border-primary bg-primary/5 px-4 py-3">
-          <span className="block text-xs font-semibold tracking-wider text-primary uppercase">Watch next</span>
-          <p className="mt-1 text-sm leading-relaxed">{b.watch_next}</p>
-        </aside>
-        <p className="text-xs text-muted-foreground">
-          Words and sentiment labels by Claude (AI); every number is the engine&apos;s, from the stored data, and each one in
-          the text was checked against it before the digest was shown.
-        </p>
+        <WatchNext text={b.watch_next} />
+        <AiNote />
       </CardContent>
     </Card>
   );
 }
 
-function causeOf(e: Engine, id: string | null) {
+export function WatchNext({ text }: { text: string }) {
+  return (
+    <aside data-testid="watch-next" className="rounded-r-lg border-l-4 border-primary bg-primary/5 px-4 py-3">
+      <span className="block text-xs font-semibold tracking-wider text-primary uppercase">Watch next</span>
+      <p className="mt-1 text-sm leading-relaxed">{text}</p>
+    </aside>
+  );
+}
+
+export function AiNote() {
+  return (
+    <p className="text-xs text-muted-foreground">
+      Words and sentiment labels by Claude (AI); every number is the engine&apos;s, from the stored data, and each one in the
+      text was checked against it before the digest was shown.
+    </p>
+  );
+}
+
+export function causeOf(e: Engine, id: string | null) {
   return id ? (e.causes[id] ?? null) : null;
 }
 
-function SectionBox({ k, tiles, text, cause }: { k: SectionKey; tiles: MiniTile[]; text: string; cause: { title: string; link: string } | null }) {
+export function SectionBox({
+  k,
+  tiles,
+  text,
+  cause,
+  withContext = false,
+}: {
+  k: SectionKey;
+  tiles: MiniTile[];
+  text: string;
+  cause: { title: string; link: string } | null;
+  withContext?: boolean;
+}) {
+  const context = withContext ? tiles.filter((t) => t.context) : [];
   return (
     <section aria-label={SECTION_TITLE[k]} data-testid="digest-section" className="flex min-w-0 flex-col gap-3 rounded-lg border bg-background/60 p-3 sm:p-4">
       <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{SECTION_TITLE[k]}</h3>
@@ -75,6 +132,15 @@ function SectionBox({ k, tiles, text, cause }: { k: SectionKey; tiles: MiniTile[
           {tiles.map((t) => (
             <li key={t.id} className="min-w-0">
               <Tile tile={t} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {context.length ? (
+        <ul className="flex flex-col gap-1 border-l-2 pl-3 text-xs leading-relaxed text-muted-foreground tabular-nums" data-testid="digest-context">
+          {context.map((t) => (
+            <li key={t.id}>
+              <span className="font-medium text-foreground/80">{t.id}</span> {t.context}
             </li>
           ))}
         </ul>
@@ -97,7 +163,7 @@ function SectionBox({ k, tiles, text, cause }: { k: SectionKey; tiles: MiniTile[
   );
 }
 
-function Arrow({ direction }: { direction: "up" | "down" }) {
+export function Arrow({ direction }: { direction: "up" | "down" }) {
   return (
     <svg viewBox="0 0 10 10" aria-hidden="true" className="size-2.5 fill-current">
       {direction === "up" ? <path d="M5 1 9.5 8.5H.5z" /> : <path d="M5 9 .5 1.5h9z" />}
@@ -144,7 +210,7 @@ const VIX_BANDS: { band: VixBand; from: number; to: number; tone: string; label:
   { band: "stress", from: 30, to: VIX_SCALE, tone: "bg-down/30", label: "stress > 30" },
 ];
 
-function MarketSentiment({ engine }: { engine: Engine }) {
+export function MarketSentiment({ engine }: { engine: Engine }) {
   const s = engine.sentiment;
   return (
     <section aria-label="Market sentiment" data-testid="market-sentiment" className="flex flex-col gap-4 rounded-lg border bg-background/60 p-3 sm:p-4">
