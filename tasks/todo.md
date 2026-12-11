@@ -25,13 +25,13 @@ related:
 <!-- auto: todo-now:start -->
 ## ახლა
 
-- Stage 4/6 — PR #58 (Analytics fixes) and PR #59 (AI Digest) merged; the digest waits for the token secret (D-052), then one live dispatch (D-051).
+- Stage 4/6 — AI Digest live and redesigned (PR #61); live run 48777540489 green. Waits for the owner's look at the real card and `/approve spec 0008` (D-051).
 
 ## შემდეგი
 
 - [ ] D-047 — News pictures: list which picture hosts the stored `image_url`s really use and add them to `web/lib/logos.ts` IMAGE_HOSTS (found 2026-12-08: the first list is a guess) — verify: News cards on live show pictures for the common publishers
 - [ ] D-012 — PLAN-0001 close: T6 ticked 2026-12-11; tick T8 on the owner's word — verify: both ticked in PLAN-0001
-- D-051 · D-052 · D-050 · D-053 · D-048 · D-049 · D-046 · D-039 · D-040 · D-017 · D-042 — see the queue
+- D-051 · D-050 · D-053 · D-048 · D-049 · D-046 · D-039 · D-040 · D-017 · D-042 — see the queue
 <!-- auto: todo-now:end -->
 
 ## რიგი
@@ -43,8 +43,7 @@ related:
 - [ ] D-046 — the owner's look on live at PR #51: Watchlist (lists, instant add, logos), News cards and chips, Radar themes and sorting (owner, 2026-12-08) — verify: the owner's word; also whether a ticker was removed between ingest runs 48114294128 and 48128537743 (32 → 31 series) — 2026-12-11: the public logs show 3 private tickers at 17:06 UTC and 2 at 18:18 UTC (one minute after PR #51 merged and its migration ran): one owner-only ticker stopped being tracked (it left every list and portfolio), not a job failure; the daily runs since track 26 private tickers. Which ticker it was, and whether GOOG is in General now, cannot be read from the public log and the agent has no live-database read — the owner's look at General
 - [ ] D-048 — v3 WM Analytics: Portfolio → Analytics tab, blended benchmark, six panels, the Portfolios benchmark chart ([[SPEC-0007-wm-analytics]], owner, 2026-12-11) — verify: PR merged, gates green, the owner's look on live and `/approve spec 0007`
 - [ ] D-050 — Analytics fixes (owner, 2026-12-11): 1Y showed nothing (a calendar year has ~251 returns < 252) → minimum 90 % of the window's trading days; no `?p=` → picker only; VaR USD on the included holdings — verify: PR merged, `web/tests/wm-analytics.test.ts` green, the owner's look at 1Y on live
-- [ ] D-051 — v6a AI Digest + news sentiment ([[SPEC-0008-ai-digest-and-news-sentiment]], owner, 2026-12-11): facts, guard, `digest.yml`, two owner-only tables, Overview card, archive, News chips and donut — verify: PR merged, gates green, one manual dispatch on live stores a good digest, `/approve spec 0008`
-- [ ] D-052 — the secret `CLAUDE_CODE_OAUTH_TOKEN`: `claude setup-token` needs a real terminal (from the agent's shell it printed nothing in 10 minutes, 2026-12-11); the owner runs the one PowerShell command given in the chat — verify: `gh secret list` shows the name
+- [ ] D-051 — v6a AI Digest + news sentiment ([[SPEC-0008-ai-digest-and-news-sentiment]], owner, 2026-12-11): facts, guard, `digest.yml`, two owner-only tables, Overview card, archive, News chips and donut — verify: PR merged, gates green, one manual dispatch on live stores a good digest, `/approve spec 0008` — 2026-12-11: PR #59 and redesign PR #61 merged; live runs 48768995243 and 48777540489 stored good digests; waits for the owner's look at the real card and `/approve spec 0008`
 - [ ] D-053 — sentiment gauges beyond VIX ([[sentiment-sources]], 2026-12-11): Cboe put/call is the only free, exchange-published one; AAII needs a membership; CNN's feed is undocumented; Cboe's terms read 2026-12-11: storing or showing its data needs Cboe's prior written consent, so put/call stays out of the digest — verify: the owner decides whether to request Cboe's consent
 - [ ] D-049 — tickers with less than 10 years of Yahoo history (young listings) ask for 10 years in every daily run (seen in run 48599075925: 9 private tickers with window 2016-12-10) — harmless, a little slower; `needs_history` could accept the oldest Yahoo date (found 2026-12-11) — verify: a daily run asks those tickers for the recent window only
 - [ ] D-017 — eslint 9.39.5 is deprecated (npm warning, 2026-11-20) — move `web/` to a supported ESLint with a matching `eslint-config-next`, after the owner's yes to the install (owner, 2026-11-20) — verify: `npm --prefix web ci` prints no ESLint deprecation; `lint` gate green
@@ -57,6 +56,9 @@ related:
 - [ ] D-006 — Claude Code-ის გადატვირთვა: ქვედა ზოლზე „auto mode on" აღარ უნდა ჩანდეს; თუ ჩანს — `Shift+Tab` ან `claude --permission-mode default` — verify: ზოლზე default რეჟიმი
 
 ## დასრულებული
+
+- [x] D-054 — Digest card redesign + market sentiment (owner, 2026-12-11): sections with `cause_id`, guard rules (cause, double sign, jargon), engine card numbers, sentiment box, light/dark ✓ 2026-12-11 · f60392e
+- [x] D-052 — the secret `CLAUDE_CODE_OAUTH_TOKEN` set by the owner; `gh secret list` shows the name (11:00 UTC) ✓ 2026-12-11 · owner
 
 - [x] D-020 — PLAN-0001 T6: five GitHub "Run failed: ingest" emails in the owner's Gmail (12-04…12-08); scheduled runs 48330555095 (12-09) and 48599075925 (12-10) green; T6 ticked ✓ 2026-12-11 · owner
 - [x] D-033 — PLAN-0002 set `done` after the owner's `/approve plan 0002` (PR #55) ✓ 2026-12-11 · docs/plans/PLAN-0002-georgia-and-etfs.md
