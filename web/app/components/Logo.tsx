@@ -9,10 +9,9 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { initialsOf, isAllowedImage, logoSources, sourceLogoPath, type LogoProfile } from "@/lib/logos";
 
-/** The widest a picture may be (or tallest) and still count as a logo. */
+/** The widest a ticker picture may be (or tallest) and still count as a logo. Judged on the shape only: the image
+ *  route resizes the picture, so its pixel size says nothing about the source. */
 const MAX_LOGO_ASPECT = 1.6;
-/** Smaller than this (a 16 px favicon) is too blurry to show. */
-const MIN_LOGO_PX = 24;
 
 function Circle({ label, srcs, size, optimized, className }: { label: string; srcs: string[]; size: number; optimized: boolean; className?: string }) {
   const [tried, setTried] = useState(0);
@@ -35,10 +34,10 @@ function Circle({ label, srcs, size, optimized, className }: { label: string; sr
           height={size}
           unoptimized={!optimized}
           onLoad={(e) => {
-            // a logo is about square and not a tiny favicon; a wide or tall picture is a photo or a banner (jnj.com on
-            // Hunter, BGEO.L on FMP, 2026-12-11), not the company's mark: try the next source instead
+            // a ticker logo is about square; a wide or tall picture is a photo or a banner (jnj.com on Hunter, BGEO.L on
+            // FMP, 2026-12-11), not the company's mark: try the next source instead (the site's own publisher logos are not judged)
             const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-            if (w > 0 && h > 0 && (Math.max(w / h, h / w) > MAX_LOGO_ASPECT || Math.min(w, h) < MIN_LOGO_PX)) {
+            if (optimized && w > 0 && h > 0 && Math.max(w / h, h / w) > MAX_LOGO_ASPECT) {
               setTried((t) => t + 1);
               return;
             }

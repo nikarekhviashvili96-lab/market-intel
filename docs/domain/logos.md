@@ -24,8 +24,8 @@ A logo is shown only when it can be tied to the company. In order (`web/lib/logo
 3. FMP's logo by ticker, for a US listing only (no exchange suffix);
 4. otherwise a badge with two initials.
 
-A picture that fails to load, is wider or taller than 1.6 : 1 (a photo or a banner, not a mark) or smaller than 24 px
-(a favicon) is skipped for the next one (`web/app/components/Logo.tsx`). Every picture goes through the site's own image
+A picture that fails to load, or is wider or taller than 1.6 : 1 (a photo or a banner, not a mark), is skipped for
+the next one (`web/app/components/Logo.tsx`). Every picture goes through the site's own image
 route (next/image, cached 31 days; ADR-0102: the browser never calls an outside site).
 
 Why FMP is not enough: its endpoint is keyed by ticker alone, and for some non-US listings it answers with a picture

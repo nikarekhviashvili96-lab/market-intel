@@ -120,7 +120,9 @@ export default function TickerSearch({
       setActive((a) => (e.key === "ArrowDown" ? (a + 1) % n : a <= 0 ? n - 1 : a - 1));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (open && active >= 0 && items[active]) choose(items[active]);
+      // the highlighted listing counts only while the list answers what is typed now (typing on makes it stale)
+      const current = forText.toUpperCase() === text.trim().toUpperCase() && !loading;
+      if (open && current && active >= 0 && items[active]) choose(items[active]);
       else submitTyped();
     } else if (e.key === "Escape") {
       setOpen(false);
@@ -165,6 +167,7 @@ export default function TickerSearch({
             onChange={(e) => {
               setText(e.target.value);
               search(e.target.value);
+              setActive(-1);
               setOpen(true);
               setNote(null);
             }}

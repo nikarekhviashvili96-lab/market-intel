@@ -76,7 +76,13 @@ export default function WatchlistTable({ listId, rows, rates }: { listId: string
     }
     setMessage(null);
     setAdded((a) => [...a.filter((x) => x.symbol !== n.ticker), firstLook(n.ticker, suggestion, rates)]);
-    const r = await addToWatchlist(listId, n.ticker);
+    let r: Awaited<ReturnType<typeof addToWatchlist>>;
+    try {
+      r = await addToWatchlist(listId, n.ticker);
+    } catch {
+      // the request itself failed (network, a new deploy): the row goes, the reason shows
+      r = { ok: false, message: "That did not work — reload the page and try again." };
+    }
     if (!r.ok) {
       setAdded((a) => a.filter((x) => x.symbol !== n.ticker));
       setMessage({ ok: false, text: r.message });

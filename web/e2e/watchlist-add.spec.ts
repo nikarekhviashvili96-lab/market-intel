@@ -57,6 +57,14 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(page.getByRole("status").filter({ hasText: "Added VWRA.L" })).toBeVisible();
       await page.screenshot({ path: `${SCREENS}/watchlist-added-${width}.png`, fullPage: true });
 
+      // typing on after an exact match was highlighted: Enter adds what is typed now, never the stale match
+      await box.fill("AAPL");
+      await expect(list.getByRole("option").filter({ hasText: "AAPL" })).toHaveAttribute("aria-selected", "true");
+      await box.pressSequentially("X");
+      await box.press("Enter");
+      await expect(page.getByRole("status").filter({ hasText: "Unknown ticker: AAPLX." })).toBeVisible();
+      await expect(page.getByTestId("watchlist").locator("tbody tr th").filter({ hasText: "AAPL" })).toHaveCount(0);
+
       // a currency with no stored rate: its USD value at NBG's latest at once
       await box.fill("SAP.DE");
       await box.press("Enter");
