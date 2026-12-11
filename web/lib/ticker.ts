@@ -5,10 +5,13 @@
 
 import { fxSeriesFor, majorUnits } from "./fx";
 
+/** Yahoo's host; the browser checks point it at their stand-in (E2E_YAHOO_BASE_URL, e2e/fake-supabase.ts). */
+export const yahooBase = () => process.env.E2E_YAHOO_BASE_URL ?? "https://query1.finance.yahoo.com";
+
 /** An index starts with "^" (^FTSE, ^N225); the same rule as portfolio.track_symbol. */
 export const TICKER_RE = /^\^?[A-Z0-9][A-Z0-9.-]{0,14}$/;
 export const ACCEPTED_TYPES = ["EQUITY", "ETF", "MUTUALFUND", "INDEX"] as const;
-const TYPE_WORDS: Record<string, string> = {
+export const TYPE_WORDS: Record<string, string> = {
   CRYPTOCURRENCY: "a cryptocurrency",
   CURRENCY: "a currency pair",
   FUTURE: "a futures contract",
@@ -120,14 +123,29 @@ export async function checkTicker(input: string, fetchFn: FetchLike = fetch): Pr
   return (await checkTickerWithCloses(input, fetchFn)).check;
 }
 
-/** checkTicker, plus the last five daily closes from the same answer (one call validates and previews). */
+/** Yahoo's 52-week low and high in the chart answer, in major units (null when missing). */
+export function range52wOf(body: unknown, divisor = 1): { low: number | null; high: number | null } {
+  const result = (body as { chart?: { result?: unknown } } | null)?.chart?.result;
+  const meta = Array.isArray(result) ? (result[0] as { meta?: Meta & { fiftyTwoWeekLow?: unknown; fiftyTwoWeekHigh?: unknown } } | undefined)?.meta : undefined;
+  const at = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v / divisor : null);
+  const low = at(meta?.fiftyTwoWeekLow);
+  const high = at(meta?.fiftyTwoWeekHigh);
+  return low !== null && high !== null && high >= low ? { low, high } : { low: null, high: null };
+}
+
+export type ChartRange = "1d" | "5d" | "1y";
+
+/** checkTicker, plus the daily closes (`range`: 5 days, or a year for a new row's full line) and the 52-week range from
+ *  the same answer (one call validates and previews). */
 export async function checkTickerWithCloses(
   input: string,
   fetchFn: FetchLike = fetch,
-): Promise<{ check: TickerCheck; closes: { date: string; value: number }[] }> {
+  range: ChartRange = "5d",
+): Promise<{ check: TickerCheck; closes: { date: string; value: number }[]; range52w: { low: number | null; high: number | null } }> {
+  const none = { low: null, high: null };
   const n = normaliseTicker(input);
-  if (!n.ok) return { check: n, closes: [] };
-  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(n.ticker)}?range=5d&interval=1d`;
+  if (!n.ok) return { check: n, closes: [], range52w: none };
+  const url = `${yahooBase()}/v8/finance/chart/${encodeURIComponent(n.ticker)}?range=${range}&interval=1d`;
   try {
     const res = await fetchFn(url, {
       headers: { "User-Agent": "Mozilla/5.0 (compatible; market-intel)" },
@@ -141,8 +159,9 @@ export async function checkTickerWithCloses(
       body = null;
     }
     const check = judgeChartAnswer(n.ticker, res.status, body);
-    return { check, closes: check.ok ? closesOf(body, majorUnits(check.quoteCurrency)?.divisor ?? 1) : [] };
+    const divisor = check.ok ? (majorUnits(check.quoteCurrency)?.divisor ?? 1) : 1;
+    return { check, closes: check.ok ? closesOf(body, divisor) : [], range52w: check.ok ? range52wOf(body, divisor) : none };
   } catch {
-    return { check: retry(n.ticker), closes: [] };
+    return { check: retry(n.ticker), closes: [], range52w: none };
   }
 }

@@ -25,6 +25,12 @@ export default defineConfig({
     url: `${SITE_URL}/login`,
     timeout: 300_000,
     reuseExistingServer: false,
-    env: { NEXT_PUBLIC_SUPABASE_URL: FAKE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY: "fake-publishable-key" },
+    env: {
+      NEXT_PUBLIC_SUPABASE_URL: FAKE_URL,
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "fake-publishable-key",
+      // the add flow's outside calls (Yahoo search and quote, NBG's rate of the day) go to the fake too: no network
+      E2E_YAHOO_BASE_URL: `${FAKE_URL}/yahoo`,
+      E2E_NBG_BASE_URL: `${FAKE_URL}/nbg`,
+    },
   },
 });

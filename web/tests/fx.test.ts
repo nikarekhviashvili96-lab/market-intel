@@ -1,7 +1,7 @@
 // SPEC-0010 AC-1012, AC-1013, AC-1015: minor units, the official cross rate, the rate in force on a date, and a mixed
 // USD + GBP demo portfolio worked out by hand.
 import { describe, expect, it } from "vitest";
-import { fxSeriesFor, localMoney, majorUnits, rateOn, signedLocalMoney, stepAt, toUsd, usdPerUnit, compactLocal } from "@/lib/fx";
+import { fxSeriesFor, localMoney, majorUnits, nbgTodayUsdPer, rateOn, signedLocalMoney, stepAt, toUsd, usdPerUnit, compactLocal } from "@/lib/fx";
 import { localViews, toUsdPortfolio } from "@/lib/multi-currency";
 import { summarise } from "@/lib/portfolio-math";
 
@@ -117,5 +117,20 @@ describe("a mixed USD + GBP demo portfolio, checked by hand (AC-1015)", () => {
     const none = toUsdPortfolio(lots, local, currencyOf, new Map(), "2026-12-11");
     expect(none.noRate).toEqual(["BGEO.L"]);
     expect(summarise(none.lots, none.history).unpriced).toEqual(["BGEO.L"]);
+  });
+});
+
+// A new currency's first row (owner, 2026-12-11): NBG's latest rates, read from its JSON answer (shape of 2026-12-11)
+describe("nbgTodayUsdPer", () => {
+  const answer = (rows: { code: string; quantity: number; rate: number }[]) => [{ date: "2026-12-12T00:00:00.000Z", currencies: rows }];
+  it("GEL per X ÷ GEL per USD, each per one unit", () => {
+    expect(nbgTodayUsdPer(answer([{ code: "GBP", quantity: 1, rate: 3.3543 }, { code: "USD", quantity: 1, rate: 2.5876 }]), "GBP")).toBeCloseTo(1.29630, 5);
+    expect(nbgTodayUsdPer(answer([{ code: "JPY", quantity: 100, rate: 1.6612 }, { code: "USD", quantity: 1, rate: 2.5876 }]), "JPY")).toBeCloseTo(0.0064199, 6);
+  });
+  it("a missing or broken rate → null, never a guess", () => {
+    expect(nbgTodayUsdPer(answer([{ code: "USD", quantity: 1, rate: 2.5876 }]), "GBP")).toBeNull();
+    expect(nbgTodayUsdPer(answer([{ code: "GBP", quantity: 1, rate: 0 }, { code: "USD", quantity: 1, rate: 2.5876 }]), "GBP")).toBeNull();
+    expect(nbgTodayUsdPer(null, "GBP")).toBeNull();
+    expect(nbgTodayUsdPer({ error: "x" }, "GBP")).toBeNull();
   });
 });

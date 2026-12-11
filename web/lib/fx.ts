@@ -150,3 +150,22 @@ export function compactLocal(v: number | null, currency: string): string {
   }
   return f.format(v).replace(/^([A-Z]{3})\s?/, "$1 ");
 }
+
+/**
+ * USD per one unit of `currency` from NBG's answer for today (…/monetarypolicy/currencies/en/json/?currencies=X&currencies=USD):
+ * GEL per X ÷ GEL per USD, each rate divided by its quantity (NBG quotes some per 10 or 100 units). Null when either is
+ * missing. Only for a new currency's first row: shown, never stored — the daily job stays the only writer of rates.
+ */
+export function nbgTodayUsdPer(body: unknown, currency: string): number | null {
+  const day = Array.isArray(body) ? (body[0] as { currencies?: unknown } | undefined) : undefined;
+  const list = Array.isArray(day?.currencies) ? (day.currencies as Record<string, unknown>[]) : [];
+  const gelPer = (code: string) => {
+    const c = list.find((x) => x?.code === code);
+    const rate = typeof c?.rate === "number" ? c.rate : NaN;
+    const qty = typeof c?.quantity === "number" && c.quantity > 0 ? c.quantity : 1;
+    return Number.isFinite(rate) && rate > 0 ? rate / qty : null;
+  };
+  const x = gelPer(currency);
+  const usd = gelPer("USD");
+  return x === null || usd === null ? null : x / usd;
+}
