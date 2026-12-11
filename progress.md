@@ -16,15 +16,21 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — Markets, Portfolio and WM Analytics live; v6a AI Digest built and merged (PR #59).
-- **Last done** ([[EP-2026-12-11-7e2b67da]]): PR #58 Analytics fixes (1Y, empty default, VaR); PR #59 AI Digest + news sentiment, migration live.
-- **Next step:** token secret set → one `digest` dispatch on live shows a good digest (D-051, AC-804).
-- **Waiting for the owner:** the token command (D-052); `/approve spec 0007`, `/approve spec 0008`; 1Y on live (D-050).
+- **Phase and goal:** F4 — Markets, Portfolio, WM Analytics and the AI Digest live.
+- **Last done** ([[EP-2026-12-11-7e2b67da]]): PR #61 digest card redesign + market sentiment; live run 48777540489 stored a good digest.
+- **Next step:** the owner's look at the real card on `/markets`; then the next item from the owner.
+- **Waiting for the owner:** `/approve spec 0007`, `/approve spec 0008`; 1Y on live (D-050); Cboe consent or not (D-053).
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-11 · [[EP-2026-12-11-7e2b67da]] · AI Digest redesigned with market sentiment
+- The owner set the token; the first good digest (run 48768995243) gave an unsourced cause.
+- PR #61 (f60392e): sections with `cause_id`. The guard rejects unknown ids, uncited causes, double signs and "z-score". The engine's card numbers are stored under `body.engine`. The new card has a 2×2 section grid, a sentiment box (VIX band, AI-scored headlines, breadth) and a watch-next callout, in light and dark.
+- Live run 48777540489: green, 4 sections, 20 judgements, counts-only log. No live screenshot (it needs the owner's login).
+- Cboe's terms need written consent to store or display its data, so put/call is out ([[sentiment-sources]]).
+
 ### 2026-12-11 · [[EP-2026-12-11-7e2b67da]] · Analytics fixes and AI Digest shipped
 - PR #58 (f19a5de): Analytics minimum per window ⌊0.9 × 252 × years⌋ (1Y showed nothing: ~251 returns < 252); no `?p=` → picker only; VaR USD on included holdings.
 - PR #59 (459451a): [[SPEC-0008-ai-digest-and-news-sentiment]] (draft) — facts, guard, `digest.yml`, owner-only tables, Overview card, `/markets/digest`, News chips and donut; migration live.

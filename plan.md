@@ -18,7 +18,7 @@ related:
 
 Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — [[SPEC-0002-overview-and-economy-us]] … [[SPEC-0006-named-watchlists]] approved; [[SPEC-0007-wm-analytics]] and [[SPEC-0008-ai-digest-and-news-sentiment]] built, draft. Engine frozen except the fast commit hook.
 
-- [ ] AI Digest live: token secret (D-052), one good dispatch, `/approve spec 0008` (D-051)
+- [ ] AI Digest (live, redesigned PR #61): the owner's look at the real card and `/approve spec 0008` (D-051)
 - [ ] T8 browser checks with D-016 — all green (PR #49, #56); tick on the owner's word
 - [ ] Grid/visual pass (PR #49) and PR #51 cards — the owner's look (D-039, D-040, D-046)
 - [ ] WM Analytics (PR #56, fixes PR #58) — the owner's look at 1Y and `/approve spec 0007` (D-048, D-050)
@@ -27,6 +27,8 @@ Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — [[
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far
+
+- [x] AI Digest live (token set by the owner) and redesigned with market sentiment — PR #61 (f60392e), live run 48777540489 green (2026-12-11)
 
 - [x] Analytics fixes PR #58 (f19a5de) and v6a AI Digest PR #59 (459451a), migration live (2026-12-11)
 - [x] v3 WM Analytics — PR #56 (f2fc3d6), migration and benchmark backfill live (2026-12-11)
