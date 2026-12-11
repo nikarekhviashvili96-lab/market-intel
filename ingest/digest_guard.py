@@ -5,7 +5,8 @@
   it writes one. Nothing is recomputed or rounded here — the digest copies the engine's texts or it is rejected.
 - The shape must hold: a headline of at most 12 words; four sections (equities, rates_fx, commodities, macro), each one
   or two sentences with a `cause_id`; one "watch next" line; and for every headline id in the facts exactly one
-  judgement (Bullish / Neutral / Bearish, confidence 0–1, assets, a one-line reason).
+  judgement (Bullish / Neutral / Bearish, confidence 0–1, assets, a label per tracked asset it bears on, a one-line
+  reason).
 - The full digest (`full`, for /markets/digest): four sections of 3–5 sentences, "Our read" of 3–5 sentences, and 2–3
   risks, each risk naming a number from the facts or citing a headline.
 - No invented causes: a section may explain a move only by citing a headline of the facts in its `cause_id`; an
@@ -51,6 +52,7 @@ RISKS = (2, 3)
 MARKET_READ = (2, 3)  # the Overview's short "Market read"
 MAX_REASON = 200
 MAX_ASSETS = 8
+TONE_ASSETS = ("SPX", "NDX", "GOLD", "UST", "USD", "OIL", "BTC")  # ingest/digest_panel.py ASSETS
 
 # A number as written: optional sign (only when it does not continue a word or a date), digits with optional thousands
 # commas and decimals, then an optional unit. "DGS10" and ids like "n3f2a9c10" yield nothing; "2026-12-10" yields
@@ -290,6 +292,11 @@ def check(digest: Any, facts: dict[str, Any]) -> Verdict:
         a = s.get("assets")
         if not isinstance(a, list) or len(a) > MAX_ASSETS or not all(isinstance(x, str) and 0 < len(x) <= 20 for x in a):
             v.fail("sentiment", f"{sid!r}: assets must be a list of at most {MAX_ASSETS} short names")
+        t = s.get("tones")
+        if (not isinstance(t, list) or not all(isinstance(x, dict) and x.get("asset") in TONE_ASSETS
+                                                and x.get("label") in LABELS for x in t)
+                or len({x["asset"] for x in t}) != len(t)):
+            v.fail("sentiment", f"{sid!r}: tones must name each of {', '.join(TONE_ASSETS)} at most once, with a label")
         if not one_line(s.get("reason"), MAX_REASON):
             v.fail("sentiment", f"{sid!r}: reason must be one line of at most {MAX_REASON} characters")
         else:

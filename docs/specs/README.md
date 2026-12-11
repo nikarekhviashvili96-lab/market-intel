@@ -18,3 +18,4 @@ title: სპეციფიკაციები — ინდექსი დ�
 | [[SPEC-0007-wm-analytics]] | WM Analytics — a blended benchmark and six risk tools for a portfolio | draft |
 | [[SPEC-0008-ai-digest-and-news-sentiment]] | AI Digest and news sentiment — Claude writes the words, the engine every number | draft |
 | [[SPEC-0009-per-asset-sentiment-and-positioning]] | What the market thinks — per-asset news tone and CFTC positioning | draft |
+| [[SPEC-0010-multi-currency-and-positioning-fix]] | Any market, any currency — official FX to USD; and the positioning fix | draft |

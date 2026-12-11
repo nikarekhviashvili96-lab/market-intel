@@ -1,6 +1,6 @@
-// SPEC-0009 REQ-903/904: "What the market thinks" — per asset, the news tone of today's AI-scored headlines tagged to it
-// (keyword and ticker rules; "—" under 3 headlines), speculators' positioning from the CFTC Commitments of Traders,
-// and an overall arrow only when the two agree ("Mixed" otherwise). Every number is the engine's (ingest/digest_panel.py
+// SPEC-0009 REQ-903/904: "What the market thinks" — per asset, the news tone from the labels the scorer gave that asset
+// ("—" under 3 headlines), speculators' positioning from the CFTC Commitments of Traders with its direction from the
+// 3-year percentile (not the sign), and an overall arrow only when the two agree ("Mixed" otherwise). Every number is the engine's (ingest/digest_panel.py
 // and ingest/digest_facts.py, stored with the digest); no model asserts a crowd mood here. Colour is never the only
 // signal: arrows and written labels carry the same meaning.
 import type { AssetView, Positioning, Sentiment } from "@/lib/load-digest";
@@ -21,7 +21,7 @@ function Overall({ v, compact = false }: { v: AssetView; compact?: boolean }) {
   }
   return (
     <span className="text-muted-foreground" data-testid="asset-overall">
-      {v.overall === "mixed" ? "Mixed" : "—"}
+      {v.overall === "mixed" ? "Mixed" : v.overall === "neutral" ? "Neutral" : "—"}
     </span>
   );
 }
@@ -41,7 +41,7 @@ export function AssetStrip({ assets }: { assets: AssetView[] }) {
         ))}
       </ul>
       <p className="text-xs text-muted-foreground">
-        ▲ / ▼ only when the news tone and speculators&apos; futures positions agree.
+        ▲ / ▼ only when the news tone and speculators&apos; futures positioning (where it sits in 3 years) agree.
       </p>
     </section>
   );
@@ -51,6 +51,12 @@ function PositionLine({ p }: { p: Positioning }) {
   const side = p.side === "flat" ? "flat" : `net ${p.side}`;
   return (
     <>
+      {p.crowding_text ? (
+        <dd className="text-sm font-medium">
+          <span className="sr-only">Positioning: </span>
+          {p.crowding_text[0].toUpperCase() + p.crowding_text.slice(1)}
+        </dd>
+      ) : null}
       <dd className="text-sm">
         Speculators {side}
         {p.side === "flat" ? null : <span className="tabular-nums"> {p.net_text}</span>}
@@ -98,9 +104,10 @@ export function AssetCards({ assets }: { assets: AssetView[] }) {
         ))}
       </ul>
       <p className="text-xs text-muted-foreground">
-        News tone: today&apos;s AI-scored headlines that name the asset, labelled for US markets as a whole — not for the
-        asset itself. Positioning: CFTC Commitments of Traders (public data, weekly, positions as of Tuesday). An arrow
-        shows only when the two agree; otherwise “Mixed”.
+        News tone: today&apos;s AI-scored headlines, each labelled for this asset by the same scoring run. Positioning:
+        CFTC Commitments of Traders (public data, weekly, positions as of Tuesday); crowded long above the 70th
+        percentile of 3 years, crowded short below the 30th, otherwise neutral — the sign alone means little (leveraged
+        funds are short Treasury futures by structure). An arrow shows only when the two agree; otherwise “Mixed”.
       </p>
     </section>
   );

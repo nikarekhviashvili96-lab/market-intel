@@ -63,8 +63,10 @@ GOOD = {
         ],
     },
     "sentiment": [
-        {"id": "n0000aaaa", "label": "Neutral", "confidence": 0.6, "assets": ["DGS10", "SPY"], "reason": "A hold was expected."},
-        {"id": "n0000bbbb", "label": "Bearish", "confidence": 0.7, "assets": ["BNO"], "reason": "Lower oil prices weigh on energy."},
+        {"id": "n0000aaaa", "label": "Neutral", "confidence": 0.6, "assets": ["DGS10", "SPY"],
+         "tones": [{"asset": "UST", "label": "Neutral"}], "reason": "A hold was expected."},
+        {"id": "n0000bbbb", "label": "Bearish", "confidence": 0.7, "assets": ["BNO"],
+         "tones": [{"asset": "OIL", "label": "Bearish"}], "reason": "Lower oil prices weigh on energy."},
     ],
 }
 
@@ -135,6 +137,11 @@ def test_numbers_inside_names_are_not_numbers() -> None:
         ({"sentiment": [{**GOOD["sentiment"][0], "label": "Positive"}, GOOD["sentiment"][1]]}, "sentiment"),
         ({"sentiment": [{**GOOD["sentiment"][0], "confidence": 1.5}, GOOD["sentiment"][1]]}, "sentiment"),
         ({"sentiment": [{**GOOD["sentiment"][0], "assets": "SPY"}, GOOD["sentiment"][1]]}, "sentiment"),
+        ({"sentiment": [{**GOOD["sentiment"][0], "tones": [{"asset": "EUR", "label": "Bullish"}]}, GOOD["sentiment"][1]]}, "sentiment"),
+        ({"sentiment": [{**GOOD["sentiment"][0], "tones": [{"asset": "UST", "label": "Up"}]}, GOOD["sentiment"][1]]}, "sentiment"),
+        ({"sentiment": [{**GOOD["sentiment"][0], "tones": [{"asset": "UST", "label": "Bullish"},
+                                                            {"asset": "UST", "label": "Bearish"}]}, GOOD["sentiment"][1]]}, "sentiment"),
+        ({"sentiment": [{k: v for k, v in GOOD["sentiment"][0].items() if k != "tones"}, GOOD["sentiment"][1]]}, "sentiment"),
     ],
 )
 def test_shape_rules(change: dict, rule: str) -> None:
