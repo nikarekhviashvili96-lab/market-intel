@@ -2,7 +2,7 @@
 id: SPEC-0010
 type: spec
 title: Any market, any currency — tickers in their own currency, official FX to USD; and the positioning fix
-status: draft
+status: approved
 created: 2026-12-11
 updated: 2026-12-11
 intent: "[[intent]]"
