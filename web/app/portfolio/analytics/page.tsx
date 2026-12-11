@@ -11,7 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { classWeights, computeAnalytics } from "@/lib/wm/analytics";
 import { defaultClass } from "@/lib/wm/classes";
 import { classifiedHoldings } from "@/lib/wm/holdings";
-import { DEFAULT_WINDOW, MIN_OBSERVATIONS, isWindow } from "@/lib/wm/series";
+import { DEFAULT_WINDOW, isWindow } from "@/lib/wm/series";
 import { GateMessage } from "../ui";
 import CompositionBar from "./CompositionBar";
 import { ClassTable, Picker } from "./Controls";
@@ -41,7 +41,7 @@ async function AnalyticsPage({ searchParams }: Props) {
   const now = new Date();
   // 5 years, the longest window, plus a little so its first day has a close
   const since = new Date(Date.UTC(now.getUTCFullYear() - 5, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10);
-  const data = await loadPortfolios(supabase, typeof p === "string" ? p : null, since);
+  const data = await loadPortfolios(supabase, typeof p === "string" ? p : null, since, { autoSelect: false });
   if (data.kind !== "ok") return <GateMessage gate={data} />;
   const { portfolios, selected, lots, instruments } = data;
   const header = (
@@ -50,10 +50,23 @@ async function AnalyticsPage({ searchParams }: Props) {
       description="Risk and return of a portfolio against a blended benchmark, from stored closes adjusted for dividends and splits. USD only."
     />
   );
+  // No ?p= (or an unknown one): only the picker, nothing computed — no portfolio is chosen for the owner.
+  if (!selected && portfolios.length) {
+    return (
+      <main className="flex flex-col gap-6">
+        {header}
+        <Picker portfolios={portfolios} selected={null} window={window} />
+        <p className={EMPTY} data-testid="choose-portfolio">
+          Choose a portfolio to analyse.
+        </p>
+      </main>
+    );
+  }
   if (!selected || !lots.length) {
     return (
       <main className="flex flex-col gap-6">
         {header}
+        {selected ? <Picker portfolios={portfolios} selected={selected} window={window} /> : null}
         <p className={EMPTY}>
           {selected ? "This portfolio has no holdings yet" : "No portfolios yet"} — add them on the{" "}
           <Link className="underline" href="/portfolio/portfolios">
@@ -89,7 +102,7 @@ async function AnalyticsPage({ searchParams }: Props) {
       ) : null}
       {a.flagged.map((f) => (
         <p key={f.symbol} className="-mt-3 text-xs text-[var(--warn)]" data-testid="flagged">
-          {f.symbol} has {f.observations} daily returns in this window (fewer than {MIN_OBSERVATIONS}): left out of the
+          {f.symbol} has {f.observations} daily returns in this window (fewer than {a.minimum}, 90 % of the window&apos;s trading days): left out of the
           metrics, the correlation and the scatter.
         </p>
       ))}

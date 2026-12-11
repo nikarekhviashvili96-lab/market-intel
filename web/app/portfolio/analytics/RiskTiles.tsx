@@ -20,7 +20,7 @@ export default function RiskTiles({ m }: { m: Metrics }) {
     { label: "Volatility", value: pct(m.volatility), sub: `return ${pct(m.portfolioReturn)} a year`, method: "Standard deviation of the daily returns × √252. Return: geometric, annualised ((Π(1 + r))^(252 / n) − 1)." },
     { label: "Max drawdown", value: pct(dd.depth), sub: dd.depth < 0 ? `${formatDate(dd.peakDate)} → ${formatDate(dd.troughDate)}` : "none in the window", method: "The deepest fall of the growth line from its previous high within the window, with the date of that high and of the low." },
     { label: "Information ratio", value: num(m.informationRatio), sub: `benchmark ${pct(m.benchmarkReturn)} a year`, method: "Annualised active return (Rp − Rb) ÷ tracking error." },
-    { label: "VaR 95%", value: pct(m.var95), sub: `${money(m.var95Usd)} in one day`, method: "1-day historical value at risk: the loss at the 5th percentile of the window's daily returns (the ⌊0.05 · n⌋-th worst day), and that share of today's market value in USD." },
+    { label: "VaR 95%", value: pct(m.var95), sub: `${money(m.var95Usd)} in one day`, method: `1-day historical value at risk: the loss at the 5th percentile of the window's daily returns (the ⌊0.05 · n⌋-th worst day). In USD: that share of today's market value of the holdings in this calculation (${money(m.includedValue)}) — holdings left out for too short a history are not in it.` },
   ];
   return (
     <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="risk-tiles">

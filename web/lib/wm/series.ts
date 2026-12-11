@@ -5,7 +5,16 @@ import type { Point } from "../observations";
 export const WINDOWS = ["1Y", "3Y", "5Y"] as const;
 export type Window = (typeof WINDOWS)[number];
 export const DEFAULT_WINDOW: Window = "3Y";
-export const MIN_OBSERVATIONS = 252;
+/** Expected trading days a year; the "× √252" of every annualised figure. */
+export const TRADING_DAYS = 252;
+
+/**
+ * The fewest daily returns a holding needs to count in a window: 90 % of the expected trading days (1Y 226, 3Y 680,
+ * 5Y 1,134). A calendar year has only ~249–251 returns (exchange holidays), so a full 252 would leave every 1Y holding out.
+ */
+export function minObservations(window: Window): number {
+  return Math.floor(0.9 * TRADING_DAYS * Number(window[0]));
+}
 
 export const isWindow = (v: unknown): v is Window => typeof v === "string" && (WINDOWS as readonly string[]).includes(v);
 

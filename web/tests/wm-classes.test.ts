@@ -74,7 +74,8 @@ describe("computeAnalytics", () => {
     expect(result.correlation.symbols).toEqual(["AGG", "VOO"]);
     expect(result.scatter.map((p) => p.label)).toEqual(["VOO", "AGG", "Portfolio", "Benchmark"]);
     expect(result.metrics.riskFree).toBeCloseTo(0.04, 12);
-    expect(result.metrics.var95Usd).toBeCloseTo(result.metrics.var95 * 1100, 9); // on the whole current value
+    expect(result.metrics.var95Usd).toBeCloseTo(result.metrics.var95 * result.metrics.includedValue, 9); // on the included holdings only (D-050)
+    expect(result.metrics.includedValue).toBeLessThan(1100);
     expect(result.observations).toBe(result.lines.portfolio.length - 1);
   });
   it("names a benchmark ETF that has no history yet instead of computing", () => {

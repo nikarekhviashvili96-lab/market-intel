@@ -35,12 +35,14 @@ spec; built in the same PR, it waits for `/approve spec 0007`.
 - **REQ-704 Engine.** Pure TypeScript in `web/lib/wm/`, run on the server (owner data never leaves Vercel and the
   owner's browser; nothing logged). Daily simple returns from adjusted closes; dates aligned across the holdings and
   benchmark ETFs (inner join); window 3Y default, 1Y and 5Y; as-of date and number of observations shown. The
-  portfolio series is the current weights rebalanced daily, like the benchmark. A holding with fewer than 252
-  observations in the window is flagged, left out of the portfolio series, the correlation and the scatter, with a note.
+  portfolio series is the current weights rebalanced daily, like the benchmark. A holding with fewer observations in
+  the window than 90 % of its expected trading days (⌊0.9 × 252 × years⌋: 1Y 226, 3Y 680, 5Y 1,134 — a calendar year
+  has only ~249–251 returns) is flagged, left out of the portfolio series, the correlation and the scatter, with a note.
+  Without `?p=` the tab shows only the portfolio picker ("Choose a portfolio to analyse") and computes nothing.
 - **REQ-705 Metrics.** Annualised return (geometric); volatility (daily σ × √252); Sharpe ((Rp − Rf) / σ, Rf = average
   DGS3MO over the window); beta (cov / var vs the blended benchmark); Jensen's alpha, annualised (Rp − [Rf + β(Rb −
   Rf)]); tracking error (σ of active daily returns × √252); information ratio ((Rp − Rb) / TE); max drawdown with peak
-  and trough dates; 1-day historical VaR 95 % in % and USD on the current value. Each tile names its method in a tooltip.
+  and trough dates; 1-day historical VaR 95 % in % and USD on the current value of the holdings in the calculation (the tooltip says so). Each tile names its method in a tooltip.
 - **REQ-706 Six panels** on `/portfolio/analytics?p=<portfolio>`: (1) Risk — 8 tiles (Sharpe, Alpha, Beta, Tracking
   error, Volatility, Max drawdown, Information ratio, VaR 95 %), benchmark composition under the title; (2)
   correlation heatmap of daily returns, −1 red … +1 green; (3) risk vs return scatter, bubble = weight, portfolio and

@@ -129,14 +129,20 @@ export async function loadWatchlist(supabase: SupabaseClient, since: string, wan
   }
 }
 
-export async function loadPortfolios(supabase: SupabaseClient, wanted: string | null, since: string): Promise<PortfoliosData> {
+/** `autoSelect: false` (the Analytics tab) selects only the wanted portfolio — none, and no holdings read, without one. */
+export async function loadPortfolios(
+  supabase: SupabaseClient,
+  wanted: string | null,
+  since: string,
+  { autoSelect = true }: { autoSelect?: boolean } = {},
+): Promise<PortfoliosData> {
   try {
     const g = await gate(supabase);
     if (g) return g;
     const list = await supabase.schema("portfolio").from("portfolios").select("id, name").order("created_at");
     if (list.error) fail("the portfolios", list.error);
     const portfolios = list.data as Portfolio[];
-    const selected = portfolios.find((p) => p.id === wanted) ?? portfolios[0] ?? null;
+    const selected = portfolios.find((p) => p.id === wanted) ?? (autoSelect ? (portfolios[0] ?? null) : null);
     let lots: Lot[] = [];
     if (selected) {
       const answer = await supabase
