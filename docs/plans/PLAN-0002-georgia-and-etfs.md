@@ -2,7 +2,7 @@
 id: PLAN-0002
 type: plan
 title: Economy (Georgia) and ETF tiles — build plan for SPEC-0003
-status: approved
+status: done
 created: 2026-11-29
 updated: 2026-12-11
 spec: "[[SPEC-0003-georgia-and-etfs]]"

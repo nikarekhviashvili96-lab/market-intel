@@ -25,13 +25,13 @@ related:
 <!-- auto: todo-now:start -->
 ## ახლა
 
-- Stage 4/6 — Markets and Portfolio live; PR #49 (grid pass) and PR #51 (instant add, named watchlists, logos, News/Radar cards) merged and deployed; SPEC-0006 waits for `/approve spec 0006`.
+- Stage 4/6 — Markets, Portfolio and WM Analytics live; PR #56 merged and deployed; SPEC-0007 waits for `/approve spec 0007`.
 
 ## შემდეგი
 
 - [ ] D-047 — News pictures: list which picture hosts the stored `image_url`s really use and add them to `web/lib/logos.ts` IMAGE_HOSTS (found 2026-12-08: the first list is a guess) — verify: News cards on live show pictures for the common publishers
-- [ ] D-012 — PLAN-0001 close: tick T6 after D-020; tick T8 on the owner's word — verify: both ticked in PLAN-0001
-- D-046 · D-039 · D-040 · D-017 · D-042 — see the queue
+- [ ] D-012 — PLAN-0001 close: T6 ticked 2026-12-11; tick T8 on the owner's word — verify: both ticked in PLAN-0001
+- D-048 · D-049 · D-046 · D-039 · D-040 · D-017 · D-042 — see the queue
 <!-- auto: todo-now:end -->
 
 ## რიგი
@@ -48,14 +48,14 @@ related:
 ## შენ გელოდება
 
 
-- [ ] D-033 — close PLAN-0002 (every task ticked): after the owner's `/approve plan 0002` the agent sets it `done` (owner, 2026-11-29) — verify: PLAN-0002 `done`
 - [ ] D-016 — in T8: y-axis ticks in round steps (0.25 / 0.5 / 1.0), 1D and 1Y change in bp next to the latest value, hover / tap tooltip with date and value (owner, 2026-11-20; PLAN-0001 deviations) — merged in PR #23 and live (`fc9383e`); left: the owner's look on the phone — verify: a failing test first for each, then green; the owner sees all three on the phone
 - [ ] D-018 — revoke two Supabase access tokens (Account → Access Tokens): the old `market-intel-ci` and this session's CLI login token; the `SUPABASE_ACCESS_TOKEN` Actions secret is already deleted (2026-11-28, `gh secret list` shows three names) (owner, 2026-11-28) — verify: the Access Tokens page lists neither
-- [x] D-020 — PLAN-0001 T6 check: GitHub → Actions → ingest → Run workflow, tick "simulate_failure" → GitHub's failure email arrives; after 02:17 UTC the first scheduled run is on the Actions tab (owner, 2026-11-28). 2026-11-29: the 02:17 UTC schedule did not fire at all (no `schedule` run on record, workflow `active`), so no email could fire; look again after 2026-11-30 02:17 UTC. 2026-12-08: the schedule fires (first 46412390390, 11-30, green); scheduled runs 12-04…12-08 failed (Geostat 404, fixed in 91a3a12), so GitHub should have emailed the owner — verify: the email arrived; the scheduled run is green — 2026-12-11: five "Run failed: ingest" emails from GitHub in the owner's Gmail (12-04…12-08); scheduled runs 48330555095 (12-09) and 48599075925 (12-10) green ✓ 2026-12-11 · owner
-
 - [ ] D-006 — Claude Code-ის გადატვირთვა: ქვედა ზოლზე „auto mode on" აღარ უნდა ჩანდეს; თუ ჩანს — `Shift+Tab` ან `claude --permission-mode default` — verify: ზოლზე default რეჟიმი
 
 ## დასრულებული
+
+- [x] D-020 — PLAN-0001 T6: five GitHub "Run failed: ingest" emails in the owner's Gmail (12-04…12-08); scheduled runs 48330555095 (12-09) and 48599075925 (12-10) green; T6 ticked ✓ 2026-12-11 · owner
+- [x] D-033 — PLAN-0002 set `done` after the owner's `/approve plan 0002` (PR #55) ✓ 2026-12-11 · docs/plans/PLAN-0002-georgia-and-etfs.md
 
 - [x] D-031 — scheduled ingest runs recorded: schedule fires; green 11-30/12-01/12-03, red 12-04…12-08 (Geostat 404), fixed and run 48114294128 green; no Vercel Cron needed ✓ 2026-12-08 · progress.md
 - [x] D-041 — lifestyle filter for Finnhub general news, parser test drops a lifestyle item and keeps a markets item ✓ 2026-12-08 · 91a3a12
@@ -84,14 +84,3 @@ related:
 - [x] D-011 — B2b = PLAN-0001 T4 + T5 — PR #15 merged; CI ran 66 database tests; live run 46139471202 stored 2,499 dates, newest 2026-11-25 ✓ 2026-11-28 · cb536e0
 - [x] D-010 — B2a = PLAN-0001 T3 — PR #14 merged; migrations over the pooler (PR #16); live probe run 46137876798: "insert ok, update refused, delete refused" ✓ 2026-11-28 · eb3786c
 - [x] D-015 — the B2 checklist: project `idcribhmpkbjtjibqasm` (Frankfurt), `ingest_writer`, four Actions secrets (the FRED key kept, no rotation — owner) ✓ 2026-11-28 · owner
-- [x] D-008 — B1 = PLAN-0001 T2 — PR #12 merged after green `gates`; the owner checked the page locally ✓ 2026-11-20 · 2756a3e
-- [x] D-009 — push `chore/session-close-2026-11-15` and merge its PR (owner, 2026-11-15) — PR #6 merged ✓ 2026-11-15 · 0817545
-- [x] D-014 — `gh auth login` in the browser (P-010, the owner's step) ✓ 2026-11-15 · owner
-
-- [x] D-007 — PLAN-0001 T1 on `feat/t1-python-foundation` (PLAN-0001 T1) — PR #8 merged ✓ 2026-11-15 · 86d0e36
-
-- [x] D-003 — intent §5 items for SPEC-0001 decided or verified in the spec and `docs/domain/`; the rest moved to SPEC-0002 ✓ 2026-11-15 · 705f148
-- [x] D-004 — `/spec` → SPEC-0001, spec-reviewer two rounds, `/approve spec 0001` ✓ 2026-11-15 · 7700717
-- [x] D-005 — PR `feat/intent` merged after green `gates` (PR #3) ✓ 2026-11-15 · c83e57f
-- [x] D-001 — `/intent`: იდეა [[intent]]-ის §1-ში, ინტერვიუ, მშენებლის შემოწმება ✓ 2026-11-14 · 4856f3a
-- [x] D-002 — მფლობელის იდეა და `/approve intent` ✓ 2026-11-14 · მფლობელი

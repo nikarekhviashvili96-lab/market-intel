@@ -14,20 +14,22 @@ related:
 ეს არის პროექტის დიდი რუკა: რა ეტაპებად მივდივართ და სად ვართ ახლა. ეტაპები ძრავის სამუშაო ციკლია ([[ADR-0001-foundation-and-sdlc-loop]]); სად ხარ, ყოველი სესიის დასაწყისში და სტატუსის ზოლში ჩანს (🧭, [[ADR-0011-idea-first-stage-conductor]]). კონკრეტული ფუნქციის დეტალური გეგმა ცალკე ფაილია — `docs/plans/PLAN-NNNN-…` ([[docs/plans/README]]) — და მხოლოდ დამტკიცებულ სპეციფიკაციაზე დგება; აგენტის კონკრეტული დავალებები — [[todo]]. ქვემოთ, `auto` მარკერებს შორის ბლოკი ყოველ სესიის დაწყებაზე და ყოველი compact-ის შემდეგ ავტომატურად ეწოდება აგენტს, როგორც სამუშაო მეხსიერება — ამიტომ მოკლე და ზუსტი უნდა იყოს. აახლებს `/session-close`.
 
 <!-- auto: current-phase:start -->
-## Current stage: F4 — plan and build (v1 Markets and v2 Portfolio + Watchlist live)
+## Current stage: F4 — plan and build (v1 Markets, v2 Portfolio, v3 WM Analytics live)
 
-Goal: v1 Markets and v2 Portfolio + Watchlist live — [[SPEC-0002-overview-and-economy-us]], [[SPEC-0003-georgia-and-etfs]], [[SPEC-0004-prices-news-radar]], [[SPEC-0005-portfolio-and-watchlist]] approved. Engine frozen except the fast commit hook.
+Goal: Markets, Portfolio + Watchlist and WM Analytics live — [[SPEC-0002-overview-and-economy-us]] … [[SPEC-0006-named-watchlists]] approved; [[SPEC-0007-wm-analytics]] built and live, draft. Engine frozen except the fast commit hook.
 
-- [ ] T6 schedule and stale rule — the schedule fires (runs since 2026-11-30); tick after the failure email is confirmed (D-020)
-- [ ] T8 browser checks with D-016 — all green again (PR #49); tick on the owner's word
-- [ ] PLAN-0002 — every task ticked; closes on `/approve plan 0002` (D-033)
-- [ ] Grid/visual pass (PR #49) — the owner's look (D-039, D-040)
-- [ ] Named watchlists, logos, News/Radar cards (PR #51) — built and live; [[SPEC-0006-named-watchlists]] waits for `/approve spec 0006`; the owner's look (D-046)
+- [ ] T8 browser checks with D-016 — all green (PR #49, #56); tick on the owner's word
+- [ ] Grid/visual pass (PR #49) and PR #51 cards — the owner's look (D-039, D-040, D-046)
+- [ ] WM Analytics (PR #56) — the owner's look and `/approve spec 0007` (D-048)
 - [ ] News picture hosts from real data (D-047)
+- [ ] Young tickers re-ask 10 years every day (D-049)
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far
 
+- [x] v3 WM Analytics — PR #56 (f2fc3d6), migration and benchmark backfill live (2026-12-11)
+- [x] T6 schedule and stale rule — failure emails confirmed, scheduled runs green (D-020, 2026-12-11)
+- [x] SPEC-0006 and PLAN-0002 approved (PR #53, #55)
 - [x] SPEC-0004 — Markets section, Yahoo prices, News, Radar; approved and live (PR #42, #43, 2026-11-29)
 - [x] Design pass — shadcn/ui, editorial theme, format fixes (PR #41, 2026-11-29)
 - [x] SPEC-0003 — Economy (Georgia) live (PR #34); approved (PR #38, 2026-11-29)
