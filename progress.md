@@ -17,14 +17,19 @@ related:
 ## ახლა
 
 - **Phase and goal:** F4 — Markets, Portfolio, WM Analytics and the AI Digest live.
-- **Last done** ([[EP-2026-12-11-7e2b67da]]): PR #66/#67 Market read, one digest per date, guard retry, faster Regenerate, CFTC positioning; live run 48808573497 green.
-- **Next step:** the owner looks at the Overview and `/markets/digest` on live.
-- **Waiting for the owner:** `/approve spec 0007`, `/approve spec 0008`, `/approve spec 0009`; 1Y on live (D-050); Cboe consent or not (D-053).
+- **Last done** ([[EP-2026-12-11-27bd8398]]): PR #71 positioning from the percentile, per-asset tone; PR #72 v2.1 any market, any currency (NBG FX to USD) — live.
+- **Next step:** the owner adds a non-USD ticker (e.g. BGEO.L) on live and looks at Watchlist, Portfolios, Analytics.
+- **Waiting for the owner:** `/approve spec 0010`, `/approve spec 0007`; 1Y on live (D-050); Cboe consent or not (D-053).
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-11 · [[EP-2026-12-11-27bd8398]] · Positioning fix and v2.1 any market, any currency
+- PR #71 (d5073af): positioning direction from the 3-year percentile (70/30), a label per asset from the same sentiment call, arrow only on agreement; [[SPEC-0010-multi-currency-and-positioning-fix]] draft (SPEC-0009 frozen).
+- PR #72 (889ee3d): any Yahoo ticker in its own currency, minor units ÷ 100, NBG rates per currency (ECB fallback), Watchlist USD column, Portfolios local/FX/USD returns, Analytics USD + union alignment, EWU/EFA/EWJ classes. First CI run failed: the `ecb` source already existed — reused.
+- Live: migration applied (run 48823932296), backfill 48824060543 stored 2,514 closes each for EWU, EFA, EWJ; Vercel production deployed. Not yet seen live with a non-USD ticker.
+
 ### 2026-12-11 · [[EP-2026-12-11-7e2b67da]] · Market read, one digest per date, speed, positioning
 - PR #66 (f51c3dd): Market read on the Overview; one digest per data date (migration applied); hard vs format guard rules with one retry; Regenerate on one runner with a cached `.venv`; parallel page loaders; per-asset news tone and CFTC positioning (SPEC-0009, new source). Prediction markets left out (terms).
 - PR #67 (73df8c2): the 30-minute news check reads `feed_items` (live run 48806696241 had failed on `job_runs`). Live run 48808573497: 81 s, before 176 s.
