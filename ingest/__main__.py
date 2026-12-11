@@ -8,6 +8,9 @@ fallback). Then News (Finnhub) and the Regulatory Radar (regulators' feeds) thro
 `python -m ingest --backfill` (SPEC-0005 REQ-503; the site starts it through `workflow_dispatch` when the owner adds a
 ticker): only the tracked tickers (the owner's Watchlist and portfolios, `portfolio.tracked_symbols`) that do not yet
 have their 10 years, and their quote fields — no FRED, NBG, Geostat, News or Radar, so the FRED key is not needed.
+`python -m ingest --feeds-only` (SPEC-0008 REQ-810, the digest's Regenerate): News and the Regulatory Radar only — no
+prices, FRED, NBG or Geostat, so the digest is rebuilt from the latest headlines while prices stay at the last close.
+
 Tracked tickers keep 10 years in the daily run too and get their quote fields; an owner-only ticker no longer tracked
 is not fetched.
 
@@ -80,11 +83,15 @@ def main(argv: list[str] | None = None) -> int:
     logging.getLogger("yfinance").setLevel(logging.CRITICAL + 1)  # its failure lines name tickers (REQ-508)
     parser = argparse.ArgumentParser(prog="python -m ingest")
     parser.add_argument("--backfill", action="store_true", help="only tracked tickers still without their 10 years")
-    backfill = parser.parse_args(argv).backfill
+    parser.add_argument("--feeds-only", action="store_true", help="only News and the Radar (the digest's Regenerate)")
+    args = parser.parse_args(argv)
+    backfill = args.backfill
     api_key = os.environ.get("FRED_API_KEY", "").strip()
     url = os.environ.get("INGEST_DATABASE_URL", "").strip()
     fmp_key = os.environ.get("FMP_API_KEY", "").strip()
     finnhub_key = os.environ.get("FINNHUB_API_KEY", "").strip()
+    if args.feeds_only:
+        return feeds_only(url, finnhub_key)
     needed = [("INGEST_DATABASE_URL", url)] if backfill else [("FRED_API_KEY", api_key), ("INGEST_DATABASE_URL", url)]
     missing = [name for name, value in needed if not value]
     if missing:
@@ -181,6 +188,30 @@ def main(argv: list[str] | None = None) -> int:
     if notes:
         print(f"{len(notes)} with a note (recorded as failed, not a job failure): {', '.join(notes)}")
     return 1 if failed or not series_ids else 0
+
+
+def feeds_only(url: str, finnhub_key: str) -> int:
+    """News and the Radar, nothing else. A feed failure is a note, as in the daily run; only a missing database fails."""
+    if not url:
+        print("not set: INGEST_DATABASE_URL", file=sys.stderr)
+        return 2
+    try:
+        conn = psycopg.connect(url, autocommit=True, connect_timeout=20)
+    except psycopg.OperationalError as exc:
+        print(f"database connect failed: {type(exc).__name__}", file=sys.stderr)
+        return 1
+    if not finnhub_key:
+        print("FINNHUB_API_KEY not set: News is skipped")
+    now = lambda: dt.datetime.now(dt.timezone.utc)  # noqa: E731
+    notes = 0
+    with conn, httpx.Client() as client:
+        for fr in feeds.run_all(conn, client, finnhub_key, now):
+            print(f"{fr.source_id}: {fr.result}, items added {fr.rows_added}")
+            if fr.result != "success":
+                print(f"{fr.source_id} note: {fr.error}")
+                notes += 1
+    print(f"feeds only: {notes} with a note (recorded as failed, not a job failure)")
+    return 0
 
 
 def _price_fetch(result: prices.PriceResult) -> Callable[[dt.date, dt.date], Sourced]:

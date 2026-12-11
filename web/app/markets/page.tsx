@@ -41,7 +41,8 @@ async function OverviewPage() {
     // the headlines are a side panel: if they cannot be read, the Overview still shows, with the panel's empty note
     loadFeed(supabase, "news", NEWS_SOURCES, 8).catch(() => null),
     // SPEC-0008: the newest good digest on top (owner only; nothing for anyone else, nor when it cannot be read)
-    loadDigests(supabase, 1).catch(() => []),
+    // ten, so the newest one knows its version among the same data date's (a Regenerate adds one)
+    loadDigests(supabase, 10).catch(() => []),
   ]);
   if (loaded.kind === "no-role") return <NoAccess />;
   // an ETF tile without data is left out, not shown empty (owner, 2026-11-29)
@@ -58,7 +59,7 @@ async function OverviewPage() {
   return (
     <main className="flex flex-col gap-8">
       <PageHeader title="Overview" description="US rates and markets at a glance, with the latest inflation and labour figures." />
-      {digests[0] ? <DigestCard digest={digests[0]} title="Today's digest" archiveLink /> : null}
+      {digests[0] ? <DigestCard digest={digests[0]} title="Today's digest" archiveLink owner={loaded.role === "owner"} /> : null}
       {top ? (
         <TileGrid label={top.title === "Markets" ? "Latest figures" : top.title} title={top.title}>
           {top.tiles.map((t) => (

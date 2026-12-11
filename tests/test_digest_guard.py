@@ -48,6 +48,19 @@ GOOD = {
         "macro": {"text": "Payrolls grew by 119k in November.", "cause_id": None},
     },
     "watch_next": "Whether the 10-year holds above 4.31% into next week's data.",
+    "full": {
+        "sections": {
+            "equities": {"text": "The S&P 500 rose 1.23% on the day. It is up 3.10% over the month. The week is still 0.40% lower.", "cause_id": None},
+            "rates_fx": {"text": "The 10-year yield rose 23 bp to 4.31%. Over the week it is 5 bp lower. The 2s10s spread stands at 72 bp.", "cause_id": None},
+            "commodities": {"text": "Brent fell 2.93% on the day. A supply glut weighed on prices. Gold was little changed.", "cause_id": "n0000bbbb"},
+            "macro": {"text": "Payrolls grew by 119k in November. That is the only new release. Unemployment was not updated.", "cause_id": None},
+        },
+        "our_read": {"text": "Stocks rose while yields climbed, which is not a risk-off pattern. Oil fell on its own. Breadth was 2 of 3 up, in line with the index.", "cause_id": None},
+        "risks": [
+            {"text": "A 10-year yield above 4.31% would tighten conditions further.", "cause_id": None},
+            {"text": "Oil supply news could keep Brent under pressure.", "cause_id": "n0000bbbb"},
+        ],
+    },
     "sentiment": [
         {"id": "n0000aaaa", "label": "Neutral", "confidence": 0.6, "assets": ["DGS10", "SPY"], "reason": "A hold was expected."},
         {"id": "n0000bbbb", "label": "Bearish", "confidence": 0.7, "assets": ["BNO"], "reason": "Lower oil prices weigh on energy."},
@@ -164,6 +177,59 @@ def test_jargon_is_rejected(text: str) -> None:
 def test_sentences_ignore_decimals() -> None:
     assert G.sentences("Brent fell 2.93% today.") == 1
     assert G.sentences("Up 1.23%. Down 2.93%.") == 2
+
+
+# ---- the full digest: Our read may use pattern words; outside events need a cited headline in every block
+
+def full(**change: object) -> dict:
+    d = copy.deepcopy(GOOD)
+    d["full"].update(change)
+    return d
+
+
+def full_section(key: str, text: str, cause_id: str | None = None) -> dict:
+    d = copy.deepcopy(GOOD)
+    d["full"]["sections"][key] = {"text": text, "cause_id": cause_id}
+    return d
+
+
+THREE = "Stocks rose 1.23%. Gold was flat. {} "
+
+
+def test_a_pattern_word_is_allowed_in_our_read_only() -> None:
+    read = {"text": "Stocks rose 1.23% while oil fell. That is risk-on, not a flight to safety. Breadth was 2 of 3 up.", "cause_id": None}
+    assert G.check(full(our_read=read), FACTS).ok
+    v = G.check(full_section("equities", THREE.format("It looks like a flight to safety.")), FACTS)
+    assert v.rules == ["cause"] and "only in Our read" in v.problems[0]
+    assert G.check(section("equities", "Stocks rose 1.23% in a risk-on session."), FACTS).rules == ["cause"]
+
+
+def test_an_outside_event_without_a_cited_headline_is_rejected_in_both_blocks() -> None:
+    read = {"text": "Stocks rose 1.23%. Yields climbed. A hawkish Fed is the likely reason.", "cause_id": None}
+    assert G.check(full(our_read=read), FACTS).rules == ["cause"]
+    assert G.check(full_section("rates_fx", THREE.format("Tariffs pushed yields up.")), FACTS).rules == ["cause"]
+    risks = [{"text": "An election could move yields above 4.31%.", "cause_id": None}, GOOD["full"]["risks"][1]]
+    assert G.check(full(risks=risks), FACTS).rules == ["cause"]
+    # with a cited headline the same words pass
+    assert G.check(full(our_read={**read, "cause_id": "n0000aaaa"}), FACTS).ok
+    assert G.check(full_section("rates_fx", THREE.format("Tariffs pushed yields up."), "n0000aaaa"), FACTS).ok
+    # "Fed funds" is our own series' name, not an outside event
+    assert G.check(section("macro", "The Fed funds rate was unchanged."), FACTS).ok
+
+
+def test_full_shape_rules() -> None:
+    assert "full" in G.check(bad(full=None), FACTS).rules
+    assert "sections" in G.check(full_section("macro", "Only one sentence."), FACTS).rules
+    assert "our_read" in G.check(full(our_read={"text": "One. Two.", "cause_id": None}), FACTS).rules
+    assert "risks" in G.check(full(risks=GOOD["full"]["risks"][:1]), FACTS).rules
+    no_anchor = [{"text": "Things could get worse.", "cause_id": None}, GOOD["full"]["risks"][1]]
+    assert G.check(full(risks=no_anchor), FACTS).rules == ["risks"]  # tied to no number and no headline
+    made_up = [{"text": "A 5% drop in stocks is possible.", "cause_id": None}, GOOD["full"]["risks"][1]]
+    assert G.check(full(risks=made_up), FACTS).rules == ["numbers"]
+
+
+def test_sentences_ignore_abbreviations() -> None:
+    assert G.sentences("The U.S. 10-year yield rose 23 bp. Stocks rose.") == 2
 
 
 def test_not_an_object() -> None:

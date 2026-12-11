@@ -97,6 +97,16 @@ def on_or_before(points: list[Point], day: dt.date) -> Point | None:
     return best
 
 
+def ordinal(n: int) -> str:
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def percentile_rank(values: list[float], last: float) -> int:
+    """Where `last` sits among the year's levels: the share of them at or below it, 0–100."""
+    return round(100 * sum(v <= last for v in values) / len(values)) if values else 0
+
+
 def daily_changes(kind: str, points: list[Point]) -> list[float]:
     return [fmt_move(kind, b[1], a[1])[0] for a, b in zip(points, points[1:])]
 
@@ -110,14 +120,18 @@ def series_facts(sid: str, kind: str, points: list[Point], name: str) -> dict[st
         return None
     last_date, last = points[-1]
     moves: dict[str, dict[str, Any]] = {}
+    year_end = on_or_before(points, dt.date(last_date.year - 1, 12, 31))
     for label, ref in (("1D", points[-2]), ("1W", on_or_before(points, last_date - dt.timedelta(days=7))),
-                       ("1M", on_or_before(points, last_date - dt.timedelta(days=30)))):
+                       ("1M", on_or_before(points, last_date - dt.timedelta(days=30))), ("YTD", year_end)):
         if ref is None:
             continue
         value, text = fmt_move(kind, last, ref[1])
         # abs_text: the same move without its sign, for "fell 2.93%" (the sign is in the verb, never twice)
         moves[label] = {"from": ref[0].isoformat(), "value": round(value, 6), "text": text, "abs_text": text.lstrip("+-")}
     year = [p for p in points if p[0] > last_date - dt.timedelta(days=365)]
+    levels = [v for _, v in year]
+    rank = percentile_rank(levels, last)
+    fmt = (lambda v: f"{round(v):d} bp") if kind == "spread" else (lambda v: fmt_level(kind, v))
     history = daily_changes(kind, year[:-1])  # the year's daily changes before the latest one
     z = None
     if len(history) >= 20 and "1D" in moves:
@@ -132,6 +146,11 @@ def series_facts(sid: str, kind: str, points: list[Point], name: str) -> dict[st
         "level_text": f"{round(last):d} bp" if kind == "spread" else fmt_level(kind, last),
         "moves": moves,
         "notable": z is not None and abs(z) > Z_NOTABLE,
+        # where the level sits in its own past year (REQ-808 context): engine numbers the writer may quote
+        "range_1y": {
+            "low_text": fmt(min(levels)), "high_text": fmt(max(levels)),
+            "percentile": rank, "percentile_text": f"{ordinal(rank)} percentile",
+        },
     }
 
 
@@ -186,6 +205,29 @@ def close_date(series: list[dict[str, Any]]) -> dt.date | None:
     return max(days) if days else None
 
 
+def previous_digest(engines: Any, close: dt.date | None) -> dict[str, Any] | None:
+    """The last good digest of an earlier data date (a regenerated version of the same date is not "the last digest"):
+    its net news sentiment, VIX band and breadth, for "what changed since the last digest"."""
+    for e in engines or []:
+        if not isinstance(e, dict) or not e.get("close_date"):
+            continue
+        if close is not None and dt.date.fromisoformat(e["close_date"]) >= close:
+            continue
+        d = dt.date.fromisoformat(e["close_date"])
+        sent, vix, breadth = e.get("sentiment") or {}, e.get("vix") or {}, e.get("breadth") or {}
+        net = sent.get("net")
+        return {
+            "close_date": e["close_date"],
+            "close_text": f"{d:%b} {d.day}",
+            "net": net,
+            "net_text": None if net is None else signed(net, 0) if net else "0",
+            "vix_band": vix.get("band"),
+            "vix_level_text": vix.get("level_text"),
+            "breadth_text": breadth.get("text"),
+        }
+    return None
+
+
 def item_id(prefix: str, link: str) -> str:
     return prefix + hashlib.sha256(link.encode()).hexdigest()[:8]
 
@@ -199,6 +241,7 @@ class Inputs:
     released: set[str]  # macro series with a row stored since the last digest
     news: list[dict[str, str]]  # newest first: link, title, publisher, category
     radar: list[dict[str, str]]  # stored since the last digest, newest first
+    previous: list[dict[str, Any]] = ()  # type: ignore[assignment]  # recent good digests' `engine`, newest first
 
 
 def build(inp: Inputs) -> dict[str, Any]:
@@ -233,11 +276,14 @@ def build(inp: Inputs) -> dict[str, Any]:
             macro.append({**r, "new": sid in inp.released})
     close = close_date(series)
     vix = next((s for s in series if s["id"] == "VIXCLS"), None)
+    news_to = max((n["published_at"] for n in inp.news[:HEADLINES] if n.get("published_at")), default=None)
     return {
         "as_of": inp.today.isoformat(),
         "since": inp.since.isoformat(timespec="seconds"),
         "close_date": None if close is None else close.isoformat(),
         "close_text": None if close is None else f"{close:%b} {close.day}",
+        "news_to": news_to,
+        "previous": previous_digest(inp.previous, close),
         "series": series,
         "notable": [
             {"id": s["id"], "name": s["name"], "move_text": s["moves"]["1D"]["text"],
@@ -279,15 +325,19 @@ SQL_HISTORY = (
     " where series_id = any(%s) and observation_date >= %s order by series_id, observation_date"
 )
 SQL_RELEASED = "select distinct series_id from markets.observations where series_id = any(%s) and as_of > %s"
+SQL_PREVIOUS = (
+    "select body -> 'engine' from markets.digests where status = 'ok' and body ? 'engine'"
+    " order by created_at desc limit 10"
+)
 SQL_NEWS = (
-    "select link, title, publisher, category from markets.feed_items where kind = 'news'"
+    "select link, title, publisher, category, published_at from markets.feed_items where kind = 'news'"
     " order by published_at desc limit %s"
 )
 SQL_RADAR = (
     "select link, title, publisher, category from markets.feed_items where kind = 'radar' and as_of > %s"
     " order by published_at desc limit %s"
 )
-ALL_SQL = (SQL_LAST_DIGEST, SQL_NAMES, SQL_HISTORY, SQL_RELEASED, SQL_NEWS, SQL_RADAR)
+ALL_SQL = (SQL_LAST_DIGEST, SQL_PREVIOUS, SQL_NAMES, SQL_HISTORY, SQL_RELEASED, SQL_NEWS, SQL_RADAR)
 
 
 def read_inputs(conn: Any, now: dt.datetime) -> Inputs:
@@ -301,9 +351,12 @@ def read_inputs(conn: Any, now: dt.datetime) -> Inputs:
         history.setdefault(sid, []).append((day, float(value)))
     released = {r[0] for r in conn.execute(SQL_RELEASED, ([s for s in MACRO if s in names], since)).fetchall()}
     cols = ("link", "title", "publisher", "category")
-    news = [dict(zip(cols, r)) for r in conn.execute(SQL_NEWS, (HEADLINES,)).fetchall()]
+    news = []
+    for *row, published in conn.execute(SQL_NEWS, (HEADLINES,)).fetchall():
+        news.append({**dict(zip(cols, row)), "published_at": published.isoformat() if published else None})
     radar = [dict(zip(cols, r)) for r in conn.execute(SQL_RADAR, (since, RADAR)).fetchall()]
-    return Inputs(now.date(), since, names, history, released, news, radar)
+    previous = [r[0] for r in conn.execute(SQL_PREVIOUS).fetchall() if isinstance(r[0], dict)]
+    return Inputs(now.date(), since, names, history, released, news, radar, previous)
 
 
 def main(argv: list[str] | None = None) -> int:

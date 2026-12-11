@@ -67,7 +67,9 @@ def test_moves_are_computed_and_written_per_kind() -> None:
     spy_prev = inputs().history["SPY"][-2][1]
     assert spy["level_text"] == "620.00"
     assert spy["moves"]["1D"]["text"] == F.signed((620 / spy_prev - 1) * 100, 2, "%")
-    assert set(spy["moves"]) == {"1D", "1W", "1M"}
+    assert set(spy["moves"]) == {"1D", "1W", "1M", "YTD"}
+    year_end = F.on_or_before(sorted(inputs().history["SPY"]), dt.date(2025, 12, 31))
+    assert spy["moves"]["YTD"]["from"] == year_end[0].isoformat()
     ten = by_id(facts, "DGS10")
     assert ten["level_text"] == "4.31%"
     assert re.fullmatch(r"[+-]?\d+ bp", ten["moves"]["1D"]["text"])
@@ -105,6 +107,34 @@ def test_unsigned_texts_breadth_vix_band_close_date_and_macro_tiles() -> None:
     assert facts["close_date"] == "2026-12-10" and facts["close_text"] == "Dec 10"
     assert [(m["id"], m["new"]) for m in facts["macro"]] == [("CPIAUCSL", True), ("PAYEMS", True), ("UNRATE", True)]
     assert [m["new"] for m in F.build(inputs(released=set()))["macro"]] == [False, False, False]
+
+
+def test_one_year_range_and_percentile() -> None:
+    assert F.percentile_rank([1, 2, 3, 4], 4) == 100
+    assert F.percentile_rank([1, 2, 3, 4], 2) == 50
+    assert [F.ordinal(n) for n in (1, 2, 3, 4, 11, 12, 13, 21, 85, 100)] == [
+        "1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "85th", "100th"]
+    spy = by_id(F.build(inputs()), "SPY")["range_1y"]
+    assert spy["percentile"] == 100 and spy["percentile_text"] == "100th percentile"  # 620 is the year's high
+    assert spy["high_text"] == "620.00"
+    assert by_id(F.build(inputs()), "2s10s")["range_1y"]["high_text"].endswith(" bp")
+
+
+def test_previous_digest_is_the_last_of_an_earlier_data_date() -> None:
+    same_day = {"close_date": "2026-12-10", "sentiment": {"net": 40}, "vix": {"band": "calm"}, "breadth": {"text": "9 of 13 up"}}
+    earlier = {"close_date": "2026-12-09", "sentiment": {"net": -15}, "vix": {"band": "normal", "level_text": "17.85"},
+               "breadth": {"text": "4 of 13 up"}}
+    prev = F.build(inputs(previous=[same_day, earlier]))["previous"]
+    assert prev == {"close_date": "2026-12-09", "close_text": "Dec 9", "net": -15, "net_text": "-15", "vix_band": "normal",
+                    "vix_level_text": "17.85", "breadth_text": "4 of 13 up"}
+    assert F.build(inputs(previous=[same_day]))["previous"] is None
+    assert F.build(inputs())["previous"] is None
+
+
+def test_news_cutoff_is_the_newest_headline_time() -> None:
+    news = [{"link": f"https://n.test/{i}", "title": "t", "publisher": "W", "category": "g",
+             "published_at": f"2026-12-11T1{i}:00:00+00:00"} for i in range(3)]
+    assert F.build(inputs(news=news))["news_to"] == "2026-12-11T12:00:00+00:00"
 
 
 def test_releases_since_the_last_digest() -> None:
@@ -156,7 +186,7 @@ class StandIn:
         elif sql == F.SQL_HISTORY:
             rows = [(sid, d, v) for sid in params[0] for d, v in wiggle(30, 10, 0.1)]
         elif sql == F.SQL_NEWS:
-            rows = [("https://n.test/1", "Fed holds", "Wire", "general")]
+            rows = [("https://n.test/1", "Fed holds", "Wire", "general", NOW)]
         return Rows(rows)
 
 

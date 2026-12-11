@@ -28,13 +28,24 @@ export type MiniTile = {
   direction: "up" | "down" | "flat" | null;
   unusual?: boolean;
   previous?: string | null;
+  /** The full page's context line: 1W / 1M / YTD moves and the place in the 1-year range (engine texts). */
+  context?: string | null;
   period?: string;
   new?: boolean;
 };
 export type TopHeadline = { title: string; link: string; confidence: number };
 export type VixBand = "calm" | "normal" | "elevated" | "stress";
+export type Changes = {
+  since_close_date: string;
+  net: { now: number; prev: number | null; delta: number | null };
+  vix_band: { now: VixBand | null; prev: VixBand | null; now_level: string | null; prev_level: string | null };
+  breadth: { now: string | null; prev: string | null };
+};
 export type Engine = {
   close_date: string | null;
+  /** The newest headline's time: prices stay at the close, a Regenerate brings newer news. */
+  news_to?: string | null;
+  changes?: Changes | null;
   sections: Record<SectionKey, MiniTile[]>;
   vix: { level_text: string; band: VixBand } | null;
   breadth: { up: number; down: number; flat: number; total: number; text: string } | null;
@@ -47,8 +58,17 @@ export type Engine = {
   };
   causes: Record<string, { title: string; link: string }>;
 };
-export type DigestBody = { headline: string; sections: Record<SectionKey, SectionText>; watch_next: string; engine: Engine };
-export type Digest = { id: number; date: string; createdAt: string; model: string; body: DigestBody };
+/** The full digest for /markets/digest (REQ-808); digests written before it have none and fall back to the short texts. */
+export type FullDigest = { sections: Record<SectionKey, SectionText>; our_read: SectionText; risks: SectionText[] };
+export type DigestBody = {
+  headline: string;
+  sections: Record<SectionKey, SectionText>;
+  watch_next: string;
+  engine: Engine;
+  full: FullDigest | null;
+};
+/** `version`: 1, 2, 3… among the good digests of the same data date (a Regenerate adds one, never overwrites). */
+export type Digest = { id: number; date: string; createdAt: string; model: string; body: DigestBody; version: number; versions: number };
 export type Judgement = { label: Sentiment; confidence: number; assets: string[]; reason: string };
 
 function fail(what: string, error: { message: string } | null): never {
@@ -61,13 +81,33 @@ function toDigest(r: Record<string, unknown>): Digest | null {
   if (!b || typeof b.headline !== "string" || typeof b.watch_next !== "string" || !b.engine || !b.sections) return null;
   const sections = b.sections;
   if (!SECTION_KEYS.every((k) => typeof sections[k]?.text === "string")) return null;
+  const full = b.full && typeof b.full.our_read?.text === "string" && Array.isArray(b.full.risks) ? b.full : null;
   return {
     id: Number(r.id),
     date: String(r.digest_date),
     createdAt: String(r.created_at),
     model: String(r.model),
-    body: { headline: b.headline, sections, watch_next: b.watch_next, engine: b.engine },
+    body: { headline: b.headline, sections, watch_next: b.watch_next, engine: b.engine, full },
+    version: 1,
+    versions: 1,
   };
+}
+
+/** The data date a digest is about: the close its prices come from (its run date for a digest without one). */
+export function dataDate(d: Digest): string {
+  return d.body.engine.close_date ?? d.date;
+}
+
+/** Numbers the versions of each data date by their writing time (v1 the first); the input order is kept. */
+export function numberVersions(digests: Digest[]): Digest[] {
+  const byDate = new Map<string, Digest[]>();
+  for (const d of digests) byDate.set(dataDate(d), [...(byDate.get(dataDate(d)) ?? []), d]);
+  const version = new Map<number, [number, number]>();
+  for (const group of byDate.values()) {
+    const ordered = [...group].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id);
+    ordered.forEach((d, i) => version.set(d.id, [i + 1, ordered.length]));
+  }
+  return digests.map((d) => ({ ...d, version: version.get(d.id)![0], versions: version.get(d.id)![1] }));
 }
 
 /** The good digests, newest first (`limit` 1 for the Overview card). */
@@ -80,7 +120,7 @@ export async function loadDigests(supabase: SupabaseClient, limit: number): Prom
     .order("created_at", { ascending: false })
     .limit(limit);
   if (answer.error) fail("the digests", answer.error);
-  return (answer.data as Record<string, unknown>[]).map(toDigest).filter((d): d is Digest => d !== null);
+  return numberVersions((answer.data as Record<string, unknown>[]).map(toDigest).filter((d): d is Digest => d !== null));
 }
 
 /** The newest judgement of each of these headlines (by link). */
@@ -113,6 +153,13 @@ export const SENTIMENT_COLOR: Record<Sentiment, string> = {
   Neutral: "var(--muted-foreground)",
   Bearish: "var(--down)",
 };
+
+/** "15:04" in Tbilisi time. */
+export function tbilisiClock(iso: string): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tbilisi", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
+    new Date(iso),
+  );
+}
 
 /** "Dec 11, 15:04" in Tbilisi time — when the digest was written. */
 export function tbilisiTime(iso: string): string {
