@@ -120,6 +120,43 @@ const SAMPLE_HEADLINES = [
   published_at: new Date(Date.UTC(2026, 10, 29, 12) - i * 47 * 60_000).toISOString(),
 }));
 
+// SPEC-0008's screenshots: two made-up digests (sample text, newest first) and sample judgements of six headlines.
+const SAMPLE_DIGESTS = [
+  {
+    id: 2, digest_date: "2026-11-30", created_at: "2026-11-30T02:40:00Z", model: "sample", status: "ok",
+    body: {
+      headline: "Sample digest: stocks edge up as yields ease before payrolls",
+      bullets: [
+        "Sample text: the S&P 500 (SPY) rose +0.42% on the day and +1.10% over the week.",
+        "Sample text: the 10-year Treasury yield fell -6 bp to 4.12%, its lowest close in a month.",
+        "Sample text: the 2s10s spread widened to 52 bp as short rates held steady.",
+        "Sample text: gold (GLD) added +0.85%, a notable move at 2.3 standard deviations.",
+      ],
+      watch_next: "Sample text: Friday's payrolls report and whether the 10-year holds near 4.12%.",
+    },
+  },
+  {
+    id: 1, digest_date: "2026-11-29", created_at: "2026-11-29T02:40:00Z", model: "sample", status: "ok",
+    body: {
+      headline: "Sample digest: a quiet session ahead of the holiday",
+      bullets: ["Sample text one.", "Sample text two.", "Sample text three.", "Sample text four."],
+      watch_next: "Sample text: next week's inflation data.",
+    },
+  },
+];
+const SAMPLE_SENTIMENT = (
+  [
+    [1, "Bullish", "Lower yields support equity valuations (sample)."],
+    [2, "Neutral", "Patience on cuts was expected (sample)."],
+    [3, "Bullish", "An earnings beat lifts the chip sector (sample)."],
+    [4, "Bearish", "Rising inventories point to weaker oil demand (sample)."],
+    [5, "Bullish", "Cooler inflation leaves room for easing (sample)."],
+    [12, "Bearish", "Bond volatility weighs on small caps (sample)."],
+  ] as const
+).map(([n, label, reason]) => ({
+  item_link: `https://example.test/news/${n}`, digest_id: 2, label, confidence: 0.7, assets: ["SPY"], reason,
+}));
+
 const DEMO_GENERAL = "00000000-0000-4000-8000-0000000000e1";
 const DEMO_SECOND = "00000000-0000-4000-8000-0000000000e2";
 // The Radar's screenshots: made-up regulator items (sample data), one or more per theme the rules know.
@@ -171,6 +208,8 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
   "core.run_status": [{ source_id: "fred", result: "success" }],
   "markets.observations_latest": [...OBSERVATIONS, ...DEMO_OBSERVATIONS, ...ETF_OBSERVATIONS, ...DGS3MO_OBSERVATIONS],
   "markets.feed_items": [...SAMPLE_HEADLINES, ...SAMPLE_RADAR],
+  "markets.digests": SAMPLE_DIGESTS,
+  "markets.news_sentiment": SAMPLE_SENTIMENT,
   "markets.quotes_latest": quotesOf(),
   // SPEC-0006: General holds the seven demo tickers, a second sample list holds two of them
   "portfolio.watchlists": [

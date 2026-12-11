@@ -3,12 +3,14 @@
 // registry. Layout (D-039, owner 2026-12-08): the Markets cards on top; below them the curve on the left and the latest
 // eight headlines on the right; then Rates and Economy on one grid. Every tile has the same height.
 import { Suspense } from "react";
+import DigestCard from "@/app/components/DigestCard";
 import LinesChart from "@/app/components/LinesChart";
 import Link from "next/link";
 import { ChartCard, NoAccess, NoData, PageHeader, SourcesFooter, TILE_COLUMNS, TileGrid } from "@/app/components/Page";
 import TileCard from "@/app/components/TileCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate, timeAgo } from "@/lib/format";
+import { loadDigests } from "@/lib/load-digest";
 import { loadFeed, NEWS_SOURCES, type FeedItem } from "@/lib/load-feed";
 import { loadMany, type SeriesData } from "@/lib/load-many";
 import { buildTile, DAILY_IDS, SLOW_IDS, TENORS, TILE_GROUPS } from "@/lib/overview";
@@ -30,7 +32,7 @@ function daysBefore(now: Date, days: number): string {
 async function OverviewPage() {
   const supabase = await createClient(); // request time first (connection()), then the clock
   const now = new Date();
-  const [loaded, feed] = await Promise.all([
+  const [loaded, feed, digests] = await Promise.all([
     loadMany(supabase, [
       { ids: DAILY_IDS, since: daysBefore(now, 400) },
       // a YoY tile's 1Y change needs the YoY of a year earlier, which needs the index a year before that: 3 years + slack
@@ -38,6 +40,8 @@ async function OverviewPage() {
     ]),
     // the headlines are a side panel: if they cannot be read, the Overview still shows, with the panel's empty note
     loadFeed(supabase, "news", NEWS_SOURCES, 8).catch(() => null),
+    // SPEC-0008: the newest good digest on top (owner only; nothing for anyone else, nor when it cannot be read)
+    loadDigests(supabase, 1).catch(() => []),
   ]);
   if (loaded.kind === "no-role") return <NoAccess />;
   // an ETF tile without data is left out, not shown empty (owner, 2026-11-29)
@@ -54,6 +58,7 @@ async function OverviewPage() {
   return (
     <main className="flex flex-col gap-8">
       <PageHeader title="Overview" description="US rates and markets at a glance, with the latest inflation and labour figures." />
+      {digests[0] ? <DigestCard digest={digests[0]} title="Today's digest" archiveLink /> : null}
       {top ? (
         <TileGrid label={top.title === "Markets" ? "Latest figures" : top.title} title={top.title}>
           {top.tiles.map((t) => (

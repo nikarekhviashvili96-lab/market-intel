@@ -1,0 +1,296 @@
+"""SPEC-0008 REQ-801: the facts the AI Digest may use, built from the database after the daily ingest.
+
+Every number the digest can mention is computed and formatted here (the engine computes; Claude only writes words).
+The builder reads a fixed list of public series and `markets.feed_items` — never a portfolio, a watchlist or an
+owner-only ticker (`SERIES` below is the whole list; `read_inputs` asks for nothing else).
+
+    python -m ingest.digest_facts facts.json links.json   # INGEST_DATABASE_URL from the environment; counts only
+
+`facts.json` is all Claude reads; `links.json` (headline id → stored link) stays with the guard.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import math
+import os
+import statistics
+import sys
+from dataclasses import dataclass
+from typing import Any
+
+# The Overview's series (web/lib/overview.ts) plus the lari: id → how its level and moves are written.
+#   pct  — a price: level "123.45", moves in % ("+1.23%")
+#   rate — a yield or policy rate in %: level "4.31%", moves in basis points ("+23 bp")
+#   pts  — an index level (VIX): level "17.85", moves in points ("+1.20")
+#   fx   — an exchange rate: level "2.6912", moves in %
+SERIES: dict[str, str] = {
+    "SPY": "pct", "QQQ": "pct", "IWM": "pct", "GLD": "pct", "TLT": "pct", "BNO": "pct",
+    "VIXCLS": "pts",
+    "DFF": "rate", "DGS3MO": "rate", "DGS2": "rate", "DGS10": "rate", "DGS30": "rate",
+    "NBGGELUSD": "fx", "NBGGELEUR": "fx",
+}
+SPREAD_ID = "2s10s"  # DGS10 − DGS2, in bp, derived here
+# Macro releases: id → how the release is written
+#   yoy    — an index (CPI): year-on-year % from the value 12 months earlier
+#   change — a level (payrolls, thousands): the change on the month before, "+119k"
+#   level  — a rate in % (unemployment, policy rates, Geostat's CPI YoY): the value and its change in bp
+MACRO: dict[str, str] = {
+    "CPIAUCSL": "yoy", "PAYEMS": "change", "UNRATE": "level", "DFF": "level",
+    "NBGPOLICYRATE": "level", "GEOSTATCPIYOY": "level",
+}
+NAMES: dict[str, str] = {SPREAD_ID: "US 2s10s Spread (10Y − 2Y)"}
+HEADLINES = 20
+RADAR = 20
+Z_NOTABLE = 2.0
+FED_FUNDS_MIN_BP = 5  # the effective rate drifts by a basis point; a release is a move of 5 bp or more
+FIRST_LOOKBACK_DAYS = 7  # with no digest before, "since the last digest" means the last week
+
+Point = tuple[dt.date, float]
+
+
+# ---------------------------------------------------------------- formatting (the guard reads the same texts)
+
+def signed(v: float, digits: int, unit: str = "") -> str:
+    t = f"{abs(v):,.{digits}f}"
+    if float(t.replace(",", "")) == 0:
+        return f"{t}{unit}"
+    return f"{'+' if v > 0 else '-'}{t}{unit}"
+
+
+def fmt_level(kind: str, v: float) -> str:
+    if kind == "rate":
+        return f"{v:.2f}%"
+    if kind == "fx":
+        return f"{v:.4f}"
+    return f"{v:,.2f}"
+
+
+def fmt_move(kind: str, now: float, then: float) -> tuple[float, str]:
+    """(value, text): % for prices and FX, bp for rates and the spread, points for VIX."""
+    if kind in ("rate", "spread"):
+        bp = round((now - then) * (1 if kind == "spread" else 100))
+        return bp, signed(bp, 0, " bp")
+    if kind == "pts":
+        return now - then, signed(now - then, 2)
+    pct = (now / then - 1) * 100 if then else math.nan
+    return pct, signed(pct, 2, "%")
+
+
+# ---------------------------------------------------------------- computation
+
+def on_or_before(points: list[Point], day: dt.date) -> Point | None:
+    best = None
+    for p in points:
+        if p[0] <= day:
+            best = p
+        else:
+            break
+    return best
+
+
+def daily_changes(kind: str, points: list[Point]) -> list[float]:
+    return [fmt_move(kind, b[1], a[1])[0] for a, b in zip(points, points[1:])]
+
+
+def series_facts(sid: str, kind: str, points: list[Point], name: str) -> dict[str, Any] | None:
+    """Level, 1D / 1W / 1M moves and the z-score of the latest daily change against the year before it."""
+    points = sorted(points)
+    if len(points) < 2:
+        return None
+    last_date, last = points[-1]
+    moves: dict[str, dict[str, Any]] = {}
+    for label, ref in (("1D", points[-2]), ("1W", on_or_before(points, last_date - dt.timedelta(days=7))),
+                       ("1M", on_or_before(points, last_date - dt.timedelta(days=30)))):
+        if ref is None:
+            continue
+        value, text = fmt_move(kind, last, ref[1])
+        moves[label] = {"from": ref[0].isoformat(), "value": round(value, 6), "text": text}
+    year = [p for p in points if p[0] > last_date - dt.timedelta(days=365)]
+    history = daily_changes(kind, year[:-1])  # the year's daily changes before the latest one
+    z = None
+    if len(history) >= 20 and "1D" in moves:
+        sd = statistics.pstdev(history)
+        if sd > 0:
+            z = (moves["1D"]["value"] - statistics.fmean(history)) / sd
+    return {
+        "id": sid,
+        "name": name,
+        "date": last_date.isoformat(),
+        "level": round(last, 6),
+        "level_text": f"{round(last):d} bp" if kind == "spread" else fmt_level(kind, last),
+        "moves": moves,
+        "z_1d": None if z is None else round(z, 2),
+        "z_text": None if z is None else f"{z:.1f}",
+        "notable": z is not None and abs(z) > Z_NOTABLE,
+    }
+
+
+def spread_points(history: dict[str, list[Point]]) -> list[Point]:
+    two = dict(history.get("DGS2", []))
+    return [(d, (v - two[d]) * 100) for d, v in sorted(history.get("DGS10", [])) if d in two]
+
+
+def release_facts(sid: str, kind: str, points: list[Point], name: str) -> dict[str, Any] | None:
+    points = sorted(points)
+    if len(points) < 2:
+        return None
+    (prev_date, prev), (date, value) = points[-2], points[-1]
+    out: dict[str, Any] = {"id": sid, "name": name, "period": date.isoformat()}
+    if kind == "yoy":
+        ago = on_or_before(points, date.replace(year=date.year - 1))
+        if ago is None or ago[0] < date.replace(year=date.year - 1) - dt.timedelta(days=20):
+            return None
+        out["value_text"] = f"{(value / ago[1] - 1) * 100:.1f}% YoY"
+        prev_ago = on_or_before(points, prev_date.replace(year=prev_date.year - 1))
+        if prev_ago:
+            out["previous_text"] = f"{(prev / prev_ago[1] - 1) * 100:.1f}% YoY"
+    elif kind == "change":
+        out["value_text"] = signed(value - prev, 0, "k")
+        if len(points) >= 3:
+            out["previous_text"] = signed(prev - points[-3][1], 0, "k")
+    else:
+        out["value_text"] = f"{value:.2f}%"
+        out["previous_text"] = f"{prev:.2f}%"
+        out["change_text"] = signed(round((value - prev) * 100), 0, " bp")
+    return out
+
+
+def item_id(prefix: str, link: str) -> str:
+    return prefix + hashlib.sha256(link.encode()).hexdigest()[:8]
+
+
+@dataclass(frozen=True)
+class Inputs:
+    today: dt.date
+    since: dt.datetime
+    names: dict[str, str]
+    history: dict[str, list[Point]]
+    released: set[str]  # macro series with a row stored since the last digest
+    news: list[dict[str, str]]  # newest first: link, title, publisher, category
+    radar: list[dict[str, str]]  # stored since the last digest, newest first
+
+
+def build(inp: Inputs) -> dict[str, Any]:
+    series = []
+    for sid, kind in SERIES.items():
+        f = series_facts(sid, kind, inp.history.get(sid, []), inp.names.get(sid, sid))
+        if f:
+            series.append(f)
+    spread = series_facts(SPREAD_ID, "spread", spread_points(inp.history), NAMES[SPREAD_ID])
+    if spread:
+        series.append(spread)
+    releases = []
+    for sid, kind in MACRO.items():
+        if sid not in inp.released:
+            continue
+        r = release_facts(sid, kind, inp.history.get(sid, []), inp.names.get(sid, sid))
+        if r is None:
+            continue
+        if sid == "DFF":  # the daily effective rate: only a real move since the last digest counts
+            # the value known at the last digest: FRED publishes the effective rate a business day late
+            ref = on_or_before(sorted(inp.history[sid]), inp.since.date() - dt.timedelta(days=1))
+            last = sorted(inp.history[sid])[-1][1]
+            if ref is None or abs(round((last - ref[1]) * 100)) < FED_FUNDS_MIN_BP:
+                continue
+            r["change_text"] = signed(round((last - ref[1]) * 100), 0, " bp")
+            r["previous_text"] = f"{ref[1]:.2f}%"
+        releases.append(r)
+    return {
+        "as_of": inp.today.isoformat(),
+        "since": inp.since.isoformat(timespec="seconds"),
+        "series": series,
+        "notable": [
+            {"id": s["id"], "name": s["name"], "move_text": s["moves"]["1D"]["text"], "z_text": s["z_text"]}
+            for s in series if s["notable"]
+        ],
+        "releases": releases,
+        "headlines": [
+            {"id": item_id("n", n["link"]), "title": n["title"], "source": n["publisher"], "category": n["category"]}
+            for n in inp.news[:HEADLINES]
+        ],
+        "radar": [
+            {"id": item_id("r", r["link"]), "title": r["title"], "source": r["publisher"], "category": r["category"]}
+            for r in inp.radar[:RADAR]
+        ],
+    }
+
+
+def links_by_id(inp_news: list[dict[str, str]]) -> dict[str, str]:
+    """Headline id → feed_items.link, to store each judgement against its item."""
+    return {item_id("n", n["link"]): n["link"] for n in inp_news[:HEADLINES]}
+
+
+def facts_hash(facts: dict[str, Any]) -> str:
+    return hashlib.sha256(json.dumps(facts, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+# ---------------------------------------------------------------- database (read only, fixed public list)
+
+READ_SERIES = list(dict.fromkeys([*SERIES, *MACRO]))
+
+SQL_LAST_DIGEST = "select max(created_at) from markets.digests where status = 'ok'"
+SQL_NAMES = "select id, short_title from core.series where id = any(%s) and not owner_only"
+SQL_HISTORY = (
+    "select series_id, observation_date, value from markets.observations_latest"
+    " where series_id = any(%s) and observation_date >= %s order by series_id, observation_date"
+)
+SQL_RELEASED = "select distinct series_id from markets.observations where series_id = any(%s) and as_of > %s"
+SQL_NEWS = (
+    "select link, title, publisher, category from markets.feed_items where kind = 'news'"
+    " order by published_at desc limit %s"
+)
+SQL_RADAR = (
+    "select link, title, publisher, category from markets.feed_items where kind = 'radar' and as_of > %s"
+    " order by published_at desc limit %s"
+)
+ALL_SQL = (SQL_LAST_DIGEST, SQL_NAMES, SQL_HISTORY, SQL_RELEASED, SQL_NEWS, SQL_RADAR)
+
+
+def read_inputs(conn: Any, now: dt.datetime) -> Inputs:
+    last = conn.execute(SQL_LAST_DIGEST).fetchone()[0]
+    since = last or now - dt.timedelta(days=FIRST_LOOKBACK_DAYS)
+    names = dict(conn.execute(SQL_NAMES, (READ_SERIES,)).fetchall())
+    public = [s for s in READ_SERIES if s in names]  # an owner-only id is never read, even if one were listed
+    history: dict[str, list[Point]] = {}
+    start = now.date() - dt.timedelta(days=800)  # a year of daily changes, and CPI's year-ago value
+    for sid, day, value in conn.execute(SQL_HISTORY, (public, start)).fetchall():
+        history.setdefault(sid, []).append((day, float(value)))
+    released = {r[0] for r in conn.execute(SQL_RELEASED, ([s for s in MACRO if s in names], since)).fetchall()}
+    cols = ("link", "title", "publisher", "category")
+    news = [dict(zip(cols, r)) for r in conn.execute(SQL_NEWS, (HEADLINES,)).fetchall()]
+    radar = [dict(zip(cols, r)) for r in conn.execute(SQL_RADAR, (since, RADAR)).fetchall()]
+    return Inputs(now.date(), since, names, history, released, news, radar)
+
+
+def main(argv: list[str] | None = None) -> int:
+    sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) != 2:
+        print("usage: python -m ingest.digest_facts <facts.json> <links.json>")
+        return 2
+    url = os.environ.get("INGEST_DATABASE_URL", "").strip()
+    if not url:
+        print("INGEST_DATABASE_URL is not set")
+        return 1
+    import psycopg
+
+    with psycopg.connect(url, connect_timeout=20) as conn:
+        inp = read_inputs(conn, dt.datetime.now(dt.timezone.utc))
+    facts = build(inp)
+    with open(args[0], "w", encoding="utf-8") as f:
+        json.dump(facts, f, ensure_ascii=False, indent=1)
+    with open(args[1], "w", encoding="utf-8") as f:
+        json.dump(links_by_id(inp.news), f)
+    # counts only: the repository's logs are public
+    print(
+        f"facts: {len(facts['series'])} series, {len(facts['notable'])} notable, {len(facts['releases'])} releases,"
+        f" {len(facts['headlines'])} headlines, {len(facts['radar'])} radar items"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
