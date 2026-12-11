@@ -15,36 +15,50 @@ from ingest import digest_guard as G
 FACTS = {
     "as_of": "2026-12-10",
     "since": "2026-12-09T03:00:00+00:00",
+    "close_date": "2026-12-10",
+    "close_text": "Dec 10",
     "series": [
-        {"id": "SPY", "name": "S&P 500 (SPY)", "level_text": "620.00",
-         "moves": {"1D": {"text": "+1.23%"}, "1W": {"text": "-0.40%"}, "1M": {"text": "+3.10%"}}, "z_text": "2.4"},
-        {"id": "DGS10", "name": "US 10-Year Treasury Yield", "level_text": "4.31%",
-         "moves": {"1D": {"text": "+23 bp"}, "1W": {"text": "-5 bp"}}, "z_text": "1.1"},
+        {"id": "SPY", "name": "S&P 500 (SPY)", "level_text": "620.00", "notable": True,
+         "moves": {"1D": {"value": 1.23, "text": "+1.23%", "abs_text": "1.23%"}, "1W": {"value": -0.4, "text": "-0.40%", "abs_text": "0.40%"},
+                   "1M": {"value": 3.1, "text": "+3.10%", "abs_text": "3.10%"}}},
+        {"id": "DGS10", "name": "US 10-Year Treasury Yield", "level_text": "4.31%", "notable": False,
+         "moves": {"1D": {"value": 23, "text": "+23 bp", "abs_text": "23 bp"}, "1W": {"value": -5, "text": "-5 bp", "abs_text": "5 bp"}}},
         {"id": "2s10s", "name": "US 2s10s Spread (10Y − 2Y)", "level_text": "72 bp", "moves": {}},
+        {"id": "BNO", "name": "Brent Oil (BNO)", "level_text": "30.10", "notable": False,
+         "moves": {"1D": {"value": -2.93, "text": "-2.93%", "abs_text": "2.93%"}}},
     ],
-    "notable": [{"id": "SPY", "name": "S&P 500 (SPY)", "move_text": "+1.23%", "z_text": "2.4"}],
+    "notable": [{"id": "SPY", "name": "S&P 500 (SPY)", "move_text": "+1.23%", "abs_text": "1.23%"}],
+    "breadth": {"up": 2, "down": 1, "flat": 0, "total": 3, "text": "2 of 3 up"},
+    "vix": {"level_text": "17.85", "band": "normal"},
     "releases": [{"id": "PAYEMS", "name": "US Nonfarm Payrolls", "period": "2026-11-01", "value_text": "+119k"}],
+    "macro": [{"id": "PAYEMS", "name": "US Nonfarm Payrolls", "period": "2026-11-01", "value_text": "+119k", "new": True}],
     "headlines": [
         {"id": "n0000aaaa", "title": "Fed holds rates", "source": "Wire", "category": "general"},
-        {"id": "n0000bbbb", "title": "Oil slips", "source": "Wire", "category": "general"},
+        {"id": "n0000bbbb", "title": "Oil slips on supply glut", "source": "Wire", "category": "general"},
     ],
     "radar": [],
 }
 
 GOOD = {
-    "headline": "Stocks jump 1.23% as the 10-year yield climbs to 4.31%",
-    "bullets": [
-        "The S&P 500 rose 1.23% on the day, a 2.4-sigma move, and is up 3.10% over the month.",
-        "The 10-year Treasury yield rose 23 bp to 4.31%; over the week it is still 5 bp lower.",
-        "The 2s10s spread stands at 72 bp, a steeper curve than a year ago.",
-        "Payrolls grew by +119k in November, keeping the labour market firm.",
-    ],
+    "headline": "Stocks jump 1.23% while the 10-year yield climbs to 4.31%",
+    "sections": {
+        "equities": {"text": "The S&P 500 rose 1.23% on the day and is up 3.10% over the month.", "cause_id": None},
+        "rates_fx": {"text": "The 10-year Treasury yield rose 23 bp to 4.31%. The 2s10s spread stands at 72 bp.", "cause_id": None},
+        "commodities": {"text": "Brent fell 2.93% as a supply glut weighed on prices.", "cause_id": "n0000bbbb"},
+        "macro": {"text": "Payrolls grew by 119k in November.", "cause_id": None},
+    },
     "watch_next": "Whether the 10-year holds above 4.31% into next week's data.",
     "sentiment": [
         {"id": "n0000aaaa", "label": "Neutral", "confidence": 0.6, "assets": ["DGS10", "SPY"], "reason": "A hold was expected."},
         {"id": "n0000bbbb", "label": "Bearish", "confidence": 0.7, "assets": ["BNO"], "reason": "Lower oil prices weigh on energy."},
     ],
 }
+
+
+def section(key: str, text: str, cause_id: str | None = None) -> dict:
+    d = copy.deepcopy(GOOD)
+    d["sections"][key] = {"text": text, "cause_id": cause_id}
+    return d
 
 
 def bad(**change: object) -> dict:
@@ -59,7 +73,7 @@ def test_a_good_digest_passes() -> None:
 
 
 def test_a_made_up_number_is_rejected() -> None:
-    d = bad(bullets=[*GOOD["bullets"][:3], "Payrolls grew by 250k in November, far above forecasts."])
+    d = section("macro", "Payrolls grew by 250k in November, far above forecasts.")
     v = G.check(d, FACTS)
     assert not v.ok
     assert v.rules == ["numbers"]
@@ -78,7 +92,7 @@ def test_a_rounded_or_unit_swapped_number_is_rejected() -> None:
 
 
 def test_a_wrong_sign_is_rejected_but_an_unsigned_number_passes() -> None:
-    assert G.check(bad(headline="Stocks fell -1.23% today"), FACTS).rules == ["numbers"]
+    assert G.check(bad(headline="Stocks moved -1.23% today"), FACTS).rules == ["numbers"]
     assert G.check(bad(headline="Stocks moved 1.23% today"), FACTS).ok
     assert G.check(bad(headline="Stocks moved −0.40% this week"), FACTS).ok  # a Unicode minus is a minus
 
@@ -96,8 +110,10 @@ def test_numbers_inside_names_are_not_numbers() -> None:
     ("change", "rule"),
     [
         ({"headline": "One two three four five six seven eight nine ten eleven twelve thirteen"}, "headline"),
-        ({"bullets": GOOD["bullets"][:3]}, "bullets"),
-        ({"bullets": [*GOOD["bullets"], "a", "b", "c"]}, "bullets"),
+        ({"sections": {k: v for k, v in GOOD["sections"].items() if k != "macro"}}, "sections"),
+        ({"sections": {**GOOD["sections"], "crypto": {"text": "Quiet.", "cause_id": None}}}, "sections"),
+        ({"sections": {**GOOD["sections"], "macro": {"text": "One. Two. Three.", "cause_id": None}}}, "sections"),
+        ({"sections": {**GOOD["sections"], "macro": {"text": "two\nlines", "cause_id": None}}}, "sections"),
         ({"watch_next": "two\nlines"}, "watch_next"),
         ({"sentiment": GOOD["sentiment"][:1]}, "sentiment ids"),
         ({"sentiment": [*GOOD["sentiment"], {**GOOD["sentiment"][0], "id": "n9999zzzz"}]}, "sentiment ids"),
@@ -110,6 +126,44 @@ def test_numbers_inside_names_are_not_numbers() -> None:
 def test_shape_rules(change: dict, rule: str) -> None:
     v = G.check(bad(**change), FACTS)
     assert rule in v.rules, v.problems
+
+
+# ---- the 2026-12-11 content rules: causes only from a cited headline, no double sign, no jargon
+
+def test_an_unknown_cause_id_is_rejected() -> None:
+    v = G.check(section("commodities", "Brent fell 2.93% on a supply glut.", "n9999zzzz"), FACTS)
+    assert v.rules == ["cause"]
+    assert "not a headline id" in v.problems[0]
+
+
+def test_a_cause_without_a_cited_headline_is_rejected() -> None:
+    # the first live digest: "a hawkish Fed outlook dented its appeal", with no source
+    v = G.check(section("commodities", "Gold slipped as a hawkish Fed outlook dented its appeal."), FACTS)
+    assert v.rules == ["cause"]
+    assert G.check(section("commodities", "Brent fell 2.93% on the day."), FACTS).ok  # describing a move is fine
+    assert G.check(bad(headline="Stocks slide amid rate worries"), FACTS).rules == ["cause"]  # the headline cites nothing
+
+
+@pytest.mark.parametrize("text", ["Brent fell -2.93% on the day.", "Brent fell by −2.93%.", "Stocks rose +1.23% today.",
+                                  "The 10-year yield was up +23 bp."])
+def test_a_double_sign_is_rejected(text: str) -> None:
+    assert G.check(section("commodities", text), FACTS).rules == ["double sign"]
+
+
+def test_one_sign_passes() -> None:
+    assert G.check(section("commodities", "Brent fell 2.93% on the day."), FACTS).ok
+    assert G.check(section("commodities", "Brent: −2.93% on the day."), FACTS).ok
+
+
+@pytest.mark.parametrize("text", ["Brent posted a -2.93% z-score move.", "Brent moved 2.93%, a two-sigma day.",
+                                  "Brent fell 2.93%, two standard deviations from normal."])
+def test_jargon_is_rejected(text: str) -> None:
+    assert "jargon" in G.check(section("commodities", text), FACTS).rules
+
+
+def test_sentences_ignore_decimals() -> None:
+    assert G.sentences("Brent fell 2.93% today.") == 1
+    assert G.sentences("Up 1.23%. Down 2.93%.") == 2
 
 
 def test_not_an_object() -> None:
@@ -166,6 +220,9 @@ def test_store_good_and_rejected() -> None:
     conn = Conn()
     G.store(conn, FACTS, LINKS, GOOD, "m", G.check(GOOD, FACTS))
     assert conn.rows[0][1][1] == "ok" and len(conn.rows) == 3
+    body = json.loads(conn.rows[0][1][5])
+    assert body["engine"]["causes"] == {"n0000bbbb": {"title": "Oil slips on supply glut", "link": "https://n.test/b"}}
+    assert body["engine"]["sections"]["commodities"][0]["change"] == "-2.93%"
     assert conn.rows[1][1][:3] == ("https://n.test/a", 41, "Neutral")
     conn = Conn()
     d = bad(headline="Stocks up 9.99%")
