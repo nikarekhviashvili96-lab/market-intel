@@ -2,7 +2,7 @@
 id: SPEC-0008
 type: spec
 title: AI Digest and news sentiment — Claude writes the words, the engine every number
-status: draft
+status: approved
 created: 2026-12-11
 updated: 2026-12-11
 intent: "[[intent]]"
