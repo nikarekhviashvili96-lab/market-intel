@@ -3,7 +3,9 @@
 // here (the daily job stores the items). Layout (D-040, owner 2026-12-08): the feed on the left; on the right a Market
 // Snapshot (the tracked ETFs' 1-day change) and the headlines by category as a donut. The category comes from keyword
 // rules on the headline (lib/news-category.ts), not from a model. Cards and category chips (owner, 2026-12-08): a
-// picture or the publisher's logo on each card; chips filter by category (?c=<name>), each with its count.
+// picture or the publisher's logo on each card; chips filter by category (?c=<name>), each with its count. SPEC-0008: a
+// card judged by the AI digest carries its sentiment chip (reason on hover); the donut shows category or sentiment
+// (?d=sentiment).
 import Link from "next/link";
 import { Suspense } from "react";
 import Donut from "@/app/components/Donut";
@@ -12,13 +14,14 @@ import { NoAccess, NoData, PageHeader, SourcesFooter } from "@/app/components/Pa
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatValue, timeAgo } from "@/lib/format";
+import { loadSentiment, sentimentCounts } from "@/lib/load-digest";
 import { loadFeed, NEWS_SOURCES } from "@/lib/load-feed";
 import { loadMany, type SeriesData } from "@/lib/load-many";
 import { categorize, categoryCounts } from "@/lib/news-category";
 import { ETFS, signed, signOf } from "@/lib/overview";
 import { createClient } from "@/lib/supabase/server";
 
-type Props = { searchParams: Promise<{ c?: string | string[] }> };
+type Props = { searchParams: Promise<{ c?: string | string[]; d?: string | string[] }> };
 
 export default function News({ searchParams }: Props) {
   return (
@@ -29,7 +32,8 @@ export default function News({ searchParams }: Props) {
 }
 
 async function NewsPage({ searchParams }: Props) {
-  const asked = (await searchParams).c;
+  const { c: asked, d } = await searchParams;
+  const bySentiment = d === "sentiment";
   const supabase = await createClient(); // request time first (connection()), then the clock
   const now = new Date();
   const since = new Date(now.getTime() - 14 * 86_400_000).toISOString().slice(0, 10); // two weeks hold two trading days
@@ -41,7 +45,18 @@ async function NewsPage({ searchParams }: Props) {
   const finnhub = loaded.sources.get("finnhub");
   const run = finnhub?.lastRun ?? null;
   const slices = categoryCounts(loaded.items.map((it) => it.title));
-  const all = loaded.items.map((it) => ({ ...it, label: categorize(it.title) }));
+  // owner only, through row-level security; without it (or if it cannot be read) the cards carry no chip
+  const judged = await loadSentiment(supabase, loaded.items.map((it) => it.link)).catch(() => new Map());
+  const all = loaded.items.map((it) => ({ ...it, label: categorize(it.title), sentiment: judged.get(it.link) }));
+  const moods = sentimentCounts(loaded.items.map((it) => it.link), judged);
+  const keep = (c: string | null, mode: "category" | "sentiment") => {
+    const q = new URLSearchParams();
+    if (c) q.set("c", c);
+    if (mode === "sentiment") q.set("d", "sentiment");
+    const s = q.toString();
+    return s ? `/markets/news?${s}` : "/markets/news";
+  };
+  const mode = bySentiment && judged.size ? "sentiment" : "category";
   const chosen = slices.find((c) => c.name === asked)?.name ?? null; // anything else: all categories
   const items = chosen ? all.filter((it) => it.label === chosen) : all;
   return (
@@ -60,9 +75,9 @@ async function NewsPage({ searchParams }: Props) {
               <Chips
                 label="Category"
                 chips={[
-                  { href: "/markets/news", text: "All", count: all.length, current: chosen === null },
+                  { href: keep(null, mode), text: "All", count: all.length, current: chosen === null },
                   ...slices.map((c) => ({
-                    href: `/markets/news?c=${encodeURIComponent(c.name)}`,
+                    href: keep(c.name, mode),
                     text: c.name,
                     count: c.count,
                     current: chosen === c.name,
@@ -78,14 +93,27 @@ async function NewsPage({ searchParams }: Props) {
         <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
           <Snapshot series={prices.kind === "readable" ? prices.series : new Map()} />
           {slices.length ? (
-            <Card className="gap-3">
-              <CardHeader>
+            <Card className="gap-3" data-testid="news-donut">
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
                 <CardTitle>
-                  <h2 className="text-base font-semibold">Headlines by category</h2>
+                  <h2 className="text-base font-semibold">Headlines by {mode}</h2>
                 </CardTitle>
+                {judged.size ? (
+                  <Chips
+                    label="Donut"
+                    chips={[
+                      { href: keep(chosen, "category"), text: "Category", current: mode === "category" },
+                      { href: keep(chosen, "sentiment"), text: "Sentiment", current: mode === "sentiment" },
+                    ]}
+                  />
+                ) : null}
               </CardHeader>
               <CardContent>
-                <Donut slices={slices} label={`The ${loaded.items.length} latest headlines by category`} />
+                {mode === "sentiment" ? (
+                  <Donut slices={moods} label={`The ${loaded.items.length} latest headlines by the AI digest's sentiment`} />
+                ) : (
+                  <Donut slices={slices} label={`The ${loaded.items.length} latest headlines by category`} />
+                )}
               </CardContent>
             </Card>
           ) : null}

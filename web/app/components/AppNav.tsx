@@ -20,6 +20,7 @@ export const MARKETS_TABS = [
   ["/markets/georgia", "Georgia"],
   ["/markets/news", "News"],
   ["/markets/radar", "Radar"],
+  ["/markets/digest", "Digest"],
 ] as const;
 
 /** Portfolio's sub-tabs (SPEC-0005 REQ-500). */

@@ -3,13 +3,16 @@
 // category or theme as a badge, and how long ago it was published. Only stored facts are shown.
 import Link from "next/link";
 import { SourceLogo, Thumbnail } from "./Logo";
+import SentimentChip from "./SentimentChip";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { formatDate, timeAgo } from "@/lib/format";
+import type { Judgement } from "@/lib/load-digest";
 import type { FeedItem } from "@/lib/load-feed";
 import { cn } from "@/lib/utils";
 
-export type CardItem = FeedItem & { label: string };
+/** `sentiment`: the AI digest's judgement of a News headline (SPEC-0008), when there is one. */
+export type CardItem = FeedItem & { label: string; sentiment?: Judgement };
 
 export default function FeedCards({ items, now, label, pictures }: { items: CardItem[]; now: Date; label: string; pictures: boolean }) {
   return (
@@ -35,6 +38,7 @@ export default function FeedCards({ items, now, label, pictures }: { items: Card
                 <Badge variant="secondary" className="font-normal">
                   {it.label}
                 </Badge>
+                {it.sentiment ? <SentimentChip judgement={it.sentiment} /> : null}
                 <time dateTime={it.published_at} title={formatDate(it.published_at.slice(0, 10))}>
                   {timeAgo(it.published_at, now)}
                 </time>

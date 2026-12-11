@@ -1,0 +1,170 @@
+"""SPEC-0008 AC-801: the digest's facts — moves and their texts, a notable move, releases since the last digest, the
+20 newest headlines — and that the builder never reads or names a portfolio, a watchlist or an owner-only ticker.
+No database: a stand-in connection answers the builder's own queries."""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import math
+import re
+
+from ingest import digest_facts as F
+
+TODAY = dt.date(2026, 12, 10)
+NOW = dt.datetime(2026, 12, 11, 3, 0, tzinfo=dt.timezone.utc)
+
+
+def weekdays(n: int, end: dt.date = TODAY) -> list[dt.date]:
+    out, d = [], end
+    while len(out) < n:
+        if d.weekday() < 5:
+            out.append(d)
+        d -= dt.timedelta(days=1)
+    return out[::-1]
+
+
+def wiggle(n: int, start: float, step: float, last: float | None = None) -> list[F.Point]:
+    days = weekdays(n)
+    pts = [(d, start + step * math.sin(i)) for i, d in enumerate(days)]
+    if last is not None:
+        pts[-1] = (days[-1], last)
+    return pts
+
+
+def inputs(**over: object) -> F.Inputs:
+    history = {
+        "SPY": wiggle(300, 600, 1.0, last=620.0),  # a jump far beyond its usual ±1 → notable
+        "DGS10": wiggle(300, 4.2, 0.01, last=4.31),
+        "DGS2": wiggle(300, 3.6, 0.01, last=3.59),
+        "VIXCLS": wiggle(300, 16, 0.3),
+        "NBGGELUSD": wiggle(300, 2.70, 0.002),
+        "UNRATE": [(dt.date(2026, m, 1), v) for m, v in ((9, 4.3), (10, 4.4), (11, 4.5))],
+        "PAYEMS": [(dt.date(2026, m, 1), v) for m, v in ((9, 159_000), (10, 159_100), (11, 159_219))],
+        "CPIAUCSL": [(dt.date(2025, 11, 1), 320.0), (dt.date(2026, 10, 1), 328.0), (dt.date(2026, 11, 1), 329.6)],
+    }
+    base = dict(
+        today=TODAY,
+        since=NOW - dt.timedelta(days=1),
+        names={"SPY": "S&P 500 (SPY)", "DGS10": "US 10-Year Treasury Yield", "UNRATE": "US Unemployment Rate"},
+        history=history,
+        released={"UNRATE", "PAYEMS", "CPIAUCSL"},
+        news=[{"link": f"https://n.test/{i}", "title": f"Headline {i}", "publisher": "Wire", "category": "general"}
+              for i in range(30)],
+        radar=[{"link": "https://bis.test/1", "title": "BIS speech", "publisher": "BIS", "category": "speech"}],
+    )
+    base.update(over)
+    return F.Inputs(**base)  # type: ignore[arg-type]
+
+
+def by_id(facts: dict, sid: str) -> dict:
+    return next(s for s in facts["series"] if s["id"] == sid)
+
+
+def test_moves_are_computed_and_written_per_kind() -> None:
+    facts = F.build(inputs())
+    spy = by_id(facts, "SPY")
+    spy_prev = inputs().history["SPY"][-2][1]
+    assert spy["level_text"] == "620.00"
+    assert spy["moves"]["1D"]["text"] == F.signed((620 / spy_prev - 1) * 100, 2, "%")
+    assert set(spy["moves"]) == {"1D", "1W", "1M"}
+    ten = by_id(facts, "DGS10")
+    assert ten["level_text"] == "4.31%"
+    assert re.fullmatch(r"[+-]?\d+ bp", ten["moves"]["1D"]["text"])
+    spread = by_id(facts, "2s10s")
+    assert spread["level_text"] == "72 bp"  # (4.31 − 3.59) × 100
+    assert by_id(facts, "NBGGELUSD")["level_text"].count(".") == 1
+    assert len(by_id(facts, "NBGGELUSD")["level_text"].split(".")[1]) == 4
+
+
+def test_formatting() -> None:
+    assert F.signed(1.234, 2, "%") == "+1.23%"
+    assert F.signed(-23, 0, " bp") == "-23 bp"
+    assert F.signed(0.001, 2, "%") == "0.00%"  # rounds to zero: no sign
+    assert F.fmt_move("rate", 4.31, 4.08) == (23, "+23 bp")
+
+
+def test_a_jump_beyond_two_sigma_is_notable_and_a_normal_day_is_not() -> None:
+    facts = F.build(inputs())
+    assert by_id(facts, "SPY")["notable"] is True
+    assert abs(by_id(facts, "SPY")["z_1d"]) > 2
+    assert by_id(facts, "VIXCLS")["notable"] is False
+    assert [n["id"] for n in facts["notable"]][0] == "SPY"
+
+
+def test_releases_since_the_last_digest() -> None:
+    facts = F.build(inputs())
+    rel = {r["id"]: r for r in facts["releases"]}
+    assert set(rel) == {"UNRATE", "PAYEMS", "CPIAUCSL"}
+    assert rel["UNRATE"]["value_text"] == "4.50%" and rel["UNRATE"]["change_text"] == "+10 bp"
+    assert rel["PAYEMS"]["value_text"] == "+119k"
+    assert rel["CPIAUCSL"]["value_text"] == "3.0% YoY"  # 329.6 / 320 − 1
+    assert F.build(inputs(released=set()))["releases"] == []
+
+
+def test_fed_funds_counts_only_a_real_move() -> None:
+    flat = {"DFF": wiggle(60, 3.88, 0.0)}
+    assert F.build(inputs(history=flat, released={"DFF"}))["releases"] == []
+    cut = {"DFF": wiggle(60, 3.88, 0.0, last=3.63)}
+    [r] = F.build(inputs(history=cut, released={"DFF"}))["releases"]
+    assert r["change_text"] == "-25 bp"
+
+
+def test_twenty_newest_headlines_with_stable_ids() -> None:
+    inp = inputs()
+    facts = F.build(inp)
+    assert len(facts["headlines"]) == 20
+    assert facts["headlines"][0]["title"] == "Headline 0"
+    assert set(facts["headlines"][0]) == {"id", "title", "source", "category"}
+    links = F.links_by_id(inp.news)
+    assert links[facts["headlines"][0]["id"]] == "https://n.test/0"
+    assert F.build(inp)["headlines"] == facts["headlines"]
+    assert facts["radar"][0]["title"] == "BIS speech"
+
+
+class StandIn:
+    """Answers the builder's queries from a tiny in-memory database that also holds private data."""
+
+    def __init__(self) -> None:
+        self.sql: list[str] = []
+        self.params: list[tuple] = []
+
+    def execute(self, sql: str, params: tuple = ()):
+        self.sql.append(sql)
+        self.params.append(params)
+        rows: list[tuple] = []
+        if sql == F.SQL_LAST_DIGEST:
+            rows = [(None,)]
+        elif sql == F.SQL_NAMES:
+            # PRIVATE1 is an owner-only ticker: the real query filters `not owner_only`, so it never comes back
+            rows = [(i, i) for i in params[0]]
+        elif sql == F.SQL_HISTORY:
+            rows = [(sid, d, v) for sid in params[0] for d, v in wiggle(30, 10, 0.1)]
+        elif sql == F.SQL_NEWS:
+            rows = [("https://n.test/1", "Fed holds", "Wire", "general")]
+        return Rows(rows)
+
+
+class Rows:
+    def __init__(self, rows: list[tuple]) -> None:
+        self.rows = rows
+
+    def fetchone(self) -> tuple:
+        return self.rows[0]
+
+    def fetchall(self) -> list[tuple]:
+        return self.rows
+
+
+def test_no_portfolio_watchlist_or_private_ticker_is_read_or_named() -> None:
+    for sql in F.ALL_SQL:
+        assert not re.search(r"portfolio|watchlist|lots|tracked_symbols|asset_classes|targets|quotes", sql, re.I), sql
+    assert "not owner_only" in F.SQL_NAMES
+    conn = StandIn()
+    facts = F.build(F.read_inputs(conn, NOW))
+    asked = {sid for p in conn.params for arg in p if isinstance(arg, list) for sid in arg}
+    assert asked <= set(F.SERIES) | set(F.MACRO)  # only the fixed public list is ever asked for
+    text = json.dumps(facts)
+    for private in ("PRIVATE1", "portfolio", "watchlist", "lots"):
+        assert private not in text
+    assert {s["id"] for s in facts["series"]} <= set(F.SERIES) | {F.SPREAD_ID}
