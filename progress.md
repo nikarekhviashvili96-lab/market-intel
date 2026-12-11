@@ -3,7 +3,7 @@ id: progress
 type: progress
 title: პროგრესი — სად ვართ ახლა და სესიების ჟურნალი
 status: living
-updated: 2026-12-08
+updated: 2026-12-11
 related:
   - "[[plan]]"
   - "[[memory/episodes/INDEX]]"
@@ -16,15 +16,26 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — Markets and Portfolio live; named watchlists, logos, News/Radar cards shipped (PR #51).
-- **Last done** ([[EP-2026-12-08-93a873b8]]): PR #51 (f8aed6a) — instant ticker add, named watchlists ([[SPEC-0006-named-watchlists]], draft), logos, News pictures and chips, Radar themes; migration and ingest runs green.
-- **Next step:** the owner's look on live (D-039, D-040, D-046); extend the News picture hosts from real data (D-047).
-- **Waiting for the owner:** `/approve spec 0006`; `/approve plan 0002` (D-033); D-020, D-018, D-006.
+- **Phase and goal:** F4 — Markets and Portfolio live; v3 WM Analytics shipped (PR #56).
+- **Last done** ([[EP-2026-12-11-ed72be7c]]): PR #56 (f2fc3d6) — Portfolio → Analytics, blended benchmark, Portfolios benchmark chart; benchmark ETFs backfilled to 10 years.
+- **Next step:** the owner's look on live (Analytics D-048; D-039, D-040, D-046); News picture hosts (D-047).
+- **Waiting for the owner:** `/approve spec 0007`; is GOOG in General (D-046); D-018, D-006.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-11 · [[EP-2026-12-11-ed72be7c]] · WM Analytics tab and blended benchmark live
+- PR #56 (f2fc3d6): [[SPEC-0007-wm-analytics]] (draft); `/portfolio/analytics` — 8 risk tiles, correlation, risk vs return, rebalancer (saved targets), Monte Carlo, fee impact, class overrides; Portfolios tab: portfolio vs blended benchmark vs SPY.
+- Migration applied (run 48732499614); backfill 48732613615: the eight benchmark ETFs hold 10 years.
+- D-020 closed (failure emails 12-04…12-08 in Gmail; scheduled runs 12-09, 12-10 green); 32 → 31 series = one private ticker untracked on 12-08 — which one is not readable from public logs.
+
+<!-- ep:EP-2026-12-11-4f30dfe6:start -->
+### 2026-12-11 · [[EP-2026-12-11-4f30dfe6]] · PLAN-0002 approved and merged via PR #55 _(auto — to be checked)_
+- done: PLAN-0002 (build plan for the Georgia economy and ETF tiles) was approved, with the approval saved in pull request #55.; Automatic checks passed and PR #55 was merged into `main`.; One auto-generated index file was left out because it points to another session's unsaved episode, which the checks would have flagged as a broken link.; The assistant stopped at Stage 4/6 (plan and build) without writing a plan for SPEC-0006 (named watchlists), which is already built and live (PR #51).
+- next: The owner reviews the recent visual changes on the live site (D-039 / D-040 / D-046).
+<!-- ep:EP-2026-12-11-4f30dfe6:end -->
+
 ### 2026-12-08 · [[EP-2026-12-08-93a873b8]] · Portfolio speed, named watchlists, logos, News and Radar cards
 - PR #51 (f8aed6a): optimistic ticker add (row on screen at once; a refusal removes it with the reason); no role call on the add path; known ticker = one insert; new ticker = one Yahoo call (check + 5-day preview, never stored) + one `watch_symbol` call; stored-price check and backfill dispatch in `after()`.
 - Named watchlists ([[SPEC-0006-named-watchlists]], draft): `portfolio.watchlists`, General per owner, rows moved in; picker with `?list=`. Logos: FMP through `next/image` (listed hosts, 31-day cache), publisher/regulator logos as static files. News: Finnhub picture column, cards, category chips. Radar: keyword themes, logos, chips, two sort orders.
