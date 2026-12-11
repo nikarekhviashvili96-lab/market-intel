@@ -2,7 +2,7 @@
 id: SPEC-0009
 type: spec
 title: What the market thinks — per-asset news tone and CFTC positioning
-status: draft
+status: approved
 created: 2026-12-11
 updated: 2026-12-11
 intent: "[[intent]]"

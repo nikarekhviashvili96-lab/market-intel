@@ -25,3 +25,4 @@ status: living
 | 2026-12-08 22:40 +0400 | SPEC-0006 | draft → approved | docs/specs/SPEC-0006-named-watchlists.md | — |
 | 2026-12-11 10:01 +0400 | PLAN-0002 | draft → approved | docs/plans/PLAN-0002-georgia-and-etfs.md | — |
 | 2026-12-11 19:12 +0400 | SPEC-0008 | draft → approved | docs/specs/SPEC-0008-ai-digest-and-news-sentiment.md | — |
+| 2026-12-11 19:19 +0400 | SPEC-0009 | draft → approved | docs/specs/SPEC-0009-per-asset-sentiment-and-positioning.md | — |
