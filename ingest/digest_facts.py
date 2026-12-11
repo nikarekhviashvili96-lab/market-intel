@@ -231,6 +231,13 @@ def previous_digest(engines: Any, close: dt.date | None) -> dict[str, Any] | Non
 
 
 COT_WEEKS = 156  # the percentile's window: three years of weekly reports
+CROWDED_LONG, CROWDED_SHORT = 70, 30  # percentile above / below: crowded long / short; between: neutral
+
+
+def crowding(pct: int) -> str:
+    """SPEC-0010 REQ-1001: the positioning's direction from where the net sits in its own 3-year range, never from its sign: some groups
+    are structurally net short (leveraged funds in Treasury futures, the basis trade)."""
+    return "long" if pct > CROWDED_LONG else "short" if pct < CROWDED_SHORT else "neutral"
 
 
 def thousands(v: int, sign: bool = False) -> str:
@@ -259,6 +266,8 @@ def positioning(reports: list[tuple[dt.date, int, int]], contract: "cot.Contract
         "net_text": f"{thousands(abs(last))} contracts",
         "percentile": pct,
         "percentile_text": f"{ordinal(pct)} percentile",
+        "crowding": crowding(pct),
+        "crowding_text": {"long": "crowded long", "short": "crowded short", "neutral": "neutral"}[crowding(pct)],
         "weeks": len(nets[-COT_WEEKS:]),
         "change": last - prev,
         "change_text": thousands(last - prev, sign=True) if last != prev else "0",

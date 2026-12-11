@@ -133,6 +133,8 @@ const position = (asset: string, market: string, group: string, net: number, pct
   asset, market, group, report_date: "2026-11-25", report_text: "Nov 25", net, side: net > 0 ? "long" : net < 0 ? "short" : "flat",
   net_text: `${Math.abs(net).toLocaleString("en-US")} contracts`, percentile: pct,
   percentile_text: `${pct}${pct % 10 === 1 && pct !== 11 ? "st" : pct % 10 === 2 && pct !== 12 ? "nd" : pct % 10 === 3 && pct !== 13 ? "rd" : "th"} percentile`,
+  crowding: pct > 70 ? "long" : pct < 30 ? "short" : "neutral",
+  crowding_text: pct > 70 ? "crowded long" : pct < 30 ? "crowded short" : "neutral",
   weeks: 156, change, change_text: change ? `${change > 0 ? "+" : "-"}${Math.abs(change).toLocaleString("en-US")}` : "0",
 });
 const tone = (b: number, n: number, br: number) => {
@@ -144,7 +146,8 @@ const tone = (b: number, n: number, br: number) => {
 const view = (id: string, name: string, news: ReturnType<typeof tone>, pos: ReturnType<typeof position> | null) => ({
   id, name, news, positioning: pos,
   overall: news.label === null || pos === null ? null
-    : news.label === "Bullish" && pos.side === "long" ? "up" : news.label === "Bearish" && pos.side === "short" ? "down" : "mixed",
+    : news.label === "Bullish" && pos.crowding === "long" ? "up" : news.label === "Bearish" && pos.crowding === "short" ? "down"
+    : news.label === "Neutral" && pos.crowding === "neutral" ? "neutral" : "mixed",
 });
 const SAMPLE_ASSETS = [
   view("SPX", "S&P 500", tone(3, 1, 0), position("S&P 500", "E-mini S&P 500, CME", "leveraged funds", -248360, 31, 3_870)),

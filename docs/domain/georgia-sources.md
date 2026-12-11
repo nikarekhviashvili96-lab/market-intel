@@ -3,7 +3,7 @@ id: georgia-sources
 type: domain
 title: Georgia data sources — NBG exchange rates and policy rate, Geostat CPI; and the ETF price source check
 status: living
-updated: 2026-11-29
+updated: 2026-12-11
 related:
   - "[[SPEC-0003-georgia-and-etfs]]"
   - "[[fred]]"
@@ -28,6 +28,23 @@ fact that has changed hands since.
 - The export repeats a row now and then: USD on 2021-12-17 appears twice, identical. An identical repeat is kept once;
   two different values for one date refuse the answer (ingest/georgia.py).
 - Values seen: USD 2.5911 and EUR 2.8406 valid from 2026-11-28.
+- **Effective date (checked 2026-12-11, GBP export 2026-11-24 … 2026-12-10).** A rate is set on a business day D
+  (`Date`; the JSON's `date` is 2026-12-11T17:01Z, i.e. about 21:00 Tbilisi) and applies from D+1 (`ValidFromDate`).
+  Friday's rate (set 12/4/2026) is valid from Saturday 12/5 and stays in force until Monday's rate (set 12/7) applies
+  on Tuesday 12/8: there is no row valid from Sunday or Monday. So the rate in force on a date P is the last row with
+  `ValidFromDate` ≤ P; ingest stores each rate on its `ValidFromDate` (SPEC-0010 REQ-1013).
+- **Currencies (checked 2026-12-11, the JSON without `currencies=`):** 42 — AED/10 AMD/1000 AUD BRL BYN CAD CHF
+  CNY/10 CZK/10 DKK/10 EGP/10 EUR GBP HKD/10 HUF/100 ILS/10 INR/100 IRR/10000 ISK/100 JPY/100 KGS/100 KRW/1000 KWD
+  KZT/100 MDL/10 NOK/10 NZD PLN/10 QAR/10 RON/10 RSD/100 RUB/100 SEK/10 SGD TJS/10 TMT/10 TRY UAH/10 USD UZS/1000
+  ZAR/10 (code/quantity; no quantity = 1). Not published: e.g. MXN, IDR, THB, MYR, PHP, TWD, SAR.
+
+## ECB euro reference rates — the fallback for a currency NBG lacks
+
+- `https://data-api.ecb.europa.eu/service/data/EXR/D.<X>.EUR.SP00.A?startPeriod=YYYY-MM-DD&format=csvdata` — CSV with
+  `TIME_PERIOD` (the day it is published for, ~14:15 CET) and `OBS_VALUE` = units of X per one euro. Seen 2026-12-01:
+  MXN 21.358 (checked 2026-12-11). USD per X = (USD per EUR) / (X per EUR) on the same date.
+- Terms: the ECB's statistics may be reused with the source named (ECB "Copyright and disclaimer"); not re-read in
+  this session — re-verify before making it shareable with viewers.
 
 ## NBG — monetary policy rate
 

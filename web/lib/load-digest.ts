@@ -73,6 +73,9 @@ export type Positioning = {
   net_text: string;
   percentile: number;
   percentile_text: string;
+  /** The direction, from the 3-year percentile (> 70 long, < 30 short), never from the sign; older digests have none. */
+  crowding?: "long" | "short" | "neutral";
+  crowding_text?: string;
   weeks: number;
   change: number;
   change_text: string;
@@ -83,8 +86,9 @@ export type AssetView = {
   /** label null: fewer than 3 tagged headlines ("—"). */
   news: { label: Sentiment | null; count: number; counts: Record<Sentiment, number>; net: number | null };
   positioning: Positioning | null;
-  /** up / down only when the news tone and speculators' side agree; mixed when they do not; null when one is missing. */
-  overall: "up" | "down" | "mixed" | null;
+  /** up / down / neutral only when the per-asset news tone and the positioning's percentile direction agree; mixed when
+   * they do not; null when one is missing. */
+  overall: "up" | "down" | "neutral" | "mixed" | null;
 };
 /** The full digest for /markets/digest (REQ-808); digests written before it have none and fall back to the short texts. */
 export type FullDigest = { sections: Record<SectionKey, SectionText>; our_read: SectionText; risks: SectionText[] };

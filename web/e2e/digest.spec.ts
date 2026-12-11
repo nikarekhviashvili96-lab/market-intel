@@ -70,7 +70,8 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       const strip = card.getByTestId("asset-strip");
       await expect(strip.locator("li")).toHaveCount(7);
       await expect(strip.locator("li").filter({ hasText: "Gold" })).toContainText("Bullish");
-      await expect(strip.locator("li").filter({ hasText: "Oil" })).toContainText("Mixed");
+      await expect(strip.locator("li").filter({ hasText: "Oil" })).toContainText("Bearish"); // net long, but 9th percentile: crowded short
+      await expect(strip.locator("li").filter({ hasText: "S&P 500" })).toContainText("Mixed");
       await expect(strip.locator("li").filter({ hasText: "US Treasuries" })).toContainText("Bearish");
       await expect(strip.locator("li").filter({ hasText: "Bitcoin" })).toContainText("—");
       const sections = card.getByTestId("digest-section");
@@ -129,6 +130,10 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(assets).toHaveCount(7);
       await expect(assets.filter({ hasText: "S&P 500" })).toContainText("Speculators net short 248,360 contracts");
       await expect(assets.filter({ hasText: "S&P 500" })).toContainText("31st percentile of 3 years · +3,870 vs last week");
+      // net short but at the 31st percentile: the direction comes from the percentile ("Neutral"), not the sign
+      await expect(assets.filter({ hasText: "S&P 500" })).toContainText("Positioning: Neutral");
+      await expect(assets.filter({ hasText: "Gold" })).toContainText("Positioning: Crowded long");
+      await expect(assets.filter({ hasText: "Gold" }).getByTestId("asset-overall")).toContainText("Bullish");
       await expect(assets.filter({ hasText: "S&P 500" })).toContainText("Mixed");
       await expect(assets.filter({ hasText: "Bitcoin" })).toContainText("0 headlines");
       const trends = page.getByTestId("digest-trends").filter({ visible: true });

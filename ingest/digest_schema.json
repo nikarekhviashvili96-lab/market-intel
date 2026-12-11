@@ -114,6 +114,7 @@
      "label",
      "confidence",
      "assets",
+     "tones",
      "reason"
     ],
     "properties": {
@@ -137,6 +138,38 @@
       "maxItems": 8,
       "items": {
        "type": "string"
+      }
+     },
+     "tones": {
+      "type": "array",
+      "maxItems": 7,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "asset",
+        "label"
+       ],
+       "properties": {
+        "asset": {
+         "enum": [
+          "SPX",
+          "NDX",
+          "GOLD",
+          "UST",
+          "USD",
+          "OIL",
+          "BTC"
+         ]
+        },
+        "label": {
+         "enum": [
+          "Bullish",
+          "Neutral",
+          "Bearish"
+         ]
+        }
+       }
       }
      },
      "reason": {

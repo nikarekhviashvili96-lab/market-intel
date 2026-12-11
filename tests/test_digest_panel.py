@@ -63,33 +63,65 @@ def test_causes_from_every_block() -> None:
 
 
 
-# ---- SPEC-0009 REQ-903: per-asset view — news tone by keyword/ticker tags, positioning, an arrow only when they agree
+# ---- SPEC-0010 REQ-1001–1003 (amends SPEC-0009 REQ-903): per-asset tone from the writer's per-asset labels, positioning direction
+# from the 3-year percentile, an arrow only when the two agree
 
-def test_news_tone_needs_three_tagged_headlines() -> None:
-    heads = [("a", "Gold hits record as bullion demand rises", "Bullish"), ("b", "Gold slips", "Bearish"),
-             ("c", "Central banks keep buying", "Bullish"), ("d", "Oil steady", "Neutral")]
-    facts = {"headlines": [{"id": i, "title": t} for i, t, _ in heads]}
-    judged = [{"id": i, "label": lab, "confidence": 0.5, "assets": ["GLD"] if i == "c" else []} for i, _, lab in heads]
-    views = {v["id"]: v for v in P.asset_views(facts, judged)}
+def j(i: str, label: str, tones: dict[str, str]) -> dict:
+    return {"id": i, "label": label, "confidence": 0.5, "assets": [],
+            "tones": [{"asset": a, "label": lab} for a, lab in tones.items()]}
+
+
+def test_news_tone_uses_the_label_given_for_the_asset_and_needs_three() -> None:
+    judged = [j("a", "Bullish", {"GOLD": "Bullish"}), j("b", "Bearish", {"GOLD": "Bearish"}),
+              j("c", "Bearish", {"GOLD": "Bullish"}), j("d", "Neutral", {"OIL": "Neutral"})]
+    views = {v["id"]: v for v in P.asset_views({}, judged)}
     gold = views["GOLD"]["news"]
-    assert gold["count"] == 3 and gold["counts"] == {"Bullish": 2, "Neutral": 0, "Bearish": 1}  # c is tagged by ticker
+    # c is market-wide Bearish but Bullish for gold: the card counts gold's own label
+    assert gold["count"] == 3 and gold["counts"] == {"Bullish": 2, "Neutral": 0, "Bearish": 1}
     assert gold["net"] == 33 and gold["label"] == "Bullish"
     assert views["OIL"]["news"] == {"label": None, "count": 1, "counts": {"Bullish": 0, "Neutral": 1, "Bearish": 0},
                                     "net": None}  # under 3: "—"
     assert views["BTC"]["overall"] is None and len(views) == 7
 
 
-def test_overall_arrow_only_when_tone_and_positioning_agree() -> None:
-    bull = {"label": "Bullish"}
-    bear = {"label": "Bearish"}
-    assert P.overall(bull, {"side": "long"}) == "up"
-    assert P.overall(bear, {"side": "short"}) == "down"
-    assert P.overall(bull, {"side": "short"}) == "mixed"
-    assert P.overall({"label": "Neutral"}, {"side": "long"}) == "mixed"
-    assert P.overall({"label": None}, {"side": "long"}) is None
+def test_one_headline_bullish_for_stocks_bearish_for_bonds() -> None:
+    # "Payrolls beat estimates" x3: stocks up, Treasuries down (yields up) — the market-wide label is Bullish
+    judged = [j(f"h{k}", "Bullish", {"SPX": "Bullish", "UST": "Bearish"}) for k in range(3)]
+    facts = {"positioning": {"SPX": {"crowding": "long"}, "UST": {"crowding": "short"}}}
+    views = {v["id"]: v for v in P.asset_views(facts, judged)}
+    assert views["SPX"]["news"]["label"] == "Bullish" and views["SPX"]["overall"] == "up"
+    assert views["UST"]["news"]["label"] == "Bearish" and views["UST"]["overall"] == "down"
+    assert views["GOLD"]["news"]["count"] == 0  # no label for gold: not counted
+
+
+def test_overall_arrow_only_when_tone_and_percentile_direction_agree() -> None:
+    bull, bear, neutral = {"label": "Bullish"}, {"label": "Bearish"}, {"label": "Neutral"}
+    assert P.overall(bull, {"crowding": "long"}) == "up"
+    assert P.overall(bear, {"crowding": "short"}) == "down"
+    assert P.overall(neutral, {"crowding": "neutral"}) == "neutral"
+    assert P.overall(bull, {"crowding": "short"}) == "mixed"
+    assert P.overall(bull, {"crowding": "neutral"}) == "mixed"
+    assert P.overall({"label": None}, {"crowding": "long"}) is None
     assert P.overall(bull, None) is None
+    assert P.overall(bull, {"side": "long"}) is None  # an old fact without a percentile direction
 
 
-def test_keyword_rules_do_not_tag_by_accident() -> None:
-    assert not P.tagged("OIL", "Boiling point for housing", [])
-    assert P.tagged("UST", "10-year yield climbs", []) and P.tagged("SPX", "Quiet day", ["spy"])
+def test_treasuries_net_short_at_the_median_are_neutral_not_bearish() -> None:
+    from ingest import digest_facts as F
+    import datetime as dt
+    start = dt.date(2023, 12, 5)
+    # leveraged funds always net short (basis trade); the latest week sits in the middle of its 3-year range
+    nets = [-(500_000 + ((k * 37) % 156) * 1_000) for k in range(156)]
+    nets.append(sorted(nets)[78])
+    reports = [(start + dt.timedelta(weeks=i), 100_000, 100_000 - n) for i, n in enumerate(nets)]
+    p = F.positioning(reports, F.cot.CONTRACTS["UST"])
+    assert p["side"] == "short" and 30 <= p["percentile"] <= 70
+    assert p["crowding"] == "neutral" and p["crowding_text"] == "neutral"
+    bearish_news = [j(f"h{k}", "Bearish", {"UST": "Bearish"}) for k in range(3)]
+    view = {v["id"]: v for v in P.asset_views({"positioning": {"UST": p}}, bearish_news)}["UST"]
+    assert view["overall"] == "mixed"  # net short alone no longer reads as agreement with Bearish news
+
+
+def test_crowding_edges() -> None:
+    from ingest import digest_facts as F
+    assert [F.crowding(x) for x in (71, 70, 50, 30, 29)] == ["long", "neutral", "neutral", "neutral", "short"]
