@@ -1,9 +1,11 @@
-// Watchlist, /portfolio (SPEC-0005 REQ-504; SPEC-0006): the chosen list (?list=<id>, else General) — price, 1D change
-// ($ and %), market cap, 52-week range, 1-year sparkline — read per request as the owner through row-level security.
+// Watchlist, /portfolio (SPEC-0005 REQ-504; SPEC-0006; SPEC-0010 REQ-1014): the chosen list (?list=<id>, else General)
+// — price and 1D change in the ticker's own currency, its USD value at the official rate in force today, market cap
+// (local and USD), 52-week range, 1-year sparkline — read per request as the owner through row-level security.
 // Prices are the stored closes; market cap and the 52-week range are Yahoo's quote fields (never the adjusted history).
 import { Suspense } from "react";
 import { PageHeader, SourcesFooter } from "@/app/components/Page";
-import { loadWatchlist } from "@/lib/load-portfolio";
+import { loadUsdRates, loadWatchlist } from "@/lib/load-portfolio";
+import { latestRate } from "@/lib/multi-currency";
 import { createClient } from "@/lib/supabase/server";
 import AutoRefresh from "./AutoRefresh";
 import { GateMessage } from "./ui";
@@ -28,9 +30,14 @@ async function WatchlistPage({ searchParams }: Props) {
   const yearAgo = new Date(now.getTime() - 365 * 86_400_000).toISOString().slice(0, 10);
   const data = await loadWatchlist(supabase, since, typeof asked === "string" ? asked : null);
   if (data.kind !== "ok") return <GateMessage gate={data} />;
+  const today = now.toISOString().slice(0, 10);
+  const rates = await loadUsdRates(supabase, data.rows, yearAgo);
   const rows: WatchRow[] = data.rows.map((r) => ({
     symbol: r.symbol,
     name: r.name,
+    currency: r.currency,
+    usdRate: latestRate(r.currency, rates, today),
+    isIndex: r.type === "INDEX",
     marketCap: r.quote?.marketCap ?? null,
     low52w: r.quote?.low52w ?? null,
     high52w: r.quote?.high52w ?? null,
@@ -39,12 +46,16 @@ async function WatchlistPage({ searchParams }: Props) {
   return (
     <main className="flex flex-col gap-6">
       <AutoRefresh active={rows.some((r) => r.points.length === 0)} />
-      <PageHeader title="Watchlist" description="Tickers you follow: the latest close, its daily move, size and 52-week range." />
+      <PageHeader title="Watchlist" description="Tickers you follow, on any market: the latest close and daily move in the ticker's own currency, its value in US dollars at the official rate, size and 52-week range." />
       {data.selected ? <WatchlistBar lists={data.lists} selected={data.selected} count={rows.length} /> : null}
       {/* keyed by the list, so switching lists starts with a clean table */}
       <WatchlistTable key={data.selected?.id ?? "none"} listId={data.selected?.id ?? ""} rows={rows} />
       <SourcesFooter
-        credits={["Source: Yahoo Finance (prices and quote fields, personal use)", "Logos: Financial Modeling Prep"]}
+        credits={[
+          "Source: Yahoo Finance (prices and quote fields, personal use)",
+          "USD values: official rates of the National Bank of Georgia (ECB reference rates where NBG publishes none)",
+          "Logos: Financial Modeling Prep",
+        ]}
         fred={false}
       />
     </main>

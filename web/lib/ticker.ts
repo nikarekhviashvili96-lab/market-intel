@@ -1,31 +1,44 @@
-// Ticker check before anything is saved (SPEC-0005 REQ-502): normalise what the owner typed, then ask the price
-// adapter's primary source — Yahoo Finance, the same source ingest/prices.py uses — whether it is a US-dollar stock,
-// ETF or mutual fund. Server-only: the page never calls Yahoo itself. The judgement is a pure function, so every
+// Ticker check before anything is saved (SPEC-0005 REQ-502; SPEC-0010 REQ-1011): normalise what the owner typed, then
+// ask the price adapter's primary source — Yahoo Finance, the same source ingest/prices.py uses — whether it is a stock,
+// ETF, mutual fund or (for the Watchlist only) an index, on any exchange, in a currency with an official rate. Server-only: the page never calls Yahoo itself. The judgement is a pure function, so every
 // answer Yahoo can give is tested without the network (web/tests/ticker.test.ts).
 
-export const TICKER_RE = /^[A-Z0-9][A-Z0-9.-]{0,14}$/;
-export const ACCEPTED_TYPES = ["EQUITY", "ETF", "MUTUALFUND"] as const;
+import { fxSeriesFor, majorUnits } from "./fx";
+
+/** An index starts with "^" (^FTSE, ^N225); the same rule as portfolio.track_symbol. */
+export const TICKER_RE = /^\^?[A-Z0-9][A-Z0-9.-]{0,14}$/;
+export const ACCEPTED_TYPES = ["EQUITY", "ETF", "MUTUALFUND", "INDEX"] as const;
 const TYPE_WORDS: Record<string, string> = {
   CRYPTOCURRENCY: "a cryptocurrency",
   CURRENCY: "a currency pair",
-  INDEX: "an index",
   FUTURE: "a futures contract",
   OPTION: "an option",
 };
 
 export type Normalised = { ok: true; ticker: string } | { ok: false; message: string };
 export type TickerCheck =
-  | { ok: true; ticker: string; name: string; currency: "USD"; type: string; price: number }
+  | {
+      ok: true;
+      ticker: string;
+      name: string;
+      /** Yahoo's quote currency as given ("GBp") and the major one the prices are stored in ("GBP"). */
+      quoteCurrency: string;
+      currency: string;
+      exchange: string | null;
+      type: string;
+      /** The latest price in major units (£126.70, not 12,670 pence). */
+      price: number;
+    }
   | { ok: false; message: string };
 
-/** " msft " → "MSFT"; "brk-b" → "BRK-B"; an index (^GSPC), a currency pair (EURUSD=X) or junk → a message. */
+/** " msft " → "MSFT"; "brk-b" → "BRK-B"; "^ftse" → "^FTSE"; a currency pair (EURUSD=X) or junk → a message. */
 export function normaliseTicker(input: string): Normalised {
   const ticker = input.trim().toUpperCase();
   if (!ticker) return { ok: false, message: "Type a ticker, for example MSFT." };
   if (!TICKER_RE.test(ticker)) {
     return {
       ok: false,
-      message: `“${ticker.slice(0, 20)}” is not a ticker: use letters, digits, “.” or “-”, at most 15 characters.`,
+      message: `“${ticker.slice(0, 20)}” is not a ticker: use letters, digits, “.” or “-” (an index starts with “^”), at most 15 characters.`,
     };
   }
   return { ok: true, ticker };
@@ -39,6 +52,7 @@ const retry = (ticker: string): TickerCheck => ({
 
 type Meta = {
   symbol?: unknown;
+  exchangeName?: unknown;
   currency?: unknown;
   instrumentType?: unknown;
   regularMarketPrice?: unknown;
@@ -56,26 +70,38 @@ export function judgeChartAnswer(ticker: string, status: number, body: unknown):
   const type = typeof meta.instrumentType === "string" ? meta.instrumentType.toUpperCase() : "";
   if (!(ACCEPTED_TYPES as readonly string[]).includes(type)) {
     const what = TYPE_WORDS[type] ?? (type ? `of type ${type}` : "of an unknown type");
-    return { ok: false, message: `${ticker} is ${what}; only stocks, ETFs and mutual funds are supported.` };
+    return { ok: false, message: `${ticker} is ${what}; only stocks, ETFs, mutual funds and indices are supported.` };
   }
-  const currency = typeof meta.currency === "string" ? meta.currency.toUpperCase() : "";
-  if (currency !== "USD") {
+  const quoteCurrency = typeof meta.currency === "string" ? meta.currency.trim() : "";
+  const major = majorUnits(quoteCurrency);
+  if (!major) return { ok: false, message: `${ticker} has no currency in Yahoo's answer; it cannot be valued.` };
+  if (fxSeriesFor(major.currency) === null) {
     return {
       ok: false,
-      message: `${ticker} is quoted in ${currency || "an unknown currency"}; only USD is supported for now.`,
+      message: `${ticker} is quoted in ${major.currency}, which has no official rate here (National Bank of Georgia or ECB) to convert it to USD.`,
     };
   }
-  const price = typeof meta.regularMarketPrice === "number" ? meta.regularMarketPrice : NaN;
-  if (!Number.isFinite(price) || price <= 0) return unknown(ticker);
+  const raw = typeof meta.regularMarketPrice === "number" ? meta.regularMarketPrice : NaN;
+  if (!Number.isFinite(raw) || raw <= 0) return unknown(ticker);
   const name = [meta.longName, meta.shortName].find((n): n is string => typeof n === "string" && n.trim() !== "");
-  return { ok: true, ticker, name: (name ?? ticker).trim().slice(0, 200), currency: "USD", type, price };
+  const exchange = typeof meta.exchangeName === "string" && meta.exchangeName.trim() ? meta.exchangeName.trim().slice(0, 40) : null;
+  return {
+    ok: true,
+    ticker,
+    name: (name ?? ticker).trim().slice(0, 200),
+    quoteCurrency: quoteCurrency.slice(0, 8),
+    currency: major.currency,
+    exchange,
+    type,
+    price: raw / major.divisor,
+  };
 }
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<{ status: number; json(): Promise<unknown> }>;
 
 /** The daily closes in the same chart answer (UTC dates), for the instant preview of a new ticker (owner, 2026-12-08):
- *  shown once, never stored — the daily job stays the only writer of prices. */
-export function closesOf(body: unknown): { date: string; value: number }[] {
+ *  shown once, never stored — the daily job stays the only writer of prices. In major units (÷ `divisor`). */
+export function closesOf(body: unknown, divisor = 1): { date: string; value: number }[] {
   const result = (body as { chart?: { result?: unknown } } | null)?.chart?.result;
   const r = Array.isArray(result) ? (result[0] as { timestamp?: unknown; indicators?: { quote?: { close?: unknown }[] } }) : null;
   const times = Array.isArray(r?.timestamp) ? r.timestamp : [];
@@ -84,7 +110,7 @@ export function closesOf(body: unknown): { date: string; value: number }[] {
   return times.flatMap((t, i) => {
     const v = closes[i];
     return typeof t === "number" && typeof v === "number" && Number.isFinite(v) && v > 0
-      ? [{ date: new Date(t * 1000).toISOString().slice(0, 10), value: v }]
+      ? [{ date: new Date(t * 1000).toISOString().slice(0, 10), value: v / divisor }]
       : [];
   });
 }
@@ -115,7 +141,7 @@ export async function checkTickerWithCloses(
       body = null;
     }
     const check = judgeChartAnswer(n.ticker, res.status, body);
-    return { check, closes: check.ok ? closesOf(body) : [] };
+    return { check, closes: check.ok ? closesOf(body, majorUnits(check.quoteCurrency)?.divisor ?? 1) : [] };
   } catch {
     return { check: retry(n.ticker), closes: [] };
   }

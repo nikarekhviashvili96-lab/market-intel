@@ -2,6 +2,7 @@
 // owner's Watchlist or portfolios, the registry names, the newest quote fields and the stored closes. Only the owner
 // gets rows; a viewer is told the section is the owner's. Nothing here is logged.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fxSeriesFor, usdPerUnit } from "./fx";
 import { readObservations } from "./load-many";
 import type { Point } from "./observations";
 import type { History, Lot } from "./portfolio-math";
@@ -17,8 +18,20 @@ export type Quote = {
   /** Yahoo's quote type and fund category: the default asset class (SPEC-0007 REQ-701). */
   quoteType: string | null;
   category: string | null;
+  /** Yahoo's country of a company ("United Kingdom") — the default asset class reads it (SPEC-0010 REQ-1016). */
+  country: string | null;
 };
-export type Instrument = { symbol: string; name: string; quote: Quote | null; points: Point[] };
+/** `points` are the stored closes in the ticker's own currency (major units); `currency` is that currency ("GBP"),
+ *  `type` EQUITY / ETF / MUTUALFUND / INDEX, `exchange` as Yahoo names it (SPEC-0010 REQ-1011). */
+export type Instrument = {
+  symbol: string;
+  name: string;
+  quote: Quote | null;
+  points: Point[];
+  currency: string;
+  type: string | null;
+  exchange: string | null;
+};
 export type Portfolio = { id: string; name: string };
 
 export type Gate = { kind: "no-role" } | { kind: "not-owner" } | { kind: "not-set-up" };
@@ -53,17 +66,18 @@ export async function loadInstruments(supabase: SupabaseClient, symbols: string[
   const out = new Map<string, Instrument>();
   if (!symbols.length) return out;
   const [series, quotes, ...closes] = await Promise.all([
-    supabase.schema("core").from("series").select("id, title").in("id", symbols),
+    supabase.schema("core").from("series").select("id, title, currency, exchange, instrument_type").in("id", symbols),
     supabase
       .schema("markets")
       .from("quotes_latest")
-      .select("series_id, as_of, name, market_cap, low_52w, high_52w, quote_type, category")
+      .select("series_id, as_of, name, market_cap, low_52w, high_52w, quote_type, category, country")
       .in("series_id", symbols),
     ...symbols.map((s) => readObservations(supabase, [s], since)),
   ]);
   if (series.error) fail("the registry", series.error);
   if (quotes.error) fail("the quotes", quotes.error);
-  const titles = new Map((series.data as { id: string; title: string }[]).map((r) => [r.id, r.title]));
+  type Reg = { id: string; title: string; currency: string | null; exchange: string | null; instrument_type: string | null };
+  const reg = new Map((series.data as Reg[]).map((r) => [r.id, r]));
   const quoteBy = new Map(
     (quotes.data as Record<string, unknown>[]).map((q) => [
       String(q.series_id),
@@ -75,16 +89,21 @@ export async function loadInstruments(supabase: SupabaseClient, symbols: string[
         asOf: String(q.as_of),
         quoteType: (q.quote_type as string | null) ?? null,
         category: (q.category as string | null) ?? null,
+        country: (q.country as string | null) ?? null,
       } satisfies Quote,
     ]),
   );
   symbols.forEach((symbol, i) => {
     const quote = quoteBy.get(symbol) ?? null;
+    const r = reg.get(symbol);
     out.set(symbol, {
       symbol,
-      name: titles.get(symbol) ?? quote?.name ?? symbol,
+      name: r?.title ?? quote?.name ?? symbol,
       quote,
       points: closes[i].map((o) => ({ date: o.observation_date, value: Number(o.value) })),
+      currency: r?.currency ?? "USD",
+      type: r?.instrument_type ?? quote?.quoteType ?? null,
+      exchange: r?.exchange ?? null,
     });
   });
   return out;
@@ -167,6 +186,27 @@ export async function loadPortfolios(
     if (e instanceof NotSetUp) return { kind: "not-set-up" };
     throw e;
   }
+}
+
+/**
+ * USD per one unit of each currency these instruments trade in (SPEC-0010 REQ-1013): the official rate series read as
+ * the logged-in user (NBG, or the ECB where NBG publishes none), crossed by lib/fx.ts. Read from a month before `since`
+ * so the rate in force on `since` is known. A currency whose series has nothing stored yet maps to [] (no USD value).
+ */
+export async function loadUsdRates(supabase: SupabaseClient, instruments: Iterable<Instrument>, since: string): Promise<Map<string, Point[]>> {
+  const currencies = [...new Set([...instruments].map((i) => i.currency))].filter((c) => c !== "USD").sort();
+  const ids = [...new Set(currencies.flatMap((c) => fxSeriesFor(c) ?? []))];
+  if (!ids.length) return new Map();
+  const from = new Date(Date.parse(`${since}T00:00:00Z`) - 31 * 86_400_000).toISOString().slice(0, 10);
+  const rows = await readObservations(supabase, ids, from);
+  const fx = new Map<string, Point[]>(ids.map((id) => [id, []]));
+  for (const o of rows) fx.get(o.series_id)?.push({ date: o.observation_date, value: Number(o.value) });
+  return new Map(currencies.map((c) => [c, usdPerUnit(c, fx)]));
+}
+
+/** Each instrument's currency, for lib/multi-currency.ts (USD when unknown). */
+export function currencyOf(instruments: Map<string, Instrument>): (symbol: string) => string {
+  return (symbol) => instruments.get(symbol)?.currency ?? "USD";
 }
 
 export function historyOf(instruments: Map<string, Instrument>): History {

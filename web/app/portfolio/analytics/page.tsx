@@ -1,11 +1,14 @@
 // Analytics, /portfolio/analytics?p=<portfolio>&w=<1Y|3Y|5Y> (SPEC-0007): the blended benchmark and six tools —
 // risk tiles, correlation, risk vs return, rebalancer, Monte Carlo and fee impact. Read per request as the owner through
 // row-level security and computed here on the server by lib/wm/ from stored adjusted closes; nothing is logged.
+// SPEC-0010 REQ-1016: every return is in US dollars (local close × the official rate in force that day), and dates are
+// the union of the markets' trading days with each market's last close carried over its own holidays.
 import Link from "next/link";
 import { Suspense } from "react";
 import { ChartCard, PageHeader, SourcesFooter } from "@/app/components/Page";
 import { formatDate } from "@/lib/format";
-import { historyOf, loadAnalyticsInputs, loadPortfolios } from "@/lib/load-portfolio";
+import { currencyOf, historyOf, loadAnalyticsInputs, loadPortfolios, loadUsdRates } from "@/lib/load-portfolio";
+import { historyInUsd, toUsdPortfolio } from "@/lib/multi-currency";
 import { summarise } from "@/lib/portfolio-math";
 import { createClient } from "@/lib/supabase/server";
 import { classWeights, computeAnalytics } from "@/lib/wm/analytics";
@@ -47,7 +50,7 @@ async function AnalyticsPage({ searchParams }: Props) {
   const header = (
     <PageHeader
       title="Analytics"
-      description="Risk and return of a portfolio against a blended benchmark, from stored closes adjusted for dividends and splits. USD only."
+      description="Risk and return of a portfolio against a blended benchmark, in US dollars, from stored closes adjusted for dividends and splits."
     />
   );
   // No ?p= (or an unknown one): only the picker, nothing computed — no portfolio is chosen for the owner.
@@ -78,15 +81,20 @@ async function AnalyticsPage({ searchParams }: Props) {
     );
   }
 
-  const inputs = await loadAnalyticsInputs(supabase, selected.id, since);
-  const summary = summarise(lots, historyOf(instruments));
+  const today = now.toISOString().slice(0, 10);
+  const [inputs, rates] = await Promise.all([loadAnalyticsInputs(supabase, selected.id, since), loadUsdRates(supabase, instruments.values(), since)]);
+  const ccyOf = currencyOf(instruments);
+  const usd = toUsdPortfolio(lots, historyOf(instruments), ccyOf, rates, today);
+  const summary = summarise(usd.lots, usd.history);
   const holdings = classifiedHoldings(summary.holdings, instruments, inputs.overrides);
-  const history = new Map([...inputs.benchmarks, ...historyOf(instruments)]);
+  // returns in USD: each close at the rate in force on its own date (the benchmark ETFs are USD-listed)
+  const history = new Map([...inputs.benchmarks, ...historyInUsd(historyOf(instruments), ccyOf, rates)]);
+  const markets = new Set([...instruments.values()].map((i) => i.exchange ?? (i.currency === "USD" ? "US" : i.currency)));
   const a = computeAnalytics({ holdings, history, riskFree: inputs.riskFree, window });
   const classes = classWeights(holdings);
   const classRows = holdings.map((h) => {
     const q = instruments.get(h.symbol)?.quote;
-    return { ...h, defaultClass: defaultClass(h.symbol, q?.quoteType ?? null, q?.category ?? null).assetClass };
+    return { ...h, defaultClass: defaultClass(h.symbol, q?.quoteType ?? null, q?.category ?? null, q?.country ?? null).assetClass };
   });
 
   return (
@@ -95,9 +103,16 @@ async function AnalyticsPage({ searchParams }: Props) {
       <Picker portfolios={portfolios} selected={selected} window={window} />
       {a.kind === "ok" ? (
         <p className="-mt-2 text-xs text-muted-foreground" data-testid="as-of">
-          As of {formatDate(a.asOf)} · {a.observations} daily returns from {formatDate(a.start)} · holdings and benchmark ETFs on
-          their common dates. The benchmark is today&apos;s mix applied to history, rebalanced daily — and so is the
-          portfolio here.
+          As of {formatDate(a.asOf)} · {a.observations} daily returns from {formatDate(a.start)}, in US dollars at official
+          rates · every day any of the markets traded, each holding&apos;s last close carried over its own market&apos;s
+          holidays. The benchmark is today&apos;s mix applied to history, rebalanced daily — and so is the portfolio here.
+        </p>
+      ) : null}
+      {a.kind === "ok" && markets.size > 1 ? (
+        <p className="-mt-3 text-xs text-muted-foreground" data-testid="close-times">
+          Markets close at different times (Tokyo, then London, then New York): a day&apos;s close in one market can
+          already reflect news that another market only prices on its next day, which lowers measured daily correlations
+          between them.
         </p>
       ) : null}
       {a.flagged.map((f) => (
@@ -141,10 +156,17 @@ async function AnalyticsPage({ searchParams }: Props) {
       <ChartCard label="Fee impact" title="Fee impact" caption="What a fund's yearly expense ratio costs over time, against a 0.03 % alternative.">
         <FeeImpact start={summary.totals.marketValue} />
       </ChartCard>
-      <ChartCard label="Asset classes" title="Asset classes" caption="Each holding's class sets its benchmark ETF. The default comes from Yahoo's quote type and fund category; choose another to override it.">
+      <ChartCard label="Asset classes" title="Asset classes" caption="Each holding's class sets its benchmark ETF. The default comes from Yahoo's fund category, a company's country or the exchange; choose another to override it.">
         <ClassTable rows={classRows} />
       </ChartCard>
-      <SourcesFooter credits={["Source: Yahoo Finance (prices, personal use)", "Risk-free rate: FRED, 3-Month Treasury (DGS3MO)"]} fred />
+      <SourcesFooter
+        credits={[
+          "Source: Yahoo Finance (prices, personal use)",
+          "Exchange rates: National Bank of Georgia (official), ECB reference rates as fallback",
+          "Risk-free rate: FRED, 3-Month Treasury (DGS3MO)",
+        ]}
+        fred
+      />
     </main>
   );
 }

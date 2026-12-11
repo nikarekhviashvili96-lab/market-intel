@@ -2,8 +2,9 @@
 
 Runs every series in the registry of the FRED, NBG, Geostat and price sources (`core.series`), one after another; one
 run record per series. FRED series go through ingest/job.py's FRED fetch, the Georgia ones through ingest/georgia.py
-(SPEC-0003), the ETF prices through the price adapter ingest/prices.py (SPEC-0004: Yahoo Finance in one batch, FMP as
-fallback). Then News (Finnhub) and the Regulatory Radar (regulators' feeds) through ingest/feeds.py, and the CFTC's
+(SPEC-0003), the ECB's euro reference rates through ingest/ecb.py (SPEC-0010: the FX fallback for a currency NBG does
+not publish), the prices through the price adapter ingest/prices.py (SPEC-0004: Yahoo Finance in one batch, FMP as
+fallback; SPEC-0010: in the ticker's own currency, minor units divided to major). Then News (Finnhub) and the Regulatory Radar (regulators' feeds) through ingest/feeds.py, and the CFTC's
 weekly Commitments of Traders through ingest/cot.py (SPEC-0009).
 
 `python -m ingest --backfill` (SPEC-0005 REQ-503; the site starts it through `workflow_dispatch` when the owner adds a
@@ -39,11 +40,12 @@ from collections.abc import Callable
 import httpx
 import psycopg
 
-from ingest import cot, feeds, fmp, georgia, prices
+from ingest import cot, ecb, feeds, fmp, georgia, prices
 from ingest.job import Sourced, SourceError, fred_fetch, history_start, run, run_start
 
 FRED_SOURCES = ("fred", "fred-third-party")
 GEORGIA_SOURCES = ("nbg", "geostat")
+ECB_SOURCES = ("ecb",)  # the euro reference rates: the FX fallback for a currency NBG lacks (SPEC-0010 REQ-1013)
 PRICE_SOURCES = ("yahoo", "fmp")
 PRIVATE = "a private ticker"
 
@@ -63,13 +65,15 @@ def needs_history(today: dt.date, source: str, oldest: dt.date | None) -> bool:
 
 def select_series(rows: list[Row], tracked: set[str], backfill: bool, today: dt.date) -> list[tuple[str, str]]:
     """Which registry rows this run fetches. Daily run: every row except an owner-only ticker no longer tracked.
-    Backfill run: only tracked price series that do not yet have their 10 years."""
+    Backfill run: only tracked price series that do not yet have their 10 years, and the exchange-rate series a new
+    currency brought that have nothing stored yet (SPEC-0010 REQ-1013)."""
     if not backfill:
         return [(sid, src) for sid, src, owner_only, _ in rows if not owner_only or sid in tracked]
     return [
         (sid, src)
         for sid, src, _, oldest in rows
-        if src in PRICE_SOURCES and sid in tracked and needs_history(today, src, oldest)
+        if (src in PRICE_SOURCES and sid in tracked and needs_history(today, src, oldest))
+        or (oldest is None and (georgia.FX_ID.match(sid) or ecb.SERIES_ID.match(sid)))
     ]
 
 
@@ -113,8 +117,11 @@ def main(argv: list[str] | None = None) -> int:
             "select s.id, s.source_id, s.owner_only,"
             " (select min(o.observation_date) from markets.observations o where o.series_id = s.id)"
             " from core.series s where s.source_id = any(%s) order by s.id",
-            (list(FRED_SOURCES + GEORGIA_SOURCES + PRICE_SOURCES),),
+            (list(FRED_SOURCES + GEORGIA_SOURCES + ECB_SOURCES + PRICE_SOURCES),),
         ).fetchall()
+        # Yahoo's quote currency per ticker: a minor unit (GBp, ZAc, ILA) is divided by 100 before storing (REQ-1012)
+        quoted_in = dict(conn.execute(
+            "select id, quote_currency from core.series where quote_currency is not null").fetchall())
         owner_only = {sid for sid, _, private, _ in registry if private}
         oldest_of = {sid: oldest for sid, _, _, oldest in registry}
         tracked = tracked_symbols(conn)
@@ -138,12 +145,18 @@ def main(argv: list[str] | None = None) -> int:
             fallback = prices.FmpSource(client, fmp_key) if fmp_key else None
             for start, symbols in sorted(starts.items()):
                 price_results.update(prices.fetch_prices(symbols, start, today, prices.YahooSource(), fallback))
+            for sid, res in price_results.items():
+                if res.series is not None and res.source_id == "yahoo":  # FMP's free plan has US tickers only
+                    price_results[sid] = prices.PriceResult(prices.to_major(res.series, quoted_in.get(sid)),
+                                                            res.source_id, res.error)
 
         for series_id, source_id in rows:
             if source_id in FRED_SOURCES:
                 fetch = fred_fetch(client, api_key, series_id)
             elif source_id in PRICE_SOURCES:
                 fetch = _price_fetch(price_results[series_id])
+            elif source_id in ECB_SOURCES:
+                fetch = ecb.fetch_for(client, series_id)
             else:
                 fetch = georgia.fetch_for(client, series_id)
             result = run(conn, fetch, now, series_id, series_id in tracked)

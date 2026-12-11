@@ -37,8 +37,10 @@ GEOSTAT_CPI_PAGE = "https://www.geostat.ge/en/modules/categories/26/consumer-pri
 _CPI_LINK = re.compile(r"media/\d+/consumer-price-index-to-the-same-month-of-previous-year\.xlsx", re.I)
 PAGE = 99  # the rates endpoint refuses take >= 100
 
-# registry id → what to fetch
+# registry id → what to fetch. Any NBGGEL<code> is GEL per unit of that currency (SPEC-0010 REQ-1013: one series per
+# currency held); USD and EUR are on the Georgia page.
 FX_SERIES = {"NBGGELUSD": "USD", "NBGGELEUR": "EUR"}
+FX_ID = re.compile(r"^NBGGEL([A-Z]{3})$")
 POLICY_SERIES = "NBGPOLICYRATE"
 CPI_SERIES = "GEOSTATCPIYOY"
 SERIES_IDS = (*FX_SERIES, POLICY_SERIES, CPI_SERIES)
@@ -254,8 +256,8 @@ def cpi_fetch(client: httpx.Client) -> Fetch:
 
 
 def fetch_for(client: httpx.Client, series_id: str) -> Fetch:
-    if series_id in FX_SERIES:
-        return fx_fetch(client, FX_SERIES[series_id])
+    if m := FX_ID.match(series_id):
+        return fx_fetch(client, m.group(1))
     if series_id == POLICY_SERIES:
         return policy_fetch(client)
     if series_id == CPI_SERIES:

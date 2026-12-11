@@ -16,7 +16,7 @@ export function classifiedHoldings(
     .filter((h) => h.marketValue !== null && h.marketValue > 0)
     .map((h) => {
       const i = instruments.get(h.symbol);
-      const c = classify(h.symbol, i?.quote?.quoteType ?? null, i?.quote?.category ?? null, overrides.get(h.symbol));
+      const c = classify(h.symbol, i?.quote?.quoteType ?? null, i?.quote?.category ?? null, overrides.get(h.symbol), i?.quote?.country ?? null);
       return { symbol: h.symbol, name: i?.name ?? h.symbol, marketValue: h.marketValue!, ...c };
     });
 }

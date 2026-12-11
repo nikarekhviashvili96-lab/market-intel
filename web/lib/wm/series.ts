@@ -1,4 +1,4 @@
-// SPEC-0007 REQ-703, REQ-704: windows, aligned daily returns and the constant-mix ("today's mix applied to history")
+// SPEC-0007 REQ-703, REQ-704 (alignment: SPEC-0010 REQ-1016): windows, aligned daily returns and the constant-mix ("today's mix applied to history")
 // series for the portfolio and the blended benchmark. Dates are "YYYY-MM-DD" and sort as text.
 import type { Point } from "../observations";
 
@@ -35,20 +35,32 @@ export function observationsSince(points: readonly Point[] | undefined, start: s
 export type Aligned = { dates: string[]; returns: Map<string, number[]> };
 
 /**
- * Inner join: the dates on or after `start` (and on or before `end`, when given) on which every symbol has a close;
- * each symbol's simple return from one joined date to the next. `dates` has one more entry than each return list.
+ * Union of trading days (SPEC-0010 REQ-1016; it replaces SPEC-0007's inner join): every date on or after `start` (and
+ * on or before `end`, when given) on which at least one symbol has a close, from the first such date on which every
+ * symbol has a close on or before it. Each symbol's level on a date is its last close on or before it — carried over its
+ * own market's holidays, so a London or US holiday drops no day (that market's return there is 0). Each symbol's
+ * simple return from one date to the next; `dates` has one more entry than each return list.
  */
 export function alignReturns(history: Map<string, readonly Point[]>, symbols: readonly string[], start: string, end?: string): Aligned {
-  const byDate = symbols.map((s) => new Map((history.get(s) ?? []).map((p) => [p.date, p.value])));
   if (!symbols.length) return { dates: [], returns: new Map() };
-  const dates = [...byDate[0].keys()]
-    .filter((d) => d >= start && (end === undefined || d <= end) && byDate.every((m) => (m.get(d) ?? 0) > 0))
-    .sort();
+  const series = symbols.map((s) => (history.get(s) ?? []).filter((p) => p.value > 0 && (end === undefined || p.date <= end)));
+  const union = [...new Set(series.flatMap((pts) => pts.filter((p) => p.date >= start).map((p) => p.date)))].sort();
+  const cursors = series.map(() => -1);
+  const dates: string[] = [];
+  const levels: number[][] = series.map(() => []);
+  for (const d of union) {
+    series.forEach((pts, k) => {
+      while (cursors[k] + 1 < pts.length && pts[cursors[k] + 1].date <= d) cursors[k]++;
+    });
+    if (cursors.some((c) => c < 0)) continue; // a symbol without any close yet
+    dates.push(d);
+    series.forEach((pts, k) => levels[k].push(pts[cursors[k]].value));
+  }
   const returns = new Map<string, number[]>();
   symbols.forEach((s, k) => {
-    const m = byDate[k];
+    const lv = levels[k];
     const out: number[] = [];
-    for (let i = 1; i < dates.length; i++) out.push(m.get(dates[i])! / m.get(dates[i - 1])! - 1);
+    for (let i = 1; i < lv.length; i++) out.push(lv[i] / lv[i - 1] - 1);
     returns.set(s, out);
   });
   return { dates, returns };

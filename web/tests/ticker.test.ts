@@ -1,4 +1,4 @@
-// SPEC-0005 AC-502 — the ticker check before a ticker is saved.
+// SPEC-0005 AC-502, SPEC-0010 AC-1011 — the ticker check before a ticker is saved.
 import { describe, expect, it } from "vitest";
 import { checkTicker, judgeChartAnswer, normaliseTicker, type FetchLike } from "@/lib/ticker";
 
@@ -11,9 +11,12 @@ describe("normaliseTicker", () => {
     ["brk-b", "BRK-B"],
     ["BF.B", "BF.B"],
     ["pebix", "PEBIX"],
+    ["^ftse", "^FTSE"],
+    ["bgeo.l", "BGEO.L"],
+    ["7203.t", "7203.T"],
   ])("%s → %s", (input, ticker) => expect(normaliseTicker(input)).toEqual({ ok: true, ticker }));
 
-  it.each(["", "   ", "^GSPC", "EURUSD=X", "A".repeat(16), "MS FT", "-ABC", "<script>"])("refuses %j", (input) => {
+  it.each(["", "   ", "^", "^^GSPC", "EURUSD=X", "A".repeat(16), "MS FT", "-ABC", "<script>"])("refuses %j", (input) => {
     const n = normaliseTicker(input);
     expect(n.ok).toBe(false);
   });
@@ -22,7 +25,8 @@ describe("normaliseTicker", () => {
 describe("judgeChartAnswer", () => {
   it("accepts a US-dollar stock with its name", () => {
     expect(judgeChartAnswer("MSFT", 200, chart(MSFT))).toEqual({
-      ok: true, ticker: "MSFT", name: "Microsoft Corporation", currency: "USD", type: "EQUITY", price: 492.85,
+      ok: true, ticker: "MSFT", name: "Microsoft Corporation", quoteCurrency: "USD", currency: "USD", exchange: null,
+      type: "EQUITY", price: 492.85,
     });
   });
 
@@ -43,17 +47,33 @@ describe("judgeChartAnswer", () => {
     expect(judgeChartAnswer("ZZZZ", 200, { chart: { result: [], error: null } })).toMatchObject({ ok: false });
   });
 
-  it("not in US dollars", () => {
-    expect(judgeChartAnswer("SAP.DE", 200, chart({ ...MSFT, currency: "EUR" }))).toEqual({
-      ok: false,
-      message: "SAP.DE is quoted in EUR; only USD is supported for now.",
+  it("any exchange, any currency with an official rate; pence become pounds", () => {
+    const bgeo = { ...MSFT, currency: "GBp", exchangeName: "LSE", regularMarketPrice: 12670, longName: "Lion Finance Group PLC" };
+    expect(judgeChartAnswer("BGEO.L", 200, chart(bgeo))).toEqual({
+      ok: true, ticker: "BGEO.L", name: "Lion Finance Group PLC", quoteCurrency: "GBp", currency: "GBP", exchange: "LSE",
+      type: "EQUITY", price: 126.7,
     });
+    expect(judgeChartAnswer("ASML.AS", 200, chart({ ...MSFT, currency: "EUR", exchangeName: "AMS" }))).toMatchObject({ ok: true, currency: "EUR" });
+    expect(judgeChartAnswer("7203.T", 200, chart({ ...MSFT, currency: "JPY", exchangeName: "JPX" }))).toMatchObject({ ok: true, currency: "JPY", exchange: "JPX" });
+    expect(judgeChartAnswer("WALMEX.MX", 200, chart({ ...MSFT, currency: "MXN" }))).toMatchObject({ ok: true, currency: "MXN" }); // ECB
+  });
+
+  it("an index is accepted (the Watchlist alone takes it — actions.ts)", () => {
+    expect(judgeChartAnswer("^FTSE", 200, chart({ ...MSFT, currency: "GBP", instrumentType: "INDEX" }))).toMatchObject({ ok: true, type: "INDEX" });
+  });
+
+  it("a currency without an official rate, or none at all, is refused", () => {
+    expect(judgeChartAnswer("2330.TW", 200, chart({ ...MSFT, currency: "TWD" }))).toEqual({
+      ok: false,
+      message: "2330.TW is quoted in TWD, which has no official rate here (National Bank of Georgia or ECB) to convert it to USD.",
+    });
+    expect(judgeChartAnswer("X", 200, chart({ ...MSFT, currency: null }))).toMatchObject({ ok: false });
   });
 
   it("not a stock, ETF or mutual fund", () => {
     expect(judgeChartAnswer("BTC-USD", 200, chart({ ...MSFT, instrumentType: "CRYPTOCURRENCY" }))).toEqual({
       ok: false,
-      message: "BTC-USD is a cryptocurrency; only stocks, ETFs and mutual funds are supported.",
+      message: "BTC-USD is a cryptocurrency; only stocks, ETFs, mutual funds and indices are supported.",
     });
   });
 
