@@ -42,6 +42,12 @@ MACRO: dict[str, str] = {
     "NBGPOLICYRATE": "level", "GEOSTATCPIYOY": "level",
 }
 NAMES: dict[str, str] = {SPREAD_ID: "US 2s10s Spread (10Y − 2Y)"}
+# The Overview's daily tiles (web/lib/overview.ts TILE_GROUPS "Markets" and "Rates"): breadth counts how many rose today
+BREADTH = ["SPY", "QQQ", "IWM", "GLD", "TLT", "BNO", "VIXCLS", "DFF", "DGS3MO", "DGS2", "DGS10", "DGS30", SPREAD_ID]
+# The macro tiles of the digest card: the latest figure of each, released since the last digest or not
+MACRO_TILES = ["CPIAUCSL", "PAYEMS", "UNRATE", "GEOSTATCPIYOY"]
+# VIX bands — the project's own convention, labelled as such on the card (web/app/components/DigestCard.tsx draws the
+# same edges): calm < 15, normal 15–20, elevated 20–30, stress > 30
 HEADLINES = 20
 RADAR = 20
 Z_NOTABLE = 2.0
@@ -96,7 +102,9 @@ def daily_changes(kind: str, points: list[Point]) -> list[float]:
 
 
 def series_facts(sid: str, kind: str, points: list[Point], name: str) -> dict[str, Any] | None:
-    """Level, 1D / 1W / 1M moves and the z-score of the latest daily change against the year before it."""
+    """Level, 1D / 1W / 1M moves, and `notable` when the latest daily change lies more than two standard deviations from
+    the year's daily changes before it. The z-score itself stays here: the digest flags an unusual move in its layout and
+    never writes the statistic (the guard rejects the word)."""
     points = sorted(points)
     if len(points) < 2:
         return None
@@ -107,7 +115,8 @@ def series_facts(sid: str, kind: str, points: list[Point], name: str) -> dict[st
         if ref is None:
             continue
         value, text = fmt_move(kind, last, ref[1])
-        moves[label] = {"from": ref[0].isoformat(), "value": round(value, 6), "text": text}
+        # abs_text: the same move without its sign, for "fell 2.93%" (the sign is in the verb, never twice)
+        moves[label] = {"from": ref[0].isoformat(), "value": round(value, 6), "text": text, "abs_text": text.lstrip("+-")}
     year = [p for p in points if p[0] > last_date - dt.timedelta(days=365)]
     history = daily_changes(kind, year[:-1])  # the year's daily changes before the latest one
     z = None
@@ -122,8 +131,6 @@ def series_facts(sid: str, kind: str, points: list[Point], name: str) -> dict[st
         "level": round(last, 6),
         "level_text": f"{round(last):d} bp" if kind == "spread" else fmt_level(kind, last),
         "moves": moves,
-        "z_1d": None if z is None else round(z, 2),
-        "z_text": None if z is None else f"{z:.1f}",
         "notable": z is not None and abs(z) > Z_NOTABLE,
     }
 
@@ -156,6 +163,27 @@ def release_facts(sid: str, kind: str, points: list[Point], name: str) -> dict[s
         out["previous_text"] = f"{prev:.2f}%"
         out["change_text"] = signed(round((value - prev) * 100), 0, " bp")
     return out
+
+
+def vix_band(level: float) -> str:
+    if level < 15:
+        return "calm"
+    if level < 20:
+        return "normal"
+    return "elevated" if level <= 30 else "stress"
+
+
+def breadth(series: list[dict[str, Any]]) -> dict[str, Any]:
+    """How many of the Overview's daily tiles rose on the day (a flat one counts in the total only)."""
+    days = [s["moves"]["1D"]["value"] for s in series if s["id"] in BREADTH and "1D" in s["moves"]]
+    up, down = sum(v > 0 for v in days), sum(v < 0 for v in days)
+    return {"up": up, "down": down, "flat": len(days) - up - down, "total": len(days), "text": f"{up} of {len(days)} up"}
+
+
+def close_date(series: list[dict[str, Any]]) -> dt.date | None:
+    """The data date: the newest ETF close (the market day the digest is about)."""
+    days = [dt.date.fromisoformat(s["date"]) for s in series if SERIES.get(s["id"]) == "pct"]
+    return max(days) if days else None
 
 
 def item_id(prefix: str, link: str) -> str:
@@ -198,15 +226,28 @@ def build(inp: Inputs) -> dict[str, Any]:
             r["change_text"] = signed(round((last - ref[1]) * 100), 0, " bp")
             r["previous_text"] = f"{ref[1]:.2f}%"
         releases.append(r)
+    macro = []
+    for sid in MACRO_TILES:
+        r = release_facts(sid, MACRO[sid], inp.history.get(sid, []), inp.names.get(sid, sid))
+        if r:
+            macro.append({**r, "new": sid in inp.released})
+    close = close_date(series)
+    vix = next((s for s in series if s["id"] == "VIXCLS"), None)
     return {
         "as_of": inp.today.isoformat(),
         "since": inp.since.isoformat(timespec="seconds"),
+        "close_date": None if close is None else close.isoformat(),
+        "close_text": None if close is None else f"{close:%b} {close.day}",
         "series": series,
         "notable": [
-            {"id": s["id"], "name": s["name"], "move_text": s["moves"]["1D"]["text"], "z_text": s["z_text"]}
+            {"id": s["id"], "name": s["name"], "move_text": s["moves"]["1D"]["text"],
+             "abs_text": s["moves"]["1D"]["abs_text"]}
             for s in series if s["notable"]
         ],
+        "breadth": breadth(series),
+        "vix": None if vix is None else {"level_text": vix["level_text"], "band": vix_band(vix["level"])},
         "releases": releases,
+        "macro": macro,
         "headlines": [
             {"id": item_id("n", n["link"]), "title": n["title"], "source": n["publisher"], "category": n["category"]}
             for n in inp.news[:HEADLINES]
@@ -287,6 +328,7 @@ def main(argv: list[str] | None = None) -> int:
     # counts only: the repository's logs are public
     print(
         f"facts: {len(facts['series'])} series, {len(facts['notable'])} notable, {len(facts['releases'])} releases,"
+        f" {len(facts['macro'])} macro tiles,"
         f" {len(facts['headlines'])} headlines, {len(facts['radar'])} radar items"
     )
     return 0

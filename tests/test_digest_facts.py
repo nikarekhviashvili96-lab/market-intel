@@ -87,9 +87,24 @@ def test_formatting() -> None:
 def test_a_jump_beyond_two_sigma_is_notable_and_a_normal_day_is_not() -> None:
     facts = F.build(inputs())
     assert by_id(facts, "SPY")["notable"] is True
-    assert abs(by_id(facts, "SPY")["z_1d"]) > 2
+    assert "z_1d" not in by_id(facts, "SPY") and "z_text" not in by_id(facts, "SPY")  # the statistic is never written
+    assert facts["notable"][0]["abs_text"] == by_id(facts, "SPY")["moves"]["1D"]["text"].lstrip("+-")
     assert by_id(facts, "VIXCLS")["notable"] is False
     assert [n["id"] for n in facts["notable"]][0] == "SPY"
+
+
+def test_unsigned_texts_breadth_vix_band_close_date_and_macro_tiles() -> None:
+    facts = F.build(inputs())
+    ten = by_id(facts, "DGS10")["moves"]["1D"]
+    assert ten["abs_text"] == ten["text"].lstrip("+-") and not ten["abs_text"].startswith(("+", "-"))
+    b = facts["breadth"]
+    assert b["total"] == b["up"] + b["down"] + b["flat"] == 5  # SPY, DGS10, DGS2, VIXCLS, 2s10s; the lari is no tile
+    assert b["text"] == f"{b['up']} of 5 up"
+    assert facts["vix"]["band"] == F.vix_band(by_id(facts, "VIXCLS")["level"])
+    assert [F.vix_band(x) for x in (14.99, 15, 19.99, 20, 30, 30.01)] == ["calm", "normal", "normal", "elevated", "elevated", "stress"]
+    assert facts["close_date"] == "2026-12-10" and facts["close_text"] == "Dec 10"
+    assert [(m["id"], m["new"]) for m in facts["macro"]] == [("CPIAUCSL", True), ("PAYEMS", True), ("UNRATE", True)]
+    assert [m["new"] for m in F.build(inputs(released=set()))["macro"]] == [False, False, False]
 
 
 def test_releases_since_the_last_digest() -> None:

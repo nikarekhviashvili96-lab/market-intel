@@ -1,10 +1,15 @@
 """SPEC-0008 REQ-803, REQ-804: check Claude's digest against the facts, then store it.
 
-- Every number in the digest's text (headline, bullets, watch next, each reason) must equal a number written in
+- Every number in the digest's text (headline, sections, watch next, each reason) must equal a number written in
   `facts.json` (`1.23%`, `23 bp`, `4.31`): the same digits, the same unit when the digest writes one, the same sign when
   it writes one. Nothing is recomputed or rounded here — the digest copies the engine's texts or it is rejected.
-- The shape must hold: a headline of at most 12 words, 4–6 bullets, one "watch next" line, and for every headline id
-  in the facts exactly one judgement (Bullish / Neutral / Bearish, confidence 0–1, assets, a one-line reason).
+- The shape must hold: a headline of at most 12 words; four sections (equities, rates_fx, commodities, macro), each one
+  or two sentences with a `cause_id`; one "watch next" line; and for every headline id in the facts exactly one
+  judgement (Bullish / Neutral / Bearish, confidence 0–1, assets, a one-line reason).
+- No invented causes: a section may explain a move only by citing a headline of the facts in its `cause_id`; an
+  unknown id is rejected, and so is causal wording ("because", "amid", "dented", …) in a section without one or in the
+  headline. No double sign ("fell -2.93%"): after a direction verb the number is written without its sign. No jargon:
+  "z-score", "sigma" and "standard deviation" never appear — the layout flags an unusual move.
 - A good digest is stored with its judgements; a rejected one is stored with `status = rejected` and the reason, the
   site keeps showing the last good one, and the command exits 1 so the run fails and GitHub emails the owner.
 - The log is public: it shows counts and which rule failed, never a number, a headline or a word of the digest.
@@ -22,12 +27,14 @@ import sys
 from dataclasses import dataclass, field
 from typing import Any
 
+from ingest import digest_panel
 from ingest.digest_facts import facts_hash
 
 LABELS = ("Bullish", "Neutral", "Bearish")
 MAX_HEADLINE_WORDS = 12
-BULLETS = (4, 6)
-MAX_LINE = 300
+SECTIONS = ("equities", "rates_fx", "commodities", "macro")
+MAX_SENTENCES = 2
+MAX_LINE = 320
 MAX_REASON = 200
 MAX_ASSETS = 8
 
@@ -37,6 +44,24 @@ MAX_ASSETS = 8
 NUMBER = re.compile(
     r"(?<![\w.,])([+\-−]?)(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d+))?(?:\s?(%|bps?\b|k\b))?",
 )
+
+
+# Wording that explains a move. Allowed in a section only with a cited headline; never in the headline line.
+CAUSAL = re.compile(
+    r"\b(because|due to|driven by|thanks to|amid|on (?:fears?|hopes?|worries|concerns|expectations)|as (?:investors|traders)"
+    r"|weigh(?:ed|s|ing)? on|dent(?:ed|s)?|fu(?:el|ell)ed|spark(?:ed|s)|trigger(?:ed|s)|on the back of|in response to"
+    r"|(?:boosted|lifted|pressured|hit|spurred|buoyed|dragged) by|hawkish|dovish)\b",
+    re.IGNORECASE,
+)
+# A direction verb followed by a signed number: the sign is said twice ("fell -2.93%", "rose +23 bp")
+DOUBLE_SIGN = re.compile(
+    r"\b(?:fell|falls?|rose|rises?|dropped|drops?|declined|declines?|slipped|slips?|slid|sank|lost|loses?|gained|gains?"
+    r"|climbed|climbs?|jumped|jumps?|added|adds?|rallied|rall(?:y|ies)|eased|eases?|edged (?:up|down|higher|lower)"
+    r"|up|down|higher|lower)\s+(?:by\s+)?[+\-−]\d",
+    re.IGNORECASE,
+)
+JARGON = re.compile(r"\bz[\s-]?scores?\b|\bsigma\b|\bstandard deviations?\b", re.IGNORECASE)
+SENTENCE_END = re.compile(r"[.!?](?:\s|$)")
 
 
 @dataclass(frozen=True)
@@ -100,22 +125,41 @@ def one_line(v: Any, limit: int) -> bool:
     return isinstance(v, str) and 0 < len(v.strip()) <= limit and "\n" not in v
 
 
+def sentences(text: str) -> int:
+    """Sentences in one line: each end mark followed by a space or the end (decimals like 2.93 are not ends)."""
+    return max(1, len(SENTENCE_END.findall(text.strip())))
+
+
 def check(digest: Any, facts: dict[str, Any]) -> Verdict:
     v = Verdict()
     if not isinstance(digest, dict):
         v.fail("shape", "the answer is not a JSON object")
         return v
-    headline, bullets, watch, sentiment = (digest.get(k) for k in ("headline", "bullets", "watch_next", "sentiment"))
+    headline, sections, watch, sentiment = (digest.get(k) for k in ("headline", "sections", "watch_next", "sentiment"))
     if not one_line(headline, MAX_LINE) or len(str(headline).split()) > MAX_HEADLINE_WORDS:
         v.fail("headline", f"must be one line of 1–{MAX_HEADLINE_WORDS} words")
-    if not isinstance(bullets, list) or not BULLETS[0] <= len(bullets) <= BULLETS[1]:
-        v.fail("bullets", f"must be {BULLETS[0]}–{BULLETS[1]} bullets")
-        bullets = bullets if isinstance(bullets, list) else []
-    for i, b in enumerate(bullets):
-        if not one_line(b, MAX_LINE):
-            v.fail("bullets", f"bullet {i + 1} must be one line of at most {MAX_LINE} characters")
+    known = [h["id"] for h in facts.get("headlines", [])]
+    texts: list[str] = []
+    if not isinstance(sections, dict) or set(sections) != set(SECTIONS):
+        v.fail("sections", f"must be exactly {', '.join(SECTIONS)}")
+        sections = sections if isinstance(sections, dict) else {}
+    for key in SECTIONS:
+        sec = sections.get(key)
+        if not isinstance(sec, dict):
+            continue
+        text, cause = sec.get("text"), sec.get("cause_id")
+        if not one_line(text, MAX_LINE) or sentences(text) > MAX_SENTENCES:
+            v.fail("sections", f"{key}: must be one or two sentences on one line of at most {MAX_LINE} characters")
+            continue
+        texts.append(text)
+        if cause is not None and cause not in known:
+            v.fail("cause", f"{key}: cause_id {cause!r} is not a headline id in the facts")
+        elif cause is None and CAUSAL.search(text):
+            v.fail("cause", f"{key}: explains a move ({CAUSAL.search(text).group(0)!r}) without citing a headline")
     if not one_line(watch, MAX_LINE):
         v.fail("watch_next", "must be one line")
+    if isinstance(headline, str) and CAUSAL.search(headline):
+        v.fail("cause", f"headline: explains a move ({CAUSAL.search(headline).group(0)!r}); the headline cites no source")
 
     known = [h["id"] for h in facts.get("headlines", [])]
     seen: list[str] = []
@@ -151,8 +195,14 @@ def check(digest: Any, facts: dict[str, Any]) -> Verdict:
         v.fail("sentiment ids", f"{len(missing)} headline(s) without a judgement: {', '.join(missing)}")
 
     ok = allowed(facts)
-    texts = [t for t in [headline, *bullets, watch, *reasons] if isinstance(t, str)]
+    texts = [t for t in [headline, *texts, watch, *reasons] if isinstance(t, str)]
     for text in texts:
+        m = DOUBLE_SIGN.search(text)
+        if m:
+            v.fail("double sign", f"{m.group(0)!r}: a direction word and a signed number say the sign twice")
+        m = JARGON.search(text)
+        if m:
+            v.fail("jargon", f"{m.group(0)!r}: unusual moves are flagged by the layout, not described with statistics")
         for t in tokens(text):
             if not number_ok(t, ok):
                 v.fail("numbers", f"{t.sign}{t.digits}{t.unit} is not a number in the facts")
@@ -203,6 +253,9 @@ SQL_SENTIMENT = (
 
 
 def store(conn: Any, facts: dict[str, Any], links: dict[str, str], digest: Any, model: str, verdict: Verdict) -> int:
+    """A good digest is stored with the engine's card numbers (`engine`, ingest/digest_panel.py) and its judgements."""
+    if verdict.ok:
+        digest = {**digest, "engine": digest_panel.build(facts, links, digest)}
     body = json.dumps(digest if digest is not None else {}, ensure_ascii=False)
     status = "ok" if verdict.ok else "rejected"
     reason = None if verdict.ok else "; ".join(verdict.problems)[:4000]
@@ -236,6 +289,9 @@ def main(argv: list[str] | None = None) -> int:
         verdict = check(digest, facts)
     if verdict.ok and any(s["id"] not in links for s in digest["sentiment"]):
         verdict.fail("sentiment ids", "a judged headline has no stored link")
+    cited = [digest["sections"][k].get("cause_id") for k in SECTIONS] if verdict.ok else []
+    if any(c is not None and c not in links for c in cited):
+        verdict.fail("cause", "a cited headline has no stored link")
     url = os.environ.get("INGEST_DATABASE_URL", "").strip()
     if not url:
         print("INGEST_DATABASE_URL is not set")
@@ -245,7 +301,8 @@ def main(argv: list[str] | None = None) -> int:
     with psycopg.connect(url, connect_timeout=20) as conn:
         store(conn, facts, links, digest, model, verdict)
     if verdict.ok:
-        print(f"digest stored: {len(digest['bullets'])} bullets, {len(digest['sentiment'])} judgements")
+        cited = sum(1 for k in SECTIONS if digest["sections"][k].get("cause_id"))
+        print(f"digest stored: {len(SECTIONS)} sections, {cited} cited causes, {len(digest['sentiment'])} judgements")
         return 0
     # rule names and counts only — the problems themselves are stored for the owner
     print(f"digest rejected and stored as rejected: {len(verdict.problems)} problem(s) — {', '.join(verdict.rules)}")

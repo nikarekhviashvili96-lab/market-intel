@@ -120,28 +120,69 @@ const SAMPLE_HEADLINES = [
   published_at: new Date(Date.UTC(2026, 10, 29, 12) - i * 47 * 60_000).toISOString(),
 }));
 
-// SPEC-0008's screenshots: two made-up digests (sample text, newest first) and sample judgements of six headlines.
+// SPEC-0008's screenshots: two made-up digests in the sectioned shape (sample text and numbers, newest first), one
+// older bulleted digest that the site leaves out, and sample judgements of six headlines.
+const tile = (id: string, name: string, value: string, change: string | null, extra: Record<string, unknown> = {}) => ({
+  id, name, value, change,
+  direction: change === null ? null : change.startsWith("+") ? "up" : change.startsWith("-") ? "down" : "flat",
+  unusual: false, ...extra,
+});
+const sampleEngine = (closeDate: string) => ({
+  close_date: closeDate,
+  sections: {
+    equities: [tile("SPY", "S&P 500 (SPY)", "602.15", "+0.42%"), tile("QQQ", "Nasdaq 100 (QQQ)", "521.30", "+0.61%"),
+      tile("IWM", "Russell 2000 (IWM)", "231.04", "-0.35%")],
+    rates_fx: [tile("DGS2", "2-Year Treasury", "3.60%", "-3 bp"), tile("DGS10", "10-Year Treasury", "4.12%", "-6 bp"),
+      tile("2s10s", "US 2s10s Spread", "52 bp", "-3 bp"), tile("NBGGELUSD", "GEL per USD", "2.7012", "0.00%")],
+    commodities: [tile("GLD", "Gold (GLD)", "245.60", "+1.85%", { unusual: true }), tile("BNO", "Brent Oil (BNO)", "29.85", "-2.93%")],
+    macro: [
+      { id: "CPIAUCSL", name: "US CPI", value: "2.9% YoY", change: null, direction: null, previous: "3.0% YoY", period: "2026-10-01", new: false },
+      { id: "PAYEMS", name: "US Nonfarm Payrolls", value: "+119k", change: null, direction: null, previous: "+100k", period: "2026-11-01", new: true },
+      { id: "UNRATE", name: "US Unemployment Rate", value: "4.50%", change: "+10 bp", direction: "up", previous: "4.40%", period: "2026-11-01", new: true },
+    ],
+  },
+  vix: { level_text: "17.85", band: "normal" },
+  breadth: { up: 7, down: 5, flat: 1, total: 13, text: "7 of 13 up" },
+  sentiment: {
+    counts: { Bullish: 3, Neutral: 1, Bearish: 2 }, total: 6, net: 17,
+    top_bullish: [1, 5, 3].map((n) => ({ title: SAMPLE_HEADLINES[n - 1].title, link: `https://example.test/news/${n}`, confidence: 0.7 })),
+    top_bearish: [4, 12].map((n) => ({ title: SAMPLE_HEADLINES[n - 1].title, link: `https://example.test/news/${n}`, confidence: 0.7 })),
+  },
+  causes: { n0000sample: { title: SAMPLE_HEADLINES[3].title, link: "https://example.test/news/4" } },
+});
 const SAMPLE_DIGESTS = [
   {
     id: 2, digest_date: "2026-11-30", created_at: "2026-11-30T02:40:00Z", model: "sample", status: "ok",
     body: {
-      headline: "Sample digest: stocks edge up as yields ease before payrolls",
-      bullets: [
-        "Sample text: the S&P 500 (SPY) rose +0.42% on the day and +1.10% over the week.",
-        "Sample text: the 10-year Treasury yield fell -6 bp to 4.12%, its lowest close in a month.",
-        "Sample text: the 2s10s spread widened to 52 bp as short rates held steady.",
-        "Sample text: gold (GLD) added +0.85%, a notable move at 2.3 standard deviations.",
-      ],
+      headline: "Sample digest: stocks edge up while yields ease before payrolls",
+      sections: {
+        equities: { text: "Sample text: the S&P 500 rose 0.42% and the Nasdaq 100 0.61%; small caps slipped 0.35%.", cause_id: null },
+        rates_fx: { text: "Sample text: the 10-year yield fell 6 bp to 4.12%. The lari held at 2.7012.", cause_id: null },
+        commodities: { text: "Sample text: gold rose 1.85%, an unusual move; Brent fell 2.93% on rising inventories.", cause_id: "n0000sample" },
+        macro: { text: "Sample text: payrolls grew by 119k and unemployment rose to 4.50%, both new since the last digest.", cause_id: null },
+      },
       watch_next: "Sample text: Friday's payrolls report and whether the 10-year holds near 4.12%.",
+      engine: sampleEngine("2026-11-28"),
     },
   },
   {
     id: 1, digest_date: "2026-11-29", created_at: "2026-11-29T02:40:00Z", model: "sample", status: "ok",
     body: {
       headline: "Sample digest: a quiet session ahead of the holiday",
-      bullets: ["Sample text one.", "Sample text two.", "Sample text three.", "Sample text four."],
+      sections: {
+        equities: { text: "Sample text one.", cause_id: null },
+        rates_fx: { text: "Sample text two.", cause_id: null },
+        commodities: { text: "Sample text three.", cause_id: null },
+        macro: { text: "Sample text four.", cause_id: null },
+      },
       watch_next: "Sample text: next week's inflation data.",
+      engine: sampleEngine("2026-11-27"),
     },
+  },
+  {
+    // the first, bulleted shape (before 2026-12-11): never shown
+    id: 0, digest_date: "2026-11-28", created_at: "2026-11-28T02:40:00Z", model: "sample", status: "ok",
+    body: { headline: "Sample digest in the old shape", bullets: ["a", "b", "c", "d"], watch_next: "Sample." },
   },
 ];
 const SAMPLE_SENTIMENT = (
