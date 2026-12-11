@@ -14,19 +14,21 @@ related:
 ეს არის პროექტის დიდი რუკა: რა ეტაპებად მივდივართ და სად ვართ ახლა. ეტაპები ძრავის სამუშაო ციკლია ([[ADR-0001-foundation-and-sdlc-loop]]); სად ხარ, ყოველი სესიის დასაწყისში და სტატუსის ზოლში ჩანს (🧭, [[ADR-0011-idea-first-stage-conductor]]). კონკრეტული ფუნქციის დეტალური გეგმა ცალკე ფაილია — `docs/plans/PLAN-NNNN-…` ([[docs/plans/README]]) — და მხოლოდ დამტკიცებულ სპეციფიკაციაზე დგება; აგენტის კონკრეტული დავალებები — [[todo]]. ქვემოთ, `auto` მარკერებს შორის ბლოკი ყოველ სესიის დაწყებაზე და ყოველი compact-ის შემდეგ ავტომატურად ეწოდება აგენტს, როგორც სამუშაო მეხსიერება — ამიტომ მოკლე და ზუსტი უნდა იყოს. აახლებს `/session-close`.
 
 <!-- auto: current-phase:start -->
-## Current stage: F4 — plan and build (v1 Markets, v2 Portfolio, v3 WM Analytics live)
+## Current stage: F4 — plan and build (v1 Markets, v2 Portfolio, v3 WM Analytics live, v6a AI Digest merged)
 
-Goal: Markets, Portfolio + Watchlist and WM Analytics live — [[SPEC-0002-overview-and-economy-us]] … [[SPEC-0006-named-watchlists]] approved; [[SPEC-0007-wm-analytics]] built and live, draft. Engine frozen except the fast commit hook.
+Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — [[SPEC-0002-overview-and-economy-us]] … [[SPEC-0006-named-watchlists]] approved; [[SPEC-0007-wm-analytics]] and [[SPEC-0008-ai-digest-and-news-sentiment]] built, draft. Engine frozen except the fast commit hook.
 
+- [ ] AI Digest live: token secret (D-052), one good dispatch, `/approve spec 0008` (D-051)
 - [ ] T8 browser checks with D-016 — all green (PR #49, #56); tick on the owner's word
 - [ ] Grid/visual pass (PR #49) and PR #51 cards — the owner's look (D-039, D-040, D-046)
-- [ ] WM Analytics (PR #56) — the owner's look and `/approve spec 0007` (D-048)
+- [ ] WM Analytics (PR #56, fixes PR #58) — the owner's look at 1Y and `/approve spec 0007` (D-048, D-050)
 - [ ] News picture hosts from real data (D-047)
 - [ ] Young tickers re-ask 10 years every day (D-049)
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far
 
+- [x] Analytics fixes PR #58 (f19a5de) and v6a AI Digest PR #59 (459451a), migration live (2026-12-11)
 - [x] v3 WM Analytics — PR #56 (f2fc3d6), migration and benchmark backfill live (2026-12-11)
 - [x] T6 schedule and stale rule — failure emails confirmed, scheduled runs green (D-020, 2026-12-11)
 - [x] SPEC-0006 and PLAN-0002 approved (PR #53, #55)

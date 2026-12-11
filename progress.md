@@ -16,15 +16,20 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — Markets and Portfolio live; v3 WM Analytics shipped (PR #56).
-- **Last done** ([[EP-2026-12-11-ed72be7c]]): PR #56 (f2fc3d6) — Portfolio → Analytics, blended benchmark, Portfolios benchmark chart; benchmark ETFs backfilled to 10 years.
-- **Next step:** the owner's look on live (Analytics D-048; D-039, D-040, D-046); News picture hosts (D-047).
-- **Waiting for the owner:** `/approve spec 0007`; is GOOG in General (D-046); D-018, D-006.
+- **Phase and goal:** F4 — Markets, Portfolio and WM Analytics live; v6a AI Digest built and merged (PR #59).
+- **Last done** ([[EP-2026-12-11-7e2b67da]]): PR #58 Analytics fixes (1Y, empty default, VaR); PR #59 AI Digest + news sentiment, migration live.
+- **Next step:** token secret set → one `digest` dispatch on live shows a good digest (D-051, AC-804).
+- **Waiting for the owner:** the token command (D-052); `/approve spec 0007`, `/approve spec 0008`; 1Y on live (D-050).
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-11 · [[EP-2026-12-11-7e2b67da]] · Analytics fixes and AI Digest shipped
+- PR #58 (f19a5de): Analytics minimum per window ⌊0.9 × 252 × years⌋ (1Y showed nothing: ~251 returns < 252); no `?p=` → picker only; VaR USD on included holdings.
+- PR #59 (459451a): [[SPEC-0008-ai-digest-and-news-sentiment]] (draft) — facts, guard, `digest.yml`, owner-only tables, Overview card, `/markets/digest`, News chips and donut; migration live.
+- Live dispatch 48745472766: facts built (15 series, 20 headlines); no token yet → guard stored it as rejected and failed, as designed. `claude setup-token` needs a real terminal (D-052).
+
 ### 2026-12-11 · [[EP-2026-12-11-ed72be7c]] · WM Analytics tab and blended benchmark live
 - PR #56 (f2fc3d6): [[SPEC-0007-wm-analytics]] (draft); `/portfolio/analytics` — 8 risk tiles, correlation, risk vs return, rebalancer (saved targets), Monte Carlo, fee impact, class overrides; Portfolios tab: portfolio vs blended benchmark vs SPY.
 - Migration applied (run 48732499614); backfill 48732613615: the eight benchmark ETFs hold 10 years.
