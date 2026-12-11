@@ -25,13 +25,13 @@ related:
 <!-- auto: todo-now:start -->
 ## ახლა
 
-- Stage 4/6 — Markets, Portfolio and WM Analytics live; PR #56 merged and deployed; SPEC-0007 waits for `/approve spec 0007`.
+- Stage 4/6 — PR #58 (Analytics fixes) and PR #59 (AI Digest) merged; the digest waits for the token secret (D-052), then one live dispatch (D-051).
 
 ## შემდეგი
 
 - [ ] D-047 — News pictures: list which picture hosts the stored `image_url`s really use and add them to `web/lib/logos.ts` IMAGE_HOSTS (found 2026-12-08: the first list is a guess) — verify: News cards on live show pictures for the common publishers
 - [ ] D-012 — PLAN-0001 close: T6 ticked 2026-12-11; tick T8 on the owner's word — verify: both ticked in PLAN-0001
-- D-048 · D-049 · D-046 · D-039 · D-040 · D-017 · D-042 — see the queue
+- D-051 · D-052 · D-050 · D-053 · D-048 · D-049 · D-046 · D-039 · D-040 · D-017 · D-042 — see the queue
 <!-- auto: todo-now:end -->
 
 ## რიგი
