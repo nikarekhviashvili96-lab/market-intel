@@ -74,6 +74,7 @@ def test_a_fresh_fetch_is_reused(monkeypatch: pytest.MonkeyPatch, capsys: pytest
     monkeypatch.setattr(M.psycopg, "connect", lambda *a, **k: Fresh(12))
     assert M.main(["--feeds-only", "--fresh-minutes", "30"]) == 0
     assert calls == [] and "fetched 12 min ago (under 30): skipped" in capsys.readouterr().out
+    assert M.SQL_LAST_NEWS.startswith("select max(as_of) from markets.feed_items")  # the job's role cannot read job_runs
     monkeypatch.setattr(M.psycopg, "connect", lambda *a, **k: Fresh(45))
     assert M.main(["--feeds-only", "--fresh-minutes", "30"]) == 0
     assert calls == ["ran"]

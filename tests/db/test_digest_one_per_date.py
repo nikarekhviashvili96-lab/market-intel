@@ -87,3 +87,13 @@ def test_feed_items_go_in_with_one_statement(s) -> None:
     assert feeds.store(s.conn, "finnhub", "news", lambda: items, now).rows_added == 0  # already stored
     assert s.rows("select title, image_url from markets.feed_items where link like 'https://n.test/x%%' order by link") == [
         ("One", "https://img.test/1.jpg"), ("Two", None)]
+
+
+def test_the_regenerate_freshness_check_runs_as_the_job(s) -> None:
+    """REQ-813: `--feeds-only --fresh-minutes` asks when News was last stored, as the job's role (live run 48806696241
+    failed when it asked core.job_runs, which that role cannot read)."""
+    from ingest import __main__ as M
+
+    seed_news(s)
+    s.role("ingest_writer")
+    assert s.rows(M.SQL_LAST_NEWS)[0][0] is not None
