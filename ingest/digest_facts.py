@@ -18,8 +18,10 @@ import math
 import os
 import statistics
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
+
+from ingest import cot
 
 # The Overview's series (web/lib/overview.ts) plus the lari: id → how its level and moves are written.
 #   pct  — a price: level "123.45", moves in % ("+1.23%")
@@ -228,6 +230,41 @@ def previous_digest(engines: Any, close: dt.date | None) -> dict[str, Any] | Non
     return None
 
 
+COT_WEEKS = 156  # the percentile's window: three years of weekly reports
+
+
+def thousands(v: int, sign: bool = False) -> str:
+    return f"{v:+,}" if sign and v else f"{v:,}"
+
+
+def positioning(reports: list[tuple[dt.date, int, int]], contract: "cot.Contract") -> dict[str, Any] | None:
+    """Speculators' net position in one contract (long − short of leveraged funds or non-commercial traders), where it
+    sits among the last three years of weekly reports, and its change from the week before (SPEC-0009 REQ-902)."""
+    reports = sorted(reports)
+    if len(reports) < 2:
+        return None
+    nets = [lo - sh for _, lo, sh in reports]
+    last, prev = nets[-1], nets[-2]
+    day = reports[-1][0]
+    pct = percentile_rank(nets[-COT_WEEKS:], last)
+    side = "long" if last > 0 else "short" if last < 0 else "flat"
+    return {
+        "asset": contract.asset,
+        "market": contract.market,
+        "group": contract.dataset.group,
+        "report_date": day.isoformat(),
+        "report_text": f"{day:%b} {day.day}",
+        "net": last,
+        "side": side,
+        "net_text": f"{thousands(abs(last))} contracts",
+        "percentile": pct,
+        "percentile_text": f"{ordinal(pct)} percentile",
+        "weeks": len(nets[-COT_WEEKS:]),
+        "change": last - prev,
+        "change_text": thousands(last - prev, sign=True) if last != prev else "0",
+    }
+
+
 def item_id(prefix: str, link: str) -> str:
     return prefix + hashlib.sha256(link.encode()).hexdigest()[:8]
 
@@ -242,6 +279,7 @@ class Inputs:
     news: list[dict[str, str]]  # newest first: link, title, publisher, category
     radar: list[dict[str, str]]  # stored since the last digest, newest first
     previous: list[dict[str, Any]] = ()  # type: ignore[assignment]  # recent good digests' `engine`, newest first
+    cot: dict[str, list[tuple[dt.date, int, int]]] = field(default_factory=dict)  # contract → (Tuesday, long, short)
 
 
 def build(inp: Inputs) -> dict[str, Any]:
@@ -291,6 +329,7 @@ def build(inp: Inputs) -> dict[str, Any]:
             for s in series if s["notable"]
         ],
         "breadth": breadth(series),
+        "positioning": {aid: p for aid, c in cot.CONTRACTS.items() if (p := positioning(inp.cot.get(c.code, []), c))},
         "vix": None if vix is None else {"level_text": vix["level_text"], "band": vix_band(vix["level"])},
         "releases": releases,
         "macro": macro,
@@ -318,7 +357,12 @@ def facts_hash(facts: dict[str, Any]) -> str:
 
 READ_SERIES = list(dict.fromkeys([*SERIES, *MACRO]))
 
-SQL_LAST_DIGEST = "select max(created_at) from markets.digests where status = 'ok'"
+# "since the last digest": the last good digest of an earlier data date (a regenerated day keeps its "new" releases)
+SQL_LAST_DIGEST = "select max(created_at) from markets.digests where status = 'ok' and digest_date < %s"
+SQL_COT = (
+    "select contract_code, report_date, long_positions, short_positions from markets.cot_positions"
+    " where contract_code = any(%s) and report_date >= %s order by contract_code, report_date"
+)
 SQL_NAMES = "select id, short_title from core.series where id = any(%s) and not owner_only"
 SQL_HISTORY = (
     "select series_id, observation_date, value from markets.observations_latest"
@@ -337,18 +381,23 @@ SQL_RADAR = (
     "select link, title, publisher, category from markets.feed_items where kind = 'radar' and as_of > %s"
     " order by published_at desc limit %s"
 )
-ALL_SQL = (SQL_LAST_DIGEST, SQL_PREVIOUS, SQL_NAMES, SQL_HISTORY, SQL_RELEASED, SQL_NEWS, SQL_RADAR)
+ALL_SQL = (SQL_LAST_DIGEST, SQL_PREVIOUS, SQL_NAMES, SQL_HISTORY, SQL_RELEASED, SQL_NEWS, SQL_RADAR, SQL_COT)
 
 
 def read_inputs(conn: Any, now: dt.datetime) -> Inputs:
-    last = conn.execute(SQL_LAST_DIGEST).fetchone()[0]
-    since = last or now - dt.timedelta(days=FIRST_LOOKBACK_DAYS)
     names = dict(conn.execute(SQL_NAMES, (READ_SERIES,)).fetchall())
     public = [s for s in READ_SERIES if s in names]  # an owner-only id is never read, even if one were listed
     history: dict[str, list[Point]] = {}
     start = now.date() - dt.timedelta(days=800)  # a year of daily changes, and CPI's year-ago value
     for sid, day, value in conn.execute(SQL_HISTORY, (public, start)).fetchall():
         history.setdefault(sid, []).append((day, float(value)))
+    close = max((pts[-1][0] for sid, pts in history.items() if SERIES.get(sid) == "pct" and pts), default=now.date())
+    last = conn.execute(SQL_LAST_DIGEST, (close,)).fetchone()[0]
+    since = last or now - dt.timedelta(days=FIRST_LOOKBACK_DAYS)
+    cot_rows: dict[str, list[tuple[dt.date, int, int]]] = {}
+    codes = [c.code for c in cot.CONTRACTS.values()]
+    for code, day, lo, sh in conn.execute(SQL_COT, (codes, now.date() - dt.timedelta(days=cot.HISTORY_DAYS))).fetchall():
+        cot_rows.setdefault(code, []).append((day, int(lo), int(sh)))
     released = {r[0] for r in conn.execute(SQL_RELEASED, ([s for s in MACRO if s in names], since)).fetchall()}
     cols = ("link", "title", "publisher", "category")
     news = []
@@ -356,7 +405,7 @@ def read_inputs(conn: Any, now: dt.datetime) -> Inputs:
         news.append({**dict(zip(cols, row)), "published_at": published.isoformat() if published else None})
     radar = [dict(zip(cols, r)) for r in conn.execute(SQL_RADAR, (since, RADAR)).fetchall()]
     previous = [r[0] for r in conn.execute(SQL_PREVIOUS).fetchall() if isinstance(r[0], dict)]
-    return Inputs(now.date(), since, names, history, released, news, radar, previous)
+    return Inputs(now.date(), since, names, history, released, news, radar, previous, cot_rows)
 
 
 def main(argv: list[str] | None = None) -> int:

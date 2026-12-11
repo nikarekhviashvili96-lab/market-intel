@@ -1,8 +1,8 @@
-// SPEC-0008 REQ-810: the digest's Regenerate. GET — the state for the button (runs left today, when the next may start,
-// the latest run); POST — start one. Both only for the owner: the session's role is asked of the database
+// SPEC-0008 REQ-810, REQ-813: the digest's Regenerate. GET — the state for the button (runs left today, when the next
+// may start, the latest run and the step it is on); POST — start one. Both only for the owner: the session's role is asked of the database
 // (`core.app_role()`), and anyone else gets 401 (not logged in) or 403. The limits come from lib/regenerate.ts.
 import { NextResponse } from "next/server";
-import { allowance, dispatchToken, listRuns, startRegenerate, type RegenState } from "@/lib/regenerate";
+import { allowance, dispatchToken, listRuns, runPhase, startRegenerate, type RegenState } from "@/lib/regenerate";
 import { createClient } from "@/lib/supabase/server";
 
 async function ownerOnly(): Promise<NextResponse | null> {
@@ -16,7 +16,10 @@ async function ownerOnly(): Promise<NextResponse | null> {
 
 async function state(token: string): Promise<RegenState> {
   const runs = await listRuns(token);
-  return { ...allowance(runs, new Date()), latest: runs[0] ?? null };
+  const latest = runs[0] ?? null;
+  // a run still going: which step it is on (Fetching news → Writing → Checking), for the button
+  const phase = latest && latest.status !== "completed" ? await runPhase(token, latest.id) : null;
+  return { ...allowance(runs, new Date()), latest, phase };
 }
 
 export async function GET() {

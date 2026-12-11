@@ -128,6 +128,33 @@ const tile = (id: string, name: string, value: string, change: string | null, ex
   unusual: false, ...extra,
 });
 const NETS = [17, -15, 30, 8, -40, 22, 5, -10, 45, 12, -25, 0, 35, -5];
+// SPEC-0009's "What the market thinks": made-up tone counts and positions (sample numbers, not CFTC data)
+const position = (asset: string, market: string, group: string, net: number, pct: number, change: number) => ({
+  asset, market, group, report_date: "2026-11-25", report_text: "Nov 25", net, side: net > 0 ? "long" : net < 0 ? "short" : "flat",
+  net_text: `${Math.abs(net).toLocaleString("en-US")} contracts`, percentile: pct,
+  percentile_text: `${pct}${pct % 10 === 1 && pct !== 11 ? "st" : pct % 10 === 2 && pct !== 12 ? "nd" : pct % 10 === 3 && pct !== 13 ? "rd" : "th"} percentile`,
+  weeks: 156, change, change_text: change ? `${change > 0 ? "+" : "-"}${Math.abs(change).toLocaleString("en-US")}` : "0",
+});
+const tone = (b: number, n: number, br: number) => {
+  const count = b + n + br;
+  const net = count >= 3 ? Math.round(((b - br) / count) * 100) : null;
+  return { label: net === null ? null : net >= 20 ? "Bullish" : net <= -20 ? "Bearish" : "Neutral", count,
+    counts: { Bullish: b, Neutral: n, Bearish: br }, net };
+};
+const view = (id: string, name: string, news: ReturnType<typeof tone>, pos: ReturnType<typeof position> | null) => ({
+  id, name, news, positioning: pos,
+  overall: news.label === null || pos === null ? null
+    : news.label === "Bullish" && pos.side === "long" ? "up" : news.label === "Bearish" && pos.side === "short" ? "down" : "mixed",
+});
+const SAMPLE_ASSETS = [
+  view("SPX", "S&P 500", tone(3, 1, 0), position("S&P 500", "E-mini S&P 500, CME", "leveraged funds", -248360, 31, 3_870)),
+  view("NDX", "Nasdaq-100", tone(2, 1, 0), position("Nasdaq-100", "Nasdaq Mini, CME", "leveraged funds", 12_450, 64, -1_210)),
+  view("GOLD", "Gold", tone(3, 0, 0), position("Gold", "Gold, COMEX", "non-commercial", 151_238, 78, -6_111)),
+  view("UST", "US Treasuries", tone(1, 1, 2), position("US Treasuries", "10-Year T-Note, CBOT", "leveraged funds", -812_400, 12, -15_300)),
+  view("USD", "US Dollar", tone(0, 1, 0), position("US Dollar", "US Dollar Index, ICE Futures U.S.", "leveraged funds", 4_120, 55, 0)),
+  view("OIL", "Oil", tone(0, 1, 3), position("Oil", "WTI crude oil (physical), NYMEX", "non-commercial", 98_700, 9, -12_480)),
+  view("BTC", "Bitcoin", tone(0, 0, 0), position("Bitcoin", "Bitcoin, CME", "leveraged funds", -1_830, 40, 220)),
+];
 const VIXES = [17.85, 21.4, 16.2, 15.1, 24.6, 19.3, 14.2, 13.8, 18.9, 22.7, 31.2, 26.5, 17.1, 16.6];
 const UPS = [7, 4, 10, 8, 2, 9, 6, 5, 11, 7, 3, 6, 9, 6];
 const bandOf = (v: number) => (v < 15 ? "calm" : v < 20 ? "normal" : v <= 30 ? "elevated" : "stress");
@@ -172,6 +199,7 @@ const sampleEngine = (i: number) => ({
     n0000sample: { title: SAMPLE_HEADLINES[3].title, link: "https://example.test/news/4" },
     n0000second: { title: SAMPLE_HEADLINES[11].title, link: "https://example.test/news/12" },
   },
+  assets: SAMPLE_ASSETS,
 });
 const SHORT = {
   equities: { text: "Sample text: the S&P 500 rose 0.42% and the Nasdaq 100 0.61%; small caps slipped 0.35%.", cause_id: null },
@@ -192,15 +220,15 @@ const FULL = {
     { text: "Sample text: further inventory builds could push Brent below its 1-year low of 28.70.", cause_id: "n0000second" },
   ],
 };
+const MARKET_READ = { text: "Sample text: gold at its 1-year high while stocks also rose is not a classic flight to safety. Breadth of 7 of 13 up says the rally is narrow.", cause_id: null };
 const digestRow = (id: number, i: number, createdAt: string, headline: string, full: boolean) => ({
-  id, digest_date: createdAt.slice(0, 10), created_at: createdAt, model: "sample", status: "ok",
+  id, digest_date: SAMPLE_DATES[i], created_at: createdAt, model: "sample", status: "ok",
   body: { headline, sections: SHORT, watch_next: "Sample text: Friday's payrolls report and whether the 10-year holds near 4.12%.",
-    full: full ? FULL : null, engine: sampleEngine(i) },
+    full: full ? FULL : null, market_read: full ? MARKET_READ : null, engine: sampleEngine(i) },
 });
 const SAMPLE_DIGESTS = [
-  // the newest data date has two versions: the second came from a Regenerate
+  // one digest per data date (REQ-811): the newest was replaced in place by a Regenerate at 12:40
   digestRow(100, 0, "2026-11-30T12:40:00Z", "Sample digest: stocks edge up while yields ease before payrolls", true),
-  digestRow(99, 0, "2026-11-30T02:40:00Z", "Sample digest, first version: stocks edge up", true),
   ...SAMPLE_DATES.slice(1).map((d, k) =>
     // the oldest one predates the full texts: the page shows its short texts
     digestRow(98 - k, k + 1, new Date(Date.parse(`${d}T02:40:00Z`) + 2 * 86_400_000).toISOString(), `Sample digest for the close of ${d}`, k + 1 < SAMPLE_DATES.length - 1),
@@ -344,6 +372,9 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> 
 
 async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", FAKE_URL);
+  // the timing check's stand-in for the network between the site and Supabase (e2e/timing.spec.ts); 0 otherwise
+  const latency = Number(process.env.FAKE_LATENCY_MS ?? 0);
+  if (latency > 0) await new Promise((r) => setTimeout(r, latency));
   if (req.method === "OPTIONS") return send(req, res, 204);
 
   if (url.pathname === "/auth/v1/token" && url.searchParams.get("grant_type") === "password") {

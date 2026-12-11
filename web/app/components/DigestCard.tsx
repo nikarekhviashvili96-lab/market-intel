@@ -7,6 +7,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
+import { AssetStrip } from "@/app/components/AssetViews";
 import RegenerateButton from "@/app/components/RegenerateButton";
 import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
 import { formatDate } from "@/lib/format";
@@ -24,7 +25,7 @@ import {
 } from "@/lib/load-digest";
 import { cn } from "@/lib/utils";
 
-/** "Prices: close of Dec 10, 2026 · news to 16:40 · written Dec 11, 16:42 Tbilisi · v2 of 3" */
+/** "Prices: close of Dec 10, 2026 · news to 16:40 · written Dec 11, 16:42 Tbilisi" (one digest per data date) */
 export function DigestDates({ digest }: { digest: Digest }) {
   const e = digest.body.engine;
   const sameDay = (a: string, b: string) => tbilisiTime(a).split(",")[0] === tbilisiTime(b).split(",")[0];
@@ -37,7 +38,6 @@ export function DigestDates({ digest }: { digest: Digest }) {
         </>
       ) : null}
       written <time dateTime={digest.createdAt}>{tbilisiTime(digest.createdAt)}</time> Tbilisi
-      {digest.versions > 1 ? <> · v{digest.version} of {digest.versions}</> : null}
     </p>
   );
 }
@@ -80,11 +80,39 @@ export default function DigestCard({
             <SectionBox key={k} k={k} tiles={e.sections[k] ?? []} text={b.sections[k].text} cause={causeOf(e, b.sections[k].cause_id)} />
           ))}
         </div>
+        {b.market_read ? <MarketRead read={b.market_read} engine={e} /> : null}
         <MarketSentiment engine={e} />
+        {e.assets?.length ? <AssetStrip assets={e.assets} /> : null}
         <WatchNext text={b.watch_next} />
         <AiNote />
       </CardContent>
     </Card>
+  );
+}
+
+/** The Overview's "Market read": the short form of the full digest's Our read (SPEC-0008 REQ-814). */
+export function MarketRead({ read, engine }: { read: { text: string; cause_id: string | null }; engine: Engine }) {
+  const cause = causeOf(engine, read.cause_id);
+  return (
+    <section aria-label="Market read" data-testid="market-read" className="flex flex-col gap-2 rounded-lg border border-dashed border-primary/40 bg-primary/[0.03] p-3 sm:p-4">
+      <h3 className="text-xs font-semibold tracking-wider text-primary uppercase">
+        Market read <span className="font-normal tracking-normal normal-case text-muted-foreground">— interpretation, not fact</span>
+      </h3>
+      <p className="text-sm leading-relaxed italic">{read.text}</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        {cause ? (
+          <a href={cause.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 max-w-full items-baseline gap-1 text-xs text-primary underline-offset-2 hover:underline">
+            <span className="shrink-0 text-muted-foreground">Source:</span>
+            <span className="truncate">{cause.title}</span>
+          </a>
+        ) : (
+          <span />
+        )}
+        <Link href="/markets/digest" className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline" data-testid="market-read-link">
+          Full digest →
+        </Link>
+      </div>
+    </section>
   );
 }
 

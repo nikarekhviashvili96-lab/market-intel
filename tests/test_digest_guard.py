@@ -48,6 +48,7 @@ GOOD = {
         "macro": {"text": "Payrolls grew by 119k in November.", "cause_id": None},
     },
     "watch_next": "Whether the 10-year holds above 4.31% into next week's data.",
+    "market_read": {"text": "Stocks rose while yields climbed, which is not a risk-off pattern. Oil fell on its own.", "cause_id": None},
     "full": {
         "sections": {
             "equities": {"text": "The S&P 500 rose 1.23% on the day. It is up 3.10% over the month. The week is still 0.40% lower.", "cause_id": None},
@@ -123,8 +124,8 @@ def test_numbers_inside_names_are_not_numbers() -> None:
     ("change", "rule"),
     [
         ({"headline": "One two three four five six seven eight nine ten eleven twelve thirteen"}, "headline"),
-        ({"sections": {k: v for k, v in GOOD["sections"].items() if k != "macro"}}, "sections"),
-        ({"sections": {**GOOD["sections"], "crypto": {"text": "Quiet.", "cause_id": None}}}, "sections"),
+        ({"sections": {k: v for k, v in GOOD["sections"].items() if k != "macro"}}, "shape"),
+        ({"sections": {**GOOD["sections"], "crypto": {"text": "Quiet.", "cause_id": None}}}, "shape"),
         ({"sections": {**GOOD["sections"], "macro": {"text": "One. Two. Three.", "cause_id": None}}}, "sections"),
         ({"sections": {**GOOD["sections"], "macro": {"text": "two\nlines", "cause_id": None}}}, "sections"),
         ({"watch_next": "two\nlines"}, "watch_next"),
@@ -218,7 +219,7 @@ def test_an_outside_event_without_a_cited_headline_is_rejected_in_both_blocks() 
 
 
 def test_full_shape_rules() -> None:
-    assert "full" in G.check(bad(full=None), FACTS).rules
+    assert "shape" in G.check(bad(full=None), FACTS).rules
     assert "sections" in G.check(full_section("macro", "Only one sentence."), FACTS).rules
     assert "our_read" in G.check(full(our_read={"text": "One. Two.", "cause_id": None}), FACTS).rules
     assert "risks" in G.check(full(risks=GOOD["full"]["risks"][:1]), FACTS).rules
@@ -291,11 +292,14 @@ LINKS = {"n0000aaaa": "https://n.test/a", "n0000bbbb": "https://n.test/b"}
 def test_store_good_and_rejected() -> None:
     conn = Conn()
     G.store(conn, FACTS, LINKS, GOOD, "m", G.check(GOOD, FACTS))
-    assert conn.rows[0][1][1] == "ok" and len(conn.rows) == 3
+    assert conn.rows[0][1][1] == "ok" and len(conn.rows) == 5  # upsert, clear old judgements and rejected, 2 judgements
+    assert "on conflict (digest_date, status) do update" in conn.rows[0][0]
+    assert conn.rows[0][1][0].isoformat() == "2026-12-10"  # the data date
     body = json.loads(conn.rows[0][1][5])
     assert body["engine"]["causes"] == {"n0000bbbb": {"title": "Oil slips on supply glut", "link": "https://n.test/b"}}
     assert body["engine"]["sections"]["commodities"][0]["change"] == "-2.93%"
-    assert conn.rows[1][1][:3] == ("https://n.test/a", 41, "Neutral")
+    assert conn.rows[3][1][:3] == ("https://n.test/a", 41, "Neutral")
+    assert "warnings" not in body
     conn = Conn()
     d = bad(headline="Stocks up 9.99%")
     G.store(conn, FACTS, LINKS, d, "m", G.check(d, FACTS))
@@ -326,3 +330,84 @@ def test_main_rejects_prints_no_digest_text_and_fails(tmp_path: Path, monkeypatc
     assert "rejected" in out and "numbers" in out
     assert "9.99" not in out and "Stocks" not in out  # the public log never carries the digest
     assert stored[0].rows[0][1][1] == "rejected"
+
+
+# ---- SPEC-0008 REQ-812: format problems get one retry and, if they remain, a warning — never a rejection
+
+def test_format_only_problems_are_stored_with_a_warning() -> None:
+    d = full_section("macro", "Payrolls grew by 119k in November.")  # one sentence where 3–5 are asked
+    v = G.check(d, FACTS)
+    assert v.rules == ["sections"] and not v.rejects and v.rank == 1
+    conn = Conn()
+    G.store(conn, FACTS, LINKS, d, "m", v)
+    assert conn.rows[0][1][1] == "ok"
+    assert json.loads(conn.rows[0][1][5])["warnings"] == ["sections"]
+
+
+def test_a_hard_problem_in_a_badly_sized_block_still_rejects() -> None:
+    v = G.check(full_section("macro", "Payrolls grew by 250k after the Fed met."), FACTS)
+    assert {"sections", "numbers", "cause"} <= set(v.rules) and v.rejects
+
+
+def test_market_read_follows_our_read_rules() -> None:
+    assert "market_read" in G.check(bad(market_read={"text": "One sentence only.", "cause_id": None}), FACTS).rules
+    v = G.check(bad(market_read={"text": "Stocks rose 1.23%. A dovish Fed helped.", "cause_id": None}), FACTS)
+    assert v.rules == ["cause"]
+    assert "shape" in G.check(bad(market_read=None), FACTS).rules
+
+
+def files(tmp: Path, *answers: object) -> list[str]:
+    (tmp / "facts.json").write_text(json.dumps(FACTS), encoding="utf-8")
+    (tmp / "links.json").write_text(json.dumps(LINKS), encoding="utf-8")
+    out = [str(tmp / "facts.json"), str(tmp / "links.json")]
+    for i, a in enumerate(answers):
+        p = tmp / f"exec{i}.json"
+        p.write_text(json.dumps([{"type": "result", "structured_output": a}]), encoding="utf-8")
+        out.append(str(p))
+    return out
+
+
+def fake_db(monkeypatch: pytest.MonkeyPatch) -> list:
+    stored: list = []
+    monkeypatch.setenv("INGEST_DATABASE_URL", "postgresql://stand-in")
+
+    class FakePsycopg:
+        @staticmethod
+        def connect(*a: object, **k: object) -> Conn:
+            c = Conn()
+            stored.append(c)
+            return c
+
+    monkeypatch.setitem(__import__("sys").modules, "psycopg", FakePsycopg)
+    return stored
+
+
+def test_the_retry_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    short = full_section("macro", "Payrolls grew by 119k in November.")
+    # 1. the first answer has a format problem: the feedback file and the step output ask for a second attempt
+    out = tmp_path / "github_output"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(out))
+    args = files(tmp_path, short)
+    assert G.main([*args, "--feedback", str(tmp_path / "feedback.json")]) == 0
+    assert out.read_text(encoding="utf-8") == "retry=true\n"
+    fb = json.loads((tmp_path / "feedback.json").read_text(encoding="utf-8"))
+    assert fb["problems"][0].startswith("sections: full macro") and fb["first_answer"] == short
+    log = capsys.readouterr().out
+    assert "a second attempt" in log and "Payrolls" not in log
+    # 2. the second attempt is clean: it is stored, with no warning
+    stored = fake_db(monkeypatch)
+    assert G.main(files(tmp_path, short, GOOD)) == 0
+    body = json.loads(stored[0].rows[0][1][5])
+    assert body["full"]["sections"]["macro"] == GOOD["full"]["sections"]["macro"] and "warnings" not in body
+    assert "attempt 2 of 2" in capsys.readouterr().out
+    # 3. the second attempt is still too short: stored with a warning, the run passes
+    stored = fake_db(monkeypatch)
+    assert G.main(files(tmp_path, short, short)) == 0
+    assert json.loads(stored[0].rows[0][1][5])["warnings"] == ["sections"]
+    # 4. a hard problem in both: rejected, the run fails; a clean first answer asks for no retry
+    stored = fake_db(monkeypatch)
+    made_up = section("macro", "Payrolls grew by 250k in November.")
+    assert G.main(files(tmp_path, made_up, made_up)) == 1 and stored[0].rows[0][1][1] == "rejected"
+    out.write_text("", encoding="utf-8")
+    assert G.main([*files(tmp_path, GOOD), "--feedback", str(tmp_path / "f2.json")]) == 0
+    assert out.read_text(encoding="utf-8") == "" and not (tmp_path / "f2.json").exists()

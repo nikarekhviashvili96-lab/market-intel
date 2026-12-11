@@ -2,7 +2,8 @@
 // (owner only — anyone else gets no rows and the cards stay hidden). Only digests the guard passed (`status = 'ok'`)
 // are shown; a rejected one stays in the table for the record, and the site keeps the last good one. The card's numbers
 // (tiles, VIX band, breadth, sentiment counts and net score) are the engine's, stored with each digest under
-// `body.engine` by ingest/digest_panel.py; Claude wrote only the headline, the section texts and "watch next".
+// `body.engine` by ingest/digest_panel.py; Claude wrote only the headline, the section texts, "watch next", the Market
+// read and the full digest. One digest per data date (REQ-811).
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type Sentiment = "Bullish" | "Neutral" | "Bearish";
@@ -57,6 +58,33 @@ export type Engine = {
     top_bearish: TopHeadline[];
   };
   causes: Record<string, { title: string; link: string }>;
+  /** "What the market thinks" (SPEC-0009 REQ-903); digests written before it have none. */
+  assets?: AssetView[];
+};
+/** Speculators' net futures position (CFTC Commitments of Traders), as the engine wrote it. */
+export type Positioning = {
+  asset: string;
+  market: string;
+  group: string;
+  report_date: string;
+  report_text: string;
+  net: number;
+  side: "long" | "short" | "flat";
+  net_text: string;
+  percentile: number;
+  percentile_text: string;
+  weeks: number;
+  change: number;
+  change_text: string;
+};
+export type AssetView = {
+  id: string;
+  name: string;
+  /** label null: fewer than 3 tagged headlines ("—"). */
+  news: { label: Sentiment | null; count: number; counts: Record<Sentiment, number>; net: number | null };
+  positioning: Positioning | null;
+  /** up / down only when the news tone and speculators' side agree; mixed when they do not; null when one is missing. */
+  overall: "up" | "down" | "mixed" | null;
 };
 /** The full digest for /markets/digest (REQ-808); digests written before it have none and fall back to the short texts. */
 export type FullDigest = { sections: Record<SectionKey, SectionText>; our_read: SectionText; risks: SectionText[] };
@@ -66,9 +94,13 @@ export type DigestBody = {
   watch_next: string;
   engine: Engine;
   full: FullDigest | null;
+  /** The Overview's "Market read" (2–3 sentences, a short Our read); digests written before it have none. */
+  market_read: SectionText | null;
+  /** Format rules the stored text still broke after the writer's second attempt (REQ-812); empty when clean. */
+  warnings: string[];
 };
-/** `version`: 1, 2, 3… among the good digests of the same data date (a Regenerate adds one, never overwrites). */
-export type Digest = { id: number; date: string; createdAt: string; model: string; body: DigestBody; version: number; versions: number };
+/** One digest per data date (REQ-811): a Regenerate replaces it in place and `createdAt` is its writing time. */
+export type Digest = { id: number; date: string; createdAt: string; model: string; body: DigestBody };
 export type Judgement = { label: Sentiment; confidence: number; assets: string[]; reason: string };
 
 function fail(what: string, error: { message: string } | null): never {
@@ -82,14 +114,14 @@ function toDigest(r: Record<string, unknown>): Digest | null {
   const sections = b.sections;
   if (!SECTION_KEYS.every((k) => typeof sections[k]?.text === "string")) return null;
   const full = b.full && typeof b.full.our_read?.text === "string" && Array.isArray(b.full.risks) ? b.full : null;
+  const marketRead = b.market_read && typeof b.market_read.text === "string" ? b.market_read : null;
+  const warnings = Array.isArray(b.warnings) ? b.warnings.map(String) : [];
   return {
     id: Number(r.id),
     date: String(r.digest_date),
     createdAt: String(r.created_at),
     model: String(r.model),
-    body: { headline: b.headline, sections, watch_next: b.watch_next, engine: b.engine, full },
-    version: 1,
-    versions: 1,
+    body: { headline: b.headline, sections, watch_next: b.watch_next, engine: b.engine, full, market_read: marketRead, warnings },
   };
 }
 
@@ -98,16 +130,14 @@ export function dataDate(d: Digest): string {
   return d.body.engine.close_date ?? d.date;
 }
 
-/** Numbers the versions of each data date by their writing time (v1 the first); the input order is kept. */
-export function numberVersions(digests: Digest[]): Digest[] {
-  const byDate = new Map<string, Digest[]>();
-  for (const d of digests) byDate.set(dataDate(d), [...(byDate.get(dataDate(d)) ?? []), d]);
-  const version = new Map<number, [number, number]>();
-  for (const group of byDate.values()) {
-    const ordered = [...group].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id);
-    ordered.forEach((d, i) => version.set(d.id, [i + 1, ordered.length]));
+/** One digest per data date, newest date first (the database keeps one; this also holds for rows written before). */
+export function onePerDate(digests: Digest[]): Digest[] {
+  const newest = new Map<string, Digest>();
+  for (const d of digests) {
+    const seen = newest.get(dataDate(d));
+    if (!seen || d.createdAt > seen.createdAt) newest.set(dataDate(d), d);
   }
-  return digests.map((d) => ({ ...d, version: version.get(d.id)![0], versions: version.get(d.id)![1] }));
+  return [...newest.values()].sort((a, b) => dataDate(b).localeCompare(dataDate(a)) || b.createdAt.localeCompare(a.createdAt));
 }
 
 /** The good digests, newest first (`limit` 1 for the Overview card). */
@@ -117,10 +147,11 @@ export async function loadDigests(supabase: SupabaseClient, limit: number): Prom
     .from("digests")
     .select("id, digest_date, created_at, model, body")
     .eq("status", "ok")
+    .order("digest_date", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(limit);
   if (answer.error) fail("the digests", answer.error);
-  return numberVersions((answer.data as Record<string, unknown>[]).map(toDigest).filter((d): d is Digest => d !== null));
+  return onePerDate((answer.data as Record<string, unknown>[]).map(toDigest).filter((d): d is Digest => d !== null));
 }
 
 /** The newest judgement of each of these headlines (by link). */

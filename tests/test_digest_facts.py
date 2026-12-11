@@ -208,8 +208,40 @@ def test_no_portfolio_watchlist_or_private_ticker_is_read_or_named() -> None:
     conn = StandIn()
     facts = F.build(F.read_inputs(conn, NOW))
     asked = {sid for p in conn.params for arg in p if isinstance(arg, list) for sid in arg}
-    assert asked <= set(F.SERIES) | set(F.MACRO)  # only the fixed public list is ever asked for
+    cot_codes = {c.code for c in F.cot.CONTRACTS.values()}
+    assert asked <= set(F.SERIES) | set(F.MACRO) | cot_codes  # only the fixed public lists are ever asked for
     text = json.dumps(facts)
     for private in ("PRIVATE1", "portfolio", "watchlist", "lots"):
         assert private not in text
     assert {s["id"] for s in facts["series"]} <= set(F.SERIES) | {F.SPREAD_ID}
+
+
+
+# ---- SPEC-0009 REQ-902: speculators' positioning from the CFTC reports — engine numbers only
+
+def test_positioning_net_percentile_and_weekly_change() -> None:
+    c = F.cot.CONTRACTS["SPX"]
+    start = dt.date(2023, 12, 5)
+    reports = [(start + dt.timedelta(weeks=i), 100_000 + i * 1_000, 150_000) for i in range(160)]
+    p = F.positioning(reports, c)
+    last = reports[-1]
+    assert p["net"] == last[1] - last[2] == 109_000 and p["side"] == "long"
+    assert p["net_text"] == "109,000 contracts" and p["change_text"] == "+1,000"
+    assert p["weeks"] == 156 and p["percentile"] == 100 and p["percentile_text"] == "100th percentile"
+    assert p["group"] == "leveraged funds" and p["report_date"] == last[0].isoformat()
+    short = F.positioning([(start, 10, 50), (start + dt.timedelta(weeks=1), 10, 40)], F.cot.CONTRACTS["GOLD"])
+    assert short["side"] == "short" and short["net_text"] == "30 contracts" and short["change_text"] == "+10"
+    assert short["group"] == "non-commercial"
+    assert F.positioning([(start, 1, 2)], c) is None  # one report has no change
+
+
+def test_positioning_reaches_the_facts_and_their_numbers_are_allowed() -> None:
+    from ingest import digest_guard as G
+    day = dt.date(2026, 12, 1)
+    inp = F.Inputs(NOW.date(), NOW, {}, {}, set(), [], [], [],
+                   {"088691": [(day - dt.timedelta(weeks=1), 200_000, 60_000), (day, 205_002, 53_764)]})
+    facts = F.build(inp)
+    gold = facts["positioning"]["GOLD"]
+    assert gold["net_text"] == "151,238 contracts" and gold["change_text"] == "+11,238"
+    assert "SPX" not in facts["positioning"]
+    assert G.number_ok(G.tokens("151,238 contracts")[0], G.allowed(facts))

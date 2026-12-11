@@ -3,7 +3,8 @@
 Runs every series in the registry of the FRED, NBG, Geostat and price sources (`core.series`), one after another; one
 run record per series. FRED series go through ingest/job.py's FRED fetch, the Georgia ones through ingest/georgia.py
 (SPEC-0003), the ETF prices through the price adapter ingest/prices.py (SPEC-0004: Yahoo Finance in one batch, FMP as
-fallback). Then News (Finnhub) and the Regulatory Radar (regulators' feeds) through ingest/feeds.py.
+fallback). Then News (Finnhub) and the Regulatory Radar (regulators' feeds) through ingest/feeds.py, and the CFTC's
+weekly Commitments of Traders through ingest/cot.py (SPEC-0009).
 
 `python -m ingest --backfill` (SPEC-0005 REQ-503; the site starts it through `workflow_dispatch` when the owner adds a
 ticker): only the tracked tickers (the owner's Watchlist and portfolios, `portfolio.tracked_symbols`) that do not yet
@@ -38,7 +39,7 @@ from collections.abc import Callable
 import httpx
 import psycopg
 
-from ingest import feeds, fmp, georgia, prices
+from ingest import cot, feeds, fmp, georgia, prices
 from ingest.job import Sourced, SourceError, fred_fetch, history_start, run, run_start
 
 FRED_SOURCES = ("fred", "fred-third-party")
@@ -84,6 +85,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m ingest")
     parser.add_argument("--backfill", action="store_true", help="only tracked tickers still without their 10 years")
     parser.add_argument("--feeds-only", action="store_true", help="only News and the Radar (the digest's Regenerate)")
+    parser.add_argument("--fresh-minutes", type=int, default=0,
+                        help="with --feeds-only: skip when News was fetched less than this many minutes ago")
     args = parser.parse_args(argv)
     backfill = args.backfill
     api_key = os.environ.get("FRED_API_KEY", "").strip()
@@ -91,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     fmp_key = os.environ.get("FMP_API_KEY", "").strip()
     finnhub_key = os.environ.get("FINNHUB_API_KEY", "").strip()
     if args.feeds_only:
-        return feeds_only(url, finnhub_key)
+        return feeds_only(url, finnhub_key, args.fresh_minutes)
     needed = [("INGEST_DATABASE_URL", url)] if backfill else [("FRED_API_KEY", api_key), ("INGEST_DATABASE_URL", url)]
     missing = [name for name, value in needed if not value]
     if missing:
@@ -183,6 +186,12 @@ def main(argv: list[str] | None = None) -> int:
                 if fr.result != "success":
                     print(f"{fr.source_id} note: {fr.error}")
                     notes.append(fr.source_id)
+            # CFTC Commitments of Traders (SPEC-0009): weekly, public; a failure is a note like a feed's
+            result, added, error = cot.run(conn, client, now)
+            print(f"cftc: {result}, reports added {added}")
+            if result != "success":
+                print(f"cftc note: {error}")
+                notes.append("cftc")
 
     print(f"{len(series_ids)} series, {len(failed)} failed{': ' + ', '.join(failed) if failed else ''}")
     if notes:
@@ -190,8 +199,12 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if failed or not series_ids else 0
 
 
-def feeds_only(url: str, finnhub_key: str) -> int:
-    """News and the Radar, nothing else. A feed failure is a note, as in the daily run; only a missing database fails."""
+SQL_LAST_NEWS = "select max(ended_at) from core.job_runs where source_id = 'finnhub' and result = 'success'"
+
+
+def feeds_only(url: str, finnhub_key: str, fresh_minutes: int = 0) -> int:
+    """News and the Radar, nothing else. A feed failure is a note, as in the daily run; only a missing database fails.
+    With `fresh_minutes`, a fetch younger than that is reused (SPEC-0008 REQ-813: a Regenerate soon after another)."""
     if not url:
         print("not set: INGEST_DATABASE_URL", file=sys.stderr)
         return 2
@@ -204,13 +217,22 @@ def feeds_only(url: str, finnhub_key: str) -> int:
         print("FINNHUB_API_KEY not set: News is skipped")
     now = lambda: dt.datetime.now(dt.timezone.utc)  # noqa: E731
     notes = 0
+    if fresh_minutes > 0:
+        last = conn.execute(SQL_LAST_NEWS).fetchone()[0]
+        if last is not None and now() - last < dt.timedelta(minutes=fresh_minutes):
+            age = int((now() - last).total_seconds() // 60)
+            print(f"feeds only: News was fetched {age} min ago (under {fresh_minutes}): skipped")
+            conn.close()
+            return 0
+    started = now()
     with conn, httpx.Client() as client:
         for fr in feeds.run_all(conn, client, finnhub_key, now):
             print(f"{fr.source_id}: {fr.result}, items added {fr.rows_added}")
             if fr.result != "success":
                 print(f"{fr.source_id} note: {fr.error}")
                 notes += 1
-    print(f"feeds only: {notes} with a note (recorded as failed, not a job failure)")
+    took = (now() - started).total_seconds()
+    print(f"feeds only: {notes} with a note (recorded as failed, not a job failure); {took:.1f} s")
     return 0
 
 

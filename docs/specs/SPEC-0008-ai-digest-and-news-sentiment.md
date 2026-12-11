@@ -94,7 +94,7 @@ waits for `/approve spec 0008`.
   The card's archive link sits beside the headline (below it on a phone).
 - **REQ-810 Regenerate** (owner only, on the card and the page). `.github/workflows/regenerate.yml` runs
   `python -m ingest --feeds-only` (News and Radar; prices stay at the last close), then `digest.yml` (now also a
-  reusable workflow). The card shows "Prices: close of … · news to … · written … Tbilisi · vN of M".
+  reusable workflow). The card shows "Prices: close of … · news to … · written … Tbilisi".
 
   A server route (`/api/digest/regenerate`) checks the session's role (owner only; 401/403 otherwise). It calls
   workflow_dispatch with `GITHUB_DISPATCH_TOKEN`, the existing Sensitive Vercel variable of ADR-0102 (fine-grained, this
@@ -102,11 +102,35 @@ waits for `/approve spec 0008`.
 
   Limits, read from the workflow's own run list on GitHub: a 15-minute cooldown, at most 6 runs a Tbilisi day, none
   while one is running. Concurrency: group `regenerate`, and the digest job shares `digest-writer` with the scheduled
-  digest. The button shows the runs left, then "Running…" with the elapsed time while it polls; it reloads on success
-  and links the run on failure.
+  digest. The button shows the runs left, then the run's steps as they happen (REQ-813) with the elapsed time while it
+  polls; it reloads on success and links the run on failure.
 
-  A regenerated digest is a new row: version N of the same data date, never an overwrite. The newest is shown and older
-  versions stay in the archive. **The same token will later go into Supabase Vault for the ④b schedule.**
+  A regenerated digest replaces that day's digest in place (REQ-811). **The same token will later go into Supabase Vault
+  for the ④b schedule.**
+- **REQ-811 One digest per data date** (owner, 2026-12-11, replacing REQ-810's versions). `digest_date` is the data date
+  (the newest close). A good digest replaces that date's row in place, with a new written time and "news to" time, and
+  its judgements are replaced too; a rejected attempt is kept beside it (one per date) until a good one replaces it.
+  No v1/v2 on the card, the page, the archive or in the URL (`?date=` only); the archive has one entry per date.
+  Migration `20261212000100`: keep the newest digest of each date, delete the rest with their judgements, add a unique
+  index on (`digest_date`, `status`), and let `ingest_writer` update and delete digests and delete judgements.
+- **REQ-812 Guard: hard rules reject, format rules retry.** Only an invented number, an uncited cause or outside event,
+  a pattern word outside Our read, or a shape the page cannot show rejects a digest. Format rules (sentence count,
+  length, one line, risks count or anchor, double sign, jargon) do not: the writer gets the list of violations and one
+  second attempt in the same run (`digest_guard --feedback`; `feedback.json` stays on the runner, read by Claude only).
+  The better attempt is stored; if only format problems remain it is stored with `warnings` (rule names), which the
+  page shows as a small format note.
+- **REQ-813 Speed of Regenerate.** One runner (digest.yml with `news: true`); the `.venv` cached by the hash of
+  `ingest/requirements.txt`; the feeds fetch skipped when News was fetched under 30 minutes ago; the feeds fetched in
+  parallel and each source stored in one statement. The log keeps each step's time (GitHub's step times, the feeds'
+  seconds and the database write's seconds). The button shows Fetching news → Writing → Checking → Done from the run's
+  job steps.
+- **REQ-814 Market read on the Overview.** The writer also returns `market_read`: 2–3 sentences, the short form of
+  "Our read", under Our read's rules, in the same run. The Overview card shows it labelled "Market read —
+  interpretation, not fact" with a "Full digest →" link; /markets/digest shows the full digest of the same day.
+- **REQ-815 Page speed.** Measured before and after with `web/e2e/timing.spec.ts` (TIMING=1: time to first byte and
+  load time of four pages at 1440 px and on a throttled phone, cold and warm, the fake Supabase answering after a set
+  delay). The data loaders ask for the role beside their reads, not before them, and read each series' observations in
+  its own request at the same time instead of page after page.
 
 ## 2. Acceptance criteria
 
@@ -129,8 +153,19 @@ waits for `/approve spec 0008`.
   daily limit and a running run refuse a dispatch; the owner's dispatch goes to `regenerate.yml`. `--feeds-only` test:
   News and Radar run, no series is fetched.
 - **AC-808** (REQ-809, REQ-810) Playwright at 375 and 1440 px, light and dark, with made-up samples: the card (dates
-  line, versions, Regenerate with runs left, the link beside the headline), the full page (context, Our read, changes,
-  risks, versions, trends, archive), an older version and an archived day. One real Regenerate on live.
+  line, Regenerate with runs left, the link beside the headline), the full page (context, Our read, changes, risks,
+  trends, archive) and an archived day. One real Regenerate on live.
+- **AC-809** (REQ-811) Database test (CI): two regenerations of one date leave exactly one row, with the second one's
+  headline and judgements; a rejected attempt is kept beside it and cleared by the next good one. Playwright: no version
+  number on the card or the page, one archive entry per date, no `&v=` link.
+- **AC-810** (REQ-812) Guard tests: format-only problems are stored with a warning; a hard problem in a badly sized block
+  still rejects; the retry path — the first answer's list goes to `feedback.json` and the step output asks for a second
+  attempt, a clean second attempt is stored without a warning, a still-short one with a warning, a hard one in both is
+  rejected, and a clean first answer asks for no retry.
+- **AC-811** (REQ-813) Tests: the 30-minute skip of `--feeds-only`; the run's step → phase mapping; the prompt and schema
+  files agree with the guard. One live Regenerate with its run id and its step times reported.
+- **AC-812** (REQ-814, REQ-815) Guard test: `market_read` follows Our read's rules. Playwright: the Market read box with
+  its label and link; the timing report before and after.
 
 ## 3. Out of scope
 

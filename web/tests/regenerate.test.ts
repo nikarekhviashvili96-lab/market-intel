@@ -8,7 +8,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 import { GET, POST } from "@/app/api/digest/regenerate/route";
-import { allowance, COOLDOWN_MS, type Run } from "@/lib/regenerate";
+import { allowance, COOLDOWN_MS, phaseOf, type Run } from "@/lib/regenerate";
 
 const NOW = new Date("2026-12-11T12:00:00Z"); // 16:00 in Tbilisi
 const run = (minutesAgo: number, status = "completed"): Run => ({
@@ -94,5 +94,19 @@ describe("the route", () => {
     github([]);
     vi.stubEnv("GITHUB_DISPATCH_TOKEN", "");
     expect((await POST()).status).toBe(503);
+  });
+});
+
+describe("phaseOf (REQ-813: the steps as they happen)", () => {
+  const step = (name: string, status: string) => ({ name, status });
+  it("names the step in progress, else the last one finished", () => {
+    expect(phaseOf([])).toBe("starting");
+    expect(phaseOf([step("Set up job", "completed"), step("Restore the cached .venv", "in_progress")])).toBe("starting");
+    expect(phaseOf([step("Set up job", "completed"), step("News and the Radar only (prices stay at the last close)", "in_progress")])).toBe("news");
+    expect(phaseOf([step("Facts from the database (counts only in the log)", "completed"), step("The writer's instructions and answer shape", "queued")])).toBe("writing");
+    expect(phaseOf([step("Claude writes the digest from facts.json", "in_progress")])).toBe("writing");
+    expect(phaseOf([step("Claude's second attempt, with the list of problems", "in_progress")])).toBe("retry");
+    expect(phaseOf([step("Check the first answer (any problem → a second attempt with the list)", "in_progress")])).toBe("checking");
+    expect(phaseOf([step("Guard every number, then store the digest (or store it as rejected and fail)", "in_progress")])).toBe("checking");
   });
 });

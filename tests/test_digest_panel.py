@@ -60,3 +60,36 @@ def test_causes_from_every_block() -> None:
     assert P.cited(GOOD) == ["n0000bbbb"]
     d = {**GOOD, "full": {**GOOD["full"], "our_read": {"text": "x", "cause_id": "n0000aaaa"}}}
     assert set(P.build(FACTS, LINKS, d)["causes"]) == {"n0000aaaa", "n0000bbbb"}
+
+
+
+# ---- SPEC-0009 REQ-903: per-asset view — news tone by keyword/ticker tags, positioning, an arrow only when they agree
+
+def test_news_tone_needs_three_tagged_headlines() -> None:
+    heads = [("a", "Gold hits record as bullion demand rises", "Bullish"), ("b", "Gold slips", "Bearish"),
+             ("c", "Central banks keep buying", "Bullish"), ("d", "Oil steady", "Neutral")]
+    facts = {"headlines": [{"id": i, "title": t} for i, t, _ in heads]}
+    judged = [{"id": i, "label": lab, "confidence": 0.5, "assets": ["GLD"] if i == "c" else []} for i, _, lab in heads]
+    views = {v["id"]: v for v in P.asset_views(facts, judged)}
+    gold = views["GOLD"]["news"]
+    assert gold["count"] == 3 and gold["counts"] == {"Bullish": 2, "Neutral": 0, "Bearish": 1}  # c is tagged by ticker
+    assert gold["net"] == 33 and gold["label"] == "Bullish"
+    assert views["OIL"]["news"] == {"label": None, "count": 1, "counts": {"Bullish": 0, "Neutral": 1, "Bearish": 0},
+                                    "net": None}  # under 3: "—"
+    assert views["BTC"]["overall"] is None and len(views) == 7
+
+
+def test_overall_arrow_only_when_tone_and_positioning_agree() -> None:
+    bull = {"label": "Bullish"}
+    bear = {"label": "Bearish"}
+    assert P.overall(bull, {"side": "long"}) == "up"
+    assert P.overall(bear, {"side": "short"}) == "down"
+    assert P.overall(bull, {"side": "short"}) == "mixed"
+    assert P.overall({"label": "Neutral"}, {"side": "long"}) == "mixed"
+    assert P.overall({"label": None}, {"side": "long"}) is None
+    assert P.overall(bull, None) is None
+
+
+def test_keyword_rules_do_not_tag_by_accident() -> None:
+    assert not P.tagged("OIL", "Boiling point for housing", [])
+    assert P.tagged("UST", "10-year yield climbs", []) and P.tagged("SPX", "Quiet day", ["spy"])

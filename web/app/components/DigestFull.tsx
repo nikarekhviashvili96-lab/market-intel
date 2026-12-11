@@ -1,8 +1,8 @@
-// SPEC-0008 REQ-809: one digest in full on /markets/digest — the header with its dates and versions, the four sections
+// SPEC-0008 REQ-809: one digest in full on /markets/digest — the header with its dates (one digest per data date), the four sections
 // with tiles, the context line (1W / 1M / YTD, place in the 1-year range) and the full text; "Our read", labelled as
 // interpretation; what changed since the last digest; the market sentiment box; the risks; watch next. A digest written
 // before the full texts existed shows its short texts and no "Our read" or risks. Every number is the engine's.
-import Link from "next/link";
+import { AssetCards } from "@/app/components/AssetViews";
 import RegenerateButton from "@/app/components/RegenerateButton";
 import { AiNote, Arrow, causeOf, DigestDates, MarketSentiment, SectionBox, WatchNext } from "@/app/components/DigestCard";
 import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
@@ -10,7 +10,7 @@ import { formatDate } from "@/lib/format";
 import { dataDate, SECTION_KEYS, type Changes, type Digest, type Engine, type SectionText } from "@/lib/load-digest";
 import { cn } from "@/lib/utils";
 
-export default function DigestFull({ digest, owner, siblings }: { digest: Digest; owner: boolean; siblings: Digest[] }) {
+export default function DigestFull({ digest, owner }: { digest: Digest; owner: boolean }) {
   const b = digest.body;
   const e = b.engine;
   const full = b.full;
@@ -23,22 +23,10 @@ export default function DigestFull({ digest, owner, siblings }: { digest: Digest
           </span>
           <h2 className="text-2xl leading-snug font-semibold text-balance sm:text-3xl">{b.headline}</h2>
           <DigestDates digest={digest} />
-          {siblings.length > 1 ? (
-            <nav aria-label="Versions of this date" className="flex flex-wrap gap-1.5 pt-1">
-              {[...siblings].sort((x, y) => x.version - y.version).map((s) => (
-                <Link
-                  key={s.id}
-                  href={`/markets/digest?date=${dataDate(s)}&v=${s.version}`}
-                  aria-current={s.id === digest.id ? "page" : undefined}
-                  className={cn(
-                    "inline-flex min-h-8 items-center rounded-md border px-2 text-xs tabular-nums",
-                    s.id === digest.id ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  v{s.version}
-                </Link>
-              ))}
-            </nav>
+          {b.warnings.length ? (
+            <p className="text-xs text-muted-foreground" data-testid="digest-warning">
+              Format note: after a second attempt the writer still broke {b.warnings.length === 1 ? "a length or style rule" : "length or style rules"} ({b.warnings.join(", ")}); every number and cause was checked as usual.
+            </p>
           ) : null}
         </div>
         {owner ? (
@@ -57,6 +45,7 @@ export default function DigestFull({ digest, owner, siblings }: { digest: Digest
         {full ? <OurRead read={full.our_read} engine={e} /> : null}
         {e.changes ? <ChangesBox c={e.changes} /> : null}
         <MarketSentiment engine={e} />
+        {e.assets?.length ? <AssetCards assets={e.assets} /> : null}
         {full?.risks.length ? <Risks risks={full.risks} engine={e} /> : null}
         <WatchNext text={b.watch_next} />
         <AiNote />

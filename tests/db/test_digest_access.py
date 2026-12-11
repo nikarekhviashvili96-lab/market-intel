@@ -1,5 +1,6 @@
 """SPEC-0008 AC-803 — the digests and the news sentiment: only the owner reads them; a viewer, an account with no role,
-`anon` and the AI role read nothing and write nothing; the job role inserts and reads; nobody updates or deletes."""
+`anon` and the AI role read nothing and write nothing; the job role inserts, reads, and replaces a day's digest
+(REQ-811); nobody truncates."""
 
 from __future__ import annotations
 
@@ -84,7 +85,7 @@ def test_others_read_nothing_and_write_nothing(s, who: str) -> None:
         s.refused(sql, params, error=psycopg.Error)
 
 
-def test_the_job_inserts_and_reads_but_never_changes(s) -> None:
+def test_the_job_inserts_reads_and_replaces_but_never_truncates(s) -> None:
     digest = seed(s)
     s.role("ingest_writer")
     assert s.rows("select count(*) from markets.digests") == [(1,)]
@@ -93,9 +94,9 @@ def test_the_job_inserts_and_reads_but_never_changes(s) -> None:
         " values (current_date, 'rejected', %s, 'm', %s, '{}')",
         ("numbers: 9.99% is not a number in the facts", HASH),
     )
-    s.refused("update markets.digests set status = 'ok'", error=psycopg.Error)
-    s.refused("delete from markets.digests", error=psycopg.Error)
-    s.refused("delete from markets.news_sentiment where digest_id = %s", (digest,), error=psycopg.Error)
+    s.conn.execute("update markets.digests set body = '{\"x\": 1}' where id = %s", (digest,))
+    s.conn.execute("delete from markets.news_sentiment where digest_id = %s", (digest,))
+    s.refused("truncate markets.digests", error=psycopg.Error)
 
 
 def test_a_rejected_digest_needs_a_reason_and_a_label_must_be_known(s) -> None:
