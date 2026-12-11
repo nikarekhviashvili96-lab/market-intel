@@ -22,6 +22,7 @@ import re
 import uuid
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
 import httpx
@@ -258,6 +259,16 @@ class FeedRun:
     error: str | None
 
 
+SQL_INSERT = (
+    "insert into markets.feed_items"
+    " (link, source_id, kind, title, publisher, category, published_at, as_of, run_id, image_url)"
+    " select u.link, %s, %s, u.title, u.publisher, u.category, u.published_at, %s, %s, u.image_url"
+    " from unnest(%s::text[], %s::text[], %s::text[], %s::text[], %s::timestamptz[], %s::text[])"
+    " as u(link, title, publisher, category, published_at, image_url)"
+    " on conflict (link) do nothing"
+)
+
+
 def store(
     conn: psycopg.Connection,
     source_id: str,
@@ -272,17 +283,13 @@ def store(
         items = load()
         as_of = now()
         with conn.transaction():
-            added = 0
-            with conn.cursor() as cur:
-                for it in items:
-                    cur.execute(
-                        "insert into markets.feed_items"
-                        " (link, source_id, kind, title, publisher, category, published_at, as_of, run_id, image_url)"
-                        " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) on conflict (link) do nothing",
-                        (it.link, source_id, kind, it.title, it.publisher, it.category, it.published_at, as_of, run_id,
-                         it.image_url),
-                    )
-                    added += cur.rowcount
+            # one statement per source (a round trip per item made the Regenerate's news step take ~55 s)
+            cur = conn.execute(SQL_INSERT, (
+                source_id, kind, as_of, run_id,
+                [it.link for it in items], [it.title for it in items], [it.publisher for it in items],
+                [it.category for it in items], [it.published_at for it in items], [it.image_url for it in items],
+            ))
+            added = max(cur.rowcount or 0, 0)
             _record(conn, run_id, source_id, started, now(), "success", added, None)
         return FeedRun(source_id, "success", added, None)
     except (SourceError, FredParseError, psycopg.Error) as exc:
@@ -304,10 +311,11 @@ def _record(conn: psycopg.Connection, run_id: uuid.UUID, source_id: str, started
 def run_all(
     conn: psycopg.Connection, client: httpx.Client, finnhub_key: str, now: Callable[[], dt.datetime]
 ) -> list[FeedRun]:
-    """Finnhub (when its key is set), then every regulator in FEEDS; each source is its own run."""
-    runs: list[FeedRun] = []
+    """Finnhub (when its key is set), then every regulator in FEEDS; each source is its own run. The sources are
+    fetched at the same time (threads; the database writes stay one after another)."""
+    jobs: list[tuple[str, str, Callable[[], list[FeedItem]]]] = []
     if finnhub_key:
-        runs.append(store(conn, "finnhub", "news", lambda: parse_finnhub(fetch_finnhub(client, finnhub_key)), now))
+        jobs.append(("finnhub", "news", lambda: parse_finnhub(fetch_finnhub(client, finnhub_key))))
     for source_id, (publisher, feeds) in FEEDS.items():
         def load(publisher: str = publisher, feeds: tuple[Feed, ...] = feeds) -> list[FeedItem]:
             items: list[FeedItem] = []
@@ -315,5 +323,18 @@ def run_all(
                 items += parse_feed(fetch_feed(client, feed.url), publisher, feed)
             return items
 
-        runs.append(store(conn, source_id, "radar", load, now))
-    return runs
+        jobs.append((source_id, "radar", load))
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        fetched = [(sid, kind, pool.submit(_settle, load)) for sid, kind, load in jobs]
+    return [store(conn, sid, kind, f.result(), now) for sid, kind, f in fetched]
+
+
+def _settle(load: Callable[[], list[FeedItem]]) -> Callable[[], list[FeedItem]]:
+    """Run a fetch now; hand `store` a load that returns its items or raises its error, as if it ran there."""
+    try:
+        items = load()
+    except Exception as exc:  # noqa: BLE001 — re-raised inside store, which decides what is a failed run
+        def fail() -> list[FeedItem]:
+            raise exc
+        return fail
+    return lambda: items

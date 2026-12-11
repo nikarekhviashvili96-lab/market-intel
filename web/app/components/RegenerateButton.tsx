@@ -1,24 +1,25 @@
 "use client";
 
-// SPEC-0008 REQ-810: the owner's Regenerate — on the digest card and the digest page. It asks the server route for the
-// state (runs left today, cooldown, a run still going), starts a run, shows "Running…" with the elapsed time while it
-// polls, then reloads the digest; a failed run shows its link. Anyone but the owner gets 401/403 from the route and sees
+// SPEC-0008 REQ-810, REQ-813: the owner's Regenerate — on the digest card and the digest page. It asks the server route
+// for the state (runs left today, cooldown, a run still going), starts a run, shows its steps as they happen
+// (Fetching news → Writing → Checking → Done) with the elapsed time while it polls, then reloads the digest; a failed
+// run shows its link. Anyone but the owner gets 401/403 from the route and sees
 // nothing here.
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { tbilisiClock } from "@/lib/load-digest";
-import type { RegenState } from "@/lib/regenerate";
+import { PHASES, type Phase, type RegenState } from "@/lib/regenerate";
 import { cn } from "@/lib/utils";
 
 const ROUTE = "/api/digest/regenerate";
-const POLL_MS = 10_000;
+const POLL_MS = 5_000;
 
 type View =
   | { kind: "loading" }
   | { kind: "hidden" }
   | { kind: "error"; message: string }
   | { kind: "idle"; state: RegenState }
-  | { kind: "running"; since: number; url: string | null }
+  | { kind: "running"; since: number; url: string | null; phase: Phase }
   | { kind: "failed"; url: string | null }
   | { kind: "done" };
 
@@ -31,6 +32,24 @@ async function fetchState(): Promise<Fetched> {
   if (res.status === 401 || res.status === 403) return { ok: false, view: { kind: "hidden" } };
   const body = (await res.json().catch(() => ({}))) as RegenState & { error?: string };
   return res.ok ? { ok: true, state: body } : unavailable(body.error);
+}
+
+/** "Fetching news → Writing → Checking → Done", the current step in bold. */
+function Steps({ phase }: { phase: Phase }) {
+  const current = phase === "retry" ? "writing" : phase;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-x-1" data-testid="regenerate-steps">
+      {phase === "starting" ? <span className="font-medium text-foreground">Starting…</span> : null}
+      {PHASES.map((p, i) => (
+        <span key={p.key} className="inline-flex items-center gap-x-1">
+          {i ? <span aria-hidden="true">→</span> : null}
+          <span className={cn(p.key === current && "font-medium text-foreground")} aria-current={p.key === current ? "step" : undefined}>
+            {p.key === current && phase === "retry" ? "Writing (second attempt)" : p.label}
+          </span>
+        </span>
+      ))}
+    </span>
+  );
 }
 
 function elapsed(ms: number): string {
@@ -52,7 +71,7 @@ export default function RegenerateButton({ className }: { className?: string }) 
       if (!f.ok) setView(f.view);
       else if (f.state.reason === "running" && f.state.latest) {
         startedAt.current = new Date(f.state.latest.createdAt).getTime();
-        setView({ kind: "running", since: startedAt.current, url: f.state.latest.url });
+        setView({ kind: "running", since: startedAt.current, url: f.state.latest.url, phase: f.state.phase ?? "starting" });
       } else setView({ kind: "idle", state: f.state });
     });
     return () => {
@@ -72,7 +91,7 @@ export default function RegenerateButton({ className }: { className?: string }) 
       // the dispatched run is the newest one created after the click (GitHub's clock may lag a few seconds)
       if (!run || new Date(run.createdAt).getTime() < (startedAt.current ?? 0) - 60_000) return;
       if (run.status !== "completed") {
-        setView({ kind: "running", since: view.since, url: run.url });
+        setView({ kind: "running", since: view.since, url: run.url, phase: s.phase ?? "starting" });
         return;
       }
       if (run.conclusion === "success") {
@@ -95,7 +114,7 @@ export default function RegenerateButton({ className }: { className?: string }) 
     }
     startedAt.current = Date.now();
     setNow(Date.now());
-    setView({ kind: "running", since: startedAt.current, url: null });
+    setView({ kind: "running", since: startedAt.current, url: null, phase: "starting" });
   }
 
   if (view.kind === "hidden" || view.kind === "loading") return null;
@@ -104,7 +123,8 @@ export default function RegenerateButton({ className }: { className?: string }) 
     return (
       <span className={cn(base, "text-muted-foreground", className)} data-testid="regenerate" role="status">
         <span className="size-2 animate-pulse rounded-full bg-primary motion-reduce:animate-none" aria-hidden="true" />
-        Running… {elapsed(now - view.since)}
+        <Steps phase={view.phase} />
+        <span className="tabular-nums">{elapsed(now - view.since)}</span>
         {view.url ? (
           <a href={view.url} target="_blank" rel="noopener noreferrer" className="text-primary underline-offset-2 hover:underline">
             run
@@ -115,7 +135,7 @@ export default function RegenerateButton({ className }: { className?: string }) 
   if (view.kind === "done")
     return (
       <span className={cn(base, "text-up", className)} data-testid="regenerate" role="status">
-        New version ready
+        Done — the digest is updated
       </span>
     );
   if (view.kind === "failed")

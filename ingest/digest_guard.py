@@ -13,8 +13,14 @@
   headline. Pattern words ("risk-off", "flight to safety", "de-risking") are allowed only in "Our read"; outside events,
   policies and people ("Fed", "tariffs", "hawkish") need a cited headline in every block, "Our read" and risks too. No double sign ("fell -2.93%"): after a direction verb the number is written without its sign. No jargon:
   "z-score", "sigma" and "standard deviation" never appear — the layout flags an unusual move.
-- A good digest is stored with its judgements; a rejected one is stored with `status = rejected` and the reason, the
-  site keeps showing the last good one, and the command exits 1 so the run fails and GitHub emails the owner.
+- Hard rules reject: an invented number, an uncited cause or outside event, a pattern word outside Our read, a broken
+  shape. Format rules (length, sentence count, double sign, jargon — `FORMAT_RULES`) do not: the writer gets the list
+  and one second attempt in the same run (`--feedback`); if only format problems remain, the digest is stored with
+  `warnings` (SPEC-0008 REQ-812).
+- One digest per data date (REQ-811): a good digest replaces that day's in place, with its judgements; a rejected one
+  is stored beside it with `status = rejected` and the reason, the site keeps showing the good one, and the command
+  exits 1 so the run fails and GitHub emails the owner.
+- The Overview's "Market read" (`market_read`, 2–3 sentences) is a short Our read, under Our read's rules.
 - The log is public: it shows counts and which rule failed, never a number, a headline or a word of the digest.
 
     python -m ingest.digest_guard facts.json links.json <claude execution file>
@@ -27,6 +33,7 @@ import json
 import os
 import re
 import sys
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -41,6 +48,7 @@ MAX_LINE = 320
 FULL_SENTENCES = (3, 5)  # a full section and "Our read"
 MAX_FULL = 1200
 RISKS = (2, 3)
+MARKET_READ = (2, 3)  # the Overview's short "Market read"
 MAX_REASON = 200
 MAX_ASSETS = 8
 
@@ -133,6 +141,13 @@ def number_ok(t: Token, ok: set[Token]) -> bool:
     return any(a.digits == t.digits and (not t.sign or a.sign == t.sign) for a in ok)
 
 
+# Format rules (SPEC-0008 REQ-812): length, sentence count, wording style. They never reject a digest on their own:
+# the writer gets the list and one second attempt; if only these still fail, the digest is stored with a warning.
+# Every other rule rejects — invented numbers and causes (`numbers`, `cause`) and a shape the page cannot show.
+FORMAT_RULES = frozenset({"headline", "sections", "watch_next", "our_read", "risks", "market_read", "double sign",
+                          "jargon"})
+
+
 @dataclass
 class Verdict:
     problems: list[str] = field(default_factory=list)  # stored for the owner; may quote the digest
@@ -147,6 +162,16 @@ class Verdict:
     @property
     def ok(self) -> bool:
         return not self.problems
+
+    @property
+    def rejects(self) -> bool:
+        """A hard problem: an invented number or cause, a pattern word outside Our read, or a broken shape."""
+        return any(r not in FORMAT_RULES for r in self.rules)
+
+    @property
+    def rank(self) -> int:
+        """0 clean, 1 format problems only (stored with a warning), 2 rejected."""
+        return 0 if self.ok else 2 if self.rejects else 1
 
 
 def one_line(v: Any, limit: int) -> bool:
@@ -163,18 +188,17 @@ def block(v: Verdict, where: str, item: Any, known: list[str], sizes: tuple[int,
     """One `{text, cause_id}` block: its shape, its cited headline and its causal wording by kind —
     "section" (a cause needs a cited headline; pattern words never), "read" (Our read, a risk: pattern words and
     connectors allowed; an outside event, policy or person needs a cited headline)."""
-    if not isinstance(item, dict):
-        v.fail("shape", f"{where}: must be an object with text and cause_id")
+    if not isinstance(item, dict) or not isinstance(item.get("text"), str) or not item["text"].strip():
+        v.fail("shape", f"{where}: must be an object with a text and a cause_id")
         return None
     text, cause = item.get("text"), item.get("cause_id")
     lo, hi = sizes
     if not one_line(text, limit) or not lo <= sentences(text) <= hi:
+        # a format problem: recorded, and the text is still checked for numbers and causes below
         v.fail("sections" if kind == "section" else where.split(" ")[0],
                f"{where}: must be {lo}–{hi} sentences on one line of at most {limit} characters")
-        if isinstance(text, str):
-            lines = text.count("\n") + 1
-            v.counts.append(f"{where}: {sentences(text)} sentences, {len(text)} characters, {lines} line(s)")
-        return None
+        lines = text.count("\n") + 1
+        v.counts.append(f"{where}: {sentences(text)} sentences, {len(text)} characters, {lines} line(s)")
     texts.append(text)
     if cause is not None and cause not in known:
         v.fail("cause", f"{where}: cause_id {cause!r} is not a headline id in the facts")
@@ -195,20 +219,24 @@ def check(digest: Any, facts: dict[str, Any]) -> Verdict:
         return v
     headline, sections, watch, sentiment, full = (
         digest.get(k) for k in ("headline", "sections", "watch_next", "sentiment", "full"))
-    if not one_line(headline, MAX_LINE) or len(str(headline).split()) > MAX_HEADLINE_WORDS:
+    if not isinstance(headline, str) or not headline.strip() or not isinstance(watch, str) or not watch.strip():
+        v.fail("shape", "headline and watch_next must be texts")
+    elif not one_line(headline, MAX_LINE) or len(str(headline).split()) > MAX_HEADLINE_WORDS:
         v.fail("headline", f"must be one line of 1–{MAX_HEADLINE_WORDS} words")
     known = [h["id"] for h in facts.get("headlines", [])]
     texts: list[str] = []
 
     # the short digest (the Overview card)
     if not isinstance(sections, dict) or set(sections) != set(SECTIONS):
-        v.fail("sections", f"must be exactly {', '.join(SECTIONS)}")
+        v.fail("shape", f"sections must be exactly {', '.join(SECTIONS)}")
         sections = sections if isinstance(sections, dict) else {}
     for key in SECTIONS:
         if key in sections:
             block(v, key, sections[key], known, (1, MAX_SENTENCES), MAX_LINE, "section", texts)
-    if not one_line(watch, MAX_LINE):
+    if isinstance(watch, str) and watch.strip() and not one_line(watch, MAX_LINE):
         v.fail("watch_next", "must be one line")
+    # the Overview's "Market read": a short Our read, under Our read's rules
+    block(v, "market_read", digest.get("market_read"), known, MARKET_READ, MAX_LINE, "read", texts)
     if isinstance(headline, str):
         m = CONNECTORS.search(headline) or OUTSIDE.search(headline) or PATTERN.search(headline)
         if m:
@@ -216,11 +244,11 @@ def check(digest: Any, facts: dict[str, Any]) -> Verdict:
 
     # the full digest (/markets/digest)
     if not isinstance(full, dict):
-        v.fail("full", "must be an object with sections, our_read and risks")
+        v.fail("shape", "full must be an object with sections, our_read and risks")
         full = {}
     fsec = full.get("sections")
     if not isinstance(fsec, dict) or set(fsec) != set(SECTIONS):
-        v.fail("full", f"full.sections must be exactly {', '.join(SECTIONS)}")
+        v.fail("shape", f"full.sections must be exactly {', '.join(SECTIONS)}")
         fsec = fsec if isinstance(fsec, dict) else {}
     for key in SECTIONS:
         if key in fsec:
@@ -228,9 +256,11 @@ def check(digest: Any, facts: dict[str, Any]) -> Verdict:
     if full:
         block(v, "our_read", full.get("our_read"), known, FULL_SENTENCES, MAX_FULL, "read", texts)
     risks = full.get("risks")
-    if not isinstance(risks, list) or not RISKS[0] <= len(risks) <= RISKS[1]:
+    if not isinstance(risks, list):
+        v.fail("shape", "full.risks must be a list")
+        risks = []
+    elif not RISKS[0] <= len(risks) <= RISKS[1]:
         v.fail("risks", f"must be {RISKS[0]}–{RISKS[1]} items")
-        risks = risks if isinstance(risks, list) else []
     for i, r in enumerate(risks):
         item = block(v, f"risks {i + 1}", r, known, (1, MAX_SENTENCES), MAX_LINE, "read", texts)
         if item is not None and item.get("cause_id") is None and not tokens(item["text"]):
@@ -315,27 +345,45 @@ def read_execution(path: str) -> tuple[Any, str]:
 
 # ---------------------------------------------------------------- storage
 
+# One digest per data date (SPEC-0008 REQ-811): a Regenerate replaces that day's digest in place and its written time
+# becomes now; a rejected attempt is kept beside it (one per date) until a good one replaces it.
 SQL_DIGEST = (
     "insert into markets.digests (digest_date, status, reason, model, facts_hash, body)"
-    " values (%s, %s, %s, %s, %s, %s) returning id"
+    " values (%s, %s, %s, %s, %s, %s)"
+    " on conflict (digest_date, status) do update set created_at = now(), reason = excluded.reason,"
+    " model = excluded.model, facts_hash = excluded.facts_hash, body = excluded.body"
+    " returning id"
 )
+SQL_CLEAR_SENTIMENT = "delete from markets.news_sentiment where digest_id = %s"
+SQL_CLEAR_REJECTED = "delete from markets.digests where digest_date = %s and status = 'rejected'"
 SQL_SENTIMENT = (
     "insert into markets.news_sentiment (item_link, digest_id, label, confidence, assets, reason)"
     " values (%s, %s, %s, %s, %s, %s)"
 )
 
 
+def data_date(facts: dict[str, Any]) -> dt.date:
+    """The market day the digest is about (the newest close); the run's date only if no close is known."""
+    return dt.date.fromisoformat(facts.get("close_date") or facts["as_of"])
+
+
 def store(conn: Any, facts: dict[str, Any], links: dict[str, str], digest: Any, model: str, verdict: Verdict) -> int:
-    """A good digest is stored with the engine's card numbers (`engine`, ingest/digest_panel.py) and its judgements."""
-    if verdict.ok:
+    """A digest with no hard problem is stored with the engine's card numbers (`engine`, ingest/digest_panel.py) and its
+    judgements; one that passed only after format problems carries their rule names in `warnings`."""
+    good = verdict.rank < 2
+    if good:
         digest = {**digest, "engine": digest_panel.build(facts, links, digest)}
+        if verdict.rules:
+            digest["warnings"] = list(verdict.rules)
     body = json.dumps(digest if digest is not None else {}, ensure_ascii=False)
-    status = "ok" if verdict.ok else "rejected"
-    reason = None if verdict.ok else "; ".join(verdict.problems)[:4000]
-    day = dt.date.fromisoformat(facts["as_of"])
+    status = "ok" if good else "rejected"
+    reason = None if good else "; ".join(verdict.problems)[:4000]
+    day = data_date(facts)
     with conn.transaction():
         digest_id = conn.execute(SQL_DIGEST, (day, status, reason, model, facts_hash(facts), body)).fetchone()[0]
-        if verdict.ok:
+        if good:
+            conn.execute(SQL_CLEAR_SENTIMENT, (digest_id,))
+            conn.execute(SQL_CLEAR_REJECTED, (day,))
             for s in digest["sentiment"]:
                 conn.execute(
                     SQL_SENTIMENT,
@@ -344,27 +392,68 @@ def store(conn: Any, facts: dict[str, Any], links: dict[str, str], digest: Any, 
     return digest_id
 
 
+def judge(digest: Any, facts: dict[str, Any], links: dict[str, str]) -> Verdict:
+    verdict = Verdict()
+    if digest is None:
+        verdict.fail("answer", "no structured answer in Claude's output")
+        return verdict
+    verdict = check(digest, facts)
+    if not verdict.rejects and any(s["id"] not in links for s in digest["sentiment"]):
+        verdict.fail("sentiment ids", "a judged headline has no stored link")
+    if not verdict.rejects and any(c not in links for c in digest_panel.cited(digest)):
+        verdict.fail("cause", "a cited headline has no stored link")
+    return verdict
+
+
+def public_lines(verdict: Verdict) -> list[str]:
+    """What the public log may say: rule names, then where and how many — never a word of the digest."""
+    return [f"{len(verdict.problems)} problem(s) — {', '.join(verdict.rules)}", *(f"  {c}" for c in verdict.counts)]
+
+
+def write_feedback(path: str, digest: Any, verdict: Verdict) -> None:
+    """For the writer's second attempt (a file on the runner, read by Claude only; never printed or uploaded)."""
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"problems": verdict.problems, "first_answer": digest}, f, ensure_ascii=False, indent=1)
+
+
 def main(argv: list[str] | None = None) -> int:
+    """`facts links exec --feedback FILE`: check the first answer only; on any problem write FILE for the second attempt
+    and set the step output `retry=true`. `facts links exec [exec …]`: store the best answer (clean, then format
+    problems only — a warning — and the later attempt on a tie) or store it as rejected and exit 1."""
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
-    args = sys.argv[1:] if argv is None else argv
-    if len(args) != 3:
-        print("usage: python -m ingest.digest_guard <facts.json> <links.json> <execution file>")
+    args = list(sys.argv[1:] if argv is None else argv)
+    feedback = None
+    if "--feedback" in args:
+        i = args.index("--feedback")
+        feedback = args[i + 1] if i + 1 < len(args) else None
+        del args[i:i + 2]
+    if len(args) < 3 or (feedback is not None and len(args) != 3):
+        print("usage: python -m ingest.digest_guard <facts.json> <links.json> <execution file>... [--feedback FILE]")
         return 2
     with open(args[0], encoding="utf-8") as f:
         facts = json.load(f)
     with open(args[1], encoding="utf-8") as f:
         links = json.load(f)
-    digest, model = read_execution(args[2])
-    verdict = Verdict()
-    if digest is None:
-        verdict.fail("answer", "no structured answer in Claude's output")
-    else:
-        verdict = check(digest, facts)
-    if verdict.ok and any(s["id"] not in links for s in digest["sentiment"]):
-        verdict.fail("sentiment ids", "a judged headline has no stored link")
-    cited = [digest["sections"][k].get("cause_id") for k in SECTIONS] if verdict.ok else []
-    if any(c is not None and c not in links for c in cited):
-        verdict.fail("cause", "a cited headline has no stored link")
+    if feedback is not None:
+        digest, _ = read_execution(args[2])
+        verdict = judge(digest, facts, links)
+        if verdict.ok:
+            print("first answer: clean")
+            return 0
+        write_feedback(feedback, digest, verdict)
+        print("first answer: " + "\n".join(public_lines(verdict)) + "\na second attempt gets the list")
+        out = os.environ.get("GITHUB_OUTPUT")
+        if out:
+            with open(out, "a", encoding="utf-8") as f:
+                f.write("retry=true\n")
+        return 0
+    attempts = []
+    for n, path in enumerate(args[2:]):
+        digest, model = read_execution(path)
+        attempts.append((judge(digest, facts, links).rank, -n, digest, model))
+    best = min(attempts, key=lambda a: (a[0], a[1]))
+    digest, model = best[2], best[3]
+    verdict = judge(digest, facts, links)
     url = os.environ.get("INGEST_DATABASE_URL", "").strip()
     if not url:
         print("INGEST_DATABASE_URL is not set")
@@ -372,15 +461,19 @@ def main(argv: list[str] | None = None) -> int:
     import psycopg
 
     with psycopg.connect(url, connect_timeout=20) as conn:
+        started = time.monotonic()
         store(conn, facts, links, digest, model, verdict)
-    if verdict.ok:
-        cited = sum(1 for k in SECTIONS if digest["sections"][k].get("cause_id"))
-        print(f"digest stored: {len(SECTIONS)} sections, {cited} cited causes, {len(digest['sentiment'])} judgements")
+        took = time.monotonic() - started
+    if verdict.rank < 2:
+        cited = len(digest_panel.cited(digest))
+        flag = f"; stored with a format warning: {', '.join(verdict.rules)}" if verdict.rules else ""
+        print(f"digest stored (attempt {1 - best[1]} of {len(args) - 2}): {len(SECTIONS)} sections,"
+              f" {cited} cited causes, {len(digest['sentiment'])} judgements; database write {took:.1f} s{flag}")
+        for c in verdict.counts:
+            print(f"  {c}")
         return 0
     # rule names and counts only — the problems themselves are stored for the owner
-    print(f"digest rejected and stored as rejected: {len(verdict.problems)} problem(s) — {', '.join(verdict.rules)}")
-    for c in verdict.counts:  # where and how many only — the texts stay in the stored reason
-        print(f"  {c}")
+    print("digest rejected and stored as rejected: " + "\n".join(public_lines(verdict)))
     return 1
 
 

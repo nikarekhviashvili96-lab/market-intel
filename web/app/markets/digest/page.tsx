@@ -1,6 +1,6 @@
 // The digest page, /markets/digest (SPEC-0008 REQ-809): the full digest of the selected day (`?date=YYYY-MM-DD`, the
-// data date; `&v=N` for an older version of it — the newest by default), sentiment over the last 30 digests, and the
-// archive: every good digest, each opening on this page with its own day's figures. Owner only, read per request
+// data date; one digest per date — a Regenerate replaces it in place), "What the market thinks" per asset, sentiment over
+// the last 30 digests, and the archive: one entry per date, each opening on this page with its own day's figures. Owner only, read per request
 // through row-level security; a reader without access sees the empty note.
 import Link from "next/link";
 import { Suspense } from "react";
@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 const TREND_DAYS = 30;
 
-type Props = { searchParams: Promise<{ date?: string | string[]; v?: string | string[] }> };
+type Props = { searchParams: Promise<{ date?: string | string[] }> };
 
 export default function DigestPage({ searchParams }: Props) {
   return (
@@ -26,14 +26,8 @@ export default function DigestPage({ searchParams }: Props) {
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-/** The newest version of each data date, newest date first. */
-function newestPerDate(digests: Digest[]): Digest[] {
-  const seen = new Set<string>();
-  return digests.filter((d) => (seen.has(dataDate(d)) ? false : (seen.add(dataDate(d)), true)));
-}
-
 function trend(digests: Digest[]): TrendPoint[] {
-  return newestPerDate(digests)
+  return digests
     .slice(0, TREND_DAYS)
     .reverse()
     .map((d) => {
@@ -52,18 +46,14 @@ function trend(digests: Digest[]): TrendPoint[] {
 }
 
 async function Page({ searchParams }: Props) {
-  const { date, v } = await searchParams;
+  const { date } = await searchParams;
   const supabase = await createClient();
   const [digests, role] = await Promise.all([
     loadDigests(supabase, 200),
     supabase.schema("core").rpc("app_role").then((a) => (a.error ? null : a.data)),
   ]);
   const wanted = one(date);
-  const version = Number(one(v));
-  const ofDate = wanted ? digests.filter((d) => dataDate(d) === wanted) : [];
-  const selected =
-    (Number.isInteger(version) ? ofDate.find((d) => d.version === version) : undefined) ?? ofDate[0] ?? digests[0] ?? null;
-  const siblings = selected ? digests.filter((d) => dataDate(d) === dataDate(selected)) : [];
+  const selected = (wanted ? digests.find((d) => dataDate(d) === wanted) : undefined) ?? digests[0] ?? null;
   return (
     <main className="flex flex-col gap-8">
       <PageHeader
@@ -75,7 +65,7 @@ async function Page({ searchParams }: Props) {
           {wanted && dataDate(selected) !== wanted ? (
             <p className="text-sm text-muted-foreground">There is no digest for {wanted}; showing the newest.</p>
           ) : null}
-          <DigestFull digest={selected} owner={role === "owner"} siblings={siblings} />
+          <DigestFull digest={selected} owner={role === "owner"} />
           <section aria-label="Sentiment over time" className="flex flex-col gap-3">
             <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Sentiment over time · last {TREND_DAYS} digests</h2>
             <DigestTrends points={trend(digests)} />
@@ -109,7 +99,7 @@ function Archive({ digests, selected }: { digests: Digest[]; selected: Digest })
           return (
             <li key={d.id}>
               <Link
-                href={`/markets/digest?date=${dataDate(d)}&v=${d.version}`}
+                href={`/markets/digest?date=${dataDate(d)}`}
                 aria-current={current ? "page" : undefined}
                 className={cn(
                   "flex min-h-11 flex-col gap-1 px-3 py-2 hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-3",
@@ -118,7 +108,6 @@ function Archive({ digests, selected }: { digests: Digest[]; selected: Digest })
               >
                 <span className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground tabular-nums sm:w-56">
                   <span className="font-medium text-foreground">{formatDate(dataDate(d))}</span>
-                  {d.versions > 1 ? <span>v{d.version}</span> : null}
                   <span>· {tbilisiTime(d.createdAt)}</span>
                 </span>
                 <span className="min-w-0 flex-1 text-sm leading-snug">{d.body.headline}</span>

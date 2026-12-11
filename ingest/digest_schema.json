@@ -1,0 +1,310 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "headline",
+  "sections",
+  "watch_next",
+  "market_read",
+  "full",
+  "sentiment"
+ ],
+ "properties": {
+  "headline": {
+   "type": "string"
+  },
+  "sections": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "equities",
+    "rates_fx",
+    "commodities",
+    "macro"
+   ],
+   "properties": {
+    "equities": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "text",
+      "cause_id"
+     ],
+     "properties": {
+      "text": {
+       "type": "string"
+      },
+      "cause_id": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     }
+    },
+    "rates_fx": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "text",
+      "cause_id"
+     ],
+     "properties": {
+      "text": {
+       "type": "string"
+      },
+      "cause_id": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     }
+    },
+    "commodities": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "text",
+      "cause_id"
+     ],
+     "properties": {
+      "text": {
+       "type": "string"
+      },
+      "cause_id": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     }
+    },
+    "macro": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "text",
+      "cause_id"
+     ],
+     "properties": {
+      "text": {
+       "type": "string"
+      },
+      "cause_id": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "watch_next": {
+   "type": "string"
+  },
+  "sentiment": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "label",
+     "confidence",
+     "assets",
+     "reason"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "label": {
+      "enum": [
+       "Bullish",
+       "Neutral",
+       "Bearish"
+      ]
+     },
+     "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+     },
+     "assets": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+       "type": "string"
+      }
+     },
+     "reason": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "full": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "sections",
+    "our_read",
+    "risks"
+   ],
+   "properties": {
+    "sections": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "equities",
+      "rates_fx",
+      "commodities",
+      "macro"
+     ],
+     "properties": {
+      "equities": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "text",
+        "cause_id"
+       ],
+       "properties": {
+        "text": {
+         "type": "string"
+        },
+        "cause_id": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       }
+      },
+      "rates_fx": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "text",
+        "cause_id"
+       ],
+       "properties": {
+        "text": {
+         "type": "string"
+        },
+        "cause_id": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       }
+      },
+      "commodities": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "text",
+        "cause_id"
+       ],
+       "properties": {
+        "text": {
+         "type": "string"
+        },
+        "cause_id": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       }
+      },
+      "macro": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "text",
+        "cause_id"
+       ],
+       "properties": {
+        "text": {
+         "type": "string"
+        },
+        "cause_id": {
+         "type": [
+          "string",
+          "null"
+         ]
+        }
+       }
+      }
+     }
+    },
+    "our_read": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "text",
+      "cause_id"
+     ],
+     "properties": {
+      "text": {
+       "type": "string"
+      },
+      "cause_id": {
+       "type": [
+        "string",
+        "null"
+       ]
+      }
+     }
+    },
+    "risks": {
+     "type": "array",
+     "minItems": 2,
+     "maxItems": 3,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "text",
+       "cause_id"
+      ],
+      "properties": {
+       "text": {
+        "type": "string"
+       },
+       "cause_id": {
+        "type": [
+         "string",
+         "null"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "market_read": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "text",
+    "cause_id"
+   ],
+   "properties": {
+    "text": {
+     "type": "string"
+    },
+    "cause_id": {
+     "type": [
+      "string",
+      "null"
+     ]
+    }
+   }
+  }
+ }
+}

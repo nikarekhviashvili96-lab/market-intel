@@ -51,3 +51,29 @@ def test_feeds_only_runs_the_feeds_and_no_series(monkeypatch: pytest.MonkeyPatch
 def test_feeds_only_needs_the_database(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("INGEST_DATABASE_URL", raising=False)
     assert M.main(["--feeds-only"]) == 2
+
+
+def test_a_fresh_fetch_is_reused(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """SPEC-0008 REQ-813: a Regenerate within 30 minutes of the last News fetch skips the feeds."""
+    import datetime as dt
+
+    class Fresh(Conn):
+        def __init__(self, minutes_ago: int) -> None:
+            super().__init__()
+            self.last = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=minutes_ago)
+
+        def fetchone(self) -> tuple:
+            return (self.last,)
+
+        def close(self) -> None:
+            return None
+
+    monkeypatch.setenv("INGEST_DATABASE_URL", "postgresql://stand-in")
+    calls: list[str] = []
+    monkeypatch.setattr(M.feeds, "run_all", lambda *a: calls.append("ran") or [])
+    monkeypatch.setattr(M.psycopg, "connect", lambda *a, **k: Fresh(12))
+    assert M.main(["--feeds-only", "--fresh-minutes", "30"]) == 0
+    assert calls == [] and "fetched 12 min ago (under 30): skipped" in capsys.readouterr().out
+    monkeypatch.setattr(M.psycopg, "connect", lambda *a, **k: Fresh(45))
+    assert M.main(["--feeds-only", "--fresh-minutes", "30"]) == 0
+    assert calls == ["ran"]

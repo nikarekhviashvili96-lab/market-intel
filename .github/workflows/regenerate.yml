@@ -1,8 +1,9 @@
-# Regenerate (SPEC-0008 REQ-810): the owner's button on the digest card and page. The site calls workflow_dispatch
-# with GITHUB_DISPATCH_TOKEN (ADR-0102: fine-grained, this repository only, Actions read and write); the cooldown and the
-# daily limit are enforced by the site from this workflow's own run list. It fetches the latest News and Radar items
-# only (`python -m ingest --feeds-only`: no prices, so prices stay at the last close), then runs digest.yml, which stores
-# a new version of the digest — never an overwrite. The log shows counts only, as in digest.yml.
+# Regenerate (SPEC-0008 REQ-810, REQ-811, REQ-813): the owner's button on the digest card and page. The site calls
+# workflow_dispatch with GITHUB_DISPATCH_TOKEN (ADR-0102: fine-grained, this repository only, Actions read and write);
+# the cooldown and the daily limit are enforced by the site from this workflow's own run list. One job on one runner:
+# digest.yml with `news: true` fetches the latest News and Radar items first (no prices, so prices stay at the last
+# close; skipped when News was fetched under 30 minutes ago), then writes that day's digest again, in place. The log
+# shows counts only, as in digest.yml.
 name: regenerate
 
 on:
@@ -17,26 +18,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  news:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: ingest/requirements.txt
-      - name: The project's .venv from the pinned ingest/requirements.txt
-        run: bash scripts/setup_venv.sh
-      - name: News and the Radar only (prices stay at the last close)
-        env:
-          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
-          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
-        run: '"$(bash scripts/venv_python.sh)" -m ingest --feeds-only'
   digest:
-    needs: news
     uses: ./.github/workflows/digest.yml
+    with:
+      news: true
     secrets: inherit

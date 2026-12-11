@@ -11,11 +11,15 @@ engine's.
 - causes: the headline each section (short or full), "Our read" or a risk cites as its cause, with its link;
 - context per tile (full page): the 1W / 1M / YTD moves and where the level sits in its 1-year range;
 - changes: net news sentiment, VIX band and breadth against the last digest of an earlier data date;
-- news_to: the newest headline's time (prices stay at the close; a Regenerate brings newer news).
+- news_to: the newest headline's time (prices stay at the close; a Regenerate brings newer news);
+- assets ("What the market thinks", SPEC-0009 REQ-903): per asset, the news tone of the AI-scored headlines tagged to it
+  by keyword and ticker rules (no extra Claude call; "—" under 3 headlines), speculators' positioning from the CFTC
+  (facts.json `positioning`), and an overall arrow only when the two agree — otherwise "Mixed".
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 SECTIONS: dict[str, list[str]] = {
@@ -25,6 +29,66 @@ SECTIONS: dict[str, list[str]] = {
 }
 SECTION_KEYS = ("equities", "rates_fx", "commodities", "macro")
 TOP = 3
+MIN_HEADLINES = 3  # fewer tagged headlines than this: no tone ("—")
+TONE_EDGE = 20  # net score (bullish − bearish) / tagged × 100 at or beyond ±20 is Bullish / Bearish
+
+
+# asset id (as in ingest/cot.py) → (name, title keywords, the tickers or names Claude may list in a judgement's assets)
+ASSETS: dict[str, tuple[str, re.Pattern[str], frozenset[str]]] = {
+    "SPX": ("S&P 500", re.compile(r"s&p|\bspx\b|\bspy\b|wall street|\bstocks?\b|\bequit(?:y|ies)\b|dow jones", re.I),
+            frozenset({"SPY", "SPX", "ES", "S&P 500", "S&P", "STOCKS", "EQUITIES", "US STOCKS"})),
+    "NDX": ("Nasdaq-100", re.compile(r"nasdaq|\bqqq\b|\bndx\b|tech (?:stocks|shares|sector)|chipmakers?|semiconductor", re.I),
+            frozenset({"QQQ", "NDX", "NQ", "NASDAQ", "NASDAQ-100", "TECH"})),
+    "GOLD": ("Gold", re.compile(r"\bgold\b|bullion|precious metals?", re.I),
+             frozenset({"GLD", "GC", "XAU", "GOLD"})),
+    "UST": ("US Treasuries", re.compile(r"treasur(?:y|ies)|\bbonds?\b|\byields?\b|\bt-notes?\b|10-year", re.I),
+            frozenset({"TLT", "IEF", "ZN", "UST", "DGS10", "DGS2", "TREASURIES", "BONDS", "10Y"})),
+    "USD": ("US Dollar", re.compile(r"\bdollar\b|\busd\b|greenback|\bdxy\b", re.I),
+            frozenset({"DXY", "UUP", "USD", "DOLLAR", "US DOLLAR"})),
+    "OIL": ("Oil", re.compile(r"\boil\b|\bcrude\b|\bbrent\b|\bwti\b|opec", re.I),
+            frozenset({"BNO", "USO", "CL", "WTI", "BRENT", "OIL", "CRUDE"})),
+    "BTC": ("Bitcoin", re.compile(r"bitcoin|\bbtc\b|\bcrypto(?:currenc(?:y|ies))?\b", re.I),
+            frozenset({"BTC", "IBIT", "BITCOIN", "CRYPTO"})),
+}
+
+
+def tagged(asset: str, title: str, assets: list[str]) -> bool:
+    _, words, tickers = ASSETS[asset]
+    return bool(words.search(title)) or any(a.strip().upper() in tickers for a in assets)
+
+
+def tone(judged: list[dict[str, Any]]) -> dict[str, Any]:
+    counts = {label: sum(j["label"] == label for j in judged) for label in ("Bullish", "Neutral", "Bearish")}
+    n = len(judged)
+    if n < MIN_HEADLINES:
+        return {"label": None, "count": n, "counts": counts, "net": None}
+    net = round((counts["Bullish"] - counts["Bearish"]) / n * 100)
+    label = "Bullish" if net >= TONE_EDGE else "Bearish" if net <= -TONE_EDGE else "Neutral"
+    return {"label": label, "count": n, "counts": counts, "net": net}
+
+
+def overall(news: dict[str, Any], pos: dict[str, Any] | None) -> str | None:
+    """"up" / "down" only when the news tone and speculators' side agree; "mixed" when both exist and do not; None
+    when either is missing."""
+    if news["label"] is None or pos is None:
+        return None
+    if news["label"] == "Bullish" and pos["side"] == "long":
+        return "up"
+    if news["label"] == "Bearish" and pos["side"] == "short":
+        return "down"
+    return "mixed"
+
+
+def asset_views(facts: dict[str, Any], judgements: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    titles = {h["id"]: h["title"] for h in facts.get("headlines", [])}
+    positions = facts.get("positioning") or {}
+    out = []
+    for aid, (name, _, _) in ASSETS.items():
+        judged = [j for j in judgements if tagged(aid, titles.get(j["id"], ""), j.get("assets") or [])]
+        news = tone(judged)
+        pos = positions.get(aid)
+        out.append({"id": aid, "name": name, "news": news, "positioning": pos, "overall": overall(news, pos)})
+    return out
 
 
 def direction(value: float) -> str:
@@ -101,14 +165,15 @@ def build(facts: dict[str, Any], links: dict[str, str], digest: dict[str, Any]) 
         "breadth": facts.get("breadth"),
         "sentiment": sentiment,
         "causes": causes,
+        "assets": asset_views(facts, digest.get("sentiment", [])),
     }
 
 
 def cited(digest: dict[str, Any]) -> list[str]:
-    """Every cause_id the digest cites: short and full sections, Our read, the risks."""
+    """Every cause_id the digest cites: short and full sections, Market read, Our read, the risks."""
     full = digest.get("full") or {}
-    blocks = [*(digest.get("sections") or {}).values(), *(full.get("sections") or {}).values(), full.get("our_read"),
-              *(full.get("risks") or [])]
+    blocks = [*(digest.get("sections") or {}).values(), digest.get("market_read"),
+              *(full.get("sections") or {}).values(), full.get("our_read"), *(full.get("risks") or [])]
     return list(dict.fromkeys(b["cause_id"] for b in blocks if isinstance(b, dict) and b.get("cause_id")))
 
 
