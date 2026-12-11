@@ -1,10 +1,13 @@
 // Portfolios, /portfolio/portfolios (SPEC-0005 REQ-505 – REQ-507): the selected portfolio's four summary cards,
 // allocation, holdings by ticker with their lots, and the performance chart. Read per request as the owner through
-// row-level security; every figure is computed by lib/portfolio-math.ts from stored closes. USD only.
+// row-level security; every figure is computed by lib/portfolio-math.ts from stored closes. SPEC-0010 REQ-1015: lots are
+// in their ticker's currency; lib/multi-currency.ts turns them into US dollars at official rates (cost at the buy-date
+// rate, value at today's), and every total, weight and line is in USD.
 import { Suspense } from "react";
 import { ChartCard, PageHeader, SourcesFooter } from "@/app/components/Page";
 import { Card } from "@/components/ui/card";
-import { historyOf, loadAnalyticsInputs, loadPortfolios } from "@/lib/load-portfolio";
+import { currencyOf, historyOf, loadAnalyticsInputs, loadPortfolios, loadUsdRates } from "@/lib/load-portfolio";
+import { localViews, toUsdPortfolio } from "@/lib/multi-currency";
 import { money, signOf, signedMoney, signedPct } from "@/lib/money-format";
 import { normalise, portfolioLine, summarise, type Totals } from "@/lib/portfolio-math";
 import { benchmarkComposition, benchmarkLine } from "@/lib/wm/analytics";
@@ -41,9 +44,15 @@ async function PortfoliosPage({ searchParams }: Props) {
   const since = new Date(Date.UTC(now.getUTCFullYear() - 10, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10);
   const data = await loadPortfolios(supabase, typeof wanted === "string" ? wanted : null, since);
   if (data.kind !== "ok") return <GateMessage gate={data} />;
-  const { portfolios, selected, lots, instruments } = data;
-  const history = historyOf(instruments);
+  const { portfolios, selected, lots: localLots, instruments } = data;
+  const rates = await loadUsdRates(supabase, instruments.values(), since);
+  const ccyOf = currencyOf(instruments);
+  const usd = toUsdPortfolio(localLots, historyOf(instruments), ccyOf, rates, today);
+  const { lots, history } = usd;
   const summary = summarise(lots, history);
+  const local = Object.fromEntries(localViews(localLots, historyOf(instruments), ccyOf, rates, today));
+  const localBuy = Object.fromEntries(localLots.map((l) => [l.id, l.buyPrice]));
+  const multiCurrency = [...instruments.values()].some((i) => i.currency !== "USD");
   const symbols = [...instruments.keys()].sort();
   const colorOf = (s: string) => colorAt(symbols.indexOf(s));
   const names = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, i.name]));
@@ -64,14 +73,24 @@ async function PortfoliosPage({ searchParams }: Props) {
   return (
     <main className="flex flex-col gap-6">
       <AutoRefresh active={summary.unpriced.length > 0} />
-      <PageHeader title="Portfolios" description="Your holdings at the latest close: value, profit and loss, allocation and performance. USD only." />
+      <PageHeader
+        title="Portfolios"
+        description="Your holdings at the latest close: value, profit and loss, allocation and performance — in US dollars, each holding also in its own currency."
+      />
       <PortfolioBar portfolios={portfolios} selected={selected} lotCount={lots.length} />
       {selected ? (
         <>
           <SummaryCards totals={summary.totals} />
           {summary.unpriced.length ? (
             <p className="-mt-2 text-xs text-muted-foreground">
-              Loading prices for {summary.unpriced.join(", ")}… — not in the totals until they arrive.
+              Loading prices{usd.noRate.length ? " or exchange rates" : ""} for {summary.unpriced.join(", ")}… — not in the totals until they arrive.
+            </p>
+          ) : null}
+          {multiCurrency ? (
+            <p className="-mt-2 text-xs text-muted-foreground" data-testid="fx-note">
+              In US dollars at the National Bank of Georgia&apos;s official rates (ECB where NBG publishes none): cost at the
+              rate in force on each buy date, value at today&apos;s. Local return is the price move in the ticker&apos;s own
+              currency; FX return is that currency against the dollar; together they make the USD return.
             </p>
           ) : null}
           <section aria-label="Add a lot" className="rounded-xl border bg-card p-4 shadow-xs">
@@ -86,7 +105,7 @@ async function PortfoliosPage({ searchParams }: Props) {
               </ChartCard>
               <section aria-label="Holdings" className="flex flex-col gap-3">
                 <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Holdings</h2>
-                <HoldingsTable holdings={summary.holdings} totals={summary.totals} names={names} today={today} />
+                <HoldingsTable holdings={summary.holdings} totals={summary.totals} names={names} today={today} local={local} localBuy={localBuy} />
               </section>
               <ChartCard label="Performance" title="Performance" caption="Total return, time-weighted for the portfolio.">
                 <PerformanceChart lots={lots} history={Object.fromEntries(history)} symbols={symbols} />
@@ -111,7 +130,10 @@ async function PortfoliosPage({ searchParams }: Props) {
           No portfolios yet — create one above.
         </p>
       )}
-      <SourcesFooter credits={["Source: Yahoo Finance (prices, personal use)"]} fred={false} />
+      <SourcesFooter
+        credits={["Source: Yahoo Finance (prices, personal use)", "Exchange rates: National Bank of Georgia (official), ECB reference rates as fallback"]}
+        fred={false}
+      />
     </main>
   );
 }

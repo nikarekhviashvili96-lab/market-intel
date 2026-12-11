@@ -19,7 +19,7 @@ import { CLASS_KEYS, classInfo, isAssetClass } from "@/lib/wm/classes";
 import { checkTargets } from "@/lib/wm/targets";
 
 export type ActionState = { ok: boolean; message: string } | null;
-export type Preview = { name: string; points: { date: string; value: number }[] };
+export type Preview = { name: string; currency: string; isIndex: boolean; points: { date: string; value: number }[] };
 export type AddResult = { ok: false; message: string } | { ok: true; ticker: string; message: string; preview: Preview | null };
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -29,14 +29,26 @@ const NOT_OWNER = "Only the site's owner can add tickers.";
 const today = () => new Date().toISOString().slice(0, 10);
 const denied = (code: string | undefined) => code === "42501";
 
-/** The registry row for a ticker: a price series, an economic series (refused), or none yet. */
-async function registered(supabase: Client, ticker: string): Promise<"price" | "economic" | "none" | "error"> {
-  const known = await supabase.schema("core").from("series").select("source_id").eq("id", ticker).maybeSingle();
+/** The registry row for a ticker: a price series (an index among them), an economic series (refused), or none yet. */
+async function registered(supabase: Client, ticker: string): Promise<"price" | "index" | "economic" | "none" | "error"> {
+  const known = await supabase.schema("core").from("series").select("source_id, instrument_type").eq("id", ticker).maybeSingle();
   if (known.error) return "error";
   if (!known.data) return "none";
-  const source = (known.data as { source_id: string }).source_id;
-  return source === "yahoo" || source === "fmp" ? "price" : "economic";
+  const row = known.data as { source_id: string; instrument_type: string | null };
+  if (row.source_id !== "yahoo" && row.source_id !== "fmp") return "economic";
+  return row.instrument_type === "INDEX" ? "index" : "price";
 }
+
+const INDEX_NOT_HELD = (t: string) => `${t} is an index: it can be watched, not held — add a fund that tracks it instead.`;
+
+/** The arguments track_symbol and watch_symbol take for a checked ticker (SPEC-0010 REQ-1011). */
+const trackArgs = (c: { ticker: string; name: string; quoteCurrency: string; exchange: string | null; type: string }) => ({
+  p_symbol: c.ticker,
+  p_name: c.name,
+  p_quote_currency: c.quoteCurrency,
+  p_exchange: c.exchange,
+  p_type: c.type,
+});
 
 /** After the answer is sent: start the 10-year download when the ticker has no stored prices yet. */
 function ensurePricesLater(supabase: Client, ticker: string): void {
@@ -53,10 +65,12 @@ async function resolveTicker(supabase: Client, input: string): Promise<{ ok: tru
   const kind = await registered(supabase, n.ticker);
   if (kind === "error") return { ok: false, message: SORRY };
   if (kind === "economic") return { ok: false, message: `${n.ticker} is the name of an economic series here, not a ticker.` };
+  if (kind === "index") return { ok: false, message: INDEX_NOT_HELD(n.ticker) };
   if (kind === "price") return { ok: true, ticker: n.ticker };
   const { check } = await checkTickerWithCloses(n.ticker);
   if (!check.ok) return check;
-  const tracked = await supabase.schema("portfolio").rpc("track_symbol", { p_symbol: check.ticker, p_name: check.name });
+  if (check.type === "INDEX") return { ok: false, message: INDEX_NOT_HELD(check.ticker) };
+  const tracked = await supabase.schema("portfolio").rpc("track_symbol", trackArgs(check));
   if (tracked.error) return { ok: false, message: denied(tracked.error.code) ? NOT_OWNER : SORRY };
   return { ok: true, ticker: check.ticker };
 }
@@ -71,7 +85,7 @@ export async function addToWatchlist(listId: string, input: string): Promise<Add
   if (kind === "error") return { ok: false, message: SORRY };
   if (kind === "economic") return { ok: false, message: `${n.ticker} is the name of an economic series here, not a ticker.` };
   const already = { ok: false as const, message: `${n.ticker} is already in this list.` };
-  if (kind === "price") {
+  if (kind === "price" || kind === "index") {
     const added = await supabase.schema("portfolio").from("watchlist").insert({ symbol: n.ticker, ...(list ? { watchlist_id: list } : {}) });
     if (added.error) {
       if (added.error.code === "23505") return already;
@@ -85,7 +99,7 @@ export async function addToWatchlist(listId: string, input: string): Promise<Add
   if (!check.ok) return check;
   const watched = await supabase
     .schema("portfolio")
-    .rpc("watch_symbol", { p_list: list, p_symbol: check.ticker, p_name: check.name });
+    .rpc("watch_symbol", { p_list: list, ...trackArgs(check) });
   if (watched.error) return { ok: false, message: denied(watched.error.code) ? NOT_OWNER : SORRY };
   if (watched.data === false) return already;
   ensurePricesLater(supabase, check.ticker);
@@ -94,7 +108,7 @@ export async function addToWatchlist(listId: string, input: string): Promise<Add
     ok: true,
     ticker: check.ticker,
     message: `Added ${check.ticker} — the 10-year history is downloading; the price shown is Yahoo's latest.`,
-    preview: { name: check.name, points: closes },
+    preview: { name: check.name, currency: check.currency, isIndex: check.type === "INDEX", points: closes },
   };
 }
 

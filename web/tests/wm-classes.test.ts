@@ -21,6 +21,20 @@ describe("defaultClass", () => {
     expect(defaultClass("GOOG", "EQUITY", null)).toEqual({ assetClass: "us_equity", guessed: false });
     expect(defaultClass("SAP.DE", "EQUITY", null).assetClass).toBe("europe_equity");
   });
+  it("SPEC-0010: a stock by its country, then by the exchange suffix; the three new classes", () => {
+    expect(defaultClass("BGEO.L", "EQUITY", null, "United Kingdom").assetClass).toBe("uk_equity");
+    expect(defaultClass("7203.T", "EQUITY", null, "Japan").assetClass).toBe("japan_equity");
+    expect(defaultClass("ASML.AS", "EQUITY", null, "Netherlands").assetClass).toBe("europe_equity");
+    expect(defaultClass("SHOP.TO", "EQUITY", null, "Canada").assetClass).toBe("dev_ex_us_equity");
+    expect(defaultClass("NPN.JO", "EQUITY", null, "South Africa").assetClass).toBe("em_equity");
+    expect(defaultClass("BABA", "EQUITY", null, "China").assetClass).toBe("em_equity"); // US-listed, Chinese company
+    expect(defaultClass("VUKE.L", "ETF", null).assetClass).toBe("uk_equity"); // a fund: no country, the suffix
+    expect(defaultClass("1306.T", "ETF", null).assetClass).toBe("japan_equity");
+    expect(defaultClass("XEF", "ETF", "Foreign Large Blend").assetClass).toBe("dev_ex_us_equity");
+    expect(defaultClass("XJ", "ETF", "Japan Stock").assetClass).toBe("japan_equity");
+    expect(defaultClass("EWU", "ETF", null).assetClass).toBe("uk_equity");
+    expect(classify("BGEO.L", "EQUITY", null, "em_equity", "United Kingdom").assetClass).toBe("em_equity"); // override wins
+  });
   it("nothing known: US equity, marked as a guess", () => {
     expect(defaultClass("ZZZ", null, null)).toEqual({ assetClass: "us_equity", guessed: true });
   });
@@ -42,9 +56,9 @@ describe("benchmarkComposition", () => {
     ]);
     expect(c.map((x) => [x.etf, x.weight])).toEqual([["SPY", 60], ["AGG", 40]]);
   });
-  it("class weights list all eight classes", () => {
+  it("class weights list all eleven classes", () => {
     const w = classWeights([{ symbol: "AGG", marketValue: 1, assetClass: "us_ig_bonds" }]);
-    expect(w).toHaveLength(8);
+    expect(w).toHaveLength(11);
     expect(w.find((x) => x.assetClass === "us_ig_bonds")!.weight).toBe(100);
   });
 });

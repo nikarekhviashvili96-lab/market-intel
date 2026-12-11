@@ -2,12 +2,15 @@
 
 // The holdings table (SPEC-0005 REQ-505): one row per ticker — weight, ticker and name, quantity, average buy price,
 // latest close, market value, P&L $ and % — its lots under it (edit, delete), and a total row whose weights are 100%.
-// Every number comes from lib/portfolio-math.ts; this component only lays them out.
+// Every number comes from lib/portfolio-math.ts; this component only lays them out. SPEC-0010 REQ-1015: market value
+// and P&L in USD; average buy and latest close in the ticker's own currency; local, FX and USD returns per holding.
 import { Fragment, useActionState, useState } from "react";
 import { TickerLogo } from "@/app/components/Logo";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/format";
+import { localMoney } from "@/lib/fx";
 import { money, quantity, signOf, signedMoney, signedPct, weightPct } from "@/lib/money-format";
+import type { LocalView } from "@/lib/multi-currency";
 import type { HoldingRow, LotRow, Totals } from "@/lib/portfolio-math";
 import { deleteLot, updateLot, type ActionState } from "../actions";
 import { ActionMessage, buttonClass, inputClass } from "../ui";
@@ -27,12 +30,51 @@ function Pnl({ value, pct }: { value: number | null; pct: number | null }) {
 const TH = "px-3 py-3 font-medium";
 const TD = "px-3 py-3 text-right whitespace-nowrap tabular-nums";
 
-export default function HoldingsTable({ holdings, totals, names, today }: { holdings: HoldingRow[]; totals: Totals; names: Record<string, string>; today: string }) {
+const pctOf = (r: number | null) => (r === null ? null : r * 100);
+
+function Returns({ v }: { v: LocalView | undefined }) {
+  if (!v) return <span className="text-muted-foreground">—</span>;
+  if (v.currency === "USD") return <span className="text-xs text-muted-foreground">USD</span>;
+  return (
+    <span className="flex flex-col items-end gap-0.5 text-xs" data-testid="fx-returns">
+      <span>
+        <span className="text-muted-foreground">local </span>
+        {signedPct(pctOf(v.localReturn))}
+      </span>
+      <span>
+        <span className="text-muted-foreground">FX </span>
+        {signedPct(pctOf(v.fxReturn))}
+      </span>
+      <span className="font-medium">
+        <span className="font-normal text-muted-foreground">USD </span>
+        {signedPct(pctOf(v.usdReturn))}
+      </span>
+    </span>
+  );
+}
+
+export default function HoldingsTable({
+  holdings,
+  totals,
+  names,
+  today,
+  local,
+  localBuy,
+}: {
+  holdings: HoldingRow[];
+  totals: Totals;
+  names: Record<string, string>;
+  today: string;
+  /** Each holding in its own currency (lib/multi-currency.ts). */
+  local: Record<string, LocalView>;
+  /** Each lot's buy price as entered, in its ticker's currency. */
+  localBuy: Record<string, number>;
+}) {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
       <div className="relative overflow-x-auto">
-        <table className="w-full min-w-[860px] text-sm" data-testid="holdings">
+        <table className="w-full min-w-[980px] text-sm" data-testid="holdings">
           <thead className="border-b text-xs text-muted-foreground">
             <tr>
               <th scope="col" className={`${TH} pl-4 text-right`}>Weight</th>
@@ -42,11 +84,15 @@ export default function HoldingsTable({ holdings, totals, names, today }: { hold
               <th scope="col" className={`${TH} text-right`}>Latest close</th>
               <th scope="col" className={`${TH} text-right`}>Market value</th>
               <th scope="col" className={`${TH} text-right`}>P&amp;L</th>
+              <th scope="col" className={`${TH} text-right`}>Return</th>
               <th scope="col" className="px-2 py-3"><span className="sr-only">Lots</span></th>
             </tr>
           </thead>
           <tbody className="divide-y">
-            {holdings.map((h) => (
+            {holdings.map((h) => {
+              const v = local[h.symbol];
+              const ccy = v?.currency ?? "USD";
+              return (
               <Fragment key={h.symbol}>
                 <tr>
                   <td className={`${TD} pl-4 font-medium`}>{weightPct(h.weight)}</td>
@@ -60,19 +106,20 @@ export default function HoldingsTable({ holdings, totals, names, today }: { hold
                     </span>
                   </th>
                   <td className={TD}>{quantity(h.quantity)}</td>
-                  <td className={TD}>{money(h.avgBuyPrice)}</td>
+                  <td className={TD}>{localMoney(v?.avgBuy ?? h.avgBuyPrice, ccy)}</td>
                   <td className={TD}>
-                    {h.latestClose === null ? (
+                    {h.latestClose === null || !v || v.latestClose === null ? (
                       <span className="text-xs text-muted-foreground" data-testid="loading-prices">loading prices…</span>
                     ) : (
                       <>
-                        <span className="block">{money(h.latestClose)}</span>
-                        <span className="block text-xs text-muted-foreground">{h.latestDate ? formatDate(h.latestDate) : ""}</span>
+                        <span className="block">{localMoney(v.latestClose, ccy)}</span>
+                        <span className="block text-xs text-muted-foreground">{v.latestDate ? formatDate(v.latestDate) : ""}</span>
                       </>
                     )}
                   </td>
                   <td className={`${TD} font-medium`}>{money(h.marketValue)}</td>
                   <td className={TD}><Pnl value={h.pnl} pct={h.pnlPct} /></td>
+                  <td className={TD}><Returns v={v} /></td>
                   <td className="px-2 py-3 text-right">
                     <button
                       type="button"
@@ -87,9 +134,10 @@ export default function HoldingsTable({ holdings, totals, names, today }: { hold
                     </button>
                   </td>
                 </tr>
-                {open === h.symbol ? h.lots.map((l) => <LotLine key={l.id} lot={l} today={today} />) : null}
+                {open === h.symbol ? h.lots.map((l) => <LotLine key={l.id} lot={l} today={today} currency={ccy} localBuy={localBuy[l.id] ?? l.buyPrice} />) : null}
               </Fragment>
-            ))}
+              );
+            })}
           </tbody>
           <tfoot className="border-t-2 bg-muted/40 font-medium">
             <tr>
@@ -100,6 +148,7 @@ export default function HoldingsTable({ holdings, totals, names, today }: { hold
               <td className={`${TD} text-xs font-normal text-muted-foreground`}>cost {money(totals.cost)}</td>
               <td className={TD}>{money(totals.marketValue)}</td>
               <td className={TD}><Pnl value={totals.pnl} pct={totals.pnlPct} /></td>
+              <td className={`${TD} text-xs font-normal text-muted-foreground`}>in USD</td>
               <td />
             </tr>
           </tfoot>
@@ -109,7 +158,7 @@ export default function HoldingsTable({ holdings, totals, names, today }: { hold
   );
 }
 
-function LotLine({ lot, today }: { lot: LotRow; today: string }) {
+function LotLine({ lot, today, currency, localBuy }: { lot: LotRow; today: string; currency: string; localBuy: number }) {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [state, action, pending] = useActionState<ActionState, FormData>(async (prev, form) => {
@@ -120,7 +169,7 @@ function LotLine({ lot, today }: { lot: LotRow; today: string }) {
   if (editing) {
     return (
       <tr className="bg-muted/30">
-        <td colSpan={8} className="px-4 py-3">
+        <td colSpan={9} className="px-4 py-3">
           <form action={action} className="flex flex-wrap items-end gap-2" aria-label={`Edit lot of ${lot.symbol}`}>
             <input type="hidden" name="id" value={lot.id} />
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
@@ -128,8 +177,8 @@ function LotLine({ lot, today }: { lot: LotRow; today: string }) {
               <input name="quantity" inputMode="decimal" defaultValue={lot.quantity} required className={`${inputClass} w-28`} />
             </label>
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-              Buy price
-              <input name="buyPrice" inputMode="decimal" defaultValue={lot.buyPrice} required className={`${inputClass} w-28`} />
+              Buy price ({currency})
+              <input name="buyPrice" inputMode="decimal" defaultValue={localBuy} required className={`${inputClass} w-28`} />
             </label>
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
               Buy date
@@ -148,10 +197,11 @@ function LotLine({ lot, today }: { lot: LotRow; today: string }) {
       <td className="px-3 py-2 pl-4" />
       <td className="px-3 py-2 text-left">bought {formatDate(lot.buyDate)}</td>
       <td className="px-3 py-2 text-right tabular-nums">{quantity(lot.quantity)}</td>
-      <td className="px-3 py-2 text-right tabular-nums">{money(lot.buyPrice)}</td>
+      <td className="px-3 py-2 text-right tabular-nums">{localMoney(localBuy, currency)}</td>
       <td className="px-3 py-2" />
       <td className="px-3 py-2 text-right tabular-nums">{money(lot.marketValue)}</td>
       <td className="px-3 py-2 text-right tabular-nums">{signedMoney(lot.pnl)} · {signedPct(lot.pnlPct)}</td>
+      <td className="px-3 py-2" />
       <td className="px-2 py-2 text-right">
         {confirming ? (
           <form action={deleteLot} className="inline-flex gap-1">

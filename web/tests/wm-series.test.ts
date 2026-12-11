@@ -1,4 +1,4 @@
-// SPEC-0007 AC-701: windows, the inner join, the constant mix and monthly returns — by hand.
+// SPEC-0007 AC-701, SPEC-0010 AC-1014: windows, the union alignment, the constant mix and monthly returns — by hand.
 import { describe, expect, it } from "vitest";
 import { alignReturns, constantMix, indexLine, monthlyReturns, observationsSince, windowStart } from "@/lib/wm/series";
 
@@ -9,17 +9,33 @@ describe("windowStart", () => {
   it("29 February into a year without one → 28 February", () => expect(windowStart("2028-02-29", "1Y")).toBe("2027-02-28"));
 });
 
-describe("alignReturns (inner join)", () => {
+describe("alignReturns (union of trading days, last close carried forward — SPEC-0010 AC-1014)", () => {
   const history = new Map([
     ["A", pts([["2026-01-02", 100], ["2026-01-05", 110], ["2026-01-06", 99], ["2026-01-07", 99]])],
-    ["B", pts([["2026-01-02", 50], ["2026-01-06", 55], ["2026-01-07", 66]])], // no close on 01-05
+    ["B", pts([["2026-01-02", 50], ["2026-01-06", 55], ["2026-01-07", 66]])], // no close on 01-05 (its holiday)
   ]);
-  it("keeps only the dates every symbol has and returns from one kept date to the next", () => {
+  it("keeps every date either symbol traded; B's 01-02 close carries over its holiday", () => {
     const { dates, returns } = alignReturns(history, ["A", "B"], "2026-01-01");
-    expect(dates).toEqual(["2026-01-02", "2026-01-06", "2026-01-07"]);
-    expect(returns.get("A")![0]).toBeCloseTo(-0.01, 12); // 100 → 99 across the gap
-    expect(returns.get("A")![1]).toBeCloseTo(0, 12);
-    expect(returns.get("B")).toEqual([0.10000000000000009, 0.19999999999999996]);
+    expect(dates).toEqual(["2026-01-02", "2026-01-05", "2026-01-06", "2026-01-07"]);
+    expect(returns.get("A")![0]).toBeCloseTo(0.1, 12);
+    expect(returns.get("A")![1]).toBeCloseTo(-0.1, 12);
+    expect(returns.get("B")![0]).toBe(0); // the holiday: no move
+    expect(returns.get("B")![1]).toBeCloseTo(0.1, 12);
+    expect(returns.get("B")![2]).toBeCloseTo(0.2, 12);
+  });
+  it("a London holiday no longer drops the US ticker's day (the old inner join would have)", () => {
+    const h = new Map([
+      ["SPY", pts([["2026-05-22", 100], ["2026-05-25", 101], ["2026-05-26", 102]])], // 05-25: UK bank holiday
+      ["BGEO.L", pts([["2026-05-22", 50], ["2026-05-26", 51]])],
+    ]);
+    const { dates, returns } = alignReturns(h, ["SPY", "BGEO.L"], "2026-05-01");
+    expect(dates).toContain("2026-05-25");
+    expect(returns.get("SPY")!.reduce((g, r) => g * (1 + r), 1)).toBeCloseTo(1.02, 12); // all of SPY's move kept
+    expect(returns.get("BGEO.L")![0]).toBe(0);
+  });
+  it("starts only once every symbol has a close, even one before the window", () => {
+    const h = new Map([["A", pts([["2025-12-31", 1], ["2026-01-05", 2]])], ["C", pts([["2026-01-06", 3], ["2026-01-07", 3.3]])]]);
+    expect(alignReturns(h, ["A", "C"], "2026-01-01").dates).toEqual(["2026-01-06", "2026-01-07"]);
   });
   it("the window's start cuts the earlier dates", () => {
     expect(alignReturns(history, ["A"], "2026-01-06").dates).toEqual(["2026-01-06", "2026-01-07"]);

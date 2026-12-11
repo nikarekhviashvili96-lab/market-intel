@@ -31,7 +31,13 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(page.getByRole("navigation", { name: "Portfolio" }).getByRole("link", { name: "Watchlist" })).toHaveAttribute("aria-current", "page");
       await expect(page.getByTestId("watchlist")).toBeVisible({ timeout: 20_000 });
       const rows = page.getByTestId("watchlist").locator("tbody tr");
-      await expect(rows).toHaveCount(7);
+      await expect(rows).toHaveCount(8);
+      // SPEC-0010 REQ-1014: a London stock in pounds, with its USD value and market cap in both currencies
+      const bgeo = rows.filter({ hasText: "BGEO.L" });
+      await expect(bgeo.getByTestId("local-price")).toContainText("£");
+      await expect(bgeo.getByTestId("usd-value")).toContainText("$");
+      await expect(bgeo.getByTestId("market-cap")).toContainText("£5.33B");
+      await expect(rows.filter({ hasText: "VOO" }).getByTestId("local-price")).toContainText("$");
       await expect(rows.first()).toContainText("VOO");
       await expect(page.getByTestId("loading-prices")).toHaveCount(0);
       await noSidewaysScroll(page);
@@ -46,11 +52,16 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(page.getByTestId("summary")).toBeVisible({ timeout: 20_000 });
       await expect(page.getByTestId("summary")).toContainText("Market value");
       await expect(page.getByTestId("total-weight")).toHaveText("100.00%");
-      await expect(page.getByTestId("holdings").locator("tbody tr")).toHaveCount(5); // five tickers, VOO in two lots
+      await expect(page.getByTestId("holdings").locator("tbody tr")).toHaveCount(6); // six tickers, VOO in two lots
+      // SPEC-0010 REQ-1015: the GBP holding in pounds with local, FX and USD returns; the note on rates
+      const bgeo = page.getByTestId("holdings").locator("tbody tr").filter({ hasText: "BGEO.L" });
+      await expect(bgeo).toContainText("£");
+      await expect(bgeo.getByTestId("fx-returns")).toContainText("FX");
+      await expect(page.getByTestId("fx-note")).toContainText("official rates");
       await expect(page.getByTestId("performance-chart")).toBeVisible();
       await page.getByRole("group", { name: "View" }).getByRole("button", { name: "All" }).click();
       await page.getByRole("group", { name: "Period", exact: true }).getByRole("button", { name: "5Y" }).click();
-      await expect(page.getByTestId("performance-chart").locator(".recharts-line")).toHaveCount(6); // 5 tickers + portfolio
+      await expect(page.getByTestId("performance-chart").locator(".recharts-line")).toHaveCount(7); // 6 tickers + portfolio
       await noSidewaysScroll(page);
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: `${SCREENS}/portfolios-${width}.png`, fullPage: true });
@@ -86,7 +97,9 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await page.goto("/portfolio/analytics?p=00000000-0000-4000-8000-0000000000d1");
       await expect(page.getByTestId("risk-tiles")).toBeVisible({ timeout: 20_000 });
       await expect(page.getByTestId("composition")).toContainText("SPY");
-      await expect(page.getByTestId("correlation").locator("tbody tr")).toHaveCount(5);
+      await expect(page.getByTestId("correlation").locator("tbody tr")).toHaveCount(6);
+      await expect(page.getByTestId("close-times")).toContainText("Markets close at different times");
+      await expect(page.getByTestId("composition")).toContainText("EWU"); // BGEO.L: UK equity by its country
       await expect(page.getByTestId("scatter")).toBeVisible();
       await expect(page.getByTestId("targets-total")).toHaveText("100.00%");
       await expect(page.getByTestId("monte-carlo")).toContainText("Illustrative, not a forecast.");

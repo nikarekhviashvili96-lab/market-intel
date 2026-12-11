@@ -50,7 +50,12 @@ const DEMO_TICKERS: [string, string, number, number, number | null, number][] = 
   ["EWJ", "iShares MSCI Japan ETF", 50, 0.05, null, 5],
   ["JNJ", "Johnson & Johnson", 115, 0.04, 3.9e11, 6],
   ["HYG", "iShares iBoxx $ High Yield Corporate Bond ETF", 87, -0.005, null, 7],
+  // SPEC-0010: a London stock in pounds (made-up prices, stored in major units as ingest stores them)
+  ["BGEO.L", "Lion Finance Group PLC (sample)", 20, 0.18, 5.33e9, 8],
 ];
+// SPEC-0010: each demo ticker's currency, exchange and country (all US dollars but BGEO.L)
+const DEMO_CURRENCY: Record<string, [string, string, string | null]> = { "BGEO.L": ["GBP", "LSE", "United Kingdom"] };
+const ccyOf = (t: string) => DEMO_CURRENCY[t] ?? ["USD", "NYSEArca", t === "MSFT" || t === "JNJ" ? "United States" : null];
 
 function demoCloses(start: number, drift: number, seed: number): { date: string; value: number }[] {
   let s = seed * 7919;
@@ -81,6 +86,7 @@ const DEMO_LOTS = [
   ["AGG", 1500, `${year(5)}-09-01`],
   ["IEUR", 1800, `${year(4)}-02-03`],
   ["EWJ", 1200, `${year(2)}-05-20`],
+  ["BGEO.L", 900, `${year(3)}-04-14`],
 ].map(([symbol, quantity, buy_date], i) => ({
   id: `00000000-0000-4000-8000-00000000010${i}`, portfolio_id: DEMO_PORTFOLIO, symbol, quantity,
   buy_price: closeOn(String(symbol), String(buy_date)), buy_date,
@@ -92,12 +98,22 @@ const DEMO_ETFS: [string, number, number, number][] = [
   ["GLD", 120, 0.07, 14], ["TLT", 120, -0.02, 15], ["BNO", 15, 0.03, 16],
   // SPEC-0007: the benchmark ETFs not already above (AGG, HYG and IEUR are demo holdings)
   ["IEMG", 50, 0.04, 17], ["EMB", 100, 0.01, 18], ["BIL", 91, 0.0, 19],
+  // SPEC-0010: the new benchmark ETFs (EWJ is a demo holding)
+  ["EWU", 30, 0.03, 24], ["EFA", 60, 0.05, 25],
 ];
+// SPEC-0010: made-up NBG rates (GEL per USD and per GBP), one per weekday plus Saturday — NBG's rate set on Friday
+// applies from Saturday — gently waving, so the demo GBP holding has an FX return
+const FX_OBSERVATIONS = ([["NBGGELUSD", 2.7, 0.08], ["NBGGELGBP", 3.4, 0.25]] as const).flatMap(([id, mid, amp]) =>
+  demoCloses(1, 0, 23).map((p, i) => ({
+    series_id: id, observation_date: p.date, value: Math.round((mid + amp * Math.sin(i / (id === "NBGGELGBP" ? 180 : 260))) * 10000) / 10000,
+    as_of: "2026-11-29T03:00:00Z",
+  })),
+);
 // SPEC-0007's risk-free rate: a made-up flat 3-month yield of 4 % on every weekday
 const DGS3MO_OBSERVATIONS = demoCloses(4, 0, 20).map((p) => ({ series_id: "DGS3MO", observation_date: p.date, value: 4, as_of: "2026-11-29T03:00:00Z" }));
 const QUOTE_TYPES: Record<string, [string, string | null]> = {
   VOO: ["ETF", "Large Blend"], MSFT: ["EQUITY", null], AGG: ["ETF", "Intermediate Core Bond"], IEUR: ["ETF", "Europe Stock"],
-  EWJ: ["ETF", "Japan Stock"], JNJ: ["EQUITY", null], HYG: ["ETF", "High Yield Bond"],
+  EWJ: ["ETF", "Japan Stock"], JNJ: ["EQUITY", null], HYG: ["ETF", "High Yield Bond"], "BGEO.L": ["EQUITY", null],
 };
 const ETF_OBSERVATIONS = DEMO_ETFS.flatMap(([ticker, start, drift, seed]) =>
   demoCloses(start, drift, seed).map((p) => ({ series_id: ticker, observation_date: p.date, value: p.value, as_of: "2026-11-29T03:00:00Z" })),
@@ -280,7 +296,7 @@ const quotesOf = () =>
     const [quote_type, category] = QUOTE_TYPES[ticker] ?? [null, null];
     return {
       series_id: ticker, as_of: "2026-11-29T03:00:00Z", name, market_cap: cap, low_52w: Math.min(...year1), high_52w: Math.max(...year1),
-      quote_type, category,
+      quote_type, category, country: ccyOf(ticker)[2], exchange: ccyOf(ticker)[1],
     };
   });
 
@@ -291,7 +307,11 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
       units: DGS10.units, unit_symbol: DGS10.unitSymbol, frequency: DGS10.frequency, transformation: "none",
       stale_after_business_days: 2, credit_line: DGS10.creditLine, source_url: DGS10.sourceUrl,
     },
-    ...DEMO_TICKERS.map(([id, title]) => ({ id, source_id: "yahoo", title })),
+    ...DEMO_TICKERS.map(([id, title]) => ({
+      id, source_id: "yahoo", title, currency: ccyOf(id)[0], exchange: ccyOf(id)[1],
+      instrument_type: QUOTE_TYPES[id]?.[0] ?? "EQUITY",
+    })),
+    ...["NBGGELUSD", "NBGGELGBP"].map((id) => ({ id, source_id: "nbg", title: `${id} (sample data)` })),
     ...DEMO_ETFS.map(([id]) => ({
       id, source_id: "yahoo", title: `${id} (sample data)`, short_title: id, units: "US dollars", unit_symbol: "",
       frequency: "Daily, Close", stale_after_business_days: 9999, credit_line: "Sample prices for the browser checks",
@@ -304,7 +324,7 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
       ["eba", "European Banking Authority"], ["fed", "Federal Reserve Board"], ["boe", "Bank of England"]].map(([id, name]) => ({ id, name, shareable: false })),
   ],
   "core.run_status": [{ source_id: "fred", result: "success" }],
-  "markets.observations_latest": [...OBSERVATIONS, ...DEMO_OBSERVATIONS, ...ETF_OBSERVATIONS, ...DGS3MO_OBSERVATIONS],
+  "markets.observations_latest": [...OBSERVATIONS, ...DEMO_OBSERVATIONS, ...ETF_OBSERVATIONS, ...DGS3MO_OBSERVATIONS, ...FX_OBSERVATIONS],
   "markets.feed_items": [...SAMPLE_HEADLINES, ...SAMPLE_RADAR],
   "markets.digests": SAMPLE_DIGESTS,
   "markets.news_sentiment": SAMPLE_SENTIMENT,
@@ -315,7 +335,7 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
     { id: DEMO_SECOND, name: "Big tech (sample)", is_default: false },
   ],
   "portfolio.watchlist": [
-    ...["VOO", "MSFT", "JNJ", "IEUR", "EWJ", "AGG", "HYG"].map((symbol, i) => ({ watchlist_id: DEMO_GENERAL, symbol, added_at: `2026-11-0${i + 1}T00:00:00Z` })),
+    ...["VOO", "MSFT", "JNJ", "IEUR", "EWJ", "AGG", "HYG", "BGEO.L"].map((symbol, i) => ({ watchlist_id: DEMO_GENERAL, symbol, added_at: `2026-11-0${i + 1}T00:00:00Z` })),
     ...["MSFT", "VOO"].map((symbol, i) => ({ watchlist_id: DEMO_SECOND, symbol, added_at: `2026-12-0${i + 1}T00:00:00Z` })),
   ],
   "portfolio.portfolios": [{ id: DEMO_PORTFOLIO, name: "Demo portfolio (sample data)" }],

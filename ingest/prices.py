@@ -5,7 +5,8 @@ the `yfinance` package: one batch call, retried once for whatever is missing) an
 (Financial Modeling Prep, ingest/fmp.py — the free plan covers SPY only). A source is a small class with one
 `fetch(symbols, start, end)` method, so the primary can be swapped without touching the job.
 
-The stored value is the close adjusted for splits and dividends, in US dollars, rounded to 4 places. Both sources are
+The stored value is the close adjusted for splits and dividends, in the ticker's own currency in major units (SPEC-0010
+REQ-1012: Yahoo's pence, South African cents and agorot are divided by 100 — `MINOR_UNITS`), rounded to 4 places. Both sources are
 personal-use only, so the series are owner-only (`core.sources.shareable = false`).
 
 A symbol neither source could price is a *soft* failure: its run is recorded as failed (the site shows it as stale),
@@ -33,6 +34,27 @@ from ingest.job import HISTORY_MONTHS_BY_SOURCE, SourceError, months_back
 # An error text that starts with this is recorded as a failed run but never makes the job exit 1.
 SOFT_FAIL = "Prices:"
 RETRY_PAUSE_SECONDS = 20
+
+
+# Yahoo's minor-unit quote currencies → (major currency, divisor); the same table as web/lib/fx.ts MINOR_UNITS.
+MINOR_UNITS: dict[str, tuple[str, int]] = {"GBp": ("GBP", 100), "GBX": ("GBP", 100), "ZAc": ("ZAR", 100),
+                                           "ZAC": ("ZAR", 100), "ILA": ("ILS", 100)}
+
+
+def divisor(quote_currency: str | None) -> int:
+    """100 for a minor-unit quote currency (GBp, GBX, ZAc, ILA), else 1."""
+    return MINOR_UNITS.get(quote_currency or "", ("", 1))[1]
+
+
+def to_major(series: ParsedSeries, quote_currency: str | None) -> ParsedSeries:
+    """Closes quoted in minor units → major units (12,670 GBX → 126.70 GBP); anything else is returned as it is."""
+    d = divisor(quote_currency)
+    if d == 1:
+        return series
+    return ParsedSeries(
+        tuple(Observation(o.date, _plain((o.value / d).quantize(Decimal("0.0001")))) for o in series.observations),
+        series.missing_dates,
+    )
 
 
 class PriceParseError(GeorgiaParseError):
@@ -222,6 +244,8 @@ class Quote:
     low_52w: Decimal | None
     high_52w: Decimal | None
     category: str | None = None  # an ETF's fund category ("Intermediate Core Bond"); SPEC-0007's default asset class
+    exchange: str | None = None  # "LSE", "JPX" (SPEC-0010 REQ-1011)
+    country: str | None = None  # a company's country ("United Kingdom"); the default asset class reads it (REQ-1016)
 
 
 def _positive(value: object) -> Decimal | None:
@@ -250,6 +274,8 @@ def parse_quote(info: object) -> Quote | None:
         low_52w=_positive(info.get("fiftyTwoWeekLow")),
         high_52w=_positive(info.get("fiftyTwoWeekHigh")),
         category=_text(info.get("category"), 80),
+        exchange=_text(info.get("exchange"), 20),
+        country=_text(info.get("country"), 60),
     )
     return quote if any(v is not None for v in vars(quote).values()) else None
 
@@ -274,9 +300,16 @@ def fetch_quotes(symbols: list[str], info: Callable[[str], object] = _yfinance_i
 
 
 def store_quotes(conn: Any, quotes: dict[str, Quote], as_of: dt.datetime, source_id: str = "yahoo") -> int:
-    """One markets.quotes row per symbol (append-only); returns how many were written."""
+    """One markets.quotes row per symbol (append-only); returns how many were written. The 52-week range is stored in
+    major units like the closes (Yahoo gives it in the quote currency); market cap already comes in major units
+    (BGEO.L, 2026-12-11: GBp quote, cap 5,327,680,512 GBP)."""
+
+    def major(v: Decimal | None, q: Quote) -> Decimal | None:
+        return None if v is None else _plain((v / divisor(q.currency)).quantize(Decimal("0.0001")))
+
     rows = [
-        (symbol, as_of, source_id, q.name, q.currency, q.quote_type, q.market_cap, q.low_52w, q.high_52w, q.category)
+        (symbol, as_of, source_id, q.name, q.currency, q.quote_type, q.market_cap, major(q.low_52w, q),
+         major(q.high_52w, q), q.category, q.exchange, q.country)
         for symbol, q in sorted(quotes.items())
     ]
     if rows:
@@ -284,7 +317,8 @@ def store_quotes(conn: Any, quotes: dict[str, Quote], as_of: dt.datetime, source
             with conn.cursor() as cur:
                 cur.executemany(
                     "insert into markets.quotes (series_id, as_of, source_id, name, currency, quote_type, market_cap,"
-                    " low_52w, high_52w, category) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    " low_52w, high_52w, category, exchange, country)"
+                    " values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                     rows,
                 )
     return len(rows)

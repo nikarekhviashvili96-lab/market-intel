@@ -12,7 +12,7 @@ TABLES = [
     "portfolio.watchlist", "portfolio.watchlists", "portfolio.portfolios", "portfolio.lots",
     "portfolio.asset_classes", "portfolio.targets",
 ]
-BENCHMARKS = {"SPY", "AGG", "HYG", "IEUR", "IEMG", "EMB", "GLD", "BIL"}
+BENCHMARKS = {"SPY", "AGG", "HYG", "IEUR", "IEMG", "EMB", "GLD", "BIL", "EWU", "EFA", "EWJ"}  # + SPEC-0010
 
 
 def owner_with_records(s) -> tuple[uuid.UUID, uuid.UUID]:
@@ -235,3 +235,40 @@ def test_class_overrides_and_targets_are_the_owners_own(s) -> None:  # SPEC-0007
     assert s.rows("select * from portfolio.targets") == []
     s.user(s.new_account())  # a viewer reads the benchmark list (public ETFs) but no owner row
     assert {r[0] for r in s.rows("select symbol from markets.benchmark_etfs")} == BENCHMARKS
+
+
+# ---- SPEC-0010 REQ-1011, REQ-1013: a ticker's currency and exchange, the rate series it brings, indices watch-only
+
+def test_a_pence_ticker_registers_pounds_and_its_nbg_rate(s) -> None:
+    owner, pid = owner_with_records(s)
+    s.user(owner)
+    s.conn.execute("select portfolio.track_symbol('BGEO.L', 'Lion Finance Group PLC', 'GBp', 'LSE', 'EQUITY')")
+    assert s.rows("select quote_currency, currency, exchange, instrument_type from core.series where id = 'BGEO.L'") == [
+        ("GBp", "GBP", "LSE", "EQUITY")]
+    assert s.rows("select source_id, owner_only from core.series where id = 'NBGGELGBP'") == [("nbg", False)]
+    assert s.rows("select currency from core.series where id = 'TESTA'") == [("USD",)]  # the default
+    s.conn.execute(
+        "insert into portfolio.lots (portfolio_id, symbol, quantity, buy_price, buy_date)"
+        " values (%s, 'BGEO.L', 10, 98.5, '2026-03-02')", (pid,))
+
+
+def test_a_currency_nbg_lacks_uses_the_ecb_and_an_unknown_one_is_refused(s) -> None:
+    owner, _ = owner_with_records(s)
+    s.user(owner)
+    s.conn.execute("select portfolio.track_symbol('WALMEX.MX', 'Walmart de Mexico', 'MXN', 'MEX', 'EQUITY')")
+    assert {r[0] for r in s.rows("select id from core.series where source_id = 'ecb'")} == {"ECBEURMXN", "ECBEURUSD"}
+    s.refused("select portfolio.track_symbol('2330.TW', 'TSMC', 'TWD', 'TAI', 'EQUITY')",
+              error=psycopg.errors.InvalidParameterValue)
+    assert s.rows("select count(*) from core.series where id = '2330.TW'") == [(0,)]
+
+
+def test_an_index_is_watched_but_never_held(s) -> None:
+    owner, pid = owner_with_records(s)
+    s.user(owner)
+    s.conn.execute("select portfolio.watch_symbol(null, '^FTSE', 'FTSE 100', 'GBP', 'FGI', 'INDEX')")
+    assert s.rows("select instrument_type from core.series where id = '^FTSE'") == [("INDEX",)]
+    s.refused(
+        "insert into portfolio.lots (portfolio_id, symbol, quantity, buy_price, buy_date)"
+        " values (%s, '^FTSE', 1, 1, '2026-01-05')", (pid,))
+    s.refused("select portfolio.track_symbol('BTC-USD', 'Bitcoin', 'USD', 'CCC', 'CRYPTOCURRENCY')",
+              error=psycopg.errors.InvalidParameterValue)

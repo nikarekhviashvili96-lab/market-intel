@@ -1,6 +1,7 @@
 "use client";
 
-// Add a lot to the selected portfolio (SPEC-0005 REQ-505): ticker, quantity, buy price, buy date. A new ticker is
+// Add a lot to the selected portfolio (SPEC-0005 REQ-505): ticker, quantity, buy price in the ticker's own currency
+// (SPEC-0010 REQ-1015: pounds for BGEO.L, not pence), buy date. A new ticker is
 // checked with Yahoo on the server first; the same ticker may be added again as another lot.
 import { useActionState, useRef } from "react";
 import { addLot, type ActionState } from "../actions";
@@ -23,7 +24,7 @@ export default function AddLotForm({ portfolioId, today }: { portfolioId: string
         <Field label="Quantity">
           <input name="quantity" inputMode="decimal" placeholder="10" required className={inputClass} />
         </Field>
-        <Field label="Buy price (USD)">
+        <Field label="Buy price (its currency)">
           <input name="buyPrice" inputMode="decimal" placeholder="412.50" required className={inputClass} />
         </Field>
         <Field label="Buy date">
