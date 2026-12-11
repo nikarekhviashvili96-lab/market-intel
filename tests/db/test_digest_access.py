@@ -90,8 +90,8 @@ def test_the_job_inserts_and_reads_but_never_changes(s) -> None:
     assert s.rows("select count(*) from markets.digests") == [(1,)]
     s.conn.execute(
         "insert into markets.digests (digest_date, status, reason, model, facts_hash, body)"
-        " values (current_date, 'rejected', 'numbers: 9.99% is not a number in the facts', 'm', %s, '{}')",
-        (HASH,),
+        " values (current_date, 'rejected', %s, 'm', %s, '{}')",
+        ("numbers: 9.99% is not a number in the facts", HASH),
     )
     s.refused("update markets.digests set status = 'ok'", error=psycopg.Error)
     s.refused("delete from markets.digests", error=psycopg.Error)
