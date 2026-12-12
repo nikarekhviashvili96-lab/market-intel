@@ -24,6 +24,9 @@ import {
   parseTopHoldings,
   mergeHeadlines,
   shortDescription,
+  aboutTicker,
+  newsTerms,
+  shortName,
 } from "@/lib/company/parse";
 
 const DIR = join(import.meta.dirname, "fixtures", "yahoo");
@@ -259,5 +262,34 @@ describe("news", () => {
     expect(f).toEqual([{ title: "A", link: "https://example.test/a", publisher: "Reuters", publishedAt: new Date(1797000000 * 1000).toISOString(), source: "finnhub" }]);
     expect(parseFinnhubNews({ error: "no key" })).toEqual([]);
     expect(mergeHeadlines(f, f)).toHaveLength(1);
+  });
+});
+
+describe("headlines about the ticker (owner review of PR #78)", () => {
+  it("short names drop the legal suffixes", () => {
+    expect(shortName("Microsoft Corporation")).toBe("Microsoft");
+    expect(shortName("Lion Finance Group PLC")).toBe("Lion Finance");
+    expect(shortName("ASML Holding N.V.")).toBe("ASML");
+    expect(newsTerms("VWRA.L", "Vanguard FTSE All-World UCITS ETF USD Accumulation", "Vanguard Group (Ireland) Limited")).toContain("Vanguard");
+  });
+  it("MSFT: Yahoo tags MSFT on stories about others — only titles naming MSFT or Microsoft stay", () => {
+    const all = parseSearchNews(load("search-news-MSFT.json"), "MSFT");
+    const kept = aboutTicker(all, newsTerms("MSFT", "Microsoft Corporation"));
+    expect(all.some((h) => /Est.e Lauder/.test(h.title))).toBe(true);
+    expect(kept.map((h) => h.title.slice(0, 20))).toEqual(["Dan Ives Stock Picks", "Microsoft (MSFT) Azu"]);
+  });
+  it("BGEO.L and ASML.AS: the base symbol or the short name in the title", () => {
+    const bgeo = aboutTicker(parseSearchNews(load("search-news-name-BGEO.L.json"), "BGEO.L"), newsTerms("BGEO.L", "Lion Finance Group PLC"));
+    expect(bgeo).toHaveLength(3); // "Georgia Capital Q3 Earnings Call Highlights" is dropped
+    const asml = aboutTicker(parseSearchNews(load("search-news-name-ASML.AS.json"), "ASML.AS"), newsTerms("ASML.AS", "ASML Holding N.V."));
+    expect(asml).toHaveLength(3);
+  });
+  it("Finnhub's items by the same rule; a word inside another word does not count", () => {
+    const items = parseFinnhubNews([
+      { headline: "Microsoft beats on cloud", url: "https://example.test/1", source: "X", datetime: 1797000000 },
+      { headline: "Smartphone prices soar", url: "https://example.test/2", source: "X", datetime: 1797000001 },
+      { headline: "MSFTX fund launches", url: "https://example.test/3", source: "X", datetime: 1797000002 },
+    ]);
+    expect(aboutTicker(items, newsTerms("MSFT", "Microsoft Corporation")).map((h) => h.link)).toEqual(["https://example.test/1"]);
   });
 });

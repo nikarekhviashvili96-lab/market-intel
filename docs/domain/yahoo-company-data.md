@@ -76,8 +76,13 @@ closed. `price.regularMarketTime` (unix seconds) is the price's time; `exchangeD
 ## Headlines
 
 - Yahoo's search by symbol returns headlines for US tickers (MSFT: 10) but **none for BGEO.L, ASML.AS, VWRA.L**.
-  Searching by the company's name returns some (BGEO.L: 5, ASML.AS: 10, VWRA.L: 0); the page keeps only those whose
-  `relatedTickers` name the symbol or its base (BGEO, ASML) — BGEO.L keeps 4 of 5 (one names only BDGSF).
+  Searching by the company's name returns some (BGEO.L: 5, ASML.AS: 10, VWRA.L: 0). The page searches both.
+- **`relatedTickers` is loose**: all 10 MSFT headlines carry MSFT, but 8 are about others (Estée Lauder's data hub,
+  Arista, CrowdStrike, smartphone prices…). So a headline is kept only if its related tickers name the symbol or its
+  base (BGEO, ASML) **and** its title names the symbol, the base, the company's short name (legal suffixes removed:
+  "Microsoft", "Lion Finance", "ASML") or, for a fund, its issuer's first word ("Vanguard") — `web/lib/company/parse.ts`
+  `aboutTicker`. Live on 2026-12-12 that leaves MSFT 2, BGEO.L 3, ASML.AS 3, VWRA.L 0. Finnhub's items take the same
+  title rule.
 - **Finnhub company news** — `GET https://finnhub.io/api/v1/company-news?symbol=…&from=YYYY-MM-DD&to=YYYY-MM-DD&token=…`,
   a JSON list of `{category, datetime, headline, id, image, related, source, summary, url}` per Finnhub's documentation
   (<https://finnhub.io/docs/api/company-news>); the free plan covers North American companies. **Not verified against a
@@ -98,4 +103,4 @@ closed. `price.regularMarketTime` (unix seconds) is the price's time; `exchangeD
 | Financials, annual | revenue, net income, FCF 4/4; EPS "—"; margin "—" (bank) | all 4/4 but EPS "—" | — | all 4/4 but EPS "—" |
 | Financials, quarterly | revenue, net income 4/4; EPS 3/4; margin and FCF "—" | all 4/4 | — | all 4/4 |
 | Analysts | 4 months | 4 months | — | 4 months |
-| News | 4 (by name) | 10 (by name) | none | 10 |
+| News (about the ticker) | 3 | 3 | none | 2 |

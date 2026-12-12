@@ -27,7 +27,8 @@ shows "—". The sources and their traps: [[yahoo-company-data]].
 ## 1. Data and access
 
 - **REQ-1110 Sources and cache.** Yahoo's quoteSummary modules, fundamentals time series, chart and search headlines,
-  read server-side and kept 15 minutes per ticker per server instance; a failed answer is not kept. Finnhub company
+  read server-side; each call's answer is kept 15 minutes per server instance only when it succeeded, so a failed or
+  malformed answer is asked for again on the next visit while the others are not repeated. Finnhub company
   news for a US listing when the website has `FINNHUB_API_KEY` (an owner step; until then Yahoo's headlines only).
   Nothing new is stored in the database.
 - **REQ-1119 Access.** Yahoo and Finnhub are owner-only sources (ADR-0101, `shareable = false`), so the page is the
@@ -62,8 +63,9 @@ shows "—". The sources and their traps: [[yahoo-company-data]].
   Portfolios tab.
 - **REQ-1118 Links and news.** The ticker opens its page from the Watchlist and Portfolios tables, the Overview's ETF
   tiles (owner only — a viewer keeps the series chart) and the Watchlist search's "Open" button. News: the latest
-  headlines naming the ticker (Yahoo search by symbol, else by the company's name keeping those whose related tickers
-  name it; Finnhub's for a US listing when keyed), with our sentiment label where the daily scorer judged the same
+  headlines about the ticker (Yahoo search by symbol and by the company's name; Finnhub's for a US listing when keyed),
+  each kept only if its title names the symbol, its base, the company's short name or a fund's issuer — and, for
+  Yahoo, its related tickers name the symbol — with our sentiment label where the daily scorer judged the same
   headline.
 
 ## 3. Acceptance criteria

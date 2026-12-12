@@ -44,7 +44,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await expect(page.getByTestId("position")).toContainText("Local return");
         await expect(page.getByTestId("financials")).toContainText("GEL");
         await expect(page.getByTestId("analysts")).toBeVisible();
-        await expect(page.getByTestId("news").locator("li")).toHaveCount(4);
+        await expect(page.getByTestId("news").locator("li")).toHaveCount(3); // "Georgia Capital …" does not name Lion Finance
         await expect(page.getByTestId("price-chart").locator(".recharts-line")).toBeVisible();
         await noSidewaysScroll(page);
         await page.screenshot({ path: `${SCREENS}/company-BGEO.L-${scheme}-${width}.png`, fullPage: true });

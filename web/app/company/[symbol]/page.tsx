@@ -323,7 +323,7 @@ const TONE = { Bullish: "bg-up/10 text-up", Neutral: "bg-muted text-muted-foregr
 
 function News({ items, now, symbol }: { items: NewsItem[]; now: Date; symbol: string }) {
   return (
-    <Section label="News" title="News" note="Latest headlines naming this ticker; each belongs to its publisher. A tone label appears only where our daily news scorer judged the same headline.">
+    <Section label="News" title="News" note="Latest headlines whose title names this company or ticker; each belongs to its publisher. A tone label appears only where our daily news scorer judged the same headline.">
       {items.length ? (
         <ul className="flex flex-col divide-y" data-testid="news">
           {items.map((it) => (

@@ -501,6 +501,36 @@ export function parseFinnhubNews(body: unknown): Headline[] {
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
 }
 
+const LEGAL_WORDS = /^(?:corporation|corp|incorporated|inc|plc|ltd|limited|n\.?v|s\.?a|se|ag|holdings?|group|co|company|the)$/i;
+
+/** A company's everyday name: its legal suffixes removed ("Microsoft Corporation" → "Microsoft", "Lion Finance Group
+ *  PLC" → "Lion Finance", "ASML Holding N.V." → "ASML"); null when nothing of three letters or more is left. */
+export function shortName(name: string | null): string | null {
+  if (!name) return null;
+  const words = name.replace(/[,()]/g, " ").split(/\s+/).filter(Boolean);
+  while (words.length > 1 && LEGAL_WORDS.test(words[words.length - 1].replace(/\.$/, ""))) words.pop();
+  const s = words.join(" ").trim();
+  return s.length >= 3 ? s : null;
+}
+
+/** What a headline's title must name for it to be about this listing: the symbol, its base ("BGEO"), the company's
+ *  short name, and for a fund its issuer's first word ("Vanguard"). */
+export function newsTerms(symbol: string, name: string | null, fundFamily: string | null = null): string[] {
+  const issuer = fundFamily?.trim().split(/\s+/)[0] ?? null;
+  const base = baseSymbol(symbol);
+  return [...new Set([symbol, base.length >= 2 ? base : null, shortName(name), issuer && issuer.length >= 3 ? issuer : null].filter((t): t is string => !!t))];
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Only the headlines whose title names one of the terms as a whole word (case ignored): Yahoo tags a ticker on many
+ *  stories that are not about it (MSFT on a story about Estée Lauder), and Finnhub's company news is as loose. */
+export function aboutTicker(items: Headline[], terms: string[]): Headline[] {
+  if (!terms.length) return [];
+  const re = new RegExp(`(?:^|[^A-Za-z0-9])(?:${terms.map(escapeRe).join("|")})(?:$|[^A-Za-z0-9])`, "i");
+  return items.filter((h) => re.test(h.title));
+}
+
 /** Two lists in one, newest first, each link once (the first list wins). */
 export function mergeHeadlines(a: Headline[], b: Headline[], limit = 10): Headline[] {
   const seen = new Set<string>();
