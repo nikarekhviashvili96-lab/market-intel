@@ -38,7 +38,7 @@ export default function Factsheet({ searchParams }: Props) {
 // screen is dark; backgrounds kept on the heatmap cells and bars; scaled to fit one page.
 const PRINT_CSS = `
 @media print {
-  @page { size: A4; margin: 10mm; }
+  @page { size: A4; margin: 8mm; }
   header, nav, footer { display: none !important; }
   :root, :root[data-theme="dark"] {
     --background: #ffffff; --foreground: #1a1a19; --card: #ffffff; --card-foreground: #1a1a19; --muted: #efefec;
@@ -46,7 +46,7 @@ const PRINT_CSS = `
     --chart-1: #257de0; --chart-2: #f47230; color-scheme: light;
   }
   body { background: #ffffff !important; }
-  [data-factsheet] { gap: 8px !important; zoom: 0.78; max-width: none !important; }
+  [data-factsheet] { gap: 8px !important; zoom: 0.7; max-width: none !important; }
   [data-factsheet] table { min-width: 0 !important; }
   [data-factsheet] * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   [data-factsheet] section { break-inside: avoid; }
