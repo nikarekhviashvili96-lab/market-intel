@@ -3,16 +3,20 @@
 // category or theme as a badge, and how long ago it was published. Only stored facts are shown.
 import Link from "next/link";
 import { SourceLogo, Thumbnail } from "./Logo";
+import { ThemeTag } from "./RadarFilters";
 import SentimentChip from "./SentimentChip";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { formatDate, timeAgo } from "@/lib/format";
 import type { Judgement } from "@/lib/load-digest";
 import type { FeedItem } from "@/lib/load-feed";
+import { publisherDomain } from "@/lib/radar-institutions";
+import type { ThemeName } from "@/lib/radar-theme";
 import { cn } from "@/lib/utils";
 
 /** `sentiment`: the AI digest's judgement of a News headline (SPEC-0008), when there is one. */
-export type CardItem = FeedItem & { label: string; sentiment?: Judgement };
+/** `theme`: a Radar item's theme (SPEC-0013), shown as its coloured tag in place of the plain label badge. */
+export type CardItem = FeedItem & { label: string; sentiment?: Judgement; theme?: ThemeName };
 
 export default function FeedCards({ items, now, label, pictures }: { items: CardItem[]; now: Date; label: string; pictures: boolean }) {
   return (
@@ -20,7 +24,11 @@ export default function FeedCards({ items, now, label, pictures }: { items: Card
       <ul aria-label={label} className="divide-y">
         {items.map((it) => (
           <li key={it.link} className="flex gap-3.5 px-4 py-3.5">
-            {pictures ? <Thumbnail src={it.image_url} publisher={it.publisher} /> : <SourceLogo name={it.publisher} size={36} className="mt-0.5" />}
+            {pictures ? (
+              <Thumbnail src={it.image_url} publisher={it.publisher} domain={publisherDomain(it.publisher)} />
+            ) : (
+              <SourceLogo name={it.publisher} domain={publisherDomain(it.publisher)} size={36} className="mt-0.5" />
+            )}
             <span className="flex min-w-0 flex-col gap-1.5">
               <a
                 href={it.link}
@@ -32,12 +40,16 @@ export default function FeedCards({ items, now, label, pictures }: { items: Card
               </a>
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5 font-medium text-foreground/80">
-                  {pictures ? <SourceLogo name={it.publisher} size={16} /> : null}
+                  {pictures ? <SourceLogo name={it.publisher} domain={publisherDomain(it.publisher)} size={16} /> : null}
                   {it.publisher}
                 </span>
-                <Badge variant="secondary" className="font-normal">
-                  {it.label}
-                </Badge>
+                {it.theme ? (
+                  <ThemeTag theme={it.theme} />
+                ) : (
+                  <Badge variant="secondary" className="font-normal">
+                    {it.label}
+                  </Badge>
+                )}
                 {it.sentiment ? <SentimentChip judgement={it.sentiment} /> : null}
                 <time dateTime={it.published_at} title={formatDate(it.published_at.slice(0, 10))}>
                   {timeAgo(it.published_at, now)}

@@ -7,12 +7,14 @@
 import Image from "next/image";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { initialsOf, isAllowedImage, isLogoShape, logoSources, sourceLogoPath, type LogoProfile } from "@/lib/logos";
+import { domainLogoUrl, initialsOf, isAllowedImage, isLogoShape, logoSources, sourceLogoPath, type LogoProfile } from "@/lib/logos";
 
 function Circle({ label, srcs, size, optimized, className, from }: { label: string; srcs: string[]; size: number; optimized: boolean; className?: string; from?: string }) {
   const [tried, setTried] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const src = srcs[tried] ?? null;
+  // a site's own file (/logos/…) is served as it is; only an outside picture goes through the image route and is judged
+  const remote = src?.startsWith("https://") ?? false;
   return (
     <span
       aria-hidden="true"
@@ -29,12 +31,12 @@ function Circle({ label, srcs, size, optimized, className, from }: { label: stri
           alt=""
           width={size}
           height={size}
-          unoptimized={!optimized}
+          unoptimized={!optimized || !remote}
           onLoad={(e) => {
             // a ticker logo is about square; a wide or tall picture is a photo or a banner (jnj.com on Hunter, BGEO.L on
             // FMP, 2026-12-11), not the company's mark: try the next source instead (the site's own publisher logos are not judged)
             const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
-            if (optimized && !isLogoShape(w, h)) {
+            if (optimized && remote && !isLogoShape(w, h)) {
               setTried((t) => t + 1);
               return;
             }
@@ -73,13 +75,16 @@ export function TickerLogo({ ticker, name, profile, size = 28, className }: { ti
   );
 }
 
-export function SourceLogo({ name, size = 20, className }: { name: string; size?: number; className?: string }) {
+/** A publisher's or regulator's logo: the site's saved file; with `domain` (SPEC-0013: the Radar's institutions and the AI
+ *  news sources, lib/radar-institutions.ts), Hunter's logo of that official domain when no file is saved. */
+export function SourceLogo({ name, size = 20, className, domain }: { name: string; size?: number; className?: string; domain?: string | null }) {
   const path = sourceLogoPath(name);
-  return <Circle label={name.slice(0, 1).toUpperCase()} srcs={path ? [path] : []} size={size} optimized={false} className={className} />;
+  const srcs = [...(path ? [path] : []), ...(domain ? [domainLogoUrl(domain)] : [])];
+  return <Circle key={srcs.join(" ")} label={name.slice(0, 1).toUpperCase()} srcs={srcs} size={size} optimized={Boolean(domain)} className={className} />;
 }
 
 /** A headline's picture through the image route, the publisher's logo when there is none or it fails (News cards). */
-export function Thumbnail({ src, publisher }: { src: string | null; publisher: string }) {
+export function Thumbnail({ src, publisher, domain }: { src: string | null; publisher: string; domain?: string | null }) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const show = isAllowedImage(src) && !failed;
@@ -96,7 +101,7 @@ export function Thumbnail({ src, publisher }: { src: string | null; publisher: s
           className={cn("object-cover transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0")}
         />
       ) : (
-        <SourceLogo name={publisher} size={32} />
+        <SourceLogo name={publisher} domain={domain} size={32} />
       )}
     </span>
   );
