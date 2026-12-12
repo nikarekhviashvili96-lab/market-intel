@@ -35,6 +35,10 @@ after the latest feeds — not one digest per feed run, which is what `workflow_
 3. **Least privilege.** The function is `security definer` with an empty `search_path`, allows only `ingest.yml` and
    `digest.yml` on `main`, and is executable by no site role; its log `scheduler.dispatch_log` is not readable by
    the site ([[ADR-0101-data-and-access-model]]).
+3b. **GitHub's real answer is recorded** (owner, 2026-12-12): pg_net answers after the transaction, so a job every 5
+   minutes (`scheduler.record_responses`) copies each status from `net._http_response` onto its `dispatch_log` row —
+   `accepted (204)`, `refused (<status>)`, or `failed: no answer within 15 minutes`. Each ingest run prints the last six
+   outcomes at its start (`scheduler.recent_dispatches`, the job's only read of the scheduler).
 4. **GitHub cron as backup.** Each workflow keeps a later cron (feeds :45, prices 23:10 UTC, digest 04:10 UTC). Its
    first job (`ingest/schedule.py`) looks for a dispatched run of the same slot (within 600 minutes for the daily prices and digest — GitHub's
    cron can start an hour or more late, and a second digest is a second Claude run — and 100 minutes for the

@@ -43,7 +43,8 @@ def test_feeds_only_runs_the_feeds_and_no_series(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setattr(M, "fred_fetch", lambda *a, **k: pytest.fail("FRED must not be fetched"))
     assert M.main(["--feeds-only"]) == 0  # a feed note is not a job failure
     assert calls == ["stand-in"]
-    assert conn.sql == []  # no registry read, no series run
+    # no registry read, no series run — only the schedule's log line (ADR-0103 3b)
+    assert [q for q in conn.sql if q != M.SQL_RECENT_DISPATCHES] == []
     out = capsys.readouterr().out
     assert "finnhub: success, items added 3" in out and "feeds only: 1 with a note" in out
 
