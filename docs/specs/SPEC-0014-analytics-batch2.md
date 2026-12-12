@@ -2,7 +2,7 @@
 id: SPEC-0014
 type: spec
 title: Analytics Batch 2 — explaining returns and acting on them (real-history performance, attribution, exposures, IPS)
-status: draft
+status: approved
 created: 2026-12-12
 updated: 2026-12-12
 intent: "[[intent]]"
