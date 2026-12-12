@@ -98,8 +98,9 @@ async function keepLogo(supabase: Client, ticker: string, profile: Promise<LogoP
   return p;
 }
 
-/** The longest the Add answer waits for the logo profile (a warm session answers in 0.15–0.35 s, 2026-12-12). */
-const LOGO_WAIT_MS = 900;
+/** The longest the Add answer waits for the logo profile once the ticker is registered (a warm session answers in
+ *  0.15–0.35 s, beside the chart call; 2026-12-12). The pages with an Add box start the session when they load. */
+const LOGO_WAIT_MS = 500;
 
 const INDEX_NOT_HELD = (t: string) => `${t} is an index: it can be watched, not held — add a fund that tracks it instead.`;
 

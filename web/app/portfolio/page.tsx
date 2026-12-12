@@ -7,6 +7,7 @@ import { PageHeader, SourcesFooter } from "@/app/components/Page";
 import { loadUsdRates, loadWatchlist } from "@/lib/load-portfolio";
 import { latestRate } from "@/lib/multi-currency";
 import { createClient } from "@/lib/supabase/server";
+import { warmYahooSession } from "@/lib/yahoo-summary";
 import AutoRefresh from "./AutoRefresh";
 import { GateMessage } from "./ui";
 import WatchlistBar from "./WatchlistBar";
@@ -30,6 +31,7 @@ async function WatchlistPage({ searchParams }: Props) {
   const yearAgo = new Date(now.getTime() - 365 * 86_400_000).toISOString().slice(0, 10);
   const data = await loadWatchlist(supabase, since, typeof asked === "string" ? asked : null);
   if (data.kind !== "ok") return <GateMessage gate={data} />;
+  warmYahooSession(); // the Add on this page reads the ticker's logo profile through it (lib/yahoo-summary.ts)
   const today = now.toISOString().slice(0, 10);
   const rates = await loadUsdRates(supabase, data.rows, yearAgo);
   const rows: WatchRow[] = data.rows.map((r) => ({
