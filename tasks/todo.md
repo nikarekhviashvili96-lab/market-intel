@@ -25,30 +25,26 @@ related:
 <!-- auto: todo-now:start -->
 ## ახლა
 
-- Stage 4/6 — v2.1 any market, any currency live, SPEC-0010 approved; Watchlist add flow (search, logos, speed) live in PR #75. Waits for the owner to add tickers on live and look (D-058, D-059).
+- Stage 4/6 — batch of 2026-12-12 live: logos at Add, company page, Georgia section, News/Radar redesign with the Supabase schedule (first dispatch `accepted (204)`), Analytics Batches 1 and 2. Drafts wait for the owner: SPEC-0011 … SPEC-0014, ADR-0103.
 
 ## შემდეგი
+
+- D-070 — first prices (22:30 UTC) and digest (03:30 UTC) dispatches on time, backups skipped
+- D-066 — GOOG logo blank · D-067 — "—" in empty cells · D-068 — fund AUM
+- D-069 — 1TV 403: a replacement outlet (owner)
+- D-058 · D-059 — the owner's look on live (non-USD ticker, add flow)
+- D-047 · D-049 · D-050 · D-012 · D-053 · D-048 · D-046 · D-039 · D-040 · D-017 · D-042 — see the queue
+<!-- auto: todo-now:end -->
+
+## რიგი
 
 - [ ] D-058 — v2.1 on live with real data: add BGEO.L (or another non-USD ticker), check that its NBG rate series downloads and the Watchlist / Portfolios / Analytics figures look right (owner, 2026-12-11; spec approved) — verify: a stored `NBGGEL<X>` series on live and the owner's word
 - [ ] D-059 — Watchlist add flow on live (PR #75): type VWRA → VWRA.L suggested in USD; add it — row at once with price, USD, 1Y and "loading history"; logos after the next quote run (Vanguard V, Lion Finance lion) (owner, 2026-12-11) — verify: the owner's word; a stored `website` / `fund_family` for BGEO.L in `markets.quotes`
 - [ ] D-047 — News pictures: list which picture hosts the stored `image_url`s really use and add them to `web/lib/logos.ts` IMAGE_HOSTS (found 2026-12-08: the first list is a guess) — verify: News cards on live show pictures for the common publishers
 - [ ] D-012 — PLAN-0001 close: T6 ticked 2026-12-11; tick T8 on the owner's word — verify: both ticked in PLAN-0001
-- D-050 · D-053 · D-048 · D-049 · D-046 · D-039 · D-040 · D-017 · D-042 — see the queue
-<!-- auto: todo-now:end -->
-
-## რიგი
-
-- Batch 2026-12-12 (owner's session brief, four phases in order, one PR each, merge on green): all four phases and both analytics batches merged; hotfix PR #81 (fad3cbf: one failed feed no longer stops the ingest run — a pre-existing `_settle` bug, run 48962420706) and PR #84 (a66ccc0: `scheduler.dispatch_log` records GitHub's real status, ADR-0103 3b). Next = D-070, then D-066 · D-067 · D-068
-- [x] D-060 — Batch Phase 1: logos at Add — website / issuer / FMP-US / initials resolved in the Add request; backfill every tracked ticker without a logo (owner, 2026-12-12) — verify: PR merged, gates green, VWRA.L, BGEO.L, ASML.AS and a new ticker show one logo on Watchlist, Portfolios, Overview (the company page: D-061) — PR #77, migration live in run 48946177295; ASML.AS stays on initials (Hunter gives a photo, FMP not used outside the US) ✓ 2026-12-12 · 150d378
-- [x] D-061 — Batch Phase 2: v4a company page `/company/<symbol>` — header, chart ranges, key stats, profile, financials, analysts, my position, news; Yahoo cached 15 min (owner, 2026-12-12) — verify: PR merged, one parser test per Yahoo module, screenshots BGEO.L / MSFT / VWRA.L at 375 and 1440 light and dark, coverage report — PR #78; SPEC-0011 draft; Finnhub company news waits for `FINNHUB_API_KEY` in Vercel ✓ 2026-12-12 · cc58d9c
-- [x] D-064 — Analytics track Batch 1 (Portfolio Analytics), a second track in its own worktree and branch, one PR, rebase on main + gates before merge; must not touch News, Radar, Georgia, ingest feeds, Watchlist logos or the company page (owner, 2026-12-12) — risk depth, layout, Monte Carlo — verify: PR merged, gates green, two numbers per new metric re-derived independently by the orchestrator — PR #80; 37 numbers re-derived in numpy, all match ✓ 2026-12-12 · da68d0c
-- [x] D-065 — Analytics track Batch 2 (Portfolio Analytics), same rules as D-064 (owner, 2026-12-12) — TWR/MWR, attribution, what-if, exposures, IPS-lite, factsheet — verify: as D-064 — PR #83, SPEC-0014 draft; ~50 numbers re-derived (Brinson sums to active return, XIRR, HHI, rebalancing, OLS/FF3, IPS states), all match; main merged in with both sides kept ✓ 2026-12-12 · b0419fb
-- After both tracks (owner, 2026-12-12): D-066 · D-067 · D-068, then the open gaps (D-047, D-049, D-050, D-012)
 - [ ] D-066 — GOOG logo shows blank: find why (profile, Hunter picture, shape rule) and fix (owner, 2026-12-12) — verify: GOOG shows a logo or initials on Watchlist, Portfolios, Overview and the company page, never blank
 - [ ] D-067 — empty cells show "—" instead of being blank, on Watchlist / Portfolios tables (owner, 2026-12-12) — verify: an e2e check on a row with a missing value
 - [ ] D-068 — AUM (total assets) for funds on the company page and where funds are listed (owner, 2026-12-12) — verify: VWRA.L shows AUM from Yahoo or "—" with the reason recorded
-- [x] D-062 — Batch Phase 3: Georgia section — Pension Fund of Georgia series, Georgia news (region field), Georgia page (owner, 2026-12-12) — verify: PR merged, one parser test per new source, screenshots at 375 and 1440 — PR #79, SPEC-0012 draft; migration live (run 48962358279); fund's published returns not ingested (prose/PDF only), Civil.ge refused by its robots.txt ✓ 2026-12-12 · af56440
-- [x] D-063 — Batch Phase 4: News & Radar redesign, AI news tab, new institutions, paging, Supabase-triggered schedule (owner, 2026-12-12) — verify: PR merged, parser test per new source, pager test, screenshots, first scheduled runs on time — PR #82, SPEC-0013 draft, ADR-0103 proposed; Radar "Other" 75.4 % → 16.8 %; IMF, IADI, EBRD skipped (403 / login / no feed); first Supabase dispatch on time: run 48972078049 "ingest feeds" at 12:05:01 UTC, green (prices and digest: D-070) ✓ 2026-12-12 · 8df38fb
 - [ ] D-070 — first Supabase-dispatched prices run (22:30 UTC = 02:30 Tbilisi) and digest run (03:30 UTC = 07:30 Tbilisi) start on time, and the GitHub backups skip them (owner, 2026-12-12) — verify: Actions list shows "ingest prices" ~22:30 and "digest" ~03:30 by workflow_dispatch, "ingest backup …" / "digest backup" skipped; the next ingest log's `scheduler:` lines show `accepted (204)`
 - [ ] D-069 — 1TV's feed answers HTTP 403 to GitHub's runners (runs 48963726413, 48972078049) — the only government-leaning Georgia outlet with a feed, so the Georgia news line is one-sided until it returns (owner, 2026-12-12) — verify: the owner names another outlet or accepts the gap; a run stores its items
 
@@ -71,6 +67,13 @@ related:
 - [ ] D-006 — Claude Code-ის გადატვირთვა: ქვედა ზოლზე „auto mode on" აღარ უნდა ჩანდეს; თუ ჩანს — `Shift+Tab` ან `claude --permission-mode default` — verify: ზოლზე default რეჟიმი
 
 ## დასრულებული
+
+- [x] D-060 — Batch Phase 1: logos at Add (owner, 2026-12-12) — PR #77, migration live in run 48946177295; ASML.AS stays on initials (Hunter gives a photo, FMP not used outside the US) ✓ 2026-12-12 · 150d378
+- [x] D-061 — Batch Phase 2: company page `/company/<symbol>` (owner, 2026-12-12) — PR #78; SPEC-0011 draft; Finnhub company news waits for `FINNHUB_API_KEY` in Vercel ✓ 2026-12-12 · cc58d9c
+- [x] D-062 — Batch Phase 3: Georgia section (owner, 2026-12-12) — PR #79, SPEC-0012 draft; migration live (run 48962358279); the fund's published returns not ingested (prose/PDF only), Civil.ge refused by its robots.txt ✓ 2026-12-12 · af56440
+- [x] D-063 — Batch Phase 4: News & Radar redesign, AI tab, new institutions, paging, Supabase schedule (owner, 2026-12-12) — PR #82, SPEC-0013 draft, ADR-0103 proposed; Radar "Other" 75.4 % → 16.8 %; IMF, IADI, EBRD skipped; first dispatch run 48972078049 at 12:05:01 UTC green (prices and digest: D-070) ✓ 2026-12-12 · 8df38fb
+- [x] D-064 — Analytics Batch 1: risk depth, layout, Monte Carlo (owner, 2026-12-12) — PR #80; 37 numbers re-derived in numpy, all match ✓ 2026-12-12 · da68d0c
+- [x] D-065 — Analytics Batch 2: performance, attribution, exposures, IPS-lite, factsheet (owner, 2026-12-12) — PR #83, SPEC-0014 draft; ~50 numbers re-derived, all match ✓ 2026-12-12 · b0419fb
 
 - [x] D-057 — Positioning from the 3-year percentile and per-asset tone; v2.1 any market, any currency with official FX to USD (owner, 2026-12-11) ✓ 2026-12-11 · 889ee3d
 - [x] D-051 — v6a AI Digest + news sentiment ([[SPEC-0008-ai-digest-and-news-sentiment]], owner, 2026-12-11): facts, guard, `digest.yml`, two owner-only tables, Overview card, archive, News chips and donut — verify: PR merged, gates green, one manual dispatch on live stores a good digest, `/approve spec 0008` — 2026-12-11: PR #59 and redesign PR #61 merged; live runs 48768995243 and 48777540489 stored good digests; waits for the owner's look at the real card and `/approve spec 0008` ✓ 2026-12-11 · 73234f4

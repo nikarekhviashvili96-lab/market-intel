@@ -25,9 +25,13 @@ Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SP
 - [ ] WM Analytics (PR #56, fixes PR #58) — the owner's look at 1Y and `/approve spec 0007` (D-048, D-050)
 - [ ] News picture hosts from real data (D-047)
 - [ ] Young tickers re-ask 10 years every day (D-049)
+- [ ] Batch 2026-12-12: the owner's `/approve spec 0011` … `0014`, ADR-0103; first prices and digest dispatches (D-070)
+- [ ] Logo and table fixes: GOOG blank, "—" in empty cells, fund AUM (D-066 … D-068); 1TV replacement (D-069)
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far
+
+- [x] Batch 2026-12-12: logos at Add (PR #77), company page (PR #78), Georgia section (PR #79), News/Radar redesign + Supabase schedule (PR #82, #84), Analytics Batches 1 and 2 (PR #80, #83), feeds hotfix (PR #81) — all live; first dispatch `accepted (204)` (2026-12-12)
 
 - [x] Watchlist add flow — ticker search, logos tied to the company, a full row at once — PR #75 (15f7b3b), migration live (2026-12-11)
 
