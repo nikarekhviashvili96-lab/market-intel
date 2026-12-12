@@ -1,4 +1,8 @@
-# The AI Digest (SPEC-0008): after a successful scheduled `ingest` run, or by hand. The engine computes every number
+# The AI Digest (SPEC-0008): every morning at 07:30 Tbilisi (03:30 UTC), started by Supabase (pg_cron + pg_net →
+# workflow_dispatch, SPEC-0013, ADR-0103) after the 02:05 UTC feeds run, so it reads the latest headlines; by hand; and
+# from regenerate.yml (workflow_call). It no longer follows every ingest run (that was one Claude run per feed run once
+# the feeds run every 2 hours). GitHub's cron at 04:10 UTC is the late backup: it writes the digest only when no
+# dispatched digest run succeeded or is still running in the last 50 minutes (ingest/schedule.py). The engine computes every number
 # (ingest/digest_facts.py → facts.json); Claude only writes the words around them, through claude-code-action with the
 # owner's subscription token (CLAUDE_CODE_OAUTH_TOKEN, no API key); its one tool is reading facts.json. The guard
 # (ingest/digest_guard.py) checks every number against the facts and stores the digest, or stores it as rejected and
@@ -7,11 +11,11 @@
 # ingest/digest_prompt.md and ingest/digest_schema.json. Format problems get one second attempt in the same run
 # (REQ-812); the .venv is cached by the hash of ingest/requirements.txt (REQ-813).
 name: digest
+run-name: ${{ github.event_name == 'schedule' && 'digest backup' || 'digest' }}
 
 on:
-  workflow_run:
-    workflows: [ingest]
-    types: [completed]
+  schedule:
+    - cron: "10 4 * * *"  # backup for the 03:30 UTC dispatch (07:30 Tbilisi)
   workflow_dispatch:
   workflow_call:  # regenerate.yml: the latest news, then that day's digest again (SPEC-0008 REQ-810, REQ-811)
     inputs:
@@ -24,16 +28,34 @@ permissions:
   contents: read
 
 jobs:
+  slot:
+    # a dispatch, a call and a hand run always write; the backup only when the 03:30 UTC dispatch did not happen
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.check.outputs.run || 'true' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        if: github.event_name == 'schedule'
+        with:
+          persist-credentials: false
+      - name: Backup only — did the dispatched digest already run?
+        id: check
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -m ingest.schedule digest.yml digest 50
+
   digest:
+    needs: slot
     # job-level, so the scheduled digest and a Regenerate's digest job never run at once (a called workflow's own
     # top-level group would be nested in the caller's)
     concurrency:
       group: digest-writer
       cancel-in-progress: false
-    # the scheduled daily run only (a backfill dispatch of `ingest` adds no news), and only when it succeeded
-    if: >-
-      github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'schedule')
+    if: needs.slot.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

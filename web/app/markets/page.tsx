@@ -11,7 +11,8 @@ import TileCard from "@/app/components/TileCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate, timeAgo } from "@/lib/format";
 import { loadDigests } from "@/lib/load-digest";
-import { loadFeed, NEWS_SOURCES, type FeedItem } from "@/lib/load-feed";
+import Updated from "@/app/components/Updated";
+import { loadFeed, loadLastSuccess, NEWS_SOURCES, type FeedItem } from "@/lib/load-feed";
 import { loadMany, type SeriesData } from "@/lib/load-many";
 import { buildTile, DAILY_IDS, SLOW_IDS, TENORS, TILE_GROUPS } from "@/lib/overview";
 import { createClient } from "@/lib/supabase/server";
@@ -32,7 +33,7 @@ function daysBefore(now: Date, days: number): string {
 async function OverviewPage() {
   const supabase = await createClient(); // request time first (connection()), then the clock
   const now = new Date();
-  const [loaded, feed, digests] = await Promise.all([
+  const [loaded, feed, digests, pricesAt] = await Promise.all([
     loadMany(supabase, [
       { ids: DAILY_IDS, since: daysBefore(now, 400) },
       // a YoY tile's 1Y change needs the YoY of a year earlier, which needs the index a year before that: 3 years + slack
@@ -42,6 +43,8 @@ async function OverviewPage() {
     loadFeed(supabase, "news", NEWS_SOURCES, 8).catch(() => null),
     // SPEC-0008: the newest good digest on top (owner only; nothing for anyone else, nor when it cannot be read)
     loadDigests(supabase, 1).catch(() => []),
+    // SPEC-0013 REQ-1323: the prices-and-macro run (prices from Yahoo, rates and figures from FRED)
+    loadLastSuccess(supabase, ["yahoo", "fred"]).catch(() => null),
   ]);
   if (loaded.kind === "no-role") return <NoAccess />;
   // an ETF tile without data is left out, not shown empty (owner, 2026-11-29)
@@ -58,6 +61,9 @@ async function OverviewPage() {
   return (
     <main className="flex flex-col gap-8">
       <PageHeader title="Overview" description="US rates and markets at a glance, with the latest inflation and labour figures." />
+      <div className="-mt-6">
+        <Updated at={pricesAt} what="Prices updated" />
+      </div>
       {digests[0] ? <DigestCard digest={digests[0]} title="Today's digest" archiveLink owner={loaded.role === "owner"} /> : null}
       {top ? (
         <TileGrid label={top.title === "Markets" ? "Latest figures" : top.title} title={top.title}>
