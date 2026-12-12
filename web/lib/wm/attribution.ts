@@ -1,0 +1,176 @@
+// D-065 (owner's Batch 2) items 2 and 3: where the return came from, on the real history (the lots' book of
+// lib/wm/performance.ts), and the active weights against the benchmark.
+// - Contribution to return per holding: each day w(i, d − 1) × r(i, d), the days linked with Cariño's factors so the
+//   parts add up to the period's compounded return.
+// - Brinson–Fachler by asset class against the benchmark's class weights and class ETFs, daily, linked the same way:
+//   allocation (wp − wb)(rb,c − B), selection wb (rp,c − rb,c), interaction (wp − wb)(rp,c − rb,c). Linked, the
+//   effects add up to the active return R − B (compounded) exactly; the residual left by floating point is shown.
+// Pure functions, tested in web/tests/wm-batch2.test.ts.
+import { carried, twrDaily, type Book } from "./performance";
+
+/** Cariño's factor: (ln(1 + R) − ln(1 + B)) / (R − B); 1 / (1 + R) when R = B. */
+export function carino(r: number, b: number): number {
+  return Math.abs(r - b) < 1e-15 ? 1 / (1 + r) : (Math.log(1 + r) - Math.log(1 + b)) / (r - b);
+}
+
+export type BrinsonPeriod = {
+  /** Portfolio weights (fractions, summing to 1) at the start of the period, by key. */
+  wp: Map<string, number>;
+  /** Portfolio return by key; a key the portfolio did not hold may be missing (it then has no selection). */
+  rp: Map<string, number>;
+  /** Benchmark weights (fractions, summing to 1) and returns by key. */
+  wb: Map<string, number>;
+  rb: Map<string, number>;
+};
+export type Effects = { allocation: number; selection: number; interaction: number };
+
+/** One period's Brinson–Fachler effects by key. B = Σ wb · rb. Their sum over every key is Σ wp · rp − B. */
+export function brinsonPeriod(p: BrinsonPeriod): Map<string, Effects> {
+  const keys = new Set([...p.wp.keys(), ...p.wb.keys()]);
+  const B = [...p.wb.entries()].reduce((a, [k, w]) => a + w * (p.rb.get(k) ?? 0), 0);
+  const out = new Map<string, Effects>();
+  for (const k of keys) {
+    const wp = p.wp.get(k) ?? 0;
+    const wb = p.wb.get(k) ?? 0;
+    const rb = p.rb.get(k) ?? 0;
+    const rp = wp > 0 ? (p.rp.get(k) ?? rb) : rb; // nothing held: no selection, no interaction
+    out.set(k, { allocation: (wp - wb) * (rb - B), selection: wb * (rp - rb), interaction: (wp - wb) * (rp - rb) });
+  }
+  return out;
+}
+
+export type BrinsonRow = Effects & { key: string; total: number; avgPortfolioWeight: number; benchmarkWeight: number };
+export type Brinson = {
+  /** Compounded over the periods. */
+  portfolio: number;
+  benchmark: number;
+  active: number;
+  rows: BrinsonRow[];
+  totals: Effects;
+  /** active − (allocation + selection + interaction): 0 up to floating point. */
+  residual: number;
+  periods: number;
+};
+
+/** The periods' effects linked with Cariño's factors: effect = Σt effect(t) · k(t) / k. */
+export function brinsonLinked(periods: readonly BrinsonPeriod[]): Brinson {
+  const perR = periods.map((p) => [...p.wp.entries()].reduce((a, [k, w]) => a + w * (p.rp.get(k) ?? p.rb.get(k) ?? 0), 0));
+  const perB = periods.map((p) => [...p.wb.entries()].reduce((a, [k, w]) => a + w * (p.rb.get(k) ?? 0), 0));
+  const R = perR.reduce((g, r) => g * (1 + r), 1) - 1;
+  const B = perB.reduce((g, r) => g * (1 + r), 1) - 1;
+  const k = carino(R, B);
+  const acc = new Map<string, Effects & { wsum: number; wb: number }>();
+  periods.forEach((p, t) => {
+    const kt = carino(perR[t], perB[t]) / k;
+    for (const [key, e] of brinsonPeriod(p)) {
+      const a = acc.get(key) ?? { allocation: 0, selection: 0, interaction: 0, wsum: 0, wb: 0 };
+      a.allocation += e.allocation * kt;
+      a.selection += e.selection * kt;
+      a.interaction += e.interaction * kt;
+      a.wsum += p.wp.get(key) ?? 0;
+      a.wb += p.wb.get(key) ?? 0;
+      acc.set(key, a);
+    }
+  });
+  const n = periods.length || 1;
+  const rows: BrinsonRow[] = [...acc.entries()]
+    .map(([key, a]) => ({
+      key,
+      allocation: a.allocation,
+      selection: a.selection,
+      interaction: a.interaction,
+      total: a.allocation + a.selection + a.interaction,
+      avgPortfolioWeight: a.wsum / n,
+      benchmarkWeight: a.wb / n,
+    }))
+    .sort((x, y) => Math.abs(y.total) - Math.abs(x.total) || x.key.localeCompare(y.key));
+  const totals = rows.reduce((t, r) => ({ allocation: t.allocation + r.allocation, selection: t.selection + r.selection, interaction: t.interaction + r.interaction }), {
+    allocation: 0,
+    selection: 0,
+    interaction: 0,
+  });
+  return { portfolio: R, benchmark: B, active: R - B, rows, totals, residual: R - B - (totals.allocation + totals.selection + totals.interaction), periods: periods.length };
+}
+
+export type ContributionPeriod = { w: Map<string, number>; r: Map<string, number> };
+export type ContributionResult = { total: number; rows: { key: string; contribution: number }[]; residual: number; periods: number };
+
+/** Contribution to the compounded return by key: Σt w(t) r(t) · k(t) / k with Cariño's factors against 0. */
+export function contributionLinked(periods: readonly ContributionPeriod[]): ContributionResult {
+  const per = periods.map((p) => [...p.w.entries()].reduce((a, [k, w]) => a + w * (p.r.get(k) ?? 0), 0));
+  const R = per.reduce((g, r) => g * (1 + r), 1) - 1;
+  const k = carino(R, 0);
+  const acc = new Map<string, number>();
+  periods.forEach((p, t) => {
+    const kt = carino(per[t], 0) / k;
+    for (const [key, w] of p.w) acc.set(key, (acc.get(key) ?? 0) + w * (p.r.get(key) ?? 0) * kt);
+  });
+  const rows = [...acc.entries()].map(([key, contribution]) => ({ key, contribution })).sort((a, b) => b.contribution - a.contribution);
+  return { total: R, rows, residual: R - rows.reduce((a, r) => a + r.contribution, 0), periods: periods.length };
+}
+
+/** A book's per-key weights and returns for each day from `from` (an index into its dates) on. */
+export function bookPeriods(book: Book, from = 0): ContributionPeriod[] {
+  const out: ContributionPeriod[] = [];
+  for (let i = Math.max(from, 0) + 1; i < book.dates.length; i++) {
+    const total = book.value[i - 1];
+    if (!(total > 0)) continue;
+    const w = new Map<string, number>();
+    const r = new Map<string, number>();
+    for (const [key, part] of book.parts) {
+      const v0 = part.value[i - 1];
+      if (!(v0 > 0)) continue;
+      w.set(key, v0 / total);
+      r.set(key, (part.value[i] - part.flow[i]) / v0 - 1);
+    }
+    out.push({ w, r });
+  }
+  return out;
+}
+
+/**
+ * Brinson periods for a book keyed by asset class against fixed benchmark weights by class (fractions) and each
+ * class's ETF closes (USD), from the first date on or after `start` on which every benchmark ETF has a close.
+ */
+export function bookBrinsonPeriods(
+  book: Book,
+  benchWeights: Map<string, number>,
+  etfCloses: Map<string, readonly { date: string; value: number }[]>,
+  start: string,
+): { periods: BrinsonPeriod[]; from: string | null } {
+  const prices = new Map([...benchWeights.keys()].map((k) => [k, carried(etfCloses.get(k) ?? [], book.dates)]));
+  // the classes the portfolio held without a benchmark weight still need their ETF's return for allocation
+  for (const k of book.parts.keys()) if (!prices.has(k)) prices.set(k, carried(etfCloses.get(k) ?? [], book.dates));
+  const i0 = book.dates.findIndex((d, i) => d >= start && [...benchWeights.keys()].every((k) => Number.isFinite(prices.get(k)![i])));
+  if (i0 < 0) return { periods: [], from: null };
+  const daily = bookPeriods(book, i0);
+  const periods: BrinsonPeriod[] = [];
+  let p = 0;
+  for (let i = i0 + 1; i < book.dates.length; i++) {
+    if (!(book.value[i - 1] > 0)) continue;
+    const rb = new Map<string, number>();
+    for (const [k, px] of prices) if (Number.isFinite(px[i - 1]) && Number.isFinite(px[i])) rb.set(k, px[i] / px[i - 1] - 1);
+    periods.push({ wp: daily[p].w, rp: daily[p].r, wb: benchWeights, rb });
+    p++;
+  }
+  return { periods, from: book.dates[i0] };
+}
+
+export type ActiveRow = { key: string; portfolio: number; benchmark: number; active: number };
+
+/** Active weight = portfolio − benchmark per key (fractions); active share = ½ Σ |active|. */
+export function activeWeights(portfolio: Map<string, number>, benchmark: Map<string, number>): { rows: ActiveRow[]; activeShare: number } {
+  const keys = [...new Set([...portfolio.keys(), ...benchmark.keys()])];
+  const rows = keys
+    .map((key) => {
+      const p = portfolio.get(key) ?? 0;
+      const b = benchmark.get(key) ?? 0;
+      return { key, portfolio: p, benchmark: b, active: p - b };
+    })
+    .filter((r) => r.portfolio > 0 || r.benchmark > 0)
+    .sort((a, b) => b.active - a.active || a.key.localeCompare(b.key));
+  return { rows, activeShare: rows.reduce((a, r) => a + Math.abs(r.active), 0) / 2 };
+}
+
+/** The book's daily TWR between two indices (a convenience for the heatmap). */
+export const bookReturns = (book: Book): number[] => twrDaily(book.value, book.flow);

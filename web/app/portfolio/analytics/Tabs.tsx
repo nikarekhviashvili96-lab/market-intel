@@ -1,11 +1,13 @@
-// D-064 item 1: the Analytics tab's own tabs — Overview | Risk | Scenarios | Planning — kept in the address
+// D-064 item 1, D-065: the Analytics tab's own tabs — Overview | Performance | Risk | Exposures | Scenarios | Planning — kept in the address
 // (?tab=…) with the portfolio and the window, so a tab can be linked and the back button returns to it.
 import Link from "next/link";
 import type { Window } from "@/lib/wm/series";
 
 export const TABS = [
   { key: "overview", label: "Overview" },
+  { key: "performance", label: "Performance" },
   { key: "risk", label: "Risk" },
+  { key: "exposures", label: "Exposures" },
   { key: "scenarios", label: "Scenarios" },
   { key: "planning", label: "Planning" },
 ] as const;

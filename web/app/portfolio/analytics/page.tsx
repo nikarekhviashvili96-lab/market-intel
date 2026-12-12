@@ -1,4 +1,7 @@
-// Analytics, /portfolio/analytics?p=<portfolio>&w=<1Y|3Y|5Y>&tab=<overview|risk|scenarios|planning> (SPEC-0007, D-064):
+// Analytics, /portfolio/analytics?p=<portfolio>&w=<1Y|3Y|5Y>&tab=<overview|performance|risk|exposures|scenarios|planning>
+// (SPEC-0007, D-064; D-065 / SPEC-0014 added Performance — the real lots' TWR and MWR, attribution, active weights, the
+// monthly heatmap, factor exposure —, Exposures — concentration, sector, country, currency, costs & income —, and in
+// Planning the rebalancing trades, IPS limits, what-if and candidate screen; ?bench=, ?mix=, ?cand=&cw= keep their choices):
 // the blended benchmark, a KPI strip with each figure's difference from it, and four tabs — Overview (risk tiles,
 // further measures, the holdings table, risk vs return, asset classes), Risk (decomposition, underwater, drawdowns,
 // rolling figures, correlation, monthly histogram), Scenarios (stress tests, market shock, custom shocks) and Planning
@@ -40,9 +43,14 @@ import RiskTiles from "./RiskTiles";
 import RiskReturn from "./Scatter";
 import { CustomShocks, MarketShock } from "./Shocks";
 import StressTests from "./StressTests";
-import Tabs, { isTab } from "./Tabs";
+import Tabs, { analyticsHref, isTab } from "./Tabs";
+import { ExposuresTab, ipsStatusOf, isBench, PerformanceTab, PlanningExtras, type Ctx } from "./Batch2";
+import { IpsBanner } from "./IpsStatus";
+import { loadIps } from "@/lib/wm/load-batch2";
 
-type Props = { searchParams: Promise<{ p?: string | string[]; w?: string | string[]; tab?: string | string[] }> };
+type Param = string | string[] | undefined;
+type Props = { searchParams: Promise<{ p?: Param; w?: Param; tab?: Param; bench?: Param; mix?: Param; cand?: Param; cw?: Param }> };
+const one = (v: Param): string | undefined => (typeof v === "string" ? v.slice(0, 400) : undefined);
 
 export default function Analytics({ searchParams }: Props) {
   return (
@@ -55,7 +63,8 @@ export default function Analytics({ searchParams }: Props) {
 const EMPTY = "rounded-xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground";
 
 async function AnalyticsPage({ searchParams }: Props) {
-  const { p, w, tab: t } = await searchParams;
+  const { p, w, tab: t, bench: b, mix, cand, cw } = await searchParams;
+  const bench = isBench(b) ? b : "blend";
   const window = isWindow(w) ? w : DEFAULT_WINDOW;
   const tab = isTab(t) ? t : "overview";
   const supabase = await createClient();
@@ -63,7 +72,8 @@ async function AnalyticsPage({ searchParams }: Props) {
   // 5 years, the longest window, plus a little so its first day has a close — or the first stress window's start,
   // whichever is earlier (D-064: Q4 2018)
   const fiveYears = new Date(Date.UTC(now.getUTCFullYear() - 5, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10);
-  const since = fiveYears < STRESS_SINCE ? fiveYears : STRESS_SINCE;
+  // D-065: the real history since inception needs every stored close (ten years) on the Performance tab
+  const since = tab === "performance" ? new Date(Date.UTC(now.getUTCFullYear() - 10, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10) : fiveYears < STRESS_SINCE ? fiveYears : STRESS_SINCE;
   const data = await loadPortfolios(supabase, typeof p === "string" ? p : null, since, { autoSelect: false });
   if (data.kind !== "ok") return <GateMessage gate={data} />;
   const { portfolios, selected, lots, instruments } = data;
@@ -102,7 +112,7 @@ async function AnalyticsPage({ searchParams }: Props) {
   }
 
   const today = now.toISOString().slice(0, 10);
-  const [inputs, rates] = await Promise.all([loadAnalyticsInputs(supabase, selected.id, since), loadUsdRates(supabase, instruments.values(), since)]);
+  const [inputs, rates, ips] = await Promise.all([loadAnalyticsInputs(supabase, selected.id, since), loadUsdRates(supabase, instruments.values(), since), loadIps(supabase, selected.id)]);
   const ccyOf = currencyOf(instruments);
   const usd = toUsdPortfolio(lots, historyOf(instruments), ccyOf, rates, today);
   const summary = summarise(usd.lots, usd.history);
@@ -119,6 +129,9 @@ async function AnalyticsPage({ searchParams }: Props) {
 
   const stress = STRESS_WINDOWS.map((sw) => stressTest(sw, holdings, history));
   const holdingsValue = holdings.reduce((x, h) => x + h.marketValue, 0);
+  const ctx: Ctx = { supabase, portfolioId: selected.id, window, since, lots: usd.lots, usdHistory: usd.history, history, holdings, summary, instruments, inputs, a };
+  const ipsStatus = ipsStatusOf(ctx, ips);
+  const benchHref = (x: "blend" | "targets") => `${analyticsHref(selected.id, window, "performance")}${x === "blend" ? "" : "&bench=targets"}`;
   const basis =
     a.kind === "ok"
       ? ` ${window} window · ${a.observations} daily returns, ${formatDate(a.start)} – ${formatDate(a.asOf)} · benchmark: blended ${compositionText(a.composition)}.`
@@ -149,13 +162,23 @@ async function AnalyticsPage({ searchParams }: Props) {
         </p>
       ))}
       {a.kind === "ok" ? <KpiStrip m={a.metrics} x={a.extra} b={a.benchmark} /> : <p className={EMPTY}>{a.reason}</p>}
+      <IpsBanner status={ipsStatus} href={`${analyticsHref(selected.id, window, "planning")}#ips`} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0 flex-1">
           <Tabs portfolio={selected.id} window={window} tab={tab} />
         </div>
-        <Methodology>
-          <MethodologyText />
-        </Methodology>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/portfolio/analytics/factsheet?p=${selected.id}&w=${window}`}
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-md border bg-card px-3 text-sm font-medium hover:bg-muted sm:min-h-9"
+            data-testid="factsheet-link"
+          >
+            Factsheet (PDF)
+          </Link>
+          <Methodology>
+            <MethodologyText />
+          </Methodology>
+        </div>
       </div>
 
       {tab === "overview" ? (
@@ -181,6 +204,10 @@ async function AnalyticsPage({ searchParams }: Props) {
           </ChartCard>
         </>
       ) : null}
+
+      {tab === "performance" ? <PerformanceTab ctx={ctx} bench={bench} href={benchHref} /> : null}
+
+      {tab === "exposures" ? <ExposuresTab ctx={ctx} /> : null}
 
       {tab === "risk" && a.kind === "ok" ? (
         <>
@@ -245,6 +272,12 @@ async function AnalyticsPage({ searchParams }: Props) {
           <ChartCard label="Rebalancer" title="Rebalancer" caption="Asset classes now vs your targets for this portfolio; drift in percentage points (current − target).">
             <Rebalancer key={selected.id} portfolioId={selected.id} current={classes} saved={Object.fromEntries(inputs.targets)} />
           </ChartCard>
+          <PlanningExtras
+            ctx={ctx}
+            ips={ips}
+            search={{ mix: one(mix), cand: one(cand), cw: one(cw) }}
+            keep={{ p: selected.id, w: window, tab: "planning" }}
+          />
           <ChartCard label="Fee impact" title="Fee impact" caption="What a fund's yearly expense ratio costs over time, against a 0.03 % alternative.">
             <FeeImpact start={summary.totals.marketValue} />
           </ChartCard>
@@ -255,7 +288,9 @@ async function AnalyticsPage({ searchParams }: Props) {
         credits={[
           "Source: Yahoo Finance (prices, personal use)",
           "Exchange rates: National Bank of Georgia (official), ECB reference rates as fallback",
-          "Risk-free rate: FRED, 3-Month Treasury (DGS3MO)",
+          "Risk-free rate: FRED, 3-Month Treasury (DGS3MO); inflation: FRED, US CPI (CPIAUCSL)",
+          ...(tab === "performance" ? ["Fama–French factors: Kenneth R. French Data Library (Dartmouth), © Eugene F. Fama and Kenneth R. French"] : []),
+          ...(tab === "exposures" ? ["Sector, country, expense ratio and yield: Yahoo Finance profiles"] : []),
         ]}
         fred
       />

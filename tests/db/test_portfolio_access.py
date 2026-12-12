@@ -10,7 +10,7 @@ import pytest
 
 TABLES = [
     "portfolio.watchlist", "portfolio.watchlists", "portfolio.portfolios", "portfolio.lots",
-    "portfolio.asset_classes", "portfolio.targets",
+    "portfolio.asset_classes", "portfolio.targets", "portfolio.ips", "portfolio.ips_ranges",  # + SPEC-0014
 ]
 BENCHMARKS = {"SPY", "AGG", "HYG", "IEUR", "IEMG", "EMB", "GLD", "BIL", "EWU", "EFA", "EWJ"}  # + SPEC-0010
 
@@ -91,6 +91,8 @@ def test_nobody_else_reads_or_writes_the_owners_records(s, who: str) -> None:
         "insert into portfolio.portfolios (name) values ('Mine')",
         "insert into portfolio.asset_classes (symbol, asset_class) values ('TESTA', 'cash')",
         f"insert into portfolio.targets (portfolio_id, asset_class, target_pct) values ('{pid}', 'cash', 10)",
+        f"insert into portfolio.ips (portfolio_id, max_volatility_pct) values ('{pid}', 15)",
+        f"insert into portfolio.ips_ranges (portfolio_id, asset_class, min_pct, max_pct) values ('{pid}', 'cash', 0, 10)",
     ):
         s.refused(sql, error=psycopg.Error)  # no grant, or the row fails the owner-only check
     for sql in ("update portfolio.lots set quantity = 1", "delete from portfolio.portfolios"):
@@ -235,6 +237,35 @@ def test_class_overrides_and_targets_are_the_owners_own(s) -> None:  # SPEC-0007
     assert s.rows("select * from portfolio.targets") == []
     s.user(s.new_account())  # a viewer reads the benchmark list (public ETFs) but no owner row
     assert {r[0] for r in s.rows("select symbol from markets.benchmark_etfs")} == BENCHMARKS
+
+
+def test_ips_limits_are_the_owners_own(s) -> None:  # SPEC-0014 AC-1404
+    owner, pid = owner_with_records(s)
+    s.user(owner)
+    s.conn.execute("insert into portfolio.ips (portfolio_id, max_volatility_pct, max_drawdown_pct) values (%s, 15, 25)", (pid,))
+    s.conn.execute(
+        "insert into portfolio.ips_ranges (portfolio_id, asset_class, min_pct, max_pct) values (%s, 'us_equity', 40, 60)", (pid,)
+    )
+    s.conn.execute("update portfolio.ips set max_volatility_pct = 12 where portfolio_id = %s", (pid,))
+    assert s.rows("select max_volatility_pct, max_drawdown_pct from portfolio.ips") == [(12, 25)]
+    for sql in (
+        "insert into portfolio.ips_ranges (portfolio_id, asset_class, min_pct, max_pct) values (%s, 'cash', 20, 10)",
+        "insert into portfolio.ips_ranges (portfolio_id, asset_class, min_pct, max_pct) values (%s, 'crypto', 0, 10)",
+        "update portfolio.ips set max_drawdown_pct = 0 where portfolio_id = %s",
+    ):
+        s.refused(sql, (pid,), error=psycopg.Error)
+    other = s.new_account()
+    s.admin()  # the owner role moves to another account, which cannot set limits on the first one's portfolio
+    s.conn.execute("update core.user_roles set role = 'viewer' where user_id = %s", (owner,))
+    s.make_owner(other)
+    s.user(other)
+    s.refused("insert into portfolio.ips (portfolio_id, max_volatility_pct) values (%s, 10)", (pid,), error=psycopg.Error)
+    s.refused(
+        "insert into portfolio.ips_ranges (portfolio_id, asset_class, min_pct, max_pct) values (%s, 'cash', 0, 5)", (pid,), error=psycopg.Error
+    )
+    assert s.rows("select * from portfolio.ips") == []
+    s.admin()
+    assert s.rows("select count(*) from portfolio.ips_ranges where portfolio_id = %s", (pid,)) == [(1,)]
 
 
 # ---- SPEC-0010 REQ-1011, REQ-1013: a ticker's currency and exchange, the rate series it brings, indices watch-only
