@@ -1,5 +1,5 @@
-// SPEC-0007 REQ-706 panels 5 and 6: the Monte Carlo (a bootstrap of historical monthly returns, fixed seed) and the
-// fee impact. Pure functions: the page runs them in the owner's browser as the sliders move.
+// SPEC-0007 REQ-706 panel 6: the fee impact, and the seeded generator and percentile the Planning Monte Carlo
+// (lib/wm/planning.ts, D-064) draws with. Pure functions: the page runs them in the owner's browser.
 
 /** mulberry32: a small seeded generator in [0, 1), so the same inputs always draw the same paths. */
 export function seeded(seed: number): () => number {
@@ -16,54 +16,6 @@ export function seeded(seed: number): () => number {
 /** Nearest-rank percentile of sorted values: the value at round(p · (n − 1)). */
 export function percentile(sorted: readonly number[], p: number): number {
   return sorted[Math.round(p * (sorted.length - 1))];
-}
-
-export type FanPoint = { month: number; p10: number; p50: number; p90: number };
-export type MonteCarlo = {
-  fan: FanPoint[];
-  median: number;
-  good: number;
-  bad: number;
-  /** Share of paths ending at or above 2 × (start + every contribution). */
-  doubled: number;
-  invested: number;
-};
-
-export const MC_PATHS = 1000;
-export const MC_SEED = 20261211;
-
-/**
- * Each path: value(0) = start; each month value = value · (1 + r) + contribution, r drawn with replacement from the
- * historical monthly returns.
- */
-export function monteCarlo(
-  monthly: readonly number[],
-  start: number,
-  contribution: number,
-  months: number,
-  paths = MC_PATHS,
-  seed = MC_SEED,
-): MonteCarlo | null {
-  if (!monthly.length || months < 1 || paths < 1) return null;
-  const rand = seeded(seed);
-  const values: Float64Array[] = Array.from({ length: months + 1 }, () => new Float64Array(paths));
-  for (let p = 0; p < paths; p++) {
-    let v = start;
-    values[0][p] = v;
-    for (let m = 1; m <= months; m++) {
-      v = v * (1 + monthly[Math.floor(rand() * monthly.length)]) + contribution;
-      values[m][p] = v;
-    }
-  }
-  const fan = values.map((col, month) => {
-    const sorted = [...col].sort((a, b) => a - b);
-    return { month, p10: percentile(sorted, 0.1), p50: percentile(sorted, 0.5), p90: percentile(sorted, 0.9) };
-  });
-  const invested = start + contribution * months;
-  const last = values[months];
-  const doubled = last.filter((v) => v >= 2 * invested).length / paths;
-  const end = fan[months];
-  return { fan, median: end.p50, good: end.p90, bad: end.p10, doubled, invested };
 }
 
 export type FeeRow = { years: number; withFee: number; cheap: number; cost: number };
