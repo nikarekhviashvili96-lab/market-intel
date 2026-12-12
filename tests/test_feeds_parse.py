@@ -134,3 +134,16 @@ def test_finnhub_drops_a_lifestyle_item_and_keeps_a_markets_item() -> None:  # D
     markets = {"category": "top news", "datetime": 1795941000, "source": "Reuters", "url": "https://www.reuters.com/b",
                "headline": "Treasury yields climb as Fed signals fewer rate cuts"}
     assert [it.title for it in parse_finnhub([lifestyle, markets])] == [markets["headline"]]
+
+
+def test_a_failed_fetch_is_re_raised_with_its_own_error() -> None:
+    # Python deletes `except ... as exc` names when the block ends: a closure over `exc` raised NameError instead of
+    # the fetch's error, and one unreachable feed stopped the whole run (ingest run 48962420706, 2026-12-12).
+    from ingest.feeds import _settle
+
+    def boom() -> list:
+        raise ConnectionError("feed unreachable")
+
+    load = _settle(boom)
+    with pytest.raises(ConnectionError, match="feed unreachable"):
+        load()
