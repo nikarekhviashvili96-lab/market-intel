@@ -19,6 +19,9 @@ export type SeriesRow = {
   stale_after_business_days: number;
   credit_line: string;
   source_url: string;
+  /** A ticker's logo profile (lib/logos.ts logoProfileOf); absent for an economic series. */
+  website?: string | null;
+  fund_family?: string | null;
 };
 
 export type AppRole = "owner" | "viewer" | null;

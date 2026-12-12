@@ -16,6 +16,10 @@ prices, FRED, NBG or Geostat, so the digest is rebuilt from the latest headlines
 Tracked tickers keep 10 years in the daily run too and get their quote fields; an owner-only ticker no longer tracked
 is not fetched.
 
+Logo profiles (owner, 2026-12-12): every run — the daily one and a backfill — keeps each shown price series' website and
+fund family on its registry row (core.series), from this run's quotes and, for a row still without one, from Yahoo
+(prices.fill_profiles). The site keeps the profile there at Add itself; this fills the rest and keeps it fresh.
+
 Privacy (REQ-508): this repository is public, so its Actions logs are public. An owner-only ticker is never printed
 by name — it appears as "a private ticker" — and the site never sends ticker names to the workflow; yfinance's own
 error log is silenced for the same reason.
@@ -36,6 +40,7 @@ import logging
 import os
 import sys
 from collections.abc import Callable
+from typing import Any
 
 import httpx
 import psycopg
@@ -75,6 +80,17 @@ def select_series(rows: list[Row], tracked: set[str], backfill: bool, today: dt.
         if (src in PRICE_SOURCES and sid in tracked and needs_history(today, src, oldest))
         or (oldest is None and (georgia.FX_ID.match(sid) or ecb.SERIES_ID.match(sid)))
     ]
+
+
+def logo_profiles(conn: Any, tracked: set[str], quotes: dict[str, prices.Quote]) -> None:
+    """The logo profiles on the registry rows (owner, 2026-12-12): this run's quotes, then Yahoo for every shown price
+    series still without one. Counts only in the public log (REQ-508); never a reason to exit 1."""
+    try:
+        changed, left = prices.fill_profiles(conn, PRICE_SOURCES, tracked, quotes)
+    except Exception as exc:  # noqa: BLE001 — a logo is never worth a failed run; the type only, never the text
+        print(f"logo profiles: skipped ({type(exc).__name__})")
+        return
+    print(f"logo profiles: {changed} rows changed; {left} price series still without one (their logo: FMP or initials)")
 
 
 def label(series_id: str, owner_only: set[str]) -> str:
@@ -130,6 +146,7 @@ def main(argv: list[str] | None = None) -> int:
         series_ids = [r[0] for r in rows]
         if backfill and not series_ids:
             print("nothing to backfill")
+            logo_profiles(conn, tracked, {})
             return 0
 
         # Prices: one batch per distinct start date — a tracked ticker without its 10 years asks for them, the rest
@@ -185,11 +202,14 @@ def main(argv: list[str] | None = None) -> int:
 
         # Quote fields for this run's tracked tickers (soft: a ticker Yahoo did not answer keeps its last stored ones)
         quoted = sorted(sid for sid, source in rows if source in PRICE_SOURCES and sid in tracked)
+        quotes: dict[str, prices.Quote] = {}
         if quoted:
-            written = prices.store_quotes(conn, prices.fetch_quotes(quoted), now())
+            quotes = prices.fetch_quotes(quoted)
+            written = prices.store_quotes(conn, quotes, now())
             print(f"quotes: {written} of {len(quoted)} tickers")
             if written < len(quoted):
                 notes.append("quotes")
+        logo_profiles(conn, tracked, quotes)
 
         if not backfill:  # a backfill run has no News and no Radar
             if not finnhub_key:

@@ -314,14 +314,18 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
       units: DGS10.units, unit_symbol: DGS10.unitSymbol, frequency: DGS10.frequency, transformation: "none",
       stale_after_business_days: 2, credit_line: DGS10.creditLine, source_url: DGS10.sourceUrl,
     },
+    // the logo profile lives on the registry row (2026-12-15 migration); JNJ's only on its quote, as for a row the
+    // daily job has not filled yet (lib/logos.ts logoProfileOf falls back to it)
     ...DEMO_TICKERS.map(([id, title]) => ({
       id, source_id: "yahoo", title, currency: ccyOf(id)[0], exchange: ccyOf(id)[1],
       instrument_type: QUOTE_TYPES[id]?.[0] ?? "EQUITY",
+      website: id === "JNJ" ? null : (DEMO_PROFILE[id]?.website ?? null), fund_family: DEMO_PROFILE[id]?.fund_family ?? null,
     })),
     ...["NBGGELUSD", "NBGGELGBP"].map((id) => ({ id, source_id: "nbg", title: `${id} (sample data)` })),
     ...DEMO_ETFS.map(([id]) => ({
       id, source_id: "yahoo", title: `${id} (sample data)`, short_title: id, units: "US dollars", unit_symbol: "",
       frequency: "Daily, Close", stale_after_business_days: 9999, credit_line: "Sample prices for the browser checks",
+      fund_family: ({ SPY: "State Street Investment Management", QQQ: "Invesco", GLD: "State Street Investment Management" } as Record<string, string>)[id] ?? null,
     })),
   ],
   "core.sources": [
@@ -399,6 +403,13 @@ function fakeSearch(q: string): unknown {
   return { explains: [], count: quotes.length, quotes, news: [] };
 }
 
+// Yahoo's profile modules for the made-up listings (the real answers of 2026-12-12 for VWRA.L, SAP.DE, AAPL)
+const FAKE_PROFILE: Record<string, { website?: string; family?: string }> = {
+  "VWRA.L": { family: "Vanguard Group (Ireland) Limited" },
+  "SAP.DE": { website: "https://www.sap.com" },
+  AAPL: { website: "https://www.apple.com" },
+};
+
 const FAKE_NBG: Record<string, [number, number]> = { USD: [2.7, 1], EUR: [3.15, 1], GBP: [3.6, 1] };
 
 // the tables the add flow writes, as they start; POST /__fake/reset puts them back between tests
@@ -472,6 +483,23 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       return send(req, res, (body as { chart: { error: unknown } }).chart.error ? 404 : 200, body);
     }
     if (url.pathname === "/yahoo/v1/finance/search") return send(req, res, 200, fakeSearch(url.searchParams.get("q") ?? ""));
+    // Yahoo's session for quoteSummary (lib/yahoo-summary.ts): a cookie, a crumb, then the profile modules
+    if (url.pathname === "/yahoo/fc") {
+      res.writeHead(404, { "Set-Cookie": "A3=d=fake; Path=/; HttpOnly" });
+      return res.end();
+    }
+    if (url.pathname === "/yahoo/v1/test/getcrumb") {
+      res.writeHead(String(req.headers.cookie ?? "").includes("A3=d=fake") ? 200 : 403, { "Content-Type": "text/plain" });
+      return res.end("fakecrumb1");
+    }
+    const summary = /^\/yahoo\/v10\/finance\/quoteSummary\/([^/]+)$/.exec(url.pathname);
+    if (summary) {
+      if (url.searchParams.get("crumb") !== "fakecrumb1") return send(req, res, 401, { finance: { error: { code: "Unauthorized" } } });
+      const p = FAKE_PROFILE[decodeURIComponent(summary[1])];
+      return p
+        ? send(req, res, 200, { quoteSummary: { result: [{ assetProfile: { website: p.website }, fundProfile: { family: p.family } }], error: null } })
+        : send(req, res, 404, { quoteSummary: { result: null, error: { code: "Not Found" } } });
+    }
     if (url.pathname.startsWith("/nbg/gw/api/ct/monetarypolicy/currencies/en/json")) {
       const codes = url.searchParams.getAll("currencies").filter((c) => FAKE_NBG[c]);
       return send(req, res, 200, [{ date: new Date().toISOString(), currencies: codes.map((code) => ({ code, quantity: FAKE_NBG[code][1], rate: FAKE_NBG[code][0] })) }]);
@@ -513,6 +541,14 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (rows.some((r) => r.watchlist_id === list && r.symbol === symbol)) return send(req, res, 200, false);
     rows.push({ watchlist_id: list, symbol, added_at: new Date().toISOString() });
     return send(req, res, 200, true);
+  }
+  // logos at Add: the profile kept on the ticker's registry row (portfolio.set_logo_profile)
+  if (req.method === "POST" && url.pathname === "/rest/v1/rpc/set_logo_profile") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
+    const b = await readBody(req);
+    TABLES["core.series"] = TABLES["core.series"].map((s) =>
+      s.id === b.p_symbol ? { ...s, website: b.p_website ?? s.website ?? null, fund_family: b.p_fund_family ?? s.fund_family ?? null } : s);
+    return send(req, res, 200, null);
   }
   if (req.method === "POST" && url.pathname === "/rest/v1/watchlist") {
     if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });

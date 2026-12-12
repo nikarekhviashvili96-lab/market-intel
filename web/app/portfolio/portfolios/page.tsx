@@ -16,6 +16,7 @@ import { WINDOWS, windowStart } from "@/lib/wm/series";
 import CompositionBar from "../analytics/CompositionBar";
 import BenchmarkChart, { type BenchmarkLines } from "./BenchmarkChart";
 import { createClient } from "@/lib/supabase/server";
+import { warmYahooSession } from "@/lib/yahoo-summary";
 import AutoRefresh from "../AutoRefresh";
 import { GateMessage } from "../ui";
 import AddLotForm from "./AddLotForm";
@@ -44,6 +45,7 @@ async function PortfoliosPage({ searchParams }: Props) {
   const since = new Date(Date.UTC(now.getUTCFullYear() - 10, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10);
   const data = await loadPortfolios(supabase, typeof wanted === "string" ? wanted : null, since);
   if (data.kind !== "ok") return <GateMessage gate={data} />;
+  warmYahooSession(); // the Add on this page reads the ticker's logo profile through it (lib/yahoo-summary.ts)
   const { portfolios, selected, lots: localLots, instruments } = data;
   const rates = await loadUsdRates(supabase, instruments.values(), since);
   const ccyOf = currencyOf(instruments);
@@ -56,7 +58,7 @@ async function PortfoliosPage({ searchParams }: Props) {
   const symbols = [...instruments.keys()].sort();
   const colorOf = (s: string) => colorAt(symbols.indexOf(s));
   const names = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, i.name]));
-  const logos = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, { website: i.quote?.website ?? null, fundFamily: i.quote?.fundFamily ?? null }]));
+  const logos = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, i.logo]));
   // SPEC-0007 REQ-707: portfolio vs blended benchmark vs SPY, 1Y / 3Y / 5Y
   const fiveYears = new Date(Date.UTC(now.getUTCFullYear() - 5, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10);
   const inputs = lots.length ? await loadAnalyticsInputs(supabase, null, fiveYears) : null;

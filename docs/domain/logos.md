@@ -3,7 +3,7 @@ id: logos
 type: domain
 title: Ticker logos — Hunter's logo API, FMP's ticker logos, Yahoo's search endpoint, and what ties a logo to a company
 status: living
-updated: 2026-12-11
+updated: 2026-12-12
 related:
   - "[[SPEC-0010-multi-currency-and-positioning-fix]]"
   - "[[vercel-hobby]]"
@@ -18,14 +18,17 @@ before a new logo source is added, before the image route's host list changes, o
 
 A logo is shown only when it can be tied to the company. In order (`web/lib/logos.ts` `logoSources`):
 
-1. the logo of the company's own website domain (Yahoo's profile field `website`, stored with the daily quote);
+1. the logo of the company's own website domain (Yahoo's profile field `website`, kept on the ticker's registry row);
 2. for a fund, the logo of its issuer's domain (Yahoo's `fundFamily`, e.g. "Vanguard Group (Ireland) Limited" →
    vanguard.com; a fixed list of issuers in `logos.ts`; an issuer not on it gets none);
 3. FMP's logo by ticker, for a US listing only (no exchange suffix);
 4. otherwise a badge with two initials.
 
-A picture that fails to load, or is wider or taller than 1.6 : 1 (a photo or a banner, not a mark), is skipped for
-the next one (`web/app/components/Logo.tsx`). Every picture goes through the site's own image
+A picture that fails to load, or is wider or taller than 1.25 : 1 (a photo or a banner, not a mark; `logos.ts`
+`isLogoShape`, tightened from 1.6 on 2026-12-12 because Hunter's asml.com answer is a 1024×767 photo), is skipped for
+the next one (`web/app/components/Logo.tsx`). Every page draws a ticker's logo with the same component (`TickerLogo`)
+from the same profile (`logos.ts` `logoProfileOf`: the registry row's, else the newest quote's) — Watchlist,
+Portfolios, Overview and the company page. Every picture goes through the site's own image
 route (next/image, cached 31 days; ADR-0102: the browser never calls an outside site).
 
 Why FMP is not enough: its endpoint is keyed by ticker alone, and for some non-US listings it answers with a picture
@@ -60,12 +63,31 @@ BRK-B; 404 for an unknown ticker). FMP's terms: see [[georgia-sources]] (FMP sec
 
 ## Yahoo's website and fund family
 
+Where they are kept (2026-12-12, logos at Add): on the ticker's registry row, `core.series.website` / `fund_family`
+(migration `20261215000100_logo_profile_on_series.sql`). The site reads them from Yahoo at Add, in the same request,
+and keeps them there (`portfolio.set_logo_profile`); every ingest run (the daily one and a backfill) keeps the ones its
+quotes gave and asks Yahoo for every shown price series still without one (`ingest/prices.py` `fill_profiles`).
+
+At Add the site calls Yahoo's quoteSummary (`/v10/finance/quoteSummary/{symbol}?modules=assetProfile,fundProfile`),
+which, unlike the chart and search calls, answers 401 "Invalid Crumb" without a session (checked 2026-12-12): a cookie
+from `https://fc.yahoo.com` (it answers 404 but sets the cookie), then `/v1/test/getcrumb` with that cookie, then the
+call with `&crumb=`. Measured from the author's machine 2026-12-12: cookie 0.2–0.7 s, crumb 0.37 s, each quoteSummary
+0.14–0.35 s; an index answers 404 "No fundamentals data found". `web/lib/yahoo-summary.ts` keeps the session an hour
+per server instance; the search box starts it while the owner types.
+
+Answers 2026-12-12, with the logo each gets (Hunter / FMP fetched and measured the same day): VWRA.L family "Vanguard
+Group (Ireland) Limited" → vanguard.com; BGEO.L lionfinancegroup.uk; SAP.DE sap.com; TBCG.L tbcbankgroup.com (512×460);
+MSFT microsoft.com; IWDA.AS, CSPX.L, IWM, TLT, AGG, HYG, IEUR, IEMG, EMB, EWU, EFA, EWJ → ishares.com; QQQ invesco.com;
+BNO "USCF Investments" → uscfinvestments.com; SPY, GLD, BIL "State Street" → ssga.com is a 1024×557 wordmark, so FMP's;
+JNJ jnj.com is a 1024×576 photo, so FMP's; **ASML.AS** asml.com (also www.asml.com, asml.nl) is a 1024×767 photo and
+FMP is not used for a non-US listing (its ASML.AS picture is a 128×35 banner), so ASML.AS shows its initials.
+
 yfinance `Ticker.info` (2026-12-11): BGEO.L `website` = https://lionfinancegroup.uk; MSFT https://www.microsoft.com;
 TBCG.L https://www.tbcbankgroup.com; ETFs have no `website` but a `fundFamily`: VWRA.L "Vanguard Group (Ireland)
 Limited", VOO "Vanguard", SPY and GLD "State Street Investment Management", EWU "iShares", IWDA.AS and CSPX.L
 "BlackRock Asset Management Ireland - ETF", QQQ "Invesco". Stored by the daily job in `markets.quotes.website` and
-`fund_family` (migration `20261214000100_quote_website_and_fund_family.sql`); a new ticker has neither until its first
-quote is stored, so it shows FMP's logo (a US ticker) or its initials until then.
+`fund_family` (migration `20261214000100_quote_website_and_fund_family.sql`) — still written with every quote; the
+pages read the registry row first.
 
 ## Yahoo's search endpoint (the Add box)
 

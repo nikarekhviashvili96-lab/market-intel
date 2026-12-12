@@ -5,6 +5,7 @@ import { isStale, easternDate } from "./business-days";
 import { formatBp } from "./chart-math";
 import { formatPeriod, formatPp, formatValue, periodOf } from "./format";
 import { headlineOf } from "./headline";
+import { logoProfileOf, type LogoProfile } from "./logos";
 import { yearsBefore, type Point } from "./observations";
 import type { SeriesData } from "./load-many";
 import { annualizedGrowth, changes, difference, percentChanges, spread, yoy } from "./transforms";
@@ -73,6 +74,8 @@ export type Tile = {
   title: string;
   /** An ETF's ticker, for its logo (owner, 2026-12-08); null for an economic series. */
   ticker: string | null;
+  /** What ties the ticker's logo to the company (lib/logos.ts logoProfileOf); empty for an economic series. */
+  logo: LogoProfile;
   href: string;
   /** null when the reader may not see the series, or it has no data yet. */
   value: string | null;
@@ -117,8 +120,9 @@ export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "ow
         : base.row.short_title
     : def.base;
   const ticker = def.derive === "price" ? def.base : null;
+  const logo = ticker ? logoProfileOf(base?.row) : {};
   const empty = (note: string): Tile => ({
-    key, title, ticker, href: `/series/${def.base}`, value: null, date: null, changes: [], spark: [], stale: false, note,
+    key, title, ticker, logo, href: `/series/${def.base}`, value: null, date: null, changes: [], spark: [], stale: false, note,
   });
   if (!base) return empty("Not in the registry");
   if (role === "viewer" && !base.shareable) return empty("This data is not available to viewers yet");
@@ -164,6 +168,7 @@ export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "ow
     key,
     title,
     ticker,
+    logo,
     href: `/series/${def.base}`,
     value: show(latest.value),
     date: formatPeriod(latest.date, base.row.frequency),

@@ -3,6 +3,7 @@
 // gets rows; a viewer is told the section is the owner's. Nothing here is logged.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fxSeriesFor, usdPerUnit } from "./fx";
+import { logoProfileOf, type LogoProfile } from "./logos";
 import { readObservations } from "./load-many";
 import type { Point } from "./observations";
 import type { History, Lot } from "./portfolio-math";
@@ -34,6 +35,8 @@ export type Instrument = {
   currency: string;
   type: string | null;
   exchange: string | null;
+  /** What ties its logo to the company (lib/logos.ts logoProfileOf). */
+  logo: LogoProfile;
 };
 export type Portfolio = { id: string; name: string };
 
@@ -69,7 +72,9 @@ export async function loadInstruments(supabase: SupabaseClient, symbols: string[
   const out = new Map<string, Instrument>();
   if (!symbols.length) return out;
   const [series, quotes, ...closes] = await Promise.all([
-    supabase.schema("core").from("series").select("id, title, currency, exchange, instrument_type").in("id", symbols),
+    // "*": the logo profile columns (website, fund_family) arrive with the 2026-12-15 migration; a page served
+    // before it is applied still loads, the logo then comes from the quote
+    supabase.schema("core").from("series").select("*").in("id", symbols),
     supabase
       .schema("markets")
       .from("quotes_latest")
@@ -79,7 +84,10 @@ export async function loadInstruments(supabase: SupabaseClient, symbols: string[
   ]);
   if (series.error) fail("the registry", series.error);
   if (quotes.error) fail("the quotes", quotes.error);
-  type Reg = { id: string; title: string; currency: string | null; exchange: string | null; instrument_type: string | null };
+  type Reg = {
+    id: string; title: string; currency: string | null; exchange: string | null; instrument_type: string | null;
+    website?: string | null; fund_family?: string | null;
+  };
   const reg = new Map((series.data as Reg[]).map((r) => [r.id, r]));
   const quoteBy = new Map(
     (quotes.data as Record<string, unknown>[]).map((q) => [
@@ -109,6 +117,7 @@ export async function loadInstruments(supabase: SupabaseClient, symbols: string[
       currency: r?.currency ?? "USD",
       type: r?.instrument_type ?? quote?.quoteType ?? null,
       exchange: r?.exchange ?? null,
+      logo: logoProfileOf(r, quote),
     });
   });
   return out;

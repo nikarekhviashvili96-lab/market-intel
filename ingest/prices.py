@@ -333,3 +333,62 @@ def store_quotes(conn: Any, quotes: dict[str, Quote], as_of: dt.datetime, source
                     rows,
                 )
     return len(rows)
+
+
+# ------------------------------------------------------------------ logo profiles (owner, 2026-12-12: logos at Add)
+
+Profile = tuple[str | None, str | None]  # (website, fund_family)
+
+
+def profile_of(quote: Quote) -> Profile:
+    return (quote.website, quote.fund_family)
+
+
+def missing_profiles(conn: Any, price_sources: Iterable[str], tracked: set[str]) -> list[str]:
+    """The price series with neither a website nor a fund family on their registry row, that a page shows: a shared
+    ticker (Overview, Markets) or a tracked owner-only one; never an index (Yahoo has no profile for one)."""
+    rows = conn.execute(
+        "select id, owner_only from core.series where source_id = any(%s) and website is null and fund_family is null"
+        " and coalesce(instrument_type, '') <> 'INDEX' and left(id, 1) <> '^' order by id",
+        (list(price_sources),),
+    ).fetchall()
+    return [sid for sid, owner_only in rows if not owner_only or sid in tracked]
+
+
+def store_profiles(conn: Any, profiles: dict[str, Profile]) -> int:
+    """Each ticker's logo profile on its registry row (core.series.website / fund_family — the only columns the job may
+    change there): a value Yahoo gave replaces the stored one, a value it did not give keeps it. Returns how many rows
+    changed."""
+    changed = 0
+    with conn.transaction():
+        with conn.cursor() as cur:
+            for symbol, (website, family) in sorted(profiles.items()):
+                website = _website(website)
+                family = _text(family, 100)
+                if not website and not family:
+                    continue
+                cur.execute(
+                    "update core.series set website = coalesce(%s, website), fund_family = coalesce(%s, fund_family)"
+                    " where id = %s and (website is distinct from coalesce(%s, website)"
+                    " or fund_family is distinct from coalesce(%s, fund_family))",
+                    (website, family, symbol, website, family),
+                )
+                changed += max(cur.rowcount, 0)
+    return changed
+
+
+def fill_profiles(
+    conn: Any,
+    price_sources: Iterable[str],
+    tracked: set[str],
+    known: dict[str, Quote],
+    info: Callable[[str], object] = _yfinance_info,
+) -> tuple[int, int]:
+    """Keep the profiles this run's quotes gave, and ask Yahoo for every shown price series still without one (the
+    backfill: shared tickers never get a quote row). Returns (rows changed, price series still without a profile)."""
+    sources = list(price_sources)
+    profiles = {sid: profile_of(q) for sid, q in known.items()}
+    ask = [sid for sid in missing_profiles(conn, sources, tracked) if sid not in profiles]
+    profiles.update({sid: profile_of(q) for sid, q in fetch_quotes(ask, info).items()})
+    changed = store_profiles(conn, profiles)
+    return changed, len(missing_profiles(conn, sources, tracked))
