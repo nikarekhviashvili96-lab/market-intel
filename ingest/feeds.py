@@ -42,6 +42,10 @@ class Feed:
     label: str  # the category shown when the item carries none of its own
     url: str
     item_category: bool = False  # the feed's own <category> names the topic (the Fed's does)
+    only: str | None = None  # keep only items tagged with this <category> (a regional outlet's "Georgia")
+    skip: tuple[str, ...] = ()  # drop items tagged with any of these (sponsored or partner content)
+    lifestyle: bool = False  # drop lifestyle headlines (D-041), as for Finnhub's news
+    newest: int | None = None  # keep only this many of the newest items, so one busy outlet cannot fill the list
 
 
 # source id (core.sources) → its feeds; the publisher shown is the source's short name
@@ -62,6 +66,20 @@ FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
         Feed("News", "https://www.bankofengland.co.uk/rss/news"),
         Feed("Publication", "https://www.bankofengland.co.uk/rss/publications"),
     )),
+}
+
+# SPEC-0012: Georgia news — free RSS from outlets with different editorial lines (checked 2026-12-12,
+# docs/domain/georgia-sources.md "Georgia news"), stored as News with region "georgia". English first; Georgian where
+# an outlet's line is otherwise missing. Each source is owner-only (no outlet's terms found allow sharing).
+GEORGIA_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
+    "1tv": ("1TV", (Feed("News", "https://1tv.ge/lang/en/feed/?post_type=news", lifestyle=True),)),
+    "ocmedia": ("OC Media", (Feed("News", "https://oc-media.org/feed/", only="Georgia",
+                                  skip=("#paid-content", "#main-paid-content"), lifestyle=True),)),
+    "jamnews": ("JAMnews", (Feed("News", "https://jam-news.net/feed/", only="Georgia", lifestyle=True),)),
+    # ~30 items a day against the others' ~5–10: its 10 newest per run, so one outlet's line does not fill the page
+    "netgazeti": ("Netgazeti", (Feed("News", "https://netgazeti.ge/feed/", lifestyle=True, newest=10),)),
+    "forbesge": ("Forbes Georgia", (Feed("News", "https://forbes.ge/feed/", skip=("პარტნიორის კონტენტი",),
+                                         lifestyle=True),)),
 }
 
 _ATOM = "{http://www.w3.org/2005/Atom}"
@@ -122,6 +140,7 @@ def parse_feed(data: bytes, publisher: str, feed: Feed) -> list[FeedItem]:
         raise FeedParseError(f"{publisher}: the feed is not well-formed XML") from None
 
     entries: list[tuple[str, str, str, str]] = []  # title, link, date text, own category
+    tags: list[set[str]] = []  # every <category> of each entry (RSS 2.0 only), for Feed.only and Feed.skip
     if root.tag == "rss":
         for item in root.iter("item"):
             entries.append((
@@ -130,6 +149,7 @@ def parse_feed(data: bytes, publisher: str, feed: Feed) -> list[FeedItem]:
                 item.findtext("pubDate") or item.findtext(f"{_DC}date") or "",
                 item.findtext("category") or "",
             ))
+            tags.append({_clean(c.text).lower() for c in item.findall("category")})
     elif root.tag.endswith("RDF"):
         for item in root.iter(f"{_RSS1}item"):
             entries.append((
@@ -155,15 +175,26 @@ def parse_feed(data: bytes, publisher: str, feed: Feed) -> list[FeedItem]:
         raise FeedParseError(f"{publisher}: not an RSS or Atom feed")
 
     items: list[FeedItem] = []
-    for title, link, date_text, own_category in entries:
+    readable = 0
+    for i, (title, link, date_text, own_category) in enumerate(entries):
         title = _clean(title)[:MAX_TITLE]
         when = _parse_date(date_text)
         if not title or not _link_ok(link) or when is None:
             continue  # an item without a title, a usable link or a date is not shown
+        readable += 1
+        have = tags[i] if i < len(tags) else set()
+        if feed.only and feed.only.lower() not in have:
+            continue  # SPEC-0012: a regional outlet's item about another country
+        if any(s.lower() in have for s in feed.skip):
+            continue  # sponsored or partner content
+        if feed.lifestyle and is_lifestyle(title):
+            continue  # D-041's filter, the same for Georgia news (SPEC-0012 REQ-1206)
         category = _clean(own_category)[:60] if feed.item_category and _clean(own_category) else feed.label
         items.append(FeedItem(title, link, publisher, category, when))
-    if not items:
+    if not readable:  # a filtered feed may have nothing about Georgia today; a feed with no readable item is broken
         raise FeedParseError(f"{publisher}: the feed has no item with a title, a link and a date")
+    if feed.newest is not None:
+        items = sorted(items, key=lambda it: it.published_at, reverse=True)[: feed.newest]
     return items
 
 
@@ -261,8 +292,8 @@ class FeedRun:
 
 SQL_INSERT = (
     "insert into markets.feed_items"
-    " (link, source_id, kind, title, publisher, category, published_at, as_of, run_id, image_url)"
-    " select u.link, %s, %s, u.title, u.publisher, u.category, u.published_at, %s, %s, u.image_url"
+    " (link, source_id, kind, region, title, publisher, category, published_at, as_of, run_id, image_url)"
+    " select u.link, %s, %s, %s, u.title, u.publisher, u.category, u.published_at, %s, %s, u.image_url"
     " from unnest(%s::text[], %s::text[], %s::text[], %s::text[], %s::timestamptz[], %s::text[])"
     " as u(link, title, publisher, category, published_at, image_url)"
     " on conflict (link) do nothing"
@@ -275,8 +306,10 @@ def store(
     kind: str,
     load: Callable[[], list[FeedItem]],
     now: Callable[[], dt.datetime],
+    region: str = "global",
 ) -> FeedRun:
-    """One source's run: load its items, insert those whose link is new, write one run record."""
+    """One source's run: load its items, insert those whose link is new, write one run record. `region` (SPEC-0012):
+    "global" for Finnhub and the Radar, "georgia" for the Georgia outlets."""
     run_id = uuid.uuid4()
     started = now()
     try:
@@ -285,7 +318,7 @@ def store(
         with conn.transaction():
             # one statement per source (a round trip per item made the Regenerate's news step take ~55 s)
             cur = conn.execute(SQL_INSERT, (
-                source_id, kind, as_of, run_id,
+                source_id, kind, region, as_of, run_id,
                 [it.link for it in items], [it.title for it in items], [it.publisher for it in items],
                 [it.category for it in items], [it.published_at for it in items], [it.image_url for it in items],
             ))
@@ -311,22 +344,24 @@ def _record(conn: psycopg.Connection, run_id: uuid.UUID, source_id: str, started
 def run_all(
     conn: psycopg.Connection, client: httpx.Client, finnhub_key: str, now: Callable[[], dt.datetime]
 ) -> list[FeedRun]:
-    """Finnhub (when its key is set), then every regulator in FEEDS; each source is its own run. The sources are
-    fetched at the same time (threads; the database writes stay one after another)."""
-    jobs: list[tuple[str, str, Callable[[], list[FeedItem]]]] = []
+    """Finnhub (when its key is set), every regulator in FEEDS, then every Georgia outlet in GEORGIA_FEEDS (SPEC-0012);
+    each source is its own run. The sources are fetched at the same time (threads; the database writes stay one after
+    another)."""
+    jobs: list[tuple[str, str, str, Callable[[], list[FeedItem]]]] = []
     if finnhub_key:
-        jobs.append(("finnhub", "news", lambda: parse_finnhub(fetch_finnhub(client, finnhub_key))))
-    for source_id, (publisher, feeds) in FEEDS.items():
-        def load(publisher: str = publisher, feeds: tuple[Feed, ...] = feeds) -> list[FeedItem]:
-            items: list[FeedItem] = []
-            for feed in feeds:
-                items += parse_feed(fetch_feed(client, feed.url), publisher, feed)
-            return items
+        jobs.append(("finnhub", "news", "global", lambda: parse_finnhub(fetch_finnhub(client, finnhub_key))))
+    for kind, region, registry in (("radar", "global", FEEDS), ("news", "georgia", GEORGIA_FEEDS)):
+        for source_id, (publisher, feeds) in registry.items():
+            def load(publisher: str = publisher, feeds: tuple[Feed, ...] = feeds) -> list[FeedItem]:
+                items: list[FeedItem] = []
+                for feed in feeds:
+                    items += parse_feed(fetch_feed(client, feed.url), publisher, feed)
+                return items
 
-        jobs.append((source_id, "radar", load))
+            jobs.append((source_id, kind, region, load))
     with ThreadPoolExecutor(max_workers=8) as pool:
-        fetched = [(sid, kind, pool.submit(_settle, load)) for sid, kind, load in jobs]
-    return [store(conn, sid, kind, f.result(), now) for sid, kind, f in fetched]
+        fetched = [(sid, kind, region, pool.submit(_settle, load)) for sid, kind, region, load in jobs]
+    return [store(conn, sid, kind, f.result(), now, region) for sid, kind, region, f in fetched]
 
 
 def _settle(load: Callable[[], list[FeedItem]]) -> Callable[[], list[FeedItem]]:

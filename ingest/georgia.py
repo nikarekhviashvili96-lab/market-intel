@@ -10,17 +10,25 @@ FRED (ingest/job.py `run`, with a fetch that returns already-parsed observations
 - Geostat CPI, year on year: the XLSX "Consumer Price Index to the same month of the previous year", sheet
   "Georgia", row "Total": the index with the same month a year earlier = 100; stored as value − 100 (%).
 Checked 2026-11-29 (docs/domain/georgia-sources.md). Anything unexpected refuses the whole answer, as for FRED.
+
+SPEC-0012 (checked 2026-12-12, same file): Geostat's annual unemployment rate and quarterly real GDP growth (XLSX, the
+link read off each category page), and the Pension Fund of Georgia — its public JSON API behind pensions.ge (total net
+assets and each portfolio's unit price, daily) and its monthly Georgian "statistical data" news items (participants,
+beneficiaries, pensions paid out), read with plain patterns.
 """
 
 from __future__ import annotations
 
 import csv
 import datetime as dt
+import html
 import io
 import re
+import time
 import xml.etree.ElementTree as ET
 import zipfile
 from collections.abc import Callable
+from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
 import httpx
@@ -36,6 +44,14 @@ POLICY_RATES = f"{NBG_API}/MonetaryPolicy/Rates"
 GEOSTAT_CPI_PAGE = "https://www.geostat.ge/en/modules/categories/26/consumer-price-index-inflation"
 _CPI_LINK = re.compile(r"media/\d+/consumer-price-index-to-the-same-month-of-previous-year\.xlsx", re.I)
 PAGE = 99  # the rates endpoint refuses take >= 100
+# SPEC-0012: the annual unemployment rate and quarterly real GDP growth, each a workbook whose media id changes with
+# each upload, so the link is read off its category page like the CPI's
+GEOSTAT_LABOUR_PAGE = "https://www.geostat.ge/en/modules/categories/683/Employment-Unemployment"
+GEOSTAT_GDP_PAGE = "https://www.geostat.ge/en/modules/categories/23/gross-domestic-product-gdp"
+_LABOUR_LINK = re.compile(r"media/\d+/01-Labour-Force-Indicators\.xlsx", re.I)
+_GDP_LINK = re.compile(r"media/\d+/06_Real-GDP-Growth\.xlsx", re.I)
+UNEMPLOYMENT_SERIES = "GEOSTATUNEMP"
+GDP_SERIES = "GEOSTATGDPYOY"
 
 # registry id → what to fetch. Any NBGGEL<code> is GEL per unit of that currency (SPEC-0010 REQ-1013: one series per
 # currency held); USD and EUR are on the Georgia page.
@@ -43,7 +59,7 @@ FX_SERIES = {"NBGGELUSD": "USD", "NBGGELEUR": "EUR"}
 FX_ID = re.compile(r"^NBGGEL([A-Z]{3})$")
 POLICY_SERIES = "NBGPOLICYRATE"
 CPI_SERIES = "GEOSTATCPIYOY"
-SERIES_IDS = (*FX_SERIES, POLICY_SERIES, CPI_SERIES)
+SERIES_IDS = (*FX_SERIES, POLICY_SERIES, CPI_SERIES, "GEOSTATUNEMP", "GEOSTATGDPYOY")
 
 Fetch = Callable[[dt.date, dt.date], ParsedSeries]
 
@@ -52,9 +68,9 @@ class GeorgiaParseError(FredParseError):
     """The answer is not what the source publishes; nothing from it may be stored."""
 
 
-def _get(client: httpx.Client, url: str, params: dict | None = None) -> httpx.Response:
+def _get(client: httpx.Client, url: str, params: dict | None = None, headers: dict | None = None) -> httpx.Response:
     try:
-        response = client.get(url, params=params, timeout=60, follow_redirects=True)
+        response = client.get(url, params=params, headers=headers, timeout=60, follow_redirects=True)
     except httpx.HTTPError as exc:
         raise SourceError(f"request to {httpx.URL(url).host} failed: {type(exc).__name__}") from None
     if response.status_code != 200:
@@ -171,7 +187,7 @@ _ROMAN = {"I": 1, "II": 2, "III": 3, "IV": 4, "V": 5, "VI": 6, "VII": 7, "VIII":
 _CELL = re.compile(r"([A-Z]+)(\d+)$")
 
 
-def _sheet_rows(data: bytes, sheet_name: str) -> list[dict[str, str]]:
+def _sheet_rows(data: bytes, sheet_name: str, what: str = "Geostat CPI") -> list[dict[str, str]]:
     """One XLSX sheet as rows of {column letter: text} (shared strings resolved), standard library only."""
     try:
         book = zipfile.ZipFile(io.BytesIO(data))
@@ -187,10 +203,10 @@ def _sheet_rows(data: bytes, sheet_name: str) -> list[dict[str, str]]:
             if sheet.get("name") == sheet_name:
                 target = rels.get(sheet.get(f"{{{_NS['r']}}}id"), "")
         if not target:
-            raise GeorgiaParseError(f"Geostat CPI: no sheet named {sheet_name!r}")
+            raise GeorgiaParseError(f"{what}: no sheet named {sheet_name!r}")
         root = ET.fromstring(book.read("xl/" + target.lstrip("/").removeprefix("xl/")))
     except (zipfile.BadZipFile, KeyError, ET.ParseError):
-        raise GeorgiaParseError("Geostat CPI: the file is not a readable XLSX workbook") from None
+        raise GeorgiaParseError(f"{what}: the file is not a readable XLSX workbook") from None
     rows: list[dict[str, str]] = []
     for row in root.iter(f"{{{_NS['m']}}}row"):
         cells: dict[str, str] = {}
@@ -255,6 +271,286 @@ def cpi_fetch(client: httpx.Client) -> Fetch:
     return fetch
 
 
+def _col_order(col: str) -> int:
+    n = 0
+    for ch in col:
+        n = n * 26 + ord(ch) - 64
+    return n
+
+
+def _media_link(page_html: str, pattern: re.Pattern[str], what: str) -> str:
+    found = pattern.search(page_html)
+    if found is None:
+        raise GeorgiaParseError(f"{what}: the category page no longer links the workbook")
+    return f"https://www.geostat.ge/{found.group(0)}"
+
+
+def _published(text: str) -> bool:
+    return bool(re.fullmatch(r"-?\d+(\.\d+)?(E-?\d+)?", text.strip(), re.I))
+
+
+# ── Geostat unemployment rate, annual (SPEC-0012 REQ-1203) ─────────────────────────────────────────────────────────
+def parse_unemployment_xlsx(data: bytes) -> ParsedSeries:
+    """"Labour Force Indicators", sheet "1": a row of years (1998 …) and the row "Unemployment rate, percentage";
+    stored on 1 January of each year, in percent as published."""
+    what = "Geostat unemployment"
+    rows = _sheet_rows(data, "1", what)
+    years = next((r for r in rows if sum(bool(re.fullmatch(r"(19|20)\d\d", v.strip())) for v in r.values()) >= 5), None)
+    rate = next((r for r in rows if r.get("A", "").strip().lower().startswith("unemployment rate")), None)
+    if years is None or rate is None:
+        raise GeorgiaParseError(f"{what}: no year row or 'Unemployment rate, percentage' row")
+    out: list[Observation] = []
+    for col, year in years.items():
+        if not re.fullmatch(r"(19|20)\d\d", year.strip()) or not _published(rate.get(col, "")):
+            continue
+        value = _number(rate[col], f"{what} {year}")
+        if not Decimal(0) <= value <= Decimal(60):
+            raise GeorgiaParseError(f"{what}: {value} for {year} is not a rate")
+        out.append(Observation(dt.date(int(year), 1, 1), _plain(value.quantize(Decimal("0.0001")))))
+    return _series(out, what)
+
+
+# ── Geostat real GDP growth, quarterly, year on year (SPEC-0012 REQ-1203) ──────────────────────────────────────────
+_QUARTER = re.compile(r"^(I|II|III|IV) (\d\d)\*?$")
+
+
+def parse_gdp_growth_xlsx(data: bytes) -> ParsedSeries:
+    """"Real GDP Growth": a header row of quarters ("I 11" … "II 26*", annual columns between them) and the row
+    "(=) GDP at market prices" = the index with the same period of the previous year = 100. Stored on the quarter's
+    first day as index − 100 (%); the annual columns are left out."""
+    what = "Geostat GDP growth"
+    rows = _sheet_rows(data, "Real GDP Growth", what)
+    header = next((r for r in rows if sum(bool(_QUARTER.match(v.strip())) for v in r.values()) >= 4), None)
+    gdp = next((r for r in rows if "gdp at market prices" in r.get("B", "").lower()), None)
+    if header is None or gdp is None:
+        raise GeorgiaParseError(f"{what}: no quarter header row or '(=) GDP at market prices' row")
+    out: list[Observation] = []
+    for col in sorted(header, key=_col_order):
+        m = _QUARTER.match(header[col].strip())
+        if m is None or not _published(gdp.get(col, "")):
+            continue
+        quarter = ("I", "II", "III", "IV").index(m.group(1))
+        index = _number(gdp[col], f"{what} {header[col]}")
+        if not Decimal(50) < index < Decimal(150):
+            raise GeorgiaParseError(f"{what}: {index} for {header[col]} is not an index (previous year = 100)")
+        out.append(Observation(dt.date(2000 + int(m.group(2)), quarter * 3 + 1, 1),
+                               _plain((index - 100).quantize(Decimal("0.0001")))))
+    return _series(out, what)
+
+
+def _workbook_fetch(client: httpx.Client, page: str, link: re.Pattern[str], what: str,
+                    parse: Callable[[bytes], ParsedSeries]) -> Fetch:
+    def fetch(start: dt.date, end: dt.date) -> ParsedSeries:  # one workbook holds the whole history
+        url = _media_link(_get(client, page).text, link, what)
+        return parse(_get(client, url).content)
+
+    return fetch
+
+
+# ── Pension Fund of Georgia (SPEC-0012 REQ-1201, REQ-1202) ────────────────────────────────────────────────────────
+PFG_API = "https://api7.pensions.ge/api"
+PFG_NAVS = f"{PFG_API}/v2/contributions/navs"
+PFG_PORTFOLIOS = f"{PFG_API}/v2/contributions/nav-asset-value-portfolios"
+PFG_NEWS_LIST = "https://site-api.pensions.ge/api/v1/news/get-all"
+PFG_NEWS_ITEM = "https://site-api.pensions.ge/api/v1/news/get"
+PFG_HEADERS = {"User-Agent": "market-intel/1.0 (personal dashboard)"}
+PFG_NAV_SERIES = "PFGNAV"
+# registry id → the fund's portfolio id (its am-list: 1 Conservative PA-L1, 2 Balanced PA-M1, 3 Dynamic PA-H1)
+PFG_UNIT_SERIES = {"PFGUNITCONS": 1, "PFGUNITBAL": 2, "PFGUNITDYN": 3}
+PFG_STATS_SERIES = {"PFGPARTICIPANTS": "participants", "PFGBENEFICIARIES": "beneficiaries", "PFGPAIDOUT": "paid_out"}
+TBILISI = dt.timezone(dt.timedelta(hours=4))
+
+
+def _tbilisi_day(text: object, what: str) -> dt.date:
+    if not isinstance(text, str):
+        raise GeorgiaParseError(f"{what}: an entry without a date")
+    try:
+        return dt.datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone(TBILISI).date()
+    except ValueError:
+        raise GeorgiaParseError(f"{what}: invalid date {text[:30]!r}") from None
+
+
+def parse_pfg_navs(payload: object) -> ParsedSeries:
+    """`/v2/contributions/navs` → the fund's total net assets in GEL, by the Tbilisi date it is published for. The
+    launch day's 0 (2019-01-07, before any contribution) is left out; a negative value refuses the answer."""
+    what = "Pension Fund net assets"
+    if not isinstance(payload, list):
+        raise GeorgiaParseError(f"{what}: the answer is not a list")
+    rows: list[Observation] = []
+    for rec in payload:
+        if not isinstance(rec, dict):
+            raise GeorgiaParseError(f"{what}: an entry that is not an object")
+        day = _tbilisi_day(rec.get("date"), what)
+        value = _number(rec.get("nav"), f"{what} on {day}")
+        if value < 0:
+            raise GeorgiaParseError(f"{what}: {value} on {day} is negative")
+        if value > 0:
+            rows.append(Observation(day, _plain(value.quantize(Decimal("0.01")))))
+    return _series(rows, what)
+
+
+def parse_pfg_unit_prices(payload: object, portfolio_id: int) -> ParsedSeries:
+    """`/v2/contributions/nav-asset-value-portfolios` → one portfolio's unit price (GEL per unit, 10 at launch)."""
+    what = f"Pension Fund portfolio {portfolio_id} unit price"
+    if not isinstance(payload, list):
+        raise GeorgiaParseError(f"{what}: the answer is not a list")
+    block = next((p for p in payload if isinstance(p, dict) and p.get("portfolioId") == portfolio_id), None)
+    if block is None or not isinstance(block.get("netAssetValue"), list):
+        raise GeorgiaParseError(f"{what}: the answer has no such portfolio")
+    rows: list[Observation] = []
+    for rec in block["netAssetValue"]:
+        if not isinstance(rec, dict):
+            raise GeorgiaParseError(f"{what}: an entry that is not an object")
+        day = _tbilisi_day(rec.get("navDate"), what)
+        price = _number(rec.get("closingUnitPrice"), f"{what} on {day}")
+        if not Decimal(0) < price < Decimal(10000):
+            raise GeorgiaParseError(f"{what}: {price} on {day} is not a unit price")
+        rows.append(Observation(day, _plain(price)))
+    return _series(rows, what)
+
+
+# The monthly "Statistical data of the Pension Fund" news items (Georgian; checked 2026-12-12 back to November 2023):
+# "… მონაწილეთა რაოდენობა 1 მილიონ 797 ათასი …" (participants, published rounded to thousands), "… ისარგებლა
+# 39 208-მა პირმა …" (beneficiaries of a funded pension), "… გაიცა 209 079 350.37 ლარი" or "… გაიცა 137,2 მილიონი
+# ლარი" (paid out in pensions, cumulative). Plain patterns, no model; an item without the participants sentence is not
+# a statistics item (the fund also posts portfolio results and Power BI notes under similar titles).
+_KA_MONTHS = {"იანვრის": 1, "თებერვლის": 2, "მარტის": 3, "აპრილის": 4, "მაისის": 5, "ივნისის": 6, "ივლისის": 7,
+              "აგვისტოს": 8, "სექტემბრის": 9, "ოქტომბრის": 10, "ნოემბრის": 11, "დეკემბრის": 12}
+_AS_OF = re.compile(r"(\d{4}) წლის (\d{1,2}) (" + "|".join(_KA_MONTHS) + ")")
+_PARTICIPANTS = re.compile(r"მონაწილეთა (?:რაოდენობა|ოდენობა)\s+(?:შეადგენს\s+)?(\d{1,2}) მილიონ (\d{1,3})\s*ათას")
+_BENEFICIARIES = re.compile(r"ისარგებლა\s+(?:სხვადასხვა კატეგორიის\s+)?(\d{1,3}(?:[ ,.] ?\d{3})+|\d+)\s*(?:-\s*მა\s+)?პირ")
+_PAID_OUT = re.compile(r"(?:გაიცა|გაცემული თანხა(?: კი)?)\s+(\d[\d ,.]*?)\s*(მილიონი|მლნ)?\s*ლარ")
+_TAG = re.compile(r"<[^>]+>")
+
+
+@dataclass(frozen=True)
+class FundStats:
+    month: dt.date  # the first day of the month the figures are "as of"
+    participants: Decimal
+    beneficiaries: Decimal | None
+    paid_out: Decimal | None
+
+
+def _plain_text(html_text: str) -> str:
+    return " ".join(html.unescape(_TAG.sub(" ", html_text)).replace("\xa0", " ").split())
+
+
+def parse_pfg_stats_item(payload: object, published: dt.date) -> FundStats | None:
+    """One news item → its figures, or None when it is not a monthly statistics item. The month is the item's own
+    "as of" date when it names one, else the month before it was published (every item since 2023 is so)."""
+    what = f"Pension Fund statistics of {published}"
+    if not isinstance(payload, dict) or not isinstance(payload.get("result"), dict):
+        raise GeorgiaParseError(f"{what}: the answer has no 'result' object")
+    text = _plain_text(str(payload["result"].get("text") or ""))
+    found = _PARTICIPANTS.search(text)
+    if found is None:
+        return None
+    participants = Decimal(int(found.group(1)) * 1_000_000 + int(found.group(2)) * 1_000)
+    if as_of := _AS_OF.search(text):
+        month = dt.date(int(as_of.group(1)), _KA_MONTHS[as_of.group(3)], 1)
+    else:
+        month = (published.replace(day=1) - dt.timedelta(days=1)).replace(day=1)
+    beneficiaries = None
+    if m := _BENEFICIARIES.search(text):
+        beneficiaries = Decimal(re.sub(r"[ ,.]", "", m.group(1)))  # a whole number of people: every mark groups
+    paid_out = None
+    if m := _PAID_OUT.search(text):
+        number = m.group(1).strip().rstrip(".,")
+        if m.group(2):  # "137,2 მილიონი", "42,3 მლნ", "31.9 მლნ": a comma is the decimal mark
+            paid_out = _number(number.replace(" ", "").replace(",", "."), what) * 1_000_000
+        else:  # "209 079 350.37", "201,645,743.53": spaces and commas group thousands
+            paid_out = _number(re.sub(r"[ ,]", "", number), what)
+    if not Decimal(100_000) <= participants <= Decimal(10_000_000):
+        raise GeorgiaParseError(f"{what}: {participants} participants is not plausible")
+    if beneficiaries is not None and not Decimal(0) < beneficiaries < participants:
+        raise GeorgiaParseError(f"{what}: {beneficiaries} beneficiaries is not plausible")
+    if paid_out is not None and not Decimal(0) < paid_out < Decimal(100_000_000_000):
+        raise GeorgiaParseError(f"{what}: {paid_out} GEL paid out is not plausible")
+    return FundStats(month, participants, beneficiaries, _plain(paid_out.quantize(Decimal("0.01"))) if paid_out else None)
+
+
+def stats_candidates(payload: object, since: dt.date) -> list[tuple[dt.date, str]]:
+    """The news list → (publication date, slug) of every item that may be a statistics item, newest first."""
+    what = "Pension Fund news list"
+    if not isinstance(payload, dict) or not isinstance(payload.get("result"), list):
+        raise GeorgiaParseError(f"{what}: the answer has no 'result' list")
+    out: list[tuple[dt.date, str]] = []
+    for rec in payload["result"]:
+        if not isinstance(rec, dict) or not isinstance(rec.get("slug"), str) or not isinstance(rec.get("date"), str):
+            raise GeorgiaParseError(f"{what}: an entry without a slug or a date")
+        try:
+            day = dt.date.fromisoformat(rec["date"][:10])
+        except ValueError:
+            raise GeorgiaParseError(f"{what}: invalid date {rec['date'][:20]!r}") from None
+        about = f"{rec['slug']} {rec.get('title') or ''}"
+        if day >= since and re.search(r"statist|სტატისტიკ", about, re.I):
+            out.append((day, rec["slug"]))
+    return sorted(out, reverse=True)
+
+
+def stats_series(items: list[tuple[dt.date, FundStats | None]], key: str) -> ParsedSeries:
+    """The parsed items → one figure's monthly series. The newest candidate must be a statistics item: if the fund
+    changes its wording, the run fails instead of quietly stopping."""
+    what = f"Pension Fund {key.replace('_', ' ')}"
+    ordered = sorted(items, key=lambda it: it[0], reverse=True)
+    if not ordered or ordered[0][1] is None:
+        raise GeorgiaParseError(f"{what}: the newest statistics item no longer reads as one (wording changed?)")
+    by_month: dict[dt.date, Decimal] = {}
+    for _, stats in ordered:  # newest publication first: a later item's figure for a month wins
+        value = getattr(stats, key) if stats is not None else None
+        if value is not None and stats is not None:
+            by_month.setdefault(stats.month, value)
+    return _series([Observation(d, v) for d, v in by_month.items()], what)
+
+
+_STATS_CACHE: dict[tuple[int, dt.date], list[tuple[dt.date, FundStats | None]]] = {}
+
+
+def _stats_items(client: httpx.Client, since: dt.date) -> list[tuple[dt.date, FundStats | None]]:
+    """The statistics items published since `since`, fetched once per run for the three series that read them."""
+    key = (id(client), since)
+    if key not in _STATS_CACHE:
+        listing = _json(_get(client, PFG_NEWS_LIST, {"currentPage": 1, "pageSize": 400}, PFG_HEADERS), "news list")
+        items: list[tuple[dt.date, FundStats | None]] = []
+        for i, (day, slug) in enumerate(stats_candidates(listing, since)):
+            if i:
+                time.sleep(0.3)  # one request at a time, gently
+            item = _json(_get(client, PFG_NEWS_ITEM, {"slug": slug}, PFG_HEADERS), "news item")
+            items.append((day, parse_pfg_stats_item(item, day)))
+        _STATS_CACHE[key] = items
+    return _STATS_CACHE[key]
+
+
+def _json(response: httpx.Response, what: str) -> object:
+    try:
+        return response.json()
+    except ValueError:
+        raise SourceError(f"Pension Fund {what}: the answer is not JSON") from None
+
+
+def pfg_fetch(client: httpx.Client, series_id: str) -> Fetch:
+    def fetch(start: dt.date, end: dt.date) -> ParsedSeries:
+        if series_id == PFG_NAV_SERIES:
+            return parse_pfg_navs(_json(_get(client, PFG_NAVS, headers=PFG_HEADERS), "net assets"))
+        if series_id in PFG_UNIT_SERIES:
+            portfolio = PFG_UNIT_SERIES[series_id]
+            body = {"portfolioIds": [portfolio]}
+            return parse_pfg_unit_prices(_json(_post(client, PFG_PORTFOLIOS, body), "portfolios"), portfolio)
+        return stats_series(_stats_items(client, start), PFG_STATS_SERIES[series_id])
+
+    return fetch
+
+
+def _post(client: httpx.Client, url: str, body: dict) -> httpx.Response:
+    try:
+        response = client.post(url, json=body, headers=PFG_HEADERS, timeout=60)
+    except httpx.HTTPError as exc:
+        raise SourceError(f"request to {httpx.URL(url).host} failed: {type(exc).__name__}") from None
+    if response.status_code != 200:
+        raise SourceError(f"{httpx.URL(url).host} answered HTTP {response.status_code}")
+    return response
+
+
 def fetch_for(client: httpx.Client, series_id: str) -> Fetch:
     if m := FX_ID.match(series_id):
         return fx_fetch(client, m.group(1))
@@ -262,4 +558,10 @@ def fetch_for(client: httpx.Client, series_id: str) -> Fetch:
         return policy_fetch(client)
     if series_id == CPI_SERIES:
         return cpi_fetch(client)
+    if series_id == UNEMPLOYMENT_SERIES:
+        return _workbook_fetch(client, GEOSTAT_LABOUR_PAGE, _LABOUR_LINK, "Geostat unemployment", parse_unemployment_xlsx)
+    if series_id == GDP_SERIES:
+        return _workbook_fetch(client, GEOSTAT_GDP_PAGE, _GDP_LINK, "Geostat GDP growth", parse_gdp_growth_xlsx)
+    if series_id == PFG_NAV_SERIES or series_id in PFG_UNIT_SERIES or series_id in PFG_STATS_SERIES:
+        return pfg_fetch(client, series_id)
     raise KeyError(series_id)

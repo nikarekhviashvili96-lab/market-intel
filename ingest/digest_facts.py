@@ -383,8 +383,9 @@ SQL_PREVIOUS = (
     " order by created_at desc limit 10"
 )
 SQL_NEWS = (
-    "select link, title, publisher, category, published_at from markets.feed_items where kind = 'news'"
-    " order by published_at desc limit %s"
+    # the market digest reads the global news only; Georgia's outlets (SPEC-0012) are not market news
+    "select link, title, publisher, category, published_at from markets.feed_items"
+    " where kind = 'news' and region = 'global' order by published_at desc limit %s"
 )
 SQL_RADAR = (
     "select link, title, publisher, category from markets.feed_items where kind = 'radar' and as_of > %s"

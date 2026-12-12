@@ -49,7 +49,7 @@ from ingest import cot, ecb, feeds, fmp, georgia, prices
 from ingest.job import Sourced, SourceError, fred_fetch, history_start, run, run_start
 
 FRED_SOURCES = ("fred", "fred-third-party")
-GEORGIA_SOURCES = ("nbg", "geostat")
+GEORGIA_SOURCES = ("nbg", "geostat", "pfg")  # pfg: the Pension Fund of Georgia (SPEC-0012)
 ECB_SOURCES = ("ecb",)  # the euro reference rates: the FX fallback for a currency NBG lacks (SPEC-0010 REQ-1013)
 PRICE_SOURCES = ("yahoo", "fmp")
 PRIVATE = "a private ticker"

@@ -38,9 +38,15 @@ related:
 
 ## რიგი
 
-- Batch 2026-12-12 (owner's session brief, four phases in order, one PR each, merge on green): next = Phase 2
+- Batch 2026-12-12 (owner's session brief, four phases in order, one PR each, merge on green): next = Phase 3
 - [x] D-060 — Batch Phase 1: logos at Add — website / issuer / FMP-US / initials resolved in the Add request; backfill every tracked ticker without a logo (owner, 2026-12-12) — verify: PR merged, gates green, VWRA.L, BGEO.L, ASML.AS and a new ticker show one logo on Watchlist, Portfolios, Overview (the company page: D-061) — PR #77, migration live in run 48946177295; ASML.AS stays on initials (Hunter gives a photo, FMP not used outside the US) ✓ 2026-12-12 · 150d378
-- [ ] D-061 — Batch Phase 2: v4a company page `/company/<symbol>` — header, chart ranges, key stats, profile, financials, analysts, my position, news; Yahoo cached 15 min (owner, 2026-12-12) — verify: PR merged, one parser test per Yahoo module, screenshots BGEO.L / MSFT / VWRA.L at 375 and 1440 light and dark, coverage report
+- [x] D-061 — Batch Phase 2: v4a company page `/company/<symbol>` — header, chart ranges, key stats, profile, financials, analysts, my position, news; Yahoo cached 15 min (owner, 2026-12-12) — verify: PR merged, one parser test per Yahoo module, screenshots BGEO.L / MSFT / VWRA.L at 375 and 1440 light and dark, coverage report — PR #78; SPEC-0011 draft; Finnhub company news waits for `FINNHUB_API_KEY` in Vercel ✓ 2026-12-12 · cc58d9c
+- [ ] D-064 — Analytics track Batch 1 (Portfolio Analytics), a second track in its own worktree and branch, one PR, rebase on main + gates before merge; must not touch News, Radar, Georgia, ingest feeds, Watchlist logos or the company page (owner, 2026-12-12) — text received 2026-12-12 (risk depth, layout, Monte Carlo); running in worktree branch `feat/analytics-batch1` — verify: PR merged, gates green, two numbers per new metric re-derived independently by the orchestrator
+- [ ] D-065 — Analytics track Batch 2 (Portfolio Analytics), same rules as D-064 (owner, 2026-12-12) — text received 2026-12-12 (TWR/MWR, attribution, what-if, exposures, IPS-lite, factsheet); starts after D-064 merges — verify: as D-064
+- After both tracks (owner, 2026-12-12): D-066 · D-067 · D-068, then the open gaps (D-047, D-049, D-050, D-012)
+- [ ] D-066 — GOOG logo shows blank: find why (profile, Hunter picture, shape rule) and fix (owner, 2026-12-12) — verify: GOOG shows a logo or initials on Watchlist, Portfolios, Overview and the company page, never blank
+- [ ] D-067 — empty cells show "—" instead of being blank, on Watchlist / Portfolios tables (owner, 2026-12-12) — verify: an e2e check on a row with a missing value
+- [ ] D-068 — AUM (total assets) for funds on the company page and where funds are listed (owner, 2026-12-12) — verify: VWRA.L shows AUM from Yahoo or "—" with the reason recorded
 - [ ] D-062 — Batch Phase 3: Georgia section — Pension Fund of Georgia series, Georgia news (region field), Georgia page (owner, 2026-12-12) — verify: PR merged, one parser test per new source, screenshots at 375 and 1440
 - [ ] D-063 — Batch Phase 4: News & Radar redesign, AI news tab, new institutions, paging, Supabase-triggered schedule (owner, 2026-12-12) — verify: PR merged, parser test per new source, pager test, screenshots, first scheduled runs on time
 

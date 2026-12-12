@@ -6,7 +6,7 @@
 import { digitsFor } from "./format";
 
 /** Series published as a one-decimal percentage. */
-export const ONE_DECIMAL_SERIES = new Set(["GEOSTATCPIYOY", "UNRATE"]);
+export const ONE_DECIMAL_SERIES = new Set(["GEOSTATCPIYOY", "UNRATE", "GEOSTATUNEMP", "GEOSTATGDPYOY"]);
 
 export type ChangeUnit = "bp" | "pp" | "own";
 

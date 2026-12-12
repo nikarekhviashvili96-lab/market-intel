@@ -44,9 +44,9 @@ export function digitsFor(units: string): number {
 }
 
 /** A registry frequency ("Monthly", "Daily, Close", "Per decision") reduced to the one word the site formats by. */
-export function periodOf(frequency: string): "daily" | "monthly" | "quarterly" | "decision" | "other" {
+export function periodOf(frequency: string): "daily" | "monthly" | "quarterly" | "annual" | "decision" | "other" {
   const f = frequency.split(",")[0].trim().toLowerCase();
-  if (f === "daily" || f === "monthly" || f === "quarterly") return f;
+  if (f === "daily" || f === "monthly" || f === "quarterly" || f === "annual") return f;
   return f === "per decision" ? "decision" : "other";
 }
 
@@ -54,6 +54,7 @@ export function periodOf(frequency: string): "daily" | "monthly" | "quarterly" |
 export function formatPeriod(isoDate: string, frequency: string): string {
   const period = periodOf(frequency);
   if (period === "monthly") return formatAxisDate(isoDate);
+  if (period === "annual") return isoDate.slice(0, 4); // SPEC-0012: Geostat's annual unemployment rate
   if (period === "quarterly") {
     const [y, m] = isoDate.split("-").map(Number);
     return `Q${Math.floor((m - 1) / 3) + 1} ${y}`;
