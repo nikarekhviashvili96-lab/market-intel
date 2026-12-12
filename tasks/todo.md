@@ -38,9 +38,9 @@ related:
 
 ## რიგი
 
-- Batch 2026-12-12 (owner's session brief, four phases in order, one PR each, merge on green): next = Phase 2
+- Batch 2026-12-12 (owner's session brief, four phases in order, one PR each, merge on green): next = Phase 3
 - [x] D-060 — Batch Phase 1: logos at Add — website / issuer / FMP-US / initials resolved in the Add request; backfill every tracked ticker without a logo (owner, 2026-12-12) — verify: PR merged, gates green, VWRA.L, BGEO.L, ASML.AS and a new ticker show one logo on Watchlist, Portfolios, Overview (the company page: D-061) — PR #77, migration live in run 48946177295; ASML.AS stays on initials (Hunter gives a photo, FMP not used outside the US) ✓ 2026-12-12 · 150d378
-- [ ] D-061 — Batch Phase 2: v4a company page `/company/<symbol>` — header, chart ranges, key stats, profile, financials, analysts, my position, news; Yahoo cached 15 min (owner, 2026-12-12) — verify: PR merged, one parser test per Yahoo module, screenshots BGEO.L / MSFT / VWRA.L at 375 and 1440 light and dark, coverage report
+- [x] D-061 — Batch Phase 2: v4a company page `/company/<symbol>` — header, chart ranges, key stats, profile, financials, analysts, my position, news; Yahoo cached 15 min (owner, 2026-12-12) — verify: PR merged, one parser test per Yahoo module, screenshots BGEO.L / MSFT / VWRA.L at 375 and 1440 light and dark, coverage report — PR #78; SPEC-0011 draft; Finnhub company news waits for `FINNHUB_API_KEY` in Vercel ✓ 2026-12-12 · cc58d9c
 - [ ] D-062 — Batch Phase 3: Georgia section — Pension Fund of Georgia series, Georgia news (region field), Georgia page (owner, 2026-12-12) — verify: PR merged, one parser test per new source, screenshots at 375 and 1440
 - [ ] D-063 — Batch Phase 4: News & Radar redesign, AI news tab, new institutions, paging, Supabase-triggered schedule (owner, 2026-12-12) — verify: PR merged, parser test per new source, pager test, screenshots, first scheduled runs on time
 
