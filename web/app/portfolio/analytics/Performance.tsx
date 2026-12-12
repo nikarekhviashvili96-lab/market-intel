@@ -1,0 +1,305 @@
+// D-065 (owner's Batch 2) items 1, 2, 3 and 9: the Performance tab's panels — TWR and MWR side by side with the money
+// put in, contribution to return per holding, Brinson by asset class, active weights, the monthly returns heatmap and the
+// factor exposure. Drawn on the server as plain tables and bars: every number is printed, colour is never the only cue.
+import { money } from "@/lib/money-format";
+import type { ActiveRow, Brinson, ContributionResult } from "@/lib/wm/attribution";
+import type { FactorResult } from "@/lib/wm/factors";
+import type { MonthCell, PeriodPerformance } from "@/lib/wm/performance";
+import { num, pct, pp } from "./fmt";
+
+const TABLE = "w-full text-xs tabular-nums sm:text-sm";
+const TH = "py-2 text-right font-medium";
+const TD = "py-1.5 text-right";
+const PERIOD_LABEL: Record<string, string> = { "1Y": "1 year", "3Y": "3 years", "5Y": "5 years", inception: "Since inception" };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A bar from a centre line: right for positive, left for negative; `max` is the largest |value| shown. */
+export function DivergingBar({ value, max, positive = "var(--up)", negative = "var(--down)" }: { value: number; max: number; positive?: string; negative?: string }) {
+  const share = max > 0 && Number.isFinite(value) ? Math.min(Math.abs(value) / max, 1) * 50 : 0;
+  return (
+    <span aria-hidden="true" className="relative block h-3 w-full min-w-16 rounded-sm bg-muted">
+      <span className="absolute inset-y-0 left-1/2 w-px bg-border" />
+      <span
+        className="absolute inset-y-0.5 rounded-sm"
+        style={{ background: value >= 0 ? positive : negative, left: value >= 0 ? "50%" : `${50 - share}%`, width: `${share}%` }}
+      />
+    </span>
+  );
+}
+
+export function PerformanceTable({ periods, byYear }: { periods: PeriodPerformance[]; byYear: { year: string; amount: number }[] }) {
+  return (
+    <div className="flex flex-col gap-4" data-testid="performance">
+      <div className="overflow-x-auto">
+        <table className={`${TABLE} min-w-[40rem]`}>
+          <thead className="text-xs text-muted-foreground">
+            <tr className="border-b">
+              <th scope="col" className="py-2 text-left font-medium">Period</th>
+              <th scope="col" className={TH}>TWR</th>
+              <th scope="col" className={TH}>TWR a year</th>
+              <th scope="col" className={TH}>MWR a year</th>
+              <th scope="col" className={TH}>Value at start</th>
+              <th scope="col" className={TH}>Put in</th>
+              <th scope="col" className={TH}>Taken out</th>
+              <th scope="col" className={TH}>Value now</th>
+              <th scope="col" className={TH}>Gain</th>
+            </tr>
+          </thead>
+          <tbody>
+            {periods.map((p) => (
+              <tr key={p.period} className="border-b last:border-0" data-testid="performance-row">
+                <th scope="row" className="py-1.5 text-left font-semibold">
+                  {PERIOD_LABEL[p.period]}
+                  <span className="block text-xs font-normal text-muted-foreground">{p.covered ? `from ${p.start}` : "portfolio is younger"}</span>
+                </th>
+                <td className={TD}>{pct(p.twr)}</td>
+                <td className={TD}>{p.days >= 365 ? pct(p.twrAnnual) : "—"}</td>
+                <td className={TD}>{p.days >= 365 ? pct(p.mwr) : p.covered ? `${pct(p.mwrPeriod)}*` : "—"}</td>
+                <td className={TD}>{p.covered ? money(p.startValue) : "—"}</td>
+                <td className={TD}>{p.covered ? money(p.contributions) : "—"}</td>
+                <td className={TD}>{p.covered ? money(p.withdrawals) : "—"}</td>
+                <td className={TD}>{p.covered ? money(p.endValue) : "—"}</td>
+                <td className={TD}>{p.covered ? money(p.gain) : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        TWR chains each day&apos;s return, so money put in never counts as a gain; MWR is the yearly rate that makes the money put
+        in grow to today&apos;s value (it weighs the days when more money was in). * Under a year: the MWR over the period, not a
+        yearly rate. Withdrawals are 0: the portfolio records buys only — a deleted lot is not a sale.
+      </p>
+      {byYear.length ? (
+        <div>
+          <h3 className="mb-1 text-xs font-semibold text-muted-foreground uppercase">Money put in by year</h3>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums sm:text-sm" data-testid="contributions-by-year">
+            {byYear.map((y) => (
+              <li key={y.year}>
+                <span className="text-muted-foreground">{y.year}</span> {money(y.amount)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function ContributionTable({ result, names }: { result: ContributionResult; names?: Map<string, string> }) {
+  const max = Math.max(...result.rows.map((r) => Math.abs(r.contribution)), 1e-9);
+  return (
+    <div className="overflow-x-auto" data-testid="contribution">
+      <table className={TABLE}>
+        <thead className="text-xs text-muted-foreground">
+          <tr className="border-b">
+            <th scope="col" className="py-2 text-left font-medium">Holding</th>
+            <th scope="col" className="w-2/5 py-2 font-medium"><span className="sr-only">Bar</span></th>
+            <th scope="col" className={TH}>Contribution</th>
+          </tr>
+        </thead>
+        <tbody>
+          {result.rows.map((r) => (
+            <tr key={r.key} className="border-b">
+              <th scope="row" className="py-1.5 text-left font-semibold" title={names?.get(r.key)}>{r.key}</th>
+              <td className="px-2 py-1.5"><DivergingBar value={r.contribution} max={max} /></td>
+              <td className={TD}>{pp(r.contribution)}</td>
+            </tr>
+          ))}
+          <tr className="font-semibold" data-testid="contribution-total">
+            <th scope="row" className="py-1.5 text-left">Portfolio (TWR)</th>
+            <td />
+            <td className={TD}>{pct(result.total)}</td>
+          </tr>
+          <tr className="text-xs text-muted-foreground">
+            <th scope="row" className="py-1 text-left font-normal">Residual</th>
+            <td />
+            <td className={TD}>{pp(result.residual, 4)}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function BrinsonTable({ b, labelOf }: { b: Brinson; labelOf: (key: string) => string }) {
+  return (
+    <div className="flex flex-col gap-3" data-testid="brinson">
+      <div className="overflow-x-auto">
+        <table className={`${TABLE} min-w-[36rem]`}>
+          <thead className="text-xs text-muted-foreground">
+            <tr className="border-b">
+              <th scope="col" className="py-2 text-left font-medium">Asset class</th>
+              <th scope="col" className={TH}>Avg weight</th>
+              <th scope="col" className={TH}>Benchmark</th>
+              <th scope="col" className={TH}>Allocation</th>
+              <th scope="col" className={TH}>Selection</th>
+              <th scope="col" className={TH}>Interaction</th>
+              <th scope="col" className={TH}>Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {b.rows.map((r) => (
+              <tr key={r.key} className="border-b">
+                <th scope="row" className="py-1.5 text-left font-normal">{labelOf(r.key)}</th>
+                <td className={TD}>{pct(r.avgPortfolioWeight, 1)}</td>
+                <td className={TD}>{pct(r.benchmarkWeight, 1)}</td>
+                <td className={TD}>{pp(r.allocation)}</td>
+                <td className={TD}>{pp(r.selection)}</td>
+                <td className={TD}>{pp(r.interaction)}</td>
+                <td className={`${TD} font-semibold`}>{pp(r.total)}</td>
+              </tr>
+            ))}
+            <tr className="font-semibold" data-testid="brinson-total">
+              <th scope="row" className="py-1.5 text-left">Sum of effects</th>
+              <td />
+              <td />
+              <td className={TD}>{pp(b.totals.allocation)}</td>
+              <td className={TD}>{pp(b.totals.selection)}</td>
+              <td className={TD}>{pp(b.totals.interaction)}</td>
+              <td className={TD}>{pp(b.totals.allocation + b.totals.selection + b.totals.interaction)}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs tabular-nums sm:grid-cols-4 sm:text-sm" data-testid="brinson-summary">
+        <div><dt className="text-muted-foreground">Portfolio</dt><dd>{pct(b.portfolio)}</dd></div>
+        <div><dt className="text-muted-foreground">Benchmark</dt><dd>{pct(b.benchmark)}</dd></div>
+        <div><dt className="text-muted-foreground">Active return</dt><dd className="font-semibold">{pp(b.active)}</dd></div>
+        <div><dt className="text-muted-foreground">Residual</dt><dd data-testid="brinson-residual">{pp(b.residual, 6)}</dd></div>
+      </dl>
+    </div>
+  );
+}
+
+export function ActiveWeights({ rows, activeShare, labelOf }: { rows: ActiveRow[]; activeShare: number; labelOf: (key: string) => string }) {
+  const max = Math.max(...rows.map((r) => Math.abs(r.active)), 1e-9);
+  return (
+    <div className="flex flex-col gap-3" data-testid="active-weights">
+      <p className="text-sm">
+        Active share (asset classes): <span className="font-semibold tabular-nums" data-testid="active-share">{pct(activeShare, 1)}</span>
+        <span className="text-xs text-muted-foreground"> — ½ Σ |portfolio − benchmark|; 0 % = the benchmark&apos;s mix.</span>
+      </p>
+      <div className="flex items-center gap-4 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm" style={{ background: "var(--chart-1)" }} />Overweight</span>
+        <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm" style={{ background: "var(--chart-2)" }} />Underweight</span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className={TABLE}>
+          <thead className="text-xs text-muted-foreground">
+            <tr className="border-b">
+              <th scope="col" className="py-2 text-left font-medium">Asset class</th>
+              <th scope="col" className={TH}>Portfolio</th>
+              <th scope="col" className={TH}>Benchmark</th>
+              <th scope="col" className="w-1/3 py-2 font-medium"><span className="sr-only">Bar</span></th>
+              <th scope="col" className={TH}>Active</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key} className="border-b last:border-0">
+                <th scope="row" className="py-1.5 text-left font-normal">{labelOf(r.key)}</th>
+                <td className={TD}>{pct(r.portfolio, 1)}</td>
+                <td className={TD}>{pct(r.benchmark, 1)}</td>
+                <td className="px-2 py-1.5"><DivergingBar value={r.active} max={max} positive="var(--chart-1)" negative="var(--chart-2)" /></td>
+                <td className={TD}>{pp(r.active, 1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function heat(r: number): string {
+  const share = Math.round(Math.min(Math.abs(r) / 0.06, 1) * 70);
+  return `color-mix(in oklab, ${r >= 0 ? "var(--up)" : "var(--down)"} ${share}%, var(--card))`;
+}
+
+export function MonthlyHeatmap({ cells, years }: { cells: MonthCell[]; years: { year: number; ret: number; partial: boolean }[] }) {
+  if (!cells.length) return <p className="py-6 text-center text-sm text-muted-foreground">No whole month yet.</p>;
+  const by = new Map(cells.map((c) => [`${c.year}-${c.month}`, c]));
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[44rem] border-separate border-spacing-0.5 text-xs tabular-nums" data-testid="monthly-heatmap">
+          <thead>
+            <tr>
+              <th scope="col" className="text-left font-medium text-muted-foreground">Year</th>
+              {MONTHS.map((m) => (
+                <th key={m} scope="col" className="font-medium text-muted-foreground">{m}</th>
+              ))}
+              <th scope="col" className="font-semibold">Year</th>
+            </tr>
+          </thead>
+          <tbody>
+            {years.map((y) => (
+              <tr key={y.year}>
+                <th scope="row" className="pr-1 text-left font-semibold">{y.year}</th>
+                {MONTHS.map((m, i) => {
+                  const c = by.get(`${y.year}-${i + 1}`);
+                  return (
+                    <td key={m} className="h-8 rounded-sm px-1 text-center" style={c ? { background: heat(c.ret) } : undefined} title={c ? `${m} ${y.year}: ${pct(c.ret)}${c.partial ? " (part of the month)" : ""}` : undefined}>
+                      {c ? `${pct(c.ret, 1)}${c.partial ? "*" : ""}` : ""}
+                    </td>
+                  );
+                })}
+                <td className="h-8 rounded-sm px-1 text-center font-semibold" style={{ background: heat(y.ret) }}>
+                  {pct(y.ret, 1)}{y.partial ? "*" : ""}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-muted-foreground">* Part of a month or a year (the portfolio started, or the data ends, inside it). Green a gain, red a loss; deeper at ±6 % a month.</p>
+    </div>
+  );
+}
+
+export function FactorTable({ results, failed }: { results: (FactorResult | null)[]; failed: boolean }) {
+  const ok = results.filter((r): r is FactorResult => r !== null);
+  if (failed && !ok.length) return <p className="py-4 text-sm text-muted-foreground" data-testid="factors">Kenneth French&apos;s data library could not be reached just now; the regression appears on a later visit.</p>;
+  if (!ok.length) return <p className="py-4 text-sm text-muted-foreground" data-testid="factors">Too few whole months in this window that the library already covers (it is published about two months behind).</p>;
+  const factors = ok.reduce<string[]>((a, r) => (r.factors.length > a.length ? r.factors : a), []);
+  return (
+    <div className="overflow-x-auto" data-testid="factors">
+      <table className={`${TABLE} min-w-[34rem]`}>
+        <thead className="text-xs text-muted-foreground">
+          <tr className="border-b">
+            <th scope="col" className="py-2 text-left font-medium">Model</th>
+            <th scope="col" className={TH}>α a year</th>
+            {factors.map((f) => (
+              <th key={f} scope="col" className={TH}>{f === "Mkt-RF" ? "Market" : f}</th>
+            ))}
+            <th scope="col" className={TH}>R²</th>
+            <th scope="col" className={TH}>Months</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ok.map((r) => (
+            <tr key={r.model} className="border-b last:border-0" data-testid="factor-row">
+              <th scope="row" className="py-1.5 text-left font-semibold">
+                {r.model === "FF3" ? "3 factors" : "5 factors"}
+                <span className="block text-xs font-normal text-muted-foreground">{r.first} – {r.last}</span>
+              </th>
+              <td className={TD}>{pct(r.alphaAnnual)}<span className="block text-xs text-muted-foreground">t {num(r.alphaT, 1)}</span></td>
+              {factors.map((f) => {
+                const l = r.loadings.find((x) => x.factor === f);
+                return (
+                  <td key={f} className={TD}>
+                    {l ? num(l.beta) : "—"}
+                    {l ? <span className="block text-xs text-muted-foreground">t {num(l.t, 1)}</span> : null}
+                  </td>
+                );
+              })}
+              <td className={TD}>{num(r.r2)}</td>
+              <td className={TD}>{r.months}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

@@ -112,6 +112,10 @@ const FX_OBSERVATIONS = ([["NBGGELUSD", 2.7, 0.08], ["NBGGELGBP", 3.4, 0.25]] as
 );
 // SPEC-0007's risk-free rate: a made-up flat 3-month yield of 4 % on every weekday
 const DGS3MO_OBSERVATIONS = demoCloses(4, 0, 20).map((p) => ({ series_id: "DGS3MO", observation_date: p.date, value: 4, as_of: "2026-11-29T03:00:00Z" }));
+// D-065: a made-up US CPI, one level a month for ten years, rising 2.5 % a year (the what-if's real return)
+const CPI_OBSERVATIONS = demoCloses(1, 0, 21)
+  .filter((p, i, a) => i === 0 || a[i - 1].date.slice(0, 7) !== p.date.slice(0, 7))
+  .map((p, i) => ({ series_id: "CPIAUCSL", observation_date: `${p.date.slice(0, 7)}-01`, value: Math.round(250 * 1.025 ** (i / 12) * 1000) / 1000, as_of: "2026-11-29T03:00:00Z" }));
 const QUOTE_TYPES: Record<string, [string, string | null]> = {
   VOO: ["ETF", "Large Blend"], MSFT: ["EQUITY", null], AGG: ["ETF", "Intermediate Core Bond"], IEUR: ["ETF", "Europe Stock"],
   EWJ: ["ETF", "Japan Stock"], JNJ: ["EQUITY", null], HYG: ["ETF", "High Yield Bond"], "BGEO.L": ["EQUITY", null],
@@ -443,7 +447,7 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
     { source_id: "1tv", ended_at: "2026-11-29T12:05:00Z" }, { source_id: "yahoo", ended_at: "2026-11-28T22:34:00Z" },
     { source_id: "fred", ended_at: "2026-11-28T22:33:00Z" },
   ],
-  "markets.observations_latest": [...OBSERVATIONS, ...DEMO_OBSERVATIONS, ...ETF_OBSERVATIONS, ...DGS3MO_OBSERVATIONS, ...FX_OBSERVATIONS, ...GEORGIA_OBSERVATIONS],
+  "markets.observations_latest": [...OBSERVATIONS, ...DEMO_OBSERVATIONS, ...ETF_OBSERVATIONS, ...DGS3MO_OBSERVATIONS, ...CPI_OBSERVATIONS, ...FX_OBSERVATIONS, ...GEORGIA_OBSERVATIONS],
   "markets.feed_items": [...SAMPLE_HEADLINES, ...SAMPLE_RADAR, ...SAMPLE_GEORGIA, ...SAMPLE_AI],
   "markets.digests": SAMPLE_DIGESTS,
   "markets.news_sentiment": SAMPLE_SENTIMENT,
@@ -464,6 +468,11 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
   "portfolio.targets": [
     ["us_equity", 55], ["us_ig_bonds", 20], ["europe_equity", 15], ["em_equity", 5], ["cash", 5],
   ].map(([asset_class, target_pct]) => ({ portfolio_id: DEMO_PORTFOLIO, asset_class, target_pct })),
+  // D-065: sample IPS limits for the demo portfolio
+  "portfolio.ips": [{ portfolio_id: DEMO_PORTFOLIO, max_volatility_pct: 15, max_drawdown_pct: 25 }],
+  "portfolio.ips_ranges": [
+    ["us_equity", 40, 60], ["us_ig_bonds", 15, 30], ["europe_equity", 5, 20],
+  ].map(([asset_class, min_pct, max_pct]) => ({ portfolio_id: DEMO_PORTFOLIO, asset_class, min_pct, max_pct })),
 };
 
 // The Watchlist add flow's outside answers (search, quote, today's NBG rate), made up, so adding a ticker runs with no
@@ -523,6 +532,44 @@ const FAKE_PROFILE: Record<string, { website?: string; family?: string }> = {
 // 5-day charts are the real answers too; the 5-year daily and all-history monthly lines are made up around the real
 // price (a deterministic random walk), because the real ones are too large to keep.
 const YAHOO_FIXTURES = path.resolve(__dirname, "../tests/fixtures/yahoo");
+// D-065: the demo holdings' made-up quoteSummary profiles (Exposures, Costs & income) — sample values, not Yahoo's
+const fund = (er: number, y: number) => ({ fundProfile: { feesExpensesInvestment: { annualReportExpenseRatio: { raw: er, fmt: `${er * 100}%` } } }, summaryDetail: { yield: { raw: y, fmt: `${y * 100}%` } } });
+const stock = (sector: string, country: string, y: number) => ({ assetProfile: { sector, country }, summaryDetail: { dividendRate: { raw: 1 }, dividendYield: { raw: y, fmt: `${y * 100}%` } } });
+const DEMO_SUMMARY: Record<string, unknown> = {
+  VOO: fund(0.0003, 0.0125), AGG: fund(0.0003, 0.038), IEUR: fund(0.0009, 0.029), EWJ: fund(0.005, 0.021),
+  MSFT: stock("Technology", "United States", 0.0089), "BGEO.L": stock("Financial Services", "United Kingdom", 0.0306),
+};
+
+/** A one-file zip (stored, no compression) of a made-up French factor table: a deterministic wave per factor, 1990 on. */
+function fakeFrenchZip(five: boolean): Buffer {
+  const names = five ? ["Mkt-RF", "SMB", "HML", "RMW", "CMA", "RF"] : ["Mkt-RF", "SMB", "HML", "RF"];
+  const now = new Date();
+  const lines = ["This file is sample data for the browser checks.", "", `,${names.join(",")}`];
+  for (let y = 1990, m = 1, i = 0; y * 100 + m <= now.getUTCFullYear() * 100 + now.getUTCMonth() - 1; m = m === 12 ? 1 : m + 1, y += m === 1 ? 1 : 0, i++) {
+    const v = names.map((n, k) => (n === "RF" ? 0.3 : Math.round(300 * Math.sin(i * (0.7 + k * 0.37)) ) / 100).toFixed(2));
+    lines.push(`${y}${String(m).padStart(2, "0")},${v.join(",")}`);
+  }
+  const data = Buffer.from(`${lines.join("\r\n")}\r\n\r\n Annual Factors: January-December \r\n`, "latin1");
+  const name = Buffer.from(five ? "F-F_Research_Data_5_Factors_2x3.csv" : "F-F_Research_Data_Factors.csv");
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt32LE(data.length, 18);
+  local.writeUInt32LE(data.length, 22);
+  local.writeUInt16LE(name.length, 26);
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt32LE(data.length, 20);
+  central.writeUInt32LE(data.length, 24);
+  central.writeUInt16LE(name.length, 28);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(central.length + name.length, 12);
+  end.writeUInt32LE(local.length + name.length + data.length, 16);
+  return Buffer.concat([local, name, data, central, name, end]);
+}
+
 const COMPANY_FILES: Record<string, string> = { MSFT: "MSFT", "BGEO.L": "BGEO.L", "ASML.AS": "ASML.AS", "VWRA.L": "VWRA.L", "^FTSE": "FTSE" };
 const NEWS_BY_NAME: Record<string, string> = { "Lion Finance Group PLC": "BGEO.L", "ASML Holding N.V.": "ASML.AS" };
 function fixture(name: string): unknown | null {
@@ -660,10 +707,19 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
       if (url.searchParams.get("crumb") !== "fakecrumb1") return send(req, res, 401, { finance: { error: { code: "Unauthorized" } } });
       const file = COMPANY_FILES[decodeURIComponent(summary[1])];
       if (file && (url.searchParams.get("modules") ?? "").includes("price")) return send(req, res, 200, fixture(`quotesummary-${file}.json`));
+      // D-065 Exposures and Costs & income: made-up profiles of the demo holdings (sector, country, expense ratio, yield)
+      const demo = (url.searchParams.get("modules") ?? "").includes("summaryDetail") ? DEMO_SUMMARY[decodeURIComponent(summary[1])] : undefined;
+      if (demo) return send(req, res, 200, { quoteSummary: { result: [demo], error: null } });
       const p = FAKE_PROFILE[decodeURIComponent(summary[1])];
       return p
         ? send(req, res, 200, { quoteSummary: { result: [{ assetProfile: { website: p.website }, fundProfile: { family: p.family } }], error: null } })
         : send(req, res, 404, { quoteSummary: { result: null, error: { code: "Not Found" } } });
+    }
+    // D-065 factor exposure: Kenneth French's monthly factors as a made-up zipped CSV (E2E_FRENCH_BASE_URL points here)
+    const french = /^\/yahoo\/french\/(F-F_Research_Data_(?:5_Factors_2x3|Factors)_CSV\.zip)$/.exec(url.pathname);
+    if (french) {
+      res.writeHead(200, { "Content-Type": "application/zip" });
+      return res.end(fakeFrenchZip(french[1].includes("5_Factors")));
     }
     if (url.pathname.startsWith("/nbg/gw/api/ct/monetarypolicy/currencies/en/json")) {
       const codes = url.searchParams.getAll("currencies").filter((c) => FAKE_NBG[c]);

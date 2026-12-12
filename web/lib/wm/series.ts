@@ -97,6 +97,11 @@ export function indexLine(dates: readonly string[], returns: readonly number[]):
  * not whole (the window starts or ends inside them), so every return used is a full month's.
  */
 export function monthlyReturns(dates: readonly string[], returns: readonly number[]): number[] {
+  return monthlySeries(dates, returns).map((m) => m.ret);
+}
+
+/** The same whole calendar months with their "YYYY-MM" (D-065: the factor regression matches them by month). */
+export function monthlySeries(dates: readonly string[], returns: readonly number[]): { month: string; ret: number }[] {
   const months: { month: string; growth: number }[] = [];
   returns.forEach((r, i) => {
     const month = dates[i + 1].slice(0, 7);
@@ -111,7 +116,7 @@ export function monthlyReturns(dates: readonly string[], returns: readonly numbe
   const [y, m] = lastDate.split("-").map(Number);
   const monthEnd = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
   const lastWhole = businessDaysBetween(lastDate, monthEnd) === 0;
-  return months.slice(firstWhole ? 0 : 1, lastWhole ? months.length : months.length - 1).map((x) => x.growth - 1);
+  return months.slice(firstWhole ? 0 : 1, lastWhole ? months.length : months.length - 1).map((x) => ({ month: x.month, ret: x.growth - 1 }));
 }
 
 /** Weekdays after `from` up to and including `to`. */

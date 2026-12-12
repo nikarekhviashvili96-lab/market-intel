@@ -98,6 +98,64 @@ export default function MethodologyText() {
           the start plus contributions minus withdrawals. Illustrative, not a forecast.
         </p>
       </section>
+      <section>
+        <h3>Performance on the real lots (D-065)</h3>
+        <dl>
+          <F term="The book">
+            Each lot enters at its ticker&apos;s first close on or after its buy date (the first stored close when bought earlier), worth
+            quantity × that close; from then on quantity × each day&apos;s close (carried over the ticker&apos;s holidays), in US dollars.
+            Money put in on day d, F(d), is the lots entering at that close. Buys are the only flows: the lots table records no sales,
+            so withdrawals are 0.
+          </F>
+          <F term="TWR">Daily r(d) = (V(d) − F(d)) ÷ V(d − 1) − 1, chained: Π(1 + r) − 1; a year: (1 + TWR)^(365 ÷ days) − 1.</F>
+          <F term="MWR (XIRR)">
+            The rate r with Σ CF_k ÷ (1 + r)^(days_k ÷ 365) = 0: the value at the period&apos;s start and each F(d) as money in (negative), the
+            value now as money out (positive). Solved by bisection.
+          </F>
+          <F term="Contribution to return">
+            Each day holding i adds w_i(d − 1) × r_i(d); the days are linked with Cariño&apos;s factors k(d) ÷ k, k = ln(1 + R) ÷ R, so the
+            parts add up to the period&apos;s compounded return (the residual shown is floating point).
+          </F>
+          <F term="Brinson–Fachler">
+            Each day, per asset class c with portfolio weight wp, benchmark weight wb, returns rp (the class&apos;s lots) and rb (its ETF), B =
+            Σ wb · rb: allocation (wp − wb)(rb − B), selection wb(rp − rb), interaction (wp − wb)(rp − rb). A class not held has no
+            selection. Linked with Cariño&apos;s factors, k = (ln(1 + R) − ln(1 + B)) ÷ (R − B); the effects add up to R − B.
+          </F>
+          <F term="Active weights, active share">Portfolio − benchmark weight per class; active share = ½ Σ |active weight|.</F>
+          <F term="Monthly heatmap">Each calendar month compounds the real TWR&apos;s daily returns; * marks a month or year the data only partly covers.</F>
+          <F term="Factor exposure">
+            OLS of the monthly excess return (Rp − RF) of today&apos;s mix on Mkt − RF, SMB, HML (3 factors) and also RMW, CMA (5 factors, 2 × 3),
+            Kenneth R. French&apos;s data library; α a year = (1 + α_month)^12 − 1; t = coefficient ÷ its standard error, s² = SSR ÷ (n − k).
+          </F>
+        </dl>
+      </section>
+      <section>
+        <h3>Exposures, costs, IPS and planning tools (D-065)</h3>
+        <dl>
+          <F term="Concentration">HHI = Σ w² over the holdings&apos; value shares; effective number = 1 ÷ HHI; top-5 weight = the five largest shares.</F>
+          <F term="Exposures">
+            Sector and country from Yahoo&apos;s company profile for stocks; a fund is one bucket &ldquo;Fund (not looked through)&rdquo; with its asset
+            class — never split. Currency: every holding&apos;s trading currency.
+          </F>
+          <F term="Costs & income">
+            Weighted expense ratio = Σ value × ER ÷ Σ value over the funds with a known ratio; over the whole portfolio stocks count 0 (unknown
+            when a fund&apos;s ratio is). Income a year = Σ value × yield (a stock&apos;s forward dividend yield, a fund&apos;s distribution yield).
+          </F>
+          <F term="IPS">
+            Breach: volatility above its maximum, |max drawdown| above its maximum, or a class weight outside its range. Near: at 90 % or more of a
+            maximum, or within 1 pp of a range&apos;s edge.
+          </F>
+          <F term="Rebalancing trades">
+            Each class&apos;s gap = target % × total − its value, split over its holdings by value (a class with a target and no holding is
+            bought through its ETF); units = $ ÷ the latest close in US dollars.
+          </F>
+          <F term="What-if and candidate">
+            A mix at fixed weights over the window, rebalanced daily. Real return = (1 + R) ÷ (1 + π) − 1, π = (CPI_end ÷ CPI_start)^(12 ÷ months) − 1
+            (FRED CPIAUCSL). Monte Carlo: 10 years, no contributions, bootstrap of the mix&apos;s whole months, the same seed for both mixes.
+            Candidate X at weight w: (1 − w) × today&apos;s mix + w × X.
+          </F>
+        </dl>
+      </section>
     </>
   );
 }

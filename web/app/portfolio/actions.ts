@@ -27,6 +27,7 @@ import { logoProfileOf, type LogoProfile } from "@/lib/logos";
 import { checkTickerWithCloses, normaliseTicker } from "@/lib/ticker";
 import { nearMatches, type Suggestion } from "@/lib/ticker-search";
 import { CLASS_KEYS, classInfo, isAssetClass } from "@/lib/wm/classes";
+import { checkIpsForm } from "@/lib/wm/ips";
 import { checkTargets } from "@/lib/wm/targets";
 import { fetchLogoProfile } from "@/lib/yahoo-summary";
 
@@ -377,4 +378,29 @@ export async function saveTargets(_prev: ActionState, form: FormData): Promise<A
   refresh();
   const total = [...checked.value.values()].reduce((a, v) => a + v, 0);
   return { ok: true, message: Math.abs(total - 100) > 0.005 ? `Saved — the targets add up to ${total.toFixed(2)}%, not 100%.` : "Saved." };
+}
+
+/** A portfolio's IPS limits (D-065, SPEC-0014 REQ-1408): max volatility, max drawdown and a range per asset class. A
+ *  class without a range is removed; the whole set is written at once. */
+export async function saveIps(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const portfolioId = String(form.get("portfolioId") ?? "");
+  const checked = checkIpsForm((n) => String(form.get(n) ?? ""), (k) => classInfo(k).label);
+  if (!checked.ok) return { ok: false, message: checked.message };
+  const { maxVolatility, maxDrawdown, ranges } = checked.value;
+  const supabase = await createClient();
+  const pct = (v: number | null) => (v === null ? null : Math.round(v * 1e6) / 1e4);
+  const head = await supabase
+    .schema("portfolio")
+    .from("ips")
+    .upsert({ portfolio_id: portfolioId, max_volatility_pct: pct(maxVolatility), max_drawdown_pct: pct(maxDrawdown), updated_at: new Date().toISOString() }, { onConflict: "portfolio_id" });
+  if (head.error) return { ok: false, message: denied(head.error.code) ? "Only the site's owner can save limits." : SORRY };
+  const cleared = await supabase.schema("portfolio").from("ips_ranges").delete().eq("portfolio_id", portfolioId);
+  if (cleared.error) return { ok: false, message: SORRY };
+  if (ranges.size) {
+    const rows = [...ranges.entries()].map(([asset_class, r]) => ({ portfolio_id: portfolioId, asset_class, min_pct: r.min, max_pct: r.max }));
+    const saved = await supabase.schema("portfolio").from("ips_ranges").insert(rows);
+    if (saved.error) return { ok: false, message: SORRY };
+  }
+  refresh();
+  return { ok: true, message: "Saved." };
 }

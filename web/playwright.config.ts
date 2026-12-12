@@ -31,6 +31,8 @@ export default defineConfig({
       // the add flow's outside calls (Yahoo search and quote, NBG's rate of the day) go to the fake too: no network
       E2E_YAHOO_BASE_URL: `${FAKE_URL}/yahoo`,
       E2E_NBG_BASE_URL: `${FAKE_URL}/nbg`,
+      // D-065: Kenneth French's factor library (the Performance tab's factor exposure)
+      E2E_FRENCH_BASE_URL: `${FAKE_URL}/yahoo/french`,
     },
   },
 });

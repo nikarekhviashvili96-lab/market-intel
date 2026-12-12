@@ -163,10 +163,54 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         expect(cut, `${id} table fits its card`).toBeLessThanOrEqual(0);
       }
 
+      // D-065 (Batch 2): Performance, Exposures, the Planning tools, the IPS line and the factsheet
+      await page.goto(`${P}&tab=performance`);
+      await expect(page.getByTestId("performance-row")).toHaveCount(4, { timeout: 30_000 });
+      await expect(page.getByTestId("performance")).toContainText("Since inception");
+      await expect(page.getByTestId("contribution-total")).toContainText("%");
+      await expect(page.getByTestId("brinson-residual")).toContainText("pp");
+      await expect(page.getByTestId("active-share")).toHaveText("0.0%"); // the blended benchmark is today's mix
+      await expect(page.getByTestId("monthly-heatmap")).toBeVisible();
+      await expect(page.getByTestId("factor-row")).toHaveCount(2);
+      await page.getByRole("navigation", { name: "Benchmark weights" }).getByRole("link", { name: "Your targets" }).click();
+      await page.waitForURL(/bench=targets/);
+      await expect(page.getByTestId("active-share")).not.toHaveText("0.0%", { timeout: 30_000 });
+      await expect(page.getByTestId("ips-banner")).toContainText("IPS:");
+      await noSidewaysScroll(page);
+
+      await page.goto(`${P}&tab=exposures`);
+      await expect(page.getByTestId("concentration")).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("exposure-sector")).toContainText("Fund (not looked through)");
+      await expect(page.getByTestId("exposure-sector")).toContainText("Technology");
+      await expect(page.getByTestId("exposure-currency")).toContainText("GBP");
+      await expect(page.getByTestId("income")).toContainText("$");
+      await noSidewaysScroll(page);
+
+      await page.goto(`${P}&tab=planning&mix=VOO:60,AGG:40&cand=SPY&cw=10`);
+      await expect(page.getByTestId("whatif").locator("tbody tr")).toHaveCount(8, { timeout: 30_000 });
+      await expect(page.getByTestId("candidate-correlation")).not.toHaveText("—");
+      await expect(page.getByTestId("trades").locator("tbody tr").first()).toBeVisible();
+      await expect(page.getByTestId("ips-checks").locator("tbody tr")).toHaveCount(5);
+      await noSidewaysScroll(page);
+      await page.screenshot({ path: `${SCREENS}/analytics-planning-tools-${width}.png`, fullPage: true });
+
+      await page.goto(`/portfolio/analytics/factsheet?p=00000000-0000-4000-8000-0000000000d1&w=3Y`);
+      await expect(page.getByTestId("factsheet-kpis")).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByTestId("factsheet-performance").locator("tbody tr")).toHaveCount(4);
+      await expect(page.getByRole("button", { name: "Print / Save as PDF" })).toBeVisible();
+      await page.screenshot({ path: `${SCREENS}/factsheet-${width}.png`, fullPage: true });
+      await page.emulateMedia({ media: "print" });
+      await expect(page.getByRole("button", { name: "Print / Save as PDF" })).toBeHidden();
+      if (width === 1440) {
+        const pdf = await page.pdf({ path: `${SCREENS}/factsheet.pdf`, format: "A4", printBackground: true });
+        expect(pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g)?.length, "the factsheet fits one A4 page").toBe(1);
+      }
+      await page.emulateMedia({ media: "screen" });
+
       // screenshots of each tab, light and dark
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme });
-        for (const tab of ["overview", "risk", "scenarios", "planning"] as const) {
+        for (const tab of ["overview", "performance", "risk", "exposures", "scenarios", "planning"] as const) {
           await page.goto(`${P}&tab=${tab}`);
           await expect(page.getByTestId("kpi-strip")).toBeVisible({ timeout: 20_000 });
           await noSidewaysScroll(page);
