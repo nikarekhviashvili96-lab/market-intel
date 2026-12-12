@@ -161,15 +161,25 @@ export async function loadDigests(supabase: SupabaseClient, limit: number): Prom
 /** The newest judgement of each of these headlines (by link). */
 export async function loadSentiment(supabase: SupabaseClient, links: readonly string[]): Promise<Map<string, Judgement>> {
   if (!links.length) return new Map();
-  const answer = await supabase
-    .schema("markets")
-    .from("news_sentiment")
-    .select("item_link, digest_id, label, confidence, assets, reason")
-    .in("item_link", [...links])
-    .order("digest_id", { ascending: false });
-  if (answer.error) fail("the news sentiment", answer.error);
+  // the links go in the request's address: 50 at a time keeps it short (SPEC-0013: a News page reads up to 200)
+  const chunks: string[][] = [];
+  for (let i = 0; i < links.length; i += 50) chunks.push(links.slice(i, i + 50));
+  const answers = await Promise.all(
+    chunks.map((chunk) =>
+      supabase
+        .schema("markets")
+        .from("news_sentiment")
+        .select("item_link, digest_id, label, confidence, assets, reason")
+        .in("item_link", chunk)
+        .order("digest_id", { ascending: false }),
+    ),
+  );
+  const failed = answers.find((a) => a.error);
+  if (failed) fail("the news sentiment", failed.error);
+  const rows = answers.flatMap((a) => a.data as Record<string, unknown>[]);
+  rows.sort((a, b) => Number(b.digest_id) - Number(a.digest_id));
   const out = new Map<string, Judgement>();
-  for (const r of answer.data as Record<string, unknown>[]) {
+  for (const r of rows) {
     const link = String(r.item_link);
     const label = r.label as Sentiment;
     if (out.has(link) || !SENTIMENTS.includes(label)) continue;

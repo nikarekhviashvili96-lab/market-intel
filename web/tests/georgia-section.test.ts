@@ -51,7 +51,7 @@ describe("Georgia news topics", () => {
 
 describe("News regions", () => {
   it("Global is the bare address; Georgia carries ?region=georgia and keeps category and donut mode", () => {
-    expect(REGIONS.map((r) => r.id)).toEqual(["global", "georgia"]);
+    expect(REGIONS.map((r) => r.id)).toEqual(["global", "ai", "georgia"]); // SPEC-0013: Global | AI | Georgia
     expect(newsHref("global", null, "category")).toBe("/markets/news");
     expect(newsHref("georgia", null, "category")).toBe("/markets/news?region=georgia");
     expect(newsHref("georgia", "Politics", "sentiment")).toBe("/markets/news?region=georgia&c=Politics&d=sentiment");

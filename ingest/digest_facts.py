@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ingest import cot
+from ingest.ai_news import is_ai_headline
 
 # The Overview's series (web/lib/overview.ts) plus the lari: id → how its level and moves are written.
 #   pct  — a price: level "123.45", moves in % ("+1.23%")
@@ -51,6 +52,8 @@ MACRO_TILES = ["CPIAUCSL", "PAYEMS", "UNRATE", "GEOSTATCPIYOY"]
 # VIX bands — the project's own convention, labelled as such on the card (web/app/components/DigestCard.tsx draws the
 # same edges): calm < 15, normal 15–20, elevated 20–30, stress > 30
 HEADLINES = 20
+AI_HEADLINES = 15  # SPEC-0013 REQ-1311: News → AI's newest headlines, scored in the same call; not in the market panel
+AI_LOOKBACK_DAYS = 3
 RADAR = 20
 Z_NOTABLE = 2.0
 FED_FUNDS_MIN_BP = 5  # the effective rate drifts by a basis point; a release is a move of 5 bp or more
@@ -289,6 +292,7 @@ class Inputs:
     radar: list[dict[str, str]]  # stored since the last digest, newest first
     previous: list[dict[str, Any]] = ()  # type: ignore[assignment]  # recent good digests' `engine`, newest first
     cot: dict[str, list[tuple[dt.date, int, int]]] = field(default_factory=dict)  # contract → (Tuesday, long, short)
+    ai_news: list[dict[str, str]] = field(default_factory=list)  # News → AI, newest first (SPEC-0013)
 
 
 def build(inp: Inputs) -> dict[str, Any]:
@@ -350,12 +354,25 @@ def build(inp: Inputs) -> dict[str, Any]:
             {"id": item_id("r", r["link"]), "title": r["title"], "source": r["publisher"], "category": r["category"]}
             for r in inp.radar[:RADAR]
         ],
+        # SPEC-0013 REQ-1311: scored with the same per-asset sentiment, never cited as a cause, not in the panel's counts
+        "ai_headlines": [
+            {"id": item_id("a", n["link"]), "title": n["title"], "source": n["publisher"], "category": n["category"]}
+            for n in ai_only(inp)
+        ],
     }
 
 
-def links_by_id(inp_news: list[dict[str, str]]) -> dict[str, str]:
+def ai_only(inp: Inputs) -> list[dict[str, str]]:
+    """News → AI's newest headlines that are not already among the market headlines (those are scored there)."""
+    market = {n["link"] for n in inp.news[:HEADLINES]}
+    return [n for n in inp.ai_news if n["link"] not in market][:AI_HEADLINES]
+
+
+def links_by_id(inp_news: list[dict[str, str]], ai_news: list[dict[str, str]] = ()) -> dict[str, str]:  # type: ignore[assignment]
     """Headline id → feed_items.link, to store each judgement against its item."""
-    return {item_id("n", n["link"]): n["link"] for n in inp_news[:HEADLINES]}
+    out = {item_id("n", n["link"]): n["link"] for n in inp_news[:HEADLINES]}
+    out.update({item_id("a", n["link"]): n["link"] for n in ai_news})
+    return out
 
 
 def facts_hash(facts: dict[str, Any]) -> str:
@@ -391,7 +408,13 @@ SQL_RADAR = (
     "select link, title, publisher, category from markets.feed_items where kind = 'radar' and as_of > %s"
     " order by published_at desc limit %s"
 )
-ALL_SQL = (SQL_LAST_DIGEST, SQL_PREVIOUS, SQL_NAMES, SQL_HISTORY, SQL_RELEASED, SQL_NEWS, SQL_RADAR, SQL_COT)
+SQL_AI_NEWS = (
+    # SPEC-0013: News → AI is the AI outlets' items and the Finnhub headlines the shared keyword rule matches
+    "select link, title, publisher, category, published_at, region from markets.feed_items"
+    " where kind = 'news' and region in ('ai', 'global') and published_at > %s order by published_at desc limit 400"
+)
+ALL_SQL = (SQL_LAST_DIGEST, SQL_PREVIOUS, SQL_NAMES, SQL_HISTORY, SQL_RELEASED, SQL_NEWS, SQL_RADAR, SQL_COT,
+           SQL_AI_NEWS)
 
 
 def read_inputs(conn: Any, now: dt.datetime) -> Inputs:
@@ -415,7 +438,12 @@ def read_inputs(conn: Any, now: dt.datetime) -> Inputs:
         news.append({**dict(zip(cols, row)), "published_at": published.isoformat() if published else None})
     radar = [dict(zip(cols, r)) for r in conn.execute(SQL_RADAR, (since, RADAR)).fetchall()]
     previous = [r[0] for r in conn.execute(SQL_PREVIOUS).fetchall() if isinstance(r[0], dict)]
-    return Inputs(now.date(), since, names, history, released, news, radar, previous, cot_rows)
+    ai_news = [
+        dict(zip(cols, row))
+        for *row, _, region in conn.execute(SQL_AI_NEWS, (now - dt.timedelta(days=AI_LOOKBACK_DAYS),)).fetchall()
+        if region == "ai" or is_ai_headline(row[1])
+    ]
+    return Inputs(now.date(), since, names, history, released, news, radar, previous, cot_rows, ai_news)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -436,12 +464,12 @@ def main(argv: list[str] | None = None) -> int:
     with open(args[0], "w", encoding="utf-8") as f:
         json.dump(facts, f, ensure_ascii=False, indent=1)
     with open(args[1], "w", encoding="utf-8") as f:
-        json.dump(links_by_id(inp.news), f)
+        json.dump(links_by_id(inp.news, ai_only(inp)), f)
     # counts only: the repository's logs are public
     print(
         f"facts: {len(facts['series'])} series, {len(facts['notable'])} notable, {len(facts['releases'])} releases,"
         f" {len(facts['macro'])} macro tiles,"
-        f" {len(facts['headlines'])} headlines, {len(facts['radar'])} radar items"
+        f" {len(facts['headlines'])} headlines, {len(facts['ai_headlines'])} AI headlines, {len(facts['radar'])} radar items"
     )
     return 0
 
