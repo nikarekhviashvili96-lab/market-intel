@@ -10,6 +10,10 @@ stored is skipped). One run record per source in `core.job_runs`.
 - Regulators: the feeds in FEEDS (checked 2026-11-29, docs/domain/news-and-radar-sources.md) — RSS 2.0, RSS 1.0
   (RDF, BIS) or Atom. A feed with an entity declaration is refused before parsing (no entity expansion), and so is
   one larger than MAX_BYTES. A regulator with no working feed (the National Bank of Georgia) is not listed.
+- SPEC-0013: SRB, FDIC (GovDelivery), ADB (FeedBurner), EIB and AIIB feeds; the World Bank's public search API
+  (parse_worldbank); and the AI sources in AI_FEEDS, stored with region 'ai' (docs/domain/radar-sources.md,
+  docs/domain/ai-news-sources.md, checked 2026-12-12). IMF, IADI, EBRD, Anthropic and Meta AI have no feed a script
+  can read and are not listed.
 
 News and Radar never fail the daily job: a source that fails is recorded as failed and printed as a note.
 """
@@ -46,7 +50,15 @@ class Feed:
     skip: tuple[str, ...] = ()  # drop items tagged with any of these (sponsored or partner content)
     lifestyle: bool = False  # drop lifestyle headlines (D-041), as for Finnhub's news
     newest: int | None = None  # keep only this many of the newest items, so one busy outlet cannot fill the list
+    exclude: str | None = None  # drop items whose title matches this pattern (a feed that mixes in jobs or tenders)
 
+
+# A vacancy, a tender or a procurement notice is not regulatory news (SPEC-0013: the SRB's feed mixes them in).
+_NOT_NEWS = (
+    r"\b(?:vacanc(?:y|ies)|recruitment|traineeships?|call for (?:tenders?|expressions? of interest|applications)"
+    r"|tenders?|procurements?|ex-ante publicity|negotiated procedure|contract notice|award of (?:a )?contract"
+    r"|provision of (?:advice|services)|specialist|officer|assistant|job opening|selection procedure)\b"
+)
 
 # source id (core.sources) → its feeds; the publisher shown is the source's short name
 FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
@@ -66,6 +78,47 @@ FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
         Feed("News", "https://www.bankofengland.co.uk/rss/news"),
         Feed("Publication", "https://www.bankofengland.co.uk/rss/publications"),
     )),
+    # SPEC-0013 (checked 2026-12-12, docs/domain/radar-sources.md): resolution and deposit insurance, then the
+    # development banks — news and press releases only. The SRB's one feed mixes in vacancies and tenders; the FDIC's
+    # feeds are its own GovDelivery topics (fdic.gov itself refuses automated readers); ADB's is its FeedBurner feed
+    # (adb.org refuses automated readers). The World Bank has no feed: its public search API, WORLD_BANK_URL below.
+    "srb": ("SRB", (Feed("News", "https://www.srb.europa.eu/en/rss", exclude=_NOT_NEWS),)),
+    "fdic": ("FDIC", (
+        Feed("Press release", "https://public.govdelivery.com/topics/USFDIC_26/feed.rss"),
+        Feed("Speech", "https://public.govdelivery.com/topics/USFDIC_28/feed.rss"),
+        Feed("Letter", "https://public.govdelivery.com/topics/USFDIC_19/feed.rss"),
+    )),
+    "adb": ("ADB", (Feed("Press release", "https://feeds.feedburner.com/adb_news", exclude=_NOT_NEWS),)),
+    "eib": ("EIB", (
+        Feed("Press release", "https://www.eib.org/en/press/all/index.rss", exclude=_NOT_NEWS),
+        Feed("Publication", "https://www.eib.org/en/infocentre/publications/index.rss", exclude=_NOT_NEWS),
+    )),
+    "aiib": ("AIIB", (Feed("News", "https://www.aiib.org/en/rss/aiib-news-rss.xml", exclude=_NOT_NEWS),)),
+}
+
+# The World Bank (SPEC-0013): no RSS or Atom feed answers on worldbank.org; its public search API's news collection
+# does. Press releases and statements, and flagship reports by name — never a project, procurement or other document.
+WORLD_BANK_URL = "https://search.worldbank.org/api/v2/news"
+WORLD_BANK_PARAMS = {
+    "format": "json", "rows": "60", "lang_exact": "English", "srt": "lnchdt", "order": "desc",
+    "fl": "title,url,lnchdt,displayconttype",
+}
+_WB_TYPES = {"Press Release": "Press release", "Statement": "Statement"}
+_FLAGSHIP = re.compile(
+    r"\b(?:global economic prospects|world development report|commodity markets outlook|international debt report"
+    r"|business ready|global findex|poverty, prosperity,? and planet|economic update|world bank annual report)\b",
+    re.IGNORECASE,
+)
+
+# SPEC-0013: News → AI. The free official feeds of AI labs and the AI sections of three outlets (checked 2026-12-12,
+# docs/domain/ai-news-sources.md); Anthropic and Meta AI publish no feed. Stored as News with region "ai"; owner-only.
+AI_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
+    "openai": ("OpenAI", (Feed("News", "https://openai.com/news/rss.xml", newest=20),)),  # the feed holds every post
+    "deepmind": ("Google DeepMind", (Feed("News", "https://deepmind.google/blog/rss.xml", newest=20),)),
+    "mittr": ("MIT Technology Review", (
+        Feed("News", "https://www.technologyreview.com/topic/artificial-intelligence/feed"),)),
+    "arstechnica": ("Ars Technica", (Feed("News", "https://arstechnica.com/ai/feed/"),)),
+    "theverge": ("The Verge", (Feed("News", "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"),)),
 }
 
 # SPEC-0012: Georgia news — free RSS from outlets with different editorial lines (checked 2026-12-12,
@@ -120,7 +173,10 @@ def _parse_date(text: str) -> dt.datetime | None:
         try:
             stamp = email.utils.parsedate_to_datetime(text)
         except (TypeError, ValueError, IndexError):
-            return None
+            try:
+                stamp = dt.datetime.strptime(text, "%B %d, %Y")  # AIIB's "December 08, 2026" (SPEC-0013)
+            except ValueError:
+                return None
     if stamp is None:
         return None
     if stamp.tzinfo is None:
@@ -189,6 +245,8 @@ def parse_feed(data: bytes, publisher: str, feed: Feed) -> list[FeedItem]:
             continue  # sponsored or partner content
         if feed.lifestyle and is_lifestyle(title):
             continue  # D-041's filter, the same for Georgia news (SPEC-0012 REQ-1206)
+        if feed.exclude and re.search(feed.exclude, title, re.IGNORECASE):
+            continue  # a vacancy, a tender or a procurement notice (SPEC-0013)
         category = _clean(own_category)[:60] if feed.item_category and _clean(own_category) else feed.label
         items.append(FeedItem(title, link, publisher, category, when))
     if not readable:  # a filtered feed may have nothing about Georgia today; a feed with no readable item is broken
@@ -254,6 +312,53 @@ def parse_finnhub(payload: object) -> list[FeedItem]:
     if payload and not items and not any(isinstance(r, dict) and is_lifestyle(str(r.get("headline") or "")) for r in payload):
         raise FeedParseError("Finnhub: no entry has a headline, a link and a date")
     return items
+
+
+def parse_worldbank(payload: object, now: dt.datetime | None = None) -> list[FeedItem]:
+    """The World Bank search API's news answer → press releases, statements and flagship reports (SPEC-0013).
+    `documents` is an object of id → document; a document's title is `{"cdata!": text}` or a plain text. A document
+    dated more than a day after `now` (the index holds a few with a future launch date) is not published yet."""
+    latest = (now or dt.datetime.now(dt.timezone.utc)) + dt.timedelta(days=1)
+    if not isinstance(payload, dict) or not isinstance(payload.get("documents"), dict):
+        raise FeedParseError("World Bank: the answer has no documents")
+    items: list[FeedItem] = []
+    readable = 0
+    for doc in payload["documents"].values():
+        if not isinstance(doc, dict) or "title" not in doc:
+            continue  # the API adds a facets entry beside the documents
+        raw = doc.get("title")
+        title = _clean(str(raw.get("cdata!") if isinstance(raw, dict) else raw or ""))[:MAX_TITLE]
+        link = str(doc.get("url") or "").strip().replace("http://www.worldbank.org/", "https://www.worldbank.org/", 1)
+        when = _parse_date(str(doc.get("lnchdt") or ""))
+        if not title or not _link_ok(link) or when is None:
+            continue
+        readable += 1
+        if when > latest:
+            continue
+        kind = str(doc.get("displayconttype") or "")
+        if kind in _WB_TYPES:
+            items.append(FeedItem(title, link, "World Bank", _WB_TYPES[kind], when))
+        elif kind == "Publication" and _FLAGSHIP.search(title):
+            items.append(FeedItem(title, link, "World Bank", "Publication", when))
+    if not readable:
+        raise FeedParseError("World Bank: no document has a title, a link and a date")
+    return items
+
+
+def fetch_json(client: httpx.Client, url: str, params: dict[str, str]) -> object:
+    host = httpx.URL(url).host
+    try:
+        response = client.get(url, params=params, timeout=30, headers={"User-Agent": USER_AGENT})
+    except httpx.HTTPError as exc:
+        raise SourceError(f"request to {host} failed: {type(exc).__name__}") from None
+    if response.status_code != 200:
+        raise SourceError(f"{host} answered HTTP {response.status_code}")
+    if len(response.content) > MAX_BYTES:
+        raise SourceError(f"{host}: the answer is larger than {MAX_BYTES} bytes")
+    try:
+        return response.json()
+    except ValueError:
+        raise SourceError(f"{host} answered with a body that is not JSON") from None
 
 
 # ── fetching and storing ───────────────────────────────────────────────────────────────────────────────────────────
@@ -350,18 +455,32 @@ def run_all(
     jobs: list[tuple[str, str, str, Callable[[], list[FeedItem]]]] = []
     if finnhub_key:
         jobs.append(("finnhub", "news", "global", lambda: parse_finnhub(fetch_finnhub(client, finnhub_key))))
-    for kind, region, registry in (("radar", "global", FEEDS), ("news", "georgia", GEORGIA_FEEDS)):
+    for kind, region, registry in (("radar", "global", FEEDS), ("news", "georgia", GEORGIA_FEEDS),
+                                   ("news", "ai", AI_FEEDS)):
         for source_id, (publisher, feeds) in registry.items():
             def load(publisher: str = publisher, feeds: tuple[Feed, ...] = feeds) -> list[FeedItem]:
                 items: list[FeedItem] = []
                 for feed in feeds:
                     items += parse_feed(fetch_feed(client, feed.url), publisher, feed)
-                return items
+                return unique(items)
 
             jobs.append((source_id, kind, region, load))
+    jobs.append(("worldbank", "radar", "global",
+                 lambda: parse_worldbank(fetch_json(client, WORLD_BANK_URL, WORLD_BANK_PARAMS))))
     with ThreadPoolExecutor(max_workers=8) as pool:
         fetched = [(sid, kind, region, pool.submit(_settle, load)) for sid, kind, region, load in jobs]
     return [store(conn, sid, kind, f.result(), now, region) for sid, kind, region, f in fetched]
+
+
+def unique(items: list[FeedItem]) -> list[FeedItem]:
+    """One item per link, the first kept: the FDIC posts one board meeting to its press, speech and letter topics."""
+    seen: set[str] = set()
+    out: list[FeedItem] = []
+    for it in items:
+        if it.link not in seen:
+            seen.add(it.link)
+            out.append(it)
+    return out
 
 
 def _settle(load: Callable[[], list[FeedItem]]) -> Callable[[], list[FeedItem]]:

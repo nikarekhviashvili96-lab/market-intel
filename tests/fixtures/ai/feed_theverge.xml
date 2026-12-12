@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="UTF-8"?><feed
+	xmlns="http://www.w3.org/2005/Atom"
+	xmlns:thr="http://purl.org/syndication/thread/1.0"
+	xml:lang="en-US"
+	>
+	<title type="text">AI | The Verge</title>
+	<subtitle type="text">The Verge is about technology and how it makes us feel. Founded in 2011, we offer our audience everything from breaking news to reviews to award-winning features and investigations, on our site, in video, and in podcasts.</subtitle>
+
+	<updated>2026-12-11T23:13:05+00:00</updated>
+
+	<link rel="alternate" type="text/html" href="https://www.theverge.com/ai-artificial-intelligence" />
+	<id>https://www.theverge.com/rss/ai-artificial-intelligence/index.xml</id>
+	<link rel="self" type="application/atom+xml" href="https://www.theverge.com/rss/ai-artificial-intelligence/index.xml" />
+
+	<icon>https://platform.theverge.com/wp-content/uploads/sites/2/2025/01/verge-rss-large_80b47e.png?w=150&amp;h=150&amp;crop=1</icon>
+		<entry>
+			
+			<author>
+				<name>Stevie Bonifield</name>
+			</author>
+			
+			<title type="html"><![CDATA[Google’s SynthID Detector is checking for C2PA metadata now]]></title>
+			<link rel="alternate" type="text/html" href="https://www.theverge.com/ai-artificial-intelligence/1055315/google-synthid-c2pa-ai-images-video" />
+			<id>https://www.theverge.com/?p=1055315</id>
+			<updated>2026-12-11T18:13:05-05:00</updated>
+			<published>2026-12-11T18:13:05-05:00</published>
+			<category scheme="https://www.theverge.com" term="AI" /><category scheme="https://www.theverge.com" term="Google" /><category scheme="https://www.theverge.com" term="News" /><category scheme="https://www.theverge.com" term="Tech" />
+							<summary type="html"><![CDATA[Now Google's SynthID Detector can also spot C2PA content credentials, to flag more instances of AI-generated or AI-edited media, and give background on how it was made. SynthID is a Google-developed watermarking approach that can indicate if an upload was made or edited with AI, but it's only supported by a few companies currently, including [&#8230;]]]></summary>
+			
+							<content type="html">
+											<![CDATA[
+
+						
+<figure>
+
+<img alt="A promotional screenshot of Google’s SynthID Detector showing C2PA metadata" data-caption="" data-portal-copyright="Image: Google" data-has-syndication-rights="1" src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/12/google-c2pa-in-synthid-detector.jpg?quality=90&#038;strip=all&#038;crop=0,0,100,100" />
+	<figcaption>
+		</figcaption>
+</figure>
+<p class="wp-block-paragraph">Now Google's SynthID Detector can also <a href="https://blog.google/innovation-and-ai/technology/ai/new-updates-to-synthid-detector/">spot C2PA content credentials</a>, to flag more instances of AI-generated or AI-edited media, and give background on how it was made.</p>
+<p class="wp-block-paragraph">SynthID is a <a href="https://www.theverge.com/2023/8/29/23849107/synthid-google-deepmind-ai-image-detector">Google-developed watermarking approach</a> that can indicate if an upload was made or edited with AI, but it's only supported by a few companies currently, including <a href="https://www.theverge.com/ai-artificial-intelligence/933442/openai-synthid-content-credentials-c2pa-expansion">OpenAI</a>, Nvidia, Kakao, and Apple. <a href="https://www.theverge.com/2024/8/21/24223932/c2pa-standard-verify-ai-generated-images-content-credentials">C2PA content credentials</a> have support from a wider list of tools, including Adobe Photoshop and cameras from companies like Canon, Nikon, and Sony. They can provide details like who produced the file, the specific apps or tools they used to create and edit it, assets us …</p>
+<p><a href="https://www.theverge.com/ai-artificial-intelligence/1055315/google-synthid-c2pa-ai-images-video">Read the full story at The Verge.</a></p>
+						]]>
+									</content>
+			
+					</entry>
+			<entry>
+			
+			<author>
+				<name>Emma Roth</name>
+			</author>
+			
+			<title type="html"><![CDATA[OpenAI says GPT-6.3 Astra now natively understands video and audio]]></title>
+			<link rel="alternate" type="text/html" href="https://www.theverge.com/ai-artificial-intelligence/1054987/openai-gpt-6-3-astra" />
+			<id>https://www.theverge.com/?p=1054987</id>
+			<updated>2026-12-11T16:05:42-05:00</updated>
+			<published>2026-12-11T14:00:00-05:00</published>
+			<category scheme="https://www.theverge.com" term="AI" /><category scheme="https://www.theverge.com" term="News" /><category scheme="https://www.theverge.com" term="OpenAI" />
+							<summary type="html"><![CDATA[OpenAI is rolling out GPT-6.3 Astra, its new, more efficient flagship AI model that the company says can perceive audio and video natively for the first time. Now, instead of using tools that broke motion and sound into still images and text transcripts first, GPT-6.3 Astra can process this information directly. The result is major [&#8230;]]]></summary>
+			
+							<content type="html">
+											<![CDATA[
+
+						
+<figure>
+
+<img alt="An image of the Earth that says “Introducing GPT-6.3 Astra”" data-caption="" data-portal-copyright="Image: OpenAI" data-has-syndication-rights="1" src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/12/Screenshot-2026-12-11-at-1.36.25-PM.png?quality=90&#038;strip=all&#038;crop=0,0,100,100" />
+	<figcaption>
+		</figcaption>
+</figure>
+<p class="wp-block-paragraph">OpenAI is <a href="https://openai.com/index/introducing-gpt-6-3-astra/">rolling out GPT-6.3 Astra</a>, its new, more efficient flagship AI model that the company says can perceive audio and video natively for the first time. Now, instead of using tools that broke motion and sound into still images and text transcripts first, <a href="https://deploymentsafety.openai.com/gpt-6-3-astra">GPT-6.3 Astra</a> can process this information directly.</p>
+<p class="wp-block-paragraph">The result is major gains in performance for creative tasks, giving it the ability to detect changes in a speaker's tone of voice while better understanding how sounds align with action. In a video shared by OpenAI, the company shows how GPT-6.3 Astra reconstructed a tennis rally by watching the movement of players and the ball and  …</p>
+<p><a href="https://www.theverge.com/ai-artificial-intelligence/1054987/openai-gpt-6-3-astra">Read the full story at The Verge.</a></p>
+						]]>
+									</content>
+			
+					</entry>
+			<entry>
+			
+			<author>
+				<name>David Pierce</name>
+			</author>
+			
+			<title type="html"><![CDATA[The minimalist phones are starting to figure it out]]></title>
+			<link rel="alternate" type="text/html" href="https://www.theverge.com/gadgets/1054342/minimalist-phones-best-apps-light-commodore" />
+			<id>https://www.theverge.com/?p=1054342</id>
+			<updated>2026-12-10T20:02:05-05:00</updated>
+			<published>2026-12-11T10:00:00-05:00</published>
+			<category scheme="https://www.theverge.com" term="AI" /><category scheme="https://www.theverge.com" term="Gadgets" /><category scheme="https://www.theverge.com" term="Phones" /><category scheme="https://www.theverge.com" term="Tech" />
+							<summary type="html"><![CDATA[For more than a decade now, the team building the Light Phone has been hearing the same bit of feedback over and over. I love your phone, people always say, and once it has this one other thing, I'm in. Over time, Light has added some of those things to its phones; the Light Phone [&#8230;]]]></summary>
+			
+							<content type="html">
+											<![CDATA[
+
+						
+<figure>
+
+<img alt="A photo of the Light Phone III, showing the tools screen." data-caption="The Light Phone III is one of the phones finding a way to be everything we need, without being a smartphone. | Photo: David Pierce / The Verge" data-portal-copyright="Photo: David Pierce / The Verge" data-has-syndication-rights="1" src="https://platform.theverge.com/wp-content/uploads/sites/2/2025/03/Light-Phone-III-hero.jpg?quality=90&#038;strip=all&#038;crop=0,0,100,100" />
+	<figcaption>
+	The Light Phone III is one of the phones finding a way to be everything we need, without being a smartphone. | Photo: David Pierce / The Verge	</figcaption>
+</figure>
+<p class="has-drop-cap wp-block-paragraph">For <a href="https://www.wired.com/story/the-beautiful-impossible-dream-of-a-simpler-smartphone/">more than a decade</a> now, the team building the Light Phone has been hearing the same bit of feedback over and over. <em>I love your phone</em>, people always say, <em>and once it has this one other thing, I'm in</em>. Over time, Light has added some of those things to its phones; <a href="https://www.theverge.com/2019/9/4/20847717/light-phone-2-minimalist-features-design-keyboard-crowdfunding">the Light Phone</a> was at one point an E Ink gizmo the size of a credit card that could only make phone calls, but now is a squared black slab of metal and plastic that has a touchscreen and a camera - and a navigation app, and a music player.</p>
+<p class="wp-block-paragraph">And still the <em>one other thing</em>s keep coming. Some users desperately need a QR code reader. Others can't live without Spotify. Without a two-fa …</p>
+<p><a href="https://www.theverge.com/gadgets/1054342/minimalist-phones-best-apps-light-commodore">Read the full story at The Verge.</a></p>
+						]]>
+									</content>
+			
+					</entry>
+			<entry>
+			
+			<author>
+				<name>Allison Johnson</name>
+			</author>
+			
+			<title type="html"><![CDATA[Meta’s Muse Charm is a little too cute]]></title>
+			<link rel="alternate" type="text/html" href="https://www.theverge.com/tech/1053803/meta-muse-charm-ai-review" />
+			<id>https://www.theverge.com/?p=1053803</id>
+			<updated>2026-12-10T17:08:20-05:00</updated>
+			<published>2026-12-11T08:00:00-05:00</published>
+			<category scheme="https://www.theverge.com" term="AI" /><category scheme="https://www.theverge.com" term="Gadgets" /><category scheme="https://www.theverge.com" term="Meta" /><category scheme="https://www.theverge.com" term="Mobile" /><category scheme="https://www.theverge.com" term="Reviews" /><category scheme="https://www.theverge.com" term="Tech" />
+							<summary type="html"><![CDATA[The Muse Charm lives up to its name: It is charming. But after using it for a week, I can't for the life of me tell you who it's for. I mean, I do know who it's for. It's for Mark Zuckerberg, who wants to get a piece of hardware into your hands that isn't [&#8230;]]]></summary>
+			
+							<content type="html">
+											<![CDATA[
+
+						
+<figure>
+
+<img alt="Meta Muse charm shown in hand" data-caption="Aw, just look at that guy." data-portal-copyright="" data-has-syndication-rights="1" src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/12/DSC04428_processed.jpg?quality=90&#038;strip=all&#038;crop=0,0,100,100" />
+	<figcaption>
+	Aw, just look at that guy.	</figcaption>
+</figure>
+<p class="has-drop-cap wp-block-paragraph">The Muse Charm lives up to its name: It is charming. But after using it for a week, I can't for the life of me tell you who it's for.</p>
+<p class="wp-block-paragraph">I mean, I do know who it's for. It's for Mark Zuckerberg, who wants to get a piece of hardware into your hands that isn't mediated by Apple or Google. But as for, like, real people? I'm confused. The Muse Charm looks like an oversized smartwatch without a strap, but it doesn't do many of the things I use my smartwatch for, like relaying my notifications when my phone is somewhere else.</p>
+<p class="wp-block-paragraph">It's <a href="https://www.theverge.com/tech/999750/muse-charm-meta-ai-hardware">a little machine designed to run one app</a>: Meta's Muse agent. It has a 2-inch OLED display and cameras on both the front …</p>
+<p><a href="https://www.theverge.com/tech/1053803/meta-muse-charm-ai-review">Read the full story at The Verge.</a></p>
+						]]>
+									</content>
+			
+					</entry>
+			<entry>
+			
+			<author>
+				<name>Lauren Feiner</name>
+			</author>
+			
+			<title type="html"><![CDATA[Elizabeth Warren is sharpening her knives for the AI industry]]></title>
+			<link rel="alternate" type="text/html" href="https://www.theverge.com/policy/1054194/elizabeth-warren-ai-jensen-huang" />
+			<id>https://www.theverge.com/?p=1054194</id>
+			<updated>2026-12-11T09:24:25-05:00</updated>
+			<published>2026-12-11T08:00:00-05:00</published>
+			<category scheme="https://www.theverge.com" term="AI" /><category scheme="https://www.theverge.com" term="Exclusive" /><category scheme="https://www.theverge.com" term="Nvidia" /><category scheme="https://www.theverge.com" term="Policy" /><category scheme="https://www.theverge.com" term="Politics" /><category scheme="https://www.theverge.com" term="Report" /><category scheme="https://www.theverge.com" term="Tech" />
+							<summary type="html"><![CDATA[Sen. Elizabeth Warren (D-MA) is ready to use her power as incoming chair of the Senate Banking Committee to rein in AI - even if it means threatening executives with prison. "Companies and executives shouldn't be able to escape civil and criminal accountability for harms their AI models cause," Warren said in a speech at [&#8230;]]]></summary>
+			
+							<content type="html">
+											<![CDATA[
+
+						
+<figure>
+
+<img alt="" data-caption="" data-portal-copyright="Image: AFP via Getty Images" data-has-syndication-rights="1" src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/12/gettyimages-2307446050.jpg?quality=90&#038;strip=all&#038;crop=0,0,100,100" />
+	<figcaption>
+		</figcaption>
+</figure>
+<p class="wp-block-paragraph">Sen. Elizabeth Warren (D-MA) is ready to use her power as incoming chair of the Senate Banking Committee to rein in AI - even if it means threatening executives with prison.</p>
+<p class="wp-block-paragraph">"Companies and executives shouldn't be able to escape civil and criminal accountability for harms their AI models cause," Warren said in a <a href="https://www.youtube.com/live/qqMsBpEarEA">speech at the Council on Foreign Relations</a> on Wednesday. "The executives who set loose AI that puts people at risk should face serious consequences, even jail time, if someone gets hurt."</p>
+<p class="wp-block-paragraph">Fresh off of last week's <a href="https://www.theverge.com/policy/1049918/jensen-huang-nvidia-senate-banking-hearing">high-profile grilling of Nvidia CEO Jensen Huang</a> in the Banking Committee, Warren laid out her top priorities for regulat …</p>
+<p><a href="https://www.theverge.com/policy/1054194/elizabeth-warren-ai-jensen-huang">Read the full story at The Verge.</a></p>
+						]]>
+									</content>
+			
+					</entry>
+			<entry>
+			
+			<author>
+				<name>Sean Hollister</name>
+			</author>
+			
+			<title type="html"><![CDATA[After outcry, Chamberlain decides it doesn’t own your data]]></title>
+			<link rel="alternate" type="text/html" href="https://www.theverge.com/ai-artificial-intelligence/1054318/chamberlain-myq-tos-jan-6-dec-10-revisions-opt-in-ai-training-intellectual-property" />
+			<id>https://www.theverge.com/?p=1054318</id>
+			<updated>2026-12-11T04:07:13-05:00</updated>
+			<published>2026-12-11T04:07:13-05:00</published>
+			<category scheme="https://www.theverge.com" term="AI" /><category scheme="https://www.theverge.com" term="Gadgets" /><category scheme="https://www.theverge.com" term="News" /><category scheme="https://www.theverge.com" term="Tech" />
+							<summary type="html"><![CDATA[On Friday, we told you how garage door opener giant Chamberlain had seemingly given itself a forever license to do anything it wants with your data, including training AI, in new MyQ Terms of Service effective January 6th for Chamberlain and Liftmaster openers and cameras. But it appears the company has thought better of that. [&#8230;]]]></summary>
+			
+							<content type="html">
+											<![CDATA[
+
+						
+<figure>
+
+<img alt="" data-caption="" data-portal-copyright="Image: Chamberlain" data-has-syndication-rights="1" src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/12/ItemImage-104217-fj3v3ps8b7gpc59cxvgkqzk9.jpg?quality=90&#038;strip=all&#038;crop=0,0,100,100" />
+	<figcaption>
+		</figcaption>
+</figure>
+<p class="wp-block-paragraph">On Friday, we told you how garage door opener giant Chamberlain had <a href="https://www.theverge.com/tech/1050757/chamberlain-garage-door-smart-home-camera-tos-terms-service-train-ai-license">seemingly given itself a forever license to do anything it wants with your data</a>, including training AI, in new MyQ Terms of Service effective January 6th for Chamberlain and Liftmaster openers and cameras. But it appears the company has thought better of that. It edited the document today to remove a lot - but not all - of the worrying language.</p>
+<p class="wp-block-paragraph"><a href="https://www.myq.com/terms-of-use-2027">The January 6th Terms of Service</a> now clearly state that Chamberlain Group (CG) does <em>not</em> own your content, and that any AI training on your videos will be opt-in.</p>
+<p class="wp-block-paragraph">"As between you and CG, you retain all of your ownership rights in  …</p>
+<p><a href="https://www.theverge.com/ai-artificial-intelligence/1054318/chamberlain-myq-tos-jan-6-dec-10-revisions-opt-in-ai-training-intellectual-property">Read the full story at The Verge.</a></p>
+						]]>
+									</content>
+			
+					</entry>
+			<entry>
+			
+			<author>
+				<name>Jay Peters</name>
+			</author>
+			
+			<title type="html"><![CDATA[The HomeView&#8217;s first big update lets you chat with AI assistants like ChatGPT and Claude]]></title>
+			<link rel="alternate" type="text/html" href="https://www.theverge.com/tech/1054113/apple-homeview-software-version-27-3-update-ai-assistants" />
+			<id>https://www.theverge.com/?p=1054113</id>
+			<updated>2026-12-10T16:59:56-05:00</updated>
+			<published>2026-12-10T16:59:56-05:00</published>
+			<category scheme="https://www.theverge.com" term="AI" /><category scheme="https://www.theverge.com" term="Apple" /><category scheme="https://www.theverge.com" term="Gadgets" /><category scheme="https://www.theverge.com" term="News" /><category scheme="https://www.theverge.com" term="Smart Home" /><category scheme="https://www.theverge.com" term="Tech" />
+							<summary type="html"><![CDATA[Apple now lets HomeView users talk with third-party AI chatbots like ChatGPT, Gemini, and Claude thanks to HomeView Software Version 27.3, which launched today as the first major software update for the recently-released smart display, as reported by 9to5Mac. As part of the update, "Supported third-party voice-based conversation apps automatically appear on HomeView when connected [&#8230;]]]></summary>
+			
+							<content type="html">
+											<![CDATA[
+
+						
+<figure>
+
+<img alt="" data-caption="" data-portal-copyright="" data-has-syndication-rights="1" src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/12/IMG_1686.jpg?quality=90&#038;strip=all&#038;crop=0,0,100,100" />
+	<figcaption>
+		</figcaption>
+</figure>
+<p class="wp-block-paragraph">Apple now lets HomeView users talk with third-party AI chatbots like ChatGPT, Gemini, and Claude thanks to <a href="https://support.apple.com/en-us/127196">HomeView Software Version 27.3</a>, which launched today as the first major software update for the <a href="https://www.theverge.com/tech/1031726/apple-homeview-review-smart-display-homekit">recently-released smart display</a>, <a href="https://9to5mac.com/2026/12/10/apple-releases-homeview-27-3-software-update/">as reported by <em>9to5Mac</em></a>.</p>
+<p class="wp-block-paragraph">As part of the update, "Supported third-party voice-based conversation apps automatically appear on HomeView when connected to an iPhone running iOS 27.3 or later," Apple says. You can tap into an app to dive into a conversation, though the apps have to be on your phone for them to show up on the HomeView. Apple also added a dedicated home screen Siri icon as another way to jump into a …</p>
+<p><a href="https://www.theverge.com/tech/1054113/apple-homeview-software-version-27-3-update-ai-assistants">Read the full story at The Verge.</a></p>
+						]]>
+									</content>
+			
+					</entry>
+			<entry>
+			
+			<author>
+				<name>Emma Roth</name>
+			</author>
+			
+			<title type="html"><![CDATA[Jensen Huang says Nvidia will ‘retain ownership’ of AI cloud systems to combat chip smuggling]]></title>
+			<link rel="alternate" type="text/html" href="https://www.theverge.com/tech/1054033/jensen-huang-nvidia-house-intelligence-hearing" />
+			<id>https://www.theverge.com/?p=1054033</id>
+			<updated>2026-12-10T16:28:16-05:00</updated>
+			<published>2026-12-10T16:28:16-05:00</published>
+			<category scheme="https://www.theverge.com" term="AI" /><category scheme="https://www.theverge.com" term="News" /><category scheme="https://www.theverge.com" term="Nvidia" /><category scheme="https://www.theverge.com" term="Policy" /><category scheme="https://www.theverge.com" term="Politics" /><category scheme="https://www.theverge.com" term="Tech" />
+							<summary type="html"><![CDATA[Nvidia CEO Jensen Huang says the company will adopt a new compliance policy in response to concerns about chip smuggling. In remarks prepared for a closed-door hearing before the US House Intelligence Committee, Huang says Nvidia will "retain ownership" of the computer systems it supplies to regional cloud providers, as reported earlier by Bloomberg. "Had [&#8230;]]]></summary>
+			
+							<content type="html">
+											<![CDATA[
+
+						
+<figure>
+
+<img alt="A photo of Jensen Huang" data-caption="" data-portal-copyright="Photo by Tom Williams/CQ-Roll Call, Inc via Getty Images" data-has-syndication-rights="1" src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/12/gettyimages-2308605474.jpg?quality=90&#038;strip=all&#038;crop=0,0,100,100" />
+	<figcaption>
+		</figcaption>
+</figure>
+<p class="wp-block-paragraph">Nvidia CEO Jensen Huang says the company will adopt a new compliance policy in response to concerns about chip smuggling. In remarks prepared for a closed-door hearing before the US House Intelligence Committee, Huang says Nvidia will "retain ownership" of the computer systems it supplies to regional cloud providers, <a href="https://www.bloomberg.com/news/articles/2026-12-10/nvidia-says-it-will-control-where-chips-are-used-keep-ownership">as reported earlier by <em>Bloomberg</em></a>.</p>
+<p class="wp-block-paragraph">"Had this model been in place, it would have addressed the diversion concerns raised about Megaspeed: A cloud provider cannot resell systems it does not own," Huang's prepared remarks say. The new framework will give Nvidia "visibility into where every system is and who is using it," according  …</p>
+<p><a href="https://www.theverge.com/tech/1054033/jensen-huang-nvidia-house-intelligence-hearing">Read the full story at The Verge.</a></p>
+						]]>
+									</content>
+			
+					</entry>
+			<entry>
+			
+			<author>
+				<name>Jay Peters</name>
+			</author>
+			
+			<title type="html"><![CDATA[Google’s new Gemini transcription models are built right into the app]]></title>
+			<link rel="alternate" type="text/html" href="https://www.theverge.com/news/1053977/google-gemini-transcribe-live-1-ai-audio-model" />
+			<id>https://www.theverge.com/?p=1053977</id>
+			<updated>2026-12-10T14:46:23-05:00</updated>
+			<published>2026-12-10T14:29:32-05:00</published>
+			<category scheme="https://www.theverge.com" term="AI" /><category scheme="https://www.theverge.com" term="Google" /><category scheme="https://www.theverge.com" term="News" /><category scheme="https://www.theverge.com" term="Tech" />
+							<summary type="html"><![CDATA[Google is launching two new AI models for audio transcription, and they'll be available to use inside the Gemini app, the company says. The models, Gemini Transcribe Live 1 and Gemini Transcribe 1, "deliver higher accuracy" and let users add as many as 1,000 custom terms, according to Google. Here's how Google describes the new [&#8230;]]]></summary>
+			
+							<content type="html">
+											<![CDATA[
+
+						
+<figure>
+
+<img alt="Vector illustration of the Gemini logo." data-caption="" data-portal-copyright="Image: The Verge" data-has-syndication-rights="1" src="https://platform.theverge.com/wp-content/uploads/sites/2/2025/01/STK255_Google_Gemini_D.jpg?quality=90&#038;strip=all&#038;crop=0,0,100,100" />
+	<figcaption>
+		</figcaption>
+</figure>
+<p class="wp-block-paragraph">Google is launching two new AI models for audio transcription, and they'll be available to use inside the Gemini app, <a href="https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-transcribe-1/">the company says</a>. The models, Gemini Transcribe Live 1 and Gemini Transcribe 1, "deliver higher accuracy" and let users add as many as 1,000 custom terms, according to Google.</p>
+<p class="wp-block-paragraph">Here's how Google describes the new Transcribe models:</p>
+<blockquote class="wp-block-quote is-layout-flow wp-block-quote-is-layout-flow">
+<p class="wp-block-paragraph"><strong>Gemini Transcribe Live 1</strong>: Built for real-time streaming cascaded voice agents and live phone calls (8kHz telephony), and stronger recognition for short, noisy spoken replies and alphanumerics.</p>
+<p class="wp-block-paragraph"><strong>Gemini Transcribe 1</strong>: Built for batch transcription on audio up to 8 hours long, offering word-level t …</p></blockquote>
+<p><a href="https://www.theverge.com/news/1053977/google-gemini-transcribe-live-1-ai-audio-model">Read the full story at The Verge.</a></p>
+						]]>
+									</content>
+			
+					</entry>
+			<entry>
+			
+			<author>
+				<name>Yael Grauer</name>
+			</author>
+			
+			<title type="html"><![CDATA[Cryptography for normies]]></title>
+			<link rel="alternate" type="text/html" href="https://www.theverge.com/tech/1053594/explainer-cryptography-terms-elliptic-curve-post-quantum-ai" />
+			<id>https://www.theverge.com/?p=1053594</id>
+			<updated>2026-12-10T12:39:02-05:00</updated>
+			<published>2026-12-10T12:37:01-05:00</published>
+			<category scheme="https://www.theverge.com" term="AI" /><category scheme="https://www.theverge.com" term="Security" /><category scheme="https://www.theverge.com" term="Tech" />
+							<summary type="html"><![CDATA[Last week, the federal government said that AI companies had found weaknesses in some of the cryptography that protects the internet. Details have been spotty. With a seemingly never-ending slew of government announcements, press releases, news stories, and social media rumors and speculation, it's hard to avoid feeling anxious about the possibility of AI breaking [&#8230;]]]></summary>
+			
+							<content type="html">
+											<![CDATA[
+
+						
+<figure>
+
+<img alt="Shield being eaten away by binary code." data-caption="" data-portal-copyright="Image: Cath Virginia / The Verge, Getty Images" data-has-syndication-rights="1" src="https://platform.theverge.com/wp-content/uploads/sites/2/2026/09/STKS533_AI_AGENTS_HACKING_C.png?quality=90&#038;strip=all&#038;crop=0,0,100,100" />
+	<figcaption>
+		</figcaption>
+</figure>
+<p class="wp-block-paragraph">Last week, the federal government said that AI companies had found weaknesses in some of the cryptography that protects the internet. Details have been spotty.</p>
+<p class="wp-block-paragraph">With a seemingly never-ending slew of government announcements, press releases, news stories, and social media rumors and speculation, it's hard to avoid feeling anxious about the possibility of AI breaking encryption. And it's even harder to understand what the real experts, cryptographers who have spent years, even decades thinking about these problems, are talking about without knowing some basic terminology. This is a high-level crash course.</p>
+<h2 class="wp-block-heading">Symmetric vs. asymmetric cryptograph …</h2>
+<p><a href="https://www.theverge.com/tech/1053594/explainer-cryptography-terms-elliptic-curve-post-quantum-ai">Read the full story at The Verge.</a></p>
+						]]>
+									</content>
+			
+					</entry>
+	</feed>
