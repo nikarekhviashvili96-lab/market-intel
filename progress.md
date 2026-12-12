@@ -17,14 +17,26 @@ related:
 ## ახლა
 
 - **Phase and goal:** F4 — Markets, Portfolio, WM Analytics and the AI Digest live.
-- **Last done** ([[EP-2026-12-11-afa98c64]]): PR #75 Watchlist add flow — ticker search, logos tied to the company, a full row at once; migration live.
-- **Next step:** the owner adds VWRA.L and a non-USD stock on live and looks at Watchlist, Portfolios, Analytics (D-058, D-059).
-- **Waiting for the owner:** that look; `/approve spec 0007`; 1Y on live (D-050); Cboe consent or not (D-053).
+- **Last done** ([[EP-2026-12-12-a5f1dc2f]]): batch of 2026-12-12 live — logos at Add, company page, Georgia section, News/Radar redesign with the Supabase schedule, Analytics Batches 1 and 2.
+- **Next step:** confirm the first prices (22:30 UTC) and digest (03:30 UTC) dispatches (D-070); then D-066 · D-067 · D-068.
+- **Waiting for the owner:** `/approve spec 0011` · `0012` · `0013` · `0014` and `0007`; `FINNHUB_API_KEY` in Vercel; a replacement for 1TV (D-069); the look on live (D-058, D-059).
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-12 · [[EP-2026-12-12-a5f1dc2f]] · Batch: logos, company page, Georgia, Radar, analytics
+- Phases 1–4 merged and live: logos at Add (PR #77), `/company/<symbol>` (PR #78), Georgia section with the Pension Fund API and Georgia news (PR #79), News/Radar redesign, AI tab, new institutions, pager and the Supabase pg_cron schedule (PR #82).
+- Analytics track in worktrees: Batch 1 risk/Monte Carlo (PR #80) and Batch 2 performance/attribution/IPS (PR #83); every new metric re-derived independently, all match.
+- Hotfix PR #81: one failed feed no longer stops the ingest run. PR #84: dispatches record GitHub's status — first Supabase dispatch 12:05 UTC `accepted (204)`, run green.
+- Drafts for the owner: SPEC-0011 … SPEC-0014, ADR-0103.
+
+<!-- ep:EP-2026-12-11-afa98c64:start -->
+### 2026-12-11 · [[EP-2026-12-11-afa98c64]] · Watchlist add flow shipped, folder synced _(auto — to be checked)_
+- done: Merged PR #75 (Watchlist add flow: search from 2 characters, VWRA→VWRA.L in USD, logo fallback order, faster add) after CI passed; DB columns added on live.; Closed the session via PR #76, merged to main.; Undid the SPEC-0010 status-line change in the working folder.; Owner ran the restore of memory/approvals.md and the stash/switch/pull/pop; folder now matches main, link check reports no errors.
+- next: On the live site, type VWRA, pick VWRA.L, then add a non-USD stock like BGEO.L and check Watchlist, Portfolios and Analytics.
+<!-- ep:EP-2026-12-11-afa98c64:end -->
+
 ### 2026-12-11 · [[EP-2026-12-11-afa98c64]] · Watchlist add flow: search, logos, speed
 - PR #75 (15f7b3b): Add box suggests up to 8 Yahoo listings (exchange, type, currency, price); VWRA → VWRA.L instead of "Unknown ticker"; keyboard and phone; crypto refused with the reason.
 - Logos from the company's website or fund issuer (Hunter), FMP for US tickers only, else initials; `website` / `fund_family` stored by the job (migration applied live). Terms: [[logos]].
