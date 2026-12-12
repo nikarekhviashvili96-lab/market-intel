@@ -19,7 +19,7 @@ related:
 - **Phase and goal:** F4 — Markets, Portfolio, WM Analytics and the AI Digest live.
 - **Last done** ([[EP-2026-12-12-a5f1dc2f]]): batch of 2026-12-12 live — logos at Add, company page, Georgia section, News/Radar redesign with the Supabase schedule, Analytics Batches 1 and 2.
 - **Next step:** confirm the first prices (22:30 UTC) and digest (03:30 UTC) dispatches (D-070); then D-066 · D-067 · D-068.
-- **Waiting for the owner:** `/approve spec 0011` · `0012` · `0013` · `0014` and `0007`; `FINNHUB_API_KEY` in Vercel; a replacement for 1TV (D-069); the look on live (D-058, D-059).
+- **Waiting for the owner:** ADR-0103 (Supabase scheduler, proposed); `FINNHUB_API_KEY` in Vercel; a replacement for 1TV (D-069); the look on live (D-058, D-059). SPEC-0007, 0011–0014 approved 2026-12-12.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
@@ -29,7 +29,7 @@ related:
 - Phases 1–4 merged and live: logos at Add (PR #77), `/company/<symbol>` (PR #78), Georgia section with the Pension Fund API and Georgia news (PR #79), News/Radar redesign, AI tab, new institutions, pager and the Supabase pg_cron schedule (PR #82).
 - Analytics track in worktrees: Batch 1 risk/Monte Carlo (PR #80) and Batch 2 performance/attribution/IPS (PR #83); every new metric re-derived independently, all match.
 - Hotfix PR #81: one failed feed no longer stops the ingest run. PR #84: dispatches record GitHub's status — first Supabase dispatch 12:05 UTC `accepted (204)`, run green.
-- Drafts for the owner: SPEC-0011 … SPEC-0014, ADR-0103.
+- The owner approved SPEC-0007 and SPEC-0011 … SPEC-0014 (PRs #87–#90); ADR-0103 stays proposed.
 
 <!-- ep:EP-2026-12-11-afa98c64:start -->
 ### 2026-12-11 · [[EP-2026-12-11-afa98c64]] · Watchlist add flow shipped, folder synced _(auto — to be checked)_
