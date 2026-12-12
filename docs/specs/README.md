@@ -20,3 +20,4 @@ title: სპეციფიკაციები — ინდექსი დ�
 | [[SPEC-0009-per-asset-sentiment-and-positioning]] | What the market thinks — per-asset news tone and CFTC positioning | draft |
 | [[SPEC-0010-multi-currency-and-positioning-fix]] | Any market, any currency — official FX to USD; and the positioning fix | draft |
 | [[SPEC-0011-company-page]] | Company page (v4a) — price, chart, statistics, profile, financials, analysts, position, news | draft |
+| [[SPEC-0012-georgia-section]] | Georgia section — Pension Fund of Georgia, Geostat unemployment and GDP, Georgia news by region | draft |

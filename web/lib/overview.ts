@@ -88,7 +88,7 @@ export type Tile = {
 };
 
 // The first change is against the observation before, named by the series' frequency (a monthly CPI has no "1D").
-const PERIOD: Record<string, string> = { daily: "1D", monthly: "1M", quarterly: "1Q", decision: "vs prior decision:" };
+const PERIOD: Record<string, string> = { daily: "1D", monthly: "1M", quarterly: "1Q", annual: "vs prior year:", decision: "vs prior decision:" };
 
 /** The label of the first change for a registry frequency. */
 export function priorLabel(frequency: string): string {

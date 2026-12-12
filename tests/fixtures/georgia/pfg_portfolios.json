@@ -1,0 +1,920 @@
+[
+ {
+  "portfolioId": 1,
+  "netAssetValue": [
+   {
+    "navDate": "2026-12-11T08:08:47.271Z",
+    "closingNav": 10236866880.84,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.2892,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-12-10T08:21:19.769Z",
+    "closingNav": 10292771925.5,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.4031,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-12-09T08:02:04.959Z",
+    "closingNav": 10281444309.41,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3824,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-12-08T08:23:19.453Z",
+    "closingNav": 10269442915.59,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.36,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-12-07T07:55:32.958Z",
+    "closingNav": 10281630231.37,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3872,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-12-04T08:02:53.034Z",
+    "closingNav": 10299200027.89,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.4254,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-12-03T08:04:09.655Z",
+    "closingNav": 10288854556.56,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.4068,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-12-02T07:54:39.25Z",
+    "closingNav": 10283064226.86,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.396,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-12-01T09:12:34.499Z",
+    "closingNav": 10270577815.36,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3705,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-30T08:01:17.888Z",
+    "closingNav": 10252713356.99,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3347,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-27T07:39:40.433Z",
+    "closingNav": 10211259561.69,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.251,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-26T08:28:26.797Z",
+    "closingNav": 10207526841.27,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.2465,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-25T08:09:39.854Z",
+    "closingNav": 10205376265.45,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.2446,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-24T08:55:46.247Z",
+    "closingNav": 10208707454.85,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.2591,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-20T07:31:47.725Z",
+    "closingNav": 10187260145.27,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.2161,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-19T07:40:37.511Z",
+    "closingNav": 10208964790.17,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.2764,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-18T08:11:16.051Z",
+    "closingNav": 10216538915.93,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.2964,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-17T07:37:39.155Z",
+    "closingNav": 10225531922.73,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3275,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-16T07:51:02.378Z",
+    "closingNav": 10258984979.04,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.4011,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-13T08:09:35.55Z",
+    "closingNav": 10186298396.5,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3961,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-12T08:03:02.623Z",
+    "closingNav": 10185153286.99,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.4189,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-11T08:39:16.527Z",
+    "closingNav": 10156979497.72,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3663,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-10T08:26:18.136Z",
+    "closingNav": 10160124614.91,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3802,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-09T08:37:17.824Z",
+    "closingNav": 10109253418.9,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.2756,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-06T08:08:36.043Z",
+    "closingNav": 10095185353.2,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.249,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-05T07:46:05.232Z",
+    "closingNav": 10171806590.73,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.4126,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-04T07:43:21.551Z",
+    "closingNav": 10139113630.36,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.346,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-03T08:22:44.649Z",
+    "closingNav": 10144177146.01,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3586,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-11-02T08:39:45.584Z",
+    "closingNav": 10142593399.32,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3563,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-10-30T08:01:03.345Z",
+    "closingNav": 10164339554.52,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.4037,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-10-29T08:42:58.238Z",
+    "closingNav": 10163260085.74,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.4083,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-10-28T08:04:16.587Z",
+    "closingNav": 10149830417.61,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3818,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-10-27T07:58:28.437Z",
+    "closingNav": 10132545089.76,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3454,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-10-26T08:18:08.179Z",
+    "closingNav": 10123237253.33,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3269,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-10-23T08:52:11.858Z",
+    "closingNav": 10120320177.66,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3244,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-10-22T08:15:00.547Z",
+    "closingNav": 10139882156.91,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3753,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-10-21T07:54:23.579Z",
+    "closingNav": 10128910233.19,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.355,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-10-20T08:25:14.979Z",
+    "closingNav": 10113696084.5,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3286,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-10-19T07:54:25.774Z",
+    "closingNav": 10101580258.8,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3159,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2026-10-16T07:44:54.297Z",
+    "closingNav": 10107365864.9,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 21.3386,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2019-01-09T04:03:00Z",
+    "closingNav": 37423.89,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 10.0,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2019-01-08T04:03:00Z",
+    "closingNav": 37386.39,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 10.0,
+    "portfolioId": 1
+   },
+   {
+    "navDate": "2019-01-07T04:03:00Z",
+    "closingNav": 0.0,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 10.0,
+    "portfolioId": 1
+   }
+  ]
+ },
+ {
+  "portfolioId": 2,
+  "netAssetValue": [
+   {
+    "navDate": "2026-12-11T08:08:47.271Z",
+    "closingNav": 57994926.86,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.2718,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-12-10T08:21:19.769Z",
+    "closingNav": 58565919.12,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.4391,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-12-09T08:02:04.959Z",
+    "closingNav": 58453922.53,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.4162,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-12-08T08:23:19.453Z",
+    "closingNav": 58357166.57,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.3938,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-12-07T07:55:32.958Z",
+    "closingNav": 58523535.52,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.4361,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-12-04T08:02:53.034Z",
+    "closingNav": 58793608.1,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5035,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-12-03T08:04:09.655Z",
+    "closingNav": 58694816.91,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.4801,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-12-02T07:54:39.25Z",
+    "closingNav": 58643401.92,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.4681,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-12-01T09:12:34.499Z",
+    "closingNav": 58451020.12,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.421,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-30T08:01:17.888Z",
+    "closingNav": 58258377.11,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.3745,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-27T07:39:40.433Z",
+    "closingNav": 57812519.83,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.2662,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-26T08:28:26.797Z",
+    "closingNav": 57794506.28,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.2643,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-25T08:09:39.854Z",
+    "closingNav": 57780593.92,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.2669,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-24T08:55:46.247Z",
+    "closingNav": 57872326.61,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.2957,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-20T07:31:47.725Z",
+    "closingNav": 57683020.32,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.2506,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-19T07:40:37.511Z",
+    "closingNav": 58015742.03,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.3418,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-18T08:11:16.051Z",
+    "closingNav": 58270825.05,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.3747,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-17T07:37:39.155Z",
+    "closingNav": 58407173.6,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.4317,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-16T07:51:02.378Z",
+    "closingNav": 58824545.46,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5419,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-13T08:09:35.55Z",
+    "closingNav": 58569382.89,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5469,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-12T08:03:02.623Z",
+    "closingNav": 58657108.7,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5827,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-11T08:39:16.527Z",
+    "closingNav": 58353128.56,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5108,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-10T08:26:18.136Z",
+    "closingNav": 58446782.38,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5377,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-09T08:37:17.824Z",
+    "closingNav": 57847009.32,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.39,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-06T08:08:36.043Z",
+    "closingNav": 57736001.08,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.3644,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-05T07:46:05.232Z",
+    "closingNav": 58663249.94,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.6039,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-04T07:43:21.551Z",
+    "closingNav": 58294029.57,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5125,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-03T08:22:44.649Z",
+    "closingNav": 58309076.05,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.519,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-11-02T08:39:45.584Z",
+    "closingNav": 58310485.65,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5204,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-10-30T08:01:03.345Z",
+    "closingNav": 58622237.4,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5996,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-10-29T08:42:58.238Z",
+    "closingNav": 58621745.87,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.6107,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-10-28T08:04:16.587Z",
+    "closingNav": 58293118.93,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5783,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-10-27T07:58:28.437Z",
+    "closingNav": 58244957.98,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5353,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-10-26T08:18:08.179Z",
+    "closingNav": 58111569.62,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5142,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-10-23T08:52:11.858Z",
+    "closingNav": 58109568.02,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5231,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-10-22T08:15:00.547Z",
+    "closingNav": 58388455.02,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.6003,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-10-21T07:54:23.579Z",
+    "closingNav": 58282884.57,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5757,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-10-20T08:25:14.979Z",
+    "closingNav": 58176574.38,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5517,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-10-19T07:54:25.774Z",
+    "closingNav": 58101378.72,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5376,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2026-10-16T07:44:54.297Z",
+    "closingNav": 58234591.37,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5813,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2023-08-09T09:16:52.805Z",
+    "closingNav": 569754050.68,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 10.0081,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2023-08-08T08:48:20.625Z",
+    "closingNav": 569791875.79,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 10.0142,
+    "portfolioId": 2
+   },
+   {
+    "navDate": "2023-08-07T06:50:48.965Z",
+    "closingNav": 568898356.95,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 10.0,
+    "portfolioId": 2
+   }
+  ]
+ },
+ {
+  "portfolioId": 3,
+  "netAssetValue": [
+   {
+    "navDate": "2026-12-11T08:08:47.271Z",
+    "closingNav": 71846584.24,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.3317,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-12-10T08:21:19.769Z",
+    "closingNav": 73092874.58,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5888,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-12-09T08:02:04.959Z",
+    "closingNav": 72719160.92,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5559,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-12-08T08:23:19.453Z",
+    "closingNav": 72528739.31,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5239,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-12-07T07:55:32.958Z",
+    "closingNav": 72859781.82,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5909,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-12-04T08:02:53.034Z",
+    "closingNav": 73356309.02,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.6999,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-12-03T08:04:09.655Z",
+    "closingNav": 73155014.31,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.6655,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-12-02T07:54:39.25Z",
+    "closingNav": 73070513.02,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.6491,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-12-01T09:12:34.499Z",
+    "closingNav": 72660243.84,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5791,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-30T08:01:17.888Z",
+    "closingNav": 72293205.82,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5088,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-27T07:39:40.433Z",
+    "closingNav": 71407492.48,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.349,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-26T08:28:26.797Z",
+    "closingNav": 71392184.99,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.3482,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-25T08:09:39.854Z",
+    "closingNav": 71387720.02,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.3538,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-24T08:55:46.247Z",
+    "closingNav": 71586819.94,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.3999,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-20T07:31:47.725Z",
+    "closingNav": 71117963.39,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.339,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-19T07:40:37.511Z",
+    "closingNav": 71686558.83,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.4811,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-18T08:11:16.051Z",
+    "closingNav": 72125519.52,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5345,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-17T07:37:39.155Z",
+    "closingNav": 72400569.55,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.6253,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-16T07:51:02.378Z",
+    "closingNav": 73236474.05,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.7966,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-13T08:09:35.55Z",
+    "closingNav": 72939030.73,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.8102,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-12T08:03:02.623Z",
+    "closingNav": 73046754.35,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.8676,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-11T08:39:16.527Z",
+    "closingNav": 72487948.11,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.7583,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-10T08:26:18.136Z",
+    "closingNav": 72676127.56,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.8014,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-09T08:37:17.824Z",
+    "closingNav": 71577264.78,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5784,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-06T08:08:36.043Z",
+    "closingNav": 71318534.01,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.5452,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-05T07:46:05.232Z",
+    "closingNav": 73140580.98,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.9177,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-04T07:43:21.551Z",
+    "closingNav": 72436721.59,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.7775,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-03T08:22:44.649Z",
+    "closingNav": 72494717.94,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.7885,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-11-02T08:39:45.584Z",
+    "closingNav": 72479063.83,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.7932,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-10-30T08:01:03.345Z",
+    "closingNav": 73098190.53,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.9246,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-10-29T08:42:58.238Z",
+    "closingNav": 73157846.87,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.9444,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-10-28T08:04:16.587Z",
+    "closingNav": 72904837.77,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.8947,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-10-27T07:58:28.437Z",
+    "closingNav": 72563260.98,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.8299,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-10-26T08:18:08.179Z",
+    "closingNav": 72365651.78,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.7986,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-10-23T08:52:11.858Z",
+    "closingNav": 72437787.82,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.819,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-10-22T08:15:00.547Z",
+    "closingNav": 72982550.61,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.9418,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-10-21T07:54:23.579Z",
+    "closingNav": 72475383.19,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.9061,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-10-20T08:25:14.979Z",
+    "closingNav": 72298744.02,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.8717,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-10-19T07:54:25.774Z",
+    "closingNav": 72175637.18,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.8516,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2026-10-16T07:44:54.297Z",
+    "closingNav": 72452355.57,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 14.9257,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2023-08-09T09:16:52.805Z",
+    "closingNav": 2870106935.15,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 10.0081,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2023-08-08T08:48:20.625Z",
+    "closingNav": 2870543827.6,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 10.0142,
+    "portfolioId": 3
+   },
+   {
+    "navDate": "2023-08-07T06:50:48.965Z",
+    "closingNav": 2865953498.84,
+    "closingUnits": 0.0,
+    "closingUnitPrice": 10.0,
+    "portfolioId": 3
+   }
+  ]
+ }
+]

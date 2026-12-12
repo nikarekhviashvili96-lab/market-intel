@@ -35,11 +35,13 @@ function fail(what: string, error: { message: string } | null): never {
   throw new Error(`could not read ${what}: ${error?.message ?? "no data"}`);
 }
 
+/** `region` (SPEC-0012): News of one region only ("global", "georgia"); the Radar leaves it out. */
 export async function loadFeed(
   supabase: SupabaseClient,
   kind: "news" | "radar",
   sourceIds: readonly string[],
   limit: number,
+  region?: string,
 ): Promise<LoadedFeed> {
   const core = supabase.schema("core");
   const roleAnswer = await core.rpc("app_role");
@@ -47,15 +49,15 @@ export async function loadFeed(
   const role = roleAnswer.data as AppRole;
   if (role !== "owner" && role !== "viewer") return { kind: "no-role" };
 
+  let items = supabase
+    .schema("markets")
+    .from("feed_items")
+    .select("link, title, publisher, category, published_at, source_id, image_url")
+    .eq("kind", kind)
+    .in("source_id", [...sourceIds]);
+  if (region) items = items.eq("region", region);
   const [itemsAnswer, sourcesAnswer, statusAnswer] = await Promise.all([
-    supabase
-      .schema("markets")
-      .from("feed_items")
-      .select("link, title, publisher, category, published_at, source_id, image_url")
-      .eq("kind", kind)
-      .in("source_id", [...sourceIds])
-      .order("published_at", { ascending: false })
-      .limit(limit),
+    items.order("published_at", { ascending: false }).limit(limit),
     core.from("sources").select("id, name").in("id", [...sourceIds]),
     core.from("run_status").select("source_id, result, ended_at").in("source_id", [...sourceIds]),
   ]);

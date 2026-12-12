@@ -36,6 +36,9 @@
   --chart-5: #db2777;
   --chart-6: #4d7c0f;
   --chart-7: #0e7490;
+  /* SPEC-0012 Georgia news donut, 4th topic after chart-2, chart-3, chart-1 (dataviz validator, both themes, wrap
+  pair included) */
+  --chart-8: #db2777;
   --chart-grid: #ecebe7;
   /* SPEC-0011 analysts' ratings: a diverging scale (dataviz skill: blue ↔ red arms, a neutral grey midpoint; each arm
      validated as an ordinal ramp on its surface, scripts/validate_palette.js --ordinal) */
@@ -76,6 +79,7 @@
   --chart-5: #f472b6;
   --chart-6: #a3e635;
   --chart-7: #22d3ee;
+  --chart-8: #e04a9a; /* chart-5's dark pink is too light for the band; this one passes beside orange and blue */
   --chart-grid: #242427;
   --rec-strong-buy: #9dc8f7;
   --rec-buy: #2370cd;
