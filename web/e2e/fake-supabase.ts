@@ -410,6 +410,45 @@ const FAKE_PROFILE: Record<string, { website?: string; family?: string }> = {
   AAPL: { website: "https://www.apple.com" },
 };
 
+// SPEC-0011's company pages for the screenshots: Yahoo's real answers of 2026-12-12 for public tickers (MSFT, BGEO.L,
+// ASML.AS, VWRA.L, ^FTSE — web/tests/fixtures/yahoo), so the page shows real figures with no network. The 1-day and
+// 5-day charts are the real answers too; the 5-year daily and all-history monthly lines are made up around the real
+// price (a deterministic random walk), because the real ones are too large to keep.
+const YAHOO_FIXTURES = path.resolve(__dirname, "../tests/fixtures/yahoo");
+const COMPANY_FILES: Record<string, string> = { MSFT: "MSFT", "BGEO.L": "BGEO.L", "ASML.AS": "ASML.AS", "VWRA.L": "VWRA.L", "^FTSE": "FTSE" };
+const NEWS_BY_NAME: Record<string, string> = { "Lion Finance Group PLC": "BGEO.L", "ASML Holding N.V.": "ASML.AS" };
+function fixture(name: string): unknown | null {
+  try {
+    return JSON.parse(readFileSync(path.join(YAHOO_FIXTURES, name), "utf-8"));
+  } catch {
+    return null;
+  }
+}
+
+function companyChart(symbol: string, params: URLSearchParams): unknown | null {
+  const file = COMPANY_FILES[symbol];
+  // only the company page's calls (they ask includePrePost=false); the add flow keeps its own made-up answers
+  if (!file || params.get("includePrePost") !== "false") return null;
+  const range = params.get("range");
+  if (range === "1d" || range === "5d") return fixture(`chart-${file}-${range}.json`) ?? fixture(`chart-MSFT-${range}.json`);
+  const day = fixture(`chart-${file}-1d.json`) as { chart: { result: { meta: Record<string, unknown> }[] } } | null;
+  const meta = day?.chart.result[0].meta ?? { currency: "USD", regularMarketPrice: 100 };
+  const price = Number(meta.regularMarketPrice);
+  const monthly = range === "max";
+  const walk = demoCloses(100, 0.08, symbol.length + 11).filter((_, i, a) => !monthly || i === a.length - 1 || a[i + 1].date.slice(0, 7) !== a[i].date.slice(0, 7));
+  const scale = price / walk[walk.length - 1].value;
+  return {
+    chart: {
+      result: [{
+        meta,
+        timestamp: walk.map((p) => Date.parse(`${p.date}T16:00:00Z`) / 1000),
+        indicators: { quote: [{ close: walk.map((p) => Math.round(p.value * scale * 100) / 100) }] },
+      }],
+      error: null,
+    },
+  };
+}
+
 const FAKE_NBG: Record<string, [number, number]> = { USD: [2.7, 1], EUR: [3.15, 1], GBP: [3.6, 1] };
 
 // the tables the add flow writes, as they start; POST /__fake/reset puts them back between tests
@@ -479,10 +518,26 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (outside > 0) await new Promise((r) => setTimeout(r, outside));
     const chart = /^\/yahoo\/v8\/finance\/chart\/([^/]+)$/.exec(url.pathname);
     if (chart) {
+      const company = companyChart(decodeURIComponent(chart[1]), url.searchParams);
+      if (company) return send(req, res, 200, company);
       const body = fakeChart(decodeURIComponent(chart[1]), url.searchParams.get("range") ?? "5d");
       return send(req, res, (body as { chart: { error: unknown } }).chart.error ? 404 : 200, body);
     }
-    if (url.pathname === "/yahoo/v1/finance/search") return send(req, res, 200, fakeSearch(url.searchParams.get("q") ?? ""));
+    if (url.pathname === "/yahoo/v1/finance/search") {
+      const q = url.searchParams.get("q") ?? "";
+      // the company page asks for news only (quotesCount=0): the saved answers, by symbol or by the company's name
+      if (url.searchParams.get("quotesCount") === "0") {
+        const named = NEWS_BY_NAME[q];
+        const news = named ? fixture(`search-news-name-${named}.json`) : COMPANY_FILES[q] ? fixture(`search-news-${COMPANY_FILES[q]}.json`) : null;
+        return send(req, res, 200, news ?? { explains: [], count: 0, quotes: [], news: [] });
+      }
+      return send(req, res, 200, fakeSearch(q));
+    }
+    const ts = /^\/yahoo\/ws\/fundamentals-timeseries\/v1\/finance\/timeseries\/([^/]+)$/.exec(url.pathname);
+    if (ts) {
+      const file = COMPANY_FILES[decodeURIComponent(ts[1])];
+      return send(req, res, 200, (file && fixture(`timeseries-${file}.json`)) ?? { timeseries: { result: [], error: null } });
+    }
     // Yahoo's session for quoteSummary (lib/yahoo-summary.ts): a cookie, a crumb, then the profile modules
     if (url.pathname === "/yahoo/fc") {
       res.writeHead(404, { "Set-Cookie": "A3=d=fake; Path=/; HttpOnly" });
@@ -495,6 +550,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const summary = /^\/yahoo\/v10\/finance\/quoteSummary\/([^/]+)$/.exec(url.pathname);
     if (summary) {
       if (url.searchParams.get("crumb") !== "fakecrumb1") return send(req, res, 401, { finance: { error: { code: "Unauthorized" } } });
+      const file = COMPANY_FILES[decodeURIComponent(summary[1])];
+      if (file && (url.searchParams.get("modules") ?? "").includes("price")) return send(req, res, 200, fixture(`quotesummary-${file}.json`));
       const p = FAKE_PROFILE[decodeURIComponent(summary[1])];
       return p
         ? send(req, res, 200, { quoteSummary: { result: [{ assetProfile: { website: p.website }, fundProfile: { family: p.family } }], error: null } })

@@ -37,6 +37,13 @@
   --chart-6: #4d7c0f;
   --chart-7: #0e7490;
   --chart-grid: #ecebe7;
+  /* SPEC-0011 analysts' ratings: a diverging scale (dataviz skill: blue ↔ red arms, a neutral grey midpoint; each arm
+     validated as an ordinal ramp on its surface, scripts/validate_palette.js --ordinal) */
+  --rec-strong-buy: #1b64be;
+  --rec-buy: #84b9f3;
+  --rec-hold: #c9c8c4;
+  --rec-sell: #f19a9a;
+  --rec-strong-sell: #c22f30;
   --radius: 0.625rem;
   color-scheme: light;
 }
@@ -70,6 +77,11 @@
   --chart-6: #a3e635;
   --chart-7: #22d3ee;
   --chart-grid: #242427;
+  --rec-strong-buy: #9dc8f7;
+  --rec-buy: #2370cd;
+  --rec-hold: #55545a;
+  --rec-sell: #c93a3b;
+  --rec-strong-sell: #f6abab;
   color-scheme: dark;
 }
 

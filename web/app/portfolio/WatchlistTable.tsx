@@ -7,11 +7,13 @@
 // the USD value when the server answers (one Yahoo call, shown, never stored). The stored 10-year history and a new
 // currency's rates follow in the background; meanwhile the row says "loading history". If the server refuses, the row
 // goes and the reason shows.
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { TickerLogo } from "@/app/components/Logo";
 import Sparkline from "@/app/components/Sparkline";
 import { Badge } from "@/components/ui/badge";
+import { companyHref } from "@/lib/company/format";
 import { formatDate } from "@/lib/format";
 import { compactLocal, localMoney, signedLocalMoney } from "@/lib/fx";
 import type { LogoProfile } from "@/lib/logos";
@@ -184,7 +186,7 @@ function Row({ r, listId, remove }: { r: Shown; listId: string; remove: (form: F
         <span className="flex items-center gap-3">
           <TickerLogo ticker={r.symbol} name={r.name} profile={r.logo} />
           <span className="min-w-0">
-            <span className="block font-semibold">{r.symbol}</span>
+            <Link href={companyHref(r.symbol)} className="block font-semibold decoration-primary/60 underline-offset-2 hover:underline" data-testid="company-link">{r.symbol}</Link>
             <span className="block truncate text-xs text-muted-foreground" title={r.name}>
               {r.pending && !r.name ? "checking…" : r.name}
             </span>

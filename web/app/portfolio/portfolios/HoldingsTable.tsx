@@ -4,10 +4,12 @@
 // latest close, market value, P&L $ and % — its lots under it (edit, delete), and a total row whose weights are 100%.
 // Every number comes from lib/portfolio-math.ts; this component only lays them out. SPEC-0010 REQ-1015: market value
 // and P&L in USD; average buy and latest close in the ticker's own currency; local, FX and USD returns per holding.
+import Link from "next/link";
 import { Fragment, useActionState, useState } from "react";
 import { TickerLogo } from "@/app/components/Logo";
 import type { LogoProfile } from "@/lib/logos";
 import { Badge } from "@/components/ui/badge";
+import { companyHref } from "@/lib/company/format";
 import { formatDate } from "@/lib/format";
 import { localMoney } from "@/lib/fx";
 import { money, quantity, signOf, signedMoney, signedPct, weightPct } from "@/lib/money-format";
@@ -104,7 +106,7 @@ export default function HoldingsTable({
                     <span className="flex items-center gap-3">
                       <TickerLogo ticker={h.symbol} name={names[h.symbol]} profile={logos[h.symbol]} />
                       <span className="min-w-0">
-                        <span className="block font-semibold">{h.symbol}</span>
+                        <Link href={companyHref(h.symbol)} className="block font-semibold decoration-primary/60 underline-offset-2 hover:underline" data-testid="company-link">{h.symbol}</Link>
                         <span className="block truncate text-xs text-muted-foreground" title={names[h.symbol]}>{names[h.symbol] ?? h.symbol}</span>
                       </span>
                     </span>

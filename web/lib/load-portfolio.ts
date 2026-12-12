@@ -207,7 +207,7 @@ export async function loadPortfolios(
  * the logged-in user (NBG, or the ECB where NBG publishes none), crossed by lib/fx.ts. Read from a month before `since`
  * so the rate in force on `since` is known. A currency whose series has nothing stored yet maps to [] (no USD value).
  */
-export async function loadUsdRates(supabase: SupabaseClient, instruments: Iterable<Instrument>, since: string): Promise<Map<string, Point[]>> {
+export async function loadUsdRates(supabase: SupabaseClient, instruments: Iterable<{ currency: string }>, since: string): Promise<Map<string, Point[]>> {
   const currencies = [...new Set([...instruments].map((i) => i.currency))].filter((c) => c !== "USD").sort();
   const ids = [...new Set(currencies.flatMap((c) => fxSeriesFor(c) ?? []))];
   if (!ids.length) return new Map();
