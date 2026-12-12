@@ -27,3 +27,4 @@ status: living
 | 2026-12-11 19:12 +0400 | SPEC-0008 | draft → approved | docs/specs/SPEC-0008-ai-digest-and-news-sentiment.md | — |
 | 2026-12-11 19:19 +0400 | SPEC-0009 | draft → approved | docs/specs/SPEC-0009-per-asset-sentiment-and-positioning.md | — |
 | 2026-12-11 20:36 +0400 | SPEC-0010 | draft → approved | docs/specs/SPEC-0010-multi-currency-and-positioning-fix.md | — |
+| 2026-12-12 16:41 +0400 | SPEC-0011 | draft → approved | docs/specs/SPEC-0011-company-page.md | — |
