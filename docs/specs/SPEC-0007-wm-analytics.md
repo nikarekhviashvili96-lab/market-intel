@@ -4,7 +4,7 @@ type: spec
 title: WM Analytics — a blended benchmark and six risk tools for a portfolio
 status: draft
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-12
 intent: "[[intent]]"
 adrs:
   - "[[ADR-0101-data-and-access-model]]"
@@ -54,6 +54,21 @@ spec; built in the same PR, it waits for `/approve spec 0007`.
   expense ratio and expected return in, vs a 0.03 % alternative, cost at 5 / 10 / 15 / 20 years.
 - **REQ-707 Portfolios tab.** A chart of portfolio (time-weighted, as today) vs blended benchmark vs SPY (faded),
   1Y / 3Y / 5Y, with a composition bar of the benchmark under it.
+- **REQ-708 Batch 1 (owner, D-064): risk depth, layout, Monte Carlo.** No new data source and no schema change.
+  (1) A KPI strip (return, volatility, Sharpe, Sortino, max drawdown, VaR 95 %) with each figure's difference vs the
+  blended benchmark; tabs Overview | Risk | Scenarios | Planning kept in the address (`?tab=`); a methodology drawer
+  with every formula, which also says that holiday carry-forward slightly lowers volatility and correlation and that
+  markets close at different times. (2) Risk decomposition: each holding's Euler contribution to volatility and to the
+  1-day VaR (the parts add up to the totals), table and bars. (3) Stress tests on today's mix — Q4 2018, COVID
+  (19 Feb – 23 Mar 2020), 2022 — with each holding's contribution in pp and $; a holding without closes at a window's
+  edges is excluded and named, never guessed; custom shocks by asset class. (4) Market shock: β × shock against SPY,
+  in % and $, beside a 100 % equity line and the historical stress results. (5) Underwater chart; rolling 1Y Sharpe,
+  volatility and beta; the five deepest drawdowns (depth, start, trough, recovery, length, recovery time, "not
+  recovered"). (6) Sortino, Calmar, expected shortfall 97.5 %, up / down capture, best / worst month, a monthly
+  histogram with skew and excess kurtosis. (7) A sortable per-holding table. (8) Planning Monte Carlo replacing the two
+  sliders: start, monthly contribution and withdrawal, horizon, inflation (real values), target → probability;
+  bootstrap or custom μ / σ; fixed seed; sample paths; P5 / P25 / P50 / P75 / P95 and probability of loss. Every
+  panel names its window, observations and benchmark. The page loads closes from 20 Sep 2018 (the first stress window).
 
 ## 2. Acceptance criteria
 
@@ -66,6 +81,9 @@ spec; built in the same PR, it waits for `/approve spec 0007`.
   parsed from Yahoo's quote — `tests/test_prices.py`.
 - **AC-704** (REQ-706, REQ-707) Screenshots at 375 and 1440 px of the Analytics tab with a demo portfolio (the fake
   Supabase of `web/e2e/`), and the owner's look on live.
+- **AC-705** (REQ-708) Every new formula has a unit test against hand-computed values on a small fixed series —
+  `web/tests/wm-analytics-batch1.test.ts`, and the parts-add-up checks in `web/tests/wm-analytics.test.ts`; the four
+  tabs, the drawer and screenshots at 375 and 1440 px, light and dark — `web/e2e/portfolio.spec.ts`.
 
 ## 3. Known limits
 
@@ -73,3 +91,5 @@ spec; built in the same PR, it waits for `/approve spec 0007`.
 - A ticker without a stored quote category defaults to US equity until the owner overrides it.
 - Monthly returns for Monte Carlo come from the chosen window only (36 months at 3Y); fees are applied once a year.
 - Prices are in US dollars as Yahoo quotes them; no currency conversion.
+- Component VaR scales the historical VaR by each holding's share of the variance (exact for returns linear in the
+  holdings', an approximation of the historical tail). Stress tests hold today's holdings unchanged (no rebalancing).

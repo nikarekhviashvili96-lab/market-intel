@@ -1,27 +1,8 @@
-// SPEC-0007 AC-701: the Monte Carlo and the fee impact, by hand.
+// SPEC-0007 AC-701: the fee impact and the generator, by hand (the Planning Monte Carlo: wm-planning.test.ts).
 import { describe, expect, it } from "vitest";
-import { feeImpact, grow, monteCarlo, percentile, seeded } from "@/lib/wm/simulate";
+import { feeImpact, grow, percentile, seeded } from "@/lib/wm/simulate";
 
-describe("monteCarlo (bootstrap, fixed seed)", () => {
-  it("one historical month of +10 %: every path is 100 → 120 → 142 with 10 a month", () => {
-    const mc = monteCarlo([0.1], 100, 10, 2)!;
-    expect(mc.fan.map((f) => +f.p50.toFixed(10))).toEqual([100, 120, 142]);
-    expect([mc.bad, mc.median, mc.good].map((v) => +v.toFixed(10))).toEqual([142, 142, 142]);
-    expect(mc.invested).toBe(120);
-    expect(mc.doubled).toBe(0); // 142 < 2 × 120
-  });
-  it("+100 % a month: 100 → 210 → 430 ≥ 240, every path doubles", () => {
-    expect(monteCarlo([1], 100, 10, 2)!.doubled).toBe(1);
-  });
-  it("draws from the history with replacement, the same paths for the same seed", () => {
-    const a = monteCarlo([-0.05, 0.0, 0.05], 1000, 0, 24)!;
-    const b = monteCarlo([-0.05, 0.0, 0.05], 1000, 0, 24)!;
-    expect(a).toEqual(b);
-    expect(a.bad).toBeLessThan(a.median);
-    expect(a.median).toBeLessThan(a.good);
-    expect(monteCarlo([-0.05, 0.0, 0.05], 1000, 0, 24, 1000, 7)!.fan[24]).not.toEqual(a.fan[24]);
-  });
-  it("no history → no simulation", () => expect(monteCarlo([], 100, 0, 12)).toBeNull());
+describe("the seeded generator and the percentile", () => {
   it("the generator is in [0, 1) and repeats for a seed", () => {
     const r1 = seeded(1);
     const r2 = seeded(1);

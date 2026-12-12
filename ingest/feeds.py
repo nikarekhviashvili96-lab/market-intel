@@ -488,7 +488,8 @@ def _settle(load: Callable[[], list[FeedItem]]) -> Callable[[], list[FeedItem]]:
     try:
         items = load()
     except Exception as exc:  # noqa: BLE001 — re-raised inside store, which decides what is a failed run
-        def fail() -> list[FeedItem]:
-            raise exc
+        # bound as a default: Python deletes `exc` when this block ends, so a plain closure raised NameError
+        def fail(error: Exception = exc) -> list[FeedItem]:
+            raise error
         return fail
     return lambda: items

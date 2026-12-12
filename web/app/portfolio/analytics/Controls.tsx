@@ -1,20 +1,21 @@
 "use client";
 
-// SPEC-0007: the Analytics tab's portfolio picker and window switch (both kept in the address: ?p=…&w=…), and the
+// SPEC-0007: the Analytics tab's portfolio picker and window switch (both kept in the address: ?p=…&w=…, with the open tab), and the
 // per-ticker asset class choice that saves at once.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { Portfolio } from "@/lib/load-portfolio";
 import { ASSET_CLASSES, classInfo, type AssetClass } from "@/lib/wm/classes";
 import { WINDOWS, type Window } from "@/lib/wm/series";
+import { analyticsHref, type Tab } from "./Tabs";
 import { setAssetClass } from "../actions";
 import { inputClass } from "../ui";
 import { cn } from "@/lib/utils";
 
-const href = (p: string, w: Window) => `/portfolio/analytics?p=${p}&w=${w}`;
 
 /** With `selected` null (no ?p=) the list starts on "Choose a portfolio to analyse" and the window switch is hidden. */
-export function Picker({ portfolios, selected, window }: { portfolios: Portfolio[]; selected: Portfolio | null; window: Window }) {
+export function Picker({ portfolios, selected, window, tab = "overview" }: { portfolios: Portfolio[]; selected: Portfolio | null; window: Window; tab?: Tab }) {
+  const href = (p: string, w: Window) => analyticsHref(p, w, tab);
   const router = useRouter();
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">

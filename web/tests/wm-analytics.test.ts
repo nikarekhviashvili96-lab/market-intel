@@ -75,3 +75,37 @@ describe("1Y on a real calendar", () => {
     expect(a.value).toBe(1_000_000); // the whole portfolio is still reported as such
   });
 });
+
+// D-064 (Batch 1): the new outputs of computeAnalytics hang together — the risk parts add up to the totals, the
+// underwater line's lowest point is the max drawdown, the table's weights add up to 100 %.
+describe("Batch 1 outputs on a 3Y fixture", () => {
+  const days = tradingDays("2023-12-08", "2026-12-10");
+  const history = new Map([
+    ["VOO", closes(days, 1)],
+    ["AGG", closes(days, 2)],
+    ["SPY", closes(days, 3)],
+  ]);
+  const holdings = [
+    { symbol: "VOO", marketValue: 60_000, assetClass: "us_equity" as const },
+    { symbol: "AGG", marketValue: 40_000, assetClass: "us_ig_bonds" as const },
+  ];
+  const a = computeAnalytics({ holdings, history, riskFree: [], window: "3Y" });
+  if (a.kind !== "ok") throw new Error("expected a result");
+
+  it("volatility and VaR parts sum to the portfolio's", () => {
+    const sum = (k: "volatility" | "var95" | "share") => a.contributions.reduce((s, c) => s + c[k], 0);
+    expect(sum("volatility")).toBeCloseTo(a.metrics.volatility, 12);
+    expect(sum("var95")).toBeCloseTo(a.metrics.var95, 12);
+    expect(sum("share")).toBeCloseTo(1, 12);
+  });
+  it("the underwater line's lowest point is the max drawdown", () => {
+    expect(Math.min(...a.underwater.portfolio.map((p) => p.value))).toBeCloseTo(a.metrics.maxDrawdown.depth, 12);
+    if (a.drawdowns.length) expect(a.drawdowns[0].depth).toBeCloseTo(a.metrics.maxDrawdown.depth, 12);
+  });
+  it("rolling 1Y starts one year of returns in; the holdings table's weights add up to 1", () => {
+    expect(a.rolling.length).toBe(a.observations - 252 + 1);
+    expect(a.holdingStats.reduce((s, h) => s + h.weight, 0)).toBeCloseTo(1, 12);
+    expect(a.extra.histogram.reduce((s, b) => s + b.count, 0)).toBe(a.extra.months);
+  });
+  it("beta vs SPY is measured (SPY's closes are there)", () => expect(a.extra.betaSpy).not.toBeNull());
+});
