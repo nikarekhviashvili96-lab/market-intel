@@ -2,7 +2,7 @@
 # workflow_dispatch, SPEC-0013, ADR-0103) after the 02:05 UTC feeds run, so it reads the latest headlines; by hand; and
 # from regenerate.yml (workflow_call). It no longer follows every ingest run (that was one Claude run per feed run once
 # the feeds run every 2 hours). GitHub's cron at 04:10 UTC is the late backup: it writes the digest only when no
-# dispatched digest run succeeded or is still running in the last 50 minutes (ingest/schedule.py). The engine computes every number
+# dispatched digest run succeeded or is still running in the last 10 hours (ingest/schedule.py; GitHub's cron can start an hour or more late, and a second digest is a second Claude run). The engine computes every number
 # (ingest/digest_facts.py → facts.json); Claude only writes the words around them, through claude-code-action with the
 # owner's subscription token (CLAUDE_CODE_OAUTH_TOKEN, no API key); its one tool is reading facts.json. The guard
 # (ingest/digest_guard.py) checks every number against the facts and stores the digest, or stores it as rejected and
@@ -46,7 +46,7 @@ jobs:
         if: github.event_name == 'schedule'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python -m ingest.schedule digest.yml digest 50
+        run: python -m ingest.schedule digest.yml digest 600
 
   digest:
     needs: slot

@@ -36,7 +36,9 @@ after the latest feeds — not one digest per feed run, which is what `workflow_
    `digest.yml` on `main`, and is executable by no site role; its log `scheduler.dispatch_log` is not readable by
    the site ([[ADR-0101-data-and-access-model]]).
 4. **GitHub cron as backup.** Each workflow keeps a later cron (feeds :45, prices 23:10 UTC, digest 04:10 UTC). Its
-   first job (`ingest/schedule.py`) looks for a dispatched run of the same slot in the last 50 minutes and skips
+   first job (`ingest/schedule.py`) looks for a dispatched run of the same slot (within 600 minutes for the daily prices and digest — GitHub's
+   cron can start an hour or more late, and a second digest is a second Claude run — and 100 minutes for the
+   2-hourly feeds, shorter than the gap to the slot before) and skips
    when one is running or succeeded. `digest.yml` loses `workflow_run`; `workflow_call` (Regenerate) and
    `workflow_dispatch` stay.
 

@@ -8,7 +8,7 @@
 #                 (`--no-feeds`)
 #   part=all    — both, by hand
 # GitHub's own cron below is the late backup (it runs late anyway): ~40 minutes after each slot it runs the part again
-# only when no dispatched run of that part succeeded or is still running in the last 50 minutes (ingest/schedule.py).
+# only when no dispatched run of that part succeeded or is still running since its slot: 600 minutes for the daily prices, 100 for the 2-hourly feeds — shorter than the gap to the previous feeds slot (ingest/schedule.py; GitHub's cron can start late).
 name: ingest
 run-name: >-
   ${{ github.event_name == 'workflow_dispatch'
@@ -80,7 +80,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PART: ${{ steps.part.outputs.part }}
-        run: python -m ingest.schedule ingest.yml "ingest $PART" 50
+        # the window reaches back to the dispatched slot even when GitHub starts the backup late: 600 minutes for the
+        # daily prices; 100 for the feeds (their dispatch is 40 minutes before the backup, the one before 160 minutes)
+        run: python -m ingest.schedule ingest.yml "ingest $PART" "$([ "$PART" = prices ] && echo 600 || echo 100)"
 
   ingest:
     needs: slot
