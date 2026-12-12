@@ -2,7 +2,7 @@
 id: SPEC-0012
 type: spec
 title: Georgia section — Pension Fund of Georgia, Geostat unemployment and GDP, Georgia news by region
-status: draft
+status: approved
 created: 2026-12-12
 updated: 2026-12-12
 intent: "[[intent]]"

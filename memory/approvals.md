@@ -29,3 +29,4 @@ status: living
 | 2026-12-11 20:36 +0400 | SPEC-0010 | draft → approved | docs/specs/SPEC-0010-multi-currency-and-positioning-fix.md | — |
 | 2026-12-12 16:41 +0400 | SPEC-0011 | draft → approved | docs/specs/SPEC-0011-company-page.md | — |
 | 2026-12-12 16:48 +0400 | SPEC-0014 | draft → approved | docs/specs/SPEC-0014-analytics-batch2.md | — |
+| 2026-12-12 17:02 +0400 | SPEC-0012 | draft → approved | docs/specs/SPEC-0012-georgia-section.md | — |
