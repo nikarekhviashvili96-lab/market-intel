@@ -38,6 +38,12 @@ related:
 
 ## რიგი
 
+- Batch 2026-12-12 (owner's session brief, four phases in order, one PR each, merge on green): next = Phase 1
+- [ ] D-060 — Batch Phase 1: logos at Add — website / issuer / FMP-US / initials resolved in the Add request; backfill every tracked ticker without a logo (owner, 2026-12-12) — verify: PR merged, gates green, VWRA.L, BGEO.L, ASML.AS and a new ticker show one logo on Watchlist, Portfolios, Overview and the company page
+- [ ] D-061 — Batch Phase 2: v4a company page `/company/<symbol>` — header, chart ranges, key stats, profile, financials, analysts, my position, news; Yahoo cached 15 min (owner, 2026-12-12) — verify: PR merged, one parser test per Yahoo module, screenshots BGEO.L / MSFT / VWRA.L at 375 and 1440 light and dark, coverage report
+- [ ] D-062 — Batch Phase 3: Georgia section — Pension Fund of Georgia series, Georgia news (region field), Georgia page (owner, 2026-12-12) — verify: PR merged, one parser test per new source, screenshots at 375 and 1440
+- [ ] D-063 — Batch Phase 4: News & Radar redesign, AI news tab, new institutions, paging, Supabase-triggered schedule (owner, 2026-12-12) — verify: PR merged, parser test per new source, pager test, screenshots, first scheduled runs on time
+
 - [ ] D-039 — Overview grid: tile sizes uneven — a layout pass (owner, 2026-11-29); built in PR #49 (91a3a12), screenshots at 375 and 1440 show every tile 176 px — verify: the owner's look on live
 - [ ] D-040 — News page visually weak — a design pass (owner, 2026-11-29); built in PR #49 (91a3a12): categorised feed, Market Snapshot, donut — verify: the owner's look on live
 - [ ] D-042 — C (replace the old dashboard) moved after v3 (owner, 2026-11-29) — verify: picked up after v3 ships
