@@ -25,7 +25,7 @@ related:
 <!-- auto: todo-now:start -->
 ## ახლა
 
-- Stage 4/6 — batch of 2026-12-12 live: logos at Add, company page, Georgia section, News/Radar redesign with the Supabase schedule (first dispatch `accepted (204)`), Analytics Batches 1 and 2. Drafts wait for the owner: SPEC-0011 … SPEC-0014, ADR-0103.
+- Stage 4/6 — batch of 2026-12-12 live: logos at Add, company page, Georgia section, News/Radar redesign with the Supabase schedule (first dispatch `accepted (204)`), Analytics Batches 1 and 2. SPEC-0007 and SPEC-0011 … SPEC-0014 approved by the owner; ADR-0103 waits.
 
 ## შემდეგი
 
