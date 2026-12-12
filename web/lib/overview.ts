@@ -121,8 +121,11 @@ export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "ow
     : def.base;
   const ticker = def.derive === "price" ? def.base : null;
   const logo = ticker ? logoProfileOf(base?.row) : {};
+  // an ETF's tile opens its company page for the owner (SPEC-0011 REQ-1118); that page's sources are owner-only, so a
+  // viewer keeps the series chart
+  const href = ticker && role === "owner" ? `/company/${encodeURIComponent(ticker)}` : `/series/${def.base}`;
   const empty = (note: string): Tile => ({
-    key, title, ticker, logo, href: `/series/${def.base}`, value: null, date: null, changes: [], spark: [], stale: false, note,
+    key, title, ticker, logo, href, value: null, date: null, changes: [], spark: [], stale: false, note,
   });
   if (!base) return empty("Not in the registry");
   if (role === "viewer" && !base.shareable) return empty("This data is not available to viewers yet");
@@ -169,7 +172,7 @@ export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "ow
     title,
     ticker,
     logo,
-    href: `/series/${def.base}`,
+    href,
     value: show(latest.value),
     date: formatPeriod(latest.date, base.row.frequency),
     changes: [first, change("1Y", c.oneYear)],

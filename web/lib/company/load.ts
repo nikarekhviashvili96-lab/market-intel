@@ -1,0 +1,146 @@
+// Everything the company page shows for one ticker (SPEC-0011), read per request. Yahoo's figures and the news come
+// from Yahoo and Finnhub — owner-only sources (ADR-0101: core.sources.shareable is false for both) — so the page is the
+// owner's, like the Portfolio section: a viewer is told so and nothing outside is fetched for them. The owner's own
+// records (Watchlist lists, lots) and the official rates are read as the owner through row-level security.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { logoProfileOf, type LogoProfile } from "../logos";
+import { loadPortfolios, loadUsdRates } from "../load-portfolio";
+import { rateOn } from "../fx";
+import type { AppRole } from "../series-data";
+import { fetchCompany } from "./fetch";
+import { buildCompanyView, type CompanyView } from "./model";
+import type { Headline } from "./parse";
+import { positionIn, type Position } from "./position";
+import { buildChart, type ChartData } from "./ranges";
+
+export type Sentiment = "Bullish" | "Neutral" | "Bearish";
+export type NewsItem = Headline & { sentiment: Sentiment | null };
+
+export type CompanyPage =
+  | { kind: "no-role" }
+  | { kind: "not-owner" }
+  | { kind: "not-found"; symbol: string }
+  | {
+      kind: "ok";
+      view: CompanyView;
+      chart: ChartData;
+      logo: LogoProfile;
+      /** USD per one unit of the listing's currency in force today (official rate), or null. */
+      usdRate: number | null;
+      /** The owner's lists holding the ticker; null when the Portfolio records cannot be read. */
+      watchlists: { id: string; name: string }[] | null;
+      /** The General list's id, for the add button (null: none yet, or unreadable). */
+      generalListId: string | null;
+      positions: Position[] | null;
+      news: NewsItem[];
+    };
+
+const DAY = 86_400_000;
+
+async function roleOf(supabase: SupabaseClient): Promise<AppRole> {
+  const answer = await supabase.schema("core").rpc("app_role");
+  if (answer.error) throw new Error(`could not read the role: ${answer.error.message}`);
+  return answer.data as AppRole;
+}
+
+/** The owner's Watchlist lists and which of them hold the ticker (null if the portfolio schema is not readable). */
+async function watchlistsOf(supabase: SupabaseClient, symbol: string) {
+  const [lists, rows] = await Promise.all([
+    supabase.schema("portfolio").from("watchlists").select("id, name, is_default").order("is_default", { ascending: false }).order("created_at"),
+    supabase.schema("portfolio").from("watchlist").select("watchlist_id").eq("symbol", symbol),
+  ]);
+  if (lists.error || rows.error) return { holding: null, generalListId: null };
+  const all = lists.data as { id: string; name: string; is_default: boolean }[];
+  const ids = new Set((rows.data as { watchlist_id: string }[]).map((r) => r.watchlist_id));
+  return {
+    holding: all.filter((l) => ids.has(l.id)).map(({ id, name }) => ({ id, name })),
+    generalListId: all.find((l) => l.is_default)?.id ?? null,
+  };
+}
+
+/** The ticker's holding in each of the owner's portfolios that hold it (lib/company/position.ts). */
+async function positionsOf(supabase: SupabaseClient, symbol: string, now: Date): Promise<Position[] | null> {
+  try {
+    return await readPositions(supabase, symbol, now);
+  } catch {
+    return null; // the Portfolio records could not be read: the section says so, the rest of the page stands
+  }
+}
+
+async function readPositions(supabase: SupabaseClient, symbol: string, now: Date): Promise<Position[] | null> {
+  const held = await supabase.schema("portfolio").from("lots").select("portfolio_id").eq("symbol", symbol);
+  if (held.error) return null;
+  const ids = [...new Set((held.data as { portfolio_id: string }[]).map((r) => r.portfolio_id))];
+  const today = now.toISOString().slice(0, 10);
+  // the latest close and the one before it are all a position needs; rates back to the oldest buy date
+  const since = new Date(now.getTime() - 30 * DAY).toISOString().slice(0, 10);
+  const out: Position[] = [];
+  for (const id of ids) {
+    const data = await loadPortfolios(supabase, id, since, { autoSelect: false });
+    if (data.kind !== "ok" || !data.selected) continue;
+    const firstBuy = data.lots.reduce((m, l) => (l.buyDate < m ? l.buyDate : m), today);
+    const rates = await loadUsdRates(supabase, data.instruments.values(), firstBuy);
+    const history = new Map([...data.instruments.entries()].map(([s, i]) => [s, i.points]));
+    const ccyOf = (s: string) => data.instruments.get(s)?.currency ?? "USD";
+    const p = positionIn(symbol, data.selected, data.lots, history, ccyOf, rates, today);
+    if (p) out.push(p);
+  }
+  return out;
+}
+
+/** Our scorer's label for any of these headlines it judged (SPEC-0008: the newest digest's label wins). */
+async function sentimentOf(supabase: SupabaseClient, links: string[]): Promise<Map<string, Sentiment>> {
+  if (!links.length) return new Map();
+  const answer = await supabase.schema("markets").from("news_sentiment").select("item_link, label, digest_id").in("item_link", links);
+  if (answer.error) return new Map();
+  const newest = new Map<string, { label: Sentiment; digest: number }>();
+  for (const r of answer.data as { item_link: string; label: Sentiment; digest_id: number }[]) {
+    const had = newest.get(r.item_link);
+    if (!had || Number(r.digest_id) > had.digest) newest.set(r.item_link, { label: r.label, digest: Number(r.digest_id) });
+  }
+  return new Map([...newest].map(([k, v]) => [k, v.label]));
+}
+
+export async function loadCompanyPage(supabase: SupabaseClient, symbol: string, now: Date = new Date()): Promise<CompanyPage> {
+  const role = await roleOf(supabase);
+  if (role !== "owner" && role !== "viewer") return { kind: "no-role" };
+  if (role !== "owner") return { kind: "not-owner" };
+
+  const [yahoo, reg, quote, lists, positions] = await Promise.all([
+    fetchCompany(symbol),
+    supabase.schema("core").from("series").select("*").eq("id", symbol),
+    supabase.schema("markets").from("quotes_latest").select("website, fund_family").eq("series_id", symbol),
+    watchlistsOf(supabase, symbol),
+    positionsOf(supabase, symbol, now),
+  ]);
+  const view = yahoo ? buildCompanyView(symbol, yahoo.summary, yahoo.timeseries, yahoo.charts.d1) : null;
+  if (!yahoo || !view) return { kind: "not-found", symbol };
+
+  const row = ((reg.data ?? []) as { website?: string | null; fund_family?: string | null }[])[0] ?? null;
+  const q = ((quote.data ?? []) as { website?: string | null; fund_family?: string | null }[])[0] ?? null;
+  // the same profile as on every other page (lib/logos.ts logoProfileOf); a ticker the site does not track yet uses
+  // Yahoo's own profile from this page's answer
+  let logo = logoProfileOf(row, q ? { website: q.website ?? null, fundFamily: q.fund_family ?? null } : null);
+  if (!logo.website && !logo.fundFamily) logo = { website: view.profile?.website ?? null, fundFamily: view.fund?.family ?? null };
+
+  const today = now.toISOString().slice(0, 10);
+  const firstDaily = yahoo.charts.daily?.points[0]?.t ?? now.getTime() - 5 * 366 * DAY;
+  const rates = view.currency === "USD" ? new Map() : await loadUsdRates(supabase, [{ currency: view.currency }], new Date(firstDaily).toISOString().slice(0, 10));
+  const usdPoints = rates.get(view.currency) ?? [];
+  const rate = view.currency === "USD" ? null : usdPoints.length ? rateOn(view.currency, usdPoints) : null;
+  const chart = buildChart(yahoo.charts, { currency: view.currency, price: view.price, previousClose: view.stats.previousClose }, rate, today);
+  const usdRate = view.currency === "USD" ? 1 : rate ? rate(today) : null;
+
+  const labels = await sentimentOf(supabase, yahoo.news.map((n) => n.link));
+  return {
+    kind: "ok",
+    view,
+    chart,
+    logo,
+    usdRate,
+    watchlists: lists.holding,
+    generalListId: lists.generalListId,
+    positions,
+    news: yahoo.news.map((n) => ({ ...n, sentiment: labels.get(n.link) ?? null })),
+  };
+}

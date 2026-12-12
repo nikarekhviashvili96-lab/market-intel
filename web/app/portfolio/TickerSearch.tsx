@@ -5,8 +5,11 @@
 // adds that exact symbol; Add (or Enter) on typed text adds it when it is a listing, and otherwise shows the listings
 // that match instead (VWRA → VWRA.L). A listing that cannot be added (a cryptocurrency, a currency with no official
 // rate) is shown greyed out with the reason. Keyboard: ↓ ↑ move, Enter chooses, Esc closes. A WAI-ARIA combobox.
+import { useRouter } from "next/navigation";
 import { useId, useRef, useState } from "react";
+import { companyHref } from "@/lib/company/format";
 import { localMoney } from "@/lib/fx";
+import { normaliseTicker } from "@/lib/ticker";
 import { exactMatch, MIN_QUERY, type SearchResult, type Suggestion } from "@/lib/ticker-search";
 import { buttonClass, inputClass } from "./ui";
 
@@ -34,6 +37,15 @@ export default function TickerSearch({
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
   const pending = useRef<{ timer: number; ctrl: AbortController } | null>(null);
+  const router = useRouter();
+
+  /** Opens the company page (SPEC-0011 REQ-1118) of the highlighted listing, else of what is typed. */
+  function openPage() {
+    const picked = open && active >= 0 && items[active] && forText.toUpperCase() === text.trim().toUpperCase() ? items[active].symbol : null;
+    const n = normaliseTicker(picked ?? text);
+    if (!n.ok) return setNote(n.message);
+    router.push(companyHref(n.ticker));
+  }
 
   /** Ask the search for what is typed, after a short pause; a newer keystroke cancels the older question. */
   function search(value: string) {
@@ -219,6 +231,9 @@ export default function TickerSearch({
         </div>
         <button type="submit" className={buttonClass("primary")}>
           Add
+        </button>
+        <button type="button" className={buttonClass("outline")} onClick={openPage} title="Open the company page">
+          Open
         </button>
       </div>
       <p className="sr-only" role="status" aria-live="polite">

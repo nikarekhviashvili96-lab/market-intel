@@ -10,7 +10,7 @@ import SignOutButton from "./SignOutButton";
 /** [href, label, the paths that belong to the section] */
 export const SECTIONS: readonly (readonly [string, string, readonly string[]])[] = [
   ["/markets", "Markets", ["/markets", "/series"]],
-  ["/portfolio", "Portfolio", ["/portfolio"]],
+  ["/portfolio", "Portfolio", ["/portfolio", "/company"]],
 ];
 
 /** Markets' sub-tabs: each its own route, loading only its own data. */
