@@ -7,25 +7,39 @@
 // card judged by the AI digest carries its sentiment chip (reason on hover); the donut shows category or sentiment
 // (?d=sentiment). SPEC-0012: a region switch at the top (?region=georgia; Global is the bare address) — Georgia shows its
 // outlets' headlines with their own four topics, the same cards, chips and donut, and the count per outlet in place of
-// the Market Snapshot.
+// the Market Snapshot. SPEC-0013: a third region, AI (?region=ai: the AI labs' and outlets' feeds plus Finnhub's headlines
+// the shared AI keyword rule matches), with its five topics and the digest's sentiment; 10 headlines a page with a
+// numbered pager (?page=), the chips and the donut counting every headline loaded; "Updated … Tbilisi" from the newest
+// successful run of the region's sources.
 import Link from "next/link";
 import { Suspense } from "react";
 import Donut from "@/app/components/Donut";
 import FeedCards, { Chips } from "@/app/components/FeedCards";
 import { NoAccess, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
+import Pager from "@/app/components/Pager";
 import RegionToggle from "@/app/components/RegionToggle";
+import Updated from "@/app/components/Updated";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatValue, timeAgo } from "@/lib/format";
+import { isAiHeadline } from "@/lib/ai-news";
+import { formatValue } from "@/lib/format";
 import { loadSentiment, sentimentCounts } from "@/lib/load-digest";
-import { loadFeed, type SourceInfo } from "@/lib/load-feed";
+import { latestSuccess, loadFeed, type LoadedFeed, type SourceInfo } from "@/lib/load-feed";
 import { loadMany, type SeriesData } from "@/lib/load-many";
-import { categorize, categoryCounts } from "@/lib/news-category";
+import { categorizeItem, labelCounts } from "@/lib/news-category";
 import { newsHref, REGIONS, regionOf } from "@/lib/news-regions";
 import { ETFS, signed, signOf } from "@/lib/overview";
+import { pageCount, pageOf, pageSlice, PAGE_SIZE } from "@/lib/pager";
 import { createClient } from "@/lib/supabase/server";
 
-type Props = { searchParams: Promise<{ c?: string | string[]; d?: string | string[]; region?: string | string[] }> };
+type Props = {
+  searchParams: Promise<{ c?: string | string[]; d?: string | string[]; region?: string | string[]; page?: string | string[] }>;
+};
+
+/** The newest headlines read per region: 10 pages' worth and more, for the chips and the donut (SPEC-0013 REQ-1314). */
+const NEWS_LIMIT = 200;
+/** Finnhub headlines read to find the AI ones among them (the shared keyword rule picks about one in five). */
+const FINNHUB_FOR_AI = 600;
 
 export default function News({ searchParams }: Props) {
   return (
@@ -36,7 +50,7 @@ export default function News({ searchParams }: Props) {
 }
 
 async function NewsPage({ searchParams }: Props) {
-  const { c: asked, d, region: askedRegion } = await searchParams;
+  const { c: asked, d, region: askedRegion, page: askedPage } = await searchParams;
   const region = regionOf(askedRegion);
   const global = region.id === "global";
   const bySentiment = d === "sentiment";
@@ -44,20 +58,24 @@ async function NewsPage({ searchParams }: Props) {
   const now = new Date();
   const since = new Date(now.getTime() - 14 * 86_400_000).toISOString().slice(0, 10); // two weeks hold two trading days
   const [loaded, prices] = await Promise.all([
-    loadFeed(supabase, "news", region.sources, 50, region.id),
+    region.id === "ai" ? loadAi(supabase, region.sources) : loadFeed(supabase, "news", region.sources, NEWS_LIMIT, region.id),
     global ? loadMany(supabase, [{ ids: ETFS, since }]) : Promise.resolve(null),
   ]);
   if (loaded.kind === "no-role") return <NoAccess />;
   const run = latestRun([...loaded.sources.values()]);
-  const slices = categoryCounts(loaded.items.map((it) => it.title), region.id);
+  const updated = latestSuccess(loaded.sources.values());
+  const labels = loaded.items.map((it) => categorizeItem(it, region.id));
+  const slices = labelCounts(labels, region.id);
   // owner only, through row-level security; without it (or if it cannot be read) the cards carry no chip
   const judged = await loadSentiment(supabase, loaded.items.map((it) => it.link)).catch(() => new Map());
-  const all = loaded.items.map((it) => ({ ...it, label: categorize(it.title, region.id), sentiment: judged.get(it.link) }));
+  const all = loaded.items.map((it, i) => ({ ...it, label: labels[i], sentiment: judged.get(it.link) }));
   const moods = sentimentCounts(loaded.items.map((it) => it.link), judged);
-  const keep = (c: string | null, mode: "category" | "sentiment") => newsHref(region.id, c, mode);
+  const keep = (c: string | null, mode: "category" | "sentiment", page = 1) => newsHref(region.id, c, mode, page);
   const mode = bySentiment && judged.size ? "sentiment" : "category";
   const chosen = slices.find((c) => c.name === asked)?.name ?? null; // anything else: all categories
   const items = chosen ? all.filter((it) => it.label === chosen) : all;
+  const pages = pageCount(items.length);
+  const page = pageOf(askedPage, pages);
   const priceCredits =
     prices?.kind === "readable"
       ? [...new Set([...prices.series.values()].filter((s) => s.points.length).map((s) => s.row.credit_line))].sort()
@@ -73,12 +91,7 @@ async function NewsPage({ searchParams }: Props) {
             current: r.id === region.id,
           }))}
         />
-        {run ? (
-          <p className="text-xs text-muted-foreground">
-            Updated {timeAgo(run.ended_at, now)}
-            {run.result === "failed" ? " · the last update failed; showing what was stored before" : ""}
-          </p>
-        ) : null}
+        <Updated at={updated} failed={run?.result === "failed"} />
       </div>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
@@ -96,7 +109,8 @@ async function NewsPage({ searchParams }: Props) {
                   })),
                 ]}
               />
-              <FeedCards items={items} now={now} label="Market news" pictures />
+              <FeedCards items={pageSlice(items, page)} now={now} label={region.id === "ai" ? "AI news" : "Market news"} pictures />
+              <Pager page={page} pages={pages} total={items.length} size={PAGE_SIZE} href={(n) => keep(chosen, mode, n)} />
             </>
           ) : (
             <NoData>No news has been loaded yet.</NoData>
@@ -140,7 +154,23 @@ async function NewsPage({ searchParams }: Props) {
   );
 }
 
-/** The newest run among a region's sources: "Updated … ago", and whether that run failed. */
+/** News → AI (SPEC-0013 REQ-1308): the AI sources' items and the Finnhub headlines the shared AI keyword rule matches,
+ *  newest first, one card per link. */
+async function loadAi(supabase: Awaited<ReturnType<typeof createClient>>, sources: readonly string[]): Promise<LoadedFeed> {
+  const [own, finnhub] = await Promise.all([
+    loadFeed(supabase, "news", sources, NEWS_LIMIT, "ai"),
+    loadFeed(supabase, "news", ["finnhub"], FINNHUB_FOR_AI, "global"),
+  ]);
+  if (own.kind === "no-role" || finnhub.kind === "no-role") return { kind: "no-role" };
+  const seen = new Set<string>();
+  const items = [...own.items, ...finnhub.items.filter((it) => isAiHeadline(it.title))]
+    .sort((a, b) => b.published_at.localeCompare(a.published_at))
+    .filter((it) => !seen.has(it.link) && seen.add(it.link))
+    .slice(0, NEWS_LIMIT);
+  return { kind: "readable", role: own.role, items, sources: new Map([...own.sources, ...finnhub.sources]) };
+}
+
+/** The newest run among a region's sources: whether that run failed. */
 function latestRun(sources: SourceInfo[]): SourceInfo["lastRun"] {
   return sources.reduce<SourceInfo["lastRun"]>(
     (best, s) => (s.lastRun && (!best || s.lastRun.ended_at > best.ended_at) ? s.lastRun : best),

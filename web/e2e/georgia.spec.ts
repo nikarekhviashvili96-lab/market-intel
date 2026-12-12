@@ -74,7 +74,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await expect(page).toHaveURL(/region=georgia&c=Politics/);
         await toggle.getByRole("link", { name: "Global" }).click();
         await expect(page).toHaveURL(/\/markets\/news$/);
-        await expect(page.getByRole("list", { name: "Market news" }).locator("li")).toHaveCount(12);
+        await expect(page.getByRole("list", { name: "Market news" }).locator("li")).toHaveCount(10); // 12 headlines, 10 a page (SPEC-0013)
       });
     }
   });
