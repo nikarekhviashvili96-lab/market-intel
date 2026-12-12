@@ -160,6 +160,7 @@ def test_viewer_reads_registry_status_and_shareable_rows_only(s) -> None:
         "fred", "fred-third-party", "closed", "nbg", "geostat", "fmp",
         "yahoo", "finnhub", "bis", "fsb", "ecb", "eba", "fed", "boe",  # SPEC-0004
         "cftc",  # SPEC-0009
+        "pfg", "1tv", "ocmedia", "jamnews", "netgazeti", "forbesge",  # SPEC-0012
     }
     assert {"DGS10", "DGS2", "CPIAUCSL", "VIXCLS", "CLOSED1"} <= {r[0] for r in s.rows("select id from core.series")}
     assert {r[0] for r in s.rows("select distinct series_id from markets.observations")} == {"DGS10"}
