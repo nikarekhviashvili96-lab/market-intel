@@ -1,13 +1,31 @@
-# The daily job (PLAN-0001 T5, T6; ADR-0101): `python -m ingest` fetches DGS10 from FRED and appends what is new or
-# revised to the live database as `ingest_writer` through the session pooler. A failed run exits 1, so GitHub marks
-# the workflow run failed and emails the owner. Secrets: FRED_API_KEY, INGEST_DATABASE_URL — never printed.
+# The ingest job (PLAN-0001 T5, T6; ADR-0101; SPEC-0013 schedule, ADR-0103): `python -m ingest` appends what is new or
+# revised to the live database as `ingest_writer` through the session pooler. A failed run exits 1, so GitHub marks the
+# workflow run failed and emails the owner. Secrets: FRED_API_KEY, INGEST_DATABASE_URL — never printed.
+#
+# Two parts, started on time by Supabase (pg_cron + pg_net → workflow_dispatch, ADR-0103):
+#   part=feeds  — News (Global, AI, Georgia) and the Radar, every 2 hours at :05 UTC (`--feeds-only`)
+#   part=prices — prices, FRED, NBG, Geostat, the Pension Fund and the CFTC, daily at 22:30 UTC after the US close
+#                 (`--no-feeds`)
+#   part=all    — both, by hand
+# GitHub's own cron below is the late backup (it runs late anyway): ~40 minutes after each slot it runs the part again
+# only when no dispatched run of that part succeeded or is still running since its slot: 600 minutes for the daily prices, 100 for the 2-hourly feeds — shorter than the gap to the previous feeds slot (ingest/schedule.py; GitHub's cron can start late).
 name: ingest
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch'
+      && format('ingest {0}{1}', inputs.part || 'all', inputs.backfill && ' backfill' || '')
+      || format('ingest backup {0}', github.event.schedule) }}
 
 on:
   schedule:
-    - cron: "17 2 * * *"  # 02:17 UTC every day, weekends too (ADR-0101); runs only on the default branch
+    - cron: "45 */2 * * *"  # backup for the feeds (Supabase dispatches at :05 of every even hour, UTC)
+    - cron: "10 23 * * *"  # backup for prices and macro (Supabase dispatches at 22:30 UTC)
   workflow_dispatch:
     inputs:
+      part:
+        description: "Which part: feeds (News, AI, Radar), prices (prices and macro), or all"
+        type: choice
+        options: [all, feeds, prices]
+        default: all
       simulate_failure:
         description: "Test the failure email: run once with a wrong FRED key (leaves one failed run record)"
         type: boolean
@@ -22,13 +40,53 @@ permissions:
 
 # A queued run replaces an older queued run of its group (docs/domain/github.md), so backfills get their own group and
 # can never cancel the daily run; a replaced backfill is not lost, because every backfill takes every tracked ticker
-# that still lacks its history.
+# that still lacks its history. Each part has its own group, so a feeds run never waits behind the prices run.
 concurrency:
-  group: ${{ inputs.backfill && 'ingest-backfill' || 'ingest' }}
+  group: >-
+    ${{ inputs.backfill && 'ingest-backfill'
+        || format('ingest-{0}', inputs.part || (github.event.schedule == '10 23 * * *' && 'prices' || 'feeds')) }}
   cancel-in-progress: false
 
 jobs:
+  slot:
+    # which part this run is, and whether to run it: a dispatch always runs; a backup only when its slot was missed
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: read
+    outputs:
+      part: ${{ steps.part.outputs.part }}
+      run: ${{ steps.check.outputs.run || 'true' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        if: github.event_name == 'schedule'
+        with:
+          persist-credentials: false
+      - name: The part
+        id: part
+        env:
+          EVENT: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          PART: ${{ inputs.part || 'all' }}
+        run: |
+          if [ "$EVENT" = "schedule" ]; then
+            if [ "$SCHEDULE" = "10 23 * * *" ]; then PART=prices; else PART=feeds; fi
+          fi
+          echo "part=$PART" >> "$GITHUB_OUTPUT"
+          echo "part: $PART"
+      - name: Backup only — did the dispatched run of this part already happen?
+        id: check
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PART: ${{ steps.part.outputs.part }}
+        # the window reaches back to the dispatched slot even when GitHub starts the backup late: 600 minutes for the
+        # daily prices; 100 for the feeds (their dispatch is 40 minutes before the backup, the one before 160 minutes)
+        run: python -m ingest.schedule ingest.yml "ingest $PART" "$([ "$PART" = prices ] && echo 600 || echo 100)"
+
   ingest:
+    needs: slot
+    if: needs.slot.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -42,7 +100,7 @@ jobs:
           cache-dependency-path: ingest/requirements.txt
       - name: The project's .venv from the pinned ingest/requirements.txt
         run: bash scripts/setup_venv.sh
-      - name: Fetch every series in the registry, then News and the Radar, and append to the live database
+      - name: Fetch this part's sources and append to the live database
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
           INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
@@ -50,13 +108,19 @@ jobs:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}  # optional: News (SPEC-0004); unset = News skipped
           SIMULATE_FAILURE: ${{ inputs.simulate_failure || false }}
           BACKFILL: ${{ inputs.backfill || false }}
+          PART: ${{ needs.slot.outputs.part }}
         run: |
+          py="$(bash scripts/venv_python.sh)"
           if [ "$SIMULATE_FAILURE" = "true" ]; then
             echo "simulate_failure: this run uses a wrong FRED key on purpose (PLAN-0001 T6)"
             export FRED_API_KEY=00000000000000000000000000000000
           fi
           if [ "$BACKFILL" = "true" ]; then
-            "$(bash scripts/venv_python.sh)" -m ingest --backfill
+            "$py" -m ingest --backfill
+          elif [ "$PART" = "feeds" ]; then
+            "$py" -m ingest --feeds-only
+          elif [ "$PART" = "prices" ]; then
+            "$py" -m ingest --no-feeds
           else
-            "$(bash scripts/venv_python.sh)" -m ingest
+            "$py" -m ingest
           fi

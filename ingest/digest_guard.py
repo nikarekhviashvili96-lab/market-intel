@@ -225,7 +225,9 @@ def check(digest: Any, facts: dict[str, Any]) -> Verdict:
         v.fail("shape", "headline and watch_next must be texts")
     elif not one_line(headline, MAX_LINE) or len(str(headline).split()) > MAX_HEADLINE_WORDS:
         v.fail("headline", f"must be one line of 1–{MAX_HEADLINE_WORDS} words")
-    known = [h["id"] for h in facts.get("headlines", [])]
+    known = [h["id"] for h in facts.get("headlines", [])]  # the headlines a text may cite as its cause
+    # every headline the writer scores: the market's and News → AI's (SPEC-0013 REQ-1311; never a cause)
+    scored = known + [h["id"] for h in facts.get("ai_headlines", [])]
     texts: list[str] = []
 
     # the short digest (the Overview card)
@@ -278,7 +280,7 @@ def check(digest: Any, facts: dict[str, Any]) -> Verdict:
             v.fail("sentiment", f"item {i + 1} is not an object")
             continue
         sid = s.get("id")
-        if sid not in known:
+        if sid not in scored:
             v.fail("sentiment ids", f"{sid!r} is not a headline id in the facts")
         elif sid in seen:
             v.fail("sentiment ids", f"{sid!r} is judged twice")
@@ -301,7 +303,7 @@ def check(digest: Any, facts: dict[str, Any]) -> Verdict:
             v.fail("sentiment", f"{sid!r}: reason must be one line of at most {MAX_REASON} characters")
         else:
             reasons.append(s["reason"])
-    missing = [k for k in known if k not in seen]
+    missing = [k for k in scored if k not in seen]
     if missing:
         v.fail("sentiment ids", f"{len(missing)} headline(s) without a judgement: {', '.join(missing)}")
 

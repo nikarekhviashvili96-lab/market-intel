@@ -10,8 +10,10 @@ weekly Commitments of Traders through ingest/cot.py (SPEC-0009).
 `python -m ingest --backfill` (SPEC-0005 REQ-503; the site starts it through `workflow_dispatch` when the owner adds a
 ticker): only the tracked tickers (the owner's Watchlist and portfolios, `portfolio.tracked_symbols`) that do not yet
 have their 10 years, and their quote fields — no FRED, NBG, Geostat, News or Radar, so the FRED key is not needed.
-`python -m ingest --feeds-only` (SPEC-0008 REQ-810, the digest's Regenerate): News and the Regulatory Radar only — no
-prices, FRED, NBG or Geostat, so the digest is rebuilt from the latest headlines while prices stay at the last close.
+`python -m ingest --feeds-only` (SPEC-0008 REQ-810, the digest's Regenerate; SPEC-0013: the feeds run every 2 hours):
+News (Global, AI, Georgia) and the Regulatory Radar only — no prices, FRED, NBG or Geostat, so the digest is rebuilt
+from the latest headlines while prices stay at the last close. `python -m ingest --no-feeds` (SPEC-0013: once a day
+after the US close): prices, FRED, NBG, Geostat, the Pension Fund and the CFTC — everything but the feeds.
 
 Tracked tickers keep 10 years in the daily run too and get their quote fields; an owner-only ticker no longer tracked
 is not fetched.
@@ -105,6 +107,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m ingest")
     parser.add_argument("--backfill", action="store_true", help="only tracked tickers still without their 10 years")
     parser.add_argument("--feeds-only", action="store_true", help="only News and the Radar (the digest's Regenerate)")
+    parser.add_argument("--no-feeds", action="store_true",
+                        help="prices, macro and the CFTC only — no News, AI or Radar (SPEC-0013: the feeds run every 2 h)")
     parser.add_argument("--fresh-minutes", type=int, default=0,
                         help="with --feeds-only: skip when News was fetched less than this many minutes ago")
     args = parser.parse_args(argv)
@@ -211,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
                 notes.append("quotes")
         logo_profiles(conn, tracked, quotes)
 
-        if not backfill:  # a backfill run has no News and no Radar
+        if not backfill and not args.no_feeds:  # a backfill run has no News and no Radar; --no-feeds neither
             if not finnhub_key:
                 print("FINNHUB_API_KEY not set: News is skipped")
             for fr in feeds.run_all(conn, client, finnhub_key, now):
@@ -219,6 +223,7 @@ def main(argv: list[str] | None = None) -> int:
                 if fr.result != "success":
                     print(f"{fr.source_id} note: {fr.error}")
                     notes.append(fr.source_id)
+        if not backfill:
             # CFTC Commitments of Traders (SPEC-0009): weekly, public; a failure is a note like a feed's
             result, added, error = cot.run(conn, client, now)
             print(f"cftc: {result}, reports added {added}")

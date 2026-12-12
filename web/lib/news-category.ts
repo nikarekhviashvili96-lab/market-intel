@@ -4,6 +4,8 @@
 // whatever the counts (a colour follows the topic, never its rank); the three hues passed the dataviz palette check in
 // both themes on 2026-12-08, and "Other" is grey.
 
+import { AI_TOPICS } from "./ai-news";
+
 export const CATEGORIES = [
   {
     name: "Economy & policy",
@@ -69,13 +71,18 @@ export const GEORGIA_CATEGORIES = [
   },
 ] as const;
 
-export type Region = "global" | "georgia";
+export type Region = "global" | "georgia" | "ai";
 export type CategoryName =
   | (typeof CATEGORIES)[number]["name"]
   | (typeof GEORGIA_CATEGORIES)[number]["name"]
+  | (typeof AI_TOPICS)[number]["name"]
   | typeof OTHER.name;
 
 type Topic = { name: CategoryName; color: string; test: (headline: string) => boolean };
+
+// SPEC-0013: the AI tab's topics are matched in lib/ai-news.ts's order (policy first) but shown in the owner's order.
+const AI_SHOWN = ["Models & labs", "AI stocks & capex", "AI in finance", "Policy & regulation"] as const;
+const AI_MATCH: Topic[] = AI_TOPICS.map((c) => ({ name: c.name, color: c.color, test: (h: string) => c.rule.test(h) }));
 
 const TOPICS: Record<Region, Topic[]> = {
   global: CATEGORIES.map((c) => ({ name: c.name, color: c.color, test: (h: string) => c.rule.test(h) })),
@@ -84,10 +91,21 @@ const TOPICS: Record<Region, Topic[]> = {
     color: c.color,
     test: (h: string) => c.rules.some((r) => r.test(h)),
   })),
+  ai: AI_SHOWN.map((name) => AI_MATCH.find((t) => t.name === name)!),
 };
 
 export function categorize(headline: string, region: Region = "global"): CategoryName {
-  return TOPICS[region].find((c) => c.test(headline))?.name ?? OTHER.name;
+  const order = region === "ai" ? AI_MATCH : TOPICS[region];
+  return order.find((c) => c.test(headline))?.name ?? OTHER.name;
+}
+
+// SPEC-0013: an AI lab's own post that names no other topic is about its models and research.
+const AI_LABS = new Set(["openai", "deepmind"]);
+
+/** A stored item's topic: its headline's, and on the AI tab a lab's own post defaults to "Models & labs". */
+export function categorizeItem(item: { title: string; source_id: string }, region: Region = "global"): CategoryName {
+  const c = categorize(item.title, region);
+  return region === "ai" && c === OTHER.name && AI_LABS.has(item.source_id) ? "Models & labs" : c;
 }
 
 /** How many headlines fall in each category, in the fixed category order, "Other" last; empty ones left out. */
@@ -95,11 +113,13 @@ export function categoryCounts(
   headlines: string[],
   region: Region = "global",
 ): { name: CategoryName; color: string; count: number }[] {
+  return labelCounts(headlines.map((h) => categorize(h, region)), region);
+}
+
+/** The same counts from topics already given (categorizeItem). */
+export function labelCounts(labels: CategoryName[], region: Region = "global"): { name: CategoryName; color: string; count: number }[] {
   const counts = new Map<CategoryName, number>();
-  for (const h of headlines) {
-    const c = categorize(h, region);
-    counts.set(c, (counts.get(c) ?? 0) + 1);
-  }
+  for (const c of labels) counts.set(c, (counts.get(c) ?? 0) + 1);
   return [...TOPICS[region], OTHER]
     .map((c) => ({ name: c.name, color: c.color, count: counts.get(c.name) ?? 0 }))
     .filter((c) => c.count > 0);
