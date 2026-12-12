@@ -2,7 +2,7 @@
 id: ADR-0103
 type: adr
 title: Scheduler — Supabase pg_cron + pg_net start the GitHub workflows; GitHub cron stays as a late backup
-status: proposed
+status: accepted
 date: 2026-12-12
 deciders: owner (`/approve`); proposed by Claude Opus 5.5
 related:

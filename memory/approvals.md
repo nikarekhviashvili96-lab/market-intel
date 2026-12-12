@@ -32,3 +32,4 @@ status: living
 | 2026-12-12 17:02 +0400 | SPEC-0012 | draft → approved | docs/specs/SPEC-0012-georgia-section.md | — |
 | 2026-12-12 17:09 +0400 | SPEC-0013 | draft → approved | docs/specs/SPEC-0013-news-radar-redesign.md | — |
 | 2026-12-12 17:10 +0400 | SPEC-0007 | draft → approved | docs/specs/SPEC-0007-wm-analytics.md | — |
+| 2026-12-12 17:24 +0400 | ADR-0103 | proposed → accepted | docs/adr/ADR-0103-scheduler-supabase-pg-cron.md | — |
