@@ -1,11 +1,12 @@
 ---
 id: georgia-sources
 type: domain
-title: Georgia data sources — NBG exchange rates and policy rate, Geostat CPI; and the ETF price source check
+title: Georgia data sources — NBG, Geostat, the Pension Fund of Georgia, Georgia news feeds; and the ETF price source check
 status: living
-updated: 2026-12-11
+updated: 2026-12-12
 related:
   - "[[SPEC-0003-georgia-and-etfs]]"
+  - "[[SPEC-0012-georgia-section]]"
   - "[[fred]]"
 ---
 
@@ -75,6 +76,76 @@ fact that has changed hands since.
 - **NBG**: no reuse terms found. `https://nbg.gov.ge/en/user-policy` covers personal data only;
   `/en/page/terms-of-use` answered HTTP 500 and `/en/page/api` HTTP 500. → source `nbg` is not shareable with
   viewers until the owner decides (the same default as FRED's third-party series).
+
+## Geostat — unemployment rate and real GDP growth (checked 2026-12-12, SPEC-0012)
+
+- Unemployment: `https://www.geostat.ge/media/<id>/01-Labour-Force-Indicators.xlsx`, linked from
+  `https://www.geostat.ge/en/modules/categories/683/Employment-Unemployment` (media 78735 on 2026-12-12). Sheet `1`:
+  a row of years 1998 … 2025 (annual only), "Thousand persons", and the row `Unemployment rate, percentage` — 2025:
+  13.8814627, 2024: 13.9312277.
+- Real GDP growth: `https://www.geostat.ge/media/<id>/06_Real-GDP-Growth.xlsx`, linked from
+  `https://www.geostat.ge/en/modules/categories/23/gross-domestic-product-gdp` (media 84073). Sheet `Real GDP Growth`:
+  header `I 11, II 11, III 11, IV 11, 2011, I 12 …` (quarters with the year after each fourth), preliminary quarters
+  marked `*` (`I 26*`, `II 26*`), and the row `(=) GDP at market prices` = the same period of the previous year = 100;
+  II 26*: 106.704674. "Last update: 13.11.2026" in the sheet. Both links change like the CPI's, so the job reads them
+  off the category pages. Terms: Geostat's, above.
+
+## Pension Fund of Georgia (checked 2026-12-12, SPEC-0012)
+
+pensions.ge is a JavaScript app; opened headless (Playwright), its pages call two public JSON hosts, no key or login:
+
+- `GET https://api7.pensions.ge/api/v2/contributions/navs` — a list, newest first, of `{date, nav}`: the fund's total
+  net assets in GEL each business day, 1,975 entries from `2019-01-07T04:03:00Z` (nav 0, the launch) to
+  `2026-12-11T08:08:47Z` (10,364,909,364.89). The timestamps are about noon Tbilisi time; ingest stores the Tbilisi date.
+- `POST https://api7.pensions.ge/api/v2/contributions/nav-asset-value-portfolios` with `{"portfolioIds":[1,2,3]}` — per
+  portfolio `{portfolioId, netAssetValue: [{navDate, closingNav, closingUnits, closingUnitPrice}]}`; a GET answers 405.
+  Portfolio 1 (Conservative, ticker PA-L1): 1,975 prices from 10.0 on 2019-01-07 to 21.2892 on 2026-12-11; 2 (Balanced,
+  PA-M1) and 3 (Dynamic, PA-H1): 832 each from 10.0 on 2023-08-07 (14.2718 and 14.3317 on 2026-12-11). Names and
+  tickers: `GET https://api7.pensions.ge/api/v1/fbo/navs/am-list`. No date repeats with different values.
+- `GET https://site-api.pensions.ge/api/v1/news/get-all?currentPage=1&pageSize=N` (282 items) and
+  `.../news/get?slug=<slug>` — the fund's news, in Georgian whichever language the site shows. Each month (about the
+  10th) a "statistical data" item states, as of the previous month's end: participants ("1 მილიონ 797 ათასი", rounded
+  to thousands), people paid a funded pension (39 208) and the total paid out (209 079 350.37 GEL), plus net assets and
+  "total investment income" only rounded ("10.4 / 3.0 billion"). The wording, separators and units change from month
+  to month (`7095`, `13.270`, `31, 286`; `209 079 350.37`, `201,645,743.53`, `137,2 მილიონი`, `42,3 მლნ`); since
+  October 2023 every item has all three figures (37 months read on 2026-12-12). Older items (2020–2023) use other
+  wordings and are not read.
+- Returns: the fund's monthly, YTD and since-inception returns (nominal and real) appear only in prose news items and
+  per-portfolio monthly PDF reports (`.../special/investment-reports/get-all`). Worked out from the daily unit price
+  they differ by up to a few tenths of a point: November 2026 YTD, published 8.70 / 7.39 / 5.87 % (Conservative /
+  Balanced / Dynamic) against 8.43 / 6.84 / 5.05 % from the prices of 2025-12-31 and 2026-11-30; no pair of dates
+  reproduces all three, so the fund's figures rest on a valuation that is not in the daily list. The site shows the
+  price-based figures, labelled as such.
+- robots.txt: `www.pensions.ge/robots.txt` answers the app's HTML (no rules); `api7…` and `site-api…` answer 404 (none).
+- Terms: no terms of use on the site or the API hosts (`static-page/get?slug=terms-of-use` and `terms`: "record not
+  found"). "About Issue of Public Information"
+  (`https://www.pensions.ge/public-information/terms-and-priorities/issuing-public-information`): "საჯარო ინფორმაცია
+  ღიაა და ყველას აქვს უფლება, გაეცნოს…" (public information is open and everyone has the right to see it). → source `pfg`
+  is shareable under the owner's instruction of 2026-12-12 (shareable unless the terms say otherwise).
+
+## Georgia news — RSS feeds (checked 2026-12-12, SPEC-0012)
+
+Fetched with the job's generic user agent; only title, link, outlet, category and date are stored. Editorial notes are
+the general reputation of each outlet, not a measurement.
+
+| Source id | Feed | Language | Editorial line | Items in the fetch | Kept |
+|---|---|---|---|---|---|
+| `1tv` | `https://1tv.ge/lang/en/feed/?post_type=news` | English | Georgian Public Broadcaster, state-funded; critics see it as close to the government | 10 | 10 |
+| `ocmedia` | `https://oc-media.org/feed/` | English | independent, Caucasus-wide, critical of the government | 16 | 4 tagged "Georgia", paid content dropped |
+| `jamnews` | `https://jam-news.net/feed/` | English | independent, regional (South Caucasus) | 10 | 4 tagged "Georgia" |
+| `netgazeti` | `https://netgazeti.ge/feed/` | Georgian | independent, critical of the government | 32 | its 10 newest per run |
+| `forbesge` | `https://forbes.ge/feed/` | Georgian | business and economy (Forbes licence, Media Partners JSC) | 4 | 2 ("პარტნიორის კონტენტი" = partner content dropped) |
+
+- robots.txt: 1tv.ge none (404); oc-media.org disallows `/ghost/`, `/p/`, `/?*` … not `/feed/`; jam-news.net only
+  `/wp/wp-admin/`; netgazeti.ge and forbes.ge `Disallow:` (nothing).
+- Terms: none found that address reuse (oc-media.org, jam-news.net, 1tv.ge terms pages answer 404; netgazeti.ge links a
+  "rule for reprinting Netgazeti's material"; forbes.ge © notice only). All five are owner-only.
+- Checked and not used: **Civil.ge** (`/feed` works, but robots.txt says `User-agent: * Disallow: /` apart from named
+  social and Google bots); **Interpressnews** (`/en/rss`, `/rss`: 404), **Agenda.ge** (`/en/rss`: the site's HTML;
+  `/rss`: 410), **BM.ge** (404), **Georgia Today** (`/feed/`: HTTP 500), **Rustavi 2** (`/en/rss`: HTTP 500 with an
+  empty body), **Imedi** (`/en/rss`: HTML), **Formula** (404); 1TV's plain `/lang/en/feed/` holds stale items from
+  2017–2025. RFE/RL's Georgian service (`https://www.radiotavisupleba.ge/api/`, 20 items) and Tabula / Publika
+  (Georgian) work but were not added, to keep the critical outlets from outnumbering the rest further.
 
 ## ETF prices — Tiingo checked, not used
 

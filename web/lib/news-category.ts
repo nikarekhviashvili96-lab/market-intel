@@ -24,20 +24,83 @@ export const CATEGORIES = [
 
 export const OTHER = { name: "Other", color: "var(--muted-foreground)" } as const;
 
-export type CategoryName = (typeof CATEGORIES)[number]["name"] | typeof OTHER.name;
+// SPEC-0012 REQ-1206: Georgia's headlines (English and Georgian) get one of four topics by the same kind of rule. A
+// Georgian word carries its case as a suffix and JavaScript's \b sees no word edge beside a Georgian letter, so each
+// Georgian stem must start a word (no letter before it) and may end anywhere. Economy & finance is tried first so the
+// National Bank of Georgia counts as policy, not banking. Colours: orange, green, blue, magenta (--chart-8), passed by
+// the dataviz validator in both themes on 2026-12-12, the wrap-around pair through an empty "Other" included.
+const ka = (stems: string[]) => new RegExp(`(?<!\\p{L})(?:${stems.join("|")})`, "u");
 
-export function categorize(headline: string): CategoryName {
-  return CATEGORIES.find((c) => c.rule.test(headline))?.name ?? OTHER.name;
+export const GEORGIA_CATEGORIES = [
+  {
+    name: "Economy & finance",
+    color: "var(--chart-2)",
+    rules: [
+      /\b(?:econom(?:y|ic|ics)|inflation|gdp|budget|tax(?:es)?|lari|gel|exchange rate|national bank|nbg|central bank|imf|world bank|exports?|imports?|trade|tariffs?|investments?|investors?|crypto|bonds?|stock exchange|financ(?:e|ial)|pensions?|tourism|tourists?|passengers)\b/i,
+      ka(["ეკონომიკ", "ინფლაცი", "მშპ", "ბიუჯეტ", "გადასახად", "ლარის", "ლარი", "ეროვნულ(?:ი|მა)? ბანკ", "ექსპორტ",
+        "იმპორტ", "ინვესტიცი", "ინვესტორ", "ფინანს", "კრიპტო", "საპენსიო", "ტურიზმ", "ტურისტ", "ვალუტ"]),
+    ],
+  },
+  {
+    name: "Banking",
+    color: "var(--chart-3)",
+    rules: [
+      /\b(?:banks?|banking|tbc|lion finance|liberty bank|basisbank|credo|loans?|mortgages?|deposits?|microfinance)\b/i,
+      ka(["ბანკ", "თიბისი", "სესხ", "იპოთეკ", "დეპოზიტ", "მიკროსაფინანსო"]),
+    ],
+  },
+  {
+    name: "Politics",
+    color: "var(--chart-1)",
+    rules: [
+      /\b(?:parliament(?:ary)?|government|minist(?:er|ry)|prime minister|pm|president|georgian dream|gd|opposition|elections?|protests?|protesters|courts?|eu|european union|nato|sanctions?|sanctioned|laws?|bills?|police|arrest(?:ed|s)?|detain(?:ed|s)?|politic(?:s|al)|party|speaker|fm|kremlin|russia|occupation|human rights|constitutional|diplomat(?:s|ic)?|ambassador)\b/i,
+      ka(["პარლამენტ", "მთავრობ", "მინისტრ", "პრემიერ", "პრეზიდენტ", "ოცნებ", "ოპოზიცი", "არჩევნ", "პროტესტ",
+        "სასამართლ", "ევროკავშირ", "ნატო", "სანქცი", "კანონ", "პოლიცი", "დააკავ", "დაკავ", "პოლიტიკ", "პარტი",
+        "სპიკერ", "რუსეთ", "ელჩ", "პროკურორ", "ბრალდებ"]),
+    ],
+  },
+  {
+    name: "Business",
+    color: "var(--chart-8)",
+    rules: [
+      /\b(?:compan(?:y|ies)|business(?:es)?|ceo|startups?|profits?|revenues?|airlines?|airways|cargo|retail(?:er)?|brands?|mergers?|acquisitions?|deals?|markets?|telecom|hotels?|awards?|ai)\b/i,
+      ka(["კომპანი", "ბიზნეს", "სტარტაპ", "მოგებ", "შემოსავალ", "ბრენდ", "სასტუმრო", "ავიაკომპანი", "ბაზარ"]),
+    ],
+  },
+] as const;
+
+export type Region = "global" | "georgia";
+export type CategoryName =
+  | (typeof CATEGORIES)[number]["name"]
+  | (typeof GEORGIA_CATEGORIES)[number]["name"]
+  | typeof OTHER.name;
+
+type Topic = { name: CategoryName; color: string; test: (headline: string) => boolean };
+
+const TOPICS: Record<Region, Topic[]> = {
+  global: CATEGORIES.map((c) => ({ name: c.name, color: c.color, test: (h: string) => c.rule.test(h) })),
+  georgia: GEORGIA_CATEGORIES.map((c) => ({
+    name: c.name,
+    color: c.color,
+    test: (h: string) => c.rules.some((r) => r.test(h)),
+  })),
+};
+
+export function categorize(headline: string, region: Region = "global"): CategoryName {
+  return TOPICS[region].find((c) => c.test(headline))?.name ?? OTHER.name;
 }
 
 /** How many headlines fall in each category, in the fixed category order, "Other" last; empty ones left out. */
-export function categoryCounts(headlines: string[]): { name: CategoryName; color: string; count: number }[] {
+export function categoryCounts(
+  headlines: string[],
+  region: Region = "global",
+): { name: CategoryName; color: string; count: number }[] {
   const counts = new Map<CategoryName, number>();
   for (const h of headlines) {
-    const c = categorize(h);
+    const c = categorize(h, region);
     counts.set(c, (counts.get(c) ?? 0) + 1);
   }
-  return [...CATEGORIES, OTHER]
+  return [...TOPICS[region], OTHER]
     .map((c) => ({ name: c.name, color: c.color, count: counts.get(c.name) ?? 0 }))
     .filter((c) => c.count > 0);
 }

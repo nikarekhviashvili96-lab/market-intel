@@ -5,23 +5,27 @@
 // rules on the headline (lib/news-category.ts), not from a model. Cards and category chips (owner, 2026-12-08): a
 // picture or the publisher's logo on each card; chips filter by category (?c=<name>), each with its count. SPEC-0008: a
 // card judged by the AI digest carries its sentiment chip (reason on hover); the donut shows category or sentiment
-// (?d=sentiment).
+// (?d=sentiment). SPEC-0012: a region switch at the top (?region=georgia; Global is the bare address) — Georgia shows its
+// outlets' headlines with their own four topics, the same cards, chips and donut, and the count per outlet in place of
+// the Market Snapshot.
 import Link from "next/link";
 import { Suspense } from "react";
 import Donut from "@/app/components/Donut";
 import FeedCards, { Chips } from "@/app/components/FeedCards";
 import { NoAccess, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
+import RegionToggle from "@/app/components/RegionToggle";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatValue, timeAgo } from "@/lib/format";
 import { loadSentiment, sentimentCounts } from "@/lib/load-digest";
-import { loadFeed, NEWS_SOURCES } from "@/lib/load-feed";
+import { loadFeed, type SourceInfo } from "@/lib/load-feed";
 import { loadMany, type SeriesData } from "@/lib/load-many";
 import { categorize, categoryCounts } from "@/lib/news-category";
+import { newsHref, REGIONS, regionOf } from "@/lib/news-regions";
 import { ETFS, signed, signOf } from "@/lib/overview";
 import { createClient } from "@/lib/supabase/server";
 
-type Props = { searchParams: Promise<{ c?: string | string[]; d?: string | string[] }> };
+type Props = { searchParams: Promise<{ c?: string | string[]; d?: string | string[]; region?: string | string[] }> };
 
 export default function News({ searchParams }: Props) {
   return (
@@ -32,42 +36,50 @@ export default function News({ searchParams }: Props) {
 }
 
 async function NewsPage({ searchParams }: Props) {
-  const { c: asked, d } = await searchParams;
+  const { c: asked, d, region: askedRegion } = await searchParams;
+  const region = regionOf(askedRegion);
+  const global = region.id === "global";
   const bySentiment = d === "sentiment";
   const supabase = await createClient(); // request time first (connection()), then the clock
   const now = new Date();
   const since = new Date(now.getTime() - 14 * 86_400_000).toISOString().slice(0, 10); // two weeks hold two trading days
   const [loaded, prices] = await Promise.all([
-    loadFeed(supabase, "news", NEWS_SOURCES, 50),
-    loadMany(supabase, [{ ids: ETFS, since }]),
+    loadFeed(supabase, "news", region.sources, 50, region.id),
+    global ? loadMany(supabase, [{ ids: ETFS, since }]) : Promise.resolve(null),
   ]);
   if (loaded.kind === "no-role") return <NoAccess />;
-  const finnhub = loaded.sources.get("finnhub");
-  const run = finnhub?.lastRun ?? null;
-  const slices = categoryCounts(loaded.items.map((it) => it.title));
+  const run = latestRun([...loaded.sources.values()]);
+  const slices = categoryCounts(loaded.items.map((it) => it.title), region.id);
   // owner only, through row-level security; without it (or if it cannot be read) the cards carry no chip
   const judged = await loadSentiment(supabase, loaded.items.map((it) => it.link)).catch(() => new Map());
-  const all = loaded.items.map((it) => ({ ...it, label: categorize(it.title), sentiment: judged.get(it.link) }));
+  const all = loaded.items.map((it) => ({ ...it, label: categorize(it.title, region.id), sentiment: judged.get(it.link) }));
   const moods = sentimentCounts(loaded.items.map((it) => it.link), judged);
-  const keep = (c: string | null, mode: "category" | "sentiment") => {
-    const q = new URLSearchParams();
-    if (c) q.set("c", c);
-    if (mode === "sentiment") q.set("d", "sentiment");
-    const s = q.toString();
-    return s ? `/markets/news?${s}` : "/markets/news";
-  };
+  const keep = (c: string | null, mode: "category" | "sentiment") => newsHref(region.id, c, mode);
   const mode = bySentiment && judged.size ? "sentiment" : "category";
   const chosen = slices.find((c) => c.name === asked)?.name ?? null; // anything else: all categories
   const items = chosen ? all.filter((it) => it.label === chosen) : all;
+  const priceCredits =
+    prices?.kind === "readable"
+      ? [...new Set([...prices.series.values()].filter((s) => s.points.length).map((s) => s.row.credit_line))].sort()
+      : [];
   return (
     <main className="flex flex-col gap-6">
-      <PageHeader title="News" description="General market news, newest first. Headlines open on the publisher's site." />
-      {run ? (
-        <p className="-mt-3 text-xs text-muted-foreground">
-          Updated {timeAgo(run.ended_at, now)}
-          {run.result === "failed" ? " · the last update failed; showing what was stored before" : ""}
-        </p>
-      ) : null}
+      <PageHeader title="News" description={region.description} />
+      <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <RegionToggle
+          regions={REGIONS.map((r) => ({
+            href: newsHref(r.id, null, mode),
+            label: r.label,
+            current: r.id === region.id,
+          }))}
+        />
+        {run ? (
+          <p className="text-xs text-muted-foreground">
+            Updated {timeAgo(run.ended_at, now)}
+            {run.result === "failed" ? " · the last update failed; showing what was stored before" : ""}
+          </p>
+        ) : null}
+      </div>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
           {all.length ? (
@@ -91,7 +103,11 @@ async function NewsPage({ searchParams }: Props) {
           )}
         </div>
         <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
-          <Snapshot series={prices.kind === "readable" ? prices.series : new Map()} />
+          {global ? (
+            <Snapshot series={prices?.kind === "readable" ? prices.series : new Map()} />
+          ) : (
+            <Outlets items={loaded.items.map((it) => it.publisher)} sources={[...loaded.sources.values()]} />
+          )}
           {slices.length ? (
             <Card className="gap-3" data-testid="news-donut">
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
@@ -119,16 +135,50 @@ async function NewsPage({ searchParams }: Props) {
           ) : null}
         </aside>
       </div>
-      <SourcesFooter
-        credits={[
-          "Source: Finnhub (finnhub.io); each headline belongs to its publisher",
-          ...(prices.kind === "readable"
-            ? [...new Set([...prices.series.values()].filter((s) => s.points.length).map((s) => s.row.credit_line))].sort()
-            : []),
-        ]}
-        fred={false}
-      />
+      <SourcesFooter credits={[region.credit, ...priceCredits]} fred={false} />
     </main>
+  );
+}
+
+/** The newest run among a region's sources: "Updated … ago", and whether that run failed. */
+function latestRun(sources: SourceInfo[]): SourceInfo["lastRun"] {
+  return sources.reduce<SourceInfo["lastRun"]>(
+    (best, s) => (s.lastRun && (!best || s.lastRun.ended_at > best.ended_at) ? s.lastRun : best),
+    null,
+  );
+}
+
+/** Georgia: how many of the headlines shown come from each outlet, so the mix of editorial lines is visible. */
+function Outlets({ items, sources }: { items: string[]; sources: SourceInfo[] }) {
+  const counts = new Map<string, number>();
+  for (const p of items) counts.set(p, (counts.get(p) ?? 0) + 1);
+  const rows = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const failed = sources.filter((s) => s.lastRun?.result === "failed").map((s) => s.name);
+  return (
+    <Card className="gap-3" data-testid="news-outlets">
+      <CardHeader>
+        <CardTitle>
+          <h2 className="text-base font-semibold">Headlines by outlet</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {rows.length ? (
+          <ul aria-label="Headlines by outlet" className="flex flex-col divide-y">
+            {rows.map(([name, n]) => (
+              <li key={name} className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                <span className="font-medium">{name}</span>
+                <span className="text-muted-foreground tabular-nums">{n}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <NoData>No headlines yet.</NoData>
+        )}
+        {failed.length ? (
+          <p className="text-xs text-muted-foreground">Last update failed for: {failed.join(", ")}.</p>
+        ) : null}
+      </CardContent>
+    </Card>
   );
 }
 

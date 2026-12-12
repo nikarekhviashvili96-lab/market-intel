@@ -1,0 +1,81 @@
+// SPEC-0012 AC-1203, AC-1204 — the Georgia page's four sections in order and News → Georgia, with the fake's sample
+// data (e2e/fake-supabase.ts), at 375 and 1440 px, light and dark: no sideways scroll, no axe violation, and a
+// screenshot of each under test-results/screens.
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+
+const SCREENS = "test-results/screens";
+
+async function logIn(page: Page) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(TEST_EMAIL);
+  await page.getByLabel("Password").fill(TEST_PASSWORD);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+}
+
+async function checks(page: Page, what: string) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(axe.violations.map((v) => `${what}: ${v.id} — ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+}
+
+for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
+
+    for (const scheme of ["light", "dark"] as const) {
+      test(`Georgia page and News → Georgia at ${width} px, ${scheme}`, async ({ page }) => {
+        await page.emulateMedia({ colorScheme: scheme });
+        await logIn(page);
+
+        await page.goto("/markets/georgia");
+        const sections = page.locator("main > section, main > div > section");
+        await expect(page.getByRole("region", { name: "National Bank of Georgia" })).toBeVisible({ timeout: 30_000 });
+        const labels = await sections.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+        expect(labels).toEqual([
+          "National Bank of Georgia",
+          "Geostat",
+          "Inflation and the policy rate",
+          "Pension Fund of Georgia",
+          "The three pension portfolios",
+          "Georgia news",
+        ]);
+        await expect(page.getByRole("region", { name: "National Bank of Georgia" }).getByTestId("tile")).toHaveCount(3);
+        const geostat = page.getByRole("region", { name: "Geostat" });
+        await expect(geostat.getByTestId("tile")).toHaveCount(3);
+        await expect(geostat).toContainText("Georgia Unemployment");
+        await expect(geostat).toContainText("2025"); // an annual figure is dated by its year
+        const pension = page.getByRole("region", { name: "Pension Fund of Georgia" });
+        await expect(pension.getByTestId("tile")).toHaveCount(5);
+        await expect(pension).toContainText("₾");
+        await expect(pension).toContainText("Conservative portfolio, YTD");
+        await expect(pension).toContainText("Pension participants");
+        await expect(page.getByTestId("pension-chart").locator(".recharts-line")).toHaveCount(3);
+        const news = page.getByRole("region", { name: "Georgia news" });
+        await expect(news.getByRole("list", { name: "Latest Georgia news" }).locator("li")).toHaveCount(5);
+        await checks(page, `georgia ${scheme} ${width}`);
+        await page.screenshot({ path: `${SCREENS}/georgia-${scheme}-${width}.png`, fullPage: true });
+
+        await news.getByRole("link", { name: "All Georgia news →" }).click();
+        await expect(page).toHaveURL(/\/markets\/news\?region=georgia$/);
+        const toggle = page.getByRole("navigation", { name: "Region" });
+        await expect(toggle.getByRole("link", { name: "Georgia" })).toHaveAttribute("aria-current", "page");
+        await expect(page.getByRole("list", { name: "Market news" }).locator("li")).toHaveCount(7);
+        await expect(page.getByTestId("news-outlets")).toContainText("Netgazeti");
+        await expect(page.getByTestId("news-donut")).toContainText("Politics");
+        await checks(page, `news georgia ${scheme} ${width}`);
+        await page.screenshot({ path: `${SCREENS}/news-georgia-${scheme}-${width}.png`, fullPage: true });
+
+        // a chip keeps the region; Global is one click back and shows the market news again
+        await page.getByRole("navigation", { name: "Category" }).getByRole("link", { name: /^Politics/ }).click();
+        await expect(page).toHaveURL(/region=georgia&c=Politics/);
+        await toggle.getByRole("link", { name: "Global" }).click();
+        await expect(page).toHaveURL(/\/markets\/news$/);
+        await expect(page.getByRole("list", { name: "Market news" }).locator("li")).toHaveCount(12);
+      });
+    }
+  });
+}

@@ -133,7 +133,7 @@ const SAMPLE_HEADLINES = [
   ["Unemployment claims fall to a two-month low", "Sample Wire"],
   ["Small caps lag as bond market volatility returns", "Sample Daily"],
 ].map(([title, publisher], i) => ({
-  link: `https://example.test/news/${i + 1}`, title, publisher, category: "top news", source_id: "finnhub", kind: "news", image_url: null,
+  link: `https://example.test/news/${i + 1}`, title, publisher, category: "top news", source_id: "finnhub", kind: "news", region: "global", image_url: null,
   published_at: new Date(Date.UTC(2026, 10, 29, 12) - i * 47 * 60_000).toISOString(),
 }));
 
@@ -291,6 +291,73 @@ const SAMPLE_RADAR = [
   published_at: new Date(Date.UTC(2026, 10, 28, 12) - i * 5 * 3_600_000).toISOString(),
 }));
 
+// SPEC-0012's screenshots: the Georgia page and News → Georgia with made-up figures and headlines (sample data, never
+// the real NBG, Geostat or Pension Fund numbers or real articles).
+const GEO_ROW = (id: string, source_id: string, short_title: string, units: string, unit_symbol: string, frequency: string, credit: string) => ({
+  id, source_id, title: `${short_title} (sample data)`, short_title, units, unit_symbol, frequency,
+  stale_after_business_days: 9999, credit_line: credit, definition: "Sample data for the browser checks", transformation: "none",
+  source_url: "https://example.test/",
+});
+const GEORGIA_ROWS = [
+  GEO_ROW("NBGPOLICYRATE", "nbg", "Georgia Policy Rate", "Percent", "%", "Per decision", "Sample: National Bank of Georgia"),
+  GEO_ROW("NBGGELUSD", "nbg", "GEL per USD", "Georgian lari per US dollar", "", "Daily", "Sample: National Bank of Georgia"),
+  GEO_ROW("NBGGELEUR", "nbg", "GEL per EUR", "Georgian lari per euro", "", "Daily", "Sample: National Bank of Georgia"),
+  GEO_ROW("GEOSTATCPIYOY", "geostat", "Georgia CPI, YoY", "Percent change from a year earlier", "%", "Monthly", "Sample: Geostat"),
+  GEO_ROW("GEOSTATUNEMP", "geostat", "Georgia Unemployment", "Percent", "%", "Annual", "Sample: Geostat"),
+  GEO_ROW("GEOSTATGDPYOY", "geostat", "Georgia Real GDP, YoY", "Percent change from a year earlier", "%", "Quarterly", "Sample: Geostat"),
+  GEO_ROW("PFGNAV", "pfg", "Pension Fund Net Assets", "Georgian lari", "", "Daily", "Sample: Pension Fund of Georgia"),
+  GEO_ROW("PFGUNITCONS", "pfg", "Conservative portfolio", "Georgian lari per unit", "", "Daily", "Sample: Pension Fund of Georgia"),
+  GEO_ROW("PFGUNITBAL", "pfg", "Balanced portfolio", "Georgian lari per unit", "", "Daily", "Sample: Pension Fund of Georgia"),
+  GEO_ROW("PFGUNITDYN", "pfg", "Dynamic portfolio", "Georgian lari per unit", "", "Daily", "Sample: Pension Fund of Georgia"),
+  GEO_ROW("PFGPARTICIPANTS", "pfg", "Pension participants", "Persons", "", "Monthly", "Sample: Pension Fund of Georgia"),
+];
+const obs = (series_id: string, points: { date: string; value: number }[]) =>
+  points.map((p) => ({ series_id, observation_date: p.date, value: p.value, as_of: "2026-11-29T03:00:00Z" }));
+const monthsFrom = (start: string, n: number, value: (i: number) => number) =>
+  Array.from({ length: n }, (_, i) => {
+    const [y, m] = start.split("-").map(Number);
+    const d = new Date(Date.UTC(y, m - 1 + i, 1));
+    return { date: d.toISOString().slice(0, 10), value: Math.round(value(i) * 100) / 100 };
+  });
+const unitWalk = (from: string, drift: number, seed: number) =>
+  demoCloses(10, drift, seed).filter((p) => p.date >= from).map((p, i, a) => ({ date: p.date, value: Math.round((10 * p.value) / a[0].value * 10000) / 10000 }));
+const GEORGIA_OBSERVATIONS = [
+  ...obs("NBGPOLICYRATE", [["2016-01-27", 8], ["2019-09-04", 7.5], ["2021-03-17", 9.5], ["2023-05-10", 10.5], ["2024-05-01", 8], ["2026-10-21", 8]].map(([date, value]) => ({ date: String(date), value: Number(value) }))),
+  // no NBGGELEUR observations: e2e/watchlist-add.spec.ts adds a euro stock and expects the add flow to ask NBG for the
+  // rate of the day; the GEL per EUR tile shows its empty state here instead
+  ...obs("GEOSTATCPIYOY", monthsFrom(monthsBack(130), 130, (i) => 3 + 4 * Math.sin(i / 14))),
+  ...obs("GEOSTATUNEMP", [2021, 2022, 2023, 2024, 2025].map((y, i) => ({ date: `${y}-01-01`, value: [20.6, 17.3, 16.4, 13.9, 13.9][i] }))),
+  ...obs("GEOSTATGDPYOY", monthsFrom("2023-01-01", 12, (i) => 6 + 3 * Math.sin(i)).filter((_, i) => i % 3 === 0)
+    .concat(monthsFrom("2024-01-01", 36, (i) => 7 + 2 * Math.cos(i / 2)).filter((_, i) => i % 3 === 0))),
+  ...obs("PFGNAV", demoCloses(3e9, 0.18, 31).filter((p) => p.date >= "2019-01-07")),
+  ...obs("PFGUNITCONS", unitWalk("2019-01-07", 0.1, 32)),
+  ...obs("PFGUNITBAL", unitWalk("2023-08-07", 0.12, 33)),
+  ...obs("PFGUNITDYN", unitWalk("2023-08-07", 0.13, 34)),
+  ...obs("PFGPARTICIPANTS", monthsFrom(monthsBack(26), 26, (i) => 1_560_000 + i * 9_000)),
+];
+function monthsBack(n: number): string {
+  const d = new Date();
+  return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - n, 1)).toISOString().slice(0, 10);
+}
+const SAMPLE_GEORGIA = [
+  ["Sample: Parliament adopts the budget for next year", "1TV", "1tv"],
+  ["Sample: National Bank keeps the policy rate unchanged", "OC Media", "ocmedia"],
+  ["Sample: საპარლამენტო ოპოზიცია ახალ კანონს აპროტესტებს", "Netgazeti", "netgazeti"],
+  ["Sample: Local bank reports record deposits", "JAMnews", "jamnews"],
+  ["Sample: Airline company opens a new route to Kutaisi", "Forbes Georgia", "forbesge"],
+  ["Sample: ინფლაცია ნოემბერში შემცირდა", "Netgazeti", "netgazeti"],
+  ["Sample: Snowfall closes a mountain road", "1TV", "1tv"],
+].map(([title, publisher, source_id], i) => ({
+  link: `https://example.test/georgia/${i + 1}`, title, publisher, category: "News", source_id, kind: "news", region: "georgia",
+  image_url: null, published_at: new Date(Date.UTC(2026, 10, 29, 10) - i * 83 * 60_000).toISOString(),
+}));
+const GEORGIA_SOURCES = [
+  { id: "nbg", name: "National Bank of Georgia", shareable: false }, { id: "geostat", name: "Geostat", shareable: true },
+  { id: "pfg", name: "Pension Fund of Georgia", shareable: true },
+  ...[["1tv", "1TV"], ["ocmedia", "OC Media"], ["jamnews", "JAMnews"], ["netgazeti", "Netgazeti"], ["forbesge", "Forbes Georgia"]]
+    .map(([id, name]) => ({ id, name, shareable: false })),
+];
+
 // what ties each demo logo to its company (lib/logos.ts): the real websites and fund issuers Yahoo gives
 const DEMO_PROFILE: Record<string, { website?: string; fund_family?: string }> = {
   MSFT: { website: "https://www.microsoft.com" }, JNJ: { website: "https://www.jnj.com" }, "BGEO.L": { website: "https://lionfinancegroup.uk" },
@@ -321,7 +388,8 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
       instrument_type: QUOTE_TYPES[id]?.[0] ?? "EQUITY",
       website: id === "JNJ" ? null : (DEMO_PROFILE[id]?.website ?? null), fund_family: DEMO_PROFILE[id]?.fund_family ?? null,
     })),
-    ...["NBGGELUSD", "NBGGELGBP"].map((id) => ({ id, source_id: "nbg", title: `${id} (sample data)` })),
+    { id: "NBGGELGBP", source_id: "nbg", title: "NBGGELGBP (sample data)" },
+    ...GEORGIA_ROWS, // SPEC-0012 (NBGGELUSD among them)
     ...DEMO_ETFS.map(([id]) => ({
       id, source_id: "yahoo", title: `${id} (sample data)`, short_title: id, units: "US dollars", unit_symbol: "",
       frequency: "Daily, Close", stale_after_business_days: 9999, credit_line: "Sample prices for the browser checks",
@@ -331,12 +399,13 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
   "core.sources": [
     { id: "fred", shareable: true },
     { id: "finnhub", name: "Finnhub", shareable: false },
+    ...GEORGIA_SOURCES,
     ...[["bis", "Bank for International Settlements"], ["fsb", "Financial Stability Board"], ["ecb", "European Central Bank"],
       ["eba", "European Banking Authority"], ["fed", "Federal Reserve Board"], ["boe", "Bank of England"]].map(([id, name]) => ({ id, name, shareable: false })),
   ],
   "core.run_status": [{ source_id: "fred", result: "success" }],
-  "markets.observations_latest": [...OBSERVATIONS, ...DEMO_OBSERVATIONS, ...ETF_OBSERVATIONS, ...DGS3MO_OBSERVATIONS, ...FX_OBSERVATIONS],
-  "markets.feed_items": [...SAMPLE_HEADLINES, ...SAMPLE_RADAR],
+  "markets.observations_latest": [...OBSERVATIONS, ...DEMO_OBSERVATIONS, ...ETF_OBSERVATIONS, ...DGS3MO_OBSERVATIONS, ...FX_OBSERVATIONS, ...GEORGIA_OBSERVATIONS],
+  "markets.feed_items": [...SAMPLE_HEADLINES, ...SAMPLE_RADAR, ...SAMPLE_GEORGIA],
   "markets.digests": SAMPLE_DIGESTS,
   "markets.news_sentiment": SAMPLE_SENTIMENT,
   "markets.quotes_latest": quotesOf(),
