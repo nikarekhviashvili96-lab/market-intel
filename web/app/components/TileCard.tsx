@@ -36,7 +36,7 @@ export default function TileCard({ tile }: { tile: Tile }) {
     >
       <span className="flex min-w-0 items-start justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">
-          {tile.ticker ? <TickerLogo ticker={tile.ticker} size={20} /> : null}
+          {tile.ticker ? <TickerLogo ticker={tile.ticker} profile={tile.logo} size={20} /> : null}
           <span className="truncate text-sm leading-snug font-medium text-muted-foreground group-hover:text-foreground">
             {tile.title}
           </span>

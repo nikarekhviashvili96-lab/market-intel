@@ -57,6 +57,10 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       const bgeo = page.getByTestId("holdings").locator("tbody tr").filter({ hasText: "BGEO.L" });
       await expect(bgeo).toContainText("£");
       await expect(bgeo.getByTestId("fx-returns")).toContainText("FX");
+      // logos (owner, 2026-12-12): the same profile and sources as on the Watchlist — its website, never FMP's banner
+      await expect(bgeo.locator("[data-logo-from]")).toHaveAttribute("data-logo-from", "website");
+      await expect(page.getByTestId("holdings").locator("tbody tr").filter({ hasText: "AGG" }).locator("[data-logo-from]").first())
+        .toHaveAttribute("data-logo-from", "issuer fmp");
       await expect(page.getByTestId("fx-note")).toContainText("official rates");
       await expect(page.getByTestId("performance-chart")).toBeVisible();
       await page.getByRole("group", { name: "View" }).getByRole("button", { name: "All" }).click();
@@ -65,6 +69,13 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await noSidewaysScroll(page);
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: `${SCREENS}/portfolios-${width}.png`, fullPage: true });
+    });
+
+    test(`Overview tiles show the logos from the registry row at ${width} px`, async ({ page }) => {
+      await logIn(page);
+      await page.goto("/markets");
+      const spy = page.getByTestId("tile").filter({ has: page.locator('[data-logo-from]') }).filter({ hasText: "SPY" }).first();
+      await expect(spy.locator("[data-logo-from]")).toHaveAttribute("data-logo-from", "issuer fmp", { timeout: 20_000 });
     });
 
     // SPEC-0007 AC-704: the Analytics tab with the demo portfolio — the six panels, EWJ's young-enough history, the

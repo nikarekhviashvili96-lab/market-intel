@@ -272,3 +272,31 @@ def test_an_index_is_watched_but_never_held(s) -> None:
         " values (%s, '^FTSE', 1, 1, '2026-01-05')", (pid,))
     s.refused("select portfolio.track_symbol('BTC-USD', 'Bitcoin', 'USD', 'CCC', 'CRYPTOCURRENCY')",
               error=psycopg.errors.InvalidParameterValue)
+
+
+def test_the_logo_profile_is_kept_at_add_by_the_owner_only(s) -> None:  # logos at Add (owner, 2026-12-12)
+    owner, _ = owner_with_records(s)
+    s.user(owner)
+    s.conn.execute("select portfolio.set_logo_profile('TESTA', 'https://www.testa.example', null)")
+    s.conn.execute("select portfolio.set_logo_profile('TESTA', null, 'Test Funds')")  # a missing value keeps the stored one
+    assert s.rows("select website, fund_family from core.series where id = 'TESTA'") == [
+        ("https://www.testa.example", "Test Funds")]
+    s.refused("select portfolio.set_logo_profile('TESTA', 'javascript:alert(1)', null)",
+              error=psycopg.errors.InvalidParameterValue)
+    s.conn.execute("select portfolio.set_logo_profile('DGS10', 'https://fred.example', null)")  # not a price series
+    assert s.rows("select website from core.series where id = 'DGS10'") == [(None,)]
+    s.user(s.new_account())  # a viewer
+    s.refused("select portfolio.set_logo_profile('SPY', 'https://evil.example', null)")
+    s.anon()
+    s.refused("select portfolio.set_logo_profile('SPY', 'https://evil.example', null)")
+
+
+def test_the_job_writes_only_the_logo_profile_of_the_registry(s) -> None:
+    owner_with_records(s)
+    s.role("ingest_writer")
+    s.conn.execute("update core.series set website = 'https://www.ssga.com', fund_family = 'State Street' where id = 'SPY'")
+    assert s.rows("select website, fund_family from core.series where id = 'SPY'") == [
+        ("https://www.ssga.com", "State Street")]
+    s.refused("update core.series set title = 'x' where id = 'SPY'")
+    s.refused("update core.series set website = 'not a site' where id = 'SPY'", error=psycopg.errors.CheckViolation)
+    s.refused("delete from core.series where id = 'SPY'")

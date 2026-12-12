@@ -55,6 +55,8 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(row.getByTestId("loading-history")).toBeVisible();
       await expect(row.locator("svg[data-points]")).toHaveAttribute("data-points", /^2\d\d$/, { timeout: 10_000 }); // a year of closes
       await expect(page.getByRole("status").filter({ hasText: "Added VWRA.L" })).toBeVisible();
+      // logos at Add (owner, 2026-12-12): its issuer's logo at once — Yahoo's profile in the same request — and kept
+      await expect(row.locator("[data-logo-from]")).toHaveAttribute("data-logo-from", "issuer");
       await page.screenshot({ path: `${SCREENS}/watchlist-added-${width}.png`, fullPage: true });
 
       // typing on after an exact match was highlighted: Enter adds what is typed now, never the stale match
@@ -72,6 +74,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       const sap = page.getByTestId("watchlist").locator("tbody tr").filter({ hasText: "SAP.DE" });
       await expect(sap.getByTestId("usd-value")).toContainText("NBG today", { timeout: 10_000 });
       await expect(sap.getByTestId("local-price")).toContainText("€");
+      await expect(sap.locator("[data-logo-from]")).toHaveAttribute("data-logo-from", "website"); // sap.com, not FMP (not US)
 
       // a cryptocurrency is listed, greyed out, with the reason
       await box.fill("bitcoin");
@@ -82,6 +85,15 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await box.press("Enter");
       await expect(page.getByTestId("search-note")).toContainText("cryptocurrency");
       await expect(page.getByTestId("watchlist").locator("tbody tr").filter({ hasText: "BTC-USD" })).toHaveCount(0);
+
+      // the same logo after a fresh read of the page, from the registry row the Add kept it on; a row whose profile is
+      // only on its quote (JNJ) and one already stored (BGEO.L) as before
+      await page.reload();
+      const table = page.getByTestId("watchlist");
+      await expect(table.locator("tbody tr").filter({ hasText: "VWRA.L" }).locator("[data-logo-from]")).toHaveAttribute("data-logo-from", "issuer", { timeout: 20_000 });
+      await expect(table.locator("tbody tr").filter({ hasText: "SAP.DE" }).locator("[data-logo-from]")).toHaveAttribute("data-logo-from", "website");
+      await expect(table.locator("tbody tr").filter({ hasText: "BGEO.L" }).locator("[data-logo-from]")).toHaveAttribute("data-logo-from", "website");
+      await expect(table.locator("tbody tr").filter({ hasText: "JNJ" }).locator("[data-logo-from]")).toHaveAttribute("data-logo-from", "website fmp");
 
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);

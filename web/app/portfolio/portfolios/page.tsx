@@ -56,7 +56,7 @@ async function PortfoliosPage({ searchParams }: Props) {
   const symbols = [...instruments.keys()].sort();
   const colorOf = (s: string) => colorAt(symbols.indexOf(s));
   const names = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, i.name]));
-  const logos = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, { website: i.quote?.website ?? null, fundFamily: i.quote?.fundFamily ?? null }]));
+  const logos = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, i.logo]));
   // SPEC-0007 REQ-707: portfolio vs blended benchmark vs SPY, 1Y / 3Y / 5Y
   const fiveYears = new Date(Date.UTC(now.getUTCFullYear() - 5, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10);
   const inputs = lots.length ? await loadAnalyticsInputs(supabase, null, fiveYears) : null;

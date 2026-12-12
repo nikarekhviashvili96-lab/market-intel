@@ -3,8 +3,11 @@
 // session to /login); the server alone talks to Yahoo. Nothing is stored or logged.
 import { NextResponse, type NextRequest } from "next/server";
 import { searchTickers } from "@/lib/ticker-search";
+import { warmYahooSession } from "@/lib/yahoo-summary";
 
 export async function GET(request: NextRequest) {
+  // the Add that follows the typing reads the ticker's profile (its logo) through a Yahoo session: start it now
+  warmYahooSession();
   const result = await searchTickers(request.nextUrl.searchParams.get("q") ?? "");
   return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
 }

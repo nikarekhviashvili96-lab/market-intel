@@ -58,6 +58,8 @@ export default function WatchlistTable({ listId, rows, rates }: { listId: string
   // rows added in this visit that the server's list does not hold yet (it is re-read after each add)
   const [added, setAdded] = useState<Shown[]>([]);
   const [previews, setPreviews] = useState<Record<string, Preview>>({});
+  // the logo profile each Add answered with (Yahoo's, already kept on the registry row): the logo at once
+  const [logos, setLogos] = useState<Record<string, LogoProfile>>({});
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [, startTransition] = useTransition();
 
@@ -90,6 +92,8 @@ export default function WatchlistTable({ listId, rows, rates }: { listId: string
     }
     const preview = r.preview;
     if (preview) setPreviews((p) => ({ ...p, [r.ticker]: preview }));
+    const logo = r.logo;
+    if (logo) setLogos((l) => ({ ...l, [r.ticker]: logo }));
     setAdded((a) => a.map((x) => (x.symbol === r.ticker ? { ...x, pending: false } : x)));
     setMessage({ ok: true, text: r.message });
     startTransition(() => router.refresh());
@@ -103,8 +107,10 @@ export default function WatchlistTable({ listId, rows, rates }: { listId: string
   }
 
   // a row without stored prices yet shows the first look Yahoo gave when it was added
-  const view: Shown[] = shown.map((r) => {
-    const p = previews[r.symbol];
+  const view: Shown[] = shown.map((row) => {
+    const p = previews[row.symbol];
+    // the row's own profile wins once the page re-read brings it; until then the one the Add answered with
+    const r = row.logo?.website || row.logo?.fundFamily || !logos[row.symbol] ? row : { ...row, logo: logos[row.symbol] };
     if (r.points.length > 1 || !p) return r;
     return {
       ...r,

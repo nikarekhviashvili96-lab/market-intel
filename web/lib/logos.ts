@@ -14,9 +14,20 @@ export function domainLogoUrl(domain: string): string {
   return `https://logos.hunter.io/${encodeURIComponent(domain)}`;
 }
 
-/** What ties a logo to the company: Yahoo's profile fields, stored with the daily quote (markets.quotes). */
+/** What ties a logo to the company: Yahoo's profile fields — read at Add (lib/yahoo-summary.ts) and kept on the
+ *  ticker's registry row (core.series.website / fund_family), refreshed by the daily job. */
 export type LogoProfile = { website?: string | null; fundFamily?: string | null };
 export type LogoSource = "website" | "issuer" | "fmp";
+
+/** The one place a page gets a ticker's logo profile (Watchlist, Portfolios, Overview, the company page): the registry
+ *  row's, else the newest quote's (a ticker whose row the daily job has not filled yet), else none. */
+export function logoProfileOf(
+  series?: { website?: string | null; fund_family?: string | null } | null,
+  quote?: { website?: string | null; fundFamily?: string | null } | null,
+): LogoProfile {
+  if (series?.website || series?.fund_family) return { website: series.website ?? null, fundFamily: series.fund_family ?? null };
+  return { website: quote?.website ?? null, fundFamily: quote?.fundFamily ?? null };
+}
 
 /** "https://www.Microsoft.com/en-us" → "microsoft.com"; anything that is not an http(s) address with a dotted host → null. */
 export function domainOf(website: string | null | undefined): string | null {
@@ -54,11 +65,24 @@ const ISSUERS: [RegExp, string][] = [
   [/\bubs\b/i, "ubs.com"],
   [/\bfranklin\b/i, "franklintempleton.com"],
   [/\bpimco\b/i, "pimco.com"],
+  [/\buscf\b/i, "uscfinvestments.com"],
 ];
 
 export function issuerDomain(fundFamily: string | null | undefined): string | null {
   if (!fundFamily) return null;
   return ISSUERS.find(([re]) => re.test(fundFamily))?.[1] ?? null;
+}
+
+/** The widest (or tallest) a ticker picture may be and still count as a logo. Judged on the shape only: the image route
+ *  resizes the picture, so its pixel size says nothing about the source. Measured 2026-12-12 (docs/domain/logos.md):
+ *  marks are square or close to it (tbcbankgroup.com 512×460 = 1.11); Hunter answers some domains with the site's photo
+ *  or banner — asml.com 1024×767 (1.34), jnj.com 1024×576, ssga.com 1024×557 — and FMP's BGEO.L is 128×67. */
+export const MAX_LOGO_ASPECT = 1.25;
+
+/** A picture's natural size → whether it is shaped like a logo (unknown size: yes, it is judged when it loads). */
+export function isLogoShape(width: number, height: number): boolean {
+  if (!(width > 0 && height > 0)) return true;
+  return Math.max(width / height, height / width) <= MAX_LOGO_ASPECT;
 }
 
 /** A US listing: no exchange suffix (BGEO.L, SAP.DE have one), not an index (^GSPC) — where FMP's ticker key holds. */

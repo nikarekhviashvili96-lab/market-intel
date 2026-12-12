@@ -10,6 +10,10 @@
 // latest stored rate (or, for a currency with none yet, NBG's latest, also never stored); one database call registers
 // and inserts it. The page itself is re-read by the browser afterwards (router.refresh), not inside this answer. The
 // stored-price check and the GitHub download start run after the answer is sent (next/server after()).
+//
+// Logos at Add (owner, 2026-12-12): beside the chart call, Yahoo's profile (the company's website, a fund's issuer) is
+// read and kept on the ticker's registry row before the answer, so the new row shows its logo at once and the page
+// re-read keeps it — no waiting for the daily job (lib/yahoo-summary.ts, lib/logos.ts).
 import { after } from "next/server";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
@@ -19,10 +23,12 @@ import { createClient } from "@/lib/supabase/server";
 import { fxSeriesFor, stepAt, usdPerUnit } from "@/lib/fx";
 import { nbgUsdRateToday } from "@/lib/fx-today";
 import { readObservations } from "@/lib/load-many";
+import { logoProfileOf, type LogoProfile } from "@/lib/logos";
 import { checkTickerWithCloses, normaliseTicker } from "@/lib/ticker";
 import { nearMatches, type Suggestion } from "@/lib/ticker-search";
 import { CLASS_KEYS, classInfo, isAssetClass } from "@/lib/wm/classes";
 import { checkTargets } from "@/lib/wm/targets";
+import { fetchLogoProfile } from "@/lib/yahoo-summary";
 
 export type ActionState = { ok: boolean; message: string } | null;
 /** A new row's first look, from the one Yahoo call that checked it (never stored). `rateNote`: where a USD rate that
@@ -37,9 +43,10 @@ export type Preview = {
   usdRate: number | null;
   rateNote: string | null;
 };
+/** `logo`: what ties the new row's logo to the company, already kept on its registry row (null: Yahoo gave none). */
 export type AddResult =
   | { ok: false; message: string; suggestions?: Suggestion[] }
-  | { ok: true; ticker: string; message: string; preview: Preview | null };
+  | { ok: true; ticker: string; message: string; preview: Preview | null; logo: LogoProfile | null };
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -48,15 +55,51 @@ const NOT_OWNER = "Only the site's owner can add tickers.";
 const today = () => new Date().toISOString().slice(0, 10);
 const denied = (code: string | undefined) => code === "42501";
 
-/** The registry row for a ticker: a price series (an index among them), an economic series (refused), or none yet. */
-async function registered(supabase: Client, ticker: string): Promise<"price" | "index" | "economic" | "none" | "error"> {
-  const known = await supabase.schema("core").from("series").select("source_id, instrument_type").eq("id", ticker).maybeSingle();
-  if (known.error) return "error";
-  if (!known.data) return "none";
-  const row = known.data as { source_id: string; instrument_type: string | null };
-  if (row.source_id !== "yahoo" && row.source_id !== "fmp") return "economic";
-  return row.instrument_type === "INDEX" ? "index" : "price";
+type Kind = "price" | "index" | "economic" | "none" | "error";
+
+/** The registry row for a ticker: a price series (an index among them), an economic series (refused), or none yet;
+ *  with its logo profile when it has one. "*": the profile columns may not exist yet while a deploy runs. */
+async function registered(supabase: Client, ticker: string): Promise<{ kind: Kind; logo: LogoProfile | null }> {
+  const known = await supabase.schema("core").from("series").select("*").eq("id", ticker).maybeSingle();
+  if (known.error) return { kind: "error", logo: null };
+  if (!known.data) return { kind: "none", logo: null };
+  const row = known.data as { source_id: string; instrument_type: string | null; website?: string | null; fund_family?: string | null };
+  if (row.source_id !== "yahoo" && row.source_id !== "fmp") return { kind: "economic", logo: null };
+  const logo = logoProfileOf(row);
+  return { kind: row.instrument_type === "INDEX" ? "index" : "price", logo: logo.website || logo.fundFamily ? logo : null };
 }
+
+/** Yahoo's logo profile for a ticker, kept on its registry row (portfolio.set_logo_profile) before it is returned, so
+ *  the page re-read shows the same logo. Never fails the Add: no profile, or a refused write, leaves the initials or
+ *  FMP's logo until the daily job fills it. A profile slower than LOGO_WAIT_MS (a cold Yahoo session: three round
+ *  trips) does not hold the answer back: it is kept after the answer is sent, and the page's next re-read shows it. */
+async function keepLogo(supabase: Client, ticker: string, profile: Promise<LogoProfile | null>): Promise<LogoProfile | null> {
+  const store = async (p: LogoProfile) => {
+    // a refused write is not an error of the Add: the row still shows the logo Yahoo's own answer ties to the company
+    await supabase.schema("portfolio").rpc("set_logo_profile", {
+      p_symbol: ticker,
+      p_website: p.website ?? null,
+      p_fund_family: p.fundFamily ?? null,
+    });
+  };
+  const late = Symbol("late");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const p = await Promise.race([profile, new Promise<typeof late>((r) => { timer = setTimeout(() => r(late), LOGO_WAIT_MS); })]);
+  clearTimeout(timer);
+  if (p === late) {
+    after(async () => {
+      const q = await profile;
+      if (q) await store(q);
+    });
+    return null;
+  }
+  if (!p) return null;
+  await store(p);
+  return p;
+}
+
+/** The longest the Add answer waits for the logo profile (a warm session answers in 0.15–0.35 s, 2026-12-12). */
+const LOGO_WAIT_MS = 900;
 
 const INDEX_NOT_HELD = (t: string) => `${t} is an index: it can be watched, not held — add a fund that tracks it instead.`;
 
@@ -81,16 +124,21 @@ function ensurePricesLater(supabase: Client, ticker: string): void {
 async function resolveTicker(supabase: Client, input: string): Promise<{ ok: true; ticker: string } | { ok: false; message: string }> {
   const n = normaliseTicker(input);
   if (!n.ok) return n;
-  const kind = await registered(supabase, n.ticker);
+  const { kind, logo } = await registered(supabase, n.ticker);
   if (kind === "error") return { ok: false, message: SORRY };
   if (kind === "economic") return { ok: false, message: `${n.ticker} is the name of an economic series here, not a ticker.` };
   if (kind === "index") return { ok: false, message: INDEX_NOT_HELD(n.ticker) };
-  if (kind === "price") return { ok: true, ticker: n.ticker };
+  if (kind === "price") {
+    if (!logo) await keepLogo(supabase, n.ticker, fetchLogoProfile(n.ticker));
+    return { ok: true, ticker: n.ticker };
+  }
+  const profile = fetchLogoProfile(n.ticker); // beside the check
   const { check } = await checkTickerWithCloses(n.ticker);
   if (!check.ok) return check;
   if (check.type === "INDEX") return { ok: false, message: INDEX_NOT_HELD(check.ticker) };
   const tracked = await supabase.schema("portfolio").rpc("track_symbol", trackArgs(check));
   if (tracked.error) return { ok: false, message: denied(tracked.error.code) ? NOT_OWNER : SORRY };
+  await keepLogo(supabase, check.ticker, profile);
   return { ok: true, ticker: check.ticker };
 }
 
@@ -124,12 +172,17 @@ export async function addToWatchlist(listId: string, input: string): Promise<Add
   const list = listId || null;
   // the check and its first look start beside the registry read (it never throws)
   const yahoo = checkTickerWithCloses(n.ticker, fetch, "1y");
-  const kind = await registered(supabase, n.ticker);
+  const { kind, logo: storedLogo } = await registered(supabase, n.ticker);
   if (kind === "error") return { ok: false, message: SORRY };
   if (kind === "economic") return { ok: false, message: `${n.ticker} is the name of an economic series here, not a ticker.` };
   const already = { ok: false as const, message: `${n.ticker} is already in this list.` };
+  // the profile is read beside the chart call (an index has none); a row that already has one keeps it
+  const profile = storedLogo ? Promise.resolve(null) : fetchLogoProfile(n.ticker);
   if (kind === "price" || kind === "index") {
-    const added = await supabase.schema("portfolio").from("watchlist").insert({ symbol: n.ticker, ...(list ? { watchlist_id: list } : {}) });
+    const [added, logo] = await Promise.all([
+      supabase.schema("portfolio").from("watchlist").insert({ symbol: n.ticker, ...(list ? { watchlist_id: list } : {}) }),
+      storedLogo ? Promise.resolve(storedLogo) : keepLogo(supabase, n.ticker, profile),
+    ]);
     if (added.error) {
       if (added.error.code === "23505") return already;
       return { ok: false, message: denied(added.error.code) ? NOT_OWNER : SORRY };
@@ -137,7 +190,7 @@ export async function addToWatchlist(listId: string, input: string): Promise<Add
     ensurePricesLater(supabase, n.ticker);
     const { check, closes, range52w } = await yahoo;
     const preview = check.ok ? await previewOf(supabase, check, closes, range52w) : null;
-    return { ok: true, ticker: n.ticker, message: `Added ${n.ticker}.`, preview };
+    return { ok: true, ticker: n.ticker, message: `Added ${n.ticker}.`, preview, logo };
   }
   const { check, closes, range52w } = await yahoo;
   if (!check.ok) {
@@ -147,8 +200,10 @@ export async function addToWatchlist(listId: string, input: string): Promise<Add
       ? { ok: false, message: `No listing is called ${n.ticker} exactly — pick one of these.`, suggestions }
       : check;
   }
-  const [watched, preview] = await Promise.all([
-    supabase.schema("portfolio").rpc("watch_symbol", { p_list: list, ...trackArgs(check) }),
+  // registered first (the row the profile is kept on), then the profile; the preview's rate beside both
+  const [[watched, logo], preview] = await Promise.all([
+    supabase.schema("portfolio").rpc("watch_symbol", { p_list: list, ...trackArgs(check) }).then(async (w) =>
+      [w, w.error ? null : await keepLogo(supabase, check.ticker, profile)] as const),
     previewOf(supabase, check, closes, range52w),
   ]);
   if (watched.error) return { ok: false, message: denied(watched.error.code) ? NOT_OWNER : SORRY };
@@ -159,6 +214,7 @@ export async function addToWatchlist(listId: string, input: string): Promise<Add
     ticker: check.ticker,
     message: `Added ${check.ticker} — the price is Yahoo's latest; the 10-year history is downloading.`,
     preview,
+    logo,
   };
 }
 

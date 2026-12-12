@@ -1,7 +1,7 @@
 // Which logo a ticker gets (owner, 2026-12-11): the company's website's, else its fund issuer's, else FMP's for a US
 // ticker only, else none (the initials badge) — never a picture that cannot be tied to the company.
 import { describe, expect, it } from "vitest";
-import { domainOf, initialsOf, isAllowedImage, issuerDomain, logoSources } from "@/lib/logos";
+import { domainOf, initialsOf, isAllowedImage, isLogoShape, issuerDomain, logoProfileOf, logoSources } from "@/lib/logos";
 
 describe("logoSources", () => {
   it("a company with a website: its domain's logo first, FMP after it for a US ticker", () => {
@@ -67,4 +67,29 @@ describe("initialsOf", () => {
     ["^FTSE", null, "FT"],
     ["V", "V", "V"],
   ])("%s / %j → %s", (ticker, name, out) => expect(initialsOf(ticker, name)).toBe(out));
+});
+
+describe("logoProfileOf — one profile for every page (Watchlist, Portfolios, Overview, the company page)", () => {
+  it("the registry row's profile first, the newest quote's when the row has none, else empty", () => {
+    expect(logoProfileOf({ website: null, fund_family: "Vanguard Group (Ireland) Limited" }, { website: "https://x.example", fundFamily: null }))
+      .toEqual({ website: null, fundFamily: "Vanguard Group (Ireland) Limited" });
+    expect(logoProfileOf({ website: null, fund_family: null }, { website: "https://lionfinancegroup.uk", fundFamily: null }))
+      .toEqual({ website: "https://lionfinancegroup.uk", fundFamily: null });
+    expect(logoProfileOf(undefined, null)).toEqual({ website: null, fundFamily: null });
+  });
+
+  it("the same ticker gets the same pictures wherever its row is read", () => {
+    const row = { website: "https://www.asml.com", fund_family: null };
+    expect(logoSources("ASML.AS", logoProfileOf(row))).toEqual(logoSources("ASML.AS", logoProfileOf(row, { website: null })));
+    expect(logoSources("ASML.AS", logoProfileOf(row))).toEqual([{ src: "https://logos.hunter.io/asml.com", source: "website" }]);
+  });
+});
+
+describe("isLogoShape — a mark, not a photo or a banner (sizes measured 2026-12-12)", () => {
+  it("square or nearly: a logo", () => {
+    for (const [w, h] of [[32, 32], [128, 128], [300, 300], [512, 460], [250, 250]]) expect(isLogoShape(w, h)).toBe(true);
+  });
+  it("Hunter's photos and wordmarks, FMP's banner: skipped (ASML.AS, JNJ, SPDR, BGEO.L)", () => {
+    for (const [w, h] of [[1024, 767], [1024, 576], [1024, 557], [128, 67], [128, 35]]) expect(isLogoShape(w, h)).toBe(false);
+  });
 });

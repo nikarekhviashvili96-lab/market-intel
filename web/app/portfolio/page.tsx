@@ -42,7 +42,7 @@ async function WatchlistPage({ searchParams }: Props) {
     low52w: r.quote?.low52w ?? null,
     high52w: r.quote?.high52w ?? null,
     points: r.points.filter((p) => p.date >= yearAgo),
-    logo: { website: r.quote?.website ?? null, fundFamily: r.quote?.fundFamily ?? null },
+    logo: r.logo,
   }));
   // the latest rate of each currency already loaded: a row chosen from the search shows its USD value at once
   const known = Object.fromEntries([...rates.keys()].flatMap((c) => { const v = latestRate(c, rates, today); return v === null ? [] : [[c, v]]; }));
