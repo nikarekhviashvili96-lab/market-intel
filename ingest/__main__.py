@@ -129,6 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     except psycopg.OperationalError as exc:
         print(f"database connect failed: {type(exc).__name__}", file=sys.stderr)
         return 1
+    print_dispatches(conn)
     now = lambda: dt.datetime.now(dt.timezone.utc)  # noqa: E731
     failed: list[str] = []
     notes: list[str] = []
@@ -242,6 +243,28 @@ def main(argv: list[str] | None = None) -> int:
 SQL_LAST_NEWS = "select max(as_of) from markets.feed_items where source_id = 'finnhub'"
 
 
+SQL_RECENT_DISPATCHES = "select at, workflow, part, outcome from scheduler.recent_dispatches(6)"
+
+
+def dispatch_lines(rows: list[tuple[dt.datetime, str, str | None, str]]) -> list[str]:
+    """The schedule's last dispatches for the public log (ADR-0103): time, workflow, part and GitHub's answer only."""
+    if not rows:
+        return ["scheduler: no dispatch logged yet"]
+    return [f"scheduler: {at:%Y-%m-%d %H:%M} UTC {workflow}{f' {part}' if part else ''}: {outcome}"
+            for at, workflow, part, outcome in rows]
+
+
+def print_dispatches(conn: psycopg.Connection) -> None:
+    """Never fails the run: before the migration lands, or on any database doubt, it says so in one line."""
+    try:
+        rows = conn.execute(SQL_RECENT_DISPATCHES).fetchall()
+    except Exception as exc:  # noqa: BLE001 — a log line about the schedule must never stop the run
+        print(f"scheduler: the dispatch log could not be read ({type(exc).__name__})")
+        return
+    for line in dispatch_lines(rows):
+        print(line)
+
+
 def feeds_only(url: str, finnhub_key: str, fresh_minutes: int = 0) -> int:
     """News and the Radar, nothing else. A feed failure is a note, as in the daily run; only a missing database fails.
     With `fresh_minutes`, a fetch younger than that is reused (SPEC-0008 REQ-813: a Regenerate soon after another)."""
@@ -253,6 +276,7 @@ def feeds_only(url: str, finnhub_key: str, fresh_minutes: int = 0) -> int:
     except psycopg.OperationalError as exc:
         print(f"database connect failed: {type(exc).__name__}", file=sys.stderr)
         return 1
+    print_dispatches(conn)
     if not finnhub_key:
         print("FINNHUB_API_KEY not set: News is skipped")
     now = lambda: dt.datetime.now(dt.timezone.utc)  # noqa: E731
