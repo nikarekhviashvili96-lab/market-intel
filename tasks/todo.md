@@ -25,13 +25,13 @@ related:
 <!-- auto: todo-now:start -->
 ## ახლა
 
-- Stage 4/6 — batch of 2026-12-12 live: logos at Add, company page, Georgia section, News/Radar redesign with the Supabase schedule (first dispatch `accepted (204)`), Analytics Batches 1 and 2. SPEC-0007 and SPEC-0011 … SPEC-0014 approved by the owner; ADR-0103 waits.
+- Stage 4/6 — batch of 2026-12-12 live: logos at Add, company page, Georgia section, News/Radar redesign with the Supabase schedule (first dispatch `accepted (204)`), Analytics Batches 1 and 2. SPEC-0007, SPEC-0011 … SPEC-0014 and ADR-0103 approved by the owner.
 
 ## შემდეგი
 
 - D-070 — first prices (22:30 UTC) and digest (03:30 UTC) dispatches on time, backups skipped
 - D-066 — GOOG logo blank · D-067 — "—" in empty cells · D-068 — fund AUM
-- D-069 — 1TV 403: a replacement outlet (owner)
+- Fixes batch: D-071 sell lots · D-072 lots at the entered price · D-073 Fama-French "US factors only" · D-069 Georgian outlets to replace 1TV
 - D-058 · D-059 — the owner's look on live (non-USD ticker, add flow)
 - D-047 · D-049 · D-050 · D-012 · D-053 · D-048 · D-046 · D-039 · D-040 · D-017 · D-042 — see the queue
 <!-- auto: todo-now:end -->
