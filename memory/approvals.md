@@ -31,3 +31,4 @@ status: living
 | 2026-12-12 16:48 +0400 | SPEC-0014 | draft → approved | docs/specs/SPEC-0014-analytics-batch2.md | — |
 | 2026-12-12 17:02 +0400 | SPEC-0012 | draft → approved | docs/specs/SPEC-0012-georgia-section.md | — |
 | 2026-12-12 17:09 +0400 | SPEC-0013 | draft → approved | docs/specs/SPEC-0013-news-radar-redesign.md | — |
+| 2026-12-12 17:10 +0400 | SPEC-0007 | draft → approved | docs/specs/SPEC-0007-wm-analytics.md | — |
