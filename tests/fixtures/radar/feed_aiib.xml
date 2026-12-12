@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+	<channel>
+		<title>AIIB News</title>
+			<description>The latest news from AIIB.</description>
+			<link>https://www.aiib.org/news</link>
+			<language>en</language>
+			<image>
+				<url>https://www.aiib.org/_common/base/favicon/android-chrome-192x192.png</url>
+				<title>AIIB News</title>
+				<link>https://www.aiib.org/news</link>
+			</image>
+			<item>
+					<title>AIIB and Abu Dhabi Fund for Development Strengthen Strategic Partnership</title>
+					<link>https://www.aiib.org/en/news-events/news/2026/aiib-and-abu-dhabi-fund-for-development-strengthen-strategic-partnership.html</link>
+					<pubDate>December 08, 2026</pubDate>
+					<description>The Asian Infrastructure Investment Bank (AIIB) and Abu Dhabi Fund for Development (ADFD) have agreed to a three-year framework for cooperation on the development and financing of sustainable infrastructure projects across partner countries. The agreement builds on their existing partnership and expands opportunities for joint investment, project preparation and knowledge exchange.</description>
+				</item>
+			<item>
+					<title>AIIB Commits USD1.25 Billion to Advance Climate Mitigation in India</title>
+					<link>https://www.aiib.org/en/news-events/news/2026/aiib-commits-usd1-25-billion--advance-climate-mitigation--india.html</link>
+					<pubDate>December 07, 2026</pubDate>
+					<description>The Asian Infrastructure Investment Bank (AIIB) has signed financing agreements totaling USD1.25 billion with seven Indian financial institutions to support investments in renewable energy,  battery energy storage systems, sustainable transportation and other climate mitigation activities, including innovative technologies.</description>
+				</item>
+			<item>
+					<title>AIIB Lends Brazil’s FS USD70 million to Help Expand Sustainable Biofuel Production</title>
+					<link>https://www.aiib.org/en/news-events/news/2026/aiib-lends-brazil-fs-usd70-million-to-help-expand-sustainable-biofuel-production.html</link>
+					<pubDate>November 24, 2026</pubDate>
+					<description>The Asian Infrastructure Investment Bank (AIIB) and Fueling Sustainability (FS), a leading Brazilian producer of corn-based ethanol, have signed a USD70 million loan to support the expansion of sustainable biofuel production in Brazil. It marks AIIB’s first corporate financing in Brazil and in Latin America, strengthening the Bank’s engagement in the region and supporting Brazil’s transition toward a low-carbon economy.</description>
+				</item>
+			<item>
+					<title>AIIB and China Sign Agreement to Establish AIIB Office in Hong Kong SAR  </title>
+					<link>https://www.aiib.org/en/news-events/news/2026/aiib-and-china-sign-agreement-establish-aiib-office-hong-kong-sar.html</link>
+					<pubDate>November 21, 2026</pubDate>
+					<description>The Asian Infrastructure Investment Bank (AIIB) and the Government of the People’s Republic of China signed an agreement today concerning the establishment of an AIIB office in Hong Kong Special Administrative Region, China, marking an important step toward expanding the Bank’s operational presence and strengthening its capacity to support sustainable infrastructure development.</description>
+				</item>
+			<item>
+					<title>AIIB and UN Joint SDG Fund Strengthen Collaboration to Advance Climate Finance and Sustainable Infrastructure Investment</title>
+					<link>https://www.aiib.org/en/news-events/news/2026/aiib-and-un-joint-sdg-fund-strengthen-collaboration-advance-climate-finance-sustainable-infrastructure-investment.html</link>
+					<pubDate>November 19, 2026</pubDate>
+					<description>The Asian Infrastructure Investment Bank (AIIB) and the United Nations Joint SDG Fund Secretariat have agreed to strengthen collaboration in advancing climate finance, sustainable infrastructure development and investment readiness in developing economies.</description>
+				</item>
+			<item>
+					<title>AIIB and GGGI Deepen Cooperation on Climate-Resilient Infrastructure and Green Development</title>
+					<link>https://www.aiib.org/en/news-events/news/2026/aiib-and-gggi-deepen-cooperation-climate-resilient-infrastructure-green-development.html</link>
+					<pubDate>November 14, 2026</pubDate>
+					<description>The Asian Infrastructure Investment Bank (AIIB) and the Global Green Growth Institute (GGGI) have agreed to strengthen cooperation on sustainable infrastructure, climate resilience and green development.</description>
+				</item>
+			<item>
+					<title>AIIB and Brazil Deepen Cooperation on Climate Finance and Carbon Markets at COP31 </title>
+					<link>https://www.aiib.org/en/news-events/news/2026/aiib-and-brazil-deepen-cooperation-on-climate-finance-and-carbon-markets-at-cop31.html</link>
+					<pubDate>November 13, 2026</pubDate>
+					<description>The Asian Infrastructure Investment Bank (AIIB) and Brazil’s Ministry of Finance (the Ministério da Fazenda) have agreed to strengthen cooperation on sustainable finance, investment mobilization and carbon markets.</description>
+				</item>
+			<item>
+					<title>AIIB Lends Türk Eximbank USD300 Million for Sustainable Infrastructure and Economic Resilience  </title>
+					<link>https://www.aiib.org/en/news-events/news/2026/aiib-lends-turk-eximbank-usd300-million-for-sustainable-infrastructure-economic-resilience.html</link>
+					<pubDate>November 13, 2026</pubDate>
+					<description>The Asian Infrastructure Investment Bank (AIIB) and Türkiye İhracat Kredi Bankası A.Ş. (Türk Eximbank), Türkiye’s official export credit agency, have signed two sovereign-backed loans totalling USD300 million to support sustainable infrastructure investments and strengthen the resilience of Türkiye’s export-oriented private sector amid heightened external economic shocks and uncertainty.</description>
+				</item>
+			<item>
+					<title>AIIB and China’s Ministry of Ecology and Environment Deepen Climate Cooperation</title>
+					<link>https://www.aiib.org/en/news-events/news/2026/aiib-and-china-ministry-of-ecology-and-environment-deepen-climate-cooperation.html</link>
+					<pubDate>November 12, 2026</pubDate>
+					<description>The Asian Infrastructure Investment Bank (AIIB) and China’s Ministry of Ecology and Environment (MEE) have agreed to strengthen South-South cooperation on low-carbon, climate-resilient development.</description>
+				</item>
+			<item>
+					<title>AIIB and Türkiye Sign USD1.6 Billion Package to Accelerate Climate Reforms  </title>
+					<link>https://www.aiib.org/en/news-events/news/2026/aiib-and-turkiye-sign-usd1-6-billion-package-to-accelerate-climate-reforms.html</link>
+					<pubDate>November 12, 2026</pubDate>
+					<description>The Asian Infrastructure Investment Bank (AIIB) and the Republic of Türkiye today agreed on a USD1.6 billion financing package to support policy and institutional reforms that will help Türkiye implement its climate commitments. </description>
+				</item>
+			</channel>
+</rss>

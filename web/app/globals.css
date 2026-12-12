@@ -40,6 +40,17 @@
   pair included) */
   --chart-8: #db2777;
   --chart-grid: #ecebe7;
+  /* SPEC-0013 Radar themes and AI news topics: the dataviz skill's reference categorical palette in its slot order
+     (blue, orange, aqua, yellow, magenta, green, violet, red); scripts/validate_palette.js passed all eight on the card
+     (#ffffff, adjacent pairs) and in dark mode below. Slots 2–5 sit under 3:1 on white, so every mark carries its name. */
+  --viz-1: #257de0;
+  --viz-2: #f47230;
+  --viz-3: #00b894;
+  --viz-4: #f2a600;
+  --viz-5: #ee7fac;
+  --viz-6: #008a17;
+  --viz-7: #6a4ce2;
+  --viz-8: #ec4647;
   /* SPEC-0011 analysts' ratings: a diverging scale (dataviz skill: blue ↔ red arms, a neutral grey midpoint; each arm
      validated as an ordinal ramp on its surface, scripts/validate_palette.js --ordinal) */
   --rec-strong-buy: #1b64be;
@@ -81,6 +92,14 @@
   --chart-7: #22d3ee;
   --chart-8: #e04a9a; /* chart-5's dark pink is too light for the band; this one passes beside orange and blue */
   --chart-grid: #242427;
+  --viz-1: #338ced;
+  --viz-2: #e76624;
+  --viz-3: #00a888;
+  --viz-4: #d28e05;
+  --viz-5: #e24d8b;
+  --viz-6: #0aac23;
+  --viz-7: #9887ef;
+  --viz-8: #eb6263;
   --rec-strong-buy: #9dc8f7;
   --rec-buy: #2370cd;
   --rec-hold: #55545a;

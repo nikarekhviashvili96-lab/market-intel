@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read  # digest.yml's `slot` job asks for it (a called workflow cannot have more than its caller); unused here
 
 # one Regenerate at a time; the digest job itself shares digest.yml's `digest-writer` group with the scheduled digest
 concurrency:

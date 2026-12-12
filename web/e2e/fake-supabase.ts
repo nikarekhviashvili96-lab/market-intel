@@ -286,10 +286,38 @@ const SAMPLE_RADAR = [
   ["eba", "EBA", "Sample: report on money laundering and terrorist financing risks"],
   ["boe", "BoE", "Sample: consumer duty and fair value for mortgage customers"],
   ["bis", "BIS", "Sample: annual economic report"],
-].map(([source_id, publisher, title], i) => ({
-  link: `https://example.test/radar/${i + 1}`, title, publisher, category: "Press release", source_id, kind: "radar", image_url: null,
+  // SPEC-0013: the new institutions and themes, so the grid, the theme tabs and the pager have something to show
+  ["srb", "SRB", "Sample: SRB confirms banks meet their MREL targets", "News"],
+  ["fdic", "FDIC", "Sample: speech on deposit insurance reform", "Speech"],
+  ["fdic", "FDIC", "Sample: Financial Institution Letter on payment stablecoin issuers", "Letter"],
+  ["bis", "BIS", "Sample: artificial intelligence and financial stability", "Speech"],
+  ["worldbank", "World Bank", "Sample: Global Economic Prospects, January", "Publication"],
+  ["eib", "EIB", "Sample: EIB signs a loan for battery storage and grid upgrades", "Press release"],
+  ["adb", "ADB", "Sample: ADB appoints a vice-president", "Press release"],
+  ["aiib", "AIIB", "Sample: AIIB commits funds for climate mitigation", "News"],
+  ["fed", "Fed", "Sample: Federal Reserve issues FOMC statement", "Monetary Policy"],
+  ["ecb", "ECB", "Sample: supervisors' guide on AI models in banks", "Publication"],
+  ["boe", "BoE", "Sample: Bank rate maintained, Monetary Policy Summary", "News"],
+].map(([source_id, publisher, title, category], i) => ({
+  link: `https://example.test/radar/${i + 1}`, title, publisher, category: category ?? "Press release", source_id, kind: "radar", image_url: null,
   published_at: new Date(Date.UTC(2026, 10, 28, 12) - i * 5 * 3_600_000).toISOString(),
 }));
+
+// SPEC-0013: News → AI — made-up items from the AI sources (sample text, not real posts)
+const SAMPLE_AI = [
+  ["Sample: OpenAI introduces a new reasoning model", "OpenAI", "openai"],
+  ["Sample: Google DeepMind publishes protein research", "Google DeepMind", "deepmind"],
+  ["Sample: Regulators weigh rules for AI chatbots", "MIT Technology Review", "mittr"],
+  ["Sample: Banks test generative AI for compliance checks", "Ars Technica", "arstechnica"],
+  ["Sample: Hyperscalers raise data centre spending again", "The Verge", "theverge"],
+  ["Sample: A lab opens its model weights", "The Verge", "theverge"],
+  ["Sample: How people use AI assistants at work", "MIT Technology Review", "mittr"],
+].map(([title, publisher, source_id], i) => ({
+  link: `https://example.test/ai/${i + 1}`, title, publisher, category: "News", source_id, kind: "news", region: "ai",
+  image_url: null, published_at: new Date(Date.UTC(2026, 10, 29, 11) - i * 61 * 60_000).toISOString(),
+}));
+const AI_SOURCES = [["openai", "OpenAI"], ["deepmind", "Google DeepMind"], ["mittr", "MIT Technology Review"],
+  ["arstechnica", "Ars Technica"], ["theverge", "The Verge"]].map(([id, name]) => ({ id, name, shareable: false }));
 
 // SPEC-0012's screenshots: the Georgia page and News → Georgia with made-up figures and headlines (sample data, never
 // the real NBG, Geostat or Pension Fund numbers or real articles).
@@ -401,11 +429,22 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
     { id: "finnhub", name: "Finnhub", shareable: false },
     ...GEORGIA_SOURCES,
     ...[["bis", "Bank for International Settlements"], ["fsb", "Financial Stability Board"], ["ecb", "European Central Bank"],
-      ["eba", "European Banking Authority"], ["fed", "Federal Reserve Board"], ["boe", "Bank of England"]].map(([id, name]) => ({ id, name, shareable: false })),
+      ["eba", "European Banking Authority"], ["fed", "Federal Reserve Board"], ["boe", "Bank of England"],
+      ["srb", "Single Resolution Board"], ["fdic", "Federal Deposit Insurance Corporation"], ["worldbank", "World Bank"],
+      ["adb", "Asian Development Bank"], ["eib", "European Investment Bank"], ["aiib", "Asian Infrastructure Investment Bank"]]
+      .map(([id, name]) => ({ id, name, shareable: false })),
+    ...AI_SOURCES,
   ],
   "core.run_status": [{ source_id: "fred", result: "success" }],
+  // SPEC-0013 "Updated … Tbilisi": the newest successful run per source (sample times)
+  "core.last_success": [
+    { source_id: "finnhub", ended_at: "2026-11-29T12:07:00Z" }, { source_id: "bis", ended_at: "2026-11-29T12:06:00Z" },
+    { source_id: "srb", ended_at: "2026-11-29T10:06:00Z" }, { source_id: "openai", ended_at: "2026-11-29T12:05:00Z" },
+    { source_id: "1tv", ended_at: "2026-11-29T12:05:00Z" }, { source_id: "yahoo", ended_at: "2026-11-28T22:34:00Z" },
+    { source_id: "fred", ended_at: "2026-11-28T22:33:00Z" },
+  ],
   "markets.observations_latest": [...OBSERVATIONS, ...DEMO_OBSERVATIONS, ...ETF_OBSERVATIONS, ...DGS3MO_OBSERVATIONS, ...FX_OBSERVATIONS, ...GEORGIA_OBSERVATIONS],
-  "markets.feed_items": [...SAMPLE_HEADLINES, ...SAMPLE_RADAR, ...SAMPLE_GEORGIA],
+  "markets.feed_items": [...SAMPLE_HEADLINES, ...SAMPLE_RADAR, ...SAMPLE_GEORGIA, ...SAMPLE_AI],
   "markets.digests": SAMPLE_DIGESTS,
   "markets.news_sentiment": SAMPLE_SENTIMENT,
   "markets.quotes_latest": quotesOf(),

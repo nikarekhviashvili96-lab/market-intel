@@ -35,6 +35,6 @@ export async function startBackfill(fetchFn: FetchLike = fetch): Promise<Backfil
 /** What the page says after a ticker was saved. */
 export function backfillMessage(ticker: string, outcome: Backfill): string {
   if (outcome === "started") return `Added ${ticker}. Loading its prices — usually 2–5 minutes.`;
-  if (outcome === "no-token") return `Added ${ticker}. Its prices arrive with the next daily update (02:17 UTC).`;
-  return `Added ${ticker}, but the price download could not be started; prices arrive with the next daily update (02:17 UTC).`;
+  if (outcome === "no-token") return `Added ${ticker}. Its prices arrive with the next daily update (22:30 UTC, 02:30 Tbilisi).`;
+  return `Added ${ticker}, but the price download could not be started; prices arrive with the next daily update (22:30 UTC, 02:30 Tbilisi).`;
 }

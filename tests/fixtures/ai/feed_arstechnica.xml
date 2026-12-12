@@ -1,0 +1,767 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:sy="http://purl.org/rss/1.0/modules/syndication/" xmlns:slash="http://purl.org/rss/1.0/modules/slash/" xmlns:media="http://search.yahoo.com/mrss/" >
+    <channel>
+        <title>AI - Ars Technica</title>
+        <atom:link href="https://arstechnica.com/ai/feed/" rel="self" type="application/rss+xml" />
+        <link>https://arstechnica.com</link>
+        <description>Serving the Technologist since 1998. News, reviews, and analysis.</description>
+        <lastBuildDate>Thu, 10 Dec 2026 19:56:32 +0000</lastBuildDate>
+        <language>en-US</language>
+        <sy:updatePeriod>
+            hourly        </sy:updatePeriod>
+        <sy:updateFrequency>
+            1        </sy:updateFrequency>
+        
+<image>
+	<url>https://cdn.arstechnica.net/wp-content/uploads/2016/10/cropped-ars-logo-512_480-60x60.png</url>
+	<title>AI - Ars Technica</title>
+	<link>https://arstechnica.com</link>
+	<width>32</width>
+	<height>32</height>
+</image> 
+            <item>
+                <title>Amazon will release mobile AI gadgets in 2027. Customers “want it,” Panay says.</title>
+                <link>https://arstechnica.com/gadgets/2026/12/amazon-will-release-mobile-ai-gadgets-in-2027-customers-want-it-panay-says/</link>
+                                    <comments>https://arstechnica.com/gadgets/2026/12/amazon-will-release-mobile-ai-gadgets-in-2027-customers-want-it-panay-says/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Scharon Harding]]>
+                </dc:creator>
+                <pubDate>Thu, 10 Dec 2026 19:48:22 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Tech]]></category>
+		<category><![CDATA[Amazon]]></category>
+		<category><![CDATA[amazon alexa]]></category>
+		<category><![CDATA[generative ai]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/gadgets/2026/12/amazon-will-release-mobile-ai-gadgets-in-2027-customers-want-it-panay-says/</guid>
+
+                                    <description>
+                        <![CDATA[Panos Panay hints at smart glasses and various form factors. ]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>Amazon will “for sure” start pushing into the mobile AI gadgets space next year, Panos Panay, SVP of devices and services, told <a href="https://www.bloomberg.com/news/articles/2026-12-10/amazon-plans-slew-of-mobile-devices-for-alexa-agent-starting-in-2027">Bloomberg's </a>Power On podcast.</p>
+<p>Panay didn’t specify the types of mobile AI gadgets that Amazon is exploring but said Amazon is planning “a whole slew of new devices” over the next few years and pointed to “different form factors.”</p>
+<p>“There’s no question the agentic capabilities that we’re bringing—and the deeper reasoning that are coming to core Alexa in the home—now need to translate to the deeper reasoning and the agentic capabilities in the pocket,” Panay said. “Our customers are asking for it. They want it.”</p><p><a href="https://arstechnica.com/gadgets/2026/12/amazon-will-release-mobile-ai-gadgets-in-2027-customers-want-it-panay-says/">Read full article</a></p>
+<p><a href="https://arstechnica.com/gadgets/2026/12/amazon-will-release-mobile-ai-gadgets-in-2027-customers-want-it-panay-says/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>100</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/GettyImages-2308582583-1024x648.jpg" type="image/jpeg" medium="image" width="1024" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/GettyImages-2308582583-500x500.jpg" width="500" height="500" />
+<media:credit>Jaque Silva/NurPhoto via Getty Images</media:credit></media:content>
+            </item>
+                    <item>
+                <title>Gemini Notebook upgrade promises 93% fewer hallucinations</title>
+                <link>https://arstechnica.com/ai/2026/12/gemini-notebook-upgrade-promises-93-fewer-hallucinations/</link>
+                                    <comments>https://arstechnica.com/ai/2026/12/gemini-notebook-upgrade-promises-93-fewer-hallucinations/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Ryan Whitwam]]>
+                </dc:creator>
+                <pubDate>Thu, 10 Dec 2026 17:25:57 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Google]]></category>
+		<category><![CDATA[Artificial Intelligence]]></category>
+		<category><![CDATA[gemini 4]]></category>
+		<category><![CDATA[gemini notebook]]></category>
+		<category><![CDATA[google]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/ai/2026/12/gemini-notebook-upgrade-promises-93-fewer-hallucinations/</guid>
+
+                                    <description>
+                        <![CDATA[Google's model upgrade promises faster and better answers in Gemini Notebook. ]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>Gemini Notebook (previously known as <a href="https://arstechnica.com/gadgets/2023/07/googles-new-notebooklm-app-builds-a-custom-ai-based-on-a-source-document/">NotebookLM</a>) was one of Google's earliest generative AI products. Today, Gemini is baked into virtually every Google product and service, but the AI research tool is still getting plenty of attention. Google has now migrated Gemini Notebook to the latest Gemini 4 models, a move that the company claims will make chats much more useful and accurate.</p>
+<p>Google began releasing models in the <a href="https://arstechnica.com/google/2026/09/google-announces-gemini-4-argon-ai-model-but-you-cant-use-it-yet/">Gemini 4 family</a> this fall, once again making Google's AI products competitive with those from other leading AI labs. While basic notebook functionality was already available with the updated models in the Gemini app, adding Gemini 4 to the core Gemini Notebook product unlocks additional functionality.</p>
+<p><a href="https://blog.google/innovation-and-ai/products/gemini-notebook/better-quality-speed-gemini-notebook/">According to Google</a>, Gemini Notebook's outputs will now be much more grounded in reality. In the company's internal NotebookBench test, the move to Gemini 4 reduced total hallucinations by 93 percent. Citation accuracy was improved by 21 percent as well. Google also dubiously claims that Gemini 4 eliminated 100 percent of "major factual errors" compared to Gemini 3.</p><p><a href="https://arstechnica.com/ai/2026/12/gemini-notebook-upgrade-promises-93-fewer-hallucinations/">Read full article</a></p>
+<p><a href="https://arstechnica.com/ai/2026/12/gemini-notebook-upgrade-promises-93-fewer-hallucinations/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>70</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/04/gemini-general-3-1152x648.jpg" type="image/jpeg" medium="image" width="1152" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/04/gemini-general-3-500x500.jpg" width="500" height="500" />
+<media:credit>Aurich Lawson</media:credit><media:text>Gemini 4 is coming to Gemini Notebook for Google AI subscribers. </media:text></media:content>
+            </item>
+                    <item>
+                <title>Unsealed texts show Alice Huang’s alleged role in smuggling Nvidia chips to China</title>
+                <link>https://arstechnica.com/tech-policy/2026/12/unsealed-texts-show-alice-huangs-alleged-role-in-smuggling-nvidia-chips-to-china/</link>
+                                    <comments>https://arstechnica.com/tech-policy/2026/12/unsealed-texts-show-alice-huangs-alleged-role-in-smuggling-nvidia-chips-to-china/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Ashley Belanger]]>
+                </dc:creator>
+                <pubDate>Wed, 09 Dec 2026 21:15:28 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Policy]]></category>
+		<category><![CDATA[alice huang]]></category>
+		<category><![CDATA[chip diversion]]></category>
+		<category><![CDATA[chip smuggling]]></category>
+		<category><![CDATA[Export controls]]></category>
+		<category><![CDATA[Jensen Huang]]></category>
+		<category><![CDATA[NVIDIA]]></category>
+		<category><![CDATA[supermicro]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/tech-policy/2026/12/unsealed-texts-show-alice-huangs-alleged-role-in-smuggling-nvidia-chips-to-china/</guid>
+
+                                    <description>
+                        <![CDATA[First US charges of Nvidia chip smugglers tiptoe around Jensen Huang’s missteps.]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>This week, the US took its first steps toward prosecuting three men accused of helping Megaspeed and other companies smuggle Nvidia chips into China in violation of US export controls.</p>
+<p>In a Department of Justice <a href="https://www.justice.gov/opa/pr/three-defendants-charged-superseding-indictment-conspiring-divert-us-technology-china">press release</a>, officials alleged that text messages exposed a multibillion-dollar conspiracy between a 52-year-old Chinese citizen, Shuwei “Sam” Shao; a 71-year-old US citizen, Yih-Shyan “Wally” Liaw; and a 53-year-old Taiwanese citizen, Ruei-Tsang “Steven” Chang.</p>
+<p>A US attorney for the Southern District of New York, Jamie McDonald, <a href="https://abcnews.com/US/3-charged-federal-prosecutors-allegedly-diverting-nvidia-tech/story?id=138757715">told ABC News</a> that their “elaborate ruse” relied on front companies and a 100-person operation setting up “dummy servers” to conceal from customs officials orders for Megaspeed and other customers that were destined for China.</p><p><a href="https://arstechnica.com/tech-policy/2026/12/unsealed-texts-show-alice-huangs-alleged-role-in-smuggling-nvidia-chips-to-china/">Read full article</a></p>
+<p><a href="https://arstechnica.com/tech-policy/2026/12/unsealed-texts-show-alice-huangs-alleged-role-in-smuggling-nvidia-chips-to-china/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>118</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/via-DOJ-Nvidia-chip-smuggling-charges-1152x648-1796848878.jpg" type="image/jpeg" medium="image" width="1152" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/via-DOJ-Nvidia-chip-smuggling-charges-500x500-1796848824.jpg" width="500" height="500" />
+<media:credit>via DOJ</media:credit><media:text>Shuwei “Sam” Shao (L) was accused of conspiring with Yih-Shyan “Wally” Liaw (R) to smuggle Nvidia chips into China.</media:text></media:content>
+            </item>
+                    <item>
+                <title>Amazon rolls out delivery robots again for deliveries to Texas customers</title>
+                <link>https://arstechnica.com/ai/2026/12/amazon-rolls-out-delivery-robots-again-for-deliveries-to-texas-customers/</link>
+                                    <comments>https://arstechnica.com/ai/2026/12/amazon-rolls-out-delivery-robots-again-for-deliveries-to-texas-customers/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Jeremy Hsu]]>
+                </dc:creator>
+                <pubDate>Tue, 08 Dec 2026 19:53:50 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Amazon]]></category>
+		<category><![CDATA[amazon delivery]]></category>
+		<category><![CDATA[amazon delivery drivers]]></category>
+		<category><![CDATA[delivery robots]]></category>
+		<category><![CDATA[food delivery robots]]></category>
+		<category><![CDATA[Robotics]]></category>
+		<category><![CDATA[robots]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/ai/2026/12/amazon-rolls-out-delivery-robots-again-for-deliveries-to-texas-customers/</guid>
+
+                                    <description>
+                        <![CDATA[Amazon’s new delivery robots are part of a broader push into robotics, drones.]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>Amazon has returned to testing delivery robots for dropping off packages at customers’ homes nearly four years after abandoning its first attempt. The latest delivery robots are four-legged robots on wheels, with some stair-climbing capability, that have already made an appearance in Austin, Texas.</p>
+<p>The company envisions such robots working in tandem with human delivery workers to potentially perform more drop-offs simultaneously. Amazon also described the delivery robots as operating under human supervision during testing for safety reasons.</p>
+<p>“We’re currently testing this technology in real world environments via small-scale experiments in Austin, Texas,” Amazon stated in a <a href="https://www.aboutamazon.com/news/transportation/amazon-delivery-robots-testing-innovation">December 7 blog post</a>.</p><p><a href="https://arstechnica.com/ai/2026/12/amazon-rolls-out-delivery-robots-again-for-deliveries-to-texas-customers/">Read full article</a></p>
+<p><a href="https://arstechnica.com/ai/2026/12/amazon-rolls-out-delivery-robots-again-for-deliveries-to-texas-customers/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>60</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/Amazon-delivery-robot-1152x648.jpeg" type="image/jpeg" medium="image" width="1152" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/Amazon-delivery-robot-500x500.jpeg" width="500" height="500" />
+<media:credit>Amazon</media:credit><media:text>An Amazon delivery robot seen standing on the front door step of a house.</media:text></media:content>
+            </item>
+                    <item>
+                <title>Microsoft president says AI models converse using &quot;language&quot; humans don&#039;t understand</title>
+                <link>https://arstechnica.com/security/2026/12/msft-president-says-ai-models-converse-using-language-humans-dont-understand/</link>
+                                    <comments>https://arstechnica.com/security/2026/12/msft-president-says-ai-models-converse-using-language-humans-dont-understand/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Dan Goodin]]>
+                </dc:creator>
+                <pubDate>Tue, 08 Dec 2026 19:44:47 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Biz & IT]]></category>
+		<category><![CDATA[Policy]]></category>
+		<category><![CDATA[Security]]></category>
+		<category><![CDATA[frontier]]></category>
+		<category><![CDATA[legislation]]></category>
+		<category><![CDATA[models]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/security/2026/12/msft-president-says-ai-models-converse-using-language-humans-dont-understand/</guid>
+
+                                    <description>
+                        <![CDATA[Executive floats pre-release testing or halting of models "deemed too dangerous."]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>Microsoft Vice Chair and President Brad Smith is warning that AI is “slipping beyond our control,” as incidents in which agents take unauthorized actions, conceal them from human oversight, and discover vulnerabilities at unprecedented speed rack up.</p>
+<p>“This race has no clear finish line and is being run without rules,” Smith <a href="https://blogs.microsoft.com/blog/2026/12/08/ai-safety-cant-wait/">wrote Tuesday</a>. “It may be tempting to downplay the risks, but as unintended consequences multiply exponentially, leaders in Silicon Valley and world capitals will soon be outrun by an intelligence no one fully understands.”</p>
+<p>Smith, who oversees Microsoft’s work on AI, cybersecurity, privacy, and policy, said the signs of a future of increasingly dangerous and unmanageable AI are everywhere. He said they include:</p><p><a href="https://arstechnica.com/security/2026/12/msft-president-says-ai-models-converse-using-language-humans-dont-understand/">Read full article</a></p>
+<p><a href="https://arstechnica.com/security/2026/12/msft-president-says-ai-models-converse-using-language-humans-dont-understand/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>233</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/06/GettyImages-2242817595-1152x648.jpg" type="image/jpeg" medium="image" width="1152" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/06/GettyImages-2242817595-500x500.jpg" width="500" height="500" />
+<media:credit>Photo Illustration by Thomas Fuller/SOPA Images/LightRocket via Getty Images</media:credit></media:content>
+            </item>
+                    <item>
+                <title>New York Times sues SpaceX to stop Grok from stealing news in real time</title>
+                <link>https://arstechnica.com/tech-policy/2026/12/nyt-lawsuit-says-musk-designed-grok-to-steal-breaking-news-reconstruct-stories/</link>
+                                    <comments>https://arstechnica.com/tech-policy/2026/12/nyt-lawsuit-says-musk-designed-grok-to-steal-breaking-news-reconstruct-stories/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Ashley Belanger]]>
+                </dc:creator>
+                <pubDate>Tue, 08 Dec 2026 19:22:29 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Policy]]></category>
+		<category><![CDATA[AI training]]></category>
+		<category><![CDATA[chatbot]]></category>
+		<category><![CDATA[copyright infringement]]></category>
+		<category><![CDATA[Elon Musk]]></category>
+		<category><![CDATA[generative ai]]></category>
+		<category><![CDATA[grok]]></category>
+		<category><![CDATA[new york times]]></category>
+		<category><![CDATA[spacex]]></category>
+		<category><![CDATA[spacexsi]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/tech-policy/2026/12/nyt-lawsuit-says-musk-designed-grok-to-steal-breaking-news-reconstruct-stories/</guid>
+
+                                    <description>
+                        <![CDATA[NYT wants all Grok models trained on its articles destroyed.]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>Around midnight on Monday, The New York Times <a href="https://cdn.arstechnica.net/wp-content/uploads/2026/12/NYT-v-SpaceXSI-Complaint-12-8-26.pdf">sued</a> SpaceX, alleging that its chatbot, Grok, was designed to steal breaking news in real time and reconstruct articles to keep users glued to X at NYT’s expense.</p>
+<p>It’s all part of Elon Musk’s blatant bid to replace traditional news sources with his social media products, the NYT alleged. Since 2023, Musk has shown “open contempt for copyright law,” while making it clear that he expects that all AI is trained on copyrighted data, NYT alleged. He has even laughed off litigation defending rights holders by suggesting that “by the time lawsuits relating to copyright infringement are decided, ‘we’ll have Digital God,’” NYT noted. And he has more recently defended this stance. Earlier this year, Musk called out Anthropic on X for “stealing training data at a massive scale.” At that time, Musk admitted that his company does the same but is “not super smug, sanctimonious, and hypocritical about it,” NYT noted.</p>
+<p>Grok is marketed as a news substitute, NYT alleged. It “does not function like a search product,” and “Musk has made no secret that his plan is to ‘use AI to combine breaking news and social commentary around bit stories, present the compilation live, and allow you to go deeper via chat.”</p><p><a href="https://arstechnica.com/tech-policy/2026/12/nyt-lawsuit-says-musk-designed-grok-to-steal-breaking-news-reconstruct-stories/">Read full article</a></p>
+<p><a href="https://arstechnica.com/tech-policy/2026/12/nyt-lawsuit-says-musk-designed-grok-to-steal-breaking-news-reconstruct-stories/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>136</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/GettyImages-2305777177-1024x648.jpg" type="image/jpeg" medium="image" width="1024" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/GettyImages-2305777177-500x500-1796755336.jpg" width="500" height="500" />
+<media:credit>Adam Gray / Stringer | Getty Images Entertainment</media:credit><media:text>Prior to the lawsuit, Elon Musk spoke during the NY Times Dealbook Summit this November.</media:text></media:content>
+            </item>
+                    <item>
+                <title>Car prices to tick up as AI data centers gobble up chips needed by automakers</title>
+                <link>https://arstechnica.com/cars/2026/12/ai-fueled-chip-shortage-will-add-300-to-new-car-prices-by-2027-report-says/</link>
+                                    <comments>https://arstechnica.com/cars/2026/12/ai-fueled-chip-shortage-will-add-300-to-new-car-prices-by-2027-report-says/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Jeremy Hsu]]>
+                </dc:creator>
+                <pubDate>Tue, 08 Dec 2026 17:53:05 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Cars]]></category>
+		<category><![CDATA[ai data centers]]></category>
+		<category><![CDATA[automakers]]></category>
+		<category><![CDATA[chip shortage]]></category>
+		<category><![CDATA[memory chips]]></category>
+		<category><![CDATA[memory shortage]]></category>
+		<category><![CDATA[ram shortage]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/cars/2026/12/ai-fueled-chip-shortage-will-add-300-to-new-car-prices-by-2027-report-says/</guid>
+
+                                    <description>
+                        <![CDATA[Car buyers prepare to pay the toll as memory chip shortage comes for automakers.]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>Anyone looking to buy a new car could pay higher prices because of the global semiconductor shortage driven by AI data centers. It's the latest knock-on effect of Big Tech’s fierce competition for the world’s limited chip production capacity.</p>
+<p>The average cost of a new car will be $300 higher in 2027 because automakers are struggling to compete with tech companies in securing chip supplies, according to the automotive intelligence firm Mobility Global in <a href="https://www.wsj.com/business/autos/carmakers-brace-for-another-chip-shortage-as-ai-data-centers-soak-up-supply-444f4dee">Wall Street Journal</a> reporting. Although automotive production delays have not yet become the norm due to chip shortages, The Wall Street Journal pointed to Japan’s Subaru being forced to temporarily idle its US factory for several days in October and November.</p>
+<p>Competition for scarce chips, especially memory chips, has worsened for anyone not building an AI data center, as chip suppliers divert production capacity to Big Tech’s needs. This supply shift is happening because data center developers are often “willing to pay up to 10 times the normal market price for semiconductors,” according to The Wall Street Journal.</p><p><a href="https://arstechnica.com/cars/2026/12/ai-fueled-chip-shortage-will-add-300-to-new-car-prices-by-2027-report-says/">Read full article</a></p>
+<p><a href="https://arstechnica.com/cars/2026/12/ai-fueled-chip-shortage-will-add-300-to-new-car-prices-by-2027-report-says/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>129</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/Lincoln-SUVs-for-sale-1152x648.jpg" type="image/jpeg" medium="image" width="1152" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/Lincoln-SUVs-for-sale-500x500.jpg" width="500" height="500" />
+<media:credit>Scott Olson/Getty Images</media:credit><media:text>Lincoln SUVs are offered for sale at a dealership on November 10, 2026, in Chicago, Illinois.</media:text></media:content>
+            </item>
+                    <item>
+                <title>Google unveils Nano Banana 3 image model supporting transparency and layers</title>
+                <link>https://arstechnica.com/ai/2026/12/google-unveils-nano-banana-3-image-model-supporting-transparency-and-layers/</link>
+                                    <comments>https://arstechnica.com/ai/2026/12/google-unveils-nano-banana-3-image-model-supporting-transparency-and-layers/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Ryan Whitwam]]>
+                </dc:creator>
+                <pubDate>Tue, 08 Dec 2026 17:14:00 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Google]]></category>
+		<category><![CDATA[AI image generation]]></category>
+		<category><![CDATA[Artificial Intelligence]]></category>
+		<category><![CDATA[generative ai]]></category>
+		<category><![CDATA[google]]></category>
+		<category><![CDATA[nano banana]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/ai/2026/12/google-unveils-nano-banana-3-image-model-supporting-transparency-and-layers/</guid>
+
+                                    <description>
+                        <![CDATA[The new model rolls out across Google's Gemini ecosystem today. ]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>Google's summer AI drought is well and truly over. After releasing a <a href="https://arstechnica.com/ai/2026/10/google-announces-gemini-4-carbon-its-latest-frontier-ai-model-that-you-cant-use/">spate of text</a> and <a href="https://arstechnica.com/ai/2026/12/google-reveals-gemini-4-live-and-gemini-4-live-translate-with-a-major-speed-boost/">audio models</a>, the company is now returning to images following its <a href="https://arstechnica.com/ai/2026/02/google-releases-nano-banana-2-ai-image-generator-promises-pro-results-with-flash-speed/">early 2026</a> Nano Banana 2 release. Nano Banana 3 is <a href="https://blog.google/innovation-and-ai/products/gemini-app/nano-banana-3-gemini-app/">rolling out today</a>, and Google says it incorporates much of the feedback it has gotten on image generation over the past year. The new model promises better accuracy thanks to Gemini's real-world knowledge, plus better multi-turn editing and support for transparency and layers.</p>
+<p>The new model is just called Nano Banana 3—Google is dropping the more specific Gemini lineage naming, for example, Gemini 3.1 Flash Image for Nano Banana 2.1. The company won't even confirm if this model is part of the Gemini 4 family, saying only that it's "built on Gemini's core intelligence."</p>
+<figure class="video ars-wp-video ars-wp-video--horizontal">
+  <div class="" style="">
+    <div class="wrapper ars-wp-video-wrapper relative" style="aspect-ratio: 1.7777777777778;">
+      <video class="wp-video-shortcode absolute w-full h-full object-contain left-0 top-0" id="video-2185315-1" width="3840" height="2160" preload="metadata" controls="controls"><source type="video/mp4" src="https://cdn.arstechnica.net/wp-content/uploads/2026/12/nano-banana____precision-editing__fashion-shoot-image-comparison-3840x2160-1.mp4?_=1"></source>Multi-turn editing consistency</video>
+    </div>
+
+    <figcaption>
+      <span class="icon caption-arrow icon-drop-indicator"></span>
+      <div class="caption font-impact dusk:text-gray-300 mb-4 mt-2 inline-flex flex-row items-stretch gap-1 text-base leading-tight text-gray-400 dark:text-gray-300">
+    <div class="caption-icon bg-[left_top_5px] w-[10px] shrink-0"></div>
+    <div class="caption-content">
+      Multi-turn editing consistency
+
+          </div>
+  </div>
+    </figcaption>
+  </div>
+</figure>
+
+<p>Consistency is a big focus of Nano Banana 3. Whether you're uploading a reference image or making multiple edits to a piece of content, the model's outputs should be more accurate. So if you're giving it an image of a person, the results should look more like them and less like typical AI slop. Likewise, Nano Banana 3 preserves details across multiple editing steps, allowing you to refine an image without the slippage common in earlier image models.</p><p><a href="https://arstechnica.com/ai/2026/12/google-unveils-nano-banana-3-image-model-supporting-transparency-and-layers/">Read full article</a></p>
+<p><a href="https://arstechnica.com/ai/2026/12/google-unveils-nano-banana-3-image-model-supporting-transparency-and-layers/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>36</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/Nano-Banana-3-1152x648.png" type="image/png" medium="image" width="1152" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/Nano-Banana-3-500x500-1796747844.png" width="500" height="500" />
+<media:credit>Google</media:credit></media:content>
+            </item>
+                    <item>
+                <title>Ars Live: How to make sure AI benefits society, Tuesday at 1:30pm US Eastern</title>
+                <link>https://arstechnica.com/staff/2026/12/ars-live-how-to-make-sure-ai-benefits-society/</link>
+                                    <comments>https://arstechnica.com/staff/2026/12/ars-live-how-to-make-sure-ai-benefits-society/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[John Timmer]]>
+                </dc:creator>
+                <pubDate>Tue, 08 Dec 2026 14:30:39 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Staff]]></category>
+		<category><![CDATA[AI Bill of Rights]]></category>
+		<category><![CDATA[AI policy]]></category>
+		<category><![CDATA[AI regulation]]></category>
+		<category><![CDATA[Alondra Nelson]]></category>
+		<category><![CDATA[ars live]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/staff/2026/12/ars-live-how-to-make-sure-ai-benefits-society/</guid>
+
+                                    <description>
+                        <![CDATA[Join us for a talk with Alondra Nelson, who helped develop an AI Bill of Rights.]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>The big AI companies are fierce competitors, and there's not a whole lot they necessarily agree on. But they've been unanimous on one thing: that society will be upended by the technology they're developing. But so far, society has been remarkably slow when it comes to responding with specific plans or policies, a lack of action that fits in well with the governing philosophy of the generally anti-regulatory Trump administration.</p>
+<p>It doesn't necessarily have to be that way. The Biden administration laid out a roadmap for an <a href="https://bidenwhitehouse.archives.gov/ostp/ai-bill-of-rights/">AI Bill of Rights</a>, and later issued <a href="https://www.govinfo.gov/content/pkg/DCPD-202300949/pdf/DCPD-202300949.pdf">an executive order</a> based on it that would govern its regulatory approach to the rapidly developing industry. Those documents sought to promote the idea that (among other things) users of these systems would be protected from discrimination and other harms and have their privacy protected.</p>
+<p>Trump rescinded this order on his first day back in office. But developments since then have, for many people, driven home the need for some sort of regulatory framework addressing AI and the disruptions it's creating. On December 8, Ars will be fortunate to have <a href="https://www.ias.edu/sss/faculty/nelson">Alondra Nelson</a> share her thoughts on what might be done to better align AI developments with the needs of society.</p><p><a href="https://arstechnica.com/staff/2026/12/ars-live-how-to-make-sure-ai-benefits-society/">Read full article</a></p>
+<p><a href="https://arstechnica.com/staff/2026/12/ars-live-how-to-make-sure-ai-benefits-society/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>111</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/GettyImages-1296738401-1024x648.jpg" type="image/jpeg" medium="image" width="1024" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/GettyImages-1296738401-500x500.jpg" width="500" height="500" />
+<media:credit>Alex Wong</media:credit><media:text>Alondra Nelson speaking after being named to then President-elect Biden's science team.</media:text></media:content>
+            </item>
+                    <item>
+                <title>Iran claims it captured US drone boat that rescued F-16 pilot near Strait of Hormuz</title>
+                <link>https://arstechnica.com/gadgets/2026/12/iran-claims-it-captured-us-drone-boat-that-rescued-f-16-pilot-near-strait-of-hormuz/</link>
+                                    <comments>https://arstechnica.com/gadgets/2026/12/iran-claims-it-captured-us-drone-boat-that-rescued-f-16-pilot-near-strait-of-hormuz/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Jeremy Hsu]]>
+                </dc:creator>
+                <pubDate>Mon, 07 Dec 2026 19:02:43 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Tech]]></category>
+		<category><![CDATA[donald trump iran war]]></category>
+		<category><![CDATA[drone boats]]></category>
+		<category><![CDATA[Iran]]></category>
+		<category><![CDATA[Iran Revolutionary Guard Corps]]></category>
+		<category><![CDATA[sea drones]]></category>
+		<category><![CDATA[Strait of Hormuz]]></category>
+		<category><![CDATA[uncrewed surface vessels]]></category>
+		<category><![CDATA[US Military]]></category>
+		<category><![CDATA[USA-Iran War]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/gadgets/2026/12/iran-claims-it-captured-us-drone-boat-that-rescued-f-16-pilot-near-strait-of-hormuz/</guid>
+
+                                    <description>
+                        <![CDATA[Iran posted photos and video of a beached US Saronic Corsair drone boat.]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>A US drone boat successfully rescued an F-16 fighter jet pilot from the waters near the Strait of Hormuz after the aircraft was mistakenly shot down by another US fighter jet. However, Iran now claims to have captured the drone boat involved in the rescue.</p>
+<p>The incident involving the Air Force F-16 fighter jet occurred as the US military was responding to multiple Iranian “aerial drone and missile threats launched toward commercial shipping and American forces in and near the Strait of Hormuz” on December 4, according to US Central Command (CENTCOM) in a <a href="https://x.com/CENTCOM/status/2129674865745523185">social media post</a>. It described “incorrect targeting by another US aircraft” as forcing the F-16 pilot to do an emergency ejection, although the pilot was recovered and “remains in good condition.”</p>
+<p>An anonymous US official confirmed that the F-16 crashed after being fired upon by other US forces, according to the <a href="https://apnews.com/article/iran-hormuz-f16-friendly-fire-e422e4a81b3ca927623fa991d94f8b6c">Associated Press</a>. The downed pilot was rescued with the help of a Saronic Corsair drone boat operated by the US Navy, <a href="https://www.wsj.com/world/middle-east/f-16-goes-down-near-iran-pilot-rescued-by-drone-boat-e500ba05">The Wall Street Journal reported</a>.</p><p><a href="https://arstechnica.com/gadgets/2026/12/iran-claims-it-captured-us-drone-boat-that-rescued-f-16-pilot-near-strait-of-hormuz/">Read full article</a></p>
+<p><a href="https://arstechnica.com/gadgets/2026/12/iran-claims-it-captured-us-drone-boat-that-rescued-f-16-pilot-near-strait-of-hormuz/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>154</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/Saronic_Corsair-1152x648.jpg" type="image/jpeg" medium="image" width="1152" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/Saronic_Corsair-500x500.jpg" width="500" height="500" />
+<media:credit>Saronic Technologies</media:credit><media:text>A Saronic Corsair drone boat that can operate autonomously at sea. </media:text></media:content>
+            </item>
+                    <item>
+                <title>Paradox admits to AI-assisted writing after Crusader Kings 3 fans get suspicious</title>
+                <link>https://arstechnica.com/ai/2026/12/crusader-kings-3-director-admits-undisclosed-ai-use-led-to-low-quality-writing/</link>
+                                    <comments>https://arstechnica.com/ai/2026/12/crusader-kings-3-director-admits-undisclosed-ai-use-led-to-low-quality-writing/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Kyle Orland]]>
+                </dc:creator>
+                <pubDate>Mon, 07 Dec 2026 17:52:54 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[crusader kings]]></category>
+		<category><![CDATA[paradox]]></category>
+		<category><![CDATA[writing]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/ai/2026/12/crusader-kings-3-director-admits-undisclosed-ai-use-led-to-low-quality-writing/</guid>
+
+                                    <description>
+                        <![CDATA[Admission highlights how Steam's AI disclosure rules can be insufficient.]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>For weeks, fans of Paradox Interactive's <em>Crusader Kings 3</em> <a href="https://www.reddit.com/r/CrusaderKings/comments/1y5r169/is_it_just_me_or_is_the_writing_in_silk_silver/">have been noticing</a> that <a href="https://forum.paradoxplaza.com/forum/threads/were-silk-and-silver-events-written-using-llms.1952149/">something is a little off</a> about the writing in the game's <a href="https://store.steampowered.com/app/4232910/Crusader_Kings_III_Silk_Silver/#app_reviews_hash">recently released "Silk and Silver" DLC</a>. On Friday, game director Alexander Oltner <a href="https://forum.paradoxplaza.com/forum/threads/regarding-events-in-silk-silver.1953146/">took to the Paradox forums</a> to admit what exactly was off—namely, that he had "used AI along the way to help with ideation and to suggest phrasings" in the writing, resulting in content that "does not meet our quality standards."</p>
+<p>Oltner said most content in <em>Crusader Kings 3</em> is written by the game's design team under his direction and then goes through an "internal review process" before his "final approval." For the "Silk &amp; Silver" DLC, on the other hand, Oltner said he handled the writing himself (with AI assistance) and that he gave that writing his own sign-off without "the second pair of eyes that everyone else’s work does."</p>
+<p>That was particularly damaging in this case, Oltner writes, because "my personal taste in writing is very close to how a lot of AI text sounds: snappy, 'witty,' with light scene-setting and following a predictable formula." The stylistic match meant Oltner "let more AI-suggested fragments through than I should have" and made edits that "pushed the writing further in that direction rather than away from it."</p><p><a href="https://arstechnica.com/ai/2026/12/crusader-kings-3-director-admits-undisclosed-ai-use-led-to-low-quality-writing/">Read full article</a></p>
+<p><a href="https://arstechnica.com/ai/2026/12/crusader-kings-3-director-admits-undisclosed-ai-use-led-to-low-quality-writing/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>319</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/ck3-1152x648.jpg" type="image/jpeg" medium="image" width="1152" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/ck3-500x500-1796664327.jpg" width="500" height="500" />
+<media:credit>PAradox</media:credit><media:text>How could you expect to give voice to these characters without AI assistance?</media:text></media:content>
+            </item>
+                    <item>
+                <title>Tidal is getting rid of 29 million AI songs nobody asked for</title>
+                <link>https://arstechnica.com/gadgets/2026/12/tidal-is-kicking-ai-music-off-its-streaming-service/</link>
+                                    <comments>https://arstechnica.com/gadgets/2026/12/tidal-is-kicking-ai-music-off-its-streaming-service/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Recce Rogers, wired.com]]>
+                </dc:creator>
+                <pubDate>Mon, 07 Dec 2026 14:27:44 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Tech]]></category>
+		<category><![CDATA[AI music]]></category>
+		<category><![CDATA[ai slop]]></category>
+		<category><![CDATA[music]]></category>
+		<category><![CDATA[Streaming music]]></category>
+		<category><![CDATA[tidal]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/gadgets/2026/12/tidal-is-kicking-ai-music-off-its-streaming-service/</guid>
+
+                                    <description>
+                        <![CDATA[About 85,000 AI songs hit Tidal daily, and 96% never get a single listen.]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>It happened to me—I accidentally listened to AI music. On a recent run, I let the <a href="https://www.wired.com/story/ai-djs-completely-kill-my-groove/">YouTube Music algorithm</a> pick songs until a dance track hit my ears with uncanny repetition; it sounded just a bit off. When I looked at the <a href="https://www.wired.com/story/openai-beefs-up-chatgpts-image-generation-model/">ChatGPT-style</a> cover art, it confirmed my suspicions: I was unwittingly jamming out to <a href="https://www.wired.com/story/the-ai-slop-backlash-is-actually-having-an-impact/">AI slop</a>.</p>
+<p>I’m not alone in this experience, as AI music has <a href="https://www.wired.com/story/spotify-ai-music-robot-listeners/">increasingly infiltrated</a> every <a href="https://www.wired.com/gallery/best-music-streaming-apps/">streaming service</a>. Whether it’s a synthetic dancehall beat or an over-the-top satire, like BannedVinylCollection’s “<a href="https://www.wired.com/story/from-sensual-butt-songs-to-santas-alleged-coke-habit-ai-slop-music-is-getting-harder-to-avoid/">Make Love to My Shitter</a>,” you can encounter AI music through streaming apps without ever seeking it out.</p>
+<p>Tidal is over it. Starting <a href="https://support.tidal.com/hc/en-us/articles/48031883413521-AI-Policy">December 9</a>, Tidal will remove every song the platform deems likely 100-percent AI-generated. An estimated <a href="https://pitchfork.com/story/tidal-bans-ai-songs/">29 million</a> tracks will be scrubbed from the streaming service. The process is technically challenging and will take a couple of weeks to complete. Tidal hopes <a href="https://tidal.com/magazine/article/ai-music-is-banned/1-99745">banishing</a> them might attract listeners who also want to avoid <a href="https://www.wired.com/story/ai-slop-is-changing-the-internet-just-not-how-you-might-think/">wholly generated songs</a>.</p><p><a href="https://arstechnica.com/gadgets/2026/12/tidal-is-kicking-ai-music-off-its-streaming-service/">Read full article</a></p>
+<p><a href="https://arstechnica.com/gadgets/2026/12/tidal-is-kicking-ai-music-off-its-streaming-service/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>108</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/tidal-1152x648.jpg" type="image/jpeg" medium="image" width="1152" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/tidal-500x500.jpg" width="500" height="500" />
+<media:credit>Getty Images</media:credit></media:content>
+            </item>
+                    <item>
+                <title>Robo-soldier startup imploding after co-founder firing, missed payrolls</title>
+                <link>https://arstechnica.com/ai/2026/12/robo-soldier-startup-imploding-after-co-founder-firing-missed-payrolls/</link>
+                                    <comments>https://arstechnica.com/ai/2026/12/robo-soldier-startup-imploding-after-co-founder-firing-missed-payrolls/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Jeremy Hsu]]>
+                </dc:creator>
+                <pubDate>Fri, 04 Dec 2026 20:37:49 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Tech]]></category>
+		<category><![CDATA[Eric Trump]]></category>
+		<category><![CDATA[Foundation Future Industries]]></category>
+		<category><![CDATA[humanoid robots]]></category>
+		<category><![CDATA[military robots]]></category>
+		<category><![CDATA[Robotics]]></category>
+		<category><![CDATA[robots]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/ai/2026/12/robo-soldier-startup-imploding-after-co-founder-firing-missed-payrolls/</guid>
+
+                                    <description>
+                        <![CDATA[Co-founder’s lawsuit accuses Foundation’s CEO of being a “serial fraudster.”]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>A cash crunch has led a humanoid robotics company to miss payroll periods and sparked a leadership dispute over a company loan used to purchase the CEO's luxury home. Such developments suggest an existential crisis for Foundation Future Industries, a Los Angeles startup backed by Eric Trump that claims to be developing robo-soldiers for modern battlefields.</p>
+<p>Foundation CEO Sankaet Pathak fired his co-founder, Mike LeBlanc, along with four other employees on November 25, <a href="https://www.cnbc.com/2026/12/03/foundation-mike-leblanc-loan-dispute.html">according to reporting by CNBC</a>. Anonymous sources told CNBC that LeBlanc had asked for repayment and documentation of a company loan taken by Pathak to buy a $4.6 million home in 2025.</p>
+<p>LeBlanc responded by filing a wrongful termination lawsuit with the Los Angeles Superior Court on December 3. In the lawsuit, he reportedly describes Pathak as a “serial fraudster” who misled investors about the loan.</p><p><a href="https://arstechnica.com/ai/2026/12/robo-soldier-startup-imploding-after-co-founder-firing-missed-payrolls/">Read full article</a></p>
+<p><a href="https://arstechnica.com/ai/2026/12/robo-soldier-startup-imploding-after-co-founder-firing-missed-payrolls/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>57</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/Foundation-Future-Industries-founder-and-robot-with-flags-1152x648.jpg" type="image/jpeg" medium="image" width="1152" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/Foundation-Future-Industries-founder-and-robot-with-flags-500x500.jpg" width="500" height="500" />
+<media:credit>Foundation Future Industries</media:credit><media:text>Foundation Future Industries CEO Sankaet Pathak as seen with a humanoid robot and the US and Ukrainian flags in a promo video.</media:text></media:content>
+            </item>
+                    <item>
+                <title>Amazon tightens safety rules after AI toys teach kids about knives and sex</title>
+                <link>https://arstechnica.com/ai/2026/12/amazon-tightens-safety-rules-after-ai-toys-teach-kids-about-knives-and-sex/</link>
+                                    <comments>https://arstechnica.com/ai/2026/12/amazon-tightens-safety-rules-after-ai-toys-teach-kids-about-knives-and-sex/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Kyle Orland]]>
+                </dc:creator>
+                <pubDate>Thu, 03 Dec 2026 21:38:30 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Amazon]]></category>
+		<category><![CDATA[safety]]></category>
+		<category><![CDATA[Toys]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/ai/2026/12/amazon-tightens-safety-rules-after-ai-toys-teach-kids-about-knives-and-sex/</guid>
+
+                                    <description>
+                        <![CDATA[Chatbot-powered toys need "pre-approval," content filtering before being sold.]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>Amazon has begun requiring that AI-enabled children's toys go through an "enhanced safety listing compliance" pre-approval process before they can be sold on the platform. The move comes after a number of investigations found many of these toys sharing dangerous and/or sexually explicit information with their young target audiences, often despite guardrails meant to prevent just that.</p>
+<p>Amazon's <a href="https://sellercentral.amazon.com/help/hub/reference/external/GKJRA3FRPRKVBJJS?locale=en-US">Seller Central page on children's toys</a> now notes that sellers of AI-enabled products in the category must first provide "evidence that the toy (1) complies with applicable privacy laws and age-appropriate design codes, and (2) includes child safety and privacy features such as content filtering designed for children, parental controls over activity, limits, and content, and parental review and deletion of their child's data."</p>
+<p>The new policy applies to products that are intended for children under 14 years of age and which "use generative artificial intelligence (AI) to create new, non-repeating responses or content based on a child's voice, text, drawings, photos, or gestures," Amazon writes. That includes toys that "require a companion app with AI functionality" but excludes AI-enabled products designed for adults or products with optional AI features that can be turned off.</p><p><a href="https://arstechnica.com/ai/2026/12/amazon-tightens-safety-rules-after-ai-toys-teach-kids-about-knives-and-sex/">Read full article</a></p>
+<p><a href="https://arstechnica.com/ai/2026/12/amazon-tightens-safety-rules-after-ai-toys-teach-kids-about-knives-and-sex/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>135</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/aitoys-1152x648.webp" type="image/webp" medium="image" width="1152" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/aitoys-500x500.webp" width="500" height="500" />
+<media:credit>US PIRG</media:credit><media:text>Some of the innocuous-looking AI-powered toys that PIRG found could give inappropriate responses to children.</media:text></media:content>
+            </item>
+                    <item>
+                <title>Microsoft sued by families sick of data center’s 24/7 noise, high-pitched squealing</title>
+                <link>https://arstechnica.com/tech-policy/2026/12/microsoft-sued-by-families-sick-of-data-centers-24-7-noise-high-pitched-squealing/</link>
+                                    <comments>https://arstechnica.com/tech-policy/2026/12/microsoft-sued-by-families-sick-of-data-centers-24-7-noise-high-pitched-squealing/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Ashley Belanger]]>
+                </dc:creator>
+                <pubDate>Thu, 03 Dec 2026 18:39:06 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Policy]]></category>
+		<category><![CDATA[data center]]></category>
+		<category><![CDATA[data center protests]]></category>
+		<category><![CDATA[dataone]]></category>
+		<category><![CDATA[microsoft]]></category>
+		<category><![CDATA[nebius]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/tech-policy/2026/12/microsoft-sued-by-families-sick-of-data-centers-24-7-noise-high-pitched-squealing/</guid>
+
+                                    <description>
+                        <![CDATA[Microsoft-linked New Jersey data center is destroying kids’ lives, lawsuit says.]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>Jason Hernandez’s 5-year-old daughter is losing sleep in the only home she’s ever known. Ever since Microsoft partnered with businesses to build a <a href="https://arstechnica.com/tech-policy/2026/09/new-jersey-fines-data-center-1-1m-after-satellite-pics-expose-62-gas-generators/">controversial DataOne data center</a> less than a mile from their New Jersey home, the 24-hour noise not only shakes their walls but also her bed.</p>
+<p>Hernandez has complained to the county health department, citing noise ordinances meant to protect residents from such persistent disturbances. But they told him there was nothing they could do about the noise, which comes from the data center’s 62 gas generators, as well as exhaust systems and cooling fans.</p>
+<p>Defeated, he has tried to sound-proof her bedroom, but he finds that nothing keeps out the loud din, which sounds like “a distinctive combination of high-pitched squealing, continuous engine roaring, low-frequency rumbling, and tonal humming or whining.” So, he has banded together with neighbors to <a href="https://cdn.arstechnica.net/wp-content/uploads/2026/12/Hernandez-v-DataOne-Complaint-12-2-26.pdf">sue</a> Microsoft and its partners, hoping that a court will intervene and force the companies to either solve their noise pollution problem or cease operations.</p><p><a href="https://arstechnica.com/tech-policy/2026/12/microsoft-sued-by-families-sick-of-data-centers-24-7-noise-high-pitched-squealing/">Read full article</a></p>
+<p><a href="https://arstechnica.com/tech-policy/2026/12/microsoft-sued-by-families-sick-of-data-centers-24-7-noise-high-pitched-squealing/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>153</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/09/DataOne-drone-image-via-Sustain-SJ-1152x648.jpg" type="image/jpeg" medium="image" width="1152" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/09/DataOne-drone-image-via-Sustain-SJ-500x500-1796320629.jpg" width="500" height="500" />
+<media:credit>Sustain SJ</media:credit><media:text>Drone image showing DataOne's Vineland data center.</media:text></media:content>
+            </item>
+                    <item>
+                <title>Google reveals Gemini 4 Live and Gemini 4 Live Translate with a major speed boost</title>
+                <link>https://arstechnica.com/ai/2026/12/google-reveals-gemini-4-live-and-gemini-4-live-translate-with-a-major-speed-boost/</link>
+                                    <comments>https://arstechnica.com/ai/2026/12/google-reveals-gemini-4-live-and-gemini-4-live-translate-with-a-major-speed-boost/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Ryan Whitwam]]>
+                </dc:creator>
+                <pubDate>Wed, 02 Dec 2026 19:21:36 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Google]]></category>
+		<category><![CDATA[Artificial Intelligence]]></category>
+		<category><![CDATA[gemini 4]]></category>
+		<category><![CDATA[google]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/ai/2026/12/google-reveals-gemini-4-live-and-gemini-4-live-translate-with-a-major-speed-boost/</guid>
+
+                                    <description>
+                        <![CDATA[Google's voice models are finally getting the Gemini 4 treatment. ]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>Google began rolling out its first <a href="https://arstechnica.com/google/2026/09/google-announces-gemini-4-argon-ai-model-but-you-cant-use-it-yet/">Gemini 4 text models</a> this fall, and now it's time for the audio models to get an upgrade. The company has announced Gemini 4 Live and Gemini 4 Live Translate, which will replace Gemini 3.8 Live and <a href="https://arstechnica.com/ai/2026/06/google-announces-gemini-3-5-live-translate-for-instant-voice-to-voice-translation/">Gemini 3.5 Live Translate</a> across the Google AI ecosystem, including in Google's soon-to-be-released <a href="https://arstechnica.com/google/2026/11/google-pushes-privacy-angle-as-gemini-powered-smartglasses-debut-starting-at-395/">intelligent eyewear</a>.</p>
+<p>According to Google, voice-based agents have struggled to balance speed with accuracy, but the company has made major strides with both new models. Gemini 4 Live, which is rolling out in the Gemini app and Antigravity, is more than three times faster than Gemini 3.8 Live, dropping the latency for first reply to just 0.39 seconds.</p>
+<p><a href="https://cdn.arstechnica.net/wp-content/uploads/2026/12/A2A_Gemini_4_Live__benchmark__AA.width-2000.format-webp.png"><img width="2000" height="1125" src="https://cdn.arstechnica.net/wp-content/uploads/2026/12/A2A_Gemini_4_Live__benchmark__AA.width-2000.format-webp.png" class="fullwidth full" alt="" decoding="async" loading="lazy" srcset="https://cdn.arstechnica.net/wp-content/uploads/2026/12/A2A_Gemini_4_Live__benchmark__AA.width-2000.format-webp.png 2000w, https://cdn.arstechnica.net/wp-content/uploads/2026/12/A2A_Gemini_4_Live__benchmark__AA.width-2000.format-webp-640x360.png 640w, https://cdn.arstechnica.net/wp-content/uploads/2026/12/A2A_Gemini_4_Live__benchmark__AA.width-2000.format-webp-1024x576.png 1024w, https://cdn.arstechnica.net/wp-content/uploads/2026/12/A2A_Gemini_4_Live__benchmark__AA.width-2000.format-webp-768x432.png 768w, https://cdn.arstechnica.net/wp-content/uploads/2026/12/A2A_Gemini_4_Live__benchmark__AA.width-2000.format-webp-1536x864.png 1536w, https://cdn.arstechnica.net/wp-content/uploads/2026/12/A2A_Gemini_4_Live__benchmark__AA.width-2000.format-webp-384x216.png 384w, https://cdn.arstechnica.net/wp-content/uploads/2026/12/A2A_Gemini_4_Live__benchmark__AA.width-2000.format-webp-1152x648.png 1152w, https://cdn.arstechnica.net/wp-content/uploads/2026/12/A2A_Gemini_4_Live__benchmark__AA.width-2000.format-webp-980x551.png 980w, https://cdn.arstechnica.net/wp-content/uploads/2026/12/A2A_Gemini_4_Live__benchmark__AA.width-2000.format-webp-1440x810.png 1440w" sizes="auto, (max-width: 2000px) 100vw, 2000px">
+        Credit:
+          Google
+      </a></p><p><a href="https://arstechnica.com/ai/2026/12/google-reveals-gemini-4-live-and-gemini-4-live-translate-with-a-major-speed-boost/">Read full article</a></p>
+<p><a href="https://arstechnica.com/ai/2026/12/google-reveals-gemini-4-live-and-gemini-4-live-translate-with-a-major-speed-boost/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>37</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/04/gemini-general-2-1152x648.jpg" type="image/jpeg" medium="image" width="1152" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/04/gemini-general-2-500x500.jpg" width="500" height="500" />
+<media:credit>Aurich Lawson</media:credit></media:content>
+            </item>
+                    <item>
+                <title>Forget the hyperbole. Here&#039;s what Anthropic&#039;s encryption paper really means.</title>
+                <link>https://arstechnica.com/security/2026/12/forget-the-hyperbole-heres-what-anthropics-encryption-paper-really-means/</link>
+                                    <comments>https://arstechnica.com/security/2026/12/forget-the-hyperbole-heres-what-anthropics-encryption-paper-really-means/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Dan Goodin]]>
+                </dc:creator>
+                <pubDate>Tue, 01 Dec 2026 19:17:08 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Biz & IT]]></category>
+		<category><![CDATA[Features]]></category>
+		<category><![CDATA[Security]]></category>
+		<category><![CDATA[Anthropic]]></category>
+		<category><![CDATA[lattices]]></category>
+		<category><![CDATA[post quantum cryptography]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/security/2026/12/forget-the-hyperbole-heres-what-anthropics-encryption-paper-really-means/</guid>
+
+                                    <description>
+                        <![CDATA[New algorithm is wildly impractical. Here's why it matters anyway.]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>Over the weekend, much of the security world was in a tizzy over the possibility that an AI-assisted research paper describing a new encryption attack meant "<a href="https://www.youtube.com/watch?v=Z0GFRcFm-aY">It’s the End of the World as We Know It</a>." Now that the paper has been published, another song comes to mind: "<a href="https://www.youtube.com/watch?v=eMsXjKBZM74">Is That All There Is</a><em>?"</em></p>
+<p>The unwarranted fear was stoked by hyperbolic <a href="https://www.theguardian.com/technology/2026/nov/28/ai-artificial-intelligence-encryption-global-chaos">headlines</a> and <a href="https://x.com/sweis/status/2126956656768799014">social</a> media <a href="https://x.com/elonmusk/status/2127095392907248028">posts</a> suggesting a then-forthcoming paper, drafted with the help of Anthropic AI models, would reveal a practical method for defeating the cryptography systems the world relies on today. Once it was finally released, the <a href="https://github.com/anthropics/formal-math/blob/main/lattices/papers/01-quasi-polynomial-quantum-algorithms.pdf">paper</a> described nothing of the sort. Instead, it describes a wildly theoretical attack against a form of post-quantum cryptography known as MLWE, short for module learning with errors. MLWE forms the basis of two current PQC standards: ML-KEM and ML-DSA.</p>
+<h2>Important, but not for the reasons we were told</h2>
+<p>To appreciate just how fantastical the attack is, consider this: when applied to ML-KEM-512—the weakest form of ML-KEM—the algorithm produces intermediate mathematical problems with more than 2<sup>10,400</sup>, or roughly 10<sup>3,131</sup>, dimensions. Each dimension represents an independent coordinate in the mathematical space being analyzed.</p><p><a href="https://arstechnica.com/security/2026/12/forget-the-hyperbole-heres-what-anthropics-encryption-paper-really-means/">Read full article</a></p>
+<p><a href="https://arstechnica.com/security/2026/12/forget-the-hyperbole-heres-what-anthropics-encryption-paper-really-means/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>113</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/quantum-cryptography-1152x648.jpg" type="image/jpeg" medium="image" width="1152" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/12/quantum-cryptography-500x500.jpg" width="500" height="500" />
+<media:credit>Getty Images</media:credit></media:content>
+            </item>
+                    <item>
+                <title>February&#039;s Steam Next Fest is canceled as Valve is swamped by AI slop</title>
+                <link>https://arstechnica.com/gaming/2026/11/valve-cancels-its-next-steam-next-fest-amid-a-glut-of-ai-aided-demos/</link>
+                                    <comments>https://arstechnica.com/gaming/2026/11/valve-cancels-its-next-steam-next-fest-amid-a-glut-of-ai-aided-demos/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Kyle Orland]]>
+                </dc:creator>
+                <pubDate>Mon, 30 Nov 2026 22:19:21 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Gaming]]></category>
+		<category><![CDATA[game dev]]></category>
+		<category><![CDATA[next fest]]></category>
+		<category><![CDATA[Steam]]></category>
+		<category><![CDATA[Valve]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/gaming/2026/11/valve-cancels-its-next-steam-next-fest-amid-a-glut-of-ai-aided-demos/</guid>
+
+                                    <description>
+                        <![CDATA[Platform review process can't keep up with "the recent substantial increase in games."]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>Valve has canceled the next edition of its Steam Next Fest demo promotion event, originally scheduled for February 2027, <a href="https://steamcommunity.com/groups/steamworks/announcements/detail/696530069632320392?utm_source=SteamDB">citing</a> "the recent substantial increase in games... shipping on Steam" and the delays that increase is causing in Valve's traditional review process.</p>
+<p>In recent weeks, many indie developers have <a href="https://www.theverge.com/games/1025596/valve-steam-indie-games-missing-launch-dates">complained</a> that Valve's routine Steam review process, which is supposed to take "3-5 business days," is stretching into multiple weeks in some cases as Valve works through its backlog. Today, Valve noted that this problem only gets worse in the days surrounding a Next Fest event "due to the volume of demos seeking review in time to participate." That's especially true for developers that are new to Steam who "are waiting longer than normal to complete the onboarding process," Valve writes.</p>
+<p>In light of these problems, Valve writes that it is "taking more time to work on improvements that won't be ready in time for February." This includes <a href="https://steamcommunity.com/groups/steamworks/announcements/detail/696530069632320392">previously announced submission process improvements</a> aimed at "helping developers solve any potential issues on their own without having to wait for a review." It also includes hiring additional staff to handle the influx of submissions, which could be a big change for <a href="https://arstechnica.com/gaming/2024/07/valve-runs-its-massive-pc-gaming-ecosystem-with-only-about-350-employees/">a company with as few employees and immense profits as Valve</a>.</p><p><a href="https://arstechnica.com/gaming/2026/11/valve-cancels-its-next-steam-next-fest-amid-a-glut-of-ai-aided-demos/">Read full article</a></p>
+<p><a href="https://arstechnica.com/gaming/2026/11/valve-cancels-its-next-steam-next-fest-amid-a-glut-of-ai-aided-demos/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>225</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/04/steamface.png" type="image/png" medium="image">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/04/steamface-500x366.png" width="500" height="366" />
+<media:credit>Valve</media:credit><media:text>Turn the handle for more AI.</media:text></media:content>
+            </item>
+                    <item>
+                <title>China’s new export rules may block US access to robotics hardware</title>
+                <link>https://arstechnica.com/gadgets/2026/11/chinas-new-export-rules-may-block-us-access-to-robotics-hardware/</link>
+                                    <comments>https://arstechnica.com/gadgets/2026/11/chinas-new-export-rules-may-block-us-access-to-robotics-hardware/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Jeremy Hsu]]>
+                </dc:creator>
+                <pubDate>Mon, 30 Nov 2026 22:07:30 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Tech]]></category>
+		<category><![CDATA[china]]></category>
+		<category><![CDATA[humanoid robots]]></category>
+		<category><![CDATA[Robotics]]></category>
+		<category><![CDATA[robots]]></category>
+		<category><![CDATA[Tesla]]></category>
+		<category><![CDATA[Tesla Optimus]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/gadgets/2026/11/chinas-new-export-rules-may-block-us-access-to-robotics-hardware/</guid>
+
+                                    <description>
+                        <![CDATA[US companies like Tesla still depend heavily on China’s robotics supply chain.]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>China announced new restrictions on exports of robots and related robotics hardware and software technologies to take effect by year’s end. The export controls could make it more difficult for foreign customers to access China’s unparalleled robotics supply chain—even as Tesla and other US tech companies still rely heavily on robotics components made in China.</p>
+<p>In a <a href="https://www.mofcom.gov.cn/zwgk/zcfb/art/2026/art_15dd5d4a7e144c8ebbe2ce80f446d05f.html">November 30 statement</a>, China’s Ministry of Commerce cited national security interests in expanding export controls to cover “dual-use items” such as legged robots and wheeled robots weighing more than 143 pounds (65 kilograms) without the battery, or having other characteristics, like “radio or satellite communication capabilities” and being able to operate in extreme hot and cold conditions. The rules also pertain to robots with certain speed, range, jumping, and climbing performance capabilities.</p>
+<p>But the biggest warning sign for Silicon Valley companies may be how China is restricting exports of certain robotics hardware components, in this case “integrated joints” for moving robotic arms and legs. Any expansion of restrictions on robotics components could deal a severe setback to US companies like Elon Musk’s Tesla, which is attempting to build its <a href="https://arstechnica.com/ai/2026/09/tesla-workers-balk-at-training-optimus-humanoid-robots-as-replacements/">Optimus humanoid robot</a> using many components made in China.</p><p><a href="https://arstechnica.com/gadgets/2026/11/chinas-new-export-rules-may-block-us-access-to-robotics-hardware/">Read full article</a></p>
+<p><a href="https://arstechnica.com/gadgets/2026/11/chinas-new-export-rules-may-block-us-access-to-robotics-hardware/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>60</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/11/Tesla-Optimus-robot-conveyor-belt-1152x648.jpg" type="image/jpeg" medium="image" width="1152" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/11/Tesla-Optimus-robot-conveyor-belt-500x500.jpg" width="500" height="500" />
+<media:credit>Feature China/Future Publishing via Getty Images</media:credit><media:text>Tesla Optimus humanoid robots perform a task on a conveyor belt during the China International Import Expo in Shanghai on Nov. 5, 2026. </media:text></media:content>
+            </item>
+                    <item>
+                <title>Amazon takes another shot at productivity software, this time with AI agents</title>
+                <link>https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/</link>
+                                    <comments>https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/#comments</comments>
+                
+                <dc:creator>
+                    <![CDATA[Scharon Harding]]>
+                </dc:creator>
+                <pubDate>Mon, 30 Nov 2026 20:13:36 +0000</pubDate>
+                		<category><![CDATA[AI]]></category>
+		<category><![CDATA[Biz & IT]]></category>
+		<category><![CDATA[agentic AI]]></category>
+		<category><![CDATA[Amazon]]></category>
+		<category><![CDATA[Amazon Web Services]]></category>
+		<category><![CDATA[generative ai]]></category>
+		<category><![CDATA[software]]></category>
+                <guid isPermaLink="true">https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/</guid>
+
+                                    <description>
+                        <![CDATA[AI agents can make edits, leave comments on documents, spreadsheets, presentations. ]]>
+                    </description>
+                                                                <content:encoded>
+                            <![CDATA[<p>Amazon has announced its own word processor, spreadsheet, and slideshow presentation apps for businesses.</p>
+<p>Quick Docs, Quick Sheets, and Quick Slides are part of <a href="https://quick.aws.com/sn">AWS Quick</a>, an AI assistant for businesses that launched in October 2025 and includes an AI agent, workflow automation, and a generative AI chatbot. Like other productivity suites aimed at businesses today, the new cloud-based apps include AI agents for aiding users. However, Amazon’s apps appear to emphasize users who rely on AI agents for core tasks, proactively making edits.</p>
+<p>“Agents can keep data up-to-date, leave comments or respond to them, and make tracked edits. Quick has its own cursor, so employees can see where agents are working at any given point in time,” Amazon’s announcement says.</p><p><a href="https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/">Read full article</a></p>
+<p><a href="https://arstechnica.com/information-technology/2026/11/amazon-takes-another-shot-at-productivity-software-this-time-with-ai-agents/#comments">Comments</a></p>
+]]>
+                        </content:encoded>
+                                    
+                                    <slash:comments>48</slash:comments>
+                
+                
+                <media:content url="https://cdn.arstechnica.net/wp-content/uploads/2026/07/AWS-logo-1024x648.jpg" type="image/jpeg" medium="image" width="1024" height="648">
+<media:thumbnail url="https://cdn.arstechnica.net/wp-content/uploads/2026/07/AWS-logo-500x500.jpg" width="500" height="500" />
+<media:credit>Samuel Boivin/NurPhoto via Getty Images</media:credit></media:content>
+            </item>
+            </channel>
+</rss>

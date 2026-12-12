@@ -11,4 +11,4 @@ if [ ! -d web/node_modules ]; then
 fi
 npm --prefix web run --silent test
 # pytest last, so its summary (database tests run or skipped) is the gate's last line in CI
-"$py" -m pytest -q -rs
+"$py" -m pytest -q -rfs

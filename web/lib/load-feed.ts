@@ -14,21 +14,18 @@ export type FeedItem = {
   /** Finnhub's picture (News only; null for older rows and for the Radar). */
   image_url: string | null;
 };
-export type SourceInfo = { id: string; name: string; lastRun: { result: string; ended_at: string } | null };
+/** `lastSuccess` (SPEC-0013 REQ-1323): when the source's last successful run ended — "Updated … Tbilisi". */
+export type SourceInfo = {
+  id: string;
+  name: string;
+  lastRun: { result: string; ended_at: string } | null;
+  lastSuccess: string | null;
+};
 export type LoadedFeed =
   | { kind: "no-role" }
   | { kind: "readable"; role: Exclude<AppRole, null>; items: FeedItem[]; sources: Map<string, SourceInfo> };
 
-// The regulators the Radar reads, with the short name its filter shows (ingest/feeds.py FEEDS holds their feeds; the
-// National Bank of Georgia publishes none, so it is not here).
-export const RADAR_SOURCES = [
-  ["bis", "BIS"],
-  ["fsb", "FSB"],
-  ["ecb", "ECB"],
-  ["eba", "EBA"],
-  ["fed", "Fed"],
-  ["boe", "BoE"],
-] as const;
+// The Radar's institutions live in lib/radar-institutions.ts (SPEC-0013).
 export const NEWS_SOURCES = ["finnhub"] as const;
 
 function fail(what: string, error: { message: string } | null): never {
@@ -56,10 +53,12 @@ export async function loadFeed(
     .eq("kind", kind)
     .in("source_id", [...sourceIds]);
   if (region) items = items.eq("region", region);
-  const [itemsAnswer, sourcesAnswer, statusAnswer] = await Promise.all([
+  const [itemsAnswer, sourcesAnswer, statusAnswer, successAnswer] = await Promise.all([
     items.order("published_at", { ascending: false }).limit(limit),
     core.from("sources").select("id, name").in("id", [...sourceIds]),
     core.from("run_status").select("source_id, result, ended_at").in("source_id", [...sourceIds]),
+    // before its migration reaches the database there is no view: no "Updated" time, nothing worse
+    core.from("last_success").select("source_id, ended_at").in("source_id", [...sourceIds]),
   ]);
   if (itemsAnswer.error) fail(`the ${kind} items`, itemsAnswer.error);
   if (sourcesAnswer.error) fail("the sources", sourcesAnswer.error);
@@ -68,10 +67,32 @@ export async function loadFeed(
   const runs = new Map(
     (statusAnswer.data as { source_id: string; result: string; ended_at: string }[]).map((r) => [r.source_id, r]),
   );
+  const ok = new Map(
+    ((successAnswer.error ? [] : successAnswer.data) as { source_id: string; ended_at: string }[]).map((r) => [r.source_id, r.ended_at]),
+  );
   const sources = new Map<string, SourceInfo>();
   for (const s of sourcesAnswer.data as { id: string; name: string }[]) {
     const run = runs.get(s.id);
-    sources.set(s.id, { id: s.id, name: s.name, lastRun: run ? { result: run.result, ended_at: run.ended_at } : null });
+    sources.set(s.id, {
+      id: s.id,
+      name: s.name,
+      lastRun: run ? { result: run.result, ended_at: run.ended_at } : null,
+      lastSuccess: ok.get(s.id) ?? null,
+    });
   }
   return { kind: "readable", role, items: itemsAnswer.data as FeedItem[], sources };
+}
+
+/** The newest successful run among some sources (SPEC-0013 REQ-1323), or null. */
+export function latestSuccess(sources: Iterable<Pick<SourceInfo, "lastSuccess">>): string | null {
+  let best: string | null = null;
+  for (const s of sources) if (s.lastSuccess && (!best || s.lastSuccess > best)) best = s.lastSuccess;
+  return best;
+}
+
+/** When any of these sources last ran successfully (the Overview's prices and macro), or null if it cannot be read. */
+export async function loadLastSuccess(supabase: SupabaseClient, sourceIds: readonly string[]): Promise<string | null> {
+  const answer = await supabase.schema("core").from("last_success").select("source_id, ended_at").in("source_id", [...sourceIds]);
+  if (answer.error) return null;
+  return latestSuccess((answer.data as { ended_at: string }[]).map((r) => ({ lastSuccess: r.ended_at })));
 }

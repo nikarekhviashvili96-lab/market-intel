@@ -146,7 +146,9 @@ def build(facts: dict[str, Any], links: dict[str, str], digest: dict[str, Any]) 
     sections["macro"] = [macro_tile(m) for m in facts.get("macro", [])]
     titles = {h["id"]: h["title"] for h in facts.get("headlines", [])}
     causes = {cid: {"title": titles[cid], "link": links[cid]} for cid in cited(digest) if cid in titles and cid in links}
-    sentiment = sentiment_summary(facts, links, digest.get("sentiment", []))
+    # the market panel counts the market headlines only; News → AI's scores are shown on the AI tab (SPEC-0013)
+    market = [j for j in digest.get("sentiment", []) if j.get("id") in titles]
+    sentiment = sentiment_summary(facts, links, market)
     return {
         "close_date": facts.get("close_date"),
         "news_to": facts.get("news_to"),
@@ -156,7 +158,7 @@ def build(facts: dict[str, Any], links: dict[str, str], digest: dict[str, Any]) 
         "breadth": facts.get("breadth"),
         "sentiment": sentiment,
         "causes": causes,
-        "assets": asset_views(facts, digest.get("sentiment", [])),
+        "assets": asset_views(facts, market),
     }
 
 
