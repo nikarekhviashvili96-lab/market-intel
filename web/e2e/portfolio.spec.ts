@@ -81,6 +81,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
     // SPEC-0007 AC-704: the Analytics tab with the demo portfolio — the six panels, EWJ's young-enough history, the
     // sample targets at 100 %, and the Portfolios tab's benchmark chart with its three lines
     test(`Analytics at ${width} px`, async ({ page }) => {
+      test.setTimeout(240_000); // D-064: four tabs, then each in light and dark
       await page.emulateMedia({ colorScheme: "light" });
       await logIn(page);
       // D-050: with no ?p= only the picker shows and nothing is computed
@@ -105,22 +106,74 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await page.screenshot({ path: `${SCREENS}/analytics-${w}-${width}.png`, fullPage: true });
       }
 
-      await page.goto("/portfolio/analytics?p=00000000-0000-4000-8000-0000000000d1");
+      // D-064: the KPI strip and the four tabs, each kept in the address; the methodology drawer
+      const P = "/portfolio/analytics?p=00000000-0000-4000-8000-0000000000d1";
+      await page.goto(P);
       await expect(page.getByTestId("risk-tiles")).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId("kpi-strip").locator("li")).toHaveCount(6);
+      await expect(page.getByTestId("kpi-diff").first()).toContainText("vs benchmark");
+      await expect(page.getByRole("navigation", { name: "Analytics view" }).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
       await expect(page.getByTestId("composition")).toContainText("SPY");
-      await expect(page.getByTestId("correlation").locator("tbody tr")).toHaveCount(6);
-      await expect(page.getByTestId("close-times")).toContainText("Markets close at different times");
       await expect(page.getByTestId("composition")).toContainText("EWU"); // BGEO.L: UK equity by its country
+      await expect(page.getByTestId("close-times")).toContainText("Markets close at different times");
+      await expect(page.getByTestId("extra-tiles").locator("li")).toHaveCount(8);
+      await expect(page.getByTestId("holding-stats").locator("tbody tr")).toHaveCount(6);
+      await page.getByTestId("holding-stats").getByRole("button", { name: /Volatility/ }).click();
+      await expect(page.getByTestId("holding-stats").locator("th[aria-sort=descending]")).toContainText("Volatility");
       await expect(page.getByTestId("scatter")).toBeVisible();
-      await expect(page.getByTestId("targets-total")).toHaveText("100.00%");
-      await expect(page.getByTestId("monte-carlo")).toContainText("Illustrative, not a forecast.");
-      await expect(page.getByTestId("fee-impact").locator("tbody tr")).toHaveCount(4);
       await expect(page.getByRole("link", { name: "5Y" })).toHaveAttribute("href", /w=5Y/);
+      await page.getByRole("button", { name: "Methodology" }).click();
+      await expect(page.getByTestId("methodology")).toBeVisible();
+      await expect(page.getByTestId("methodology")).toContainText("slightly lower the measured volatility and correlation");
+      await expect(page.getByTestId("methodology")).toContainText("Markets close at different times");
+      await page.screenshot({ path: `${SCREENS}/analytics-methodology-${width}.png` });
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("methodology")).toBeHidden();
+
+      await page.getByRole("navigation", { name: "Analytics view" }).getByRole("link", { name: "Risk" }).click();
+      await page.waitForURL(/tab=risk/);
+      await expect(page.getByTestId("decomposition")).toBeVisible({ timeout: 20_000 });
+      await expect(page.getByTestId("decomposition-total")).toContainText("100.0%");
+      await expect(page.getByTestId("underwater")).toBeVisible();
+      await expect(page.getByTestId("drawdowns").locator("tbody tr")).toHaveCount(5);
+      await expect(page.getByTestId("rolling").locator(".recharts-line")).toHaveCount(3);
+      await expect(page.getByTestId("correlation").locator("tbody tr")).toHaveCount(6);
+      await expect(page.getByTestId("histogram")).toContainText("excess kurtosis");
+      // the window switch keeps the tab
+      await expect(page.getByRole("navigation", { name: "Window" }).getByRole("link", { name: "5Y" })).toHaveAttribute("href", /tab=risk/);
+
+      await page.goto(`${P}&tab=scenarios`);
+      await expect(page.getByTestId("stress-row")).toHaveCount(3, { timeout: 20_000 });
+      await expect(page.getByTestId("stress-q4-2018").locator("tbody tr")).toHaveCount(7); // six holdings + total
+      await expect(page.getByTestId("market-shock")).toContainText("measured against SPY");
+      await expect(page.getByTestId("market-shock-portfolio")).toContainText("%");
+      await expect(page.getByTestId("custom-shock-total")).toContainText("%");
+
+      await page.goto(`${P}&tab=planning`);
+      await expect(page.getByTestId("planner")).toContainText("Illustrative, not a forecast.", { timeout: 20_000 });
+      await expect(page.getByTestId("plan-percentiles").locator("tbody tr")).toHaveCount(5);
+      await expect(page.getByTestId("prob-target")).toContainText("%");
+      await page.getByRole("button", { name: "Custom μ / σ" }).click();
+      await expect(page.getByTestId("prob-loss")).toContainText("%");
+      await expect(page.getByTestId("targets-total")).toHaveText("100.00%");
+      await expect(page.getByTestId("fee-impact").locator("tbody tr")).toHaveCount(4);
       await noSidewaysScroll(page);
       for (const id of ["rebalancer", "fee-impact"]) {
         const cut = await page.getByTestId(id).locator("table").evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth);
         expect(cut, `${id} table fits its card`).toBeLessThanOrEqual(0);
       }
+
+      // screenshots of each tab, light and dark
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        for (const tab of ["overview", "risk", "scenarios", "planning"] as const) {
+          await page.goto(`${P}&tab=${tab}`);
+          await expect(page.getByTestId("kpi-strip")).toBeVisible({ timeout: 20_000 });
+          await noSidewaysScroll(page);
+          await page.screenshot({ path: `${SCREENS}/analytics-${tab}-${width}-${scheme}.png`, fullPage: true });
+        }
+      }
+      await page.emulateMedia({ colorScheme: "light" });
 
       await page.goto("/portfolio/portfolios");
       await expect(page.getByTestId("benchmark-chart").locator(".recharts-line")).toHaveCount(3, { timeout: 20_000 });
