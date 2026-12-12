@@ -2,7 +2,7 @@
 id: SPEC-0013
 type: spec
 title: News & Radar redesign — new institutions, theme tabs, News → AI, paging, and a schedule run from Supabase
-status: draft
+status: approved
 created: 2026-12-12
 updated: 2026-12-12
 intent: "[[intent]]"

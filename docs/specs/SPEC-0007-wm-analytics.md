@@ -2,7 +2,7 @@
 id: SPEC-0007
 type: spec
 title: WM Analytics — a blended benchmark and six risk tools for a portfolio
-status: draft
+status: approved
 created: 2026-12-11
 updated: 2026-12-12
 intent: "[[intent]]"
