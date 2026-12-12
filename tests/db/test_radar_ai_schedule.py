@@ -42,6 +42,8 @@ def test_last_success_ignores_failed_runs(s) -> None:
     s.user(owner)
     assert s.rows("select ended_at from core.last_success where source_id = 'srb'") == [(ok,)]
     stranger = s.new_account()
+    s.admin()  # a new account is a viewer: take the role away, as test_digest_access does
+    s.conn.execute("delete from core.user_roles where user_id = %s", (stranger,))
     s.user(stranger)  # an account without a role reads nothing
     assert s.rows("select count(*) from core.last_success") == [(0,)]
 
