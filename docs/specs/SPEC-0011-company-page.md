@@ -2,7 +2,7 @@
 id: SPEC-0011
 type: spec
 title: Company page (v4a) — one listing's price, chart, statistics, profile, financials, analysts, position and news
-status: draft
+status: approved
 created: 2026-12-12
 updated: 2026-12-12
 intent: "[[intent]]"
