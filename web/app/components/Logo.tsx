@@ -1,13 +1,14 @@
 "use client";
 
-// A round logo (owner, 2026-12-08; 2026-12-11): a badge with initials drawn at once, the picture fading in over it when
+// The logo tile (DESIGN.md section 5; SPEC-0016 REQ-1616, was a round badge): a square tile with a 6 px radius, a 1 px rule
+// border and a neutral fill, two letters drawn at once, the picture fading in over it when
 // it arrives, so nothing moves; a picture that fails tries the next one tied to the company (lib/logos.ts logoSources:
 // its website's logo, its issuer's, FMP's for a US ticker), and when none loads the initials stay. Ticker logos come
 // through the site's image route (next/image); publisher and regulator logos are the site's own files.
 import Image from "next/image";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import { domainLogoUrl, initialsOf, isAllowedImage, isLogoShape, logoSources, sourceLogoPath, type LogoProfile } from "@/lib/logos";
+import { domainLogoUrl, initialsOf, sourceInitials, isAllowedImage, isLogoShape, logoSources, sourceLogoPath, type LogoProfile } from "@/lib/logos";
 
 function Circle({ label, srcs, size, optimized, className, from }: { label: string; srcs: string[]; size: number; optimized: boolean; className?: string; from?: string }) {
   const [tried, setTried] = useState(0);
@@ -18,7 +19,7 @@ function Circle({ label, srcs, size, optimized, className, from }: { label: stri
   return (
     <span
       aria-hidden="true"
-      className={cn("relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full bg-muted font-semibold text-muted-foreground select-none", className)}
+      className={cn("relative inline-grid shrink-0 place-items-center overflow-hidden rounded-tile border border-rule bg-[var(--logo-tile)] font-semibold text-ink-2 select-none", className)}
       style={{ width: size, height: size, fontSize: Math.round(size * (label.length > 1 ? 0.36 : 0.42)), letterSpacing: label.length > 1 ? "-0.02em" : undefined }}
       data-logo={loaded ? "picture" : "initials"}
       data-logo-from={from}
@@ -47,7 +48,7 @@ function Circle({ label, srcs, size, optimized, className, from }: { label: stri
             setTried((t) => t + 1);
           }}
           className={cn(
-            "absolute inset-0 size-full bg-white object-contain p-[12%] transition-opacity duration-300",
+            "absolute inset-0 size-full object-contain p-[15%] transition-opacity duration-300 dark:saturate-[0.8] dark:brightness-95",
             loaded ? "opacity-100" : "opacity-0",
           )}
         />
@@ -80,7 +81,7 @@ export function TickerLogo({ ticker, name, profile, size = 28, className }: { ti
 export function SourceLogo({ name, size = 20, className, domain }: { name: string; size?: number; className?: string; domain?: string | null }) {
   const path = sourceLogoPath(name);
   const srcs = [...(path ? [path] : []), ...(domain ? [domainLogoUrl(domain)] : [])];
-  return <Circle key={srcs.join(" ")} label={name.slice(0, 1).toUpperCase()} srcs={srcs} size={size} optimized={Boolean(domain)} className={className} />;
+  return <Circle key={srcs.join(" ")} label={sourceInitials(name)} srcs={srcs} size={size} optimized={Boolean(domain)} className={className} />;
 }
 
 /** A headline's picture through the image route, the publisher's logo when there is none or it fails (News cards). */

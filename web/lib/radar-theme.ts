@@ -3,24 +3,23 @@
 // fund" is Resolution, not Capital, and "AI in finance" is AI, not Supervision; anything that matches none is "Other".
 // Computed on the site, so items stored before the rules existed get a theme too.
 //
-// Shown in THEMES order, each with its own colour and icon. The colours are the dataviz skill's reference categorical
-// palette in its slot order (globals.css --viz-1…8), validated by its scripts/validate_palette.js on the card in light and
-// dark mode (adjacent pairs); slots 2–5 sit under 3:1 on white, so a colour is never shown without the theme's name.
+// Shown in THEMES order, each with a neutral icon (drawn in the text colour) and its name; a theme has no colour of its
+// own (SPEC-0016 REQ-1641: one accent, colour by meaning). The active pill is the accent tint, set by the pill itself.
 
 export const THEMES = [
-  { name: "Monetary policy & economy", short: "Economy", color: "var(--viz-1)", icon: "rate" },
-  { name: "Capital & stability", short: "Capital", color: "var(--viz-2)", icon: "shield" },
-  { name: "Resolution", short: "Resolution", color: "var(--viz-3)", icon: "lifebuoy" },
-  { name: "Crypto", short: "Crypto", color: "var(--viz-4)", icon: "coin" },
-  { name: "AI", short: "AI", color: "var(--viz-5)", icon: "spark" },
-  { name: "Climate", short: "Climate", color: "var(--viz-6)", icon: "leaf" },
-  { name: "Payments & fintech", short: "Payments", color: "var(--viz-7)", icon: "card" },
-  { name: "Supervision & conduct", short: "Supervision", color: "var(--viz-8)", icon: "eye" },
+  { name: "Monetary policy & economy", short: "Economy", icon: "rate" },
+  { name: "Capital & stability", short: "Capital", icon: "shield" },
+  { name: "Resolution", short: "Resolution", icon: "lifebuoy" },
+  { name: "Crypto", short: "Crypto", icon: "coin" },
+  { name: "AI", short: "AI", icon: "chip" },
+  { name: "Climate", short: "Climate", icon: "leaf" },
+  { name: "Payments & fintech", short: "Payments", icon: "card" },
+  { name: "Supervision & conduct", short: "Supervision", icon: "eye" },
 ] as const;
 
 export type ThemeName = (typeof THEMES)[number]["name"] | "Other";
 export type ThemeIcon = (typeof THEMES)[number]["icon"] | "dot";
-export const OTHER_THEME = { name: "Other" as const, short: "Other", color: "var(--muted-foreground)", icon: "dot" as const };
+export const OTHER_THEME = { name: "Other" as const, short: "Other", icon: "dot" as const };
 export const THEME_NAMES: ThemeName[] = [...THEMES.map((t) => t.name), "Other"];
 
 const RULES: [ThemeName, RegExp][] = [
@@ -38,7 +37,7 @@ export function themeOf(title: string): ThemeName {
   return RULES.find(([, rule]) => rule.test(title))?.[0] ?? "Other";
 }
 
-/** A theme's colour, short label and icon ("Other" included). */
-export function themeStyle(name: ThemeName): { short: string; color: string; icon: ThemeIcon } {
+/** A theme's short label and icon ("Other" included). */
+export function themeStyle(name: ThemeName): { short: string; icon: ThemeIcon } {
   return THEMES.find((t) => t.name === name) ?? OTHER_THEME;
 }

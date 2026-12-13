@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 type State = Omit<RadarState, "page">;
 
 const SELECT =
-  "min-h-11 w-full min-w-0 rounded-md border bg-card px-2 text-sm text-foreground sm:w-auto sm:min-h-9 focus-visible:outline-2 focus-visible:outline-ring";
+  "min-h-11 w-full min-w-0 rounded-ctl border border-ctl-border bg-ctl px-2 text-sm text-foreground hover:border-[var(--ctl-border-hover)] hover:bg-ctl-hover sm:w-auto sm:min-h-[var(--ctl-h-sm)] focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_var(--halo)] focus-visible:outline-none";
 
 export default function RadarBar({ state, typeCounts, active }: { state: State; typeCounts: Record<string, number>; active: boolean }) {
   const router = useRouter();
@@ -25,7 +25,7 @@ export default function RadarBar({ state, typeCounts, active }: { state: State; 
       role="group"
       aria-label="Filters"
       aria-busy={pending || undefined}
-      className={cn("grid grid-cols-3 items-end gap-2 rounded-lg border bg-muted/50 px-3 py-2 sm:flex sm:flex-wrap sm:items-center sm:gap-x-4", pending && "opacity-70")}
+      className={cn("grid grid-cols-3 items-end gap-2 rounded-panel border bg-panel px-3 py-2 sm:flex sm:flex-wrap sm:items-center sm:gap-x-4", pending && "opacity-70")}
     >
       <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:gap-2">
         Type

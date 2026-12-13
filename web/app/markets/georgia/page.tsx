@@ -186,7 +186,7 @@ async function GeorgiaPage() {
 
       <section aria-label="Georgia news" className="flex flex-col gap-3">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Latest Georgia news</h2>
+          <h2 className="section-title">Latest Georgia news</h2>
           <Link
             href={newsHref("georgia", null, "category")}
             className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline"

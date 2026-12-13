@@ -126,6 +126,14 @@ export function initialsOf(ticker: string, name?: string | null): string {
   return (root.slice(0, 2) || "?").toUpperCase();
 }
 
+/** The two letters of a publisher's or institution's tile when it has no picture (REQ-1643): "SRB" → "SR", "FDIC" → "FD",
+ *  "World Bank" → "WB", "Fed" → "FE". */
+export function sourceInitials(name: string): string {
+  const words = name.split(/[\s\-/&]+/).filter((w) => /^[A-Za-z0-9]/.test(w));
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  return (words[0] ?? name).slice(0, 2).toUpperCase() || "?";
+}
+
 // The hosts whose pictures the image route fetches. A News picture from any other host is not shown (the publisher's
 // logo stands in): an open image route would let anyone spend the Hobby plan's 5,000 monthly transformations.
 export const IMAGE_HOSTS = [

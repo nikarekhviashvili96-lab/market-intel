@@ -43,7 +43,7 @@ function Section({ label, title, note, children, className }: { label: string; t
     <section aria-label={label} className={cn("min-w-0", className)}>
       <Card className="h-full gap-4 px-4 sm:px-6">
         <header className="flex flex-col gap-0.5">
-          <h2 className="text-base font-semibold">{title}</h2>
+          <h2 className="section-title">{title}</h2>
           {note ? <p className="text-xs leading-relaxed text-muted-foreground">{note}</p> : null}
         </header>
         {children}

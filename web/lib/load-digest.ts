@@ -226,5 +226,5 @@ export function sentimentCounts(links: readonly string[], judged: Map<string, Ju
     count: links.filter((l) => judged.get(l)?.label === name).length,
   }));
   const none = links.filter((l) => !judged.has(l)).length;
-  return [...slices, { name: "Not judged", color: "var(--muted)", count: none }].filter((s) => s.count > 0);
+  return [...slices, { name: "Not judged", color: "var(--cat-other)", count: none }].filter((s) => s.count > 0);
 }

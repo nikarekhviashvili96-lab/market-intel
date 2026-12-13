@@ -15,9 +15,11 @@ import { loadDigests } from "@/lib/load-digest";
 import Updated from "@/app/components/Updated";
 import { loadFeed, loadLastSuccess, NEWS_SOURCES, type FeedItem } from "@/lib/load-feed";
 import { loadMany, type SeriesData } from "@/lib/load-many";
-import { buildTile, DAILY_IDS, SLOW_IDS, TENORS, TILE_GROUPS } from "@/lib/overview";
+import { buildTile, DAILY_IDS, GEORGIA_KEY_TILES, georgiaKeyWindows, SLOW_IDS, TENORS, TILE_GROUPS, US_KEY_TILES } from "@/lib/overview";
 import { createClient } from "@/lib/supabase/server";
-import { curveDates as curveDatesOf } from "@/lib/transforms";
+import { curveDates as curveDatesOf, monthsBefore } from "@/lib/transforms";
+import KeyFigures from "@/app/components/KeyFigures";
+import OverviewBlock from "@/app/components/OverviewBlock";
 
 export default function Overview() {
   return (
@@ -58,6 +60,8 @@ async function OverviewPage() {
       { ids: DAILY_IDS, since: daysBefore(now, 400) },
       // a YoY tile's 1Y change needs the YoY of a year earlier, which needs the index a year before that: 3 years + slack
       { ids: SLOW_IDS, since: daysBefore(now, 1200) },
+      // the Georgia block's four figures, read in the same call with the windows the Georgia page uses (REQ-1632)
+      ...georgiaKeyWindows(now.toISOString().slice(0, 10), monthsBefore),
     ]),
     // the headlines are a side panel: if they cannot be read, the Overview still shows, with the panel's empty note
     loadFeed(supabase, "news", NEWS_SOURCES, 8).catch(() => null),
@@ -99,11 +103,17 @@ async function OverviewPage() {
           <Headlines items={headlines} now={now} />
         </div>
       </div>
+      <OverviewBlock id="us" title="US Economy" href="/markets/us-economy">
+        <KeyFigures label="US Economy key figures" tiles={US_KEY_TILES.map((def) => buildTile(def, loaded.series, loaded.role, now))} />
+      </OverviewBlock>
+      <OverviewBlock id="georgia" title="Georgia" href="/markets/georgia">
+        <KeyFigures label="Georgia key figures" tiles={GEORGIA_KEY_TILES.map((def) => buildTile(def, loaded.series, loaded.role, now))} />
+      </OverviewBlock>
       {rest.length ? (
         <div className={TILE_COLUMNS}>
           {rest.map((g) => (
             <section key={g.title} aria-label={g.title} className="contents">
-              <h2 className="col-span-full pt-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+              <h2 className="section-title col-span-full">
                 {g.title}
               </h2>
               {g.tiles.map((t) => (
@@ -128,7 +138,7 @@ function Headlines({ items, now }: { items: FeedItem[]; now: Date }) {
       <Card className="h-full gap-3">
         <CardHeader className="flex flex-row items-baseline justify-between gap-2">
           <CardTitle>
-            <h2 className="text-base font-semibold">Latest headlines</h2>
+            <h2 className="section-title">Latest headlines</h2>
           </CardTitle>
           <Link href="/markets/news" className="inline-flex min-h-11 items-center text-xs text-primary underline-offset-2 hover:underline">
             All news

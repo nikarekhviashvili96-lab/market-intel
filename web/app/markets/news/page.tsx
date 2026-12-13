@@ -145,7 +145,7 @@ async function NewsPage({ searchParams }: Props) {
             <Card className="gap-3" data-testid="news-donut">
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
                 <CardTitle>
-                  <h2 className="text-base font-semibold">Headlines by {mode}</h2>
+                  <h2 className="section-title">Headlines by {mode}</h2>
                 </CardTitle>
                 {judged.size ? (
                   <Chips
@@ -208,7 +208,7 @@ function Outlets({ items, sources }: { items: string[]; sources: SourceInfo[] })
     <Card className="gap-3" data-testid="news-outlets">
       <CardHeader>
         <CardTitle>
-          <h2 className="text-base font-semibold">Headlines by outlet</h2>
+          <h2 className="section-title">Headlines by outlet</h2>
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
@@ -247,7 +247,7 @@ function Snapshot({ series }: { series: Map<string, SeriesData> }) {
     <Card className="gap-3">
       <CardHeader>
         <CardTitle>
-          <h2 className="text-base font-semibold">Market Snapshot</h2>
+          <h2 className="section-title">Market Snapshot</h2>
         </CardTitle>
       </CardHeader>
       <CardContent>

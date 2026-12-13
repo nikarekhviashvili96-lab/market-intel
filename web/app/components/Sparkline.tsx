@@ -25,12 +25,18 @@ export default function Sparkline({ points }: { points: Point[] }) {
   const d = sparkPath(points, 100, 28);
   if (!d) return null;
   const end = d.slice(d.lastIndexOf("L") + 1).split(",").map(Number);
-  const color = points[points.length - 1].value >= points[0].value ? "var(--up)" : "var(--down)";
+  const up = points[points.length - 1].value >= points[0].value;
   return (
-    <svg viewBox="-1 -2 102 32" preserveAspectRatio="none" className="h-9 w-full overflow-visible" aria-hidden="true" data-points={points.length} data-trend={color === "var(--up)" ? "up" : "down"}>
-      <path d={`${d} L100,30 L0,30 Z`} fill={color} fillOpacity={0.08} stroke="none" />
-      <path d={d} fill="none" stroke={color} strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
-      <circle cx={end[0]} cy={end[1]} r={1.6} fill={color} vectorEffect="non-scaling-stroke" />
-    </svg>
+    <span className="relative block h-9 w-full">
+      <svg viewBox="-1 -2 102 32" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true" data-points={points.length} data-trend={up ? "up" : "down"}>
+        <path d={d} fill="none" stroke="var(--ink-2)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+      </svg>
+      <span
+        aria-hidden="true"
+        data-testid="spark-dot"
+        className="absolute size-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full ring-[1.5px] ring-[var(--panel)]"
+        style={{ left: `${(((end[0] + 1) / 102) * 100).toFixed(2)}%`, top: `${(((end[1] + 2) / 32) * 100).toFixed(2)}%`, background: up ? "var(--up)" : "var(--down)" }}
+      />
+    </span>
   );
 }

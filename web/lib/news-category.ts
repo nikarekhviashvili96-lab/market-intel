@@ -24,13 +24,13 @@ export const CATEGORIES = [
   },
 ] as const;
 
-export const OTHER = { name: "Other", color: "var(--muted-foreground)" } as const;
+export const OTHER = { name: "Other", color: "var(--cat-other)" } as const;
 
 // SPEC-0012 REQ-1206: Georgia's headlines (English and Georgian) get one of four topics by the same kind of rule. A
 // Georgian word carries its case as a suffix and JavaScript's \b sees no word edge beside a Georgian letter, so each
 // Georgian stem must start a word (no letter before it) and may end anywhere. Economy & finance is tried first so the
-// National Bank of Georgia counts as policy, not banking. Colours: orange, green, blue, magenta (--chart-8), passed by
-// the dataviz validator in both themes on 2026-12-12, the wrap-around pair through an empty "Other" included.
+// National Bank of Georgia counts as policy, not banking. Colours: the first four DESIGN.md allocation slots (--chart-1…4 = --cat-1…4; SPEC-0016 REQ-1618: five at most, then Other in grey),
+// each named in the donut's legend, so no colour is the only cue.
 const ka = (stems: string[]) => new RegExp(`(?<!\\p{L})(?:${stems.join("|")})`, "u");
 
 export const GEORGIA_CATEGORIES = [
@@ -63,7 +63,7 @@ export const GEORGIA_CATEGORIES = [
   },
   {
     name: "Business",
-    color: "var(--chart-8)",
+    color: "var(--cat-4)",
     rules: [
       /\b(?:compan(?:y|ies)|business(?:es)?|ceo|startups?|profits?|revenues?|airlines?|airways|cargo|retail(?:er)?|brands?|mergers?|acquisitions?|deals?|markets?|telecom|hotels?|awards?|ai)\b/i,
       ka(["კომპანი", "ბიზნეს", "სტარტაპ", "მოგებ", "შემოსავალ", "ბრენდ", "სასტუმრო", "ავიაკომპანი", "ბაზარ"]),

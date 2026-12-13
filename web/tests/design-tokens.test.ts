@@ -1,7 +1,7 @@
 // SPEC-0016 AC-1611: every colour in globals.css is a DESIGN.md token, and the layout loads only the five fonts.
 // The allow-list is read from design/DESIGN.md itself, plus the one correction (#6E6E73) and the Signal mark's own
 // fixed colours.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -41,5 +41,35 @@ describe("design tokens", () => {
     const names = m![1].split(",").map((s) => s.trim()).filter(Boolean).sort();
     expect(names).toEqual(["Newsreader", "Noto_Sans_Georgian", "Noto_Serif_Georgian", "Red_Hat_Mono", "Schibsted_Grotesk"]);
     expect(layout).not.toMatch(/IBM_Plex|Source_Serif|Inter\b|Geist|Roboto/);
+  });
+
+  // SPEC-0016 REQ-1618 (Markets pages): no colour literal and no Tailwind palette colour in the Markets pages, the company
+  // and series pages, or the components they use; every colour comes from a token.
+  describe("Markets components hold no colour outside the tokens", () => {
+    const walk = (dir: string): string[] =>
+      readdirSync(join(WEB, dir)).flatMap((n) => {
+        const p = join(dir, n);
+        return statSync(join(WEB, p)).isDirectory() ? walk(p) : /\.tsx?$/.test(n) ? [p] : [];
+      });
+    const SHARED = [
+      "Donut", "DigestCard", "DigestFull", "DigestTrends", "FeedCards", "KeyFigures", "LinesChart", "BarsLineChart", "Logo", "OverviewBlock",
+      "Page", "PillRow", "RadarBar", "RadarFilters", "RegionToggle", "SentimentChip", "Sparkline", "SeriesChart", "SeriesView", "ThemeIcon", "TileCard", "Pager",
+    ].map((n) => join("app", "components", `${n}.tsx`));
+    const LIBS = ["radar-theme", "radar-institutions", "news-category", "ai-news", "overview", "load-digest"].map((n) => join("lib", `${n}.ts`));
+    const files = [...walk(join("app", "markets")), ...walk(join("app", "company")), ...walk(join("app", "series")), ...SHARED, ...LIBS];
+    const PALETTE =
+      /\b(?:text|bg|border|ring|fill|stroke|from|to|via|divide|outline|decoration|shadow|accent)-(?:slate|gray|grey|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)(?:-\d{2,3})?\b/g;
+    const OTHER = /\b(?:hsl|hsla|oklch|oklab|lab|lch|hwb)\(/g;
+
+    it("scans a real list of files", () => {
+      expect(files.length).toBeGreaterThan(30);
+    });
+
+    it.each(files)("%s", (file) => {
+      const src = read(file).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+      expect(src.match(COLOUR) ?? [], "colour literals").toEqual([]);
+      expect(src.match(PALETTE) ?? [], "palette classes").toEqual([]);
+      expect(src.match(OTHER) ?? [], "other colour functions").toEqual([]);
+    });
   });
 });

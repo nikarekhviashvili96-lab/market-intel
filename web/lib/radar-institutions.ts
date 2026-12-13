@@ -63,3 +63,13 @@ const AI_DOMAINS: Record<string, string> = {
 export function publisherDomain(publisher: string): string | null {
   return INSTITUTIONS.find((i) => i.short === publisher || i.name === publisher)?.domain ?? AI_DOMAINS[publisher] ?? null;
 }
+
+/** The institutions with no feed a script can read, in the order the Radar lists them (REQ-1644). */
+export const NO_FEED_ORDER = ["imf", "iadi", "ebrd"] as const;
+
+/** What sits under "More" (REQ-1644): the institutions with a feed that belong to no named group, then, last, the ones
+ *  with no feed — each of those is marked "no feed" on its card. */
+export const MORE_INSTITUTIONS: readonly Institution[] = [
+  ...INSTITUTIONS.filter((i) => i.live && i.group === "Other"),
+  ...NO_FEED_ORDER.map((id) => INSTITUTIONS.find((i) => i.id === id)!),
+];

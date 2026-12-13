@@ -1,18 +1,19 @@
 // The Radar's two filter rows (SPEC-0013 REQ-1302–REQ-1304): institutions as card-style buttons in their groups, then
 // the themes as one row of tabs. Both multi-select: a button adds or removes its value, "All" clears the row. Each is a
 // link (server-rendered, the filters live in the address), so the page works without script. A selected button shows
-// a tick and a coloured border — never colour alone. Institutions with no feed a script can read are shown, greyed,
+// a tick and the accent border — never colour alone. Institutions with no feed a script can read are shown, greyed,
 // with the reason, so the list says what is missing.
 import Link from "next/link";
 import { SourceLogo } from "./Logo";
 import PillRow from "./PillRow";
 import ThemeIcon from "./ThemeIcon";
-import { GROUPS, INSTITUTIONS, type Institution } from "@/lib/radar-institutions";
+import { keepCase } from "@/lib/keep-case";
+import { GROUPS, INSTITUTIONS, MORE_INSTITUTIONS, type Institution } from "@/lib/radar-institutions";
 import { themeStyle, type ThemeName } from "@/lib/radar-theme";
 import { cn } from "@/lib/utils";
 
 const CARD =
-  "relative flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border bg-card px-1.5 py-2 text-center transition-colors";
+  "relative flex min-h-16 flex-col items-center justify-center gap-1 rounded-panel border bg-card px-1.5 py-2 text-center transition-colors";
 
 function Tick() {
   return (
@@ -26,7 +27,7 @@ function InstitutionCard({ inst, count, selected, href }: { inst: Institution; c
   if (!inst.live) {
     return (
       <li>
-        <span className={cn(CARD, "cursor-not-allowed border-dashed bg-muted/60")} title={`${inst.name}: no feed a script can read`}>
+        <span className={cn(CARD, "cursor-not-allowed border-dashed bg-muted/60")} title={`${inst.name}: no feed a script can read`} data-no-feed={inst.id}>
           <span className="grayscale">
             <SourceLogo name={inst.short} domain={inst.domain} size={24} />
           </span>
@@ -46,7 +47,7 @@ function InstitutionCard({ inst, count, selected, href }: { inst: Institution; c
         className={cn(
           CARD,
           "hover:border-foreground/30",
-          selected && "border-primary bg-primary/5 ring-1 ring-primary",
+          selected && "border-[var(--tint-border)] bg-[var(--tint)]",
         )}
       >
         {selected ? <Tick /> : null}
@@ -75,9 +76,9 @@ export function InstitutionGrid({
   allHref: string;
 }) {
   const grid = "grid grid-cols-3 gap-2 sm:grid-cols-4 lg:flex lg:flex-wrap lg:[&>li]:w-28";
-  const group = (g: (typeof GROUPS)[number]) => (
+  const group = (list: readonly Institution[]) => (
     <ul className={grid}>
-      {INSTITUTIONS.filter((i) => i.group === g).map((inst) => (
+      {list.map((inst) => (
         <InstitutionCard
           key={inst.id}
           inst={inst}
@@ -88,7 +89,9 @@ export function InstitutionGrid({
       ))}
     </ul>
   );
-  const more = INSTITUTIONS.filter((i) => i.group === "Other");
+  // institutions with no feed are not in their group: they come last, under "More" (REQ-1644)
+  const more = MORE_INSTITUTIONS;
+  const moreLabel = `More: ${more.map((i) => i.short).join(", ")}`;
   return (
     <nav aria-label="Institutions" className="flex flex-col gap-3">
       <ul className={grid}>
@@ -97,7 +100,7 @@ export function InstitutionGrid({
             href={allHref}
             scroll={false}
             aria-current={selected.length === 0 ? "true" : undefined}
-            className={cn(CARD, "hover:border-foreground/30", selected.length === 0 && "border-primary bg-primary/5 ring-1 ring-primary")}
+            className={cn(CARD, "hover:border-foreground/30", selected.length === 0 && "border-[var(--tint-border)] bg-[var(--tint)]")}
           >
             {selected.length === 0 ? <Tick /> : null}
             <span className="text-sm font-semibold text-foreground">All</span>
@@ -109,21 +112,25 @@ export function InstitutionGrid({
         </li>
       </ul>
       <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:gap-x-8 lg:gap-y-3">
-        {GROUPS.filter((g) => g !== "Other").map((g) => (
-          <section key={g} className="flex flex-col gap-1.5">
-            <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{g}</h2>
-            {group(g)}
-          </section>
-        ))}
+        {GROUPS.filter((g) => g !== "Other").map((g) => {
+          const members = INSTITUTIONS.filter((i) => i.live && i.group === g);
+          if (!members.length) return null;
+          return (
+            <section key={g} className="flex flex-col gap-1.5">
+              <h2 className={cn("text-xs font-medium tracking-wide text-muted-foreground uppercase", keepCase(g))}>{g}</h2>
+              {group(members)}
+            </section>
+          );
+        })}
       </div>
-      <details className="group flex flex-col gap-1.5" open={more.some((i) => selected.includes(i.id)) || undefined}>
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase hover:text-foreground sm:min-h-8">
+      <details className="group flex flex-col gap-1.5" data-more="" open={more.some((i) => selected.includes(i.id)) || undefined}>
+        <summary className={cn("flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase hover:text-foreground sm:min-h-8", keepCase(moreLabel))}>
           <span aria-hidden="true" className="transition-transform group-open:rotate-90">
             ›
           </span>
-          More: {more.map((i) => i.short).join(", ")}
+          {moreLabel}
         </summary>
-        <div className="pt-1.5">{group("Other")}</div>
+        <div className="pt-1.5">{group(more)}</div>
       </details>
     </nav>
   );
@@ -145,7 +152,8 @@ export function ThemeTabs({
   allHref: string;
 }) {
   const tab =
-    "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border bg-card px-3.5 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground sm:min-h-9";
+    "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border bg-card px-3.5 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground sm:min-h-8";
+  const ON = "aria-[current=true]:border-[var(--tint-border)] aria-[current=true]:bg-[var(--tint)] aria-[current=true]:font-medium aria-[current=true]:text-foreground";
   return (
     <nav aria-label="Themes">
       <PillRow listClassName="gap-2">
@@ -154,7 +162,7 @@ export function ThemeTabs({
             href={allHref}
             scroll={false}
             aria-current={selected.length === 0 ? "true" : undefined}
-            className={cn(tab, "aria-[current=true]:border-primary aria-[current=true]:bg-primary aria-[current=true]:text-primary-foreground")}
+            className={cn(tab, ON)}
           >
             All themes <span className="tabular-nums">{total}</span>
           </Link>
@@ -169,10 +177,9 @@ export function ThemeTabs({
                 scroll={false}
                 aria-current={on ? "true" : undefined}
                 title={t}
-                className={cn(tab, on && "font-medium text-foreground")}
-                style={on ? { borderColor: style.color, boxShadow: `inset 0 -3px 0 ${style.color}` } : undefined}
+                className={cn(tab, ON)}
               >
-                <ThemeIcon icon={style.icon} color={style.color} />
+                <ThemeIcon icon={style.icon} />
                 {style.short === t ? t : (
                   <>
                     <span aria-hidden="true">{style.short}</span>
@@ -189,12 +196,12 @@ export function ThemeTabs({
   );
 }
 
-/** A card's theme tag: the theme's icon in its colour beside its name in the text colour. */
+/** A card's theme tag: the theme's neutral icon beside its name, both in the text colour. */
 export function ThemeTag({ theme }: { theme: ThemeName }) {
   const style = themeStyle(theme);
   return (
     <span className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs text-foreground/85" data-theme-tag={theme}>
-      <ThemeIcon icon={style.icon} color={style.color} size={13} />
+      <ThemeIcon icon={style.icon} size={13} />
       {theme}
     </span>
   );
