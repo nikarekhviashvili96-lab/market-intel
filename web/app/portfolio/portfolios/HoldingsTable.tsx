@@ -119,7 +119,7 @@ export default function HoldingsTable({
                     ) : (
                       <>
                         <span className="block">{localMoney(v.latestClose, ccy)}</span>
-                        <span className="block text-xs text-muted-foreground">{v.latestDate ? formatDate(v.latestDate) : ""}</span>
+                        <span className="block text-xs text-muted-foreground">{v.latestDate ? formatDate(v.latestDate) : "—"}</span>
                       </>
                     )}
                   </td>

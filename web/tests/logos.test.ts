@@ -89,6 +89,9 @@ describe("isLogoShape — a mark, not a photo or a banner (sizes measured 2026-1
   it("square or nearly: a logo", () => {
     for (const [w, h] of [[32, 32], [128, 128], [300, 300], [512, 460], [250, 250]]) expect(isLogoShape(w, h)).toBe(true);
   });
+  it("Hunter's 16x16 blank placeholder (GOOG's abc.xyz, D-066): not a logo, the next source is tried", () => {
+    for (const [w, h] of [[16, 16], [1, 1], [24, 20]]) expect(isLogoShape(w, h)).toBe(false);
+  });
   it("Hunter's photos and wordmarks, FMP's banner: skipped (ASML.AS, JNJ, SPDR, BGEO.L)", () => {
     for (const [w, h] of [[1024, 767], [1024, 576], [1024, 557], [128, 67], [128, 35]]) expect(isLogoShape(w, h)).toBe(false);
   });
