@@ -177,7 +177,8 @@ user agent on 2026-12-13:
   (RSF reports prosecutions of their journalists: https://rsf.org/en/country/georgia), already well covered.
 - 1TV stays in `GEORGIA_FEEDS`: a failing outlet does not stop ingest (`_settle`, tests/test_feeds_parse.py), and the
   feed may come back.
-- GitHub runner result: see PR probe run.
+- GitHub runner result (`feeds-probe` on PR #96, run 49081951202, 2026-12-13): `1tv` "1tv.ge answered HTTP 403", 0
+  items; `ocmedia` 200, 4; `jamnews` 200, 4; `netgazeti` 200, 10; `forbesge` 200, 2; candidate `alia` 200, 10.
 
 ## ETF prices — Tiingo checked, not used
 

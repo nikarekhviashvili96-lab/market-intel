@@ -17,14 +17,19 @@ related:
 ## ახლა
 
 - **Phase and goal:** F4 — Markets, Portfolio, WM Analytics and the AI Digest live.
-- **Last done** ([[EP-2026-12-12-a5f1dc2f]]): batch of 2026-12-12 live — logos at Add, company page, Georgia section, News/Radar redesign with the Supabase schedule, Analytics Batches 1 and 2.
-- **Next step:** confirm the first prices (22:30 UTC) and digest (03:30 UTC) dispatches (D-070); then D-066 · D-067 · D-068, then the fixes batch D-071 · D-072 · D-073 · D-069.
-- **Waiting for the owner:** `FINNHUB_API_KEY` in Vercel; the look on live (D-058, D-059). SPEC-0007, 0011–0014 and ADR-0103 approved 2026-12-12.
+- **Last done** ([[EP-2026-12-13-9bd44d99]]): fixes batch merged — Brinson benchmark and missing ETF returns (PR #94), GOOG logo, "—" cells, young tickers (PR #95), Georgia feeds runner probe (PR #96), SPEC-0015 draft (PR #97).
+- **Next step:** the owner's look on live (Analytics benchmark switch, GOOG logo, "—" cells); the next prices run confirms D-049; then SPEC-0015's plan after approval.
+- **Waiting for the owner:** SPEC-0015's six questions and `/approve spec 0015`; Alia in or out of Georgia news (D-069); `FINNHUB_API_KEY` in Vercel; the look on live (D-058, D-059).
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-13 · [[EP-2026-12-13-9bd44d99]] · Fixes batch: Brinson, logos, Georgia feeds, SPEC-0015
+- D-070 confirmed: prices dispatched 22:30:01 UTC, digest 03:30:01 UTC, backups skipped.
+- PR #94 Analytics: Brinson against complete targets or a stated 60/40 policy mix, never a missing ETF return as 0 %, "US factors only" (D-073). PR #95: GOOG blank logo (Hunter's 16×16 placeholder), "—" in empty cells, young tickers ask the recent window, fund AUM confirmed.
+- PR #96: a GitHub-runner feed probe — 1TV still 403, no government-leaning outlet has a readable feed; Alia kept as a probe-only candidate for the owner. PR #97: SPEC-0015 draft (sell lots, entered price), reviewed once and fixed.
+
 ### 2026-12-12 · [[EP-2026-12-12-a5f1dc2f]] · Batch: logos, company page, Georgia, Radar, analytics
 - Phases 1–4 merged and live: logos at Add (PR #77), `/company/<symbol>` (PR #78), Georgia section with the Pension Fund API and Georgia news (PR #79), News/Radar redesign, AI tab, new institutions, pager and the Supabase pg_cron schedule (PR #82).
 - Analytics track in worktrees: Batch 1 risk/Monte Carlo (PR #80) and Batch 2 performance/attribution/IPS (PR #83); every new metric re-derived independently, all match.
