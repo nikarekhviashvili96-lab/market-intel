@@ -2,7 +2,7 @@
 id: ADR-0104
 type: adr
 title: Cross-request data cache — stored data kept between requests, keyed by role and filled with the reader's own database rights
-status: proposed
+status: accepted
 date: 2026-12-13
 deciders: owner (`/approve`); proposed by Claude Fable 5.2
 related:
