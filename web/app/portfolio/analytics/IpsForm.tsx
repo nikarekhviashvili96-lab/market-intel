@@ -4,6 +4,7 @@
 // asset class — saved per portfolio (portfolio.ips, portfolio.ips_ranges). Blank = no limit.
 import { useActionState } from "react";
 import { ASSET_CLASSES } from "@/lib/wm/classes";
+import PendingButton from "@/app/components/PendingButton";
 import { saveIps, type ActionState } from "../actions";
 import { ActionMessage, buttonClass, inputClass } from "../ui";
 import { cn } from "@/lib/utils";
@@ -53,9 +54,9 @@ export default function IpsForm({ portfolioId, saved }: { portfolioId: string; s
         </table>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" className={buttonClass("primary")} disabled={saving}>
-          {saving ? "Saving…" : "Save limits"}
-        </button>
+        <PendingButton pending={saving} pendingText="Saving…" className={buttonClass("primary")}>
+          Save limits
+        </PendingButton>
         <ActionMessage state={state} />
       </div>
     </form>

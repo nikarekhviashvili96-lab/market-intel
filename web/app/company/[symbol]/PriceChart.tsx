@@ -3,12 +3,13 @@
 // The company page's price chart (SPEC-0011 REQ-1112): eight range tabs, each showing its return, the previous close as
 // a dashed line on 1D, and the listing's own currency with a USD toggle (official rates; shown only when a rate is
 // stored). One series, one axis, a thin line (the dataviz skill's mark specs); the tooltip gives the time and price.
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { localMoney } from "@/lib/fx";
 import { signedPctOf, signOfChange } from "@/lib/company/format";
 import type { ChartData, RangeKey } from "@/lib/company/ranges";
+import { useUrlChoice } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
 
 const CONFIG: ChartConfig = { v: { label: "Price", color: "var(--chart-1)" } };
@@ -31,10 +32,11 @@ function safeTz(tz: string | null): string {
 }
 
 export default function PriceChart({ chart, timeZone, isIndex }: { chart: ChartData; timeZone: string | null; isIndex: boolean }) {
-  const [range, setRange] = useState<RangeKey>("1D");
+  // range and currency are in the address (?range=1Y&ccy=usd; SPEC-0016 REQ-1621), replacing the current entry
+  const [range, setRange] = useUrlChoice<RangeKey>("range", chart.ranges.map((x) => x.key), "1D");
   const hasUsd = !isIndex && chart.currency !== "USD" && (chart.series.daily.usd?.length ?? 0) > 0;
-  const [inUsd, setInUsd] = useState(false);
-  const usd = hasUsd && inUsd;
+  const [money, setMoney] = useUrlChoice<"local" | "usd">("ccy", ["local", "usd"], "local");
+  const usd = hasUsd && money === "usd";
   const ccy = usd ? "USD" : chart.currency;
   const tz = safeTz(timeZone);
   const r = chart.ranges.find((x) => x.key === range)!;
@@ -94,7 +96,7 @@ export default function PriceChart({ chart, timeZone, isIndex }: { chart: ChartD
                 key={c}
                 type="button"
                 aria-pressed={(c === "USD") === usd}
-                onClick={() => setInUsd(c === "USD")}
+                onClick={() => setMoney(c === "USD" ? "usd" : "local")}
                 className={cn("min-h-11 min-w-12 rounded px-2 font-medium", (c === "USD") === usd ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-hover")}
               >
                 {c}

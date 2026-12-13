@@ -4,6 +4,7 @@
 // (SPEC-0010 REQ-1015: pounds for BGEO.L, not pence), buy date. A new ticker is
 // checked with Yahoo on the server first; the same ticker may be added again as another lot.
 import { useActionState, useRef } from "react";
+import PendingButton from "@/app/components/PendingButton";
 import { addLot, type ActionState } from "../actions";
 import { ActionMessage, Field, buttonClass, inputClass } from "../ui";
 
@@ -30,9 +31,9 @@ export default function AddLotForm({ portfolioId, today }: { portfolioId: string
         <Field label="Buy date">
           <input name="buyDate" type="date" max={today} defaultValue={today} required className={inputClass} />
         </Field>
-        <button type="submit" disabled={pending} className={buttonClass("primary", "col-span-2 sm:col-span-1")}>
-          {pending ? "Checking…" : "Add lot"}
-        </button>
+        <PendingButton pending={pending} pendingText="Checking…" className={buttonClass("primary", "col-span-2 sm:col-span-1")}>
+          Add lot
+        </PendingButton>
       </div>
       <ActionMessage state={state} />
     </form>

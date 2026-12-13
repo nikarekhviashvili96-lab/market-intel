@@ -4,11 +4,11 @@
 // the last 4 quarters, as small bar charts — one measure per chart, one hue, bars from a zero baseline (a loss goes
 // below it), the period's end date and figure written under each bar, so the numbers are readable without the chart
 // (the dataviz skill's table view). A period Yahoo does not report shows "—" and no bar.
-import { useState } from "react";
 import { Bar, BarChart, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { compactMoneyIn, DASH, moneyIn, pctOf, periodLabel } from "@/lib/company/format";
 import type { Financials, Period } from "@/lib/company/parse";
+import { useUrlChoice } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
 
 const CONFIG: ChartConfig = { value: { label: "Value", color: "var(--chart-1)" } };
@@ -17,7 +17,10 @@ type Measure = { key: keyof Period; title: string; text: (p: Period) => string }
 
 export default function FinancialBars({ financials }: { financials: Financials }) {
   const hasAnnual = financials.annual.length > 0;
-  const [annual, setAnnual] = useState(hasAnnual);
+  // the period is in the address (?fin=quarterly; SPEC-0016 REQ-1621); with no annual figures the default is quarterly
+  const first = hasAnnual ? "annual" : "quarterly";
+  const [period, setPeriod] = useUrlChoice<"annual" | "quarterly">("fin", ["annual", "quarterly"], first);
+  const annual = period === "annual" && hasAnnual;
   const periods = annual ? financials.annual : financials.quarterly;
   const ccy = financials.currency ?? "USD";
   const measures: Measure[] = [
@@ -36,7 +39,7 @@ export default function FinancialBars({ financials }: { financials: Financials }
             type="button"
             aria-pressed={annual === a}
             disabled={a ? !hasAnnual : !financials.quarterly.length}
-            onClick={() => setAnnual(a)}
+            onClick={() => setPeriod(a ? "annual" : "quarterly")}
             className={cn("min-h-11 rounded px-3 font-medium disabled:opacity-40", annual === a ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-hover")}
           >
             {label}

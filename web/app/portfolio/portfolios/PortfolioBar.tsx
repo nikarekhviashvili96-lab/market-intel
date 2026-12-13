@@ -4,6 +4,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { createPortfolio, deletePortfolio, renamePortfolio, type ActionState } from "../actions";
+import PendingButton from "@/app/components/PendingButton";
 import { ActionMessage, buttonClass, inputClass } from "../ui";
 import type { Portfolio } from "@/lib/load-portfolio";
 
@@ -62,9 +63,9 @@ export default function PortfolioBar({ portfolios, selected, lotCount }: { portf
               New portfolio name
             </label>
             <input id="new-portfolio" name="name" placeholder="Name, e.g. Core" maxLength={60} required className={inputClass} />
-            <button type="submit" disabled={creating} className={buttonClass("primary")}>
+            <PendingButton pending={creating} pendingText="Creating…" className={buttonClass("primary")}>
               Create
-            </button>
+            </PendingButton>
           </div>
           <ActionMessage state={created} />
         </form>
@@ -78,9 +79,9 @@ export default function PortfolioBar({ portfolios, selected, lotCount }: { portf
               New name
             </label>
             <input id="rename-portfolio" name="name" defaultValue={selected.name} maxLength={60} required className={inputClass} />
-            <button type="submit" disabled={renaming} className={buttonClass("primary")}>
+            <PendingButton pending={renaming} pendingText="Saving…" className={buttonClass("primary")}>
               Save
-            </button>
+            </PendingButton>
           </div>
           <ActionMessage state={renamed} />
         </form>
@@ -93,9 +94,9 @@ export default function PortfolioBar({ portfolios, selected, lotCount }: { portf
             Delete <strong>{selected.name}</strong> and its {lotCount} {lotCount === 1 ? "lot" : "lots"}? This cannot be undone.
           </p>
           <div className="flex gap-2">
-            <button type="submit" className={buttonClass("danger")}>
+            <PendingButton pendingText="Deleting…" className={buttonClass("danger")}>
               Delete portfolio
-            </button>
+            </PendingButton>
             <button type="button" className={buttonClass("outline")} onClick={() => setMode("idle")}>
               Cancel
             </button>

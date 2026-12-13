@@ -15,6 +15,8 @@ import { localMoney } from "@/lib/fx";
 import { money, quantity, signOf, signedMoney, signedPct, weightPct } from "@/lib/money-format";
 import type { LocalView } from "@/lib/multi-currency";
 import type { HoldingRow, LotRow, Totals } from "@/lib/portfolio-math";
+import PendingButton from "@/app/components/PendingButton";
+import { useUrlChoice } from "@/lib/use-url-state";
 import { deleteLot, updateLot, type ActionState } from "../actions";
 import { ActionMessage, buttonClass, inputClass } from "../ui";
 
@@ -76,7 +78,10 @@ export default function HoldingsTable({
   /** Each lot's buy price as entered, in its ticker's currency. */
   localBuy: Record<string, number>;
 }) {
-  const [open, setOpen] = useState<string | null>(null);
+  // the open holding is in the address (?lots=MSFT; SPEC-0016 REQ-1621), replacing the current entry
+  const [shown, setShown] = useUrlChoice<string>("lots", ["", ...holdings.map((h) => h.symbol)], "");
+  const open = shown || null;
+  const setOpen = (symbol: string | null) => setShown(symbol ?? "");
   return (
     <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
       <div className="relative overflow-x-auto">
@@ -190,7 +195,7 @@ function LotLine({ lot, today, currency, localBuy }: { lot: LotRow; today: strin
               Buy date
               <input name="buyDate" type="date" max={today} defaultValue={lot.buyDate} required className={`${inputClass} w-40`} />
             </label>
-            <button type="submit" disabled={pending} className={buttonClass("primary")}>Save</button>
+            <PendingButton pending={pending} pendingText="Saving…" className={buttonClass("primary")}>Save</PendingButton>
             <button type="button" className={buttonClass("outline")} onClick={() => setEditing(false)}>Cancel</button>
             <ActionMessage state={state} />
           </form>
@@ -212,7 +217,7 @@ function LotLine({ lot, today, currency, localBuy }: { lot: LotRow; today: strin
         {confirming ? (
           <form action={deleteLot} className="inline-flex gap-1">
             <input type="hidden" name="id" value={lot.id} />
-            <button type="submit" className={buttonClass("danger", "px-3 text-xs")}>Delete lot</button>
+            <PendingButton pendingText="Deleting…" className={buttonClass("danger", "px-3 text-xs")}>Delete lot</PendingButton>
             <button type="button" className={buttonClass("outline", "px-3 text-xs")} onClick={() => setConfirming(false)}>Keep</button>
           </form>
         ) : (

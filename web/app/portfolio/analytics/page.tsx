@@ -168,7 +168,8 @@ async function AnalyticsPage({ searchParams }: Props) {
       {a.kind === "ok" ? <KpiStrip m={a.metrics} x={a.extra} b={a.benchmark} /> : <p className={EMPTY}>{a.reason}</p>}
       <IpsBanner status={ipsStatus} href={`${analyticsHref(selected.id, window, "planning")}#ips`} />
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0 flex-1">
+        {/* a phone gives the tabs a line of their own: beside the buttons the row was squeezed to one tab's width */}
+        <div className="min-w-0 flex-1 basis-full sm:basis-0">
           <Tabs portfolio={selected.id} window={window} tab={tab} />
         </div>
         <div className="flex flex-wrap gap-2">

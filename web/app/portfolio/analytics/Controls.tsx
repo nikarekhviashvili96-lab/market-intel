@@ -10,6 +10,7 @@ import { WINDOWS, type Window } from "@/lib/wm/series";
 import { analyticsHref, type Tab } from "./Tabs";
 import { setAssetClass } from "../actions";
 import { inputClass } from "../ui";
+import PillRow from "@/app/components/PillRow";
 import { cn } from "@/lib/utils";
 
 
@@ -35,17 +36,19 @@ export function Picker({ portfolios, selected, window, tab = "overview" }: { por
         </select>
       </label>
       {selected ? (
-        <nav aria-label="Window" className="inline-flex gap-1 rounded-lg bg-muted p-1">
+        <nav aria-label="Window" className="min-w-0 max-w-full">
+          <PillRow as="div" tone="muted" className="w-fit rounded-lg bg-muted p-1" listClassName="gap-1">
           {WINDOWS.map((w) => (
             <Link
               key={w}
               href={href(selected.id, w)}
               aria-current={w === window ? "page" : undefined}
-              className="inline-flex min-h-11 min-w-12 items-center justify-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-xs sm:min-h-9"
+              className="inline-flex min-h-11 min-w-12 shrink-0 items-center justify-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-xs sm:min-h-9"
             >
               {w}
             </Link>
           ))}
+          </PillRow>
         </nav>
       ) : null}
     </div>

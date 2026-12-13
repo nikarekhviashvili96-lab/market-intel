@@ -3,6 +3,7 @@
 // Change your own password (REQ-005): at least 12 characters, checked here and again by Supabase Auth.
 import Link from "next/link";
 import { useState } from "react";
+import PendingButton from "@/app/components/PendingButton";
 import { checkNewPassword, MIN_PASSWORD_LENGTH, passwordErrorMessage } from "@/lib/auth-text";
 
 export default function ChangePasswordPage() {
@@ -54,9 +55,9 @@ export default function ChangePasswordPage() {
             {message.text}
           </p>
         )}
-        <button type="submit" disabled={busy} className="min-h-11 rounded-md bg-primary px-3 font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
-          {busy ? "Saving…" : "Change password"}
-        </button>
+        <PendingButton pending={busy} pendingText="Saving…" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-primary px-3 font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+          Change password
+        </PendingButton>
       </form>
       <Link href="/markets" className="inline-flex min-h-11 items-center text-sm underline">
         Back to the chart

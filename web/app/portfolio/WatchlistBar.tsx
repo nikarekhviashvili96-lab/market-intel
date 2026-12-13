@@ -5,6 +5,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { createWatchlist, deleteWatchlist, renameWatchlist, type ActionState } from "./actions";
+import PendingButton from "@/app/components/PendingButton";
 import { ActionMessage, buttonClass, inputClass } from "./ui";
 import type { WatchList } from "@/lib/load-portfolio";
 
@@ -55,9 +56,9 @@ export default function WatchlistBar({ lists, selected, count }: { lists: WatchL
               New list name
             </label>
             <input id="new-list" name="name" placeholder="Name, e.g. MAG7" maxLength={60} required className={inputClass} />
-            <button type="submit" disabled={creating} className={buttonClass("primary")}>
+            <PendingButton pending={creating} pendingText="Creating…" className={buttonClass("primary")}>
               Create
-            </button>
+            </PendingButton>
           </div>
           <ActionMessage state={created} />
         </form>
@@ -71,9 +72,9 @@ export default function WatchlistBar({ lists, selected, count }: { lists: WatchL
               New name
             </label>
             <input id="rename-list" name="name" defaultValue={selected.name} maxLength={60} required className={inputClass} />
-            <button type="submit" disabled={renaming} className={buttonClass("primary")}>
+            <PendingButton pending={renaming} pendingText="Saving…" className={buttonClass("primary")}>
               Save
-            </button>
+            </PendingButton>
           </div>
           <ActionMessage state={renamed} />
         </form>
@@ -87,9 +88,9 @@ export default function WatchlistBar({ lists, selected, count }: { lists: WatchL
             in your other lists.
           </p>
           <div className="flex gap-2">
-            <button type="submit" className={buttonClass("danger")}>
+            <PendingButton pendingText="Deleting…" className={buttonClass("danger")}>
               Delete list
-            </button>
+            </PendingButton>
             <button type="button" className={buttonClass("outline")} onClick={() => setMode("idle")}>
               Cancel
             </button>

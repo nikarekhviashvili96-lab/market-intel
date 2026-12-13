@@ -275,6 +275,13 @@
     outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
+  /* Pressed (SPEC-0016 REQ-1623; DESIGN.md: "pressed darkens and moves down 1px"): every link and button answers
+     under the finger, before anything comes back from the server. Zero specificity, so a component's own pressed
+     style wins. */
+  :where(a, button, summary, select, [role="button"]):active:not(:disabled) {
+    filter: brightness(0.92);
+    translate: 0 1px;
+  }
 }
 
 .keep-case {
@@ -330,6 +337,30 @@ table {
   }
   50% {
     opacity: 0.45;
+  }
+}
+
+/* Tap targets (SPEC-0016 REQ-1624, WCAG 2.5.8): on a phone every link and button — a headline, a ticker in a table
+   cell, an "i" button — answers to the finger over at least 44 × 44 px, whatever its drawn size: an invisible layer
+   centred on the control. A field is at least 44 px tall. In the base layer and with zero specificity, so a
+   component's own classes (absolute, its own ::before) win. e2e/nav-interaction.spec.ts measures every page. */
+@layer base {
+  @media (max-width: 639px) {
+    :where(a[href], button, summary, [role="button"]) {
+      position: relative;
+    }
+    :where(a[href], button, summary, [role="button"])::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 44px);
+      height: max(100%, 44px);
+      transform: translate(-50%, -50%);
+    }
+    :where(input:not([type="hidden"], [type="checkbox"], [type="radio"]), select, textarea) {
+      min-height: 44px;
+    }
   }
 }
 

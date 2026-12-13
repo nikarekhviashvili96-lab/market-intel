@@ -2,8 +2,9 @@
 
 // D-064 item 7: each holding over the window — return, volatility, Sharpe, best / worst month, % positive months,
 // weight — sortable by any column. Holdings left out for a short history are listed under the table, never guessed.
-import { useState } from "react";
 import type { HoldingStat } from "@/lib/wm/analytics";
+import { sortOf, sortWord, sortWords, type Sort } from "@/lib/url-state";
+import { useUrlChoice } from "@/lib/use-url-state";
 import { num, pct } from "./fmt";
 
 type Key = Exclude<keyof HoldingStat, "months">;
@@ -17,8 +18,14 @@ const COLUMNS: { key: Key; label: string; format: (v: number) => string }[] = [
   { key: "positiveMonths", label: "% positive months", format: (v) => pct(v, 0) },
 ];
 
+const KEYS: Key[] = ["symbol", ...COLUMNS.map((c) => c.key)];
+const BY_WEIGHT: Sort<Key> = { key: "weight", desc: true };
+
 export default function HoldingsStats({ rows, excluded }: { rows: HoldingStat[]; excluded: string[] }) {
-  const [sort, setSort] = useState<{ key: Key; desc: boolean }>({ key: "weight", desc: true });
+  // the sort is in the address (?sort=ret or ?sort=ret.asc; SPEC-0016 REQ-1621), replacing the current entry
+  const [word, setWord] = useUrlChoice<string>("sort", sortWords(KEYS), sortWord(BY_WEIGHT));
+  const sort = sortOf(word, KEYS, BY_WEIGHT);
+  const setSort = (next: Sort<Key>) => setWord(sortWord(next));
   // a missing figure ("—") always sorts last
   const sorted = [...rows].sort((a, b) => {
     if (sort.key === "symbol") return (sort.desc ? -1 : 1) * a.symbol.localeCompare(b.symbol);

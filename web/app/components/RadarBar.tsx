@@ -18,6 +18,8 @@ export default function RadarBar({ state, typeCounts, active }: { state: State; 
   const router = useRouter();
   const [pending, start] = useTransition();
   const go = (change: Partial<State>) => start(() => router.push(radarHref({ ...state, ...change, page: 1 }), { scroll: false }));
+  // a sort replaces the current history entry (SPEC-0016 REQ-1621): Back leaves the page instead of undoing the sort
+  const sortBy = (byInstitution: boolean) => start(() => router.replace(radarHref({ ...state, byInstitution, page: 1 }), { scroll: false }));
   return (
     <div
       role="group"
@@ -52,7 +54,7 @@ export default function RadarBar({ state, typeCounts, active }: { state: State; 
       </label>
       <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:gap-2">
         Sort
-        <select className={SELECT} value={state.byInstitution ? "institution" : "newest"} onChange={(e) => go({ byInstitution: e.target.value === "institution" })}>
+        <select className={SELECT} value={state.byInstitution ? "institution" : "newest"} onChange={(e) => sortBy(e.target.value === "institution")}>
           <option value="newest">Newest first</option>
           <option value="institution">By institution</option>
         </select>

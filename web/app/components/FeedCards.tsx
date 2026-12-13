@@ -3,6 +3,7 @@
 // category or theme as a badge, and how long ago it was published. Only stored facts are shown.
 import Link from "next/link";
 import { SourceLogo, Thumbnail } from "./Logo";
+import PillRow from "./PillRow";
 import { ThemeTag } from "./RadarFilters";
 import SentimentChip from "./SentimentChip";
 import { Badge } from "@/components/ui/badge";
@@ -64,10 +65,11 @@ export default function FeedCards({ items, now, label, pictures }: { items: Card
 }
 
 /** A row of filter chips, each a link that keeps the other filters (server-rendered, no script). */
-export function Chips({ label, chips }: { label: string; chips: { href: string; text: string; count?: number; current: boolean }[] }) {
+/** `tone`: the surface the row sits on (PillRow's fade ends in its colour). */
+export function Chips({ label, chips, tone = "background" }: { label: string; chips: { href: string; text: string; count?: number; current: boolean }[]; tone?: "background" | "card" }) {
   return (
     <nav aria-label={label}>
-      <ul className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
+      <PillRow listClassName="gap-2" tone={tone}>
         {chips.map((c) => (
           <li key={c.href} className="shrink-0">
             <Link
@@ -75,7 +77,7 @@ export function Chips({ label, chips }: { label: string; chips: { href: string; 
               scroll={false}
               aria-current={c.current ? "page" : undefined}
               className={cn(
-                "inline-flex min-h-11 items-center gap-1.5 rounded-full border bg-card px-3.5 text-sm text-muted-foreground transition-colors hover:text-foreground sm:min-h-9",
+                "inline-flex min-h-11 items-center gap-1.5 rounded-full border bg-card px-3.5 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground sm:min-h-9",
                 "aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground",
               )}
             >
@@ -84,7 +86,7 @@ export function Chips({ label, chips }: { label: string; chips: { href: string; 
             </Link>
           </li>
         ))}
-      </ul>
+      </PillRow>
     </nav>
   );
 }
