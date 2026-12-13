@@ -23,3 +23,4 @@ title: სპეციფიკაციები — ინდექსი დ�
 | [[SPEC-0012-georgia-section]] | Georgia section — Pension Fund of Georgia, Geostat unemployment and GDP, Georgia news by region | draft |
 | [[SPEC-0014-analytics-batch2]] | Analytics Batch 2 — explaining returns and acting on them (real-history performance, attribution, exposures, IPS) | draft |
 | [[SPEC-0015-sell-lots-and-entered-price]] | Sell lots and the entered price — realised P&L, withdrawals in TWR and MWR, lots at the price paid | draft |
+| [[SPEC-0016-design-batch-warm-desk]] | Design batch — speed, the Warm Desk look, the Signal brand, a Home page, and navigation that works with Back | review |
