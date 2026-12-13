@@ -77,8 +77,8 @@ export default function PriceChart({ chart, timeZone, isIndex }: { chart: ChartD
                 onClick={() => setRange(x.key)}
                 data-testid={`range-${x.key}`}
                 className={cn(
-                  "flex min-h-11 min-w-12 shrink-0 flex-col items-center justify-center rounded-md px-2 text-xs transition-colors hover:bg-accent",
-                  x.key === range ? "bg-accent font-semibold text-foreground" : "text-muted-foreground",
+                  "flex min-h-11 min-w-12 shrink-0 flex-col items-center justify-center rounded-md px-2 text-xs transition-colors hover:bg-hover",
+                  x.key === range ? "bg-hover font-semibold text-foreground" : "text-muted-foreground",
                 )}
               >
                 <span>{x.key}</span>
@@ -95,7 +95,7 @@ export default function PriceChart({ chart, timeZone, isIndex }: { chart: ChartD
                 type="button"
                 aria-pressed={(c === "USD") === usd}
                 onClick={() => setInUsd(c === "USD")}
-                className={cn("min-h-11 min-w-12 rounded px-2 font-medium", (c === "USD") === usd ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent")}
+                className={cn("min-h-11 min-w-12 rounded px-2 font-medium", (c === "USD") === usd ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-hover")}
               >
                 {c}
               </button>

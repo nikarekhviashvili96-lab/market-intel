@@ -1,19 +1,30 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Sans, Source_Serif_4 } from "next/font/google";
+import { Newsreader, Noto_Sans_Georgian, Noto_Serif_Georgian, Red_Hat_Mono, Schibsted_Grotesk } from "next/font/google";
 import { Suspense } from "react";
 import AppNav, { NavList } from "./components/AppNav";
 import SpeedInsightsTag from "./components/SpeedInsightsTag";
+import { SignalMark } from "./components/SignalMark";
 import ThemeToggle from "./components/ThemeToggle";
 import { SITE_NAME } from "@/lib/site";
 import "./globals.css";
 
 // Self-hosted at build time by next/font: no request to Google from a visitor's browser.
-const sans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], variable: "--font-plex-sans" });
-const serif = Source_Serif_4({ subsets: ["latin"], weight: ["600"], variable: "--font-source-serif" });
+// Warm Desk fonts (SPEC-0016 REQ-1612). The Latin faces carry no Georgian glyphs, so the Georgian faces follow each stack.
+const schibsted = Schibsted_Grotesk({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--nf-schibsted" });
+const newsreader = Newsreader({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--nf-newsreader" });
+const redHatMono = Red_Hat_Mono({ subsets: ["latin"], weight: ["400", "500", "700"], variable: "--nf-red-hat-mono" });
+const notoSansGeorgian = Noto_Sans_Georgian({ subsets: ["georgian"], weight: ["400", "600", "700"], variable: "--nf-noto-sans-georgian" });
+const notoSerifGeorgian = Noto_Serif_Georgian({ subsets: ["georgian"], weight: ["400", "600", "700"], variable: "--nf-noto-serif-georgian" });
+const FONT_VARIABLES = [schibsted, newsreader, redHatMono, notoSansGeorgian, notoSerifGeorgian].map((f) => f.variable).join(" ");
 
 export const metadata: Metadata = {
   title: SITE_NAME,
   description: "Market and economic data with its sources.",
+  // the Signal icon (REQ-1615); app/favicon.ico is picked up by Next, the rest comes from public/brand
+  icons: {
+    icon: [{ url: "/brand/mark.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/brand/apple-touch-icon.png", sizes: "180x180" }],
+  },
 };
 
 export const viewport: Viewport = {
@@ -28,14 +39,15 @@ document.documentElement.dataset.theme=t;})();`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${sans.variable} ${serif.variable} h-full antialiased`}>
+    <html lang="en" suppressHydrationWarning className={`${FONT_VARIABLES} h-full antialiased`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full">
         <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
           <div className="mx-auto flex w-full max-w-6xl items-center gap-x-4 px-4 sm:gap-x-6 sm:px-6">
-            <span className="flex min-h-14 shrink-0 items-center font-serif text-lg font-semibold tracking-tight">
+            <span className="flex min-h-14 shrink-0 items-center gap-2 font-serif text-lg font-semibold tracking-tight">
+              <SignalMark size={24} />
               {SITE_NAME}
             </span>
             <div className="min-w-0 flex-1">

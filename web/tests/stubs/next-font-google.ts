@@ -2,5 +2,8 @@
 type Font = { className: string; variable: string; style: { fontFamily: string } };
 const font = (): Font => ({ className: "", variable: "", style: { fontFamily: "" } });
 
-export const IBM_Plex_Sans = font;
-export const Source_Serif_4 = font;
+export const Schibsted_Grotesk = font;
+export const Newsreader = font;
+export const Red_Hat_Mono = font;
+export const Noto_Sans_Georgian = font;
+export const Noto_Serif_Georgian = font;

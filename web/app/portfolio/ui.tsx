@@ -9,8 +9,8 @@ export const inputClass =
 
 const BUTTON = {
   primary: "bg-primary text-primary-foreground hover:bg-primary/90",
-  outline: "border bg-card hover:bg-accent",
-  ghost: "text-muted-foreground hover:bg-accent hover:text-foreground",
+  outline: "border bg-card hover:bg-hover",
+  ghost: "text-muted-foreground hover:bg-hover hover:text-foreground",
   danger: "bg-[var(--down)] text-white hover:opacity-90",
 } as const;
 

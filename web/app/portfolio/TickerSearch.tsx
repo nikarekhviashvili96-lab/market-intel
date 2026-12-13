@@ -208,7 +208,7 @@ export default function TickerSearch({
                   onMouseEnter={() => setActive(i)}
                   onClick={() => choose(s)}
                   className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm ${
-                    i === active ? "bg-accent text-accent-foreground" : ""
+                    i === active ? "bg-hover text-foreground" : ""
                   } ${s.refused ? "cursor-not-allowed opacity-60" : ""}`}
                 >
                   <span className="min-w-0 flex-1">

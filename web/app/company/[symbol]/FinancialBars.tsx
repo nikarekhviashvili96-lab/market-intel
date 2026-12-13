@@ -37,7 +37,7 @@ export default function FinancialBars({ financials }: { financials: Financials }
             aria-pressed={annual === a}
             disabled={a ? !hasAnnual : !financials.quarterly.length}
             onClick={() => setAnnual(a)}
-            className={cn("min-h-11 rounded px-3 font-medium disabled:opacity-40", annual === a ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent")}
+            className={cn("min-h-11 rounded px-3 font-medium disabled:opacity-40", annual === a ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-hover")}
           >
             {label}
           </button>

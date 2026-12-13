@@ -9,7 +9,7 @@ export default function SignOutButton() {
   return (
     <button
       type="button"
-      className="inline-flex min-h-11 items-center rounded-md px-3 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+      className="inline-flex min-h-11 items-center rounded-md px-3 text-sm text-muted-foreground hover:bg-hover hover:text-foreground"
       onClick={async () => {
         const { createClient } = await import("@/lib/supabase/browser");
         await createClient().auth.signOut();

@@ -15,7 +15,7 @@ export default function Economy() {
   return (
     <main className="flex flex-col gap-8">
       {/* the frame first (SPEC-0016 REQ-1606) */}
-      <PageHeader title="US Economy" description="Inflation against the policy rate, and the labour market." />
+      <PageHeader section="us-economy" title="US Economy" description="Inflation against the policy rate, and the labour market." />
       <Suspense
         fallback={
           <div className="grid gap-6 lg:grid-cols-2">

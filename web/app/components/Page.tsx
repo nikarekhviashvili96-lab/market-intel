@@ -1,13 +1,26 @@
 // The parts every data page shares, so /, /economy, /georgia and /series look like one site: the page title, a
 // section card for a chart, the tile grid, the sources footer and the account links.
+import { SignalMark, type SignalSection } from "./SignalMark";
 import { AccountLinks } from "./AppNav";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE } from "@/lib/registry";
 
-export function PageHeader({ title, description }: { title: string; description?: string }) {
+export function PageHeader({
+  title,
+  description,
+  section,
+}: {
+  title: string;
+  description?: string;
+  /** a Markets section: its Signal marker (the lit cell moves per section) sits beside the title */
+  section?: SignalSection;
+}) {
   return (
     <header className="flex flex-col gap-1">
-      <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
+      <div className="flex items-center gap-3">
+        {section ? <SignalMark size={28} section={section} label={title} className="shrink-0" /> : null}
+        <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1>
+      </div>
       {description ? <p className="max-w-2xl text-sm text-muted-foreground">{description}</p> : null}
     </header>
   );

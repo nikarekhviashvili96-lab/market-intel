@@ -24,6 +24,7 @@ export default function DigestPage({ searchParams }: Props) {
     <main className="flex flex-col gap-8">
       {/* the frame first (SPEC-0016 REQ-1606) */}
       <PageHeader
+        section="digest"
         title="Digest"
         description="The daily AI digest in full, how sentiment moved, and every past digest. Claude writes the words; every number comes from the stored data and is checked before it is shown."
       />
