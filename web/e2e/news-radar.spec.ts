@@ -39,7 +39,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         for (const group of ["Standard setters", "Central banks & supervisors", "Resolution & deposit insurance", "IFIs"]) {
           await expect(institutions.getByRole("heading", { name: group })).toBeVisible();
         }
-        await expect(institutions.getByText("More: EBRD, ADB, EIB, AIIB")).toBeVisible();
+        await expect(institutions.getByText("More: ADB, EIB, AIIB, IMF, IADI, EBRD")).toBeVisible();
         await expect(page.getByTestId("radar-count")).toHaveText("21 publications");
         const list = page.getByRole("list", { name: "Regulator publications" });
         await expect(list.locator("> li")).toHaveCount(10);

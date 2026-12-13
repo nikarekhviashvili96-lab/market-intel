@@ -198,3 +198,28 @@ function derive(def: TileDef, data: Map<string, SeriesData>): Point[] {
       return spread(pts, data.get("DGS2")?.points ?? []);
   }
 }
+
+// The key numbers of the Overview's collapsible blocks (SPEC-0016 REQ-1632): the same figures, built by the same
+// buildTile, as the full pages show (US Economy's strip, Georgia's tiles), so a number on the Overview is the number on
+// the page it links to.
+export const US_KEY_TILES: TileDef[] = [
+  { base: "CPIAUCSL", derive: "yoy", suffix: "YoY" },
+  { base: "DFF", derive: "raw" },
+  { base: "UNRATE", derive: "raw" },
+  { base: "PAYEMS", derive: "change", suffix: "monthly change" },
+];
+export const GEORGIA_KEY_TILES: TileDef[] = [
+  { base: "NBGPOLICYRATE", derive: "raw" },
+  { base: "NBGGELUSD", derive: "raw" },
+  { base: "GEOSTATCPIYOY", derive: "raw" },
+  { base: "GEOSTATUNEMP", derive: "raw" },
+];
+
+/** The windows the Georgia page reads for these four series (app/markets/georgia/page.tsx), so the numbers match. */
+export function georgiaKeyWindows(today: string, monthsBefore: (d: string, n: number) => string): { ids: string[]; since: string }[] {
+  return [
+    { ids: ["NBGPOLICYRATE", "GEOSTATCPIYOY"], since: monthsBefore(today, 12 * 12) },
+    { ids: ["NBGGELUSD"], since: monthsBefore(today, 14) },
+    { ids: ["GEOSTATUNEMP"], since: monthsBefore(today, 12 * 3) },
+  ];
+}

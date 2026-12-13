@@ -3,7 +3,9 @@
 import { Suspense } from "react";
 import { BarsLineChart, LinesChart } from "@/app/components/lazy-charts";
 import { ChartCard, NoAccessBody, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
+import KeyFigures from "@/app/components/KeyFigures";
 import { CardSkeleton } from "@/app/components/Skeleton";
+import { buildTile, US_KEY_TILES } from "@/lib/overview";
 import { formatPeriod } from "@/lib/format";
 import { loadMany } from "@/lib/load-many";
 import { createClient } from "@/lib/supabase/server";
@@ -61,6 +63,7 @@ async function EconomyPage() {
 
   return (
     <>
+      <KeyFigures label="US Economy key figures" tiles={US_KEY_TILES.map((def) => buildTile(def, s, loaded.role, new Date()))} />
       <div className="grid gap-6 lg:grid-cols-2">
         <ChartCard
           label="Inflation and the Fed funds rate"

@@ -37,11 +37,18 @@ const themeScript = `(function(){try{var t=localStorage.getItem("theme");}catch(
 if(t!=="light"&&t!=="dark"){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}
 document.documentElement.dataset.theme=t;})();`;
 
+// Sets the Overview blocks' open or closed state before the first paint (SPEC-0016 REQ-1632): a closed block is hidden by
+// CSS from the attribute on <html>, so nothing jumps when the page loads.
+const overviewScript = `(function(){try{var d=document.documentElement;
+if(localStorage.getItem("ov-us")==="closed")d.dataset.ovUs="closed";
+if(localStorage.getItem("ov-georgia")==="closed")d.dataset.ovGeorgia="closed";}catch(e){}})();`;
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning className={`${FONT_VARIABLES} h-full antialiased`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: overviewScript }} />
       </head>
       <body className="min-h-full">
         <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">

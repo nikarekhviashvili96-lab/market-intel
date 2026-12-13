@@ -82,7 +82,7 @@ async function Page({ searchParams }: Props) {
           ) : null}
           <DigestFull digest={selected} owner={role === "owner"} />
           <section aria-label="Sentiment over time" className="flex flex-col gap-3">
-            <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Sentiment over time · last {TREND_DAYS} digests</h2>
+            <h2 className="section-title">Sentiment over time · last {TREND_DAYS} digests</h2>
             <DigestTrends points={trend(digests)} />
           </section>
           <Archive digests={digests} selected={selected} />
@@ -107,7 +107,7 @@ function NetChip({ net, total }: { net: number; total: number }) {
 function Archive({ digests, selected }: { digests: Digest[]; selected: Digest }) {
   return (
     <section aria-label="Archive" className="flex flex-col gap-3">
-      <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Archive</h2>
+      <h2 className="section-title">Archive</h2>
       <ol className="flex flex-col divide-y rounded-lg border bg-card" data-testid="digest-archive">
         {digests.map((d) => {
           const current = d.id === selected.id;

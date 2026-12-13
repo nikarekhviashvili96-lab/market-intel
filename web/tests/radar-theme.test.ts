@@ -28,10 +28,11 @@ describe("themeOf", () => {
     expect(themeOf(title)).toBe(theme);
   });
 
-  it("gives every theme its own colour and icon, Other grey", () => {
-    expect(new Set(THEMES.map((t) => t.color)).size).toBe(THEMES.length);
-    expect(THEMES.map((t) => t.color)).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => `var(--viz-${n})`));
+  it("gives every theme its own icon and no colour of its own (REQ-1641), no sparkle", () => {
+    expect(new Set(THEMES.map((t) => t.icon)).size).toBe(THEMES.length);
+    expect(THEMES.map((t) => t.icon)).not.toContain("spark");
+    for (const t of THEMES) expect(Object.keys(t).sort()).toEqual(["icon", "name", "short"]);
     expect(THEME_NAMES.at(-1)).toBe("Other");
-    expect(themeStyle("Other").color).toBe("var(--muted-foreground)");
+    expect(themeStyle("Other")).toEqual({ name: "Other", short: "Other", icon: "dot" });
   });
 });

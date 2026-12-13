@@ -37,4 +37,4 @@ export const AI_TOPICS = [
   },
 ] as const;
 
-export const AI_OTHER = { name: "Other", color: "var(--muted-foreground)" } as const;
+export const AI_OTHER = { name: "Other", color: "var(--cat-other)" } as const;

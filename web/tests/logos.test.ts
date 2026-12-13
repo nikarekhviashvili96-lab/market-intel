@@ -1,7 +1,7 @@
 // Which logo a ticker gets (owner, 2026-12-11): the company's website's, else its fund issuer's, else FMP's for a US
 // ticker only, else none (the initials badge) — never a picture that cannot be tied to the company.
 import { describe, expect, it } from "vitest";
-import { domainOf, initialsOf, isAllowedImage, isLogoShape, issuerDomain, logoProfileOf, logoSources } from "@/lib/logos";
+import { domainOf, initialsOf, sourceInitials, isAllowedImage, isLogoShape, issuerDomain, logoProfileOf, logoSources } from "@/lib/logos";
 
 describe("logoSources", () => {
   it("a company with a website: its domain's logo first, FMP after it for a US ticker", () => {
@@ -94,5 +94,17 @@ describe("isLogoShape — a mark, not a photo or a banner (sizes measured 2026-1
   });
   it("Hunter's photos and wordmarks, FMP's banner: skipped (ASML.AS, JNJ, SPDR, BGEO.L)", () => {
     for (const [w, h] of [[1024, 767], [1024, 576], [1024, 557], [128, 67], [128, 35]]) expect(isLogoShape(w, h)).toBe(false);
+  });
+});
+
+describe("sourceInitials (SPEC-0016 REQ-1643)", () => {
+  it.each([
+    ["SRB", "SR"],
+    ["FDIC", "FD"],
+    ["World Bank", "WB"],
+    ["Fed", "FE"],
+    ["MIT Technology Review", "MT"],
+  ])("%s → %s", (name, letters) => {
+    expect(sourceInitials(name)).toBe(letters);
   });
 });
