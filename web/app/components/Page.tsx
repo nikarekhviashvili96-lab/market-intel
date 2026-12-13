@@ -38,7 +38,7 @@ export function ChartCard({
   children: React.ReactNode;
 }) {
   return (
-    <section aria-label={label} className="h-full">
+    <section aria-label={label} className="h-full min-w-0">
       <Card className="h-full gap-3">
         <CardHeader>
           <CardTitle>

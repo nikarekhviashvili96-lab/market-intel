@@ -7,13 +7,13 @@ import type { AssetView, Positioning, Sentiment } from "@/lib/load-digest";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-const TONE_CLASS: Record<Sentiment, string> = { Bullish: "text-up", Neutral: "text-muted-foreground", Bearish: "text-down" };
+const TONE_CLASS: Record<Sentiment, string> = { Bullish: "text-up", Neutral: "text-muted-foreground", Bearish: "text-down-text" };
 
 function Overall({ v, compact = false }: { v: AssetView; compact?: boolean }) {
   if (v.overall === "up" || v.overall === "down") {
     const up = v.overall === "up";
     return (
-      <span className={cn("inline-flex items-center gap-1 font-medium", up ? "text-up" : "text-down")} data-testid="asset-overall">
+      <span className={cn("inline-flex items-center gap-1 font-medium", up ? "text-up" : "text-down-text")} data-testid="asset-overall">
         <span aria-hidden="true">{up ? "▲" : "▼"}</span>
         {compact ? <span className="sr-only">{up ? "Bullish" : "Bearish"}</span> : up ? "Bullish" : "Bearish"}
       </span>

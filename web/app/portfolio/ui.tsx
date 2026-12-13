@@ -34,7 +34,7 @@ export function Field({ label, children, className }: { label: string; children:
 export function ActionMessage({ state }: { state: { ok: boolean; message: string } | null }) {
   if (!state) return null;
   return (
-    <p role="status" className={cn("text-sm", state.ok ? "text-muted-foreground" : "text-[var(--down)]")}>
+    <p role="status" className={cn("text-sm", state.ok ? "text-muted-foreground" : "text-[var(--down-text)]")}>
       {state.message}
     </p>
   );

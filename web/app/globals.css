@@ -259,7 +259,8 @@
     color: var(--foreground);
     font-family: var(--font-body);
     font-size: var(--text-base);
-    font-feature-settings: "tnum" 1; /* every figure lines up in columns */
+    /* no page-wide tabular figures: in Schibsted Grotesk they also widen ":" "," "." in running text; number columns
+       get them from .num and table below (DESIGN.md section 7) */
   }
   /* Headings follow the theme: Newsreader in light; Red Hat Mono, uppercase and spaced in dark. Never put this on
      body text; a mixed-case abbreviation such as "IFIs" opts out with .keep-case (REQ-1642). */

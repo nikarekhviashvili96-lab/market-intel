@@ -52,7 +52,7 @@ export default function FeeImpact({ start }: { start: number }) {
           </table>
         </div>
       ) : (
-        <p className="text-sm text-[var(--down)]">An expense ratio from 0 to 10 % and a return between −50 % and 50 %.</p>
+        <p className="text-sm text-[var(--down-text)]">An expense ratio from 0 to 10 % and a return between −50 % and 50 %.</p>
       )}
       <p className="text-xs text-muted-foreground">
         From today&apos;s value {money(start)}, no contributions; each year the return is earned and the fee is taken:

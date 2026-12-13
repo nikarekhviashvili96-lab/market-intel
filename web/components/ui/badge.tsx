@@ -14,7 +14,7 @@ const badgeVariants = cva(
         secondary: "border-transparent bg-secondary text-secondary-foreground",
         outline: "text-foreground",
         up: "border-transparent bg-up/10 text-up",
-        down: "border-transparent bg-down/10 text-down",
+        down: "border-transparent bg-down/10 text-down-text",
         flat: "border-transparent bg-muted text-muted-foreground",
         warn: "border-warn/40 bg-warn/10 text-warn",
       },

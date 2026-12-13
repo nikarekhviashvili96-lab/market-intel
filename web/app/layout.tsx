@@ -48,7 +48,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <div className="mx-auto flex w-full max-w-6xl items-center gap-x-4 px-4 sm:gap-x-6 sm:px-6">
             <span className="flex min-h-14 shrink-0 items-center gap-2 font-serif text-lg font-semibold tracking-tight">
               <SignalMark size={24} />
-              {SITE_NAME}
+              {/* on a phone the mark stands for the name, so both section links fit beside it in the wider dark font */}
+              <span className="max-sm:sr-only">{SITE_NAME}</span>
             </span>
             <div className="min-w-0 flex-1">
               {/* the current page is known only at request time: the links stream in with it */}

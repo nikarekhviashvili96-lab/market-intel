@@ -304,7 +304,7 @@ function NewsBar({ sentiment: s }: { sentiment: Engine["sentiment"] }) {
       <span className="flex items-baseline justify-between gap-2">
         <Label>AI-scored headlines</Label>
         <span className="text-sm tabular-nums">
-          net <span className={cn("text-lg font-semibold", s.net > 0 ? "text-up" : s.net < 0 ? "text-down" : "")}>{net}</span>
+          net <span className={cn("text-lg font-semibold", s.net > 0 ? "text-up" : s.net < 0 ? "text-down-text" : "")}>{net}</span>
         </span>
       </span>
       <div
@@ -352,7 +352,7 @@ function Breadth({ b }: { b: NonNullable<Engine["breadth"]> }) {
 function TopList({ title, items, tone }: { title: string; items: TopHeadline[]; tone: "up" | "down" }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider uppercase", tone === "up" ? "text-up" : "text-down")}>
+      <span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider uppercase", tone === "up" ? "text-up" : "text-down-text")}>
         <Arrow direction={tone} />
         {title}
       </span>

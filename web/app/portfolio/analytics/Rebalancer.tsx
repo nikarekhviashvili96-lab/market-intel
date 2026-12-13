@@ -72,7 +72,7 @@ export default function Rebalancer({ portfolioId, current, saved }: { portfolioI
             <tr className="text-xs">
               <td className="pt-2 text-muted-foreground">Total</td>
               <td className="pt-2 text-right">100.00%</td>
-              <td className={`pt-2 text-right ${off ? "font-semibold text-[var(--down)]" : ""}`} data-testid="targets-total">
+              <td className={`pt-2 text-right ${off ? "font-semibold text-[var(--down-text)]" : ""}`} data-testid="targets-total">
                 {anyTarget ? `${total.toFixed(2)}%` : "—"}
               </td>
               <td />
@@ -81,7 +81,7 @@ export default function Rebalancer({ portfolioId, current, saved }: { portfolioI
         </table>
       </div>
       {off ? (
-        <p role="alert" className="text-sm text-[var(--down)]">
+        <p role="alert" className="text-sm text-[var(--down-text)]">
           ⚠ The targets add up to {total.toFixed(2)}%, not 100%.
         </p>
       ) : null}

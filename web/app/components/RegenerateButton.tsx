@@ -140,7 +140,7 @@ export default function RegenerateButton({ className }: { className?: string }) 
     );
   if (view.kind === "failed")
     return (
-      <span className={cn(base, "text-down", className)} data-testid="regenerate" role="status">
+      <span className={cn(base, "text-down-text", className)} data-testid="regenerate" role="status">
         The run failed —{" "}
         {view.url ? (
           <a href={view.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">

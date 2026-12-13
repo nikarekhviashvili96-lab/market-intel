@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 const TONE = {
   Bullish: "bg-up/10 text-up",
   Neutral: "bg-muted text-muted-foreground",
-  Bearish: "bg-down/10 text-down",
+  Bearish: "bg-down/10 text-down-text",
 } as const;
 
 export default function SentimentChip({ judgement }: { judgement: Judgement }) {

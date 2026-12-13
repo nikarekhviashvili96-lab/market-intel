@@ -69,7 +69,7 @@ export function CustomShocks({ holdings }: { holdings: { assetClass: AssetClass;
           </tbody>
         </table>
       </div>
-      {valid ? null : <p className="text-sm text-[var(--down)]">Each shock: a number of % from −100 to 100, at most two decimals.</p>}
+      {valid ? null : <p className="text-sm text-[var(--down-text)]">Each shock: a number of % from −100 to 100, at most two decimals.</p>}
       <p className="text-xs text-muted-foreground">Your own shocks, applied to today&apos;s value of each class: value × shock. Not a forecast.</p>
     </div>
   );

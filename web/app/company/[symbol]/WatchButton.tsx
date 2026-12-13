@@ -28,7 +28,7 @@ export default function WatchButton({ symbol }: { symbol: string }) {
         {pending ? "Adding…" : "+ Add to Watchlist"}
       </button>
       {message ? (
-        <span role="status" className="text-xs text-[var(--down)]">
+        <span role="status" className="text-xs text-[var(--down-text)]">
           {message}
         </span>
       ) : null}

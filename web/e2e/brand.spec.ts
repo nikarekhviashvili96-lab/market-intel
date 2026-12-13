@@ -28,12 +28,11 @@ test("a stored theme is on <html> before the first paint (AC-1613)", async ({ br
     const page = await context.newPage();
     // the inline script in <head> runs before the body exists: look at the attribute the moment the body appears
     await page.addInitScript(() => {
-      new MutationObserver((_m, obs) => {
-        if (document.body) {
-          (window as unknown as { __themeAtBody: string | undefined }).__themeAtBody = document.documentElement.dataset.theme;
-          obs.disconnect();
-        }
-      }).observe(document.documentElement, { childList: true });
+      const w = window as unknown as { __themeAtBody?: string };
+      const note = () => {
+        if (document.body && w.__themeAtBody === undefined) w.__themeAtBody = document.documentElement.dataset.theme ?? "none";
+      };
+      new MutationObserver(note).observe(document, { childList: true, subtree: true });
     });
     await page.goto("/login");
     expect(await page.evaluate(() => (window as unknown as { __themeAtBody?: string }).__themeAtBody)).toBe(theme);
