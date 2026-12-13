@@ -8,22 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from ingest.feeds import CANDIDATE_GEORGIA_FEEDS, GEORGIA_FEEDS, Feed, FeedParseError, parse_feed
+from ingest.feeds import GEORGIA_FEEDS, Feed, FeedParseError, parse_feed
 
 FIX = Path(__file__).parent / "fixtures" / "georgia"
 
 
 def _parse(source_id: str, name: str) -> list:
-    publisher, feeds = {**GEORGIA_FEEDS, **CANDIDATE_GEORGIA_FEEDS}[source_id]
+    publisher, feeds = GEORGIA_FEEDS[source_id]
     return parse_feed((FIX / name).read_bytes(), publisher, feeds[0])
-
-
-def test_1tv_english_news() -> None:
-    items = _parse("1tv", "feed_1tv_en.xml")
-    assert len(items) == 10
-    assert items[0].title == "Roads Department imposes traffic restrictions on certain roads due to heavy snow"
-    assert items[0].link.startswith("https://1tv.ge/lang/en/news/")
-    assert items[0].publisher == "1TV" and items[0].published_at.tzinfo is not None
 
 
 def test_oc_media_keeps_only_georgia_and_drops_paid_content() -> None:
@@ -72,11 +64,3 @@ def test_the_lifestyle_filter_applies_to_georgia_feeds() -> None:
            b"<pubDate>Fri, 11 Dec 2026 11:00:00 +0000</pubDate></item></channel></rss>")
     items = parse_feed(rss, "X", Feed("News", "https://example.org/feed", lifestyle=True))
     assert [it.title for it in items] == ["Parliament adopts the budget"]
-
-
-def test_alia_georgian_feed_newest_ten_cap() -> None:
-    assert "alia" not in GEORGIA_FEEDS  # a candidate only: never ingested until the owner decides (D-069)
-    publisher, feeds = CANDIDATE_GEORGIA_FEEDS["alia"]
-    items = _parse("alia", "feed_alia.xml")
-    assert items and len(items) <= feeds[0].newest and all(it.title for it in items)
-    assert items[0].publisher == "Alia" and items[0].link.startswith("https://")
