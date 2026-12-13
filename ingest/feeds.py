@@ -121,7 +121,7 @@ AI_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
     "theverge": ("The Verge", (Feed("News", "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"),)),
 }
 
-# SPEC-0012: Georgia news — free RSS from outlets with different editorial lines (checked 2026-12-12,
+# SPEC-0012: Georgia news — free RSS from outlets with different editorial lines (checked 2026-12-12 and 2026-12-13,
 # docs/domain/georgia-sources.md "Georgia news"), stored as News with region "georgia". English first; Georgian where
 # an outlet's line is otherwise missing. Each source is owner-only (no outlet's terms found allow sharing).
 GEORGIA_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
@@ -131,6 +131,8 @@ GEORGIA_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
     "jamnews": ("JAMnews", (Feed("News", "https://jam-news.net/feed/", only="Georgia", lifestyle=True),)),
     # ~30 items a day against the others' ~5–10: its 10 newest per run, so one outlet's line does not fill the page
     "netgazeti": ("Netgazeti", (Feed("News", "https://netgazeti.ge/feed/", lifestyle=True, newest=10),)),
+    # Georgian daily with a nationalist, anti-Western line (Media Meter, secondary source); ~24 items a day: 10 newest
+    "alia": ("Alia", (Feed("News", "https://alia.ge/feed", lifestyle=True, newest=10),)),
     "forbesge": ("Forbes Georgia", (Feed("News", "https://forbes.ge/feed/", skip=("პარტნიორის კონტენტი",),
                                          lifestyle=True),)),
 }

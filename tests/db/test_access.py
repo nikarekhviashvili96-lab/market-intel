@@ -161,6 +161,7 @@ def test_viewer_reads_registry_status_and_shareable_rows_only(s) -> None:
         "yahoo", "finnhub", "bis", "fsb", "ecb", "eba", "fed", "boe",  # SPEC-0004
         "cftc",  # SPEC-0009
         "pfg", "1tv", "ocmedia", "jamnews", "netgazeti", "forbesge",  # SPEC-0012
+        "alia",  # D-069
         "srb", "fdic", "worldbank", "adb", "eib", "aiib",  # SPEC-0013 Radar
         "openai", "deepmind", "mittr", "arstechnica", "theverge",  # SPEC-0013 News → AI
     }

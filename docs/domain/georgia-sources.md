@@ -123,7 +123,7 @@ pensions.ge is a JavaScript app; opened headless (Playwright), its pages call tw
   ღიაა და ყველას აქვს უფლება, გაეცნოს…" (public information is open and everyone has the right to see it). → source `pfg`
   is shareable under the owner's instruction of 2026-12-12 (shareable unless the terms say otherwise).
 
-## Georgia news — RSS feeds (checked 2026-12-12, SPEC-0012)
+## Georgia news — RSS feeds (checked 2026-12-12 and 2026-12-13, SPEC-0012, D-069)
 
 Fetched with the job's generic user agent; only title, link, outlet, category and date are stored. Editorial notes are
 the general reputation of each outlet, not a measurement.
@@ -134,18 +134,48 @@ the general reputation of each outlet, not a measurement.
 | `ocmedia` | `https://oc-media.org/feed/` | English | independent, Caucasus-wide, critical of the government | 16 | 4 tagged "Georgia", paid content dropped |
 | `jamnews` | `https://jam-news.net/feed/` | English | independent, regional (South Caucasus) | 10 | 4 tagged "Georgia" |
 | `netgazeti` | `https://netgazeti.ge/feed/` | Georgian | independent, critical of the government | 32 | its 10 newest per run |
+| `alia` | `https://alia.ge/feed` | Georgian | nationalist daily; "xenophobic and homophobic editorial policy … anti-Western attitudes" ([Media Meter profile, undated, secondary source](https://www.mediameter.ge/en/node/340)); owner Giorgi Bregvadze (same page); its stance toward the government is not stated there | 24 | its 10 newest per run |
 | `forbesge` | `https://forbes.ge/feed/` | Georgian | business and economy (Forbes licence, Media Partners JSC) | 4 | 2 ("პარტნიორის კონტენტი" = partner content dropped) |
 
 - robots.txt: 1tv.ge none (404); oc-media.org disallows `/ghost/`, `/p/`, `/?*` … not `/feed/`; jam-news.net only
-  `/wp/wp-admin/`; netgazeti.ge and forbes.ge `Disallow:` (nothing).
-- Terms: none found that address reuse (oc-media.org, jam-news.net, 1tv.ge terms pages answer 404; netgazeti.ge links a
-  "rule for reprinting Netgazeti's material"; forbes.ge © notice only). All five are owner-only.
+  `/wp/wp-admin/`; netgazeti.ge, forbes.ge and alia.ge `Disallow:` (nothing).
+- Terms: none found that address reuse (alia.ge: none found 2026-12-13; oc-media.org, jam-news.net, 1tv.ge terms pages answer 404; netgazeti.ge links a
+  "rule for reprinting Netgazeti's material"; forbes.ge © notice only). All six are owner-only.
 - Checked and not used: **Civil.ge** (`/feed` works, but robots.txt says `User-agent: * Disallow: /` apart from named
   social and Google bots); **Interpressnews** (`/en/rss`, `/rss`: 404), **Agenda.ge** (`/en/rss`: the site's HTML;
   `/rss`: 410), **BM.ge** (404), **Georgia Today** (`/feed/`: HTTP 500), **Rustavi 2** (`/en/rss`: HTTP 500 with an
   empty body), **Imedi** (`/en/rss`: HTML), **Formula** (404); 1TV's plain `/lang/en/feed/` holds stale items from
   2017–2025. RFE/RL's Georgian service (`https://www.radiotavisupleba.ge/api/`, 20 items) and Tabula / Publika
   (Georgian) work but were not added, to keep the critical outlets from outnumbering the rest further.
+
+### Re-check 2026-12-13 (D-069): a government-leaning outlet to balance 1TV
+
+1TV's feed answers HTTP 403 to GitHub's runners (it works from a home connection). Candidates, fetched with the job's
+user agent on 2026-12-13:
+
+- **Added: Alia** (above) — feed 200, 24 items, robots `Disallow:` (nothing). Not government-leaning as far as a source
+  says; it adds a non-liberal, anti-Western line in Georgian.
+- **No feed that answers XML** (the URL tried returns the site's HTML, 404, 410 or 500): Interpressnews (Next.js site;
+  `/en/rss` 404, `/en/feed` HTML; robots allow all but name no feed), Agenda.ge (state-funded agency; `/en/rss`, `/rss`:
+  410; `/en/feed`: HTML; no robots.txt), Imedi (`/rss`, `/feed`, `/en/rss`: HTML; robots allow all but `/api/`),
+  Rustavi 2 (`/en/rss`, `/ka/rss`: HTTP 500 with an RSS content type), POSTV (host did not answer), Georgia Today
+  (`/feed/`: HTTP 500 "No feed available"; robots disallow named AI crawlers), Business Media Georgia (bm.ge: 404 on
+  every path tried). Imedi, Rustavi 2 and POSTV are the government-leaning broadcasters: Transparency International
+  Georgia's 2024–2025 advertising report calls them pro-government and propagandistic
+  (`https://www.transparency.ge/sites/default/files/tv_advertising_market_report_2024-2025.pdf`, seen as a search
+  result, not read in full — secondary source); DFRLab found identical captions on the three
+  (`https://dfrlab.org/2024/11/04/how-mainstream-georgian-media-shaped-perceptions-of-the-foreign-agent-law-protests/`,
+  same status). No feed of theirs is readable, so none could be added.
+- **Civil.ge**: `/feed` and `/ka/feed` answer 200 (10 items), but robots.txt says `User-agent: * Disallow: /` — re-read
+  2026-12-13, unchanged; not used.
+- **Rejected for the line or the source**: Georgia Online (`georgiaonline.ge/feed`, 10 items) — its "About" text reads like
+  the US state of Georgia, owner and line not found; BPI (`bpi.ge/feed`, Georgian business and ministry news) — owner and
+  line not found; Sputnik Georgia (Russian state media, not a Georgian line); newsgeorgia.ge (Russian-language, owner
+  not found); Tabula (`/rss`, 20 items, robots allow) and Publika (`/feed`, 10 items) — work, but are critical outlets
+  (RSF reports prosecutions of their journalists: https://rsf.org/en/country/georgia), already well covered.
+- 1TV stays in `GEORGIA_FEEDS`: a failing outlet does not stop ingest (`_settle`, tests/test_feeds_parse.py), and the
+  feed may come back.
+- GitHub runner result: see PR probe run.
 
 ## ETF prices — Tiingo checked, not used
 
