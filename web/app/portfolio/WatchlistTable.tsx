@@ -17,7 +17,7 @@ import { companyHref } from "@/lib/company/format";
 import { formatDate } from "@/lib/format";
 import { compactLocal, localMoney, signedLocalMoney } from "@/lib/fx";
 import type { LogoProfile } from "@/lib/logos";
-import { compactMoney, money, signOf, signedPct } from "@/lib/money-format";
+import { compactMoney, money, orDash, signOf, signedPct } from "@/lib/money-format";
 import { dayMove } from "@/lib/portfolio-math";
 import { normaliseTicker } from "@/lib/ticker";
 import type { Suggestion } from "@/lib/ticker-search";
@@ -233,7 +233,7 @@ function Row({ r, listId, remove }: { r: Shown; listId: string; remove: (form: F
         </td>
       )}
       <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums" data-testid="market-cap">
-        <span className="block">{compactLocal(r.marketCap, r.currency)}</span>
+        <span className="block">{orDash(compactLocal(r.marketCap, r.currency))}</span>
         {r.currency !== "USD" && r.marketCap !== null && r.usdRate !== null ? (
           <span className="block text-xs text-muted-foreground">{compactMoney(r.marketCap * r.usdRate)}</span>
         ) : null}

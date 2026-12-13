@@ -40,6 +40,11 @@ export function quantity(v: number): string {
   return qty.format(v);
 }
 
+/** A table cell's text: an empty one (a value Yahoo does not give) → "—", never blank (D-067). */
+export function orDash(text: string | null | undefined): string {
+  return text && text.trim() ? text : "—";
+}
+
 /** 1 up, −1 down, 0 flat (for the green / red / grey badge); null → null. */
 export function signOf(v: number | null): 1 | 0 | -1 | null {
   if (v === null) return null;

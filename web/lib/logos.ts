@@ -79,9 +79,16 @@ export function issuerDomain(fundFamily: string | null | undefined): string | nu
  *  or banner — asml.com 1024×767 (1.34), jnj.com 1024×576, ssga.com 1024×557 — and FMP's BGEO.L is 128×67. */
 export const MAX_LOGO_ASPECT = 1.25;
 
+/** The smallest a ticker picture may be (either side, in pixels) and still count as a logo. Hunter answers a domain it
+ *  has nothing for with a 16×16 blank placeholder, which is square and loads fine — GOOG's website abc.xyz (measured
+ *  2026-12-13: 71 bytes, 16×16, all white) — so the shape rule let it through and the badge showed blank (D-066). Real marks
+ *  are at least 32 px (the smallest measured: 128×128). */
+export const MIN_LOGO_SIDE = 32;
+
 /** A picture's natural size → whether it is shaped like a logo (unknown size: yes, it is judged when it loads). */
 export function isLogoShape(width: number, height: number): boolean {
   if (!(width > 0 && height > 0)) return true;
+  if (Math.max(width, height) < MIN_LOGO_SIDE) return false;
   return Math.max(width / height, height / width) <= MAX_LOGO_ASPECT;
 }
 
@@ -131,6 +138,7 @@ export const IMAGE_HOSTS = [
   "www.reuters.com",
   "s.yimg.com",
   "media.zenfs.com",
+  "edgecast-img.yahoo.net", // seen 2026-12-13 in Yahoo's search-news pictures (4 of ~60), next to s.yimg.com and media.zenfs.com
   "images.mktw.net",
   "s.wsj.net",
   "assets.bwbx.io",

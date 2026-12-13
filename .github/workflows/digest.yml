@@ -95,6 +95,11 @@ jobs:
             cat ingest/digest_prompt.md
             echo "PROMPT_END"
           } >> "$GITHUB_OUTPUT"
+      # Both Claude steps log "##[warning]The session changed files that later steps trust, so they were restored:
+      # .git/config". The cause is inside claude-code-action itself (its prepare phase logs "Configuring git
+      # authentication ... Configuring git user" and writes them to .git/config); its own integrity check then
+      # restores the file. Nothing in this workflow touches .git/config, and the tools here are Read-only, so it is
+      # harmless — D-049 session, 2026-12-13.
       - name: Claude writes the digest from facts.json
         id: writer
         continue-on-error: true  # no answer → the guard stores it as rejected and fails the run
