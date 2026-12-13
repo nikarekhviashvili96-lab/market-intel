@@ -1,7 +1,8 @@
 """D-069 — report-only probe: can a GitHub runner read the Georgia news feeds?
 
 Run by `.github/workflows/feeds-probe.yml`. It uses ingest's own `fetch_feed` and `parse_feed` (no database, no
-secrets) and prints one line per outlet in GEORGIA_FEEDS: `id  status  items`. The exit code is always 0 — the probe
+secrets) and prints one line per outlet in GEORGIA_FEEDS, then per candidate in CANDIDATE_GEORGIA_FEEDS
+(marked `candidate:`, never ingested): `id  status  items`. The exit code is always 0 — the probe
 reports, it never blocks a pull request. 1TV answered HTTP 403 to GitHub's runners (2026-12-12).
 """
 
@@ -12,7 +13,7 @@ from collections.abc import Callable
 
 import httpx
 
-from ingest.feeds import GEORGIA_FEEDS, fetch_feed, parse_feed
+from ingest.feeds import CANDIDATE_GEORGIA_FEEDS, GEORGIA_FEEDS, fetch_feed, parse_feed
 from ingest.job import SourceError
 
 Fetch = Callable[[httpx.Client, str], bytes]
@@ -20,7 +21,8 @@ Fetch = Callable[[httpx.Client, str], bytes]
 
 def probe(client: httpx.Client, fetch: Fetch = fetch_feed) -> list[str]:
     lines: list[str] = []
-    for source_id, (publisher, feeds) in GEORGIA_FEEDS.items():
+    outlets = [(k, v, "") for k, v in GEORGIA_FEEDS.items()] + [(k, v, "candidate:") for k, v in CANDIDATE_GEORGIA_FEEDS.items()]
+    for source_id, (publisher, feeds), mark in outlets:
         count, status = 0, "HTTP 200"
         try:
             for feed in feeds:
@@ -29,7 +31,7 @@ def probe(client: httpx.Client, fetch: Fetch = fetch_feed) -> list[str]:
             status = str(exc)  # "<host> answered HTTP 403" or "request to <host> failed: <ErrorName>"
         except Exception as exc:  # noqa: BLE001 — report-only: any failure is one line, never a crash
             status = f"error: {type(exc).__name__}"
-        lines.append(f"{source_id}  {status}  {count} items")
+        lines.append(f"{mark}{source_id}  {status}  {count} items")
     return lines
 
 

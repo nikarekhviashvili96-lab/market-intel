@@ -134,13 +134,13 @@ the general reputation of each outlet, not a measurement.
 | `ocmedia` | `https://oc-media.org/feed/` | English | independent, Caucasus-wide, critical of the government | 16 | 4 tagged "Georgia", paid content dropped |
 | `jamnews` | `https://jam-news.net/feed/` | English | independent, regional (South Caucasus) | 10 | 4 tagged "Georgia" |
 | `netgazeti` | `https://netgazeti.ge/feed/` | Georgian | independent, critical of the government | 32 | its 10 newest per run |
-| `alia` | `https://alia.ge/feed` | Georgian | nationalist daily; "xenophobic and homophobic editorial policy … anti-Western attitudes" ([Media Meter profile, undated, secondary source](https://www.mediameter.ge/en/node/340)); owner Giorgi Bregvadze (same page); its stance toward the government is not stated there | 24 | its 10 newest per run |
+| `alia` | `https://alia.ge/feed` | Georgian | nationalist daily; "xenophobic and homophobic editorial policy … anti-Western attitudes" ([Media Meter profile, undated, secondary source](https://www.mediameter.ge/en/node/340)); owner Giorgi Bregvadze (same page); its stance toward the government is not stated there | 24 | **candidate only, not ingested** — waits for the owner (D-069) |
 | `forbesge` | `https://forbes.ge/feed/` | Georgian | business and economy (Forbes licence, Media Partners JSC) | 4 | 2 ("პარტნიორის კონტენტი" = partner content dropped) |
 
 - robots.txt: 1tv.ge none (404); oc-media.org disallows `/ghost/`, `/p/`, `/?*` … not `/feed/`; jam-news.net only
   `/wp/wp-admin/`; netgazeti.ge, forbes.ge and alia.ge `Disallow:` (nothing).
 - Terms: none found that address reuse (alia.ge: none found 2026-12-13; oc-media.org, jam-news.net, 1tv.ge terms pages answer 404; netgazeti.ge links a
-  "rule for reprinting Netgazeti's material"; forbes.ge © notice only). All six are owner-only.
+  "rule for reprinting Netgazeti's material"; forbes.ge © notice only). All five ingested outlets are owner-only.
 - Checked and not used: **Civil.ge** (`/feed` works, but robots.txt says `User-agent: * Disallow: /` apart from named
   social and Google bots); **Interpressnews** (`/en/rss`, `/rss`: 404), **Agenda.ge** (`/en/rss`: the site's HTML;
   `/rss`: 410), **BM.ge** (404), **Georgia Today** (`/feed/`: HTTP 500), **Rustavi 2** (`/en/rss`: HTTP 500 with an
@@ -153,8 +153,10 @@ the general reputation of each outlet, not a measurement.
 1TV's feed answers HTTP 403 to GitHub's runners (it works from a home connection). Candidates, fetched with the job's
 user agent on 2026-12-13:
 
-- **Added: Alia** (above) — feed 200, 24 items, robots `Disallow:` (nothing). Not government-leaning as far as a source
-  says; it adds a non-liberal, anti-Western line in Georgian.
+- **Candidate, not added: Alia** (above) — feed 200, 24 items, robots `Disallow:` (nothing). Not government-leaning as far
+  as a source says; the only description found calls its editorial policy xenophobic and anti-Western. Whether such a
+  line belongs in the news mix is the owner's editorial decision, so it sits in `CANDIDATE_GEORGIA_FEEDS` — fetched by
+  the probe, never stored — until the owner decides (orchestrator's decision, 2026-12-13).
 - **No feed that answers XML** (the URL tried returns the site's HTML, 404, 410 or 500): Interpressnews (Next.js site;
   `/en/rss` 404, `/en/feed` HTML; robots allow all but name no feed), Agenda.ge (state-funded agency; `/en/rss`, `/rss`:
   410; `/en/feed`: HTML; no robots.txt), Imedi (`/rss`, `/feed`, `/en/rss`: HTML; robots allow all but `/api/`),

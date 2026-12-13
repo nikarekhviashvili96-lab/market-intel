@@ -131,13 +131,18 @@ GEORGIA_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
     "jamnews": ("JAMnews", (Feed("News", "https://jam-news.net/feed/", only="Georgia", lifestyle=True),)),
     # ~30 items a day against the others' ~5–10: its 10 newest per run, so one outlet's line does not fill the page
     "netgazeti": ("Netgazeti", (Feed("News", "https://netgazeti.ge/feed/", lifestyle=True, newest=10),)),
-    # Georgian daily with a nationalist, anti-Western line (Media Meter, secondary source); ~24 items a day: 10 newest
-    "alia": ("Alia", (Feed("News", "https://alia.ge/feed", lifestyle=True, newest=10),)),
     "forbesge": ("Forbes Georgia", (Feed("News", "https://forbes.ge/feed/", skip=("პარტნიორის კონტენტი",),
                                          lifestyle=True),)),
 }
 
-_ATOM = "{http://www.w3.org/2005/Atom}"
+# D-069: outlets whose feeds work but that wait for the owner's decision — never ingested, only fetched by
+# ingest/probe_feeds.py so the decision has a GitHub runner's result (docs/domain/georgia-sources.md).
+CANDIDATE_GEORGIA_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
+    # Georgian daily with a nationalist, anti-Western line (Media Meter, secondary source); ~24 items a day: 10 newest
+    "alia": ("Alia", (Feed("News", "https://alia.ge/feed", lifestyle=True, newest=10),)),
+}
+
+_ATOM ="{http://www.w3.org/2005/Atom}"
 _RSS1 = "{http://purl.org/rss/1.0/}"
 _DC = "{http://purl.org/dc/elements/1.1/}"
 _ENTITY = re.compile(rb"<!ENTITY", re.I)

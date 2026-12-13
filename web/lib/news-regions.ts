@@ -34,9 +34,9 @@ export const REGIONS: readonly RegionDef[] = [
     id: "georgia",
     label: "Georgia",
     // ingest/feeds.py GEORGIA_FEEDS — outlets with different editorial lines (docs/domain/georgia-sources.md)
-    sources: ["1tv", "ocmedia", "jamnews", "netgazeti", "forbesge", "alia"],
+    sources: ["1tv", "ocmedia", "jamnews", "netgazeti", "forbesge"],
     description:
-      "Georgia's news from six outlets with different editorial lines, newest first. Headlines open on the outlet's site.",
+      "Georgia's news from five outlets with different editorial lines, newest first. Headlines open on the outlet's site.",
     credit: "Sources: 1TV, OC Media, JAMnews, Netgazeti and Forbes Georgia (RSS); each headline belongs to its outlet",
   },
 ];

@@ -386,7 +386,7 @@ const SAMPLE_GEORGIA = [
 const GEORGIA_SOURCES = [
   { id: "nbg", name: "National Bank of Georgia", shareable: false }, { id: "geostat", name: "Geostat", shareable: true },
   { id: "pfg", name: "Pension Fund of Georgia", shareable: true },
-  ...[["1tv", "1TV"], ["ocmedia", "OC Media"], ["jamnews", "JAMnews"], ["netgazeti", "Netgazeti"], ["forbesge", "Forbes Georgia"], ["alia", "Alia"]]
+  ...[["1tv", "1TV"], ["ocmedia", "OC Media"], ["jamnews", "JAMnews"], ["netgazeti", "Netgazeti"], ["forbesge", "Forbes Georgia"]]
     .map(([id, name]) => ({ id, name, shareable: false })),
 ];
 
