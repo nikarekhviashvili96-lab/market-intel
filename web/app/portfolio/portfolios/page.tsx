@@ -75,7 +75,10 @@ async function PortfoliosPage({ searchParams }: Props) {
   const local = Object.fromEntries(localViews(localLots, historyOf(instruments), ccyOf, rates, today));
   const localBuy = Object.fromEntries(localLots.map((l) => [l.id, l.buyPrice]));
   const multiCurrency = [...instruments.values()].some((i) => i.currency !== "USD");
-  const symbols = [...instruments.keys()].sort();
+  // largest holding first (summarise's order), so the five colours go to the five largest and the smallest fold
+  // into "Other" (SPEC-0016 REQ-1618); a ticker without a priced holding follows by name
+  const held = summary.holdings.map((h) => h.symbol);
+  const symbols = [...held, ...[...instruments.keys()].filter((s) => !held.includes(s)).sort()];
   const colorOf = (s: string) => colorAt(symbols.indexOf(s));
   const names = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, i.name]));
   const logos = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, i.logo]));
