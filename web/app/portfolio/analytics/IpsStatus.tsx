@@ -5,7 +5,7 @@ import type { IpsStatus as Status, IpsState } from "@/lib/wm/ips";
 import { pct } from "./fmt";
 
 const WORD: Record<IpsState, string> = { ok: "OK", near: "Near the limit", breach: "Breach" };
-const COLOUR: Record<IpsState, string> = { ok: "text-muted-foreground", near: "text-[var(--warn)] font-semibold", breach: "text-[var(--down)] font-semibold" };
+const COLOUR: Record<IpsState, string> = { ok: "text-muted-foreground", near: "text-[var(--warn)] font-semibold", breach: "text-[var(--down-text)] font-semibold" };
 
 export function IpsBanner({ status, href }: { status: Status; href: string }) {
   if (status.status === "unset") return null;
@@ -17,7 +17,7 @@ export function IpsBanner({ status, href }: { status: Status; href: string }) {
       : status.status === "breach"
         ? `IPS: breach — ${breaches.map((c) => c.label).join(", ")}${near.length ? `; near a limit: ${near.map((c) => c.label).join(", ")}` : ""}.`
         : `IPS: near a limit — ${near.map((c) => c.label).join(", ")}.`;
-  const tone = status.status === "breach" ? "border-[var(--down)] text-[var(--down)]" : status.status === "near" ? "border-[var(--warn)] text-[var(--warn)]" : "text-muted-foreground";
+  const tone = status.status === "breach" ? "border-[var(--down)] text-[var(--down-text)]" : status.status === "near" ? "border-[var(--warn)] text-[var(--warn)]" : "text-muted-foreground";
   return (
     <p className={`-mt-2 rounded-lg border px-3 py-2 text-sm ${tone}`} role={status.status === "breach" ? "alert" : undefined} data-testid="ips-banner">
       {status.status === "breach" ? "⚠ " : ""}

@@ -24,6 +24,7 @@ export default function DigestPage({ searchParams }: Props) {
     <main className="flex flex-col gap-8">
       {/* the frame first (SPEC-0016 REQ-1606) */}
       <PageHeader
+        section="digest"
         title="Digest"
         description="The daily AI digest in full, how sentiment moved, and every past digest. Claude writes the words; every number comes from the stored data and is checked before it is shown."
       />
@@ -95,7 +96,7 @@ async function Page({ searchParams }: Props) {
 
 function NetChip({ net, total }: { net: number; total: number }) {
   if (!total) return null;
-  const tone = net > 0 ? "bg-up/10 text-up" : net < 0 ? "bg-down/10 text-down" : "bg-muted text-muted-foreground";
+  const tone = net > 0 ? "bg-up/10 text-up" : net < 0 ? "bg-down/10 text-down-text" : "bg-muted text-muted-foreground";
   return (
     <span className={cn("inline-flex h-5 shrink-0 items-center rounded-md px-1.5 text-xs font-medium tabular-nums", tone)} title="Net news sentiment">
       net {net > 0 ? `+${net}` : net}

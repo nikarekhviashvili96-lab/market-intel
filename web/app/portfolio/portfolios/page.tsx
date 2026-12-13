@@ -172,7 +172,7 @@ function SummaryCards({ totals }: { totals: Totals }) {
         <Card key={c.label} className="gap-1 px-4">
           <span className="text-sm font-medium text-muted-foreground">{c.label}</span>
           <span
-            className={`text-xl font-semibold tracking-tight tabular-nums sm:text-2xl ${c.sign === 1 ? "text-[var(--up)]" : c.sign === -1 ? "text-[var(--down)]" : ""}`}
+            className={`text-xl font-semibold tracking-tight tabular-nums sm:text-2xl ${c.sign === 1 ? "text-[var(--up)]" : c.sign === -1 ? "text-[var(--down-text)]" : ""}`}
           >
             {c.value}
           </span>

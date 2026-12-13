@@ -104,7 +104,7 @@ export function AccountLinks() {
     <nav aria-label="Account" className="flex items-center gap-2 text-sm">
       <Link
         href="/account/password"
-        className="inline-flex min-h-11 items-center rounded-md px-3 text-muted-foreground hover:bg-accent hover:text-foreground"
+        className="inline-flex min-h-11 items-center rounded-md px-3 text-muted-foreground hover:bg-hover hover:text-foreground"
       >
         Change password
       </Link>

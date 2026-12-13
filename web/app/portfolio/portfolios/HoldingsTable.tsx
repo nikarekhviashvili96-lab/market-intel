@@ -24,7 +24,7 @@ function Pnl({ value, pct }: { value: number | null; pct: number | null }) {
   const sign = signOf(value);
   return (
     <span className="flex flex-col items-end gap-0.5">
-      <span className={sign === 1 ? "text-[var(--up)]" : sign === -1 ? "text-[var(--down)]" : undefined}>{signedMoney(value)}</span>
+      <span className={sign === 1 ? "text-[var(--up)]" : sign === -1 ? "text-[var(--down-text)]" : undefined}>{signedMoney(value)}</span>
       <Badge variant={sign === null ? "flat" : VARIANT[sign]}>{signedPct(pct)}</Badge>
     </span>
   );

@@ -23,7 +23,7 @@ export default function Overview() {
   return (
     <main className="flex flex-col gap-8">
       {/* the frame first (SPEC-0016 REQ-1606): the title is in the first bytes, the data blocks stream in */}
-      <PageHeader title="Overview" description="US rates and markets at a glance, with the latest inflation and labour figures." />
+      <PageHeader section="overview" title="Overview" description="US rates and markets at a glance, with the latest inflation and labour figures." />
       <Suspense
         fallback={
           <>

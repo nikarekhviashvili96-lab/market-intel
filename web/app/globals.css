@@ -4,111 +4,219 @@
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 /*
- * Design tokens (shadcn/ui names). Calm, editorial: warm neutrals, one blue accent; green and red only for a change's
- * sign; chart hues from the dataviz skill's validated order (blue, orange, aqua). Text keeps at least 4.5:1 on its
- * background (WCAG AA, REQ-004).
+ * Warm Desk tokens (SPEC-0016 REQ-1611): design/DESIGN.md sections 2 and 7 are the only source of colour here.
+ * Correction from the design brief: light --ink-3 (and --cat-other) is #6E6E73, because the listed #737378 is 4.36:1
+ * on the page and text needs 4.5:1.
+ *
+ * Legacy shadcn names (--background, --card, ...) used by the existing components are kept and re-pointed at the
+ * Warm Desk token they stand for, so the whole site changes at once:
+ *   --background -> --bg                 --foreground -> --ink
+ *   --card, --popover (+ -foreground) -> --panel, --ink
+ *   --primary -> --accent                --primary-foreground -> --on-accent
+ *   --secondary, --muted -> --hover      --secondary-foreground -> --ink
+ *   --muted-foreground -> --ink-2        --border -> --rule
+ *   --input -> --ctl-border              --ring -> --accent
+ *   --warn -> --down-text                --chart-grid -> --rule
+ *   --up, --down -> --up, --down (same names; sign colours)
+ * The shadcn --accent (a hover surface) is gone: --accent is now the Warm Desk accent, and the old "bg-accent" hover
+ * surfaces use the --hover token ("bg-hover").
  */
-:root {
-  --background: #f7f7f5;
-  --foreground: #1a1a19;
-  --card: #ffffff;
-  --card-foreground: #1a1a19;
-  --popover: #ffffff;
-  --popover-foreground: #1a1a19;
-  --primary: #1d4ed8; /* the accent: links, active nav, selected range — 6.7:1 on white */
-  --primary-foreground: #ffffff;
-  --secondary: #efefec;
-  --secondary-foreground: #1a1a19;
-  --muted: #efefec;
-  --muted-foreground: #5c5b57; /* 6.6:1 on white, 6.2:1 on the page */
-  --accent: #efefec;
-  --accent-foreground: #1a1a19;
-  --border: #e3e2de;
-  --input: #e3e2de;
-  --ring: #1d4ed8;
-  --up: #166534; /* 7.1:1 on white, above 4.5:1 on its own 10% tint too (D-044 axe) */
-  --down: #991b1b; /* 8.3:1 on white, above 4.5:1 on its tint */
-  --warn: #92400e; /* 7.1:1 on white, above 4.5:1 on its tint */
-  --chart-1: #257de0;
-  --chart-2: #f47230;
-  --chart-3: #00a383;
-  --chart-4: #7c3aed; /* SPEC-0005: a portfolio's tickers need more lines than Markets */
-  --chart-5: #db2777;
-  --chart-6: #4d7c0f;
-  --chart-7: #0e7490;
-  /* SPEC-0012 Georgia news donut, 4th topic after chart-2, chart-3, chart-1 (dataviz validator, both themes, wrap
-  pair included) */
-  --chart-8: #db2777;
-  --chart-grid: #ecebe7;
-  /* SPEC-0013 Radar themes and AI news topics: the dataviz skill's reference categorical palette in its slot order
-     (blue, orange, aqua, yellow, magenta, green, violet, red); scripts/validate_palette.js passed all eight on the card
-     (#ffffff, adjacent pairs) and in dark mode below. Slots 2–5 sit under 3:1 on white, so every mark carries its name. */
-  --viz-1: #257de0;
-  --viz-2: #f47230;
-  --viz-3: #00b894;
-  --viz-4: #f2a600;
-  --viz-5: #ee7fac;
-  --viz-6: #008a17;
-  --viz-7: #6a4ce2;
-  --viz-8: #ec4647;
-  /* SPEC-0011 analysts' ratings: a diverging scale (dataviz skill: blue ↔ red arms, a neutral grey midpoint; each arm
-     validated as an ordinal ramp on its surface, scripts/validate_palette.js --ordinal) */
-  --rec-strong-buy: #1b64be;
-  --rec-buy: #84b9f3;
-  --rec-hold: #c9c8c4;
-  --rec-sell: #f19a9a;
-  --rec-strong-sell: #c22f30;
-  --radius: 0.625rem;
+:root,
+[data-theme="light"] {
+  --bg: #f6f6f4;
+  --panel: #fbfbfa;
+  --hover: #eeeeeb;
+  --rule: #dcdcd8;
+  --rule-strong: #1f1f22;
+  --ink: #1f1f22;
+  --ink-2: #55555a;
+  --ink-3: #6e6e73;
+  --accent: #3b5c87;
+  --accent-hover: #32507a;
+  --accent-press: #2a4466;
+  --on-accent: #ffffff;
+  --link: var(--accent);
+  --line-2: #3b5c87;
+  --bar-fill: #3b5c87;
+  --band: rgba(59, 92, 135, 0.08);
+  --up: #1b683e;
+  --down: #cb6854;
+  --down-text: #9c4438;
+  --ctl: #ffffff;
+  --ctl-border: #8f8f8a;
+  --ctl-hover: #f1f1ee;
+  --ctl-border-hover: #6f6f6a;
+  --ctl-press: #e6e6e2;
+  --ctl-disabled: #f1f1ee;
+  --ctl-border-disabled: #d6d6d2;
+  --ink-disabled: #a3a3a0;
+  --tint: rgba(59, 92, 135, 0.10);
+  --tint-border: rgba(59, 92, 135, 0.40);
+  --halo: rgba(59, 92, 135, 0.20);
+  --seg-track: #eaeae6;
+  --logo-tile: #eeeeeb;
+  --bar: var(--panel); /* DESIGN.md has a header strip in dark only; light panels keep their surface */
+  --zebra: transparent; /* light tables have no zebra rows */
+  --cat-1: #426d91;
+  --cat-2: #c1b176;
+  --cat-3: #415277;
+  --cat-4: #8eb086;
+  --cat-5: #287070;
+  --cat-other: #6e6e73;
+  --btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); /* light buttons only */
+  --ctl-h: 40px;
+  --ctl-h-sm: 34px;
+  --radius-pill: 999px;
+
+  /* Typography per theme (DESIGN.md section 3): light = Schibsted body, Newsreader headings; dark = Red Hat Mono for all. */
+  --font-body: var(--stack-sans);
+  --font-heading: var(--stack-serif);
+  --text-base: 14px;
+  --heading-case: none;
+  --heading-tracking: -0.015em;
+
+  /* Legacy shadcn names -> Warm Desk tokens (see the table above). */
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--panel);
+  --card-foreground: var(--ink);
+  --popover: var(--panel);
+  --popover-foreground: var(--ink);
+  --primary: var(--accent);
+  --primary-foreground: var(--on-accent);
+  --secondary: var(--hover);
+  --secondary-foreground: var(--ink);
+  --muted: var(--hover);
+  --muted-foreground: var(--ink-2);
+  --border: var(--rule);
+  --input: var(--ctl-border);
+  --ring: var(--accent);
+  --warn: var(--down-text);
+  --chart-grid: var(--rule);
+
+  /*
+   * Chart palettes: only the five allocation slots plus ink-3 for "Other" (DESIGN.md: at most 5 colours plus Other).
+   * Series 6 and up take the grey for now; phases 3-4 add a direct label on every series and fold a 6th series into
+   * Other (owner's decision). Sign colours (up/down) stay for the sign of a change.
+   */
+  --chart-1: var(--cat-1);
+  --chart-2: var(--cat-2);
+  --chart-3: var(--cat-3);
+  --chart-4: var(--cat-4);
+  --chart-5: var(--cat-5);
+  --chart-6: var(--cat-other);
+  --chart-7: var(--cat-other);
+  --chart-8: var(--cat-other);
+  --viz-1: var(--cat-1);
+  --viz-2: var(--cat-2);
+  --viz-3: var(--cat-3);
+  --viz-4: var(--cat-4);
+  --viz-5: var(--cat-5);
+  --viz-6: var(--cat-other);
+  --viz-7: var(--cat-other);
+  --viz-8: var(--cat-other);
+  /* analysts' ratings: diverging by sign, grey in the middle */
+  --rec-strong-buy: var(--up);
+  --rec-buy: var(--cat-4);
+  --rec-hold: var(--cat-other);
+  --rec-sell: var(--down);
+  --rec-strong-sell: var(--down-text);
   color-scheme: light;
 }
 
-:root[data-theme="dark"] {
-  --background: #0e0e0f;
-  --foreground: #ececea;
-  --card: #161618;
-  --card-foreground: #ececea;
-  --popover: #1c1c1f;
-  --popover-foreground: #ececea;
-  --primary: #7eaaff; /* 7.9:1 on the card */
-  --primary-foreground: #0e0e0f;
-  --secondary: #232326;
-  --secondary-foreground: #ececea;
-  --muted: #232326;
-  --muted-foreground: #a3a29e; /* 7.6:1 on the card */
-  --accent: #232326;
-  --accent-foreground: #ececea;
-  --border: #2a2a2d;
-  --input: #2a2a2d;
-  --ring: #7eaaff;
-  --up: #4ade80;
-  --down: #f87171;
-  --warn: #fbbf24;
-  --chart-1: #338ced;
-  --chart-2: #e76624;
-  --chart-3: #00a888;
-  --chart-4: #a78bfa;
-  --chart-5: #f472b6;
-  --chart-6: #a3e635;
-  --chart-7: #22d3ee;
-  --chart-8: #e04a9a; /* chart-5's dark pink is too light for the band; this one passes beside orange and blue */
-  --chart-grid: #242427;
-  --viz-1: #338ced;
-  --viz-2: #e76624;
-  --viz-3: #00a888;
-  --viz-4: #d28e05;
-  --viz-5: #e24d8b;
-  --viz-6: #0aac23;
-  --viz-7: #9887ef;
-  --viz-8: #eb6263;
-  --rec-strong-buy: #9dc8f7;
-  --rec-buy: #2370cd;
-  --rec-hold: #55545a;
-  --rec-sell: #c93a3b;
-  --rec-strong-sell: #f6abab;
+[data-theme="dark"] {
+  --bg: #131313;
+  --panel: #1a1a1a;
+  --bar: #242424;
+  --zebra: #161616;
+  --hover: #222222;
+  --rule: #313131;
+  --rule-strong: #313131;
+  --ink: #e6e6e6;
+  --ink-2: #ababab;
+  --ink-3: #878787;
+  --accent: #e0ac79;
+  --accent-hover: #eac096;
+  --accent-press: #cc9764;
+  --on-accent: #141414;
+  --link: #abc0d7;
+  --line-2: #7fa3c2;
+  --bar-fill: #6f8fbe;
+  --band: transparent;
+  --up: #5fad7e;
+  --down: #b95a4f;
+  --down-text: #d28378;
+  --ctl: #262626;
+  --ctl-border: #686868;
+  --ctl-hover: #303030;
+  --ctl-border-hover: #808080;
+  --ctl-press: #1e1e1e;
+  --ctl-disabled: #1f1f1f;
+  --ctl-border-disabled: #333333;
+  --ink-disabled: #6a6a6a;
+  --tint: rgba(224, 172, 121, 0.14);
+  --tint-border: rgba(224, 172, 121, 0.50);
+  --halo: rgba(224, 172, 121, 0.30);
+  --seg-track: #242424;
+  --logo-tile: #222222;
+  --cat-1: #5f8bb1;
+  --cat-2: #ab9b61;
+  --cat-3: #516389;
+  --cat-4: #85a67d;
+  --cat-5: #287070;
+  --cat-other: #878787;
+  --btn-shadow: none;
+  --ctl-h: 36px;
+  --ctl-h-sm: 30px;
+
+  --font-body: var(--stack-mono);
+  --font-heading: var(--stack-mono);
+  --text-base: 12px;
+  --heading-case: uppercase;
+  --heading-tracking: 0.05em;
   color-scheme: dark;
 }
 
+/* Font stacks: the next/font variables come from layout.tsx. The Georgian faces follow each stack (REQ-1612). */
+:root {
+  --stack-sans: var(--nf-schibsted), var(--nf-noto-sans-georgian), "Helvetica Neue", Arial, sans-serif;
+  --stack-serif: var(--nf-newsreader), var(--nf-noto-serif-georgian), Georgia, serif;
+  --stack-mono: var(--nf-red-hat-mono), var(--nf-noto-sans-georgian), ui-monospace, monospace;
+}
+
+@theme {
+  --radius-ctl: 9px;
+  --radius-panel: 10px;
+  --radius-tile: 6px;
+}
+
 @theme inline {
+  /* Warm Desk names (DESIGN.md section 7) */
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-hover: var(--hover);
+  --color-rule: var(--rule);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-press: var(--accent-press);
+  --color-accent-on: var(--on-accent);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-down-text: var(--down-text);
+  --color-ctl: var(--ctl);
+  --color-ctl-border: var(--ctl-border);
+  --color-ctl-hover: var(--ctl-hover);
+  --color-ctl-press: var(--ctl-press);
+  --color-cat-1: var(--cat-1);
+  --color-cat-2: var(--cat-2);
+  --color-cat-3: var(--cat-3);
+  --color-cat-4: var(--cat-4);
+  --color-cat-5: var(--cat-5);
+  --color-cat-other: var(--cat-other);
+  /* legacy shadcn names the components still use */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -121,13 +229,9 @@
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-up: var(--up);
-  --color-down: var(--down);
   --color-warn: var(--warn);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -136,8 +240,14 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --font-sans: var(--font-plex-sans), system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-serif: var(--font-source-serif), Georgia, "Times New Roman", serif;
+  /* font-sans = the theme's body font, font-serif = the theme's heading font (mono in dark) */
+  --font-sans: var(--font-body);
+  --font-serif: var(--font-heading);
+  --font-mono: var(--stack-mono);
+}
+
+:root {
+  --radius: 0.625rem;
 }
 
 @layer base {
@@ -147,12 +257,79 @@
   body {
     background: var(--background);
     color: var(--foreground);
-    font-family: var(--font-sans);
-    font-feature-settings: "tnum" 1; /* every figure lines up in columns */
+    font-family: var(--font-body);
+    font-size: var(--text-base);
+    /* no page-wide tabular figures: in Schibsted Grotesk they also widen ":" "," "." in running text; number columns
+       get them from .num and table below (DESIGN.md section 7) */
+  }
+  /* Headings follow the theme: Newsreader in light; Red Hat Mono, uppercase and spaced in dark. Never put this on
+     body text; a mixed-case abbreviation such as "IFIs" opts out with .keep-case (REQ-1642). */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    text-transform: var(--heading-case);
+    letter-spacing: var(--heading-tracking);
   }
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
+  }
+}
+
+.keep-case {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.num,
+table {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Signal mark (REQ-1614). The mark keeps its own fixed colours in both themes (brand README): tile #1C1C1C with edge
+ * #333333, grey cells #555555, amber #E0AC79. The lit cell has its own class, "lit", wherever it sits, so the Digest
+ * marker (the centre cell) is amber too. "is-thinking": the amber runs round the 8 outer cells, 150 ms a step.
+ */
+.mi-signal .cell {
+  fill: #555555;
+}
+.mi-signal .lit {
+  fill: #e0ac79;
+}
+.mi-signal.is-thinking .ring {
+  animation: mi-signal-step 1.2s linear infinite;
+  animation-delay: calc(var(--i) * 150ms - 1.2s);
+}
+@keyframes mi-signal-step {
+  0%,
+  10% {
+    fill: #e0ac79;
+  }
+  26% {
+    fill: color-mix(in srgb, #e0ac79 50%, #555555); /* short amber trail */
+  }
+  40%,
+  100% {
+    fill: #555555;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mi-signal.is-thinking .ring {
+    animation: none;
+  }
+  .mi-signal.is-thinking .lit {
+    animation: mi-signal-breathe 1.6s ease-in-out infinite;
+  }
+}
+@keyframes mi-signal-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
   }
 }
 

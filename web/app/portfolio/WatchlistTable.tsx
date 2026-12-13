@@ -134,7 +134,7 @@ export default function WatchlistTable({ listId, rows, rates }: { listId: string
       <div className="flex flex-col gap-2">
         <TickerSearch onAdd={add} invalid={message?.ok === false} />
         {message ? (
-          <p role="status" className={message.ok ? "text-sm text-muted-foreground" : "text-sm text-[var(--down)]"}>
+          <p role="status" className={message.ok ? "text-sm text-muted-foreground" : "text-sm text-[var(--down-text)]"}>
             {message.text}
           </p>
         ) : null}

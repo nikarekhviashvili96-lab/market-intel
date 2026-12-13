@@ -9,8 +9,8 @@ export const inputClass =
 
 const BUTTON = {
   primary: "bg-primary text-primary-foreground hover:bg-primary/90",
-  outline: "border bg-card hover:bg-accent",
-  ghost: "text-muted-foreground hover:bg-accent hover:text-foreground",
+  outline: "border bg-card hover:bg-hover",
+  ghost: "text-muted-foreground hover:bg-hover hover:text-foreground",
   danger: "bg-[var(--down)] text-white hover:opacity-90",
 } as const;
 
@@ -34,7 +34,7 @@ export function Field({ label, children, className }: { label: string; children:
 export function ActionMessage({ state }: { state: { ok: boolean; message: string } | null }) {
   if (!state) return null;
   return (
-    <p role="status" className={cn("text-sm", state.ok ? "text-muted-foreground" : "text-[var(--down)]")}>
+    <p role="status" className={cn("text-sm", state.ok ? "text-muted-foreground" : "text-[var(--down-text)]")}>
       {state.message}
     </p>
   );

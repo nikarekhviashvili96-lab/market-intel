@@ -313,9 +313,9 @@ export async function PlanningExtras({
     );
     let body: React.ReactNode = <p className="text-sm text-muted-foreground">Choose a ticker and the weight it would take.</p>;
     if (cand) {
-      if (!choices.includes(cand)) body = <p className="text-sm text-[var(--down)]">{cand} has no stored closes — add it to a watchlist first.</p>;
+      if (!choices.includes(cand)) body = <p className="text-sm text-[var(--down-text)]">{cand} has no stored closes — add it to a watchlist first.</p>;
       else if (!usable(cand)) body = <p className="text-sm text-[var(--warn)]">{cand} has fewer than {minimum} daily returns in this window.</p>;
-      else if (!(cw > 0 && cw < 100)) body = <p className="text-sm text-[var(--down)]">A weight between 0 and 100 %.</p>;
+      else if (!(cw > 0 && cw < 100)) body = <p className="text-sm text-[var(--down-text)]">A weight between 0 and 100 %.</p>;
       else {
         const rp = constantMix(returns, curWeights);
         body = <CandidateTable symbol={cand} c={candidateScreen(rp, returns.get(cand)!, cw / 100, a.metrics.riskFree)} />;

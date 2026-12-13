@@ -208,7 +208,7 @@ export default function TickerSearch({
                   onMouseEnter={() => setActive(i)}
                   onClick={() => choose(s)}
                   className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm ${
-                    i === active ? "bg-accent text-accent-foreground" : ""
+                    i === active ? "bg-hover text-foreground" : ""
                   } ${s.refused ? "cursor-not-allowed opacity-60" : ""}`}
                 >
                   <span className="min-w-0 flex-1">
@@ -219,7 +219,7 @@ export default function TickerSearch({
                     <span className="block text-xs text-muted-foreground">
                       {[s.exchange, s.kind ? KIND_LABEL[s.kind] : null, s.currency].filter(Boolean).join(" · ")}
                     </span>
-                    {s.refused ? <span className="block text-xs text-[var(--down)]">{s.refused}</span> : null}
+                    {s.refused ? <span className="block text-xs text-[var(--down-text)]">{s.refused}</span> : null}
                   </span>
                   {s.price !== null && s.currency ? (
                     <span className="shrink-0 text-right text-xs tabular-nums">{s.kind === "index" ? s.price.toLocaleString("en-US", { maximumFractionDigits: 2 }) : localMoney(s.price, s.currency)}</span>
@@ -239,7 +239,7 @@ export default function TickerSearch({
       <p className="sr-only" role="status" aria-live="polite">
         {showList ? `${items.length} listings found` : loading ? "Searching…" : ""}
       </p>
-      {note ? <p className="text-sm text-[var(--down)]" data-testid="search-note">{note}</p> : null}
+      {note ? <p className="text-sm text-[var(--down-text)]" data-testid="search-note">{note}</p> : null}
     </form>
   );
 }

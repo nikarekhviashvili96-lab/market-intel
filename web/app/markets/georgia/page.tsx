@@ -40,6 +40,7 @@ export default function Georgia() {
     <main className="flex flex-col gap-8">
       {/* the frame first (SPEC-0016 REQ-1606) */}
       <PageHeader
+        section="georgia"
         title="Georgia"
         description="The National Bank of Georgia's rates, Geostat's economy figures, the Pension Fund of Georgia and the latest Georgia news."
       />

@@ -162,6 +162,7 @@ async function FactsheetPage({ searchParams }: Props) {
       {real.kind === "ok" ? (
         <section className={SECTION} aria-label="Performance">
           <h2 className={H2}>Performance — real lots, since {formatDate(real.inception)}</h2>
+          <div className="overflow-x-auto">
           <table className="w-full text-xs tabular-nums sm:text-sm" data-testid="factsheet-performance">
             <thead className="text-muted-foreground">
               <tr className="border-b">
@@ -186,6 +187,7 @@ async function FactsheetPage({ searchParams }: Props) {
               ))}
             </tbody>
           </table>
+          </div>
         </section>
       ) : null}
 

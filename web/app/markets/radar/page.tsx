@@ -31,6 +31,7 @@ export default function Radar({ searchParams }: { searchParams: SearchParams }) 
     <main className="flex flex-col gap-5">
       {/* the frame first (SPEC-0016 REQ-1606) */}
       <PageHeader
+        section="radar"
         title="Radar"
         description="What regulators, standard setters, resolution authorities and development banks published lately."
       />

@@ -171,12 +171,12 @@ async function CompanyPage({ params }: { params: Params }) {
             </p>
             <div className="flex flex-wrap items-center gap-2 pt-1">
               {data.watchlists === null ? null : data.watchlists.length ? (
-                <Badge variant="secondary" data-testid="in-watchlist">In Watchlist: {data.watchlists.map((l) => l.name).join(", ")}</Badge>
+                <Badge variant="secondary" data-testid="in-watchlist" className="max-w-full whitespace-normal">In Watchlist: {data.watchlists.map((l) => l.name).join(", ")}</Badge>
               ) : (
                 <WatchButton symbol={v.symbol} />
               )}
               {data.positions?.length ? (
-                <Badge variant="secondary" data-testid="in-portfolio">In portfolio: {data.positions.map((p) => p.portfolioName).join(", ")}</Badge>
+                <Badge variant="secondary" data-testid="in-portfolio" className="max-w-full whitespace-normal">In portfolio: {data.positions.map((p) => p.portfolioName).join(", ")}</Badge>
               ) : null}
             </div>
           </div>
@@ -340,7 +340,7 @@ function MyPosition({ positions }: { positions: Position[] }) {
   );
 }
 
-const TONE = { Bullish: "bg-up/10 text-up", Neutral: "bg-muted text-muted-foreground", Bearish: "bg-down/10 text-down" } as const;
+const TONE = { Bullish: "bg-up/10 text-up", Neutral: "bg-muted text-muted-foreground", Bearish: "bg-down/10 text-down-text" } as const;
 
 function News({ items, now, symbol }: { items: NewsItem[]; now: Date; symbol: string }) {
   return (

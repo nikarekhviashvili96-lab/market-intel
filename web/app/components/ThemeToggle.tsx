@@ -35,7 +35,7 @@ export default function ThemeToggle() {
       onClick={toggle}
       aria-label={`Switch to ${next} mode`}
       title={`Switch to ${next} mode`}
-      className="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      className="inline-flex size-11 items-center justify-center rounded-ctl border border-ctl-border bg-ctl text-ink-2 shadow-(--btn-shadow) transition-colors hover:border-ctl-border-hover hover:bg-ctl-hover hover:text-ink active:translate-y-px active:bg-ctl-press"
     >
       {theme === "dark" ? (
         <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">

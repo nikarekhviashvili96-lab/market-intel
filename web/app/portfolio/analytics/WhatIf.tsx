@@ -28,7 +28,7 @@ export function WhatIfForm({ keep, mix, choices, message }: { keep: Keep; mix: s
         ))}
       </datalist>
       <p className="text-xs text-muted-foreground">Any ticker with stored closes: your holdings, your watchlists, the class ETFs ({choices.slice(0, 12).join(", ")}{choices.length > 12 ? ", …" : ""}). Weights are scaled to 100 %.</p>
-      {message ? <p role="alert" className="text-sm text-[var(--down)]">{message}</p> : null}
+      {message ? <p role="alert" className="text-sm text-[var(--down-text)]">{message}</p> : null}
       <div>
         <button type="submit" className={buttonClass("primary")}>Compare</button>
       </div>

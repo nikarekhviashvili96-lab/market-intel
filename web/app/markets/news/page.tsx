@@ -47,7 +47,7 @@ export default function News({ searchParams }: Props) {
     <main className="flex flex-col gap-6">
       {/* the frame first (SPEC-0016 REQ-1606): the title is in the first bytes; the description depends on the region
           in the address, so it follows with the request */}
-      <Suspense fallback={<PageHeader title="News" />}>
+      <Suspense fallback={<PageHeader section="news" title="News" />}>
         <NewsHeader searchParams={searchParams} />
       </Suspense>
       <Suspense
@@ -66,7 +66,7 @@ export default function News({ searchParams }: Props) {
 }
 
 async function NewsHeader({ searchParams }: Props) {
-  return <PageHeader title="News" description={regionOf((await searchParams).region).description} />;
+  return <PageHeader section="news" title="News" description={regionOf((await searchParams).region).description} />;
 }
 
 async function NewsPage({ searchParams }: Props) {

@@ -140,7 +140,7 @@ export default function Planner({ monthly, start, mu, sigma }: { monthly: number
         </div>
       </div>
       {!valid ? (
-        <p className="text-sm text-[var(--down)]">Every field needs a plain number: amounts ≥ 0, horizon 1–50 years, inflation −5 to 20 %, μ −50 to 50 %, σ 0–100 %.</p>
+        <p className="text-sm text-[var(--down-text)]">Every field needs a plain number: amounts ≥ 0, horizon 1–50 years, inflation −5 to 20 %, μ −50 to 50 %, σ 0–100 %.</p>
       ) : !plan ? (
         <p className="py-6 text-center text-sm text-muted-foreground">Needs at least one whole month of history — or choose Custom μ / σ.</p>
       ) : (

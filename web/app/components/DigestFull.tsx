@@ -89,7 +89,7 @@ function Delta({ delta }: { delta: number | null }) {
   if (delta === 0) return <span className="text-xs text-muted-foreground">unchanged</span>;
   const up = delta > 0;
   return (
-    <span className={cn("inline-flex items-center gap-1 text-xs font-medium tabular-nums", up ? "text-up" : "text-down")}>
+    <span className={cn("inline-flex items-center gap-1 text-xs font-medium tabular-nums", up ? "text-up" : "text-down-text")}>
       <Arrow direction={up ? "up" : "down"} />
       {up ? `+${delta}` : delta}
     </span>
