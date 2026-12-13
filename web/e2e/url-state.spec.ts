@@ -44,7 +44,12 @@ const press = (label: string, name: string) => (page: Page) =>
 const tap = async (page: Page, selector: string) => {
   const target = page.locator(selector).first();
   await target.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center" }));
-  await target.click();
+  try {
+    await target.click();
+  } catch (e) {
+    await page.screenshot({ path: `test-results/screens/tap-failed-${Date.now()}.png` }).catch(() => {});
+    throw e;
+  }
 };
 const follow = (selector: string) => (page: Page) => tap(page, selector);
 const RADAR_SELECT = (i: number) => `[aria-label="Filters"] select >> nth=${i}`;
@@ -87,7 +92,7 @@ const CONTROLS: Control[] = [
   { n: 20, name: "Benchmark period", start: "/portfolio/portfolios", ready: '[data-testid="benchmark-chart"]', key: "bm", mode: "replace", client: true, change: press("Benchmark period", "3Y"), url: /\?bm=3Y$/, probe: pressed("Benchmark period") },
   { n: 21, name: "Holdings: the open lots", start: "/portfolio/portfolios", ready: '[data-testid="holdings"]', key: "lots", mode: "replace", client: true, change: follow('[data-testid="holdings"] button[aria-expanded]'), url: /\?lots=[A-Z.]+$/, probe: async (page) => `${await page.locator('[data-testid="holdings"] button[aria-expanded="true"]').count()} open / ${await page.locator('[data-testid="holdings"] tbody tr').count()} rows` },
   { n: 22, name: "Analytics portfolio", start: ANALYTICS, ready: '[data-testid="kpi-strip"]', key: "p", mode: "push", change: null, copied: ANALYTICS, url: /\?p=/, probe: selected("main select >> nth=0") },
-  { n: 23, name: "Analytics window", start: ANALYTICS, ready: '[data-testid="kpi-strip"]', key: "w", mode: "push", change: follow('nav[aria-label="Window"] a:has-text("3Y")'), url: /w=3Y/, probe: current("Window") },
+  { n: 23, name: "Analytics window", start: ANALYTICS, ready: '[data-testid="kpi-strip"]', key: "w", mode: "push", change: follow('nav[aria-label="Window"] a:has-text("1Y")'), url: /w=1Y/, probe: current("Window") },
   { n: 24, name: "Analytics tab", start: ANALYTICS, ready: '[data-testid="kpi-strip"]', key: "tab", mode: "push", change: follow('nav[aria-label="Analytics view"] a:has-text("Performance")'), url: /tab=performance/, probe: current("Analytics view") },
   { n: 25, name: "Analytics benchmark weights", start: `${ANALYTICS}&tab=performance`, ready: 'nav[aria-label="Benchmark weights"]', key: "bench", mode: "push", change: follow('nav[aria-label="Benchmark weights"] a:not([aria-current])'), url: /bench=/, probe: current("Benchmark weights") },
   { n: 26, name: "Holding statistics sort", start: ANALYTICS, ready: '[data-testid="holding-stats"]', key: "sort", mode: "replace", client: true, change: follow('[data-testid="holding-stats"] th button:has-text("Sharpe")'), url: /sort=sharpe$/, probe: async (page) => `${await texts(page, '[data-testid="holding-stats"] th[aria-sort]:not([aria-sort="none"])')} / ${await texts(page, '[data-testid="holding-stats"] tbody tr:first-child th')}` },
@@ -144,7 +149,9 @@ for (const c of CONTROLS) {
     if (c.change) {
       const asked: string[] = [];
       const watch = (r: { url(): string; headers(): Record<string, string> }) => {
-        if (r.url().includes("_rsc=") || r.headers()["rsc"]) asked.push(r.url());
+        // a link that comes into view is prefetched (another page's address): that is not this page read again
+        const own = new URL(r.url()).pathname === new URL(page.url()).pathname;
+        if (own && !r.headers()["next-router-prefetch"] && (r.url().includes("_rsc=") || r.headers()["rsc"])) asked.push(r.url());
       };
       if (c.client) {
         await page.waitForLoadState("networkidle");
@@ -153,6 +160,8 @@ for (const c of CONTROLS) {
       await c.change(page);
       await expect(page).toHaveURL(c.url);
       await expect.poll(() => c.probe(page), "the change shows").not.toBe(byDefault);
+      // a plain link loads the page anew: wait until the control is back on screen before reading its state
+      await expect.poll(() => c.probe(page), "the control is on screen again").not.toBe("");
       if (c.client) {
         page.off("request", watch);
         expect(asked, "a client-side control does not ask the server for the page again").toEqual([]);

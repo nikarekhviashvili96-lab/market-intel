@@ -305,6 +305,8 @@ for (const width of [375, 640, 1440]) {
       const chosen = page.locator('nav[aria-label="Themes"] a[aria-current="true"]');
       await expect(chosen).toHaveCount(1);
       await expect.poll(async () => (await rowState(page, 'nav[aria-label="Themes"]')).hidden.some((t) => t.startsWith("Other"))).toBe(false);
+      // the themes may lie below the first screen: bring the row up (the page only, never the row sideways)
+      await chosen.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 300));
       await expect(chosen).toBeInViewport({ ratio: 0.9 });
       await page.screenshot({ path: `${SCREENS}/pill-row-selected-in-view-375.png` });
     }
