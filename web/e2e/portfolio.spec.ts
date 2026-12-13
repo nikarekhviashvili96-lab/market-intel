@@ -164,12 +164,12 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       }
 
       // D-065 (Batch 2): Performance, Exposures, the Planning tools, the IPS line and the factsheet
-      await page.goto(`${P}&tab=performance`);
+      await page.goto(`${P}&tab=performance&bench=today`);
       await expect(page.getByTestId("performance-row")).toHaveCount(4, { timeout: 30_000 });
       await expect(page.getByTestId("performance")).toContainText("Since inception");
       await expect(page.getByTestId("contribution-total")).toContainText("%");
       await expect(page.getByTestId("brinson-residual")).toContainText("pp");
-      await expect(page.getByTestId("active-share")).toHaveText("0.0%"); // the blended benchmark is today's mix
+      await expect(page.getByTestId("active-share")).toHaveText("0.0%"); // "Today's mix (hindsight)": active weights 0 by construction
       await expect(page.getByTestId("monthly-heatmap")).toBeVisible();
       await expect(page.getByTestId("factor-row")).toHaveCount(2);
       await page.getByRole("navigation", { name: "Benchmark weights" }).getByRole("link", { name: "Your targets" }).click();

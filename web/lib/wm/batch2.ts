@@ -48,7 +48,8 @@ export function realHistory(input: {
   let i0 = 0;
   for (let i = 0; i < bySymbol.dates.length && bySymbol.dates[i] <= start; i++) i0 = i;
   const brinsonInput = bookBrinsonPeriods(byClass, input.benchWeights, input.etfByClass, bySymbol.dates[i0]);
-  const brinson = brinsonInput.periods.length ? brinsonLinked(brinsonInput.periods) : null;
+  const linked = brinsonInput.periods.length ? brinsonLinked(brinsonInput.periods) : null;
+  const brinson = linked && linked.periods > 0 ? linked : null; // every period left with nothing to compare: no table
   const daily = twrDaily(bySymbol.value, bySymbol.flow);
   const months = monthlyGrid(bySymbol.dates, daily);
   return {
