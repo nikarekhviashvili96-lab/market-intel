@@ -173,3 +173,12 @@ desktop); INP on every measured tap (16–152 ms); LCP on every page but Portfol
   sent before the role is known). No data is shown. Not covered by an e2e test (the fake has only an owner).
 - The skeleton shapes are plain grey blocks in the current look; the Warm Desk look comes in a later phase.
 - No field data from a real phone.
+
+## Real visits: Vercel Speed Insights (owner, 2026-12-13)
+
+The live pages sit behind the owner's login, so the lab cannot measure them. `@vercel/speed-insights` 2.1.1 is now in
+the layout (`web/app/components/SpeedInsightsTag.tsx`): once the owner switches Speed Insights on for the project in
+Vercel, every real visit reports TTFB, LCP and INP per route, split by phone and desktop. It loads only on Vercel, from
+the site's own address, and reports each address without its query string. The live before/after comparison of this
+batch comes from that dashboard; the first numbers are the "before the cache" baseline for ADR-0104. Not verified
+here: that data arrives — it can only be seen after the switch is on and the owner has opened a few pages.

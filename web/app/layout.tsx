@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans, Source_Serif_4 } from "next/font/google";
 import { Suspense } from "react";
 import AppNav, { NavList } from "./components/AppNav";
+import SpeedInsightsTag from "./components/SpeedInsightsTag";
 import ThemeToggle from "./components/ThemeToggle";
 import { SITE_NAME } from "@/lib/site";
 import "./globals.css";
@@ -49,6 +50,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </div>
         </header>
         <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</div>
+        {/* only on Vercel: a local or test build has no /_vercel/speed-insights address to load */}
+        {process.env.VERCEL ? <SpeedInsightsTag /> : null}
       </body>
     </html>
   );
