@@ -25,32 +25,31 @@ related:
 <!-- auto: todo-now:start -->
 ## ახლა
 
-- Stage 4/6 — batch of 2026-12-12 live: logos at Add, company page, Georgia section, News/Radar redesign with the Supabase schedule (first dispatch `accepted (204)`), Analytics Batches 1 and 2. SPEC-0007, SPEC-0011 … SPEC-0014 and ADR-0103 approved by the owner.
+- Stage 4/6 — fixes batch of 2026-12-13 merged: PR #94 (Brinson benchmark, D-073), PR #95 (GOOG logo, "—" cells, young tickers), PR #96 (Georgia runner feed probe), PR #97 (SPEC-0015 draft). Scheduled dispatches on time (D-070 done).
 
 ## შემდეგი
 
-- D-070 — first prices (22:30 UTC) and digest (03:30 UTC) dispatches on time, backups skipped
-- D-066 — GOOG logo blank · D-067 — "—" in empty cells · D-068 — fund AUM
-- Fixes batch: D-071 sell lots · D-072 lots at the entered price · D-073 Fama-French "US factors only" · D-069 Georgian outlets to replace 1TV
+- D-074 — the owner: SPEC-0015's six questions and `/approve spec 0015`; then D-075 — an ADR for the sales table, then the plan
+- D-069 — the owner: Alia in or out of Georgia news (1TV still 403 on runners)
+- D-066 · D-067 · D-073 — the owner's look on live; D-049 — the next prices run's log
+- D-068 · D-047 — fund AUM on live, news picture hosts from live data
 - D-058 · D-059 — the owner's look on live (non-USD ticker, add flow)
-- D-047 · D-049 · D-050 · D-012 · D-053 · D-048 · D-046 · D-039 · D-040 · D-017 · D-042 — see the queue
+- D-050 · D-012 · D-053 · D-048 · D-046 · D-039 · D-040 · D-017 · D-042 — see the queue
 <!-- auto: todo-now:end -->
 
 ## რიგი
 
 - [ ] D-058 — v2.1 on live with real data: add BGEO.L (or another non-USD ticker), check that its NBG rate series downloads and the Watchlist / Portfolios / Analytics figures look right (owner, 2026-12-11; spec approved) — verify: a stored `NBGGEL<X>` series on live and the owner's word
 - [ ] D-059 — Watchlist add flow on live (PR #75): type VWRA → VWRA.L suggested in USD; add it — row at once with price, USD, 1Y and "loading history"; logos after the next quote run (Vanguard V, Lion Finance lion) (owner, 2026-12-11) — verify: the owner's word; a stored `website` / `fund_family` for BGEO.L in `markets.quotes`
-- [ ] D-047 — News pictures: list which picture hosts the stored `image_url`s really use and add them to `web/lib/logos.ts` IMAGE_HOSTS (found 2026-12-08: the first list is a guess) — verify: News cards on live show pictures for the common publishers
+- [ ] D-047 — News pictures: list which picture hosts the stored `image_url`s really use and add them to `web/lib/logos.ts` IMAGE_HOSTS (found 2026-12-08: the first list is a guess) — verify: News cards on live show pictures for the common publishers — 2026-12-13: `edgecast-img.yahoo.net` added (PR #95); Finnhub's stored hosts need a live-database read
 - [ ] D-012 — PLAN-0001 close: T6 ticked 2026-12-11; tick T8 on the owner's word — verify: both ticked in PLAN-0001
-- [ ] D-066 — GOOG logo shows blank: find why (profile, Hunter picture, shape rule) and fix (owner, 2026-12-12) — verify: GOOG shows a logo or initials on Watchlist, Portfolios, Overview and the company page, never blank
-- [ ] D-067 — empty cells show "—" instead of being blank, on Watchlist / Portfolios tables (owner, 2026-12-12) — verify: an e2e check on a row with a missing value
-- [ ] D-068 — AUM (total assets) for funds on the company page and where funds are listed (owner, 2026-12-12) — verify: VWRA.L shows AUM from Yahoo or "—" with the reason recorded
-- [ ] D-070 — first Supabase-dispatched prices run (22:30 UTC = 02:30 Tbilisi) and digest run (03:30 UTC = 07:30 Tbilisi) start on time, and the GitHub backups skip them (owner, 2026-12-12) — verify: Actions list shows "ingest prices" ~22:30 and "digest" ~03:30 by workflow_dispatch, "ingest backup …" / "digest backup" skipped; the next ingest log's `scheduler:` lines show `accepted (204)`
-- [ ] D-069 — 1TV's feed answers HTTP 403 to GitHub's runners (runs 48963726413, 48972078049) — the only government-leaning Georgia outlet with a feed, so the Georgia news line is one-sided until it returns (owner, 2026-12-12). Next fixes batch (owner, 2026-12-12): check several Georgian outlets with different editorial lines (e.g. Interpressnews, Imedi, Rustavi 2, Civil.ge — mind each robots.txt and terms) and include every one readable from GitHub — verify: a GitHub ingest run stores items from each included outlet; the skipped ones recorded with the reason in docs/domain/georgia-sources.md
-- Next fixes batch (owner, 2026-12-12): D-071 · D-072 · D-073 · D-069
-- [ ] D-071 — record sales (sell lots) so MWR, attribution and contributions are right after a sale; today a sold lot can only be deleted and vanishes from the history (SPEC-0014 known limit) (owner, 2026-12-12) — verify: a unit test with a buy, a partial sale and a full sale gives the hand-computed MWR, TWR and contributions; the Portfolios and Analytics tabs show the sale
-- [ ] D-072 — Analytics starts each lot at the price the owner entered, not the buy date's close, so Analytics and Portfolios show the same returns (owner, 2026-12-12) — verify: a test where the entered price differs from that day's close: both tabs give the same return for the lot
-- [ ] D-073 — label the Fama-French panel "US factors only" and flag non-US holdings there (owner, 2026-12-12) — verify: the panel shows the label and names each non-US holding (e2e on the demo portfolio)
+- [ ] D-066 — GOOG logo shows blank: find why (profile, Hunter picture, shape rule) and fix (owner, 2026-12-12) — verify: GOOG shows a logo or initials on Watchlist, Portfolios, Overview and the company page, never blank — 2026-12-13: cause Hunter's 16×16 white placeholder for abc.xyz; pictures under 32 px rejected, PR #95 (3070159); waits for the look on live
+- [ ] D-067 — empty cells show "—" instead of being blank, on Watchlist / Portfolios tables (owner, 2026-12-12) — verify: an e2e check on a row with a missing value — 2026-12-13: `orDash` in Watchlist market cap and Portfolios latest date, unit-tested, PR #95; no e2e yet
+- [ ] D-068 — AUM (total assets) for funds on the company page and where funds are listed (owner, 2026-12-12) — verify: VWRA.L shows AUM from Yahoo or "—" with the reason recorded — 2026-12-13: the company page already shows "Assets (AUM)"; Yahoo gives VWRA.L 90.75B, stocks none; not seen on live; no AUM column in the tables (needs a stored-quote column)
+- [ ] D-069 — 1TV's feed answers HTTP 403 to GitHub's runners (runs 48963726413, 48972078049) — the only government-leaning Georgia outlet with a feed, so the Georgia news line is one-sided until it returns (owner, 2026-12-12). Next fixes batch (owner, 2026-12-12): check several Georgian outlets with different editorial lines (e.g. Interpressnews, Imedi, Rustavi 2, Civil.ge — mind each robots.txt and terms) and include every one readable from GitHub — verify: a GitHub ingest run stores items from each included outlet; the skipped ones recorded with the reason in docs/domain/georgia-sources.md — 2026-12-13: PR #96 — runner probe run 49081951202: 1TV 403, the other four outlets fine; no government-leaning outlet has a readable feed; Alia (works, line described as xenophobic and anti-Western) kept as a probe-only candidate — the owner decides
+- [ ] D-071 — record sales (sell lots) so MWR, attribution and contributions are right after a sale; today a sold lot can only be deleted and vanishes from the history (SPEC-0014 known limit) (owner, 2026-12-12) — verify: a unit test with a buy, a partial sale and a full sale gives the hand-computed MWR, TWR and contributions; the Portfolios and Analytics tabs show the sale — 2026-12-13: specified in SPEC-0015 draft (PR #97)
+- [ ] D-072 — Analytics starts each lot at the price the owner entered, not the buy date's close, so Analytics and Portfolios show the same returns (owner, 2026-12-12) — verify: a test where the entered price differs from that day's close: both tabs give the same return for the lot — 2026-12-13: specified in SPEC-0015 draft (PR #97)
+- [ ] D-073 — label the Fama-French panel "US factors only" and flag non-US holdings there (owner, 2026-12-12) — verify: the panel shows the label and names each non-US holding (e2e on the demo portfolio) — 2026-12-13: built in PR #94 (535a104); e2e not run
 
 - [ ] D-039 — Overview grid: tile sizes uneven — a layout pass (owner, 2026-11-29); built in PR #49 (91a3a12), screenshots at 375 and 1440 show every tile 176 px — verify: the owner's look on live
 - [ ] D-040 — News page visually weak — a design pass (owner, 2026-11-29); built in PR #49 (91a3a12): categorised feed, Market Snapshot, donut — verify: the owner's look on live
@@ -58,19 +57,23 @@ related:
 - [ ] D-045 — Named watchlists — several watchlists (e.g. MAG7 with all 7 tickers, other themed lists), switch via dropdown, create/rename/delete like Portfolios. New table → short SPEC (owner, 2026-11-29); built in PR #51 (f8aed6a), SPEC-0006 draft — verify: an approved SPEC for named watchlists
 - [ ] D-046 — the owner's look on live at PR #51: Watchlist (lists, instant add, logos), News cards and chips, Radar themes and sorting (owner, 2026-12-08) — verify: the owner's word; also whether a ticker was removed between ingest runs 48114294128 and 48128537743 (32 → 31 series) — 2026-12-11: the public logs show 3 private tickers at 17:06 UTC and 2 at 18:18 UTC (one minute after PR #51 merged and its migration ran): one owner-only ticker stopped being tracked (it left every list and portfolio), not a job failure; the daily runs since track 26 private tickers. Which ticker it was, and whether GOOG is in General now, cannot be read from the public log and the agent has no live-database read — the owner's look at General
 - [ ] D-048 — v3 WM Analytics: Portfolio → Analytics tab, blended benchmark, six panels, the Portfolios benchmark chart ([[SPEC-0007-wm-analytics]], owner, 2026-12-11) — verify: PR merged, gates green, the owner's look on live and `/approve spec 0007`
-- [ ] D-050 — Analytics fixes (owner, 2026-12-11): 1Y showed nothing (a calendar year has ~251 returns < 252) → minimum 90 % of the window's trading days; no `?p=` → picker only; VaR USD on the included holdings — verify: PR merged, `web/tests/wm-analytics.test.ts` green, the owner's look at 1Y on live
+- [ ] D-050 — Analytics fixes (owner, 2026-12-11): 1Y showed nothing (a calendar year has ~251 returns < 252) → minimum 90 % of the window's trading days; no `?p=` → picker only; VaR USD on the included holdings — verify: PR merged, `web/tests/wm-analytics.test.ts` green, the owner's look at 1Y on live — 2026-12-13: all three fixes in code with tests (series.ts `minObservations`, page.tsx picker, VaR test); waits for the owner's look
 - [ ] D-053 — sentiment gauges beyond VIX ([[sentiment-sources]], 2026-12-11): Cboe put/call is the only free, exchange-published one; AAII needs a membership; CNN's feed is undocumented; Cboe's terms read 2026-12-11: storing or showing its data needs Cboe's prior written consent, so put/call stays out of the digest — verify: the owner decides whether to request Cboe's consent
-- [ ] D-049 — tickers with less than 10 years of Yahoo history (young listings) ask for 10 years in every daily run (seen in run 48599075925: 9 private tickers with window 2016-12-10) — harmless, a little slower; `needs_history` could accept the oldest Yahoo date (found 2026-12-11) — verify: a daily run asks those tickers for the recent window only
+- [ ] D-049 — tickers with less than 10 years of Yahoo history (young listings) ask for 10 years in every daily run (seen in run 48599075925: 9 private tickers with window 2016-12-10) — harmless, a little slower; `needs_history` could accept the oldest Yahoo date (found 2026-12-11) — verify: a daily run asks those tickers for the recent window only — 2026-12-13: `run_start` treats stored history older than 13 months + 100 days as complete, PR #95; waits for the next prices run's log
 - [ ] D-017 — eslint 9.39.5 is deprecated (npm warning, 2026-11-20) — move `web/` to a supported ESLint with a matching `eslint-config-next`, after the owner's yes to the install (owner, 2026-11-20) — verify: `npm --prefix web ci` prints no ESLint deprecation; `lint` gate green
 
 ## შენ გელოდება
 
+- [ ] D-074 — answer SPEC-0015's six open questions (cost basis, proceeds, shorts, dividends, editing a sale, the form) and `/approve spec 0015` (owner, 2026-12-13) — verify: SPEC-0015's status reads approved
+- [ ] D-075 — after D-074: an ADR for the sales table (touches ADR-0101 / ADR-0102), then the plan for SPEC-0015 (SPEC-0015 dependency, 2026-12-13) — verify: the ADR accepted and a PLAN draft
 
 - [ ] D-016 — in T8: y-axis ticks in round steps (0.25 / 0.5 / 1.0), 1D and 1Y change in bp next to the latest value, hover / tap tooltip with date and value (owner, 2026-11-20; PLAN-0001 deviations) — merged in PR #23 and live (`fc9383e`); left: the owner's look on the phone — verify: a failing test first for each, then green; the owner sees all three on the phone
 - [ ] D-018 — revoke two Supabase access tokens (Account → Access Tokens): the old `market-intel-ci` and this session's CLI login token; the `SUPABASE_ACCESS_TOKEN` Actions secret is already deleted (2026-11-28, `gh secret list` shows three names) (owner, 2026-11-28) — verify: the Access Tokens page lists neither
 - [ ] D-006 — Claude Code-ის გადატვირთვა: ქვედა ზოლზე „auto mode on" აღარ უნდა ჩანდეს; თუ ჩანს — `Shift+Tab` ან `claude --permission-mode default` — verify: ზოლზე default რეჟიმი
 
 ## დასრულებული
+
+- [x] D-070 — first Supabase-dispatched prices run (22:30 UTC = 02:30 Tbilisi) and digest run (03:30 UTC = 07:30 Tbilisi) start on time, and the GitHub backups skip them (owner, 2026-12-12) — verify: Actions list shows "ingest prices" ~22:30 and "digest" ~03:30 by workflow_dispatch, "ingest backup …" / "digest backup" skipped; the next ingest log's `scheduler:` lines show `accepted (204)` — prices run 49034630093 at 22:30:01 UTC, digest run 49061811628 at 03:30:01 UTC, backup run 49069090280 "already ran … skipped" ✓ 2026-12-13 · progress.md
 
 - [x] D-060 — Batch Phase 1: logos at Add (owner, 2026-12-12) — PR #77, migration live in run 48946177295; ASML.AS stays on initials (Hunter gives a photo, FMP not used outside the US) ✓ 2026-12-12 · 150d378
 - [x] D-061 — Batch Phase 2: company page `/company/<symbol>` (owner, 2026-12-12) — PR #78; SPEC-0011 draft; Finnhub company news waits for `FINNHUB_API_KEY` in Vercel ✓ 2026-12-12 · cc58d9c

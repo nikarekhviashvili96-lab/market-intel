@@ -16,21 +16,22 @@ related:
 <!-- auto: current-phase:start -->
 ## Current stage: F4 — plan and build (v1 Markets, v2 Portfolio, v3 WM Analytics live, v6a AI Digest merged)
 
-Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SPEC-0002 … SPEC-0006, SPEC-0008 … SPEC-0010 approved; [[SPEC-0007-wm-analytics]] built, draft. Engine frozen except the fast commit hook.
+Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SPEC-0002 … SPEC-0014 approved; [[SPEC-0015-sell-lots-and-entered-price]] draft. Engine frozen except the fast commit hook.
 
 - [ ] v2.1 on live with a real non-USD ticker: its NBG rate series downloads (D-058)
 - [ ] Watchlist add flow (PR #75): the owner's look on live — search, VWRA.L, logos (D-059)
 - [ ] T8 browser checks with D-016 — all green (PR #49, #56); tick on the owner's word
 - [ ] Grid/visual pass (PR #49) and PR #51 cards — the owner's look (D-039, D-040, D-046)
-- [ ] WM Analytics (PR #56, fixes PR #58) — the owner's look at 1Y and `/approve spec 0007` (D-048, D-050)
-- [ ] News picture hosts from real data (D-047)
-- [ ] Young tickers re-ask 10 years every day (D-049)
-- [ ] Batch 2026-12-12: first prices and digest dispatches (D-070)
-- [ ] Fixes batch: sell lots, lots at the entered price, Fama-French "US factors only", 1TV replacement (D-071 … D-073, D-069)
-- [ ] Logo and table fixes: GOOG blank, "—" in empty cells, fund AUM (D-066 … D-068); 1TV replacement (D-069)
+- [ ] WM Analytics — the owner's look at 1Y and at the new benchmark switch (PR #94) (D-048, D-050, D-073)
+- [ ] Fixes of 2026-12-13 (PR #95): the owner's look at GOOG's logo and "—" cells; next prices run asks young tickers the recent window (D-066, D-067, D-049)
+- [ ] News picture hosts from live data (D-047)
+- [ ] Georgia news: Alia in or out — the owner decides (D-069)
+- [ ] Sell lots and the entered price: SPEC-0015 approval, an ADR for the sales table, then the plan (D-071, D-072)
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far
+
+- [x] Fixes batch 2026-12-13: Brinson benchmark (PR #94), UI/data fixes (PR #95), Georgia runner feed probe (PR #96), SPEC-0015 draft (PR #97); first Supabase prices and digest dispatches on time (D-070) (2026-12-13)
 
 - [x] Batch 2026-12-12: logos at Add (PR #77), company page (PR #78), Georgia section (PR #79), News/Radar redesign + Supabase schedule (PR #82, #84), Analytics Batches 1 and 2 (PR #80, #83), feeds hotfix (PR #81) — all live; first dispatch `accepted (204)` (2026-12-12)
 
