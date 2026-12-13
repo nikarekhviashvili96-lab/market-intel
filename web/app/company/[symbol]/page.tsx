@@ -8,6 +8,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { TickerLogo } from "@/app/components/Logo";
 import { NoAccess, SourcesFooter } from "@/app/components/Page";
+import { Bone, CardSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { compactMoneyIn, compactNumber, DASH, asOfText, dateText, moneyIn, pctOf, ratio, signedPctOf, signOfChange, wholeNumber } from "@/lib/company/format";
@@ -20,16 +21,15 @@ import { createClient } from "@/lib/supabase/server";
 import { normaliseTicker } from "@/lib/ticker";
 import { cn } from "@/lib/utils";
 import AnalystTrend from "./AnalystTrend";
-import FinancialBars from "./FinancialBars";
-import PriceChart from "./PriceChart";
+import { FinancialBars, PriceChart } from "./lazy-charts";
 import WatchButton from "./WatchButton";
 
 type Params = Promise<{ symbol: string }>;
 
 export default function CompanyRoute({ params }: { params: Params }) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-      <CompanyPage params={params} />
+    <Suspense fallback={<CompanyFrame title={null} />}>
+      <Framed params={params} />
     </Suspense>
   );
 }
@@ -61,6 +61,27 @@ function Facts({ rows, testId }: { rows: [string, React.ReactNode][]; testId?: s
         </div>
       ))}
     </dl>
+  );
+}
+
+/** The frame first (SPEC-0016 REQ-1606): the ticker as the title until the company's name and figures arrive. */
+function CompanyFrame({ title }: { title: string | null }) {
+  return (
+    <main className="flex flex-col gap-6">
+      {title ? <h1 className="font-serif text-2xl leading-tight font-semibold tracking-tight sm:text-4xl">{title}</h1> : <Bone className="h-10 w-48" />}
+      <CardSkeleton label="price chart" className="h-96" />
+      <TilesSkeleton count={8} label="key statistics" />
+    </main>
+  );
+}
+
+/** The ticker is in the address, known as soon as the request starts — before any read. */
+async function Framed({ params }: { params: Params }) {
+  const n = normaliseTicker(decodeURIComponent((await params).symbol));
+  return (
+    <Suspense fallback={<CompanyFrame title={n.ok ? n.ticker : null} />}>
+      <CompanyPage params={params} />
+    </Suspense>
   );
 }
 

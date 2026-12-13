@@ -4,7 +4,6 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { loginErrorMessage } from "@/lib/auth-text";
-import { createClient } from "@/lib/supabase/browser";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -16,10 +15,17 @@ export default function LoginPage() {
     const form = new FormData(event.currentTarget);
     setBusy(true);
     setError(null);
-    const { error: failure } = await createClient().auth.signInWithPassword({
-      email: String(form.get("email") ?? ""),
-      password: String(form.get("password") ?? ""),
-    });
+    // fetched on submit, not with the page (SPEC-0016 M-1602): the form shows and answers before the client arrives
+    let failure: Parameters<typeof loginErrorMessage>[0] | null;
+    try {
+      const { createClient } = await import("@/lib/supabase/browser");
+      ({ error: failure } = await createClient().auth.signInWithPassword({
+        email: String(form.get("email") ?? ""),
+        password: String(form.get("password") ?? ""),
+      }));
+    } catch {
+      failure = {}; // the client could not be fetched (no network): the same sentence as any other failure
+    }
     setBusy(false);
     if (failure) {
       setError(loginErrorMessage(failure));

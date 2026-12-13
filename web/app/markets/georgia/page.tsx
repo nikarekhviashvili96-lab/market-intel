@@ -8,8 +8,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import FeedCards from "@/app/components/FeedCards";
-import LinesChart from "@/app/components/LinesChart";
-import { ChartCard, NoAccess, NoData, PageHeader, SourcesFooter, TileGrid } from "@/app/components/Page";
+import { LinesChart } from "@/app/components/lazy-charts";
+import { ChartCard, NoAccessBody, NoData, PageHeader, SourcesFooter, TileGrid } from "@/app/components/Page";
+import { CardSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import TileCard from "@/app/components/TileCard";
 import { formatDate, formatPeriod } from "@/lib/format";
 import { loadFeed } from "@/lib/load-feed";
@@ -36,9 +37,24 @@ const GEORGIA_NEWS = regionOf("georgia");
 
 export default function Georgia() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-      <GeorgiaPage />
-    </Suspense>
+    <main className="flex flex-col gap-8">
+      {/* the frame first (SPEC-0016 REQ-1606) */}
+      <PageHeader
+        title="Georgia"
+        description="The National Bank of Georgia's rates, Geostat's economy figures, the Pension Fund of Georgia and the latest Georgia news."
+      />
+      <Suspense
+        fallback={
+          <>
+            <TilesSkeleton count={3} label="National Bank of Georgia" />
+            <CardSkeleton label="chart" />
+            <TilesSkeleton count={3} label="Geostat" />
+          </>
+        }
+      >
+        <GeorgiaPage />
+      </Suspense>
+    </main>
   );
 }
 
@@ -57,7 +73,7 @@ async function GeorgiaPage() {
     ]),
     loadFeed(supabase, "news", GEORGIA_NEWS.sources, 5, GEORGIA_NEWS.id),
   ]);
-  if (loaded.kind === "no-role") return <NoAccess />;
+  if (loaded.kind === "no-role") return <NoAccessBody />;
   const s = loaded.series;
   const role = loaded.role;
   const pts = (id: string) => s.get(id)?.points ?? [];
@@ -94,12 +110,7 @@ async function GeorgiaPage() {
   const headlines = news.kind === "readable" ? news.items : [];
 
   return (
-    <main className="flex flex-col gap-8">
-      <PageHeader
-        title="Georgia"
-        description="The National Bank of Georgia's rates, Geostat's economy figures, the Pension Fund of Georgia and the latest Georgia news."
-      />
-
+    <>
       <TileGrid label="National Bank of Georgia" title="National Bank of Georgia">
         {NBG.map((def) => buildTile(def, s, role, now)).map((t) => (
           <TileCard key={t.key} tile={t} />
@@ -197,6 +208,6 @@ async function GeorgiaPage() {
       </section>
 
       <SourcesFooter credits={headlines.length ? [...credits, GEORGIA_NEWS.credit] : credits} fred={false} />
-    </main>
+    </>
   );
 }

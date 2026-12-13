@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { AccountLinks } from "@/app/components/AppNav";
 import NotShared from "@/app/components/NotShared";
 import SeriesView from "@/app/components/SeriesView";
+import { Bone, CardSkeleton } from "@/app/components/Skeleton";
 import { loadSeries } from "@/lib/load-series";
 import { pageState, staleBadge, toEntry } from "@/lib/series-data";
 import { createClient } from "@/lib/supabase/server";
@@ -14,7 +15,27 @@ type Params = Promise<{ id: string }>;
 // Everything on this page belongs to the logged-in user, so it is read per request and streamed in.
 export default function SeriesRoute({ params }: { params: Params }) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <Suspense fallback={<SeriesFrame title={null} />}>
+      <Framed params={params} />
+    </Suspense>
+  );
+}
+
+/** The frame first (SPEC-0016 REQ-1606): the series' id as the title until its own name and chart arrive. */
+function SeriesFrame({ title }: { title: string | null }) {
+  return (
+    <main className="flex flex-col gap-8">
+      {title ? <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1> : <Bone className="h-10 w-48" />}
+      <CardSkeleton label="chart" className="h-96" />
+    </main>
+  );
+}
+
+/** The id is in the address, known as soon as the request starts — before any read. */
+async function Framed({ params }: { params: Params }) {
+  const { id } = await params;
+  return (
+    <Suspense fallback={<SeriesFrame title={/^[A-Z0-9]{1,40}$/.test(id) ? id : null} />}>
       <SeriesPage params={params} />
     </Suspense>
   );

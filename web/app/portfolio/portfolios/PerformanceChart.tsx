@@ -4,7 +4,8 @@
 // each), All (every ticker and the portfolio on one chart) and Portfolio (the time-weighted line alone). Total return
 // on adjusted closes; the lines come from lib/portfolio-math.ts and the chart only draws them.
 import { useMemo, useState } from "react";
-import LinesChart, { type LineDef } from "@/app/components/LinesChart";
+import { LinesChart } from "@/app/components/lazy-charts";
+import type { LineDef } from "@/app/components/LinesChart";
 import Sparkline from "@/app/components/Sparkline";
 import { formatDate } from "@/lib/format";
 import { signedPct } from "@/lib/money-format";

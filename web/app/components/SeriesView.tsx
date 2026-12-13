@@ -4,7 +4,7 @@
 // registry's units, description and credit line with FRED's notice and terms (REQ-004). Every word comes from the
 // registry entry.
 import { useState } from "react";
-import SeriesChart from "./SeriesChart";
+import { SeriesChart } from "./lazy-charts";
 import StaleBadge from "./StaleBadge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";

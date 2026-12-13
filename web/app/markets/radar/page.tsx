@@ -9,7 +9,8 @@
 // and the counts use every matching item.
 import { Suspense } from "react";
 import FeedCards from "@/app/components/FeedCards";
-import { NoAccess, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
+import { NoAccessBody, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
+import { PillsSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import Pager from "@/app/components/Pager";
 import RadarBar from "@/app/components/RadarBar";
 import { InstitutionGrid, ThemeTabs } from "@/app/components/RadarFilters";
@@ -27,9 +28,24 @@ const RADAR_LIMIT = 800;
 
 export default function Radar({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-      <RadarPage searchParams={searchParams} />
-    </Suspense>
+    <main className="flex flex-col gap-5">
+      {/* the frame first (SPEC-0016 REQ-1606) */}
+      <PageHeader
+        title="Radar"
+        description="What regulators, standard setters, resolution authorities and development banks published lately."
+      />
+      <Suspense
+        fallback={
+          <>
+            <TilesSkeleton count={8} label="institutions" />
+            <PillsSkeleton count={6} label="themes" />
+            <RowsSkeleton rows={8} label="publications" />
+          </>
+        }
+      >
+        <RadarPage searchParams={searchParams} />
+      </Suspense>
+    </main>
   );
 }
 
@@ -38,7 +54,7 @@ async function RadarPage({ searchParams }: { searchParams: SearchParams }) {
   const supabase = await createClient();
   const now = new Date();
   const loaded = await loadFeed(supabase, "radar", RADAR_IDS, RADAR_LIMIT);
-  if (loaded.kind === "no-role") return <NoAccess />;
+  if (loaded.kind === "no-role") return <NoAccessBody />;
   const sources = [...loaded.sources.values()];
   const failed = sources.filter((s) => s.lastRun?.result === "failed").map((s) => institution(s.id)?.short ?? s.name);
   const items = loaded.items.map((it) => ({ ...it, publisher: institution(it.source_id)?.short ?? it.publisher }));
@@ -49,11 +65,7 @@ async function RadarPage({ searchParams }: { searchParams: SearchParams }) {
   const missing = INSTITUTIONS.filter((i) => !i.live).map((i) => i.short);
 
   return (
-    <main className="flex flex-col gap-5">
-      <PageHeader
-        title="Radar"
-        description="What regulators, standard setters, resolution authorities and development banks published lately."
-      />
+    <>
       <div className="-mt-2">
         <Updated at={latestSuccess(sources)} />
       </div>
@@ -99,6 +111,6 @@ async function RadarPage({ searchParams }: { searchParams: SearchParams }) {
         ]}
         fred={false}
       />
-    </main>
+    </>
   );
 }

@@ -17,6 +17,7 @@ import { effectiveN, hhi, topWeight } from "@/lib/wm/concentration";
 import { classifiedHoldings } from "@/lib/wm/holdings";
 import { loadIps } from "@/lib/wm/load-batch2";
 import { DEFAULT_WINDOW, isWindow } from "@/lib/wm/series";
+import { CardSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import { GateMessage } from "../../ui";
 import { benchWeights, ipsStatusOf, type Ctx } from "../Batch2";
 import { compositionText, num, pct, pp } from "../fmt";
@@ -28,7 +29,17 @@ type Props = { searchParams: Promise<{ p?: string | string[]; w?: string | strin
 
 export default function Factsheet({ searchParams }: Props) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
+    <Suspense
+      fallback={
+        // the frame first (SPEC-0016 REQ-1606): the title, then the portfolio's name and figures replace it
+        <main className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+          <h1 className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl">Portfolio factsheet</h1>
+          <TilesSkeleton count={4} label="key figures" />
+          <CardSkeleton label="performance" />
+          <RowsSkeleton rows={6} label="holdings" />
+        </main>
+      }
+    >
       <FactsheetPage searchParams={searchParams} />
     </Suspense>
   );

@@ -4,9 +4,10 @@
 // eight headlines on the right; then Rates and Economy on one grid. Every tile has the same height.
 import { Suspense } from "react";
 import DigestCard from "@/app/components/DigestCard";
-import LinesChart from "@/app/components/LinesChart";
+import { LinesChart } from "@/app/components/lazy-charts";
 import Link from "next/link";
-import { ChartCard, NoAccess, NoData, PageHeader, SourcesFooter, TILE_COLUMNS, TileGrid } from "@/app/components/Page";
+import { ChartCard, NoAccessBody, NoData, PageHeader, SourcesFooter, TILE_COLUMNS, TileGrid } from "@/app/components/Page";
+import { CardSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import TileCard from "@/app/components/TileCard";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate, timeAgo } from "@/lib/format";
@@ -20,9 +21,28 @@ import { curveDates as curveDatesOf } from "@/lib/transforms";
 
 export default function Overview() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-      <OverviewPage />
-    </Suspense>
+    <main className="flex flex-col gap-8">
+      {/* the frame first (SPEC-0016 REQ-1606): the title is in the first bytes, the data blocks stream in */}
+      <PageHeader title="Overview" description="US rates and markets at a glance, with the latest inflation and labour figures." />
+      <Suspense
+        fallback={
+          <>
+            <TilesSkeleton count={6} label="markets" />
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+              <div className="min-w-0 lg:col-span-3">
+                <CardSkeleton label="yield curve" />
+              </div>
+              <div className="min-w-0 lg:col-span-2">
+                <CardSkeleton label="headlines" />
+              </div>
+            </div>
+            <TilesSkeleton count={8} label="rates and economy" />
+          </>
+        }
+      >
+        <OverviewPage />
+      </Suspense>
+    </main>
   );
 }
 
@@ -46,7 +66,7 @@ async function OverviewPage() {
     // SPEC-0013 REQ-1323: the prices-and-macro run (prices from Yahoo, rates and figures from FRED)
     loadLastSuccess(supabase, ["yahoo", "fred"]).catch(() => null),
   ]);
-  if (loaded.kind === "no-role") return <NoAccess />;
+  if (loaded.kind === "no-role") return <NoAccessBody />;
   // an ETF tile without data is left out, not shown empty (owner, 2026-11-29)
   const groups = TILE_GROUPS.map((g) => ({
     title: g.title,
@@ -59,8 +79,7 @@ async function OverviewPage() {
   const credits = [...new Set([...loaded.series.values()].map((s) => s.row.credit_line))].sort();
   const headlines = feed?.kind === "readable" ? feed.items : [];
   return (
-    <main className="flex flex-col gap-8">
-      <PageHeader title="Overview" description="US rates and markets at a glance, with the latest inflation and labour figures." />
+    <>
       <div className="-mt-6">
         <Updated at={pricesAt} what="Prices updated" />
       </div>
@@ -98,7 +117,7 @@ async function OverviewPage() {
         credits={headlines.length ? [...credits, "Headlines: Finnhub (finnhub.io); each headline belongs to its publisher"] : credits}
         fred
       />
-    </main>
+    </>
   );
 }
 

@@ -15,7 +15,8 @@ import Link from "next/link";
 import { Suspense } from "react";
 import Donut from "@/app/components/Donut";
 import FeedCards, { Chips } from "@/app/components/FeedCards";
-import { NoAccess, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
+import { NoAccessBody, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
+import { CardSkeleton, PillsSkeleton, RowsSkeleton } from "@/app/components/Skeleton";
 import Pager from "@/app/components/Pager";
 import RegionToggle from "@/app/components/RegionToggle";
 import Updated from "@/app/components/Updated";
@@ -43,10 +44,29 @@ const FINNHUB_FOR_AI = 600;
 
 export default function News({ searchParams }: Props) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-      <NewsPage searchParams={searchParams} />
-    </Suspense>
+    <main className="flex flex-col gap-6">
+      {/* the frame first (SPEC-0016 REQ-1606): the title is in the first bytes; the description depends on the region
+          in the address, so it follows with the request */}
+      <Suspense fallback={<PageHeader title="News" />}>
+        <NewsHeader searchParams={searchParams} />
+      </Suspense>
+      <Suspense
+        fallback={
+          <>
+            <PillsSkeleton count={3} label="regions" />
+            <CardSkeleton label="summary" className="h-56" />
+            <RowsSkeleton rows={8} label="headlines" />
+          </>
+        }
+      >
+        <NewsPage searchParams={searchParams} />
+      </Suspense>
+    </main>
   );
+}
+
+async function NewsHeader({ searchParams }: Props) {
+  return <PageHeader title="News" description={regionOf((await searchParams).region).description} />;
 }
 
 async function NewsPage({ searchParams }: Props) {
@@ -61,7 +81,7 @@ async function NewsPage({ searchParams }: Props) {
     region.id === "ai" ? loadAi(supabase, region.sources) : loadFeed(supabase, "news", region.sources, NEWS_LIMIT, region.id),
     global ? loadMany(supabase, [{ ids: ETFS, since }]) : Promise.resolve(null),
   ]);
-  if (loaded.kind === "no-role") return <NoAccess />;
+  if (loaded.kind === "no-role") return <NoAccessBody />;
   const run = latestRun([...loaded.sources.values()]);
   const updated = latestSuccess(loaded.sources.values());
   const labels = loaded.items.map((it) => categorizeItem(it, region.id));
@@ -81,8 +101,7 @@ async function NewsPage({ searchParams }: Props) {
       ? [...new Set([...prices.series.values()].filter((s) => s.points.length).map((s) => s.row.credit_line))].sort()
       : [];
   return (
-    <main className="flex flex-col gap-6">
-      <PageHeader title="News" description={region.description} />
+    <>
       <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <RegionToggle
           regions={REGIONS.map((r) => ({
@@ -150,7 +169,7 @@ async function NewsPage({ searchParams }: Props) {
         </aside>
       </div>
       <SourcesFooter credits={[region.credit, ...priceCredits]} fred={false} />
-    </main>
+    </>
   );
 }
 

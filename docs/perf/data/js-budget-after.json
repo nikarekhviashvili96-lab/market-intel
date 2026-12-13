@@ -1,0 +1,80 @@
+{
+ "limitBytes": 200000,
+ "sizes": [
+  {
+   "route": "/account/password",
+   "bytes": 141598,
+   "files": 8
+  },
+  {
+   "route": "/auth/confirm",
+   "bytes": 141201,
+   "files": 8
+  },
+  {
+   "route": "/company/[symbol]",
+   "bytes": 159528,
+   "files": 10
+  },
+  {
+   "route": "/login",
+   "bytes": 141534,
+   "files": 8
+  },
+  {
+   "route": "/markets",
+   "bytes": 180182,
+   "files": 11
+  },
+  {
+   "route": "/markets/digest",
+   "bytes": 153130,
+   "files": 9
+  },
+  {
+   "route": "/markets/georgia",
+   "bytes": 178644,
+   "files": 11
+  },
+  {
+   "route": "/markets/news",
+   "bytes": 177012,
+   "files": 10
+  },
+  {
+   "route": "/markets/radar",
+   "bytes": 178729,
+   "files": 10
+  },
+  {
+   "route": "/markets/us-economy",
+   "bytes": 142373,
+   "files": 8
+  },
+  {
+   "route": "/portfolio",
+   "bytes": 168310,
+   "files": 10
+  },
+  {
+   "route": "/portfolio/analytics",
+   "bytes": 181151,
+   "files": 11
+  },
+  {
+   "route": "/portfolio/analytics/factsheet",
+   "bytes": 151379,
+   "files": 9
+  },
+  {
+   "route": "/portfolio/portfolios",
+   "bytes": 169363,
+   "files": 11
+  },
+  {
+   "route": "/series/[id]",
+   "bytes": 156283,
+   "files": 9
+  }
+ ]
+}
