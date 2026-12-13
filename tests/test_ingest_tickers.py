@@ -11,7 +11,7 @@ import httpx
 import pytest
 
 from ingest import fmp, prices
-from ingest.__main__ import PRIVATE, label, select_series
+from ingest.__main__ import PRIVATE, label, needs_history, select_series
 from ingest.fred import Observation, ParsedSeries
 from ingest.job import history_start, run_start
 
@@ -45,6 +45,19 @@ def test_a_tracked_ticker_keeps_10_years_whatever_its_source() -> None:
     assert history_start(TODAY, "Daily", "yahoo", full_history=True) == TEN_YEARS
     assert run_start(TODAY, "Daily", dt.date(2025, 10, 30), "yahoo", True) == TEN_YEARS
     assert run_start(TODAY, "Daily", dt.date(2016, 12, 1), "yahoo", True) == TODAY - dt.timedelta(days=30)
+
+
+def test_a_young_listing_stored_from_its_first_day_asks_the_recent_window_only() -> None:
+    """D-049: a ticker listed 3 years ago can never have 10 years; stored history longer than the 13 months an
+    untracked ticker keeps can only come from a full 10-year fetch, so the ticker is complete."""
+    young = dt.date(2023, 5, 10)
+    recent = TODAY - dt.timedelta(days=30)
+    assert run_start(TODAY, "Daily", young, "yahoo", True) == recent
+    assert needs_history(TODAY, "yahoo", young) is False
+    assert select_series([("NEW", "yahoo", True, young)], {"NEW"}, True, TODAY) == []
+    # 13 months stored (a Markets ETF just added) is still incomplete; nothing stored too
+    assert needs_history(TODAY, "yahoo", dt.date(2025, 10, 30)) is True
+    assert needs_history(TODAY, "yahoo", None) is True
 
 
 def test_an_owner_only_ticker_is_never_named_in_the_log() -> None:

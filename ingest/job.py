@@ -106,6 +106,12 @@ def run_start(
     window that catches new values and revisions."""
     begin = history_start(today, frequency, source_id, full_history)
     if oldest_stored is None or oldest_stored > begin + dt.timedelta(days=HISTORY_SLACK_DAYS):
+        # D-049: a capped source keeps only ~13 months of an untracked ticker, so older stored data can only come from
+        # a full fetch — a young listing's first day, not a gap
+        if full_history and source_id in HISTORY_MONTHS_BY_SOURCE and oldest_stored is not None and (
+            oldest_stored < months_back(today, HISTORY_MONTHS_BY_SOURCE[source_id]) - dt.timedelta(days=HISTORY_SLACK_DAYS)
+        ):
+            return today - dt.timedelta(days=later_run_days(frequency))
         return begin
     return today - dt.timedelta(days=later_run_days(frequency))
 
