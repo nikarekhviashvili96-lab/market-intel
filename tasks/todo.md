@@ -64,6 +64,7 @@ related:
 
 - [ ] D-074 — answer SPEC-0015's six open questions (cost basis, proceeds, shorts, dividends, editing a sale, the form) and `/approve spec 0015` (owner, 2026-12-13) — verify: SPEC-0015's status reads approved
 - [ ] D-075 — after D-074: an ADR for the sales table (touches ADR-0101 / ADR-0102), then the plan for SPEC-0015 (SPEC-0015 dependency, 2026-12-13) — verify: the ADR accepted and a PLAN draft
+- [ ] D-076 — design batch of 2026-12-13 (design/BRIEF.md): SPEC-0016 written and reviewed; the owner: `/approve spec 0016`; then phases 0–6 (speed, foundation, navigation, Markets pages, Portfolio pages, Home, ride-along fixes), one PR each (owner, 2026-12-13) — verify: SPEC-0016 reads approved; each phase's PR merged on green with screenshots at 375 px and 1440 px in light and dark; the speed before/after table saved
 
 - [ ] D-016 — in T8: y-axis ticks in round steps (0.25 / 0.5 / 1.0), 1D and 1Y change in bp next to the latest value, hover / tap tooltip with date and value (owner, 2026-11-20; PLAN-0001 deviations) — merged in PR #23 and live (`fc9383e`); left: the owner's look on the phone — verify: a failing test first for each, then green; the owner sees all three on the phone
 - [ ] D-018 — revoke two Supabase access tokens (Account → Access Tokens): the old `market-intel-ci` and this session's CLI login token; the `SUPABASE_ACCESS_TOKEN` Actions secret is already deleted (2026-11-28, `gh secret list` shows three names) (owner, 2026-11-28) — verify: the Access Tokens page lists neither
