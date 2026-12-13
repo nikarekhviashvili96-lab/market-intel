@@ -1,0 +1,20 @@
+/* Market Intel: Signal "thinking" animation.
+   Add class "is-thinking" to the svg while the app is working; remove it when done
+   and the amber square settles back in its home cell. 8 steps x 150ms = 1.2s per lap. */
+.mi-signal .ring, .mi-signal .core { fill: #555555; }
+.mi-signal .ring.home { fill: #E0AC79; }
+.mi-signal.is-thinking .ring {
+  animation: mi-signal-step 1.2s linear infinite;
+  animation-delay: calc(var(--i) * 150ms - 1.2s);
+}
+@keyframes mi-signal-step {
+  0%, 10%  { fill: #E0AC79; }   /* lit */
+  26%      { fill: #8C7560; }   /* short amber trail */
+  40%, 100% { fill: #555555; }  /* back to grey */
+}
+/* Reduced motion: no travel; the home square breathes slowly instead. */
+@media (prefers-reduced-motion: reduce) {
+  .mi-signal.is-thinking .ring { animation: none; }
+  .mi-signal.is-thinking .ring.home { animation: mi-signal-breathe 1.6s ease-in-out infinite; }
+}
+@keyframes mi-signal-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
