@@ -614,6 +614,7 @@ function resetTables() {
 }
 
 const NOT_FILTERS = new Set(["select", "order", "offset", "limit"]);
+const MAX_ROWS = 1000;
 
 /** PostgREST's eq., in.(…) and gte. filters, the only ones the site sends; a column a row lacks never filters it. */
 function filtered(rows: Record<string, unknown>[], params: URLSearchParams): Record<string, unknown>[] {
@@ -622,10 +623,13 @@ function filtered(rows: Record<string, unknown>[], params: URLSearchParams): Rec
     if (NOT_FILTERS.has(column)) continue;
     const [op, ...rest] = spec.split(".");
     const arg = rest.join(".");
+    // the list of an in.(…) is read once per request, not once per row: with many series in one read the fake's own
+    // work per call would otherwise grow with the list and blur the speed measurement (D-084)
+    const among = op === "in" ? new Set(arg.replace(/^\(|\)$/g, "").split(",").map((x) => x.replace(/^"|"$/g, ""))) : null;
     const keep = (v: unknown) => {
       if (v === undefined) return true;
       if (op === "eq") return String(v) === arg;
-      if (op === "in") return arg.replace(/^\(|\)$/g, "").split(",").map((x) => x.replace(/^"|"$/g, "")).includes(String(v));
+      if (among) return among.has(String(v));
       if (op === "gte") return String(v) >= arg;
       return true;
     };
@@ -634,8 +638,9 @@ function filtered(rows: Record<string, unknown>[], params: URLSearchParams): Rec
   return out;
 }
 
-function send(req: IncomingMessage, res: ServerResponse, status: number, body?: unknown) {
+function send(req: IncomingMessage, res: ServerResponse, status: number, body?: unknown, headers: Record<string, string> = {}) {
   res.writeHead(status, {
+    ...headers,
     "Access-Control-Allow-Origin": req.headers.origin ?? "*",
     "Access-Control-Allow-Credentials": "true",
     "Access-Control-Allow-Headers": req.headers["access-control-request-headers"] ?? "*",
@@ -666,7 +671,28 @@ const COUNTS = { rest: 0, auth: 0, yahoo: 0, nbg: 0, french: 0 };
 // null leaves FAKE_LATENCY_MS in charge.
 let latencyOverride: number | null = null;
 
-function count(pathname: string) {
+// The same calls by what was asked (D-084): data-API calls as `schema.table [filters] offset`, the rest by path —
+// so a page's reads can be listed per table and per query shape. Test mode only; reset together with COUNTS.
+const DETAIL = new Map<string, number>();
+
+/** "markets.observations_latest [observation_date.gte, series_id.in×3] +1000": the table, its filters, the page's offset. */
+export function shapeOf(method: string, schema: string, url: URL): string {
+  const rest = /^\/rest\/v1\/(.+)$/.exec(url.pathname);
+  if (!rest) return `${method} ${url.pathname}`;
+  const filters: string[] = [];
+  for (const [column, spec] of url.searchParams) {
+    if (NOT_FILTERS.has(column)) continue;
+    const op = spec.split(".")[0];
+    filters.push(op === "in" ? `${column}.in×${spec.split(",").length}` : `${column}.${op}`);
+  }
+  const offset = Number(url.searchParams.get("offset") ?? 0);
+  const write = method === "GET" || rest[1].startsWith("rpc/") ? "" : `${method} `;
+  return `${write}${schema}.${rest[1]}${filters.length ? ` [${filters.sort().join(", ")}]` : ""}${offset ? ` +${offset}` : ""}`;
+}
+
+function count(pathname: string, req: IncomingMessage, url: URL) {
+  const shape = shapeOf(req.method ?? "GET", String(req.headers["accept-profile"] ?? req.headers["content-profile"] ?? "public"), url);
+  DETAIL.set(shape, (DETAIL.get(shape) ?? 0) + 1);
   if (pathname.startsWith("/yahoo/french/")) COUNTS.french++;
   else if (pathname.startsWith("/yahoo/")) COUNTS.yahoo++;
   else if (pathname.startsWith("/nbg/")) COUNTS.nbg++;
@@ -678,8 +704,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", FAKE_URL);
   // the checks' own controls: answered at once, never counted
   if (url.pathname === "/__fake/counts") {
-    const now = { ...COUNTS };
-    if (req.method === "POST") for (const k of Object.keys(COUNTS) as (keyof typeof COUNTS)[]) COUNTS[k] = 0;
+    const now = { ...COUNTS, detail: Object.fromEntries([...DETAIL].sort()) };
+    if (req.method === "POST") {
+      for (const k of Object.keys(COUNTS) as (keyof typeof COUNTS)[]) COUNTS[k] = 0;
+      DETAIL.clear();
+    }
     return send(req, res, 200, now);
   }
   if (req.method === "POST" && url.pathname === "/__fake/latency") {
@@ -687,7 +716,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     latencyOverride = ms === null ? null : Number(ms);
     return send(req, res, 204);
   }
-  if (req.method !== "OPTIONS") count(url.pathname);
+  if (req.method !== "OPTIONS") count(url.pathname, req, url);
   // the timing check's stand-in for the network between the site and Supabase (e2e/timing.spec.ts); 0 otherwise
   const latency = latencyOverride ?? Number(process.env.FAKE_LATENCY_MS ?? 0);
   if (latency > 0) await new Promise((r) => setTimeout(r, latency));
@@ -815,12 +844,17 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (req.method === "GET" && rows) {
     if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
     const offset = Number(url.searchParams.get("offset") ?? 0);
-    const limit = Number(url.searchParams.get("limit") ?? rows.length);
+    // as the real data API: never more than MAX_ROWS rows in one answer, whatever was asked (supabase/config.toml
+    // max_rows) — a read that does not page loses rows here too, and a test's figure shows it
+    const limit = Math.min(Number(url.searchParams.get("limit") ?? rows.length), MAX_ROWS);
     const page = rows.slice(offset, offset + limit);
     if (String(req.headers.accept ?? "").includes("vnd.pgrst.object")) {
       return page.length === 1 ? send(req, res, 200, page[0]) : send(req, res, 406, { code: "PGRST116", message: "not one row" });
     }
-    return send(req, res, 200, page);
+    // `Prefer: count=exact` (lib/paged.ts): the total goes in Content-Range, as PostgREST sends it
+    const counted = String(req.headers.prefer ?? "").includes("count=exact");
+    const range = page.length ? `${offset}-${offset + page.length - 1}` : "*";
+    return send(req, res, 200, page, counted ? { "Content-Range": `${range}/${rows.length}` } : {});
   }
   send(req, res, 404, { message: `the fake Supabase does not answer ${req.method} ${url.pathname}` });
 }

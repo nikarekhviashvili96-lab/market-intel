@@ -68,11 +68,11 @@ async function gate(supabase: SupabaseClient): Promise<Gate | null> {
 
 const num = (v: unknown): number | null => (v === null || v === undefined || v === "" ? null : Number(v));
 
-/** Names, quotes and closes since `since` for these tickers (one request group per ticker, in parallel). */
+/** Names, quotes and closes since `since` for these tickers: one read per table for all of them (D-084). */
 export async function loadInstruments(supabase: SupabaseClient, symbols: string[], since: string): Promise<Map<string, Instrument>> {
   const out = new Map<string, Instrument>();
   if (!symbols.length) return out;
-  const [series, quotes, ...closes] = await Promise.all([
+  const [series, quotes, closes] = await Promise.all([
     // "*": the logo profile columns (website, fund_family) arrive with the 2026-12-15 migration; a page served
     // before it is applied still loads, the logo then comes from the quote
     supabase.schema("core").from("series").select("*").in("id", symbols),
@@ -81,8 +81,10 @@ export async function loadInstruments(supabase: SupabaseClient, symbols: string[
       .from("quotes_latest")
       .select("series_id, as_of, name, market_cap, low_52w, high_52w, quote_type, category, country, website, fund_family")
       .in("series_id", symbols),
-    ...symbols.map((s) => readObservations(supabase, [s], since)),
+    readObservations(supabase, symbols, since),
   ]);
+  const pointsOf = new Map<string, Point[]>(symbols.map((s) => [s, []]));
+  for (const o of closes) pointsOf.get(o.series_id)?.push({ date: o.observation_date, value: Number(o.value) });
   if (series.error) fail("the registry", series.error);
   if (quotes.error) fail("the quotes", quotes.error);
   type Reg = {
@@ -107,14 +109,14 @@ export async function loadInstruments(supabase: SupabaseClient, symbols: string[
       } satisfies Quote,
     ]),
   );
-  symbols.forEach((symbol, i) => {
+  symbols.forEach((symbol) => {
     const quote = quoteBy.get(symbol) ?? null;
     const r = reg.get(symbol);
     out.set(symbol, {
       symbol,
       name: r?.title ?? quote?.name ?? symbol,
       quote,
-      points: closes[i].map((o) => ({ date: o.observation_date, value: Number(o.value) })),
+      points: pointsOf.get(symbol) ?? [],
       currency: r?.currency ?? "USD",
       type: r?.instrument_type ?? quote?.quoteType ?? null,
       exchange: r?.exchange ?? null,
@@ -238,24 +240,39 @@ export type AnalyticsInputs = {
   riskFree: Point[];
 };
 
-/** What the Analytics tab and the Portfolios chart need beyond the holdings, read as the owner through RLS. */
-export async function loadAnalyticsInputs(supabase: SupabaseClient, portfolioId: string | null, since: string): Promise<AnalyticsInputs> {
-  const [overrides, targets, closes, rates] = await Promise.all([
+const RISK_FREE = "DGS3MO";
+
+/** What the Analytics tab and the Portfolios chart need beyond the holdings, read as the owner through RLS.
+ *  `known`: closes this request already holds, read from `since` or earlier (the holdings' own): a benchmark ETF
+ *  that is also a holding is taken from there instead of being read a second time (D-084). */
+export async function loadAnalyticsInputs(
+  supabase: SupabaseClient,
+  portfolioId: string | null,
+  since: string,
+  known: History = new Map(),
+): Promise<AnalyticsInputs> {
+  const toRead = BENCHMARK_ETFS.filter((s) => !known.has(s));
+  const [overrides, targets, closes] = await Promise.all([
     supabase.schema("portfolio").from("asset_classes").select("symbol, asset_class"),
     portfolioId
       ? supabase.schema("portfolio").from("targets").select("asset_class, target_pct").eq("portfolio_id", portfolioId)
       : Promise.resolve({ data: [], error: null }),
-    readObservations(supabase, [...BENCHMARK_ETFS], since),
-    readObservations(supabase, ["DGS3MO"], since),
+    // the benchmark ETFs and the risk-free rate in one read
+    readObservations(supabase, [...toRead, RISK_FREE], since),
   ]);
   if (overrides.error) fail("the asset classes", overrides.error);
   if (targets.error) fail("the targets", targets.error);
-  const benchmarks: History = new Map(BENCHMARK_ETFS.map((s) => [s, [] as Point[]]));
-  for (const o of closes) benchmarks.get(o.series_id)?.push({ date: o.observation_date, value: Number(o.value) });
+  const benchmarks: History = new Map(BENCHMARK_ETFS.map((s) => [s, (known.get(s) ?? []).filter((p) => p.date >= since)]));
+  const riskFree: Point[] = [];
+  for (const o of closes) {
+    const point = { date: o.observation_date, value: Number(o.value) };
+    if (o.series_id === RISK_FREE) riskFree.push(point);
+    else benchmarks.get(o.series_id)?.push(point);
+  }
   return {
     overrides: new Map((overrides.data as { symbol: string; asset_class: string }[]).map((r) => [r.symbol, r.asset_class])),
     targets: new Map((targets.data as { asset_class: string; target_pct: number | string }[]).map((r) => [r.asset_class, Number(r.target_pct)])),
     benchmarks,
-    riskFree: rates.map((o) => ({ date: o.observation_date, value: Number(o.value) })),
+    riskFree,
   };
 }

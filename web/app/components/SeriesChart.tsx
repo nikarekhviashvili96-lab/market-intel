@@ -49,7 +49,10 @@ export default function SeriesChart({
   const time = timeTicksOf(points.map((p) => p.date), maxTicks); // calendar ticks, lib/time-axis.ts
   const rows = points.map((p) => ({ ...p, t: toTime(p.date) }));
   return (
-    <div data-testid="series-chart">
+    // overflow-x-clip: until the chart has measured its box it is drawn at `initialDimension`, which can be a pixel
+    // wider than the box — for that first frame the page must not scroll sideways (AC-005; seen once the data
+    // arrived sooner, D-084)
+    <div data-testid="series-chart" className="overflow-x-clip">
       <ChartContainer
         config={{ value: { label, color: "var(--chart-1)" } }}
         className="h-64 sm:h-80"

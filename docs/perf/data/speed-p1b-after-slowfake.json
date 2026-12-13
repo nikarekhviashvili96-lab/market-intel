@@ -1,0 +1,1100 @@
+{
+ "label": "p1b-after",
+ "at": "2026-12-13T16:19:55.131Z",
+ "latencyMs": 40,
+ "yahooMs": 300,
+ "rows": [
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Login",
+   "path": "/login",
+   "first": {
+    "ttfbMs": 154,
+    "lcpMs": 1004,
+    "readyMs": 2636
+   },
+   "warm": {
+    "ttfbMs": 152,
+    "lcpMs": 264,
+    "readyMs": 445
+   },
+   "inpMs": 64,
+   "tap": "Log in button",
+   "jsKb": 139.6,
+   "request": {
+    "rest": 0,
+    "auth": 0,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {}
+   },
+   "firstOpenOutside": null
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Overview",
+   "path": "/markets",
+   "first": {
+    "ttfbMs": 319,
+    "lcpMs": 1492,
+    "readyMs": 2423
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 900,
+    "readyMs": 1180
+   },
+   "inpMs": 32,
+   "tap": "tab /markets/us-economy",
+   "jsKb": 232.2,
+   "request": {
+    "rest": 11,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.last_success": 1,
+     "core.rpc/app_role": 1,
+     "core.run_status [source_id.in×1]": 1,
+     "core.series [id.in×25]": 1,
+     "core.sources": 1,
+     "markets.digests [status.eq]": 1,
+     "markets.feed_items [kind.eq, source_id.in×1]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×19] +1000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×19] +2000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×19]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×6]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "US Economy",
+   "path": "/markets/us-economy",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 604,
+    "readyMs": 634
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 676,
+    "readyMs": 698
+   },
+   "inpMs": 24,
+   "tap": "tab /markets/georgia",
+   "jsKb": 229.7,
+   "request": {
+    "rest": 5,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1,
+     "core.series [id.in×5]": 1,
+     "core.sources": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×3]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Georgia",
+   "path": "/markets/georgia",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 308,
+    "readyMs": 1666
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 452,
+    "readyMs": 1142
+   },
+   "inpMs": 24,
+   "tap": "tab /markets/news",
+   "jsKb": 335.9,
+   "request": {
+    "rest": 16,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.last_success": 1,
+     "core.rpc/app_role": 1,
+     "core.run_status [source_id.in×4]": 1,
+     "core.series [id.in×11]": 1,
+     "core.sources": 1,
+     "markets.feed_items [kind.eq, region.eq, source_id.in×4]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×1]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2]": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +1000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +2000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +3000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +4000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +5000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×4]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "News",
+   "path": "/markets/news",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 280,
+    "readyMs": 666
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 300,
+    "readyMs": 650
+   },
+   "inpMs": 24,
+   "tap": "region filter",
+   "jsKb": 228.5,
+   "request": {
+    "rest": 8,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.last_success": 1,
+     "core.rpc/app_role": 1,
+     "core.run_status [source_id.in×1]": 1,
+     "core.series [id.in×6]": 1,
+     "core.sources": 1,
+     "markets.feed_items [kind.eq, region.eq, source_id.in×1]": 1,
+     "markets.news_sentiment [item_link.in×12]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×6]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Radar",
+   "path": "/markets/radar",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 308,
+    "readyMs": 779
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 320,
+    "readyMs": 715
+   },
+   "inpMs": 24,
+   "tap": "theme filter",
+   "jsKb": 228.5,
+   "request": {
+    "rest": 5,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.last_success": 1,
+     "core.rpc/app_role": 1,
+     "core.run_status [source_id.in×12]": 1,
+     "core.sources": 1,
+     "markets.feed_items [kind.eq, source_id.in×12]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Digest",
+   "path": "/markets/digest",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 244,
+    "readyMs": 625
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 276,
+    "readyMs": 684
+   },
+   "inpMs": 40,
+   "tap": "archive day",
+   "jsKb": 289.4,
+   "request": {
+    "rest": 2,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1,
+     "markets.digests [status.eq]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Company (MSFT)",
+   "path": "/company/MSFT",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 2056,
+    "readyMs": 2261
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 1064,
+    "readyMs": 1225
+   },
+   "inpMs": 224,
+   "tap": "chart range",
+   "jsKb": 349,
+   "request": {
+    "rest": 17,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1,
+     "core.series [id.eq]": 1,
+     "core.series [id.in×6]": 1,
+     "markets.news_sentiment [item_link.in×2]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +1000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +2000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +3000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +4000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×6]": 1,
+     "markets.quotes_latest [series_id.eq]": 1,
+     "markets.quotes_latest [series_id.in×6]": 1,
+     "portfolio.lots [portfolio_id.eq]": 1,
+     "portfolio.lots [symbol.eq]": 1,
+     "portfolio.portfolios": 1,
+     "portfolio.watchlist [symbol.eq]": 1,
+     "portfolio.watchlists": 1
+    }
+   },
+   "firstOpenOutside": 10
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Series (DGS10)",
+   "path": "/series/DGS10",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 616,
+    "readyMs": 660
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 332,
+    "readyMs": 462
+   },
+   "inpMs": 176,
+   "tap": "chart range",
+   "jsKb": 330.2,
+   "request": {
+    "rest": 7,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1,
+     "core.run_status [source_id.eq]": 1,
+     "core.series [id.eq]": 1,
+     "core.sources [id.eq]": 1,
+     "markets.observations_latest [series_id.eq] +1000": 1,
+     "markets.observations_latest [series_id.eq] +2000": 1,
+     "markets.observations_latest [series_id.eq]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Watchlist",
+   "path": "/portfolio",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 284,
+    "readyMs": 1411
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 508,
+    "readyMs": 936
+   },
+   "inpMs": 32,
+   "tap": "list button",
+   "jsKb": 229,
+   "request": {
+    "rest": 9,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1,
+     "core.series [id.in×8]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×8] +1000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×8] +2000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×8]": 1,
+     "markets.quotes_latest [series_id.in×8]": 1,
+     "portfolio.watchlist [watchlist_id.eq]": 1,
+     "portfolio.watchlists": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Portfolios",
+   "path": "/portfolio/portfolios",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 3220,
+    "readyMs": 3389
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 3112,
+    "readyMs": 3290
+   },
+   "inpMs": 72,
+   "tap": "portfolio button",
+   "jsKb": 345.3,
+   "request": {
+    "rest": 41,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1,
+     "core.series [id.in×6]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +1000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +2000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +3000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +4000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +5000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2]": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +1000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +2000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +3000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +4000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +5000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +6000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +7000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×3]": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +1000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +2000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +3000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +4000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +5000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +6000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +7000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +8000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +9000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7]": 1,
+     "markets.quotes_latest [series_id.in×6]": 1,
+     "portfolio.asset_classes": 1,
+     "portfolio.lots [portfolio_id.eq]": 1,
+     "portfolio.portfolios": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Analytics",
+   "path": "/portfolio/analytics?p=<demo>",
+   "first": {
+    "ttfbMs": 153,
+    "lcpMs": 2544,
+    "readyMs": 2592
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 2388,
+    "readyMs": 2418
+   },
+   "inpMs": 48,
+   "tap": "analytics tab",
+   "jsKb": 343.6,
+   "request": {
+    "rest": 49,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 2,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "GET /yahoo/french/F-F_Research_Data_5_Factors_2x3_CSV.zip": 1,
+     "GET /yahoo/french/F-F_Research_Data_Factors_CSV.zip": 1,
+     "core.rpc/app_role": 1,
+     "core.series [id.in×6]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×1] +1000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×1] +2000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×1]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +1000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +2000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +3000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +4000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×2]": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +1000": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +2000": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +3000": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +4000": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +5000": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +6000": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +7000": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +8000": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4]": 3,
+     "markets.quotes_latest [series_id.in×6]": 1,
+     "portfolio.asset_classes": 1,
+     "portfolio.ips [portfolio_id.eq]": 1,
+     "portfolio.ips_ranges [portfolio_id.eq]": 1,
+     "portfolio.lots [portfolio_id.eq]": 1,
+     "portfolio.portfolios": 1,
+     "portfolio.targets [portfolio_id.eq]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Factsheet",
+   "path": "/portfolio/analytics/factsheet?p=<demo>",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 2436,
+    "readyMs": 2453
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 1872,
+    "readyMs": 2038
+   },
+   "inpMs": 24,
+   "tap": "print button",
+   "jsKb": 220.9,
+   "request": {
+    "rest": 55,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1,
+     "core.series [id.in×6]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +1000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +2000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +3000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +4000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +5000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +1000": 5,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +2000": 5,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +3000": 5,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +4000": 5,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +5000": 5,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +6000": 5,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +7000": 5,
+     "markets.observations_latest [observation_date.gte, series_id.in×3]": 5,
+     "markets.quotes_latest [series_id.in×6]": 1,
+     "portfolio.asset_classes": 1,
+     "portfolio.ips [portfolio_id.eq]": 1,
+     "portfolio.ips_ranges [portfolio_id.eq]": 1,
+     "portfolio.lots [portfolio_id.eq]": 1,
+     "portfolio.portfolios": 1,
+     "portfolio.targets [portfolio_id.eq]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Login",
+   "path": "/login",
+   "first": {
+    "ttfbMs": 8,
+    "lcpMs": 100,
+    "readyMs": 124
+   },
+   "warm": {
+    "ttfbMs": 6,
+    "lcpMs": 24,
+    "readyMs": 54
+   },
+   "inpMs": 16,
+   "tap": "Log in button",
+   "jsKb": 139.6,
+   "request": {
+    "rest": 0,
+    "auth": 0,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {}
+   },
+   "firstOpenOutside": null
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Overview",
+   "path": "/markets",
+   "first": {
+    "ttfbMs": 63,
+    "lcpMs": 656,
+    "readyMs": 693
+   },
+   "warm": {
+    "ttfbMs": 58,
+    "lcpMs": 576,
+    "readyMs": 613
+   },
+   "inpMs": 16,
+   "tap": "tab /markets/us-economy",
+   "jsKb": 232.2,
+   "request": {
+    "rest": 11,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.last_success": 1,
+     "core.rpc/app_role": 1,
+     "core.run_status [source_id.in×1]": 1,
+     "core.series [id.in×25]": 1,
+     "core.sources": 1,
+     "markets.digests [status.eq]": 1,
+     "markets.feed_items [kind.eq, source_id.in×1]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×19] +1000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×19] +2000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×19]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×6]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "US Economy",
+   "path": "/markets/us-economy",
+   "first": {
+    "ttfbMs": 60,
+    "lcpMs": 404,
+    "readyMs": 420
+   },
+   "warm": {
+    "ttfbMs": 57,
+    "lcpMs": 400,
+    "readyMs": 423
+   },
+   "inpMs": 16,
+   "tap": "tab /markets/georgia",
+   "jsKb": 233.4,
+   "request": {
+    "rest": 5,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1,
+     "core.series [id.in×5]": 1,
+     "core.sources": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×3]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Georgia",
+   "path": "/markets/georgia",
+   "first": {
+    "ttfbMs": 56,
+    "lcpMs": 80,
+    "readyMs": 795
+   },
+   "warm": {
+    "ttfbMs": 61,
+    "lcpMs": 104,
+    "readyMs": 659
+   },
+   "inpMs": 16,
+   "tap": "tab /markets/news",
+   "jsKb": 366,
+   "request": {
+    "rest": 16,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.last_success": 1,
+     "core.rpc/app_role": 1,
+     "core.run_status [source_id.in×4]": 1,
+     "core.series [id.in×11]": 1,
+     "core.sources": 1,
+     "markets.feed_items [kind.eq, region.eq, source_id.in×4]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×1]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2]": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +1000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +2000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +3000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +4000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +5000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×4]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "News",
+   "path": "/markets/news",
+   "first": {
+    "ttfbMs": 52,
+    "lcpMs": 404,
+    "readyMs": 459
+   },
+   "warm": {
+    "ttfbMs": 60,
+    "lcpMs": 432,
+    "readyMs": 486
+   },
+   "inpMs": 16,
+   "tap": "region filter",
+   "jsKb": 238.9,
+   "request": {
+    "rest": 8,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.last_success": 1,
+     "core.rpc/app_role": 1,
+     "core.run_status [source_id.in×1]": 1,
+     "core.series [id.in×6]": 1,
+     "core.sources": 1,
+     "markets.feed_items [kind.eq, region.eq, source_id.in×1]": 1,
+     "markets.news_sentiment [item_link.in×12]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×6]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Radar",
+   "path": "/markets/radar",
+   "first": {
+    "ttfbMs": 61,
+    "lcpMs": 88,
+    "readyMs": 401
+   },
+   "warm": {
+    "ttfbMs": 62,
+    "lcpMs": 116,
+    "readyMs": 472
+   },
+   "inpMs": 16,
+   "tap": "theme filter",
+   "jsKb": 232.2,
+   "request": {
+    "rest": 5,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.last_success": 1,
+     "core.rpc/app_role": 1,
+     "core.run_status [source_id.in×12]": 1,
+     "core.sources": 1,
+     "markets.feed_items [kind.eq, source_id.in×12]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Digest",
+   "path": "/markets/digest",
+   "first": {
+    "ttfbMs": 57,
+    "lcpMs": 404,
+    "readyMs": 456
+   },
+   "warm": {
+    "ttfbMs": 59,
+    "lcpMs": 416,
+    "readyMs": 531
+   },
+   "inpMs": 16,
+   "tap": "archive day",
+   "jsKb": 370.7,
+   "request": {
+    "rest": 2,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1,
+     "markets.digests [status.eq]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Company (MSFT)",
+   "path": "/company/MSFT",
+   "first": {
+    "ttfbMs": 56,
+    "lcpMs": 796,
+    "readyMs": 884
+   },
+   "warm": {
+    "ttfbMs": 56,
+    "lcpMs": 720,
+    "readyMs": 758
+   },
+   "inpMs": 24,
+   "tap": "chart range",
+   "jsKb": 349,
+   "request": {
+    "rest": 17,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1,
+     "core.series [id.eq]": 1,
+     "core.series [id.in×6]": 1,
+     "markets.news_sentiment [item_link.in×2]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +1000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +2000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +3000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +4000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×6]": 1,
+     "markets.quotes_latest [series_id.eq]": 1,
+     "markets.quotes_latest [series_id.in×6]": 1,
+     "portfolio.lots [portfolio_id.eq]": 1,
+     "portfolio.lots [symbol.eq]": 1,
+     "portfolio.portfolios": 1,
+     "portfolio.watchlist [symbol.eq]": 1,
+     "portfolio.watchlists": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Series (DGS10)",
+   "path": "/series/DGS10",
+   "first": {
+    "ttfbMs": 51,
+    "lcpMs": 376,
+    "readyMs": 489
+   },
+   "warm": {
+    "ttfbMs": 60,
+    "lcpMs": 388,
+    "readyMs": 502
+   },
+   "inpMs": 24,
+   "tap": "chart range",
+   "jsKb": 330.2,
+   "request": {
+    "rest": 7,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1,
+     "core.run_status [source_id.eq]": 1,
+     "core.series [id.eq]": 1,
+     "core.sources [id.eq]": 1,
+     "markets.observations_latest [series_id.eq] +1000": 1,
+     "markets.observations_latest [series_id.eq] +2000": 1,
+     "markets.observations_latest [series_id.eq]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Watchlist",
+   "path": "/portfolio",
+   "first": {
+    "ttfbMs": 54,
+    "lcpMs": 88,
+    "readyMs": 602
+   },
+   "warm": {
+    "ttfbMs": 59,
+    "lcpMs": 96,
+    "readyMs": 504
+   },
+   "inpMs": 24,
+   "tap": "list button",
+   "jsKb": 230.2,
+   "request": {
+    "rest": 9,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1,
+     "core.series [id.in×8]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×8] +1000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×8] +2000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×8]": 1,
+     "markets.quotes_latest [series_id.in×8]": 1,
+     "portfolio.watchlist [watchlist_id.eq]": 1,
+     "portfolio.watchlists": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Portfolios",
+   "path": "/portfolio/portfolios",
+   "first": {
+    "ttfbMs": 62,
+    "lcpMs": 1620,
+    "readyMs": 1660
+   },
+   "warm": {
+    "ttfbMs": 58,
+    "lcpMs": 1476,
+    "readyMs": 1533
+   },
+   "inpMs": 24,
+   "tap": "portfolio button",
+   "jsKb": 355.4,
+   "request": {
+    "rest": 41,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1,
+     "core.series [id.in×6]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +1000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +2000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +3000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +4000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +5000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2]": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +1000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +2000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +3000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +4000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +5000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +6000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +7000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×3]": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +1000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +2000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +3000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +4000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +5000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +6000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +7000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +8000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7] +9000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×7]": 1,
+     "markets.quotes_latest [series_id.in×6]": 1,
+     "portfolio.asset_classes": 1,
+     "portfolio.lots [portfolio_id.eq]": 1,
+     "portfolio.portfolios": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Analytics",
+   "path": "/portfolio/analytics?p=<demo>",
+   "first": {
+    "ttfbMs": 58,
+    "lcpMs": 1548,
+    "readyMs": 1594
+   },
+   "warm": {
+    "ttfbMs": 59,
+    "lcpMs": 1356,
+    "readyMs": 1403
+   },
+   "inpMs": 16,
+   "tap": "analytics tab",
+   "jsKb": 345.5,
+   "request": {
+    "rest": 49,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1,
+     "core.series [id.in×6]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×1] +1000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×1] +2000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×1]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +1000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +2000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +3000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +4000": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×2]": 2,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +1000": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +2000": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +3000": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +4000": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +5000": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +6000": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +7000": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4] +8000": 3,
+     "markets.observations_latest [observation_date.gte, series_id.in×4]": 3,
+     "markets.quotes_latest [series_id.in×6]": 1,
+     "portfolio.asset_classes": 1,
+     "portfolio.ips [portfolio_id.eq]": 1,
+     "portfolio.ips_ranges [portfolio_id.eq]": 1,
+     "portfolio.lots [portfolio_id.eq]": 1,
+     "portfolio.portfolios": 1,
+     "portfolio.targets [portfolio_id.eq]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Factsheet",
+   "path": "/portfolio/analytics/factsheet?p=<demo>",
+   "first": {
+    "ttfbMs": 52,
+    "lcpMs": 1788,
+    "readyMs": 1795
+   },
+   "warm": {
+    "ttfbMs": 62,
+    "lcpMs": 1760,
+    "readyMs": 1760
+   },
+   "inpMs": 16,
+   "tap": "print button",
+   "jsKb": 220.9,
+   "request": {
+    "rest": 55,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1,
+     "core.series [id.in×6]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +1000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +2000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +3000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +4000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2] +5000": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×2]": 1,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +1000": 5,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +2000": 5,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +3000": 5,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +4000": 5,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +5000": 5,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +6000": 5,
+     "markets.observations_latest [observation_date.gte, series_id.in×3] +7000": 5,
+     "markets.observations_latest [observation_date.gte, series_id.in×3]": 5,
+     "markets.quotes_latest [series_id.in×6]": 1,
+     "portfolio.asset_classes": 1,
+     "portfolio.ips [portfolio_id.eq]": 1,
+     "portfolio.ips_ranges [portfolio_id.eq]": 1,
+     "portfolio.lots [portfolio_id.eq]": 1,
+     "portfolio.portfolios": 1,
+     "portfolio.targets [portfolio_id.eq]": 1
+    }
+   },
+   "firstOpenOutside": 0
+  }
+ ],
+ "actions": [
+  {
+   "profile": "phone-4g-cpu4x",
+   "what": "Watchlist: Add AAPL",
+   "inpMs": 144,
+   "resultMs": 280
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "what": "Watchlist: Remove JNJ",
+   "inpMs": 64,
+   "resultMs": null
+  },
+  {
+   "profile": "desktop-1440",
+   "what": "Watchlist: Add AAPL",
+   "inpMs": 24,
+   "resultMs": 59
+  },
+  {
+   "profile": "desktop-1440",
+   "what": "Watchlist: Remove JNJ",
+   "inpMs": 16,
+   "resultMs": null
+  }
+ ]
+}

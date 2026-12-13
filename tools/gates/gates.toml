@@ -177,7 +177,7 @@ what = "no known-vulnerable dependency"
 [[gate]]
 id = "e2e"
 level = 3
-enabled = false
-cmd = ["npx", "playwright", "test"]
-reason = "no web surface yet"
-what = "end-to-end: the product's main flows pass in a real browser (a site, a web game, a web interface)"
+enabled = true  # owner's yes, 2026-12-13 (D-084): the browser checks and the page JavaScript budget run in CI
+cmd = ["bash", "scripts/e2e.sh"]
+pre_commit = false  # CI and a full gate.py run it; a commit stays under 60 s (owner, 2026-11-29)
+what = "end-to-end: the site's main flows pass in a real browser (web/e2e, Playwright's Chromium against the production build and a fake Supabase), and every page's first-load JavaScript stays within its budget (SPEC-0016 M-1602); packages or the browser not installed is a failure, never a pass"

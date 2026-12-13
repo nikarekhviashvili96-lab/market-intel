@@ -48,7 +48,7 @@ const PAGES: PageDef[] = [
   },
 ];
 
-type Counts = { rest: number; auth: number; yahoo: number; nbg: number; french: number };
+type Counts = { rest: number; auth: number; yahoo: number; nbg: number; french: number; detail?: Record<string, number> };
 type Visit = { ttfbMs: number; lcpMs: number; readyMs: number | null };
 type Row = {
   profile: string; page: string; path: string;
