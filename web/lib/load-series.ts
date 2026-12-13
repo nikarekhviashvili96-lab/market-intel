@@ -3,6 +3,7 @@
 // the stale badge, the source's last run (`core.run_status`).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Point } from "./observations";
+import { roleAnswer as askRole } from "./role";
 import type { AppRole, SeriesRow } from "./series-data";
 
 const PAGE = 1000; // the data API's default row limit per request
@@ -28,7 +29,7 @@ export async function loadSeries(supabase: SupabaseClient, seriesId: string): Pr
   const core = supabase.schema("core");
   // the role, the registry row and the observations at the same time (SPEC-0008 REQ-815), then the source's two facts
   const [roleAnswer, seriesAnswer, observations] = await Promise.all([
-    core.rpc("app_role"),
+    askRole(supabase),
     core.from("series").select("*").eq("id", seriesId).maybeSingle(),
     readAll(supabase, seriesId),
   ]);

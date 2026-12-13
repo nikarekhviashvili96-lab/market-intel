@@ -3,6 +3,7 @@
 // A viewer gets no rows for a non-shareable source (RLS), so its series simply come back empty.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Point } from "./observations";
+import { roleAnswer as askRole } from "./role";
 import type { AppRole, SeriesRow } from "./series-data";
 
 const PAGE = 1000; // the data API's default row limit per request
@@ -23,7 +24,7 @@ export async function loadMany(supabase: SupabaseClient, windows: { ids: string[
   // all at once (SPEC-0008 REQ-815): the role is asked beside the reads, not before them — row-level security already
   // returns nothing to an account without a role, and the answer is thrown away then
   const [roleAnswer, seriesAnswer, sourcesAnswer, ...observations] = await Promise.all([
-    core.rpc("app_role"),
+    askRole(supabase),
     core.from("series").select("*").in("id", ids),
     core.from("sources").select("id, shareable"),
     ...windows.map((w) => readObservations(supabase, w.ids, w.since)),
