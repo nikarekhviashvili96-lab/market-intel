@@ -88,7 +88,7 @@ async function FactsheetPage({ searchParams }: Props) {
     );
   }
   const today = now.toISOString().slice(0, 10);
-  const [inputs, rates, ips] = await Promise.all([loadAnalyticsInputs(supabase, selected.id, since), loadUsdRates(supabase, instruments.values(), since), loadIps(supabase, selected.id)]);
+  const [inputs, rates, ips] = await Promise.all([loadAnalyticsInputs(supabase, selected.id, since, historyOf(instruments)), loadUsdRates(supabase, instruments.values(), since), loadIps(supabase, selected.id)]);
   const ccyOf = currencyOf(instruments);
   const usd = toUsdPortfolio(lots, historyOf(instruments), ccyOf, rates, today);
   const summary = summarise(usd.lots, usd.history);

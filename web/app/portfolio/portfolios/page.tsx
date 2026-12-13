@@ -17,7 +17,6 @@ import { WINDOWS, windowStart } from "@/lib/wm/series";
 import CompositionBar from "../analytics/CompositionBar";
 import BenchmarkChart, { type BenchmarkLines } from "./BenchmarkChart";
 import { createClient } from "@/lib/supabase/server";
-import { warmYahooSession } from "@/lib/yahoo-summary";
 import AutoRefresh from "../AutoRefresh";
 import { GateMessage } from "../ui";
 import AddLotForm from "./AddLotForm";
@@ -62,14 +61,13 @@ async function PortfoliosPage({ searchParams }: Props) {
   const since = new Date(Date.UTC(now.getUTCFullYear() - 10, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10);
   const data = await loadPortfolios(supabase, typeof wanted === "string" ? wanted : null, since);
   if (data.kind !== "ok") return <GateMessage gate={data} framed />;
-  warmYahooSession(); // the Add on this page reads the ticker's logo profile through it (lib/yahoo-summary.ts)
   const { portfolios, selected, lots: localLots, instruments } = data;
   // SPEC-0007 REQ-707: portfolio vs blended benchmark vs SPY, 1Y / 3Y / 5Y
   const fiveYears = new Date(Date.UTC(now.getUTCFullYear() - 5, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10);
   // the exchange rates and the benchmark's inputs at the same time (SPEC-0016 REQ-1606): neither needs the other
   const [rates, inputsRead] = await Promise.all([
     loadUsdRates(supabase, instruments.values(), since),
-    localLots.length ? loadAnalyticsInputs(supabase, null, fiveYears) : Promise.resolve(null),
+    localLots.length ? loadAnalyticsInputs(supabase, null, fiveYears, historyOf(instruments)) : Promise.resolve(null),
   ]);
   const ccyOf = currencyOf(instruments);
   const usd = toUsdPortfolio(localLots, historyOf(instruments), ccyOf, rates, today);

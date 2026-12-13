@@ -3,10 +3,9 @@
 // the stale badge, the source's last run (`core.run_status`).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Point } from "./observations";
+import { readAllRows } from "./paged";
 import { roleAnswer as askRole } from "./role";
 import type { AppRole, SeriesRow } from "./series-data";
-
-const PAGE = 1000; // the data API's default row limit per request
 
 export type LoadedSeries =
   | { kind: "no-role" }
@@ -67,18 +66,17 @@ export async function loadSeries(supabase: SupabaseClient, seriesId: string): Pr
 
 type ObservationRow = { observation_date: string; value: number | string; as_of: string };
 
-async function readAll(supabase: SupabaseClient, seriesId: string): Promise<ObservationRow[]> {
-  const out: ObservationRow[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const page = await supabase
-      .schema("markets")
-      .from("observations_latest")
-      .select("observation_date, value, as_of")
-      .eq("series_id", seriesId)
-      .order("observation_date", { ascending: true })
-      .range(from, from + PAGE - 1);
-    if (page.error) fail("the observations", page.error);
-    out.push(...(page.data as ObservationRow[]));
-    if (page.data.length < PAGE) return out;
-  }
+/** The whole stored history: the pages after the first are asked side by side (lib/paged.ts). */
+function readAll(supabase: SupabaseClient, seriesId: string): Promise<ObservationRow[]> {
+  return readAllRows<ObservationRow>(
+    (from, to, counted) =>
+      supabase
+        .schema("markets")
+        .from("observations_latest")
+        .select("observation_date, value, as_of", counted ? { count: "exact" } : undefined)
+        .eq("series_id", seriesId)
+        .order("observation_date", { ascending: true })
+        .range(from, to),
+    "the observations",
+  );
 }

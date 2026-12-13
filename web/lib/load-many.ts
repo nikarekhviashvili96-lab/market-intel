@@ -3,10 +3,9 @@
 // A viewer gets no rows for a non-shareable source (RLS), so its series simply come back empty.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Point } from "./observations";
-import { roleAnswer as askRole } from "./role";
+import { chunked, readAllRows } from "./paged";
+import { roleAnswer as askRole, sourcesAnswer as askSources } from "./role";
 import type { AppRole, SeriesRow } from "./series-data";
-
-const PAGE = 1000; // the data API's default row limit per request
 
 export type SeriesData = { row: SeriesRow; shareable: boolean; points: Point[]; lastUpdate: string | null };
 export type Loaded =
@@ -26,7 +25,7 @@ export async function loadMany(supabase: SupabaseClient, windows: { ids: string[
   const [roleAnswer, seriesAnswer, sourcesAnswer, ...observations] = await Promise.all([
     askRole(supabase),
     core.from("series").select("*").in("id", ids),
-    core.from("sources").select("id, shareable"),
+    askSources(supabase),
     ...windows.map((w) => readObservations(supabase, w.ids, w.since)),
   ]);
   if (roleAnswer.error) fail("the role", roleAnswer.error);
@@ -54,27 +53,42 @@ export async function loadMany(supabase: SupabaseClient, windows: { ids: string[
 export type ObservationRow = { series_id: string; observation_date: string; value: number | string; as_of: string };
 type Row = ObservationRow;
 
-/** Every series in its own request, all at the same time (REQ-815): a year of daily rows for a dozen series used to
- *  come back in pages of 1000, one page after another. Rows come back by series, then date, as before. */
-export async function readObservations(supabase: SupabaseClient, ids: string[], since: string): Promise<Row[]> {
-  const perSeries = await Promise.all([...new Set(ids)].sort().map((id) => readPaged(supabase, [id], since)));
-  return perSeries.flat();
+// One read may span about this many rows (a deep page makes the database skip every row before it) and this many
+// series (they travel in the request's address).
+const ROWS_PER_READ = 10_000;
+const IDS_PER_READ = 100;
+
+/** How many series one read takes for a window that starts at `since`: a daily series has a row per weekday at most
+ *  (a guess that only sizes the groups — a series with more rows is still read to its last row). */
+export function idsPerRead(since: string, now: Date = new Date()): number {
+  const days = Math.max(0, Math.ceil((now.getTime() - Date.parse(`${since}T00:00:00Z`)) / 86_400_000));
+  const perSeries = Math.ceil((days * 5) / 7) + 1;
+  return Math.min(IDS_PER_READ, Math.max(1, Math.floor(ROWS_PER_READ / perSeries)));
 }
 
-async function readPaged(supabase: SupabaseClient, ids: string[], since: string): Promise<Row[]> {
-  const out: Row[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const page = await supabase
-      .schema("markets")
-      .from("observations_latest")
-      .select("series_id, observation_date, value, as_of")
-      .in("series_id", ids)
-      .gte("observation_date", since)
-      .order("series_id", { ascending: true })
-      .order("observation_date", { ascending: true })
-      .range(from, from + PAGE - 1);
-    if (page.error) fail("the observations", page.error);
-    out.push(...(page.data as Row[]));
-    if (page.data.length < PAGE) return out;
-  }
+/** All these series in one read (D-084; one read per series before), a long window in a few groups of series, the
+ *  groups at the same time. A read of more than one page asks its remaining pages side by side (lib/paged.ts), so no
+ *  row is lost to the data API's row limit. Rows come back by series, then date, as before. */
+export async function readObservations(supabase: SupabaseClient, ids: readonly string[], since: string): Promise<Row[]> {
+  const unique = [...new Set(ids)].sort();
+  const groups = await Promise.all(
+    chunked(unique, idsPerRead(since)).map((group) =>
+      readAllRows<Row>(
+        (from, to, counted) =>
+          supabase
+            .schema("markets")
+            .from("observations_latest")
+            .select("series_id, observation_date, value, as_of", counted ? { count: "exact" } : undefined)
+            .in("series_id", group)
+            .gte("observation_date", since)
+            .order("series_id", { ascending: true })
+            .order("observation_date", { ascending: true })
+            .range(from, to),
+        "the observations",
+      ),
+    ),
+  );
+  const bySeries = new Map<string, Row[]>(unique.map((id) => [id, []]));
+  for (const rows of groups) for (const row of rows) bySeries.get(row.series_id)?.push(row);
+  return unique.flatMap((id) => bySeries.get(id) ?? []);
 }

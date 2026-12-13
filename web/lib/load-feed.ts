@@ -2,7 +2,7 @@
 // each with its title, link, source, category and date; plus each source's name and last run, for the notes under
 // the list. A viewer gets no rows for a non-shareable source (every source here is owner-only today, D-026).
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { roleAnswer as askRole } from "./role";
+import { lastSuccessAnswer, roleAnswer as askRole, sourcesAnswer as askSources } from "./role";
 import type { AppRole } from "./series-data";
 
 export type FeedItem = {
@@ -54,10 +54,10 @@ export async function loadFeed(
   const [roleAnswer, itemsAnswer, sourcesAnswer, statusAnswer, successAnswer] = await Promise.all([
     askRole(supabase),
     items.order("published_at", { ascending: false }).limit(limit),
-    core.from("sources").select("id, name").in("id", [...sourceIds]),
+    askSources(supabase), // every source, once per request; this feed's own are picked below
     core.from("run_status").select("source_id, result, ended_at").in("source_id", [...sourceIds]),
     // before its migration reaches the database there is no view: no "Updated" time, nothing worse
-    core.from("last_success").select("source_id, ended_at").in("source_id", [...sourceIds]),
+    lastSuccessAnswer(supabase),
   ]);
   if (roleAnswer.error) fail("the role", roleAnswer.error);
   const role = roleAnswer.data as AppRole;
@@ -73,7 +73,8 @@ export async function loadFeed(
     ((successAnswer.error ? [] : successAnswer.data) as { source_id: string; ended_at: string }[]).map((r) => [r.source_id, r.ended_at]),
   );
   const sources = new Map<string, SourceInfo>();
-  for (const s of sourcesAnswer.data as { id: string; name: string }[]) {
+  const wanted = new Set<string>(sourceIds);
+  for (const s of (sourcesAnswer.data as { id: string; name: string }[]).filter((x) => wanted.has(x.id))) {
     const run = runs.get(s.id);
     sources.set(s.id, {
       id: s.id,
@@ -94,7 +95,8 @@ export function latestSuccess(sources: Iterable<Pick<SourceInfo, "lastSuccess">>
 
 /** When any of these sources last ran successfully (the Overview's prices and macro), or null if it cannot be read. */
 export async function loadLastSuccess(supabase: SupabaseClient, sourceIds: readonly string[]): Promise<string | null> {
-  const answer = await supabase.schema("core").from("last_success").select("source_id, ended_at").in("source_id", [...sourceIds]);
-  if (answer.error) return null;
-  return latestSuccess((answer.data as { ended_at: string }[]).map((r) => ({ lastSuccess: r.ended_at })));
+  const answer = await lastSuccessAnswer(supabase);
+  if (answer.error || !answer.data) return null;
+  const wanted = new Set<string>(sourceIds);
+  return latestSuccess(answer.data.filter((r) => wanted.has(r.source_id)).map((r) => ({ lastSuccess: r.ended_at })));
 }
