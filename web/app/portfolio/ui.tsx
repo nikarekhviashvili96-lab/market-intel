@@ -16,7 +16,7 @@ const BUTTON = {
 
 export function buttonClass(variant: keyof typeof BUTTON = "primary", className?: string): string {
   return cn(
-    "inline-flex h-[var(--ctl-h)] min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-ctl px-4 text-sm font-semibold whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 dark:uppercase dark:tracking-[0.04em]",
+    "inline-flex h-[var(--ctl-h)] min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-ctl px-4 text-sm font-semibold whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 dark:uppercase dark:tracking-[0.04em]",
     BUTTON[variant],
     className,
   );

@@ -53,7 +53,7 @@ export default function LoginPage() {
             {error}
           </p>
         )}
-        <PendingButton pending={busy} pendingText="Logging in…" className="inline-flex h-[var(--ctl-h)] items-center justify-center gap-1.5 rounded-ctl bg-accent px-4 text-sm font-semibold text-accent-on hover:bg-accent-hover active:bg-accent-press disabled:cursor-not-allowed disabled:opacity-60 dark:uppercase dark:tracking-[0.04em]">
+        <PendingButton pending={busy} pendingText="Logging in…" className="inline-flex h-[var(--ctl-h)] min-h-11 items-center justify-center gap-1.5 rounded-ctl bg-accent px-4 text-sm font-semibold text-accent-on hover:bg-accent-hover active:bg-accent-press disabled:cursor-not-allowed disabled:opacity-60 dark:uppercase dark:tracking-[0.04em]">
           Log in
         </PendingButton>
       </form>
