@@ -372,13 +372,13 @@ function monthsBack(n: number): string {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - n, 1)).toISOString().slice(0, 10);
 }
 const SAMPLE_GEORGIA = [
-  ["Sample: Parliament adopts the budget for next year", "1TV", "1tv"],
+  ["Sample: Parliament adopts the budget for next year", "JAMnews", "jamnews"],
   ["Sample: National Bank keeps the policy rate unchanged", "OC Media", "ocmedia"],
   ["Sample: საპარლამენტო ოპოზიცია ახალ კანონს აპროტესტებს", "Netgazeti", "netgazeti"],
   ["Sample: Local bank reports record deposits", "JAMnews", "jamnews"],
   ["Sample: Airline company opens a new route to Kutaisi", "Forbes Georgia", "forbesge"],
   ["Sample: ინფლაცია ნოემბერში შემცირდა", "Netgazeti", "netgazeti"],
-  ["Sample: Snowfall closes a mountain road", "1TV", "1tv"],
+  ["Sample: Snowfall closes a mountain road", "OC Media", "ocmedia"],
 ].map(([title, publisher, source_id], i) => ({
   link: `https://example.test/georgia/${i + 1}`, title, publisher, category: "News", source_id, kind: "news", region: "georgia",
   image_url: null, published_at: new Date(Date.UTC(2026, 10, 29, 10) - i * 83 * 60_000).toISOString(),
