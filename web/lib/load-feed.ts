@@ -2,6 +2,7 @@
 // each with its title, link, source, category and date; plus each source's name and last run, for the notes under
 // the list. A viewer gets no rows for a non-shareable source (every source here is owner-only today, D-026).
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { roleAnswer as askRole } from "./role";
 import type { AppRole } from "./series-data";
 
 export type FeedItem = {
@@ -41,11 +42,6 @@ export async function loadFeed(
   region?: string,
 ): Promise<LoadedFeed> {
   const core = supabase.schema("core");
-  const roleAnswer = await core.rpc("app_role");
-  if (roleAnswer.error) fail("the role", roleAnswer.error);
-  const role = roleAnswer.data as AppRole;
-  if (role !== "owner" && role !== "viewer") return { kind: "no-role" };
-
   let items = supabase
     .schema("markets")
     .from("feed_items")
@@ -53,13 +49,19 @@ export async function loadFeed(
     .eq("kind", kind)
     .in("source_id", [...sourceIds]);
   if (region) items = items.eq("region", region);
-  const [itemsAnswer, sourcesAnswer, statusAnswer, successAnswer] = await Promise.all([
+  // the role is asked beside the reads, not before them (SPEC-0016 REQ-1606; as lib/load-many.ts does): row-level
+  // security already returns nothing to an account without a role, and the answers are thrown away then
+  const [roleAnswer, itemsAnswer, sourcesAnswer, statusAnswer, successAnswer] = await Promise.all([
+    askRole(supabase),
     items.order("published_at", { ascending: false }).limit(limit),
     core.from("sources").select("id, name").in("id", [...sourceIds]),
     core.from("run_status").select("source_id, result, ended_at").in("source_id", [...sourceIds]),
     // before its migration reaches the database there is no view: no "Updated" time, nothing worse
     core.from("last_success").select("source_id, ended_at").in("source_id", [...sourceIds]),
   ]);
+  if (roleAnswer.error) fail("the role", roleAnswer.error);
+  const role = roleAnswer.data as AppRole;
+  if (role !== "owner" && role !== "viewer") return { kind: "no-role" };
   if (itemsAnswer.error) fail(`the ${kind} items`, itemsAnswer.error);
   if (sourcesAnswer.error) fail("the sources", sourcesAnswer.error);
   if (statusAnswer.error) fail("the run status", statusAnswer.error);

@@ -1,9 +1,9 @@
 // US Economy, /markets/us-economy (SPEC-0002 REQ-106; was /economy): inflation against the Fed funds rate over 10 years, and monthly payroll change
 // with the unemployment rate over 5 years. Read per request as the logged-in user through row-level security.
 import { Suspense } from "react";
-import BarsLineChart from "@/app/components/BarsLineChart";
-import LinesChart from "@/app/components/LinesChart";
-import { ChartCard, NoAccess, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
+import { BarsLineChart, LinesChart } from "@/app/components/lazy-charts";
+import { ChartCard, NoAccessBody, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
+import { CardSkeleton } from "@/app/components/Skeleton";
 import { formatPeriod } from "@/lib/format";
 import { loadMany } from "@/lib/load-many";
 import { createClient } from "@/lib/supabase/server";
@@ -13,9 +13,20 @@ const IDS = ["CPIAUCSL", "CPILFESL", "DFF", "PAYEMS", "UNRATE"];
 
 export default function Economy() {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-      <EconomyPage />
-    </Suspense>
+    <main className="flex flex-col gap-8">
+      {/* the frame first (SPEC-0016 REQ-1606) */}
+      <PageHeader title="US Economy" description="Inflation against the policy rate, and the labour market." />
+      <Suspense
+        fallback={
+          <div className="grid gap-6 lg:grid-cols-2">
+            <CardSkeleton label="inflation chart" className="h-96" />
+            <CardSkeleton label="labour chart" className="h-96" />
+          </div>
+        }
+      >
+        <EconomyPage />
+      </Suspense>
+    </main>
   );
 }
 
@@ -23,7 +34,7 @@ async function EconomyPage() {
   const supabase = await createClient(); // request time first (connection()), then the clock
   const today = new Date().toISOString().slice(0, 10);
   const loaded = await loadMany(supabase, [{ ids: IDS, since: monthsBefore(today, 12 * 11 + 1) }]);
-  if (loaded.kind === "no-role") return <NoAccess />;
+  if (loaded.kind === "no-role") return <NoAccessBody />;
   const s = loaded.series;
   const pts = (id: string) => s.get(id)?.points ?? [];
   const title = (id: string) => s.get(id)?.row.short_title ?? id;
@@ -49,9 +60,7 @@ async function EconomyPage() {
   const credits = [...new Set(IDS.map((id) => s.get(id)?.row.credit_line).filter(Boolean))].sort() as string[];
 
   return (
-    <main className="flex flex-col gap-8">
-      <PageHeader title="US Economy" description="Inflation against the policy rate, and the labour market." />
-
+    <>
       <div className="grid gap-6 lg:grid-cols-2">
         <ChartCard
           label="Inflation and the Fed funds rate"
@@ -106,6 +115,6 @@ async function EconomyPage() {
       </div>
 
       <SourcesFooter credits={credits} fred />
-    </main>
+    </>
   );
 }

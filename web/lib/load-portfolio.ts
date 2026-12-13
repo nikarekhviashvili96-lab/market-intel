@@ -7,6 +7,7 @@ import { logoProfileOf, type LogoProfile } from "./logos";
 import { readObservations } from "./load-many";
 import type { Point } from "./observations";
 import type { History, Lot } from "./portfolio-math";
+import { roleAnswer } from "./role";
 import { BENCHMARK_ETFS } from "./wm/classes";
 import type { AppRole } from "./series-data";
 
@@ -58,7 +59,7 @@ function fail(what: string, error: ApiError): never {
 }
 
 async function gate(supabase: SupabaseClient): Promise<Gate | null> {
-  const answer = await supabase.schema("core").rpc("app_role");
+  const answer = await roleAnswer(supabase);
   if (answer.error) fail("the role", answer.error);
   const role = answer.data as AppRole;
   if (role !== "owner" && role !== "viewer") return { kind: "no-role" };
@@ -170,9 +171,9 @@ export async function loadPortfolios(
   { autoSelect = true }: { autoSelect?: boolean } = {},
 ): Promise<PortfoliosData> {
   try {
-    const g = await gate(supabase);
+    // the role check runs beside the first read, not before it (SPEC-0016 REQ-1606; as loadWatchlist does)
+    const [g, list] = await Promise.all([gate(supabase), supabase.schema("portfolio").from("portfolios").select("id, name").order("created_at")]);
     if (g) return g;
-    const list = await supabase.schema("portfolio").from("portfolios").select("id, name").order("created_at");
     if (list.error) fail("the portfolios", list.error);
     const portfolios = list.data as Portfolio[];
     const selected = portfolios.find((p) => p.id === wanted) ?? (autoSelect ? (portfolios[0] ?? null) : null);

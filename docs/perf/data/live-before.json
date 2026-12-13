@@ -1,0 +1,244 @@
+{
+ "site": "https://market-intel-gold.vercel.app",
+ "at": "2026-12-13T09:55:03.917Z",
+ "login": [
+  {
+   "profile": "phone-4g-cpu4x",
+   "visit": "first",
+   "status": 200,
+   "vercelId": "fra1::lw57l-1797155708908-cc354e8caed4",
+   "ttfbMs": 7666,
+   "lcpMs": 10840,
+   "loadMs": 24253,
+   "jsKb": 209.2,
+   "jsFiles": 9
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "visit": "second",
+   "status": 200,
+   "vercelId": "fra1::xwqzw-1797155730084-555e1e757fce",
+   "ttfbMs": 171,
+   "lcpMs": 3884,
+   "loadMs": 4024,
+   "jsKb": 209.2,
+   "jsFiles": 9
+  },
+  {
+   "profile": "desktop-1440",
+   "visit": "first",
+   "status": 200,
+   "vercelId": "fra1::dbplh-1797155741645-f7301eac3894",
+   "ttfbMs": 4996,
+   "lcpMs": 5848,
+   "loadMs": 7911,
+   "jsKb": 209.2,
+   "jsFiles": 9
+  },
+  {
+   "profile": "desktop-1440",
+   "visit": "second",
+   "status": 200,
+   "vercelId": "fra1::qzzh9-1797155747183-57e4da745738",
+   "ttfbMs": 117,
+   "lcpMs": 1052,
+   "loadMs": 1113,
+   "jsKb": 209.2,
+   "jsFiles": 9
+  }
+ ],
+ "redirects": [
+  {
+   "path": "/markets",
+   "visit": "first",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 1031,
+   "vercelId": "fra1::nsgf7-1797155751572-4ac98a6a8a72"
+  },
+  {
+   "path": "/markets",
+   "visit": "second",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 278,
+   "vercelId": "fra1::j9wv2-1797155752029-a919f495fb15"
+  },
+  {
+   "path": "/markets/us-economy",
+   "visit": "first",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 92,
+   "vercelId": "fra1::slcrv-1797155752144-c8ee6a1fc2a3"
+  },
+  {
+   "path": "/markets/us-economy",
+   "visit": "second",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 100,
+   "vercelId": "fra1::6658n-1797155752241-99daf0a9e75b"
+  },
+  {
+   "path": "/markets/georgia",
+   "visit": "first",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 95,
+   "vercelId": "fra1::9jl4j-1797155752345-fdbc1950fcb2"
+  },
+  {
+   "path": "/markets/georgia",
+   "visit": "second",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 93,
+   "vercelId": "fra1::x6ms6-1797155752445-495e652ae382"
+  },
+  {
+   "path": "/markets/news",
+   "visit": "first",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 93,
+   "vercelId": "fra1::w8sgh-1797155752540-26837e71ebd1"
+  },
+  {
+   "path": "/markets/news",
+   "visit": "second",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 93,
+   "vercelId": "fra1::g542d-1797155752637-3673af2bac96"
+  },
+  {
+   "path": "/markets/radar",
+   "visit": "first",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 88,
+   "vercelId": "fra1::kvkf9-1797155752731-a0309eead714"
+  },
+  {
+   "path": "/markets/radar",
+   "visit": "second",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 98,
+   "vercelId": "fra1::lw57l-1797155752822-d8d7f5dd5cb0"
+  },
+  {
+   "path": "/markets/digest",
+   "visit": "first",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 92,
+   "vercelId": "fra1::lk999-1797155752923-02bc6f621f26"
+  },
+  {
+   "path": "/markets/digest",
+   "visit": "second",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 86,
+   "vercelId": "fra1::kvkf9-1797155753017-b39a296f8d57"
+  },
+  {
+   "path": "/company/MSFT",
+   "visit": "first",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 192,
+   "vercelId": "fra1::bhwlj-1797155753113-1a6145826054"
+  },
+  {
+   "path": "/company/MSFT",
+   "visit": "second",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 94,
+   "vercelId": "fra1::v28rw-1797155753301-2cbab165c7ce"
+  },
+  {
+   "path": "/series/DGS10",
+   "visit": "first",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 86,
+   "vercelId": "fra1::8mcsg-1797155753396-81a7f1948975"
+  },
+  {
+   "path": "/series/DGS10",
+   "visit": "second",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 85,
+   "vercelId": "fra1::v28rw-1797155753484-db259f94132c"
+  },
+  {
+   "path": "/portfolio",
+   "visit": "first",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 90,
+   "vercelId": "fra1::9cr2q-1797155753572-62c696ed3c66"
+  },
+  {
+   "path": "/portfolio",
+   "visit": "second",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 83,
+   "vercelId": "fra1::x6ms6-1797155753664-aa17dd4c22f6"
+  },
+  {
+   "path": "/portfolio/portfolios",
+   "visit": "first",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 85,
+   "vercelId": "fra1::kvkf9-1797155753748-fc84ee515f67"
+  },
+  {
+   "path": "/portfolio/portfolios",
+   "visit": "second",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 94,
+   "vercelId": "fra1::bhwlj-1797155753835-9072d693c462"
+  },
+  {
+   "path": "/portfolio/analytics",
+   "visit": "first",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 91,
+   "vercelId": "fra1::bhwlj-1797155753933-97e4a297ad00"
+  },
+  {
+   "path": "/portfolio/analytics",
+   "visit": "second",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 91,
+   "vercelId": "fra1::85p6c-1797155754027-1b067b847df1"
+  },
+  {
+   "path": "/portfolio/analytics/factsheet",
+   "visit": "first",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 92,
+   "vercelId": "fra1::7hhhk-1797155754121-563abf1fab33"
+  },
+  {
+   "path": "/portfolio/analytics/factsheet",
+   "visit": "second",
+   "status": 307,
+   "location": "/login",
+   "ttfbMs": 103,
+   "vercelId": "fra1::97r7x-1797155754216-f0e1ad9371be"
+  }
+ ]
+}

@@ -659,10 +659,37 @@ async function readBody(req: IncomingMessage): Promise<Record<string, unknown>> 
   }
 }
 
+// What the site asked for since the last reset (SPEC-0016 REQ-1601, e2e/speed.spec.ts): data-API reads and writes
+// (`rest`), auth calls, and the outside stand-ins — Yahoo, NBG, French's library. Counting only; no answer changes.
+const COUNTS = { rest: 0, auth: 0, yahoo: 0, nbg: 0, french: 0 };
+// A test's own wait per answer (e2e/skeleton.spec.ts: a slowed database), set and cleared through /__fake/latency;
+// null leaves FAKE_LATENCY_MS in charge.
+let latencyOverride: number | null = null;
+
+function count(pathname: string) {
+  if (pathname.startsWith("/yahoo/french/")) COUNTS.french++;
+  else if (pathname.startsWith("/yahoo/")) COUNTS.yahoo++;
+  else if (pathname.startsWith("/nbg/")) COUNTS.nbg++;
+  else if (pathname.startsWith("/auth/")) COUNTS.auth++;
+  else if (pathname.startsWith("/rest/")) COUNTS.rest++;
+}
+
 async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", FAKE_URL);
+  // the checks' own controls: answered at once, never counted
+  if (url.pathname === "/__fake/counts") {
+    const now = { ...COUNTS };
+    if (req.method === "POST") for (const k of Object.keys(COUNTS) as (keyof typeof COUNTS)[]) COUNTS[k] = 0;
+    return send(req, res, 200, now);
+  }
+  if (req.method === "POST" && url.pathname === "/__fake/latency") {
+    const ms = url.searchParams.get("ms");
+    latencyOverride = ms === null ? null : Number(ms);
+    return send(req, res, 204);
+  }
+  if (req.method !== "OPTIONS") count(url.pathname);
   // the timing check's stand-in for the network between the site and Supabase (e2e/timing.spec.ts); 0 otherwise
-  const latency = Number(process.env.FAKE_LATENCY_MS ?? 0);
+  const latency = latencyOverride ?? Number(process.env.FAKE_LATENCY_MS ?? 0);
   if (latency > 0) await new Promise((r) => setTimeout(r, latency));
   if (req.method === "OPTIONS") return send(req, res, 204);
 

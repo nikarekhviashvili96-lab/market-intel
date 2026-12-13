@@ -4,7 +4,6 @@
 import Link from "next/link";
 import { useState } from "react";
 import { checkNewPassword, MIN_PASSWORD_LENGTH, passwordErrorMessage } from "@/lib/auth-text";
-import { createClient } from "@/lib/supabase/browser";
 
 export default function ChangePasswordPage() {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -21,7 +20,14 @@ export default function ChangePasswordPage() {
       return;
     }
     setBusy(true);
-    const { error } = await createClient().auth.updateUser({ password });
+    let error: Parameters<typeof passwordErrorMessage>[0] | null;
+    try {
+      // fetched on submit, not with the page (SPEC-0016 M-1602)
+      const { createClient } = await import("@/lib/supabase/browser");
+      ({ error } = await createClient().auth.updateUser({ password }));
+    } catch {
+      error = {}; // the client could not be fetched (no network): the same sentence as any other failure
+    }
     setBusy(false);
     if (error) {
       setMessage({ ok: false, text: passwordErrorMessage(error) });

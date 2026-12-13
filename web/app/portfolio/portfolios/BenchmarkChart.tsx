@@ -3,7 +3,8 @@
 // SPEC-0007 REQ-707: the portfolio (time-weighted, as in the Performance chart) against its blended benchmark and SPY
 // (faded), each = 100 at the start of 1Y / 3Y / 5Y. The lines are computed on the server; this only switches and draws.
 import { useState } from "react";
-import LinesChart, { type LineDef } from "@/app/components/LinesChart";
+import { LinesChart } from "@/app/components/lazy-charts";
+import type { LineDef } from "@/app/components/LinesChart";
 import { signedPct } from "@/lib/money-format";
 import type { Point } from "@/lib/observations";
 import { mergeLines } from "@/lib/portfolio-math";

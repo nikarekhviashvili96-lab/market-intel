@@ -87,11 +87,20 @@ export function SourcesFooter({ credits, fred }: { credits: string[]; fred: bool
   );
 }
 
+/** For a page whose frame (its `<main>` and title) is already on screen: the message alone. */
+export function NoAccessBody() {
+  return (
+    <>
+      <p>Your account does not have access yet. Please ask the site owner.</p>
+      <AccountLinks />
+    </>
+  );
+}
+
 export function NoAccess() {
   return (
     <main className="flex flex-col gap-4">
-      <p>Your account does not have access yet. Please ask the site owner.</p>
-      <AccountLinks />
+      <NoAccessBody />
     </main>
   );
 }

@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { readRecoveryHash, RECOVERY_LANDING } from "@/lib/auth-confirm";
-import { createClient } from "@/lib/supabase/browser";
 
 export default function ConfirmRecoveryPage() {
   const router = useRouter();
@@ -15,7 +14,10 @@ export default function ConfirmRecoveryPage() {
   useEffect(() => {
     const tokens = readRecoveryHash(window.location.hash);
     window.history.replaceState(null, "", window.location.pathname); // the tokens leave the address bar at once
-    const stored = tokens ? createClient().auth.setSession(tokens) : Promise.resolve({ error: true });
+    // the client is fetched only when the link carried tokens (SPEC-0016 M-1602); a failed fetch reads as a failed link
+    const stored: Promise<{ error: unknown }> = tokens
+      ? import("@/lib/supabase/browser").then(({ createClient }) => createClient().auth.setSession(tokens)).catch(() => ({ error: true }))
+      : Promise.resolve({ error: true });
     stored.then(({ error }) => {
       if (error) setFailed(true);
       else router.replace(RECOVERY_LANDING);

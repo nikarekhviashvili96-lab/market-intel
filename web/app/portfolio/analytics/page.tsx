@@ -12,6 +12,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ChartCard, PageHeader, SourcesFooter } from "@/app/components/Page";
+import { CardSkeleton, PillsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import { formatDate } from "@/lib/format";
 import { currencyOf, historyOf, loadAnalyticsInputs, loadPortfolios, loadUsdRates } from "@/lib/load-portfolio";
 import { historyInUsd, toUsdPortfolio } from "@/lib/multi-currency";
@@ -26,21 +27,18 @@ import { GateMessage } from "../ui";
 import CompositionBar from "./CompositionBar";
 import { ClassTable, Picker } from "./Controls";
 import Correlation from "./Correlation";
-import Decomposition from "./Decomposition";
 import Drawdowns from "./Drawdowns";
 import ExtraTiles from "./ExtraTiles";
 import FeeImpact from "./FeeImpact";
 import { compositionText } from "./fmt";
-import Histogram from "./Histogram";
+import { Decomposition, Histogram, Planner, RiskReturn } from "./lazy-charts";
 import HoldingsStats from "./HoldingsStats";
 import KpiStrip from "./KpiStrip";
 import Methodology from "./Methodology";
 import MethodologyText from "./MethodologyText";
-import Planner from "./Planner";
 import Rebalancer from "./Rebalancer";
 import { Rolling, Underwater } from "./RiskCharts";
 import RiskTiles from "./RiskTiles";
-import RiskReturn from "./Scatter";
 import { CustomShocks, MarketShock } from "./Shocks";
 import StressTests from "./StressTests";
 import Tabs, { analyticsHref, isTab } from "./Tabs";
@@ -54,9 +52,24 @@ const one = (v: Param): string | undefined => (typeof v === "string" ? v.slice(0
 
 export default function Analytics({ searchParams }: Props) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-      <AnalyticsPage searchParams={searchParams} />
-    </Suspense>
+    <main className="flex flex-col gap-6">
+      {/* the frame first (SPEC-0016 REQ-1606) */}
+      <PageHeader
+        title="Analytics"
+        description="Risk and return of a portfolio against a blended benchmark, in US dollars, from stored closes adjusted for dividends and splits."
+      />
+      <Suspense
+        fallback={
+          <>
+            <PillsSkeleton count={4} label="portfolio and window" />
+            <TilesSkeleton count={4} label="key figures" />
+            <CardSkeleton label="risk" />
+          </>
+        }
+      >
+        <AnalyticsPage searchParams={searchParams} />
+      </Suspense>
+    </main>
   );
 }
 
@@ -75,30 +88,22 @@ async function AnalyticsPage({ searchParams }: Props) {
   // D-065: the real history since inception needs every stored close (ten years) on the Performance tab
   const since = tab === "performance" ? new Date(Date.UTC(now.getUTCFullYear() - 10, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10) : fiveYears < STRESS_SINCE ? fiveYears : STRESS_SINCE;
   const data = await loadPortfolios(supabase, typeof p === "string" ? p : null, since, { autoSelect: false });
-  if (data.kind !== "ok") return <GateMessage gate={data} />;
+  if (data.kind !== "ok") return <GateMessage gate={data} framed />;
   const { portfolios, selected, lots, instruments } = data;
-  const header = (
-    <PageHeader
-      title="Analytics"
-      description="Risk and return of a portfolio against a blended benchmark, in US dollars, from stored closes adjusted for dividends and splits."
-    />
-  );
   // No ?p= (or an unknown one): only the picker, nothing computed — no portfolio is chosen for the owner.
   if (!selected && portfolios.length) {
     return (
-      <main className="flex flex-col gap-6">
-        {header}
+      <>
         <Picker portfolios={portfolios} selected={null} window={window} />
         <p className={EMPTY} data-testid="choose-portfolio">
           Choose a portfolio to analyse.
         </p>
-      </main>
+      </>
     );
   }
   if (!selected || !lots.length) {
     return (
-      <main className="flex flex-col gap-6">
-        {header}
+      <>
         {selected ? <Picker portfolios={portfolios} selected={selected} window={window} /> : null}
         <p className={EMPTY}>
           {selected ? "This portfolio has no holdings yet" : "No portfolios yet"} — add them on the{" "}
@@ -107,7 +112,7 @@ async function AnalyticsPage({ searchParams }: Props) {
           </Link>{" "}
           tab.
         </p>
-      </main>
+      </>
     );
   }
 
@@ -138,8 +143,7 @@ async function AnalyticsPage({ searchParams }: Props) {
       : "";
 
   return (
-    <main className="flex flex-col gap-6">
-      {header}
+    <>
       <Picker portfolios={portfolios} selected={selected} window={window} tab={tab} />
       {a.kind === "ok" ? (
         <p className="-mt-2 text-xs text-muted-foreground" data-testid="as-of">
@@ -294,6 +298,6 @@ async function AnalyticsPage({ searchParams }: Props) {
         ]}
         fred
       />
-    </main>
+    </>
   );
 }

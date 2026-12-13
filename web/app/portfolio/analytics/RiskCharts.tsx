@@ -2,7 +2,8 @@
 
 // D-064 item 5: the underwater (drawdown) chart of the portfolio and its benchmark, and the rolling 1-year volatility,
 // Sharpe and beta — computed on the server (lib/wm/drawdowns.ts), drawn here with the site's line chart.
-import LinesChart, { type LineDef } from "@/app/components/LinesChart";
+import { LinesChart } from "@/app/components/lazy-charts";
+import type { LineDef } from "@/app/components/LinesChart";
 import type { Point } from "@/lib/observations";
 import { mergeLines } from "@/lib/portfolio-math";
 import type { RollingPoint } from "@/lib/wm/drawdowns";

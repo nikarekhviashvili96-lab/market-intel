@@ -5,10 +5,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import DigestFull from "@/app/components/DigestFull";
-import DigestTrends, { type TrendPoint } from "@/app/components/DigestTrends";
+import type { TrendPoint } from "@/app/components/DigestTrends";
+import { DigestTrends } from "@/app/components/lazy-charts";
 import { NoData, PageHeader } from "@/app/components/Page";
+import { CardSkeleton, RowsSkeleton } from "@/app/components/Skeleton";
 import { formatDate } from "@/lib/format";
 import { dataDate, loadDigests, tbilisiTime, type Digest } from "@/lib/load-digest";
+import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
@@ -18,9 +21,24 @@ type Props = { searchParams: Promise<{ date?: string | string[] }> };
 
 export default function DigestPage({ searchParams }: Props) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-      <Page searchParams={searchParams} />
-    </Suspense>
+    <main className="flex flex-col gap-8">
+      {/* the frame first (SPEC-0016 REQ-1606) */}
+      <PageHeader
+        title="Digest"
+        description="The daily AI digest in full, how sentiment moved, and every past digest. Claude writes the words; every number comes from the stored data and is checked before it is shown."
+      />
+      <Suspense
+        fallback={
+          <>
+            <CardSkeleton label="digest" className="h-[28rem]" />
+            <CardSkeleton label="sentiment over time" className="h-56" />
+            <RowsSkeleton rows={6} label="past digests" />
+          </>
+        }
+      >
+        <Page searchParams={searchParams} />
+      </Suspense>
+    </main>
   );
 }
 
@@ -50,16 +68,12 @@ async function Page({ searchParams }: Props) {
   const supabase = await createClient();
   const [digests, role] = await Promise.all([
     loadDigests(supabase, 200),
-    supabase.schema("core").rpc("app_role").then((a) => (a.error ? null : a.data)),
+    roleAnswer(supabase).then((a) => (a.error ? null : a.data)),
   ]);
   const wanted = one(date);
   const selected = (wanted ? digests.find((d) => dataDate(d) === wanted) : undefined) ?? digests[0] ?? null;
   return (
-    <main className="flex flex-col gap-8">
-      <PageHeader
-        title="Digest"
-        description="The daily AI digest in full, how sentiment moved, and every past digest. Claude writes the words; every number comes from the stored data and is checked before it is shown."
-      />
+    <>
       {selected ? (
         <>
           {wanted && dataDate(selected) !== wanted ? (
@@ -75,7 +89,7 @@ async function Page({ searchParams }: Props) {
       ) : (
         <NoData>No digest has been written yet.</NoData>
       )}
-    </main>
+    </>
   );
 }
 

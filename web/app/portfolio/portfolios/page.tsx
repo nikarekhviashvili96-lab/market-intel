@@ -5,6 +5,7 @@
 // rate, value at today's), and every total, weight and line is in USD.
 import { Suspense } from "react";
 import { ChartCard, PageHeader, SourcesFooter } from "@/app/components/Page";
+import { CardSkeleton, PillsSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import { Card } from "@/components/ui/card";
 import { currencyOf, historyOf, loadAnalyticsInputs, loadPortfolios, loadUsdRates } from "@/lib/load-portfolio";
 import { localViews, toUsdPortfolio } from "@/lib/multi-currency";
@@ -30,9 +31,25 @@ type Props = { searchParams: Promise<{ p?: string | string[] }> };
 
 export default function Portfolios({ searchParams }: Props) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
-      <PortfoliosPage searchParams={searchParams} />
-    </Suspense>
+    <main className="flex flex-col gap-6">
+      {/* the frame first (SPEC-0016 REQ-1606) */}
+      <PageHeader
+        title="Portfolios"
+        description="Your holdings at the latest close: value, profit and loss, allocation and performance — in US dollars, each holding also in its own currency."
+      />
+      <Suspense
+        fallback={
+          <>
+            <PillsSkeleton count={3} label="portfolios" />
+            <TilesSkeleton count={4} label="totals" />
+            <RowsSkeleton rows={6} label="holdings" />
+            <CardSkeleton label="performance chart" />
+          </>
+        }
+      >
+        <PortfoliosPage searchParams={searchParams} />
+      </Suspense>
+    </main>
   );
 }
 
@@ -44,10 +61,16 @@ async function PortfoliosPage({ searchParams }: Props) {
   // 10 years for the longest period, plus a little so its first day has a close
   const since = new Date(Date.UTC(now.getUTCFullYear() - 10, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10);
   const data = await loadPortfolios(supabase, typeof wanted === "string" ? wanted : null, since);
-  if (data.kind !== "ok") return <GateMessage gate={data} />;
+  if (data.kind !== "ok") return <GateMessage gate={data} framed />;
   warmYahooSession(); // the Add on this page reads the ticker's logo profile through it (lib/yahoo-summary.ts)
   const { portfolios, selected, lots: localLots, instruments } = data;
-  const rates = await loadUsdRates(supabase, instruments.values(), since);
+  // SPEC-0007 REQ-707: portfolio vs blended benchmark vs SPY, 1Y / 3Y / 5Y
+  const fiveYears = new Date(Date.UTC(now.getUTCFullYear() - 5, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10);
+  // the exchange rates and the benchmark's inputs at the same time (SPEC-0016 REQ-1606): neither needs the other
+  const [rates, inputsRead] = await Promise.all([
+    loadUsdRates(supabase, instruments.values(), since),
+    localLots.length ? loadAnalyticsInputs(supabase, null, fiveYears) : Promise.resolve(null),
+  ]);
   const ccyOf = currencyOf(instruments);
   const usd = toUsdPortfolio(localLots, historyOf(instruments), ccyOf, rates, today);
   const { lots, history } = usd;
@@ -59,9 +82,8 @@ async function PortfoliosPage({ searchParams }: Props) {
   const colorOf = (s: string) => colorAt(symbols.indexOf(s));
   const names = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, i.name]));
   const logos = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, i.logo]));
-  // SPEC-0007 REQ-707: portfolio vs blended benchmark vs SPY, 1Y / 3Y / 5Y
-  const fiveYears = new Date(Date.UTC(now.getUTCFullYear() - 5, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10);
-  const inputs = lots.length ? await loadAnalyticsInputs(supabase, null, fiveYears) : null;
+  // as before: without a holding in US dollars there is no benchmark chart
+  const inputs = lots.length ? inputsRead : null;
   const composition = inputs ? benchmarkComposition(classifiedHoldings(summary.holdings, instruments, inputs.overrides)) : [];
   const latest = [...history.values()].map((p) => p.at(-1)?.date ?? "").reduce((m, d) => (d > m ? d : m), "");
   const benchmarkLines = inputs && latest
@@ -74,12 +96,8 @@ async function PortfoliosPage({ searchParams }: Props) {
     : null;
 
   return (
-    <main className="flex flex-col gap-6">
+    <>
       <AutoRefresh active={summary.unpriced.length > 0} />
-      <PageHeader
-        title="Portfolios"
-        description="Your holdings at the latest close: value, profit and loss, allocation and performance — in US dollars, each holding also in its own currency."
-      />
       <PortfolioBar portfolios={portfolios} selected={selected} lotCount={lots.length} />
       {selected ? (
         <>
@@ -137,7 +155,7 @@ async function PortfoliosPage({ searchParams }: Props) {
         credits={["Source: Yahoo Finance (prices, personal use)", "Exchange rates: National Bank of Georgia (official), ECB reference rates as fallback", "Logos: the company's own, by its website or fund issuer, through Hunter (logos.hunter.io); else Financial Modeling Prep for US tickers"]}
         fred={false}
       />
-    </main>
+    </>
   );
 }
 

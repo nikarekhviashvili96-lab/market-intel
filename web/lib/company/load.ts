@@ -6,6 +6,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logoProfileOf, type LogoProfile } from "../logos";
 import { loadPortfolios, loadUsdRates } from "../load-portfolio";
 import { rateOn } from "../fx";
+import type { Point } from "../observations";
+import { roleAnswer } from "../role";
 import type { AppRole } from "../series-data";
 import { fetchCompany } from "./fetch";
 import { buildCompanyView, type CompanyView } from "./model";
@@ -38,7 +40,7 @@ export type CompanyPage =
 const DAY = 86_400_000;
 
 async function roleOf(supabase: SupabaseClient): Promise<AppRole> {
-  const answer = await supabase.schema("core").rpc("app_role");
+  const answer = await roleAnswer(supabase);
   if (answer.error) throw new Error(`could not read the role: ${answer.error.message}`);
   return answer.data as AppRole;
 }
@@ -74,18 +76,19 @@ async function readPositions(supabase: SupabaseClient, symbol: string, now: Date
   const today = now.toISOString().slice(0, 10);
   // the latest close and the one before it are all a position needs; rates back to the oldest buy date
   const since = new Date(now.getTime() - 30 * DAY).toISOString().slice(0, 10);
-  const out: Position[] = [];
-  for (const id of ids) {
-    const data = await loadPortfolios(supabase, id, since, { autoSelect: false });
-    if (data.kind !== "ok" || !data.selected) continue;
-    const firstBuy = data.lots.reduce((m, l) => (l.buyDate < m ? l.buyDate : m), today);
-    const rates = await loadUsdRates(supabase, data.instruments.values(), firstBuy);
-    const history = new Map([...data.instruments.entries()].map(([s, i]) => [s, i.points]));
-    const ccyOf = (s: string) => data.instruments.get(s)?.currency ?? "USD";
-    const p = positionIn(symbol, data.selected, data.lots, history, ccyOf, rates, today);
-    if (p) out.push(p);
-  }
-  return out;
+  // every portfolio that holds it at the same time (SPEC-0016 REQ-1606), kept in the order of `ids`
+  const found = await Promise.all(
+    ids.map(async (id) => {
+      const data = await loadPortfolios(supabase, id, since, { autoSelect: false });
+      if (data.kind !== "ok" || !data.selected) return null;
+      const firstBuy = data.lots.reduce((m, l) => (l.buyDate < m ? l.buyDate : m), today);
+      const rates = await loadUsdRates(supabase, data.instruments.values(), firstBuy);
+      const history = new Map([...data.instruments.entries()].map(([s, i]) => [s, i.points]));
+      const ccyOf = (s: string) => data.instruments.get(s)?.currency ?? "USD";
+      return positionIn(symbol, data.selected, data.lots, history, ccyOf, rates, today);
+    }),
+  );
+  return found.filter((p): p is Position => p !== null);
 }
 
 /** Our scorer's label for any of these headlines it judged (SPEC-0008: the newest digest's label wins). */
@@ -125,13 +128,16 @@ export async function loadCompanyPage(supabase: SupabaseClient, symbol: string, 
 
   const today = now.toISOString().slice(0, 10);
   const firstDaily = yahoo.charts.daily?.points[0]?.t ?? now.getTime() - 5 * 366 * DAY;
-  const rates = view.currency === "USD" ? new Map() : await loadUsdRates(supabase, [{ currency: view.currency }], new Date(firstDaily).toISOString().slice(0, 10));
+  // the exchange rates and the headlines' labels at the same time (SPEC-0016 REQ-1606)
+  const [rates, labels] = await Promise.all([
+    view.currency === "USD" ? Promise.resolve(new Map<string, Point[]>()) : loadUsdRates(supabase, [{ currency: view.currency }], new Date(firstDaily).toISOString().slice(0, 10)),
+    sentimentOf(supabase, yahoo.news.map((n) => n.link)),
+  ]);
   const usdPoints = rates.get(view.currency) ?? [];
   const rate = view.currency === "USD" ? null : usdPoints.length ? rateOn(view.currency, usdPoints) : null;
   const chart = buildChart(yahoo.charts, { currency: view.currency, price: view.price, previousClose: view.stats.previousClose }, rate, today);
   const usdRate = view.currency === "USD" ? 1 : rate ? rate(today) : null;
 
-  const labels = await sentimentOf(supabase, yahoo.news.map((n) => n.link));
   return {
     kind: "ok",
     view,
