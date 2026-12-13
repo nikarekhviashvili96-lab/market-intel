@@ -4,6 +4,7 @@
 // horizon, inflation (real values), a target and its probability; returns bootstrapped from the portfolio's own
 // monthly history or drawn from the owner's μ / σ. A fixed seed; runs in the owner's browser. Replaces the two sliders.
 import { useMemo, useState } from "react";
+import { useUrlChoice } from "@/lib/use-url-state";
 import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartLegendContent, type ChartConfig } from "@/components/ui/chart";
 import { compactMoney, money } from "@/lib/money-format";
@@ -42,8 +43,9 @@ export default function Planner({ monthly, start, mu, sigma }: { monthly: number
     mu: Number.isFinite(mu) ? (mu * 100).toFixed(1) : "6",
     sigma: Number.isFinite(sigma) ? (sigma * 100).toFixed(1) : "15",
   });
-  const [model, setModel] = useState<"bootstrap" | "normal">("bootstrap");
-  const [view, setView] = useState<"real" | "nominal">("real");
+  // the two switches are in the address (?model=normal&values=nominal; SPEC-0016 REQ-1621); the typed inputs are not
+  const [model, setModel] = useUrlChoice<"bootstrap" | "normal">("model", ["bootstrap", "normal"], "bootstrap");
+  const [view, setView] = useUrlChoice<"real" | "nominal">("values", ["real", "nominal"], "real");
   const [hover, setHover] = useState<number | null>(null);
   const v = {
     start: parse(f.start, 0, 1e10),

@@ -21,6 +21,7 @@ import { createClient } from "@/lib/supabase/server";
 import { normaliseTicker } from "@/lib/ticker";
 import { cn } from "@/lib/utils";
 import AnalystTrend from "./AnalystTrend";
+import BackLink from "@/app/components/BackLink";
 import { FinancialBars, PriceChart } from "./lazy-charts";
 import WatchButton from "./WatchButton";
 
@@ -68,6 +69,7 @@ function Facts({ rows, testId }: { rows: [string, React.ReactNode][]; testId?: s
 function CompanyFrame({ title }: { title: string | null }) {
   return (
     <main className="flex flex-col gap-6">
+      <BackLink fallback="/portfolio" label="the Watchlist" />
       {title ? <h1 className="font-serif text-2xl leading-tight font-semibold tracking-tight sm:text-4xl">{title}</h1> : <Bone className="h-10 w-48" />}
       <CardSkeleton label="price chart" className="h-96" />
       <TilesSkeleton count={8} label="key statistics" />
@@ -158,6 +160,7 @@ async function CompanyPage({ params }: { params: Params }) {
 
   return (
     <main className="flex flex-col gap-6" data-testid="company">
+      <BackLink fallback="/portfolio" label="the Watchlist" />
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between" data-testid="company-header">
         <div className="flex min-w-0 items-start gap-4">
           <TickerLogo ticker={v.symbol} name={v.name} profile={data.logo} size={52} />

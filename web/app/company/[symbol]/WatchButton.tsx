@@ -4,6 +4,7 @@
 // into the General list; the page is read again afterwards, so the button becomes the "In Watchlist" badge.
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import PendingButton from "@/app/components/PendingButton";
 import { addToWatchlist } from "@/app/portfolio/actions";
 import { buttonClass } from "@/app/portfolio/ui";
 
@@ -13,10 +14,11 @@ export default function WatchButton({ symbol }: { symbol: string }) {
   const [message, setMessage] = useState<string | null>(null);
   return (
     <span className="flex flex-col items-start gap-1">
-      <button
+      <PendingButton
         type="button"
         className={buttonClass("outline")}
-        disabled={pending}
+        pending={pending}
+        pendingText="Adding…"
         onClick={() =>
           start(async () => {
             const r = await addToWatchlist("", symbol);
@@ -25,8 +27,8 @@ export default function WatchButton({ symbol }: { symbol: string }) {
           })
         }
       >
-        {pending ? "Adding…" : "+ Add to Watchlist"}
-      </button>
+        + Add to Watchlist
+      </PendingButton>
       {message ? (
         <span role="status" className="text-xs text-[var(--down-text)]">
           {message}

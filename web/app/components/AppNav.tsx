@@ -5,6 +5,7 @@
 // Both stay on one line at every width and scroll sideways on a phone. Hidden on the login and password-setting pages.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import PillRow from "./PillRow";
 import SignOutButton from "./SignOutButton";
 
 /** [href, label, the paths that belong to the section] */
@@ -81,8 +82,8 @@ export function PortfolioTabs() {
 
 export function SectionTabList({ path, label, tabs }: { path: string | null; label: string; tabs: Tabs }) {
   return (
-    <nav aria-label={label} className="no-scrollbar -mx-4 overflow-x-auto border-b px-4 sm:mx-0 sm:px-0">
-      <ul className="flex min-w-max gap-1">
+    <nav aria-label={label} className="border-b">
+      <PillRow listClassName="gap-1">
         {tabs.map(([href, label]) => (
           <li key={href} className="flex">
             <Link
@@ -94,7 +95,7 @@ export function SectionTabList({ path, label, tabs }: { path: string | null; lab
             </Link>
           </li>
         ))}
-      </ul>
+      </PillRow>
     </nav>
   );
 }

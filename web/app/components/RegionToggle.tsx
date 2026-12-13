@@ -2,14 +2,15 @@
 // marked, each keeping the page's donut mode. A segmented control, not a chip row, so it reads as "which News" rather
 // than as a filter of the list below; server-rendered links, so the region is in the address and works without script.
 import Link from "next/link";
+import PillRow from "./PillRow";
 import { cn } from "@/lib/utils";
 
 export default function RegionToggle({ regions }: { regions: { href: string; label: string; current: boolean }[] }) {
   return (
-    <nav aria-label="Region">
-      <ul className="inline-flex gap-1 rounded-lg border bg-muted p-1">
+    <nav aria-label="Region" className="min-w-0 max-w-full">
+      <PillRow tone="muted" className="w-fit rounded-lg border bg-muted p-1" listClassName="gap-1">
         {regions.map((r) => (
-          <li key={r.href} className="flex">
+          <li key={r.href} className="flex shrink-0">
             <Link
               href={r.href}
               scroll={false}
@@ -23,7 +24,7 @@ export default function RegionToggle({ regions }: { regions: { href: string; lab
             </Link>
           </li>
         ))}
-      </ul>
+      </PillRow>
     </nav>
   );
 }

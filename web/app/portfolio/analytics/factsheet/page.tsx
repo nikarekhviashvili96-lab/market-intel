@@ -23,6 +23,7 @@ import { benchWeights, ipsStatusOf, type Ctx } from "../Batch2";
 import { compositionText, num, pct, pp } from "../fmt";
 import { IpsChecks } from "../IpsStatus";
 import { MonthlyHeatmap } from "../Performance";
+import BackLink from "@/app/components/BackLink";
 import PrintButton from "./PrintButton";
 
 type Props = { searchParams: Promise<{ p?: string | string[]; w?: string | string[] }> };
@@ -33,6 +34,7 @@ export default function Factsheet({ searchParams }: Props) {
       fallback={
         // the frame first (SPEC-0016 REQ-1606): the title, then the portfolio's name and figures replace it
         <main className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+          <BackLink fallback="/portfolio/analytics" label="Analytics" />
           <h1 className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl">Portfolio factsheet</h1>
           <TilesSkeleton count={4} label="key figures" />
           <CardSkeleton label="performance" />
@@ -117,6 +119,7 @@ async function FactsheetPage({ searchParams }: Props) {
 
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-col gap-4" data-factsheet data-testid="factsheet">
+      <BackLink fallback="/portfolio/analytics" label="Analytics" />
       <style>{PRINT_CSS}</style>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>

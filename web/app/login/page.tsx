@@ -3,6 +3,7 @@
 // Login (REQ-005): email and password only; accounts are made by the owner, there is no sign-up link.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import PendingButton from "@/app/components/PendingButton";
 import { loginErrorMessage } from "@/lib/auth-text";
 
 export default function LoginPage() {
@@ -52,9 +53,9 @@ export default function LoginPage() {
             {error}
           </p>
         )}
-        <button type="submit" disabled={busy} className="min-h-11 rounded-md bg-primary px-3 font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
-          {busy ? "Logging in…" : "Log in"}
-        </button>
+        <PendingButton pending={busy} pendingText="Logging in…" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-primary px-3 font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+          Log in
+        </PendingButton>
       </form>
       <p className="text-sm text-muted-foreground">Accounts are created by the site owner.</p>
     </main>

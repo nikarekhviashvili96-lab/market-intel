@@ -21,6 +21,7 @@ import { compactMoney, money, orDash, signOf, signedPct } from "@/lib/money-form
 import { dayMove } from "@/lib/portfolio-math";
 import { normaliseTicker } from "@/lib/ticker";
 import type { Suggestion } from "@/lib/ticker-search";
+import PendingButton from "@/app/components/PendingButton";
 import { addToWatchlist, removeFromWatchlist, type Preview } from "./actions";
 import TickerSearch, { type Choice } from "./TickerSearch";
 import { buttonClass } from "./ui";
@@ -255,11 +256,11 @@ function Row({ r, listId, remove }: { r: Shown; listId: string; remove: (form: F
           <form action={remove}>
             <input type="hidden" name="list" value={listId} />
             <input type="hidden" name="symbol" value={r.symbol} />
-            <button type="submit" className={buttonClass("ghost", "px-2")} aria-label={`Remove ${r.symbol}`} title={`Remove ${r.symbol}`}>
+            <PendingButton compact pendingText={`Removing ${r.symbol}…`} className={buttonClass("ghost", "px-2")} aria-label={`Remove ${r.symbol}`} title={`Remove ${r.symbol}`}>
               <svg viewBox="0 0 16 16" className="size-4" aria-hidden="true">
                 <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
               </svg>
-            </button>
+            </PendingButton>
           </form>
         )}
       </td>

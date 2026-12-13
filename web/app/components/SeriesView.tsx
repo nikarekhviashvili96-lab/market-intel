@@ -3,8 +3,8 @@
 // One series: latest value and its period, the two changes, 1Y / 5Y / 10Y buttons (1Y first), the chart, and the
 // registry's units, description and credit line with FRED's notice and terms (REQ-004). Every word comes from the
 // registry entry.
-import { useState } from "react";
 import { SeriesChart } from "./lazy-charts";
+import PillRow from "./PillRow";
 import StaleBadge from "./StaleBadge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,6 +14,7 @@ import { headlineOf } from "@/lib/headline";
 import { pointsInRange, RANGES, type Point, type RangeKey } from "@/lib/observations";
 import { priorLabel, signed, signOf } from "@/lib/overview";
 import { changes } from "@/lib/transforms";
+import { useUrlChoice } from "@/lib/use-url-state";
 import { FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE, type SeriesEntry } from "@/lib/registry";
 
 type Props = { entry: SeriesEntry; points: Point[]; retrievedOn: string; stale?: string | null };
@@ -33,7 +34,8 @@ function ChangeItem({ testId, label, text }: { testId: string; label: string; te
 }
 
 export default function SeriesView({ entry, points, retrievedOn, stale = null }: Props) {
-  const [range, setRange] = useState<RangeKey>("1Y");
+  // the range is in the address (?range=5Y; SPEC-0016 REQ-1621): Back and a copied link return to it
+  const [range, setRange] = useUrlChoice<RangeKey>("range", RANGES, "1Y");
   const latest = points[points.length - 1];
   const shown = pointsInRange(points, range);
   const change = changesInBp(points); // from the whole history, whatever range the chart shows
@@ -74,7 +76,7 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
               <StaleBadge text={stale} />
             </div>
 
-            <div role="group" aria-label="Chart range" className="inline-flex w-fit gap-1 rounded-lg bg-muted p-1">
+            <PillRow as="div" role="group" label="Chart range" tone="muted" className="w-fit rounded-lg bg-muted p-1" listClassName="gap-1">
               {RANGES.map((key) => (
                 <button
                   key={key}
@@ -86,7 +88,7 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
                   {key}
                 </button>
               ))}
-            </div>
+            </PillRow>
           </div>
 
           <SeriesChart

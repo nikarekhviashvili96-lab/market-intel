@@ -7,6 +7,7 @@
 // nothing here.
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import PendingButton from "./PendingButton";
 import { tbilisiClock } from "@/lib/load-digest";
 import { PHASES, type Phase, type RegenState } from "@/lib/regenerate";
 import { cn } from "@/lib/utils";
@@ -62,6 +63,7 @@ export default function RegenerateButton({ className }: { className?: string }) 
   const [view, setView] = useState<View>({ kind: "loading" });
   const [now, setNow] = useState(() => Date.now());
   const startedAt = useRef<number | null>(null);
+  const [starting, setStarting] = useState(false);
 
   // a run already going when the page opens is shown as running
   useEffect(() => {
@@ -106,7 +108,9 @@ export default function RegenerateButton({ className }: { className?: string }) 
   }, [view, router]);
 
   async function start() {
+    setStarting(true); // SPEC-0016 REQ-1623: the button answers at once and cannot be sent twice
     const res = await fetch(ROUTE, { method: "POST" }).catch(() => null);
+    setStarting(false);
     const body = res ? ((await res.json().catch(() => ({}))) as RegenState & { error?: string }) : null;
     if (!res || res.status !== 202) {
       setView({ kind: "error", message: body?.error ?? "The run could not be started." });
@@ -166,15 +170,17 @@ export default function RegenerateButton({ className }: { className?: string }) 
         : `${s.remaining} of 6 left today`;
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-x-2", className)} data-testid="regenerate">
-      <button
+      <PendingButton
         type="button"
         onClick={start}
+        pending={starting}
+        pendingText="Starting…"
         disabled={s.reason !== "ok"}
-        className="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium transition-colors hover:border-primary/60 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:text-current"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors hover:border-primary/60 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:border-border disabled:hover:text-current"
         title="Fetch the latest headlines and rewrite the digest. Prices stay at the last close."
       >
         Regenerate
-      </button>
+      </PendingButton>
       <span className="text-xs text-muted-foreground tabular-nums" data-testid="regenerate-left">
         {note}
       </span>

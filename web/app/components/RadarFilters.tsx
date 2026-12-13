@@ -5,6 +5,7 @@
 // with the reason, so the list says what is missing.
 import Link from "next/link";
 import { SourceLogo } from "./Logo";
+import PillRow from "./PillRow";
 import ThemeIcon from "./ThemeIcon";
 import { GROUPS, INSTITUTIONS, type Institution } from "@/lib/radar-institutions";
 import { themeStyle, type ThemeName } from "@/lib/radar-theme";
@@ -147,7 +148,7 @@ export function ThemeTabs({
     "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border bg-card px-3.5 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground sm:min-h-9";
   return (
     <nav aria-label="Themes">
-      <ul className="no-scrollbar relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+      <PillRow listClassName="gap-2">
         <li className="shrink-0">
           <Link
             href={allHref}
@@ -183,7 +184,7 @@ export function ThemeTabs({
             </li>
           );
         })}
-      </ul>
+      </PillRow>
     </nav>
   );
 }

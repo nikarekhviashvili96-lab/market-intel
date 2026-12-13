@@ -1,6 +1,7 @@
 // D-064 item 1, D-065: the Analytics tab's own tabs — Overview | Performance | Risk | Exposures | Scenarios | Planning — kept in the address
 // (?tab=…) with the portfolio and the window, so a tab can be linked and the back button returns to it.
 import Link from "next/link";
+import PillRow from "@/app/components/PillRow";
 import type { Window } from "@/lib/wm/series";
 
 export const TABS = [
@@ -18,10 +19,10 @@ export const analyticsHref = (p: string, w: Window, tab: Tab) => `/portfolio/ana
 
 export default function Tabs({ portfolio, window, tab }: { portfolio: string; window: Window; tab: Tab }) {
   return (
-    <nav aria-label="Analytics view" className="-mx-1 overflow-x-auto border-b">
-      <ul className="flex min-w-max gap-1 px-1">
+    <nav aria-label="Analytics view" className="border-b">
+      <PillRow listClassName="gap-1">
         {TABS.map((t) => (
-          <li key={t.key}>
+          <li key={t.key} className="shrink-0">
             <Link
               href={analyticsHref(portfolio, window, t.key)}
               aria-current={t.key === tab ? "page" : undefined}
@@ -31,7 +32,7 @@ export default function Tabs({ portfolio, window, tab }: { portfolio: string; wi
             </Link>
           </li>
         ))}
-      </ul>
+      </PillRow>
     </nav>
   );
 }

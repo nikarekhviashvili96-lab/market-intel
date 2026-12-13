@@ -149,6 +149,7 @@ async function NewsPage({ searchParams }: Props) {
                 </CardTitle>
                 {judged.size ? (
                   <Chips
+                    tone="card"
                     label="Donut"
                     chips={[
                       { href: keep(chosen, "category"), text: "Category", current: mode === "category" },

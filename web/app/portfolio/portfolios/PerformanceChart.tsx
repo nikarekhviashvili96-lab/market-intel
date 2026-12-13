@@ -3,37 +3,40 @@
 // The performance chart (SPEC-0005 REQ-507): periods 1M … 10Y; views Tickers (each ticker = 100, one small chart
 // each), All (every ticker and the portfolio on one chart) and Portfolio (the time-weighted line alone). Total return
 // on adjusted closes; the lines come from lib/portfolio-math.ts and the chart only draws them.
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { LinesChart } from "@/app/components/lazy-charts";
 import type { LineDef } from "@/app/components/LinesChart";
+import PillRow from "@/app/components/PillRow";
 import Sparkline from "@/app/components/Sparkline";
 import { formatDate } from "@/lib/format";
 import { signedPct } from "@/lib/money-format";
 import type { Point } from "@/lib/observations";
 import { PERIODS, mergeLines, normalise, periodStart, portfolioLine, type Lot, type Period } from "@/lib/portfolio-math";
+import { useUrlChoice } from "@/lib/use-url-state";
 import { colorAt } from "./colors";
 
 const VIEWS = ["Tickers", "All", "Portfolio"] as const;
 type View = (typeof VIEWS)[number];
 
 const SEGMENT =
-  "min-h-11 min-w-12 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs sm:min-h-9";
+  "min-h-11 min-w-12 shrink-0 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs sm:min-h-9";
 
 function Segments<T extends string>({ label, items, value, onChange }: { label: string; items: readonly T[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div role="group" aria-label={label} className="no-scrollbar inline-flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-muted p-1">
+    <PillRow as="div" role="group" label={label} tone="muted" className="w-fit rounded-lg bg-muted p-1" listClassName="gap-1">
       {items.map((key) => (
         <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)} className={SEGMENT}>
           {key}
         </button>
       ))}
-    </div>
+    </PillRow>
   );
 }
 
 export default function PerformanceChart({ lots, history, symbols }: { lots: Lot[]; history: Record<string, Point[]>; symbols: string[] }) {
-  const [period, setPeriod] = useState<Period>("1Y");
-  const [view, setView] = useState<View>("Portfolio");
+  // view and period are in the address (?view=All&period=5Y; SPEC-0016 REQ-1621), replacing the current entry
+  const [period, setPeriod] = useUrlChoice<Period>("period", PERIODS, "1Y");
+  const [view, setView] = useUrlChoice<View>("view", VIEWS, "Portfolio");
   const map = useMemo(() => new Map(Object.entries(history)), [history]);
   const latest = useMemo(
     () => Object.values(history).reduce<string | null>((m, pts) => {

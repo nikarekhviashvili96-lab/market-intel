@@ -307,6 +307,17 @@ const SAMPLE_RADAR = [
   published_at: new Date(Date.UTC(2026, 10, 28, 12) - i * 5 * 3_600_000).toISOString(),
 }));
 
+// SPEC-0016 AC-1621 ("Radar with two themes on page 3"): 30 more made-up items in two themes, older than the ones
+// above, served only while a test has switched them on (POST /__fake/radar-extra?on=1) — every other check keeps its
+// 21 publications.
+const EXTRA_RADAR = Array.from({ length: 30 }, (_, i) => ({
+  link: `https://example.test/radar/extra-${i + 1}`,
+  title: i % 2 ? `Sample extra ${i + 1}: capital buffers and leverage ratio` : `Sample extra ${i + 1}: climate scenario analysis`,
+  publisher: i % 2 ? "BIS" : "ECB", category: "Publication", source_id: i % 2 ? "bis" : "ecb", kind: "radar", image_url: null,
+  published_at: new Date(Date.UTC(2026, 10, 20, 12) - i * 3 * 3_600_000).toISOString(),
+}));
+let radarExtra = false;
+
 // SPEC-0013: News → AI — made-up items from the AI sources (sample text, not real posts)
 const SAMPLE_AI = [
   ["Sample: OpenAI introduces a new reasoning model", "OpenAI", "openai"],
@@ -783,6 +794,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     }
     return send(req, res, 404, { message: "not found" });
   }
+  if (req.method === "POST" && url.pathname === "/__fake/radar-extra") {
+    radarExtra = url.searchParams.get("on") === "1";
+    return send(req, res, 204);
+  }
   if (req.method === "POST" && url.pathname === "/__fake/reset") {
     resetTables();
     return send(req, res, 204);
@@ -839,7 +854,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
 
   const table = /^\/rest\/v1\/(\w+)$/.exec(url.pathname)?.[1];
   const schema = String(req.headers["accept-profile"] ?? "public");
-  const all = table ? TABLES[`${schema}.${table}`] : undefined;
+  const stored = table ? TABLES[`${schema}.${table}`] : undefined;
+  const all = stored && radarExtra && `${schema}.${table}` === "markets.feed_items" ? [...stored, ...EXTRA_RADAR] : stored;
   const rows = all ? filtered(all, url.searchParams) : undefined;
   if (req.method === "GET" && rows) {
     if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });

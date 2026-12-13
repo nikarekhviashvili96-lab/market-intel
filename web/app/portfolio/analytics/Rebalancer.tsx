@@ -8,6 +8,7 @@ import { weightPct } from "@/lib/money-format";
 import type { AssetClass } from "@/lib/wm/classes";
 import { driftTable, targetsOff, targetsTotal } from "@/lib/wm/targets";
 import { saveTargets, type ActionState } from "../actions";
+import PendingButton from "@/app/components/PendingButton";
 import { ActionMessage, buttonClass, inputClass } from "../ui";
 import { colorAt } from "../portfolios/colors";
 import { cn } from "@/lib/utils";
@@ -86,9 +87,9 @@ export default function Rebalancer({ portfolioId, current, saved }: { portfolioI
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" className={buttonClass("primary")} disabled={saving}>
-          {saving ? "Saving…" : "Save targets"}
-        </button>
+        <PendingButton pending={saving} pendingText="Saving…" className={buttonClass("primary")}>
+          Save targets
+        </PendingButton>
         <ActionMessage state={state} />
       </div>
       <div className="grid gap-6 sm:grid-cols-2">
