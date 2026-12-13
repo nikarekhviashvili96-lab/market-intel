@@ -11,7 +11,7 @@ export function ConcentrationTiles({ effective, hhi, top5, holdings }: { effecti
     { label: "Top 5 weight", value: pct(top5, 1), note: "the five largest holdings" },
   ];
   return (
-    <ul className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3" data-testid="concentration">
+    <ul className="grid grid-cols-1 gap-px overflow-hidden rounded-panel border bg-border sm:grid-cols-3" data-testid="concentration">
       {tiles.map((t) => (
         <li key={t.label} className="flex flex-col gap-0.5 bg-card px-4 py-3">
           <span className="text-xs font-medium text-muted-foreground">{t.label}</span>

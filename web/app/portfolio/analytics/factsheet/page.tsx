@@ -47,25 +47,20 @@ export default function Factsheet({ searchParams }: Props) {
   );
 }
 
-// Print: A4 with small margins; the site's header, navigation and footer hidden; the light theme's colours even when the
-// screen is dark; backgrounds kept on the heatmap cells and bars; scaled to fit one page.
+// Print: A4 with small margins; the site's header, navigation and footer hidden; the light theme's colours on white even
+// when the screen is dark (the tokens are in globals.css, "The factsheet on paper"); backgrounds kept on the heatmap cells and bars; scaled to fit one page.
 const PRINT_CSS = `
 @media print {
   @page { size: A4; margin: 8mm; }
   header, nav, footer { display: none !important; }
-  :root, :root[data-theme="dark"] {
-    --background: #ffffff; --foreground: #1a1a19; --card: #ffffff; --card-foreground: #1a1a19; --muted: #efefec;
-    --muted-foreground: #5c5b57; --border: #e3e2de; --up: #166534; --down: #991b1b; --warn: #92400e;
-    --chart-1: #257de0; --chart-2: #f47230; color-scheme: light;
-  }
-  body { background: #ffffff !important; }
+  body { background: var(--bg) !important; }
   [data-factsheet] { gap: 8px !important; zoom: 0.7; max-width: none !important; }
   [data-factsheet] table { min-width: 0 !important; }
   [data-factsheet] * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   [data-factsheet] section { break-inside: avoid; }
 }`;
 
-const SECTION = "flex flex-col gap-2 rounded-lg border bg-card p-3";
+const SECTION = "flex flex-col gap-2 rounded-panel border bg-card p-3";
 const H2 = "text-xs font-semibold tracking-wider text-muted-foreground uppercase";
 
 async function FactsheetPage({ searchParams }: Props) {
@@ -80,7 +75,7 @@ async function FactsheetPage({ searchParams }: Props) {
   const { selected, lots, instruments } = data;
   if (!selected || !lots.length) {
     return (
-      <p className="rounded-xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
+      <p className="rounded-panel border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
         Choose a portfolio with holdings on the{" "}
         <Link className="underline" href="/portfolio/analytics">
           Analytics
@@ -131,7 +126,7 @@ async function FactsheetPage({ searchParams }: Props) {
           </p>
         </div>
         <div className="flex gap-2 print:hidden">
-          <Link href={`/portfolio/analytics?p=${selected.id}&w=${window}`} className="inline-flex min-h-11 items-center rounded-md border bg-card px-3 text-sm font-medium hover:bg-muted sm:min-h-9">
+          <Link href={`/portfolio/analytics?p=${selected.id}&w=${window}`} className="inline-flex min-h-11 items-center rounded-ctl border border-ctl-border bg-ctl px-3 text-sm font-semibold shadow-[var(--btn-shadow)] hover:border-[var(--ctl-border-hover)] hover:bg-ctl-hover sm:min-h-[var(--ctl-h-sm)] dark:uppercase dark:tracking-[0.04em]">
             Back to Analytics
           </Link>
           <PrintButton />

@@ -20,7 +20,7 @@ const DEFS: LineDef[] = [
 ];
 
 const SEGMENT =
-  "min-h-11 min-w-12 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs sm:min-h-9";
+  "min-h-11 min-w-12 rounded-ctl px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-accent aria-pressed:text-accent-on sm:min-h-9";
 
 export default function BenchmarkChart({ lines }: { lines: BenchmarkLines }) {
   // in the address (?bm=3Y; SPEC-0016 REQ-1621), replacing the current entry
@@ -30,7 +30,7 @@ export default function BenchmarkChart({ lines }: { lines: BenchmarkLines }) {
   const back = (p: Point[]) => (p.length > 1 ? p[p.length - 1].value / p[0].value * 100 - 100 : null);
   return (
     <div className="flex flex-col gap-4" data-testid="benchmark-chart">
-      <PillRow as="div" role="group" label="Benchmark period" tone="muted" className="w-fit rounded-lg bg-muted p-1" listClassName="gap-1">
+      <PillRow as="div" role="group" label="Benchmark period" tone="muted" className="w-fit rounded-panel bg-muted p-1" listClassName="gap-1">
         {WINDOWS.map((w) => (
           <button key={w} type="button" aria-pressed={period === w} onClick={() => setPeriod(w)} className={SEGMENT}>
             {w}

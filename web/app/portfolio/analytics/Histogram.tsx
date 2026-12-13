@@ -29,7 +29,7 @@ export default function Histogram({ bins, skew, kurtosis, months }: { bins: Bin[
             content={({ payload }) => {
               const r = payload?.[0]?.payload as (typeof rows)[number] | undefined;
               return r ? (
-                <div className="rounded-md border bg-popover px-2.5 py-1.5 text-xs shadow-md tabular-nums">
+                <div className="rounded-ctl border bg-popover px-2.5 py-1.5 text-xs tabular-nums">
                   {r.label}: <span className="font-semibold">{r.count}</span> {r.count === 1 ? "month" : "months"}
                 </div>
               ) : null;

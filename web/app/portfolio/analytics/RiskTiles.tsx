@@ -1,7 +1,8 @@
 "use client";
 
 // SPEC-0007 panel 1: the eight risk tiles. Each tile names its method in a tooltip (hover, or focus by keyboard / tap).
-import { Card } from "@/components/ui/card";
+import { keepCase } from "@/lib/keep-case";
+import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatDate } from "@/lib/format";
 import { money } from "@/lib/money-format";
@@ -26,21 +27,21 @@ export default function RiskTiles({ m }: { m: Metrics }) {
     <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="risk-tiles">
       {tiles.map((t) => (
         <li key={t.label}>
-          <Card className="h-full gap-1 px-4">
-            <span className="flex items-center justify-between gap-2 text-sm font-medium text-muted-foreground">
+          <div className="flex h-full min-w-0 flex-col gap-1 border-t border-t-[var(--rule-strong)] pt-2 dark:rounded-panel dark:border dark:bg-card dark:p-3">
+            <span className={cn("flex items-center justify-between gap-2 text-xs font-semibold text-ink-2 dark:text-[11px] dark:font-normal dark:tracking-[0.04em] dark:text-ink-3 dark:uppercase", keepCase(t.label))}>
               {t.label}
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button type="button" aria-label={`How ${t.label} is computed`} className="inline-flex size-6 items-center justify-center rounded-full border text-[11px] hover:text-foreground">
+                  <button type="button" aria-label={`How ${t.label} is computed`} className="inline-flex size-6 items-center justify-center rounded-full border border-ctl-border text-[11px] normal-case tracking-normal hover:text-foreground">
                     i
                   </button>
                 </TooltipTrigger>
                 <TooltipContent className="max-w-64">{t.method}</TooltipContent>
               </Tooltip>
             </span>
-            <span className="text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">{t.value}</span>
+            <span className="font-serif text-2xl leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-[34px] dark:text-[22px] dark:font-bold" data-testid="kpi-value">{t.value}</span>
             <span className="text-xs text-muted-foreground tabular-nums">{t.sub}</span>
-          </Card>
+          </div>
         </li>
       ))}
     </ul>

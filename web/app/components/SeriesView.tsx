@@ -53,7 +53,7 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
   return (
     <article className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">{entry.shortTitle}</h1>
+        <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-[44px] dark:text-lg dark:font-bold dark:text-accent sm:dark:text-lg">{entry.shortTitle}</h1>
         <p className="max-w-3xl text-sm text-muted-foreground">{entry.title}</p>
       </header>
 
@@ -62,7 +62,7 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="flex flex-col gap-2">
               <p className="flex flex-wrap items-baseline gap-x-3">
-                <span data-testid="latest-value" className="text-4xl font-semibold tracking-tight tabular-nums">
+                <span data-testid="latest-value" className="font-serif text-4xl font-semibold tracking-tight tabular-nums dark:text-[22px] dark:font-bold">
                   {formatValue(latest.value, entry.unitSymbol, head.digits)}
                 </span>
                 <span data-testid="latest-date" className="text-sm text-muted-foreground">
@@ -76,14 +76,14 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
               <StaleBadge text={stale} />
             </div>
 
-            <PillRow as="div" role="group" label="Chart range" tone="muted" className="w-fit rounded-lg bg-muted p-1" listClassName="gap-1">
+            <PillRow as="div" role="group" label="Chart range" tone="muted" className="w-fit rounded-panel bg-muted p-1" listClassName="gap-1">
               {RANGES.map((key) => (
                 <button
                   key={key}
                   type="button"
                   aria-pressed={range === key}
                   onClick={() => setRange(key)}
-                  className="min-h-11 min-w-14 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs sm:min-h-9"
+                  className="min-h-11 min-w-14 rounded-ctl px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-accent aria-pressed:text-accent-on sm:min-h-9"
                 >
                   {key}
                 </button>

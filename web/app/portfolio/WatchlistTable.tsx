@@ -142,7 +142,7 @@ export default function WatchlistTable({ listId, rows, rates }: { listId: string
       </div>
 
       {view.length ? (
-        <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+        <div className="overflow-hidden rounded-panel border bg-card">
           <div className="relative overflow-x-auto">
             <table className="w-full min-w-[860px] text-sm" data-testid="watchlist">
               <thead className="border-b text-xs text-muted-foreground">
@@ -166,7 +166,7 @@ export default function WatchlistTable({ listId, rows, rates }: { listId: string
           </div>
         </div>
       ) : (
-        <p className="rounded-xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
+        <p className="rounded-panel border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
           No tickers in this list yet — add one above.
         </p>
       )}

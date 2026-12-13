@@ -13,17 +13,17 @@ import { signedPct } from "@/lib/money-format";
 import type { Point } from "@/lib/observations";
 import { PERIODS, mergeLines, normalise, periodStart, portfolioLine, type Lot, type Period } from "@/lib/portfolio-math";
 import { useUrlChoice } from "@/lib/use-url-state";
-import { colorAt } from "./colors";
+import { OTHER_COLOR, colorAt } from "./colors";
 
 const VIEWS = ["Tickers", "All", "Portfolio"] as const;
 type View = (typeof VIEWS)[number];
 
 const SEGMENT =
-  "min-h-11 min-w-12 shrink-0 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs sm:min-h-9";
+  "min-h-11 min-w-12 shrink-0 rounded-[8px] px-3 text-sm font-medium text-ink-2 transition-colors hover:text-ink aria-pressed:bg-accent aria-pressed:text-accent-on sm:min-h-9";
 
 function Segments<T extends string>({ label, items, value, onChange }: { label: string; items: readonly T[]; value: T; onChange: (v: T) => void }) {
   return (
-    <PillRow as="div" role="group" label={label} tone="muted" className="w-fit rounded-lg bg-muted p-1" listClassName="gap-1">
+    <PillRow as="div" role="group" label={label} tone="muted" className="w-fit rounded-[11px] bg-[var(--seg-track)] p-[3px]" listClassName="gap-1">
       {items.map((key) => (
         <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)} className={SEGMENT}>
           {key}
@@ -53,7 +53,10 @@ export default function PerformanceChart({ lots, history, symbols }: { lots: Lot
   );
 
   const lines: { def: LineDef; points: Point[] }[] = [];
-  if (view === "All") for (const t of tickers) lines.push({ def: { key: t.key, name: t.symbol, color: t.color, digits: 1 }, points: t.points });
+  // DESIGN.md: five coloured lines plus Other. A ticker past the fifth colour slot is not drawn on this chart (it would be
+  // an unlabelled grey line among others); the note under the chart names it, and the Tickers view shows every ticker.
+  const folded = tickers.filter((t) => t.color === OTHER_COLOR).map((t) => t.symbol);
+  if (view === "All") for (const t of tickers.filter((x) => x.color !== OTHER_COLOR)) lines.push({ def: { key: t.key, name: t.symbol, color: t.color, digits: 1 }, points: t.points });
   if (view !== "Tickers") {
     lines.push({ def: { key: "portfolio", name: "Portfolio (time-weighted)", color: "var(--foreground)", digits: 1, dashed: view === "All" }, points: portfolio.points });
   }
@@ -69,7 +72,7 @@ export default function PerformanceChart({ lots, history, symbols }: { lots: Lot
       {view === "Tickers" ? (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {tickers.map((t) => (
-            <li key={t.symbol} className="flex flex-col gap-1 rounded-lg border p-3">
+            <li key={t.symbol} className="flex flex-col gap-1 rounded-panel border p-3">
               <span className="flex items-baseline justify-between gap-2 text-sm">
                 <span className="font-semibold">{t.symbol}</span>
                 <span className="text-xs tabular-nums text-muted-foreground">{signedPct(back(t.points))}</span>
@@ -88,6 +91,7 @@ export default function PerformanceChart({ lots, history, symbols }: { lots: Lot
           Total return: closes adjusted for dividends and splits, each line = 100 at the start of the period
           {start ? ` (${formatDate(start)})` : ""}. The portfolio line is time-weighted — it uses the quantities you held
           each day, so a purchase never moves it.
+          {view === "All" && folded.length ? ` Not drawn here, as the palette has five colours: ${folded.join(", ")} (see Tickers).` : ""}
           {view !== "Tickers" && portfolio.points.length > 1 ? ` Portfolio over the period: ${signedPct(back(portfolio.points))}.` : ""}
         </p>
         {portfolio.missing.map((m) => (

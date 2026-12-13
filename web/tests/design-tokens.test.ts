@@ -43,26 +43,31 @@ describe("design tokens", () => {
     expect(layout).not.toMatch(/IBM_Plex|Source_Serif|Inter\b|Geist|Roboto/);
   });
 
-  // SPEC-0016 REQ-1618 (Markets pages): no colour literal and no Tailwind palette colour in the Markets pages, the company
-  // and series pages, or the components they use; every colour comes from a token.
-  describe("Markets components hold no colour outside the tokens", () => {
+  // SPEC-0016 REQ-1618: no colour literal and no Tailwind palette colour anywhere in app/, components/ or lib/; every colour
+  // comes from a token. Allowed: globals.css (the tokens), the Signal mark (its own fixed brand colours) and the manifest
+  // (the browser reads its colours as literals, so they are the light theme's).
+  describe("no colour outside the tokens in app, components and lib", () => {
     const walk = (dir: string): string[] =>
       readdirSync(join(WEB, dir)).flatMap((n) => {
         const p = join(dir, n);
         return statSync(join(WEB, p)).isDirectory() ? walk(p) : /\.tsx?$/.test(n) ? [p] : [];
       });
-    const SHARED = [
-      "Donut", "DigestCard", "DigestFull", "DigestTrends", "FeedCards", "KeyFigures", "LinesChart", "BarsLineChart", "Logo", "OverviewBlock",
-      "Page", "PillRow", "RadarBar", "RadarFilters", "RegionToggle", "SentimentChip", "Sparkline", "SeriesChart", "SeriesView", "ThemeIcon", "TileCard", "Pager",
-    ].map((n) => join("app", "components", `${n}.tsx`));
-    const LIBS = ["radar-theme", "radar-institutions", "news-category", "ai-news", "overview", "load-digest"].map((n) => join("lib", `${n}.ts`));
-    const files = [...walk(join("app", "markets")), ...walk(join("app", "company")), ...walk(join("app", "series")), ...SHARED, ...LIBS];
+    const ALLOWED = new Set([join("app", "globals.css"), join("app", "components", "SignalMark.tsx"), join("app", "manifest.ts")]);
+    const files = ["app", "components", "lib"].flatMap(walk).filter((f) => !ALLOWED.has(f));
     const PALETTE =
-      /\b(?:text|bg|border|ring|fill|stroke|from|to|via|divide|outline|decoration|shadow|accent)-(?:slate|gray|grey|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)(?:-\d{2,3})?\b/g;
+      /\b(?:text|bg|border|ring|fill|stroke|from|to|via|divide|outline|decoration|shadow|accent|caret|placeholder)-(?:slate|gray|grey|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|white|black)(?:-\d{2,3})?(?:\/\d+)?(?![\w-])/g;
     const OTHER = /\b(?:hsl|hsla|oklch|oklab|lab|lch|hwb)\(/g;
 
     it("scans a real list of files", () => {
-      expect(files.length).toBeGreaterThan(30);
+      expect(files.length).toBeGreaterThan(150);
+      expect(files).toContain(join("app", "portfolio", "portfolios", "Allocation.tsx"));
+      expect(files).toContain(join("lib", "wm", "analytics.ts"));
+    });
+
+    it("the manifest holds only the light theme's page colour", () => {
+      const found = (read("app", "manifest.ts").match(COLOUR) ?? []).map(norm);
+      expect(found.length).toBeGreaterThan(0);
+      for (const c of found) expect(c).toBe("#f6f6f4");
     });
 
     it.each(files)("%s", (file) => {
@@ -71,5 +76,12 @@ describe("design tokens", () => {
       expect(src.match(PALETTE) ?? [], "palette classes").toEqual([]);
       expect(src.match(OTHER) ?? [], "other colour functions").toEqual([]);
     });
+  });
+
+  // REQ-1618: the portfolio chart colours are the five allocation slots, then Other.
+  it("a ticker past the fifth slot is Other", async () => {
+    const { colorAt, OTHER_COLOR } = await import("../app/portfolio/portfolios/colors");
+    expect([0, 1, 2, 3, 4].map(colorAt)).toEqual(["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"]);
+    for (const i of [5, 6, 7, 20, -1]) expect(colorAt(i)).toBe(OTHER_COLOR);
   });
 });

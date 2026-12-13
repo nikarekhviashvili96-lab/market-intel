@@ -11,7 +11,7 @@ export default function Methodology({ children }: { children: React.ReactNode })
       <button
         type="button"
         onClick={() => ref.current?.showModal()}
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-md border bg-card px-3 text-sm font-medium hover:bg-muted sm:min-h-9"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-ctl border border-ctl-border bg-ctl px-3 text-sm font-semibold shadow-[var(--btn-shadow)] hover:border-[var(--ctl-border-hover)] hover:bg-ctl-hover sm:min-h-[var(--ctl-h-sm)] dark:uppercase dark:tracking-[0.04em]"
         aria-haspopup="dialog"
       >
         Methodology
@@ -20,7 +20,7 @@ export default function Methodology({ children }: { children: React.ReactNode })
         ref={ref}
         aria-labelledby="methodology-title"
         onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
-        className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-xl overflow-y-auto border-l bg-card p-0 text-foreground backdrop:bg-black/40"
+        className="m-0 ml-auto h-dvh max-h-dvh w-full max-w-xl overflow-y-auto border-l bg-card p-0 text-foreground backdrop:bg-[color-mix(in_srgb,var(--ink)_40%,transparent)]"
         data-testid="methodology"
       >
         <div className="flex flex-col gap-4 p-5 sm:p-6">
@@ -28,7 +28,7 @@ export default function Methodology({ children }: { children: React.ReactNode })
             <h2 id="methodology-title" className="font-serif text-2xl font-semibold">
               Methodology
             </h2>
-            <button type="button" onClick={() => ref.current?.close()} className="inline-flex min-h-11 items-center rounded-md border px-3 text-sm">
+            <button type="button" onClick={() => ref.current?.close()} className="inline-flex min-h-11 items-center rounded-ctl border border-ctl-border bg-ctl px-3 text-sm font-semibold hover:bg-ctl-hover">
               Close
             </button>
           </div>

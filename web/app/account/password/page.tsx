@@ -39,23 +39,23 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <main className="mx-auto mt-6 flex w-full max-w-sm flex-col gap-4 rounded-xl border bg-card p-6 shadow-xs sm:mt-12">
-      <h1 className="font-serif text-2xl font-semibold">Change password</h1>
+    <main className="mx-auto mt-6 flex w-full max-w-sm flex-col gap-4 rounded-panel border bg-card p-6 sm:mt-12">
+      <h1 className="font-serif text-3xl font-semibold dark:text-lg dark:font-bold dark:text-accent">Change password</h1>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <label className="flex flex-col gap-1 text-sm">
           New password (at least {MIN_PASSWORD_LENGTH} characters)
-          <input name="password" type="password" autoComplete="new-password" required className="min-h-11 rounded-md border border-input bg-card px-3" />
+          <input name="password" type="password" autoComplete="new-password" required className="h-[var(--ctl-h)] rounded-ctl border border-ctl-border bg-ctl px-3 focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_var(--halo)] focus-visible:outline-none" />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           Repeat the new password
-          <input name="confirm" type="password" autoComplete="new-password" required className="min-h-11 rounded-md border border-input bg-card px-3" />
+          <input name="confirm" type="password" autoComplete="new-password" required className="h-[var(--ctl-h)] rounded-ctl border border-ctl-border bg-ctl px-3 focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_var(--halo)] focus-visible:outline-none" />
         </label>
         {message && (
           <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-sm" : "text-sm text-warn"}>
             {message.text}
           </p>
         )}
-        <PendingButton pending={busy} pendingText="Saving…" className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md bg-primary px-3 font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60">
+        <PendingButton pending={busy} pendingText="Saving…" className="inline-flex h-[var(--ctl-h)] items-center justify-center gap-1.5 rounded-ctl bg-accent px-4 text-sm font-semibold text-accent-on hover:bg-accent-hover active:bg-accent-press disabled:cursor-not-allowed disabled:opacity-60 dark:uppercase dark:tracking-[0.04em]">
           Change password
         </PendingButton>
       </form>

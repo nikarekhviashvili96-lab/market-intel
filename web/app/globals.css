@@ -404,3 +404,74 @@ html[data-ov-us="closed"] [data-ov-block="us"] [data-ov-chevron],
 html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
   rotate: -90deg;
 }
+
+/*
+ * Tables (DESIGN.md section 5, "Tables"; SPEC-0016 REQ-1616). Light: a strong 1 px line under the header and no zebra.
+ * Dark: the header sits on the panel and every second row takes the zebra tone. Zero specificity on the zebra, so a
+ * row's own background (a total row, an open lot) wins.
+ */
+:root:not([data-theme="dark"]) table > thead {
+  border-bottom-color: var(--rule-strong);
+}
+[data-theme="dark"] table > thead {
+  background: var(--panel);
+}
+:where([data-theme="dark"] table > tbody > tr:nth-child(even)) {
+  background: var(--zebra);
+}
+
+/* A table that is wider than a phone scrolls inside its own panel and never moves the page (REQ-1617). */
+.table-scroll {
+  position: relative;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+/*
+ * The factsheet on paper (REQ-1616): printing is always the light theme on white, whatever the screen shows. These are
+ * DESIGN.md's light tokens, restated for print on a page that holds a factsheet, so a dark token (light-grey text,
+ * dark panels) never reaches the printer.
+ */
+@media print {
+  :root:has([data-factsheet]),
+  :root[data-theme="dark"]:has([data-factsheet]) {
+    --bg: #ffffff;
+    --panel: #ffffff;
+    --bar: #ffffff;
+    --zebra: transparent;
+    --hover: #eeeeeb;
+    --rule: #dcdcd8;
+    --rule-strong: #1f1f22;
+    --ink: #1f1f22;
+    --ink-2: #55555a;
+    --ink-3: #6e6e73;
+    --accent: #3b5c87;
+    --link: #3b5c87;
+    --on-accent: #ffffff;
+    --up: #1b683e;
+    --down: #cb6854;
+    --down-text: #9c4438;
+    --ctl: #ffffff;
+    --ctl-border: #8f8f8a;
+    --logo-tile: #eeeeeb;
+    --cat-1: #426d91;
+    --cat-2: #c1b176;
+    --cat-3: #415277;
+    --cat-4: #8eb086;
+    --cat-5: #287070;
+    --cat-other: #6e6e73;
+    --font-body: var(--stack-sans);
+    --font-heading: var(--stack-serif);
+    --text-base: 14px;
+    --heading-case: none;
+    --heading-tracking: -0.015em;
+    color-scheme: light;
+  }
+  [data-factsheet] table > thead {
+    background: transparent;
+    border-bottom-color: var(--rule-strong);
+  }
+  [data-factsheet] table > tbody > tr {
+    background: transparent;
+  }
+}

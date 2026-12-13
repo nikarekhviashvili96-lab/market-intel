@@ -22,7 +22,7 @@ const CONFIG: ChartConfig = {
 };
 const AXIS_TICK = { fontSize: 12 };
 const SEGMENT =
-  "min-h-11 rounded-md px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs sm:min-h-9";
+  "min-h-11 rounded-ctl px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-accent aria-pressed:text-accent-on sm:min-h-9";
 
 /** A typed amount or percentage: a plain number within [lo, hi], else null. */
 function parse(raw: string, lo: number, hi: number): number | null {
@@ -106,7 +106,7 @@ export default function Planner({ monthly, start, mu, sigma }: { monthly: number
 
   return (
     <div className="flex flex-col gap-4" data-testid="planner">
-      <p className="w-fit rounded-md bg-[color-mix(in_oklab,var(--warn)_15%,transparent)] px-2 py-1 text-xs font-medium">Illustrative, not a forecast.</p>
+      <p className="w-fit rounded-ctl bg-[color-mix(in_oklab,var(--warn)_15%,transparent)] px-2 py-1 text-xs font-medium">Illustrative, not a forecast.</p>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         {field("start", "Starting amount, $")}
         {field("contribution", "Monthly contribution, $")}
@@ -116,7 +116,7 @@ export default function Planner({ monthly, start, mu, sigma }: { monthly: number
         {field("target", "Target, today's $")}
       </div>
       <div className="flex flex-wrap items-end gap-3">
-        <div role="group" aria-label="Return model" className="inline-flex gap-1 rounded-lg bg-muted p-1">
+        <div role="group" aria-label="Return model" className="inline-flex gap-1 rounded-panel bg-muted p-1">
           <button type="button" aria-pressed={model === "bootstrap"} onClick={() => setModel("bootstrap")} className={SEGMENT}>
             History (bootstrap)
           </button>
@@ -132,7 +132,7 @@ export default function Planner({ monthly, start, mu, sigma }: { monthly: number
         ) : (
           <p className="text-xs text-muted-foreground">Draws from this window&apos;s {monthly.length} whole monthly returns of today&apos;s mix.</p>
         )}
-        <div role="group" aria-label="Values" className="ml-auto inline-flex gap-1 rounded-lg bg-muted p-1">
+        <div role="group" aria-label="Values" className="ml-auto inline-flex gap-1 rounded-panel bg-muted p-1">
           <button type="button" aria-pressed={view === "real"} onClick={() => setView("real")} className={SEGMENT}>
             Real (today&apos;s $)
           </button>
@@ -148,22 +148,22 @@ export default function Planner({ monthly, start, mu, sigma }: { monthly: number
       ) : (
         <>
           <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <li className="flex flex-col gap-0.5 rounded-lg border p-3">
+            <li className="flex flex-col gap-0.5 rounded-panel border p-3">
               <span className="text-xs text-muted-foreground">Chance of reaching the target</span>
               <span className="text-xl font-semibold tabular-nums" data-testid="prob-target">{pct(plan.probTarget, 0)}</span>
               <span className="text-xs text-muted-foreground tabular-nums">{money(v.target)} in today&apos;s $</span>
             </li>
-            <li className="flex flex-col gap-0.5 rounded-lg border p-3">
+            <li className="flex flex-col gap-0.5 rounded-panel border p-3">
               <span className="text-xs text-muted-foreground">Chance of a loss</span>
               <span className="text-xl font-semibold tabular-nums" data-testid="prob-loss">{pct(plan.probLoss, 0)}</span>
               <span className="text-xs text-muted-foreground tabular-nums">below {money(plan.netInvested)} put in, net</span>
             </li>
-            <li className="flex flex-col gap-0.5 rounded-lg border p-3">
+            <li className="flex flex-col gap-0.5 rounded-panel border p-3">
               <span className="text-xs text-muted-foreground">Median at {years} years</span>
               <span className="text-xl font-semibold tabular-nums">{money(end?.p50 ?? null)}</span>
               <span className="text-xs text-muted-foreground">{view === "real" ? "today's $" : "nominal"}</span>
             </li>
-            <li className="flex flex-col gap-0.5 rounded-lg border p-3">
+            <li className="flex flex-col gap-0.5 rounded-panel border p-3">
               <span className="text-xs text-muted-foreground">Chance of running out</span>
               <span className="text-xl font-semibold tabular-nums">{pct(plan.probDepleted, 0)}</span>
               <span className="text-xs text-muted-foreground">value reaches $0</span>
@@ -180,7 +180,7 @@ export default function Planner({ monthly, start, mu, sigma }: { monthly: number
                   const r = payload?.[0]?.payload as Record<string, number> | undefined;
                   if (!r) return null;
                   return (
-                    <div className="rounded-md border bg-popover px-3 py-2 text-xs shadow-md tabular-nums">
+                    <div className="rounded-ctl border bg-popover px-3 py-2 text-xs tabular-nums">
                       <div className="font-semibold">Year {r.year.toFixed(1)} · {view === "real" ? "today's $" : "nominal"}</div>
                       <div>P95 {money(r.p95)}</div>
                       <div>P75 {money(r.p75)}</div>

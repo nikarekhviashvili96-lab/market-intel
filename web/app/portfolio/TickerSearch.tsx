@@ -194,7 +194,7 @@ export default function TickerSearch({
               role="listbox"
               aria-label="Matching listings"
               data-testid="ticker-suggestions"
-              className="absolute top-full right-0 left-0 z-30 mt-1 max-h-[min(26rem,60vh)] overflow-y-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg"
+              className="absolute top-full right-0 left-0 z-30 mt-1 max-h-[min(26rem,60vh)] overflow-y-auto rounded-panel border bg-popover p-1 text-popover-foreground shadow-lg"
             >
               {items.map((s, i) => (
                 <li
@@ -207,7 +207,7 @@ export default function TickerSearch({
                   onMouseDown={(e) => e.preventDefault()}
                   onMouseEnter={() => setActive(i)}
                   onClick={() => choose(s)}
-                  className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm ${
+                  className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-ctl px-3 py-2 text-sm ${
                     i === active ? "bg-hover text-foreground" : ""
                   } ${s.refused ? "cursor-not-allowed opacity-60" : ""}`}
                 >
