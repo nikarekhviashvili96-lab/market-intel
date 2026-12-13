@@ -121,7 +121,7 @@ AI_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
     "theverge": ("The Verge", (Feed("News", "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml"),)),
 }
 
-# SPEC-0012: Georgia news — free RSS from outlets with different editorial lines (checked 2026-12-12,
+# SPEC-0012: Georgia news — free RSS from outlets with different editorial lines (checked 2026-12-12 and 2026-12-13,
 # docs/domain/georgia-sources.md "Georgia news"), stored as News with region "georgia". English first; Georgian where
 # an outlet's line is otherwise missing. Each source is owner-only (no outlet's terms found allow sharing).
 GEORGIA_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
@@ -135,7 +135,14 @@ GEORGIA_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
                                          lifestyle=True),)),
 }
 
-_ATOM = "{http://www.w3.org/2005/Atom}"
+# D-069: outlets whose feeds work but that wait for the owner's decision — never ingested, only fetched by
+# ingest/probe_feeds.py so the decision has a GitHub runner's result (docs/domain/georgia-sources.md).
+CANDIDATE_GEORGIA_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
+    # Georgian daily with a nationalist, anti-Western line (Media Meter, secondary source); ~24 items a day: 10 newest
+    "alia": ("Alia", (Feed("News", "https://alia.ge/feed", lifestyle=True, newest=10),)),
+}
+
+_ATOM ="{http://www.w3.org/2005/Atom}"
 _RSS1 = "{http://purl.org/rss/1.0/}"
 _DC = "{http://purl.org/dc/elements/1.1/}"
 _ENTITY = re.compile(rb"<!ENTITY", re.I)
