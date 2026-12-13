@@ -34,3 +34,4 @@ status: living
 | 2026-12-12 17:10 +0400 | SPEC-0007 | draft → approved | docs/specs/SPEC-0007-wm-analytics.md | — |
 | 2026-12-12 17:24 +0400 | ADR-0103 | proposed → accepted | docs/adr/ADR-0103-scheduler-supabase-pg-cron.md | — |
 | 2026-12-13 12:57 +0400 | SPEC-0015 | draft → approved | docs/specs/SPEC-0015-sell-lots-and-entered-price.md | — |
+| 2026-12-13 13:35 +0400 | SPEC-0016 | review → approved | docs/specs/SPEC-0016-design-batch-warm-desk.md | — |
