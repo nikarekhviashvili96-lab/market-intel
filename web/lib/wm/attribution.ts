@@ -5,6 +5,7 @@
 // - Brinson–Fachler by asset class against the benchmark's class weights and class ETFs, daily, linked the same way:
 //   allocation (wp − wb)(rb,c − B), selection wb (rp,c − rb,c), interaction (wp − wb)(rp,c − rb,c). Linked, the
 //   effects add up to the active return R − B (compounded) exactly; the residual left by floating point is shown.
+//   A class with no ETF return in a period is left out of it (never read as 0 %) and reported (usablePeriod).
 // Pure functions, tested in web/tests/wm-batch2.test.ts.
 import { carried, twrDaily, type Book } from "./performance";
 
@@ -24,15 +25,42 @@ export type BrinsonPeriod = {
 };
 export type Effects = { allocation: number; selection: number; interaction: number };
 
-/** One period's Brinson–Fachler effects by key. B = Σ wb · rb. Their sum over every key is Σ wp · rp − B. */
-export function brinsonPeriod(p: BrinsonPeriod): Map<string, Effects> {
+const hasReturn = (p: BrinsonPeriod, k: string): boolean => Number.isFinite(p.rb.get(k));
+
+/**
+ * A missing ETF return is never read as 0 %. A class with weight (benchmark or portfolio) and no benchmark return in the
+ * period is left out of it: both weight sets are renormalised over the classes that have a return, so the effects still
+ * add up to that period's R − B. `excluded` names the left-out classes; `period` is null when nothing is left to compare
+ * (no benchmark weight, or no portfolio weight, remains).
+ */
+export function usablePeriod(p: BrinsonPeriod): { period: BrinsonPeriod | null; excluded: string[] } {
   const keys = new Set([...p.wp.keys(), ...p.wb.keys()]);
-  const B = [...p.wb.entries()].reduce((a, [k, w]) => a + w * (p.rb.get(k) ?? 0), 0);
+  const excluded = [...keys].filter((k) => ((p.wp.get(k) ?? 0) > 0 || (p.wb.get(k) ?? 0) > 0) && !hasReturn(p, k)).sort();
+  if (!excluded.length) return { period: p, excluded };
+  const keep = (m: Map<string, number>): Map<string, number> | null => {
+    const kept = [...m.entries()].filter(([k, w]) => w > 0 && hasReturn(p, k));
+    const sum = kept.reduce((a, [, w]) => a + w, 0);
+    return sum > 0 ? new Map(kept.map(([k, w]) => [k, w / sum] as const)) : null;
+  };
+  const wp = keep(p.wp);
+  const wb = keep(p.wb);
+  return { period: wp && wb ? { wp, rp: p.rp, wb, rb: p.rb } : null, excluded };
+}
+
+const benchmarkReturn = (p: BrinsonPeriod): number => [...p.wb.entries()].reduce((a, [k, w]) => a + (w > 0 ? w * p.rb.get(k)! : 0), 0);
+
+/** One period's Brinson–Fachler effects by key. B = Σ wb · rb. Their sum over every key is Σ wp · rp − B (over the classes with a return). */
+export function brinsonPeriod(input: BrinsonPeriod): Map<string, Effects> {
   const out = new Map<string, Effects>();
+  const { period: p } = usablePeriod(input);
+  if (!p) return out;
+  const keys = new Set([...p.wp.keys(), ...p.wb.keys()]);
+  const B = benchmarkReturn(p);
   for (const k of keys) {
+    if (!hasReturn(p, k)) continue; // weight 0 on both sides and no ETF return: nothing to attribute
     const wp = p.wp.get(k) ?? 0;
     const wb = p.wb.get(k) ?? 0;
-    const rb = p.rb.get(k) ?? 0;
+    const rb = p.rb.get(k)!;
     const rp = wp > 0 ? (p.rp.get(k) ?? rb) : rb; // nothing held: no selection, no interaction
     out.set(k, { allocation: (wp - wb) * (rb - B), selection: wb * (rp - rb), interaction: (wp - wb) * (rp - rb) });
   }
@@ -49,13 +77,25 @@ export type Brinson = {
   totals: Effects;
   /** active − (allocation + selection + interaction): 0 up to floating point. */
   residual: number;
+  /** Periods used. */
   periods: number;
+  /** Classes left out of some periods for want of an ETF return, with the number of periods affected. */
+  excluded: { key: string; periods: number }[];
+  /** Periods with nothing left to compare after leaving classes out (not in `periods`). */
+  skipped: number;
 };
 
 /** The periods' effects linked with Cariño's factors: effect = Σt effect(t) · k(t) / k. */
-export function brinsonLinked(periods: readonly BrinsonPeriod[]): Brinson {
-  const perR = periods.map((p) => [...p.wp.entries()].reduce((a, [k, w]) => a + w * (p.rp.get(k) ?? p.rb.get(k) ?? 0), 0));
-  const perB = periods.map((p) => [...p.wb.entries()].reduce((a, [k, w]) => a + w * (p.rb.get(k) ?? 0), 0));
+export function brinsonLinked(input: readonly BrinsonPeriod[]): Brinson {
+  const excludedCount = new Map<string, number>();
+  const periods: BrinsonPeriod[] = [];
+  for (const raw of input) {
+    const u = usablePeriod(raw);
+    for (const k of u.excluded) excludedCount.set(k, (excludedCount.get(k) ?? 0) + 1);
+    if (u.period) periods.push(u.period);
+  }
+  const perR = periods.map((p) => [...p.wp.entries()].reduce((a, [k, w]) => a + (w > 0 ? w * (p.rp.get(k) ?? p.rb.get(k)!) : 0), 0));
+  const perB = periods.map(benchmarkReturn);
   const R = perR.reduce((g, r) => g * (1 + r), 1) - 1;
   const B = perB.reduce((g, r) => g * (1 + r), 1) - 1;
   const k = carino(R, B);
@@ -89,7 +129,11 @@ export function brinsonLinked(periods: readonly BrinsonPeriod[]): Brinson {
     selection: 0,
     interaction: 0,
   });
-  return { portfolio: R, benchmark: B, active: R - B, rows, totals, residual: R - B - (totals.allocation + totals.selection + totals.interaction), periods: periods.length };
+  return { portfolio: R, benchmark: B, active: R - B, rows, totals, residual: R - B - (totals.allocation + totals.selection + totals.interaction),
+    periods: periods.length,
+    excluded: [...excludedCount.entries()].map(([key, n]) => ({ key, periods: n })).sort((a, b) => a.key.localeCompare(b.key)),
+    skipped: input.length - periods.length,
+  };
 }
 
 export type ContributionPeriod = { w: Map<string, number>; r: Map<string, number> };

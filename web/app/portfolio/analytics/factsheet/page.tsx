@@ -18,7 +18,7 @@ import { classifiedHoldings } from "@/lib/wm/holdings";
 import { loadIps } from "@/lib/wm/load-batch2";
 import { DEFAULT_WINDOW, isWindow } from "@/lib/wm/series";
 import { GateMessage } from "../../ui";
-import { ipsStatusOf, type Ctx } from "../Batch2";
+import { benchWeights, ipsStatusOf, type Ctx } from "../Batch2";
 import { compositionText, num, pct, pp } from "../fmt";
 import { IpsChecks } from "../IpsStatus";
 import { MonthlyHeatmap } from "../Performance";
@@ -86,13 +86,14 @@ async function FactsheetPage({ searchParams }: Props) {
   const a = computeAnalytics({ holdings, history, riskFree: inputs.riskFree, window });
   const ctx: Pick<Ctx, "a" | "holdings"> = { a, holdings };
   const classOf = new Map(holdings.map((h) => [h.symbol, h.assetClass]));
-  const blend = new Map(a.kind === "ok" ? a.composition.map((c) => [c.assetClass, c.weight / 100]) : []);
+  // the same default as the Performance tab: the owner's complete targets, else the policy mix (not today's mix)
+  const bench = benchWeights({ a, holdings, inputs }, undefined);
   const real = realHistory({
     lots: usd.lots,
     history: usd.history,
     classOf: (s) => classOf.get(s) ?? "us_equity",
     etfByClass: new Map(ASSET_CLASSES.map((c) => [c.key, inputs.benchmarks.get(c.etf) ?? []])),
-    benchWeights: blend,
+    benchWeights: bench.weights,
     window,
   });
   const total = holdings.reduce((x, h) => x + h.marketValue, 0);

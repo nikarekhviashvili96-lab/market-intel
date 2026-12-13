@@ -120,12 +120,27 @@ export default function MethodologyText() {
             Each day, per asset class c with portfolio weight wp, benchmark weight wb, returns rp (the class&apos;s lots) and rb (its ETF), B =
             Σ wb · rb: allocation (wp − wb)(rb − B), selection wb(rp − rb), interaction (wp − wb)(rp − rb). A class not held has no
             selection. Linked with Cariño&apos;s factors, k = (ln(1 + R) − ln(1 + B)) ÷ (R − B); the effects add up to R − B.
+            The benchmark is rebalanced daily to fixed class weights.
+          </F>
+          <F term="Brinson benchmark choices">
+            Three choices of the benchmark&apos;s class weights. (1) Your targets, when saved and adding up to 100 % — the default.
+            (2) The policy mix, used by default when no complete targets are saved: US equity 40 %, Developed ex-US equity 15 %, EM equity
+            5 %, US IG bonds 40 % (a plain 60/40 global mix), each class through its ETF. (3) Today&apos;s mix (hindsight): the weights the
+            portfolio ends with, so today&apos;s active weights are 0 and the allocation effect only measures drift. It is offered only as an
+            explicit choice. The &ldquo;blended benchmark&rdquo; of the risk figures and charts is separate and stays today&apos;s mix.
+          </F>
+          <F term="A class with no ETF return">
+            A missing return is never counted as 0 %. In a period where a class that has a benchmark or portfolio weight has no ETF return, that
+            class is left out of the period: both weight sets are renormalised over the classes that do have one, so the effects still add up to
+            R − B. The Brinson card names each class left out and the number of periods affected.
           </F>
           <F term="Active weights, active share">Portfolio − benchmark weight per class; active share = ½ Σ |active weight|.</F>
-          <F term="Monthly heatmap">Each calendar month compounds the real TWR&apos;s daily returns; * marks a month or year the data only partly covers.</F>
+          <F term="Monthly heatmap">Each calendar month compounds the real TWR&apos;s daily returns; * marks a month or year the data only partly covers. A month is marked partial by weekdays only
+            (no exchange calendar is used), so a month whose remaining days are exchange holidays can be marked partial.</F>
           <F term="Factor exposure">
             OLS of the monthly excess return (Rp − RF) of today&apos;s mix on Mkt − RF, SMB, HML (3 factors) and also RMW, CMA (5 factors, 2 × 3),
             Kenneth R. French&apos;s data library; α a year = (1 + α_month)^12 − 1; t = coefficient ÷ its standard error, s² = SSR ÷ (n − k).
+            The factors are US factors only; the panel names holdings outside the US classes and shows the latest factor month the library has.
           </F>
         </dl>
       </section>

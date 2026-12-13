@@ -44,7 +44,7 @@ import RiskReturn from "./Scatter";
 import { CustomShocks, MarketShock } from "./Shocks";
 import StressTests from "./StressTests";
 import Tabs, { analyticsHref, isTab } from "./Tabs";
-import { ExposuresTab, ipsStatusOf, isBench, PerformanceTab, PlanningExtras, type Ctx } from "./Batch2";
+import { type Bench, ExposuresTab, ipsStatusOf, isBench, PerformanceTab, PlanningExtras, type Ctx } from "./Batch2";
 import { IpsBanner } from "./IpsStatus";
 import { loadIps } from "@/lib/wm/load-batch2";
 
@@ -64,7 +64,7 @@ const EMPTY = "rounded-xl border border-dashed px-4 py-10 text-center text-sm te
 
 async function AnalyticsPage({ searchParams }: Props) {
   const { p, w, tab: t, bench: b, mix, cand, cw } = await searchParams;
-  const bench = isBench(b) ? b : "blend";
+  const bench = isBench(b) ? b : undefined; // absent or unknown: the default rule (lib/wm/benchmark.ts selectBenchmark)
   const window = isWindow(w) ? w : DEFAULT_WINDOW;
   const tab = isTab(t) ? t : "overview";
   const supabase = await createClient();
@@ -131,7 +131,7 @@ async function AnalyticsPage({ searchParams }: Props) {
   const holdingsValue = holdings.reduce((x, h) => x + h.marketValue, 0);
   const ctx: Ctx = { supabase, portfolioId: selected.id, window, since, lots: usd.lots, usdHistory: usd.history, history, holdings, summary, instruments, inputs, a };
   const ipsStatus = ipsStatusOf(ctx, ips);
-  const benchHref = (x: "blend" | "targets") => `${analyticsHref(selected.id, window, "performance")}${x === "blend" ? "" : "&bench=targets"}`;
+  const benchHref = (x: Bench) => `${analyticsHref(selected.id, window, "performance")}&bench=${x}`;
   const basis =
     a.kind === "ok"
       ? ` ${window} window · ${a.observations} daily returns, ${formatDate(a.start)} – ${formatDate(a.asOf)} · benchmark: blended ${compositionText(a.composition)}.`

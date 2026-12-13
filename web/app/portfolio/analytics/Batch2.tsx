@@ -20,6 +20,7 @@ import type { ClassifiedHolding } from "@/lib/wm/holdings";
 import { checkIps, type IpsLimits } from "@/lib/wm/ips";
 import { loadCpi, loadProfiles, loadWatchedSymbols } from "@/lib/wm/load-batch2";
 import { alignReturns, constantMix, minObservations, monthlySeries, observationsSince, type Window } from "@/lib/wm/series";
+import { BENCH_CHOICES, isBenchChoice, mixLabel, POLICY_MIX, selectBenchmark, targetsComplete, type BenchChoice, type BenchSelection } from "@/lib/wm/benchmark";
 import { targetsOff, targetsTotal } from "@/lib/wm/targets";
 import { annualInflation, candidateScreen, mixStats, mixText, parseMix } from "@/lib/wm/whatif";
 import { ConcentrationTiles, CostsTable, ExposureBars } from "./Exposures";
@@ -28,8 +29,8 @@ import { IpsChecks } from "./IpsStatus";
 import { ActiveWeights, BrinsonTable, ContributionTable, FactorTable, MonthlyHeatmap, PerformanceTable } from "./Performance";
 import { CandidateForm, CandidateTable, TradesTable, WhatIfForm, WhatIfTable } from "./WhatIf";
 
-export type Bench = "blend" | "targets";
-export const isBench = (v: unknown): v is Bench => v === "blend" || v === "targets";
+export type Bench = BenchChoice;
+export { isBenchChoice as isBench };
 
 export type Ctx = {
   supabase: SupabaseClient;
@@ -48,32 +49,41 @@ export type Ctx = {
   a: Analytics;
 };
 
+/** The classes the US Fama–French factors can describe. */
+const US_FACTOR_CLASSES = new Set<string>(["us_equity", "us_ig_bonds", "us_high_yield", "cash"]);
+
 const labelOf = (key: string) => (isAssetClass(key) ? classInfo(key).label : key);
 const EMPTY = "rounded-xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground";
 
-/** The benchmark's class weights (fractions): today's blended mix, or the owner's targets when chosen and complete. */
-export function benchWeights(ctx: Ctx, bench: Bench): { weights: Map<string, number>; used: Bench } {
-  if (bench === "targets" && ctx.inputs.targets.size && !targetsOff(ctx.inputs.targets)) {
-    return { weights: new Map([...ctx.inputs.targets.entries()].filter(([, v]) => v > 0).map(([k, v]) => [k, v / 100])), used: "targets" };
-  }
-  const blend = ctx.a.kind === "ok" ? ctx.a.composition.map((c) => [c.assetClass, c.weight / 100] as const) : classWeights(ctx.holdings).filter((c) => c.weight > 0).map((c) => [c.assetClass, c.weight / 100] as const);
-  return { weights: new Map(blend), used: "blend" };
+/**
+ * The class weights (fractions) the attribution is measured against: the owner's complete targets, else the stated policy
+ * mix; today's mix only when asked for (it is hindsight). `bench` is the raw choice from the URL (lib/wm/benchmark.ts).
+ */
+export function benchWeights(ctx: Pick<Ctx, "a" | "holdings" | "inputs">, bench: unknown): BenchSelection {
+  const todayMix = new Map(
+    ctx.a.kind === "ok"
+      ? ctx.a.composition.map((c) => [c.assetClass, c.weight / 100] as const)
+      : classWeights(ctx.holdings).filter((c) => c.weight > 0).map((c) => [c.assetClass, c.weight / 100] as const),
+  );
+  return selectBenchmark(bench, ctx.inputs.targets, todayMix);
 }
 
 const etfByClass = (inputs: AnalyticsInputs): Map<string, Point[]> => new Map(ASSET_CLASSES.map((c) => [c.key, inputs.benchmarks.get(c.etf) ?? []]));
 
+const BENCH_LABEL: Record<BenchChoice, string> = { targets: "Your targets", policy: "Policy mix (60/40)", today: "Today's mix (hindsight)" };
+
 function BenchSwitch({ ctx, used, href }: { ctx: Ctx; used: Bench; href: (b: Bench) => string }) {
-  const canTargets = ctx.inputs.targets.size > 0 && !targetsOff(ctx.inputs.targets);
+  const canTargets = targetsComplete(ctx.inputs.targets);
   return (
     <nav aria-label="Benchmark weights" className="inline-flex flex-wrap gap-1 rounded-lg bg-muted p-1 text-sm">
-      {(["blend", "targets"] as const).map((b) =>
+      {BENCH_CHOICES.map((b) =>
         b === "targets" && !canTargets ? (
           <span key={b} className="inline-flex min-h-11 items-center px-3 text-muted-foreground sm:min-h-9" title="Save targets that add up to 100 % in Planning first">
-            Your targets
+            {BENCH_LABEL[b]}
           </span>
         ) : (
           <a key={b} href={href(b)} aria-current={b === used ? "page" : undefined} className="inline-flex min-h-11 items-center rounded-md px-3 font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-xs sm:min-h-9">
-            {b === "blend" ? "Blended benchmark" : "Your targets"}
+            {BENCH_LABEL[b]}
           </a>
         ),
       )}
@@ -91,9 +101,9 @@ export function ipsStatusOf(ctx: Pick<Ctx, "a" | "holdings">, ips: IpsLimits) {
   );
 }
 
-export async function PerformanceTab({ ctx, bench, href }: { ctx: Ctx; bench: Bench; href: (b: Bench) => string }) {
+export async function PerformanceTab({ ctx, bench, href }: { ctx: Ctx; bench?: Bench; href: (b: Bench) => string }) {
   const classOf = new Map(ctx.holdings.map((h) => [h.symbol, h.assetClass]));
-  const { weights, used } = benchWeights(ctx, bench);
+  const { weights, used, noTargets } = benchWeights(ctx, bench);
   const real = realHistory({
     lots: ctx.lots,
     history: ctx.usdHistory,
@@ -105,16 +115,27 @@ export async function PerformanceTab({ ctx, bench, href }: { ctx: Ctx; bench: Be
   const today = new Map(classWeights(ctx.holdings).filter((c) => c.weight > 0).map((c) => [c.assetClass, c.weight / 100]));
   const active = activeWeights(today, weights);
   const benchText = [...weights.entries()].sort((x, y) => y[1] - x[1]).map(([k, w]) => `${classInfo(k as AssetClass).etf} ${(w * 100).toFixed(0)}%`).join(" · ");
-  const benchName = used === "targets" ? `your targets (${benchText})` : `the blended benchmark (${benchText}, today's mix)`;
+  const benchName = used === "targets" ? `your targets (${benchText})` : used === "policy" ? `the policy mix (${benchText})` : `today's mix (${benchText}, hindsight)`;
+  const benchNote =
+    used === "policy"
+      ? `${noTargets ? "The policy mix is used because no complete targets are saved (they must add up to 100 %)" : "You chose the policy mix"}: ${mixLabel(POLICY_MIX, labelOf)}. ${noTargets ? "Save targets in Planning to use your own." : ""}`.trim()
+      : used === "today"
+        ? "Today's mix is hindsight: it is the weights the portfolio ends with, so today's active weights against it are 0 and the allocation effect only measures drift."
+        : null;
 
   // factor exposure of today's mix over the window (whole months)
   let factorRows: ReturnType<typeof factorExposure>[] = [];
   let failed = false;
+  let latestFactorMonth: string | null = null;
+  const nonUs = ctx.holdings.filter((h) => !US_FACTOR_CLASSES.has(h.assetClass));
   if (ctx.a.kind === "ok") {
     const line = ctx.a.lines.portfolio;
     const months = monthlySeries(line.map((p) => p.date), line.slice(1).map((p, i) => p.value / line[i].value - 1));
     const f = await frenchFactors();
     failed = !f.FF3 || !f.FF5;
+    const l3 = f.FF3?.at(-1)?.month;
+    const l5 = f.FF5?.at(-1)?.month;
+    latestFactorMonth = l3 && l5 ? (l3 === l5 ? l3 : `${l3} (3 factors), ${l5} (5 factors)`) : (l3 ?? l5 ?? null);
     factorRows = [f.FF3 ? factorExposure(months, f.FF3, "FF3") : null, f.FF5 ? factorExposure(months, f.FF5, "FF5") : null];
   }
   if (real.kind === "empty") return <p className={EMPTY}>No holding has a stored close yet{real.excluded.length ? ` (${real.excluded.join(", ")})` : ""}.</p>;
@@ -140,27 +161,39 @@ export async function PerformanceTab({ ctx, bench, href }: { ctx: Ctx; bench: Be
         </ChartCard>
         <ChartCard label="Active weights" title="Active weights by asset class" caption={`Today's class weights against ${benchName}.`}>
           <ActiveWeights rows={active.rows} activeShare={active.activeShare} labelOf={labelOf} />
-          {used === "blend" ? (
-            <p className="mt-2 text-xs text-muted-foreground">The blended benchmark is today&apos;s mix, so today&apos;s active weights against it are 0 by construction; choose &ldquo;Your targets&rdquo; to compare with a policy mix.</p>
-          ) : null}
+          {benchNote ? <p className="mt-2 text-xs text-muted-foreground" data-testid="bench-note">{benchNote}</p> : null}
         </ChartCard>
       </div>
-      <ChartCard label="Brinson attribution" title="Brinson attribution by asset class" caption={`Allocation, selection and interaction (Brinson–Fachler) of the real history against ${benchName}, each class against its ETF, daily and linked (Cariño). From ${real.brinsonFrom ? formatDate(real.brinsonFrom) : "—"} to ${formatDate(real.asOf)}.`}>
-        {real.brinson ? <BrinsonTable b={real.brinson} labelOf={labelOf} /> : <p className="text-sm text-muted-foreground">The benchmark ETFs have no closes in this window yet.</p>}
+      <ChartCard label="Brinson attribution" title="Brinson attribution by asset class" caption={`Allocation, selection and interaction (Brinson–Fachler) of the real history against ${benchName}, rebalanced daily to those fixed weights, each class against its ETF, daily and linked (Cariño). From ${real.brinsonFrom ? formatDate(real.brinsonFrom) : "—"} to ${formatDate(real.asOf)}.`}>
+        {benchNote ? <p className="mb-2 text-xs text-muted-foreground" data-testid="brinson-bench-note">{benchNote}</p> : null}
+        {real.brinson ? <BrinsonTable b={real.brinson} labelOf={labelOf} /> : <p className="text-sm text-muted-foreground">{real.brinsonFrom ? "No period has a benchmark ETF return for any class the portfolio held." : "The benchmark ETFs have no closes in this window yet."}</p>}
+        {real.brinson && (real.brinson.excluded.length || real.brinson.skipped) ? (
+          <p className="mt-2 text-xs text-[var(--warn)]" data-testid="brinson-excluded">
+            No stored ETF return, so left out of the periods named (weights renormalised over the other classes, never counted as 0 %):{" "}
+            {real.brinson.excluded.map((e) => `${labelOf(e.key)} in ${e.periods} of ${real.brinson!.periods + real.brinson!.skipped} daily periods`).join("; ")}
+            {real.brinson.skipped ? `. ${real.brinson.skipped} periods had nothing left to compare and are not counted` : ""}.
+          </p>
+        ) : null}
       </ChartCard>
       <ChartCard label="Monthly returns" title="Monthly returns" caption={`The real portfolio's time-weighted return in each calendar month since ${formatDate(real.inception)}, and each year.`}>
         <MonthlyHeatmap cells={real.months} years={real.years} />
       </ChartCard>
       <ChartCard
         label="Factor exposure"
-        title="Factor exposure (Fama–French)"
+        title="Factor exposure (Fama–French) — US factors only"
         caption={
           <>
             Today&apos;s mix over the {ctx.window} window, whole months: (Rp − RF) regressed on the monthly factors of{" "}
-            <a className="underline" href={FRENCH_PAGE} rel="noreferrer" target="_blank">Kenneth R. French&apos;s data library</a> (US market). A loading near 0 with |t| under 2 is not told apart from 0.
+            <a className="underline" href={FRENCH_PAGE} rel="noreferrer" target="_blank">Kenneth R. French&apos;s data library</a> (US market factors only). A loading near 0 with |t| under 2 is not told apart from 0.
+            {latestFactorMonth ? <> Latest factor month in the library: {latestFactorMonth}.</> : null}
           </>
         }
       >
+        {nonUs.length ? (
+          <p className="mb-2 text-xs text-[var(--warn)]" data-testid="factor-non-us">
+            US factors do not describe these non-US holdings, so their loadings are only a rough guide: {nonUs.map((h) => `${h.name} (${h.symbol})`).join(", ")}.
+          </p>
+        ) : null}
         <FactorTable results={factorRows} failed={failed} />
       </ChartCard>
     </>
