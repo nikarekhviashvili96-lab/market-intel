@@ -1,0 +1,710 @@
+{
+ "label": "after2",
+ "at": "2026-12-13T10:52:05.128Z",
+ "latencyMs": 40,
+ "yahooMs": 300,
+ "rows": [
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Login",
+   "path": "/login",
+   "first": {
+    "ttfbMs": 154,
+    "lcpMs": 736,
+    "readyMs": 1755
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 284,
+    "readyMs": 362
+   },
+   "inpMs": 48,
+   "tap": "Log in button",
+   "jsKb": 138.4,
+   "request": {
+    "rest": 0,
+    "auth": 0,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": null
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Overview",
+   "path": "/markets",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 1236,
+    "readyMs": 2000
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 844,
+    "readyMs": 1040
+   },
+   "inpMs": 24,
+   "tap": "tab /markets/us-economy",
+   "jsKb": 230.9,
+   "request": {
+    "rest": 34,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "US Economy",
+   "path": "/markets/us-economy",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 240,
+    "readyMs": 374
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 312,
+    "readyMs": 382
+   },
+   "inpMs": 32,
+   "tap": "tab /markets/georgia",
+   "jsKb": 228.5,
+   "request": {
+    "rest": 8,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Georgia",
+   "path": "/markets/georgia",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 268,
+    "readyMs": 1997
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 300,
+    "readyMs": 892
+   },
+   "inpMs": 32,
+   "tap": "tab /markets/news",
+   "jsKb": 361.1,
+   "request": {
+    "rest": 22,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "News",
+   "path": "/markets/news",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 248,
+    "readyMs": 639
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 288,
+    "readyMs": 649
+   },
+   "inpMs": 24,
+   "tap": "region filter",
+   "jsKb": 227.3,
+   "request": {
+    "rest": 14,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Radar",
+   "path": "/markets/radar",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 244,
+    "readyMs": 646
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 268,
+    "readyMs": 666
+   },
+   "inpMs": 48,
+   "tap": "theme filter",
+   "jsKb": 227.3,
+   "request": {
+    "rest": 5,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Digest",
+   "path": "/markets/digest",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 224,
+    "readyMs": 646
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 284,
+    "readyMs": 681
+   },
+   "inpMs": 24,
+   "tap": "archive day",
+   "jsKb": 369.4,
+   "request": {
+    "rest": 2,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Company (MSFT)",
+   "path": "/company/MSFT",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 1900,
+    "readyMs": 2015
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 952,
+    "readyMs": 1046
+   },
+   "inpMs": 112,
+   "tap": "chart range",
+   "jsKb": 347.7,
+   "request": {
+    "rest": 23,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 10
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Series (DGS10)",
+   "path": "/series/DGS10",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 568,
+    "readyMs": 602
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 628,
+    "readyMs": 987
+   },
+   "inpMs": 112,
+   "tap": "chart range",
+   "jsKb": 327.7,
+   "request": {
+    "rest": 7,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Watchlist",
+   "path": "/portfolio",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 284,
+    "readyMs": 723
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 292,
+    "readyMs": 777
+   },
+   "inpMs": 40,
+   "tap": "list button",
+   "jsKb": 227.8,
+   "request": {
+    "rest": 15,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Portfolios",
+   "path": "/portfolio/portfolios",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 2408,
+    "readyMs": 2547
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 2384,
+    "readyMs": 2441
+   },
+   "inpMs": 32,
+   "tap": "portfolio button",
+   "jsKb": 344,
+   "request": {
+    "rest": 54,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Analytics",
+   "path": "/portfolio/analytics?p=<demo>",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 1344,
+    "readyMs": 1459
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 1380,
+    "readyMs": 1491
+   },
+   "inpMs": 32,
+   "tap": "analytics tab",
+   "jsKb": 344.3,
+   "request": {
+    "rest": 60,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Factsheet",
+   "path": "/portfolio/analytics/factsheet?p=<demo>",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 1532,
+    "readyMs": 1662
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 1452,
+    "readyMs": 1549
+   },
+   "inpMs": 24,
+   "tap": "print button",
+   "jsKb": 219.6,
+   "request": {
+    "rest": 60,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Login",
+   "path": "/login",
+   "first": {
+    "ttfbMs": 8,
+    "lcpMs": 60,
+    "readyMs": 107
+   },
+   "warm": {
+    "ttfbMs": 4,
+    "lcpMs": 36,
+    "readyMs": 51
+   },
+   "inpMs": 16,
+   "tap": "Log in button",
+   "jsKb": 138.4,
+   "request": {
+    "rest": 0,
+    "auth": 0,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": null
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Overview",
+   "path": "/markets",
+   "first": {
+    "ttfbMs": 63,
+    "lcpMs": 632,
+    "readyMs": 672
+   },
+   "warm": {
+    "ttfbMs": 62,
+    "lcpMs": 564,
+    "readyMs": 576
+   },
+   "inpMs": 16,
+   "tap": "tab /markets/us-economy",
+   "jsKb": 230.9,
+   "request": {
+    "rest": 34,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "US Economy",
+   "path": "/markets/us-economy",
+   "first": {
+    "ttfbMs": 55,
+    "lcpMs": 404,
+    "readyMs": 449
+   },
+   "warm": {
+    "ttfbMs": 62,
+    "lcpMs": 412,
+    "readyMs": 422
+   },
+   "inpMs": 16,
+   "tap": "tab /markets/georgia",
+   "jsKb": 232.1,
+   "request": {
+    "rest": 8,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Georgia",
+   "path": "/markets/georgia",
+   "first": {
+    "ttfbMs": 49,
+    "lcpMs": 76,
+    "readyMs": 622
+   },
+   "warm": {
+    "ttfbMs": 62,
+    "lcpMs": 96,
+    "readyMs": 692
+   },
+   "inpMs": 16,
+   "tap": "tab /markets/news",
+   "jsKb": 364.7,
+   "request": {
+    "rest": 22,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "News",
+   "path": "/markets/news",
+   "first": {
+    "ttfbMs": 57,
+    "lcpMs": 400,
+    "readyMs": 481
+   },
+   "warm": {
+    "ttfbMs": 61,
+    "lcpMs": 428,
+    "readyMs": 422
+   },
+   "inpMs": 16,
+   "tap": "region filter",
+   "jsKb": 237.7,
+   "request": {
+    "rest": 14,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Radar",
+   "path": "/markets/radar",
+   "first": {
+    "ttfbMs": 50,
+    "lcpMs": 80,
+    "readyMs": 390
+   },
+   "warm": {
+    "ttfbMs": 66,
+    "lcpMs": 92,
+    "readyMs": 455
+   },
+   "inpMs": 16,
+   "tap": "theme filter",
+   "jsKb": 230.9,
+   "request": {
+    "rest": 5,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Digest",
+   "path": "/markets/digest",
+   "first": {
+    "ttfbMs": 52,
+    "lcpMs": 396,
+    "readyMs": 527
+   },
+   "warm": {
+    "ttfbMs": 60,
+    "lcpMs": 420,
+    "readyMs": 489
+   },
+   "inpMs": 16,
+   "tap": "archive day",
+   "jsKb": 369.4,
+   "request": {
+    "rest": 2,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Company (MSFT)",
+   "path": "/company/MSFT",
+   "first": {
+    "ttfbMs": 55,
+    "lcpMs": 748,
+    "readyMs": 840
+   },
+   "warm": {
+    "ttfbMs": 58,
+    "lcpMs": 788,
+    "readyMs": 892
+   },
+   "inpMs": 16,
+   "tap": "chart range",
+   "jsKb": 347.7,
+   "request": {
+    "rest": 23,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Series (DGS10)",
+   "path": "/series/DGS10",
+   "first": {
+    "ttfbMs": 63,
+    "lcpMs": 416,
+    "readyMs": 441
+   },
+   "warm": {
+    "ttfbMs": 61,
+    "lcpMs": 412,
+    "readyMs": 447
+   },
+   "inpMs": 24,
+   "tap": "chart range",
+   "jsKb": 328.9,
+   "request": {
+    "rest": 7,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Watchlist",
+   "path": "/portfolio",
+   "first": {
+    "ttfbMs": 62,
+    "lcpMs": 84,
+    "readyMs": 474
+   },
+   "warm": {
+    "ttfbMs": 64,
+    "lcpMs": 104,
+    "readyMs": 453
+   },
+   "inpMs": 24,
+   "tap": "list button",
+   "jsKb": 229,
+   "request": {
+    "rest": 15,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Portfolios",
+   "path": "/portfolio/portfolios",
+   "first": {
+    "ttfbMs": 54,
+    "lcpMs": 1452,
+    "readyMs": 1530
+   },
+   "warm": {
+    "ttfbMs": 61,
+    "lcpMs": 1412,
+    "readyMs": 1490
+   },
+   "inpMs": 32,
+   "tap": "portfolio button",
+   "jsKb": 354.1,
+   "request": {
+    "rest": 54,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Analytics",
+   "path": "/portfolio/analytics?p=<demo>",
+   "first": {
+    "ttfbMs": 55,
+    "lcpMs": 1548,
+    "readyMs": 1653
+   },
+   "warm": {
+    "ttfbMs": 61,
+    "lcpMs": 1268,
+    "readyMs": 1318
+   },
+   "inpMs": 16,
+   "tap": "analytics tab",
+   "jsKb": 344.3,
+   "request": {
+    "rest": 60,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Factsheet",
+   "path": "/portfolio/analytics/factsheet?p=<demo>",
+   "first": {
+    "ttfbMs": 61,
+    "lcpMs": 1432,
+    "readyMs": 1451
+   },
+   "warm": {
+    "ttfbMs": 59,
+    "lcpMs": 1424,
+    "readyMs": 1422
+   },
+   "inpMs": 16,
+   "tap": "print button",
+   "jsKb": 219.6,
+   "request": {
+    "rest": 60,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0
+   },
+   "firstOpenOutside": 0
+  }
+ ],
+ "actions": [
+  {
+   "profile": "phone-4g-cpu4x",
+   "what": "Watchlist: Add AAPL",
+   "inpMs": 104,
+   "resultMs": 217
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "what": "Watchlist: Remove JNJ",
+   "inpMs": 56,
+   "resultMs": null
+  },
+  {
+   "profile": "desktop-1440",
+   "what": "Watchlist: Add AAPL",
+   "inpMs": 24,
+   "resultMs": 64
+  },
+  {
+   "profile": "desktop-1440",
+   "what": "Watchlist: Remove JNJ",
+   "inpMs": 16,
+   "resultMs": null
+  }
+ ]
+}
