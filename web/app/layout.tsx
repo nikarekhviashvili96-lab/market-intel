@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Newsreader, Noto_Sans_Georgian, Noto_Serif_Georgian, Red_Hat_Mono, Schibsted_Grotesk } from "next/font/google";
 import { Suspense } from "react";
-import AppNav, { NavList } from "./components/AppNav";
+import AppNav, { HOME_MARK, HomeLink, NavList } from "./components/AppNav";
 import SpeedInsightsTag from "./components/SpeedInsightsTag";
 import { SignalMark } from "./components/SignalMark";
 import ThemeToggle from "./components/ThemeToggle";
@@ -43,6 +43,14 @@ const overviewScript = `(function(){try{var d=document.documentElement;
 if(localStorage.getItem("ov-us")==="closed")d.dataset.ovUs="closed";
 if(localStorage.getItem("ov-georgia")==="closed")d.dataset.ovGeorgia="closed";}catch(e){}})();`;
 
+const mark = (
+  <>
+    <SignalMark size={24} />
+    {/* on a phone the mark stands for the name, so both section links fit beside it in the wider dark font */}
+    <span className="max-sm:sr-only">{SITE_NAME}</span>
+  </>
+);
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning className={`${FONT_VARIABLES} h-full antialiased`}>
@@ -53,11 +61,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className="min-h-full">
         <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
           <div className="mx-auto flex w-full max-w-6xl items-center gap-x-4 px-4 sm:gap-x-6 sm:px-6">
-            <span className="flex min-h-14 shrink-0 items-center gap-2 font-serif text-lg font-semibold tracking-tight">
-              <SignalMark size={24} />
-              {/* on a phone the mark stands for the name, so both section links fit beside it in the wider dark font */}
-              <span className="max-sm:sr-only">{SITE_NAME}</span>
-            </span>
+            {/* the mark and the name open the home page, Today (SPEC-0016 REQ-1631); which page is open is known
+                only at request time, so the link streams in over the same mark */}
+            <Suspense fallback={<span className={HOME_MARK}>{mark}</span>}>
+              <HomeLink label={`${SITE_NAME} — Today`}>{mark}</HomeLink>
+            </Suspense>
             <div className="min-w-0 flex-1">
               {/* the current page is known only at request time: the links stream in with it */}
               <Suspense fallback={<NavList path={null} />}>

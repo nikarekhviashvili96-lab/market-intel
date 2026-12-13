@@ -32,7 +32,7 @@ export default function LoginPage() {
       setError(loginErrorMessage(failure));
       return;
     }
-    router.replace("/markets");
+    router.replace("/"); // the home page, Today (SPEC-0016 REQ-1631)
     router.refresh();
   }
 

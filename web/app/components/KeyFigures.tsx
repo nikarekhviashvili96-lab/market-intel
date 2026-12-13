@@ -1,14 +1,28 @@
 // A short row of key numbers (SPEC-0016 REQ-1632): the Overview's blocks, and the strip at the top of US Economy. Each
-// figure is a registry series built by the same buildTile as the full pages' tiles, so the numbers are the same.
+// figure is a registry series built by the same buildTile as the full pages' tiles, so the numbers are the same. The home
+// page's five markets (REQ-1631) are the same row in five columns, each with its stale mark.
 import Link from "next/link";
 import { ChangeBadge } from "./TileCard";
+import { Badge } from "@/components/ui/badge";
 import { keepCase } from "@/lib/keep-case";
 import type { Tile } from "@/lib/overview";
 import { cn } from "@/lib/utils";
 
-export default function KeyFigures({ tiles, label }: { tiles: Tile[]; label: string }) {
+/** `columns`: the grid's columns (two on a phone, four from 1024 px unless given); `stale`: mark a figure whose newest
+ *  value is older than its series usually is, as the Overview's tile does. */
+export default function KeyFigures({
+  tiles,
+  label,
+  columns = "grid-cols-2 lg:grid-cols-4",
+  stale = false,
+}: {
+  tiles: Tile[];
+  label: string;
+  columns?: string;
+  stale?: boolean;
+}) {
   return (
-    <ul aria-label={label} className="grid grid-cols-2 gap-x-4 gap-y-4 lg:grid-cols-4">
+    <ul aria-label={label} className={cn("grid gap-x-4 gap-y-4", columns)}>
       {tiles.map((t) => (
         <li
           key={t.key}
@@ -32,7 +46,10 @@ export default function KeyFigures({ tiles, label }: { tiles: Tile[]; label: str
                 <span data-testid="key-value" className="font-serif text-[28px] leading-none font-semibold tabular-nums dark:text-[20px] dark:font-bold">
                   {t.value}
                 </span>
-                <span className="text-xs text-ink-3">{t.date}</span>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
+                  {t.date}
+                  {stale && t.stale ? <Badge variant="warn">stale</Badge> : null}
+                </span>
                 {t.changes[0] ? (
                   <span className="text-xs tabular-nums">
                     <ChangeBadge change={t.changes[0]} />

@@ -59,8 +59,8 @@ export default function ChangePasswordPage() {
           Change password
         </PendingButton>
       </form>
-      <Link href="/markets" className="inline-flex min-h-11 items-center text-sm underline">
-        Back to the chart
+      <Link href="/" className="inline-flex min-h-11 items-center text-sm underline">
+        Back to Today
       </Link>
     </main>
   );

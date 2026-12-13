@@ -1,0 +1,78 @@
+// The home page "Today" (SPEC-0016 REQ-1631): what each block picks out of what the source pages' own functions
+// return. Nothing here computes a number — every figure is built by the page it links to (lib/overview.ts buildTile,
+// lib/portfolio-summary.ts usdSummary, the stored digest, lib/radar-query.ts applyRadar); these helpers only choose
+// and order. Tested in web/tests/today.test.ts.
+import { SECTION_KEYS, SECTION_TITLE, type Digest, type SectionKey } from "./load-digest";
+import type { Instrument } from "./load-portfolio";
+import { TILE_GROUPS, type Tile, type TileDef } from "./overview";
+
+const TBILISI = "Asia/Tbilisi";
+
+/** The calendar day in Tbilisi of a moment: "2026-12-14". */
+export function tbilisiDay(when: Date | string): string {
+  // en-CA writes a date as YYYY-MM-DD
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TBILISI, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(when));
+}
+
+/** The calendar day before a "YYYY-MM-DD" day. */
+export function dayBefore(day: string): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+}
+
+/** "Monday, December 14" in Tbilisi — the line under the page's title. */
+export function tbilisiLongDate(now: Date): string {
+  return new Intl.DateTimeFormat("en-US", { timeZone: TBILISI, weekday: "long", month: "long", day: "numeric" }).format(now);
+}
+
+// ---------------------------------------------------------------- digest
+
+export const DIGEST_POINTS = 3;
+export type DigestPoint = { key: SectionKey; title: string; text: string };
+
+/** The digest's top three points: its first three sections in the digest's own order (Equities, Rates & FX,
+ *  Commodities), each with the short text the Overview's digest card shows. */
+export function digestPoints(digest: Digest): DigestPoint[] {
+  return SECTION_KEYS.slice(0, DIGEST_POINTS).map((key) => ({ key, title: SECTION_TITLE[key], text: digest.body.sections[key].text }));
+}
+
+/** Was this digest written today, Tbilisi time? Otherwise the block says there is none yet today. */
+export function writtenToday(digest: Digest, now: Date): boolean {
+  return tbilisiDay(digest.createdAt) === tbilisiDay(now);
+}
+
+// ---------------------------------------------------------------- markets
+
+export const MARKET_TILES = 5;
+/** The Overview's first group — the markets. */
+export const MARKETS_GROUP: { title: string; tiles: TileDef[] } = TILE_GROUPS[0];
+/** The series the markets block reads: the whole group's, so the first five are the Overview's first five. */
+export const MARKET_IDS: string[] = [...new Set(MARKETS_GROUP.tiles.map((t) => t.base))];
+
+/** Five markets: the first five tiles of the Overview's Markets group, as `tileGroups` built them. */
+export function marketTiles(groups: readonly { title: string; tiles: Tile[] }[]): Tile[] {
+  return (groups.find((g) => g.title === MARKETS_GROUP.title)?.tiles ?? []).slice(0, MARKET_TILES);
+}
+
+// ---------------------------------------------------------------- radar
+
+export const RADAR_SHOWN = 6;
+/** How many of the newest Radar items the block reads: two days of sixteen institutions with room to spare. */
+export const RADAR_READ = 60;
+
+/** The items published today or yesterday, Tbilisi time, in the order given (the Radar's: newest first). */
+export function publishedLately<T extends { published_at: string }>(items: readonly T[], now: Date): T[] {
+  const today = tbilisiDay(now);
+  const days = new Set([today, dayBefore(today)]);
+  return items.filter((it) => days.has(tbilisiDay(it.published_at)));
+}
+
+// ---------------------------------------------------------------- portfolio
+
+/** The block reads this many days of closes — the day change needs each holding's last two. */
+export const RECENT_CLOSES_DAYS = 45;
+
+/** The holdings whose recent window holds fewer than two closes (a ticker that has not traded lately, or a new one):
+ *  their closes are read over the Portfolios page's full window instead, so the day change is the page's own. */
+export function needOlderCloses(symbols: readonly string[], instruments: ReadonlyMap<string, Pick<Instrument, "points">>): string[] {
+  return symbols.filter((s) => (instruments.get(s)?.points.length ?? 0) < 2);
+}

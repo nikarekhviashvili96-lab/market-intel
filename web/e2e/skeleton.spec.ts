@@ -8,6 +8,7 @@ const SLOW_MS = 1200;
 
 /** [path, the title that must show at once, a selector that shows only once the data has arrived] */
 const PAGES: [string, string, string][] = [
+  ["/", "Today", '[data-testid="today-links"]'], // the home page's last block (REQ-1631)
   ["/markets", "Overview", '[data-testid="tile"]'],
   ["/markets/us-economy", "US Economy", 'section[aria-label="Payrolls and unemployment"]'],
   ["/markets/georgia", "Georgia", '[data-testid="tile"]'],

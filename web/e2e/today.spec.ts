@@ -1,0 +1,222 @@
+// SPEC-0016 REQ-1631 / AC-1631 — the home page "Today" at /: login lands on it and it no longer redirects to Markets;
+// the owner sees five blocks and each figure equals the one on the page it links to (both pages are read here); a
+// viewer sees no portfolio block and nothing from a non-shareable source; with no digest today the block says so; the
+// Radar block holds only items published today or yesterday, Tbilisi time. The fake Supabase is switched for the length
+// of one test through POST /__fake/today (role, digest, radar) and put back afterwards.
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+
+type Switches = { role?: "owner" | "viewer" | "none"; digest?: "sample" | "none" | "today"; radar?: 0 | 1 };
+const fake = (s: Switches) => fetch(`${FAKE_URL}/__fake/today?${new URLSearchParams(Object.entries(s).map(([k, v]) => [k, String(v)]))}`, { method: "POST" });
+
+test.afterEach(async () => {
+  await fake({ role: "owner", digest: "sample", radar: 0 });
+});
+
+async function logIn(page: Page) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(TEST_EMAIL);
+  await page.getByLabel("Password").fill(TEST_PASSWORD);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+}
+
+const squeeze = (s: string) => s.replace(/\s+/g, " ").trim();
+const texts = async (l: Locator) => (await l.allInnerTexts()).map(squeeze);
+
+/** The calendar day in Tbilisi, written by the test itself (not by the code under test). */
+const tbilisiDay = (when: Date | string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Tbilisi", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(when));
+
+async function openToday(page: Page) {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Today", exact: true })).toBeVisible();
+  // the quick links are the last block: once they are there and no skeleton is left, every block has answered
+  await expect(page.getByTestId("today-links")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId("skeleton")).toHaveCount(0);
+}
+
+test("login lands on Today, and / answers with the page itself — no redirect to Markets", async ({ page }) => {
+  await logIn(page);
+  expect(new URL(page.url()).pathname).toBe("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Today", exact: true })).toBeVisible();
+  const answer = await page.context().request.get("/", { maxRedirects: 0 });
+  expect(answer.status()).toBe(200);
+  expect(await answer.text()).toContain(">Today</h1>");
+  // the date under the title is today's in Tbilisi
+  const stamp = await page.getByTestId("today-date").locator("time").getAttribute("datetime");
+  expect(tbilisiDay(stamp as string)).toBe(tbilisiDay(new Date()));
+  // the mark in the header leads back here from any page
+  await page.goto("/markets/radar");
+  await page.locator("body > header a[href='/']").click();
+  await page.waitForURL((u) => u.pathname === "/");
+  // signed out, / asks for the login like every other page
+  await page.context().clearCookies();
+  const anonymous = await page.context().request.get("/", { maxRedirects: 0 });
+  expect(anonymous.status()).toBe(307);
+  expect(anonymous.headers()["location"]).toMatch(/\/login$/);
+});
+
+test("the owner sees five blocks, and each figure is the one on the page it links to", async ({ page }) => {
+  test.setTimeout(120_000);
+  await fake({ digest: "today", radar: 1 });
+  await logIn(page);
+  await openToday(page);
+
+  // ---- what Today shows
+  for (const id of ["digest", "portfolio", "markets", "radar", "links"]) await expect(page.getByTestId(`today-${id}`), id).toBeVisible();
+  await expect(page.getByTestId("today-digest-stale")).toHaveCount(0); // written today: no "none yet today" note
+  const headline = squeeze(await page.getByTestId("today-digest-headline").innerText());
+  const points = await texts(page.locator('[data-testid="today-digest-points"] > li > span:last-child'));
+  expect(points).toHaveLength(3);
+  const dayChange = squeeze(await page.getByTestId("today-day-change").innerText());
+  const dayChangePct = squeeze(await page.getByTestId("today-day-change-pct").innerText());
+  expect(dayChange).toMatch(/^[+−]?\$[\d,]+\.\d{2}$/);
+  expect(dayChangePct).toMatch(/^[+−]?\d+\.\d{2}%$/);
+  const figures = page.locator('[data-testid="today-markets"] [data-testid="key-figure"]');
+  await expect(figures).toHaveCount(5);
+  const markets: { title: string; value: string; change: string }[] = [];
+  for (const li of await figures.all()) {
+    markets.push({
+      title: (await li.locator("a").getAttribute("title")) ?? "",
+      value: squeeze(await li.getByTestId("key-value").innerText()),
+      change: squeeze(await li.locator("span.text-xs.tabular-nums").first().innerText()),
+    });
+  }
+  for (const m of markets) {
+    expect(m.value, m.title).toMatch(/^\$[\d,]+\.\d{2}$/);
+    expect(m.change, m.title).toMatch(/^1D .*\$\d+\.\d{2} \([+-]?\d+\.\d{2}%\)$/); // the day change
+  }
+  const radarList = page.locator('[data-testid="today-radar"] ul[aria-label="New regulator publications"] > li');
+  const radar = await texts(radarList.locator("a"));
+  const radarTimes = await radarList.locator("time").evaluateAll((els) => els.map((e) => e.getAttribute("datetime") ?? ""));
+  const more = squeeze(await page.getByTestId("today-radar-more").innerText());
+  const links = await page.locator('[data-testid="today-links"] a').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
+  expect(links).toEqual([
+    "/markets", "/markets/us-economy", "/markets/georgia", "/markets/news", "/markets/radar", "/markets/digest",
+    "/portfolio", "/portfolio/portfolios", "/portfolio/analytics",
+  ]);
+  // each block's link is the page the figures are compared with below
+  for (const [id, href] of [["digest", "/markets/digest"], ["portfolio", "/portfolio/portfolios"], ["markets", "/markets"], ["radar", "/markets/radar"]]) {
+    await expect(page.getByTestId(`today-${id}-link`)).toHaveAttribute("href", href);
+  }
+
+  // ---- the Digest page: the same digest
+  await page.getByTestId("today-digest-link").click();
+  await page.waitForURL((u) => u.pathname === "/markets/digest");
+  await expect(page.locator('[data-testid="digest-full"] h2').first()).toHaveText(headline);
+  expect(headline).toContain("written today");
+
+  // ---- the Overview: the digest card's first three texts, and the first five market tiles
+  await page.goto("/markets");
+  await expect(page.getByTestId("tile").first()).toBeVisible({ timeout: 20_000 });
+  const cardTexts = await texts(page.locator('[data-testid="digest"] [data-testid="digest-section"] > p'));
+  expect(points).toEqual(cardTexts.slice(0, 3));
+  const tiles = page.locator('section[aria-label="Latest figures"] [data-testid="tile"]');
+  const overview: typeof markets = [];
+  for (const tile of (await tiles.all()).slice(0, 5)) {
+    overview.push({
+      title: (await tile.getAttribute("title")) ?? "",
+      value: squeeze(await tile.getByTestId("tile-value").innerText()),
+      // the tile shows two changes; the first is the day's
+      change: squeeze(await tile.locator("span.text-xs.tabular-nums > span").first().innerText()),
+    });
+  }
+  expect(markets).toEqual(overview);
+
+  // ---- Portfolios, opened as Today links to it (no ?p=): the Day change card
+  await page.goto("/portfolio/portfolios");
+  const card = page.locator('[data-testid="summary"] > div').filter({ hasText: "Day change" });
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  expect(squeeze(await card.getByTestId("kpi-value").innerText())).toBe(dayChange);
+  expect(squeeze(await card.locator("span").last().innerText())).toBe(dayChangePct);
+
+  // ---- the Radar, newest first: Today holds its items of today and yesterday (Tbilisi), six at the most
+  await page.goto("/markets/radar");
+  const rows = page.locator('ul[aria-label="Regulator publications"] > li');
+  await expect(rows.first()).toBeVisible({ timeout: 20_000 });
+  const all = await rows.evaluateAll((els) => els.map((li) => ({ title: (li.querySelector("a")?.textContent ?? "").replace(/\s+/g, " ").trim(), at: li.querySelector("time")?.getAttribute("datetime") ?? "" })));
+  const today = tbilisiDay(new Date());
+  const yesterday = tbilisiDay(new Date(Date.now() - 86_400_000));
+  const lately = all.filter((r) => [today, yesterday].includes(tbilisiDay(r.at)));
+  expect(lately.length, "the fake's fresh items of the last 24 hours").toBeGreaterThanOrEqual(7);
+  expect(lately.length, "an older item is on the Radar's first page too").toBeLessThan(all.length);
+  expect(radar).toEqual(lately.slice(0, 6).map((r) => r.title));
+  for (const at of radarTimes) expect([today, yesterday]).toContain(tbilisiDay(at));
+  expect(more).toBe(`${lately.length - 6} more on the Radar.`);
+});
+
+test("with no digest today the block says so: the latest one with its date, or none at all", async ({ page }) => {
+  await logIn(page);
+  // the samples: the newest digest was written in November
+  await openToday(page);
+  await expect(page.getByTestId("today-digest-stale")).toContainText("No digest yet today");
+  await expect(page.getByTestId("today-digest-headline")).toHaveText("Sample digest: stocks edge up while yields ease before payrolls");
+  await expect(page.locator('[data-testid="today-digest"] [data-testid="digest-dates"]')).toContainText("written Nov 30");
+  // and nothing was published on the Radar today or yesterday
+  await expect(page.getByTestId("today-radar")).toContainText("Nothing new on the Radar today or yesterday.");
+  await expect(page.locator('[data-testid="today-radar"] ul')).toHaveCount(0);
+
+  await fake({ digest: "none" });
+  await openToday(page);
+  await expect(page.getByTestId("today-digest")).toContainText("No digest yet today.");
+  await expect(page.getByTestId("today-digest-headline")).toHaveCount(0);
+  await expect(page.getByTestId("today-digest-link")).toHaveAttribute("href", "/markets/digest");
+  // the other blocks are not held back by it
+  await expect(page.getByTestId("today-day-change")).toBeVisible();
+  await expect(page.locator('[data-testid="today-markets"] [data-testid="key-figure"]')).toHaveCount(5);
+});
+
+test("a viewer sees no portfolio block and nothing from a non-shareable source", async ({ page }) => {
+  await fake({ role: "viewer", digest: "today", radar: 1 });
+  await logIn(page);
+  await openToday(page);
+  // the portfolio and the digest are the owner's; the fake's markets (Yahoo) and Radar sources are not shareable
+  for (const id of ["portfolio", "digest", "markets", "radar"]) await expect(page.getByTestId(`today-${id}`), id).toHaveCount(0);
+  const body = await page.locator("main").innerText();
+  for (const word of ["Sample", "Demo portfolio", "Day change", "$", "%"]) expect(body, word).not.toContain(word);
+  // the quick links leave the owner-only pages out
+  const links = await page.locator('[data-testid="today-links"] a').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
+  expect(links).toEqual(["/markets", "/markets/us-economy", "/markets/georgia", "/markets/news", "/markets/radar"]);
+  // and the answer itself, as it left the server, carries none of it either
+  const html = await (await page.context().request.get("/")).text();
+  expect(html).toContain(">Today</h1>");
+  for (const word of ["Sample fresh", "Sample digest", "Demo portfolio", "today-day-change", "key-figure"]) expect(html, word).not.toContain(word);
+
+  // the same account as the owner, right after: the blocks are back (nothing was kept from the viewer's request)
+  await fake({ role: "owner" });
+  await openToday(page);
+  for (const id of ["portfolio", "digest", "markets", "radar"]) await expect(page.getByTestId(`today-${id}`), id).toBeVisible();
+  // and the other way round
+  await fake({ role: "viewer" });
+  await openToday(page);
+  for (const id of ["portfolio", "digest", "markets", "radar"]) await expect(page.getByTestId(`today-${id}`), id).toHaveCount(0);
+});
+
+test("an account without a role sees the no-access sentence and no block", async ({ page }) => {
+  await fake({ role: "none", digest: "today", radar: 1 });
+  await logIn(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Today", exact: true })).toBeVisible();
+  await expect(page.getByText("Your account does not have access yet. Please ask the site owner.")).toBeVisible();
+  await expect(page.getByTestId("skeleton")).toHaveCount(0);
+  for (const id of ["portfolio", "digest", "markets", "radar", "links"]) await expect(page.getByTestId(`today-${id}`), id).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(1);
+});
+
+test("Today opens with few database reads and no outside call", async ({ page }) => {
+  await fake({ digest: "today", radar: 1 });
+  await logIn(page);
+  // login lands on Today: let that render read to its end, or its last reads would be counted below
+  await expect(page.getByTestId("today-links")).toBeVisible({ timeout: 20_000 });
+  await page.goto("about:blank"); // nothing prefetches while the request below is counted
+  await fetch(`${FAKE_URL}/__fake/counts`, { method: "POST" });
+  const answer = await page.context().request.get("/");
+  expect(answer.status()).toBe(200);
+  expect(await answer.text()).toContain('data-testid="today-day-change"');
+  const counts = (await (await fetch(`${FAKE_URL}/__fake/counts`)).json()) as { rest: number; yahoo: number; nbg: number; french: number; detail: Record<string, number> };
+  console.log(`Today: ${counts.rest} database calls for one request of /\n${Object.entries(counts.detail).map(([k, n]) => `  ${n} × ${k}`).join("\n")}`);
+  expect(counts.yahoo + counts.nbg + counts.french, "outside calls").toBe(0);
+  expect(counts.rest).toBeGreaterThan(0);
+  expect(counts.rest, "database calls for one request of /").toBeLessThanOrEqual(20);
+});

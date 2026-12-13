@@ -165,6 +165,7 @@ test.describe("Charts carry a text label per series (REQ-1618)", () => {
 });
 
 const PAGES = [
+  "/", // the home page, Today (REQ-1631): the Overview's figures in five columns
   "/markets",
   "/markets/us-economy",
   "/markets/georgia",

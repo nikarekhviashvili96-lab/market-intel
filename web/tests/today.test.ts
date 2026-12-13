@@ -1,0 +1,269 @@
+// SPEC-0016 REQ-1631 / AC-1631 — the home page "Today": its helpers only choose from what the source pages' own
+// functions return (three digest points, five Overview tiles, the Radar's items of today and yesterday in Tbilisi time),
+// and its numbers come from the same functions as the pages it links to.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import type { Digest } from "@/lib/load-digest";
+import type { Instrument } from "@/lib/load-portfolio";
+import type { SeriesData } from "@/lib/load-many";
+import { buildTile, tileGroups, TILE_GROUPS } from "@/lib/overview";
+import type { Lot } from "@/lib/portfolio-math";
+import { summarise } from "@/lib/portfolio-math";
+import { toUsdPortfolio } from "@/lib/multi-currency";
+import { usdSummary } from "@/lib/portfolio-summary";
+import type { SeriesRow } from "@/lib/series-data";
+import {
+  dayBefore,
+  DIGEST_POINTS,
+  digestPoints,
+  MARKET_IDS,
+  MARKET_TILES,
+  MARKETS_GROUP,
+  marketTiles,
+  needOlderCloses,
+  publishedLately,
+  RECENT_CLOSES_DAYS,
+  tbilisiDay,
+  tbilisiLongDate,
+  writtenToday,
+} from "@/lib/today";
+
+describe("the day in Tbilisi (UTC+4)", () => {
+  it("turns at 20:00 UTC", () => {
+    expect(tbilisiDay("2026-12-13T19:59:59Z")).toBe("2026-12-13");
+    expect(tbilisiDay("2026-12-13T20:00:00Z")).toBe("2026-12-14");
+    expect(tbilisiDay(new Date("2026-12-31T21:00:00Z"))).toBe("2027-01-01");
+    expect(dayBefore("2026-03-01")).toBe("2026-02-28");
+    expect(dayBefore("2027-01-01")).toBe("2026-12-31");
+    expect(tbilisiLongDate(new Date("2026-12-13T20:30:00Z"))).toBe("Monday, December 14");
+  });
+});
+
+describe("the Radar's items of today and yesterday", () => {
+  const at = (iso: string) => ({ published_at: iso, title: iso });
+  it("just after midnight in Tbilisi keeps the two Tbilisi days, not the last 48 hours and not the UTC days", () => {
+    const now = new Date("2026-12-13T20:30:00Z"); // 00:30 on Dec 14 in Tbilisi
+    const items = [
+      at("2026-12-13T21:00:00Z"), // 01:00 on Dec 14, ahead of the clock: still today
+      at("2026-12-13T20:10:00Z"), // 00:10 on Dec 14: today
+      at("2026-12-13T19:50:00Z"), // 23:50 on Dec 13: yesterday
+      at("2026-12-12T20:00:00Z"), // 00:00 on Dec 13: yesterday's first minute
+      at("2026-12-12T19:59:59Z"), // 23:59:59 on Dec 12: the day before — out, though 24.5 hours old
+      at("2026-12-11T12:00:00Z"),
+      at("2026-12-14T20:00:00Z"), // Dec 15 in Tbilisi: tomorrow — out
+    ];
+    expect(publishedLately(items, now).map((i) => i.published_at)).toEqual([
+      "2026-12-13T21:00:00Z", "2026-12-13T20:10:00Z", "2026-12-13T19:50:00Z", "2026-12-12T20:00:00Z",
+    ]);
+  });
+  it("just before midnight keeps almost 48 hours, in the order given", () => {
+    const now = new Date("2026-12-13T19:59:00Z"); // 23:59 on Dec 13
+    const items = [at("2026-12-13T19:00:00Z"), at("2026-12-11T20:00:00Z"), at("2026-12-11T19:59:00Z")];
+    expect(publishedLately(items, now)).toEqual(items.slice(0, 2));
+    expect(publishedLately([], now)).toEqual([]);
+  });
+});
+
+const digest = (createdAt: string): Digest =>
+  ({
+    id: 1,
+    date: "2026-12-13",
+    createdAt,
+    model: "test",
+    body: {
+      headline: "Headline",
+      sections: {
+        equities: { text: "Stocks rose 0.4%.", cause_id: null },
+        rates_fx: { text: "The 10-year eased to 4.12%.", cause_id: null },
+        commodities: { text: "Gold at a 1-year high.", cause_id: null },
+        macro: { text: "Payrolls on Friday.", cause_id: null },
+      },
+      watch_next: "",
+      engine: {} as Digest["body"]["engine"],
+      full: null,
+      market_read: null,
+      warnings: [],
+    },
+  }) satisfies Digest;
+
+describe("the digest's top three points", () => {
+  it("are its first three sections, in the digest's order, with the stored words untouched", () => {
+    const points = digestPoints(digest("2026-12-13T05:00:00Z"));
+    expect(points).toHaveLength(DIGEST_POINTS);
+    expect(points.map((p) => p.title)).toEqual(["Equities", "Rates & FX", "Commodities"]);
+    expect(points.map((p) => p.text)).toEqual(["Stocks rose 0.4%.", "The 10-year eased to 4.12%.", "Gold at a 1-year high."]);
+  });
+  it("a digest is today's only when it was written on today's Tbilisi day", () => {
+    const now = new Date("2026-12-13T20:30:00Z"); // Dec 14 in Tbilisi
+    expect(writtenToday(digest("2026-12-13T20:05:00Z"), now)).toBe(true);
+    expect(writtenToday(digest("2026-12-13T19:55:00Z"), now)).toBe(false); // written yesterday evening
+  });
+});
+
+const NOW = new Date("2026-12-11T15:00:00Z");
+function series(shareable: boolean): Map<string, SeriesData> {
+  const out = new Map<string, SeriesData>();
+  MARKET_IDS.forEach((id, i) => {
+    const row = {
+      id, source_id: "yahoo", title: id, short_title: id, units: "US dollars", unit_symbol: "", frequency: "Daily, Close",
+      stale_after_business_days: 3, credit_line: "test",
+    } as unknown as SeriesRow;
+    const points = [
+      { date: "2025-12-10", value: 90 + i },
+      { date: "2026-12-09", value: 100 + i },
+      { date: "2026-12-10", value: 101.5 + i * 2 },
+    ];
+    out.set(id, { row, shareable, points, lastUpdate: null });
+  });
+  return out;
+}
+const keysOf = (tiles: { key: string }[]) => tiles.map((t) => t["key"]);
+
+describe("five markets", () => {
+  it("are the first five tiles of the Overview's Markets group, each exactly what buildTile makes for the Overview", () => {
+    const data = series(true);
+    const tiles = marketTiles(tileGroups(data, "owner", NOW, [MARKETS_GROUP]));
+    expect(tiles).toHaveLength(MARKET_TILES);
+    expect(MARKETS_GROUP).toBe(TILE_GROUPS[0]);
+    expect(MARKETS_GROUP.title).toBe("Markets");
+    expect(tiles).toEqual(MARKETS_GROUP.tiles.slice(0, MARKET_TILES).map((def) => buildTile(def, data, "owner", NOW)));
+    // and the same five the Overview itself gets when it builds every group
+    expect(tiles).toEqual(tileGroups(data, "owner", NOW)[0].tiles.slice(0, MARKET_TILES));
+    expect(tiles[0].changes[0].text).toBe("+$1.50 (+1.50%)");
+  });
+  it("a viewer gets no value from a non-shareable source", () => {
+    const tiles = marketTiles(tileGroups(series(false), "viewer", NOW, [MARKETS_GROUP]));
+    expect(tiles.filter((t) => t.value !== null)).toEqual([]);
+  });
+  it("an ETF without data is left out, as on the Overview, and the next tile moves up", () => {
+    const data = series(true);
+    data.get(MARKET_IDS[1])!.points = [];
+    const tiles = marketTiles(tileGroups(data, "owner", NOW, [MARKETS_GROUP]));
+    expect(keysOf(tiles)).toEqual(keysOf(tileGroups(data, "owner", NOW)[0].tiles.slice(0, MARKET_TILES)));
+    expect(keysOf(tiles).some((k) => k.startsWith(`${MARKET_IDS[1]}-`))).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------- the portfolio's day change
+
+function weekdays(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let d = new Date(`${from}T00:00:00Z`); d.toISOString().slice(0, 10) <= to; d.setUTCDate(d.getUTCDate() + 1)) {
+    if (d.getUTCDay() !== 0 && d.getUTCDay() !== 6) out.push(d.toISOString().slice(0, 10));
+  }
+  return out;
+}
+const TODAY = "2026-12-11";
+const DAYS = weekdays("2024-01-01", "2026-12-10");
+const instrument = (symbol: string, currency: string, start: number, step: number, days = DAYS): Instrument => ({
+  symbol, name: symbol, quote: null, currency, type: "EQUITY", exchange: null, logo: {},
+  points: days.map((date, i) => ({ date, value: Math.round((start + Math.sin(i / 7) * step + i * 0.01) * 100) / 100 })),
+});
+const FULL = new Map<string, Instrument>([
+  ["AAA", instrument("AAA", "USD", 100, 3)],
+  ["BBB.L", instrument("BBB.L", "GBP", 20, 1)],
+  // has not traded for months: its last two closes are older than the short window
+  ["OLD", instrument("OLD", "USD", 50, 2, DAYS.filter((d) => d < "2026-06-01"))],
+]);
+const RATES = new Map([["GBP", DAYS.map((date, i) => ({ date, value: 1.25 + Math.cos(i / 11) * 0.03 }))]]);
+const LOTS: Lot[] = [
+  { id: "1", symbol: "AAA", quantity: 10, buyPrice: 95, buyDate: "2024-03-01" },
+  { id: "2", symbol: "AAA", quantity: 5, buyPrice: 104, buyDate: "2026-12-10" }, // bought on the latest close's date
+  { id: "3", symbol: "BBB.L", quantity: 300, buyPrice: 19.5, buyDate: "2025-02-03" },
+  { id: "4", symbol: "OLD", quantity: 40, buyPrice: 48, buyDate: "2024-05-06" },
+];
+const since = new Date(Date.parse(`${TODAY}T00:00:00Z`) - RECENT_CLOSES_DAYS * 86_400_000).toISOString().slice(0, 10);
+const recent = () => new Map([...FULL].map(([s, i]) => [s, { ...i, points: i.points.filter((p) => p.date >= since) }]));
+
+describe("the portfolio's day change", () => {
+  it("is the Portfolios page's own sum: toUsdPortfolio then summarise, nothing else", () => {
+    const { usd, summary } = usdSummary(LOTS, FULL, RATES, TODAY);
+    const history = new Map([...FULL].map(([s, i]) => [s, i.points]));
+    const byHand = toUsdPortfolio(LOTS, history, (s) => FULL.get(s)!.currency, RATES, TODAY);
+    expect(usd).toEqual(byHand);
+    expect(summary).toEqual(summarise(byHand.lots, byHand.history));
+    expect(summary.totals.dayChange).not.toBe(0);
+  });
+
+  it("read over the short window, with the thin holdings read again in full, equals the full ten-year read", () => {
+    const full = usdSummary(LOTS, FULL, RATES, TODAY).summary;
+    const short = recent();
+    const thin = needOlderCloses([...short.keys()], short);
+    expect(thin).toEqual(["OLD"]);
+    // without the second read the day change would be wrong — the case the second read exists for
+    expect(usdSummary(LOTS, short, RATES, TODAY).summary.totals.dayChange).not.toBe(full.totals.dayChange);
+    for (const s of thin) short.set(s, FULL.get(s)!);
+    const today = usdSummary(LOTS, short, RATES, TODAY).summary;
+    expect(today.totals.dayChange).toBe(full.totals.dayChange);
+    expect(today.totals.dayChangePct).toBe(full.totals.dayChangePct);
+    expect(today.totals.marketValue).toBe(full.totals.marketValue);
+    expect(today.unpriced).toEqual(full.unpriced);
+  });
+
+  it("names a holding with fewer than two recent closes, and none when every holding has two", () => {
+    const pts = (n: number) => ({ points: Array.from({ length: n }, (_, i) => ({ date: `2026-12-0${i + 1}`, value: 1 })) });
+    expect(needOlderCloses(["A", "B", "C", "D"], new Map([["A", pts(2)], ["B", pts(1)], ["C", pts(0)]]))).toEqual(["B", "C", "D"]);
+    expect(needOlderCloses(["A"], new Map([["A", pts(5)]]))).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------- the same functions as the source pages
+
+const read = (file: string) => readFileSync(path.resolve(__dirname, "..", file), "utf-8");
+const imported = (source: string, from: string): string[] =>
+  [...source.matchAll(/import\s+(?:type\s+)?\{([^}]*)\}\s+from\s+"([^"]+)"/g)]
+    .filter((m) => m[2] === from)
+    .flatMap((m) => m[1].split(",").map((n) => n.trim()).filter(Boolean));
+
+describe("Today's numbers come from the same functions as the pages it links to (AC-1631)", () => {
+  const today = read("app/page.tsx");
+  const loader = read("lib/load-today.ts");
+  const helpers = read("lib/today.ts");
+
+  it("markets: the Overview and Today both take their tiles from tileGroups, read over the same window", () => {
+    const overview = read("app/markets/page.tsx");
+    for (const page of [overview, today]) {
+      expect(imported(page, "@/lib/overview")).toEqual(expect.arrayContaining(["tileGroups", "DAILY_WINDOW_DAYS", "daysBefore"]));
+      expect(page).toMatch(/tileGroups\(loaded\.series, loaded\.role, now/);
+      expect(page).toMatch(/since: daysBefore\(now, DAILY_WINDOW_DAYS\)/);
+    }
+  });
+
+  it("portfolio: the Portfolios page and Today both sum with usdSummary, after the same loaders and the same rates window", () => {
+    const portfolios = read("app/portfolio/portfolios/page.tsx");
+    expect(imported(portfolios, "@/lib/portfolio-summary")).toEqual(expect.arrayContaining(["usdSummary", "yearsBack", "CLOSES_YEARS"]));
+    expect(portfolios).toMatch(/usdSummary\(localLots, instruments, rates, today\)/);
+    expect(portfolios).toMatch(/loadUsdRates\(supabase, instruments\.values\(\), since\)/);
+    expect(portfolios).toMatch(/const since = yearsBack\(now, CLOSES_YEARS\)/);
+    expect(imported(loader, "./portfolio-summary")).toEqual(expect.arrayContaining(["usdSummary", "yearsBack", "CLOSES_YEARS"]));
+    expect(loader).toMatch(/usdSummary\(lots, instruments, rates, /);
+    expect(loader).toMatch(/const full = yearsBack\(now, CLOSES_YEARS\)/);
+    expect(loader).toMatch(/loadUsdRates\(supabase, instruments\.values\(\), full\)/);
+    expect(loader).toMatch(/loadPortfolios\(supabase, null, /); // no `?p=`: the page's default portfolio
+    expect(imported(today, "@/lib/load-today")).toContain("loadDayChange");
+    // shown with the Portfolios page's own formats
+    expect(today).toMatch(/signedMoney\(summary\.totals\.dayChange\)/);
+    expect(today).toMatch(/signedPct\(summary\.totals\.dayChangePct\)/);
+    expect(portfolios).toMatch(/signedMoney\(totals\.dayChange\)/);
+    expect(portfolios).toMatch(/signedPct\(totals\.dayChangePct\)/);
+  });
+
+  it("digest and Radar: the same loaders and the Radar's own order", () => {
+    expect(imported(today, "@/lib/load-digest")).toContain("loadDigests");
+    expect(imported(today, "@/lib/load-feed")).toContain("loadFeed");
+    expect(imported(today, "@/lib/radar-query")).toContain("applyRadar");
+  });
+
+  it("Today computes nothing itself: no module that does arithmetic on values is imported, and none is written", () => {
+    const calculators = ["transforms", "portfolio-math", "multi-currency", "chart-math", "fx", "observations"];
+    for (const source of [today, helpers, loader]) {
+      const values = [...source.matchAll(/import\s+(type\s+)?\{[^}]*\}\s+from\s+"([^"]+)"/g)].filter((m) => !m[1]).map((m) => m[2]);
+      for (const c of calculators) expect(values.filter((v) => v.endsWith(`/${c}`))).toEqual([]);
+      expect(source).not.toMatch(/Math\.|toFixed|Number\(|parseFloat/);
+    }
+    // the page reaches the database only through the source pages' loaders
+    expect(today).not.toMatch(/\.schema\(|\.from\(|fetch\(/);
+    expect(loader).not.toMatch(/\.schema\(|\.from\(|fetch\(/);
+  });
+});

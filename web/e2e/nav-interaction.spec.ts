@@ -19,6 +19,7 @@ const ANALYTICS = `/portfolio/analytics?p=${DEMO_PORTFOLIO}`;
 /** Every page of the site: [path, what is on screen once its data has arrived]. */
 const PAGES: [string, string][] = [
   ["/account/password", "main form"],
+  ["/", '[data-testid="today-links"]'], // the home page, Today (REQ-1631)
   ["/markets", '[data-testid="tile"]'],
   ["/markets/us-economy", "main section"],
   ["/markets/georgia", '[data-testid="tile"]'],

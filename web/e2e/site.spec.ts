@@ -13,7 +13,7 @@ async function logIn(page: Page) {
   await page.getByLabel("Email").fill(TEST_EMAIL);
   await page.getByLabel("Password").fill(TEST_PASSWORD);
   await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL("**/markets"); // login lands on Overview since PR #42 (D-044)
+  await page.waitForURL((u) => u.pathname === "/"); // login lands on the home page, Today (SPEC-0016 REQ-1631)
 }
 
 /** Log in, then open the chart page these checks were written for. */

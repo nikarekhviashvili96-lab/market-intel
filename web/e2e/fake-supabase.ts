@@ -318,6 +318,47 @@ const EXTRA_RADAR = Array.from({ length: 30 }, (_, i) => ({
 }));
 let radarExtra = false;
 
+// SPEC-0016 AC-1631 (the home page, Today): what a test switches for its own length through POST /__fake/today and
+// puts back afterwards — every other check keeps the sample data above.
+//   role=owner|viewer|none   who the signed-in account is. A viewer is answered as row-level security answers one
+//                            (ADR-0101): the registry and the run tables as they are, observations and feed items of
+//                            shareable sources only, and nothing of the digests, the quotes or the portfolio schema.
+//   digest=sample|none|today the stored digests: the samples (the newest written in November), none at all, or the
+//                            samples with one more written a minute ago.
+//   radar=1|0                eleven more Radar items published from one hour to eighty hours ago.
+type FakeRole = "owner" | "viewer" | "none";
+let fakeRole: FakeRole = "owner";
+let digestMode: "sample" | "none" | "today" = "sample";
+let radarFresh = false;
+const FRESH_HOURS = [1, 2, 3, 5, 8, 12, 20, 30, 47, 60, 80];
+const freshRadar = () =>
+  FRESH_HOURS.map((h, i) => ({
+    link: `https://example.test/radar/fresh-${i + 1}`,
+    title: i % 2 ? `Sample fresh ${i + 1}: liquidity coverage and funding plans` : `Sample fresh ${i + 1}: stablecoin reserve rules`,
+    publisher: i % 2 ? "EBA" : "BIS", category: "Press release", source_id: i % 2 ? "eba" : "bis", kind: "radar", image_url: null,
+    published_at: new Date(Date.now() - h * 3_600_000).toISOString(),
+  }));
+const todaysDigest = () => {
+  const written = new Date(Date.now() - 60_000).toISOString();
+  return { ...digestRow(101, 0, written, "Sample digest written today: gold leads while stocks pause", true), digest_date: written.slice(0, 10) };
+};
+/** The rows of a table as the signed-in account may read them. */
+function readableRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
+  let out = rows;
+  if (key === "markets.feed_items") out = [...(radarFresh ? freshRadar() : []), ...out, ...(radarExtra ? EXTRA_RADAR : [])];
+  if (key === "markets.digests") out = digestMode === "none" ? [] : digestMode === "today" ? [todaysDigest(), ...out] : out;
+  if (fakeRole === "owner") return out;
+  if (fakeRole === "none") return [];
+  if (key.startsWith("core.")) return out;
+  const shareable = new Set(TABLES["core.sources"].filter((s) => s.shareable).map((s) => String(s.id)));
+  if (key === "markets.feed_items") return out.filter((r) => shareable.has(String(r.source_id)));
+  if (key === "markets.observations_latest") {
+    const sourceOf = new Map(TABLES["core.series"].map((s) => [String(s.id), String(s.source_id)]));
+    return out.filter((r) => shareable.has(sourceOf.get(String(r.series_id)) ?? ""));
+  }
+  return []; // the digests, the sentiment, the quotes and everything in the portfolio schema are the owner's
+}
+
 // SPEC-0013: News → AI — made-up items from the AI sources (sample text, not real posts)
 const SAMPLE_AI = [
   ["Sample: OpenAI introduces a new reasoning model", "OpenAI", "openai"],
@@ -722,6 +763,15 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     }
     return send(req, res, 200, now);
   }
+  if (req.method === "POST" && url.pathname === "/__fake/today") {
+    const p = url.searchParams;
+    const role = p.get("role");
+    const digest = p.get("digest");
+    if (role === "owner" || role === "viewer" || role === "none") fakeRole = role;
+    if (digest === "sample" || digest === "none" || digest === "today") digestMode = digest;
+    if (p.has("radar")) radarFresh = p.get("radar") === "1";
+    return send(req, res, 204);
+  }
   if (req.method === "POST" && url.pathname === "/__fake/latency") {
     const ms = url.searchParams.get("ms");
     latencyOverride = ms === null ? null : Number(ms);
@@ -816,7 +866,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (url.pathname === "/auth/v1/user") return authorized(req) ? send(req, res, 200, USER) : send(req, res, 401, { code: 401, error_code: "bad_jwt", msg: "invalid JWT" });
   if (url.pathname === "/auth/v1/logout") return send(req, res, 204);
 
-  if (url.pathname === "/rest/v1/rpc/app_role") return authorized(req) ? send(req, res, 200, "owner") : send(req, res, 200, null);
+  if (url.pathname === "/rest/v1/rpc/app_role") return send(req, res, 200, authorized(req) && fakeRole !== "none" ? fakeRole : null);
 
   // the add flow's writes (SPEC-0010 REQ-1011): register a checked ticker and put it in a list
   if (req.method === "POST" && (url.pathname === "/rest/v1/rpc/watch_symbol" || url.pathname === "/rest/v1/rpc/track_symbol")) {
@@ -855,7 +905,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const table = /^\/rest\/v1\/(\w+)$/.exec(url.pathname)?.[1];
   const schema = String(req.headers["accept-profile"] ?? "public");
   const stored = table ? TABLES[`${schema}.${table}`] : undefined;
-  const all = stored && radarExtra && `${schema}.${table}` === "markets.feed_items" ? [...stored, ...EXTRA_RADAR] : stored;
+  const all = stored ? readableRows(`${schema}.${table}`, stored) : undefined;
   const rows = all ? filtered(all, url.searchParams) : undefined;
   if (req.method === "GET" && rows) {
     if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });

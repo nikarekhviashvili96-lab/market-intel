@@ -7,9 +7,10 @@ import { Suspense } from "react";
 import { ChartCard, PageHeader, SourcesFooter } from "@/app/components/Page";
 import { CardSkeleton, PillsSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import { currencyOf, historyOf, loadAnalyticsInputs, loadPortfolios, loadUsdRates } from "@/lib/load-portfolio";
-import { localViews, toUsdPortfolio } from "@/lib/multi-currency";
+import { localViews } from "@/lib/multi-currency";
 import { money, signOf, signedMoney, signedPct } from "@/lib/money-format";
-import { normalise, portfolioLine, summarise, type Totals } from "@/lib/portfolio-math";
+import { normalise, portfolioLine, type Totals } from "@/lib/portfolio-math";
+import { CLOSES_YEARS, usdSummary, yearsBack } from "@/lib/portfolio-summary";
 import { benchmarkComposition, benchmarkLine } from "@/lib/wm/analytics";
 import { classifiedHoldings } from "@/lib/wm/holdings";
 import { WINDOWS, windowStart } from "@/lib/wm/series";
@@ -57,21 +58,21 @@ async function PortfoliosPage({ searchParams }: Props) {
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
   // 10 years for the longest period, plus a little so its first day has a close
-  const since = new Date(Date.UTC(now.getUTCFullYear() - 10, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10);
+  const since = yearsBack(now, CLOSES_YEARS);
   const data = await loadPortfolios(supabase, typeof wanted === "string" ? wanted : null, since);
   if (data.kind !== "ok") return <GateMessage gate={data} framed />;
   const { portfolios, selected, lots: localLots, instruments } = data;
   // SPEC-0007 REQ-707: portfolio vs blended benchmark vs SPY, 1Y / 3Y / 5Y
-  const fiveYears = new Date(Date.UTC(now.getUTCFullYear() - 5, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10);
+  const fiveYears = yearsBack(now, 5);
   // the exchange rates and the benchmark's inputs at the same time (SPEC-0016 REQ-1606): neither needs the other
   const [rates, inputsRead] = await Promise.all([
     loadUsdRates(supabase, instruments.values(), since),
     localLots.length ? loadAnalyticsInputs(supabase, null, fiveYears, historyOf(instruments)) : Promise.resolve(null),
   ]);
   const ccyOf = currencyOf(instruments);
-  const usd = toUsdPortfolio(localLots, historyOf(instruments), ccyOf, rates, today);
+  // the totals — the day change among them — from the one function the home page's block also calls (REQ-1631)
+  const { usd, summary } = usdSummary(localLots, instruments, rates, today);
   const { lots, history } = usd;
-  const summary = summarise(lots, history);
   const local = Object.fromEntries(localViews(localLots, historyOf(instruments), ccyOf, rates, today));
   const localBuy = Object.fromEntries(localLots.map((l) => [l.id, l.buyPrice]));
   const multiCurrency = [...instruments.values()].some((i) => i.currency !== "USD");
