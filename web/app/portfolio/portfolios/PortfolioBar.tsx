@@ -88,7 +88,7 @@ export default function PortfolioBar({ portfolios, selected, lotCount }: { portf
       ) : null}
 
       {mode === "delete" && selected ? (
-        <form action={deletePortfolio} role="alertdialog" aria-label="Delete portfolio" className="flex flex-col gap-3 rounded-xl border border-[var(--down)]/40 bg-card p-4 text-sm sm:max-w-md">
+        <form action={deletePortfolio} role="alertdialog" aria-label="Delete portfolio" className="flex flex-col gap-3 rounded-panel border border-[var(--down)]/40 bg-card p-4 text-sm sm:max-w-md">
           <input type="hidden" name="id" value={selected.id} />
           <p>
             Delete <strong>{selected.name}</strong> and its {lotCount} {lotCount === 1 ? "lot" : "lots"}? This cannot be undone.

@@ -3,6 +3,7 @@
 import { SignalMark, type SignalSection } from "./SignalMark";
 import { AccountLinks } from "./AppNav";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { keepCase } from "@/lib/keep-case";
 import { FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE } from "@/lib/registry";
 
 export function PageHeader({
@@ -42,7 +43,7 @@ export function ChartCard({
       <Card className="h-full gap-3">
         <CardHeader className="dark:border-b dark:bg-bar dark:py-2 dark:-mt-4 dark:rounded-t-panel dark:pt-3">
           <CardTitle>
-            <h2 className="section-title">{title}</h2>
+            <h2 className={`section-title ${keepCase(title)}`}>{title}</h2>
           </CardTitle>
           <CardDescription className="text-xs leading-relaxed">{caption}</CardDescription>
         </CardHeader>

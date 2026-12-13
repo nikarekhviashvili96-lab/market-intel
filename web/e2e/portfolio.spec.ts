@@ -65,7 +65,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(page.getByTestId("performance-chart")).toBeVisible();
       await page.getByRole("group", { name: "View" }).getByRole("button", { name: "All" }).click();
       await page.getByRole("group", { name: "Period", exact: true }).getByRole("button", { name: "5Y" }).click();
-      await expect(page.getByTestId("performance-chart").locator(".recharts-line")).toHaveCount(7); // 6 tickers + portfolio
+      await expect(page.getByTestId("performance-chart").locator(".recharts-line")).toHaveCount(6); // five coloured tickers + portfolio; the sixth ticker is Other and is not drawn (REQ-1618)
       await noSidewaysScroll(page);
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: `${SCREENS}/portfolios-${width}.png`, fullPage: true });

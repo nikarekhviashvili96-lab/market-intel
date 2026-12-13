@@ -53,7 +53,7 @@ export type Ctx = {
 const US_FACTOR_CLASSES = new Set<string>(["us_equity", "us_ig_bonds", "us_high_yield", "cash"]);
 
 const labelOf = (key: string) => (isAssetClass(key) ? classInfo(key).label : key);
-const EMPTY = "rounded-xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground";
+const EMPTY = "rounded-panel border border-dashed px-4 py-10 text-center text-sm text-muted-foreground";
 
 /**
  * The class weights (fractions) the attribution is measured against: the owner's complete targets, else the stated policy
@@ -75,14 +75,14 @@ const BENCH_LABEL: Record<BenchChoice, string> = { targets: "Your targets", poli
 function BenchSwitch({ ctx, used, href }: { ctx: Ctx; used: Bench; href: (b: Bench) => string }) {
   const canTargets = targetsComplete(ctx.inputs.targets);
   return (
-    <nav aria-label="Benchmark weights" className="inline-flex flex-wrap gap-1 rounded-lg bg-muted p-1 text-sm">
+    <nav aria-label="Benchmark weights" className="inline-flex flex-wrap gap-1 rounded-panel bg-muted p-1 text-sm">
       {BENCH_CHOICES.map((b) =>
         b === "targets" && !canTargets ? (
           <span key={b} className="inline-flex min-h-11 items-center px-3 text-muted-foreground sm:min-h-9" title="Save targets that add up to 100 % in Planning first">
             {BENCH_LABEL[b]}
           </span>
         ) : (
-          <a key={b} href={href(b)} aria-current={b === used ? "page" : undefined} className="inline-flex min-h-11 items-center rounded-md px-3 font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-xs sm:min-h-9">
+          <a key={b} href={href(b)} aria-current={b === used ? "page" : undefined} className="inline-flex min-h-11 items-center rounded-ctl px-3 font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-on sm:min-h-9">
             {BENCH_LABEL[b]}
           </a>
         ),

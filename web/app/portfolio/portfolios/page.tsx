@@ -6,7 +6,6 @@
 import { Suspense } from "react";
 import { ChartCard, PageHeader, SourcesFooter } from "@/app/components/Page";
 import { CardSkeleton, PillsSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
-import { Card } from "@/components/ui/card";
 import { currencyOf, historyOf, loadAnalyticsInputs, loadPortfolios, loadUsdRates } from "@/lib/load-portfolio";
 import { localViews, toUsdPortfolio } from "@/lib/multi-currency";
 import { money, signOf, signedMoney, signedPct } from "@/lib/money-format";
@@ -76,7 +75,10 @@ async function PortfoliosPage({ searchParams }: Props) {
   const local = Object.fromEntries(localViews(localLots, historyOf(instruments), ccyOf, rates, today));
   const localBuy = Object.fromEntries(localLots.map((l) => [l.id, l.buyPrice]));
   const multiCurrency = [...instruments.values()].some((i) => i.currency !== "USD");
-  const symbols = [...instruments.keys()].sort();
+  // largest holding first (summarise's order), so the five colours go to the five largest and the smallest fold
+  // into "Other" (SPEC-0016 REQ-1618); a ticker without a priced holding follows by name
+  const held = summary.holdings.map((h) => h.symbol);
+  const symbols = [...held, ...[...instruments.keys()].filter((s) => !held.includes(s)).sort()];
   const colorOf = (s: string) => colorAt(symbols.indexOf(s));
   const names = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, i.name]));
   const logos = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, i.logo]));
@@ -112,7 +114,7 @@ async function PortfoliosPage({ searchParams }: Props) {
               currency; FX return is that currency against the dollar; together they make the USD return.
             </p>
           ) : null}
-          <section aria-label="Add a lot" className="rounded-xl border bg-card p-4 shadow-xs">
+          <section aria-label="Add a lot" className="rounded-panel border bg-card p-4">
             <AddLotForm portfolioId={selected.id} today={today} />
           </section>
           {lots.length ? (
@@ -123,7 +125,7 @@ async function PortfoliosPage({ searchParams }: Props) {
                 </div>
               </ChartCard>
               <section aria-label="Holdings" className="flex flex-col gap-3">
-                <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Holdings</h2>
+                <h2 className="section-title">Holdings</h2>
                 <HoldingsTable holdings={summary.holdings} totals={summary.totals} names={names} logos={logos} today={today} local={local} localBuy={localBuy} />
               </section>
               <ChartCard label="Performance" title="Performance" caption="Total return, time-weighted for the portfolio.">
@@ -139,13 +141,13 @@ async function PortfoliosPage({ searchParams }: Props) {
               ) : null}
             </>
           ) : (
-            <p className="rounded-xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
+            <p className="rounded-panel border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
               No holdings yet — add a lot above.
             </p>
           )}
         </>
       ) : (
-        <p className="rounded-xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
+        <p className="rounded-panel border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
           No portfolios yet — create one above.
         </p>
       )}
@@ -165,17 +167,18 @@ function SummaryCards({ totals }: { totals: Totals }) {
     { label: "Day change", value: signedMoney(totals.dayChange), sub: signedPct(totals.dayChangePct), sign: signOf(totals.dayChange) },
   ];
   return (
-    <section aria-label="Summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="summary">
+    <section aria-label="Summary" className="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4 dark:gap-3" data-testid="summary">
       {cards.map((c) => (
-        <Card key={c.label} className="gap-1 px-4">
-          <span className="text-sm font-medium text-muted-foreground">{c.label}</span>
+        <div key={c.label} className="flex min-w-0 flex-col gap-0.5 border-t border-t-[var(--rule-strong)] pt-2 dark:rounded-panel dark:border dark:bg-card dark:p-3">
+          <span className="text-xs font-semibold text-ink-2 dark:text-[11px] dark:font-normal dark:tracking-[0.04em] dark:text-ink-3 dark:uppercase">{c.label}</span>
           <span
-            className={`text-xl font-semibold tracking-tight tabular-nums sm:text-2xl ${c.sign === 1 ? "text-[var(--up)]" : c.sign === -1 ? "text-[var(--down-text)]" : ""}`}
+            data-testid="kpi-value"
+            className={`font-serif text-[21px] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-[34px] dark:text-[15px] dark:font-bold sm:dark:text-[22px] ${c.sign === 1 ? "text-[var(--up)]" : c.sign === -1 ? "text-[var(--down-text)]" : ""}`}
           >
             {c.value}
           </span>
-          <span className="text-xs text-muted-foreground tabular-nums">{c.sub}</span>
-        </Card>
+          <span className="text-xs text-ink-2 tabular-nums">{c.sub}</span>
+        </div>
       ))}
     </section>
   );

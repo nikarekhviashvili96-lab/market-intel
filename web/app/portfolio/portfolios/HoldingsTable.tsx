@@ -83,7 +83,7 @@ export default function HoldingsTable({
   const open = shown || null;
   const setOpen = (symbol: string | null) => setShown(symbol ?? "");
   return (
-    <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
+    <div className="overflow-hidden rounded-panel border bg-card">
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[980px] text-sm" data-testid="holdings">
           <thead className="border-b text-xs text-muted-foreground">

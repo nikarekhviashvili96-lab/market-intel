@@ -5,18 +5,18 @@ import { cn } from "@/lib/utils";
 import type { Gate } from "@/lib/load-portfolio";
 
 export const inputClass =
-  "h-11 w-full min-w-0 rounded-md border bg-card px-3 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-[var(--down)]";
+  "h-[var(--ctl-h)] w-full min-w-0 rounded-ctl border border-ctl-border bg-ctl px-3 text-sm outline-none placeholder:text-ink-3 focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_var(--halo)] focus-visible:outline-none disabled:cursor-not-allowed disabled:border-[var(--ctl-border-disabled)] disabled:bg-[var(--ctl-disabled)] disabled:text-[var(--ink-disabled)] aria-invalid:border-[var(--down)]";
 
 const BUTTON = {
-  primary: "bg-primary text-primary-foreground hover:bg-primary/90",
-  outline: "border bg-card hover:bg-hover",
-  ghost: "text-muted-foreground hover:bg-hover hover:text-foreground",
-  danger: "bg-[var(--down)] text-white hover:opacity-90",
+  primary: "bg-accent text-accent-on shadow-[var(--btn-shadow)] hover:bg-accent-hover active:bg-accent-press",
+  outline: "border border-ctl-border bg-ctl shadow-[var(--btn-shadow)] hover:border-[var(--ctl-border-hover)] hover:bg-ctl-hover active:bg-ctl-press",
+  ghost: "text-ink-2 hover:bg-hover hover:text-ink",
+  danger: "text-down-text hover:bg-[color-mix(in_srgb,var(--down)_12%,transparent)]",
 } as const;
 
 export function buttonClass(variant: keyof typeof BUTTON = "primary", className?: string): string {
   return cn(
-    "inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-md px-4 text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50",
+    "inline-flex h-[var(--ctl-h)] min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-ctl px-4 text-sm font-semibold whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 dark:uppercase dark:tracking-[0.04em]",
     BUTTON[variant],
     className,
   );
@@ -47,7 +47,7 @@ export function GateMessage({ gate, framed = false }: { gate: Gate; framed?: boo
     return <p className="text-sm text-muted-foreground">The Portfolio section holds the owner&apos;s personal records and is shown only to the owner.</p>;
   }
   return (
-    <div className="flex max-w-2xl flex-col gap-2 rounded-xl border bg-card p-4 text-sm">
+    <div className="flex max-w-2xl flex-col gap-2 rounded-panel border bg-card p-4 text-sm">
       <p className="font-medium">One setup step is still open.</p>
       <p className="text-muted-foreground">
         The database&apos;s <code>portfolio</code> schema is not yet switched on for the site. In Supabase: Project Settings →

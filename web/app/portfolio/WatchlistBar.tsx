@@ -81,7 +81,7 @@ export default function WatchlistBar({ lists, selected, count }: { lists: WatchL
       ) : null}
 
       {mode === "delete" && !selected.isDefault ? (
-        <form action={deleteWatchlist} role="alertdialog" aria-label="Delete list" className="flex flex-col gap-3 rounded-xl border border-[var(--down)]/40 bg-card p-4 text-sm sm:max-w-md">
+        <form action={deleteWatchlist} role="alertdialog" aria-label="Delete list" className="flex flex-col gap-3 rounded-panel border border-[var(--down)]/40 bg-card p-4 text-sm sm:max-w-md">
           <input type="hidden" name="id" value={selected.id} />
           <p>
             Delete the list <strong>{selected.name}</strong> and its {count} {count === 1 ? "ticker" : "tickers"}? The tickers stay

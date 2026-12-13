@@ -73,7 +73,7 @@ export default function Analytics({ searchParams }: Props) {
   );
 }
 
-const EMPTY = "rounded-xl border border-dashed px-4 py-10 text-center text-sm text-muted-foreground";
+const EMPTY = "rounded-panel border border-dashed px-4 py-10 text-center text-sm text-muted-foreground";
 
 async function AnalyticsPage({ searchParams }: Props) {
   const { p, w, tab: t, bench: b, mix, cand, cw } = await searchParams;
@@ -175,7 +175,7 @@ async function AnalyticsPage({ searchParams }: Props) {
         <div className="flex flex-wrap gap-2">
           <Link
             href={`/portfolio/analytics/factsheet?p=${selected.id}&w=${window}`}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-md border bg-card px-3 text-sm font-medium hover:bg-muted sm:min-h-9"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-ctl border border-ctl-border bg-ctl px-3 text-sm font-semibold shadow-[var(--btn-shadow)] hover:border-[var(--ctl-border-hover)] hover:bg-ctl-hover sm:min-h-[var(--ctl-h-sm)] dark:uppercase dark:tracking-[0.04em]"
             data-testid="factsheet-link"
           >
             Factsheet (PDF)

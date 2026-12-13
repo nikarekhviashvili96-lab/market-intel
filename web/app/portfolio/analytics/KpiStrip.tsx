@@ -1,6 +1,8 @@
 // D-064 item 1: the KPI strip — the headline figures over the window, each with the blended benchmark's figure and
 // the difference (portfolio − benchmark). Plain text, no colour judgement: a higher volatility is not "red" by itself.
 import type { BenchmarkMetrics, Extra, Metrics } from "@/lib/wm/analytics";
+import { keepCase } from "@/lib/keep-case";
+import { cn } from "@/lib/utils";
 import { num, pct, pp, signedNum } from "./fmt";
 
 type Kpi = { label: string; value: string; bench: string; diff: string };
@@ -15,11 +17,11 @@ export default function KpiStrip({ m, x, b }: { m: Metrics; x: Extra; b: Benchma
     { label: "VaR 95%, 1 day", value: pct(m.var95), bench: pct(b.var95), diff: pp(m.var95 - b.var95) },
   ];
   return (
-    <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 xl:grid-cols-6" data-testid="kpi-strip">
+    <ul className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 xl:grid-cols-6 dark:gap-3" data-testid="kpi-strip">
       {kpis.map((k) => (
-        <li key={k.label} className="flex flex-col gap-0.5 bg-card px-4 py-3">
-          <span className="text-xs font-medium text-muted-foreground">{k.label}</span>
-          <span className="font-serif text-2xl font-semibold tracking-tight tabular-nums">{k.value}</span>
+        <li key={k.label} className="flex min-w-0 flex-col gap-0.5 border-t border-t-[var(--rule-strong)] pt-2 dark:rounded-panel dark:border dark:bg-card dark:p-3">
+          <span className={cn("text-xs font-semibold text-ink-2 dark:text-[11px] dark:font-normal dark:tracking-[0.04em] dark:text-ink-3 dark:uppercase", keepCase(k.label))}>{k.label}</span>
+          <span className="font-serif text-[26px] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-[34px] dark:text-[22px] dark:font-bold" data-testid="kpi-value">{k.value}</span>
           <span className="text-xs text-muted-foreground tabular-nums" data-testid="kpi-diff">
             <span className="font-medium text-foreground">{k.diff}</span> vs benchmark {k.bench}
           </span>

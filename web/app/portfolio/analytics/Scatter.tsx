@@ -39,7 +39,7 @@ export default function RiskReturn({ points }: { points: ScatterPoint[] }) {
               const p = payload?.[0]?.payload as (typeof rows)[number] | undefined;
               if (!p) return null;
               return (
-                <div className="rounded-md border bg-card px-3 py-2 text-xs shadow-md">
+                <div className="rounded-ctl border bg-card px-3 py-2 text-xs">
                   <div className="font-semibold">{p.label}</div>
                   <div>Return {pct(p.ret)} a year · volatility {pct(p.volatility)}</div>
                   {p.kind === "holding" ? <div>Weight {p.weight.toFixed(1)}%</div> : null}

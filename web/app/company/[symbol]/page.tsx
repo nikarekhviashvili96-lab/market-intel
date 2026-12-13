@@ -19,6 +19,7 @@ import { timeAgo } from "@/lib/format";
 import { money, quantity, signedMoney, weightPct } from "@/lib/money-format";
 import { createClient } from "@/lib/supabase/server";
 import { normaliseTicker } from "@/lib/ticker";
+import { keepCase } from "@/lib/keep-case";
 import { cn } from "@/lib/utils";
 import AnalystTrend from "./AnalystTrend";
 import BackLink from "@/app/components/BackLink";
@@ -43,7 +44,7 @@ function Section({ label, title, note, children, className }: { label: string; t
     <section aria-label={label} className={cn("min-w-0", className)}>
       <Card className="h-full gap-4 px-4 sm:px-6">
         <header className="flex flex-col gap-0.5">
-          <h2 className="section-title">{title}</h2>
+          <h2 className={cn("section-title", keepCase(title))}>{title}</h2>
           {note ? <p className="text-xs leading-relaxed text-muted-foreground">{note}</p> : null}
         </header>
         {children}
@@ -70,7 +71,7 @@ function CompanyFrame({ title }: { title: string | null }) {
   return (
     <main className="flex flex-col gap-6">
       <BackLink fallback="/portfolio" label="the Watchlist" />
-      {title ? <h1 className="font-serif text-2xl leading-tight font-semibold tracking-tight sm:text-4xl">{title}</h1> : <Bone className="h-10 w-48" />}
+      {title ? <h1 className="font-serif text-2xl leading-tight font-semibold tracking-tight sm:text-[44px] dark:text-lg dark:font-bold dark:text-accent sm:dark:text-lg">{title}</h1> : <Bone className="h-10 w-48" />}
       <CardSkeleton label="price chart" className="h-96" />
       <TilesSkeleton count={8} label="key statistics" />
     </main>
@@ -102,7 +103,7 @@ async function CompanyPage({ params }: { params: Params }) {
   if (data.kind === "not-found") {
     return (
       <main className="flex flex-col gap-3">
-        <h1 className="font-serif text-3xl font-semibold tracking-tight">{data.symbol}</h1>
+        <h1 className="font-serif text-3xl font-semibold tracking-tight dark:text-lg dark:font-bold dark:text-accent sm:dark:text-lg">{data.symbol}</h1>
         <p className="text-sm text-muted-foreground">Yahoo Finance has nothing for {data.symbol} right now — it may not be a listing, or Yahoo did not answer. Try again in a minute.</p>
         <Link href="/portfolio" className="text-sm text-primary underline underline-offset-2">Back to the Watchlist</Link>
       </main>
@@ -165,7 +166,7 @@ async function CompanyPage({ params }: { params: Params }) {
         <div className="flex min-w-0 items-start gap-4">
           <TickerLogo ticker={v.symbol} name={v.name} profile={data.logo} size={52} />
           <div className="flex min-w-0 flex-col gap-1">
-            <h1 className="font-serif text-2xl leading-tight font-semibold tracking-tight sm:text-4xl">{v.name}</h1>
+            <h1 className={cn("font-serif text-2xl leading-tight font-semibold tracking-tight sm:text-[44px] dark:text-lg dark:font-bold dark:text-accent sm:dark:text-lg", keepCase(v.name))}>{v.name}</h1>
             <p className="text-sm text-muted-foreground">
               <span className="font-semibold text-foreground">{v.symbol}</span>
               {v.exchange ? ` · ${v.exchange}` : ""}
@@ -316,7 +317,7 @@ function MyPosition({ positions }: { positions: Position[] }) {
       <div className="flex flex-col gap-6" data-testid="position">
         {positions.map((p) => (
           <div key={p.portfolioId} className="flex flex-col gap-2">
-            {positions.length > 1 ? <h3 className="text-sm font-medium">{p.portfolioName}</h3> : null}
+            {positions.length > 1 ? <h3 className={cn("text-sm font-medium", keepCase(p.portfolioName))}>{p.portfolioName}</h3> : null}
             <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
               {(
                 [
@@ -358,7 +359,7 @@ function News({ items, now, symbol }: { items: NewsItem[]; now: Date; symbol: st
               <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 {it.publisher ? <span>{it.publisher}</span> : null}
                 <span>{timeAgo(it.publishedAt, now)}</span>
-                {it.sentiment ? <span className={cn("rounded-md px-1.5 font-medium", TONE[it.sentiment])} data-testid="sentiment">{it.sentiment}</span> : null}
+                {it.sentiment ? <span className={cn("rounded-ctl px-1.5 font-medium", TONE[it.sentiment])} data-testid="sentiment">{it.sentiment}</span> : null}
               </span>
             </li>
           ))}

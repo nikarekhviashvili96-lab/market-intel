@@ -9,6 +9,7 @@ import { ChartContainer, ChartTooltipContent, type ChartConfig } from "@/compone
 import { compactMoneyIn, DASH, moneyIn, pctOf, periodLabel } from "@/lib/company/format";
 import type { Financials, Period } from "@/lib/company/parse";
 import { useUrlChoice } from "@/lib/use-url-state";
+import { keepCase } from "@/lib/keep-case";
 import { cn } from "@/lib/utils";
 
 const CONFIG: ChartConfig = { value: { label: "Value", color: "var(--chart-1)" } };
@@ -32,7 +33,7 @@ export default function FinancialBars({ financials }: { financials: Financials }
   ];
   return (
     <div className="flex flex-col gap-4" data-testid="financials">
-      <div role="group" aria-label="Period" className="flex w-fit rounded-md border p-0.5 text-xs">
+      <div role="group" aria-label="Period" className="flex w-fit rounded-ctl border p-0.5 text-xs">
         {([["Annual", true], ["Quarterly", false]] as const).map(([label, a]) => (
           <button
             key={label}
@@ -60,7 +61,7 @@ function Small({ measure, periods, annual }: { measure: Measure; periods: Period
   const any = rows.some((r) => r.value !== null);
   return (
     <section aria-label={measure.title} className="flex min-w-0 flex-col gap-1">
-      <h3 className="text-sm font-medium">{measure.title}</h3>
+      <h3 className={cn("text-sm font-medium", keepCase(measure.title))}>{measure.title}</h3>
       {any ? (
         <ChartContainer config={CONFIG} className="h-24" initialDimension={{ width: 300, height: 96 }}>
           <BarChart data={rows} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
