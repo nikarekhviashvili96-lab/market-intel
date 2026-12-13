@@ -1,7 +1,8 @@
 # The project's pull-request check. Every PR — and every push to main — runs one job on Ubuntu with Python 3.12: the
 # every enabled gate and the drill: secrets (gitleaks 8.30.1, a pinned release whose sha256 is checked against the
 # release's own checksum list), lint, unit (Python, Vitest, and the database tests against a local Supabase), the
-# knowledge graph, syntax, line endings, tasks and budget. Owner, 2026-11-28: one system only (the Windows/macOS/3.13
+# knowledge graph, syntax, line endings, tasks and budget, and (owner, 2026-12-13) the site's browser checks with
+# Playwright's Chromium — the `e2e` gate, the page JavaScript budget among them. Owner, 2026-11-28: one system only (the Windows/macOS/3.13
 # matrix left CI); owner, 2026-11-29: the full gates are CI's, a local commit runs the fast subset.
 # The job named `gates` is the required status check of main's branch protection. A gitleaks download that fails or
 # does not match stops the job; a GITLEAKS_BIN that names no file makes the secrets gate INCONCLUSIVE.
@@ -81,9 +82,11 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: The site's packages from the pinned web/package-lock.json
+      # The `e2e` gate (owner, 2026-12-13): Playwright's Chromium at the version web/package-lock.json pins, with
+      # Linux's system libraries (`playwright install --with-deps chromium`, inside setup_web.sh --browsers).
+      - name: The site's packages from the pinned web/package-lock.json, and Chromium for the browser checks
         shell: bash
-        run: bash scripts/setup_web.sh
+        run: bash scripts/setup_web.sh --browsers
       # Database tests (ADR-0100, PLAN-0001 T4): one system starts the local Supabase from supabase/ (roles.sql, then
       # every migration) with Docker and hands its address to the tests as TEST_DATABASE_URL; on every other system
       # they are reported as skipped. Only the database and Auth run — nothing else is needed by the tests.

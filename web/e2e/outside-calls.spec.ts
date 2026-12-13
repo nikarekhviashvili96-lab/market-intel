@@ -1,0 +1,55 @@
+// SPEC-0016 REQ-1605 / AC-1604 — outside services on page open, counted on the fake (e2e/fake-supabase.ts counts every
+// call to its Yahoo/Finnhub, NBG and French stand-ins). One plain request for a page's HTML, read to its end:
+//   - the company page asks Yahoo on its first open and not again on the next one inside the cache window
+//     (lib/company/cache.ts, 15 minutes per server instance);
+//   - every other main page opens with no outside call at all — the Watchlist and Portfolios included, which used to
+//     start a Yahoo session on open (D-084).
+// ASML.AS is opened by no other check, so its first open here is the server's first.
+import { expect, test, type Page } from "@playwright/test";
+import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+
+const DEMO_PORTFOLIO = "00000000-0000-4000-8000-0000000000d1";
+const NO_OUTSIDE_CALLS = [
+  "/markets", "/markets/us-economy", "/markets/georgia", "/markets/news", "/markets/radar", "/markets/digest",
+  "/series/DGS10", "/portfolio", "/portfolio/portfolios",
+  `/portfolio/analytics?p=${DEMO_PORTFOLIO}`, `/portfolio/analytics/factsheet?p=${DEMO_PORTFOLIO}`,
+];
+
+type Counts = { rest: number; yahoo: number; nbg: number; french: number };
+
+async function logIn(page: Page) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(TEST_EMAIL);
+  await page.getByLabel("Password").fill(TEST_PASSWORD);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+}
+
+/** The fake's counts while one request for `path` is answered to its last byte. */
+async function countsFor(page: Page, path: string): Promise<Counts> {
+  await fetch(`${FAKE_URL}/__fake/counts`, { method: "POST" });
+  const response = await page.context().request.get(path);
+  expect(response.status(), path).toBe(200);
+  await response.body();
+  return (await fetch(`${FAKE_URL}/__fake/counts`)).json() as Promise<Counts>;
+}
+
+const outside = (c: Counts) => c.yahoo + c.nbg + c.french;
+
+test("the company page reads Yahoo once per cache window; every other page opens with no outside call", async ({ page }) => {
+  test.setTimeout(120_000);
+  await logIn(page);
+  await page.goto("about:blank"); // nothing prefetches while the requests below are counted
+
+  const first = await countsFor(page, "/company/ASML.AS");
+  const second = await countsFor(page, "/company/ASML.AS");
+  expect(first.yahoo, "the first open asks Yahoo").toBeGreaterThan(0);
+  expect(outside(second), "the second open inside the cache window asks nothing outside").toBe(0);
+  expect(second.rest, "the second open still reads the database").toBeGreaterThan(0);
+
+  for (const path of NO_OUTSIDE_CALLS) {
+    const c = await countsFor(page, path);
+    expect(c.rest, `${path} read its data`).toBeGreaterThan(0);
+    expect(outside(c), `${path}: outside calls on open`).toBe(0);
+  }
+});

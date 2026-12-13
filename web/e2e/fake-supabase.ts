@@ -623,10 +623,13 @@ function filtered(rows: Record<string, unknown>[], params: URLSearchParams): Rec
     if (NOT_FILTERS.has(column)) continue;
     const [op, ...rest] = spec.split(".");
     const arg = rest.join(".");
+    // the list of an in.(…) is read once per request, not once per row: with many series in one read the fake's own
+    // work per call would otherwise grow with the list and blur the speed measurement (D-084)
+    const among = op === "in" ? new Set(arg.replace(/^\(|\)$/g, "").split(",").map((x) => x.replace(/^"|"$/g, ""))) : null;
     const keep = (v: unknown) => {
       if (v === undefined) return true;
       if (op === "eq") return String(v) === arg;
-      if (op === "in") return arg.replace(/^\(|\)$/g, "").split(",").map((x) => x.replace(/^"|"$/g, "")).includes(String(v));
+      if (among) return among.has(String(v));
       if (op === "gte") return String(v) >= arg;
       return true;
     };
