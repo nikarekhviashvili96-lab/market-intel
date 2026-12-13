@@ -6,30 +6,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import PillRow from "./PillRow";
+import { MARKETS_TABS, PORTFOLIO_TABS, SECTIONS } from "@/lib/nav";
 import SignOutButton from "./SignOutButton";
-
-/** [href, label, the paths that belong to the section] */
-export const SECTIONS: readonly (readonly [string, string, readonly string[]])[] = [
-  ["/markets", "Markets", ["/markets", "/series"]],
-  ["/portfolio", "Portfolio", ["/portfolio", "/company"]],
-];
-
-/** Markets' sub-tabs: each its own route, loading only its own data. */
-export const MARKETS_TABS = [
-  ["/markets", "Overview"],
-  ["/markets/us-economy", "US Economy"],
-  ["/markets/georgia", "Georgia"],
-  ["/markets/news", "News"],
-  ["/markets/radar", "Radar"],
-  ["/markets/digest", "Digest"],
-] as const;
-
-/** Portfolio's sub-tabs (SPEC-0005 REQ-500). */
-export const PORTFOLIO_TABS = [
-  ["/portfolio", "Watchlist"],
-  ["/portfolio/portfolios", "Portfolios"],
-  ["/portfolio/analytics", "Analytics"],
-] as const;
 
 type Tabs = readonly (readonly [string, string])[];
 
@@ -41,6 +19,21 @@ export default function AppNav() {
   const path = usePathname() ?? "/";
   if (WITHOUT_NAV.some((p) => under(path, p))) return null;
   return <NavList path={path} />;
+}
+
+export const HOME_MARK = "flex min-h-14 min-w-11 shrink-0 items-center justify-center gap-2 font-serif text-lg font-semibold tracking-tight";
+
+/** The header's mark and name as the link to the home page, Today (SPEC-0016 REQ-1631). On the login and
+ *  password-setting pages it is no link: nobody is signed in there, and a link would fetch "/" ahead and keep the
+ *  answer "go to the login" for the moment right after signing in. */
+export function HomeLink({ label, children }: { label: string; children: React.ReactNode }) {
+  const path = usePathname() ?? "/";
+  if (WITHOUT_NAV.some((p) => under(path, p))) return <span className={HOME_MARK}>{children}</span>;
+  return (
+    <Link href="/" aria-label={label} className={HOME_MARK}>
+      {children}
+    </Link>
+  );
 }
 
 /** The section links; `path` null (while the page streams in) marks none as current. */

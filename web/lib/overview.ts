@@ -223,3 +223,29 @@ export function georgiaKeyWindows(today: string, monthsBefore: (d: string, n: nu
     { ids: ["GEOSTATUNEMP"], since: monthsBefore(today, 12 * 3) },
   ];
 }
+
+/** The Overview's tile groups as the page shows them: every tile built by `buildTile`; an ETF tile without data is
+ *  left out, not shown empty (owner, 2026-11-29), and a group left with no tile is dropped. The Overview page and the
+ *  home page's markets block (lib/today.ts, SPEC-0016 REQ-1631) both read their tiles from here. */
+export function tileGroups(
+  data: Map<string, SeriesData>,
+  role: "owner" | "viewer",
+  now: Date,
+  groups: readonly { title: string; tiles: TileDef[] }[] = TILE_GROUPS,
+): { title: string; tiles: Tile[] }[] {
+  return groups.map((g) => ({
+    title: g.title,
+    tiles: g.tiles
+      .map((def) => ({ def, tile: buildTile(def, data, role, now) }))
+      .filter(({ def, tile }) => def.derive !== "price" || tile.value !== null)
+      .map(({ tile }) => tile),
+  })).filter((g) => g.tiles.length > 0);
+}
+
+/** How far back the Overview reads its daily series (a tile's 1Y change and its sparkline need a year and a little). */
+export const DAILY_WINDOW_DAYS = 400;
+
+/** The date `days` before `now`, "YYYY-MM-DD" (UTC) — the first observation date of a read. */
+export function daysBefore(now: Date, days: number): string {
+  return new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+}

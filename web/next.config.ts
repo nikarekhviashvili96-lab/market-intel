@@ -14,12 +14,11 @@ const nextConfig: NextConfig = {
     deviceSizes: [256, 384],
     formats: ["image/webp"],
   },
-  // Two-level navigation (owner, 2026-11-29): the old pages now live under the Markets section. "/" is a temporary
-  // redirect, because the home page may become something else once more sections exist; the two moved pages are
-  // permanent. /series/<id> is unchanged.
+  // Two-level navigation (owner, 2026-11-29): the old pages now live under the Markets section; the two moved pages
+  // are permanent redirects. "/" is the home page, Today (SPEC-0016 REQ-1631) — its temporary redirect to /markets is
+  // gone. /series/<id> is unchanged.
   redirects() {
     return [
-      { source: "/", destination: "/markets", permanent: false },
       { source: "/economy", destination: "/markets/us-economy", permanent: true },
       { source: "/georgia", destination: "/markets/georgia", permanent: true },
     ];

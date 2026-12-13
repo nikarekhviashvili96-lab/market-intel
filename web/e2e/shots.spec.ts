@@ -5,7 +5,7 @@
 //
 //   SHOTS=1 SHOTS_LABEL=p0 npx playwright test shots
 import { expect, test, type Page } from "@playwright/test";
-import { TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const LABEL = process.env.SHOTS_LABEL ?? "run";
 const DEMO_PORTFOLIO = "00000000-0000-4000-8000-0000000000d1";
@@ -48,10 +48,15 @@ for (const width of [375, 1440]) {
       for (const [name, path] of PAGES) {
         if (name === "login") await page.goto(path);
         else {
-          if (name === "home") await logIn(page);
+          if (name === "home") {
+            await logIn(page);
+            // Today with something in every block: a digest written today and fresh Radar items (e2e/today.spec.ts)
+            await fetch(`${FAKE_URL}/__fake/today?digest=today&radar=1`, { method: "POST" });
+          }
           await page.goto(path, { waitUntil: "load" });
         }
         await page.waitForLoadState("networkidle");
+        if (name === "home") await fetch(`${FAKE_URL}/__fake/today?digest=sample&radar=0`, { method: "POST" });
         await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
         await page.screenshot({ path: `test-results/shots/${LABEL}/${name}-${theme}-${width}.png`, fullPage: true });
         const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

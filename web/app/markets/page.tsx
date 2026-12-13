@@ -15,7 +15,7 @@ import { loadDigests } from "@/lib/load-digest";
 import Updated from "@/app/components/Updated";
 import { loadFeed, loadLastSuccess, NEWS_SOURCES, type FeedItem } from "@/lib/load-feed";
 import { loadMany, type SeriesData } from "@/lib/load-many";
-import { buildTile, DAILY_IDS, GEORGIA_KEY_TILES, georgiaKeyWindows, SLOW_IDS, TENORS, TILE_GROUPS, US_KEY_TILES } from "@/lib/overview";
+import { buildTile, DAILY_IDS, DAILY_WINDOW_DAYS, daysBefore, GEORGIA_KEY_TILES, georgiaKeyWindows, SLOW_IDS, TENORS, tileGroups, US_KEY_TILES } from "@/lib/overview";
 import { createClient } from "@/lib/supabase/server";
 import { curveDates as curveDatesOf, monthsBefore } from "@/lib/transforms";
 import KeyFigures from "@/app/components/KeyFigures";
@@ -48,16 +48,12 @@ export default function Overview() {
   );
 }
 
-function daysBefore(now: Date, days: number): string {
-  return new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
-}
-
 async function OverviewPage() {
   const supabase = await createClient(); // request time first (connection()), then the clock
   const now = new Date();
   const [loaded, feed, digests, pricesAt] = await Promise.all([
     loadMany(supabase, [
-      { ids: DAILY_IDS, since: daysBefore(now, 400) },
+      { ids: DAILY_IDS, since: daysBefore(now, DAILY_WINDOW_DAYS) },
       // a YoY tile's 1Y change needs the YoY of a year earlier, which needs the index a year before that: 3 years + slack
       { ids: SLOW_IDS, since: daysBefore(now, 1200) },
       // the Georgia block's four figures, read in the same call with the windows the Georgia page uses (REQ-1632)
@@ -71,14 +67,8 @@ async function OverviewPage() {
     loadLastSuccess(supabase, ["yahoo", "fred"]).catch(() => null),
   ]);
   if (loaded.kind === "no-role") return <NoAccessBody />;
-  // an ETF tile without data is left out, not shown empty (owner, 2026-11-29)
-  const groups = TILE_GROUPS.map((g) => ({
-    title: g.title,
-    tiles: g.tiles
-      .map((def) => ({ def, tile: buildTile(def, loaded.series, loaded.role, now) }))
-      .filter(({ def, tile }) => def.derive !== "price" || tile.value !== null)
-      .map(({ tile }) => tile),
-  })).filter((g) => g.tiles.length > 0);
+  // an ETF tile without data is left out, not shown empty (owner, 2026-11-29) — lib/overview.ts tileGroups
+  const groups = tileGroups(loaded.series, loaded.role, now);
   const [top, ...rest] = groups;
   const credits = [...new Set([...loaded.series.values()].map((s) => s.row.credit_line))].sort();
   const headlines = feed?.kind === "readable" ? feed.items : [];
