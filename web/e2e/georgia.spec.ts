@@ -63,8 +63,11 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await expect(page).toHaveURL(/\/markets\/news\?region=georgia$/);
         const toggle = page.getByRole("navigation", { name: "Region" });
         await expect(toggle.getByRole("link", { name: "Georgia" })).toHaveAttribute("aria-current", "page");
-        await expect(page.getByRole("list", { name: "Market news" }).locator("li")).toHaveCount(7);
+        await expect(page.getByRole("list", { name: "Market news" }).locator("li")).toHaveCount(8); // seven from the outlets, one from Google News
         await expect(page.getByTestId("news-outlets")).toContainText("Netgazeti");
+        // SPEC-0016 AC-1651: a Google News item shows the publisher its <source> named, not "Google News"
+        await expect(page.getByRole("list", { name: "Market news" })).toContainText("Sample Agency");
+        await expect(page.getByTestId("news-outlets")).toContainText("Sample Agency");
         await expect(page.getByTestId("news-donut")).toContainText("Politics");
         await checks(page, `news georgia ${scheme} ${width}`);
         await page.screenshot({ path: `${SCREENS}/news-georgia-${scheme}-${width}.png`, fullPage: true });

@@ -59,6 +59,9 @@ describe("News regions", () => {
 
   it("an unknown or repeated region falls back to Global", () => {
     expect(regionOf("georgia").id).toBe("georgia");
+    // SPEC-0016 REQ-1651: Google News' items are read with the four outlets'; no government-leaning outlet, no 1TV
+    expect(regionOf("georgia").sources).toEqual(["ocmedia", "jamnews", "netgazeti", "forbesge", "googlenews"]);
+    expect(regionOf("georgia").credit).toContain("Google News");
     expect(regionOf(undefined).id).toBe("global");
     expect(regionOf("mars").id).toBe("global");
     expect(regionOf(["georgia", "global"]).id).toBe("global");

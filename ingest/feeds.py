@@ -598,9 +598,9 @@ def _record(conn: psycopg.Connection, run_id: uuid.UUID, source_id: str, started
 def run_all(
     conn: psycopg.Connection, client: httpx.Client, finnhub_key: str, now: Callable[[], dt.datetime]
 ) -> list[FeedRun]:
-    """Finnhub (when its key is set), every regulator in FEEDS, then every Georgia outlet in GEORGIA_FEEDS (SPEC-0012);
-    each source is its own run. The sources are fetched at the same time (threads; the database writes stay one after
-    another)."""
+    """Finnhub (when its key is set), every regulator in FEEDS, then every Georgia outlet in GEORGIA_FEEDS (SPEC-0012),
+    the AI sources, the World Bank and Google News for Georgia (SPEC-0016); each source is its own run. The sources
+    are fetched at the same time (threads; the database writes stay one after another)."""
     jobs: list[tuple[str, str, str, Callable[[], list[FeedItem]]]] = []
     if finnhub_key:
         jobs.append(("finnhub", "news", "global", lambda: parse_finnhub(fetch_finnhub(client, finnhub_key))))
@@ -616,9 +616,43 @@ def run_all(
             jobs.append((source_id, kind, region, load))
     jobs.append(("worldbank", "radar", "global",
                  lambda: parse_worldbank(fetch_json(client, WORLD_BANK_URL, WORLD_BANK_PARAMS))))
+    # SPEC-0016 REQ-1651: Google News for Georgia, after the outlets — their items of this run are stored first, so a
+    # headline an outlet's own feed gave is not stored again from Google News
+    jobs.append((GOOGLE_NEWS_ID, "news", "georgia",
+                 lambda: parse_google_news(fetch_feed(client, GOOGLE_NEWS_GEORGIA_URL)).items))
     with ThreadPoolExecutor(max_workers=8) as pool:
         fetched = [(sid, kind, region, pool.submit(_settle, load)) for sid, kind, region, load in jobs]
-    return [store(conn, sid, kind, f.result(), now, region) for sid, kind, region, f in fetched]
+    runs: list[FeedRun] = []
+    for sid, kind, region, f in fetched:
+        load = f.result()
+        if sid == GOOGLE_NEWS_ID:
+            load = _without_stored_titles(conn, load, now)
+        runs.append(store(conn, sid, kind, load, now, region))
+    return runs
+
+
+# Titles of the Georgia news stored in the last weeks, whatever the source: an outlet's own item, or the same headline
+# Google News gave on an earlier run under another link. A link already stored is left to `on conflict do nothing`.
+SQL_STORED_GEORGIA_TITLES = (
+    "select title from markets.feed_items"
+    " where kind = 'news' and region = 'georgia' and published_at >= %s and link <> all(%s::text[])"
+)
+STORED_TITLE_DAYS = 30
+
+
+def _without_stored_titles(
+    conn: psycopg.Connection, load: Callable[[], list[FeedItem]], now: Callable[[], dt.datetime]
+) -> Callable[[], list[FeedItem]]:
+    """A load that drops the items whose title is already stored for Georgia (REQ-1651). It runs inside `store`, so a
+    database error here is that source's failed run, like any other."""
+    def deduped() -> list[FeedItem]:
+        items = load()
+        if not items:
+            return items
+        since = now() - dt.timedelta(days=STORED_TITLE_DAYS)
+        rows = conn.execute(SQL_STORED_GEORGIA_TITLES, (since, [it.link for it in items])).fetchall()
+        return drop_duplicate_titles(items, [str(r[0]) for r in rows])
+    return deduped
 
 
 def unique(items: list[FeedItem]) -> list[FeedItem]:
