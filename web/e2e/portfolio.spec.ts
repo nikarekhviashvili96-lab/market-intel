@@ -114,7 +114,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(page.getByTestId("kpi-diff").first()).toContainText("vs benchmark");
       await expect(page.getByRole("navigation", { name: "Analytics view" }).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
       await expect(page.getByTestId("composition")).toContainText("SPY");
-      await expect(page.getByTestId("composition")).toContainText("EWU"); // BGEO.L: UK equity by its country
+      await expect(page.getByTestId("composition")).toContainText("IEMG"); // BGEO.L: emerging-market equity by default (SPEC-0016 REQ-1652)
       await expect(page.getByTestId("close-times")).toContainText("Markets close at different times");
       await expect(page.getByTestId("extra-tiles").locator("li")).toHaveCount(8);
       await expect(page.getByTestId("holding-stats").locator("tbody tr")).toHaveCount(6);
@@ -169,6 +169,13 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(page.getByTestId("performance")).toContainText("Since inception");
       await expect(page.getByTestId("contribution-total")).toContainText("%");
       await expect(page.getByTestId("brinson-residual")).toContainText("pp");
+      // SPEC-0016 AC-1653: both returns on the Brinson card, each named. Every demo class has its ETF's closes, so
+      // nothing is left out: the two are the same figure and there is no gap note (the left-out case: the unit test).
+      await expect(page.getByTestId("brinson-summary")).toContainText("Brinson portfolio return");
+      await expect(page.getByTestId("brinson-summary")).toContainText("Time-weighted return");
+      await expect(page.getByTestId("brinson-twr")).toHaveText((await page.getByTestId("brinson-portfolio").textContent())!);
+      await expect(page.getByTestId("brinson-twr")).toContainText("%");
+      await expect(page.getByTestId("brinson-gap")).toHaveCount(0);
       await expect(page.getByTestId("active-share")).toHaveText("0.0%"); // "Today's mix (hindsight)": active weights 0 by construction
       await expect(page.getByTestId("monthly-heatmap")).toBeVisible();
       await expect(page.getByTestId("factor-row")).toHaveCount(2);

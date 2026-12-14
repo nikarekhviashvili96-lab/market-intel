@@ -122,7 +122,14 @@ export function ContributionTable({ result, names }: { result: ContributionResul
   );
 }
 
-export function BrinsonTable({ b, labelOf }: { b: Brinson; labelOf: (key: string) => string }) {
+/**
+ * `twr` is the whole portfolio's time-weighted return over the same span. With every class's ETF return present it
+ * equals the Brinson portfolio return; when a class was left out of some periods the two differ, so both are shown,
+ * each named, with the reason (SPEC-0016 REQ-1653).
+ */
+export function BrinsonTable({ b, labelOf, twr = null }: { b: Brinson; labelOf: (key: string) => string; twr?: number | null }) {
+  const leftOut = b.excluded.length > 0 || b.skipped > 0;
+  const total = b.periods + b.skipped;
   return (
     <div className="flex flex-col gap-3" data-testid="brinson">
       <div className="overflow-x-auto">
@@ -162,12 +169,21 @@ export function BrinsonTable({ b, labelOf }: { b: Brinson; labelOf: (key: string
           </tbody>
         </table>
       </div>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs tabular-nums sm:grid-cols-4 sm:text-sm" data-testid="brinson-summary">
-        <div><dt className="text-muted-foreground">Portfolio</dt><dd>{pct(b.portfolio)}</dd></div>
+      <dl className={`grid grid-cols-2 gap-x-4 gap-y-1 text-xs tabular-nums sm:text-sm ${twr === null ? "sm:grid-cols-4" : "sm:grid-cols-5"}`} data-testid="brinson-summary">
+        <div><dt className="text-muted-foreground">Brinson portfolio return</dt><dd data-testid="brinson-portfolio">{pct(b.portfolio)}</dd></div>
+        {twr === null ? null : <div><dt className="text-muted-foreground">Time-weighted return</dt><dd data-testid="brinson-twr">{pct(twr)}</dd></div>}
         <div><dt className="text-muted-foreground">Benchmark</dt><dd>{pct(b.benchmark)}</dd></div>
         <div><dt className="text-muted-foreground">Active return</dt><dd className="font-semibold">{pp(b.active)}</dd></div>
         <div><dt className="text-muted-foreground">Residual</dt><dd data-testid="brinson-residual">{pp(b.residual, 6)}</dd></div>
       </dl>
+      {twr !== null && leftOut ? (
+        <p className="text-xs text-[var(--warn)]" data-testid="brinson-gap">
+          Why the two returns differ ({pp(b.portfolio - twr)}): the Brinson portfolio return counts only the classes that have a benchmark ETF return
+          {b.excluded.length ? ` — it leaves out ${b.excluded.map((e) => `${labelOf(e.key)} in ${e.periods} of ${total} daily periods`).join("; ")}` : ""}
+          {b.skipped ? `${b.excluded.length ? ", and" : " —"} it does not count ${b.skipped} ${b.skipped === 1 ? "period" : "periods"} with nothing left to compare` : ""}
+          . The time-weighted return counts every holding on every day. The effects above explain the Brinson figure, not the time-weighted one.
+        </p>
+      ) : null}
     </div>
   );
 }
