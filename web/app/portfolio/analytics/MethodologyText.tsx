@@ -132,7 +132,9 @@ export default function MethodologyText() {
           <F term="A class with no ETF return">
             A missing return is never counted as 0 %. In a period where a class that has a benchmark or portfolio weight has no ETF return, that
             class is left out of the period: both weight sets are renormalised over the classes that do have one, so the effects still add up to
-            R − B. The Brinson card names each class left out and the number of periods affected.
+            R − B. The Brinson card names each class left out and the number of periods affected. It shows two returns side by side: the
+            Brinson portfolio return (R, over the classes that had an ETF return) and the time-weighted return of the whole portfolio over the
+            same dates. They are equal when nothing is left out; when a class is left out they differ, and the card says why.
           </F>
           <F term="Active weights, active share">Portfolio − benchmark weight per class; active share = ½ Σ |active weight|.</F>
           <F term="Monthly heatmap">Each calendar month compounds the real TWR&apos;s daily returns; * marks a month or year the data only partly covers. A month is marked partial by weekdays only

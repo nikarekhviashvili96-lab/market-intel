@@ -25,7 +25,7 @@ import email.utils
 import re
 import uuid
 import xml.etree.ElementTree as ET
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
@@ -134,6 +134,15 @@ GEORGIA_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
     "forbesge": ("Forbes Georgia", (Feed("News", "https://forbes.ge/feed/", skip=("პარტნიორის კონტენტი",),
                                          lifestyle=True),)),
 }
+
+# SPEC-0016 REQ-1651: Georgia news from Google News' RSS search — English, the last two days, never the bare word
+# "Georgia" (the US state fills such a search). The publisher of each item is the feed's own <source>. The query still
+# returns many US-state items ("Georgia's …"): is_us_state() drops them by title and publisher rules.
+GOOGLE_NEWS_ID = "googlenews"
+GOOGLE_NEWS_GEORGIA_URL = (
+    "https://news.google.com/rss/search?q=Tbilisi%20OR%20%22Georgian%20Dream%22%20OR%20%22Georgia%27s%22%20when%3A2d"
+    "&hl=en-US&gl=US&ceid=US:en"
+)
 
 _ATOM = "{http://www.w3.org/2005/Atom}"
 _RSS1 = "{http://purl.org/rss/1.0/}"
@@ -254,6 +263,146 @@ def parse_feed(data: bytes, publisher: str, feed: Feed) -> list[FeedItem]:
     if feed.newest is not None:
         items = sorted(items, key=lambda it: it.published_at, reverse=True)[: feed.newest]
     return items
+
+
+# ── Google News: Georgia the country, not the US state (SPEC-0016 REQ-1651) ────────────────────────────────────────
+# Plain keyword rules, no model (as D-041's): a false drop costs one headline, a miss shows one off-topic item.
+# Title rules: the state's places, politicians, institutions and — the bulk of the misses — its college and
+# professional sport. Built from the answer saved on 2026-12-14 (tests/fixtures/georgia/google_news_georgia.xml).
+_US_STATE_TITLE = re.compile(
+    r"\b(?:"
+    r"atlanta|savannah|augusta|macon|marietta|alpharetta|valdosta|ocmulgee|okefenokee|chattahoochee|stone mountain"
+    r"|fulton county|cobb county|dekalb county|gwinnett|hartsfield|peach state|state of georgia"
+    r"|mountain park|southern pine|healthcare portal|evening news"
+    r"|georgia tech|georgia state|georgia southern|georgia power|georgia bulldogs?|university of georgia"
+    r"|university system|bulldogs?|dawgs?|uga|yellow jackets|falcons|braves|kirby smart"
+    r"|kemp|ossoff|warnock|raffensperger|marjorie taylor greene|stacey abrams|fani willis|perdue|trump(?:'s|’s)? desk"
+    r"|medicaid|general assembly|state (?:senate|house|capitol|lawmakers?|legislat\w+)|legislative (?:building|office)"
+    r"|capitol|governor|gov\.|gop|republicans?|democrats?|senate|congress(?:man|woman|ional)?|county|sheriff"
+    r"|sec championship|all-sec|\bsec\b|cfp|ncaa|nfl|nba|mlb|college football|national championship|recruiting"
+    r"|heisman|bednarik|butkus|quarterback|cornerback|linebacker|touchdown"
+    r"|alabama|tennessee|florida|carolina|kentucky|mississippi|ole miss|lsu|auburn|clemson|texas"
+    r")\b",
+    re.IGNORECASE,
+)
+# A title that names the country outright is kept even when a word above also appears ("Tbilisi court … Senate").
+_COUNTRY_TITLE = re.compile(
+    r"\b(?:tbilisi|georgian dream|batumi|kutaisi|rustavi|zugdidi|adjara|abkhazia|south ossetia|caucasus"
+    r"|kobakhidze|ivanishvili|kavelashvili|zourabichvili|papuashvili|saakashvili|lari\b|national bank of georgia)",
+    re.IGNORECASE,
+)
+# Publisher rules: the state's newspapers, broadcasters (by call sign) and team sites, and US sport desks.
+_US_STATE_PUBLISHER = re.compile(
+    r"(?:atlanta|savannah|augusta|macon|athens banner|rome news|northwest georgia|georgia recorder"
+    r"|georgia public broadcasting|\bgpb\b|georgia outdoor news|georgia trend|georgia sun|capitol beat"
+    r"|journal-constitution|\bajc\b|11alive|41nbc|fox 5|red & black|red and black|dawg|bulldawg|uga"
+    r"|\bon3\b|247sports|yardbarker|yahoo sports|cbs sports|espn|sports illustrated|bleacher report|heavy\.com"
+    r"|newsbreak|wisevoter|tribune|griffin daily news"
+    r"|\b\d{0,2}w(?:sb|maz|rdw|toc|alb|jcl|sav|gxa|tvm|rbl|jbf|abe|xia|aga|anf|uga|fxl)\b)",
+    re.IGNORECASE,
+)
+# The owner's decision of 2026-12-13 (D-069, docs/domain/georgia-sources.md): no government-leaning outlet and no
+# Alia. Google News can return them, so they are dropped by the publisher's name or site.
+_NOT_CARRIED = re.compile(
+    r"(?:\balia\b|alia\.ge|\bimedi|rustavi ?2|\bpos ?tv\b|postv|\b1tv\b|georgian public broadcaster|first channel)",
+    re.IGNORECASE,
+)
+# A match page of a score service is not news ("… live score and H2H results", "Line-ups …").
+_MATCH_PAGE = re.compile(
+    r"\b(?:live score|h2h|line-?ups?|corners and cards|highlights|vs\.? .* live|prediction|odds)\b", re.IGNORECASE)
+
+
+def is_us_state(title: str, publisher: str, publisher_url: str = "") -> bool:
+    """True when a Google News item is about the US state of Georgia: its publisher is one of the state's outlets or
+    a US sport desk, or its title carries one of the state's words and does not name the country outright."""
+    if _US_STATE_PUBLISHER.search(publisher) or _US_STATE_PUBLISHER.search(publisher_url):
+        return True
+    return bool(_US_STATE_TITLE.search(title)) and not _COUNTRY_TITLE.search(title)
+
+
+_NOT_WORD = re.compile(r"[^\w\s]|_")
+
+
+def strip_publisher(title: str, publisher: str) -> str:
+    """Google News titles end with " - Publisher": the title without it (unchanged when it does not end so)."""
+    title = _clean(title)
+    for dash in (" - ", " – ", " — ", " | "):
+        if publisher and title.lower().endswith(f"{dash}{publisher}".lower()):
+            return title[: -len(dash) - len(publisher)].rstrip()
+    return title
+
+
+def normalise_title(title: str, publisher: str = "") -> str:
+    """The form two titles are compared in: lower case, without a trailing "- Publisher", punctuation or extra
+    spaces. "Georgia’s Opposition  Alliance Ceases to Exist - Civil Georgia" → "georgia s opposition alliance ceases
+    to exist"."""
+    return " ".join(_NOT_WORD.sub(" ", strip_publisher(title, publisher).lower()).split())
+
+
+def drop_duplicate_titles(items: list[FeedItem], stored_titles: Iterable[str] = ()) -> list[FeedItem]:
+    """Items whose normalised title is neither among `stored_titles` (titles already stored from the outlets) nor
+    the title of an earlier item in the list. The first of two equal titles is kept."""
+    seen = {normalise_title(t) for t in stored_titles}
+    out: list[FeedItem] = []
+    for it in items:
+        key = normalise_title(it.title, it.publisher)
+        if key and key not in seen:
+            seen.add(key)
+            out.append(it)
+    return out
+
+
+@dataclass(frozen=True)
+class GoogleNewsAnswer:
+    items: list[FeedItem]  # kept: about the country, from a carried publisher, a headline
+    readable: int  # items with a title, a link, a date and a publisher, before any rule
+    us_state: int  # dropped by is_us_state
+    not_carried: int  # dropped by the owner's outlet decision (D-069)
+    match_pages: int  # dropped as a score service's match page or a lifestyle headline
+
+
+def parse_google_news(data: bytes) -> GoogleNewsAnswer:
+    """Google News' RSS search answer → items with the title (without " - Publisher"), the link, the date and the
+    publisher named in the item's <source>. US-state items, outlets the owner does not carry, match pages and
+    lifestyle headlines are dropped and counted; an item without a <source> is not readable (no publisher to show)."""
+    label = "Google News"
+    if len(data) > MAX_BYTES:
+        raise FeedParseError(f"{label}: the feed is larger than {MAX_BYTES} bytes")
+    if _ENTITY.search(data):
+        raise FeedParseError(f"{label}: the feed declares XML entities; refused")
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError:
+        raise FeedParseError(f"{label}: the feed is not well-formed XML") from None
+    if root.tag != "rss":
+        raise FeedParseError(f"{label}: not an RSS feed")
+    items: list[FeedItem] = []
+    readable = us_state = not_carried = match_pages = 0
+    for item in root.iter("item"):
+        source = item.find("source")
+        source_url = (source.get("url") or "").strip() if source is not None else ""
+        publisher = _clean(source.text if source is not None else "")
+        raw_title = _clean(item.findtext("title"))
+        title = strip_publisher(raw_title, publisher)[:MAX_TITLE]
+        if re.match(r"https?://", publisher):  # a few items name the site's address as the source: show its host
+            publisher = (httpx.URL(publisher).host or "").removeprefix("www.")
+        publisher = publisher[:80]
+        link = (item.findtext("link") or "").strip()
+        when = _parse_date(item.findtext("pubDate") or "")
+        if not title or not publisher or not _link_ok(link) or when is None:
+            continue
+        readable += 1
+        if _NOT_CARRIED.search(publisher) or _NOT_CARRIED.search(source_url):
+            not_carried += 1
+        elif is_us_state(title, publisher, source_url):
+            us_state += 1
+        elif _MATCH_PAGE.search(title) or is_lifestyle(title):
+            match_pages += 1
+        else:
+            items.append(FeedItem(title, link, publisher, "News", when))
+    if not readable:
+        raise FeedParseError(f"{label}: the feed has no item with a title, a link, a date and a publisher")
+    return GoogleNewsAnswer(drop_duplicate_titles(items), readable, us_state, not_carried, match_pages)
 
 
 # D-041 (owner, 2026-11-29): Finnhub's "general" list mixes in lifestyle and personal-finance pieces (CNBC Make It,
@@ -449,9 +598,9 @@ def _record(conn: psycopg.Connection, run_id: uuid.UUID, source_id: str, started
 def run_all(
     conn: psycopg.Connection, client: httpx.Client, finnhub_key: str, now: Callable[[], dt.datetime]
 ) -> list[FeedRun]:
-    """Finnhub (when its key is set), every regulator in FEEDS, then every Georgia outlet in GEORGIA_FEEDS (SPEC-0012);
-    each source is its own run. The sources are fetched at the same time (threads; the database writes stay one after
-    another)."""
+    """Finnhub (when its key is set), every regulator in FEEDS, then every Georgia outlet in GEORGIA_FEEDS (SPEC-0012),
+    the AI sources, the World Bank and Google News for Georgia (SPEC-0016); each source is its own run. The sources
+    are fetched at the same time (threads; the database writes stay one after another)."""
     jobs: list[tuple[str, str, str, Callable[[], list[FeedItem]]]] = []
     if finnhub_key:
         jobs.append(("finnhub", "news", "global", lambda: parse_finnhub(fetch_finnhub(client, finnhub_key))))
@@ -467,9 +616,43 @@ def run_all(
             jobs.append((source_id, kind, region, load))
     jobs.append(("worldbank", "radar", "global",
                  lambda: parse_worldbank(fetch_json(client, WORLD_BANK_URL, WORLD_BANK_PARAMS))))
+    # SPEC-0016 REQ-1651: Google News for Georgia, after the outlets — their items of this run are stored first, so a
+    # headline an outlet's own feed gave is not stored again from Google News
+    jobs.append((GOOGLE_NEWS_ID, "news", "georgia",
+                 lambda: parse_google_news(fetch_feed(client, GOOGLE_NEWS_GEORGIA_URL)).items))
     with ThreadPoolExecutor(max_workers=8) as pool:
         fetched = [(sid, kind, region, pool.submit(_settle, load)) for sid, kind, region, load in jobs]
-    return [store(conn, sid, kind, f.result(), now, region) for sid, kind, region, f in fetched]
+    runs: list[FeedRun] = []
+    for sid, kind, region, f in fetched:
+        load = f.result()
+        if sid == GOOGLE_NEWS_ID:
+            load = _without_stored_titles(conn, load, now)
+        runs.append(store(conn, sid, kind, load, now, region))
+    return runs
+
+
+# Titles of the Georgia news stored in the last weeks, whatever the source: an outlet's own item, or the same headline
+# Google News gave on an earlier run under another link. A link already stored is left to `on conflict do nothing`.
+SQL_STORED_GEORGIA_TITLES = (
+    "select title from markets.feed_items"
+    " where kind = 'news' and region = 'georgia' and published_at >= %s and link <> all(%s::text[])"
+)
+STORED_TITLE_DAYS = 30
+
+
+def _without_stored_titles(
+    conn: psycopg.Connection, load: Callable[[], list[FeedItem]], now: Callable[[], dt.datetime]
+) -> Callable[[], list[FeedItem]]:
+    """A load that drops the items whose title is already stored for Georgia (REQ-1651). It runs inside `store`, so a
+    database error here is that source's failed run, like any other."""
+    def deduped() -> list[FeedItem]:
+        items = load()
+        if not items:
+            return items
+        since = now() - dt.timedelta(days=STORED_TITLE_DAYS)
+        rows = conn.execute(SQL_STORED_GEORGIA_TITLES, (since, [it.link for it in items])).fetchall()
+        return drop_duplicate_titles(items, [str(r[0]) for r in rows])
+    return deduped
 
 
 def unique(items: list[FeedItem]) -> list[FeedItem]:

@@ -16,15 +16,20 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — Markets, Portfolio, WM Analytics and the AI Digest live.
-- **Last done** ([[EP-2026-12-13-9bd44d99]]): fixes batch merged — Brinson benchmark and missing ETF returns (PR #94), GOOG logo, "—" cells, young tickers (PR #95), Georgia feeds runner probe (PR #96), SPEC-0015 draft (PR #97).
-- **Next step:** the owner's look on live (Analytics benchmark switch, GOOG logo, "—" cells); the next prices run confirms D-049; then SPEC-0015's plan after approval.
-- **Waiting for the owner:** SPEC-0015's six questions and `/approve spec 0015`; Alia in or out of Georgia news (D-069); `FINNHUB_API_KEY` in Vercel; the look on live (D-058, D-059).
+- **Phase and goal:** F4 — design batch "Warm Desk" (SPEC-0016): phases 0-5 merged, Phase 6 on a local branch, the cache phase not started.
+- **Last done** ([[EP-2026-12-13-d76ac9fd]]): PR #102-#111 merged — speed, foundation, fewer reads, navigation, Markets and Portfolio restyle, home page Today; Phase 6 committed on `design-p6-ride` (not pushed).
+- **Next step:** Batch resume: next = Phase 6 (D-083) — browser suite, push, PR, feeds-probe log, merge; then the cache (D-085).
+- **Waiting for the owner:** the look at the live pages; Speed Insights switch in Vercel; Google News terms (owner-only until decided); `/approve live 0002`; SPEC-0015's questions (D-074); delete the scratch files in `web/.tmp/`.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-14 · [[EP-2026-12-13-d76ac9fd]] · Design batch Warm Desk: phases 0-6
+- SPEC-0016 approved, ADR-0104 accepted. Merged: PR #102-#106 (design files, spec, speed, foundation, ADR), #107 fewer reads (Overview 34→11 calls), #108 navigation and URL state, #109 Markets restyle, #110 Portfolio restyle, #111 home page Today.
+- Phase 6 (Georgian banks as emerging-market equity, Brinson card, Google News for Georgia) is three local commits on `design-p6-ride`, not pushed: the Georgia browser test timed out under load and passed alone; the full suite was not rerun.
+- The owner stopped the batch on 2026-12-14; the cache phase (D-085) is left for the next session. Nothing was checked against live data.
+
 ### 2026-12-13 · [[EP-2026-12-13-9bd44d99]] · Fixes batch: Brinson, logos, Georgia feeds, SPEC-0015
 - D-070 confirmed: prices dispatched 22:30:01 UTC, digest 03:30:01 UTC, backups skipped.
 - PR #94 Analytics: Brinson against complete targets or a stated 60/40 policy mix, never a missing ETF return as 0 %, "US factors only" (D-073). PR #95: GOOG blank logo (Hunter's 16×16 placeholder), "—" in empty cells, young tickers ask the recent window, fund AUM confirmed.

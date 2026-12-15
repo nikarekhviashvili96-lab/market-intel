@@ -3,7 +3,7 @@ id: georgia-sources
 type: domain
 title: Georgia data sources — NBG, Geostat, the Pension Fund of Georgia, Georgia news feeds; and the ETF price source check
 status: living
-updated: 2026-12-12
+updated: 2026-12-14
 related:
   - "[[SPEC-0003-georgia-and-etfs]]"
   - "[[SPEC-0012-georgia-section]]"
@@ -178,6 +178,34 @@ user agent on 2026-12-13:
   Georgia. 1TV's past items stay stored but are no longer shown (`web/lib/news-regions.ts`).
 - GitHub runner result (`feeds-probe` on PR #96, run 49081951202, 2026-12-13): `1tv` "1tv.ge answered HTTP 403", 0
   items; `ocmedia` 200, 4; `jamnews` 200, 4; `netgazeti` 200, 10; `forbesge` 200, 2; candidate `alia` 200, 10.
+
+### Google News — RSS search for Georgia (fetched 2026-12-14, SPEC-0016 REQ-1651)
+
+- Source id `googlenews`. URL (English, the last two days, never the bare word "Georgia"):
+  `https://news.google.com/rss/search?q=Tbilisi%20OR%20%22Georgian%20Dream%22%20OR%20%22Georgia%27s%22%20when%3A2d&hl=en-US&gl=US&ceid=US:en`
+- **Terms: not yet recorded — owner-only.** Google's terms of service for this feed have not been read and are not
+  summarised here; until they are, the source row stays `shareable = false`
+  (`supabase/migrations/20261220000100_spec0016_google_news_georgia.sql`) and viewers do not read its items.
+- The one thing seen first-hand: the feed's own `<copyright>` element, quoted as sent on 2026-12-14 — "Copyright ©
+  2026 Google. All rights reserved. This XML feed is made available solely for the purpose of rendering Google News
+  results within a personal feed reader for personal, non-commercial use. Any other use of the feed is expressly
+  prohibited. By accessing this feed or using these results in any manner whatsoever, you agree to be bound by the
+  foregoing restrictions." Whether storing title, link, publisher and date for the owner's own dashboard is within
+  that sentence is the owner's call; nothing here decides it.
+- One fetch from a home connection, 2026-12-14, with the job's user agent: HTTP 200, RSS 2.0, 75 items; each item has
+  `title` ("Headline - Publisher"), `link` (a `news.google.com/rss/articles/…` redirect address, not the publisher's
+  own), `pubDate`, `description` (not stored) and `<source url="…">Publisher</source>`. 15 of the 75 are saved as sent
+  in `tests/fixtures/georgia/google_news_georgia.xml`. Whether a GitHub runner gets the same answer is what the
+  `feeds-probe` workflow prints; its result is not recorded here yet.
+- Stored: title without the trailing " - Publisher", the Google News link, the publisher from `<source>`, category
+  "News", the date. Not stored: the description, and any item (a) about the US state — most of the answer, because of
+  the possessive "Georgia's" — dropped by keyword rules on the title and the publisher (`ingest/feeds.py`
+  `is_us_state`; of the 75, the rules kept 22, one of them off-topic: a keyword list misses some), (b) from an outlet
+  the owner does not carry (decision of 2026-12-13 above: no government-leaning outlet, no Alia), (c) a score
+  service's match page, or (d) whose title — lower case, without punctuation, extra spaces and the trailing
+  "- Publisher" — equals one already stored for Georgia.
+- Not checked: robots.txt of news.google.com for this path; the publishers that reach the page only through Google
+  News (the saved answer includes Civil.ge, whose own feed is not used because of its robots.txt — above).
 
 ## ETF prices — Tiingo checked, not used
 

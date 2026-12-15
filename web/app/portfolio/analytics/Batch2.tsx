@@ -166,7 +166,7 @@ export async function PerformanceTab({ ctx, bench, href }: { ctx: Ctx; bench?: B
       </div>
       <ChartCard label="Brinson attribution" title="Brinson attribution by asset class" caption={`Allocation, selection and interaction (Brinson–Fachler) of the real history against ${benchName}, rebalanced daily to those fixed weights, each class against its ETF, daily and linked (Cariño). From ${real.brinsonFrom ? formatDate(real.brinsonFrom) : "—"} to ${formatDate(real.asOf)}.`}>
         {benchNote ? <p className="mb-2 text-xs text-muted-foreground" data-testid="brinson-bench-note">{benchNote}</p> : null}
-        {real.brinson ? <BrinsonTable b={real.brinson} labelOf={labelOf} /> : <p className="text-sm text-muted-foreground">{real.brinsonFrom ? "No period has a benchmark ETF return for any class the portfolio held." : "The benchmark ETFs have no closes in this window yet."}</p>}
+        {real.brinson ? <BrinsonTable b={real.brinson} labelOf={labelOf} twr={real.brinsonTwr} /> : <p className="text-sm text-muted-foreground">{real.brinsonFrom ? "No period has a benchmark ETF return for any class the portfolio held." : "The benchmark ETFs have no closes in this window yet."}</p>}
         {real.brinson && (real.brinson.excluded.length || real.brinson.skipped) ? (
           <p className="mt-2 text-xs text-[var(--warn)]" data-testid="brinson-excluded">
             No stored ETF return, so left out of the periods named (weights renormalised over the other classes, never counted as 0 %):{" "}

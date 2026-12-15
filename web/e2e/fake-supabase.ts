@@ -431,6 +431,8 @@ const SAMPLE_GEORGIA = [
   ["Sample: Airline company opens a new route to Kutaisi", "Forbes Georgia", "forbesge"],
   ["Sample: ინფლაცია ნოემბერში შემცირდა", "Netgazeti", "netgazeti"],
   ["Sample: Snowfall closes a mountain road", "OC Media", "ocmedia"],
+  // SPEC-0016 REQ-1651: an item from Google News carries its own publisher (the oldest, so the newest five stay)
+  ["Sample: Tbilisi hosts a regional transport forum", "Sample Agency", "googlenews"],
 ].map(([title, publisher, source_id], i) => ({
   link: `https://example.test/georgia/${i + 1}`, title, publisher, category: "News", source_id, kind: "news", region: "georgia",
   image_url: null, published_at: new Date(Date.UTC(2026, 10, 29, 10) - i * 83 * 60_000).toISOString(),
@@ -438,7 +440,8 @@ const SAMPLE_GEORGIA = [
 const GEORGIA_SOURCES = [
   { id: "nbg", name: "National Bank of Georgia", shareable: false }, { id: "geostat", name: "Geostat", shareable: true },
   { id: "pfg", name: "Pension Fund of Georgia", shareable: true },
-  ...[["1tv", "1TV"], ["ocmedia", "OC Media"], ["jamnews", "JAMnews"], ["netgazeti", "Netgazeti"], ["forbesge", "Forbes Georgia"]]
+  ...[["1tv", "1TV"], ["ocmedia", "OC Media"], ["jamnews", "JAMnews"], ["netgazeti", "Netgazeti"], ["forbesge", "Forbes Georgia"],
+    ["googlenews", "Google News"]]
     .map(([id, name]) => ({ id, name, shareable: false })),
 ];
 
