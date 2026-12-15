@@ -3,11 +3,11 @@
 // SPEC-0007: the Analytics tab's portfolio picker and window switch (both kept in the address: ?p=…&w=…, with the open tab), and the
 // per-ticker asset class choice that saves at once.
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { Portfolio } from "@/lib/load-portfolio";
 import { ASSET_CLASSES, classInfo, type AssetClass } from "@/lib/wm/classes";
 import { WINDOWS, type Window } from "@/lib/wm/series";
-import { analyticsHref, type Tab } from "./Tabs";
+import { analyticsHref, isTab, type Tab } from "./Tabs";
 import { setAssetClass } from "../actions";
 import { inputClass } from "../ui";
 import PillRow from "@/app/components/PillRow";
@@ -16,7 +16,10 @@ import { cn } from "@/lib/utils";
 
 
 /** With `selected` null (no ?p=) the list starts on "Choose a portfolio to analyse" and the window switch is hidden. */
-export function Picker({ portfolios, selected, window, tab = "overview" }: { portfolios: Portfolio[]; selected: Portfolio | null; window: Window; tab?: Tab }) {
+export function Picker({ portfolios, selected, window }: { portfolios: Portfolio[]; selected: Portfolio | null; window: Window }) {
+  // the open tab is read from the address: the tabs switch in the browser (TabPanels.tsx), so the server's value can be old
+  const t = useSearchParams().get("tab");
+  const tab: Tab = isTab(t) ? t : "overview";
   const href = (p: string, w: Window) => analyticsHref(p, w, tab);
   const router = useRouter();
   const go = useBusyStart(); // the header's mark runs while the chosen portfolio is on its way
@@ -45,6 +48,8 @@ export function Picker({ portfolios, selected, window, tab = "overview" }: { por
             <Link
               key={w}
               href={href(selected.id, w)}
+              // no fetch ahead: these addresses change with every tab switch, and a switch must not ask the server
+              prefetch={false}
               aria-current={w === window ? "page" : undefined}
               className="inline-flex min-h-11 min-w-12 shrink-0 items-center justify-center rounded-ctl px-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:bg-accent aria-[current=page]:text-accent-on sm:min-h-9"
             >

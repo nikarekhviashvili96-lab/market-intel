@@ -14,14 +14,11 @@ import { Suspense } from "react";
 import { ChartCard, PageHeader, SourcesFooter } from "@/app/components/Page";
 import { CardSkeleton, PillsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import { formatDate } from "@/lib/format";
-import { currencyOf, historyOf, loadAnalyticsInputs, loadPortfolios, loadUsdRates } from "@/lib/load-portfolio";
-import { historyInUsd, toUsdPortfolio } from "@/lib/multi-currency";
-import { summarise } from "@/lib/portfolio-math";
+import { loadPortfolios } from "@/lib/load-portfolio";
 import { createClient } from "@/lib/supabase/server";
-import { classWeights, computeAnalytics } from "@/lib/wm/analytics";
+import { classWeights } from "@/lib/wm/analytics";
 import { defaultClass } from "@/lib/wm/classes";
-import { classifiedHoldings } from "@/lib/wm/holdings";
-import { STRESS_SINCE, STRESS_WINDOWS, stressTest } from "@/lib/wm/risk";
+import { STRESS_WINDOWS, stressTest } from "@/lib/wm/risk";
 import { DEFAULT_WINDOW, isWindow } from "@/lib/wm/series";
 import { GateMessage } from "../ui";
 import CompositionBar from "./CompositionBar";
@@ -41,10 +38,12 @@ import { Rolling, Underwater } from "./RiskCharts";
 import RiskTiles from "./RiskTiles";
 import { CustomShocks, MarketShock } from "./Shocks";
 import StressTests from "./StressTests";
-import Tabs, { analyticsHref, isTab } from "./Tabs";
-import { type Bench, ExposuresTab, ipsStatusOf, isBench, PerformanceTab, PlanningExtras, type Ctx } from "./Batch2";
+import { analyticsHref, isTab } from "./Tabs";
+import { ExposuresTab, ipsStatusOf, isBench, PlanningExtras } from "./Batch2";
+import { StartedBlock, tabBlock } from "./block";
+import { buildCtx, sinceOf } from "./context";
 import { IpsBanner } from "./IpsStatus";
-import { loadIps } from "@/lib/wm/load-batch2";
+import TabPanels from "./TabPanels";
 
 type Param = string | string[] | undefined;
 type Props = { searchParams: Promise<{ p?: Param; w?: Param; tab?: Param; bench?: Param; mix?: Param; cand?: Param; cw?: Param }> };
@@ -80,13 +79,14 @@ async function AnalyticsPage({ searchParams }: Props) {
   const bench = isBench(b) ? b : undefined; // absent or unknown: the default rule (lib/wm/benchmark.ts selectBenchmark)
   const window = isWindow(w) ? w : DEFAULT_WINDOW;
   const tab = isTab(t) ? t : "overview";
+  // the address opens Performance: its block reads its own ten years, started here beside the page's own reads
+  const startedPerformance = tab === "performance" && typeof p === "string" ? tabBlock("performance", p, window, bench) : null;
+  startedPerformance?.catch(() => undefined); // a failure is shown where the block is awaited, not thrown here
   const supabase = await createClient();
   const now = new Date();
-  // 5 years, the longest window, plus a little so its first day has a close — or the first stress window's start,
-  // whichever is earlier (D-064: Q4 2018)
-  const fiveYears = new Date(Date.UTC(now.getUTCFullYear() - 5, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10);
-  // D-065: the real history since inception needs every stored close (ten years) on the Performance tab
-  const since = tab === "performance" ? new Date(Date.UTC(now.getUTCFullYear() - 10, now.getUTCMonth(), now.getUTCDate() - 10)).toISOString().slice(0, 10) : fiveYears < STRESS_SINCE ? fiveYears : STRESS_SINCE;
+  // the four tabs that come with the page need the windows and the stress tests only; the Performance block reads its
+  // own ten years (block.tsx)
+  const since = sinceOf(now, false);
   const data = await loadPortfolios(supabase, typeof p === "string" ? p : null, since, { autoSelect: false });
   if (data.kind !== "ok") return <GateMessage gate={data} framed />;
   const { portfolios, selected, lots, instruments } = data;
@@ -116,16 +116,9 @@ async function AnalyticsPage({ searchParams }: Props) {
     );
   }
 
-  const today = now.toISOString().slice(0, 10);
-  const [inputs, rates, ips] = await Promise.all([loadAnalyticsInputs(supabase, selected.id, since, historyOf(instruments)), loadUsdRates(supabase, instruments.values(), since), loadIps(supabase, selected.id)]);
-  const ccyOf = currencyOf(instruments);
-  const usd = toUsdPortfolio(lots, historyOf(instruments), ccyOf, rates, today);
-  const summary = summarise(usd.lots, usd.history);
-  const holdings = classifiedHoldings(summary.holdings, instruments, inputs.overrides);
-  // returns in USD: each close at the rate in force on its own date (the benchmark ETFs are USD-listed)
-  const history = new Map([...inputs.benchmarks, ...historyInUsd(historyOf(instruments), ccyOf, rates)]);
+  const { ctx, ips } = await buildCtx(supabase, selected, lots, instruments, window, since, now);
+  const { summary, holdings, history, inputs, a } = ctx;
   const markets = new Set([...instruments.values()].map((i) => i.exchange ?? (i.currency === "USD" ? "US" : i.currency)));
-  const a = computeAnalytics({ holdings, history, riskFree: inputs.riskFree, window });
   const classes = classWeights(holdings);
   const classRows = holdings.map((h) => {
     const q = instruments.get(h.symbol)?.quote;
@@ -134,9 +127,14 @@ async function AnalyticsPage({ searchParams }: Props) {
 
   const stress = STRESS_WINDOWS.map((sw) => stressTest(sw, holdings, history));
   const holdingsValue = holdings.reduce((x, h) => x + h.marketValue, 0);
-  const ctx: Ctx = { supabase, portfolioId: selected.id, window, since, lots: usd.lots, usdHistory: usd.history, history, holdings, summary, instruments, inputs, a };
   const ipsStatus = ipsStatusOf(ctx, ips);
-  const benchHref = (x: Bench) => `${analyticsHref(selected.id, window, "performance")}&bench=${x}`;
+  const search = { mix: one(mix), cand: one(cand), cw: one(cw) };
+  const planningQuery = Object.entries(search).map(([k, v]) => (v === undefined ? "" : `&${k}=${encodeURIComponent(v)}`)).join("");
+  const credits = [
+    "Source: Yahoo Finance (prices, personal use)",
+    "Exchange rates: National Bank of Georgia (official), ECB reference rates as fallback",
+    "Risk-free rate: FRED, 3-Month Treasury (DGS3MO); inflation: FRED, US CPI (CPIAUCSL)",
+  ];
   const basis =
     a.kind === "ok"
       ? ` ${window} window · ${a.observations} daily returns, ${formatDate(a.start)} – ${formatDate(a.asOf)} · benchmark: blended ${compositionText(a.composition)}.`
@@ -144,7 +142,7 @@ async function AnalyticsPage({ searchParams }: Props) {
 
   return (
     <>
-      <Picker portfolios={portfolios} selected={selected} window={window} tab={tab} />
+      <Picker portfolios={portfolios} selected={selected} window={window} />
       {a.kind === "ok" ? (
         <p className="-mt-2 text-xs text-muted-foreground" data-testid="as-of">
           As of {formatDate(a.asOf)} · {a.observations} daily returns from {formatDate(a.start)}, in US dollars at official
@@ -167,12 +165,26 @@ async function AnalyticsPage({ searchParams }: Props) {
       ))}
       {a.kind === "ok" ? <KpiStrip m={a.metrics} x={a.extra} b={a.benchmark} /> : <p className={EMPTY}>{a.reason}</p>}
       <IpsBanner status={ipsStatus} href={`${analyticsHref(selected.id, window, "planning")}#ips`} />
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        {/* a phone gives the tabs a line of their own: beside the buttons the row was squeezed to one tab's width */}
-        <div className="min-w-0 flex-1 basis-full sm:basis-0">
-          <Tabs portfolio={selected.id} window={window} tab={tab} />
-        </div>
-        <div className="flex flex-wrap gap-2">
+      {/* the tab row, the open tab and the sources line: switched in the browser (TabPanels.tsx) */}
+      <TabPanels
+        portfolio={selected.id}
+        w={window}
+        bench={bench}
+        planningQuery={planningQuery}
+        blocks={
+          tab === "performance" && startedPerformance
+            ? { performance: <StartedBlock block={startedPerformance} /> }
+            : tab === "exposures"
+              ? { exposures: <ExposuresTab ctx={ctx} /> }
+              : {}
+        }
+        footers={{
+          base: <SourcesFooter credits={credits} fred />,
+          performance: <SourcesFooter credits={[...credits, "Fama–French factors: Kenneth R. French Data Library (Dartmouth), © Eugene F. Fama and Kenneth R. French"]} fred />,
+          exposures: <SourcesFooter credits={[...credits, "Sector, country, expense ratio and yield: Yahoo Finance profiles"]} fred />,
+        }}
+        toolbar={
+          <>
           <Link
             href={`/portfolio/analytics/factsheet?p=${selected.id}&w=${window}`}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-ctl border border-ctl-border bg-ctl px-3 text-sm font-semibold shadow-[var(--btn-shadow)] hover:border-[var(--ctl-border-hover)] hover:bg-ctl-hover sm:min-h-[var(--ctl-h-sm)] dark:uppercase dark:tracking-[0.04em]"
@@ -183,10 +195,10 @@ async function AnalyticsPage({ searchParams }: Props) {
           <Methodology>
             <MethodologyText />
           </Methodology>
-        </div>
-      </div>
-
-      {tab === "overview" ? (
+          </>
+        }
+        panels={{
+          overview: (
         <>
           {a.kind === "ok" ? (
             <>
@@ -208,13 +220,8 @@ async function AnalyticsPage({ searchParams }: Props) {
             <ClassTable rows={classRows} />
           </ChartCard>
         </>
-      ) : null}
-
-      {tab === "performance" ? <PerformanceTab ctx={ctx} bench={bench} href={benchHref} /> : null}
-
-      {tab === "exposures" ? <ExposuresTab ctx={ctx} /> : null}
-
-      {tab === "risk" && a.kind === "ok" ? (
+          ),
+          risk: a.kind === "ok" ? (
         <>
           <ChartCard label="Risk decomposition" title="Where the risk comes from" caption={`Each holding's part of the volatility and of the 1-day VaR 95 %; the parts add up to the totals.${basis}`}>
             <Decomposition parts={a.contributions} volatility={a.metrics.volatility} var95={a.metrics.var95} var95Usd={a.metrics.var95Usd} />
@@ -237,9 +244,8 @@ async function AnalyticsPage({ searchParams }: Props) {
             </ChartCard>
           </div>
         </>
-      ) : null}
-
-      {tab === "scenarios" ? (
+          ) : null,
+          scenarios: (
         <>
           <ChartCard label="Stress tests" title="Stress tests on today's mix" caption="Today's holdings held unchanged through three past windows, in US dollars; no 2008 — we keep ten years of prices. Benchmark shown: SPY.">
             <StressTests results={stress} total={holdingsValue} />
@@ -258,9 +264,8 @@ async function AnalyticsPage({ searchParams }: Props) {
             <CustomShocks holdings={holdings.map((h) => ({ assetClass: h.assetClass, marketValue: h.marketValue }))} />
           </ChartCard>
         </>
-      ) : null}
-
-      {tab === "planning" ? (
+          ),
+          planning: (
         <>
           <ChartCard
             label="Monte Carlo"
@@ -280,24 +285,15 @@ async function AnalyticsPage({ searchParams }: Props) {
           <PlanningExtras
             ctx={ctx}
             ips={ips}
-            search={{ mix: one(mix), cand: one(cand), cw: one(cw) }}
+            search={search}
             keep={{ p: selected.id, w: window, tab: "planning" }}
           />
           <ChartCard label="Fee impact" title="Fee impact" caption="What a fund's yearly expense ratio costs over time, against a 0.03 % alternative.">
             <FeeImpact start={summary.totals.marketValue} />
           </ChartCard>
         </>
-      ) : null}
-
-      <SourcesFooter
-        credits={[
-          "Source: Yahoo Finance (prices, personal use)",
-          "Exchange rates: National Bank of Georgia (official), ECB reference rates as fallback",
-          "Risk-free rate: FRED, 3-Month Treasury (DGS3MO); inflation: FRED, US CPI (CPIAUCSL)",
-          ...(tab === "performance" ? ["Fama–French factors: Kenneth R. French Data Library (Dartmouth), © Eugene F. Fama and Kenneth R. French"] : []),
-          ...(tab === "exposures" ? ["Sector, country, expense ratio and yield: Yahoo Finance profiles"] : []),
-        ]}
-        fred
+          ),
+        }}
       />
     </>
   );
