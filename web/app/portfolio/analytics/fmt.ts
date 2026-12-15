@@ -1,7 +1,9 @@
 // D-064: the Analytics tab's number formats. Inputs are fractions (0.012 = 1.2 %); anything not finite shows "—".
 import type { Composition } from "@/lib/wm/analytics";
 
-const minus = (v: number) => (v < 0 ? "−" : "");
+import { MINUS } from "@/lib/format";
+
+const minus = (v: number) => (v < 0 ? MINUS : "");
 
 /** 0.0123 → "1.23%"; −0.05 → "−5.00%". */
 export const pct = (v: number | null | undefined, digits = 2) =>

@@ -50,9 +50,9 @@ describe("change in basis points", () => {
   it("rounds away floating-point noise to whole basis points", () => {
     expect(changesInBp([p("2026-11-24", 0.1 + 0.2), p("2026-11-25", 0.3)]).oneDay).toBe(0);
   });
-  it("is written with a sign and bp, in ASCII", () => {
+  it("is written with a sign and bp; a fall takes the minus sign U+2212 (owner, 2026-12-15)", () => {
     expect(formatBp(3)).toBe("+3 bp");
-    expect(formatBp(-12)).toBe("-12 bp");
+    expect(formatBp(-12)).toBe("−12 bp");
     expect(formatBp(0)).toBe("0 bp");
     expect(formatBp(null)).toBe("n/a");
   });

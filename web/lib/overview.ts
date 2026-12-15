@@ -3,7 +3,7 @@
 // suffix, its credit line the registry's.
 import { isStale, easternDate } from "./business-days";
 import { formatBp } from "./chart-math";
-import { formatPeriod, formatPp, formatValue, periodOf } from "./format";
+import { formatPeriod, formatPp, formatValue, MINUS, periodOf, trueMinus } from "./format";
 import { headlineOf } from "./headline";
 import { logoProfileOf, type LogoProfile } from "./logos";
 import { yearsBefore, type Point } from "./observations";
@@ -99,13 +99,13 @@ export function priorLabel(frequency: string): string {
 export function signOf(text: string): Change["sign"] {
   if (text === "n/a") return null;
   if (text.startsWith("+")) return 1;
-  return text.startsWith("-") ? -1 : 0;
+  return text.startsWith("-") || text.startsWith(MINUS) ? -1 : 0;
 }
 
 /** A signed value: 0.0006 → "+0.0006", a value that rounds to zero → "0.0000" (never "-0.0000"). */
 export function signed(v: number, unit: string, digits: number): string {
   const t = formatValue(v, unit, digits);
-  if (/^-?0(\.0+)?\D*$/.test(t)) return t.replace(/^-/, "");
+  if (/^[-−]?0(\.0+)?\D*$/.test(t)) return t.replace(/^[-−]/, "");
   return `${v > 0 ? "+" : ""}${t}`;
 }
 
@@ -140,7 +140,7 @@ export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "ow
     def.derive === "raw" ? headlineOf(def.base, base.row.units, base.row.unit_symbol) : { digits: 1, change: "pp" };
   const thousands = (v: number) => {
     const r = Math.round(v);
-    return `${r > 0 ? "+" : ""}${r.toLocaleString("en-US")}K`;
+    return `${r > 0 ? "+" : ""}${trueMinus(r.toLocaleString("en-US"))}K`;
   };
   const show = (v: number) =>
     def.derive === "price" ? `$${formatValue(v, "")}`

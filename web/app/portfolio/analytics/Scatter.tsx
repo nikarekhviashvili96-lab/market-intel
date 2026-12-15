@@ -5,13 +5,14 @@
 import { CartesianGrid, LabelList, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import type { ScatterPoint } from "@/lib/wm/analytics";
+import { pct as pctOf } from "./fmt";
 
 const CONFIG: ChartConfig = {
   holding: { label: "Holdings (bubble = weight)", color: "var(--chart-1)" },
   portfolio: { label: "Portfolio", color: "var(--foreground)" },
   benchmark: { label: "Blended benchmark", color: "var(--chart-3)" },
 };
-const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
+const pct = (v: number) => pctOf(v, 1);
 const AXIS_TICK = { fontSize: 12 };
 
 export default function RiskReturn({ points }: { points: ScatterPoint[] }) {

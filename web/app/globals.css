@@ -259,8 +259,8 @@
     color: var(--foreground);
     font-family: var(--font-body);
     font-size: var(--text-base);
-    /* no page-wide tabular figures: in Schibsted Grotesk they also widen ":" "," "." in running text; number columns
-       get them from .num and table below (DESIGN.md section 7) */
+    /* no page-wide tabular figures: in Schibsted Grotesk they also widen ":" "," "." in running text; only tables
+       get them, from the table rule below (DESIGN.md section 7) */
   }
   /* Headings follow the theme: Newsreader in light; Red Hat Mono, uppercase and spaced in dark. Never put this on
      body text; a mixed-case abbreviation such as "IFIs" opts out with .keep-case (REQ-1642). */
@@ -289,9 +289,17 @@
   letter-spacing: normal;
 }
 
-.num,
+/*
+ * Tabular figures only in tables (owner's decision, 2026-12-15; DESIGN.md section 3): a figure on a card, a tile or a
+ * pill uses the font's normal, proportional figures. Many components still carry Tailwind's "tabular-nums" class; this
+ * rule is outside every layer, so it wins over that utility wherever the element is not a table or inside one.
+ */
 table {
   font-variant-numeric: tabular-nums;
+}
+.tabular-nums:not(table):not(table *),
+.num:not(table *) {
+  font-variant-numeric: normal;
 }
 
 /*

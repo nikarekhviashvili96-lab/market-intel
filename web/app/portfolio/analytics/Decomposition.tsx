@@ -4,6 +4,7 @@
 // the totals), as bars — share of risk next to share of value — and a table.
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartLegendContent, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
+import { trueMinus } from "@/lib/format";
 import { money } from "@/lib/money-format";
 import type { Contribution } from "@/lib/wm/risk";
 import { pct } from "./fmt";
@@ -25,9 +26,9 @@ export default function Decomposition({ parts, volatility, var95, var95Usd }: { 
       <ChartContainer config={CONFIG} className="h-full">
         <BarChart data={rows} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 0 }} barGap={2}>
           <CartesianGrid horizontal={false} />
-          <XAxis type="number" tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}%`} />
+          <XAxis type="number" tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={(v) => `${trueMinus(String(v))}%`} />
           <YAxis type="category" dataKey="symbol" tick={AXIS_TICK} tickLine={false} axisLine={false} width={64} />
-          <Tooltip cursor={{ fillOpacity: 0.4 }} content={<ChartTooltipContent labelFormatter={(l) => String(l)} valueFormatter={(v: number) => `${v.toFixed(1)}%`} />} />
+          <Tooltip cursor={{ fillOpacity: 0.4 }} content={<ChartTooltipContent labelFormatter={(l) => String(l)} valueFormatter={(v: number) => `${trueMinus(v.toFixed(1))}%`} />} />
           <Bar dataKey="share" fill="var(--color-share)" radius={[0, 4, 4, 0]} isAnimationActive={false} />
           <Bar dataKey="weight" fill="var(--color-weight)" radius={[0, 4, 4, 0]} isAnimationActive={false} />
         </BarChart>
