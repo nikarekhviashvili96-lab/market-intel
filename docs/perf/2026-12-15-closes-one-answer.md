@@ -62,9 +62,12 @@ Today, the Company page and the Watchlist gain as well because they use the same
   chart's lines), run after the counting check: passed with the switch on and with it off.
 - The whole of `web/e2e/portfolio.spec.ts` with the switch on, twice: 7 of 8 passed the second time (Watchlist,
   Analytics and the Overview logos at both widths, Portfolios at 1440 px). **"Portfolios at 375 px" ran out of its
-  30-second limit both times when it was the first request for that page after the server started** (5.5 s when the
-  page had been asked before). Whether the paged path does the same on a cold server on this machine was not
-  established before this file was written — treat it as an open failure until the CI run shows it green.
+  30-second limit in both of those full runs**, as the first request for that page after the server started. The
+  same four tests (Watchlist and Portfolios, both widths) were then run alone on a freshly started server, each way:
+  all four passed with the switch off (Portfolios at 375 px in 17.4 s) and with it on (16.1 s). So on this machine
+  that test sits near its limit on either path and went over it while the machine was busier; no difference between
+  the two paths was seen. **A full green run of the spec with the switch on was not obtained locally** — the CI run on
+  the pull request is the proof still owed.
 - `web/e2e/analytics-tabs.spec.ts` with the switch on: its four checks passed (three more are measurement-only and
   skip themselves).
 
