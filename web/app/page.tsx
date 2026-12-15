@@ -17,9 +17,8 @@ import { Bone, CardSkeleton, PillsSkeleton, RowsSkeleton, TilesSkeleton } from "
 import Updated from "@/app/components/Updated";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/format";
-import { loadDigests } from "@/lib/load-digest";
-import { latestSuccess, loadFeed, loadLastSuccess } from "@/lib/load-feed";
-import { loadMany } from "@/lib/load-many";
+import { cachedDigests as loadDigests, cachedFeed as loadFeed, cachedLastSuccess as loadLastSuccess, cachedMany as loadMany } from "@/lib/cached";
+import { latestSuccess } from "@/lib/load-feed";
 import { loadDayChange } from "@/lib/load-today";
 import { signOf, signedMoney, signedPct } from "@/lib/money-format";
 import { MARKETS_TABS, PORTFOLIO_TABS } from "@/lib/nav";

@@ -18,6 +18,7 @@ import { unstable_cache } from "next/cache";
 import { loadDigests, type Digest } from "./load-digest";
 import { loadFeed, loadLastSuccess, type LoadedFeed, type SourceInfo } from "./load-feed";
 import { loadMany, type Loaded, type SeriesData } from "./load-many";
+import { loadSeries, type LoadedSeries } from "./load-series";
 import { roleAnswer } from "./role";
 
 /** THE OFF-SWITCH. `false`: nothing is kept between requests — every read goes straight to the database, exactly as
@@ -176,6 +177,17 @@ export async function cachedFeed(supabase: SupabaseClient, kind: "news" | "radar
     },
   );
   return stored.kind === "readable" ? { ...stored, sources: new Map(stored.sources.map((s) => [s.id, s])) } : stored;
+}
+
+/** `loadSeries` (lib/load-series.ts): one series' registry row, whole history and its source's last run. Only a
+ *  readable answer with data is kept — "not found" and an empty history are asked again, so a ticker added a moment
+ *  ago, and its first prices, are there at once. */
+export function cachedSeries(supabase: SupabaseClient, seriesId: string): Promise<LoadedSeries> {
+  return sharedByRole(
+    supabase,
+    { what: "series", params: { seriesId }, tags: ["series", "runs"], age: "prices", keep: (v) => v.kind === "readable" && v.points.length > 0 },
+    () => loadSeries(supabase, seriesId),
+  );
 }
 
 /** `loadDigests` (lib/load-digest.ts): the good digests, newest first — a viewer's answer is the empty list. */
