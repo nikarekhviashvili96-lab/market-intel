@@ -22,6 +22,10 @@ export type RealHistory =
       brinson: Brinson | null;
       /** Brinson starts where every benchmark ETF has a close (normally `from`). */
       brinsonFrom: string | null;
+      /** The whole portfolio's time-weighted return over the Brinson span (`brinsonFrom` → `asOf`), every holding on
+       *  every day — shown next to the Brinson portfolio return, which leaves out a class on the days its ETF has no
+       *  return (SPEC-0016 REQ-1653). null when Brinson has no start. */
+      brinsonTwr: number | null;
       months: MonthCell[];
       years: { year: number; ret: number; partial: boolean }[];
       excluded: string[];
@@ -52,6 +56,8 @@ export function realHistory(input: {
   const brinson = linked && linked.periods > 0 ? linked : null; // every period left with nothing to compare: no table
   const daily = twrDaily(bySymbol.value, bySymbol.flow);
   const months = monthlyGrid(bySymbol.dates, daily);
+  const b0 = brinsonInput.from === null ? -1 : bySymbol.dates.indexOf(brinsonInput.from);
+  const brinsonTwr = b0 < 0 ? null : daily.slice(b0).reduce((g, r) => g * (1 + r), 1) - 1;
   return {
     kind: "ok",
     inception: bySymbol.dates[0],
@@ -63,6 +69,7 @@ export function realHistory(input: {
     contribution: contributionLinked(bookPeriods(bySymbol, i0)),
     brinson,
     brinsonFrom: brinsonInput.from,
+    brinsonTwr,
     months,
     years: yearReturns(months),
     excluded: bySymbol.excluded,

@@ -36,6 +36,9 @@ const KNOWN: Record<string, AssetClass> = {
   GLD: "gold_commodities", IAU: "gold_commodities", SLV: "gold_commodities", BNO: "gold_commodities", DBC: "gold_commodities",
   USO: "gold_commodities", PDBC: "gold_commodities",
   BIL: "cash", SGOV: "cash", SHV: "cash", USFR: "cash",
+  // SPEC-0016 REQ-1652: the two Georgian banks are listed in London (Yahoo's country: United Kingdom) but their
+  // business is in Georgia — emerging-market equity by default; the owner's own class still wins (classify)
+  "TBCG.L": "em_equity", "BGEO.L": "em_equity",
 };
 
 // Yahoo exchange suffixes → class, when no country is known (an ETF or fund listed abroad)
@@ -82,7 +85,8 @@ const CATEGORY_RULES: [RegExp, AssetClass][] = [
 export type DefaultClass = { assetClass: AssetClass; guessed: boolean };
 
 /** A ticker's default class. `guessed` = nothing told us (no known ETF, no category, country or suffix rule): US equity
- *  by default. A stock's country (Yahoo's, e.g. BGEO.L → "United Kingdom") comes before its exchange suffix. */
+ *  by default. A stock's country (Yahoo's, e.g. SHEL.L → "United Kingdom") comes before its exchange suffix; the fixed
+ *  list comes before both (TBCG.L and BGEO.L: emerging markets, REQ-1652). */
 export function defaultClass(symbol: string, quoteType: string | null, category: string | null, country: string | null = null): DefaultClass {
   const known = KNOWN[symbol];
   if (known) return { assetClass: known, guessed: false };

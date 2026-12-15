@@ -22,7 +22,7 @@ describe("defaultClass", () => {
     expect(defaultClass("SAP.DE", "EQUITY", null).assetClass).toBe("europe_equity");
   });
   it("SPEC-0010: a stock by its country, then by the exchange suffix; the three new classes", () => {
-    expect(defaultClass("BGEO.L", "EQUITY", null, "United Kingdom").assetClass).toBe("uk_equity");
+    expect(defaultClass("SHEL.L", "EQUITY", null, "United Kingdom").assetClass).toBe("uk_equity");
     expect(defaultClass("7203.T", "EQUITY", null, "Japan").assetClass).toBe("japan_equity");
     expect(defaultClass("ASML.AS", "EQUITY", null, "Netherlands").assetClass).toBe("europe_equity");
     expect(defaultClass("SHOP.TO", "EQUITY", null, "Canada").assetClass).toBe("dev_ex_us_equity");
@@ -33,7 +33,16 @@ describe("defaultClass", () => {
     expect(defaultClass("XEF", "ETF", "Foreign Large Blend").assetClass).toBe("dev_ex_us_equity");
     expect(defaultClass("XJ", "ETF", "Japan Stock").assetClass).toBe("japan_equity");
     expect(defaultClass("EWU", "ETF", null).assetClass).toBe("uk_equity");
-    expect(classify("BGEO.L", "EQUITY", null, "em_equity", "United Kingdom").assetClass).toBe("em_equity"); // override wins
+    expect(classify("SHEL.L", "EQUITY", null, "em_equity", "United Kingdom").assetClass).toBe("em_equity"); // override wins
+  });
+  it("SPEC-0016 AC-1652: TBCG.L and BGEO.L are emerging-market equity by default; the owner's class still wins", () => {
+    for (const bank of ["TBCG.L", "BGEO.L"]) {
+      // Yahoo says "United Kingdom" (the listing) and the suffix says UK: the fixed list comes first
+      expect(defaultClass(bank, "EQUITY", null, "United Kingdom")).toEqual({ assetClass: "em_equity", guessed: false });
+      expect(defaultClass(bank, "EQUITY", null)).toEqual({ assetClass: "em_equity", guessed: false });
+      expect(classify(bank, "EQUITY", null, undefined, "United Kingdom")).toEqual({ assetClass: "em_equity", guessed: false, overridden: false });
+      expect(classify(bank, "EQUITY", null, "uk_equity", "United Kingdom")).toEqual({ assetClass: "uk_equity", guessed: false, overridden: true });
+    }
   });
   it("nothing known: US equity, marked as a guess", () => {
     expect(defaultClass("ZZZ", null, null)).toEqual({ assetClass: "us_equity", guessed: true });

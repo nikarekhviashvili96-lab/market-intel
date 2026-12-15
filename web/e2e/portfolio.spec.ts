@@ -114,7 +114,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(page.getByTestId("kpi-diff").first()).toContainText("vs benchmark");
       await expect(page.getByRole("navigation", { name: "Analytics view" }).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
       await expect(page.getByTestId("composition")).toContainText("SPY");
-      await expect(page.getByTestId("composition")).toContainText("EWU"); // BGEO.L: UK equity by its country
+      await expect(page.getByTestId("composition")).toContainText("IEMG"); // BGEO.L: emerging-market equity by default (SPEC-0016 REQ-1652)
       await expect(page.getByTestId("close-times")).toContainText("Markets close at different times");
       await expect(page.getByTestId("extra-tiles").locator("li")).toHaveCount(8);
       await expect(page.getByTestId("holding-stats").locator("tbody tr")).toHaveCount(6);
@@ -158,9 +158,28 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(page.getByTestId("targets-total")).toHaveText("100.00%");
       await expect(page.getByTestId("fee-impact").locator("tbody tr")).toHaveCount(4);
       await noSidewaysScroll(page);
+      // D-086: a 20-year projection is shown in whole dollars — no figure in the fee table carries cents
+      await expect(page.getByTestId("fee-impact").locator("tbody")).not.toContainText(/\.\d\d\b/);
+      await page.evaluate(() => document.fonts.ready); // the widths below are read in the fonts the page ends up with
       for (const id of ["rebalancer", "fee-impact"]) {
-        const cut = await page.getByTestId(id).locator("table").evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth);
-        expect(cut, `${id} table fits its card`).toBeLessThanOrEqual(0);
+        // needed = the narrowest the table can be drawn (its width as `min-content`); card = the room it has.
+        // The message names both and the fonts, so a failure in CI says which table, by how much, and in which font.
+        const m = await page.getByTestId(id).locator("table").evaluate((t) => {
+          const card = t.parentElement!;
+          const cell = t.querySelector("tbody td") ?? t;
+          const before = t.style.width;
+          t.style.width = "min-content";
+          const needed = Math.ceil(t.getBoundingClientRect().width);
+          t.style.width = before;
+          return {
+            cut: card.scrollWidth - card.clientWidth, needed, card: card.clientWidth,
+            font: getComputedStyle(cell).fontFamily.split(",")[0].trim(),
+            loaded: [...new Set([...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family))].join(" | ") || "none",
+          };
+        });
+        const what = `${id} table fits its card: needs ${m.needed}px, card ${m.card}px, cut ${m.cut}px, font ${m.font}, loaded: ${m.loaded}`;
+        expect(m.cut, what).toBeLessThanOrEqual(0);
+        expect(m.needed, what).toBeLessThanOrEqual(m.card);
       }
 
       // D-065 (Batch 2): Performance, Exposures, the Planning tools, the IPS line and the factsheet
@@ -169,6 +188,13 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(page.getByTestId("performance")).toContainText("Since inception");
       await expect(page.getByTestId("contribution-total")).toContainText("%");
       await expect(page.getByTestId("brinson-residual")).toContainText("pp");
+      // SPEC-0016 AC-1653: both returns on the Brinson card, each named. Every demo class has its ETF's closes, so
+      // nothing is left out: the two are the same figure and there is no gap note (the left-out case: the unit test).
+      await expect(page.getByTestId("brinson-summary")).toContainText("Brinson portfolio return");
+      await expect(page.getByTestId("brinson-summary")).toContainText("Time-weighted return");
+      await expect(page.getByTestId("brinson-twr")).toHaveText((await page.getByTestId("brinson-portfolio").textContent())!);
+      await expect(page.getByTestId("brinson-twr")).toContainText("%");
+      await expect(page.getByTestId("brinson-gap")).toHaveCount(0);
       await expect(page.getByTestId("active-share")).toHaveText("0.0%"); // "Today's mix (hindsight)": active weights 0 by construction
       await expect(page.getByTestId("monthly-heatmap")).toBeVisible();
       await expect(page.getByTestId("factor-row")).toHaveCount(2);

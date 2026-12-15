@@ -10,6 +10,15 @@ export function money(v: number | null): string {
   return v === null ? "—" : usd.format(v);
 }
 
+const usd0 = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+
+/** Whole dollars, for a projection that is not known to the cent (D-086): 5483912.07 → "$5,483,912"; null → "—". */
+export function wholeMoney(v: number | null): string {
+  if (v === null) return "—";
+  const r = Math.round(v);
+  return r < 0 ? `−${usd0.format(-r)}` : usd0.format(r);
+}
+
 /** A change: +$12.30 / −$4.00 / $0.00 (the sign is always shown, never "-$0.00"). */
 export function signedMoney(v: number | null): string {
   if (v === null) return "—";
