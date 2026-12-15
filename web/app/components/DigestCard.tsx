@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { AssetStrip } from "@/app/components/AssetViews";
 import RegenerateButton from "@/app/components/RegenerateButton";
 import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
-import { formatDate } from "@/lib/format";
+import { formatDate, trueMinus } from "@/lib/format";
 import {
   SECTION_KEYS,
   SECTION_TITLE,
@@ -206,15 +206,16 @@ function Tile({ tile }: { tile: MiniTile }) {
       <span className="truncate text-xs text-muted-foreground" title={tile.name}>
         {tile.name}
       </span>
-      <span className="text-base leading-tight font-semibold tabular-nums">{tile.value}</span>
+      {/* the engine stores its figures with a hyphen; the page shows the minus sign U+2212 (owner, 2026-12-15) */}
+      <span className="text-base leading-tight font-semibold tabular-nums">{trueMinus(tile.value)}</span>
       <span className="flex flex-wrap items-center gap-1">
         {tile.change ? (
-          <Badge variant={d === "up" ? "up" : d === "down" ? "down" : "flat"} aria-label={`day change ${tile.change}`}>
+          <Badge variant={d === "up" ? "up" : d === "down" ? "down" : "flat"} aria-label={`day change ${trueMinus(tile.change)}`}>
             {d === "up" || d === "down" ? <Arrow direction={d} /> : null}
-            {tile.change}
+            {trueMinus(tile.change)}
           </Badge>
         ) : tile.previous ? (
-          <span className="text-xs text-muted-foreground tabular-nums">prev {tile.previous}</span>
+          <span className="text-xs text-muted-foreground tabular-nums">prev {trueMinus(tile.previous)}</span>
         ) : null}
         {tile.unusual ? (
           <Badge variant="warn" data-testid="unusual">
