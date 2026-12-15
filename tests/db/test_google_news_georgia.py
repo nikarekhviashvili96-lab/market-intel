@@ -32,8 +32,9 @@ def test_stored_once_with_publishers_and_without_the_outlets_own_headline(s) -> 
     first = feeds.store(s.conn, "googlenews", "news", feeds._without_stored_titles(s.conn, load, now), now, "georgia")
     assert (first.result, first.rows_added) == ("success", 7)  # 8 kept by the rules, JAMnews' headline already stored
     rows = s.rows("select publisher, region, kind from markets.feed_items where source_id = 'googlenews' order by publisher")
-    assert [r[0] for r in rows] == sorted(["Civil Georgia", "Caucasian Knot", "Civil Georgia", "SOVA", "EastFruit",
-                                           "georgiaonline.ge", "Latest news from Azerbaijan"])
+    # sorted here, not by the database: its collation puts "georgiaonline.ge" before "Latest…", Python's order after
+    assert sorted(r[0] for r in rows) == sorted(["Civil Georgia", "Caucasian Knot", "Civil Georgia", "SOVA", "EastFruit",
+                                                 "georgiaonline.ge", "Latest news from Azerbaijan"])
     assert {(r[1], r[2]) for r in rows} == {("georgia", "news")}
     second = feeds.store(s.conn, "googlenews", "news", feeds._without_stored_titles(s.conn, load, now), now, "georgia")
     assert (second.result, second.rows_added) == ("success", 0)
