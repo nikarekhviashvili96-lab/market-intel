@@ -265,8 +265,11 @@ describe("Today's numbers come from the same functions as the pages it links to 
   });
 
   it("digest and Radar: the same loaders and the Radar's own order", () => {
-    expect(imported(today, "@/lib/load-digest")).toContain("loadDigests");
-    expect(imported(today, "@/lib/load-feed")).toContain("loadFeed");
+    // since ADR-0104 (night N3, ec58b81) Today reads both through the cache module, which wraps those same loaders
+    const cached = read("lib/cached.ts");
+    expect(imported(today, "@/lib/cached")).toEqual(expect.arrayContaining(["cachedDigests as loadDigests", "cachedFeed as loadFeed"]));
+    expect(imported(cached, "./load-digest")).toContain("loadDigests");
+    expect(imported(cached, "./load-feed")).toContain("loadFeed");
     expect(imported(today, "@/lib/radar-query")).toContain("applyRadar");
   });
 
