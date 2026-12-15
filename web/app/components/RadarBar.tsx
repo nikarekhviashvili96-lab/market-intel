@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { useBusy } from "@/lib/busy";
 import { RANGES, radarHref, TYPES, type ItemType, type RadarState, type RangeId } from "@/lib/radar-query";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +18,7 @@ const SELECT =
 export default function RadarBar({ state, typeCounts, active }: { state: State; typeCounts: Record<string, number>; active: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  useBusy(pending); // the header's mark runs while the filtered page is on its way
   const go = (change: Partial<State>) => start(() => router.push(radarHref({ ...state, ...change, page: 1 }), { scroll: false }));
   // a sort replaces the current history entry (SPEC-0016 REQ-1621): Back leaves the page instead of undoing the sort
   const sortBy = (byInstitution: boolean) => start(() => router.replace(radarHref({ ...state, byInstitution, page: 1 }), { scroll: false }));

@@ -5,6 +5,7 @@
 // <form action={…}> it reads the form's own pending state; elsewhere (useActionState, useTransition, a fetch) the
 // caller passes `pending`.
 import { useFormStatus } from "react-dom";
+import { useBusy } from "@/lib/busy";
 import { SignalMark } from "./SignalMark";
 
 type Props = Omit<React.ComponentProps<"button">, "children"> & {
@@ -20,6 +21,7 @@ type Props = Omit<React.ComponentProps<"button">, "children"> & {
 export default function PendingButton({ children, pendingText, pending, compact = false, disabled, type = "submit", ...rest }: Props) {
   const form = useFormStatus();
   const busy = pending ?? form.pending;
+  useBusy(busy); // the header's mark runs too, and stops when this wait ends — saved or refused
   return (
     <button {...rest} type={type} disabled={disabled || busy} aria-busy={busy || undefined} data-pending={busy || undefined}>
       {busy ? (

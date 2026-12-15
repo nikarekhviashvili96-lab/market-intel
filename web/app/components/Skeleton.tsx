@@ -10,7 +10,7 @@ export function Bone({ className }: { className?: string }) {
 
 function Block({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
   return (
-    <div role="status" aria-label={`Loading ${label}`} data-testid="skeleton" className={cn("flex flex-col gap-3", className)}>
+    <div role="status" aria-label={`Loading ${label}`} data-testid="skeleton" data-skeleton="" className={cn("flex flex-col gap-3", className)}>
       {children}
     </div>
   );
