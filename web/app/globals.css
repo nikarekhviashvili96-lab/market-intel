@@ -54,6 +54,8 @@
   --tint-border: rgba(59, 92, 135, 0.40);
   --halo: rgba(59, 92, 135, 0.20);
   --seg-track: #eaeae6;
+  --seg-on: #ffffff; /* the raised, selected segment of a section's tabs */
+  --seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
   --logo-tile: #eeeeeb;
   --bar: var(--panel); /* DESIGN.md has a header strip in dark only; light panels keep their surface */
   --zebra: transparent; /* light tables have no zebra rows */
@@ -158,6 +160,8 @@
   --tint-border: rgba(224, 172, 121, 0.50);
   --halo: rgba(224, 172, 121, 0.30);
   --seg-track: #242424;
+  --seg-on: #3a3a3a;
+  --seg-shadow: none;
   --logo-tile: #222222;
   --cat-1: #5f8bb1;
   --cat-2: #ab9b61;
@@ -357,6 +361,25 @@ table {
   }
   .mi-signal.is-thinking .lit {
     animation: mi-signal-breathe 1.6s ease-in-out infinite;
+  }
+}
+/*
+ * The header's mark while the page is loading (owner's decision, 2026-12-15; DESIGN.md section 5, "Thinking"). A
+ * skeleton anywhere on the page runs it — no script needed, so it starts on a refresh before the page's script has
+ * loaded, and it stops when the last skeleton is replaced, by the data or by the error page. Every cell waits its turn
+ * after the first 150 ms, so a skeleton that is gone sooner never makes the mark move. Only the header's mark has the
+ * class: the section mark beside a page's title stays still. Waits the script knows about set "is-thinking" (above).
+ */
+:root:has([data-skeleton]) .mi-header-mark .ring {
+  animation: mi-signal-step 1.2s linear infinite;
+  animation-delay: calc(var(--i) * 150ms + 150ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:has([data-skeleton]) .mi-header-mark .ring {
+    animation: none;
+  }
+  :root:has([data-skeleton]) .mi-header-mark .lit {
+    animation: mi-signal-breathe 1.6s ease-in-out 150ms infinite;
   }
 }
 @keyframes mi-signal-breathe {

@@ -143,9 +143,9 @@ Do not use Inter, Geist, IBM Plex, Space Grotesk, JetBrains Mono, DM Sans or Rob
 - **Light page**: max-width 1240px, side padding 48px, vertical gap between blocks 28px, gap between side-by-side sections 40px.
 - **Dark page**: max-width 1440px, side padding 20px, gap 14px, panel inner padding 10px 12px.
 - **Table cells**: light 9–10px 10px (first/last column flush); dark 6px 10px.
-- **Radius**: buttons and inputs 9px; segmented track 11px, segments 8px; tab pills 999px; icon button 8px; search box 10px; dark panels and KPI tiles 10px; status bar 8px; logo tile 6px; allocation bar ends 4px; legend swatches 2px.
+- **Radius**: buttons and inputs 9px; main nav buttons 8px; section tabs' track 10px, its segments 7px; a chart's period picker track 11px, segments 8px; filter pills 999px; icon button 8px; search box 10px; dark panels and KPI tiles 10px; status bar 8px; logo tile 6px; allocation bar ends 4px; legend swatches 2px.
 - **Borders**: 1px everywhere; 3px only for light section top rules.
-- **Shadows**: light buttons only, `0 1px 2px rgba(0,0,0,0.06)`. No other shadows, no glows.
+- **Shadows**: light buttons, `0 1px 2px rgba(0,0,0,0.06)`, and the selected segment of a section's tabs in light, `0 1px 2px rgba(0,0,0,0.14)`. No other shadows, no glows.
 
 ---
 
@@ -164,11 +164,19 @@ Do not use Inter, Geist, IBM Plex, Space Grotesk, JetBrains Mono, DM Sans or Rob
 - Focus: border turns accent + 3px soft halo. Label above, 12/600 in both themes (no capitals), 6px gap.
 
 ### Navigation
-- **Main nav** (Markets / Portfolio): segmented control. Track = `bar` (dark) or `#EAEAE6` (light), 3px padding, radius 11. Active segment filled with accent. Dark segments show F1/F2 hints.
-- **Section tabs** (Overview, US Economy, Georgia, News, Radar, Digest; Portfolio, Watchlist): pills, height 32, radius 999. Selected = accent tint fill + tinted border. Dark pills show 1–6 number hints in amber.
-- **Topic filters** (News): same pills.
-- **Phone**: section pills scroll sideways; bottom bar items show a pill highlight on the active item.
+Owner's decision, 2026-12-15: navigation is visible buttons, not underlined text.
+- **Main nav** (Markets / Portfolio): two separate buttons, 38px high, radius 8, weight 500. The open section is filled with the accent (`on-accent` text); the other has the control fill and a 1px `ctl-border` border.
+- **Section tabs** (the Markets pages row, the Portfolio pages row, the Analytics tabs): one joined segmented control. Track = `--seg-track` (`#EAEAE6` light, `#242424` dark), 4px padding, radius 10. Segments are 36px high, radius 7, ink2 text. The selected segment is raised — `--seg-on`: `#FFFFFF` with the shadow `0 1px 2px rgba(0,0,0,0.14)` in light, `#3A3A3A` and no shadow in dark — in ink, weight 600.
+- **Filters** (News categories, Radar themes): smaller pills, so they do not read as page navigation — height 32, radius 999, text 13px. News: selected = accent fill. Radar: selected = accent tint fill + tinted border.
+- **Phone**: every navigation target is at least 44px high; a row wider than the screen scrolls sideways inside itself (a fade and an arrow on the side that has more), the page never does.
 - Use `aria-current="page"` on the active item.
+
+### Thinking (the header's mark; owner's decision, 2026-12-15)
+- The Signal mark in the header runs the brand's thinking animation (design/brand/README.md) whenever the page is loading: a browser refresh, a move between pages, tabs or filters, the automatic refresh, a form being saved.
+- It starts about 150 ms after the wait began, so a fast answer never makes it flicker, and it always stops when the wait ends — with the data, with an error page, or with a refused action.
+- On a refresh it needs no script: a loading skeleton on the page (`[data-skeleton]`) turns it on through CSS.
+- With `prefers-reduced-motion: reduce` the amber cell does not travel; the home cell breathes. While the script knows of a wait the mark's label is "Thinking" and a hidden status says "Loading…"; each skeleton has its own "Loading …" status.
+- The section mark beside a page's title never animates. Skeletons and a pending button's own mark are unchanged.
 
 ### Search / command box (dark)
 Radius 10, control fill and border, `>` prompt in amber, "ENTER" hint in ink3. Focus-within shows accent border + halo.
@@ -237,7 +245,7 @@ Don't
   --ctl:#FFFFFF; --ctl-border:#8F8F8A; --ctl-hover:#F1F1EE; --ctl-border-hover:#6F6F6A; --ctl-press:#E6E6E2;
   --ctl-disabled:#F1F1EE; --ctl-border-disabled:#D6D6D2; --ink-disabled:#A3A3A0;
   --tint:rgba(59,92,135,0.10); --tint-border:rgba(59,92,135,0.40); --halo:rgba(59,92,135,0.20);
-  --seg-track:#EAEAE6; --logo-tile:#EEEEEB;
+  --seg-track:#EAEAE6; --seg-on:#FFFFFF; --seg-shadow:0 1px 2px rgba(0,0,0,0.14); --logo-tile:#EEEEEB;
   --cat-1:#426D91; --cat-2:#C1B176; --cat-3:#415277; --cat-4:#8EB086; --cat-5:#287070; --cat-other:#737378;
   --font-sans:'Schibsted Grotesk','Helvetica Neue',Arial,sans-serif;
   --font-serif:'Newsreader',Georgia,serif;
@@ -254,7 +262,7 @@ Don't
   --ctl:#262626; --ctl-border:#686868; --ctl-hover:#303030; --ctl-border-hover:#808080; --ctl-press:#1E1E1E;
   --ctl-disabled:#1F1F1F; --ctl-border-disabled:#333333; --ink-disabled:#6A6A6A;
   --tint:rgba(224,172,121,0.14); --tint-border:rgba(224,172,121,0.50); --halo:rgba(224,172,121,0.30);
-  --seg-track:#242424; --logo-tile:#222222;
+  --seg-track:#242424; --seg-on:#3A3A3A; --seg-shadow:none; --logo-tile:#222222;
   --cat-1:#5F8BB1; --cat-2:#AB9B61; --cat-3:#516389; --cat-4:#85A67D; --cat-5:#287070; --cat-other:#878787;
   --ctl-h:36px; --ctl-h-sm:30px;
 }

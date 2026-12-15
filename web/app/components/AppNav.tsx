@@ -2,11 +2,12 @@
 
 // Two-level navigation (owner, 2026-11-29). The header's nav lists the site's sections — Markets and Portfolio
 // (SPEC-0005; Companies later, shown once it is built); a section's own sub-tabs sit under the header (SectionTabs).
+// Their look (owner, 2026-12-15): the sections are two buttons, a section's tabs one segmented control (lib/nav.ts).
 // Both stay on one line at every width and scroll sideways on a phone. Hidden on the login and password-setting pages.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import PillRow from "./PillRow";
-import { MARKETS_TABS, PORTFOLIO_TABS, SECTIONS } from "@/lib/nav";
+import { MARKETS_TABS, PORTFOLIO_TABS, SECTION_BUTTON, SECTIONS, SEGMENT, SEGMENT_TRACK } from "@/lib/nav";
 import SignOutButton from "./SignOutButton";
 
 type Tabs = readonly (readonly [string, string])[];
@@ -40,13 +41,13 @@ export function HomeLink({ label, children }: { label: string; children: React.R
 export function NavList({ path }: { path: string | null }) {
   return (
     <nav aria-label="Sections" className="no-scrollbar min-w-0 overflow-x-auto">
-      <ul className="flex min-w-max items-stretch gap-1">
+      <ul className="flex min-h-14 min-w-max items-center gap-2">
         {SECTIONS.map(([href, label, owns]) => (
           <li key={href} className="flex">
             <Link
               href={href}
               aria-current={path !== null && owns.some((p) => under(path, p)) ? "page" : undefined}
-              className="relative inline-flex min-h-14 items-center px-2.5 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:font-medium aria-[current=page]:text-foreground after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full aria-[current=page]:after:bg-primary"
+              className={SECTION_BUTTON}
             >
               {label}
             </Link>
@@ -75,15 +76,11 @@ export function PortfolioTabs() {
 
 export function SectionTabList({ path, label, tabs }: { path: string | null; label: string; tabs: Tabs }) {
   return (
-    <nav aria-label={label} className="border-b">
-      <PillRow listClassName="gap-1">
+    <nav aria-label={label}>
+      <PillRow tone="track" className={SEGMENT_TRACK} listClassName="gap-1">
         {tabs.map(([href, label]) => (
-          <li key={href} className="flex">
-            <Link
-              href={href}
-              aria-current={path === href ? "page" : undefined}
-              className="inline-flex min-h-11 items-center rounded-t-md px-3 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:-mb-px aria-[current=page]:border-b-2 aria-[current=page]:border-primary aria-[current=page]:font-medium aria-[current=page]:text-foreground"
-            >
+          <li key={href} className="flex shrink-0">
+            <Link href={href} aria-current={path === href ? "page" : undefined} className={SEGMENT}>
               {label}
             </Link>
           </li>

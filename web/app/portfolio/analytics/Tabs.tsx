@@ -2,6 +2,7 @@
 // (?tab=…) with the portfolio and the window, so a tab can be linked and the back button returns to it.
 import Link from "next/link";
 import PillRow from "@/app/components/PillRow";
+import { SEGMENT, SEGMENT_TRACK } from "@/lib/nav";
 import type { Window } from "@/lib/wm/series";
 
 export const TABS = [
@@ -19,15 +20,11 @@ export const analyticsHref = (p: string, w: Window, tab: Tab) => `/portfolio/ana
 
 export default function Tabs({ portfolio, window, tab }: { portfolio: string; window: Window; tab: Tab }) {
   return (
-    <nav aria-label="Analytics view" className="border-b">
-      <PillRow listClassName="gap-1">
+    <nav aria-label="Analytics view">
+      <PillRow tone="track" className={SEGMENT_TRACK} listClassName="gap-1">
         {TABS.map((t) => (
-          <li key={t.key} className="shrink-0">
-            <Link
-              href={analyticsHref(portfolio, window, t.key)}
-              aria-current={t.key === tab ? "page" : undefined}
-              className="-mb-px inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
-            >
+          <li key={t.key} className="flex shrink-0">
+            <Link href={analyticsHref(portfolio, window, t.key)} aria-current={t.key === tab ? "page" : undefined} className={SEGMENT}>
               {t.label}
             </Link>
           </li>
