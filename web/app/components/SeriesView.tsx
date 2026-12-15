@@ -53,7 +53,7 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
   return (
     <article className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-[44px] dark:text-lg dark:font-bold dark:text-accent sm:dark:text-lg">{entry.shortTitle}</h1>
+        <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-[44px] dark:text-accent">{entry.shortTitle}</h1>
         <p className="max-w-3xl text-sm text-muted-foreground">{entry.title}</p>
       </header>
 
@@ -62,7 +62,7 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="flex flex-col gap-2">
               <p className="flex flex-wrap items-baseline gap-x-3">
-                <span data-testid="latest-value" className="font-serif text-4xl font-semibold tracking-tight tabular-nums dark:text-[22px] dark:font-bold">
+                <span data-testid="latest-value" className="font-serif text-4xl font-semibold tracking-tight tabular-nums">
                   {formatValue(latest.value, entry.unitSymbol, head.digits)}
                 </span>
                 <span data-testid="latest-date" className="text-sm text-muted-foreground">
