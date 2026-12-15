@@ -70,6 +70,18 @@ as Sonnet at ~1/8 of the cost); Sonnet for long summaries, judgement and anythin
 carry their own `model:` line: Opus for the correctness and security lenses; Sonnet for the quality lens, the refuter
 and the spec reviewer; Haiku for the verifier, which only runs the gates and compares their lines with the claims.
 
+**Hard limit: 90 minutes per background subagent (owner, 2026-12-15 — P-013).** The limit is wall-clock time from the
+launch, whatever the brief's own estimate, and the orchestrator (the session that launched it) enforces it — never
+the subagent. At launch: note the start time, write the deadline into the brief ("stop and report by HH:MM, commit
+what is finished before then"), and set a wake-up for the deadline (`ScheduleWakeup`, or a `Monitor` on the clock) so
+the limit does not depend on the subagent's notification arriving. At the limit, if it is still running: (1) stop it
+(`TaskStop`); (2) check what it committed — `git log` and `git status` on its branch or worktree — and trust only
+that, not its last message; (3) either finish the remaining work yourself, or record it in `tasks/todo.md` (what is
+committed, what is missing, what was not verified) and move on to the next item. Never extend the limit, never
+relaunch the same brief unchanged, and never wait past it. Why: on 2026-12-14 one subagent ran about six hours
+against a two-hour brief while the orchestrator waited, and the overnight batch lost its last two phases
+([[EP-2026-12-13-d76ac9fd]]).
+
 ### Language (owner's decision, 2026-11-15 — overrides any Georgian rule elsewhere)
 - Think, write and respond in English.
 - Respond to the owner in English.

@@ -27,7 +27,7 @@ Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SP
 - [ ] News picture hosts from live data (D-047)
 - [ ] Georgia news: Alia in or out — the owner decides (D-069)
 - [ ] Sell lots and the entered price: SPEC-0015 approval, an ADR for the sales table, then the plan (D-071, D-072)
-- [ ] Design batch "Warm Desk" ([[SPEC-0016-design-batch-warm-desk]]): phases 0-5 merged (PR #102-#111); Phase 6 on branch `design-p6-ride` to verify and merge (D-083); the cache of ADR-0104 (D-085); the owner's look on live (D-076)
+- [ ] Design batch "Warm Desk" ([[SPEC-0016-design-batch-warm-desk]]): phases 0-6 merged (PR #102-#112); the cache of ADR-0104 (D-085); the owner's look on live (D-076)
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far
