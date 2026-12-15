@@ -239,6 +239,23 @@ test("f) a fast move inside the site never starts the header's mark", async ({ b
   await context.close();
 });
 
+test("f) a picker's move (a select, not a link) runs the header's mark and stops it", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await logIn(page);
+  await open(page, "/portfolio", '[data-testid="watchlist"]');
+  await page.waitForLoadState("networkidle");
+  await slow(1500);
+  // the Watchlist's list picker (the test data has two lists)
+  await page.locator("main select").first().selectOption({ label: "Big tech (sample)" });
+  await expect.poll(() => markRuns(page), { message: "the mark runs while the other list loads", timeout: 10_000, intervals: [50] }).toBe(true);
+  await page.waitForURL(/\?list=/, { timeout: 60_000 });
+  await expect(page.getByTestId("skeleton")).toHaveCount(0, { timeout: 60_000 });
+  await expect.poll(() => markRuns(page), { message: "the mark stops when the page has arrived" }).toBe(false);
+  await context.close();
+});
+
 test("f) a load that fails: the skeleton gives way to the error message and the header's mark stops", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();

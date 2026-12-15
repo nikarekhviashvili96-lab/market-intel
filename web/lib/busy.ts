@@ -2,7 +2,7 @@
 // design/DESIGN.md section 5, "Thinking"). Whatever waits for the server — a move to another page, a form being saved,
 // the automatic refresh — calls begin() and later the function it got back. The mark starts only after DELAY_MS, so a
 // fast answer never makes it flicker, and stops the moment the count is back at zero. Used by client components only.
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore, useTransition } from "react";
 
 export const DELAY_MS = 150;
 
@@ -36,7 +36,14 @@ export function useBusy(pending: boolean) {
   useEffect(() => (pending ? begin() : undefined), [pending]);
 }
 
-const subscribe = (tell: () => void) => {
+/** For a move a script starts itself (a picker's router.push): `go(() => router.push(href))` reports its wait. */
+export function useBusyStart() {
+  const [pending, start] = useTransition();
+  useBusy(pending);
+  return start;
+}
+
+const subscribe =(tell: () => void) => {
   listeners.add(tell);
   return () => void listeners.delete(tell);
 };
