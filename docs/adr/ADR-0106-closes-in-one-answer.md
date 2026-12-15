@@ -120,8 +120,9 @@ Prepared with this proposal (run in CI on the pull request; **not run locally** 
   viewer never gets an owner-only ticker, even tagged with a shareable source; the latest vintage wins; dates ascend;
   41 ids, a date older than the floor and a null argument are refused; `anon` is refused.
 - `web/tests/closes.test.ts`: the client's parser (shape, order, a malformed answer is an error, chunks of 40).
-- The fake Supabase answers the rpc per role as RLS would; the affected browser specs pass with the constant on and
-  off.
+- The fake Supabase answers the rpc per role as RLS would. `web/e2e/closes-calls.spec.ts` counts the calls per page
+  and passed with the constant on and off (Portfolios 41 → 9, Analytics 51 → 14, Factsheet 55 → 12); which other
+  browser specs were run each way is in docs/perf/2026-12-15-closes-one-answer.md.
 
 Before the owner accepts (a probe against the real project, by the owner's go — not done):
 
