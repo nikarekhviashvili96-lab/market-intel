@@ -98,26 +98,42 @@ All three are free, open licence, on Google Fonts:
 
 | Role | Font | Notes |
 |---|---|---|
-| Text, tables, figures, UI (light) | **Schibsted Grotesk** | Always set `font-variant-numeric: tabular-nums` on numbers and tables |
-| Headings, masthead, KPI values (light) | **Newsreader** | Serif, figures are tabular by default |
-| Everything in dark theme | **Red Hat Mono** | Monospace terminal look; headings in UPPERCASE, letter-spacing 0.04–0.06em |
+| Text, tables, figures, UI (light) | **Schibsted Grotesk** | `font-variant-numeric: tabular-nums` only in tables (see "Figures" below) |
+| Headings, masthead, KPI values (light) | **Newsreader** | Serif |
+| Text, headings, large figures, UI (dark) | **Schibsted Grotesk** | The light theme's sizes; sentence case, no added letter-spacing |
+| Numbers inside tables (dark) | **Red Hat Mono** | Nothing else in the product uses the mono font |
 
 Do not use Inter, Geist, IBM Plex, Space Grotesk, JetBrains Mono, DM Sans or Roboto.
+
+> **Owner's decision, 2026-12-15** (after looking at the live site; it replaces the earlier "everything in dark is Red
+> Hat Mono, headings in capitals" and overrides SPEC-0016 where they differ): the dark theme is set in Schibsted Grotesk
+> at the light theme's text sizes, with no capitals on headings, labels or buttons and no added letter-spacing; Red Hat
+> Mono stays only for numbers inside tables. The amber accent and the dark surfaces stay. The light theme's fonts did
+> not change. In code: `web/app/globals.css` (the dark tokens and the dark-scoped rules under `.keep-case`), checked
+> by `web/e2e/typography.spec.ts`.
+
+### Figures (both themes; owner's decision, 2026-12-15)
+
+- **Tabular figures only in tables.** A figure on a card, a tile or a pill uses the font's normal (proportional) figures.
+- **One minus sign: U+2212 "−"**, never the hyphen "-" before a number shown to the user. Every formatter goes through
+  `trueMinus` / `MINUS` in `web/lib/format.ts`.
+- **A clear space before a bracket:** `−$7.86 (−1.11%)` (`withBracket` in `web/lib/format.ts`, `signedMoneyPct` in
+  `web/lib/money-format.ts`).
 
 ### Type scale
 
 | Element | Light | Dark |
 |---|---|---|
-| Masthead "Market Intel" | Newsreader 38/700, -0.02em | Red Hat Mono 14/700, amber, caps |
-| Page title (h1) | Newsreader 44/600, -0.015em | Mono 18/700, amber, caps |
-| Page subtitle | Newsreader 19/400, ink2 | Mono 12, ink2 |
-| Section title (h2) | Newsreader 24/600, 3px `rule-strong` top rule, 8px above | Mono 12/700, amber, caps, in a `bar` header strip |
-| KPI value | Newsreader 34/600 | Mono 22/700 |
-| KPI label | Schibsted 12/600, ink2 | Mono 11, ink3, caps |
-| Body / table cell | Schibsted 14 | Mono 12 |
-| Table header | 11/600 caps, 0.06em, ink2 | 11/500 caps, 0.04em, ink3 |
-| Meta, source lines, axis | 11–12, ink3 | 11, ink3 |
-| Buttons | Schibsted 13/600 | Mono 12/600 caps, 0.04em |
+| Masthead "Market Intel" | Newsreader 38/700, -0.02em | Schibsted, the light size, sentence case |
+| Page title (h1) | Newsreader 44/600, -0.015em | Schibsted 44/600, amber |
+| Page subtitle | Newsreader 19/400, ink2 | Schibsted 19/400, ink2 |
+| Section title (h2) | Newsreader 24/600, 3px `rule-strong` top rule, 8px above | Schibsted 24/600, amber, no top rule |
+| KPI value | Newsreader 34/600 | Schibsted 34/600 |
+| KPI label | Schibsted 12/600, ink2 | Schibsted 12/600, ink3 |
+| Body / table cell | Schibsted 14 | Schibsted 14; a number cell in Red Hat Mono 14 |
+| Table header | 11/600 caps, 0.06em, ink2 | 11/500, ink3, sentence case |
+| Meta, source lines, axis | 11–12, ink3 | 11–12, ink3 |
+| Buttons | Schibsted 13/600 | Schibsted 13/600, sentence case |
 
 ---
 
@@ -145,7 +161,7 @@ Do not use Inter, Geist, IBM Plex, Space Grotesk, JetBrains Mono, DM Sans or Rob
 
 ### Inputs and selects
 - Same height and radius as buttons, padding 0 12px, control fill, 3:1 border.
-- Focus: border turns accent + 3px soft halo. Label above, 12/600 (dark 11 caps), 6px gap.
+- Focus: border turns accent + 3px soft halo. Label above, 12/600 in both themes (no capitals), 6px gap.
 
 ### Navigation
 - **Main nav** (Markets / Portfolio): segmented control. Track = `bar` (dark) or `#EAEAE6` (light), 3px padding, radius 11. Active segment filled with accent. Dark segments show F1/F2 hints.
@@ -158,13 +174,16 @@ Do not use Inter, Geist, IBM Plex, Space Grotesk, JetBrains Mono, DM Sans or Rob
 Radius 10, control fill and border, `>` prompt in amber, "ENTER" hint in ink3. Focus-within shows accent border + halo.
 
 ### Tables
-- Numbers right-aligned, tabular figures. Text left-aligned.
+- Numbers right-aligned, tabular figures (tables are the only place with tabular figures); in dark the numbers are in Red Hat Mono. Text left-aligned.
 - Row hover = `hover`. Clickable rows get `cursor: pointer` and a visible keyboard focus outline.
 - Dark: zebra rows, header on `panel`. Light: no zebra, strong 1px underline under header.
 - Changes show an arrow (▲/▼ at 0.75em) plus signed value, coloured up/down-text. Zero is ink2.
 
 ### KPI tiles
-Light: no box, 1px `rule-strong` top line, label then Newsreader value then change line. Dark: 1px `rule` box, radius 10, label caps then value then change.
+Light: no box, 1px `rule-strong` top line, label then Newsreader value then change line. Dark: 1px `rule` box, radius 10, label (sentence case) then Schibsted value then change. The value uses normal figures, not tabular ones.
+
+### Benchmark mix (Analytics Overview; owner's decision, 2026-12-15)
+One stacked bar labelled "Benchmark mix". A segment's colour comes from its place in the bar, a distinct colour for each of the first five; anything after the fifth is one grey "Other" segment whose legend names its ETFs. The Risk block below it does not repeat a figure of the top row (Sharpe, Volatility, Max drawdown, VaR 95%): their details — risk-free rate, drawdown dates, VaR in dollars — sit in the top tiles.
 
 ### Logo tile
 - Same tile for every company: 24–30px square, radius 6, 1px `rule` border, neutral fill (`#222222` dark, `#EEEEEB` light).
@@ -191,7 +210,7 @@ One stacked bar, 24px tall, 2px gaps between slices, 4px rounded ends. Below it 
 ## 6. Do / don't (avoid the "AI-made" look)
 
 Do
-- Use the three fonts above, with tabular figures in every number column.
+- Use the three fonts above, with tabular figures in every number column of a table (and only there).
 - Keep surfaces neutral grey; let the one accent mark what is clickable or selected.
 - Label chart series directly where possible; keep gridlines faint.
 - Write plain labels: "Add lot", "Rename", "Past year".
@@ -239,7 +258,7 @@ Don't
   --cat-1:#5F8BB1; --cat-2:#AB9B61; --cat-3:#516389; --cat-4:#85A67D; --cat-5:#287070; --cat-other:#878787;
   --ctl-h:36px; --ctl-h-sm:30px;
 }
-.num, table { font-variant-numeric: tabular-nums; }
+table { font-variant-numeric: tabular-nums; } /* tables only (owner's decision, 2026-12-15) */
 ```
 
 ### Tailwind (v3 `theme.extend`, or map the same names in v4 `@theme`)
@@ -262,7 +281,9 @@ borderRadius: { ctl: 'var(--radius-ctl)', panel: 'var(--radius-panel)', tile: 'v
 ## 8. Done checklist for each page
 
 - Both themes checked side by side.
-- All numbers use tabular figures and are right-aligned.
+- Numbers in tables use tabular figures and are right-aligned; figures on cards, tiles and pills use normal figures.
+- A negative number shows the minus sign "−" (U+2212), never a hyphen; a bracket has a space before it.
+- Dark theme: no capitals on headings, labels or buttons, and the mono font only on numbers inside tables.
 - Every button, input, tab and row shows hover, pressed and keyboard-focus states.
 - No colour outside this file; no font outside the three above.
 - Data, calculations and API calls unchanged.
