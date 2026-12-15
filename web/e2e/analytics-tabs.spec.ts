@@ -259,10 +259,10 @@ test("tabs keep the address: Back and Forward, a refresh, and the window switch 
   await expect(card(page, "risk")).toBeVisible({ timeout: 30_000 });
 });
 
-// KNOWN DEFECT, found on the night of 2026-12-15 and not fixed: after a refresh and then Back, the next click on a tab
-// does not switch (the Stress tests card never appears; cause not found — the address the router holds and the one
-// the click writes seem to part). The window-switch check below it has therefore never run to its end either.
-test.fixme("after a refresh and Back, a tab click still switches; the window switch keeps the open tab", async ({ page }) => {
+// Found on the night of 2026-12-15: after a refresh and then Back, the next click on a tab switched nothing, because the
+// router's copy of the address had fallen behind the address bar. The open tab is now read from the address bar
+// itself (open-tab.ts).
+test("after a refresh and Back, a tab click still switches; the window switch keeps the open tab", async ({ page }) => {
   test.setTimeout(120_000);
   await logIn(page);
   await open(page, "overview");

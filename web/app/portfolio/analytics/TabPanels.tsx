@@ -7,13 +7,13 @@
 // shows a skeleton meanwhile, and the header's mark runs (lib/busy.ts). The address stays the one truth: the open tab
 // is read from ?tab=, so Back, a copied address and a refresh work as before. A tab that is not open is not mounted,
 // so its charts' code is fetched only when it is first shown.
-import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, useTransition } from "react";
 import { CardSkeleton } from "@/app/components/Skeleton";
 import { useBusy } from "@/lib/busy";
 import type { Window } from "@/lib/wm/series";
 import { loadTabBlock } from "./block-action";
-import Tabs, { analyticsHref, isTab, type Tab } from "./Tabs";
+import { pickTab, useOpenTab } from "./open-tab";
+import Tabs, { analyticsHref, type Tab } from "./Tabs";
 
 type BlockTab = "performance" | "exposures";
 type PanelTab = Exclude<Tab, BlockTab>;
@@ -51,8 +51,7 @@ export default function TabPanels({
   /** The buttons beside the tab row (factsheet, methodology). */
   toolbar: React.ReactNode;
 }) {
-  const t = useSearchParams().get("tab");
-  const tab: Tab = isTab(t) ? t : "overview";
+  const tab = useOpenTab();
   const hrefOf = (x: Tab) => `${analyticsHref(portfolio, w, x)}${x === "performance" && bench ? `&bench=${bench}` : x === "planning" ? planningQuery : ""}`;
 
   // what was loaded in this page view; a new answer from the server (another window, a saved target) starts it afresh
@@ -90,7 +89,7 @@ export default function TabPanels({
             tab={tab}
             hrefOf={hrefOf}
             onPick={(x, href) => {
-              if (x !== tab) window.history.pushState(null, "", href);
+              if (x !== tab) pickTab(href);
             }}
           />
         </div>

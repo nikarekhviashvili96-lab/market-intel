@@ -3,11 +3,12 @@
 // SPEC-0007: the Analytics tab's portfolio picker and window switch (both kept in the address: ?p=…&w=…, with the open tab), and the
 // per-ticker asset class choice that saves at once.
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import type { Portfolio } from "@/lib/load-portfolio";
 import { ASSET_CLASSES, classInfo, type AssetClass } from "@/lib/wm/classes";
 import { WINDOWS, type Window } from "@/lib/wm/series";
-import { analyticsHref, isTab, type Tab } from "./Tabs";
+import { useOpenTab } from "./open-tab";
+import { analyticsHref } from "./Tabs";
 import { setAssetClass } from "../actions";
 import { inputClass } from "../ui";
 import PillRow from "@/app/components/PillRow";
@@ -18,8 +19,7 @@ import { cn } from "@/lib/utils";
 /** With `selected` null (no ?p=) the list starts on "Choose a portfolio to analyse" and the window switch is hidden. */
 export function Picker({ portfolios, selected, window }: { portfolios: Portfolio[]; selected: Portfolio | null; window: Window }) {
   // the open tab is read from the address: the tabs switch in the browser (TabPanels.tsx), so the server's value can be old
-  const t = useSearchParams().get("tab");
-  const tab: Tab = isTab(t) ? t : "overview";
+  const tab = useOpenTab();
   const href = (p: string, w: Window) => analyticsHref(p, w, tab);
   const router = useRouter();
   const go = useBusyStart(); // the header's mark runs while the chosen portfolio is on its way
