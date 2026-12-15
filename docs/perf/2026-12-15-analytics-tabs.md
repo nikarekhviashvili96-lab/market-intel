@@ -60,6 +60,25 @@ before-figures here; they are in `web/.tmp/night/n2/measure-after-*.json` for th
 reliably is the request count above. **To do on a quiet machine:** run the two commands again (the before-run needs a
 checkout of `08b83ca`) and fill this table.
 
+### A second after-run (2026-12-16, 01:45, on merged `5bbf82e`) — still a loaded machine
+
+The machine was still slow: a page opened by its address took 1.3–2.9 s in this run against 0.4 s in the before-run, so
+these are an upper bound, not a fair comparison. Median of 5 clicks, ms; in brackets the first click.
+
+| Tab | 375 px | 1440 px |
+|---|---|---|
+| Overview | 219 (221) | 141 (155) |
+| Performance | 160 (1124 — the one load) | 105 (1085 — the one load) |
+| Risk | 438 (711) | 267 (504) |
+| Exposures | 145 (1058 — the one load) | 80 (1051 — the one load) |
+| Scenarios | 124 (155) | 56 (54) |
+| Planning | 424 (501) | 239 (370) |
+
+What it shows: even on a machine three times slower than in the before-run, a switch between tabs costs about what a
+full server round trip cost before in the lab, where the test backend answers at once. The gain the owner will feel is
+on the live site, where the before-click ran the whole page with its database calls and the after-click asks nothing —
+that was **not measured on live**.
+
 ## The numbers on the page did not change
 
 The same test records the full text of the page for each of the six tabs opened by its address, before and after, at
