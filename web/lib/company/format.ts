@@ -1,6 +1,7 @@
 // How the company page writes its figures (SPEC-0011): every missing figure is "—", never a guess; money in the
 // listing's currency with its symbol or code (lib/fx.ts), large amounts compact (£5.39B). Tested in
 // web/tests/company-format.test.ts.
+import { trueMinus } from "../format";
 import { compactLocal, localMoney } from "../fx";
 
 export const DASH = "—";
@@ -17,22 +18,22 @@ export function moneyIn(v: number | null, currency: string): string {
 const compactNum = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
 /** 128707 → "128.71K"; null → "—". */
 export function compactNumber(v: number | null): string {
-  return v === null ? DASH : compactNum.format(v);
+  return v === null ? DASH : trueMinus(compactNum.format(v));
 }
 
 const plain = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 export function wholeNumber(v: number | null): string {
-  return v === null ? DASH : plain.format(v);
+  return v === null ? DASH : trueMinus(plain.format(v));
 }
 
 /** A ratio with two decimals (P/E, beta); null → "—". */
 export function ratio(v: number | null): string {
-  return v === null ? DASH : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return v === null ? DASH : trueMinus(v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 }
 
 /** A fraction as a percentage: 0.0306 → "3.06%"; null → "—". */
 export function pctOf(v: number | null, digits = 2): string {
-  return v === null ? DASH : `${(v * 100).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}%`;
+  return v === null ? DASH : `${trueMinus((v * 100).toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }))}%`;
 }
 
 /** A signed fraction: +5.12% / −1.41% / 0.00%; null → "—". */

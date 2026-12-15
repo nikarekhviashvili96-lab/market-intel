@@ -6,12 +6,14 @@ import { useActionState, useState } from "react";
 import { createPortfolio, deletePortfolio, renamePortfolio, type ActionState } from "../actions";
 import PendingButton from "@/app/components/PendingButton";
 import { ActionMessage, buttonClass, inputClass } from "../ui";
+import { useBusyStart } from "@/lib/busy";
 import type { Portfolio } from "@/lib/load-portfolio";
 
 type Mode = "idle" | "create" | "rename" | "delete";
 
 export default function PortfolioBar({ portfolios, selected, lotCount }: { portfolios: Portfolio[]; selected: Portfolio | null; lotCount: number }) {
   const router = useRouter();
+  const go = useBusyStart(); // the header's mark runs while the chosen portfolio is on its way
   const [mode, setMode] = useState<Mode>(portfolios.length ? "idle" : "create");
   const [created, create, creating] = useActionState<ActionState, FormData>(createPortfolio, null);
   const [renamed, rename, renaming] = useActionState<ActionState, FormData>(async (prev, form) => {
@@ -29,7 +31,10 @@ export default function PortfolioBar({ portfolios, selected, lotCount }: { portf
             <select
               className={inputClass}
               value={selected.id}
-              onChange={(e) => router.push(`/portfolio/portfolios?p=${e.target.value}`)}
+              onChange={(e) => {
+                const id = e.target.value;
+                go(() => router.push(`/portfolio/portfolios?p=${id}`));
+              }}
             >
               {portfolios.map((p) => (
                 <option key={p.id} value={p.id}>

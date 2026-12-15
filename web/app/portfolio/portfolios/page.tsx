@@ -171,10 +171,10 @@ function SummaryCards({ totals }: { totals: Totals }) {
     <section aria-label="Summary" className="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4 dark:gap-3" data-testid="summary">
       {cards.map((c) => (
         <div key={c.label} className="flex min-w-0 flex-col gap-0.5 border-t border-t-[var(--rule-strong)] pt-2 dark:rounded-panel dark:border dark:bg-card dark:p-3">
-          <span className="text-xs font-semibold text-ink-2 dark:text-[11px] dark:font-normal dark:tracking-[0.04em] dark:text-ink-3 dark:uppercase">{c.label}</span>
+          <span className="text-xs font-semibold text-ink-2 dark:text-ink-3">{c.label}</span>
           <span
             data-testid="kpi-value"
-            className={`font-serif text-[21px] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-[34px] dark:text-[15px] dark:font-bold sm:dark:text-[22px] ${c.sign === 1 ? "text-[var(--up)]" : c.sign === -1 ? "text-[var(--down-text)]" : ""}`}
+            className={`font-serif text-[21px] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-[34px] ${c.sign === 1 ? "text-[var(--up)]" : c.sign === -1 ? "text-[var(--down-text)]" : ""}`}
           >
             {c.value}
           </span>

@@ -20,9 +20,9 @@ export function PageHeader({
     <header className="flex flex-col gap-1">
       <div className="flex items-center gap-3">
         {section ? <SignalMark size={28} section={section} label={title} className="shrink-0" /> : null}
-        <h1 className="font-serif text-[32px] leading-tight font-semibold sm:text-[44px] dark:text-lg dark:font-bold dark:text-accent sm:dark:text-lg">{title}</h1>
+        <h1 className="font-serif text-[32px] leading-tight font-semibold sm:text-[44px] dark:text-accent">{title}</h1>
       </div>
-      {description ? <p className="max-w-2xl font-serif text-[19px] text-ink-2 dark:text-xs">{description}</p> : null}
+      {description ? <p className="max-w-2xl font-serif text-[19px] text-ink-2">{description}</p> : null}
     </header>
   );
 }

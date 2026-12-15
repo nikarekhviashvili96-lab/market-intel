@@ -77,7 +77,7 @@ export function Chips({ label, chips, tone = "background" }: { label: string; ch
               scroll={false}
               aria-current={c.current ? "page" : undefined}
               className={cn(
-                "inline-flex min-h-11 items-center gap-1.5 rounded-full border bg-card px-3.5 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground sm:min-h-9",
+                "inline-flex min-h-11 items-center gap-1.5 rounded-full border bg-card px-3 text-[13px] whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground sm:min-h-8",
                 "aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground",
               )}
             >

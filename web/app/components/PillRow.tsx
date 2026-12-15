@@ -13,6 +13,7 @@ const FADE = {
   background: "from-background",
   card: "from-card",
   muted: "from-muted",
+  track: "from-[var(--seg-track)]",
 } as const;
 
 export default function PillRow({

@@ -33,7 +33,7 @@ export default function KeyFigures({
           <Link href={t.href} className="flex min-w-0 flex-col gap-1" title={t.title}>
             <span
               className={cn(
-                "truncate text-xs font-semibold text-ink-2 dark:text-[11px] dark:font-normal dark:tracking-[0.04em] dark:text-ink-3 dark:uppercase",
+                "truncate text-xs font-semibold text-ink-2 dark:text-ink-3",
                 keepCase(t.title),
               )}
             >
@@ -43,7 +43,7 @@ export default function KeyFigures({
               <span className="text-sm text-muted-foreground">{t.note}</span>
             ) : (
               <>
-                <span data-testid="key-value" className="font-serif text-[28px] leading-none font-semibold tabular-nums dark:text-[20px] dark:font-bold">
+                <span data-testid="key-value" className="font-serif text-[28px] leading-none font-semibold tabular-nums">
                   {t.value}
                 </span>
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">

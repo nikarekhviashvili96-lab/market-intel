@@ -18,6 +18,20 @@ function valueFormat(digits: number): Intl.NumberFormat {
   return f;
 }
 
+/** The one minus sign the product shows: U+2212, never the hyphen (owner's decision, 2026-12-15). */
+export const MINUS = "−";
+
+/** A hyphen that stands before a number becomes the minus sign: "-$7.86" → "−$7.86", "(-1.11%)" → "(−1.11%)",
+ * "-CHF 5.00" → "−CHF 5.00". A hyphen inside a word, a range or a date ("2026-11-14", "S&P-500") stays. */
+export function trueMinus(text: string): string {
+  return text.replace(/(^|[\s(])-(?=(?:[A-Z]{3}\s?|[$£€¥₾])?\.?\d)/g, `$1${MINUS}`);
+}
+
+/** A figure with a second one in brackets after a clear space: "−$7.86", "−1.11%" → "−$7.86 (−1.11%)". */
+export function withBracket(main: string, inBracket: string): string {
+  return `${trueMinus(main)} (${trueMinus(inBracket)})`;
+}
+
 function toUtc(isoDate: string): Date {
   const [y, m, d] = isoDate.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1, d));
@@ -33,9 +47,9 @@ export function formatAxisDate(isoDate: string): string {
   return axisFormat.format(toUtc(isoDate));
 }
 
-/** 4.1, "%" → "4.10%"; an exchange rate with 4 digits: 2.5911, "", 4 → "2.5911" */
+/** 4.1, "%" → "4.10%"; an exchange rate with 4 digits: 2.5911, "", 4 → "2.5911"; −0.25, "%" → "−0.25%" (U+2212) */
 export function formatValue(value: number, unitSymbol: string, digits = 2): string {
-  return `${valueFormat(digits).format(value)}${unitSymbol}`;
+  return `${trueMinus(valueFormat(digits).format(value))}${unitSymbol}`;
 }
 
 /** Decimal places for a registry unit: an exchange rate ("… per US dollar") 4, everything else 2. */
@@ -76,7 +90,7 @@ export function formatTick(value: number, unitSymbol: string, ticks: number[]): 
   return formatValue(value, unitSymbol, tickDigits(ticks));
 }
 
-/** A change in percentage points, one decimal: 0.31 → "+0.3 pp", -0.04 → "0.0 pp" (never "-0.0"), null → "n/a". */
+/** A change in percentage points, one decimal: 0.31 → "+0.3 pp", −0.31 → "−0.3 pp", −0.04 → "0.0 pp" (never "−0.0"), null → "n/a". */
 export function formatPp(value: number | null): string {
   if (value === null) return "n/a";
   const r = Math.round(value * 10) / 10;

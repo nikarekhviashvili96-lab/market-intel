@@ -26,7 +26,7 @@ export default function ConfirmRecoveryPage() {
 
   return (
     <main className="mx-auto mt-6 flex w-full max-w-sm flex-col gap-4 rounded-panel border bg-card p-6 sm:mt-12">
-      <h1 className="font-serif text-3xl font-semibold dark:text-lg dark:font-bold dark:text-accent">Set your password</h1>
+      <h1 className="font-serif text-3xl font-semibold dark:text-accent">Set your password</h1>
       {failed ? (
         <>
           <p role="alert" className="text-sm text-warn">

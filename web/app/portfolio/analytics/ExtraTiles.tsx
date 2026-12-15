@@ -20,8 +20,8 @@ export default function ExtraTiles({ x }: { x: Extra }) {
     <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="extra-tiles">
       {tiles.map((t) => (
         <li key={t.label} className="flex min-w-0 flex-col gap-0.5 border-t border-t-[var(--rule-strong)] pt-2 dark:rounded-panel dark:border dark:bg-card dark:p-3">
-          <span className={cn("text-xs font-semibold text-ink-2 dark:text-[11px] dark:font-normal dark:tracking-[0.04em] dark:text-ink-3 dark:uppercase", keepCase(t.label))}>{t.label}</span>
-          <span className="font-serif text-2xl leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-[34px] dark:text-[22px] dark:font-bold" data-testid="kpi-value">{t.value}</span>
+          <span className={cn("text-xs font-semibold text-ink-2 dark:text-ink-3", keepCase(t.label))}>{t.label}</span>
+          <span className="font-serif text-2xl leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-[34px]" data-testid="kpi-value">{t.value}</span>
           <span className="text-xs text-muted-foreground tabular-nums">{t.sub}</span>
         </li>
       ))}

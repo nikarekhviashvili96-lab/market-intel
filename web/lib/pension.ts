@@ -139,7 +139,7 @@ export function participantsTile(data: Map<string, SeriesData>, role: "owner" | 
     const b = lastOnOrBefore(s.points, from);
     if (!b || b.date === last.date) return "n/a";
     const d = Math.round((last.value - b.value) / 1000);
-    return d === 0 ? "0K" : `${d > 0 ? "+" : "-"}${formatValue(Math.abs(d), "", 0)}K`;
+    return d === 0 ? "0K" : `${d > 0 ? "+" : "−"}${formatValue(Math.abs(d), "", 0)}K`;
   };
   return {
     ...base("PFGPARTICIPANTS", title, s, now),

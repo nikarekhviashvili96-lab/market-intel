@@ -99,7 +99,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       for (const w of ["1Y", "3Y", "5Y"] as const) {
         await page.goto(`/portfolio/analytics?p=00000000-0000-4000-8000-0000000000d1&w=${w}`);
         await expect(page.getByTestId("risk-tiles")).toBeVisible({ timeout: 20_000 });
-        await expect(page.getByTestId("risk-tiles").locator("li")).toHaveCount(8);
+        await expect(page.getByTestId("risk-tiles").locator("li")).toHaveCount(4); // owner, 2026-12-15: the four in the top row are not repeated
         await expect(page.getByTestId("as-of")).toContainText("daily returns");
         await expect(page.getByRole("navigation", { name: "Window" }).getByRole("link", { name: w })).toHaveAttribute("aria-current", "page");
         await noSidewaysScroll(page);
@@ -113,6 +113,18 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(page.getByTestId("kpi-strip").locator("li")).toHaveCount(6);
       await expect(page.getByTestId("kpi-diff").first()).toContainText("vs benchmark");
       await expect(page.getByRole("navigation", { name: "Analytics view" }).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+      // owner, 2026-12-15: the Risk block no longer repeats the top row's four figures; their details are in the top tiles
+      const riskLabels = (await page.getByTestId("risk-tiles").locator("li").allInnerTexts()).map((t) => t.split("\n")[0].trim().toLowerCase());
+      for (const repeated of ["sharpe", "volatility", "max drawdown", "var 95%"]) expect(riskLabels, `Risk block labels: ${riskLabels.join(" | ")}`).not.toContain(repeated);
+      const strip = page.getByTestId("kpi-strip");
+      await expect(strip.locator("li", { hasText: "Sharpe" }).getByTestId("kpi-detail")).toContainText(/Rf \d+\.\d\d% \(avg 3M T-bill\)/);
+      await expect(strip.locator("li", { hasText: "Max drawdown" }).getByTestId("kpi-detail")).toContainText(/\d{4} → \w+ \d+, \d{4}|none in the window/);
+      await expect(strip.locator("li", { hasText: "VaR 95%" }).getByTestId("kpi-detail")).toContainText(/\$[\d,]+\.\d\d in one day/);
+      // the benchmark bar: its label, and a different colour for every segment
+      await expect(page.getByTestId("composition-label")).toHaveText("Benchmark mix");
+      const segmentColours = await page.getByTestId("composition").locator("[role=img] > span").evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
+      expect(segmentColours.length).toBeGreaterThanOrEqual(2);
+      expect(new Set(segmentColours).size, `segment colours: ${segmentColours.join(" | ")}`).toBe(segmentColours.length);
       await expect(page.getByTestId("composition")).toContainText("SPY");
       await expect(page.getByTestId("composition")).toContainText("IEMG"); // BGEO.L: emerging-market equity by default (SPEC-0016 REQ-1652)
       await expect(page.getByTestId("close-times")).toContainText("Markets close at different times");

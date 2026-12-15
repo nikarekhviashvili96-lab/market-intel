@@ -132,6 +132,21 @@ describe("five markets", () => {
     expect(tiles).toEqual(tileGroups(data, "owner", NOW)[0].tiles.slice(0, MARKET_TILES));
     expect(tiles[0].changes[0].text).toBe("+$1.50 (+1.50%)");
   });
+  it("a fall is written with the minus sign before the dollar and a space before the bracket (owner, 2026-12-15)", () => {
+    const data = series(true);
+    const id = MARKET_IDS[0];
+    const s = data.get(id)!;
+    data.set(id, { ...s, points: [{ date: "2025-12-10", value: 90 }, { date: "2026-12-09", value: 100 }, { date: "2026-12-10", value: 98.5 }] });
+    const tile = marketTiles(tileGroups(data, "owner", NOW, [MARKETS_GROUP]))[0];
+    expect(tile.changes[0].text).toBe("−$1.50 (−1.50%)");
+    expect(tile.changes[0].sign).toBe(-1);
+    expect(tile.changes[0].text).not.toMatch(/-|\$−/);
+    // flat: no sign at all
+    data.set(id, { ...s, points: [{ date: "2025-12-10", value: 90 }, { date: "2026-12-09", value: 100 }, { date: "2026-12-10", value: 100 }] });
+    const flat = marketTiles(tileGroups(data, "owner", NOW, [MARKETS_GROUP]))[0];
+    expect(flat.changes[0].text).toBe("$0.00 (0.00%)");
+    expect(flat.changes[0].sign).toBe(0);
+  });
   it("a viewer gets no value from a non-shareable source", () => {
     const tiles = marketTiles(tileGroups(series(false), "viewer", NOW, [MARKETS_GROUP]));
     expect(tiles.filter((t) => t.value !== null)).toEqual([]);

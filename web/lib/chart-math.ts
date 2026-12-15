@@ -1,5 +1,5 @@
 // D-016 (owner, 2026-11-20): the chart's y-axis in round steps, and the change of the latest value in basis points.
-import { digitsFor } from "./format";
+import { digitsFor, trueMinus } from "./format";
 import { yearsBefore, type Point } from "./observations";
 
 // 0.25 / 0.5 / 1 are the owner's (D-016); 0.05 / 0.1 only for an exchange rate (owner, 2026-11-29: FX step 0.05);
@@ -48,8 +48,8 @@ export function changesInBp(points: Point[]): { oneDay: number | null; oneYear: 
   return { oneDay, oneYear: yearAgo ? bp(yearAgo.value, latest.value) : null };
 }
 
-/** 3 → "+3 bp", -12 → "-12 bp", null → "n/a" */
+/** 3 → "+3 bp", −12 → "−12 bp" (U+2212), null → "n/a" */
 export function formatBp(value: number | null): string {
   if (value === null) return "n/a";
-  return `${value > 0 ? "+" : ""}${value} bp`;
+  return `${value > 0 ? "+" : ""}${trueMinus(String(value))} bp`;
 }

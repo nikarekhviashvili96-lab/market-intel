@@ -11,6 +11,7 @@ import { analyticsHref, type Tab } from "./Tabs";
 import { setAssetClass } from "../actions";
 import { inputClass } from "../ui";
 import PillRow from "@/app/components/PillRow";
+import { useBusyStart } from "@/lib/busy";
 import { cn } from "@/lib/utils";
 
 
@@ -18,11 +19,13 @@ import { cn } from "@/lib/utils";
 export function Picker({ portfolios, selected, window, tab = "overview" }: { portfolios: Portfolio[]; selected: Portfolio | null; window: Window; tab?: Tab }) {
   const href = (p: string, w: Window) => analyticsHref(p, w, tab);
   const router = useRouter();
+  const go = useBusyStart(); // the header's mark runs while the chosen portfolio is on its way
+  const open = (id: string) => go(() => router.push(href(id, window)));
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-muted-foreground sm:max-w-xs sm:flex-none">
         Portfolio
-        <select className={inputClass} value={selected?.id ?? ""} onChange={(e) => e.target.value && router.push(href(e.target.value, window))}>
+        <select className={inputClass} value={selected?.id ?? ""} onChange={(e) => e.target.value && open(e.target.value)}>
           {selected ? null : (
             <option value="" disabled>
               Choose a portfolio to analyse
