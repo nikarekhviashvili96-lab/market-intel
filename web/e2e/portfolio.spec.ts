@@ -158,9 +158,28 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(page.getByTestId("targets-total")).toHaveText("100.00%");
       await expect(page.getByTestId("fee-impact").locator("tbody tr")).toHaveCount(4);
       await noSidewaysScroll(page);
+      // D-086: a 20-year projection is shown in whole dollars — no figure in the fee table carries cents
+      await expect(page.getByTestId("fee-impact").locator("tbody")).not.toContainText(/\.\d\d\b/);
+      await page.evaluate(() => document.fonts.ready); // the widths below are read in the fonts the page ends up with
       for (const id of ["rebalancer", "fee-impact"]) {
-        const cut = await page.getByTestId(id).locator("table").evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth);
-        expect(cut, `${id} table fits its card`).toBeLessThanOrEqual(0);
+        // needed = the narrowest the table can be drawn (its width as `min-content`); card = the room it has.
+        // The message names both and the fonts, so a failure in CI says which table, by how much, and in which font.
+        const m = await page.getByTestId(id).locator("table").evaluate((t) => {
+          const card = t.parentElement!;
+          const cell = t.querySelector("tbody td") ?? t;
+          const before = t.style.width;
+          t.style.width = "min-content";
+          const needed = Math.ceil(t.getBoundingClientRect().width);
+          t.style.width = before;
+          return {
+            cut: card.scrollWidth - card.clientWidth, needed, card: card.clientWidth,
+            font: getComputedStyle(cell).fontFamily.split(",")[0].trim(),
+            loaded: [...new Set([...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family))].join(" | ") || "none",
+          };
+        });
+        const what = `${id} table fits its card: needs ${m.needed}px, card ${m.card}px, cut ${m.cut}px, font ${m.font}, loaded: ${m.loaded}`;
+        expect(m.cut, what).toBeLessThanOrEqual(0);
+        expect(m.needed, what).toBeLessThanOrEqual(m.card);
       }
 
       // D-065 (Batch 2): Performance, Exposures, the Planning tools, the IPS line and the factsheet

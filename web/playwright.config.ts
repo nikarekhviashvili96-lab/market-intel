@@ -12,7 +12,7 @@ export default defineConfig({
   workers: 1,
   forbidOnly: true,
   retries: 0,
-  reporter: [["list"]],
+  reporter: [["list"], ["./e2e/failure-lines.ts"]], // the second prints each failure's first line last (D-086)
   globalSetup: "./e2e/global-setup.ts",
   use: {
     baseURL: SITE_URL,

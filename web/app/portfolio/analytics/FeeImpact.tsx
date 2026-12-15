@@ -2,7 +2,7 @@
 
 // SPEC-0007 panel 6: what an expense ratio costs against a 0.03 % fund at 5 / 10 / 15 / 20 years, on today's value.
 import { useState } from "react";
-import { money } from "@/lib/money-format";
+import { money, wholeMoney } from "@/lib/money-format";
 import { CHEAP_FEE, feeImpact } from "@/lib/wm/simulate";
 import { Field, inputClass } from "../ui";
 
@@ -34,18 +34,18 @@ export default function FeeImpact({ start }: { start: number }) {
             <thead className="text-xs text-muted-foreground">
               <tr className="border-b">
                 <th scope="col" className="py-2 text-left font-medium">Years</th>
-                <th scope="col" className="py-2 text-right font-medium">At {fee.trim()}%</th>
-                <th scope="col" className="py-2 text-right font-medium">At {(CHEAP_FEE * 100).toFixed(2)}%</th>
-                <th scope="col" className="py-2 text-right font-medium">Fee cost</th>
+                <th scope="col" className="py-2 pl-3 text-right font-medium">At {fee.trim()}%</th>
+                <th scope="col" className="py-2 pl-3 text-right font-medium">At {(CHEAP_FEE * 100).toFixed(2)}%</th>
+                <th scope="col" className="py-2 pl-3 text-right font-medium">Fee cost</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.years} className="border-b last:border-0">
                   <th scope="row" className="py-1.5 text-left font-normal">{row.years}</th>
-                  <td className="py-1.5 text-right">{money(row.withFee)}</td>
-                  <td className="py-1.5 text-right">{money(row.cheap)}</td>
-                  <td className="py-1.5 text-right font-semibold">{money(row.cost)}</td>
+                  <td className="py-1.5 pl-3 text-right">{wholeMoney(row.withFee)}</td>
+                  <td className="py-1.5 pl-3 text-right">{wholeMoney(row.cheap)}</td>
+                  <td className="py-1.5 pl-3 text-right font-semibold">{wholeMoney(row.cost)}</td>
                 </tr>
               ))}
             </tbody>
