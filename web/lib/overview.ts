@@ -3,7 +3,7 @@
 // suffix, its credit line the registry's.
 import { isStale, easternDate } from "./business-days";
 import { formatBp } from "./chart-math";
-import { formatPeriod, formatPp, formatValue, MINUS, periodOf, trueMinus } from "./format";
+import { formatPeriod, formatPp, formatValue, MINUS, periodOf, trueMinus, withBracket } from "./format";
 import { headlineOf } from "./headline";
 import { logoProfileOf, type LogoProfile } from "./logos";
 import { yearsBefore, type Point } from "./observations";
@@ -164,8 +164,8 @@ export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "ow
   const first = change(priorLabel(base.row.frequency), c.previous);
   // an ETF's 1D change in dollars and in percent (D-039, owner 2026-12-08): "+$1.23 (+0.45%)"
   if (def.derive === "price" && c.previous !== null && points.length > 1) {
-    const dollars = signed(latest.value - points[points.length - 2].value, "", 2).replace(/^([+-]?)/, "$1$");
-    first.text = `${dollars} (${first.text})`;
+    const dollars = signed(latest.value - points[points.length - 2].value, "", 2).replace(/^([+\-−]?)/, "$1$");
+    first.text = withBracket(dollars, first.text); // "−$7.86 (−1.11%)": the sign before the dollar, a space before the bracket
   }
   return {
     key,
