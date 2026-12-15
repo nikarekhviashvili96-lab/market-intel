@@ -163,6 +163,7 @@ def test_viewer_reads_registry_status_and_shareable_rows_only(s) -> None:
         "pfg", "1tv", "ocmedia", "jamnews", "netgazeti", "forbesge",  # SPEC-0012
         "srb", "fdic", "worldbank", "adb", "eib", "aiib",  # SPEC-0013 Radar
         "openai", "deepmind", "mittr", "arstechnica", "theverge",  # SPEC-0013 News → AI
+        "googlenews",  # SPEC-0016 REQ-1651 (the registry row is readable; its items are owner-only)
     }
     assert {"DGS10", "DGS2", "CPIAUCSL", "VIXCLS", "CLOSED1"} <= {r[0] for r in s.rows("select id from core.series")}
     assert {r[0] for r in s.rows("select distinct series_id from markets.observations")} == {"DGS10"}
