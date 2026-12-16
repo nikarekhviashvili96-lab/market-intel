@@ -36,3 +36,4 @@ status: living
 | 2026-12-13 12:57 +0400 | SPEC-0015 | draft → approved | docs/specs/SPEC-0015-sell-lots-and-entered-price.md | — |
 | 2026-12-13 13:35 +0400 | SPEC-0016 | review → approved | docs/specs/SPEC-0016-design-batch-warm-desk.md | — |
 | 2026-12-13 18:34 +0400 | ADR-0104 | proposed → accepted | docs/adr/ADR-0104-cross-request-data-cache.md | — |
+| 2026-12-16 06:31 +0400 | ADR-0105 | proposed → accepted | docs/adr/ADR-0105-sales-table-and-raw-close-storage.md | — |

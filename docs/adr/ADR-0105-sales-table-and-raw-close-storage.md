@@ -2,7 +2,7 @@
 id: ADR-0105
 type: adr
 title: Sales table and raw-close storage — `portfolio.sales` with a holding check, and the raw close and split ratio in their own append-only table next to the adjusted close
-status: proposed
+status: accepted
 date: 2026-12-15
 deciders: owner (`/approve`); proposed by Claude Fable 5.2
 related:
