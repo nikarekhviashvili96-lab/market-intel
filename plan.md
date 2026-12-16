@@ -26,8 +26,9 @@ Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SP
 - [ ] Fixes of 2026-12-13 (PR #95): the owner's look at GOOG's logo and "—" cells; next prices run asks young tickers the recent window (D-066, D-067, D-049)
 - [ ] News picture hosts from live data (D-047)
 - [ ] Georgia news: Alia in or out — the owner decides (D-069)
-- [ ] Sell lots and the entered price: SPEC-0015 approval, an ADR for the sales table, then the plan (D-071, D-072)
-- [ ] Design batch "Warm Desk" ([[SPEC-0016-design-batch-warm-desk]]): phases 0-6 merged (PR #102-#112); the cache of ADR-0104 (D-085); the owner's look on live (D-076)
+- [ ] Sell lots and the entered price: SPEC-0015 (draft again, narrow change) and ADR-0105 (proposed) wait for the owner, then the plan (D-071, D-072, D-075)
+- [ ] Design batch "Warm Desk" ([[SPEC-0016-design-batch-warm-desk]]): phases 0-6 and the owner's design decisions merged (PR #102-#112, #116, #117); the cache of ADR-0104 — Markets side merged (PR #118), portfolio side open (D-085); the owner's look on live (D-076)
+- [ ] Closes in one database answer: ADR-0106 proposed on draft PR #119 — the owner decides (D-089)
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far
