@@ -6,6 +6,8 @@
 //     captured by the read function, never an argument: no token or cookie value is part of a key or a stored value;
 //   - every key holds the schema version and the role the database reported in THIS request (`core.app_role()`, never
 //     cached, never from the browser). An owner's entry is found only by an owner, a viewer's only by a viewer;
+//   - every key also ends with its time slot (the clock divided by the entry's age), so an entry older than its age
+//     is never returned — not even once, as Next.js's own expiry would do;
 //   - an account without a role is never served from the cache and never fills it;
 //   - portfolio data goes only through `ownerOnly()`, which refuses any role but `owner` before looking anything up,
 //     and whose keys also hold the user id.
@@ -38,7 +40,8 @@ export const isTag = (value: unknown): value is Tag => typeof value === "string"
 export type AgeKind = "feeds" | "prices" | "digest" | "portfolio" | "company";
 const MINUTES_15 = 15 * 60;
 
-/** An entry's maximum age in seconds — the fallback when nobody calls the revalidate endpoint. Until the endpoint's
+/** An entry's maximum age in seconds — the fallback when nobody calls the revalidate endpoint; it is enforced by the
+ *  time slot in every key (`timeSlot` below), not by Next.js's `revalidate` alone. Until the endpoint's
  *  secret exists nothing but age refreshes an entry, so everything is capped at 15 minutes (owner, 2026-12-15); with
  *  `REVALIDATE_TOKEN` set, ADR-0104's ages apply: 2 h feeds, 24 h prices, macro, the digest and portfolio records.
  *  The company page's outside answers stay 15 minutes either way. */
@@ -91,8 +94,21 @@ class NotKept<T> extends Error {
   }
 }
 
-/** What actually talks to Next.js's data cache — one place, so a later Next.js needs one change (ADR-0104). */
-async function throughCache<T>(key: string[], entry: Entry<T>, read: () => Promise<T>): Promise<T> {
+/** The time slot an entry belongs to: the clock divided by the entry's age. It is part of every key (below), which is
+ *  what makes the age a real maximum. Next.js's own `revalidate` is not one: `unstable_cache` hands an expired entry
+ *  out once more and refreshes it in the background (web/node_modules/next/dist/server/web/spec-extension/
+ *  unstable-cache.js, the `isStale` branch, read 2026-12-16) — the first visit of the morning would show yesterday's
+ *  digest and prices. With the slot in the key, an entry written in an earlier slot is simply not found. An entry
+ *  therefore lives until its slot ends: at most its age, often less. */
+export function timeSlot(ageSeconds: number, nowMs: number = Date.now()): string {
+  return `t${Math.floor(nowMs / 1000 / ageSeconds)}`;
+}
+
+/** What actually talks to Next.js's data cache — one place, so a later Next.js needs one change (ADR-0104). Every
+ *  key, shared and owner-only, passes here and gets its time slot; the tags are unchanged. */
+async function throughCache<T>(roleKey: string[], entry: Entry<T>, read: () => Promise<T>): Promise<T> {
+  const age = maxAgeSeconds(entry.age);
+  const key = [...roleKey, timeSlot(age)];
   const cached = unstable_cache(
     async () => {
       const value = await read();
@@ -100,7 +116,7 @@ async function throughCache<T>(key: string[], entry: Entry<T>, read: () => Promi
       return value;
     },
     key,
-    { tags: [...entry.tags], revalidate: maxAgeSeconds(entry.age) },
+    { tags: [...entry.tags], revalidate: age },
   );
   try {
     return await cached();

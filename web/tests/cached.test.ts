@@ -5,19 +5,24 @@
 // Next.js's data cache is replaced by a Map that records every key it was asked for.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const store = new Map<string, unknown>();
+// The stand-in expires the way Next.js does (unstable-cache.js, the `isStale` branch): an entry older than its
+// `revalidate` is handed out ONCE MORE while it is read again in the background.
+const store = new Map<string, { value: unknown; at: number }>();
 const asked: { key: string[]; tags: string[]; revalidate: number }[] = [];
 
 vi.mock("next/cache", () => ({
   unstable_cache: (fn: () => Promise<unknown>, key: string[], options: { tags: string[]; revalidate: number }) => async () => {
     asked.push({ key, tags: options.tags, revalidate: options.revalidate });
     const k = JSON.stringify(key);
-    if (!store.has(k)) store.set(k, JSON.parse(JSON.stringify(await fn())));
-    return store.get(k);
+    const fresh = async () => store.set(k, { value: JSON.parse(JSON.stringify(await fn())), at: Date.now() });
+    const kept = store.get(k);
+    if (!kept) await fresh();
+    else if (Date.now() - kept.at > options.revalidate * 1000) void fresh(); // stale: returned below, refreshed behind
+    return (kept ?? store.get(k))!.value;
   },
 }));
 
-import { cachedMany, isTag, KEY_VERSION, maxAgeSeconds, ownerKey, ownerOnly, sharedByRole, sharedKey, stable, TAGS, type Entry } from "@/lib/cached";
+import { cachedMany, isTag, KEY_VERSION, maxAgeSeconds, ownerKey, ownerOnly, sharedByRole, sharedKey, stable, TAGS, timeSlot, type Entry } from "@/lib/cached";
 
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const TOKEN = `${b64({ alg: "HS256" })}.${b64({ sub: "user-1", role: "authenticated" })}.signature-part`;
@@ -162,6 +167,74 @@ describe("the maximum age", () => {
   it("an entry is stored with the age and the tags of its kind", async () => {
     await sharedByRole(client("owner").supabase, { what: "x", params: null, tags: ["kind:news", "runs"], age: "feeds" }, async () => 1);
     expect(asked[0]).toMatchObject({ tags: ["kind:news", "runs"], revalidate: 900 });
+  });
+});
+
+describe("the age is a real maximum (the time slot in every key)", () => {
+  const T0 = Date.UTC(2026, 11, 16, 3, 0, 0); // on a slot boundary for 900 s
+  const reader = () => {
+    let n = 0;
+    return { read: async () => ({ n: ++n }), count: () => n };
+  };
+
+  it("a shared entry older than its age is never returned, not even once; inside its age it is", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(T0);
+      const { supabase } = client("owner");
+      const r = reader();
+      expect(await sharedByRole(supabase, entry(), r.read)).toEqual({ n: 1 });
+      vi.setSystemTime(T0 + 899_000);
+      expect(await sharedByRole(supabase, entry(), r.read)).toEqual({ n: 1 }); // still inside the 15 minutes: kept
+      vi.setSystemTime(T0 + 901_000);
+      expect(await sharedByRole(supabase, entry(), r.read)).toEqual({ n: 2 }); // older than its age: read again, at once
+      vi.setSystemTime(T0 + 86_400_000);
+      expect(await sharedByRole(supabase, entry(), r.read)).toEqual({ n: 3 }); // the next morning: never yesterday's
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("an owner-only entry older than its age is never returned either", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(T0);
+      const { supabase } = client("owner");
+      const r = reader();
+      expect(await ownerOnly(supabase, entry("lots"), r.read)).toEqual({ n: 1 });
+      vi.setSystemTime(T0 + 901_000);
+      expect(await ownerOnly(supabase, entry("lots"), r.read)).toEqual({ n: 2 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("an entry written late in a slot is gone when the slot ends — its life is at most its age, never more", async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(T0 + 800_000);
+      const { supabase } = client("viewer");
+      const r = reader();
+      expect(await sharedByRole(supabase, entry(), r.read)).toEqual({ n: 1 });
+      vi.setSystemTime(T0 + 900_000);
+      expect(await sharedByRole(supabase, entry(), r.read)).toEqual({ n: 2 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("the slot is the clock divided by the age, the last part of every key, and the tags stay", async () => {
+    expect(timeSlot(900, T0)).toBe(`t${T0 / 1000 / 900}`);
+    expect(timeSlot(900, T0 + 899_999)).toBe(timeSlot(900, T0));
+    expect(timeSlot(900, T0 + 900_000)).not.toBe(timeSlot(900, T0));
+    const { supabase } = client("owner");
+    await sharedByRole(supabase, entry(), async () => 1);
+    await ownerOnly(supabase, entry("lots"), async () => 1);
+    for (const a of asked) {
+      expect(a.key.at(-1)).toMatch(/^t\d+$/);
+      expect(a.tags).toEqual(["series"]);
+    }
+    expect(asked).toHaveLength(2);
   });
 });
 
