@@ -102,7 +102,10 @@ test("no non-Latin script on any page, login error or tab title (AC-004)", async
 test("the y-axis ticks are round steps of 0.25, 0.5 or 1 (D-016)", async ({ page }) => {
   await openChart(page);
   // the y-axis labels are the tick values written with the unit symbol (the x-axis ones are months)
-  const labels = (await page.locator("[data-testid=series-chart] .recharts-cartesian-axis-tick-value").allTextContents()).filter((t) => t.endsWith("%"));
+  // wait until the chart has drawn them: with the cross-request cache the page can arrive before the chart has measured itself
+  const ticks = page.locator("[data-testid=series-chart] .recharts-cartesian-axis-tick-value");
+  await expect(ticks.filter({ hasText: "%" }).nth(1)).toBeVisible();
+  const labels = (await ticks.allTextContents()).filter((t) => t.endsWith("%"));
   const values = labels.map((t) => Number(t.replace("%", "")));
   expect(values.length).toBeGreaterThanOrEqual(2);
   const step = values[1] - values[0];
