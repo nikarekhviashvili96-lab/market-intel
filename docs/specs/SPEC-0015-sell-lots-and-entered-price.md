@@ -2,9 +2,9 @@
 id: SPEC-0015
 type: spec
 title: Sell lots and the entered price — realised P&L, withdrawals in TWR and MWR, lots that start at the price the owner paid, entered prices put on the adjusted basis
-status: draft
+status: approved
 created: 2026-12-13
-updated: 2026-12-15
+updated: 2026-12-16
 intent: "[[intent]]"
 adrs:
   - "[[ADR-0101-data-and-access-model]]"
