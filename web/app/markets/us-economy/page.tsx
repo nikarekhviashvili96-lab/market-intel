@@ -7,7 +7,7 @@ import KeyFigures from "@/app/components/KeyFigures";
 import { CardSkeleton } from "@/app/components/Skeleton";
 import { buildTile, US_KEY_TILES } from "@/lib/overview";
 import { formatPeriod } from "@/lib/format";
-import { loadMany } from "@/lib/load-many";
+import { cachedMany as loadMany } from "@/lib/cached";
 import { createClient } from "@/lib/supabase/server";
 import { difference, monthlyAverage, monthsBefore, rowsByDate as byDate, yoy } from "@/lib/transforms";
 

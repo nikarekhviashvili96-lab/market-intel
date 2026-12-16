@@ -28,10 +28,11 @@ describe("recovery link", () => {
 });
 
 describe("paths open without a session", () => {
-  it("are the login page and the recovery link only", () => {
+  it("are the login page, the recovery link and the cache's revalidate endpoint (its own bearer secret, ADR-0104) only", () => {
     expect(isPublicPath("/login")).toBe(true);
     expect(isPublicPath("/auth/confirm")).toBe(true);
-    for (const path of ["/", "/account/password", "/auth", "/auth/confirm/x", "/login/x", "/auth/callback"]) {
+    expect(isPublicPath("/api/revalidate")).toBe(true);
+    for (const path of ["/", "/account/password", "/auth", "/auth/confirm/x", "/login/x", "/auth/callback", "/api", "/api/revalidate/x", "/api/ticker-search", "/api/digest/regenerate"]) {
       expect(isPublicPath(path)).toBe(false);
     }
   });

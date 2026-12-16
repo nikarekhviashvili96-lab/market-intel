@@ -4,7 +4,9 @@
 // change-password page. Only the "recovery" type is accepted and the landing page is fixed: no open redirect.
 export const RECOVERY_LANDING = "/account/password";
 
-const PUBLIC_PATHS = new Set(["/login", "/auth/confirm"]);
+// /api/revalidate (ADR-0104): called by the workflows, which have no session — it checks its own bearer secret and
+// only marks cache tags stale.
+const PUBLIC_PATHS = new Set(["/login", "/auth/confirm", "/api/revalidate"]);
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.has(pathname);

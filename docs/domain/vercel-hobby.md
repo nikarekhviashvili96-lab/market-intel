@@ -3,7 +3,7 @@ id: vercel-hobby
 type: domain
 title: Vercel Hobby plan — use restriction and limits
 status: living
-updated: 2026-12-08
+updated: 2026-12-16
 related:
   - "[[SPEC-0001-foundation-walking-skeleton]]"
 ---
@@ -36,5 +36,23 @@ updated 2026-11-12).
   read 2026-12-08): 5,000 transformations, 300,000 cache reads and 100,000 cache writes a month; a transformation is
   counted on every cache miss or stale. Past the limit new images "fail to optimize" with HTTP 402 — no bill;
   images already optimized keep working. The site keeps one or two small sizes per picture and a 31-day cache.
+- Data cache (`unstable_cache`, [[ADR-0104-cross-request-data-cache]]), checked 2026-12-16:
+  - **Size of one entry.** Next.js 16.4.6 itself refuses an entry over 2 MB: it writes "items over 2MB can not be
+    cached" to the log and stores nothing, so that read is simply made again on every request (in `next dev` it
+    throws instead). Source: `web/node_modules/next/dist/server/lib/incremental-cache/index.js`, the block under
+    "FetchCache has upper limit of 2MB per-entry currently", read 2026-12-16. Vercel's own limit per item, the total
+    size and the monthly read/write allowance on Hobby: **not verified** — no Vercel page was read.
+  - **A captured cookie-bound client inside `unstable_cache` under `cacheComponents: true` works** (ADR-0104
+    Verification 2). Proven locally 2026-12-16: `npm run e2e -- cache.spec` builds the production build
+    (`next build` finished with no "request data inside a cache scope" error) and serves it with `next start`; with
+    `web/lib/cached.ts` wrapping the Markets pages' loaders, a second request of the same role made 1 data-API call
+    (the role) where the first made 5–16, and `revalidateTag(tag, { expire: 0 })` from the Route Handler
+    `POST /api/revalidate` made the next request read the new rows. This is `next start` on a Windows machine with the
+    cache on the local disk — not Vercel.
+  - **Does an entry survive a cold start on Vercel Hobby, and does `revalidateTag` from a Route Handler reach every
+    instance there (Verification 1): not verified.** It needs a deployed preview and a wait for a cold start. No
+    probe route was added: preview deployments sit behind Vercel Authentication (above), so a call without a login
+    would not reach it. Until it is checked on a deployment, the cache's effect on the live
+    site after a cold start is unknown; within one warm instance it works as measured above.
 - Ticker logos: `https://financialmodelingprep.com/image-stock/{TICKER}.png` answers without a key (2026-12-08: 200
   for AAPL, MSFT, SPY, GLD, BRK-B; 404 for an unknown ticker).

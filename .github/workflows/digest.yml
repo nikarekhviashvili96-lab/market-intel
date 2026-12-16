@@ -159,3 +159,22 @@ jobs:
           EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
           RETRY_FILE: ${{ steps.retry.outputs.execution_file }}
         run: rm -f facts.json feedback.json "$RUNNER_TEMP/links.json" ${EXECUTION_FILE:+"$EXECUTION_FILE"} ${RETRY_FILE:+"$RETRY_FILE"}
+      # ADR-0104: the site keeps its reads between requests; this tells it the digest (and the news read before it)
+      # changed. regenerate.yml runs this job too, so a Regenerate is covered here. Switched off until the owner sets
+      # the secret REVALIDATE_TOKEN and the variable SITE_URL; it never fails the run (the maximum age covers a miss).
+      - name: Tell the site its data changed (skipped until REVALIDATE_TOKEN and SITE_URL are set)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          REVALIDATE_TOKEN: ${{ secrets.REVALIDATE_TOKEN }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          if [ -z "$REVALIDATE_TOKEN" ] || [ -z "$SITE_URL" ]; then
+            echo "revalidate: skipped — REVALIDATE_TOKEN or SITE_URL is not set"
+            exit 0
+          fi
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 -X POST \
+            -H "Authorization: Bearer $REVALIDATE_TOKEN" -H 'Content-Type: application/json' \
+            --data '{"tags":["digest","kind:news","kind:radar","runs"]}' "${SITE_URL%/}/api/revalidate" || true)"
+          echo "revalidate: the site answered ${code:-nothing}"
