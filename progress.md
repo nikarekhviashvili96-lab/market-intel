@@ -3,7 +3,7 @@ id: progress
 type: progress
 title: პროგრესი — სად ვართ ახლა და სესიების ჟურნალი
 status: living
-updated: 2026-12-11
+updated: 2026-12-16
 related:
   - "[[plan]]"
   - "[[memory/episodes/INDEX]]"
@@ -16,15 +16,27 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — design batch "Warm Desk" (SPEC-0016): phases 0-5 merged, Phase 6 on a local branch, the cache phase not started.
-- **Last done** ([[EP-2026-12-13-d76ac9fd]]): PR #102-#111 merged — speed, foundation, fewer reads, navigation, Markets and Portfolio restyle, home page Today; Phase 6 committed on `design-p6-ride` (not pushed).
-- **Next step:** Batch resume: next = Phase 6 (D-083) — browser suite, push, PR, feeds-probe log, merge; then the cache (D-085).
-- **Waiting for the owner:** the look at the live pages; Speed Insights switch in Vercel; Google News terms (owner-only until decided); `/approve live 0002`; SPEC-0015's questions (D-074); delete the scratch files in `web/.tmp/`.
+- **Phase and goal:** F4 — design batch "Warm Desk" (SPEC-0016) merged with the owner's design decisions; the cache of ADR-0104 half built (Markets side live, portfolio side open).
+- **Last done** ([[EP-2026-12-15-1ea2dada]]): PR #112, #113, #115-#118 merged — Phase 6, the fee-table fix, N1 design, N2 instant Analytics tabs, N3 cache for the Markets pages; draft PR #119 (closes in one answer) open.
+- **Next step:** D-085 second part — portfolio pages through the cache with refresh on the owner's edits, the company page, splitting long series.
+- **Waiting for the owner:** the look at live; `/approve spec 0015`, then `/approve adr 0105`; ADR-0106 on draft PR #119; the secret `REVALIDATE_TOKEN` and the variable `SITE_URL`; Speed Insights; Google News terms; `/approve live 0002`.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-16 · [[EP-2026-12-15-1ea2dada]] · Housekeeping and the night batch N1-N5
+- Evening: Phase 6 merged (PR #112), main's red check fixed (PR #115), two dependency updates (PR #113, audit 0), the 90-minute subagent limit written down, [[ADR-0105-sales-table-and-raw-close-storage]] proposed and its price part reworked from a measurement, SPEC-0015 reopened narrowly (PR #114).
+- Night, merged on green: N1 the owner's design decisions (PR #116), N2 Analytics tabs switch in the browser with no server request (PR #117), N3 the cache for the Markets pages with the refresh endpoint switched off (PR #118).
+- Prepared, not merged: N4 closes in one database answer (draft PR #119, ADR-0106 proposed there; Portfolios 41 → 9 data calls). N5: `docs/perf/design-drift.md`, 50 differences.
+- Not verified: nothing looked at on live; cache persistence on Vercel; tab timings on a quiet machine (the computer ran short of memory).
+
+<!-- ep:EP-2026-12-13-d76ac9fd:start -->
+### 2026-12-13 · [[EP-2026-12-13-d76ac9fd]] · Batch stopped at Phase 6; branch backed up _(auto — to be checked)_
+- done: Phases 0–5 were merged with CI green (PRs #102–#111); the last merged state had 737 unit tests and 104 browser tests passing.; Phase 6 was committed on branch `design-p6-ride` (`7b714ce`, `2d18269`, `f089199`, plus session close `c651cac`); lint is clean and 743 unit tests pass.; Session records were written, the batch was stopped and the session closed; the resume line is in `tasks/todo.md`.; The 1440 px light Georgia browser test, run alone, passed in 6.4 seconds after earlier failures while another heavy job was running.; `design-p6-ride` was pushed to GitHub with all four commits as a backup; no PR was opened.
+- next: Run the full browser suite on `design-p6-ride` on a quiet machine, then open the Phase 6 PR, read the feed probe log and merge on green (if the probe returns no items, revert `f089199` alone).
+<!-- ep:EP-2026-12-13-d76ac9fd:end -->
+
 ### 2026-12-14 · [[EP-2026-12-13-d76ac9fd]] · Design batch Warm Desk: phases 0-6
 - SPEC-0016 approved, ADR-0104 accepted. Merged: PR #102-#106 (design files, spec, speed, foundation, ADR), #107 fewer reads (Overview 34→11 calls), #108 navigation and URL state, #109 Markets restyle, #110 Portfolio restyle, #111 home page Today.
 - Phase 6 (Georgian banks as emerging-market equity, Brinson card, Google News for Georgia) is three local commits on `design-p6-ride`, not pushed: the Georgia browser test timed out under load and passed alone; the full suite was not rerun.
