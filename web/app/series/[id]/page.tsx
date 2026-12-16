@@ -6,7 +6,7 @@ import { AccountLinks } from "@/app/components/AppNav";
 import NotShared from "@/app/components/NotShared";
 import SeriesView from "@/app/components/SeriesView";
 import { Bone, CardSkeleton } from "@/app/components/Skeleton";
-import { loadSeries } from "@/lib/load-series";
+import { cachedSeries as loadSeries } from "@/lib/cached";
 import { pageState, staleBadge, toEntry } from "@/lib/series-data";
 import { createClient } from "@/lib/supabase/server";
 

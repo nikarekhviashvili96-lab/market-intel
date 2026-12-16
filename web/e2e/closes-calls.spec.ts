@@ -1,0 +1,70 @@
+// ADR-0106 (proposed): database calls per page, counted by the fake (`/__fake/counts`) while one plain request for the
+// page's HTML is answered — the same count as e2e/speed.spec.ts, without its timings, so it is cheap enough to run
+// every time. Each page is asked twice: the first request of the run (nothing cached) and a second one.
+// With CLOSES_RPC on (the default) the three portfolio pages must read their closes through `markets.closes` and page
+// through `markets.observations_latest` no more; with CLOSES_RPC=off nothing may call the function.
+// Writes test-results/closes-calls-<on|off>.json (docs/perf/2026-12-15-closes-one-answer.md is made from two of them).
+import { mkdirSync, writeFileSync } from "node:fs";
+import { expect, test } from "@playwright/test";
+import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+
+const ON = process.env.CLOSES_RPC !== "off";
+const DEMO_PORTFOLIO = "00000000-0000-4000-8000-0000000000d1";
+
+const PAGES: { name: string; path: string; portfolio?: true }[] = [
+  { name: "Today", path: "/" },
+  { name: "Overview", path: "/markets" },
+  { name: "US Economy", path: "/markets/us-economy" },
+  { name: "Georgia", path: "/markets/georgia" },
+  { name: "News", path: "/markets/news" },
+  { name: "Radar", path: "/markets/radar" },
+  { name: "Digest", path: "/markets/digest" },
+  { name: "Company (MSFT)", path: "/company/MSFT" },
+  { name: "Series (DGS10)", path: "/series/DGS10" },
+  { name: "Watchlist", path: "/portfolio" },
+  { name: "Portfolios", path: "/portfolio/portfolios", portfolio: true },
+  { name: "Analytics", path: `/portfolio/analytics?p=${DEMO_PORTFOLIO}`, portfolio: true },
+  { name: "Factsheet", path: `/portfolio/analytics/factsheet?p=${DEMO_PORTFOLIO}`, portfolio: true },
+];
+
+type Counts = { rest: number; auth: number; detail: Record<string, number> };
+const sum = (detail: Record<string, number>, has: (shape: string) => boolean) =>
+  Object.entries(detail).reduce((n, [shape, calls]) => (has(shape) ? n + calls : n), 0);
+
+test("database calls per page: the portfolio pages read closes in one answer", async ({ page, context }) => {
+  test.setTimeout(600_000);
+  await fetch(`${FAKE_URL}/__fake/reset`, { method: "POST" });
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(TEST_EMAIL);
+  await page.getByLabel("Password").fill(TEST_PASSWORD);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+  await page.goto("about:blank"); // no prefetch of a link blurs the count
+  await page.waitForTimeout(1000);
+
+  const ask = async (path: string): Promise<Counts> => {
+    await fetch(`${FAKE_URL}/__fake/counts`, { method: "POST" });
+    const response = await context.request.get(path, { timeout: 120_000 });
+    expect(response.status(), path).toBe(200);
+    await response.body();
+    return (await (await fetch(`${FAKE_URL}/__fake/counts`)).json()) as Counts;
+  };
+
+  const rows = [];
+  for (const def of PAGES) {
+    const first = await ask(def.path);
+    const second = await ask(def.path);
+    const closes = sum(second.detail, (s) => s.startsWith("markets.rpc/closes"));
+    const pages = sum(second.detail, (s) => s.startsWith("markets.observations_latest"));
+    rows.push({ page: def.name, path: def.path.replace(DEMO_PORTFOLIO, "<demo>"), first: first.rest, second: second.rest, closes, observationPages: pages, detail: second.detail });
+    console.log(`${ON ? "on " : "off"} ${def.name}: ${first.rest} then ${second.rest} data calls (markets.closes ${closes}, observations_latest ${pages})`);
+    if (!ON) expect(closes, `${def.name}: CLOSES_RPC is off, nothing calls the function`).toBe(0);
+    else if (def.portfolio) {
+      expect(closes, `${def.name}: closes come through markets.closes`).toBeGreaterThan(0);
+      expect(sum(second.detail, (s) => s.startsWith("markets.observations_latest") && / \+\d+$/.test(s)), `${def.name}: no later page of observations_latest — ${JSON.stringify(second.detail)}`).toBe(0);
+      expect(second.rest, `${def.name}: data calls for one request — ${JSON.stringify(second.detail)}`).toBeLessThanOrEqual(20);
+    }
+  }
+  mkdirSync("test-results", { recursive: true });
+  writeFileSync(`test-results/closes-calls-${ON ? "on" : "off"}.json`, JSON.stringify({ closesRpc: ON, at: new Date().toISOString(), rows }, null, 1));
+});
