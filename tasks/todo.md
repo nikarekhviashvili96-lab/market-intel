@@ -26,14 +26,15 @@ related:
 ## ახლა
 
 - Night batch of 2026-12-15 done: N1 design (PR #116), N2 instant Analytics tabs (#117), N3 the cache for the Markets pages (#118) merged on green; N4 closes in one answer is draft PR #119, not merged; N5 `docs/perf/design-drift.md`.
-- SPEC-0015 is `draft` again (narrow change) and [[ADR-0105-sales-table-and-raw-close-storage]] is `proposed` — the owner's `/approve spec 0015`, then `/approve adr 0105`; then the PLAN (D-075).
+- 2026-12-16 morning: the owner accepted [[ADR-0105-sales-table-and-raw-close-storage]] and approved SPEC-0015 (PR #121). **Next step: the PLAN for SPEC-0015 (`/feature-plan`), only on the owner's word — not started (owner, 2026-12-16).**
+- The cache's maximum age made real — the time slot in every key (PR #122, owner's bug report 2026-12-16): if #122 is still open, merge it once its checks are green.
 
 ## შემდეგი
 
 - D-085 — the cache, second part: portfolio pages through `ownerOnly()` with refresh on the owner's edits, the company page, splitting long series; the owner sets `REVALIDATE_TOKEN` and the variable `SITE_URL`
 - D-089 — the owner: read ADR-0106 on draft PR #119 and decide
 - D-076 — the owner's look at the restyled live pages (now with tonight's N1 and N2); Speed Insights switch in Vercel
-- D-075 — the owner: `/approve spec 0015`, then `/approve adr 0105`; then the plan for SPEC-0015
+- D-075 — the plan for SPEC-0015, when the owner asks for it (both approvals given 2026-12-16)
 - D-066 · D-067 · D-073 · D-058 · D-059 — the owner's look on live; D-049 — the next prices run's log
 - D-068 · D-047 · D-050 · D-012 · D-053 · D-048 · D-046 · D-039 · D-040 · D-017 · D-042 — see the queue
 <!-- auto: todo-now:end -->
