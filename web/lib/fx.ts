@@ -9,6 +9,7 @@
 //   A currency NBG does not publish uses the ECB's X per euro (`ECBEUR<X>`): USD per X = USD per EUR / X per EUR.
 // - The rate in force on a date is the last one applying on or before it (a step function; weekends and holidays keep
 //   the last rate). Before the first stored rate there is none: no USD value, never a guess.
+import { MINUS } from "./format";
 import type { Point } from "./observations";
 
 /** Yahoo's minor-unit codes → the major currency and the divisor (REQ-1012). */
@@ -116,7 +117,13 @@ function formatter(currency: string): Intl.NumberFormat {
 /** 126.7, "GBP" → "£126.70"; 3365, "JPY" → "¥3,365"; 1186, "CHF" → "CHF 1,186.00"; null → "—". */
 export function localMoney(v: number | null, currency: string): string {
   if (v === null) return "—";
-  return formatter(currency).format(v).replace(/^([A-Z]{3})\s?/, "$1 ");
+  return withMinus(formatter(currency).format(v));
+}
+
+/** Intl's text with the product's minus sign (U+2212) and a space after a currency code: "-CHF 5.00" → "−CHF 5.00". */
+function withMinus(text: string): string {
+  const negative = text.startsWith("-");
+  return `${negative ? MINUS : ""}${(negative ? text.slice(1) : text).replace(/^([A-Z]{3})\s?/, "$1 ")}`;
 }
 
 /** A change in local money, always signed: +£1.20 / −¥15 / £0.00. */
@@ -148,7 +155,7 @@ export function compactLocal(v: number | null, currency: string): string {
     }
     compactCache.set(currency, f);
   }
-  return f.format(v).replace(/^([A-Z]{3})\s?/, "$1 ");
+  return withMinus(f.format(v));
 }
 
 /**

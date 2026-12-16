@@ -1,5 +1,6 @@
 // SPEC-0007 panel 2: the correlation of daily returns between the holdings, −1 red … 0 grey … +1 green. Every cell
 // prints its number, so colour is never the only way to read it; drawn on the server as a plain grid.
+import { num } from "./fmt";
 
 function cellColor(c: number): string {
   const share = Math.round(Math.min(Math.abs(c), 1) * 85);
@@ -31,11 +32,11 @@ export default function Correlation({ symbols, matrix }: { symbols: string[]; ma
                 {matrix[i].map((c, j) => (
                   <td
                     key={symbols[j]}
-                    title={`${a} and ${symbols[j]}: ${c.toFixed(2)}`}
+                    title={`${a} and ${symbols[j]}: ${num(c)}`}
                     className="size-11 min-w-11 rounded-sm text-center font-medium text-foreground sm:size-14"
                     style={{ background: cellColor(c) }}
                   >
-                    {c.toFixed(2)}
+                    {num(c)}
                   </td>
                 ))}
               </tr>

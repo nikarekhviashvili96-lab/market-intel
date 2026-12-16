@@ -152,7 +152,7 @@ export function ThemeTabs({
   allHref: string;
 }) {
   const tab =
-    "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border bg-card px-3.5 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground sm:min-h-8";
+    "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border bg-card px-3 text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground sm:min-h-8";
   const ON = "aria-[current=true]:border-[var(--tint-border)] aria-[current=true]:bg-[var(--tint)] aria-[current=true]:font-medium aria-[current=true]:text-foreground";
   return (
     <nav aria-label="Themes">

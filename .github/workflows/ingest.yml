@@ -124,3 +124,22 @@ jobs:
           else
             "$py" -m ingest
           fi
+      # ADR-0104: the site keeps its reads between requests; this tells it the rows changed. Switched off until the
+      # owner sets the secret REVALIDATE_TOKEN and the variable SITE_URL (the site's address) — then it only marks
+      # cache tags stale. It never fails the run: the entries' maximum age covers a missed call.
+      - name: Tell the site its data changed (skipped until REVALIDATE_TOKEN and SITE_URL are set)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          REVALIDATE_TOKEN: ${{ secrets.REVALIDATE_TOKEN }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          if [ -z "$REVALIDATE_TOKEN" ] || [ -z "$SITE_URL" ]; then
+            echo "revalidate: skipped — REVALIDATE_TOKEN or SITE_URL is not set"
+            exit 0
+          fi
+          code="$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 -X POST \
+            -H "Authorization: Bearer $REVALIDATE_TOKEN" -H 'Content-Type: application/json' \
+            --data '{"tags":["series","kind:news","kind:radar","runs"]}' "${SITE_URL%/}/api/revalidate" || true)"
+          echo "revalidate: the site answered ${code:-nothing}"

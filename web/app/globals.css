@@ -54,6 +54,8 @@
   --tint-border: rgba(59, 92, 135, 0.40);
   --halo: rgba(59, 92, 135, 0.20);
   --seg-track: #eaeae6;
+  --seg-on: #ffffff; /* the raised, selected segment of a section's tabs */
+  --seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
   --logo-tile: #eeeeeb;
   --bar: var(--panel); /* DESIGN.md has a header strip in dark only; light panels keep their surface */
   --zebra: transparent; /* light tables have no zebra rows */
@@ -158,6 +160,8 @@
   --tint-border: rgba(224, 172, 121, 0.50);
   --halo: rgba(224, 172, 121, 0.30);
   --seg-track: #242424;
+  --seg-on: #3a3a3a;
+  --seg-shadow: none;
   --logo-tile: #222222;
   --cat-1: #5f8bb1;
   --cat-2: #ab9b61;
@@ -169,11 +173,13 @@
   --ctl-h: 36px;
   --ctl-h-sm: 30px;
 
-  --font-body: var(--stack-mono);
-  --font-heading: var(--stack-mono);
-  --text-base: 12px;
-  --heading-case: uppercase;
-  --heading-tracking: 0.05em;
+  /* Owner's decision, 2026-12-15: dark text, headings and large figures are Schibsted Grotesk at the light theme's
+     sizes, in sentence case with no added letter-spacing. Red Hat Mono is only for the numbers inside tables. */
+  --font-body: var(--stack-sans);
+  --font-heading: var(--stack-sans);
+  --text-base: 14px;
+  --heading-case: none;
+  --heading-tracking: normal;
   color-scheme: dark;
 }
 
@@ -259,11 +265,11 @@
     color: var(--foreground);
     font-family: var(--font-body);
     font-size: var(--text-base);
-    /* no page-wide tabular figures: in Schibsted Grotesk they also widen ":" "," "." in running text; number columns
-       get them from .num and table below (DESIGN.md section 7) */
+    /* no page-wide tabular figures: in Schibsted Grotesk they also widen ":" "," "." in running text; only tables
+       get them, from the table rule below (DESIGN.md section 7) */
   }
-  /* Headings follow the theme: Newsreader in light; Red Hat Mono, uppercase and spaced in dark. Never put this on
-     body text; a mixed-case abbreviation such as "IFIs" opts out with .keep-case (REQ-1642). */
+  /* Headings follow the theme: Newsreader in light, Schibsted Grotesk in dark; neither theme sets them in capitals
+     through these variables (owner's decision, 2026-12-15). */
   h1,
   h2,
   h3 {
@@ -289,9 +295,36 @@
   letter-spacing: normal;
 }
 
-.num,
+/*
+ * Dark theme typography (owner's decision, 2026-12-15; DESIGN.md section 3). These rules are outside every layer, so
+ * they win over Tailwind's utilities, and each is scoped to the dark theme: the light theme is not touched.
+ *  - No capitals: the shared "uppercase" classes of labels, headings and buttons do nothing in dark. A field keeps its
+ *    own (the ticker box shows what is typed in capitals because a ticker is written that way).
+ *  - No added letter-spacing: the wide tracking classes are reset; the tightening of large figures stays.
+ *  - Red Hat Mono only for the numbers inside tables: a body cell that is right-aligned or marked as a number.
+ */
+[data-theme="dark"] *:not(input, textarea, select) {
+  text-transform: none;
+}
+[data-theme="dark"] :is(.tracking-wide, .tracking-wider, .tracking-widest, [class*="dark:tracking-["]),
+[data-theme="dark"] [class*="]:tracking-wide"] :is(h2, h3, h4, dt) {
+  letter-spacing: normal;
+}
+[data-theme="dark"] table td:is(.text-right, .tabular-nums, .num, [data-num]) {
+  font-family: var(--stack-mono);
+}
+
+/*
+ * Tabular figures only in tables (owner's decision, 2026-12-15; DESIGN.md section 3): a figure on a card, a tile or a
+ * pill uses the font's normal, proportional figures. Many components still carry Tailwind's "tabular-nums" class; this
+ * rule is outside every layer, so it wins over that utility wherever the element is not a table or inside one.
+ */
 table {
   font-variant-numeric: tabular-nums;
+}
+.tabular-nums:not(table):not(table *),
+.num:not(table *) {
+  font-variant-numeric: normal;
 }
 
 /*
@@ -328,6 +361,25 @@ table {
   }
   .mi-signal.is-thinking .lit {
     animation: mi-signal-breathe 1.6s ease-in-out infinite;
+  }
+}
+/*
+ * The header's mark while the page is loading (owner's decision, 2026-12-15; DESIGN.md section 5, "Thinking"). A
+ * skeleton anywhere on the page runs it — no script needed, so it starts on a refresh before the page's script has
+ * loaded, and it stops when the last skeleton is replaced, by the data or by the error page. Every cell waits its turn
+ * after the first 150 ms, so a skeleton that is gone sooner never makes the mark move. Only the header's mark has the
+ * class: the section mark beside a page's title stays still. Waits the script knows about set "is-thinking" (above).
+ */
+:root:has([data-skeleton]) .mi-header-mark .ring {
+  animation: mi-signal-step 1.2s linear infinite;
+  animation-delay: calc(var(--i) * 150ms + 150ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:has([data-skeleton]) .mi-header-mark .ring {
+    animation: none;
+  }
+  :root:has([data-skeleton]) .mi-header-mark .lit {
+    animation: mi-signal-breathe 1.6s ease-in-out 150ms infinite;
   }
 }
 @keyframes mi-signal-breathe {
@@ -374,8 +426,8 @@ table {
 
 /*
  * Section titles (DESIGN.md section 3, "Section title (h2)"; SPEC-0016 REQ-1616). Light: Newsreader 24/600 under a 3 px
- * strong top rule. Dark: mono 12/700, accent, capitals, spaced. A mixed-case abbreviation inside one opts out with
- * .keep-case (REQ-1642).
+ * strong top rule. Dark (owner's decision, 2026-12-15): Schibsted Grotesk at the same 24/600, in the amber accent, with
+ * no rule above it.
  */
 .section-title {
   font-size: 24px;
@@ -385,8 +437,6 @@ table {
   border-top: 3px solid var(--rule-strong);
 }
 [data-theme="dark"] .section-title {
-  font-size: 12px;
-  font-weight: 700;
   color: var(--accent);
   padding-top: 0;
   border-top: 0;

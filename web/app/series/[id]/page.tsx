@@ -6,7 +6,7 @@ import { AccountLinks } from "@/app/components/AppNav";
 import NotShared from "@/app/components/NotShared";
 import SeriesView from "@/app/components/SeriesView";
 import { Bone, CardSkeleton } from "@/app/components/Skeleton";
-import { loadSeries } from "@/lib/load-series";
+import { cachedSeries as loadSeries } from "@/lib/cached";
 import { pageState, staleBadge, toEntry } from "@/lib/series-data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -25,7 +25,7 @@ export default function SeriesRoute({ params }: { params: Params }) {
 function SeriesFrame({ title }: { title: string | null }) {
   return (
     <main className="flex flex-col gap-8">
-      {title ? <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-[44px] dark:text-lg dark:font-bold dark:text-accent sm:dark:text-lg">{title}</h1> : <Bone className="h-10 w-48" />}
+      {title ? <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-[44px] dark:text-accent">{title}</h1> : <Bone className="h-10 w-48" />}
       <CardSkeleton label="chart" className="h-96" />
     </main>
   );
@@ -80,7 +80,7 @@ async function SeriesPage({ params }: { params: Params }) {
   if (state === "no-data") {
     return (
       <main className="flex flex-col gap-4">
-        <h1 className="font-serif text-3xl font-semibold tracking-tight dark:text-lg dark:font-bold dark:text-accent sm:dark:text-lg">{entry.shortTitle}</h1>
+        <h1 className="font-serif text-3xl font-semibold tracking-tight dark:text-accent">{entry.shortTitle}</h1>
         <p>No data has been loaded yet.</p>
         <AccountLinks />
       </main>

@@ -1,7 +1,7 @@
 // Browser checks (PLAN-0001 T8): the production build, served on 127.0.0.1:3100, talking to the fake Supabase of
 // e2e/fake-supabase.ts — never to the live project. Chromium only (approved), a phone-sized screen by default.
 import { defineConfig, devices } from "@playwright/test";
-import { FAKE_URL } from "./e2e/fake-supabase";
+import { E2E_REVALIDATE_VALUE, FAKE_URL } from "./e2e/fake-supabase";
 
 export const SITE_URL = "http://127.0.0.1:3100";
 
@@ -12,7 +12,7 @@ export default defineConfig({
   workers: 1,
   forbidOnly: true,
   retries: 0,
-  reporter: [["list"]],
+  reporter: [["list"], ["./e2e/failure-lines.ts"]], // the second prints each failure's first line last (D-086)
   globalSetup: "./e2e/global-setup.ts",
   use: {
     baseURL: SITE_URL,
@@ -33,6 +33,10 @@ export default defineConfig({
       E2E_NBG_BASE_URL: `${FAKE_URL}/nbg`,
       // D-065: Kenneth French's factor library (the Performance tab's factor exposure)
       E2E_FRENCH_BASE_URL: `${FAKE_URL}/yahoo/french`,
+      // ADR-0104, the cross-request cache: the revalidate endpoint is on with a made-up bearer value (the fake calls
+      // it whenever a check switches its data), and each run gets entries of its own — `.next/cache` outlives a run
+      REVALIDATE_TOKEN: E2E_REVALIDATE_VALUE,
+      E2E_CACHE_RUN: String(Date.now()),
     },
   },
 });

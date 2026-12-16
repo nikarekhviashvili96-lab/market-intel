@@ -17,9 +17,8 @@ import { Bone, CardSkeleton, PillsSkeleton, RowsSkeleton, TilesSkeleton } from "
 import Updated from "@/app/components/Updated";
 import { Badge } from "@/components/ui/badge";
 import { formatDate } from "@/lib/format";
-import { loadDigests } from "@/lib/load-digest";
-import { latestSuccess, loadFeed, loadLastSuccess } from "@/lib/load-feed";
-import { loadMany } from "@/lib/load-many";
+import { cachedDigests as loadDigests, cachedFeed as loadFeed, cachedLastSuccess as loadLastSuccess, cachedMany as loadMany } from "@/lib/cached";
+import { latestSuccess } from "@/lib/load-feed";
 import { loadDayChange } from "@/lib/load-today";
 import { signOf, signedMoney, signedPct } from "@/lib/money-format";
 import { MARKETS_TABS, PORTFOLIO_TABS } from "@/lib/nav";
@@ -91,7 +90,7 @@ async function TodayDate() {
   await connection(); // the clock is request-time work
   const now = new Date();
   return (
-    <p className="font-serif text-[19px] text-ink-2 dark:font-sans dark:text-xs" data-testid="today-date">
+    <p className="font-serif text-[19px] text-ink-2" data-testid="today-date">
       <time dateTime={now.toISOString()}>{tbilisiLongDate(now)}</time> · Tbilisi time
     </p>
   );
@@ -150,7 +149,7 @@ async function DigestBlock() {
               The latest one is shown.
             </p>
           )}
-          <h3 className="font-serif text-xl leading-snug font-semibold text-balance sm:text-2xl dark:font-sans dark:text-base" data-testid="today-digest-headline">
+          <h3 className="font-serif text-xl leading-snug font-semibold text-balance sm:text-2xl" data-testid="today-digest-headline">
             {digest.body.headline}
           </h3>
           <DigestDates digest={digest} />
@@ -191,11 +190,11 @@ async function PortfolioBlock() {
         <NoData>Prices for {selected.name} have not been loaded yet.</NoData>
       ) : (
         <div className="flex min-w-0 flex-col gap-0.5 border-t border-t-[var(--rule-strong)] pt-2 dark:rounded-panel dark:border dark:bg-card dark:p-3">
-          <span className="text-xs font-semibold text-ink-2 dark:text-[11px] dark:font-normal dark:tracking-[0.04em] dark:text-ink-3 dark:uppercase">Day change</span>
+          <span className="text-xs font-semibold text-ink-2 dark:text-ink-3">Day change</span>
           <span
             data-testid="today-day-change"
             className={cn(
-              "font-serif text-[34px] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums dark:text-[22px] dark:font-bold",
+              "font-serif text-[34px] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums",
               sign === 1 ? "text-[var(--up)]" : sign === -1 ? "text-[var(--down-text)]" : "",
             )}
           >

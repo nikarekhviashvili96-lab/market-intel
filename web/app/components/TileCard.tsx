@@ -52,7 +52,7 @@ export default function TileCard({ tile }: { tile: Tile }) {
           {tile.ticker ? <TickerLogo ticker={tile.ticker} profile={tile.logo} size={20} /> : null}
           <span
             className={cn(
-              "truncate text-xs leading-snug font-semibold text-ink-2 group-hover:text-foreground dark:text-[11px] dark:font-normal dark:tracking-[0.04em] dark:text-ink-3 dark:uppercase",
+              "truncate text-xs leading-snug font-semibold text-ink-2 group-hover:text-foreground dark:text-ink-3",
               keepCase(tile.title),
             )}
           >
@@ -75,7 +75,7 @@ export default function TileCard({ tile }: { tile: Tile }) {
       ) : (
         <>
           <span className="flex items-baseline justify-between gap-2">
-            <span data-testid="tile-value" className="font-serif text-[34px] leading-none font-semibold tracking-tight tabular-nums dark:text-[22px] dark:font-bold">
+            <span data-testid="tile-value" className="font-serif text-[34px] leading-none font-semibold tracking-tight tabular-nums">
               {tile.value}
             </span>
             <span className="truncate text-xs text-ink-3">{tile.date}</span>

@@ -103,7 +103,7 @@ describe("Pension Fund tiles", () => {
     expect(t.value).toBe("+6.08%");
     expect(t.date).toBe("Dec 11, 2026");
     expect(t.changes.map((c) => c.label)).toEqual(["1M", "Since start, p.a."]);
-    expect(t.changes[0].text).toBe("-1.57%");
+    expect(t.changes[0].text).toBe("−1.57%");
     expect(t.href).toBe("/series/PFGUNITBAL");
   });
 

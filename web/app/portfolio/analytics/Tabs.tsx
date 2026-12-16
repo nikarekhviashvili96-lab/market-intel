@@ -1,7 +1,7 @@
 // D-064 item 1, D-065: the Analytics tab's own tabs — Overview | Performance | Risk | Exposures | Scenarios | Planning — kept in the address
 // (?tab=…) with the portfolio and the window, so a tab can be linked and the back button returns to it.
-import Link from "next/link";
 import PillRow from "@/app/components/PillRow";
+import { SEGMENT, SEGMENT_TRACK } from "@/lib/nav";
 import type { Window } from "@/lib/wm/series";
 
 export const TABS = [
@@ -17,21 +17,33 @@ export const isTab = (v: unknown): v is Tab => typeof v === "string" && TABS.som
 
 export const analyticsHref = (p: string, w: Window, tab: Tab) => `/portfolio/analytics?p=${p}&w=${w}${tab === "overview" ? "" : `&tab=${tab}`}`;
 
-export default function Tabs({ portfolio, window, tab }: { portfolio: string; window: Window; tab: Tab }) {
+/**
+ * The row of tabs. Each is a real link to the tab's address (open in a new tab, copy the link); a plain click is
+ * handed to `onPick`, which shows the tab in the browser and puts its address in the address bar (TabPanels.tsx).
+ */
+export default function Tabs({ tab, hrefOf, onPick }: { tab: Tab; hrefOf: (tab: Tab) => string; onPick: (tab: Tab, href: string) => void }) {
   return (
-    <nav aria-label="Analytics view" className="border-b">
-      <PillRow listClassName="gap-1">
-        {TABS.map((t) => (
-          <li key={t.key} className="shrink-0">
-            <Link
-              href={analyticsHref(portfolio, window, t.key)}
-              aria-current={t.key === tab ? "page" : undefined}
-              className="-mb-px inline-flex min-h-11 items-center border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
-            >
-              {t.label}
-            </Link>
-          </li>
-        ))}
+    <nav aria-label="Analytics view">
+      <PillRow tone="track" className={SEGMENT_TRACK} listClassName="gap-1">
+        {TABS.map((t) => {
+          const href = hrefOf(t.key);
+          return (
+            <li key={t.key} className="flex shrink-0">
+              <a
+                href={href}
+                aria-current={t.key === tab ? "page" : undefined}
+                className={SEGMENT}
+                onClick={(e) => {
+                  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                  e.preventDefault();
+                  onPick(t.key, href);
+                }}
+              >
+                {t.label}
+              </a>
+            </li>
+          );
+        })}
       </PillRow>
     </nav>
   );

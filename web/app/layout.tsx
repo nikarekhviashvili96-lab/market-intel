@@ -3,7 +3,7 @@ import { Newsreader, Noto_Sans_Georgian, Noto_Serif_Georgian, Red_Hat_Mono, Schi
 import { Suspense } from "react";
 import AppNav, { HOME_MARK, HomeLink, NavList } from "./components/AppNav";
 import SpeedInsightsTag from "./components/SpeedInsightsTag";
-import { SignalMark } from "./components/SignalMark";
+import { BusyWatch, HeaderMark } from "./components/HeaderMark";
 import ThemeToggle from "./components/ThemeToggle";
 import { SITE_NAME } from "@/lib/site";
 import "./globals.css";
@@ -45,7 +45,8 @@ if(localStorage.getItem("ov-georgia")==="closed")d.dataset.ovGeorgia="closed";}c
 
 const mark = (
   <>
-    <SignalMark size={24} />
+    {/* runs its thinking animation while the page is loading (HeaderMark.tsx) */}
+    <HeaderMark />
     {/* on a phone the mark stands for the name, so both section links fit beside it in the wider dark font */}
     <span className="max-sm:sr-only">{SITE_NAME}</span>
   </>
@@ -75,6 +76,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <div className="shrink-0">
               <ThemeToggle />
             </div>
+            {/* in-app moves report to the mark; the address is known only at request time */}
+            <Suspense fallback={null}>
+              <BusyWatch />
+            </Suspense>
           </div>
         </header>
         <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</div>

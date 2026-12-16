@@ -85,7 +85,8 @@ test("the owner sees five blocks, and each figure is the one on the page it link
   }
   for (const m of markets) {
     expect(m.value, m.title).toMatch(/^\$[\d,]+\.\d{2}$/);
-    expect(m.change, m.title).toMatch(/^1D .*\$\d+\.\d{2} \([+-]?\d+\.\d{2}%\)$/); // the day change
+    // the day change; a fall is "−$0.37 (−0.07%)": the minus sign U+2212 before the dollar, a space before the bracket
+    expect(m.change, m.title).toMatch(/^1D \S* ?(?:[+−]\$|\$)\d+\.\d{2} \([+−]?\d+\.\d{2}%\)$/);
   }
   const radarList = page.locator('[data-testid="today-radar"] ul[aria-label="New regulator publications"] > li');
   const radar = await texts(radarList.locator("a"));

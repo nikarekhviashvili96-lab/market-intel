@@ -7,12 +7,14 @@ import { useActionState, useState } from "react";
 import { createWatchlist, deleteWatchlist, renameWatchlist, type ActionState } from "./actions";
 import PendingButton from "@/app/components/PendingButton";
 import { ActionMessage, buttonClass, inputClass } from "./ui";
+import { useBusyStart } from "@/lib/busy";
 import type { WatchList } from "@/lib/load-portfolio";
 
 type Mode = "idle" | "create" | "rename" | "delete";
 
 export default function WatchlistBar({ lists, selected, count }: { lists: WatchList[]; selected: WatchList; count: number }) {
   const router = useRouter();
+  const go = useBusyStart(); // the header's mark runs while the chosen list is on its way
   const [mode, setMode] = useState<Mode>("idle");
   const [created, create, creating] = useActionState<ActionState, FormData>(createWatchlist, null);
   const [renamed, rename, renaming] = useActionState<ActionState, FormData>(async (prev, form) => {
@@ -26,7 +28,7 @@ export default function WatchlistBar({ lists, selected, count }: { lists: WatchL
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-muted-foreground sm:max-w-xs sm:flex-none">
           List
-          <select className={inputClass} value={selected.id} onChange={(e) => router.push(`/portfolio?list=${e.target.value}`)}>
+          <select className={inputClass} value={selected.id} onChange={(e) => { const id = e.target.value; go(() => router.push(`/portfolio?list=${id}`)); }}>
             {lists.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.name}

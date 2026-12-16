@@ -13,8 +13,7 @@ import { ChartCard, NoAccessBody, NoData, PageHeader, SourcesFooter, TileGrid } 
 import { CardSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import TileCard from "@/app/components/TileCard";
 import { formatDate, formatPeriod } from "@/lib/format";
-import { loadFeed } from "@/lib/load-feed";
-import { loadMany } from "@/lib/load-many";
+import { cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
 import { categorize } from "@/lib/news-category";
 import { newsHref, regionOf } from "@/lib/news-regions";
 import { buildTile, type TileDef } from "@/lib/overview";

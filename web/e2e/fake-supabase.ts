@@ -10,6 +10,26 @@ import { DGS10 } from "../lib/registry";
 
 export const FAKE_PORT = 54399;
 export const FAKE_URL = `http://127.0.0.1:${FAKE_PORT}`;
+// ADR-0104: the cross-request cache (lib/cached.ts) keeps the site's reads between requests, so whenever a check
+// switches this fake's data (the /__fake/… controls below) the fake tells the site, as the ingest workflow does after a
+// run: POST /api/revalidate with the bearer value the test server was started with. `quiet=1` on a control leaves the
+// site untold — the cache check itself needs that (e2e/cache.spec.ts).
+export const E2E_SITE_URL = "http://127.0.0.1:3100";
+export const E2E_REVALIDATE_VALUE = "e2e-only-not-a-credential"; // gitleaks:allow — made up for the browser checks
+const ALL_TAGS = ["series", "kind:news", "kind:radar", "runs", "digest", "portfolio", "company"];
+async function tellSite(params: URLSearchParams): Promise<void> {
+  if (params.get("quiet") === "1") return;
+  try {
+    await fetch(`${E2E_SITE_URL}/api/revalidate`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${E2E_REVALIDATE_VALUE}`, "content-type": "application/json" },
+      body: JSON.stringify({ tags: ALL_TAGS }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    // the site is not up (a unit run of this fake): nothing is cached there either
+  }
+}
 export const TEST_EMAIL = "owner@example.test";
 export const TEST_PASSWORD = "e2e-password-long"; // gitleaks:allow — a fake password for the fake Supabase below, never a real credential
 
@@ -773,11 +793,13 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (role === "owner" || role === "viewer" || role === "none") fakeRole = role;
     if (digest === "sample" || digest === "none" || digest === "today") digestMode = digest;
     if (p.has("radar")) radarFresh = p.get("radar") === "1";
+    await tellSite(p);
     return send(req, res, 204);
   }
   if (req.method === "POST" && url.pathname === "/__fake/latency") {
     const ms = url.searchParams.get("ms");
     latencyOverride = ms === null ? null : Number(ms);
+    await tellSite(url.searchParams); // a slowed database is only seen by a read that is not answered from the cache
     return send(req, res, 204);
   }
   if (req.method !== "OPTIONS") count(url.pathname, req, url);
@@ -849,10 +871,12 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
   if (req.method === "POST" && url.pathname === "/__fake/radar-extra") {
     radarExtra = url.searchParams.get("on") === "1";
+    await tellSite(url.searchParams);
     return send(req, res, 204);
   }
   if (req.method === "POST" && url.pathname === "/__fake/reset") {
     resetTables();
+    await tellSite(url.searchParams);
     return send(req, res, 204);
   }
 

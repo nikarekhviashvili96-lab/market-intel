@@ -71,7 +71,7 @@ function CompanyFrame({ title }: { title: string | null }) {
   return (
     <main className="flex flex-col gap-6">
       <BackLink fallback="/portfolio" label="the Watchlist" />
-      {title ? <h1 className="font-serif text-2xl leading-tight font-semibold tracking-tight sm:text-[44px] dark:text-lg dark:font-bold dark:text-accent sm:dark:text-lg">{title}</h1> : <Bone className="h-10 w-48" />}
+      {title ? <h1 className="font-serif text-2xl leading-tight font-semibold tracking-tight sm:text-[44px] dark:text-accent">{title}</h1> : <Bone className="h-10 w-48" />}
       <CardSkeleton label="price chart" className="h-96" />
       <TilesSkeleton count={8} label="key statistics" />
     </main>
@@ -103,7 +103,7 @@ async function CompanyPage({ params }: { params: Params }) {
   if (data.kind === "not-found") {
     return (
       <main className="flex flex-col gap-3">
-        <h1 className="font-serif text-3xl font-semibold tracking-tight dark:text-lg dark:font-bold dark:text-accent sm:dark:text-lg">{data.symbol}</h1>
+        <h1 className="font-serif text-3xl font-semibold tracking-tight dark:text-accent">{data.symbol}</h1>
         <p className="text-sm text-muted-foreground">Yahoo Finance has nothing for {data.symbol} right now — it may not be a listing, or Yahoo did not answer. Try again in a minute.</p>
         <Link href="/portfolio" className="text-sm text-primary underline underline-offset-2">Back to the Watchlist</Link>
       </main>
@@ -166,7 +166,7 @@ async function CompanyPage({ params }: { params: Params }) {
         <div className="flex min-w-0 items-start gap-4">
           <TickerLogo ticker={v.symbol} name={v.name} profile={data.logo} size={52} />
           <div className="flex min-w-0 flex-col gap-1">
-            <h1 className={cn("font-serif text-2xl leading-tight font-semibold tracking-tight sm:text-[44px] dark:text-lg dark:font-bold dark:text-accent sm:dark:text-lg", keepCase(v.name))}>{v.name}</h1>
+            <h1 className={cn("font-serif text-2xl leading-tight font-semibold tracking-tight sm:text-[44px] dark:text-accent", keepCase(v.name))}>{v.name}</h1>
             <p className="text-sm text-muted-foreground">
               <span className="font-semibold text-foreground">{v.symbol}</span>
               {v.exchange ? ` · ${v.exchange}` : ""}
