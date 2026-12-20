@@ -256,6 +256,45 @@ def test_a_lagging_series_outside_the_curve_pair_is_dated_too_and_the_rest_keep_
     assert by_id(facts, "DGS10")["stale"] is False
 
 
+def lari_day(repeat: bool) -> tuple[F.Inputs, dict]:
+    """Dec 16: the lari's newest stored rate is Dec 15's (NBG publishes on its own calendar, so its date alone says
+    nothing). `repeat`: the last digest, of the Dec 15 close, already wrote that very level and change."""
+    inp = dec16(ten_arrived=True)
+    inp.history["NBGGELUSD"] = flat(weekdays(300, DEC16)[:-1], 2.7000, [2.7100, 2.6912])
+    lari = F.series_facts("NBGGELUSD", "fx", inp.history["NBGGELUSD"], "USD/GEL")
+    tile = {"id": "NBGGELUSD", "value": lari["level_text"], "change": lari["moves"]["1D"]["text"] if repeat else "+0.05%"}
+    engine = {"close_date": "2026-12-15", "sections": {"rates_fx": [tile, {"id": "DGS10", "value": "4.91%", "change": "+3 bp"}]}}
+    return inp, engine
+
+
+def test_a_value_the_previous_digest_already_wrote_is_dated_and_has_no_move() -> None:
+    inp, engine = lari_day(repeat=True)
+    lari = by_id(F.build(F.Inputs(**{**inp.__dict__, "previous": [engine]})), "NBGGELUSD")
+    assert lari["level_text"] == "2.6912" and lari["date"] == "2026-12-15"
+    assert lari["stale"] is True and lari["moves"] == {} and lari["notable"] is False
+    assert lari["dated_text"] == "2.6912 (as of Dec 15)"
+    # the day after, the digest before it had the value dated (no change on its tile): still the same observation
+    from ingest import digest_panel as P
+    dated = {"close_date": "2026-12-15", "sections": {"rates_fx": [P.series_tile(lari)]}}
+    assert dated["sections"]["rates_fx"][0]["change"] is None
+    third = by_id(F.build(F.Inputs(**{**inp.__dict__, "previous": [dated]})), "NBGGELUSD")
+    assert third["stale"] is True and third["moves"] == {}
+    # a digest of the same data date is a regeneration, not "the previous digest"
+    same_day = {**engine, "close_date": "2026-12-16"}
+    again = by_id(F.build(F.Inputs(**{**inp.__dict__, "previous": [same_day]})), "NBGGELUSD")
+    assert again["stale"] is False and "1D" in again["moves"]
+
+
+def test_a_new_value_or_no_previous_digest_keeps_its_move() -> None:
+    inp, engine = lari_day(repeat=False)  # the same level with another change is another day's figure
+    for previous in ([engine], [], [{"close_date": "2026-12-15"}], [{"close_date": "2026-12-15", "sections": "?"}]):
+        facts = F.build(F.Inputs(**{**inp.__dict__, "previous": previous}))
+        lari = by_id(facts, "NBGGELUSD")
+        assert lari["stale"] is False and set(lari["moves"]) == {"1D", "1W", "1M", "YTD"}, previous
+        # a yield that has the market day's value is fresh by its date, whatever an earlier digest wrote
+        assert by_id(facts, "DGS10")["stale"] is False
+
+
 def test_the_prompt_tells_the_writer_how_to_word_a_dated_value() -> None:
     from pathlib import Path
     prompt = (Path(__file__).resolve().parents[1] / "ingest/digest_prompt.md").read_text(encoding="utf-8")
