@@ -4,7 +4,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fxSeriesFor, usdPerUnit } from "./fx";
 import { logoProfileOf, type LogoProfile } from "./logos";
-import { readObservations } from "./load-many";
+import { readCloses } from "./load-many";
 import type { Point } from "./observations";
 import type { History, Lot } from "./portfolio-math";
 import { roleAnswer } from "./role";
@@ -81,10 +81,9 @@ export async function loadInstruments(supabase: SupabaseClient, symbols: string[
       .from("quotes_latest")
       .select("series_id, as_of, name, market_cap, low_52w, high_52w, quote_type, category, country, website, fund_family")
       .in("series_id", symbols),
-    readObservations(supabase, symbols, since),
+    readCloses(supabase, symbols, since),
   ]);
-  const pointsOf = new Map<string, Point[]>(symbols.map((s) => [s, []]));
-  for (const o of closes) pointsOf.get(o.series_id)?.push({ date: o.observation_date, value: Number(o.value) });
+  const pointsOf = closes;
   if (series.error) fail("the registry", series.error);
   if (quotes.error) fail("the quotes", quotes.error);
   type Reg = {
@@ -215,9 +214,7 @@ export async function loadUsdRates(supabase: SupabaseClient, instruments: Iterab
   const ids = [...new Set(currencies.flatMap((c) => fxSeriesFor(c) ?? []))];
   if (!ids.length) return new Map();
   const from = new Date(Date.parse(`${since}T00:00:00Z`) - 31 * 86_400_000).toISOString().slice(0, 10);
-  const rows = await readObservations(supabase, ids, from);
-  const fx = new Map<string, Point[]>(ids.map((id) => [id, []]));
-  for (const o of rows) fx.get(o.series_id)?.push({ date: o.observation_date, value: Number(o.value) });
+  const fx = await readCloses(supabase, ids, from);
   return new Map(currencies.map((c) => [c, usdPerUnit(c, fx)]));
 }
 
@@ -258,16 +255,14 @@ export async function loadAnalyticsInputs(
       ? supabase.schema("portfolio").from("targets").select("asset_class, target_pct").eq("portfolio_id", portfolioId)
       : Promise.resolve({ data: [], error: null }),
     // the benchmark ETFs and the risk-free rate in one read
-    readObservations(supabase, [...toRead, RISK_FREE], since),
+    readCloses(supabase, [...toRead, RISK_FREE], since),
   ]);
   if (overrides.error) fail("the asset classes", overrides.error);
   if (targets.error) fail("the targets", targets.error);
   const benchmarks: History = new Map(BENCHMARK_ETFS.map((s) => [s, (known.get(s) ?? []).filter((p) => p.date >= since)]));
-  const riskFree: Point[] = [];
-  for (const o of closes) {
-    const point = { date: o.observation_date, value: Number(o.value) };
-    if (o.series_id === RISK_FREE) riskFree.push(point);
-    else benchmarks.get(o.series_id)?.push(point);
+  const riskFree: Point[] = closes.get(RISK_FREE) ?? [];
+  for (const [id, points] of closes) {
+    if (id !== RISK_FREE) benchmarks.get(id)?.push(...points);
   }
   return {
     overrides: new Map((overrides.data as { symbol: string; asset_class: string }[]).map((r) => [r.symbol, r.asset_class])),

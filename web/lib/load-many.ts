@@ -92,3 +92,73 @@ export async function readObservations(supabase: SupabaseClient, ids: readonly s
   for (const rows of groups) for (const row of rows) bySeries.get(row.series_id)?.push(row);
   return unique.flatMap((id) => bySeries.get(id) ?? []);
 }
+
+// ---------------------------------------------------------------- closes in one answer (ADR-0106)
+
+/** THE switch of ADR-0106. On: the portfolio pages read closes with one call to `markets.closes` per 40 series
+ *  (needs the migration 20261221000100 applied). Off: the paged reads of `markets.observations_latest`, as before —
+ *  nothing then calls the function. Set `CLOSES_RPC=off` in the server's environment, or change this line. */
+export const CLOSES_RPC = process.env.CLOSES_RPC !== "off";
+
+/** `markets.closes` refuses more ids than this in one call; more are sent as several calls. */
+export const CLOSES_MAX_IDS = 40;
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The function's answer `{series_id: [[date, value], …]}` as points per asked id: an id the answer lacks (no rows,
+ *  or none this account may read) gets an empty list; a key that was not asked is ignored. Anything else than that
+ *  shape, or dates out of order, is an error — never a quietly shorter history. */
+export function parseCloses(answer: unknown, ids: readonly string[]): Map<string, Point[]> {
+  const bad = (why: string): never => {
+    throw new Error(`could not read the closes: ${why}`);
+  };
+  if (answer === null || typeof answer !== "object" || Array.isArray(answer)) bad("the answer is not an object");
+  const given = answer as Record<string, unknown>;
+  const out = new Map<string, Point[]>();
+  for (const id of ids) {
+    const pairs = Object.hasOwn(given, id) ? given[id] : [];
+    if (!Array.isArray(pairs)) bad(`${id} is not a list`);
+    const points: Point[] = [];
+    for (const pair of pairs as unknown[]) {
+      if (!Array.isArray(pair) || pair.length !== 2) bad(`${id} holds something that is not a [date, value] pair`);
+      const [date, raw] = pair as [unknown, unknown];
+      if (typeof date !== "string" || !DAY.test(date)) bad(`${id} holds a date that is not YYYY-MM-DD`);
+      if (typeof raw !== "number" && typeof raw !== "string") bad(`${id} holds a value that is not a number`);
+      const value = Number(raw);
+      if (raw === "" || !Number.isFinite(value)) bad(`${id} holds a value that is not a number`);
+      if (points.length && points[points.length - 1].date >= (date as string)) bad(`${id}'s dates are not ascending`);
+      points.push({ date: date as string, value });
+    }
+    out.set(id, points);
+  }
+  return out;
+}
+
+/** The closes of these series since `since`, per id (every asked id is in the map), dates ascending — what the
+ *  portfolio pages need: no `as_of`. One call per 40 series through `markets.closes`, which runs with this account's
+ *  own rights (row-level security decides, as for the view); with `viaRpc` off, the paged reads. */
+export async function readCloses(
+  supabase: SupabaseClient,
+  ids: readonly string[],
+  since: string,
+  viaRpc: boolean = CLOSES_RPC,
+): Promise<Map<string, Point[]>> {
+  const unique = [...new Set(ids)].sort();
+  const out = new Map<string, Point[]>(unique.map((id) => [id, []]));
+  if (!unique.length) return out;
+  if (!viaRpc) {
+    for (const o of await readObservations(supabase, unique, since)) {
+      out.get(o.series_id)?.push({ date: o.observation_date, value: Number(o.value) });
+    }
+    return out;
+  }
+  const groups = await Promise.all(
+    chunked(unique, CLOSES_MAX_IDS).map(async (group) => {
+      const answer = await supabase.schema("markets").rpc("closes", { p_ids: group, p_since: since });
+      if (answer.error) fail("the closes", answer.error);
+      return parseCloses(answer.data, group);
+    }),
+  );
+  for (const group of groups) for (const [id, points] of group) out.set(id, points);
+  return out;
+}

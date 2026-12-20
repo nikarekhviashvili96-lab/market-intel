@@ -1,0 +1,210 @@
+{
+ "closesRpc": true,
+ "at": "2026-12-15T23:40:02.183Z",
+ "rows": [
+  {
+   "page": "Today",
+   "path": "/",
+   "first": 7,
+   "second": 7,
+   "closes": 2,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1,
+    "core.series [id.in×6]": 1,
+    "markets.quotes_latest [series_id.in×6]": 1,
+    "markets.rpc/closes": 2,
+    "portfolio.lots [portfolio_id.eq]": 1,
+    "portfolio.portfolios": 1
+   }
+  },
+  {
+   "page": "Overview",
+   "path": "/markets",
+   "first": 13,
+   "second": 1,
+   "closes": 0,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1
+   }
+  },
+  {
+   "page": "US Economy",
+   "path": "/markets/us-economy",
+   "first": 5,
+   "second": 1,
+   "closes": 0,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1
+   }
+  },
+  {
+   "page": "Georgia",
+   "path": "/markets/georgia",
+   "first": 16,
+   "second": 1,
+   "closes": 0,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1
+   }
+  },
+  {
+   "page": "News",
+   "path": "/markets/news",
+   "first": 8,
+   "second": 2,
+   "closes": 0,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1,
+    "markets.news_sentiment [item_link.in×12]": 1
+   }
+  },
+  {
+   "page": "Radar",
+   "path": "/markets/radar",
+   "first": 5,
+   "second": 1,
+   "closes": 0,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1
+   }
+  },
+  {
+   "page": "Digest",
+   "path": "/markets/digest",
+   "first": 2,
+   "second": 1,
+   "closes": 0,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1
+   }
+  },
+  {
+   "page": "Company (MSFT)",
+   "path": "/company/MSFT",
+   "first": 13,
+   "second": 13,
+   "closes": 2,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1,
+    "core.series [id.eq]": 1,
+    "core.series [id.in×6]": 1,
+    "markets.news_sentiment [item_link.in×2]": 1,
+    "markets.quotes_latest [series_id.eq]": 1,
+    "markets.quotes_latest [series_id.in×6]": 1,
+    "markets.rpc/closes": 2,
+    "portfolio.lots [portfolio_id.eq]": 1,
+    "portfolio.lots [symbol.eq]": 1,
+    "portfolio.portfolios": 1,
+    "portfolio.watchlist [symbol.eq]": 1,
+    "portfolio.watchlists": 1
+   }
+  },
+  {
+   "page": "Series (DGS10)",
+   "path": "/series/DGS10",
+   "first": 7,
+   "second": 1,
+   "closes": 0,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1
+   }
+  },
+  {
+   "page": "Watchlist",
+   "path": "/portfolio",
+   "first": 7,
+   "second": 7,
+   "closes": 2,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1,
+    "core.series [id.in×8]": 1,
+    "markets.quotes_latest [series_id.in×8]": 1,
+    "markets.rpc/closes": 2,
+    "portfolio.watchlist [watchlist_id.eq]": 1,
+    "portfolio.watchlists": 1
+   }
+  },
+  {
+   "page": "Portfolios",
+   "path": "/portfolio/portfolios",
+   "first": 9,
+   "second": 9,
+   "closes": 3,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1,
+    "core.series [id.in×6]": 1,
+    "markets.quotes_latest [series_id.in×6]": 1,
+    "markets.rpc/closes": 3,
+    "portfolio.asset_classes": 1,
+    "portfolio.lots [portfolio_id.eq]": 1,
+    "portfolio.portfolios": 1
+   }
+  },
+  {
+   "page": "Analytics",
+   "path": "/portfolio/analytics?p=<demo>",
+   "first": 14,
+   "second": 14,
+   "closes": 3,
+   "observationPages": 1,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1,
+    "core.series [id.in×6]": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×1]": 1,
+    "markets.quotes_latest [series_id.in×6]": 1,
+    "markets.rpc/closes": 3,
+    "portfolio.asset_classes": 1,
+    "portfolio.ips [portfolio_id.eq]": 1,
+    "portfolio.ips_ranges [portfolio_id.eq]": 1,
+    "portfolio.lots [portfolio_id.eq]": 1,
+    "portfolio.portfolios": 1,
+    "portfolio.targets [portfolio_id.eq]": 1,
+    "portfolio.watchlist": 1
+   }
+  },
+  {
+   "page": "Factsheet",
+   "path": "/portfolio/analytics/factsheet?p=<demo>",
+   "first": 12,
+   "second": 12,
+   "closes": 3,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1,
+    "core.series [id.in×6]": 1,
+    "markets.quotes_latest [series_id.in×6]": 1,
+    "markets.rpc/closes": 3,
+    "portfolio.asset_classes": 1,
+    "portfolio.ips [portfolio_id.eq]": 1,
+    "portfolio.ips_ranges [portfolio_id.eq]": 1,
+    "portfolio.lots [portfolio_id.eq]": 1,
+    "portfolio.portfolios": 1,
+    "portfolio.targets [portfolio_id.eq]": 1
+   }
+  }
+ ]
+}
