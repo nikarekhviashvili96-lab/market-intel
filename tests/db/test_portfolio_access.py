@@ -331,3 +331,134 @@ def test_the_job_writes_only_the_logo_profile_of_the_registry(s) -> None:
     s.refused("update core.series set title = 'x' where id = 'SPY'")
     s.refused("update core.series set website = 'not a site' where id = 'SPY'", error=psycopg.errors.CheckViolation)
     s.refused("delete from core.series where id = 'SPY'")
+
+
+# ---- SPEC-0015 / ADR-0105: recorded sales (AC-1506) and the raw close beside the adjusted close
+# These access tests end in a rollback, so the holding check — which fires at the end of the transaction — never runs
+# in them; it has its own tests further down.
+
+SALE = (
+    "insert into portfolio.sales (portfolio_id, symbol, quantity, sale_price, sale_date)"
+    " values (%s, 'TESTA', 4, 112, '2026-02-02')"
+)
+SALE_OPERATIONS = {
+    "select": "select id from portfolio.sales",
+    "insert": SALE,
+    "update": "update portfolio.sales set quantity = 1",
+    "delete": "delete from portfolio.sales",
+}
+
+
+def owner_with_a_sale(s) -> tuple[uuid.UUID, uuid.UUID, uuid.UUID]:
+    """The owner of owner_with_records (10 TESTA bought on 2026-01-05) with one sale of 4 on 2026-02-02."""
+    owner, pid = owner_with_records(s)
+    s.user(owner)
+    sale = s.rows(SALE + " returning id", (pid,))[0][0]
+    return owner, pid, sale
+
+
+def test_the_owner_reads_adds_changes_and_deletes_their_own_sales(s) -> None:  # AC-1506, the owner's row
+    owner, pid, sale = owner_with_a_sale(s)
+    s.user(owner)
+    assert s.rows("select id, user_id, quantity, sale_price, sale_date::text from portfolio.sales") == [
+        (sale, owner, 4, 112, "2026-02-02")]
+    assert s.conn.execute(SALE, (pid,)).rowcount == 1  # insert
+    assert s.conn.execute("update portfolio.sales set quantity = 3 where id = %s", (sale,)).rowcount == 1
+    assert s.conn.execute("delete from portfolio.sales where id <> %s", (sale,)).rowcount == 1
+    assert s.rows("select quantity from portfolio.sales") == [(3,)]
+    s.conn.execute("delete from portfolio.portfolios where id = %s", (pid,))
+    assert s.rows("select count(*) from portfolio.sales") == [(0,)]  # the sales go with their portfolio
+
+
+def test_a_sale_in_the_future_of_an_index_or_in_someone_elses_portfolio_is_refused(s) -> None:  # REQ-1501
+    owner, pid, _ = owner_with_a_sale(s)
+    s.user(owner)
+    insert = "insert into portfolio.sales (portfolio_id, symbol, quantity, sale_price, sale_date) values (%s, %s, %s, %s, {})"
+    s.refused(insert.format("current_date + 1"), (pid, "TESTA", 1, 1))  # the policy: never in the future
+    s.conn.execute(insert.format("current_date"), (pid, "TESTA", 1, 1))  # today is allowed
+    s.conn.execute("select portfolio.watch_symbol(null, '^FTSE', 'FTSE 100', 'GBP', 'FGI', 'INDEX')")
+    s.refused(insert.format("'2026-02-02'"), (pid, "^FTSE", 1, 1))  # the policy: an index is never held, so never sold
+    s.refused(insert.format("'2026-02-02'"), (uuid.uuid4(), "TESTA", 1, 1), error=psycopg.Error)  # no such portfolio
+    s.refused(insert.format("'2026-02-02'"), (pid, "TESTA", 0, 1), error=psycopg.errors.CheckViolation)
+    s.refused(insert.format("'2026-02-02'"), (pid, "TESTA", 1, 0), error=psycopg.errors.CheckViolation)
+    s.refused(insert.format("'1969-12-31'"), (pid, "TESTA", 1, 1), error=psycopg.errors.CheckViolation)
+    s.refused("update portfolio.sales set sale_date = current_date + 1")  # an edit meets the same rule
+    s.admin()  # another account's portfolio, made behind RLS: the owner may not put a sale into it
+    other = s.new_account()
+    foreign = s.rows("insert into portfolio.portfolios (user_id, name) values (%s, 'Theirs') returning id", (other,))[0][0]
+    s.user(owner)
+    s.refused(insert.format("'2026-02-02'"), (foreign, "TESTA", 1, 1))
+    s.refused("update portfolio.sales set portfolio_id = %s", (foreign,))
+    s.refused(  # nor a sale stored under someone else's id
+        "insert into portfolio.sales (portfolio_id, user_id, symbol, quantity, sale_price, sale_date)"
+        " values (%s, %s, 'TESTA', 1, 1, '2026-02-02')", (pid, other))
+
+
+@pytest.mark.parametrize("operation", ["select", "insert", "update", "delete"])
+@pytest.mark.parametrize("who", ["another-owner", "viewer", "no-role", "anon", "ingest_writer", "ai_reader"])
+def test_nobody_else_reads_or_writes_the_owners_sales(s, who: str, operation: str) -> None:  # AC-1506
+    """One assertion per role and operation. anon, ingest_writer and ai_reader have no grant: permission denied on all
+    four. Another owner, a viewer and an account without a role read 0 rows, change 0 rows, and cannot insert."""
+    owner, pid, sale = owner_with_a_sale(s)
+    if who == "another-owner":  # one owner at a time: the role moves to another account
+        other = s.new_account()
+        s.admin()
+        s.conn.execute("update core.user_roles set role = 'viewer' where user_id = %s", (owner,))
+        s.make_owner(other)
+        s.user(other)
+        assert s.rows("select core.app_role()") == [("owner",)]
+    elif who == "viewer":
+        s.user(s.new_account())  # the first accounts become viewers
+    elif who == "no-role":
+        account = s.new_account()
+        s.admin()
+        s.conn.execute("delete from core.user_roles where user_id = %s", (account,))
+        s.user(account)
+    elif who == "anon":
+        s.anon()
+    else:
+        s.role(who)
+    sql = SALE_OPERATIONS[operation]
+    params = (pid,) if operation == "insert" else ()
+    if who in ("anon", "ingest_writer", "ai_reader"):
+        s.refused(sql, params)  # permission denied: no grant at all
+    elif operation == "insert":
+        s.refused(sql, params)  # the row fails the owner-only check: it is not their portfolio
+    elif operation == "select":
+        assert s.rows(sql) == [], f"{who} reads someone else's sales"
+    else:
+        touched = s.conn.execute(sql).rowcount
+        assert touched == 0, f"{who}: {sql} changed {touched} rows"  # RLS hides every row
+    s.admin()
+    assert s.rows("select id, quantity from portfolio.sales where portfolio_id = %s", (pid,)) == [(sale, 4)], (
+        f"{who}/{operation}: the owner's sale is not as it was")
+
+
+def test_the_job_still_sees_tickers_only_and_no_sale(s) -> None:  # ADR-0105 decision 1: tracked_symbols is unchanged
+    owner_with_a_sale(s)
+    s.role("ingest_writer")
+    assert "TESTA" in {r[0] for r in s.rows("select symbol from portfolio.tracked_symbols")}
+    s.refused("select quantity from portfolio.sales")
+
+
+def test_a_viewer_never_reads_an_owner_only_tickers_price_basis_even_from_a_shareable_source(s) -> None:
+    owner, _ = owner_with_records(s)
+    s.admin()
+    run = uuid.uuid4()
+    s.conn.execute(
+        "insert into core.job_runs (run_id, source_id, started_at, ended_at, result) values (%s, 'fred', now(), now(), 'success')",
+        (run,),
+    )
+    s.conn.execute(  # TESTA and DGS10 rows tagged with the shareable FRED source: only owner_only can hide TESTA's
+        "insert into markets.price_basis (series_id, observation_date, raw_close, split_ratio, dividend, as_of, source_id, run_id)"
+        " values ('TESTA', '2026-11-27', 101, 2, 0.25, now(), 'fred', %s), ('DGS10', '2026-11-27', 4.1, 1, 0, now(), 'fred', %s)",
+        (run, run),
+    )
+    s.user(s.new_account())  # a viewer
+    for relation in ("markets.price_basis", "markets.price_basis_latest"):
+        seen = {r[0] for r in s.rows(f"select series_id from {relation}")}
+        assert seen == {"DGS10"}, f"a viewer reads {seen} from {relation}"
+    s.user(owner)
+    for relation in ("markets.price_basis", "markets.price_basis_latest"):
+        seen = {r[0] for r in s.rows(f"select series_id from {relation}")}
+        assert seen == {"DGS10", "TESTA"}, f"the owner reads {seen} from {relation}"
