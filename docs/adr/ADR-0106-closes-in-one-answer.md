@@ -2,7 +2,7 @@
 id: ADR-0106
 type: adr
 title: Closes in one database answer — a function that returns the closes of several series as one JSON value, run with the caller's own rights
-status: proposed
+status: accepted
 date: 2026-12-16
 deciders: owner (`/approve`); proposed by Claude Fable 5.2
 related:
