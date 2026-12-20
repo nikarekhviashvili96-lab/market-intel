@@ -28,7 +28,7 @@ Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SP
 - [ ] Georgia news: Alia in or out — the owner decides (D-069)
 - [ ] Sell lots and the entered price: SPEC-0015 (draft again, narrow change) and ADR-0105 (proposed) wait for the owner, then the plan (D-071, D-072, D-075)
 - [ ] Design batch "Warm Desk" ([[SPEC-0016-design-batch-warm-desk]]): phases 0-6 and the owner's design decisions merged (PR #102-#112, #116, #117); the cache of ADR-0104 — Markets side merged (PR #118), portfolio side open (D-085); the owner's look on live (D-076)
-- [ ] Closes in one database answer: ADR-0106 proposed on draft PR #119 — the owner decides (D-089)
+- [ ] Closes in one database answer: [[ADR-0106-closes-in-one-answer]] accepted by the owner 2026-12-20 (PR #123); draft PR #119 is being split into the decision (#123), a migration PR and a code PR — order: migration, probe, code (D-089)
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far
