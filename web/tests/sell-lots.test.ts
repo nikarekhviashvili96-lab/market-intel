@@ -1,6 +1,7 @@
 // SPEC-0015 (PLAN-0003 §2.4): the unit tests of the Sell work — every hand-worked case of the plan's §2.6 whose file
 // is `sell-lots` lives here under its exact name (a name starts with its case id: `npm run test -- sell-lots -t "H16"`).
 import { describe, expect, it } from "vitest";
+import { fifoInUsd, historyInUsd, saleProceedsUsd, usdRateOf } from "@/lib/multi-currency";
 import type { Point } from "@/lib/observations";
 import type { Lot, Sale } from "@/lib/portfolio-math";
 import { BASIS_UNAVAILABLE, convertEntry, heldOn, landingDate, splitFactor, type TickerBasis } from "@/lib/wm/basis";
@@ -595,5 +596,99 @@ describe("T18 FIFO and the money lines", () => {
     expect(returnLabel(0)).toBe("0.00 % Total return, dividends reinvested");
     expect(returnLabel(null)).toBe("—");
     expect(returnLabel(NaN)).toBe("—");
+  });
+});
+
+// ---------------------------------------------------------------- T19: currency (lib/multi-currency.ts)
+
+describe("T19 sales in another currency", () => {
+  const currencyOf = (symbol: string) => (symbol === "EURO" ? "EUR" : "USD");
+  /** USD per euro, each on the day it applies from. */
+  const eur = (points: Point[]) => new Map([["EUR", points]]);
+  /** The Analytics book of a euro share: USD closes, the conversion on the local closes, each entry at its own date's rate. */
+  const usdBook = (lots: Lot[], sales: Sale[], local: Map<string, Point[]>, basis: Record<string, TickerBasis>, rates: Map<string, Point[]>) =>
+    buildBook(lots, historyInUsd(local, currencyOf, rates), undefined, { sales, basis, local, usdRate: usdRateOf(currencyOf, rates) });
+
+  it("H14 euro share sold: 1.10 → 1.44, +0.34, +20 % price, +9.09 % FX, +30.91 % USD", () => {
+    // one euro share bought at 1.00 EUR when EUR/USD was 1.10, sold at 1.20 EUR when it was 1.20
+    const pts = closes([D0, D1], [1.0, 1.2]);
+    const local = new Map([["EURO", pts]]);
+    const rates = eur([{ date: D0, value: 1.1 }, { date: D1, value: 1.2 }]);
+    const lots = [buy("EURO", 1, 1.0, D0)];
+    const sales = [sell("EURO", 1, 1.2, D1)];
+    const basis = { EURO: rawIsAdjusted(pts) };
+    const out = fifoInUsd(lots, sales, local, basis, currencyOf, rates, D1);
+    const sale = out.sales[0];
+    expect(sale.status).toBe("ok");
+    expect(sale.lines!.costPaid).toBeCloseTo(1.1, 12); // cost at the buy date's rate
+    expect(sale.lines!.value).toBeCloseTo(1.44, 12); // proceeds at the sale date's rate
+    expect(sale.lines!.totalGain).toBeCloseTo(0.34, 12); // realised
+    expect(out.realised).toBeCloseTo(0.34, 12);
+    expect(sale.localReturn).toBeCloseTo(0.2, 12); // price +20 %
+    expect(sale.fxReturn).toBeCloseTo(1.2 / 1.1 - 1, 12);
+    expect(sale.fxReturn).toBeCloseTo(0.0909, 4); // FX +9.09 %
+    expect(sale.usdReturn).toBeCloseTo(1.44 / 1.1 - 1, 12);
+    expect(sale.usdReturn).toBeCloseTo(0.3091, 4); // USD +30.91 %
+    expect((1 + sale.localReturn!) * (1 + sale.fxReturn!) - 1).toBeCloseTo(sale.usdReturn!, 12); // 1.20 × 1.0909 − 1
+    expect(saleProceedsUsd(sales[0], currencyOf, rates)).toBeCloseTo(1.44, 12);
+    expect(out.closed.map((h) => h.symbol)).toEqual(["EURO"]);
+    // Analytics: money put in at the buy date's rate, taken out at the sale date's — the same gain
+    const p = periodPerformance(usdBook(lots, sales, local, basis, rates), "inception");
+    expect(p.flows.map((f) => Math.round(f.amount * 1e9) / 1e9)).toEqual([-1.1, 1.44, 0]);
+    expect(p.gain).toBeCloseTo(0.34, 12);
+  });
+
+  it("H15 euro share held: unrealised 0.15 on both tabs", () => {
+    // bought at 1.00 EUR at 1.10; still held, the price unchanged, today's rate 1.25
+    const pts = closes([D0, D1], [1.0, 1.0]);
+    const local = new Map([["EURO", pts]]);
+    const rates = eur([{ date: D0, value: 1.1 }, { date: D1, value: 1.25 }]);
+    const lots = [buy("EURO", 1, 1.0, D0)];
+    const basis = { EURO: rawIsAdjusted(pts) };
+    // Portfolios: cost at the buy date's rate, the value at today's
+    const out = fifoInUsd(lots, [], local, basis, currencyOf, rates, D1);
+    expect(out.unrealised).toBeCloseTo(0.15, 12); // 1.25 − 1.10
+    expect(out.holdings[0].lines).toMatchObject({ costPaid: 1.1, value: 1.25 });
+    expect(out.holdings[0].localReturn).toBeCloseTo(0, 12);
+    expect(out.holdings[0].fxReturn).toBeCloseTo(1.25 / 1.1 - 1, 12);
+    // Analytics: the gain since inception of the book is the same figure
+    const p = periodPerformance(usdBook(lots, [], local, basis, rates), "inception");
+    expect(p.gain).toBeCloseTo(0.15, 12);
+    expect(p.gain).toBeCloseTo(out.realised + out.unrealised, 12);
+  });
+
+  it("a day without a published rate uses the rate in force", () => {
+    // rates applying from Monday and from Thursday; the sale is on Wednesday: Monday's 1.10 is in force
+    const pts = closes([D0, D1, D2, D3], [1.0, 1.0, 1.2, 1.2]);
+    const local = new Map([["EURO", pts]]);
+    const rates = eur([{ date: D0, value: 1.1 }, { date: D3, value: 1.3 }]);
+    const sale = sell("EURO", 1, 1.2, D2);
+    expect(saleProceedsUsd(sale, currencyOf, rates)).toBeCloseTo(1.2 * 1.1, 12);
+    const out = fifoInUsd([buy("EURO", 1, 1.0, D0)], [sale], local, { EURO: rawIsAdjusted(pts) }, currencyOf, rates, D3);
+    expect(out.sales[0].lines!.value).toBeCloseTo(1.32, 12);
+    expect(out.sales[0].fxReturn).toBeCloseTo(0, 12); // the same rate on both dates
+    expect(usdRateOf(currencyOf, rates)("EURO", "2026-06-07")).toBe(1.3); // a Sunday keeps Thursday's rate
+    expect(usdRateOf(currencyOf, rates)("USDSHARE", "1999-01-01")).toBe(1); // a USD ticker needs none
+  });
+
+  it("a date before the first stored rate is refused: no USD value, never a guess", () => {
+    const pts = closes([D0, D1, D2], [1.0, 1.1, 1.2]);
+    const local = new Map([["EURO", pts]]);
+    const basis = { EURO: rawIsAdjusted(pts) };
+    // the first rate applies from Wednesday; the buy and the sale are before it
+    const rates = eur([{ date: D2, value: 1.2 }]);
+    const lots = [buy("EURO", 1, 1.0, D0)];
+    const sales = [sell("EURO", 1, 1.1, D1)];
+    expect(saleProceedsUsd(sales[0], currencyOf, rates)).toBeNull();
+    expect(saleProceedsUsd(sales[0], currencyOf, new Map())).toBeNull(); // a currency with no stored rate at all
+    const out = fifoInUsd(lots, sales, local, basis, currencyOf, rates, D2);
+    expect(out.noRate).toEqual(["EURO"]);
+    expect(out.sales[0]).toMatchObject({ status: "no rate", lines: null, usdReturn: null });
+    expect(out.holdings[0]).toMatchObject({ lines: null, complete: false });
+    expect(out.realised + out.unrealised).toBe(0);
+    // the book leaves the ticker out the same way
+    const book = usdBook(lots, sales, local, basis, rates);
+    expect(book.noRate).toEqual(["EURO"]);
+    expect(book.dates).toEqual([]);
   });
 });
