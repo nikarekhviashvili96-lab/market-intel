@@ -4,7 +4,7 @@
 import type { Point } from "../observations";
 import type { Lot } from "../portfolio-math";
 import { bookBrinsonPeriods, bookPeriods, brinsonLinked, contributionLinked, type Brinson, type ContributionResult } from "./attribution";
-import { buildBook, contributionsByYear, monthlyGrid, PERFORMANCE_PERIODS, periodPerformance, twrDaily, withdrawalsByYear, yearReturns, type MonthCell, type PeriodPerformance, type SellInput } from "./performance";
+import { buildBook, contributionsByYear, entryReturn, monthlyGrid, PERFORMANCE_PERIODS, periodPerformance, twrDaily, withdrawalsByYear, yearReturns, type MonthCell, type PeriodPerformance, type SellInput } from "./performance";
 import { windowStart, type Window } from "./series";
 
 export type RealHistory =
@@ -65,7 +65,9 @@ export function realHistory(input: {
   const daily = twrDaily(bySymbol.value, bySymbol.flow, bySymbol.outflow);
   const months = monthlyGrid(bySymbol.dates, daily);
   const b0 = brinsonInput.from === null ? -1 : bySymbol.dates.indexOf(brinsonInput.from);
-  const brinsonTwr = b0 < 0 ? null : daily.slice(b0).reduce((g, r) => g * (1 + r), 1) - 1;
+  // from the book's first day the entry day's own return is part of it (SPEC-0015 REQ-1508 a; 0 without `sell`) — the
+  // contributions and the Brinson periods count that day too (attribution.ts `startPeriod`)
+  const brinsonTwr = b0 < 0 ? null : daily.slice(b0).reduce((g, r) => g * (1 + r), b0 === 0 ? 1 + entryReturn(bySymbol) : 1) - 1;
   return {
     kind: "ok",
     inception: bySymbol.dates[0],

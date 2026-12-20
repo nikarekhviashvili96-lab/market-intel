@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import { fifoInUsd, historyInUsd, saleProceedsUsd, usdRateOf } from "@/lib/multi-currency";
 import type { Point } from "@/lib/observations";
 import type { Lot, Sale } from "@/lib/portfolio-math";
+import { bookBrinsonPeriods, bookPeriods, brinsonLinked, contributionLinked } from "@/lib/wm/attribution";
+import { realHistory } from "@/lib/wm/batch2";
 import { BASIS_UNAVAILABLE, convertEntry, heldOn, landingDate, splitFactor, type TickerBasis } from "@/lib/wm/basis";
 import { ADJUSTMENTS_LABEL, fifo, RETURN_LABEL, returnLabel, type MoneyLines } from "@/lib/wm/fifo";
 import { buildBook, contributionsByYear, entryReturn, periodPerformance, twrDaily, withdrawalsByYear, type Book } from "@/lib/wm/performance";
@@ -690,5 +692,145 @@ describe("T19 sales in another currency", () => {
     const book = usdBook(lots, sales, local, basis, rates);
     expect(book.noRate).toEqual(["EURO"]);
     expect(book.dates).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------- T20: contributions and Brinson (lib/wm/attribution.ts)
+
+describe("T20 contributions and Brinson with sales", () => {
+  const sum = (xs: readonly number[]) => xs.reduce((a, x) => a + x, 0);
+  /** One period's contribution of a key: weight × return (0 when the key has no weight that day). */
+  const part = (p: { w: Map<string, number>; r: Map<string, number> }, key: string) => (p.w.get(key) ?? 0) * (p.r.get(key) ?? 0);
+
+  // SPEC-0015 §5, the full sale with two holdings: A 10 at 100, B 10 at 50 (its close stays 50);
+  // A closes 100 / 110 / 111 / 115 and is sold in full at 112 on day 2
+  const a = closes([D0, D1, D2, D3], [100, 110, 111, 115]);
+  const b = closes([D0, D1, D2, D3], [50, 50, 50, 50]);
+  const history = new Map([["A", a], ["B", b]]);
+  const lots = [buy("A", 10, 100, D0), buy("B", 10, 50, D0)];
+  const sales = [sell("A", 10, 112, D2)];
+  const basis = { A: rawIsAdjusted(a), B: rawIsAdjusted(b) };
+  const classOf = (s: string) => (s === "A" ? "Equity" : "Bonds");
+  // a benchmark of 60 % equity and 40 % bonds with ETF closes of its own
+  const benchWeights = new Map([["Equity", 0.6], ["Bonds", 0.4]]);
+  const etfByClass = new Map([["Equity", closes([D0, D1, D2, D3], [200, 206, 204, 210])], ["Bonds", closes([D0, D1, D2, D3], [80, 80.4, 80.2, 80.6])]]);
+
+  it("H06 full sale: TWR +8.0 %, A contributes nothing after its sale, Brinson adds up", () => {
+    const book = buildBook(lots, history, undefined, { sales, basis });
+    expect(book.value).toEqual([1500, 1600, 500, 500]);
+    expect(book.flow).toEqual([1500, 0, -1120, 0]); // F = −1 120 on day 2
+    const r = twrDaily(book.value, book.flow, book.outflow);
+    expect(r[0]).toBeCloseTo(0.066667, 6); // +6.6667 %
+    expect(r[1]).toBeCloseTo(0.0125, 12); // (500 + 1 120) / 1 600 − 1 = +1.25 %
+    expect(r[2]).toBe(0);
+    expect(twrOf(book)).toBeCloseTo(0.08, 12); // +8.0 %
+    // per-key flows are signed, and a key sold in full keeps its flows and the value 0 (REQ-1511 item 6)
+    expect(book.parts.get("A")).toEqual({ value: [1000, 1100, 0, 0], flow: [1000, 0, -1120, 0], inflow: [1000, 0, 0, 0], outflow: [0, 0, 1120, 0] });
+    // A's daily contributions: (1 000 / 1 500) × 10 % = 6.6667 %; (1 100 / 1 600) × (1 120 / 1 100 − 1) = 1.25 % — the
+    // sale's own gap between 112 and the close 111 counts on the sale date; day 3: 0, not held. B: 0 throughout.
+    const periods = bookPeriods(book);
+    expect(periods).toHaveLength(3);
+    expect(part(periods[0], "A")).toBeCloseTo(0.066667, 6);
+    expect(part(periods[0], "A")).toBeCloseTo((1000 / 1500) * 0.1, 12);
+    expect(part(periods[1], "A")).toBeCloseTo(0.0125, 12);
+    expect(periods[1].r.get("A")).toBeCloseTo(1120 / 1100 - 1, 12);
+    expect(part(periods[2], "A")).toBe(0);
+    expect(periods[2].w.has("A")).toBe(false); // weights from the remaining holdings only
+    expect(periods[2].w.get("B")).toBe(1);
+    expect(periods.map((p) => part(p, "B"))).toEqual([0, 0, 0]);
+    // linked (Cariño), the contributions add up to the TWR
+    const linked = contributionLinked(periods);
+    expect(linked.total).toBeCloseTo(0.08, 12);
+    expect(Math.abs(linked.residual)).toBeLessThan(1e-9);
+    expect(linked.rows.find((x) => x.key === "A")!.contribution).toBeCloseTo(0.08, 9);
+    expect(linked.rows.find((x) => x.key === "B")!.contribution).toBe(0);
+    // MWR flows −1 500 / +1 120 / +500
+    const p = periodPerformance(book, "inception");
+    expect(p.flows.map((f) => f.amount)).toEqual([-1500, 1120, 500]);
+    // realised +120 (10 × (112 − 100)); A leaves Holdings and is under Closed positions
+    const out = fifo({ lots, sales, local: history, basis });
+    expect(out.realised).toBe(120);
+    expect(out.holdings.map((h) => h.symbol)).toEqual(["B"]);
+    expect(out.closed.map((h) => h.symbol)).toEqual(["A"]);
+    expect(out.closed[0].realised!.totalGain).toBe(120);
+    expect(out.realised + out.unrealised).toBe(p.gain);
+    // Brinson by class: the effects add up to the active return, residual 0 (to 1e-9)
+    const byClass = buildBook(lots, history, classOf, { sales, basis });
+    const brinson = brinsonLinked(bookBrinsonPeriods(byClass, benchWeights, etfByClass, D0).periods);
+    expect(brinson.periods).toBe(3);
+    expect(brinson.portfolio).toBeCloseTo(0.08, 12);
+    expect(brinson.active).toBeCloseTo(brinson.portfolio - brinson.benchmark, 15);
+    expect(Math.abs(brinson.residual)).toBeLessThan(1e-9);
+    expect(sum(brinson.rows.map((x) => x.total))).toBeCloseTo(brinson.active, 9);
+    expect(brinson.benchmark).not.toBe(0); // a real comparison, not 0 = 0
+    // the whole thing through the page's function
+    const h = realHistory({ lots, history, classOf, etfByClass, benchWeights, window: "5Y", sell: { sales, basis } });
+    expect(h.kind).toBe("ok");
+    if (h.kind !== "ok") return;
+    expect(h.contribution.total).toBeCloseTo(0.08, 12);
+    expect(h.brinsonTwr).toBeCloseTo(0.08, 12);
+    expect(Math.abs(h.brinson!.residual)).toBeLessThan(1e-9);
+  });
+
+  it("the entry day's gap is a contribution: a first lot entered at 98 against a close of 100 (REQ-1508 a)", () => {
+    // example A with a second holding entered at its close: M 10 at 98 (close 100 → 102), N 10 at 50 (close 50 → 50)
+    const m = closes([D0, D1], [100, 102]);
+    const n = closes([D0, D1], [50, 50]);
+    const hist = new Map([["M", m], ["N", n]]);
+    const sellInput = { sales: [], basis: { M: rawIsAdjusted(m), N: rawIsAdjusted(n) } };
+    const two = [buy("M", 10, 98, D0), buy("N", 10, 50, D0)];
+    const book = buildBook(two, hist, undefined, sellInput);
+    const periods = bookPeriods(book);
+    expect(periods).toHaveLength(2); // day 0 itself, then day 1
+    // day 0: M's weight is its share of the money put in, its return the gap 1 000 / 980 − 1
+    expect(periods[0].w.get("M")).toBeCloseTo(980 / 1480, 12);
+    expect(periods[0].r.get("M")).toBeCloseTo(1000 / 980 - 1, 12);
+    expect(part(periods[0], "N")).toBe(0);
+    expect(sum([...periods[0].w.keys()].map((k) => part(periods[0], k)))).toBeCloseTo(entryReturn(book), 12);
+    const linked = contributionLinked(periods);
+    expect(linked.total).toBeCloseTo(periodPerformance(book, "inception").twr, 12); // 1 520 / 1 480 − 1
+    expect(linked.total).toBeCloseTo(1520 / 1480 - 1, 12);
+    expect(Math.abs(linked.residual)).toBeLessThan(1e-9);
+    // a window that starts after the first day does not count it: the value then is the start
+    expect(bookPeriods(book, 1)).toHaveLength(0);
+    // Brinson from the first day: the gap is the portfolio's, the benchmark enters at its close
+    const classes = (s: string) => (s === "M" ? "Equity" : "Bonds");
+    const etfs = new Map([["Equity", closes([D0, D1], [200, 206])], ["Bonds", closes([D0, D1], [80, 80.4])]]);
+    const brinson = brinsonLinked(bookBrinsonPeriods(buildBook(two, hist, classes, sellInput), benchWeights, etfs, D0).periods);
+    expect(brinson.periods).toBe(2);
+    expect(brinson.portfolio).toBeCloseTo(1520 / 1480 - 1, 12);
+    expect(brinson.benchmark).toBeCloseTo(0.6 * 0.03 + 0.4 * 0.005, 12);
+    expect(Math.abs(brinson.residual)).toBeLessThan(1e-9);
+    // every lot entered at its close: no day-0 period, the periods of before SPEC-0015
+    const atClose = buildBook([buy("M", 10, 100, D0), buy("N", 10, 50, D0)], hist, undefined, sellInput);
+    expect(bookPeriods(atClose)).toHaveLength(1);
+    expect(bookPeriods(buildBook(two, hist))).toHaveLength(1);
+  });
+
+  it("a later lot of a holding not held the day before: its gap counts on its entry day (REQ-1508 b)", () => {
+    // M held from day 0; N bought on day 1 at 49 against a close of 50 — its own gain of 10 lands in that day's return
+    const m = closes([D0, D1, D2], [100, 100, 100]);
+    const n = closes([D0, D1, D2], [50, 50, 55]);
+    const hist = new Map([["M", m], ["N", n]]);
+    const book = buildBook([buy("M", 10, 100, D0), buy("N", 10, 49, D1)], hist, undefined, { sales: [], basis: { M: rawIsAdjusted(m), N: rawIsAdjusted(n) } });
+    const r = twrDaily(book.value, book.flow, book.outflow);
+    expect(r[0]).toBeCloseTo(10 / 1000, 12); // (1 500 − 490) / 1 000 − 1
+    const periods = bookPeriods(book);
+    expect(part(periods[0], "N")).toBeCloseTo(0.01, 12); // counts F (490), not V (500)
+    expect(part(periods[0], "M")).toBe(0);
+    expect(part(periods[1], "N")).toBeCloseTo(50 / 1500, 12);
+    const linked = contributionLinked(periods);
+    expect(linked.total).toBeCloseTo(r.reduce((g, x) => g * (1 + x), 1) - 1, 12);
+    expect(Math.abs(linked.residual)).toBeLessThan(1e-9);
+    expect(linked.rows.find((x) => x.key === "M")!.contribution).toBe(0);
+  });
+
+  it("sold in full and bought again: the day after nothing was held starts from the money put in", () => {
+    const pts = closes([D0, D1, D2, D3], [100, 110, 100, 105]);
+    const book = buildBook([buy("M", 10, 100, D0), buy("M", 10, 98, D2, 1)], new Map([["M", pts]]), undefined, { sales: [sell("M", 10, 110, D1)], basis: { M: rawIsAdjusted(pts) } });
+    const periods = bookPeriods(book);
+    expect(periods).toHaveLength(3);
+    expect(periods[1].r.get("M")).toBeCloseTo(1000 / 980 - 1, 12); // V / F − 1 on the re-entry day
+    expect(contributionLinked(periods).total).toBeCloseTo(twrOf(book), 12);
   });
 });
