@@ -88,7 +88,8 @@ def direction(value: float) -> str:
 
 def context(s: dict[str, Any]) -> str | None:
     """"1W +0.40% · 1M +2.10% · YTD +15.20% · 85th percentile of 1Y range (480.10–620.00)" — engine texts only."""
-    parts = [f"{k} {s['moves'][k]['text']}" for k in ("1W", "1M", "YTD") if k in s["moves"]]
+    parts = [f"as of {s['date_text']}"] if s.get("stale") else []  # a dated series has no moves (digest_facts)
+    parts += [f"{k} {s['moves'][k]['text']}" for k in ("1W", "1M", "YTD") if k in s["moves"]]
     r = s.get("range_1y")
     if r:
         parts.append(f"{r['percentile_text']} of 1Y range ({r['low_text']}–{r['high_text']})")
@@ -105,6 +106,8 @@ def series_tile(s: dict[str, Any]) -> dict[str, Any]:
         "change": None if day is None else day["text"],
         "direction": None if day is None else direction(day["value"]),
         "unusual": bool(s.get("notable")),
+        # only on a dated series ("Dec 15"): its value is not the market day's, and it has no change
+        **({"as_of": s["date_text"]} if s.get("stale") else {}),
     }
 
 
