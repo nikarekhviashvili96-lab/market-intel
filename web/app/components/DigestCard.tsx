@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { AssetStrip } from "@/app/components/AssetViews";
 import RegenerateButton from "@/app/components/RegenerateButton";
 import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
-import { formatDate, trueMinus } from "@/lib/format";
+import { formatDate, signedNumber, trueMinus } from "@/lib/format";
 import {
   SECTION_KEYS,
   SECTION_TITLE,
@@ -60,7 +60,8 @@ export default function DigestCard({
       <CardHeader className="gap-x-4 gap-y-1">
         <div className="flex min-w-0 flex-col gap-1">
           <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{title}</span>
-          <h2 className="text-xl leading-snug font-semibold text-balance sm:text-2xl">{b.headline}</h2>
+          {/* the digest is stored with hyphens; every text of it is shown with the minus sign U+2212 (DESIGN.md section 3, Figures) */}
+          <h2 className="text-xl leading-snug font-semibold text-balance sm:text-2xl">{trueMinus(b.headline)}</h2>
           <DigestDates digest={digest} />
         </div>
         {archiveLink || owner ? (
@@ -98,7 +99,7 @@ export function MarketRead({ read, engine }: { read: { text: string; cause_id: s
       <h3 className="text-xs font-semibold tracking-wider text-primary uppercase">
         Market read <span className="font-normal tracking-normal normal-case text-muted-foreground">— interpretation, not fact</span>
       </h3>
-      <p className="text-sm leading-relaxed italic">{read.text}</p>
+      <p className="text-sm leading-relaxed italic">{trueMinus(read.text)}</p>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         {cause ? (
           <a href={cause.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 max-w-full items-baseline gap-1 text-xs text-primary underline-offset-2 hover:underline">
@@ -120,7 +121,7 @@ export function WatchNext({ text }: { text: string }) {
   return (
     <aside data-testid="watch-next" className="rounded-r-lg border-l-4 border-primary bg-primary/5 px-4 py-3">
       <span className="block text-xs font-semibold tracking-wider text-primary uppercase">Watch next</span>
-      <p className="mt-1 text-sm leading-relaxed">{text}</p>
+      <p className="mt-1 text-sm leading-relaxed">{trueMinus(text)}</p>
     </aside>
   );
 }
@@ -168,12 +169,12 @@ export function SectionBox({
         <ul className="flex flex-col gap-1 border-l-2 pl-3 text-xs leading-relaxed text-muted-foreground tabular-nums" data-testid="digest-context">
           {context.map((t) => (
             <li key={t.id}>
-              <span className="font-medium text-foreground/80">{t.id}</span> {t.context}
+              <span className="font-medium text-foreground/80">{t.id}</span> {trueMinus(t.context ?? "")}
             </li>
           ))}
         </ul>
       ) : null}
-      <p className="text-sm leading-relaxed text-foreground/85">{text}</p>
+      <p className="text-sm leading-relaxed text-foreground/85">{trueMinus(text)}</p>
       {cause ? (
         <a
           href={cause.link}
@@ -299,7 +300,7 @@ function NewsBar({ sentiment: s }: { sentiment: Engine["sentiment"] }) {
     { name: "Neutral", n: s.counts.Neutral, tone: "bg-muted-foreground/45" },
     { name: "Bearish", n: s.counts.Bearish, tone: "bg-down" },
   ] as const;
-  const net = s.net > 0 ? `+${s.net}` : String(s.net);
+  const net = signedNumber(s.net);
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="news-sentiment">
       <span className="flex items-baseline justify-between gap-2">

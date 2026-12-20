@@ -6,7 +6,7 @@ import { AssetCards } from "@/app/components/AssetViews";
 import RegenerateButton from "@/app/components/RegenerateButton";
 import { AiNote, Arrow, causeOf, DigestDates, MarketSentiment, SectionBox, WatchNext } from "@/app/components/DigestCard";
 import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
-import { formatDate } from "@/lib/format";
+import { formatDate, signedNumber, trueMinus } from "@/lib/format";
 import { dataDate, SECTION_KEYS, type Changes, type Digest, type Engine, type SectionText } from "@/lib/load-digest";
 import { cn } from "@/lib/utils";
 
@@ -21,7 +21,8 @@ export default function DigestFull({ digest, owner }: { digest: Digest; owner: b
           <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
             Digest · close of {formatDate(dataDate(digest))}
           </span>
-          <h2 className="text-2xl leading-snug font-semibold text-balance sm:text-3xl">{b.headline}</h2>
+          {/* stored with hyphens, shown with the minus sign U+2212 (DESIGN.md section 3, Figures) */}
+          <h2 className="text-2xl leading-snug font-semibold text-balance sm:text-3xl">{trueMinus(b.headline)}</h2>
           <DigestDates digest={digest} />
           {b.warnings.length ? (
             <p className="text-xs text-muted-foreground" data-testid="digest-warning">
@@ -78,7 +79,7 @@ function OurRead({ read, engine }: { read: SectionText; engine: Engine }) {
       <h3 className="text-xs font-semibold tracking-wider text-primary uppercase">
         Our read <span className="font-normal tracking-normal normal-case text-muted-foreground">— interpretation, not fact</span>
       </h3>
-      <p className="text-sm leading-relaxed italic">{read.text}</p>
+      <p className="text-sm leading-relaxed italic">{trueMinus(read.text)}</p>
       <CauseLink engine={engine} id={read.cause_id} />
     </section>
   );
@@ -91,12 +92,12 @@ function Delta({ delta }: { delta: number | null }) {
   return (
     <span className={cn("inline-flex items-center gap-1 text-xs font-medium tabular-nums", up ? "text-up" : "text-down-text")}>
       <Arrow direction={up ? "up" : "down"} />
-      {up ? `+${delta}` : delta}
+      {signedNumber(delta)}
     </span>
   );
 }
 
-const signed = (n: number | null) => (n === null ? "—" : n > 0 ? `+${n}` : String(n));
+const signed = (n: number | null) => (n === null ? "—" : signedNumber(n));
 
 function ChangesBox({ c }: { c: Changes }) {
   const rows = [
@@ -140,7 +141,7 @@ function Risks({ risks, engine }: { risks: SectionText[]; engine: Engine }) {
       <ul className="flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed marker:text-warn">
         {risks.map((r, i) => (
           <li key={i}>
-            {r.text}
+            {trueMinus(r.text)}
             {r.cause_id ? (
               <span className="block">
                 <CauseLink engine={engine} id={r.cause_id} />
