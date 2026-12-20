@@ -3,14 +3,15 @@ id: supabase-free-plan
 type: domain
 title: Supabase Free plan — limits and inactivity pause
 status: living
-updated: 2026-11-15
+updated: 2026-12-20
 related:
   - "[[SPEC-0001-foundation-walking-skeleton]]"
+  - "[[ADR-0106-closes-in-one-answer]]"
 ---
 
 # Supabase Free plan
 
-Checked 2026-11-15. Neither page shows a last-updated date.
+Checked 2026-11-15, except "The size of one data-API answer", read 2026-12-20. Neither page shows a last-updated date.
 
 ## Inactivity pause
 
@@ -49,3 +50,34 @@ Source: <https://supabase.com/docs/guides/platform/billing-on-supabase>.
   count toward the limit.
 - Per project: 500 MB database, 50,000 monthly active users, 5 GB egress, 1 GB storage, 500,000 Edge Function
   invocations.
+
+## The size of one data-API answer
+
+Read 2026-12-20 for [[ADR-0106-closes-in-one-answer]] (its Verification, the documentation reading). The pages were
+fetched and quoted by a subagent of that session; the quotes below are its report of the pages' text, and the pages
+show no last-updated date.
+
+- **No limit on the size of one answer is documented.** Pages read, none of which states a byte limit for a response
+  of the data API or its gateway on any plan: <https://supabase.com/docs/guides/api>,
+  <https://supabase.com/docs/guides/api/securing-your-api>,
+  <https://supabase.com/docs/guides/platform/billing-on-supabase>, <https://supabase.com/pricing>,
+  <https://supabase.com/docs/guides/database/postgres/timeouts>, and the index of
+  <https://supabase.com/docs/guides/troubleshooting> (its linked articles were not opened). The only size limits found
+  there belong to other products: Storage "Max file upload size | 50 MB" and Realtime "Max Message Size | 256 KB" on
+  the Free plan. "Not documented" is not "no limit": only the probe of ADR-0106 shows whether a large answer arrives.
+- **The row limit counts rows.** PostgREST's configuration reference
+  (<https://docs.postgrest.org/en/stable/references/configuration.html>, `db-max-rows`): "A hard limit to the number of
+  rows PostgREST will fetch from a view, table, or function." The page does not say how it treats a function that
+  returns one JSON value; that a value's inside is not cut is **not stated there and not verified** — the probe shows
+  it. Supabase's own pages read above do not mention the setting; this project's value is 1000
+  (`supabase/config.toml`, `web/lib/paged.ts`).
+- **Time limit of one statement.** <https://supabase.com/docs/guides/database/postgres/timeouts>: "The default role
+  timeouts are:" … "`authenticated`: 8s", "`anon`: 3s". So a call of a logged-in account that takes the database
+  longer than 8 seconds is cut off, unless the project changed the default (not checked).
+- **Egress.** <https://supabase.com/pricing>: "5 GB egress" on the Free plan; the billing page's quota table has
+  "Egress | 5 GB" and says the quota applies "to your entire organization". Neither page read says "per month" next
+  to the figure.
+
+Consequence for ADR-0106: the documentation neither allows nor forbids an answer of about 1 MB (its computed size
+for the largest real request); the 8-second statement limit is the documented bound on the time. Both are measured by
+`web/scripts/probe-closes.mjs`.
