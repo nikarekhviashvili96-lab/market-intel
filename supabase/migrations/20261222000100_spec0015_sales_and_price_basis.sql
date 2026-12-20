@@ -88,6 +88,157 @@ create policy price_basis_read_ai on markets.price_basis for select to ai_reader
 create policy price_basis_read_ingest on markets.price_basis for select to ingest_writer using (true);
 create policy price_basis_insert_ingest on markets.price_basis for insert to ingest_writer with check (true);
 
+-- ---------------------------------------------------------------- the holding check (decision 2)
+
+-- What a portfolio holds of a symbol at the end of a calendar date, in that date's shares: the buys dated on or
+-- before it minus ALL sales dated on or before it, each entry multiplied by the split ratios with an ex-date after
+-- the entry's own date and on or before p_date (an entry dated on the ex-date is already in post-split shares:
+-- REQ-1501, the rule S(d) of REQ-1515). The ratios are the newest stored vintage of each date.
+-- NULL means "cannot be counted": an entry is older than the symbol's earliest price-basis row (or the symbol has
+-- none), so a split after it may be unknown — a missing factor is never read as 1 (REQ-1516).
+-- Not a way to ask about holdings: it runs with the caller's rights and every role's right to call it is revoked
+-- below; only the trigger function, which runs as its owner, calls it.
+create function portfolio.held_on(p_portfolio uuid, p_symbol text, p_date date) returns numeric
+language plpgsql set search_path = ''
+as $$
+declare
+  first_basis date;
+  held numeric := 0;
+  factor numeric;
+  entry record;
+  split record;
+begin
+  select min(b.observation_date) into first_basis from markets.price_basis b where b.series_id = p_symbol;
+  for entry in
+    select l.buy_date as entered, l.quantity as quantity
+      from portfolio.lots l
+      where l.portfolio_id = p_portfolio and l.symbol = p_symbol and l.buy_date <= p_date
+    union all
+    select x.sale_date, -x.quantity
+      from portfolio.sales x
+      where x.portfolio_id = p_portfolio and x.symbol = p_symbol and x.sale_date <= p_date
+  loop
+    if first_basis is null or first_basis > entry.entered then
+      return null;
+    end if;
+    factor := 1;
+    for split in
+      select (
+          select v.split_ratio from markets.price_basis v
+          where v.series_id = p_symbol and v.observation_date = d.observation_date
+          order by v.as_of desc limit 1
+        ) as ratio
+      from (
+        select distinct b.observation_date from markets.price_basis b
+        where b.series_id = p_symbol and b.split_ratio <> 1
+          and b.observation_date > entry.entered and b.observation_date <= p_date
+      ) d
+    loop
+      factor := factor * split.ratio;  -- exact: numeric multiplication, never exp(sum(ln()))
+    end loop;
+    held := held + entry.quantity * factor;
+  end loop;
+  return held;
+end
+$$;
+revoke all on function portfolio.held_on(uuid, text, date) from public, anon, authenticated, ai_reader, ingest_writer;
+
+-- The check itself. It fires for each changed row at the END OF THE TRANSACTION (the form PLAN-0003 T1 proved to
+-- deliver its text through the data API), after row-level security has accepted the row — so the sentence can only
+-- describe the caller's own holding — and after a cascade has removed lots and sales together.
+-- For the changed row's portfolio and symbol (the old AND the new one when a row moved) and for every date that has a
+-- sale there, the holding must be zero or more. It reads the rows as they are when it fires, not as they were when
+-- the row changed. Before it reads it takes a transaction-level lock per portfolio and symbol, two keys in a fixed
+-- order, so two saves sent at the same moment are checked one after the other (the data API's transactions are
+-- READ COMMITTED: the second one sees the first one's committed sale).
+-- SECURITY DEFINER (ADR-0105): a cascade started by an account deletion runs as a role with no grant on `markets`.
+-- It returns no rows and takes no argument; it only raises, with PLAN-0003 T1's code PF001, which the site shows.
+create function portfolio.check_holding() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  old_portfolio uuid;
+  old_symbol text;
+  new_portfolio uuid;
+  new_symbol text;
+  own_date date;       -- the changed row's own date and quantity, when it is a sale that is being stored
+  own_quantity numeric;
+  keys_portfolio uuid[] := '{}';
+  keys_symbol text[] := '{}';
+  i integer;
+  sale record;
+  held numeric;
+  usable numeric;
+begin
+  if tg_op <> 'INSERT' then
+    old_portfolio := old.portfolio_id;
+    old_symbol := old.symbol;
+  end if;
+  if tg_op <> 'DELETE' then
+    new_portfolio := new.portfolio_id;
+    new_symbol := new.symbol;
+    if tg_table_name = 'sales' then
+      own_date := new.sale_date;
+      own_quantity := new.quantity;
+    end if;
+  end if;
+
+  -- the keys to check: one, or two in a fixed order when the row moved to another portfolio or symbol
+  if old_portfolio is null then
+    keys_portfolio := array[new_portfolio];
+    keys_symbol := array[new_symbol];
+  elsif new_portfolio is null or (old_portfolio = new_portfolio and old_symbol = new_symbol) then
+    keys_portfolio := array[old_portfolio];
+    keys_symbol := array[old_symbol];
+  elsif (old_portfolio::text, old_symbol) < (new_portfolio::text, new_symbol) then
+    keys_portfolio := array[old_portfolio, new_portfolio];
+    keys_symbol := array[old_symbol, new_symbol];
+  else
+    keys_portfolio := array[new_portfolio, old_portfolio];
+    keys_symbol := array[new_symbol, old_symbol];
+  end if;
+
+  for i in 1 .. cardinality(keys_portfolio) loop
+    perform pg_advisory_xact_lock(
+      hashtextextended('portfolio.holding ' || keys_portfolio[i]::text || ' ' || keys_symbol[i], 0));
+  end loop;
+
+  for i in 1 .. cardinality(keys_portfolio) loop
+    for sale in
+      select x.sale_date, sum(x.quantity) as sold
+      from portfolio.sales x
+      where x.portfolio_id = keys_portfolio[i] and x.symbol = keys_symbol[i]
+      group by x.sale_date
+      order by x.sale_date
+    loop
+      held := portfolio.held_on(keys_portfolio[i], keys_symbol[i], sale.sale_date);
+      if held is null then
+        raise exception 'split data for this ticker is not loaded yet' using errcode = 'PF001';
+      end if;
+      if held < 0 then
+        -- N: what could have been sold on that date. For the sale being stored on this very date, the holding
+        -- before that sale itself is counted; otherwise (a buy changed, or an earlier sale) the holding on that
+        -- date before that date's sales.
+        if own_date = sale.sale_date and new_portfolio = keys_portfolio[i] and new_symbol = keys_symbol[i] then
+          usable := held + own_quantity;
+        else
+          usable := held + sale.sold;
+        end if;
+        raise exception 'You hold % on that date', trim_scale(greatest(usable, 0))::text using errcode = 'PF001';
+      end if;
+    end loop;
+  end loop;
+  return null;
+end
+$$;
+revoke all on function portfolio.check_holding() from public, anon, authenticated, ai_reader, ingest_writer;
+
+create constraint trigger sales_holding_check after insert or update or delete on portfolio.sales
+  deferrable initially deferred for each row execute function portfolio.check_holding();
+-- a new buy can only add to a holding, so an insert of a lot needs no check
+create constraint trigger lots_holding_check after update or delete on portfolio.lots
+  deferrable initially deferred for each row execute function portfolio.check_holding();
+
 -- ---------------------------------------------------------------- the weekly full check's mark (decision 4)
 
 -- Nullable, no default: existing run records are untouched and stay null. The job writes it for a run that is not an
