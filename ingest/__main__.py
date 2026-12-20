@@ -14,6 +14,8 @@ have their 10 years, and their quote fields — no FRED, NBG, Geostat, News or R
 News (Global, AI, Georgia) and the Regulatory Radar only — no prices, FRED, NBG or Geostat, so the digest is rebuilt
 from the latest headlines while prices stay at the last close. `python -m ingest --no-feeds` (SPEC-0013: once a day
 after the US close): prices, FRED, NBG, Geostat, the Pension Fund and the CFTC — everything but the feeds.
+`python -m ingest --compare-fmp-adjusted` (PLAN-0003 T7, the owner's answer 2): reads only — for each ticker with an FMP
+price series, whether Yahoo serves it and how far Yahoo's adjusted closes are from the stored FMP ones; stores nothing.
 
 Tracked tickers keep 10 years in the daily run too and get their quote fields; an owner-only ticker no longer tracked
 is not fetched.
@@ -111,7 +113,11 @@ def main(argv: list[str] | None = None) -> int:
                         help="prices, macro and the CFTC only — no News, AI or Radar (SPEC-0013: the feeds run every 2 h)")
     parser.add_argument("--fresh-minutes", type=int, default=0,
                         help="with --feeds-only: skip when News was fetched less than this many minutes ago")
+    parser.add_argument("--compare-fmp-adjusted", action="store_true",
+                        help="read-only: Yahoo's adjusted closes against the stored FMP ones (PLAN-0003 T7)")
     args = parser.parse_args(argv)
+    if args.compare_fmp_adjusted:
+        return compare_fmp_adjusted(os.environ.get("INGEST_DATABASE_URL", "").strip())
     backfill = args.backfill
     api_key = os.environ.get("FRED_API_KEY", "").strip()
     url = os.environ.get("INGEST_DATABASE_URL", "").strip()
@@ -169,8 +175,9 @@ def main(argv: list[str] | None = None) -> int:
                 price_results.update(prices.fetch_prices(symbols, start, today, prices.YahooSource(), fallback))
             for sid, res in price_results.items():
                 if res.series is not None and res.source_id == "yahoo":  # FMP's free plan has US tickers only
-                    price_results[sid] = prices.PriceResult(prices.to_major(res.series, quoted_in.get(sid)),
-                                                            res.source_id, res.error)
+                    price_results[sid] = prices.PriceResult(
+                        prices.to_major(res.series, quoted_in.get(sid)), res.source_id, res.error,
+                        None if res.basis is None else prices.basis_to_major(res.basis, quoted_in.get(sid)))
 
         for series_id, source_id in rows:
             if source_id in FRED_SOURCES:
@@ -306,9 +313,83 @@ def _price_fetch(result: prices.PriceResult) -> Callable[[dt.date, dt.date], Sou
     def fetch(start: dt.date, end: dt.date) -> Sourced:
         if result.series is None or result.source_id is None:
             raise SourceError(result.error or f"{prices.SOFT_FAIL} no prices")
-        return Sourced(result.series, result.source_id)
+        return Sourced(result.series, result.source_id, result.basis)
 
     return fetch
+
+
+# ------------------------------------- Yahoo's adjusted closes against the stored FMP ones (PLAN-0003 T7, answer 2)
+
+SQL_FMP_PRICED = (
+    "select s.id, s.owner_only, s.quote_currency from core.series s"
+    " where s.source_id = 'fmp'"
+    " or exists (select 1 from markets.observations_latest o where o.series_id = s.id and o.source_id = 'fmp')"
+    " order by s.id"
+)
+SQL_FMP_STORED = (
+    "select observation_date, value from markets.observations_latest where series_id = %s and source_id = 'fmp'"
+)
+
+
+def fmp_comparison_lines(
+    stored: dict[str, dict[dt.date, Any]],
+    yahoo: dict[str, Any],
+    owner_only: set[str],
+) -> list[str]:
+    """One line per ticker whose registry source is FMP or whose newest stored adjusted closes came from FMP:
+    whether Yahoo serves it and how far Yahoo's adjusted closes are from the stored FMP ones. An owner-only ticker is
+    not named and its worst date is left out (REQ-508). `yahoo`: each ticker's adjusted closes, absent when Yahoo
+    did not serve it."""
+    lines: list[str] = []
+    for sid in sorted(stored):
+        name = label(sid, owner_only)
+        if sid not in yahoo:
+            lines.append(f"{name}: Yahoo does not serve it: stays 'adjusted basis unavailable'")
+            continue
+        got = prices.compare_adjusted(yahoo[sid], stored[sid])
+        if not got.compared:
+            lines.append(f"{name}: Yahoo serves it; no stored FMP adjusted close on a date Yahoo has: nothing compared")
+            continue
+        on = "" if sid in owner_only else f" on {got.worst_date}"
+        verdict = ("within the tolerance" if got.agrees
+                   else f"BEYOND the tolerance on {got.beyond} dates: report to the owner before its lots are shown")
+        lines.append(f"{name}: Yahoo serves it; {got.compared} dates compared, largest difference"
+                     f" {got.worst_percent} %{on}; {verdict}")
+    return lines
+
+
+def compare_fmp_adjusted(url: str) -> int:
+    """`python -m ingest --compare-fmp-adjusted`: the one-time measurement. Reads only — the database and Yahoo; writes
+    nothing anywhere. Exit 0 when it could measure, 1 when the database could not be reached, 2 without its address."""
+    if not url:
+        print("not set: INGEST_DATABASE_URL", file=sys.stderr)
+        return 2
+    try:
+        conn = psycopg.connect(url, autocommit=True, connect_timeout=20)
+    except psycopg.OperationalError as exc:
+        print(f"database connect failed: {type(exc).__name__}", file=sys.stderr)
+        return 1
+    with conn:
+        conn.execute("set default_transaction_read_only = on")
+        registry = conn.execute(SQL_FMP_PRICED).fetchall()
+        stored = {sid: dict(conn.execute(SQL_FMP_STORED, (sid,)).fetchall()) for sid, _, _ in registry}
+    owner_only = {sid for sid, private, _ in registry if private}
+    quoted_in = {sid: currency for sid, _, currency in registry}
+    print(f"{len(registry)} tickers with an FMP price series or stored FMP adjusted closes")
+    yahoo: dict[str, Any] = {}
+    dated = [min(days) for days in stored.values() if days]
+    if registry:
+        today = dt.datetime.now(dt.timezone.utc).date()
+        start = min(dated) if dated else today - dt.timedelta(days=30)
+        try:
+            got = prices.YahooSource().fetch(sorted(stored), start, today)
+        except SourceError as exc:
+            print(f"Yahoo could not be asked ({exc}): nothing measured", file=sys.stderr)
+            return 1
+        yahoo = {sid: prices.to_major(series, quoted_in.get(sid)) for sid, series in got.items()}
+    for line in fmp_comparison_lines(stored, yahoo, owner_only):
+        print(line)
+    return 0
 
 
 if __name__ == "__main__":

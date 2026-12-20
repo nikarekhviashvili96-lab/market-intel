@@ -11,7 +11,7 @@ import httpx
 import pytest
 
 from ingest import fmp, prices
-from ingest.__main__ import PRIVATE, label, needs_history, select_series
+from ingest.__main__ import PRIVATE, fmp_comparison_lines, label, needs_history, select_series
 from ingest.fred import Observation, ParsedSeries
 from ingest.job import history_start, run_start
 
@@ -63,6 +63,35 @@ def test_a_young_listing_stored_from_its_first_day_asks_the_recent_window_only()
 def test_an_owner_only_ticker_is_never_named_in_the_log() -> None:
     assert label("MSFT", {"MSFT"}) == PRIVATE
     assert label("SPY", {"MSFT"}) == "SPY"
+
+
+def test_the_fmp_comparison_reports_each_ticker_and_never_names_a_private_one() -> None:
+    """PLAN-0003 T7 (the owner's answer 2): Yahoo's adjusted closes against the stored FMP ones — a gap beyond the
+    tolerance is reported with its size; a ticker Yahoo does not serve is listed; a private ticker has no name and
+    no date."""
+    d1, d2 = dt.date(2026, 11, 25), dt.date(2026, 11, 27)
+
+    def yahoo(a: str, b: str) -> ParsedSeries:
+        return ParsedSeries((Observation(d1, Decimal(a)), Observation(d2, Decimal(b))), ())
+
+    stored = {
+        "SPY": {d1: Decimal("716.7"), d2: Decimal("728.32")},
+        "FAR": {d1: Decimal("100"), d2: Decimal("100")},
+        "HIDDEN": {d1: Decimal("50"), d2: Decimal("50")},
+        "NOYAHOO": {d1: Decimal("9")},
+        "EMPTY": {},
+    }
+    answers = {"SPY": yahoo("716.7001", "728.32"), "FAR": yahoo("100", "101"), "HIDDEN": yahoo("50", "51"),
+               "EMPTY": yahoo("1", "2")}
+    lines = fmp_comparison_lines(stored, answers, {"HIDDEN"})
+    by_name = {line.split(":", 1)[0]: line for line in lines}
+    assert set(by_name) == {"SPY", "FAR", PRIVATE, "NOYAHOO", "EMPTY"}
+    assert "2 dates compared" in by_name["SPY"] and by_name["SPY"].endswith("within the tolerance")
+    assert "largest difference 1 % on 2026-11-27" in by_name["FAR"] and "BEYOND the tolerance on 1 dates" in by_name["FAR"]
+    assert "BEYOND" in by_name[PRIVATE] and "2026" not in by_name[PRIVATE]
+    assert "Yahoo does not serve it" in by_name["NOYAHOO"]
+    assert "nothing compared" in by_name["EMPTY"]
+    assert not any("HIDDEN" in line for line in lines)
 
 
 def test_the_fmp_fallback_never_asks_for_more_than_13_months(monkeypatch: pytest.MonkeyPatch) -> None:

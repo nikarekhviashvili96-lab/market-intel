@@ -48,12 +48,36 @@ class SourceError(RuntimeError):
 
 
 @dataclass(frozen=True)
+class BasisRow:
+    """One date of markets.price_basis (ADR-0105 decision 3): the close as quoted on the day, the split ratio on an
+    ex-date (1 elsewhere) and the dividend on an ex-date (0 elsewhere), in the units of the adjusted close."""
+
+    observation_date: dt.date
+    raw_close: Decimal
+    split_ratio: Decimal
+    dividend: Decimal
+
+
+# ADR-0105 decision 4: an already stored adjusted close of a Yahoo price series gets a new row only when the new
+# figure differs by more than 0.001 % of the stored one or by more than 0.0001 (one rounding step), whichever is larger
+TOLERANCE_RELATIVE = Decimal("0.00001")
+TOLERANCE_FLOOR = Decimal("0.0001")
+
+
+def beyond_tolerance(stored: Decimal, new: Decimal) -> bool:
+    """Whether a Yahoo adjusted close differs from the stored one by more than ADR-0105's tolerance."""
+    return abs(new - stored) > max(abs(stored) * TOLERANCE_RELATIVE, TOLERANCE_FLOOR)
+
+
+@dataclass(frozen=True)
 class Sourced:
     """Observations with the source that actually supplied them, when that can differ from the series' registry
-    source (ingest/prices.py: Yahoo first, FMP as fallback); each stored row names it."""
+    source (ingest/prices.py: Yahoo first, FMP as fallback); each stored row names it. `basis` is the price basis of
+    the same answer (Yahoo only); None when the source gave none."""
 
     series: ParsedSeries
     source_id: str
+    basis: tuple[BasisRow, ...] | None = None
 
 
 @dataclass(frozen=True)
