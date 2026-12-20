@@ -2,7 +2,7 @@
 // regions and their addresses, and the Pension Fund tiles' arithmetic.
 import { describe, expect, it } from "vitest";
 import type { SeriesData } from "@/lib/load-many";
-import { categorize, categoryCounts } from "@/lib/news-category";
+import { categorize, categoryCounts, GEORGIA_TOPICS_NOTE, onGeorgiaTopics } from "@/lib/news-category";
 import { newsHref, REGIONS, regionOf } from "@/lib/news-regions";
 import {
   annualizedSinceStart,
@@ -46,6 +46,38 @@ describe("Georgia news topics", () => {
     const counts = categoryCounts(["Writer dies", "Parliament adopts the budget law", "TBC Bank opens a branch"], "georgia");
     expect(counts.map((c) => c.name)).toEqual(["Economy & finance", "Banking", "Other"]);
     expect(categorize("Stocks edge higher as yields ease")).toBe("Markets");
+  });
+});
+
+describe("Georgia's pages show four topics only (owner, 2026-12-20)", () => {
+  const items = [
+    { title: "Parliament adopts the budget law", link: "a" }, // Economy & finance
+    { title: "Writer Guram Petriashvili dies", link: "b" }, // none of the four
+    { title: "TBC Bank opens a branch", link: "c" }, // Banking
+    { title: "Opposition calls a protest", link: "d" }, // Politics
+    { title: "Tbilisi (TBS) to Munich (MUC) June 2027 Flight Schedule", link: "e" }, // none of the four
+    { title: "Airline company opens a new route", link: "f" }, // Business
+    { title: "რა ხდება საავტომობილო გზებზე – დეპარტამენტი მძღოლებს აფრთხილებს", link: "g" }, // none of the four
+  ];
+
+  it("an item of no topic is left out of the list; the four topics are kept, in their order", () => {
+    expect(onGeorgiaTopics(items).map((it) => it.link)).toEqual(["a", "c", "d", "f"]);
+    expect(items).toHaveLength(7); // the input is not changed: nothing is deleted
+  });
+
+  it("…and out of the donut's counts: no Other slice, and the counts add up to the items shown", () => {
+    const shown = onGeorgiaTopics(items);
+    const counts = categoryCounts(shown.map((it) => it.title), "georgia");
+    expect(counts.map((c) => [c.name, c.count])).toEqual([
+      ["Economy & finance", 1], ["Banking", 1], ["Politics", 1], ["Business", 1],
+    ]);
+    expect(categoryCounts(items.map((it) => it.title), "georgia").at(-1)).toMatchObject({ name: "Other", count: 3 });
+  });
+
+  it("the descriptions say so, naming the four", () => {
+    expect(GEORGIA_TOPICS_NOTE).toBe("Shows four topics only: Economy & finance, Banking, Politics, Business.");
+    expect(regionOf("georgia").description).toContain(GEORGIA_TOPICS_NOTE);
+    expect(regionOf("global").description).not.toContain("four topics");
   });
 });
 
