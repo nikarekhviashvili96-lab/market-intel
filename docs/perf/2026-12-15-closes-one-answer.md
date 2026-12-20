@@ -84,3 +84,33 @@ Today, the Company page and the Watchlist gain as well because they use the same
   (docs/perf/2026-12-13-reads-before-after.md: the fake charges a flat wait per call, all at once), so no speed claim
   is made here — only the call counts.
 - The full browser suite was not run locally; see the night report for which spec files were.
+
+## The probe against the real project — 2026-12-20
+
+ADR-0106's Verification, step 3 of its order. The ADR is accepted and is not edited; its probe's result is recorded
+here and in `docs/domain/supabase-free-plan.md`. Run by the owner in their own terminal on 2026-12-20 with
+`web/scripts/probe-closes.mjs` (read-only), after the migration was applied (PR #124, the `migrate` run of
+2026-12-20 green). The figures are the script's printed output as the owner sent it.
+
+- **Asked:** 21 series since 2016-12-20 — 9 tickers from the lots, the 11 benchmark ETFs, the risk-free rate (the
+  currency-rate series are not in the probe's list).
+- **`markets.closes`, as the owner:** 1 call, HTTP 200, **1,258.7 KB** as received (after decompression),
+  **1,691 ms**.
+- **The paged read of the same series, as today:** 53 calls, 3,624.4 KB in all, 37,014 ms in all. The script sends
+  these one after another so each can be timed; the site sends its pages side by side, so 37 seconds is **not** what
+  a page waits today and the two times are not a before-and-after of page speed.
+- **No point missing:** 52,137 points in the paged read; in the one answer 0 missing, 0 extra, 0 with a different
+  value.
+
+What this settles, of the three things ADR-0106 point 5 listed as not verified: the data API returned one JSON value
+of about 1.26 MB whole (the row limit did not cut its inside); no response-size limit stopped it; the database and
+the data API together needed 1.7 seconds, against the documented 8-second limit of a logged-in account's statement.
+The computed size (0.8–1.1 MB for 35,000–46,000 points) was a little low because the real request held 52,137
+points: about 24.7 bytes a point, as computed.
+
+**Still owed — the viewer check.** The owner had no viewer account at hand and skipped it (the script's last line:
+"PROBE: CLEAN for the owner — the VIEWER check was skipped and is still owed"). The owner's decision, 2026-12-20:
+this is clean enough to merge the code, because `tests/db/test_closes.py` proves in CI, against the real policies on
+a test database, that a viewer gets only shareable series and never an owner-only ticker. Not verified on the real
+project: the same call as a real viewer account (tasks/todo.md, D-091). One measurement, one day, one network: no
+claim about the time on other days.
