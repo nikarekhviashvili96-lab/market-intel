@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Point } from "@/lib/observations";
 import type { Lot, Sale } from "@/lib/portfolio-math";
 import { BASIS_UNAVAILABLE, convertEntry, heldOn, landingDate, splitFactor, type TickerBasis } from "@/lib/wm/basis";
+import { ADJUSTMENTS_LABEL, fifo, RETURN_LABEL, returnLabel, type MoneyLines } from "@/lib/wm/fifo";
 import { buildBook, contributionsByYear, entryReturn, periodPerformance, twrDaily, withdrawalsByYear, type Book } from "@/lib/wm/performance";
 
 // ---------------------------------------------------------------- helpers of T16 on: plain data, no dividend, no split
@@ -381,5 +382,218 @@ describe("T17 period performance with sales and entered prices", () => {
     expect(round(p.flows)).toEqual([[D0, -1500], [D0, 1050], [D1, 500]]);
     expect(p).toMatchObject({ startValue: 1500, contributions: 0, withdrawals: 1050, endValue: 500, gain: 50 });
     expect(p.twr).toBeCloseTo(1550 / 1500 - 1, 12);
+  });
+});
+
+// ---------------------------------------------------------------- T18: FIFO and the five money lines (lib/wm/fifo.ts)
+
+describe("T18 FIFO and the money lines", () => {
+  /** The five figures in the order the owner reads them: cost paid, market value or proceeds, price gain,
+   *  dividends and adjustments (approx.), total gain or realised. */
+  const five = (l: MoneyLines | null) => (l === null ? null : [l.costPaid, l.value, l.priceGain, l.adjustments, l.totalGain].map((x) => Math.round(x * 1e9) / 1e9));
+  const flowsOf = (book: Book) => periodPerformance(book, "inception").flows.map((f) => Math.round(f.amount * 1e6) / 1e6);
+
+  // the dividend case (SPEC-0015 §5): 10 at an entered 100 on day d, raw close 100, stored adjusted close 85; today 110
+  const divPts = closes([D0, D1], [85, 110]);
+  const divBasis: TickerBasis = { firstDate: D0, splits: [], rawClose: { [D0]: 100, [D1]: 110 } };
+  const divLot = buy("V", 10, 100, D0);
+  // the split case: 10 at an entered 200, raw close 200, a 2:1 split after (stored close of day d 100); today 105
+  const splitPts = closes([D0, D1], [100, 105]);
+  const splitBasis: TickerBasis = { firstDate: D0, splits: [{ date: D1, ratio: 2 }], rawClose: { [D0]: 200, [D1]: 105 } };
+  const splitLot = buy("S", 10, 200, D0);
+
+  it("H03 main example: realised +48, unrealised +90, sum 138", () => {
+    const main = closes([D0, D1, D2, D3], [100, 110, 111, 115]);
+    const lots = [buy("M", 10, 100, D0)];
+    const sales = [sell("M", 4, 112, D2)];
+    const basis = { M: rawIsAdjusted(main) };
+    const out = fifo({ lots, sales, local: new Map([["M", main]]), basis });
+    expect(out.realised).toBe(48); // 4 × (112 − 100)
+    expect(out.unrealised).toBe(90); // 6 × 115 − 6 × 100
+    expect(out.realised + out.unrealised).toBe(138);
+    // … equal to the book's gain since inception (H02)
+    const book = buildBook(lots, new Map([["M", main]]), undefined, { sales, basis });
+    expect(periodPerformance(book, "inception").gain).toBe(out.realised + out.unrealised);
+    expect(out.closed).toEqual([]); // Closed positions empty
+    expect(out.holdings).toHaveLength(1);
+    expect(out.holdings[0]).toMatchObject({ symbol: "M", quantity: 6, latestClose: 115, complete: true });
+    // raw = adjusted: the cost paid is the adjusted cost and the adjustment line is 0
+    expect(five(out.holdings[0].lines)).toEqual([600, 690, 90, 0, 90]);
+    expect(five(out.sales[0].lines)).toEqual([400, 448, 48, 0, 48]);
+    expect(out.sales[0].matches).toEqual([{ lotId: lots[0].id, quantity: 4 }]);
+  });
+
+  it("H07 dividend case: +29.4118 %, 1000 / 1100 / +100 / +150 / +250, never +10 %", () => {
+    const local = new Map([["V", divPts]]);
+    // on the adjusted basis: entry 85, cost 850, internal flows −850 / +1 100, no gap on day d (not −15 %)
+    expect(convertEntry({ quantity: 10, price: 100, date: D0 }, divPts, divBasis)).toMatchObject({ kind: "ok", price: 85, quantity: 10 });
+    const book = buildBook([divLot], local, undefined, { sales: [], basis: { V: divBasis } });
+    expect(book.inflow[0]).toBe(850);
+    expect(flowsOf(book)).toEqual([-850, 1100]);
+    expect(entryReturn(book)).toBe(0); // the day-d return is 0 %, not 85 / 100 − 1
+    expect(entryReturn(book)).not.toBeCloseTo(-0.15, 6);
+    const p = periodPerformance(book, "inception");
+    expect(p.twr).toBeCloseTo(110 / 85 - 1, 12);
+    expect(p.twr).toBeCloseTo(0.294118, 6); // +29.4118 %
+    expect(p.gain).toBe(250);
+    // as shown: cost paid 1 000, market value 1 100, price gain +100, adjustments +150, total gain +250
+    const out = fifo({ lots: [divLot], sales: [], local, basis: { V: divBasis } });
+    const h = out.holdings[0];
+    expect(five(h.lines)).toEqual([1000, 1100, 100, 150, 250]);
+    expect(five(h.lots[0].lines)).toEqual([1000, 1100, 100, 150, 250]);
+    expect(h.lines!.totalReturn).toBeCloseTo(0.294118, 6);
+    expect(h.lines!.totalReturn).toBeCloseTo(p.twr, 12); // one number on both tabs
+    // both views reconcile: 10 × 110 − 850 = 1 100 + 150 − 1 000
+    expect(h.lines!.value - 850).toBe(h.lines!.value + h.lines!.adjustments - h.lines!.costPaid);
+    expect(out.unrealised).toBe(250);
+    expect(returnLabel(h.lines!.totalReturn)).toBe("+29.41 % Total return, dividends reinvested");
+    // the false number: a ratio taken as 1 (raw close read as the adjusted 85's own price basis) gives +10 %
+    expect(h.lines!.totalReturn).not.toBeCloseTo(0.1, 3);
+    const ratioOne = fifo({ lots: [divLot], sales: [], local: new Map([["V", closes([D0, D1], [100, 110])]]), basis: { V: divBasis } });
+    expect(ratioOne.holdings[0].lines!.totalReturn).toBeCloseTo(0.1, 12); // what the lost dividends look like
+    // and without a stored raw close there is no number at all — never ratio 1 (REQ-1516)
+    const noRaw = fifo({ lots: [divLot], sales: [], local, basis: { V: { ...divBasis, rawClose: {} } } });
+    expect(noRaw.holdings[0]).toMatchObject({ lines: null, complete: false, quantity: 0 });
+    expect(noRaw.holdings[0].lots[0]).toMatchObject({ status: "unavailable", date: D0, lines: null });
+    expect(noRaw.unavailable).toEqual([{ symbol: "V", date: D0 }]);
+  });
+
+  it("H09 sale after the split: realised +25, unrealised +75, flows −2000 / +525 / +1575", () => {
+    const local = new Map([["S", splitPts]]);
+    const sales = [sell("S", 5, 105, D1)];
+    const out = fifo({ lots: [splitLot], sales, local, basis: { S: splitBasis } });
+    const sale = out.sales[0];
+    expect(sale.quantity).toBe(5);
+    expect(sale.lines!.value).toBe(525); // proceeds
+    expect(sale.lines!.value - sale.lines!.totalGain).toBe(500); // FIFO matched cost 5 × 100
+    expect(out.realised).toBe(25);
+    expect(out.holdings[0].quantity).toBe(15);
+    expect(out.holdings[0].lines!.value).toBe(1575);
+    expect(out.unrealised).toBe(75);
+    expect(out.realised + out.unrealised).toBe(100); // the split case's total gain (H08)
+    const book = buildBook([splitLot], local, undefined, { sales, basis: { S: splitBasis } });
+    expect(flowsOf(book)).toEqual([-2000, 525, 1575]);
+    expect(periodPerformance(book, "inception").gain).toBe(100);
+  });
+
+  it("H11 combined case: +16.6667 %, +100 / +200 / +300, never −47.5 % or −55 %", () => {
+    // 10 at an entered 200 (raw 200); a 2:1 split and dividends since: the stored close of day d is 90; today 105
+    const pts = closes([D0, D1], [90, 105]);
+    const local = new Map([["C", pts]]);
+    const basis = { C: splitBasis };
+    const lot = buy("C", 10, 200, D0);
+    expect(convertEntry({ quantity: 10, price: 200, date: D0 }, pts, splitBasis)).toMatchObject({ kind: "ok", price: 90, quantity: 20 });
+    const out = fifo({ lots: [lot], sales: [], local, basis });
+    const h = out.holdings[0];
+    expect(h.quantity).toBe(20);
+    // cost paid 2 000 (adjusted cost 1 800, internal), value 2 100, price gain +100, adjustments +200, total gain +300
+    expect(five(h.lines)).toEqual([2000, 2100, 100, 200, 300]);
+    expect(h.lines!.costPaid - h.lines!.adjustments).toBe(1800);
+    expect(h.lines!.totalReturn).toBeCloseTo(105 / 90 - 1, 12);
+    expect(h.lines!.totalReturn).toBeCloseTo(0.166667, 6); // +16.6667 %
+    const book = buildBook([lot], local, undefined, { sales: [], basis });
+    expect(entryReturn(book)).toBe(0); // the day-d return is 0 %
+    expect(periodPerformance(book, "inception").twr).toBeCloseTo(h.lines!.totalReturn!, 12);
+    // the false numbers: 105 / 200 − 1 (price only) and 90 / 200 − 1 (adjusted close against the entered price)
+    expect(h.lines!.totalReturn).not.toBeCloseTo(-0.475, 3);
+    expect(h.lines!.totalReturn).not.toBeCloseTo(-0.55, 3);
+    // dropping the split factor, or the ratio, turns it red
+    const noFactor = fifo({ lots: [lot], sales: [], local, basis: { C: { ...splitBasis, splits: [] } } });
+    expect(five(noFactor.holdings[0].lines)).not.toEqual([2000, 2100, 100, 200, 300]);
+    const noRatio = fifo({ lots: [lot], sales: [], local, basis: { C: { ...splitBasis, rawClose: { [D0]: 90, [D1]: 105 } } } });
+    expect(five(noRatio.holdings[0].lines)).not.toEqual([2000, 2100, 100, 200, 300]);
+  });
+
+  it("H12 dividend case, sell 4: 400 / 440 / +40 / +60 / +100, the rest +150", () => {
+    const local = new Map([["V", divPts]]);
+    const sales = [sell("V", 4, 110, D1)];
+    const out = fifo({ lots: [divLot], sales, local, basis: { V: divBasis } });
+    // the sale: cost paid 4 × 100, proceeds 440, price gain +40, adjustment 4 / 10 × 150, realised +100
+    expect(five(out.sales[0].lines)).toEqual([400, 440, 40, 60, 100]);
+    expect(out.realised).toBeCloseTo(4 * (110 - 85), 9); // the same on the adjusted basis
+    // the remaining 6 as the spec lists them — market value 660, cost paid 600, price gain +60, adjustment 90, total +150
+    const h = out.holdings[0];
+    expect(h.quantity).toBe(6);
+    expect(five(h.lines)).toEqual([600, 660, 60, 90, 150]);
+    expect(out.unrealised).toBeCloseTo(150, 9);
+    expect(out.realised + out.unrealised).toBeCloseTo(250, 9); // the dividend case's total gain
+    expect(five(h.realised)).toEqual([400, 440, 40, 60, 100]);
+    const book = buildBook([divLot], local, undefined, { sales, basis: { V: divBasis } });
+    expect(periodPerformance(book, "inception").gain).toBeCloseTo(out.realised + out.unrealised, 9);
+  });
+
+  it("H13 split case, sell 5 as shown: 500 / 525 / +25 / 0 / +25", () => {
+    const out = fifo({ lots: [splitLot], sales: [sell("S", 5, 105, D1)], local: new Map([["S", splitPts]]), basis: { S: splitBasis } });
+    // cost paid 5 / 20 × 2 000, proceeds 525, price gain +25, adjustment 0 (no dividend), realised +25
+    expect(five(out.sales[0].lines)).toEqual([500, 525, 25, 0, 25]);
+    expect(out.sales[0].lines!.totalReturn).toBeCloseTo(0.05, 12);
+    expect(five(out.holdings[0].lines)).toEqual([1500, 1575, 75, 0, 75]);
+  });
+
+  it("FIFO takes the oldest buys first, across lots, and a position sold in full moves to Closed positions", () => {
+    // A: 10 at 100, then 10 at 120; 15 sold at 130 → 10 from the first lot, 5 from the second. B is sold in full.
+    const a = closes([D0, D1, D2, D3], [100, 120, 130, 140]);
+    const b = closes([D0, D1, D2, D3], [50, 50, 56, 60]);
+    const local = new Map([["A", a], ["B", b]]);
+    const basis = { A: rawIsAdjusted(a), B: rawIsAdjusted(b) };
+    // given newest first: the order of the rows must not matter, the buy date does
+    const lots = [buy("A", 10, 120, D1, 1), buy("A", 10, 100, D0), buy("B", 10, 50, D0)];
+    const sales = [sell("A", 15, 130, D2), sell("B", 4, 56, D2), sell("B", 6, 60, D3, 1)];
+    const out = fifo({ lots, sales, local, basis });
+    const saleA = out.sales.find((s) => s.sale.symbol === "A")!;
+    expect(saleA.matches).toEqual([{ lotId: lots[1].id, quantity: 10 }, { lotId: lots[0].id, quantity: 5 }]);
+    expect(five(saleA.lines)).toEqual([1600, 1950, 350, 0, 350]); // 10 × 100 + 5 × 120
+    const holdingA = out.holdings.find((h) => h.symbol === "A")!;
+    expect(holdingA.quantity).toBe(5);
+    expect(holdingA.lots.map((l) => l.held)).toEqual([5, 0]);
+    expect(five(holdingA.lines)).toEqual([600, 700, 100, 0, 100]);
+    expect(out.holdings.map((h) => h.symbol)).toEqual(["A"]);
+    expect(out.closed.map((h) => h.symbol)).toEqual(["B"]);
+    expect(out.closed[0]).toMatchObject({ quantity: 0, lines: null, complete: true });
+    expect(five(out.closed[0].realised)).toEqual([500, 584, 84, 0, 84]); // 4 × 6 + 6 × 10
+    expect(out.sales.map((s) => s.sale.saleDate)).toEqual([D3, D2, D2]); // the Sales list, newest first
+    // realised + unrealised equals the book's gain since inception
+    const book = buildBook(lots, local, undefined, { sales, basis });
+    expect(out.realised + out.unrealised).toBeCloseTo(periodPerformance(book, "inception").gain, 9);
+    expect(out.realised).toBe(434);
+    expect(out.unrealised).toBe(100);
+  });
+
+  it("a pending sale is not applied; a ticker with a sale and a lot without a raw close has no numbers at all", () => {
+    const m = closes([D0, D1], [100, 110]);
+    const n = closes([D0, D1], [85, 110]);
+    const local = new Map([["M", m], ["N", n]]);
+    const lots = [buy("M", 10, 100, D0), buy("N", 10, 100, D0)];
+    const sales = [sell("M", 4, 112, FRI), sell("N", 5, 110, D1)];
+    const basis = { M: rawIsAdjusted(m), N: { firstDate: D0, splits: [], rawClose: { [D1]: 110 } } };
+    const out = fifo({ lots, sales, local, basis });
+    expect(out.salePending).toEqual(["M"]);
+    const hm = out.holdings.find((h) => h.symbol === "M")!;
+    expect(hm.quantity).toBe(10); // the holding is unchanged
+    expect(hm.sales[0]).toMatchObject({ status: "pending", lines: null });
+    expect(hm.complete).toBe(true);
+    const hn = out.holdings.find((h) => h.symbol === "N")!;
+    expect(hn).toMatchObject({ quantity: 0, lines: null, realised: null, complete: false });
+    expect(hn.sales[0].lines).toBeNull();
+    expect(out.unavailable).toEqual([{ symbol: "N", date: D0 }]);
+    expect(out.closed).toEqual([]);
+    // the same entries the book leaves out: the sums still agree
+    const book = buildBook(lots, local, undefined, { sales, basis });
+    expect(out.realised + out.unrealised).toBeCloseTo(periodPerformance(book, "inception").gain, 9);
+    // a sale larger than the buys before it (the database refuses it) gets no number and consumes nothing
+    const over = fifo({ lots: [lots[0]], sales: [sell("M", 11, 110, D1)], local, basis });
+    expect(over.sales[0]).toMatchObject({ status: "unmatched", lines: null, matches: [] });
+    expect(over.holdings[0].quantity).toBe(10);
+    expect(over.holdings[0].complete).toBe(false);
+  });
+
+  it("the label function: sign, two decimals, the fixed words; no number is a dash", () => {
+    expect(RETURN_LABEL).toBe("Total return, dividends reinvested");
+    expect(ADJUSTMENTS_LABEL).toBe("Dividends and adjustments (approx.)");
+    expect(returnLabel(0.05)).toBe("+5.00 % Total return, dividends reinvested");
+    expect(returnLabel(-0.475)).toBe("−47.50 % Total return, dividends reinvested");
+    expect(returnLabel(0)).toBe("0.00 % Total return, dividends reinvested");
+    expect(returnLabel(null)).toBe("—");
+    expect(returnLabel(NaN)).toBe("—");
   });
 });
