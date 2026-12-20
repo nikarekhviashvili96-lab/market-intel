@@ -16,4 +16,4 @@ title: ფუნქციების გეგმები — ინდექ�
 |---|---|---|---|
 | [[PLAN-0001-foundation-walking-skeleton]] | Foundation and walking skeleton — build plan for SPEC-0001 | [[SPEC-0001-foundation-walking-skeleton]] | draft |
 | [[PLAN-0002-georgia-and-etfs]] | Economy (Georgia) and ETF tiles — build plan for SPEC-0003 | [[SPEC-0003-georgia-and-etfs]] | draft |
-| [[PLAN-0003-sell-lots-and-entered-price]] | Sell lots and the entered price — build plan for SPEC-0015, with the "Show on Today" flag | [[SPEC-0015-sell-lots-and-entered-price]] | draft |
+| [[PLAN-0003-sell-lots-and-entered-price]] | Sell lots and the entered price — build plan for SPEC-0015, with the "Show on Today" flag | [[SPEC-0015-sell-lots-and-entered-price]] | approved |

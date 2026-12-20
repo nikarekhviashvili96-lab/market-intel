@@ -2,7 +2,7 @@
 id: PLAN-0003
 type: plan
 title: Sell lots and the entered price — build plan for SPEC-0015 (database and ingest, backfill, calculations, Sell form), with the "Show on Today" flag
-status: draft
+status: approved
 created: 2026-12-20
 updated: 2026-12-20
 spec: "[[SPEC-0015-sell-lots-and-entered-price]]"
