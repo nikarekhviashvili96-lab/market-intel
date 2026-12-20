@@ -17,6 +17,7 @@
 import { after } from "next/server";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { SORRY, checkMessage } from "@/lib/check-message";
 import { startBackfill } from "@/lib/dispatch";
 import { checkLot, checkPortfolioName } from "@/lib/lot-input";
 import { createClient } from "@/lib/supabase/server";
@@ -51,7 +52,6 @@ export type AddResult =
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
-const SORRY = "That did not work — reload the page and try again.";
 const NOT_OWNER = "Only the site's owner can add tickers.";
 const today = () => new Date().toISOString().slice(0, 10);
 const denied = (code: string | undefined) => code === "42501";
@@ -337,7 +337,8 @@ export async function updateLot(_prev: ActionState, form: FormData): Promise<Act
     .from("lots")
     .update({ quantity: lot.value.quantity, buy_price: lot.value.buyPrice, buy_date: lot.value.buyDate })
     .eq("id", String(form.get("id") ?? ""));
-  if (done.error) return { ok: false, message: SORRY };
+  // a check of ours in the database answers in its own words (PLAN-0003 T1); anything else is the generic line
+  if (done.error) return { ok: false, message: checkMessage(done.error) };
   refresh();
   return { ok: true, message: "Saved." };
 }
