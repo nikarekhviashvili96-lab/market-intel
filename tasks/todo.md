@@ -26,7 +26,7 @@ related:
 ## ახლა
 
 - Night batch of 2026-12-15 done: N1 design (PR #116), N2 instant Analytics tabs (#117), N3 the cache for the Markets pages (#118) merged on green; N4 closes in one answer is draft PR #119, not merged (2026-12-20: its ADR-0106 is accepted and #119 is being split — see D-089); N5 `docs/perf/design-drift.md`.
-- 2026-12-16 morning: the owner accepted [[ADR-0105-sales-table-and-raw-close-storage]] and approved SPEC-0015 (PR #121). **Next step: the PLAN for SPEC-0015 (`/feature-plan`), only on the owner's word — not started (owner, 2026-12-16).**
+- 2026-12-16 morning: the owner accepted [[ADR-0105-sales-table-and-raw-close-storage]] and approved SPEC-0015 (PR #121). **Next step: the PLAN for SPEC-0015 (`/feature-plan`), only on the owner's word — not started (owner, 2026-12-16).** 2026-12-20, on the owner's word: PLAN-0003 drafted (PR #127, `status: draft`, 25 tasks, the 20 hand-worked cases as named tests, "Show on Today" included) — the owner reads it, then `/approve plan 0003`; nothing is built before that.
 - The cache's maximum age made real — the time slot in every key (PR #122, owner's bug report 2026-12-16): if #122 is still open, merge it once its checks are green.
 
 ## შემდეგი
@@ -35,7 +35,7 @@ related:
 - D-089 — ADR-0106 accepted (owner, 2026-12-20, PR #123); draft PR #119 is being split: the migration PR (merged with the owner present), then the probe, then the code PR
 - D-091 — the owner runs the probe of ADR-0106 once (one command, see "waits for you"); the code PR #125 is blocked on it
 - D-076 — the owner's look at the restyled live pages (now with tonight's N1 and N2); Speed Insights switch in Vercel
-- D-075 — the plan for SPEC-0015, when the owner asks for it (both approvals given 2026-12-16)
+- D-075 — the plan for SPEC-0015: PLAN-0003 drafted 2026-12-20 (PR #127) — the owner: `/approve plan 0003` (the command works once the plan file is on the checked-out branch)
 - D-066 · D-067 · D-073 · D-058 · D-059 — the owner's look on live; D-049 — the next prices run's log
 - D-068 · D-047 · D-050 · D-012 · D-053 · D-048 · D-046 · D-039 · D-040 · D-017 · D-042 — see the queue
 <!-- auto: todo-now:end -->
