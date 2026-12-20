@@ -2,7 +2,7 @@
 // holdings): Watchlist and Portfolios at 375 and 1440 px, no sideways page scroll, the total row at 100%, and a
 // screenshot of each for the PR.
 import { expect, test, type Page } from "@playwright/test";
-import { TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const SCREENS = "test-results/screens";
 
@@ -18,6 +18,44 @@ async function noSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 }
+
+// PLAN-0003 T1 (ADR-0105 decision 2): a change the database's own check refuses reaches the form in the database's
+// words. The fake answers the lot edit with the recorded answer of the data API (tests/fixtures/deferred-check-error.json,
+// the file the database test holds the real data API to); the form shows its sentence through updateLot, not the
+// generic line. With the switch off again the same edit gets the generic line, as before this change.
+test.describe("a refused change", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  test.afterEach(async ({ request }) => {
+    await request.post(`${FAKE_URL}/__fake/refuse-lot-edit?on=0`);
+  });
+
+  test("a refused change shows the database's own sentence", async ({ page, request }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await logIn(page);
+    await page.goto("/portfolio/portfolios");
+    const holdings = page.getByTestId("holdings");
+    await expect(holdings).toBeVisible({ timeout: 20_000 });
+    await holdings.locator("tbody tr").filter({ hasText: "AGG" }).getByRole("button", { name: /lot/ }).click();
+    await holdings.getByRole("button", { name: "Edit", exact: true }).first().click();
+    const form = page.getByRole("form", { name: "Edit lot of AGG" });
+    await expect(form).toBeVisible();
+
+    const message = form.locator("p[role=status]"); // the form's answer line (the button has a status of its own while saving)
+    await request.post(`${FAKE_URL}/__fake/refuse-lot-edit?on=1`);
+    await form.getByLabel("Quantity").fill("25");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(message).toHaveText("You hold 20 on that date", { timeout: 20_000 });
+    await expect(form).toBeVisible(); // a refused change leaves the form open
+    await form.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${SCREENS}/refused-change-1440.png` });
+    await form.screenshot({ path: `${SCREENS}/refused-change-form.png` });
+
+    // every other failure keeps the generic line: no database text reaches the form
+    await request.post(`${FAKE_URL}/__fake/refuse-lot-edit?on=0`);
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(message).toHaveText("That did not work — reload the page and try again.", { timeout: 20_000 });
+  });
+});
 
 for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
   test.describe(`${width} px`, () => {

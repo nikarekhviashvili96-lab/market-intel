@@ -688,6 +688,12 @@ function resetTables() {
   TABLES["portfolio.watchlist"] = [...PRISTINE.watchlist];
 }
 
+// PLAN-0003 T1: the answer the data API was recorded to send when a check of ours refuses a change — the same file the
+// database test holds the real data API to (tests/db/test_deferred_check_text.py). Served for a lot edit only while a
+// test has switched it on (POST /__fake/refuse-lot-edit?on=1); /__fake/reset switches it off.
+const REFUSED_CHECK: unknown = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/deferred-check-error.json"), "utf8"));
+let refuseLotEdit = false;
+
 const NOT_FILTERS = new Set(["select", "order", "offset", "limit"]);
 const MAX_ROWS = 1000;
 
@@ -874,7 +880,12 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     await tellSite(url.searchParams);
     return send(req, res, 204);
   }
+  if (req.method === "POST" && url.pathname === "/__fake/refuse-lot-edit") {
+    refuseLotEdit = url.searchParams.get("on") === "1";
+    return send(req, res, 204);
+  }
   if (req.method === "POST" && url.pathname === "/__fake/reset") {
+    refuseLotEdit = false;
     resetTables();
     await tellSite(url.searchParams);
     return send(req, res, 204);
@@ -952,6 +963,13 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (rows.some((r) => r.watchlist_id === list && r.symbol === b.symbol)) return send(req, res, 409, { code: "23505", message: "duplicate" });
     rows.push({ watchlist_id: list, symbol: b.symbol, added_at: new Date().toISOString() });
     return send(req, res, 201);
+  }
+
+  // PLAN-0003 T1: a lot edit refused by a check of ours in the database — the data API's recorded answer, as it is
+  // (status 400). Only while a test has switched it on; otherwise a lot edit is not answered here, as before.
+  if (refuseLotEdit && req.method === "PATCH" && url.pathname === "/rest/v1/lots" && req.headers["content-profile"] === "portfolio") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
+    return send(req, res, 400, REFUSED_CHECK);
   }
 
   const table = /^\/rest\/v1\/(\w+)$/.exec(url.pathname)?.[1];
