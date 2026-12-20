@@ -18,7 +18,18 @@ import pytest
 
 from ingest import prices
 from ingest.fred import Observation, ParsedSeries
-from ingest.job import BasisRow, Sourced, run
+from ingest.job import (
+    KIND_FULL_CHECK,
+    KIND_FULL_SERIES,
+    BasisRow,
+    Sourced,
+    SourceError,
+    count_text,
+    full_check_due,
+    last_full_pass,
+    record_pass,
+    run,
+)
 
 UTC = dt.timezone.utc
 TICKER = "TBASIS"
@@ -45,12 +56,21 @@ class Clock:
         return self.t
 
 
-def fake(answer: Answer, source: str = "yahoo", basis: bool = True, drop_basis: tuple[dt.date, ...] = ()):
-    """A download that answers the asked window from `answer` and records what it was asked."""
+def fake(
+    answer: Answer,
+    source: str = "yahoo",
+    basis: bool = True,
+    drop_basis: tuple[dt.date, ...] = (),
+    fail_before: dt.date | None = None,
+):
+    """A download that answers the asked window from `answer` and records what it was asked. With `fail_before`, a
+    download that starts before that date fails the way Yahoo's does (the full history cannot be had)."""
     calls: list[tuple[dt.date, dt.date]] = []
 
     def fetch(start: dt.date, end: dt.date) -> Any:
         calls.append((start, end))
+        if fail_before is not None and start < fail_before:
+            raise SourceError(f"{prices.SOFT_FAIL} yahoo: no prices for it")
         days = sorted(d for d in answer if start <= d <= end)
         series = ParsedSeries(tuple(Observation(d, Decimal(answer[d][0])) for d in days), ())
         rows = tuple(BasisRow(d, *(Decimal(v) for v in answer[d][1:])) for d in days if d not in drop_basis)
@@ -279,3 +299,165 @@ def test_45_days_without_a_run_the_window_starts_at_the_latest_stored_date(s, ti
     result = go(s, fetch, late)
     assert result.result == "success", result.error
     assert fetch.calls == [(D3, dt.date(2026, 12, 29))], f"asked {fetch.calls}; the latest stored date is {D3}"
+
+
+# ------------------------------------------- restatement and the weekly full check (PLAN-0003 T9; ADR-0105 decision 4)
+
+TODAY = T0.date()
+WINDOW = dt.date(2026, 10, 15)  # 30 days before T0: what a later run asks for
+BEGIN = dt.date(2025, 10, 14)  # 13 months before T0: the first date the job keeps for an untracked ticker
+# a new date D4 that carries an event: (adjusted close, raw close, split ratio, dividend)
+EVENTS = {"dividend": ("0.5", "0.51", "1", "0.1"), "split": ("0.25", "0.255", "2", "0")}
+
+
+def restated_answer(event: str) -> Answer:
+    """BASE with a new date that carries the event, and — as the source does after one — an old adjusted close
+    restated (90 → 89) on a date far outside the 30-day window."""
+    answer = with_value(OLD, 0, "89")
+    answer[D4] = EVENTS[event]
+    return answer
+
+
+def latest_pair(s, day: dt.date) -> list[tuple]:
+    """The newest adjusted close and the newest raw close of one date — what the ratio of the two is read from."""
+    s.admin()
+    return s.rows(
+        "select o.value, b.raw_close from markets.observations_latest o join markets.price_basis_latest b"
+        " on b.series_id = o.series_id and b.observation_date = o.observation_date"
+        " where o.series_id = %s and o.observation_date = %s", (TICKER, day))
+
+
+def test_a_run_with_no_new_ex_date_asks_for_the_window_only(s, ticker) -> None:
+    clock = first_run(s)
+    answer = copy.deepcopy(BASE)  # D2's dividend and D3's split are in the window, stored as answered
+    answer[D4] = ("0.5", "0.51", "1", "0")
+    fetch = fake(answer)
+    result = go(s, fetch, clock)
+    assert fetch.calls == [(WINDOW, TODAY)], f"asked {fetch.calls}: a stored dividend or split must not ask again"
+    assert (result.result, result.restated, result.rows_added, result.basis_added) == ("success", False, 1, 1), result
+
+
+@pytest.mark.parametrize("event", ["dividend", "split"])
+def test_a_new_dividend_or_split_makes_exactly_one_full_download_stored_with_its_row(s, ticker, event: str) -> None:
+    """Also: the restated history is a new vintage, the raw closes are not rewritten, and the ratio read for an old
+    date is the new one."""
+    clock = first_run(s)
+    before = basis_rows(s)
+    fetch = fake(restated_answer(event))
+    result = go(s, fetch, clock)
+    assert fetch.calls == [(WINDOW, TODAY), (BEGIN, TODAY)], f"asked {fetch.calls}"
+    got = (result.result, result.restated, result.rows_added, result.basis_added, result.window)
+    assert got == ("success", True, 2, 1, (BEGIN, TODAY)), result
+    old = [(v, run_id) for d, v, _, run_id in adjusted(s) if d == OLD]
+    assert [v for v, _ in old] == [Decimal("90"), Decimal("89")], f"{OLD}: stored adjusted closes {old}"
+    after = basis_rows(s)
+    carried = (D4, *(Decimal(v) for v in EVENTS[event][1:]), "yahoo", result.run_id)
+    assert after == before + [carried], f"only the row that carries the {event} is new: {after}"
+    assert old[-1][1] == result.run_id, "the restated close and the event's row are stored under one run id"
+    assert latest_pair(s, OLD) == [(Decimal("89"), Decimal("95"))], latest_pair(s, OLD)
+    assert runs(s)[-1][:3] == (result.run_id, "success", 2), runs(s)
+    # the event is spent: the next run asks for the window only
+    quiet = fake(restated_answer(event))
+    result = go(s, quiet, clock)
+    assert quiet.calls == [(WINDOW, TODAY)] and (result.rows_added, result.basis_added) == (0, 0), (quiet.calls, result)
+
+
+def test_when_the_full_download_fails_nothing_is_stored_and_the_next_run_downloads_again(s, ticker) -> None:
+    clock = first_run(s)
+    before = (adjusted(s), basis_rows(s))
+    broken = fake(restated_answer("dividend"), fail_before=WINDOW)
+    result = go(s, broken, clock)
+    assert broken.calls == [(WINDOW, TODAY), (BEGIN, TODAY)], f"asked {broken.calls}"
+    assert result.result == "failed" and (result.rows_added, result.basis_added) == (0, 0), result
+    assert result.error and result.error.startswith(prices.SOFT_FAIL) and TICKER not in result.error, result.error
+    assert (adjusted(s), basis_rows(s)) == before, "the new date and its dividend must wait for the full history"
+    assert runs(s)[-1][1:3] == ("failed", 0), runs(s)
+    again = fake(restated_answer("dividend"))
+    result = go(s, again, clock)
+    assert again.calls == [(WINDOW, TODAY), (BEGIN, TODAY)], f"the next run asked {again.calls}"
+    assert (result.result, result.restated, result.rows_added, result.basis_added) == ("success", True, 2, 1), result
+
+
+def late_dividend() -> Answer:
+    """D1 gets a dividend the source did not show when D1 was stored."""
+    return with_value(D1, 3, "0.3")
+
+
+def stored_dividend(s, day: dt.date) -> list[tuple]:
+    s.admin()
+    return s.rows("select dividend from markets.price_basis_latest where series_id = %s and observation_date = %s",
+                  (TICKER, day))
+
+
+def test_a_dividend_20_days_late_is_caught_by_the_window(s, ticker) -> None:
+    first_run(s)
+    today = dt.date(2026, 12, 4)
+    fetch = fake(late_dividend())
+    result = go(s, fetch, Clock(T0 + dt.timedelta(days=20)))
+    assert fetch.calls == [(dt.date(2026, 11, 4), today), (dt.date(2025, 11, 4), today)], f"asked {fetch.calls}"
+    assert (result.result, result.restated, result.basis_added) == ("success", True, 1), result
+    assert stored_dividend(s, D1) == [(Decimal("0.3"),)], stored_dividend(s, D1)
+
+
+def test_a_dividend_40_days_late_is_caught_by_the_weekly_check_and_by_no_daily_run(s, ticker) -> None:
+    first_run(s)
+    today = dt.date(2026, 12, 24)
+    clock = Clock(T0 + dt.timedelta(days=40))
+    daily = fake(late_dividend())
+    result = go(s, daily, clock)
+    assert daily.calls == [(D3, today)], f"the daily run asked {daily.calls}: its window starts after {D1}"
+    assert (result.result, result.restated, result.basis_added) == ("success", False, 0), result
+    assert stored_dividend(s, D1) == [(Decimal("0"),)], "no daily run can see it"
+    check = fake(late_dividend())
+    s.role("ingest_writer")
+    result = run(s.conn, check, clock, TICKER, False, True, KIND_FULL_SERIES)
+    assert check.calls == [(dt.date(2025, 11, 24), today)], f"the full check asked {check.calls}"
+    assert (result.result, result.rows_added, result.basis_added) == ("success", 0, 1), result
+    assert stored_dividend(s, D1) == [(Decimal("0.3"),)], stored_dividend(s, D1)
+    s.admin()
+    record = s.rows("select kind, result, error_text from core.job_runs where run_id = %s", (result.run_id,))
+    assert record == [(KIND_FULL_SERIES, "success", count_text(1, 0))], record
+
+
+def test_a_full_check_that_found_nothing_stores_nothing(s, ticker) -> None:
+    clock = first_run(s)
+    before = (adjusted(s), basis_rows(s))
+    check = fake(BASE)
+    s.role("ingest_writer")
+    result = run(s.conn, check, clock, TICKER, False, True, KIND_FULL_SERIES)
+    assert check.calls == [(BEGIN, TODAY)] and (result.result, result.rows_added, result.basis_added) == (
+        "success", 0, 0), (check.calls, result)
+    assert (adjusted(s), basis_rows(s)) == before
+
+
+def test_an_ordinary_run_has_no_kind_and_a_price_run_carries_its_counts(s, ticker) -> None:
+    clock = Clock(T0)
+    result = go(s, fake(BASE), clock)
+    s.admin()
+    record = s.rows("select kind, result, rows_added, error_text from core.job_runs where run_id = %s",
+                    (result.run_id,))
+    assert record == [(None, "success", 4, count_text(4, 1))], record
+
+
+def test_the_full_check_is_its_own_run_and_a_failed_one_runs_again_the_next_day(s) -> None:
+    """"Succeeded" is read from core.job_runs. The job's own role may not read that table today (tests/db/
+    test_access.py), so `last_full_pass` must answer "could not read" and leave the connection usable; read with a
+    role that may, it finds the last success and never a failed check."""
+    week, minute = dt.timedelta(days=7), dt.timedelta(minutes=1)
+    s.role("ingest_writer")
+    readable, last = last_full_pass(s.conn)
+    assert s.rows("select 1") == [(1,)], "a refused read must not break the job's connection"
+    assert (readable, last) in ((False, None), (True, None)), (readable, last)
+    assert full_check_due(readable, last, T0) is False, "no full pass yet, or unknown: the job does not start one"
+    assert record_pass(s.conn, KIND_FULL_CHECK, T0, T0 + minute, 3, 0) == "success"
+    assert record_pass(s.conn, KIND_FULL_CHECK, T0 + week, T0 + week + minute, 3, 1) == "failed"
+    assert record_pass(s.conn, KIND_FULL_CHECK, T0 + week, T0 + week + minute, 0, 0) == "failed", "no ticker: no check"
+    s.admin()
+    readable, last = last_full_pass(s.conn)
+    assert (readable, last) == (True, T0 + minute), (readable, last)
+    assert full_check_due(readable, last, T0 + week + dt.timedelta(days=1)) is True, "due again the day after it failed"
+    assert full_check_due(readable, last, T0 + dt.timedelta(days=6)) is False
+    records = s.rows("select result, rows_added, error_text from core.job_runs where kind = %s order by ended_at,"
+                     " error_text", (KIND_FULL_CHECK,))
+    assert [r[0] for r in records] == ["success", "failed", "failed"], records
+    assert records[0][1:] == (0, None) and "1 of 3 tickers failed" in (records[1][2] + records[2][2]), records

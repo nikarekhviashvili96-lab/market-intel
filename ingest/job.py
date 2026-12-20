@@ -19,6 +19,17 @@ SPEC-0002 REQ-103; ADR-0101.
   already stored adjusted close from Yahoo gets a new row only beyond the tolerance (`beyond_tolerance`); the window
   starts 30 days back or at the latest stored date, whichever is earlier; an incomplete answer stores nothing for
   that ticker and the run is recorded as failed.
+- Restatement (ADR-0105 decision 4; PLAN-0003 T9): when the window's answer shows a dividend or a split that the
+  newest stored price-basis row of that date does not have (a new ex-date or a changed amount), the same run asks
+  once more — for the ticker's full history, the dates the job keeps for it — and stores the restated adjusted closes
+  in the same transaction as the row that carries the event. If that download or the write fails, nothing is stored
+  and the next run meets the same event again.
+- A full pass (`full=True`: the weekly full check and the `--basis-backfill` mode) asks for the full history at once
+  and compares it under the same rules; its run record carries `kind`. One more record per pass (`record_pass`) says
+  whether every ticker succeeded; `last_full_pass` reads the newest successful one.
+- The run record of a price series that got a price basis carries its counts ("raw closes stored: N, splits stored:
+  M") in `error_text` — the record's only free text; only the owner reads the run log, so an owner-only ticker's
+  counts never reach the public log (ADR-0105 "the count line and private tickers").
 """
 
 from __future__ import annotations
@@ -49,6 +60,12 @@ BASIS_SOURCE = "yahoo"  # the only source that gives a raw close, split ratio an
 # A run that could not store a complete price basis: recorded as failed with nothing stored for the ticker. The text
 # starts like ingest/prices.py's SOFT_FAIL, so it is a note in the job's output, not a reason to exit 1.
 BASIS_INCOMPLETE = "Prices: price basis incomplete:"
+# core.job_runs.kind (ADR-0105 decision 4): null for an ordinary run
+KIND_FULL_SERIES = "full-history"  # one ticker's run inside a full pass
+KIND_FULL_CHECK = "full-check"  # the weekly full check as a whole: success only when every ticker succeeded
+KIND_BASIS_BACKFILL = "basis-backfill"  # the manual backfill as a whole (PLAN-0003 T11)
+FULL_CHECK_DAYS = 7
+SQL_LAST_FULL_PASS = "select max(ended_at) from core.job_runs where result = 'success' and kind = any(%s)"
 
 Fetch = Callable[[dt.date, dt.date], Any]
 Clock = Callable[[], dt.datetime]
@@ -100,6 +117,50 @@ class RunResult:
     window: tuple[dt.date, dt.date]
     basis_added: int = 0  # rows written to markets.price_basis in the same transaction (price series only)
     splits_added: int = 0  # of those, the rows that carry a split
+    restated: bool = False  # the run downloaded the full history after a new dividend or split in its window
+
+
+def count_text(basis_added: int, splits_added: int) -> str:
+    """The count line of SPEC-0015 REQ-1514 (a), the same words in the public log and in the run record."""
+    return f"raw closes stored: {basis_added}, splits stored: {splits_added}"
+
+
+def full_check_due(readable: bool, last: dt.datetime | None, now: dt.datetime) -> bool:
+    """Whether this prices run is the weekly full check: the newest successful full pass (a full check or the
+    backfill) ended 7 days ago or more. A failed check is not a success, so the next day's run is due again.
+
+    Not due when the run log cannot be read (the job's role may only insert there), and not due before the first
+    full pass: that one is the backfill the owner starts (PLAN-0003 T13) — a full pass writes restated closes that
+    cannot be removed, so the job never starts the first one by itself."""
+    if not readable or last is None:
+        return False
+    return now - last >= dt.timedelta(days=FULL_CHECK_DAYS)
+
+
+def last_full_pass(conn: psycopg.Connection) -> tuple[bool, dt.datetime | None]:
+    """(whether the run log could be read, when the newest successful full pass ended). A refused read leaves the
+    connection usable: it happens inside its own transaction block."""
+    try:
+        with conn.transaction():
+            row = conn.execute(SQL_LAST_FULL_PASS, ([KIND_FULL_CHECK, KIND_BASIS_BACKFILL],)).fetchone()
+    except psycopg.Error:
+        return False, None
+    return True, row[0] if row else None
+
+
+def record_pass(
+    conn: psycopg.Connection, kind: str, started: dt.datetime, ended: dt.datetime, tickers: int, failed: int
+) -> str:
+    """The record of a full pass as a whole (its own run, ADR-0105 decision 4): `success` only when it had tickers
+    and none failed. Counts only — no ticker is named; the rows are counted in each ticker's own record, so this one
+    adds none. Returns the result."""
+    ok = tickers > 0 and failed == 0
+    error = None if ok else f"{SOFT_FULL_PASS} {failed} of {tickers} tickers failed"
+    _record(conn, uuid.uuid4(), BASIS_SOURCE, started, ended, "success" if ok else "failed", 0, error, kind)
+    return "success" if ok else "failed"
+
+
+SOFT_FULL_PASS = "Prices: full pass:"
 
 
 def years_back(day: dt.date, years: int) -> dt.date:
@@ -195,9 +256,17 @@ def fred_fetch(client: httpx.Client, api_key: str, series_id: str) -> Fetch:
 
 
 def run(
-    conn: psycopg.Connection, fetch: Fetch, now: Clock, series_id: str = "DGS10", full_history: bool = False
+    conn: psycopg.Connection,
+    fetch: Fetch,
+    now: Clock,
+    series_id: str = "DGS10",
+    full_history: bool = False,
+    full: bool = False,
+    kind: str | None = None,
 ) -> RunResult:
-    """One run of the job on `conn` (autocommit in production; each write block is its own transaction)."""
+    """One run of the job on `conn` (autocommit in production; each write block is its own transaction).
+    `full` (a price series only): ask for the full history instead of the recent window — the weekly full check and
+    the backfill; `kind` goes to the run record."""
     run_id = uuid.uuid4()
     started = now()
     today = started.date()
@@ -209,16 +278,26 @@ def run(
         (series_id,),
     ).fetchone()
     is_price = source_id in PRICE_SOURCES
-    start = run_start(today, frequency, oldest, source_id, full_history, newest if is_price else None)
+    begin = history_start(today, frequency, source_id, full_history)  # the first date the job keeps for the series
+    if full and is_price:
+        start = begin
+    else:
+        start = run_start(today, frequency, oldest, source_id, full_history, newest if is_price else None)
     window = (start, today)
+    restated = False
 
     try:
-        answer = fetch(start, today)  # a FRED answer, or observations a non-FRED fetcher parsed (ingest/georgia.py)
-        row_source = source_id
-        basis: tuple[BasisRow, ...] | None = None
-        if isinstance(answer, Sourced):
-            row_source, basis, answer = answer.source_id, answer.basis, answer.series
-        parsed = answer if isinstance(answer, ParsedSeries) else parse_observations(answer)
+        # a FRED answer, or observations a non-FRED fetcher parsed (ingest/georgia.py)
+        parsed, row_source, basis = _ask(fetch, start, today, source_id)
+        if (is_price and start > begin and row_source == BASIS_SOURCE and basis is not None
+                and _new_event(conn, series_id, start, today, basis)):
+            # ADR-0105 decision 4: a dividend or split not stored yet — exactly one full-history download, stored
+            # below in the same transaction as the row that carries it
+            parsed, row_source, basis = _ask(fetch, begin, today, source_id)
+            if row_source != BASIS_SOURCE or basis is None:
+                raise SourceError(f"{BASIS_INCOMPLETE} the full history came without a price basis; nothing stored")
+            start, restated = begin, True
+            window = (start, today)
         as_of = now()
         latest = dict(
             conn.execute(
@@ -246,13 +325,51 @@ def run(
                     [(series_id, b.observation_date, b.raw_close, b.split_ratio, b.dividend, as_of, row_source, run_id)
                      for b in basis_rows],
                 )
-            _record(conn, run_id, source_id, started, now(), "success", len(rows), None)
-        splits = sum(1 for b in basis_rows if b.split_ratio != 1)
-        return RunResult(run_id, "success", len(rows), None, window, len(basis_rows), splits)
+            splits = sum(1 for b in basis_rows if b.split_ratio != 1)
+            # the counts of a price series that got a price basis: for the owner, in the run log (REQ-1514 a)
+            note = count_text(len(basis_rows), splits) if is_price and basis is not None else None
+            _record(conn, run_id, source_id, started, now(), "success", len(rows), note, kind)
+        return RunResult(run_id, "success", len(rows), None, window, len(basis_rows), splits, restated)
     except (SourceError, FredParseError, psycopg.Error) as exc:
         error = _describe(exc)
-        _record(conn, run_id, source_id, started, now(), "failed", 0, error)
+        _record(conn, run_id, source_id, started, now(), "failed", 0, error, kind)
         return RunResult(run_id, "failed", 0, error, window)
+
+
+def _ask(
+    fetch: Fetch, start: dt.date, end: dt.date, source_id: str
+) -> tuple[ParsedSeries, str, tuple[BasisRow, ...] | None]:
+    """One download: the observations, the source that supplied them and the price basis of the same answer."""
+    answer = fetch(start, end)
+    basis: tuple[BasisRow, ...] | None = None
+    if isinstance(answer, Sourced):
+        source_id, basis, answer = answer.source_id, answer.basis, answer.series
+    parsed = answer if isinstance(answer, ParsedSeries) else parse_observations(answer)
+    return parsed, source_id, basis
+
+
+def _new_event(
+    conn: psycopg.Connection, series_id: str, start: dt.date, today: dt.date, basis: tuple[BasisRow, ...]
+) -> bool:
+    """Whether the window's answer shows a dividend or a split that is not stored yet: its date has no price-basis
+    row, or the newest stored row of that date has another ratio or another dividend (a corrected amount, or one the
+    source rescaled after a split). A day without an event never counts, so an ordinary new date asks for nothing."""
+    events = {
+        b.observation_date: (b.split_ratio, b.dividend)
+        for b in basis
+        if start <= b.observation_date <= today and (b.split_ratio != 1 or b.dividend != 0)
+    }
+    if not events:
+        return False
+    stored = {
+        day: (ratio, dividend)
+        for day, ratio, dividend in conn.execute(
+            "select observation_date, split_ratio, dividend from markets.price_basis_latest"
+            " where series_id = %s and observation_date = any(%s)",
+            (series_id, sorted(events)),
+        ).fetchall()
+    }
+    return any(stored.get(day) != event for day, event in events.items())
 
 
 def _changed(o: Observation, latest: dict[dt.date, Decimal], tolerant: bool = False) -> bool:
@@ -326,10 +443,20 @@ def _record(
     result: str,
     rows_added: int,
     error: str | None,
+    kind: str | None = None,
 ) -> None:
+    """`error`: the failure's text — or, for a successful run of a price series, its count line. `kind` is written
+    only when the run has one, so an ordinary run's insert is the one it always was."""
     with conn.transaction():
-        conn.execute(
-            "insert into core.job_runs (run_id, source_id, started_at, ended_at, result, rows_added, error_text)"
-            " values (%s, %s, %s, %s, %s, %s, %s)",
-            (run_id, source_id, started, ended, result, rows_added, error),
-        )
+        if kind is None:
+            conn.execute(
+                "insert into core.job_runs (run_id, source_id, started_at, ended_at, result, rows_added, error_text)"
+                " values (%s, %s, %s, %s, %s, %s, %s)",
+                (run_id, source_id, started, ended, result, rows_added, error),
+            )
+        else:
+            conn.execute(
+                "insert into core.job_runs (run_id, source_id, started_at, ended_at, result, rows_added, error_text,"
+                " kind) values (%s, %s, %s, %s, %s, %s, %s, %s)",
+                (run_id, source_id, started, ended, result, rows_added, error, kind),
+            )
