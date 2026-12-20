@@ -2,7 +2,27 @@
 // is `sell-lots` lives here under its exact name (a name starts with its case id: `npm run test -- sell-lots -t "H16"`).
 import { describe, expect, it } from "vitest";
 import type { Point } from "@/lib/observations";
+import type { Lot, Sale } from "@/lib/portfolio-math";
 import { BASIS_UNAVAILABLE, convertEntry, heldOn, landingDate, splitFactor, type TickerBasis } from "@/lib/wm/basis";
+import { buildBook, entryReturn, twrDaily, type Book } from "@/lib/wm/performance";
+
+// ---------------------------------------------------------------- helpers of T16 on: plain data, no dividend, no split
+const buy = (symbol: string, quantity: number, buyPrice: number, buyDate: string, i = 0): Lot => ({ id: `${symbol}-buy-${i}-${buyDate}`, symbol, quantity, buyPrice, buyDate });
+const sell = (symbol: string, quantity: number, salePrice: number, saleDate: string, i = 0): Sale => ({ id: `${symbol}-sale-${i}-${saleDate}`, symbol, quantity, salePrice, saleDate });
+const closes = (dates: readonly string[], values: readonly number[]): Point[] => dates.map((date, i) => ({ date, value: values[i] }));
+/** Price-basis data of a ticker whose raw close equals its stored close on every day (no dividend, no split). */
+const rawIsAdjusted = (points: readonly Point[]): TickerBasis => ({ firstDate: points[0].date, splits: [], rawClose: Object.fromEntries(points.map((p) => [p.date, p.value])) });
+/** The book's time-weighted return since its first day: the entry day's own return chained with the daily ones. */
+const twrOf = (book: Book): number => twrDaily(book.value, book.flow, book.outflow).reduce((g, r) => g * (1 + r), 1 + entryReturn(book)) - 1;
+
+// Monday to Thursday, then the next Monday (2026-06-06 and 07 are a weekend)
+const D0 = "2026-06-01";
+const D1 = "2026-06-02";
+const D2 = "2026-06-03";
+const D3 = "2026-06-04";
+const FRI = "2026-06-05";
+const SUN = "2026-06-07";
+const MON = "2026-06-08";
 
 // ---------------------------------------------------------------- T14: the one conversion function (lib/wm/basis.ts)
 
@@ -104,5 +124,160 @@ describe("T14 the conversion function", () => {
     // 20 shares at 100: 2 000, the entered 10 × 200 — and the holding on Monday is the 20 the database counts
     expect(out).toEqual({ kind: "ok", landing: monday, quantity: 20, price: 100, splitFactor: 2 });
     expect(heldOn([{ quantity: 10, date: "2026-06-13" }], [], b, monday)).toBe(20);
+  });
+});
+
+// ---------------------------------------------------------------- T16: the book and TWR (lib/wm/performance.ts)
+
+describe("T16 the book with sales and entered prices", () => {
+  // SPEC-0015 §5, the main example: buy 10 at 100 (close 100), close 110, close 111 and 4 sold at 112, close 115
+  const main = closes([D0, D1, D2, D3], [100, 110, 111, 115]);
+  const mainBook = (sales: Sale[] = [sell("M", 4, 112, D2)]) =>
+    buildBook([buy("M", 10, 100, D0)], new Map([["M", main]]), undefined, { sales, basis: { M: rawIsAdjusted(main) } });
+
+  it("H01 main example: values, flows and TWR +15.414 %", () => {
+    const book = mainBook();
+    expect(book.dates).toEqual([D0, D1, D2, D3]);
+    expect(book.value).toEqual([1000, 1100, 666, 690]);
+    // the sale is money leaving: F = −448 on day 2 (4 × 112), carried as an outflow, never netted into a buy
+    expect(book.flow).toEqual([1000, 0, -448, 0]);
+    expect(book.inflow).toEqual([1000, 0, 0, 0]);
+    expect(book.outflow).toEqual([0, 0, 448, 0]);
+    expect(entryReturn(book)).toBe(0); // entered at the close: no gap on day 0
+    const r = twrDaily(book.value, book.flow, book.outflow);
+    expect(r).toHaveLength(3);
+    expect(r[0]).toBeCloseTo(0.1, 12); // +10.0000 %
+    expect(r[1]).toBeCloseTo(1114 / 1100 - 1, 12);
+    expect(r[1]).toBeCloseTo(0.012727, 6); // +1.2727 %
+    expect(r[2]).toBeCloseTo(690 / 666 - 1, 12);
+    expect(r[2]).toBeCloseTo(0.036036, 6); // +3.6036 %
+    expect(twrOf(book)).toBeCloseTo(1.1 * (1114 / 1100) * (690 / 666) - 1, 12);
+    expect(twrOf(book)).toBeCloseTo(0.15414, 5); // +15.414 %
+    expect(book.parts.get("M")).toEqual({ value: book.value, flow: book.flow, inflow: book.inflow, outflow: book.outflow });
+    expect(book).toMatchObject({ pending: [], salePending: [], unavailable: [], excluded: [] });
+  });
+
+  it("a sale's sign flipped turns H01 red: counted as money put in, day 2 reads −80 %", () => {
+    const book = mainBook();
+    const flipped = book.flow.map((f) => (f < 0 ? -f : f));
+    const r = twrDaily(book.value, flipped);
+    expect(r[1]).toBeCloseTo((666 - 448) / 1100 - 1, 12);
+    expect(r.reduce((g, x) => g * (1 + x), 1) - 1).not.toBeCloseTo(0.15414, 2);
+  });
+
+  it("H08 split case: 20 shares at 100, +5.0000 %, never −47.5 %", () => {
+    // buy 10 at an entered 200 on day d (raw close 200); a 2:1 split follows, so the stored close of day d is 100
+    const pts = closes([D0, D1], [100, 105]);
+    const basis: TickerBasis = { firstDate: D0, splits: [{ date: D1, ratio: 2 }], rawClose: { [D0]: 200, [D1]: 105 } };
+    const lots = [buy("S", 10, 200, D0)];
+    const book = buildBook(lots, new Map([["S", pts]]), undefined, { sales: [], basis: { S: basis } });
+    // 20 shares at 100: cost 2 000 (the entered 10 × 200 — a split changes no money), value 2 100
+    expect(book.inflow).toEqual([2000, 0]);
+    expect(book.value).toEqual([2000, 2100]);
+    expect(book.value[0] / pts[0].value).toBe(20);
+    expect(entryReturn(book)).toBe(0); // not −50 % on day one
+    expect(twrDaily(book.value, book.flow, book.outflow)[0]).toBeCloseTo(0.05, 12); // +5.0000 %
+    expect(twrOf(book)).toBeCloseTo(0.05, 12);
+    expect(book.value[1] - book.inflow[0]).toBe(100); // gain +100
+    // the false number: the entered 200 against today's 105, or 10 shares instead of 20
+    expect(twrOf(book)).not.toBeCloseTo(105 / 200 - 1, 2);
+    const noFactor = buildBook(lots, new Map([["S", pts]]), undefined, { sales: [], basis: { S: { ...basis, splits: [] } } });
+    expect(noFactor.value[1] - noFactor.inflow[0]).toBe(10 * 105 - 1000); // without the split rows the same code gives nonsense — the factor matters
+  });
+
+  it("a Sunday sale lands on Monday's close", () => {
+    const pts = closes([D3, FRI, MON], [100, 101, 103]);
+    const book = buildBook([buy("M", 10, 100, D3)], new Map([["M", pts]]), undefined, { sales: [sell("M", 4, 104, SUN)], basis: { M: rawIsAdjusted(pts) } });
+    expect(book.dates).toEqual([D3, FRI, MON]);
+    expect(book.outflow).toEqual([0, 0, 416]);
+    expect(book.value).toEqual([1000, 1010, 618]);
+    expect(book.salePending).toEqual([]);
+  });
+
+  it("a sale dated after the last stored close is 'sale pending' and leaves the holding unchanged", () => {
+    const book = mainBook([sell("M", 4, 112, "2026-06-05")]);
+    expect(book.salePending).toEqual(["M"]);
+    expect(book.pending).toEqual([]);
+    expect(book.value).toEqual([1000, 1100, 1110, 1150]);
+    expect(book.outflow).toEqual([0, 0, 0, 0]);
+    expect(book.flow).toEqual([1000, 0, 0, 0]);
+  });
+
+  it("a buy and a full sale on one day keep their flows (REQ-1511 items 1 and 2)", () => {
+    // 10 bought at 100 and sold at 105 on the same day (close 102); another holding keeps the book's dates going
+    const a = closes([D0, D1], [102, 103]);
+    const b = closes([D0, D1], [50, 50]);
+    const history = new Map([["A", a], ["B", b]]);
+    const basis = { A: rawIsAdjusted(a), B: rawIsAdjusted(b) };
+    const book = buildBook([buy("A", 10, 100, D0), buy("B", 10, 50, D0)], history, undefined, { sales: [sell("A", 10, 105, D0)], basis });
+    expect(book.inflow).toEqual([1500, 0]);
+    expect(book.outflow).toEqual([1050, 0]);
+    expect(book.flow).toEqual([450, 0]); // the net figure alone would hide both
+    expect(book.value).toEqual([500, 500]);
+    expect(book.parts.get("A")).toEqual({ value: [0, 0], flow: [-50, 0], inflow: [1000, 0], outflow: [1050, 0] });
+    // day 0 returns what came out and what is left over what went in: (500 + 1 050) / 1 500 − 1
+    expect(entryReturn(book)).toBeCloseTo(1550 / 1500 - 1, 12);
+    // alone in a book: nothing is held at the end of the day, the day and its flows are still there
+    const alone = buildBook([buy("A", 10, 100, D0)], new Map([["A", a]]), undefined, { sales: [sell("A", 10, 105, D0)], basis });
+    expect(alone.dates).toEqual([D0, D1]);
+    expect(alone.value).toEqual([0, 0]);
+    expect(alone.inflow).toEqual([1000, 0]);
+    expect(alone.outflow).toEqual([1050, 0]);
+    expect(entryReturn(alone)).toBeCloseTo(0.05, 12);
+    expect(twrDaily(alone.value, alone.flow, alone.outflow)).toEqual([0]);
+  });
+
+  it("the first day after a day with nothing held returns V / F − 1, not 0 (REQ-1511 item 7)", () => {
+    // sold in full on day 1, bought again on day 2 at 98 against a close of 100
+    const pts = closes([D0, D1, D2, D3], [100, 110, 100, 105]);
+    const book = buildBook([buy("M", 10, 100, D0), buy("M", 10, 98, D2, 1)], new Map([["M", pts]]), undefined, { sales: [sell("M", 10, 110, D1)], basis: { M: rawIsAdjusted(pts) } });
+    expect(book.value).toEqual([1000, 0, 1000, 1050]);
+    expect(book.flow).toEqual([1000, -1100, 980, 0]);
+    const r = twrDaily(book.value, book.flow, book.outflow);
+    expect(r[0]).toBeCloseTo(0.1, 12); // (0 + 1 100) / 1 000 − 1
+    expect(r[1]).toBeCloseTo(1000 / 980 - 1, 12); // V / F − 1 = +2.0408 %
+    expect(r[2]).toBeCloseTo(0.05, 12);
+    // without the flows the old rule stays: nothing held the day before and nothing put in is 0
+    expect(twrDaily([0, 0, 10], [0, 0, 0])).toEqual([0, 0]);
+  });
+
+  it("the entered price is the flow: 10 entered at 98 against a close of 100 start at 980, +2.0408 % on day 0", () => {
+    const pts = closes([D0, D1], [100, 102]);
+    const book = buildBook([buy("M", 10, 98, D0)], new Map([["M", pts]]), undefined, { sales: [], basis: { M: rawIsAdjusted(pts) } });
+    expect(book.inflow).toEqual([980, 0]);
+    expect(book.value).toEqual([1000, 1020]);
+    expect(entryReturn(book)).toBeCloseTo(0.020408, 6);
+  });
+
+  it("a lot without a raw close is left out and named with its date — never entered at ratio 1 (REQ-1516)", () => {
+    const m = closes([D0, D1], [100, 110]);
+    const n = closes([D0, D1], [85, 110]);
+    const history = new Map([["M", m], ["N", n]]);
+    const book = buildBook([buy("M", 10, 100, D0), buy("N", 10, 100, D0)], history, undefined, { sales: [], basis: { M: rawIsAdjusted(m) } });
+    expect(book.unavailable).toEqual([{ symbol: "N", date: D0 }]);
+    expect(book.value).toEqual([1000, 1100]);
+    expect([...book.parts.keys()]).toEqual(["M"]);
+    // a holding with a sale and an entry that cannot be converted is left out whole: its sale has no lot to come from
+    const sold = buildBook([buy("M", 10, 100, D0), buy("N", 10, 100, D0)], history, undefined, {
+      sales: [sell("N", 5, 110, D1)], basis: { M: rawIsAdjusted(m), N: { firstDate: D0, splits: [], rawClose: { [D1]: 110 } } },
+    });
+    expect(sold.unavailable).toEqual([{ symbol: "N", date: D0 }]);
+    expect(sold.value).toEqual([1000, 1100]);
+    expect(sold.outflow).toEqual([0, 0]);
+  });
+
+  it("without sales and with every lot entered at its close, the book is the one built before SPEC-0015", () => {
+    const x = closes([D0, D1, D2], [10, 11, 12]);
+    const y = closes([D1, D2], [19, 21]);
+    const history = new Map([["X", x], ["Y", y]]);
+    const lots = [buy("X", 10, 10, D0), buy("Y", 5, 19, D1)];
+    const before = buildBook(lots, history);
+    const now = buildBook(lots, history, undefined, { sales: [], basis: { X: rawIsAdjusted(x), Y: rawIsAdjusted(y) } });
+    expect(now.dates).toEqual(before.dates);
+    expect(now.value).toEqual(before.value);
+    expect(now.flow).toEqual(before.flow);
+    expect(before.inflow).toEqual(before.flow);
+    expect(before.outflow).toEqual([0, 0, 0]);
+    expect(before).toMatchObject({ salePending: [], unavailable: [] });
   });
 });

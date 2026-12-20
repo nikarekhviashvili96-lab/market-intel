@@ -2,20 +2,31 @@
 // A "book" values every lot from the close of its buy date on (its entry), in US dollars from stored closes adjusted for
 // dividends and splits; buying is money put in at that close. From the book: the time-weighted return (TWR, daily
 // sub-periods chained) and the money-weighted return (MWR, the internal rate of return of the flows, XIRR on act/365).
-// The lots table records buys only — a sold lot is deleted, not recorded as a sale — so withdrawals are always 0 here
-// and the page says so. Pure functions, tested in web/tests/wm-batch2.test.ts.
+// Pure functions, tested in web/tests/wm-batch2.test.ts.
+//
+// SPEC-0015 (PLAN-0003 T16, T17; tested in web/tests/sell-lots.test.ts): given the recorded sales and the price-basis
+// data (`SellInput`), the book also takes sales — money leaving on the sale's landing date (REQ-1505, REQ-1512) — and
+// every buy enters at the price the owner entered, not at the close (REQ-1508), both put on the basis of the stored
+// closes by the one conversion function (lib/wm/basis.ts, REQ-1515). Money in and money out are carried separately.
+// Without a `SellInput` the book is the one of D-065: buys only, each entering at its close.
 import type { Point } from "../observations";
-import type { Lot } from "../portfolio-math";
+import type { Lot, Sale } from "../portfolio-math";
+import { convertEntry, type Basis } from "./basis";
 import { windowStart } from "./series";
 
-export type BookPart = { value: number[]; flow: number[] };
+export type BookPart = { value: number[]; flow: number[]; inflow: number[]; outflow: number[] };
 export type Book = {
   /** Every date any held ticker has a close, from the first entry on ("YYYY-MM-DD", ascending). */
   dates: string[];
-  /** Value of the lots entered by each date, at that date's close (each ticker's last close carried over its holidays). */
+  /** Value of what is held at the end of each date, at that date's close (each ticker's last close carried over its
+   *  holidays); 0 on a day nothing is held. */
   value: number[];
-  /** Money put in on each date: the lots entering at that close, valued at it. */
+  /** Net money on each date: `inflow − outflow` — positive for a buy, negative for a sale (REQ-1505). */
   flow: number[];
+  /** Money put in on each date: the buys landing on it (at the entered price with a `SellInput`, else at the close). */
+  inflow: number[];
+  /** Money taken out on each date: the proceeds of the sales landing on it (0 or more). */
+  outflow: number[];
   /** The same split by key (a ticker, or an asset class — `keyOf`). */
   parts: Map<string, BookPart>;
   /** Tickers left out: no stored close at all. */
@@ -24,6 +35,25 @@ export type Book = {
   early: string[];
   /** Tickers with a lot bought after their latest stored close: not in the book yet. */
   pending: string[];
+  /** Tickers with a sale dated after their latest stored close: "sale pending" — the sale is not applied yet and the
+   *  holding is unchanged (REQ-1512). */
+  salePending: string[];
+  /** Buys and sales left out as "adjusted basis unavailable" (REQ-1516): the ticker and the date, never a guess. */
+  unavailable: { symbol: string; date: string }[];
+  /** Tickers with a buy or sale left out because no US-dollar rate is in force on its date (REQ-1509). */
+  noRate: string[];
+};
+
+/** What the book needs to take sales and entered prices (SPEC-0015). */
+export type SellInput = {
+  sales: readonly Sale[];
+  /** The price-basis data of every ticker of a lot or sale, as the loader reads it (`loadPortfolios().basis`). */
+  basis: Basis;
+  /** Each ticker's stored closes in its OWN currency, for the conversion (the raw closes are in that currency).
+   *  Leave out when `history` is already in the tickers' own currency (an all-USD portfolio). */
+  local?: Map<string, readonly Point[]>;
+  /** US dollars per one unit of the ticker's currency in force on a date; null: no rate. Leave out for 1 (USD). */
+  usdRate?: (symbol: string, date: string) => number | null;
 };
 
 /** Each ticker's close on every date (the last one on or before it; NaN before its first close). */
@@ -41,67 +71,160 @@ export function carried(points: readonly Point[], dates: readonly string[]): num
  * The book of these lots. A lot enters at its ticker's first close on or after its buy date (the first stored close
  * when it was bought earlier); from then on it is worth quantity × that ticker's close (carried over the ticker's own
  * holidays). `history` must be in one currency (USD) and sorted by date.
+ *
+ * With `sell` (SPEC-0015): every buy and sale goes through `convertEntry` — quantity in today's shares, price on the
+ * basis of the stored closes. A buy's flow is that quantity × that price (REQ-1508), a sale's is its proceeds, taken
+ * out on the sale's landing date (the first stored close on or after it, REQ-1512). A sale after the last stored close
+ * is left out as "sale pending"; an entry that cannot be converted is left out and named in `unavailable` (REQ-1516) —
+ * and when that ticker also has a sale, the whole ticker is left out, because the sale would have no lot to come from.
+ * A day with a flow stays in the book even when nothing is held at its end (REQ-1511 item 1).
  */
-export function buildBook(lots: readonly Lot[], history: Map<string, readonly Point[]>, keyOf: (symbol: string) => string = (s) => s): Book {
+export function buildBook(lots: readonly Lot[], history: Map<string, readonly Point[]>, keyOf: (symbol: string) => string = (s) => s, sell?: SellInput): Book {
   const excluded = new Set<string>();
   const early = new Set<string>();
   const pending = new Set<string>();
-  const entries: { symbol: string; quantity: number; entry: string }[] = [];
-  for (const l of lots) {
-    const pts = (history.get(l.symbol) ?? []).filter((p) => p.value > 0);
+  const salePending = new Set<string>();
+  const noRate = new Set<string>();
+  const unavailable: { symbol: string; date: string }[] = [];
+  const broken = new Set<string>(); // tickers with an entry left out for its basis or its rate
+  /** One buy or sale in the book: `amount` is its money in the book's currency; null — a buy entering at the close. */
+  type Landed = { symbol: string; quantity: number; entry: string; amount: number | null; sale: boolean };
+  let entries: Landed[] = [];
+  const closesOf = (symbol: string) => (history.get(symbol) ?? []).filter((p) => p.value > 0);
+  const place = (symbol: string, quantity: number, price: number, date: string, sale: boolean): void => {
+    const pts = closesOf(symbol);
     if (!pts.length) {
-      excluded.add(l.symbol);
-      continue;
+      excluded.add(symbol);
+      return;
     }
-    const at = pts.find((p) => p.date >= l.buyDate);
-    if (!at) {
-      pending.add(l.symbol);
-      continue;
+    if (!sell) {
+      const at = pts.find((p) => p.date >= date);
+      if (!at) {
+        pending.add(symbol);
+        return;
+      }
+      if (date < pts[0].date) early.add(symbol);
+      entries.push({ symbol, quantity, entry: at.date, amount: null, sale });
+      return;
     }
-    if (l.buyDate < pts[0].date) early.add(l.symbol);
-    entries.push({ symbol: l.symbol, quantity: l.quantity, entry: at.date });
+    const converted = convertEntry({ quantity, price, date }, sell.local?.get(symbol) ?? pts, sell.basis[symbol]);
+    if (converted.kind === "pending") {
+      (sale ? salePending : pending).add(symbol);
+      return;
+    }
+    if (converted.kind === "unavailable") {
+      unavailable.push({ symbol, date: converted.date });
+      broken.add(symbol);
+      return;
+    }
+    const rate = sell.usdRate ? sell.usdRate(symbol, date) : 1;
+    // no rate in force on the entry's date, or no US-dollar close on the day it lands on: no USD value, never a guess
+    if (rate === null || !pts.some((p) => p.date === converted.landing)) {
+      noRate.add(symbol);
+      broken.add(symbol);
+      return;
+    }
+    if (!sale && date < pts[0].date) early.add(symbol);
+    entries.push({ symbol, quantity: converted.quantity, entry: converted.landing, amount: converted.quantity * converted.price * rate, sale });
+  };
+  for (const l of lots) place(l.symbol, l.quantity, l.buyPrice, l.buyDate, false);
+  const sold = new Set<string>();
+  for (const s of sell?.sales ?? []) {
+    sold.add(s.symbol);
+    place(s.symbol, s.quantity, s.salePrice, s.saleDate, true);
   }
-  const empty: Book = { dates: [], value: [], flow: [], parts: new Map(), excluded: [...excluded].sort(), early: [...early].sort(), pending: [...pending].sort() };
-  if (!entries.length) return empty;
-  const first = entries.reduce((m, e) => (e.entry < m ? e.entry : m), entries[0].entry);
-  const symbols = [...new Set(entries.map((e) => e.symbol))].sort();
-  const series = new Map(symbols.map((s) => [s, (history.get(s) ?? []).filter((p) => p.value > 0)]));
+  entries = entries.filter((e) => !(broken.has(e.symbol) && sold.has(e.symbol)));
+  unavailable.sort((a, b) => a.symbol.localeCompare(b.symbol) || a.date.localeCompare(b.date));
+  const empty: Book = {
+    dates: [], value: [], flow: [], inflow: [], outflow: [], parts: new Map(),
+    excluded: [...excluded].sort(), early: [...early].sort(), pending: [...pending].sort(),
+    salePending: [...salePending].sort(), unavailable, noRate: [...noRate].sort(),
+  };
+  const buys = entries.filter((e) => !e.sale);
+  if (!buys.length) return empty;
+  const first = buys.reduce((m, e) => (e.entry < m ? e.entry : m), buys[0].entry);
+  const symbols = [...new Set(buys.map((e) => e.symbol))].sort();
+  const series = new Map(symbols.map((s) => [s, closesOf(s)]));
   const dates = [...new Set(symbols.flatMap((s) => series.get(s)!.filter((p) => p.date >= first).map((p) => p.date)))].sort();
   const index = new Map(dates.map((d, i) => [d, i]));
   const n = dates.length;
-  const value = new Array<number>(n).fill(0);
-  const flow = new Array<number>(n).fill(0);
+  const zeros = () => new Array<number>(n).fill(0);
+  const value = zeros();
+  const flow = zeros();
+  const inflow = zeros();
+  const outflow = zeros();
   const parts = new Map<string, BookPart>();
   for (const s of symbols) {
     const price = carried(series.get(s)!, dates);
-    const added = new Array<number>(n).fill(0);
-    for (const e of entries) if (e.symbol === s) added[index.get(e.entry)!] += e.quantity;
+    const added = zeros();
+    const removed = zeros();
+    const paid = zeros();
+    const received = zeros();
+    let bought = 0;
+    for (const e of entries) {
+      if (e.symbol !== s) continue;
+      const i = index.get(e.entry);
+      if (i === undefined) continue; // a sale landing before the book's first buy: the database refuses it (REQ-1501)
+      if (e.sale) {
+        removed[i] += e.quantity;
+        received[i] += e.amount ?? 0;
+      } else {
+        added[i] += e.quantity;
+        paid[i] += e.amount ?? 0;
+        bought += e.quantity;
+      }
+    }
+    // without a `SellInput` a buy enters at its close: the money put in is the quantity entering × that close
+    if (!sell) for (let i = 0; i < n; i++) if (added[i] !== 0) paid[i] = added[i] * price[i];
     const key = keyOf(s);
-    const part = parts.get(key) ?? { value: new Array<number>(n).fill(0), flow: new Array<number>(n).fill(0) };
+    const part = parts.get(key) ?? { value: zeros(), flow: zeros(), inflow: zeros(), outflow: zeros() };
     parts.set(key, part);
     let held = 0;
     for (let i = 0; i < n; i++) {
-      held += added[i];
-      if (held === 0) continue;
-      const v = held * price[i];
-      const f = added[i] * price[i];
+      held += added[i] - removed[i];
+      // sold in full: what floating-point arithmetic leaves of the quantity is nothing held
+      if (Math.abs(held) <= 1e-12 * bought) held = 0;
+      if (held === 0 && paid[i] === 0 && received[i] === 0) continue;
+      const v = held === 0 ? 0 : held * price[i];
       value[i] += v;
-      flow[i] += f;
+      inflow[i] += paid[i];
+      outflow[i] += received[i];
+      flow[i] += paid[i] - received[i];
       part.value[i] += v;
-      part.flow[i] += f;
+      part.inflow[i] += paid[i];
+      part.outflow[i] += received[i];
+      part.flow[i] += paid[i] - received[i];
     }
   }
-  return { ...empty, dates, value, flow, parts };
+  return { ...empty, dates, value, flow, inflow, outflow, parts };
 }
 
 /**
  * Daily time-weighted returns of a value series with flows at the close: r(i) = (V(i) − F(i)) / V(i − 1) − 1, so money
- * put in never counts as a gain. One fewer than the dates; 0 where nothing was held the day before.
+ * put in never counts as a gain and money taken out never as a loss (F is negative for a sale). One fewer than the
+ * dates. On the first day after a day with nothing held the money put in that day is the start (REQ-1508 a, REQ-1511
+ * item 7): r = (V + money taken out that day) / money put in that day − 1, which is V / F − 1 when nothing was sold
+ * that day; 0 when nothing was put in. `outflow` is the book's (leave it out for a series without sales).
  */
-export function twrDaily(value: readonly number[], flow: readonly number[]): number[] {
+export function twrDaily(value: readonly number[], flow: readonly number[], outflow?: readonly number[]): number[] {
   const out: number[] = [];
-  for (let i = 1; i < value.length; i++) out.push(value[i - 1] > 0 ? (value[i] - flow[i]) / value[i - 1] - 1 : 0);
+  for (let i = 1; i < value.length; i++) out.push(value[i - 1] > 0 ? (value[i] - flow[i]) / value[i - 1] - 1 : startReturn(value[i], flow[i], outflow?.[i] ?? 0));
   return out;
+}
+
+/** The return of a day that starts with nothing held: what is left plus what came out, over what went in. */
+function startReturn(value: number, flow: number, outflow: number): number {
+  const inflow = flow + outflow;
+  return inflow > 0 ? (value + outflow) / inflow - 1 : 0;
+}
+
+/**
+ * The return of the book's own first day (REQ-1508 a): V / F − 1, the gap between the entered price and that day's
+ * close — 0 when every first-day lot was entered at its close. `twrDaily` starts at the second day, so a
+ * since-inception TWR chains this in front of it.
+ */
+export function entryReturn(book: Pick<Book, "value" | "flow" | "outflow">): number {
+  return book.value.length ? startReturn(book.value[0], book.flow[0], book.outflow[0]) : 0;
 }
 
 export type CashFlow = { date: string; amount: number };
