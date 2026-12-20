@@ -89,14 +89,39 @@ jobs:
         run: bash scripts/setup_web.sh --browsers
       # Database tests (ADR-0100, PLAN-0001 T4): one system starts the local Supabase from supabase/ (roles.sql, then
       # every migration) with Docker and hands its address to the tests as TEST_DATABASE_URL; on every other system
-      # they are reported as skipped. Only the database and Auth run — nothing else is needed by the tests.
+      # they are reported as skipped. The database, Auth and the data API run (PostgREST behind Kong — PLAN-0003 T1:
+      # tests/db/test_deferred_check_text.py sends a refused insert through it); nothing else is needed by the tests.
+      # The data API's address goes to the tests as TEST_API_URL, with the local anon key and JWT secret — the
+      # Supabase CLI's local development values, not the project's; they are masked and never printed all the same.
       - name: The local Supabase database for the database tests
         shell: bash
         run: |
           cli=web/node_modules/.bin/supabase
-          "$cli" start -x realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
-          db_url="$("$cli" status -o json | python -c "import json, sys; print(json.load(sys.stdin)['DB_URL'])")"
-          echo "TEST_DATABASE_URL=$db_url" >> "$GITHUB_ENV"
+          "$cli" start -x realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          "$cli" status -o json > "$RUNNER_TEMP/supabase-status.json"
+          python - "$RUNNER_TEMP/supabase-status.json" <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          status = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          wanted = {  # the test's variable -> the names `supabase status` has used for it, first found wins
+              "TEST_DATABASE_URL": ["DB_URL"],
+              "TEST_API_URL": ["API_URL"],
+              "TEST_API_ANON_KEY": ["ANON_KEY", "PUBLISHABLE_KEY"],
+              "TEST_API_JWT_SECRET": ["JWT_SECRET"],
+          }
+          found = {}
+          for variable, names in wanted.items():
+              value = next((str(status[n]) for n in names if status.get(n)), "")
+              if not value:
+                  sys.exit(f"supabase status has none of {names} for {variable}; it has: {sorted(status)}")
+              found[variable] = value
+          for variable in ("TEST_API_ANON_KEY", "TEST_API_JWT_SECRET"):
+              print(f"::add-mask::{found[variable]}")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              for variable, value in found.items():
+                  env.write(f"{variable}={value}\n")
+          print("handed to the tests:", ", ".join(found))
+          PY
       # owner, 2026-11-29: CI runs every enabled gate and the drill; a local commit runs only the secret scan and
       # lint/unit for the staged files (.githooks/pre-commit), so it stays under 60 s.
       - name: Every gate and the drill
