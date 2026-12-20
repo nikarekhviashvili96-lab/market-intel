@@ -4,18 +4,19 @@
 import type { Point } from "../observations";
 import type { Lot } from "../portfolio-math";
 import { bookBrinsonPeriods, bookPeriods, brinsonLinked, contributionLinked, type Brinson, type ContributionResult } from "./attribution";
-import { buildBook, contributionsByYear, entryReturn, monthlyGrid, PERFORMANCE_PERIODS, periodPerformance, twrDaily, withdrawalsByYear, yearReturns, type MonthCell, type PeriodPerformance, type SellInput } from "./performance";
+import { buildBook, entryReturn, monthlyGrid, paidByYear, PERFORMANCE_PERIODS, periodPerformance, receivedByYear, twrDaily, yearReturns, type MonthCell, type PeriodPerformance, type SellInput } from "./performance";
 import { windowStart, type Window } from "./series";
 
 export type RealHistory =
-  | { kind: "empty"; excluded: string[]; pending: string[] }
+  | { kind: "empty"; excluded: string[]; pending: string[]; unavailable: { symbol: string; date: string }[] }
   | {
       kind: "ok";
       inception: string;
       asOf: string;
       periods: PeriodPerformance[];
+      /** Money put in by year, as the owner reads it: the cost paid for the buys (SPEC-0015 REQ-1517). */
       byYear: { year: string; amount: number }[];
-      /** Money taken out by year: the sales' proceeds (SPEC-0015 REQ-1511 item 5); empty without sales. */
+      /** Money taken out by year: the proceeds received for the sales (REQ-1511 item 5, REQ-1517); empty without sales. */
       takenOutByYear: { year: string; amount: number }[];
       /** Attribution over the window (from its start, or inception when later). */
       from: string;
@@ -53,7 +54,7 @@ export function realHistory(input: {
   sell?: SellInput;
 }): RealHistory {
   const bySymbol = buildBook(input.lots, input.history, undefined, input.sell);
-  if (bySymbol.dates.length < 2) return { kind: "empty", excluded: bySymbol.excluded, pending: bySymbol.pending };
+  if (bySymbol.dates.length < 2) return { kind: "empty", excluded: bySymbol.excluded, pending: bySymbol.pending, unavailable: bySymbol.unavailable };
   const byClass = buildBook(input.lots, input.history, input.classOf, input.sell);
   const asOf = bySymbol.dates.at(-1)!;
   const start = windowStart(asOf, input.window);
@@ -63,7 +64,8 @@ export function realHistory(input: {
   const linked = brinsonInput.periods.length ? brinsonLinked(brinsonInput.periods) : null;
   const brinson = linked && linked.periods > 0 ? linked : null; // every period left with nothing to compare: no table
   const daily = twrDaily(bySymbol.value, bySymbol.flow, bySymbol.outflow);
-  const months = monthlyGrid(bySymbol.dates, daily);
+  // the entry day's own return (REQ-1508 a) is in the first month and the first year, as it is in the TWR since inception
+  const months = monthlyGrid(bySymbol.dates, daily, entryReturn(bySymbol));
   const b0 = brinsonInput.from === null ? -1 : bySymbol.dates.indexOf(brinsonInput.from);
   // from the book's first day the entry day's own return is part of it (SPEC-0015 REQ-1508 a; 0 without `sell`) — the
   // contributions and the Brinson periods count that day too (attribution.ts `startPeriod`)
@@ -73,8 +75,8 @@ export function realHistory(input: {
     inception: bySymbol.dates[0],
     asOf,
     periods: PERFORMANCE_PERIODS.map((p) => periodPerformance(bySymbol, p)),
-    byYear: contributionsByYear(bySymbol),
-    takenOutByYear: withdrawalsByYear(bySymbol),
+    byYear: paidByYear(bySymbol),
+    takenOutByYear: receivedByYear(bySymbol),
     from: bySymbol.dates[i0],
     days: bySymbol.dates.length - 1 - i0,
     contribution: contributionLinked(bookPeriods(bySymbol, i0)),

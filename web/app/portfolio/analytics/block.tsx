@@ -22,7 +22,7 @@ export async function tabBlock(tab: unknown, p: unknown, w: unknown, b: unknown)
   const since = sinceOf(now, tab === "performance");
   const data = await loadPortfolios(supabase, p, since, { autoSelect: false });
   if (data.kind !== "ok" || !data.selected || !data.lots.length) return null;
-  const { ctx } = await buildCtx(supabase, data.selected, data.lots, data.instruments, w, since, now);
+  const { ctx } = await buildCtx(supabase, data.selected, data.lots, data.instruments, w, since, now, data);
   if (tab === "exposures") return <ExposuresTab ctx={ctx} />;
   const id = data.selected.id;
   return <PerformanceTab ctx={ctx} bench={bench} href={(x: Bench) => `${analyticsHref(id, w, "performance")}&bench=${x}`} />;

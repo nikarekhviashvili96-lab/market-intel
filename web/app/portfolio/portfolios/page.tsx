@@ -7,12 +7,13 @@ import { Suspense } from "react";
 import { ChartCard, PageHeader, SourcesFooter } from "@/app/components/Page";
 import { CardSkeleton, PillsSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import { currencyOf, historyOf, loadAnalyticsInputs, loadPortfolios, loadUsdRates } from "@/lib/load-portfolio";
-import { fifoInUsd } from "@/lib/multi-currency";
+import { fifoInUsd, usdRateOf } from "@/lib/multi-currency";
+import { bookSteps, buildBook } from "@/lib/wm/performance";
 import { formatDate } from "@/lib/format";
 import { BASIS_UNAVAILABLE } from "@/lib/wm/basis";
 import { ADJUSTMENTS_LABEL } from "@/lib/wm/fifo";
 import { money, signOf, signedMoney, signedPct } from "@/lib/money-format";
-import { normalise, portfolioLine, type Totals } from "@/lib/portfolio-math";
+import { lineFromSteps, normalise, type Totals } from "@/lib/portfolio-math";
 import { CLOSES_YEARS, sellView, usdSummary, yearsBack } from "@/lib/portfolio-summary";
 import { benchmarkComposition, benchmarkLine } from "@/lib/wm/analytics";
 import { classifiedHoldings } from "@/lib/wm/holdings";
@@ -98,11 +99,14 @@ async function PortfoliosPage({ searchParams }: Props) {
   const inputs = lots.length ? inputsRead : null;
   const composition = inputs ? benchmarkComposition(classifiedHoldings(summary.holdings, instruments, inputs.overrides)) : [];
   const latest = [...history.values()].map((p) => p.at(-1)?.date ?? "").reduce((m, d) => (d > m ? d : m), "");
+  // SPEC-0015 (PLAN-0003 T23): both charts draw the book with the recorded sales and the entered prices — the one
+  // the Analytics tab measures — as daily steps of its time-weighted line
+  const steps = bookSteps(buildBook(localLots, history, undefined, { sales: data.sales, basis: data.basis, local: historyOf(instruments), usdRate: usdRateOf(ccyOf, rates) }));
   const benchmarkLines = inputs && latest
     ? (Object.fromEntries(
         WINDOWS.map((w) => {
           const start = windowStart(latest, w);
-          return [w, { portfolio: portfolioLine(lots, history, start).points, benchmark: benchmarkLine(composition, inputs.benchmarks, start), spy: normalise(inputs.benchmarks.get("SPY"), start) }];
+          return [w, { portfolio: lineFromSteps(steps, start), benchmark: benchmarkLine(composition, inputs.benchmarks, start), spy: normalise(inputs.benchmarks.get("SPY"), start) }];
         }),
       ) as BenchmarkLines)
     : null;
@@ -154,7 +158,7 @@ async function PortfoliosPage({ searchParams }: Props) {
               {sold.sales.length ? <SalesList sales={sold.sales} context={sellContext} /> : null}
               {sold.closed.length ? <ClosedPositions closed={sold.closed} names={names} /> : null}
               <ChartCard label="Performance" title="Performance" caption="Total return, time-weighted for the portfolio.">
-                <PerformanceChart lots={lots} history={Object.fromEntries(history)} symbols={symbols} />
+                <PerformanceChart lots={lots} history={Object.fromEntries(history)} symbols={symbols} steps={steps} />
               </ChartCard>
               {benchmarkLines ? (
                 <ChartCard label="Against the benchmark" title="Against the benchmark" caption="The portfolio against its blended benchmark (each holding's asset-class ETF at today's weights) and SPY.">

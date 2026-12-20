@@ -3,8 +3,9 @@
 // the two can never show different numbers. No arithmetic of its own: lib/multi-currency.ts converts,
 // lib/portfolio-math.ts adds up.
 import { currencyOf, historyOf, type Instrument } from "./load-portfolio";
-import { toUsdPortfolio, type UsdPortfolio, type UsdRates } from "./multi-currency";
-import { summarise, type Lot, type Summary, type Totals } from "./portfolio-math";
+import { fifoInUsd, toUsdPortfolio, type UsdPortfolio, type UsdRates } from "./multi-currency";
+import { summarise, type Lot, type Sale, type Summary, type Totals } from "./portfolio-math";
+import type { Basis } from "./wm/basis";
 import type { FifoResult } from "./wm/fifo";
 
 /** The Portfolios page reads this many years of closes and rates (its longest performance period). */
@@ -52,6 +53,23 @@ export function sellView(result: FifoResult, summary: Summary): { totals: SellTo
     },
     weights,
   };
+}
+
+/**
+ * A portfolio's figures as the Portfolios tab shows them once sales count — the one call behind that page's summary
+ * cards and the home page's day-change block (SPEC-0016 REQ-1631; PLAN-0003 T21, T24), so the two can never show
+ * different numbers: `usdSummary`, then FIFO in US dollars, then `sellView`. `entries` is what `loadPortfolios`
+ * returned (lots and sales as entered, and their price basis).
+ */
+export function soldSummary(
+  entries: { lots: readonly Lot[]; sales: readonly Sale[]; basis: Basis },
+  instruments: Map<string, Instrument>,
+  rates: UsdRates,
+  today: string,
+): { usd: UsdPortfolio; summary: Summary; sold: FifoResult; totals: SellTotals; weights: Record<string, number | null> } {
+  const { usd, summary } = usdSummary(entries.lots, instruments, rates, today);
+  const sold = fifoInUsd(entries.lots, entries.sales, historyOf(instruments), entries.basis, currencyOf(instruments), rates, today);
+  return { usd, summary, sold, ...sellView(sold, summary) };
 }
 
 /** `today`: the UTC calendar date the latest close is valued at ("YYYY-MM-DD"). */

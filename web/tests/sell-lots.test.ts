@@ -3,12 +3,12 @@
 import { describe, expect, it } from "vitest";
 import { fifoInUsd, historyInUsd, saleProceedsUsd, usdRateOf } from "@/lib/multi-currency";
 import type { Point } from "@/lib/observations";
-import type { Lot, Sale } from "@/lib/portfolio-math";
+import { lineFromSteps, type Lot, type Sale } from "@/lib/portfolio-math";
 import { bookBrinsonPeriods, bookPeriods, brinsonLinked, contributionLinked } from "@/lib/wm/attribution";
 import { realHistory } from "@/lib/wm/batch2";
 import { BASIS_UNAVAILABLE, convertEntry, heldOn, landingDate, splitFactor, type TickerBasis } from "@/lib/wm/basis";
 import { ADJUSTMENTS_LABEL, fifo, RETURN_LABEL, returnLabel, type MoneyLines } from "@/lib/wm/fifo";
-import { buildBook, contributionsByYear, entryReturn, periodPerformance, twrDaily, withdrawalsByYear, type Book } from "@/lib/wm/performance";
+import { bookSteps, buildBook, contributionsByYear, entryReturn, monthlyGrid, paidByYear, periodPerformance, receivedByYear, twrDaily, withdrawalsByYear, type Book } from "@/lib/wm/performance";
 
 // ---------------------------------------------------------------- helpers of T16 on: plain data, no dividend, no split
 const buy = (symbol: string, quantity: number, buyPrice: number, buyDate: string, i = 0): Lot => ({ id: `${symbol}-buy-${i}-${buyDate}`, symbol, quantity, buyPrice, buyDate });
@@ -832,5 +832,103 @@ describe("T20 contributions and Brinson with sales", () => {
     expect(periods).toHaveLength(3);
     expect(periods[1].r.get("M")).toBeCloseTo(1000 / 980 - 1, 12); // V / F − 1 on the re-entry day
     expect(contributionLinked(periods).total).toBeCloseTo(twrOf(book), 12);
+  });
+});
+
+// ---------------------------------------------------------------- T23: what the pages read from the book with sales
+
+describe("T23 the monthly grid, the year returns and the chart line count the entry day", () => {
+  const noBench = { classOf: () => "eq", etfByClass: new Map<string, Point[]>(), benchWeights: new Map([["eq", 1]]), window: "5Y" as const };
+
+  it("example A: the first month and the first year are +4.0816 %, the TWR since inception — not +2.0000 %", () => {
+    // 10 shares entered at 98; the day's close is 100, the next day's 102 (spec §5 example A, H04)
+    const pts = closes([D0, D1], [100, 102]);
+    const h = realHistory({ lots: [buy("M", 10, 98, D0)], history: new Map([["M", pts]]), ...noBench, sell: { sales: [], basis: { M: rawIsAdjusted(pts) } } });
+    expect(h.kind).toBe("ok");
+    if (h.kind !== "ok") return;
+    const inception = h.periods.find((p) => p.period === "inception")!;
+    expect(inception.twr).toBeCloseTo(0.040816, 6);
+    expect(h.years).toHaveLength(1);
+    expect(h.years[0].ret).toBeCloseTo(0.040816, 6); // 1 020 / 980 − 1
+    expect(h.years[0].ret).toBeCloseTo(inception.twr, 12);
+    expect(h.months).toHaveLength(1);
+    expect(h.months[0]).toMatchObject({ year: 2026, month: 6, partial: true });
+    expect(h.months[0].ret).toBeCloseTo(0.040816, 6);
+    expect(h.months[0].ret).not.toBeCloseTo(0.02, 4); // the daily returns alone: 102 / 100 − 1
+  });
+
+  it("an entry day at a month's end gets its own cell, and the months still chain to the TWR", () => {
+    const pts = closes(["2026-05-29", "2026-06-01", "2026-06-02"], [100, 102, 103]);
+    const h = realHistory({ lots: [buy("M", 10, 98, "2026-05-29")], history: new Map([["M", pts]]), ...noBench, sell: { sales: [], basis: { M: rawIsAdjusted(pts) } } });
+    if (h.kind !== "ok") throw new Error("no history");
+    expect(h.months.map((c) => [c.year, c.month])).toEqual([[2026, 5], [2026, 6]]);
+    expect(h.months[0].ret).toBeCloseTo(100 / 98 - 1, 12);
+    expect(h.months[0].partial).toBe(true);
+    expect(h.months.reduce((g, c) => g * (1 + c.ret), 1) - 1).toBeCloseTo(h.periods.find((p) => p.period === "inception")!.twr, 12);
+    expect(h.years[0].ret).toBeCloseTo(1030 / 980 - 1, 12);
+  });
+
+  it("a book with no entered-price gap gives exactly the old grid", () => {
+    const m = closes(["2026-05-28", "2026-05-29", "2026-06-01", "2026-06-02"], [100, 101, 103, 102]);
+    const lots = [buy("M", 10, 100, "2026-05-28")];
+    const history = new Map([["M", m]]);
+    const before = realHistory({ lots, history, ...noBench });
+    const now = realHistory({ lots, history, ...noBench, sell: { sales: [], basis: { M: rawIsAdjusted(m) } } });
+    if (before.kind !== "ok" || now.kind !== "ok") throw new Error("no history");
+    expect(now.months).toEqual(before.months);
+    expect(now.years).toEqual(before.years);
+    expect(before.months).toEqual(monthlyGrid(m.map((p) => p.date), [101 / 100 - 1, 103 / 101 - 1, 102 / 103 - 1]));
+  });
+
+  it("the performance table's money is what was paid and received, the adjustment its own line (REQ-1517)", () => {
+    // the dividend case (H07): 10 entered at 100 on a day with raw close 100 and adjusted close 85; the latest close 110
+    const div = closes([D0, D1], [85, 110]);
+    const divBook = buildBook([buy("V", 10, 100, D0)], new Map([["V", div]]), undefined, { sales: [], basis: { V: { firstDate: D0, splits: [], rawClose: { [D0]: 100, [D1]: 110 } } } });
+    expect(divBook.inflow).toEqual([850, 0]); // the basis the returns use
+    expect(divBook.paid).toEqual([1000, 0]); // what the owner paid
+    const p = periodPerformance(divBook, "inception");
+    expect(p.paid.start).toBe(1000);
+    expect(p.paid.putIn).toBe(0);
+    expect(p.paid.priceGain).toBeCloseTo(100, 9);
+    expect(p.paid.adjustments).toBeCloseTo(150, 9);
+    expect(p.paid.priceGain + p.paid.adjustments).toBeCloseTo(p.gain, 9); // +250, the total gain
+    expect(p.twr).toBeCloseTo(0.294118, 6);
+    expect(paidByYear(divBook)).toEqual([{ year: "2026", amount: 1000 }]);
+    // the main example (H02): paid 1 000, received 448, price gain 138, nothing adjusted
+    const main = closes([D0, D1, D2, D3], [100, 110, 111, 115]);
+    const book = buildBook([buy("M", 10, 100, D0), buy("M", 5, 104, D3, 1)], new Map([["M", main]]), undefined, { sales: [sell("M", 4, 112, D2)], basis: { M: rawIsAdjusted(main) } });
+    const q = periodPerformance(book, "inception");
+    expect(q.paid).toMatchObject({ start: 1000, putIn: 520, takenOut: 448 });
+    expect(q.paid.priceGain).toBeCloseTo(q.gain, 9);
+    expect(q.paid.adjustments).toBeCloseTo(0, 9);
+    expect(receivedByYear(book)).toEqual([{ year: "2026", amount: 448 }]);
+    // a book without a SellInput: paid is the money put in at the closes, as before
+    const old = buildBook([buy("M", 10, 100, D0)], new Map([["M", main]]));
+    expect(old.paid).toEqual(old.inflow);
+    expect(old.received).toEqual([0, 0, 0, 0]);
+  });
+
+  it("the chart line: 100 is the money put in, so its last point is the TWR since inception; a later start begins at 100", () => {
+    // the main example (H01): values 1 000 / 1 100 / 666 / 690, TWR +15.414 %
+    const main = closes([D0, D1, D2, D3], [100, 110, 111, 115]);
+    const book = buildBook([buy("M", 10, 100, D0)], new Map([["M", main]]), undefined, { sales: [sell("M", 4, 112, D2)], basis: { M: rawIsAdjusted(main) } });
+    const steps = bookSteps(book);
+    expect(steps.map((s) => s.date)).toEqual([D0, D1, D2, D3]);
+    const line = lineFromSteps(steps, "2026-01-01");
+    expect(line[0]).toEqual({ date: D0, value: 100 });
+    expect(line.at(-1)!.value / 100 - 1).toBeCloseTo(0.15414, 5);
+    expect(line.at(-1)!.value / 100 - 1).toBeCloseTo(periodPerformance(book, "inception").twr, 12);
+    // the sale does not move the line: without it the line would fall with the value (666 / 1 100)
+    expect(line[2].value).toBeCloseTo(110 * (1 + 0.012727), 3);
+    // a period that starts later: 100 at its first day, the entry day's return is not in it
+    expect(lineFromSteps(steps, D1).map((p) => p.date)).toEqual([D1, D2, D3]);
+    expect(lineFromSteps(steps, D1)[0].value).toBe(100);
+    // example A: the first point carries the entry day's gain
+    const a = closes([D0, D1], [100, 102]);
+    const bookA = buildBook([buy("M", 10, 98, D0)], new Map([["M", a]]), undefined, { sales: [], basis: { M: rawIsAdjusted(a) } });
+    const lineA = lineFromSteps(bookSteps(bookA), D0);
+    expect(lineA[0].value).toBeCloseTo(100 * (1000 / 980), 9);
+    expect(lineA[1].value / 100 - 1).toBeCloseTo(0.040816, 6);
+    expect(lineFromSteps([], D0)).toEqual([]);
   });
 });

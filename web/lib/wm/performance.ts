@@ -10,7 +10,7 @@
 // closes by the one conversion function (lib/wm/basis.ts, REQ-1515). Money in and money out are carried separately.
 // Without a `SellInput` the book is the one of D-065: buys only, each entering at its close.
 import type { Point } from "../observations";
-import type { Lot, Sale } from "../portfolio-math";
+import type { Lot, Sale, Step } from "../portfolio-math";
 import { convertEntry, type Basis } from "./basis";
 import { windowStart } from "./series";
 
@@ -27,6 +27,12 @@ export type Book = {
   inflow: number[];
   /** Money taken out on each date: the proceeds of the sales landing on it (0 or more). */
   outflow: number[];
+  /** The cost actually paid for the buys landing on each date: entered quantity × entered price (REQ-1517) — what
+   *  the owner reads as money put in. `inflow` is the same buys on the basis of the stored closes, which the returns
+   *  use; the two are equal without a `SellInput` and for a lot whose day has raw close = adjusted close. */
+  paid: number[];
+  /** The proceeds actually received for the sales landing on each date: entered quantity × entered sale price. */
+  received: number[];
   /** The same split by key (a ticker, or an asset class — `keyOf`). */
   parts: Map<string, BookPart>;
   /** Tickers left out: no stored close at all. */
@@ -88,7 +94,7 @@ export function buildBook(lots: readonly Lot[], history: Map<string, readonly Po
   const unavailable: { symbol: string; date: string }[] = [];
   const broken = new Set<string>(); // tickers with an entry left out for its basis or its rate
   /** One buy or sale in the book: `amount` is its money in the book's currency; null — a buy entering at the close. */
-  type Landed = { symbol: string; quantity: number; entry: string; amount: number | null; sale: boolean };
+  type Landed = { symbol: string; quantity: number; entry: string; amount: number | null; sale: boolean; entered?: number };
   let entries: Landed[] = [];
   const closesOf = (symbol: string) => (history.get(symbol) ?? []).filter((p) => p.value > 0);
   const place = (symbol: string, quantity: number, price: number, date: string, sale: boolean): void => {
@@ -125,7 +131,8 @@ export function buildBook(lots: readonly Lot[], history: Map<string, readonly Po
       return;
     }
     if (!sale && date < pts[0].date) early.add(symbol);
-    entries.push({ symbol, quantity: converted.quantity, entry: converted.landing, amount: converted.quantity * converted.price * rate, sale });
+    // `entered`: the money as the owner entered it (cost paid, proceeds received), at the same rate — REQ-1517
+    entries.push({ symbol, quantity: converted.quantity, entry: converted.landing, amount: converted.quantity * converted.price * rate, sale, entered: quantity * price * rate });
   };
   for (const l of lots) place(l.symbol, l.quantity, l.buyPrice, l.buyDate, false);
   const sold = new Set<string>();
@@ -136,7 +143,7 @@ export function buildBook(lots: readonly Lot[], history: Map<string, readonly Po
   entries = entries.filter((e) => !(broken.has(e.symbol) && sold.has(e.symbol)));
   unavailable.sort((a, b) => a.symbol.localeCompare(b.symbol) || a.date.localeCompare(b.date));
   const empty: Book = {
-    dates: [], value: [], flow: [], inflow: [], outflow: [], parts: new Map(),
+    dates: [], value: [], flow: [], inflow: [], outflow: [], paid: [], received: [], parts: new Map(),
     excluded: [...excluded].sort(), early: [...early].sort(), pending: [...pending].sort(),
     salePending: [...salePending].sort(), unavailable, noRate: [...noRate].sort(),
   };
@@ -153,6 +160,8 @@ export function buildBook(lots: readonly Lot[], history: Map<string, readonly Po
   const flow = zeros();
   const inflow = zeros();
   const outflow = zeros();
+  const paidTotal = zeros();
+  const receivedTotal = zeros();
   const parts = new Map<string, BookPart>();
   for (const s of symbols) {
     const price = carried(series.get(s)!, dates);
@@ -168,14 +177,22 @@ export function buildBook(lots: readonly Lot[], history: Map<string, readonly Po
       if (e.sale) {
         removed[i] += e.quantity;
         received[i] += e.amount ?? 0;
+        receivedTotal[i] += e.entered ?? 0;
       } else {
         added[i] += e.quantity;
         paid[i] += e.amount ?? 0;
+        paidTotal[i] += e.entered ?? 0;
         bought += e.quantity;
       }
     }
     // without a `SellInput` a buy enters at its close: the money put in is the quantity entering × that close
-    if (!sell) for (let i = 0; i < n; i++) if (added[i] !== 0) paid[i] = added[i] * price[i];
+    if (!sell) {
+      for (let i = 0; i < n; i++) {
+        if (added[i] === 0) continue;
+        paid[i] = added[i] * price[i];
+        paidTotal[i] += paid[i];
+      }
+    }
     const key = keyOf(s);
     const part = parts.get(key) ?? { value: zeros(), flow: zeros(), inflow: zeros(), outflow: zeros() };
     parts.set(key, part);
@@ -196,7 +213,7 @@ export function buildBook(lots: readonly Lot[], history: Map<string, readonly Po
       part.flow[i] += paid[i] - received[i];
     }
   }
-  return { ...empty, dates, value, flow, inflow, outflow, parts };
+  return { ...empty, dates, value, flow, inflow, outflow, paid: paidTotal, received: receivedTotal, parts };
 }
 
 /**
@@ -225,6 +242,14 @@ function startReturn(value: number, flow: number, outflow: number): number {
  */
 export function entryReturn(book: Pick<Book, "value" | "flow" | "outflow">): number {
   return book.value.length ? startReturn(book.value[0], book.flow[0], book.outflow[0]) : 0;
+}
+
+/** The book's time-weighted line as daily steps for the charts (lib/portfolio-math.ts `lineFromSteps`): the entry
+ *  day's own return first, then `twrDaily`. Empty for an empty book. */
+export function bookSteps(book: Pick<Book, "dates" | "value" | "flow" | "outflow">): Step[] {
+  if (!book.dates.length) return [];
+  const daily = twrDaily(book.value, book.flow, book.outflow);
+  return book.dates.map((date, i) => ({ date, ret: i === 0 ? entryReturn(book) : daily[i - 1] }));
 }
 
 export type CashFlow = { date: string; amount: number };
@@ -287,6 +312,12 @@ export type PeriodPerformance = {
   endValue: number;
   /** endValue − startValue − contributions + withdrawals. */
   gain: number;
+  /** The same money as the owner reads it (REQ-1517: cost paid, never the adjusted cost). `start`: since inception
+   *  the cost paid for the first day's lots, for a window the value at its start; `putIn`: the cost paid for the buys
+   *  after the start; `takenOut`: the proceeds received; `priceGain` = endValue − start − putIn + takenOut;
+   *  `adjustments` = gain − priceGain, "Dividends and adjustments (approx.)" — what the price adjustment adds, its own
+   *  line. So priceGain + adjustments is `gain`, the total gain the returns are measured on. */
+  paid: { start: number; putIn: number; takenOut: number; priceGain: number; adjustments: number };
   /** The cash flows the MWR is solved on, from the investor's side: the start and every buy negative, every sale and
    *  the end value positive, oldest first (REQ-1506). Empty when the period is not covered. */
   flows: CashFlow[];
@@ -304,6 +335,7 @@ export function periodPerformance(book: Book, period: PerformancePeriod): Period
   const nan = (start: string): PeriodPerformance => ({
     period, covered: false, start, end, days: 0, twr: NaN, twrAnnual: NaN, mwr: NaN, mwrPeriod: NaN,
     startValue: NaN, contributions: NaN, withdrawals: 0, endValue: NaN, gain: NaN, flows: [],
+    paid: { start: NaN, putIn: NaN, takenOut: 0, priceGain: NaN, adjustments: NaN },
   });
   if (n < 2) return nan(book.dates[0] ?? "");
   const inception = period === "inception";
@@ -319,9 +351,13 @@ export function periodPerformance(book: Book, period: PerformancePeriod): Period
   const startValue = inception ? book.inflow[0] : book.value[i0];
   let contributions = 0;
   let withdrawals = 0;
+  let putIn = 0;
+  let takenOut = 0;
   const flows: CashFlow[] = [{ date: book.dates[i0], amount: -startValue }];
   // since inception a sale on the first day itself is in the period; a window starts after its first day's flows
   for (let i = inception ? 0 : i0 + 1; i < n; i++) {
+    if (i > i0) putIn += book.paid[i];
+    takenOut += book.received[i];
     if (i > i0 && book.inflow[i] > 0) {
       flows.push({ date: book.dates[i], amount: -book.inflow[i] });
       contributions += book.inflow[i];
@@ -334,6 +370,9 @@ export function periodPerformance(book: Book, period: PerformancePeriod): Period
   const endValue = book.value[n - 1];
   flows.push({ date: end, amount: endValue });
   const mwr = xirr(flows);
+  const gain = endValue - startValue - contributions + withdrawals;
+  const paidStart = inception ? book.paid[0] : startValue;
+  const priceGain = endValue - paidStart - putIn + takenOut;
   return {
     period,
     covered: true,
@@ -348,8 +387,9 @@ export function periodPerformance(book: Book, period: PerformancePeriod): Period
     contributions,
     withdrawals,
     endValue,
-    gain: endValue - startValue - contributions + withdrawals,
+    gain,
     flows,
+    paid: { start: paidStart, putIn, takenOut, priceGain, adjustments: gain - priceGain },
   };
 }
 
@@ -367,14 +407,26 @@ export const contributionsByYear = (book: Book): { year: string; amount: number 
 /** Money taken out by calendar year (the proceeds of the sales landing in it), oldest first; empty without sales. */
 export const withdrawalsByYear = (book: Book): { year: string; amount: number }[] => byYear(book.dates, book.outflow);
 
-export type MonthCell = { year: number; month: number; ret: number; partial: boolean };
+/** The same two lists as the owner reads them (REQ-1517): the cost paid for the buys and the proceeds received for
+ *  the sales landing in each calendar year — what the Analytics tab prints. */
+export const paidByYear = (book: Book): { year: string; amount: number }[] => byYear(book.dates, book.paid);
+export const receivedByYear = (book: Book): { year: string; amount: number }[] => byYear(book.dates, book.received);
+
+export type MonthCell ={ year: number; month: number; ret: number; partial: boolean };
 
 /**
  * Calendar-month returns compounded from daily ones (`returns[i]` is the return into `dates[i + 1]`), every month the
  * series touches; `partial` marks the first and the last month when the series starts or ends inside them.
+ * `first` is the return of `dates[0]` itself — the book's entry day (`entryReturn`, REQ-1508 a): when it is not 0 it
+ * counts in the month of `dates[0]`, so the months and the years chain to the since-inception TWR. With 0 (every
+ * first lot entered at its close, or a series that is not a book) the grid is exactly the one without it.
  */
-export function monthlyGrid(dates: readonly string[], returns: readonly number[]): MonthCell[] {
+export function monthlyGrid(dates: readonly string[], returns: readonly number[], first = 0): MonthCell[] {
   const cells: MonthCell[] = [];
+  if (first !== 0 && dates.length) {
+    const [y, m] = dates[0].split("-").map(Number);
+    cells.push({ year: y, month: m, ret: first, partial: false });
+  }
   returns.forEach((r, i) => {
     const [y, m] = dates[i + 1].split("-").map(Number);
     const last = cells[cells.length - 1];

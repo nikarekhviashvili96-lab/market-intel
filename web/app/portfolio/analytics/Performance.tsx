@@ -1,9 +1,10 @@
 // D-065 (owner's Batch 2) items 1, 2, 3 and 9: the Performance tab's panels — TWR and MWR side by side with the money
 // put in, contribution to return per holding, Brinson by asset class, active weights, the monthly returns heatmap and the
 // factor exposure. Drawn on the server as plain tables and bars: every number is printed, colour is never the only cue.
-import { money } from "@/lib/money-format";
+import { money, signedMoney } from "@/lib/money-format";
 import type { ActiveRow, Brinson, ContributionResult } from "@/lib/wm/attribution";
 import type { FactorResult } from "@/lib/wm/factors";
+import { ADJUSTMENTS_LABEL, RETURN_LABEL } from "@/lib/wm/fifo";
 import type { MonthCell, PeriodPerformance } from "@/lib/wm/performance";
 import { num, pct, pp } from "./fmt";
 
@@ -27,22 +28,63 @@ export function DivergingBar({ value, max, positive = "var(--up)", negative = "v
   );
 }
 
-export function PerformanceTable({ periods, byYear }: { periods: PeriodPerformance[]; byYear: { year: string; amount: number }[] }) {
+type YearAmounts = { year: string; amount: number }[];
+
+function ByYear({ title, rows, testId }: { title: string; rows: YearAmounts; testId: string }) {
+  return (
+    <div>
+      <h3 className="mb-1 text-xs font-semibold text-muted-foreground uppercase">{title}</h3>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums sm:text-sm" data-testid={testId}>
+        {rows.map((y) => (
+          <li key={y.year}>
+            <span className="text-muted-foreground">{y.year}</span> {money(y.amount)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** A return column's heading: every return percentage says what it is (SPEC-0015 REQ-1517). */
+const ReturnHead = ({ children }: { children: string }) => (
+  <th scope="col" className={TH}>
+    {children}
+    <span className="block font-normal">dividends reinvested</span>
+  </th>
+);
+
+/**
+ * The money columns are what the owner paid and received (SPEC-0015 REQ-1517): the start and "Put in" at the entered
+ * prices, "Taken out" the sales' proceeds, the price gain from them, the adjustment its own column, and the total gain
+ * the percentages are measured on. Every number comes from lib/wm/performance.ts `periodPerformance`.
+ */
+export function PerformanceTable({
+  periods,
+  byYear,
+  takenOutByYear = [],
+}: {
+  periods: PeriodPerformance[];
+  byYear: YearAmounts;
+  /** Money taken out by year — the sales' proceeds (SPEC-0015 REQ-1506). */
+  takenOutByYear?: YearAmounts;
+}) {
   return (
     <div className="flex flex-col gap-4" data-testid="performance">
       <div className="overflow-x-auto">
-        <table className={`${TABLE} min-w-[40rem]`}>
+        <table className={`${TABLE} min-w-[56rem]`}>
           <thead className="text-xs text-muted-foreground">
-            <tr className="border-b">
+            <tr className="border-b align-bottom">
               <th scope="col" className="py-2 text-left font-medium">Period</th>
-              <th scope="col" className={TH}>TWR</th>
-              <th scope="col" className={TH}>TWR a year</th>
-              <th scope="col" className={TH}>MWR a year</th>
+              <ReturnHead>TWR</ReturnHead>
+              <ReturnHead>TWR a year</ReturnHead>
+              <ReturnHead>MWR a year</ReturnHead>
               <th scope="col" className={TH}>Value at start</th>
               <th scope="col" className={TH}>Put in</th>
               <th scope="col" className={TH}>Taken out</th>
               <th scope="col" className={TH}>Value now</th>
-              <th scope="col" className={TH}>Gain</th>
+              <th scope="col" className={TH}>Price gain</th>
+              <th scope="col" className={`${TH} max-w-28 whitespace-normal`}>{ADJUSTMENTS_LABEL}</th>
+              <th scope="col" className={TH}>Total gain</th>
             </tr>
           </thead>
           <tbody>
@@ -55,33 +97,31 @@ export function PerformanceTable({ periods, byYear }: { periods: PeriodPerforman
                 <td className={TD}>{pct(p.twr)}</td>
                 <td className={TD}>{p.days >= 365 ? pct(p.twrAnnual) : "—"}</td>
                 <td className={TD}>{p.days >= 365 ? pct(p.mwr) : p.covered ? `${pct(p.mwrPeriod)}*` : "—"}</td>
-                <td className={TD}>{p.covered ? money(p.startValue) : "—"}</td>
-                <td className={TD}>{p.covered ? money(p.contributions) : "—"}</td>
-                <td className={TD}>{p.covered ? money(p.withdrawals) : "—"}</td>
+                <td className={TD} data-testid="performance-start">{p.covered ? money(p.paid.start) : "—"}</td>
+                <td className={TD} data-testid="performance-put-in">{p.covered ? money(p.paid.putIn) : "—"}</td>
+                <td className={TD} data-testid="performance-taken-out">{p.covered ? money(p.paid.takenOut) : "—"}</td>
                 <td className={TD}>{p.covered ? money(p.endValue) : "—"}</td>
-                <td className={TD}>{p.covered ? money(p.gain) : "—"}</td>
+                <td className={TD} data-testid="performance-price-gain">{p.covered ? signedMoney(p.paid.priceGain) : "—"}</td>
+                <td className={TD} data-testid="performance-adjustments">{p.covered ? signedMoney(p.paid.adjustments) : "—"}</td>
+                <td className={`${TD} font-semibold`} data-testid="performance-total-gain">{p.covered ? signedMoney(p.gain) : "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <p className="text-xs text-muted-foreground">
-        TWR chains each day&apos;s return, so money put in never counts as a gain; MWR is the yearly rate that makes the money put
-        in grow to today&apos;s value (it weighs the days when more money was in). * Under a year: the MWR over the period, not a
-        yearly rate. Withdrawals are 0: the portfolio records buys only — a deleted lot is not a sale.
+        Every return here is a {RETURN_LABEL.toLowerCase()}: it is measured on closes adjusted for dividends and splits. TWR chains
+        each day&apos;s return, so money put in never counts as a gain and money taken out never as a loss; MWR is the yearly rate that
+        makes the money put in, less the money taken out, grow to today&apos;s value (it weighs the days when more money was in). * Under
+        a year: the MWR over the period, not a yearly rate. The money columns are what you paid and received: &ldquo;Put
+        in&rdquo; is each buy at the price you entered (since inception the first day&apos;s buys are the start),
+        &ldquo;Taken out&rdquo; is the proceeds of each recorded sale — a deleted lot is not a sale. Price gain = value now − start −
+        put in + taken out. &ldquo;{ADJUSTMENTS_LABEL}&rdquo; is what the price adjustment for dividends and corporate actions adds to
+        it — not the cash dividends you received; the total gain is the two together, the gain the percentages measure, and is not
+        cash received.
       </p>
-      {byYear.length ? (
-        <div>
-          <h3 className="mb-1 text-xs font-semibold text-muted-foreground uppercase">Money put in by year</h3>
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums sm:text-sm" data-testid="contributions-by-year">
-            {byYear.map((y) => (
-              <li key={y.year}>
-                <span className="text-muted-foreground">{y.year}</span> {money(y.amount)}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      {byYear.length ? <ByYear title="Money put in by year" rows={byYear} testId="contributions-by-year" /> : null}
+      {takenOutByYear.length ? <ByYear title="Money taken out by year" rows={takenOutByYear} testId="withdrawals-by-year" /> : null}
     </div>
   );
 }

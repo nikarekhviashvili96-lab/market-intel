@@ -194,6 +194,12 @@ export const SELL_DEMO = {
 const SELL_OBSERVATIONS = Object.entries(SELL_SERIES).flatMap(([series_id, s]) =>
   s.days.map((d) => ({ series_id, observation_date: d.date, value: d.adjusted, as_of: "2026-11-29T03:00:00Z" })),
 );
+// PLAN-0003 T23: a THIRD made-up portfolio holding the dividend case's single lot and nothing else (10 ZDIV at 100,
+// adjusted entry 85, latest close 110), so a page test can compare one lot's return on the Portfolios tab with the
+// Analytics tab's time-weighted return since inception: both +29.41 % (REQ-1508 c, AC-1503a).
+export const ONE_LOT_PORTFOLIO = "00000000-0000-4000-8000-0000000000d3";
+export const ONE_LOT_PORTFOLIO_NAME = "One lot (sample data)";
+const ONE_LOT = { id: "00000000-0000-4000-8000-000000000205", portfolio_id: ONE_LOT_PORTFOLIO, symbol: "ZDIV", quantity: 10, buy_price: 100, buy_date: SELL_DAYS[0] };
 const SELL_LOTS = SELL_DEMO.lots.map((l) => ({ ...l, portfolio_id: SELL_PORTFOLIO }));
 const SELL_SALES = SELL_DEMO.sales.map((s) => ({ ...s, portfolio_id: SELL_PORTFOLIO, user_id: USER.id, created_at: `${s.sale_date}T12:00:00Z` }));
 // `markets.price_basis_latest` (ADR-0105): one row per series and date — the raw close, the split ratio (1 without a
@@ -644,8 +650,12 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
     ...["MSFT", "VOO"].map((symbol, i) => ({ watchlist_id: DEMO_SECOND, symbol, added_at: `2026-12-0${i + 1}T00:00:00Z` })),
   ],
   // the demo portfolio first (the pages open the first one), then SPEC-0015's Sell cases
-  "portfolio.portfolios": [{ id: DEMO_PORTFOLIO, name: "Demo portfolio (sample data)" }, { id: SELL_PORTFOLIO, name: SELL_PORTFOLIO_NAME }],
-  "portfolio.lots": [...DEMO_LOTS, ...SELL_LOTS],
+  "portfolio.portfolios": [
+    { id: DEMO_PORTFOLIO, name: "Demo portfolio (sample data)" },
+    { id: SELL_PORTFOLIO, name: SELL_PORTFOLIO_NAME },
+    { id: ONE_LOT_PORTFOLIO, name: ONE_LOT_PORTFOLIO_NAME },
+  ],
+  "portfolio.lots": [...DEMO_LOTS, ...SELL_LOTS, ONE_LOT],
   "portfolio.sales": SELL_SALES,
   // SPEC-0007: no class overrides; sample targets that add up to 100 %
   "portfolio.asset_classes": [],
