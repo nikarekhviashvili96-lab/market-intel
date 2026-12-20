@@ -96,10 +96,10 @@ def test_stored_as_georgia_news_with_each_publisher_and_not_the_outlets_own_head
                      "published_at": NOW - dt.timedelta(days=1)})
     runs = feeds.run_all(db, httpx.Client(), "", lambda: NOW)  # type: ignore[arg-type]
     assert runs[-1].source_id == "googlenews"  # after every outlet
-    assert (_google(runs).result, _google(runs).rows_added) == ("success", 7)  # 8 kept by the rules, 1 already stored
+    assert (_google(runs).result, _google(runs).rows_added) == ("success", 6)  # 7 kept by the rules, 1 already stored
     mine = [r for r in db.items if r["source_id"] == "googlenews"]
     assert {(r["kind"], r["region"]) for r in mine} == {("news", "georgia")}
-    assert [r["publisher"] for r in mine] == ["Civil Georgia", "Caucasian Knot", "Civil Georgia", "SOVA", "EastFruit",
+    assert [r["publisher"] for r in mine] == ["Civil Georgia", "Caucasian Knot", "Civil Georgia", "SOVA",
                                               "georgiaonline.ge", "Latest news from Azerbaijan"]
     assert not any("Ocmulgee" in r["title"] or "recruiting" in r["title"] or r["title"].endswith("JAMnews") for r in mine)
     assert all(r["link"].startswith("https://news.google.com/") for r in mine)
@@ -110,7 +110,7 @@ def test_a_second_run_stores_nothing_new(only_google: list[bytes]) -> None:
     first = _google(feeds.run_all(db, httpx.Client(), "", lambda: NOW))  # type: ignore[arg-type]
     count = len(db.items)
     second = _google(feeds.run_all(db, httpx.Client(), "", lambda: NOW))  # type: ignore[arg-type]
-    assert (first.rows_added, second.result, second.rows_added, len(db.items)) == (8, "success", 0, count)
+    assert (first.rows_added, second.result, second.rows_added, len(db.items)) == (7, "success", 0, count)
 
 
 def test_the_same_headlines_under_new_links_are_not_stored_again(only_google: list[bytes]) -> None:

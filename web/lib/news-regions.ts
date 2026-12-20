@@ -1,6 +1,6 @@
 // The News page's regions (SPEC-0012 REQ-1207): which stored News a region shows, the toggle's label, the page's
 // description and the credit line. One entry per region, in the toggle's order: Global | AI | Georgia (SPEC-0013).
-import type { Region } from "./news-category";
+import { GEORGIA_TOPICS_NOTE, type Region } from "./news-category";
 
 export type RegionDef = {
   id: Region;
@@ -36,8 +36,7 @@ export const REGIONS: readonly RegionDef[] = [
     // ingest/feeds.py GEORGIA_FEEDS — outlets with different editorial lines (docs/domain/georgia-sources.md)
     // … and Google News' search for the country (SPEC-0016 REQ-1651): each of its items carries its own publisher
     sources: ["ocmedia", "jamnews", "netgazeti", "forbesge", "googlenews"],
-    description:
-      "Georgia's news from four outlets with different editorial lines and from Google News' search for the country, newest first. Each headline names its publisher and opens on the publisher's site.",
+    description: `Georgia's news from four outlets with different editorial lines and from Google News' search for the country, newest first. ${GEORGIA_TOPICS_NOTE} Each headline names its publisher and opens on the publisher's site.`,
     credit:
       "Sources: OC Media, JAMnews, Netgazeti and Forbes Georgia (RSS), and Google News (search for Georgia the country); each headline belongs to its publisher",
   },

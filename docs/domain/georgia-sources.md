@@ -204,6 +204,13 @@ user agent on 2026-12-13:
   the owner does not carry (decision of 2026-12-13 above: no government-leaning outlet, no Alia), (c) a score
   service's match page, or (d) whose title — lower case, without punctuation, extra spaces and the trailing
   "- Publisher" — equals one already stored for Georgia.
+- 2026-12-20 (owner's decision; source: one fetch of the URL above from a home connection that evening, the whole
+  answer saved as sent in `tests/fixtures/georgia/google_news_georgia_2026-12-20.xml`): 100 items, each read and
+  labelled by hand in `tests/test_google_news_allowlist.py` — 23 country news, 47 US state, 30 listing pages (flight
+  timetables, club pages, designer profiles). The keyword denylist alone let 14 of the 47 US-state items through. Since
+  that day an item is stored only if its title names the country (`_COUNTRY_TITLE`) or its publisher is a Georgian or
+  regional outlet (`GEORGIA_PUBLISHERS`, the one list) — `ingest/feeds.py` `is_country` — and the denylist still
+  applies after it. On the saved answer: 0 US-state items kept, 17 of the 23 country items kept, 6 given up.
 - Not checked: robots.txt of news.google.com for this path; the publishers that reach the page only through Google
   News (the saved answer includes Civil.ge, whose own feed is not used because of its robots.txt — above).
 

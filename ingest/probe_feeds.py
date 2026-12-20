@@ -47,8 +47,9 @@ def probe_google_news(client: httpx.Client, fetch: Fetch = fetch_feed, show: int
         return [f"{GOOGLE_NEWS_ID}  error: {type(exc).__name__}  0 items"]
     lines = [
         f"{GOOGLE_NEWS_ID}  HTTP 200  {answer.readable} items in the feed, {len(answer.items)} kept"
-        f" ({answer.us_state} US-state, {answer.not_carried} outlets not carried, {answer.match_pages} match pages or"
-        f" lifestyle, {answer.readable - answer.us_state - answer.not_carried - answer.match_pages - len(answer.items)}"
+        f" ({answer.us_state} US-state, {answer.not_country} not showing the country, {answer.not_carried} outlets not"
+        f" carried, {answer.match_pages} match pages or lifestyle, "
+        f"{answer.readable - answer.us_state - answer.not_country - answer.not_carried - answer.match_pages - len(answer.items)}"
         " repeated titles dropped)"
     ]
     lines += [f"{GOOGLE_NEWS_ID}    {it.published_at:%Y-%m-%d}  {it.title}  [{it.publisher}]" for it in answer.items[:show]]

@@ -99,6 +99,16 @@ export function categorize(headline: string, region: Region = "global"): Categor
   return order.find((c) => c.test(headline))?.name ?? OTHER.name;
 }
 
+/** Owner, 2026-12-20: Georgia's pages show only the four topics of GEORGIA_CATEGORIES. An item whose headline matches
+ *  none of them is left out of the list and of every count (the donut, the chips, the outlets). Display only: the
+ *  item stays stored, and News → Global, AI and the Radar do not use this. */
+export function onGeorgiaTopics<T extends { title: string }>(items: readonly T[]): T[] {
+  return items.filter((it) => categorize(it.title, "georgia") !== OTHER.name);
+}
+
+/** The one line the Georgia pages' descriptions carry about it. */
+export const GEORGIA_TOPICS_NOTE = `Shows four topics only: ${GEORGIA_CATEGORIES.map((c) => c.name).join(", ")}.`;
+
 // SPEC-0013: an AI lab's own post that names no other topic is about its models and research.
 const AI_LABS = new Set(["openai", "deepmind"]);
 
