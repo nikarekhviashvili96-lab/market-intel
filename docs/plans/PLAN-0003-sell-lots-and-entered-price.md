@@ -261,3 +261,27 @@ Every task is ticked; every gate is green; `verifier` → `VERDICT: pass`; the o
 - 2026-12-20 — **The down script (REQ-1502) lives in a new folder `supabase/down/`.** The repository has had no down
   scripts so far and the `migrate` workflow only applies files forward; a rollback on the live database is therefore
   the down script's text merged as a new migration (§5).
+- 2026-12-20 — **The owner's answer to §7 question 1 (owner, 2026-12-20, after approving the plan): nothing is
+  flagged after the migration.** T4 stays as written — `show_on_today` is false for every existing portfolio — and
+  the owner ticks a portfolio themselves. Until then Today has no portfolio block and the Digest takes the full
+  width; the final report of T25 says so.
+- 2026-12-20 — **The owner's answer to §7 question 2 (owner, 2026-12-20): a held ticker whose prices come from FMP
+  is not left "adjusted basis unavailable" when Yahoo serves the same ticker.** This changes T6, T7, T11 and the SPY
+  rows of §5 and §7: SPY and every other held ticker with an FMP price series are added to the Yahoo price-basis
+  download — raw close, split ratio and dividend go to `markets.price_basis` from Yahoo (T7, and the backfill of T11
+  and T13) — while their adjusted closes stay from the current source and are not rewritten. A ticker Yahoo does not
+  serve stays "adjusted basis unavailable" (REQ-1516) and is listed by name in the pull request and in the final
+  report. This is the "source verified by the plan" that [[ADR-0105-sales-table-and-raw-close-storage]] leaves open
+  for SPY; the table needs no change. T6 still records what FMP's own documentation says, but no longer decides
+  anything. Added to T7 because two sources now meet in one formula (adjusted close from FMP ÷ raw close from Yahoo):
+  a test and a one-time measurement compare, for each such ticker, Yahoo's adjusted close with the stored FMP
+  adjusted close on the stored dates; a ticker where they differ by more than ADR-0105's tolerance is reported to the
+  owner with the size of the difference before its lots are shown on that basis — it is not used silently. Not
+  verified until T7: that Yahoo serves each of these tickers and that the two sources' adjusted closes agree.
+- 2026-12-20 — **The owner's answer to §7 question 3 (owner, 2026-12-20): if T1's text does not arrive with the
+  end-of-transaction check, the end-of-statement form that ADR-0105 names may be used without asking — but only if T1
+  proves that this form delivers the text** (the same three links: database, data API, the site's boundary), with
+  ADR-0105's explicit rule for a deleted portfolio or account. This replaces T1's "it is used only after the owner's
+  yes" for that one form. The agent records under this heading which form is in use and why, and tells the owner in
+  the report. Anything beyond that form (a write function, a check in the site's code only, another error channel)
+  still stops and asks, as T1 says.
