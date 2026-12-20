@@ -1,0 +1,275 @@
+{
+ "closesRpc": false,
+ "at": "2026-12-15T23:41:56.771Z",
+ "rows": [
+  {
+   "page": "Today",
+   "path": "/",
+   "first": 12,
+   "second": 12,
+   "closes": 0,
+   "observationPages": 7,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1,
+    "core.series [id.in×6]": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +1000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +2000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +3000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +4000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +5000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2]": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×6]": 1,
+    "markets.quotes_latest [series_id.in×6]": 1,
+    "portfolio.lots [portfolio_id.eq]": 1,
+    "portfolio.portfolios": 1
+   }
+  },
+  {
+   "page": "Overview",
+   "path": "/markets",
+   "first": 13,
+   "second": 1,
+   "closes": 0,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1
+   }
+  },
+  {
+   "page": "US Economy",
+   "path": "/markets/us-economy",
+   "first": 5,
+   "second": 1,
+   "closes": 0,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1
+   }
+  },
+  {
+   "page": "Georgia",
+   "path": "/markets/georgia",
+   "first": 16,
+   "second": 1,
+   "closes": 0,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1
+   }
+  },
+  {
+   "page": "News",
+   "path": "/markets/news",
+   "first": 8,
+   "second": 2,
+   "closes": 0,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1,
+    "markets.news_sentiment [item_link.in×12]": 1
+   }
+  },
+  {
+   "page": "Radar",
+   "path": "/markets/radar",
+   "first": 5,
+   "second": 1,
+   "closes": 0,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1
+   }
+  },
+  {
+   "page": "Digest",
+   "path": "/markets/digest",
+   "first": 2,
+   "second": 1,
+   "closes": 0,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1
+   }
+  },
+  {
+   "page": "Company (MSFT)",
+   "path": "/company/MSFT",
+   "first": 17,
+   "second": 17,
+   "closes": 0,
+   "observationPages": 6,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1,
+    "core.series [id.eq]": 1,
+    "core.series [id.in×6]": 1,
+    "markets.news_sentiment [item_link.in×2]": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +1000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +2000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +3000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +4000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2]": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×6]": 1,
+    "markets.quotes_latest [series_id.eq]": 1,
+    "markets.quotes_latest [series_id.in×6]": 1,
+    "portfolio.lots [portfolio_id.eq]": 1,
+    "portfolio.lots [symbol.eq]": 1,
+    "portfolio.portfolios": 1,
+    "portfolio.watchlist [symbol.eq]": 1,
+    "portfolio.watchlists": 1
+   }
+  },
+  {
+   "page": "Series (DGS10)",
+   "path": "/series/DGS10",
+   "first": 7,
+   "second": 1,
+   "closes": 0,
+   "observationPages": 0,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1
+   }
+  },
+  {
+   "page": "Watchlist",
+   "path": "/portfolio",
+   "first": 9,
+   "second": 9,
+   "closes": 0,
+   "observationPages": 4,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1,
+    "core.series [id.in×8]": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2]": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×8] +1000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×8] +2000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×8]": 1,
+    "markets.quotes_latest [series_id.in×8]": 1,
+    "portfolio.watchlist [watchlist_id.eq]": 1,
+    "portfolio.watchlists": 1
+   }
+  },
+  {
+   "page": "Portfolios",
+   "path": "/portfolio/portfolios",
+   "first": 41,
+   "second": 41,
+   "closes": 0,
+   "observationPages": 35,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1,
+    "core.series [id.in×6]": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +1000": 2,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +2000": 2,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +3000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +4000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +5000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2]": 2,
+    "markets.observations_latest [observation_date.gte, series_id.in×3] +1000": 2,
+    "markets.observations_latest [observation_date.gte, series_id.in×3] +2000": 2,
+    "markets.observations_latest [observation_date.gte, series_id.in×3] +3000": 2,
+    "markets.observations_latest [observation_date.gte, series_id.in×3] +4000": 2,
+    "markets.observations_latest [observation_date.gte, series_id.in×3] +5000": 2,
+    "markets.observations_latest [observation_date.gte, series_id.in×3] +6000": 2,
+    "markets.observations_latest [observation_date.gte, series_id.in×3] +7000": 2,
+    "markets.observations_latest [observation_date.gte, series_id.in×3]": 2,
+    "markets.observations_latest [observation_date.gte, series_id.in×7] +1000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×7] +2000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×7] +3000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×7] +4000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×7] +5000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×7] +6000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×7] +7000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×7] +8000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×7] +9000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×7]": 1,
+    "markets.quotes_latest [series_id.in×6]": 1,
+    "portfolio.asset_classes": 1,
+    "portfolio.lots [portfolio_id.eq]": 1,
+    "portfolio.portfolios": 1
+   }
+  },
+  {
+   "page": "Analytics",
+   "path": "/portfolio/analytics?p=<demo>",
+   "first": 51,
+   "second": 51,
+   "closes": 0,
+   "observationPages": 41,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1,
+    "core.series [id.in×6]": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×1] +1000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×1] +2000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×1]": 2,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +1000": 2,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +2000": 2,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +3000": 2,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +4000": 2,
+    "markets.observations_latest [observation_date.gte, series_id.in×2]": 2,
+    "markets.observations_latest [observation_date.gte, series_id.in×4] +1000": 3,
+    "markets.observations_latest [observation_date.gte, series_id.in×4] +2000": 3,
+    "markets.observations_latest [observation_date.gte, series_id.in×4] +3000": 3,
+    "markets.observations_latest [observation_date.gte, series_id.in×4] +4000": 3,
+    "markets.observations_latest [observation_date.gte, series_id.in×4] +5000": 3,
+    "markets.observations_latest [observation_date.gte, series_id.in×4] +6000": 3,
+    "markets.observations_latest [observation_date.gte, series_id.in×4] +7000": 3,
+    "markets.observations_latest [observation_date.gte, series_id.in×4] +8000": 3,
+    "markets.observations_latest [observation_date.gte, series_id.in×4]": 3,
+    "markets.quotes_latest [series_id.in×6]": 1,
+    "portfolio.asset_classes": 1,
+    "portfolio.ips [portfolio_id.eq]": 1,
+    "portfolio.ips_ranges [portfolio_id.eq]": 1,
+    "portfolio.lots [portfolio_id.eq]": 1,
+    "portfolio.portfolios": 1,
+    "portfolio.targets [portfolio_id.eq]": 1,
+    "portfolio.watchlist": 1
+   }
+  },
+  {
+   "page": "Factsheet",
+   "path": "/portfolio/analytics/factsheet?p=<demo>",
+   "first": 55,
+   "second": 55,
+   "closes": 0,
+   "observationPages": 46,
+   "detail": {
+    "GET /auth/v1/user": 1,
+    "core.rpc/app_role": 1,
+    "core.series [id.in×6]": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +1000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +2000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +3000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +4000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2] +5000": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×2]": 1,
+    "markets.observations_latest [observation_date.gte, series_id.in×3] +1000": 5,
+    "markets.observations_latest [observation_date.gte, series_id.in×3] +2000": 5,
+    "markets.observations_latest [observation_date.gte, series_id.in×3] +3000": 5,
+    "markets.observations_latest [observation_date.gte, series_id.in×3] +4000": 5,
+    "markets.observations_latest [observation_date.gte, series_id.in×3] +5000": 5,
+    "markets.observations_latest [observation_date.gte, series_id.in×3] +6000": 5,
+    "markets.observations_latest [observation_date.gte, series_id.in×3] +7000": 5,
+    "markets.observations_latest [observation_date.gte, series_id.in×3]": 5,
+    "markets.quotes_latest [series_id.in×6]": 1,
+    "portfolio.asset_classes": 1,
+    "portfolio.ips [portfolio_id.eq]": 1,
+    "portfolio.ips_ranges [portfolio_id.eq]": 1,
+    "portfolio.lots [portfolio_id.eq]": 1,
+    "portfolio.portfolios": 1,
+    "portfolio.targets [portfolio_id.eq]": 1
+   }
+  }
+ ]
+}

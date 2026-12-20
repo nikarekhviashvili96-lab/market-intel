@@ -81,3 +81,11 @@ show no last-updated date.
 Consequence for ADR-0106: the documentation neither allows nor forbids an answer of about 1 MB (its computed size
 for the largest real request); the 8-second statement limit is the documented bound on the time. Both are measured by
 `web/scripts/probe-closes.mjs`.
+
+**Measured on this project, 2026-12-20** (the owner ran that script against the real project, logged in as the
+owner; one run): one call of `markets.closes` for 21 series over 10 years answered HTTP 200 with **1,258.7 KB** in
+**1,691 ms**, and all 52,137 points of the paged read were in it — none missing, none extra, none different. So on
+the Free plan, on that day, a data-API answer of about 1.26 MB arrived whole, the row limit of 1000 did not cut the
+inside of one JSON value, and the call stayed well under the 8-second limit. The same series read in pages took 53
+calls and 3,624.4 KB. Not measured: an answer larger than this, and the same call as a viewer account. Details:
+docs/perf/2026-12-15-closes-one-answer.md.
