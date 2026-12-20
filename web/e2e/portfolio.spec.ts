@@ -2,7 +2,7 @@
 // holdings): Watchlist and Portfolios at 375 and 1440 px, no sideways page scroll, the total row at 100%, and a
 // screenshot of each for the PR.
 import { expect, test, type Page } from "@playwright/test";
-import { FAKE_URL, SELL_PORTFOLIO, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL, SELL_DEMO, SELL_PORTFOLIO, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const SCREENS = "test-results/screens";
 
@@ -131,6 +131,109 @@ test.describe("the Portfolios tab after SPEC-0015", () => {
   });
 });
 
+// SPEC-0015 AC-1505, AC-1509, AC-1513 (PLAN-0003 T22): the Sell form and the Sales list. The fake decides a sale as
+// the database's holding check does and answers a refusal in the data API's recorded shape (code PF001).
+test.describe("the Sell form", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  test.afterEach(async ({ request }) => {
+    await request.post(`${FAKE_URL}/__fake/reset`);
+  });
+
+  test("the Sell button opens the form pre-filled with the symbol and the quantity held today", async ({ page }) => {
+    await openSellCases(page);
+    await expect(page.getByTestId("sell-form")).toHaveCount(0);
+    await holdingRow(page, "ZSPL").getByTestId("holding-sell").click();
+    const form = page.getByTestId("sell-form");
+    await expect(form.getByLabel("Holding")).toHaveValue("ZSPL");
+    await expect(form.getByLabel("Quantity")).toHaveValue("20"); // today's shares, after the 2:1 split
+    await expect(form.getByLabel("Sale price (USD)")).toBeVisible(); // the instrument's currency, labelled
+    await expect(form.getByTestId("sale-held-qty")).toHaveText("You hold 20 on that date");
+    // the quantity held on the chosen date, in that date's shares: before the split it was 10
+    await form.getByLabel("Sale date").fill(SELL_DEMO.lots[1].buy_date);
+    await expect(form.getByTestId("sale-held-qty")).toHaveText("You hold 10 on that date");
+    // a lot without a number cannot be sold from: no button on its row
+    await expect(holdingRow(page, "ZNOB").getByTestId("holding-sell")).toHaveCount(0);
+    await holdingRow(page, "ZMAIN").getByTestId("holding-sell").click();
+    await expect(form.getByLabel("Holding")).toHaveValue("ZMAIN");
+    await expect(form.getByLabel("Quantity")).toHaveValue("6");
+  });
+
+  test("an oversized sale shows 'You hold N on that date' and the Sales list is unchanged", async ({ page }) => {
+    await openSellCases(page);
+    const rows = page.getByTestId("sales-list").getByTestId("sale-row");
+    await expect(rows).toHaveCount(1);
+    const before = (await rows.first().textContent())!;
+    expect(before).toContain("+$48.00");
+    await holdingRow(page, "ZMAIN").getByTestId("holding-sell").click();
+    const form = page.getByTestId("sell-form");
+    await form.getByLabel("Quantity").fill("7");
+    await form.getByLabel("Sale price (USD)").fill("120");
+    await form.getByLabel("Sale date").fill(SELL_DEMO.lastDate);
+    await form.getByRole("button", { name: "Sell", exact: true }).click();
+    await expect(form.getByTestId("sale-error")).toHaveText("You hold 6 on that date", { timeout: 20_000 });
+    await expect(form).toBeVisible(); // a refused sale leaves the form open
+    await form.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${SHOTS}/sell-refused-1440-light.png` });
+    // nothing was saved: the list and the holding are as they were, also after a fresh read
+    await page.reload();
+    await expect(rows).toHaveCount(1, { timeout: 20_000 });
+    expect(await rows.first().textContent()).toBe(before);
+    await expect(holdingRow(page, "ZMAIN").locator("td").nth(1)).toHaveText("6");
+  });
+
+  test("a saved sale appears with its realised figure", async ({ page }) => {
+    await openSellCases(page);
+    const rows = page.getByTestId("sales-list").getByTestId("sale-row");
+    // the demo's own sale: 4 of the main example at 112 — cost paid 400, proceeds 448, realised +48 (AC-1502)
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("$400.00");
+    await expect(rows.first()).toContainText("$448.00");
+    await expect(rows.first()).toContainText("+$48.00");
+    await expect(rows.first()).toContainText("+12.00 % Total return, dividends reinvested");
+
+    await holdingRow(page, "ZMAIN").getByTestId("holding-sell").click();
+    const form = page.getByTestId("sell-form");
+    await form.getByLabel("Quantity").fill("2");
+    await form.getByLabel("Sale price (USD)").fill("120");
+    await form.getByLabel("Sale date").fill(SELL_DEMO.lastDate);
+    await form.getByRole("button", { name: "Sell", exact: true }).click();
+    await expect(rows).toHaveCount(2, { timeout: 20_000 });
+    await expect(form).toHaveCount(0); // saved: the form closes
+    // 2 of the first lot (bought at 100) sold at 120: cost paid 200, proceeds 240, realised +40
+    const saved = rows.first(); // newest first
+    await expect(saved).toContainText("$200.00");
+    await expect(saved).toContainText("$240.00");
+    await expect(saved).toContainText("+$40.00");
+    await expect(holdingRow(page, "ZMAIN").locator("td").nth(1)).toHaveText("4");
+    await expect(page.getByTestId("sale-pending")).toHaveCount(0);
+
+    // a sale dated after the latest stored close is listed as pending and changes nothing yet (AC-1510)
+    await holdingRow(page, "ZDIV").getByTestId("holding-sell").click();
+    await form.getByLabel("Quantity").fill("1");
+    await form.getByLabel("Sale price (USD)").fill("111");
+    await form.getByRole("button", { name: "Sell", exact: true }).click(); // the date stays today: no close yet
+    await expect(rows).toHaveCount(3, { timeout: 20_000 });
+    await expect(page.getByTestId("sale-pending")).toContainText("ZDIV");
+    await expect(holdingRow(page, "ZDIV").locator("td").nth(1)).toHaveText("10");
+
+    // edit and delete: the saved sale becomes 6 — the main example is sold in full and moves to "Closed positions"
+    const mine = rows.filter({ hasText: "$240.00" });
+    await mine.getByRole("button", { name: "Edit", exact: true }).click();
+    const edit = page.getByRole("form", { name: "Edit sale of ZMAIN" });
+    await edit.getByLabel("Quantity").fill("6");
+    await edit.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByTestId("closed-positions")).toContainText("ZMAIN", { timeout: 20_000 });
+    await expect(page.getByTestId("closed-positions")).toContainText("$1,168.00"); // proceeds 448 + 720
+    await expect(holdingRow(page, "ZMAIN")).toHaveCount(0);
+    const edited = rows.filter({ hasText: "$720.00" });
+    await edited.getByRole("button", { name: "Delete", exact: true }).click();
+    await edited.getByRole("button", { name: "Delete sale" }).click();
+    await expect(rows).toHaveCount(2, { timeout: 20_000 });
+    await expect(holdingRow(page, "ZMAIN").locator("td").nth(1)).toHaveText("6");
+    await expect(page.getByTestId("closed-positions")).toHaveCount(0);
+  });
+});
+
 for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
   test.describe(`${width} px`, () => {
     test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
@@ -194,6 +297,18 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await noSidewaysScroll(page);
         await page.evaluate(() => window.scrollTo(0, 0));
         await page.screenshot({ path: `${SHOTS}/sell-cases-${width}-${scheme}.png`, fullPage: true });
+        // PLAN-0003 T22: the open Sell form
+        await holdingRow(page, "ZMAIN").getByTestId("holding-sell").click();
+        const form = page.getByTestId("sell-form");
+        await expect(form.getByLabel("Quantity")).toHaveValue("6");
+        await noSidewaysScroll(page);
+        if (width === 1440) {
+          // on a desktop the ten columns and both row buttons fit the card: nothing is cut off
+          const cut = await page.getByTestId("holdings").evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth);
+          expect(cut, `the holdings table is ${cut}px wider than its card`).toBeLessThanOrEqual(0);
+        }
+        await form.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: `${SHOTS}/sell-form-${width}-${scheme}.png` });
       }
     });
 

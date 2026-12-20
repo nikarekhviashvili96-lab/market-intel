@@ -7,6 +7,7 @@ import path from "node:path";
 import { majorUnits } from "../lib/fx";
 import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
+import { heldOn } from "../lib/wm/basis";
 
 export const FAKE_PORT = 54399;
 export const FAKE_URL = `http://127.0.0.1:${FAKE_PORT}`;
@@ -790,11 +791,41 @@ function companyChart(symbol: string, params: URLSearchParams): unknown | null {
 const FAKE_NBG: Record<string, [number, number]> = { USD: [2.7, 1], EUR: [3.15, 1], GBP: [3.6, 1] };
 
 // the tables the add flow writes, as they start; POST /__fake/reset puts them back between tests
-const PRISTINE = { series: [...TABLES["core.series"]], watchlist: [...TABLES["portfolio.watchlist"]] };
+const PRISTINE = { series: [...TABLES["core.series"]], watchlist: [...TABLES["portfolio.watchlist"]], sales: [...TABLES["portfolio.sales"]] };
 function resetTables() {
   TABLES["core.series"] = [...PRISTINE.series];
   TABLES["portfolio.watchlist"] = [...PRISTINE.watchlist];
+  TABLES["portfolio.sales"] = [...PRISTINE.sales];
 }
+
+// PLAN-0003 T22: the holding check of `portfolio.sales` (SPEC-0015 REQ-1501), as the database's deferred trigger
+// decides it — with the site's own `heldOn` (lib/wm/basis.ts, the same rule as `portfolio.held_on`) over this fake's
+// lots, the sales as they would be after the write, and the ticker's price-basis rows. null: the write fits. Otherwise
+// the sentence the check raises with code PF001: what is held on the written sale's date before it.
+function saleRefusal(after: Record<string, unknown>[], written: Record<string, unknown>): string | null {
+  const mine = (r: Record<string, unknown>) => r.portfolio_id === written.portfolio_id && r.symbol === written.symbol;
+  const rows = PRICE_BASIS.filter((r) => r.series_id === written.symbol);
+  const basis = rows.length
+    ? {
+        firstDate: rows.reduce((m, r) => (r.observation_date < m ? r.observation_date : m), rows[0].observation_date),
+        splits: rows.filter((r) => r.split_ratio !== 1).map((r) => ({ date: r.observation_date, ratio: r.split_ratio })),
+        rawClose: {},
+      }
+    : undefined;
+  const buys = TABLES["portfolio.lots"].filter(mine).map((l) => ({ quantity: Number(l.quantity), date: String(l.buy_date) }));
+  const dated = (rs: Record<string, unknown>[]) => rs.map((s) => ({ quantity: Number(s.quantity), date: String(s.sale_date) }));
+  const sales = after.filter(mine);
+  for (const s of sales) {
+    const held = heldOn(buys, dated(sales), basis, String(s.sale_date));
+    if (held === null) return "Split data for this ticker is not loaded yet";
+    if (held < -1e-9) {
+      const before = heldOn(buys, dated(sales.filter((x) => x.id !== written.id)), basis, String(written.sale_date)) ?? 0;
+      return `You hold ${Math.max(0, Math.round(before * 1e6) / 1e6)} on that date`;
+    }
+  }
+  return null;
+}
+let saleSeq = 0;
 
 // PLAN-0003 T1: the answer the data API was recorded to send when a check of ours refuses a change — the same file the
 // database test holds the real data API to (tests/db/test_deferred_check_text.py). Served for a lot edit only while a
@@ -1105,6 +1136,47 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (refuseLotEdit && req.method === "PATCH" && url.pathname === "/rest/v1/lots" && req.headers["content-profile"] === "portfolio") {
     if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
     return send(req, res, 400, REFUSED_CHECK);
+  }
+
+  // PLAN-0003 T22: sale writes (insert, update, delete), per role as row-level security decides: only the owner's
+  // write reaches the table. A viewer's insert is refused (42501); a viewer's update or delete sees no row and changes
+  // nothing. A write the holding check refuses is answered with the recorded shape of the data API (status 400, code
+  // PF001) carrying the check's own sentence, and nothing is saved.
+  if (url.pathname === "/rest/v1/sales" && req.headers["content-profile"] === "portfolio" && (req.method === "POST" || req.method === "PATCH" || req.method === "DELETE")) {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied for table sales", details: null, hint: null });
+    if (fakeRole !== "owner") {
+      if (req.method === "POST") return send(req, res, 403, { code: "42501", message: 'new row violates row-level security policy for table "sales"', details: null, hint: null });
+      return send(req, res, 204);
+    }
+    const sales = TABLES["portfolio.sales"];
+    const body = req.method === "DELETE" ? {} : await readBody(req);
+    let after: Record<string, unknown>[];
+    let written: Record<string, unknown> | undefined;
+    if (req.method === "POST") {
+      written = {
+        id: `00000000-0000-4000-8000-0000000004${String(++saleSeq).padStart(2, "0")}`,
+        portfolio_id: body.portfolio_id, symbol: body.symbol, quantity: body.quantity, sale_price: body.sale_price, sale_date: body.sale_date,
+        user_id: USER.id, created_at: new Date().toISOString(),
+      };
+      // as the table's own rules: a known portfolio, positive numbers
+      if (!TABLES["portfolio.portfolios"].some((p) => p.id === written!.portfolio_id) || !(Number(body.quantity) > 0) || !(Number(body.sale_price) > 0)) {
+        return send(req, res, 400, { code: "23514", message: "new row violates a constraint of sales", details: null, hint: null });
+      }
+      after = [...sales, written];
+    } else {
+      const hit = new Set(filtered(sales, url.searchParams));
+      if (req.method === "DELETE") {
+        after = sales.filter((s) => !hit.has(s));
+        // a delete only frees shares: nothing to refuse
+      } else {
+        after = sales.map((s) => (hit.has(s) ? { ...s, ...body, id: s.id, portfolio_id: s.portfolio_id, user_id: s.user_id } : s));
+        written = after.find((s) => [...hit].some((h) => h.id === s.id));
+      }
+    }
+    const refusal = written ? saleRefusal(after, written) : null;
+    if (refusal) return send(req, res, 400, { ...(REFUSED_CHECK as object), message: refusal });
+    TABLES["portfolio.sales"] = after;
+    return send(req, res, req.method === "POST" ? 201 : 204);
   }
 
   const table = /^\/rest\/v1\/(\w+)$/.exec(url.pathname)?.[1];

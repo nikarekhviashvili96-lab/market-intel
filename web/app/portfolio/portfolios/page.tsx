@@ -27,6 +27,8 @@ import Allocation from "./Allocation";
 import { colorAt } from "./colors";
 import HoldingsTable, { MoneyCells, MoneyHeads } from "./HoldingsTable";
 import type { HoldingResult } from "@/lib/wm/fifo";
+import SalesList from "./SalesList";
+import type { SellContext } from "./SellForm";
 import PerformanceChart from "./PerformanceChart";
 import PortfolioBar from "./PortfolioBar";
 
@@ -82,6 +84,8 @@ async function PortfoliosPage({ searchParams }: Props) {
   const sold = fifoInUsd(localLots, data.sales, historyOf(instruments), data.basis, ccyOf, rates, today);
   const { totals, weights } = sellView(sold, summary);
   const currencies = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, i.currency]));
+  // what the Sell form needs to count the holding on a chosen date (lib/wm/basis.ts heldOn)
+  const sellContext: SellContext = { portfolioId: selected?.id ?? "", lots: localLots, sales: data.sales, basis: data.basis, currencies, today };
   const multiCurrency = [...instruments.values()].some((i) => i.currency !== "USD");
   // largest holding first (summarise's order), so the five colours go to the five largest and the smallest fold
   // into "Other" (SPEC-0016 REQ-1618); a ticker without a priced holding follows by name
@@ -134,7 +138,7 @@ async function PortfoliosPage({ searchParams }: Props) {
               </ChartCard>
               <section aria-label="Holdings" className="flex flex-col gap-3">
                 <h2 className="section-title">Holdings</h2>
-                <HoldingsTable holdings={sold.holdings} totals={totals} weights={weights} names={names} logos={logos} today={today} currencies={currencies} />
+                <HoldingsTable holdings={sold.holdings} totals={totals} weights={weights} names={names} logos={logos} sell={sellContext} />
                 <p className="text-xs text-muted-foreground" data-testid="money-lines-note">
                   Quantity is what you hold today, in today&apos;s shares. &ldquo;{ADJUSTMENTS_LABEL}&rdquo; is what the price
                   adjustment for dividends and corporate actions adds to the price gain — it is not the cash dividends you
@@ -147,6 +151,7 @@ async function PortfoliosPage({ searchParams }: Props) {
                   </p>
                 ) : null}
               </section>
+              {sold.sales.length ? <SalesList sales={sold.sales} context={sellContext} /> : null}
               {sold.closed.length ? <ClosedPositions closed={sold.closed} names={names} /> : null}
               <ChartCard label="Performance" title="Performance" caption="Total return, time-weighted for the portfolio.">
                 <PerformanceChart lots={lots} history={Object.fromEntries(history)} symbols={symbols} />

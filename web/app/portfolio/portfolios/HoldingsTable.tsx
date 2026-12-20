@@ -22,10 +22,12 @@ import PendingButton from "@/app/components/PendingButton";
 import { useUrlChoice } from "@/lib/use-url-state";
 import { deleteLot, updateLot, type ActionState } from "../actions";
 import { ActionMessage, buttonClass, inputClass } from "../ui";
+import SellForm, { type SellContext } from "./SellForm";
 
-const TH = "px-3 py-3 font-medium";
-const TD = "px-3 py-3 text-right whitespace-nowrap tabular-nums";
-const SMALL = "px-3 py-2 text-right whitespace-nowrap tabular-nums";
+// ten columns in the page's width at 1440 px: tighter side padding than the old eight-column table
+const TH = "px-2 py-3 font-medium";
+const TD = "px-2 py-3 text-right whitespace-nowrap tabular-nums";
+const SMALL = "px-2 py-2 text-right whitespace-nowrap tabular-nums";
 const COLUMNS = 10;
 
 const signClass = (v: number | null) => {
@@ -67,9 +69,9 @@ export function MoneyHeads({ value = "Market value", total = "Total gain" }: { v
 function Returns({ h, currency }: { h: HoldingResult; currency: string }) {
   return (
     <span className="mt-0.5 flex flex-col items-end gap-0.5 text-xs whitespace-normal">
-      <span className="max-w-44 text-muted-foreground" data-testid="holding-return-label">{returnLabel(h.lines?.totalReturn ?? null)}</span>
+      <span className="max-w-40 text-muted-foreground" data-testid="holding-return-label">{returnLabel(h.lines?.totalReturn ?? null)}</span>
       {currency !== "USD" && h.lines ? (
-        <span className="text-muted-foreground" data-testid="fx-returns">
+        <span className="max-w-40 text-muted-foreground" data-testid="fx-returns">
           local {signedPct(pctOf(h.localReturn))} · FX {signedPct(pctOf(h.fxReturn))} · USD {signedPct(pctOf(h.usdReturn))}
         </span>
       ) : null}
@@ -83,9 +85,10 @@ export default function HoldingsTable({
   weights,
   names,
   logos,
-  today,
-  currencies,
+  sell,
 }: {
+  /** The portfolio's entries and price basis, for the Sell form (its `today` and `currencies` serve the table too). */
+  sell: SellContext;
   /** lib/wm/fifo.ts: what is held after the sales, largest first. */
   holdings: HoldingResult[];
   totals: SellTotals;
@@ -94,15 +97,29 @@ export default function HoldingsTable({
   names: Record<string, string>;
   /** What ties each logo to the company (lib/logos.ts). */
   logos: Record<string, LogoProfile>;
-  today: string;
-  /** Each ticker's own currency. */
-  currencies: Record<string, string>;
 }) {
+  const { today, currencies } = sell;
   // the open holding is in the address (?lots=MSFT; SPEC-0016 REQ-1621), replacing the current entry
   const [shown, setShown] = useUrlChoice<string>("lots", ["", ...holdings.map((h) => h.symbol)], "");
   const open = shown || null;
   const setOpen = (symbol: string | null) => setShown(symbol ?? "");
+  // the Sell form opens from a row, pre-filled with its ticker and the quantity held today (REQ-1510)
+  const [selling, setSelling] = useState<string | null>(null);
+  const sellable = holdings.filter((h) => h.quantity > 0);
   return (
+    <>
+    {selling ? (
+      <section aria-label="Sell" className="rounded-panel border bg-card p-4">
+        <SellForm
+          key={selling}
+          context={sell}
+          symbols={sellable.map((h) => h.symbol)}
+          symbol={selling}
+          quantity={sellable.find((h) => h.symbol === selling)?.quantity ?? null}
+          onDone={() => setSelling(null)}
+        />
+      </section>
+    ) : null}
     <div className="overflow-hidden rounded-panel border bg-card">
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[1100px] text-sm" data-testid="holdings">
@@ -124,7 +141,7 @@ export default function HoldingsTable({
               <Fragment key={h.symbol}>
                 <tr data-symbol={h.symbol}>
                   <td className={`${TD} pl-4 font-medium`}>{weightPct(weights[h.symbol] ?? null)}</td>
-                  <th scope="row" className="max-w-60 px-3 py-3 text-left font-normal">
+                  <th scope="row" className="max-w-40 px-2 py-3 text-left font-normal">
                     <span className="flex items-center gap-3">
                       <TickerLogo ticker={h.symbol} name={names[h.symbol]} profile={logos[h.symbol]} />
                       <span className="min-w-0">
@@ -150,11 +167,22 @@ export default function HoldingsTable({
                     ids
                     under={noBasis ? <span className="block text-xs text-muted-foreground">{BASIS_UNAVAILABLE}</span> : <Returns h={h} currency={ccy} />}
                   />
-                  <td className="px-2 py-3 text-right">
-                    <span className="inline-flex items-center gap-1">
+                  <td className="py-3 pr-2 text-right">
+                    <span className="inline-flex items-center">
+                      {h.quantity > 0 ? (
+                        <button
+                          type="button"
+                          className={buttonClass("outline", "px-2 text-xs")}
+                          data-testid="holding-sell"
+                          aria-label={`Sell ${h.symbol}`}
+                          onClick={() => setSelling(h.symbol)}
+                        >
+                          Sell
+                        </button>
+                      ) : null}
                       <button
                         type="button"
-                        className={buttonClass("ghost", "px-3 text-xs")}
+                        className={buttonClass("ghost", "px-2 text-xs")}
                         aria-expanded={open === h.symbol}
                         onClick={() => setOpen(open === h.symbol ? null : h.symbol)}
                       >
@@ -188,6 +216,7 @@ export default function HoldingsTable({
         </table>
       </div>
     </div>
+    </>
   );
 }
 

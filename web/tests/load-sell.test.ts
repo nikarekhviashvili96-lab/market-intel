@@ -7,6 +7,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Server } from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FAKE_PORT, SELL_DEMO, startFakeSupabase, TEST_EMAIL, TEST_PASSWORD } from "../e2e/fake-supabase";
+import { CHECK_CODE, checkMessage } from "@/lib/check-message";
 import { loadPortfolios } from "@/lib/load-portfolio";
 import { convertEntry, heldOn } from "@/lib/wm/basis";
 
@@ -110,6 +111,65 @@ describe("T15 the loader reads the sales and the price basis", () => {
       expect(lots.data).toEqual([]);
     } finally {
       await control("/__fake/today?role=owner&quiet=1");
+    }
+  }, 60_000);
+
+  // PLAN-0003 T22: sale writes, per role, and the holding check's refusal in the data API's recorded shape
+  it("the owner's sale is saved, edited and deleted; an oversized one is refused with the check's sentence and nothing is saved", async () => {
+    const table = () => supabase.schema("portfolio").from("sales");
+    const count = async () => ((await table().select("id").eq("portfolio_id", SELL_DEMO.id)).data ?? []).length;
+    const row = { portfolio_id: SELL_DEMO.id, symbol: "ZMAIN", sale_price: 120, sale_date: SELL_DEMO.lastDate };
+    try {
+      expect(await count()).toBe(1);
+      // 6 are held after the demo's own sale of 4: 7 is refused, in the shape checkMessage reads
+      const refused = await table().insert({ ...row, quantity: 7 });
+      expect(refused.error).toMatchObject({ code: CHECK_CODE, message: "You hold 6 on that date" });
+      expect(checkMessage(refused.error)).toBe("You hold 6 on that date");
+      expect(await count()).toBe(1);
+      // the split lot is counted in the sale date's shares: 20 after the 2:1 split
+      const split = await table().insert({ ...row, symbol: "ZSPL", quantity: 21 });
+      expect(checkMessage(split.error)).toBe("You hold 20 on that date");
+      // a sale dated before the buy has nothing to come from
+      const early = await table().insert({ ...row, quantity: 1, sale_date: "2000-01-03" });
+      expect(early.error).toMatchObject({ code: CHECK_CODE });
+      expect(await count()).toBe(1);
+
+      expect((await table().insert({ ...row, quantity: 2 })).error).toBeNull();
+      expect(await count()).toBe(2);
+      const saved = (await table().select("id, quantity").eq("portfolio_id", SELL_DEMO.id).neq("id", SELL_DEMO.sales[0].id)).data as { id: string; quantity: number }[];
+      expect(saved).toHaveLength(1);
+      // an edit that would exceed the holding is refused and leaves the row as it was
+      const tooMany = await table().update({ quantity: 7 }).eq("id", saved[0].id);
+      expect(checkMessage(tooMany.error)).toBe("You hold 6 on that date");
+      expect((await table().update({ quantity: 6 }).eq("id", saved[0].id)).error).toBeNull();
+      expect(((await table().select("quantity").eq("id", saved[0].id)).data as { quantity: number }[])[0].quantity).toBe(6);
+      expect((await table().delete().eq("id", saved[0].id)).error).toBeNull();
+      expect(await count()).toBe(1);
+    } finally {
+      await control("/__fake/reset?quiet=1");
+    }
+  }, 60_000);
+
+  it("a viewer, an account without a role and a request without a session write no sale", async () => {
+    const row = { portfolio_id: SELL_DEMO.id, symbol: "ZMAIN", quantity: 1, sale_price: 120, sale_date: SELL_DEMO.lastDate };
+    const anon = createClient(FAKE_URL, "fake-anon", { auth: { persistSession: false, autoRefreshToken: false } });
+    try {
+      for (const role of ["viewer", "none"]) {
+        await control(`/__fake/today?role=${role}&quiet=1`);
+        expect((await supabase.schema("portfolio").from("sales").insert(row)).error, role).toMatchObject({ code: "42501" });
+        await supabase.schema("portfolio").from("sales").update({ quantity: 1 }).eq("id", SELL_DEMO.sales[0].id);
+        await supabase.schema("portfolio").from("sales").delete().eq("id", SELL_DEMO.sales[0].id);
+      }
+      await control("/__fake/today?role=owner&quiet=1");
+      expect((await anon.schema("portfolio").from("sales").insert(row)).error).toMatchObject({ code: "42501" });
+      expect((await anon.schema("portfolio").from("sales").delete().eq("id", SELL_DEMO.sales[0].id)).error).not.toBeNull();
+      // the one sale is still there, as it was
+      const kept = await supabase.schema("portfolio").from("sales").select("id, quantity").eq("portfolio_id", SELL_DEMO.id);
+      expect(kept.data).toHaveLength(1);
+      expect(kept.data![0]).toMatchObject({ id: SELL_DEMO.sales[0].id, quantity: 4 }); // the fake answers whole rows
+    } finally {
+      await control("/__fake/today?role=owner&quiet=1");
+      await control("/__fake/reset?quiet=1");
     }
   }, 60_000);
 
