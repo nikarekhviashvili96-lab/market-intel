@@ -13,7 +13,7 @@ import pytest
 from ingest import fmp, prices
 from ingest.__main__ import PRIVATE, fmp_comparison_lines, label, needs_history, select_series
 from ingest.fred import Observation, ParsedSeries
-from ingest.job import history_start, run_start
+from ingest.job import BasisRow, SourceError, _new_basis, history_start, run_start
 
 TODAY = dt.date(2026, 11, 30)
 TEN_YEARS = dt.date(2016, 11, 30)
@@ -58,6 +58,83 @@ def test_a_young_listing_stored_from_its_first_day_asks_the_recent_window_only()
     # 13 months stored (a Markets ETF just added) is still incomplete; nothing stored too
     assert needs_history(TODAY, "yahoo", dt.date(2025, 10, 30)) is True
     assert needs_history(TODAY, "yahoo", None) is True
+
+
+def test_a_price_window_starts_30_days_back_or_at_the_latest_stored_date_whichever_is_earlier() -> None:
+    """ADR-0105 decision 4 (PLAN-0003 T8): after 45 days without a run the window reaches back to the latest stored
+    date, so no ex-date falls between two runs; never before the history start; other callers are unchanged."""
+    old = dt.date(2016, 12, 1)
+    recent = TODAY - dt.timedelta(days=30)
+    assert run_start(TODAY, "Daily", old, "yahoo", True, TODAY - dt.timedelta(days=1)) == recent
+    assert run_start(TODAY, "Daily", old, "yahoo", True, TODAY - dt.timedelta(days=45)) == TODAY - dt.timedelta(days=45)
+    assert run_start(TODAY, "Daily", old, "yahoo", True, None) == recent
+    # an untracked ticker keeps 13 months: a latest stored date older than that does not widen the window past them
+    start_13 = dt.date(2025, 10, 30)
+    assert run_start(TODAY, "Daily", dt.date(2025, 11, 5), "yahoo", False, dt.date(2025, 9, 1)) == start_13
+    # nothing stored, or too little: the history start, as before
+    assert run_start(TODAY, "Daily", None, "yahoo", True, None) == TEN_YEARS
+    assert run_start(TODAY, "Daily", dt.date(2025, 10, 30), "yahoo", True, TODAY) == TEN_YEARS
+
+
+class BasisConn:
+    """Stands in for the two reads `_new_basis` makes: the newest stored basis rows of the window, and whether the
+    ticker has any basis row at all."""
+
+    def __init__(self, stored: list[tuple], any_row: bool | None = None) -> None:
+        self.stored = stored
+        self.any_row = bool(stored) if any_row is None else any_row
+
+    def execute(self, sql: str, params: tuple) -> "BasisConn":
+        self._one = "limit 1" in sql
+        return self
+
+    def fetchall(self) -> list[tuple]:
+        return self.stored
+
+    def fetchone(self) -> tuple | None:
+        return (1,) if self.any_row else None
+
+
+D1, D2, D3 = dt.date(2026, 11, 25), dt.date(2026, 11, 26), dt.date(2026, 11, 27)
+
+
+def basis(day: dt.date, raw: str = "100", ratio: str = "1", dividend: str = "0") -> BasisRow:
+    return BasisRow(day, Decimal(raw), Decimal(ratio), Decimal(dividend))
+
+
+def answered(*days: dt.date) -> list[Observation]:
+    return [Observation(d, Decimal("99")) for d in days]
+
+
+def test_basis_rows_are_compared_exactly_and_a_new_date_is_always_stored() -> None:
+    stored = [(D1, Decimal("100.0000"), Decimal("1"), Decimal("0")), (D2, Decimal("100"), Decimal("1"), Decimal("0"))]
+    start = D1 - dt.timedelta(days=30)
+    same = (basis(D1), basis(D2))
+    assert _new_basis(BasisConn(stored), "X", start, D3, answered(D1, D2), same) == []
+    got = _new_basis(BasisConn(stored), "X", start, D3, answered(D1, D2, D3),
+                     (basis(D1, raw="100.0001"), basis(D2, dividend="0.5"), basis(D3)))
+    assert got == [basis(D1, raw="100.0001"), basis(D2, dividend="0.5"), basis(D3)]
+    assert _new_basis(BasisConn(stored), "X", start, D3, answered(D1, D2), (basis(D1), basis(D2, ratio="2"))) == [
+        basis(D2, ratio="2")]
+    # rows outside the window are not stored
+    assert _new_basis(BasisConn([]), "X", D2, D2, answered(D2), (basis(D1), basis(D2), basis(D3))) == [basis(D2)]
+
+
+def test_an_incomplete_basis_is_refused_and_its_text_is_a_soft_failure_that_names_no_ticker() -> None:
+    stored = [(D1, Decimal("100"), Decimal("1"), Decimal("0")), (D2, Decimal("100"), Decimal("1"), Decimal("0"))]
+    start = D1 - dt.timedelta(days=30)
+    cases = [
+        (BasisConn(stored), answered(D1, D2, D3), (basis(D1), basis(D2))),  # an adjusted close without a raw close
+        (BasisConn(stored), answered(D1, D3), (basis(D1), basis(D3))),  # a stored date dropped inside the answer
+        (BasisConn(stored), answered(D1, D2), None),  # the fallback priced a ticker that has a basis
+        (BasisConn([], any_row=True), answered(D3), None),  # … whose stored basis is older than the window
+    ]
+    for conn, adjusted, given in cases:
+        with pytest.raises(SourceError) as info:
+            _new_basis(conn, "SECRETCO", start, D3, adjusted, given)
+        assert str(info.value).startswith(prices.SOFT_FAIL) and "SECRETCO" not in str(info.value)
+    # a ticker that never had a basis and is priced by the fallback: its adjusted closes are stored as before
+    assert _new_basis(BasisConn([]), "X", start, D3, answered(D3), None) == []
 
 
 def test_an_owner_only_ticker_is_never_named_in_the_log() -> None:

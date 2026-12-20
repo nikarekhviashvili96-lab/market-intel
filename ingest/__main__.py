@@ -163,9 +163,17 @@ def main(argv: list[str] | None = None) -> int:
         # Prices: one batch per distinct start date — a tracked ticker without its 10 years asks for them, the rest
         # only for the recent window (each series' run then keeps its own window)
         starts: dict[dt.date, list[str]] = {}
+        # the same window each series' own run computes (ingest/job.py run): 30 days back, or the ticker's latest
+        # stored date when that is earlier (ADR-0105 decision 4: no ex-date falls between two runs after an outage)
+        newest_of = dict(conn.execute(
+            "select o.series_id, max(o.observation_date) from markets.observations o join core.series s"
+            " on s.id = o.series_id where s.source_id = any(%s) group by o.series_id",
+            (list(PRICE_SOURCES),),
+        ).fetchall())
         for sid, source in rows:
             if source in PRICE_SOURCES:
-                starts.setdefault(run_start(today, "Daily", oldest_of[sid], source, sid in tracked), []).append(sid)
+                start = run_start(today, "Daily", oldest_of[sid], source, sid in tracked, newest_of.get(sid))
+                starts.setdefault(start, []).append(sid)
         price_results: dict[str, prices.PriceResult] = {}
         if starts:
             if not fmp_key:

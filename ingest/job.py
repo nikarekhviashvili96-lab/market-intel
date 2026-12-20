@@ -13,6 +13,12 @@ SPEC-0002 REQ-103; ADR-0101.
   run failed and emails the owner.
 - The FRED key is never printed and never stored: error texts are built here, not taken from the HTTP library
   (whose messages hold the request URL with the key).
+- A price series (SPEC-0015 REQ-1514, ADR-0105 decisions 3 and 4; PLAN-0003 T8): the adjusted closes and the
+  price-basis rows of the same answer (raw close, split ratio, dividend → `markets.price_basis`) are written in one
+  transaction under one run id — both tables or neither. Raw close, split and dividend are compared exactly; an
+  already stored adjusted close from Yahoo gets a new row only beyond the tolerance (`beyond_tolerance`); the window
+  starts 30 days back or at the latest stored date, whichever is earlier; an incomplete answer stores nothing for
+  that ticker and the run is recorded as failed.
 """
 
 from __future__ import annotations
@@ -38,6 +44,11 @@ YOY_EXTRA_MONTHS = 13  # monthly and quarterly series: the year before the chart
 # Yahoo Finance the same, SPEC-0004)
 HISTORY_MONTHS_BY_SOURCE = {"fmp": 13, "yahoo": 13}
 HISTORY_SLACK_DAYS = 100  # a quarterly series' first observation can fall up to a quarter after the history start
+PRICE_SOURCES = ("yahoo", "fmp")  # the registry sources of a price series (a ticker)
+BASIS_SOURCE = "yahoo"  # the only source that gives a raw close, split ratio and dividend (SPEC-0015 REQ-1513)
+# A run that could not store a complete price basis: recorded as failed with nothing stored for the ticker. The text
+# starts like ingest/prices.py's SOFT_FAIL, so it is a note in the job's output, not a reason to exit 1.
+BASIS_INCOMPLETE = "Prices: price basis incomplete:"
 
 Fetch = Callable[[dt.date, dt.date], Any]
 Clock = Callable[[], dt.datetime]
@@ -87,6 +98,8 @@ class RunResult:
     rows_added: int
     error: str | None
     window: tuple[dt.date, dt.date]
+    basis_added: int = 0  # rows written to markets.price_basis in the same transaction (price series only)
+    splits_added: int = 0  # of those, the rows that carry a split
 
 
 def years_back(day: dt.date, years: int) -> dt.date:
@@ -124,20 +137,30 @@ def history_start(today: dt.date, frequency: str, source_id: str = "", full_hist
 
 
 def run_start(
-    today: dt.date, frequency: str, oldest_stored: dt.date | None, source_id: str = "", full_history: bool = False
+    today: dt.date,
+    frequency: str,
+    oldest_stored: dt.date | None,
+    source_id: str = "",
+    full_history: bool = False,
+    newest_stored: dt.date | None = None,
 ) -> dt.date:
     """The first date this run asks for: the history start when nothing (or too little) is stored, else the recent
-    window that catches new values and revisions."""
+    window that catches new values and revisions. For a price series the caller passes `newest_stored`: the window
+    then starts 30 days back or at the latest stored date, whichever is earlier, so after an outage longer than the
+    window no ex-date falls between two runs (ADR-0105 decision 4) — never before the history start."""
     begin = history_start(today, frequency, source_id, full_history)
+    recent = today - dt.timedelta(days=later_run_days(frequency))
+    if newest_stored is not None:
+        recent = max(min(recent, newest_stored), begin)
     if oldest_stored is None or oldest_stored > begin + dt.timedelta(days=HISTORY_SLACK_DAYS):
         # D-049: a capped source keeps only ~13 months of an untracked ticker, so older stored data can only come from
         # a full fetch — a young listing's first day, not a gap
         if full_history and source_id in HISTORY_MONTHS_BY_SOURCE and oldest_stored is not None and (
             oldest_stored < months_back(today, HISTORY_MONTHS_BY_SOURCE[source_id]) - dt.timedelta(days=HISTORY_SLACK_DAYS)
         ):
-            return today - dt.timedelta(days=later_run_days(frequency))
+            return recent
         return begin
-    return today - dt.timedelta(days=later_run_days(frequency))
+    return recent
 
 
 def later_run_days(frequency: str) -> int:
@@ -181,17 +204,20 @@ def run(
     source_id, frequency = conn.execute(
         "select source_id, frequency from core.series where id = %s", (series_id,)
     ).fetchone()
-    oldest = conn.execute(
-        "select min(observation_date) from markets.observations where series_id = %s", (series_id,)
-    ).fetchone()[0]
-    start = run_start(today, frequency, oldest, source_id, full_history)
+    oldest, newest = conn.execute(
+        "select min(observation_date), max(observation_date) from markets.observations where series_id = %s",
+        (series_id,),
+    ).fetchone()
+    is_price = source_id in PRICE_SOURCES
+    start = run_start(today, frequency, oldest, source_id, full_history, newest if is_price else None)
     window = (start, today)
 
     try:
         answer = fetch(start, today)  # a FRED answer, or observations a non-FRED fetcher parsed (ingest/georgia.py)
         row_source = source_id
+        basis: tuple[BasisRow, ...] | None = None
         if isinstance(answer, Sourced):
-            row_source, answer = answer.source_id, answer.series
+            row_source, basis, answer = answer.source_id, answer.basis, answer.series
         parsed = answer if isinstance(answer, ParsedSeries) else parse_observations(answer)
         as_of = now()
         latest = dict(
@@ -201,7 +227,12 @@ def run(
                 (series_id, start),
             ).fetchall()
         )
-        rows = [o for o in parsed.observations if start <= o.date <= today and _changed(o, latest)]
+        # ADR-0105 decision 4: the tolerance is for Yahoo's adjusted closes only; every other value keeps the exact rule
+        tolerant = is_price and row_source == BASIS_SOURCE
+        answered = [o for o in parsed.observations if start <= o.date <= today]
+        rows = [o for o in answered if _changed(o, latest, tolerant)]
+        basis_rows = _new_basis(conn, series_id, start, today, answered, basis) if is_price else []
+        # both tables or neither (REQ-1514): the adjusted closes, the price basis and the run record in one transaction
         with conn.transaction():
             with conn.cursor() as cur:
                 cur.executemany(
@@ -209,16 +240,75 @@ def run(
                     " values (%s, %s, %s, %s, %s, %s)",
                     [(series_id, o.date, o.value, as_of, row_source, run_id) for o in rows],
                 )
+                cur.executemany(
+                    "insert into markets.price_basis (series_id, observation_date, raw_close, split_ratio, dividend,"
+                    " as_of, source_id, run_id) values (%s, %s, %s, %s, %s, %s, %s, %s)",
+                    [(series_id, b.observation_date, b.raw_close, b.split_ratio, b.dividend, as_of, row_source, run_id)
+                     for b in basis_rows],
+                )
             _record(conn, run_id, source_id, started, now(), "success", len(rows), None)
-        return RunResult(run_id, "success", len(rows), None, window)
+        splits = sum(1 for b in basis_rows if b.split_ratio != 1)
+        return RunResult(run_id, "success", len(rows), None, window, len(basis_rows), splits)
     except (SourceError, FredParseError, psycopg.Error) as exc:
         error = _describe(exc)
         _record(conn, run_id, source_id, started, now(), "failed", 0, error)
         return RunResult(run_id, "failed", 0, error, window)
 
 
-def _changed(o: Observation, latest: dict[dt.date, Decimal]) -> bool:
-    return o.date not in latest or latest[o.date] != o.value
+def _changed(o: Observation, latest: dict[dt.date, Decimal], tolerant: bool = False) -> bool:
+    """A new date is always stored. A stored one gets a new row when the value differs — exactly, or for a Yahoo
+    adjusted close (`tolerant`) by more than ADR-0105's tolerance."""
+    if o.date not in latest:
+        return True
+    return beyond_tolerance(latest[o.date], o.value) if tolerant else latest[o.date] != o.value
+
+
+def _new_basis(
+    conn: psycopg.Connection,
+    series_id: str,
+    start: dt.date,
+    today: dt.date,
+    answered: list[Observation],
+    basis: tuple[BasisRow, ...] | None,
+) -> list[BasisRow]:
+    """The price-basis rows this run must add for a price series: a date not stored yet, or one whose raw close,
+    split ratio or dividend differs from the newest stored row — compared exactly (ADR-0105 decision 4).
+
+    Raises SourceError (so nothing of the ticker is stored and the run is recorded as failed) when the answer is
+    incomplete: it has an adjusted close for a date but no basis row for it; or it has no basis at all (the fallback
+    source priced the ticker) or skips a date inside its own span, for a ticker that has basis rows stored. A ticker
+    that never had a basis and is priced by the fallback keeps its adjusted closes as before and gets no basis row.
+    The text names no ticker: it goes to the public log."""
+    stored = {
+        day: (raw, ratio, dividend)
+        for day, raw, ratio, dividend in conn.execute(
+            "select observation_date, raw_close, split_ratio, dividend from markets.price_basis_latest"
+            " where series_id = %s and observation_date >= %s",
+            (series_id, start),
+        ).fetchall()
+    }
+    if basis is None:
+        has_basis = stored or conn.execute(
+            "select 1 from markets.price_basis where series_id = %s limit 1", (series_id,)
+        ).fetchone()
+        if has_basis:
+            raise SourceError(f"{BASIS_INCOMPLETE} the answer has no raw close, split or dividend; nothing stored")
+        return []
+    given = {b.observation_date: b for b in basis if start <= b.observation_date <= today}
+    without = [o.date for o in answered if o.date not in given]
+    if without:
+        raise SourceError(
+            f"{BASIS_INCOMPLETE} {len(without)} dates with an adjusted close but no raw close; nothing stored")
+    if given:
+        first, last = min(given), max(given)
+        dropped = [day for day in stored if first <= day <= last and day not in given]
+        if dropped:
+            raise SourceError(
+                f"{BASIS_INCOMPLETE} {len(dropped)} stored dates are missing from the answer; nothing stored")
+    return [
+        b for day, b in sorted(given.items())
+        if day not in stored or stored[day] != (b.raw_close, b.split_ratio, b.dividend)
+    ]
 
 
 def _describe(exc: Exception) -> str:

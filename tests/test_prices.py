@@ -253,8 +253,9 @@ def test_the_download_asks_for_unadjusted_closes_with_actions(monkeypatch: pytes
 
 
 def test_a_ticker_whose_registry_source_is_fmp_gets_its_basis_from_yahoo() -> None:
-    """The owner's answer 2 (PLAN-0003): SPY's registry source is FMP, but the adapter asks Yahoo for every price
-    series first, so SPY's raw close, split and dividend come from Yahoo; a ticker only FMP priced has none."""
+    """The owner's answer 2 (PLAN-0003): the adapter asks Yahoo for every price series first, whatever source its
+    stored adjusted closes came from, so SPY's raw close, split and dividend come from Yahoo; a ticker only FMP
+    priced has none."""
     yahoo = Stub("yahoo", {"SPY": series("1", "2")})
     yahoo.basis = {"SPY": (BasisRow(dt.date(2026, 11, 27), Decimal("2"), Decimal("1"), Decimal("0")),)}
     fmp = Stub("fmp", {"ONLYFMP": series("3", "4")})

@@ -350,8 +350,9 @@ def fetch_prices(
     except SourceError as exc:
         got, primary_note = {}, str(exc)
     # The price basis rides with the primary's (Yahoo's) answer. Every price series is asked there first, whatever its
-    # registry source — so a ticker registered under FMP (SPY) gets its raw close, split and dividend from Yahoo
-    # (PLAN-0003, the owner's answer 2); a ticker only the fallback priced has none.
+    # registry source — so a ticker with FMP-supplied adjusted closes (SPY's rows of before 2026-11-29 and of any day
+    # Yahoo failed) gets its raw close, split and dividend from Yahoo (PLAN-0003, the owner's answer 2); a ticker only
+    # the fallback priced in this run has none.
     basis = getattr(primary, "basis", {})
     results = {s: PriceResult(got[s], primary.source_id, None, basis.get(s)) for s in symbols if s in got}
     missing = [s for s in symbols if s not in got]
