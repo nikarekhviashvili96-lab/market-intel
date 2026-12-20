@@ -7,14 +7,14 @@ import { Suspense } from "react";
 import { ChartCard, PageHeader, SourcesFooter } from "@/app/components/Page";
 import { CardSkeleton, PillsSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import { currencyOf, historyOf, loadAnalyticsInputs, loadPortfolios, loadUsdRates } from "@/lib/load-portfolio";
-import { fifoInUsd, usdRateOf } from "@/lib/multi-currency";
+import { usdRateOf } from "@/lib/multi-currency";
 import { bookSteps, buildBook } from "@/lib/wm/performance";
 import { formatDate } from "@/lib/format";
 import { BASIS_UNAVAILABLE } from "@/lib/wm/basis";
 import { ADJUSTMENTS_LABEL } from "@/lib/wm/fifo";
 import { money, signOf, signedMoney, signedPct } from "@/lib/money-format";
 import { lineFromSteps, normalise, type Totals } from "@/lib/portfolio-math";
-import { CLOSES_YEARS, sellView, usdSummary, yearsBack } from "@/lib/portfolio-summary";
+import { CLOSES_YEARS, soldSummary, yearsBack } from "@/lib/portfolio-summary";
 import { benchmarkComposition, benchmarkLine } from "@/lib/wm/analytics";
 import { classifiedHoldings } from "@/lib/wm/holdings";
 import { WINDOWS, windowStart } from "@/lib/wm/series";
@@ -77,13 +77,12 @@ async function PortfoliosPage({ searchParams }: Props) {
     localLots.length ? loadAnalyticsInputs(supabase, null, fiveYears, historyOf(instruments)) : Promise.resolve(null),
   ]);
   const ccyOf = currencyOf(instruments);
-  // the totals — the day change among them — from the one function the home page's block also calls (REQ-1631)
-  const { usd, summary } = usdSummary(localLots, instruments, rates, today);
+  // the totals — the day change among them — from the one function the home page's block also calls (REQ-1631;
+  // PLAN-0003 T24). SPEC-0015 (T21): `sold` is what is held after the sales, in today's shares, with the five money
+  // lines — FIFO on the adjusted basis, each entry at its own date's rate. The table, the totals and the allocation
+  // read it.
+  const { usd, summary, sold, totals, weights } = soldSummary(data, instruments, rates, today);
   const { lots, history } = usd;
-  // SPEC-0015 (PLAN-0003 T21): what is held after the sales, in today's shares, with the five money lines — FIFO on
-  // the adjusted basis, each entry at its own date's rate. The table, the totals and the allocation read this.
-  const sold = fifoInUsd(localLots, data.sales, historyOf(instruments), data.basis, ccyOf, rates, today);
-  const { totals, weights } = sellView(sold, summary);
   const currencies = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, i.currency]));
   // what the Sell form needs to count the holding on a chosen date (lib/wm/basis.ts heldOn)
   const sellContext: SellContext = { portfolioId: selected?.id ?? "", lots: localLots, sales: data.sales, basis: data.basis, currencies, today };

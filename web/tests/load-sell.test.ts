@@ -44,7 +44,9 @@ describe("T15 the loader reads the sales and the price basis", () => {
     if (data.kind !== "ok") throw new Error(`not ok: ${data.kind}`);
     const [dividend, split, main, noBasis] = SELL_DEMO.lots;
     const [sale] = SELL_DEMO.sales;
-    expect(data.selected).toEqual({ id: SELL_DEMO.id, name: SELL_DEMO.name });
+    // nothing is flagged "Show on Today" until the owner flags a portfolio (PLAN-0003 T4, T24)
+    expect(data.selected).toEqual({ id: SELL_DEMO.id, name: SELL_DEMO.name, showOnToday: false });
+    expect(data.portfolios.every((p) => p.showOnToday === false)).toBe(true);
     expect(data.lots.map((l) => l.symbol).sort()).toEqual(["ZDIV", "ZMAIN", "ZNOB", "ZSPL"]);
     expect(data.sales).toEqual([{ id: sale.id, symbol: "ZMAIN", quantity: 4, salePrice: 112, saleDate: sale.sale_date }]);
     expect(Object.keys(data.basis).sort()).toEqual(["ZDIV", "ZMAIN", "ZNOB", "ZSPL"]);

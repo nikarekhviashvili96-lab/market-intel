@@ -306,6 +306,25 @@ export async function renamePortfolio(_prev: ActionState, form: FormData): Promi
   return { ok: true, message: "Renamed." };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * "Show on Today" (owner, 2026-12-20 — PLAN-0003 T24): flags the portfolio `id` as the one whose day change the
+ * Today page shows (`on` = "1"), or clears the flag. The database's own function moves the flag in one step, so the
+ * account never has two flagged, and refuses a portfolio that is not the caller's (migration
+ * 20261222000200_today_portfolio_flag.sql).
+ */
+export async function setTodayPortfolio(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const id = String(form.get("id") ?? "");
+  const on = form.get("on") === "1";
+  if (on && !UUID.test(id)) return { ok: false, message: SORRY };
+  const supabase = await createClient();
+  const done = await supabase.schema("portfolio").rpc("set_today_portfolio", { p_portfolio: on ? id : null });
+  if (done.error) return { ok: false, message: SORRY };
+  refresh();
+  return { ok: true, message: on ? "Today now shows this portfolio." : "Today shows no portfolio now." };
+}
+
 export async function deletePortfolio(form: FormData): Promise<void> {
   const supabase = await createClient();
   await supabase.schema("portfolio").from("portfolios").delete().eq("id", String(form.get("id") ?? ""));

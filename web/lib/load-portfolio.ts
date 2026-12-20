@@ -41,7 +41,8 @@ export type Instrument = {
   /** What ties its logo to the company (lib/logos.ts logoProfileOf). */
   logo: LogoProfile;
 };
-export type Portfolio = { id: string; name: string };
+/** `showOnToday` (PLAN-0003 T4, T24): the one portfolio of the account, if any, whose day change the Today page shows. */
+export type Portfolio = { id: string; name: string; showOnToday: boolean };
 
 export type Gate = { kind: "no-role" } | { kind: "not-owner" } | { kind: "not-set-up" };
 export type WatchList = { id: string; name: string; isDefault: boolean };
@@ -302,20 +303,24 @@ export async function loadBasis(
 /** `autoSelect: false` (the Analytics tab) selects only the wanted portfolio — none, and no holdings read, without one.
  *  Besides the lots it reads the portfolio's sales and the price basis of its entries (SPEC-0015; see PortfoliosData)
  *  — three reads more than before, whatever the number of tickers; nothing of it is read for an account that is not
- *  the owner (the gate answers first) or without a selected portfolio. */
+ *  the owner (the gate answers first) or without a selected portfolio.
+ *  `choose` (the Today page, lib/today.ts todayPortfolio) picks the portfolio itself from the account's list — the
+ *  flagged one or none; `wanted` and `autoSelect` are then not used. */
 export async function loadPortfolios(
   supabase: SupabaseClient,
   wanted: string | null,
   since: string,
-  { autoSelect = true }: { autoSelect?: boolean } = {},
+  { autoSelect = true, choose }: { autoSelect?: boolean; choose?: (portfolios: Portfolio[]) => Portfolio | null } = {},
 ): Promise<PortfoliosData> {
   try {
-    // the role check runs beside the first read, not before it (SPEC-0016 REQ-1606; as loadWatchlist does)
-    const [g, list] = await Promise.all([gate(supabase), supabase.schema("portfolio").from("portfolios").select("id, name").order("created_at")]);
+    // the role check runs beside the first read, not before it (SPEC-0016 REQ-1606; as loadWatchlist does).
+    // "*": `show_on_today` arrives with the migration of PLAN-0003 T4; a page served before it is applied still
+    // loads, with nothing flagged (as loadInstruments reads the registry)
+    const [g, list] = await Promise.all([gate(supabase), supabase.schema("portfolio").from("portfolios").select("*").order("created_at")]);
     if (g) return g;
     if (list.error) fail("the portfolios", list.error);
-    const portfolios = list.data as Portfolio[];
-    const selected = portfolios.find((p) => p.id === wanted) ?? (autoSelect ? (portfolios[0] ?? null) : null);
+    const portfolios: Portfolio[] = (list.data as Record<string, unknown>[]).map((r) => ({ id: String(r.id), name: String(r.name), showOnToday: r.show_on_today === true }));
+    const selected = choose ? choose(portfolios) : (portfolios.find((p) => p.id === wanted) ?? (autoSelect ? (portfolios[0] ?? null) : null));
     let lots: Lot[] = [];
     let sales: Sale[] = [];
     if (selected) {

@@ -650,10 +650,11 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
     ...["MSFT", "VOO"].map((symbol, i) => ({ watchlist_id: DEMO_SECOND, symbol, added_at: `2026-12-0${i + 1}T00:00:00Z` })),
   ],
   // the demo portfolio first (the pages open the first one), then SPEC-0015's Sell cases
+  // `show_on_today` (PLAN-0003 T4): false for every portfolio, as the migration leaves it — the owner flags one
   "portfolio.portfolios": [
-    { id: DEMO_PORTFOLIO, name: "Demo portfolio (sample data)" },
-    { id: SELL_PORTFOLIO, name: SELL_PORTFOLIO_NAME },
-    { id: ONE_LOT_PORTFOLIO, name: ONE_LOT_PORTFOLIO_NAME },
+    { id: DEMO_PORTFOLIO, name: "Demo portfolio (sample data)", show_on_today: false },
+    { id: SELL_PORTFOLIO, name: SELL_PORTFOLIO_NAME, show_on_today: false },
+    { id: ONE_LOT_PORTFOLIO, name: ONE_LOT_PORTFOLIO_NAME, show_on_today: false },
   ],
   "portfolio.lots": [...DEMO_LOTS, ...SELL_LOTS, ONE_LOT],
   "portfolio.sales": SELL_SALES,
@@ -802,7 +803,16 @@ const FAKE_NBG: Record<string, [number, number]> = { USD: [2.7, 1], EUR: [3.15, 
 
 // the tables the add flow writes, as they start; POST /__fake/reset puts them back between tests
 const PRISTINE = { series: [...TABLES["core.series"]], watchlist: [...TABLES["portfolio.watchlist"]], sales: [...TABLES["portfolio.sales"]] };
+/** PLAN-0003 T24: `portfolio.set_today_portfolio(p_portfolio)` as the database runs it — the flag leaves every other
+ *  portfolio and lands on this one; null only clears it. false: not one of the account's portfolios (nothing changes). */
+function flagForToday(id: string | null): boolean {
+  const rows = TABLES["portfolio.portfolios"];
+  if (id !== null && !rows.some((p) => p.id === id)) return false;
+  TABLES["portfolio.portfolios"] = rows.map((p) => ({ ...p, show_on_today: p.id === id }));
+  return true;
+}
 function resetTables() {
+  flagForToday(null);
   TABLES["core.series"] = [...PRISTINE.series];
   TABLES["portfolio.watchlist"] = [...PRISTINE.watchlist];
   TABLES["portfolio.sales"] = [...PRISTINE.sales];
@@ -975,6 +985,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (role === "owner" || role === "viewer" || role === "none") fakeRole = role;
     if (digest === "sample" || digest === "none" || digest === "today") digestMode = digest;
     if (p.has("radar")) radarFresh = p.get("radar") === "1";
+    // the portfolio flagged "Show on Today": an id, or "none" (the state after the migration)
+    if (p.has("flag")) flagForToday(p.get("flag") === "none" ? null : p.get("flag"));
     await tellSite(p);
     return send(req, res, 204);
   }
@@ -1122,6 +1134,16 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (rows.some((r) => r.watchlist_id === list && r.symbol === symbol)) return send(req, res, 200, false);
     rows.push({ watchlist_id: list, symbol, added_at: new Date().toISOString() });
     return send(req, res, 200, true);
+  }
+  // PLAN-0003 T24: "Show on Today" — the database's function, with the caller's own rights: only the owner has
+  // portfolios, so for anyone else it changes nothing and raises as the function does (22023 → status 400)
+  if (req.method === "POST" && url.pathname === "/rest/v1/rpc/set_today_portfolio" && req.headers["content-profile"] === "portfolio") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
+    const b = await readBody(req);
+    const id = b.p_portfolio === null || b.p_portfolio === undefined ? null : String(b.p_portfolio);
+    const refuse = () => send(req, res, 400, { code: "22023", message: "not one of your portfolios", details: null, hint: null });
+    if (fakeRole !== "owner") return id === null ? send(req, res, 204) : refuse();
+    return flagForToday(id) ? send(req, res, 204) : refuse();
   }
   // logos at Add: the profile kept on the ticker's registry row (portfolio.set_logo_profile)
   if (req.method === "POST" && url.pathname === "/rest/v1/rpc/set_logo_profile") {
