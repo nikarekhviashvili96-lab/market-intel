@@ -5,6 +5,10 @@
 import type { Point } from "./observations";
 
 export type Lot = { id: string; symbol: string; quantity: number; buyPrice: number; buyDate: string };
+/** A recorded sale (SPEC-0015, `portfolio.sales`): quantity and price as the owner entered them — the real price of
+ *  the day in the instrument's quote currency and the shares of the sale date. lib/wm/basis.ts puts them on the basis
+ *  of the stored closes. */
+export type Sale = { id: string; symbol: string; quantity: number; salePrice: number; saleDate: string };
 /** Each ticker's prices, oldest first. */
 export type History = Map<string, Point[]>;
 

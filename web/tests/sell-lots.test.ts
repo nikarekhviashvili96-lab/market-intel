@@ -88,6 +88,14 @@ describe("T14 the conversion function", () => {
     expect(convertEntry({ quantity: 1, price: 200, date: "2026-06-06" }, points, basis)).toMatchObject({ kind: "unavailable", date: "2026-06-08" });
   });
 
+  it("an entry older than the window the closes were read from is unavailable, not landed on the window's first close", () => {
+    const windowed: TickerBasis = { ...basis, firstDate: "2020-01-02", closesFrom: "2026-06-08" };
+    expect(convertEntry({ quantity: 10, price: 150, date: "2021-03-01" }, points, windowed)).toEqual({ kind: "unavailable", date: "2021-03-01", why: "older than the loaded closes" });
+    expect(convertEntry({ quantity: 10, price: 200, date: "2026-06-08" }, points, windowed)).toMatchObject({ kind: "ok", quantity: 20, price: 100 });
+    // the holding itself needs no close: it is still counted
+    expect(heldOn([{ quantity: 10, date: "2021-03-01" }], [], windowed, X)).toBe(20);
+  });
+
   it("a split between the entry's date and its landing date changes no money", () => {
     // entered on Saturday in pre-split shares at 200; the split's ex-date is Monday, the landing date
     const monday = "2026-06-15";

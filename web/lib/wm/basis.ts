@@ -19,11 +19,16 @@ import type { Point } from "../observations";
 export type SplitRow = { date: string; ratio: number };
 
 /** What `markets.price_basis_latest` holds about one ticker, as the loader reads it (lib/load-portfolio.ts):
- *  `firstDate` — the earliest date with a price-basis row, null when the ticker has none at all;
- *  `splits`    — every row with `split_ratio <> 1`, oldest first (the whole stored history, not a window);
- *  `rawClose`  — the raw close (the price quoted on the day) of the landing dates of this portfolio's lots and sales,
- *                by date. A date that is not a key was either not asked for or has no stored raw close. */
-export type TickerBasis = { firstDate: string | null; splits: SplitRow[]; rawClose: Record<string, number> };
+ *  `firstDate`  — the earliest date on which the loader SAW a price-basis row of this ticker; null when it saw none.
+ *                 The loader looks at each entry's own date and the week before it, so for the portfolio's entries
+ *                 "firstDate <= the entry's date" means what the database's check means by it: the split data
+ *                 reaches back to the entry. (The table may hold older rows; they are not needed.)
+ *  `splits`     — every row with `split_ratio <> 1`, oldest first (the whole stored history, not a window);
+ *  `rawClose`   — the raw close (the price quoted on the day) of the landing dates of this portfolio's lots and
+ *                 sales, by date. A date that is not a key was either not asked for or has no stored raw close.
+ *  `closesFrom` — the first date the ticker's closes were read from (the page's `since`), when the loader set it: an
+ *                 entry dated before it cannot be landed on its own day's close and is unavailable. */
+export type TickerBasis = { firstDate: string | null; splits: SplitRow[]; rawClose: Record<string, number>; closesFrom?: string };
 /** By ticker. A ticker that is not a key has no price-basis data: its entries are unavailable. */
 export type Basis = Record<string, TickerBasis>;
 
@@ -47,7 +52,7 @@ export type Converted =
   /** No stored close on or after the entry's date yet: the book leaves it out as "pending" (REQ-1512). */
   | { kind: "pending" }
   /** REQ-1516: refused, not guessed. `date` is the landing date when there is one, else the entry's own. */
-  | { kind: "unavailable"; date: string; why: "no raw close" | "split data does not reach back" };
+  | { kind: "unavailable"; date: string; why: "no raw close" | "split data does not reach back" | "older than the loaded closes" };
 
 /** The date an entry lands on: the first stored close (above 0) on or after its date — the rule `buildBook` uses for
  *  buys and, with sales, for both (REQ-1512). null: no such close yet. `points` oldest first. */
@@ -69,8 +74,8 @@ const reaches = (basis: TickerBasis | undefined, date: string): basis is TickerB
 
 /**
  * One entered buy or sale on the adjusted basis. `points` are the ticker's stored (adjusted) closes in the ticker's own
- * currency, oldest first, and must reach back to the entry's date — an entry older than the loaded window has no
- * raw close in `basis` and comes back unavailable, never converted against a later day's close.
+ * currency, oldest first, and must reach back to the entry's date — an entry older than the loaded window
+ * (`basis.closesFrom`) comes back unavailable, never converted against a later day's close.
  *
  * A split whose ex-date falls between the entry's date and its landing date (an entry dated on a day without a close,
  * the split on the next trading day) is already inside A(d) ÷ R(d) as nothing — both are post-split — so the price is
@@ -80,6 +85,8 @@ const reaches = (basis: TickerBasis | undefined, date: string): basis is TickerB
 export function convertEntry(entry: Entry, points: readonly Point[], basis: TickerBasis | undefined): Converted {
   const landing = landingDate(points, entry.date);
   if (landing === null) return { kind: "pending" };
+  // the closes start after the entry only because the page read a shorter window: its own day's close is not here
+  if (basis?.closesFrom !== undefined && entry.date < basis.closesFrom) return { kind: "unavailable", date: entry.date, why: "older than the loaded closes" };
   if (!reaches(basis, entry.date)) return { kind: "unavailable", date: landing, why: "split data does not reach back" };
   const raw = Object.hasOwn(basis.rawClose, landing) ? basis.rawClose[landing] : undefined;
   if (raw === undefined || !Number.isFinite(raw) || raw <= 0) return { kind: "unavailable", date: landing, why: "no raw close" };
