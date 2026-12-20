@@ -26,7 +26,10 @@ fund family on its registry row (core.series), from this run's quotes and, for a
 
 Privacy (REQ-508): this repository is public, so its Actions logs are public. An owner-only ticker is never printed
 by name — it appears as "a private ticker" — and the site never sends ticker names to the workflow; yfinance's own
-error log is silenced for the same reason.
+error log is silenced for the same reason. The count lines (SPEC-0015 REQ-1514 a, ADR-0105; PLAN-0003 T10): a public
+ticker's run prints "raw closes stored: N, splits stored: M"; owner-only tickers get one total between them, each
+one's own counts go to its run record (core.job_runs, which only the owner reads), and an owner-only ticker whose
+history was restated or read in full gets no line of its own at all.
 
 Environment: `FRED_API_KEY` and `INGEST_DATABASE_URL` (GitHub Secrets; never printed); `FMP_API_KEY` and
 `FINNHUB_API_KEY` are optional — without them the FMP fallback, or the News source, is skipped with a note.
