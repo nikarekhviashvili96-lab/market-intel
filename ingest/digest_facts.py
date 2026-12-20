@@ -36,6 +36,12 @@ SERIES: dict[str, str] = {
     "NBGGELUSD": "fx", "NBGGELEUR": "fx",
 }
 SPREAD_ID = "2s10s"  # DGS10 − DGS2, in bp, derived here
+CURVE_PAIR = ("DGS2", "DGS10")  # the spread's two legs: always read on one common date
+# Series the evening run expects to hold the market day's own value: the ETF closes and the Treasury yields. One that
+# ends on an earlier date than the newest of them is stale (see `series_facts`). VIX, the effective Fed funds rate and
+# the lari are published on their own calendars (FRED posts the effective rate a business day late), so they are not
+# judged against that day.
+SAME_DAY = ("SPY", "QQQ", "IWM", "GLD", "TLT", "BNO", "DGS3MO", "DGS2", "DGS10", "DGS30")
 # Macro releases: id → how the release is written
 #   yoy    — an index (CPI): year-on-year % from the value 12 months earlier
 #   change — a level (payrolls, thousands): the change on the month before, "+119k"
@@ -116,19 +122,40 @@ def daily_changes(kind: str, points: list[Point]) -> list[float]:
     return [fmt_move(kind, b[1], a[1])[0] for a, b in zip(points, points[1:])]
 
 
-def series_facts(sid: str, kind: str, points: list[Point], name: str) -> dict[str, Any] | None:
+def market_day(history: dict[str, list[Point]]) -> dt.date | None:
+    """The newest date any of the `SAME_DAY` series has a value for: the day the digest describes as "today"."""
+    return max((max(d for d, _ in history[sid]) for sid in SAME_DAY if history.get(sid)), default=None)
+
+
+def on_common_date(history: dict[str, list[Point]]) -> dict[str, list[Point]]:
+    """The 2Y and the 10Y cut at the latest date on which both have a value, so the two yields and the spread derived
+    from them are always one day's figures — never a new 2Y beside an old 10Y."""
+    two, ten = (history.get(sid) or [] for sid in CURVE_PAIR)
+    shared = {d for d, _ in two} & {d for d, _ in ten}
+    if not shared:
+        return history
+    day = max(shared)
+    return {**history, **{sid: [p for p in history[sid] if p[0] <= day] for sid in CURVE_PAIR}}
+
+
+def series_facts(sid: str, kind: str, points: list[Point], name: str, day: dt.date | None = None) -> dict[str, Any] | None:
     """Level, 1D / 1W / 1M moves, and `notable` when the latest daily change lies more than two standard deviations from
     the year's daily changes before it. The z-score itself stays here: the digest flags an unusual move in its layout and
-    never writes the statistic (the guard rejects the word)."""
+    never writes the statistic (the guard rejects the word).
+
+    The one stale rule: with `day` (the market day) given, a series whose latest date is before it is `stale` — it
+    carries its date (`date_text`, `dated_text`) and no moves at all, so nothing can present an earlier day's change
+    as today's."""
     points = sorted(points)
     if len(points) < 2:
         return None
     last_date, last = points[-1]
+    stale = day is not None and last_date < day
     moves: dict[str, dict[str, Any]] = {}
     year_end = on_or_before(points, dt.date(last_date.year - 1, 12, 31))
     for label, ref in (("1D", points[-2]), ("1W", on_or_before(points, last_date - dt.timedelta(days=7))),
                        ("1M", on_or_before(points, last_date - dt.timedelta(days=30))), ("YTD", year_end)):
-        if ref is None:
+        if ref is None or stale:
             continue
         value, text = fmt_move(kind, last, ref[1])
         # abs_text: the same move without its sign, for "fell 2.93%" (the sign is in the verb, never twice)
@@ -143,12 +170,16 @@ def series_facts(sid: str, kind: str, points: list[Point], name: str) -> dict[st
         sd = statistics.pstdev(history)
         if sd > 0:
             z = (moves["1D"]["value"] - statistics.fmean(history)) / sd
+    level_text = f"{round(last):d} bp" if kind == "spread" else fmt_level(kind, last)
+    date_text = f"{last_date:%b} {last_date.day}"
     return {
         "id": sid,
         "name": name,
         "date": last_date.isoformat(),
+        "stale": stale,
+        **({"date_text": date_text, "dated_text": f"{level_text} (as of {date_text})"} if stale else {}),
         "level": round(last, 6),
-        "level_text": f"{round(last):d} bp" if kind == "spread" else fmt_level(kind, last),
+        "level_text": level_text,
         "moves": moves,
         "notable": z is not None and abs(z) > Z_NOTABLE,
         # where the level sits in its own past year (REQ-808 context): engine numbers the writer may quote
@@ -297,11 +328,13 @@ class Inputs:
 
 def build(inp: Inputs) -> dict[str, Any]:
     series = []
+    day = market_day(inp.history)  # from every series as stored, before the curve pair is cut to its common date
+    history = on_common_date(inp.history)
     for sid, kind in SERIES.items():
-        f = series_facts(sid, kind, inp.history.get(sid, []), inp.names.get(sid, sid))
+        f = series_facts(sid, kind, history.get(sid, []), inp.names.get(sid, sid), day if sid in SAME_DAY else None)
         if f:
             series.append(f)
-    spread = series_facts(SPREAD_ID, "spread", spread_points(inp.history), NAMES[SPREAD_ID])
+    spread = series_facts(SPREAD_ID, "spread", spread_points(history), NAMES[SPREAD_ID], day)
     if spread:
         series.append(spread)
     releases = []
