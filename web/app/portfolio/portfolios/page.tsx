@@ -7,10 +7,13 @@ import { Suspense } from "react";
 import { ChartCard, PageHeader, SourcesFooter } from "@/app/components/Page";
 import { CardSkeleton, PillsSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import { currencyOf, historyOf, loadAnalyticsInputs, loadPortfolios, loadUsdRates } from "@/lib/load-portfolio";
-import { localViews } from "@/lib/multi-currency";
+import { fifoInUsd } from "@/lib/multi-currency";
+import { formatDate } from "@/lib/format";
+import { BASIS_UNAVAILABLE } from "@/lib/wm/basis";
+import { ADJUSTMENTS_LABEL } from "@/lib/wm/fifo";
 import { money, signOf, signedMoney, signedPct } from "@/lib/money-format";
 import { normalise, portfolioLine, type Totals } from "@/lib/portfolio-math";
-import { CLOSES_YEARS, usdSummary, yearsBack } from "@/lib/portfolio-summary";
+import { CLOSES_YEARS, sellView, usdSummary, yearsBack } from "@/lib/portfolio-summary";
 import { benchmarkComposition, benchmarkLine } from "@/lib/wm/analytics";
 import { classifiedHoldings } from "@/lib/wm/holdings";
 import { WINDOWS, windowStart } from "@/lib/wm/series";
@@ -22,7 +25,8 @@ import { GateMessage } from "../ui";
 import AddLotForm from "./AddLotForm";
 import Allocation from "./Allocation";
 import { colorAt } from "./colors";
-import HoldingsTable from "./HoldingsTable";
+import HoldingsTable, { MoneyCells, MoneyHeads } from "./HoldingsTable";
+import type { HoldingResult } from "@/lib/wm/fifo";
 import PerformanceChart from "./PerformanceChart";
 import PortfolioBar from "./PortfolioBar";
 
@@ -73,12 +77,15 @@ async function PortfoliosPage({ searchParams }: Props) {
   // the totals — the day change among them — from the one function the home page's block also calls (REQ-1631)
   const { usd, summary } = usdSummary(localLots, instruments, rates, today);
   const { lots, history } = usd;
-  const local = Object.fromEntries(localViews(localLots, historyOf(instruments), ccyOf, rates, today));
-  const localBuy = Object.fromEntries(localLots.map((l) => [l.id, l.buyPrice]));
+  // SPEC-0015 (PLAN-0003 T21): what is held after the sales, in today's shares, with the five money lines — FIFO on
+  // the adjusted basis, each entry at its own date's rate. The table, the totals and the allocation read this.
+  const sold = fifoInUsd(localLots, data.sales, historyOf(instruments), data.basis, ccyOf, rates, today);
+  const { totals, weights } = sellView(sold, summary);
+  const currencies = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, i.currency]));
   const multiCurrency = [...instruments.values()].some((i) => i.currency !== "USD");
   // largest holding first (summarise's order), so the five colours go to the five largest and the smallest fold
   // into "Other" (SPEC-0016 REQ-1618); a ticker without a priced holding follows by name
-  const held = summary.holdings.map((h) => h.symbol);
+  const held = sold.holdings.map((h) => h.symbol);
   const symbols = [...held, ...[...instruments.keys()].filter((s) => !held.includes(s)).sort()];
   const colorOf = (s: string) => colorAt(symbols.indexOf(s));
   const names = Object.fromEntries([...instruments.values()].map((i) => [i.symbol, i.name]));
@@ -102,7 +109,7 @@ async function PortfoliosPage({ searchParams }: Props) {
       <PortfolioBar portfolios={portfolios} selected={selected} lotCount={lots.length} />
       {selected ? (
         <>
-          <SummaryCards totals={summary.totals} />
+          <SummaryCards totals={totals} />
           {summary.unpriced.length ? (
             <p className="-mt-2 text-xs text-muted-foreground">
               Loading prices{usd.noRate.length ? " or exchange rates" : ""} for {summary.unpriced.join(", ")}… — not in the totals until they arrive.
@@ -122,13 +129,25 @@ async function PortfoliosPage({ searchParams }: Props) {
             <>
               <ChartCard label="Allocation" title="Allocation" caption="Each ticker's share of the portfolio's market value at the latest close.">
                 <div className="px-2 pb-2">
-                  <Allocation holdings={summary.holdings} colorOf={colorOf} />
+                  <Allocation holdings={sold.holdings.map((h) => ({ symbol: h.symbol, weight: weights[h.symbol] ?? null }))} colorOf={colorOf} />
                 </div>
               </ChartCard>
               <section aria-label="Holdings" className="flex flex-col gap-3">
                 <h2 className="section-title">Holdings</h2>
-                <HoldingsTable holdings={summary.holdings} totals={summary.totals} names={names} logos={logos} today={today} local={local} localBuy={localBuy} />
+                <HoldingsTable holdings={sold.holdings} totals={totals} weights={weights} names={names} logos={logos} today={today} currencies={currencies} />
+                <p className="text-xs text-muted-foreground" data-testid="money-lines-note">
+                  Quantity is what you hold today, in today&apos;s shares. &ldquo;{ADJUSTMENTS_LABEL}&rdquo; is what the price
+                  adjustment for dividends and corporate actions adds to the price gain — it is not the cash dividends you
+                  received, and the total gain is not cash received. Returns are total returns with dividends reinvested.
+                </p>
+                {sold.unavailable.length ? (
+                  <p className="text-xs text-muted-foreground" data-testid="basis-unavailable">
+                    {sold.unavailable.map((u) => `${u.symbol} (${formatDate(u.date)})`).join(", ")}: {BASIS_UNAVAILABLE} — no
+                    unadjusted close is stored for that date, so no gain or return is computed and it is in no total.
+                  </p>
+                ) : null}
               </section>
+              {sold.closed.length ? <ClosedPositions closed={sold.closed} names={names} /> : null}
               <ChartCard label="Performance" title="Performance" caption="Total return, time-weighted for the portfolio.">
                 <PerformanceChart lots={lots} history={Object.fromEntries(history)} symbols={symbols} />
               </ChartCard>
@@ -160,11 +179,43 @@ async function PortfoliosPage({ searchParams }: Props) {
   );
 }
 
+/** "Closed positions" (SPEC-0015 REQ-1504): tickers sold in full — nothing held, the realised figures stay. */
+function ClosedPositions({ closed, names }: { closed: HoldingResult[]; names: Record<string, string> }) {
+  return (
+    <section aria-label="Closed positions" className="flex flex-col gap-3" data-testid="closed-positions">
+      <h2 className="section-title">Closed positions</h2>
+      <div className="overflow-hidden rounded-panel border bg-card">
+        <div className="relative overflow-x-auto">
+          <table className="w-full min-w-[760px] text-sm">
+            <thead className="border-b text-xs text-muted-foreground">
+              <tr>
+                <th scope="col" className="px-3 py-3 pl-4 text-left font-medium">Ticker</th>
+                <MoneyHeads value="Proceeds" total="Realised" />
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {closed.map((h) => (
+                <tr key={h.symbol}>
+                  <th scope="row" className="px-3 py-3 pl-4 text-left font-normal">
+                    <span className="block font-semibold">{h.symbol}</span>
+                    <span className="block text-xs text-muted-foreground">{names[h.symbol] ?? h.symbol}</span>
+                  </th>
+                  <MoneyCells lines={h.realised} cell="px-3 py-3 text-right whitespace-nowrap tabular-nums" />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function SummaryCards({ totals }: { totals: Totals }) {
   const cards = [
-    { label: "Market value", value: money(totals.marketValue), sub: `cost ${money(totals.cost)}`, sign: null },
-    { label: "P&L", value: signedMoney(totals.pnl), sub: "since bought", sign: signOf(totals.pnl) },
-    { label: "P&L %", value: signedPct(totals.pnlPct), sub: "on cost", sign: signOf(totals.pnl) },
+    { label: "Market value", value: money(totals.marketValue), sub: `cost paid ${money(totals.cost)}`, sign: null },
+    { label: "P&L", value: signedMoney(totals.pnl), sub: "total gain on what is held", sign: signOf(totals.pnl) },
+    { label: "P&L %", value: signedPct(totals.pnlPct), sub: "total return, dividends reinvested", sign: signOf(totals.pnl) },
     { label: "Day change", value: signedMoney(totals.dayChange), sub: signedPct(totals.dayChangePct), sign: signOf(totals.dayChange) },
   ];
   return (

@@ -2,7 +2,7 @@
 // holdings): Watchlist and Portfolios at 375 and 1440 px, no sideways page scroll, the total row at 100%, and a
 // screenshot of each for the PR.
 import { expect, test, type Page } from "@playwright/test";
-import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL, SELL_PORTFOLIO, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const SCREENS = "test-results/screens";
 
@@ -57,6 +57,80 @@ test.describe("a refused change", () => {
   });
 });
 
+// SPEC-0015 (PLAN-0003 T21): the Portfolios tab on the fake's "Sell cases" portfolio — the spec's dividend lot, split
+// lot, main example (one sale) and a lot without a raw close. Every figure is the spec's own (§5).
+const SELL_PAGE = `/portfolio/portfolios?p=${SELL_PORTFOLIO}`;
+const SHOTS = ".tmp/night2/p2c/c4";
+
+async function openSellCases(page: Page) {
+  await logIn(page);
+  await page.goto(SELL_PAGE);
+  await expect(page.getByRole("combobox", { name: "Portfolio" })).toHaveValue(SELL_PORTFOLIO);
+  await expect(page.getByTestId("holdings")).toBeVisible({ timeout: 20_000 });
+}
+const holdingRow = (page: Page, symbol: string) => page.getByTestId("holdings").locator(`tbody tr[data-symbol="${symbol}"]`);
+
+test.describe("the Portfolios tab after SPEC-0015", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("H20 the dividend lot's row reads 1 000 / 1 100 / +100 / +150 / +250 and +29.41 %", async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "light" });
+    await openSellCases(page);
+    const row = holdingRow(page, "ZDIV");
+    await expect(row.getByTestId("holding-cost-paid")).toHaveText("$1,000.00");
+    await expect(row.getByTestId("holding-market-value")).toHaveText("$1,100.00");
+    await expect(row.getByTestId("holding-price-gain")).toHaveText("+$100.00");
+    await expect(row.getByTestId("holding-adjustments")).toHaveText("+$150.00");
+    await expect(row.getByTestId("holding-total-gain")).toHaveText("+$250.00");
+    await expect(row.getByTestId("holding-return-label")).toHaveText("+29.41 % Total return, dividends reinvested");
+    await expect(page.getByTestId("holdings").locator("thead")).toContainText("Dividends and adjustments (approx.)");
+    // the notes: the adjustment line is not cash dividends, the total gain is not cash received
+    await expect(page.getByTestId("money-lines-note")).toContainText("not the cash dividends");
+    await expect(page.getByTestId("money-lines-note")).toContainText("not cash received");
+    // the adjusted cost (850) is nowhere on screen, by number or by name — the lot's detail included
+    await row.getByRole("button", { name: /lot/ }).click();
+    await expect(page.getByTestId("lot-row")).toContainText("bought 10 at $100.00");
+    const text = await page.locator("body").innerText();
+    expect(text).not.toMatch(/\b850\b/);
+    expect(text).not.toMatch(/adjusted cost/i);
+  });
+
+  test("the split lot shows 20 shares and +5.00 %", async ({ page }) => {
+    await openSellCases(page);
+    const row = holdingRow(page, "ZSPL");
+    await expect(row.locator("td").nth(1)).toHaveText("20");
+    await expect(row.getByTestId("holding-cost-paid")).toHaveText("$2,000.00");
+    await expect(row.getByTestId("holding-market-value")).toHaveText("$2,100.00");
+    await expect(row.getByTestId("holding-total-gain")).toHaveText("+$100.00");
+    await expect(row.getByTestId("holding-return-label")).toHaveText("+5.00 % Total return, dividends reinvested");
+    await row.getByRole("button", { name: /lot/ }).click();
+    await expect(page.getByTestId("lot-row")).toContainText("bought 10 at $200.00"); // AC-1512: the figures as entered
+    // the main example after its one sale (AC-1502): 6 held, unrealised +90
+    const main = holdingRow(page, "ZMAIN");
+    await expect(main.locator("td").nth(1)).toHaveText("6");
+    await expect(main.getByTestId("holding-cost-paid")).toHaveText("$600.00");
+    await expect(main.getByTestId("holding-market-value")).toHaveText("$690.00");
+    await expect(main.getByTestId("holding-total-gain")).toHaveText("+$90.00");
+    await expect(page.getByTestId("closed-positions")).toHaveCount(0);
+  });
+
+  test("a lot without a raw close shows the note", async ({ page }) => {
+    await openSellCases(page);
+    const row = holdingRow(page, "ZNOB");
+    await expect(row.getByTestId("holding-total-gain")).toHaveText("—");
+    await expect(row.getByTestId("holding-market-value")).toHaveText("—");
+    await expect(row).toContainText("adjusted basis unavailable");
+    await expect(row.getByTestId("holding-return-label")).toHaveCount(0);
+    const note = page.getByTestId("basis-unavailable");
+    await expect(note).toContainText("ZNOB");
+    await expect(note).toContainText("adjusted basis unavailable");
+    // it is in no total: 1 000 + 2 000 + 600 paid, 1 100 + 2 100 + 690 held
+    await expect(page.getByTestId("holdings").locator("tfoot")).toContainText("$3,600.00");
+    await expect(page.getByTestId("holdings").locator("tfoot")).toContainText("$3,890.00");
+    await expect(page.getByTestId("total-weight")).toHaveText("100.00%");
+  });
+});
+
 for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
   test.describe(`${width} px`, () => {
     test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
@@ -107,6 +181,20 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await noSidewaysScroll(page);
       await page.evaluate(() => window.scrollTo(0, 0));
       await page.screenshot({ path: `${SCREENS}/portfolios-${width}.png`, fullPage: true });
+    });
+
+    // PLAN-0003 T21: the owner's look — the Sell cases portfolio, light and dark
+    test(`Sell cases at ${width} px`, async ({ page }) => {
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        if (scheme === "light") await openSellCases(page);
+        else await page.reload();
+        await expect(page.getByTestId("holdings")).toBeVisible({ timeout: 20_000 });
+        await expect(page.getByTestId("performance-chart")).toBeVisible();
+        await noSidewaysScroll(page);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({ path: `${SHOTS}/sell-cases-${width}-${scheme}.png`, fullPage: true });
+      }
     });
 
     test(`Overview tiles show the logos from the registry row at ${width} px`, async ({ page }) => {

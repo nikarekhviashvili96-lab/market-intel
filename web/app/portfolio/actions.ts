@@ -343,10 +343,14 @@ export async function updateLot(_prev: ActionState, form: FormData): Promise<Act
   return { ok: true, message: "Saved." };
 }
 
-export async function deleteLot(form: FormData): Promise<void> {
+/** A delete the database's holding check refuses (a recorded sale would exceed what is left) answers with the check's
+ *  own sentence, as an edit does (SPEC-0015 AC-1505). */
+export async function deleteLot(_prev: ActionState, form: FormData): Promise<ActionState> {
   const supabase = await createClient();
-  await supabase.schema("portfolio").from("lots").delete().eq("id", String(form.get("id") ?? ""));
+  const done = await supabase.schema("portfolio").from("lots").delete().eq("id", String(form.get("id") ?? ""));
+  if (done.error) return { ok: false, message: checkMessage(done.error) };
   refresh();
+  return { ok: true, message: "Deleted." };
 }
 
 // ---------------------------------------------------------------- Analytics (SPEC-0007)
