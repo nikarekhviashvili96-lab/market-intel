@@ -217,4 +217,4 @@ export function activeWeights(portfolio: Map<string, number>, benchmark: Map<str
 }
 
 /** The book's daily TWR between two indices (a convenience for the heatmap). */
-export const bookReturns = (book: Book): number[] => twrDaily(book.value, book.flow);
+export const bookReturns = (book: Book): number[] => twrDaily(book.value, book.flow, book.outflow);

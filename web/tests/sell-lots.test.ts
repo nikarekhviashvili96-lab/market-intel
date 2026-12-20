@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { Point } from "@/lib/observations";
 import type { Lot, Sale } from "@/lib/portfolio-math";
 import { BASIS_UNAVAILABLE, convertEntry, heldOn, landingDate, splitFactor, type TickerBasis } from "@/lib/wm/basis";
-import { buildBook, entryReturn, twrDaily, type Book } from "@/lib/wm/performance";
+import { buildBook, contributionsByYear, entryReturn, periodPerformance, twrDaily, withdrawalsByYear, type Book } from "@/lib/wm/performance";
 
 // ---------------------------------------------------------------- helpers of T16 on: plain data, no dividend, no split
 const buy = (symbol: string, quantity: number, buyPrice: number, buyDate: string, i = 0): Lot => ({ id: `${symbol}-buy-${i}-${buyDate}`, symbol, quantity, buyPrice, buyDate });
@@ -279,5 +279,107 @@ describe("T16 the book with sales and entered prices", () => {
     expect(before.inflow).toEqual(before.flow);
     expect(before.outflow).toEqual([0, 0, 0]);
     expect(before).toMatchObject({ salePending: [], unavailable: [] });
+  });
+});
+
+// ---------------------------------------------------------------- T17: period performance, MWR, money in and out
+
+describe("T17 period performance with sales and entered prices", () => {
+  const round = (flows: readonly { date: string; amount: number }[]) => flows.map((f) => [f.date, Math.round(f.amount * 1e6) / 1e6]);
+
+  it("H02 main example: flows −1000 / +448 / +690, taken out 448, gain 138, rate is a dash", () => {
+    const main = closes([D0, D1, D2, D3], [100, 110, 111, 115]);
+    const book = buildBook([buy("M", 10, 100, D0)], new Map([["M", main]]), undefined, { sales: [sell("M", 4, 112, D2)], basis: { M: rawIsAdjusted(main) } });
+    const p = periodPerformance(book, "inception");
+    // the investor's side: money put in negative, the sale's proceeds and the end value positive
+    expect(round(p.flows)).toEqual([[D0, -1000], [D2, 448], [D3, 690]]);
+    expect(p).toMatchObject({ covered: true, start: D0, end: D3, days: 3, startValue: 1000, contributions: 0, withdrawals: 448, endValue: 690 });
+    expect(p.gain).toBe(138); // 448 + 690 − 1 000
+    expect(p.twr).toBeCloseTo(0.15414, 5);
+    // over three days the yearly rate is far outside the solver's bound: no rate, and the page prints "—" for it
+    expect(p.mwr).toBeNaN();
+    expect(p.mwrPeriod).toBeNaN();
+    expect(withdrawalsByYear(book)).toEqual([{ year: "2026", amount: 448 }]);
+    expect(contributionsByYear(book)).toEqual([{ year: "2026", amount: 1000 }]);
+  });
+
+  it("H04 example A: first lot at 98 — +2.0408 %, TWR +4.0816 %, same on Portfolios", () => {
+    const pts = closes([D0, D1], [100, 102]);
+    const basis = rawIsAdjusted(pts);
+    const lot = buy("M", 10, 98, D0);
+    const book = buildBook([lot], new Map([["M", pts]]), undefined, { sales: [], basis: { M: basis } });
+    expect(entryReturn(book)).toBeCloseTo(1000 / 980 - 1, 12);
+    expect(entryReturn(book)).toBeCloseTo(0.020408, 6); // +2.0408 %, not 0
+    expect(twrDaily(book.value, book.flow, book.outflow)[0]).toBeCloseTo(0.02, 12);
+    const p = periodPerformance(book, "inception");
+    expect(p.twr).toBeCloseTo(1020 / 980 - 1, 12);
+    expect(p.twr).toBeCloseTo(0.040816, 6); // +4.0816 %
+    expect(round(p.flows)).toEqual([[D0, -980], [D1, 1020]]);
+    expect(p.startValue).toBe(980); // the start is the money put in, not the first close's value
+    expect(p.contributions).toBe(0);
+    expect(p.withdrawals).toBe(0);
+    expect(p.gain).toBe(40);
+    // Portfolios shows close ÷ the adjusted entry price − 1 for the lot (REQ-1508 c), through the same conversion
+    const entered = convertEntry({ quantity: lot.quantity, price: lot.buyPrice, date: lot.buyDate }, pts, basis);
+    expect(entered.kind).toBe("ok");
+    const portfolios = entered.kind === "ok" ? pts[1].value / entered.price - 1 : NaN;
+    expect(portfolios).toBeCloseTo(0.040816, 6); // 102 / 98 − 1
+    expect(p.twr).toBeCloseTo(portfolios, 12);
+  });
+
+  it("H05 example B: second lot at 104 — +3.4314 %, TWR +7.6531 %, gain 75", () => {
+    const pts = closes([D0, D1, D2], [100, 102, 105]);
+    const lots = [buy("M", 10, 98, D0), buy("M", 5, 104, D2, 1)];
+    const book = buildBook(lots, new Map([["M", pts]]), undefined, { sales: [], basis: { M: rawIsAdjusted(pts) } });
+    expect(book.value).toEqual([1000, 1020, 1575]);
+    expect(book.inflow).toEqual([980, 0, 520]); // F = 5 × 104, the entered amount — not 5 × 105
+    const r = twrDaily(book.value, book.flow, book.outflow);
+    expect(r[1]).toBeCloseTo(1055 / 1020 - 1, 12);
+    expect(r[1]).toBeCloseTo(0.034314, 6); // +3.4314 %
+    // entered at the close it would be 1 050 / 1 020 − 1 = +2.9412 %: the lot's own gain of 5 adds 0.4902 points
+    expect(r[1]).not.toBeCloseTo(0.029412, 4);
+    expect(r[1] - (1050 / 1020 - 1)).toBeCloseTo(0.004902, 6);
+    const p = periodPerformance(book, "inception");
+    expect(p.twr).toBeCloseTo(1055 / 980 - 1, 12);
+    expect(p.twr).toBeCloseTo(0.076531, 6); // +7.6531 %
+    expect(round(p.flows)).toEqual([[D0, -980], [D2, -520], [D2, 1575]]);
+    expect(p.startValue).toBe(980);
+    expect(p.contributions).toBe(520); // put in after the start
+    expect(p.gain).toBe(75); // 1 575 − 980 − 520 = 10 × (105 − 98) + 5 × (105 − 104)
+    // the same lots entering at their closes — the book before SPEC-0015 — give the other number
+    const atClose = buildBook(lots, new Map([["M", pts]]));
+    expect(twrDaily(atClose.value, atClose.flow)[1]).toBeCloseTo(0.029412, 6);
+  });
+
+  it("a rate inside the solver's bound is still found with a sale among the flows: −1000, +500 after a year, +660 after two → 10 %", () => {
+    // 10 at 100; a year later the close is 110 and 500 / 110 shares are sold at 110; a year later the close is 121
+    const pts = closes(["2021-01-01", "2022-01-01", "2023-01-01"], [100, 110, 121]);
+    const book = buildBook([buy("M", 10, 100, "2021-01-01")], new Map([["M", pts]]), undefined, { sales: [sell("M", 500 / 110, 110, "2022-01-01")], basis: { M: rawIsAdjusted(pts) } });
+    const p = periodPerformance(book, "inception");
+    expect(round(p.flows)).toEqual([["2021-01-01", -1000], ["2022-01-01", 500], ["2023-01-01", 660]]);
+    expect(p.mwr).toBeCloseTo(0.1, 9);
+    expect(p.twr).toBeCloseTo(0.21, 12);
+    expect(p.withdrawals).toBeCloseTo(500, 9);
+    expect(p.gain).toBeCloseTo(160, 9); // 660 − 1 000 + 500
+    // a window that starts after the sale: the value then is the start, nothing was taken out in it
+    const y = periodPerformance(book, "1Y");
+    expect(y).toMatchObject({ covered: true, start: "2022-01-01", contributions: 0, withdrawals: 0 });
+    expect(y.startValue).toBeCloseTo(600, 9);
+    expect(y.gain).toBeCloseTo(60, 9);
+    expect(y.mwr).toBeCloseTo(0.1, 9);
+    expect(withdrawalsByYear(book).map((c) => [c.year, Math.round(c.amount)])).toEqual([["2022", 500]]);
+    expect(contributionsByYear(book).map((c) => [c.year, Math.round(c.amount)])).toEqual([["2021", 1000]]);
+  });
+
+  it("a sale on the book's first day is money taken out, and the money put in that day is the start", () => {
+    const a = closes([D0, D1], [102, 103]);
+    const b = closes([D0, D1], [50, 50]);
+    const book = buildBook([buy("A", 10, 100, D0), buy("B", 10, 50, D0)], new Map([["A", a], ["B", b]]), undefined, {
+      sales: [sell("A", 10, 105, D0)], basis: { A: rawIsAdjusted(a), B: rawIsAdjusted(b) },
+    });
+    const p = periodPerformance(book, "inception");
+    expect(round(p.flows)).toEqual([[D0, -1500], [D0, 1050], [D1, 500]]);
+    expect(p).toMatchObject({ startValue: 1500, contributions: 0, withdrawals: 1050, endValue: 500, gain: 50 });
+    expect(p.twr).toBeCloseTo(1550 / 1500 - 1, 12);
   });
 });

@@ -4,7 +4,7 @@
 import type { Point } from "../observations";
 import type { Lot } from "../portfolio-math";
 import { bookBrinsonPeriods, bookPeriods, brinsonLinked, contributionLinked, type Brinson, type ContributionResult } from "./attribution";
-import { buildBook, contributionsByYear, monthlyGrid, PERFORMANCE_PERIODS, periodPerformance, twrDaily, yearReturns, type MonthCell, type PeriodPerformance } from "./performance";
+import { buildBook, contributionsByYear, monthlyGrid, PERFORMANCE_PERIODS, periodPerformance, twrDaily, withdrawalsByYear, yearReturns, type MonthCell, type PeriodPerformance, type SellInput } from "./performance";
 import { windowStart, type Window } from "./series";
 
 export type RealHistory =
@@ -15,6 +15,8 @@ export type RealHistory =
       asOf: string;
       periods: PeriodPerformance[];
       byYear: { year: string; amount: number }[];
+      /** Money taken out by year: the sales' proceeds (SPEC-0015 REQ-1511 item 5); empty without sales. */
+      takenOutByYear: { year: string; amount: number }[];
       /** Attribution over the window (from its start, or inception when later). */
       from: string;
       days: number;
@@ -31,6 +33,10 @@ export type RealHistory =
       excluded: string[];
       early: string[];
       pending: string[];
+      /** Tickers with a sale not applied yet — "sale pending" (REQ-1512); always empty without `sell`. */
+      salePending: string[];
+      /** Buys and sales left out as "adjusted basis unavailable" (REQ-1516); always empty without `sell`. */
+      unavailable: { symbol: string; date: string }[];
     };
 
 export function realHistory(input: {
@@ -43,10 +49,12 @@ export function realHistory(input: {
   /** Benchmark weights by class (fractions). */
   benchWeights: Map<string, number>;
   window: Window;
+  /** SPEC-0015: the sales and the price-basis data. Left out, the book is buys only, each entering at its close. */
+  sell?: SellInput;
 }): RealHistory {
-  const bySymbol = buildBook(input.lots, input.history);
+  const bySymbol = buildBook(input.lots, input.history, undefined, input.sell);
   if (bySymbol.dates.length < 2) return { kind: "empty", excluded: bySymbol.excluded, pending: bySymbol.pending };
-  const byClass = buildBook(input.lots, input.history, input.classOf);
+  const byClass = buildBook(input.lots, input.history, input.classOf, input.sell);
   const asOf = bySymbol.dates.at(-1)!;
   const start = windowStart(asOf, input.window);
   let i0 = 0;
@@ -54,7 +62,7 @@ export function realHistory(input: {
   const brinsonInput = bookBrinsonPeriods(byClass, input.benchWeights, input.etfByClass, bySymbol.dates[i0]);
   const linked = brinsonInput.periods.length ? brinsonLinked(brinsonInput.periods) : null;
   const brinson = linked && linked.periods > 0 ? linked : null; // every period left with nothing to compare: no table
-  const daily = twrDaily(bySymbol.value, bySymbol.flow);
+  const daily = twrDaily(bySymbol.value, bySymbol.flow, bySymbol.outflow);
   const months = monthlyGrid(bySymbol.dates, daily);
   const b0 = brinsonInput.from === null ? -1 : bySymbol.dates.indexOf(brinsonInput.from);
   const brinsonTwr = b0 < 0 ? null : daily.slice(b0).reduce((g, r) => g * (1 + r), 1) - 1;
@@ -64,6 +72,7 @@ export function realHistory(input: {
     asOf,
     periods: PERFORMANCE_PERIODS.map((p) => periodPerformance(bySymbol, p)),
     byYear: contributionsByYear(bySymbol),
+    takenOutByYear: withdrawalsByYear(bySymbol),
     from: bySymbol.dates[i0],
     days: bySymbol.dates.length - 1 - i0,
     contribution: contributionLinked(bookPeriods(bySymbol, i0)),
@@ -75,5 +84,7 @@ export function realHistory(input: {
     excluded: bySymbol.excluded,
     early: bySymbol.early,
     pending: bySymbol.pending,
+    salePending: bySymbol.salePending,
+    unavailable: bySymbol.unavailable,
   };
 }

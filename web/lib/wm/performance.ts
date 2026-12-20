@@ -277,42 +277,59 @@ export type PeriodPerformance = {
   /** XIRR, per year, and over the period ((1 + MWR)^(days / 365) − 1). */
   mwr: number;
   mwrPeriod: number;
+  /** Where the period starts from: since inception the money put in on the first day (REQ-1508 a — the value of that
+   *  day when every first lot entered at its close); for a window the book's value at the window's start. */
   startValue: number;
+  /** Money put in after the start: the buys' inflows (REQ-1511 item 4). */
   contributions: number;
-  /** Always 0: the lots table records no sales. */
+  /** Money taken out: the sales' proceeds in the period (REQ-1506); 0 without sales. */
   withdrawals: number;
   endValue: number;
   /** endValue − startValue − contributions + withdrawals. */
   gain: number;
+  /** The cash flows the MWR is solved on, from the investor's side: the start and every buy negative, every sale and
+   *  the end value positive, oldest first (REQ-1506). Empty when the period is not covered. */
+  flows: CashFlow[];
 };
 
 /**
  * One period of the book ending at its latest date. A period of N years starts at the book's last date on or before
- * windowStart(end, N); the value then counts as money put in at the start. "inception" starts at the first entry.
+ * windowStart(end, N); the value then counts as money put in at the start. "inception" starts at the first entry: the
+ * money put in that day is the start, so the first day's own return (`entryReturn`) is part of the TWR and of the gain.
+ * The MWR is NaN when no yearly rate lies inside the solver's bound — the page prints "—" (a three-day book).
  */
 export function periodPerformance(book: Book, period: PerformancePeriod): PeriodPerformance {
   const n = book.dates.length;
   const end = book.dates[n - 1] ?? "";
   const nan = (start: string): PeriodPerformance => ({
     period, covered: false, start, end, days: 0, twr: NaN, twrAnnual: NaN, mwr: NaN, mwrPeriod: NaN,
-    startValue: NaN, contributions: NaN, withdrawals: 0, endValue: NaN, gain: NaN,
+    startValue: NaN, contributions: NaN, withdrawals: 0, endValue: NaN, gain: NaN, flows: [],
   });
   if (n < 2) return nan(book.dates[0] ?? "");
+  const inception = period === "inception";
   let i0 = 0;
-  if (period !== "inception") {
+  if (!inception) {
     const s = windowStart(end, period);
     if (book.dates[0] > s) return nan(s);
     for (let i = 0; i < n && book.dates[i] <= s; i++) i0 = i;
   }
-  const r = twrDaily(book.value, book.flow).slice(i0);
-  const twr = r.reduce((g, x) => g * (1 + x), 1) - 1;
+  const r = twrDaily(book.value, book.flow, book.outflow).slice(i0);
+  const twr = r.reduce((g, x) => g * (1 + x), inception ? 1 + entryReturn(book) : 1) - 1;
   const days = daysBetween(book.dates[i0], end);
-  const startValue = book.value[i0];
+  const startValue = inception ? book.inflow[0] : book.value[i0];
   let contributions = 0;
+  let withdrawals = 0;
   const flows: CashFlow[] = [{ date: book.dates[i0], amount: -startValue }];
-  for (let i = i0 + 1; i < n; i++) {
-    if (book.flow[i] > 0) flows.push({ date: book.dates[i], amount: -book.flow[i] });
-    contributions += book.flow[i];
+  // since inception a sale on the first day itself is in the period; a window starts after its first day's flows
+  for (let i = inception ? 0 : i0 + 1; i < n; i++) {
+    if (i > i0 && book.inflow[i] > 0) {
+      flows.push({ date: book.dates[i], amount: -book.inflow[i] });
+      contributions += book.inflow[i];
+    }
+    if (book.outflow[i] > 0) {
+      flows.push({ date: book.dates[i], amount: book.outflow[i] });
+      withdrawals += book.outflow[i];
+    }
   }
   const endValue = book.value[n - 1];
   flows.push({ date: end, amount: endValue });
@@ -329,20 +346,26 @@ export function periodPerformance(book: Book, period: PerformancePeriod): Period
     mwrPeriod: (1 + mwr) ** (days / 365) - 1,
     startValue,
     contributions,
-    withdrawals: 0,
+    withdrawals,
     endValue,
-    gain: endValue - startValue - contributions,
+    gain: endValue - startValue - contributions + withdrawals,
+    flows,
   };
 }
 
-/** Money put in by calendar year (the lots entering in it, at their entry close), oldest first. */
-export function contributionsByYear(book: Book): { year: string; amount: number }[] {
+const byYear = (dates: readonly string[], amounts: readonly number[]): { year: string; amount: number }[] => {
   const by = new Map<string, number>();
-  book.dates.forEach((d, i) => {
-    if (book.flow[i] > 0) by.set(d.slice(0, 4), (by.get(d.slice(0, 4)) ?? 0) + book.flow[i]);
+  dates.forEach((d, i) => {
+    if (amounts[i] > 0) by.set(d.slice(0, 4), (by.get(d.slice(0, 4)) ?? 0) + amounts[i]);
   });
   return [...by.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([year, amount]) => ({ year, amount }));
-}
+};
+
+/** Money put in by calendar year (the buys landing in it — inflows only, REQ-1511 item 5), oldest first. */
+export const contributionsByYear = (book: Book): { year: string; amount: number }[] => byYear(book.dates, book.inflow);
+
+/** Money taken out by calendar year (the proceeds of the sales landing in it), oldest first; empty without sales. */
+export const withdrawalsByYear = (book: Book): { year: string; amount: number }[] => byYear(book.dates, book.outflow);
 
 export type MonthCell = { year: number; month: number; ret: number; partial: boolean };
 
