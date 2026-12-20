@@ -19,7 +19,7 @@ related:
 - **Phase and goal:** F4 — design batch "Warm Desk" (SPEC-0016) merged with the owner's design decisions; the cache of ADR-0104 half built (Markets side live, portfolio side open).
 - **Last done** ([[EP-2026-12-15-1ea2dada]]): PR #112, #113, #115-#118 merged — Phase 6, the fee-table fix, N1 design, N2 instant Analytics tabs, N3 cache for the Markets pages; draft PR #119 (closes in one answer) open.
 - **Next step:** D-085 second part — portfolio pages through the cache with refresh on the owner's edits, the company page, splitting long series.
-- **Waiting for the owner:** the look at live; `/approve spec 0015`, then `/approve adr 0105`; ADR-0106 on draft PR #119; the secret `REVALIDATE_TOKEN` and the variable `SITE_URL`; Speed Insights; Google News terms; `/approve live 0002`.
+- **Waiting for the owner:** the look at live; Speed Insights; Google News terms; `/approve live 0002`. Given since the last close: SPEC-0015 approved and ADR-0105 accepted (2026-12-16); [[ADR-0106-closes-in-one-answer]] accepted (2026-12-20) — draft PR #119 is being split into the decision (PR #123), a migration PR and a code PR; `REVALIDATE_TOKEN` and `SITE_URL` set (2026-12-20, the ingest run's refresh call answered 200).
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
