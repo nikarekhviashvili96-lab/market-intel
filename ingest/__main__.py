@@ -14,6 +14,14 @@ have their 10 years, and their quote fields — no FRED, NBG, Geostat, News or R
 News (Global, AI, Georgia) and the Regulatory Radar only — no prices, FRED, NBG or Geostat, so the digest is rebuilt
 from the latest headlines while prices stay at the last close. `python -m ingest --no-feeds` (SPEC-0013: once a day
 after the US close): prices, FRED, NBG, Geostat, the Pension Fund and the CFTC — everything but the feeds.
+`python -m ingest --basis-backfill` (SPEC-0015 REQ-1514 a, ADR-0105 "the backfill"; PLAN-0003 T11; started by hand
+with the workflow's `basis_backfill` input, no ticker is sent): one full-history download per price series the daily
+run fetches — tracked or not, each over the dates the job keeps for it — from Yahoo alone; one transaction and one run
+record per ticker, inserts only: the raw close, split ratio and dividend of every date, and a new adjusted close only
+where the stored one is beyond ADR-0105's tolerance. A second run writes nothing. No FRED, NBG, Geostat, quotes, News,
+Radar or CFTC. Exit 1 when any ticker is left without its history (start it again: a failed ticker stored nothing).
+In a daily prices run the same full pass is the weekly full check (ADR-0105 decision 4), when the last full pass
+succeeded 7 days ago or more — see `weekly_check_line` for when it does not run.
 `python -m ingest --compare-fmp-adjusted` (PLAN-0003 T7, the owner's answer 2): reads only — for each ticker with an FMP
 price series, whether Yahoo serves it and how far Yahoo's adjusted closes are from the stored FMP ones; stores nothing.
 

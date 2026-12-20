@@ -461,3 +461,90 @@ def test_the_full_check_is_its_own_run_and_a_failed_one_runs_again_the_next_day(
                      " error_text", (KIND_FULL_CHECK,))
     assert [r[0] for r in records] == ["success", "failed", "failed"], records
     assert records[0][1:] == (0, None) and "1 of 3 tickers failed" in (records[1][2] + records[2][2]), records
+
+
+# ------------------------------------------------------- the backfill (PLAN-0003 T11; ADR-0105 "the backfill")
+# `python -m ingest --basis-backfill` runs every price series through `run(…, full=True)`, one transaction and one run
+# record per ticker; which series it takes and what it prints is tested through `main` in tests/test_basis_backfill.py.
+
+
+def backfill(s, fetch, clock: Clock, tracked: bool = False):
+    s.role("ingest_writer")
+    return run(s.conn, fetch, clock, TICKER, tracked, True, KIND_FULL_SERIES)
+
+
+def test_the_backfill_run_twice_every_stored_date_has_a_raw_close_and_the_second_run_writes_nothing(s, ticker) -> None:
+    """The ticker starts as every ticker is today: adjusted closes stored by the old job, no price basis. One of them
+    is under 10. The source's figures of today are within the tolerance for two dates and restated for one."""
+    clock = Clock(T0)
+    old_job = go(s, fake(BASE, basis=False), clock)
+    assert (old_job.result, old_job.rows_added, old_job.basis_added) == ("success", 4, 0), old_job
+    assert basis_rows(s) == []
+    answer = copy.deepcopy(BASE)
+    answer[OLD] = ("88", "95", "1", "0")  # restated since it was stored: beyond the tolerance
+    answer[D1] = ("100.0002", "101", "1", "0")  # 0.0002 % away: within it
+    answer[D3] = ("0.5001", "0.5100", "2", "0")  # a price under 10, one rounding step away: within it
+    fetch = fake(answer)
+    first = backfill(s, fetch, clock)
+    assert fetch.calls == [(BEGIN, TODAY)], f"one full-history download: {fetch.calls}"
+    got = (first.result, first.rows_added, first.basis_added, first.splits_added)
+    assert got == ("success", 1, 4, 1), first
+    s.admin()
+    without = s.rows(
+        "select o.observation_date from markets.observations_latest o where o.series_id = %s and not exists ("
+        "select 1 from markets.price_basis_latest b where b.series_id = o.series_id"
+        " and b.observation_date = o.observation_date and b.raw_close > 0 and b.split_ratio > 0)", (TICKER,))
+    assert without == [], f"stored dates without a raw close or split ratio: {without}"
+    stored = {d: [v for day, v, _, _ in adjusted(s) if day == d] for d in (OLD, D1, D3)}
+    assert stored == {OLD: [Decimal("90"), Decimal("88")], D1: [Decimal("100")], D3: [Decimal("0.5000")]}, stored
+    assert {r[5] for r in basis_rows(s)} == {first.run_id}, "one run id for the ticker's price basis"
+    before = (adjusted(s), basis_rows(s))
+    second = backfill(s, fake(answer), clock)
+    assert (second.result, second.rows_added, second.basis_added) == ("success", 0, 0), second
+    assert (adjusted(s), basis_rows(s)) == before, "the second backfill must write nothing"
+    s.admin()
+    kinds = s.rows("select kind, error_text from core.job_runs where run_id = any(%s) order by ended_at",
+                   ([first.run_id, second.run_id],))
+    assert kinds == [(KIND_FULL_SERIES, count_text(4, 1)), (KIND_FULL_SERIES, count_text(0, 0))], kinds
+
+
+def test_a_backfill_that_fails_for_a_ticker_stores_nothing_for_it(s, ticker) -> None:
+    clock = Clock(T0)
+    go(s, fake(BASE, basis=False), clock)
+    before = adjusted(s)
+    result = backfill(s, fake(BASE, fail_before=TODAY), clock)
+    assert result.result == "failed" and (result.rows_added, result.basis_added) == (0, 0), result
+    assert adjusted(s) == before and basis_rows(s) == []
+    s.admin()
+    record = s.rows("select kind, result from core.job_runs where run_id = %s", (result.run_id,))
+    assert record == [(KIND_FULL_SERIES, "failed")], record
+
+
+SQL_TABLE_BYTES = (
+    "select pg_total_relation_size('markets.observations'::regclass),"
+    " pg_total_relation_size('markets.price_basis'::regclass)"
+)
+
+
+def test_bytes_per_stored_row_of_both_tables_are_measured(s, ticker, capsys) -> None:
+    """The measuring query of PLAN-0003 T11: ten years of weekdays for one tracked ticker go through the backfill, and
+    the growth of each table with its indexes (pg_total_relation_size) is divided by the rows written. The figure is
+    printed in the test run's output — it replaces ADR-0105's estimate of 150 bytes a row once it is read there."""
+    first = dt.date(2016, 11, 14)  # ten years before T0: the first date the job keeps for a tracked ticker
+    days = [first + dt.timedelta(days=n) for n in range((TODAY - first).days + 1)]
+    days = [d for d in days if d.weekday() < 5]
+    answer: Answer = {}
+    for i, day in enumerate(days):
+        close = Decimal("80") + Decimal(i % 400) * Decimal("0.3717")
+        answer[day] = (str(close), str(close + Decimal("1.2345")), "1", "0.4125" if i % 63 == 0 else "0")
+    s.admin()
+    before = s.rows(SQL_TABLE_BYTES)[0]
+    result = backfill(s, fake(answer), Clock(T0), tracked=True)
+    assert (result.result, result.rows_added, result.basis_added) == ("success", len(days), len(days)), result
+    s.admin()
+    after = s.rows(SQL_TABLE_BYTES)[0]
+    per_row = [(after[i] - before[i]) / len(days) for i in range(2)]
+    with capsys.disabled():
+        print(f"\nMEASURED (PLAN-0003 T11, {len(days)} rows a table, table with its indexes):"
+              f" markets.observations {per_row[0]:.0f} bytes a row; markets.price_basis {per_row[1]:.0f} bytes a row")
+    assert all(40 < size < 600 for size in per_row), f"bytes a row {per_row}: not a believable measurement"
