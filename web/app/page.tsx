@@ -21,6 +21,7 @@ import { cachedDigests as loadDigests, cachedFeed as loadFeed, cachedLastSuccess
 import { latestSuccess } from "@/lib/load-feed";
 import { loadDayChange } from "@/lib/load-today";
 import { signOf, signedMoney, signedPct } from "@/lib/money-format";
+import { COUNTRY_TABS } from "@/lib/economy/countries";
 import { MARKETS_TABS, PORTFOLIO_TABS } from "@/lib/nav";
 import { DAILY_WINDOW_DAYS, daysBefore, tileGroups } from "@/lib/overview";
 import { institution, RADAR_IDS } from "@/lib/radar-institutions";
@@ -292,8 +293,9 @@ const OWNER_ONLY = new Set<string>(["/markets/digest", ...PORTFOLIO_TABS.map(([h
 async function QuickLinks() {
   const role = await readRole();
   if (role === null) return null;
-  const groups = [
+  const groups: { title: string; tabs: readonly (readonly [string, string])[] }[] = [
     { title: "Markets", tabs: MARKETS_TABS },
+    { title: "Economy", tabs: COUNTRY_TABS },
     { title: "Portfolio", tabs: PORTFOLIO_TABS },
   ]
     .map((g) => ({ title: g.title, tabs: g.tabs.filter(([href]) => role === "owner" || !OWNER_ONLY.has(href)) }))

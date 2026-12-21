@@ -89,6 +89,9 @@ export type Country = {
 
 export const COUNTRIES: readonly Country[] = [UNITED_STATES, GEORGIA];
 
+/** The Economy section's tabs and Today's quick links: [address, name] of every country, in the list's order. */
+export const COUNTRY_TABS: readonly (readonly [string, string])[] = COUNTRIES.map((c) => [`/economy/${c.slug}`, c.name] as const);
+
 /** The entry an address names; anything that is not in the list has none. */
 export function countryOf(slug: string, countries: readonly Country[] = COUNTRIES): Country | undefined {
   return countries.find((c) => c.slug === slug);

@@ -52,7 +52,7 @@ const mark = (
   <>
     {/* runs its thinking animation while the page is loading (HeaderMark.tsx) */}
     <HeaderMark />
-    {/* on a phone the mark stands for the name, so both section links fit beside it in the wider dark font */}
+    {/* on a phone the mark stands for the name — and for the item "Today" — so the section links fit beside it */}
     <span className="max-sm:sr-only">{SITE_NAME}</span>
   </>
 );
@@ -66,7 +66,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body className="min-h-full">
         <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
-          <div className={`${PAGE_FRAME} flex items-center gap-x-4 sm:gap-x-6`}>
+          <div className={`${PAGE_FRAME} flex items-center gap-x-2 sm:gap-x-6`}>
             {/* the mark and the name open the home page, Today (SPEC-0016 REQ-1631); which page is open is known
                 only at request time, so the link streams in over the same mark */}
             <Suspense fallback={<span className={HOME_MARK}>{mark}</span>}>
