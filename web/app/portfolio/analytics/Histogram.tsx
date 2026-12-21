@@ -6,7 +6,7 @@ import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
 import type { Bin } from "@/lib/wm/metrics";
 import { num } from "./fmt";
 
-const CONFIG: ChartConfig = { count: { label: "Months", color: "var(--chart-1)" } };
+const CONFIG: ChartConfig = { count: { label: "Months", color: "var(--bar-fill)" } };
 const AXIS_TICK = { fontSize: 12 };
 const edge = (v: number) => `${v < -1e-9 ? "−" : ""}${Math.abs(Math.round(v * 100))}%`;
 

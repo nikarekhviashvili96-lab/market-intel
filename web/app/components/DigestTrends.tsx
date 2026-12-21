@@ -16,7 +16,7 @@ const AXIS = { fontSize: 11 };
 const config: ChartConfig = {
   net: { label: "Net sentiment", color: "var(--chart-1)" },
   vix: { label: "VIX", color: "var(--chart-1)" },
-  up: { label: "Tiles up", color: "var(--chart-1)" },
+  up: { label: "Tiles up", color: "var(--bar-fill)" },
 };
 
 function Tip({ active, payload, unit }: { active?: boolean; payload?: { payload: TrendPoint; value: number }[]; unit: (p: TrendPoint) => string }) {

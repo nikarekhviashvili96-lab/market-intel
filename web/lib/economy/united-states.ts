@@ -43,7 +43,7 @@ export const UNITED_STATES: Country = {
           testId: "labour-chart",
           from: { months: 12 * 5 },
           caption: [{ title: "PAYEMS" }, ", change on the month in thousands; ", { title: "UNRATE" }, ", %. 5 years. Latest: ", { latest: "PAYEMS" }, "."],
-          bars: { key: "jobs", series: "PAYEMS", transform: "difference", name: "Payrolls change", unitSymbol: "K", color: "var(--chart-1)" },
+          bars: { key: "jobs", series: "PAYEMS", transform: "difference", name: "Payrolls change", unitSymbol: "K", color: "var(--bar-fill)" },
           line: { key: "unrate", series: "UNRATE", transform: "raw", name: "Unemployment rate", unitSymbol: "%", color: "var(--chart-2)", digits: 1 },
         },
       ],

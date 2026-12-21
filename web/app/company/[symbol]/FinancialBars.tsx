@@ -12,7 +12,7 @@ import { useUrlChoice } from "@/lib/use-url-state";
 import { keepCase } from "@/lib/keep-case";
 import { cn } from "@/lib/utils";
 
-const CONFIG: ChartConfig = { value: { label: "Value", color: "var(--chart-1)" } };
+const CONFIG: ChartConfig = { value: { label: "Value", color: "var(--bar-fill)" } };
 
 type Measure = { key: keyof Period; title: string; text: (p: Period) => string };
 

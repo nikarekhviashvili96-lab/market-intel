@@ -5,7 +5,7 @@
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { roundTicks } from "@/lib/chart-math";
-import { formatTick, formatValue } from "@/lib/format";
+import { formatTick, formatValue, trueMinus } from "@/lib/format";
 import { timeTicksOf, toTime } from "@/lib/time-axis";
 import { useMaxTimeTicks } from "@/lib/use-narrow";
 
@@ -22,7 +22,7 @@ function ticksOf(data: Props["data"], key: string, withZero: boolean): number[] 
   return roundTicks(Math.min(...v, ...(withZero ? [0] : [])), Math.max(...v, ...(withZero ? [0] : [])));
 }
 
-const thousands = (v: number) => `${Math.round(v).toLocaleString("en-US")}K`;
+const thousands = (v: number) => trueMinus(`${Math.round(v).toLocaleString("en-US")}K`);
 
 export default function BarsLineChart({ data, xKey, bars, line, testId }: Props) {
   const left = ticksOf(data, bars.key, true);

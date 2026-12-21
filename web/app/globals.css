@@ -73,7 +73,7 @@
   --page-pad: 48px;
   --radius-pill: 999px;
 
-  /* Typography per theme (DESIGN.md section 3): light = Schibsted body, Newsreader headings; dark = Red Hat Mono for all. */
+  /* Typography per theme (DESIGN.md section 3): light = Schibsted body, Newsreader headings; dark = Schibsted for both (mono only for numbers in tables). */
   --font-body: var(--stack-sans);
   --font-heading: var(--stack-serif);
   --text-base: 14px;
@@ -251,7 +251,7 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  /* font-sans = the theme's body font, font-serif = the theme's heading font (mono in dark) */
+  /* font-sans = the theme's body font, font-serif = the theme's heading font (Schibsted in dark) */
   --font-sans: var(--font-body);
   --font-serif: var(--font-heading);
   --font-mono: var(--stack-mono);
@@ -473,6 +473,11 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
 }
 :where([data-theme="dark"] table > tbody > tr:nth-child(even)) {
   background: var(--zebra);
+}
+/* Row hover = the hover token, in both themes (DESIGN.md section 5, "Tables"). Zero specificity and after the zebra, so
+   it wins over the zebra tone and loses to a row's own background. */
+:where(table > tbody > tr:hover) {
+  background: var(--hover);
 }
 
 /* A table that is wider than a phone scrolls inside its own panel and never moves the page (REQ-1617). */
