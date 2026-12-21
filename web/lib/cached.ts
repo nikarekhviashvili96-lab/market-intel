@@ -13,15 +13,26 @@
 //     and whose keys also hold the user id.
 //
 // Entry size: Next.js refuses a data-cache entry over 2 MB (web/node_modules/next/dist/server/lib/incremental-cache/
-// index.js, "items over 2MB can not be cached", read 2026-12-16; Vercel's own limit per item: not verified). A refused
-// entry is simply read again on every request — long series are not split into chunks yet (docs/domain/vercel-hobby.md).
+// index.js, "items over 2MB can not be cached", read 2026-12-16; Vercel's own limit per item: not verified). An answer
+// whose text is longer than `SPLIT_OVER` is therefore stored in parts (`throughCache` below): a small head entry that
+// says how many, and the text cut into pieces of `PART_CHARS` under sub-keys of the same key, each with the entry's
+// own tags — so one invalidation drops the head and every part (D-085 part two, 2026-12-21).
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { unstable_cache } from "next/cache";
 import { loadDigests, type Digest } from "./load-digest";
 import { loadFeed, loadLastSuccess, type LoadedFeed, type SourceInfo } from "./load-feed";
+import { fetchCompany, type YahooCompany } from "./company/fetch";
 import { loadMany, type Loaded, type SeriesData } from "./load-many";
+import {
+  gate, loadAnalyticsInputs, loadInstruments, loadPortfolios, loadUsdRates, loadWatchlist,
+  type AnalyticsInputs, type Instrument, type Portfolio, type PortfoliosData, type WatchlistData,
+} from "./load-portfolio";
 import { loadSeries, type LoadedSeries } from "./load-series";
+import type { Point } from "./observations";
 import { roleAnswer } from "./role";
+import { BENCHMARK_ETFS, type AssetClass } from "./wm/classes";
+import type { IpsLimits } from "./wm/ips";
+import { loadCpi, loadIps, loadWatchedSymbols } from "./wm/load-batch2";
 
 /** THE OFF-SWITCH. `false`: nothing is kept between requests — every read goes straight to the database, exactly as
  *  before this module existed (the helpers below just call the read they were given). */
@@ -104,26 +115,69 @@ export function timeSlot(ageSeconds: number, nowMs: number = Date.now()): string
   return `t${Math.floor(nowMs / 1000 / ageSeconds)}`;
 }
 
+/** An answer whose JSON text, written as a string once more (which is how Next.js measures an entry), is longer than
+ *  this is stored in parts. Well under Next.js's 2 MB, to leave room for the entry's own wrapping. */
+export const SPLIT_OVER = 1_500_000;
+/** Characters of the answer's JSON text per part. A part is a string holding JSON, so Next.js escapes its quotes
+ *  twice — at worst four characters for one: 250 000 stays under 2 MB even then. */
+export const PART_CHARS = 250_000;
+
+type Head = { "cache:parts": number; length: number };
+const isHead = (value: unknown): value is Head =>
+  typeof value === "object" && value !== null && typeof (value as Head)["cache:parts"] === "number" && typeof (value as Head).length === "number";
+
+class PartsChanged extends Error {}
+
 /** What actually talks to Next.js's data cache — one place, so a later Next.js needs one change (ADR-0104). Every
- *  key, shared and owner-only, passes here and gets its time slot; the tags are unchanged. */
+ *  key, shared and owner-only, passes here and gets its time slot; the tags are unchanged.
+ *  A long answer (see `SPLIT_OVER`) is kept as a head — `{ "cache:parts": n, length }` under the key itself — and n
+ *  parts under `key · part · i · n`, all with the entry's tags and age. Reading it back joins the parts; a part that
+ *  is not there (written a moment later, or dropped by the store) is filled from one fresh read when that read's text
+ *  has the head's length, and otherwise the fresh read itself is the answer — never a mix of two versions. */
 async function throughCache<T>(roleKey: string[], entry: Entry<T>, read: () => Promise<T>): Promise<T> {
   const age = maxAgeSeconds(entry.age);
   const key = [...roleKey, timeSlot(age)];
+  const options = { tags: [...entry.tags], revalidate: age };
+  let fresh: Promise<{ value: T; text: string }> | undefined;
+  const readFresh = () => (fresh ??= read().then((value) => ({ value, text: JSON.stringify(value) ?? "null" })));
   const cached = unstable_cache(
-    async () => {
-      const value = await read();
+    async (): Promise<T | Head> => {
+      const { value, text } = await readFresh();
       if (entry.keep && !entry.keep(value)) throw new NotKept(value);
-      return value;
+      if (JSON.stringify(text).length <= SPLIT_OVER) return value;
+      return { "cache:parts": Math.ceil(text.length / PART_CHARS), length: text.length };
     },
     key,
-    { tags: [...entry.tags], revalidate: age },
+    options,
   );
+  let head: T | Head;
   try {
-    return await cached();
+    head = await cached();
   } catch (error) {
     if (error instanceof NotKept) return error.value as T;
     throw error;
   }
+  if (!isHead(head)) return head;
+  const { "cache:parts": count, length } = head;
+  const part = (i: number) =>
+    unstable_cache(
+      async () => {
+        const { text } = await readFresh();
+        if (text.length !== length) throw new PartsChanged();
+        return text.slice(i * PART_CHARS, (i + 1) * PART_CHARS);
+      },
+      [...key, "part", String(i), String(count)],
+      options,
+    )();
+  try {
+    const parts = await Promise.all(Array.from({ length: count }, (_, i) => part(i)));
+    if (fresh) return (await fresh).value; // this request read it itself: that is the answer, its parts are stored
+    const text = parts.join("");
+    if (text.length === length) return JSON.parse(text) as T;
+  } catch (error) {
+    if (!(error instanceof PartsChanged) && !(error instanceof SyntaxError)) throw error;
+  }
+  return (await readFresh()).value;
 }
 
 async function roleNow(supabase: SupabaseClient): Promise<unknown> {
@@ -218,4 +272,135 @@ export function cachedLastSuccess(supabase: SupabaseClient, sourceIds: readonly 
     { what: "last-success", params: { sourceIds: [...sourceIds] }, tags: ["runs"], age: "feeds", keep: (v) => v !== null },
     () => loadLastSuccess(supabase, sourceIds),
   );
+}
+
+// ---- the Portfolio section, the Today block and the company page (D-085 part two, 2026-12-21) ----------------------
+// The owner's records, and what is read together with them, go through `ownerOnly()`: the key holds the user id, and
+// any account but the owner is answered by the loader's own gate before anything is looked up. They carry the tag
+// `portfolio` — every server action that changes a record marks it stale at once (app/portfolio/actions.ts) — and
+// `series` where closes are part of the answer, so an ingest run refreshes them too. Market data read on its own
+// (exchange rates, CPI, extra tickers, the registry) is shared by role, under `series`, as the Markets pages do.
+
+/** A ticker without a stored close is still "loading prices…": such an answer is asked again, never kept. */
+const allPriced = (instruments: Iterable<Pick<Instrument, "points">>) => [...instruments].every((i) => i.points.length > 0);
+
+type OkPortfolios = Extract<PortfoliosData, { kind: "ok" }>;
+type StoredPortfolios = Exclude<PortfoliosData, OkPortfolios> | (Omit<OkPortfolios, "instruments"> & { instruments: Instrument[] });
+
+/** `loadPortfolios` (lib/load-portfolio.ts): the list, the chosen portfolio's lots and sales, their instruments with
+ *  closes and the price basis. `choose` is the Today page's choice (the flagged portfolio, lib/today.ts) — the only
+ *  one there is, so the key just says "today". */
+export async function cachedPortfolios(
+  supabase: SupabaseClient,
+  wanted: string | null,
+  since: string,
+  { autoSelect = true, choose }: { autoSelect?: boolean; choose?: (portfolios: Portfolio[]) => Portfolio | null } = {},
+): Promise<PortfoliosData> {
+  const g = await gate(supabase);
+  if (g) return g; // a viewer or an account without a role: the gate's answer, nothing read, nothing looked up
+  const stored = await ownerOnly<StoredPortfolios>(
+    supabase,
+    {
+      what: "portfolios",
+      params: choose ? { since, choose: "today" } : { wanted, since, autoSelect },
+      tags: ["portfolio", "series"],
+      age: "portfolio",
+      keep: (v) => v.kind === "ok" && allPriced(v.instruments),
+    },
+    async () => {
+      const data = await loadPortfolios(supabase, wanted, since, { autoSelect, choose });
+      return data.kind === "ok" ? { ...data, instruments: [...data.instruments.values()] } : data;
+    },
+  );
+  return stored.kind === "ok" ? { ...stored, instruments: new Map(stored.instruments.map((i) => [i.symbol, i])) } : stored;
+}
+
+/** `loadWatchlist` (lib/load-portfolio.ts): the owner's lists, the chosen one and its rows. */
+export async function cachedWatchlist(supabase: SupabaseClient, since: string, wanted: string | null = null): Promise<WatchlistData> {
+  const g = await gate(supabase);
+  if (g) return g;
+  return ownerOnly<WatchlistData>(
+    supabase,
+    { what: "watchlist", params: { since, wanted }, tags: ["portfolio", "series"], age: "portfolio", keep: (v) => v.kind === "ok" && allPriced(v.rows) },
+    () => loadWatchlist(supabase, since, wanted),
+  );
+}
+
+/** `loadUsdRates` (lib/load-portfolio.ts): official exchange rates — market data, shared by role. */
+export async function cachedUsdRates(supabase: SupabaseClient, instruments: Iterable<{ currency: string }>, since: string): Promise<Map<string, Point[]>> {
+  const currencies = [...new Set([...instruments].map((i) => i.currency))].filter((c) => c !== "USD").sort();
+  if (!currencies.length) return new Map();
+  const stored = await sharedByRole<[string, Point[]][]>(
+    supabase,
+    { what: "usd-rates", params: { currencies, since }, tags: ["series"], age: "prices" },
+    async () => [...(await loadUsdRates(supabase, currencies.map((currency) => ({ currency })), since)).entries()],
+  );
+  return new Map(stored);
+}
+
+type StoredInputs = { overrides: [string, string][]; targets: [string, number][]; benchmarks: [string, Point[]][]; riskFree: Point[] };
+
+/** `loadAnalyticsInputs` (lib/load-portfolio.ts): the owner's asset classes and targets with the benchmark closes.
+ *  The key names which benchmark ETFs came from the holdings (`known`), not their closes: those are the portfolio
+ *  entry's own, kept under the same two tags. */
+export async function cachedAnalyticsInputs(supabase: SupabaseClient, portfolioId: string | null, since: string, known: Map<string, Point[]> = new Map()): Promise<AnalyticsInputs> {
+  const stored = await ownerOnly<StoredInputs>(
+    supabase,
+    { what: "analytics-inputs", params: { portfolioId, since, known: BENCHMARK_ETFS.filter((s) => known.has(s)) }, tags: ["portfolio", "series"], age: "portfolio" },
+    async () => {
+      const inputs = await loadAnalyticsInputs(supabase, portfolioId, since, known);
+      return { overrides: [...inputs.overrides], targets: [...inputs.targets], benchmarks: [...inputs.benchmarks], riskFree: inputs.riskFree };
+    },
+  );
+  return { overrides: new Map(stored.overrides), targets: new Map(stored.targets), benchmarks: new Map(stored.benchmarks), riskFree: stored.riskFree };
+}
+
+type StoredIps = Omit<IpsLimits, "ranges"> & { ranges: [AssetClass, { min: number; max: number }][] };
+
+/** `loadIps` (lib/wm/load-batch2.ts): the portfolio's IPS limits. */
+export async function cachedIps(supabase: SupabaseClient, portfolioId: string): Promise<IpsLimits> {
+  const stored = await ownerOnly<StoredIps>(supabase, { what: "ips", params: { portfolioId }, tags: ["portfolio"], age: "portfolio" }, async () => {
+    const ips = await loadIps(supabase, portfolioId);
+    return { ...ips, ranges: [...ips.ranges] };
+  });
+  return { ...stored, ranges: new Map(stored.ranges) };
+}
+
+/** `loadWatchedSymbols` (lib/wm/load-batch2.ts): every ticker on the owner's lists. */
+export function cachedWatchedSymbols(supabase: SupabaseClient): Promise<string[]> {
+  return ownerOnly(supabase, { what: "watched-symbols", params: null, tags: ["portfolio"], age: "portfolio" }, () => loadWatchedSymbols(supabase));
+}
+
+/** `loadCpi` (lib/wm/load-batch2.ts): monthly US CPI — market data, shared by role. */
+export function cachedCpi(supabase: SupabaseClient, since: string): Promise<Point[]> {
+  return sharedByRole(supabase, { what: "cpi", params: { since }, tags: ["series"], age: "prices", keep: (v) => v.length > 0 }, () => loadCpi(supabase, since));
+}
+
+/** `loadInstruments` (lib/load-portfolio.ts) for tickers that are not the portfolio's own (a what-if mix): market
+ *  data, shared by role — a viewer's entry would hold only what row-level security gave a viewer. */
+export async function cachedInstruments(supabase: SupabaseClient, symbols: string[], since: string): Promise<Map<string, Instrument>> {
+  if (!symbols.length) return new Map();
+  const stored = await sharedByRole<Instrument[]>(
+    supabase,
+    { what: "instruments", params: { symbols: [...symbols].sort(), since }, tags: ["series"], age: "prices", keep: allPriced },
+    async () => [...(await loadInstruments(supabase, symbols, since)).values()],
+  );
+  return new Map(stored.map((i) => [i.symbol, i]));
+}
+
+/** The company page's outside answers (Yahoo, Finnhub): `owner · user id · company · symbol`, 15 minutes (ADR-0104
+ *  Decision 3, SPEC-0016 REQ-1605). Only the owner reaches it; an answer of nothing (an unknown ticker, Yahoo down)
+ *  is not kept. The clock is not part of the key: the answer is at most 15 minutes old. */
+export function cachedCompany(supabase: SupabaseClient, symbol: string): Promise<YahooCompany | null> {
+  return ownerOnly(supabase, { what: "company", params: { symbol }, tags: ["company"], age: "company", keep: (v) => v !== null }, () => fetchCompany(symbol));
+}
+
+/** One of the company page's reads of the owner's own records (which lists and portfolios hold the ticker). */
+export function cachedOwnerRead<T>(supabase: SupabaseClient, what: string, params: unknown, read: () => Promise<T>, keep?: (value: T) => boolean): Promise<T> {
+  return ownerOnly(supabase, { what, params, tags: ["portfolio"], age: "portfolio", keep }, read);
+}
+
+/** One of the company page's reads of the registry or the quotes for a ticker — market data, shared by role. */
+export function cachedMarketRead<T>(supabase: SupabaseClient, what: string, params: unknown, read: () => Promise<T>, keep?: (value: T) => boolean): Promise<T> {
+  return sharedByRole(supabase, { what, params, tags: ["series"], age: "prices", keep }, read);
 }

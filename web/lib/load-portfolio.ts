@@ -78,7 +78,7 @@ function fail(what: string, error: ApiError): never {
   throw new Error(`could not read ${what}: ${error?.message ?? "no data"}`);
 }
 
-async function gate(supabase: SupabaseClient): Promise<Gate | null> {
+export async function gate(supabase: SupabaseClient): Promise<Gate | null> {
   const answer = await roleAnswer(supabase);
   if (answer.error) fail("the role", answer.error);
   const role = answer.data as AppRole;
