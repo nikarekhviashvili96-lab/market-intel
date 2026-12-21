@@ -4,7 +4,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ChartCard } from "@/app/components/Page";
 import { formatDate } from "@/lib/format";
-import { currencyOf, historyOf, loadInstruments, loadUsdRates, type AnalyticsInputs, type Instrument } from "@/lib/load-portfolio";
+import { cachedCpi as loadCpi, cachedInstruments as loadInstruments, cachedUsdRates as loadUsdRates, cachedWatchedSymbols as loadWatchedSymbols } from "@/lib/cached";
+import { currencyOf, historyOf, type AnalyticsInputs, type Instrument } from "@/lib/load-portfolio";
 import { historyInUsd, usdRateOf, type UsdRates } from "@/lib/multi-currency";
 import type { Point } from "@/lib/observations";
 import type { History, Lot, Sale, Summary } from "@/lib/portfolio-math";
@@ -19,7 +20,7 @@ import { factorExposure } from "@/lib/wm/factors";
 import { FRENCH_PAGE, frenchFactors } from "@/lib/wm/french";
 import type { ClassifiedHolding } from "@/lib/wm/holdings";
 import { checkIps, type IpsLimits } from "@/lib/wm/ips";
-import { loadCpi, loadProfiles, loadWatchedSymbols } from "@/lib/wm/load-batch2";
+import { loadProfiles } from "@/lib/wm/load-batch2";
 import { alignReturns, constantMix, minObservations, monthlySeries, observationsSince, type Window } from "@/lib/wm/series";
 import { BENCH_CHOICES, isBenchChoice, mixLabel, POLICY_MIX, selectBenchmark, targetsComplete, type BenchChoice, type BenchSelection } from "@/lib/wm/benchmark";
 import { targetsOff, targetsTotal } from "@/lib/wm/targets";

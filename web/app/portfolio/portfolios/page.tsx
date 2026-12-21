@@ -6,7 +6,8 @@
 import { Suspense } from "react";
 import { ChartCard, PageHeader, SourcesFooter } from "@/app/components/Page";
 import { CardSkeleton, PillsSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
-import { currencyOf, historyOf, loadAnalyticsInputs, loadPortfolios, loadUsdRates } from "@/lib/load-portfolio";
+import { cachedAnalyticsInputs as loadAnalyticsInputs, cachedPortfolios as loadPortfolios, cachedUsdRates as loadUsdRates } from "@/lib/cached";
+import { currencyOf, historyOf } from "@/lib/load-portfolio";
 import { usdRateOf } from "@/lib/multi-currency";
 import { bookSteps, buildBook } from "@/lib/wm/performance";
 import { formatDate } from "@/lib/format";

@@ -5,7 +5,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { formatDate } from "@/lib/format";
-import { currencyOf, historyOf, loadAnalyticsInputs, loadPortfolios, loadUsdRates } from "@/lib/load-portfolio";
+import { cachedAnalyticsInputs as loadAnalyticsInputs, cachedIps as loadIps, cachedPortfolios as loadPortfolios, cachedUsdRates as loadUsdRates } from "@/lib/cached";
+import { currencyOf, historyOf } from "@/lib/load-portfolio";
 import { money } from "@/lib/money-format";
 import { historyInUsd, toUsdPortfolio, usdRateOf } from "@/lib/multi-currency";
 import { summarise } from "@/lib/portfolio-math";
@@ -15,7 +16,6 @@ import { realHistory } from "@/lib/wm/batch2";
 import { ASSET_CLASSES, classInfo } from "@/lib/wm/classes";
 import { effectiveN, hhi, topWeight } from "@/lib/wm/concentration";
 import { classifiedHoldings } from "@/lib/wm/holdings";
-import { loadIps } from "@/lib/wm/load-batch2";
 import { DEFAULT_WINDOW, isWindow } from "@/lib/wm/series";
 import { CardSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import { GateMessage } from "../../ui";

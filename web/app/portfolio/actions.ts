@@ -15,8 +15,9 @@
 // read and kept on the ticker's registry row before the answer, so the new row shows its logo at once and the page
 // re-read keeps it — no waiting for the daily job (lib/yahoo-summary.ts, lib/logos.ts).
 import { after } from "next/server";
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
+import type { Tag } from "@/lib/cached";
 import { SORRY, checkMessage } from "@/lib/check-message";
 import { startBackfill } from "@/lib/dispatch";
 import { loadUsdRates } from "@/lib/load-portfolio";
@@ -58,6 +59,14 @@ type Client = Awaited<ReturnType<typeof createClient>>;
 const NOT_OWNER = "Only the site's owner can add tickers.";
 const today = () => new Date().toISOString().slice(0, 10);
 const denied = (code: string | undefined) => code === "42501";
+
+/** ADR-0104 Decision 4: the owner's own change marks every kept copy of the Portfolio records stale at once (the tag
+ *  `portfolio` of lib/cached.ts — the Watchlist, Portfolios, Analytics, the Today block, the company page's holdings),
+ *  so the next render reads the database again. Called by every action here after its write. */
+const PORTFOLIO_TAG: Tag = "portfolio";
+function changed(): void {
+  updateTag(PORTFOLIO_TAG);
+}
 
 type Kind = "price" | "index" | "economic" | "none" | "error";
 
@@ -192,6 +201,7 @@ export async function addToWatchlist(listId: string, input: string): Promise<Add
       if (added.error.code === "23505") return already;
       return { ok: false, message: denied(added.error.code) ? NOT_OWNER : SORRY };
     }
+    changed();
     ensurePricesLater(supabase, n.ticker);
     const { check, closes, range52w } = await yahoo;
     const preview = check.ok ? await previewOf(supabase, check, closes, range52w) : null;
@@ -213,6 +223,7 @@ export async function addToWatchlist(listId: string, input: string): Promise<Add
   ]);
   if (watched.error) return { ok: false, message: denied(watched.error.code) ? NOT_OWNER : SORRY };
   if (watched.data === false) return already;
+  changed();
   ensurePricesLater(supabase, check.ticker);
   return {
     ok: true,
@@ -246,6 +257,7 @@ export async function removeFromWatchlist(form: FormData): Promise<void> {
     .delete()
     .eq("watchlist_id", String(form.get("list") ?? ""))
     .eq("symbol", String(form.get("symbol") ?? ""));
+  changed();
   refresh();
 }
 
@@ -258,6 +270,7 @@ export async function createWatchlist(_prev: ActionState, form: FormData): Promi
     if (made.error.code === "23505") return { ok: false, message: `There is already a list called “${name.value}”.` };
     return { ok: false, message: SORRY };
   }
+  changed();
   redirect(`/portfolio?list=${(made.data as { id: string }).id}`);
 }
 
@@ -270,6 +283,7 @@ export async function renameWatchlist(_prev: ActionState, form: FormData): Promi
     if (done.error.code === "23505") return { ok: false, message: `There is already a list called “${name.value}”.` };
     return { ok: false, message: SORRY };
   }
+  changed();
   refresh();
   return { ok: true, message: "Renamed." };
 }
@@ -278,6 +292,7 @@ export async function renameWatchlist(_prev: ActionState, form: FormData): Promi
 export async function deleteWatchlist(form: FormData): Promise<void> {
   const supabase = await createClient();
   await supabase.schema("portfolio").from("watchlists").delete().eq("id", String(form.get("id") ?? ""));
+  changed();
   redirect("/portfolio");
 }
 
@@ -290,6 +305,7 @@ export async function createPortfolio(_prev: ActionState, form: FormData): Promi
     if (made.error.code === "23505") return { ok: false, message: `There is already a portfolio called “${name.value}”.` };
     return { ok: false, message: SORRY };
   }
+  changed();
   redirect(`/portfolio/portfolios?p=${(made.data as { id: string }).id}`);
 }
 
@@ -302,6 +318,7 @@ export async function renamePortfolio(_prev: ActionState, form: FormData): Promi
     if (done.error.code === "23505") return { ok: false, message: `There is already a portfolio called “${name.value}”.` };
     return { ok: false, message: SORRY };
   }
+  changed();
   refresh();
   return { ok: true, message: "Renamed." };
 }
@@ -321,6 +338,7 @@ export async function setTodayPortfolio(_prev: ActionState, form: FormData): Pro
   const supabase = await createClient();
   const done = await supabase.schema("portfolio").rpc("set_today_portfolio", { p_portfolio: on ? id : null });
   if (done.error) return { ok: false, message: SORRY };
+  changed();
   refresh();
   return { ok: true, message: on ? "Today now shows this portfolio." : "Today shows no portfolio now." };
 }
@@ -328,6 +346,7 @@ export async function setTodayPortfolio(_prev: ActionState, form: FormData): Pro
 export async function deletePortfolio(form: FormData): Promise<void> {
   const supabase = await createClient();
   await supabase.schema("portfolio").from("portfolios").delete().eq("id", String(form.get("id") ?? ""));
+  changed();
   redirect("/portfolio/portfolios");
 }
 
@@ -346,6 +365,7 @@ export async function addLot(_prev: ActionState, form: FormData): Promise<Action
   });
   if (added.error) return { ok: false, message: SORRY };
   ensurePricesLater(supabase, resolved.ticker);
+  changed();
   refresh();
   return { ok: true, message: `Added ${resolved.ticker}.` };
 }
@@ -361,6 +381,7 @@ export async function updateLot(_prev: ActionState, form: FormData): Promise<Act
     .eq("id", String(form.get("id") ?? ""));
   // a check of ours in the database answers in its own words (PLAN-0003 T1); anything else is the generic line
   if (done.error) return { ok: false, message: checkMessage(done.error) };
+  changed();
   refresh();
   return { ok: true, message: "Saved." };
 }
@@ -371,6 +392,7 @@ export async function deleteLot(_prev: ActionState, form: FormData): Promise<Act
   const supabase = await createClient();
   const done = await supabase.schema("portfolio").from("lots").delete().eq("id", String(form.get("id") ?? ""));
   if (done.error) return { ok: false, message: checkMessage(done.error) };
+  changed();
   refresh();
   return { ok: true, message: "Deleted." };
 }
@@ -413,6 +435,7 @@ export async function addSale(_prev: ActionState, form: FormData): Promise<Actio
     sale_date: sale.value.saleDate,
   });
   if (added.error) return { ok: false, message: checkMessage(added.error) };
+  changed();
   refresh();
   return { ok: true, message: `Sale of ${sale.value.symbol} saved.` };
 }
@@ -431,6 +454,7 @@ export async function updateSale(_prev: ActionState, form: FormData): Promise<Ac
     .eq("id", String(form.get("id") ?? ""))
     .eq("symbol", sale.value.symbol);
   if (done.error) return { ok: false, message: checkMessage(done.error) };
+  changed();
   refresh();
   return { ok: true, message: "Saved." };
 }
@@ -439,6 +463,7 @@ export async function deleteSale(_prev: ActionState, form: FormData): Promise<Ac
   const supabase = await createClient();
   const done = await supabase.schema("portfolio").from("sales").delete().eq("id", String(form.get("id") ?? ""));
   if (done.error) return { ok: false, message: checkMessage(done.error) };
+  changed();
   refresh();
   return { ok: true, message: "Deleted." };
 }
@@ -458,6 +483,7 @@ export async function setAssetClass(form: FormData): Promise<void> {
   } else {
     await supabase.schema("portfolio").from("asset_classes").delete().eq("symbol", symbol);
   }
+  changed();
   refresh();
 }
 
@@ -470,6 +496,7 @@ export async function saveTargets(_prev: ActionState, form: FormData): Promise<A
   const rows = CLASS_KEYS.map((k) => ({ portfolio_id: portfolioId, asset_class: k, target_pct: checked.value.get(k) ?? 0 }));
   const saved = await supabase.schema("portfolio").from("targets").upsert(rows, { onConflict: "portfolio_id,asset_class" });
   if (saved.error) return { ok: false, message: denied(saved.error.code) ? "Only the site's owner can save targets." : SORRY };
+  changed();
   refresh();
   const total = [...checked.value.values()].reduce((a, v) => a + v, 0);
   return { ok: true, message: Math.abs(total - 100) > 0.005 ? `Saved — the targets add up to ${total.toFixed(2)}%, not 100%.` : "Saved." };
@@ -489,6 +516,7 @@ export async function saveIps(_prev: ActionState, form: FormData): Promise<Actio
     .from("ips")
     .upsert({ portfolio_id: portfolioId, max_volatility_pct: pct(maxVolatility), max_drawdown_pct: pct(maxDrawdown), updated_at: new Date().toISOString() }, { onConflict: "portfolio_id" });
   if (head.error) return { ok: false, message: denied(head.error.code) ? "Only the site's owner can save limits." : SORRY };
+  changed(); // the limits are written: whatever follows, the kept copy is stale
   const cleared = await supabase.schema("portfolio").from("ips_ranges").delete().eq("portfolio_id", portfolioId);
   if (cleared.error) return { ok: false, message: SORRY };
   if (ranges.size) {
@@ -496,6 +524,7 @@ export async function saveIps(_prev: ActionState, form: FormData): Promise<Actio
     const saved = await supabase.schema("portfolio").from("ips_ranges").insert(rows);
     if (saved.error) return { ok: false, message: SORRY };
   }
+  changed();
   refresh();
   return { ok: true, message: "Saved." };
 }

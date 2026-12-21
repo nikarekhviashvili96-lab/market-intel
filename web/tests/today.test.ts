@@ -3,7 +3,12 @@
 // and its numbers come from the same functions as the pages it links to.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// lib/cached.ts (ADR-0104) keeps the Today block between requests in Next.js's data cache; here it keeps nothing, so
+// every call below is the loader's own read
+vi.mock("next/cache", () => ({ unstable_cache: (fn: () => Promise<unknown>) => fn }));
+
 import type { Digest } from "@/lib/load-digest";
 import type { Instrument } from "@/lib/load-portfolio";
 import type { SeriesData } from "@/lib/load-many";
@@ -210,6 +215,8 @@ describe("the portfolio Today shows (owner, 2026-12-20 — PLAN-0003 T24)", () =
     const asked: string[] = [];
     // the least of a data client the loader touches: the role, then the list of portfolios — every row unflagged
     const client = {
+      // the signed-in account's id (lib/cached.ts ownerOnly() keys the owner's entries with it)
+      auth: { getSession: async () => ({ data: { session: { access_token: `x.${Buffer.from(JSON.stringify({ sub: "user-1" })).toString("base64url")}.x` } } }) },
       rpc: async (name: string) => (asked.push(`rpc ${name}`), { data: "owner", error: null }),
       schema: (schema: string) => ({
         rpc: async (name: string) => (asked.push(`rpc ${schema}.${name}`), { data: "owner", error: null }),
