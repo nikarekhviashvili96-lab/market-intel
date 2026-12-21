@@ -110,18 +110,39 @@ test.describe("Charts carry a text label per series (REQ-1618)", () => {
       await page.emulateMedia({ colorScheme: scheme });
       await logIn(page);
 
-      // allocation: every slice of the donut is a row with a ticker and a percentage; at most five coloured plus Other
+      // allocation: every segment of the stacked bar is a row with a ticker and a percentage; at most five coloured plus
+      // Other. DESIGN.md "Allocation": one bar, 24px tall, 2px gaps, 4px ends — and no donut.
       await page.goto("/portfolio/portfolios?view=All");
       const allocation = page.getByTestId("allocation");
       await expect(allocation).toBeVisible({ timeout: 30_000 });
-      const slices = await allocation.locator("circle title").evaluateAll((els) => els.map((e) => e.textContent ?? ""));
+      await expect(allocation.locator("svg, circle")).toHaveCount(0);
+      const bar = allocation.getByTestId("allocation-bar");
+      await expect(bar).toHaveCount(1);
+      const drawn = await bar.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const segs = [...el.children].map((c) => c.getBoundingClientRect());
+        return {
+          height: box.height,
+          radius: getComputedStyle(el).borderTopLeftRadius,
+          gaps: segs.slice(1).map((s, i) => Math.round((s.left - segs[i].right) * 100) / 100),
+          widths: segs.map((s) => s.width),
+          filled: Math.abs(segs[0].left - box.left) < 0.5 && Math.abs(segs[segs.length - 1].right - box.right) < 0.5,
+        };
+      });
+      expect(drawn.height, "24px tall").toBe(24);
+      expect(drawn.radius, "4px ends").toBe("4px");
+      for (const g of drawn.gaps) expect(g, "2px gaps").toBeCloseTo(2, 1);
+      for (const w of drawn.widths) expect(w, "no segment thinner than 2px").toBeGreaterThanOrEqual(2);
+      expect(drawn.filled, "the segments fill the bar end to end").toBe(true);
+      const slices = await bar.locator("> span").evaluateAll((els) => els.map((e) => e.getAttribute("title") ?? ""));
       const rows = await allocation.getByTestId("allocation-row").evaluateAll((els) => els.map((e) => e.textContent ?? ""));
       expect(rows.length, "rows = slices").toBe(slices.length);
       expect(rows.length, "five coloured plus Other").toBeLessThanOrEqual(6);
       for (const r of rows) expect(r).toMatch(/[A-Za-z].*\d+\.\d+%/);
       // the demo has six holdings: the sixth folds into Other, and the sentence under the list names it
       await expect(allocation.getByTestId("allocation-other")).toContainText("Other:");
-      const fills = await allocation.locator("circle").evaluateAll((els) => els.slice(1).map((e) => e.getAttribute("stroke")));
+      const fills = await bar.locator("> span").evaluateAll((els) => els.map((e) => (e as HTMLElement).style.background));
+      expect(fills.length, "a colour per segment").toBe(slices.length);
       expect(fills.filter((f) => f === "var(--cat-other)").length, "one Other slice").toBe(1);
       for (const f of fills) expect(f).toMatch(/^var\(--(chart-[1-5]|cat-other)\)$/);
 
