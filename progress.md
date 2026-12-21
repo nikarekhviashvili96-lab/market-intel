@@ -16,16 +16,21 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — design batch "Warm Desk" (SPEC-0016) merged with the owner's design decisions; the cache of ADR-0104 half built (Markets side live, portfolio side open).
-- **Last done** ([[EP-2026-12-15-1ea2dada]]): PR #112, #113, #115-#118 merged — Phase 6, the fee-table fix, N1 design, N2 instant Analytics tabs, N3 cache for the Markets pages; draft PR #119 (closes in one answer) open.
-- **Night batch 2026-12-20 (final report):** merged on green — #125 (closes in one answer, code), #128 (PLAN-0003 T1: the database's own sentence reaches the site with the end-of-transaction check, code `PF001`; no fallback needed), #129 (digest: one common date), #130 (Georgia news: country allowlist, four topics), and the housekeeping PR (the refresh step renamed). Open, prepared, not merged: **#131 PR-A** (the two Sell migrations), **#132 PR-B** (the ingest job for raw closes, splits, dividends; measured in CI's test database: about 132 bytes a stored row), **#133 PR-C** (calculations, Portfolios, Sell form, Analytics, "Show on Today"). All 20 hand-worked cases pass under their plan names. Tomorrow, with the owner: T5 (merge #131, watch `migrate`), T12 (merge #132, one prices run — read the database size first), T13 (the backfill, sizes before and after, run twice), then #133; steps in `tasks/todo.md` D-092 … D-094. One decision: D-095 (the weekly full check is switched off until the job may read when it last succeeded). Phase 7 (PR #135): the page width now follows DESIGN.md (1240 px light, 1440 px dark) and the digest shows the true minus sign; the Allocation donut and the Today page's digest points wait for PR-C. Skipped: D-085 second part (after PR-C). Not verified: anything against the live database. Temporary files: `web/.tmp/night2/`.
-- **Next step:** PLAN-0003 T5 with the owner (D-092); then D-085 second part — portfolio pages through the cache with refresh on the owner's edits, the company page, splitting long series.
-- **Waiting for the owner:** the look at live; Speed Insights; Google News terms; `/approve live 0002`. Given since the last close: SPEC-0015 approved and ADR-0105 accepted (2026-12-16); [[ADR-0106-closes-in-one-answer]] accepted (2026-12-20) — draft PR #119 is being split into the decision (PR #123), a migration PR and a code PR; `REVALIDATE_TOKEN` and `SITE_URL` set (2026-12-20, the ingest run's refresh call answered 200).
+- **Phase and goal:** F4 — Sell lots and the entered price (PLAN-0003, approved): built on three open pull requests, waiting for the owner-present database steps.
+- **Last done** ([[EP-2026-12-20-748019f7]]): ADR-0106 live (PR #123–#126), PLAN-0003 approved; night batch merged #128–#130, #134, #135; PR-A #131, PR-B #132, PR-C #133 green and open.
+- **Next step:** PLAN-0003 T5 with the owner (D-092), then T12 (D-093), T13 (D-094), then merge #133; after it D-085 second part and the design-drift items left out.
+- **Waiting for the owner:** T5, T12, T13 (D-092 … D-094); the decision D-095 (weekly full check); the probe's viewer check (D-091); the look at live (now 1240/1440 px wide); Speed Insights; `/approve live 0002`.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-21 · [[EP-2026-12-20-748019f7]] · ADR-0106 live, PLAN-0003 and the Sell night batch
+- Day, with the owner: [[ADR-0106-closes-in-one-answer]] accepted and shipped in order — decision (PR #123), migration applied live (#124), the owner's probe clean for the owner (1,258.7 KB, 1,691 ms, 0 of 52,137 points missing), code (#125); [[PLAN-0003-sell-lots-and-entered-price]] drafted, approved, the owner's three answers recorded (#127).
+- Night, merged on green: #128 (T1 — the database's own sentence reaches the site with the end-of-transaction check, code `PF001`), #129 (digest: one common date), #130 (Georgia news: country allowlist, four topics), #134 (housekeeping), #135 (page width from DESIGN.md, the true minus sign in the digest).
+- Prepared, green, not merged: #131 PR-A (the two Sell migrations), #132 PR-B (the ingest job; about 132 bytes a stored row in CI's test database), #133 PR-C (calculations, Portfolios, Sell form, Analytics, "Show on Today"); all 20 hand-worked cases pass under their plan names; three lens reviews, one MEDIUM finding fixed.
+- Not verified: anything against the live database; the probe's viewer check; the FMP comparison command not run; the weekly full check is switched off until the owner decides D-095. The computer ran short of memory and a usage limit paused the batch for about 15 minutes.
+
 ### 2026-12-16 · [[EP-2026-12-15-1ea2dada]] · Housekeeping and the night batch N1-N5
 - Evening: Phase 6 merged (PR #112), main's red check fixed (PR #115), two dependency updates (PR #113, audit 0), the 90-minute subagent limit written down, [[ADR-0105-sales-table-and-raw-close-storage]] proposed and its price part reworked from a measurement, SPEC-0015 reopened narrowly (PR #114).
 - Night, merged on green: N1 the owner's design decisions (PR #116), N2 Analytics tabs switch in the browser with no server request (PR #117), N3 the cache for the Markets pages with the refresh endpoint switched off (PR #118).

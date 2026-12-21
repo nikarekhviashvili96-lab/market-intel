@@ -16,7 +16,7 @@ related:
 <!-- auto: current-phase:start -->
 ## Current stage: F4 — plan and build (v1 Markets, v2 Portfolio, v3 WM Analytics live, v6a AI Digest merged)
 
-Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SPEC-0002 … SPEC-0014 approved; [[SPEC-0015-sell-lots-and-entered-price]] draft. Engine frozen except the fast commit hook.
+Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SPEC-0002 … SPEC-0014 approved; [[SPEC-0015-sell-lots-and-entered-price]] approved, being built. Engine frozen except the fast commit hook.
 
 - [ ] v2.1 on live with a real non-USD ticker: its NBG rate series downloads (D-058)
 - [ ] Watchlist add flow (PR #75): the owner's look on live — search, VWRA.L, logos (D-059)
@@ -26,9 +26,9 @@ Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SP
 - [ ] Fixes of 2026-12-13 (PR #95): the owner's look at GOOG's logo and "—" cells; next prices run asks young tickers the recent window (D-066, D-067, D-049)
 - [ ] News picture hosts from live data (D-047)
 - [ ] Georgia news: Alia in or out — the owner decides (D-069)
-- [ ] Sell lots and the entered price: SPEC-0015 (draft again, narrow change) and ADR-0105 (proposed) wait for the owner, then the plan (D-071, D-072, D-075)
+- [ ] Sell lots and the entered price: SPEC-0015 approved, ADR-0105 accepted, [[PLAN-0003-sell-lots-and-entered-price]] approved (2026-12-20); T1 merged (PR #128); PR-A #131, PR-B #132, PR-C #133 green and open — the owner-present steps T5, T12, T13 come next (D-092 … D-095)
 - [ ] Design batch "Warm Desk" ([[SPEC-0016-design-batch-warm-desk]]): phases 0-6 and the owner's design decisions merged (PR #102-#112, #116, #117); the cache of ADR-0104 — Markets side merged (PR #118), portfolio side open (D-085); the owner's look on live (D-076)
-- [ ] Closes in one database answer: [[ADR-0106-closes-in-one-answer]] accepted by the owner 2026-12-20 (PR #123); draft PR #119 is being split into the decision (#123), a migration PR and a code PR — order: migration, probe, code (D-089)
+- [ ] Closes in one database answer ([[ADR-0106-closes-in-one-answer]]): decision, migration, probe and code merged 2026-12-20 (PR #123–#126); owed — the probe's viewer check (D-091) and the owner's look at the live portfolio pages
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far

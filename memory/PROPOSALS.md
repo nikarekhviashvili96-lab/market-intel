@@ -31,6 +31,7 @@ status: living
   timed out and timings were unusable. Proposal: `web/scripts/e2e.sh` prints the free memory and refuses to start
   under a floor (say 3 GB) with a plain message, and the night rules tell subagents to run single spec files and
   leave the full suite to CI. Needs the owner's yes (a script change).
+- [ ] **P-015** A receipt on a ticked box of an approved plan: on 2026-12-20 the guard (G5) allowed ticking PLAN-0003's T1 but refused adding `✓ date · commit` to the same line, so the receipt went under the deviations heading. Either G5 accepts a receipt appended to a ticked line, or the rule says receipts of plan tasks live under deviations. (a change to `.claude/hooks/guard.py` — the owner's yes)
 <!-- auto: proposals:end -->
 
 ## გადაწყვეტილი
