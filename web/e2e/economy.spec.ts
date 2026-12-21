@@ -5,7 +5,8 @@
 //   AC-1704 "nothing added": the new page holds no figure, chart, headline, credit line, link or text that is not in
 //            the record, except the block headings and the two plain lines with their one link;
 //   AC-1706 "an empty block says so";  AC-1702 (part): a country that is not in the list is "not found".
-//   AC-1701, AC-1708: the header's four sections and the links into the section;  AC-1702: the old addresses.
+//   AC-1701, AC-1708: the header's four sections and the links into the section;  AC-1702: the old addresses;
+//   AC-1707 "who sees what" (the cache's own both-orders check over every page is e2e/cache.spec.ts).
 // The record holds each text's shape (e2e/economy-record.ts: digits and dates masked, because the sample data moves
 // with the calendar). The old pages are gone since PLAN-0004 T5: until then each check also read the old page in the
 // same run and compared every exact value with it (T2–T3). The check that the old pages matched the record
@@ -287,4 +288,90 @@ test("old addresses lead to the new pages in one step, with ?x=1 kept — signed
   await page.locator(`${sectionLinks}[href="/economy"]`).click();
   await page.waitForURL((u) => u.pathname === "/economy/united-states");
   await expect(page.getByRole("heading", { level: 1, name: "US Economy", exact: true })).toBeVisible({ timeout: 30_000 });
+});
+
+// ---- PLAN-0004 T6: the same access as before the move (AC-1707) ----
+
+test("who sees what: signed out → the login; no role → no access; a viewer gets nothing of a source that is not shareable, in either order of visits", async ({ page, browser, context }) => {
+  test.setTimeout(300_000);
+  const GEORGIA = "/economy/georgia";
+  const post = (p: string) => fetch(`${FAKE_URL}${p}`, { method: "POST" });
+  /** Who the database says the session is — without telling the site, so nothing kept between requests is thrown away
+   *  by the switch (as in e2e/cache.spec.ts): a viewer's request meets whatever the owner's request left. */
+  const be = (role: "owner" | "viewer" | "none") => post(`/__fake/today?role=${role}&quiet=1`);
+  const flush = () => post("/__fake/reset"); // every kept entry stale
+
+  // signed out: the login page, for every country and for the section's own address
+  const visitor = await browser.newContext();
+  const outside = await visitor.newPage();
+  for (const address of [...COUNTRIES.map((c) => c.path), "/economy"]) {
+    await outside.goto(address);
+    expect(new URL(outside.url()).pathname, `signed out, ${address}`).toBe("/login");
+    await expect(outside.getByLabel("Password")).toBeVisible();
+    await expect(outside.getByTestId("tile"), "nothing of the page").toHaveCount(0);
+  }
+  await visitor.close();
+
+  await logIn(page);
+  const answer = async () => (await context.request.get(GEORGIA)).text(); // the answer as it left the server
+  const nbg = (r: PageRecord) => r.figures.filter((f) => f.group === "National Bank of Georgia"); // its source is not shareable
+  const headlines = (r: PageRecord) => r.lists.flatMap((l) => l.headlines.map((h) => h.title));
+
+  /** The owner's page: the National Bank's figures and the Georgia headlines (no news source is shareable). */
+  const asOwner = async (when: string) => {
+    await be("owner");
+    await open(page, GEORGIA);
+    const r = await collect(page);
+    // (the sample data holds no value for one of the three)
+    expect(nbg(r).filter((f) => f.value !== null).length, `${when}: the owner reads the National Bank's figures`).toBeGreaterThanOrEqual(2);
+    expect(headlines(r).length, `${when}: the owner reads the Georgia headlines`).toBeGreaterThan(0);
+    return r;
+  };
+  /** A viewer's page and its raw answer hold no row of those sources. */
+  const asViewer = async (when: string, ownerOnly: string[]) => {
+    await be("viewer");
+    await open(page, GEORGIA);
+    const r = await collect(page);
+    expect(nbg(r).length, `${when}: the three tiles are there`).toBe(3);
+    for (const f of nbg(r)) {
+      expect(f.value, `${when}: ${f.href} has no value for a viewer`).toBeNull();
+      expect(f.text, `${when}: ${f.href}`).toContain("This data is not available to viewers yet");
+    }
+    expect(headlines(r), `${when}: no headline of a source that is not shareable`).toEqual([]);
+    // what is shareable is still read: the statistics office's figures
+    expect(r.figures.filter((f) => f.group === "Geostat" && f.value !== null).length, `${when}: Geostat's figures`).toBeGreaterThan(0);
+    const html = await answer();
+    expect(html, `${when}: the answer is the page`).toContain("National Bank of Georgia");
+    for (const title of ownerOnly) expect(html, `${when}: a viewer's answer holds the owner's "${title}"`).not.toContain(title);
+    return r;
+  };
+
+  // ---- order 1: owner first, then viewer ----
+  await flush();
+  const owner = await asOwner("owner first");
+  // the owner's headlines, as they stand in an answer (those with no character that HTML writes differently)
+  const ownerOnly = [...new Set(headlines(owner))].filter((t) => t.length > 12 && !/[&<>"']/.test(t));
+  expect(ownerOnly.length, "headlines to look for").toBeGreaterThan(2);
+  expect(await answer(), "the check itself: the owner's answer holds the owner's headline").toContain(ownerOnly[0]);
+  const viewerAfterOwner = await asViewer("viewer after owner", ownerOnly);
+
+  // ---- order 2: viewer first, then owner, then the viewer again ----
+  await flush();
+  const viewerFirst = await asViewer("viewer first", ownerOnly);
+  expect(items(viewerFirst), "a viewer reads the same page in either order").toEqual(items(viewerAfterOwner));
+  const ownerAfterViewer = await asOwner("owner after viewer");
+  expect(items(ownerAfterViewer), "the owner gets the owner's rows after a viewer filled the viewer's").toEqual(items(owner));
+  expect(items(await asViewer("viewer last", ownerOnly)), "the viewer again, with both roles' entries kept").toEqual(items(viewerAfterOwner));
+
+  // ---- an account without a role: "no access", on every country, and nothing of the data ----
+  await be("none");
+  for (const country of COUNTRIES) {
+    await page.goto(country.path);
+    await expect(page.getByText("Your account does not have access yet. Please ask the site owner."), country.name).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("skeleton")).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator('main [data-testid="tile"], main [data-testid="key-figure"], main section[aria-label]'), `${country.name}: no figure, chart or list`).toHaveCount(0);
+  }
+  const html = await answer();
+  expect(html).toContain("does not have access yet");
+  for (const title of ownerOnly) expect(html, `no role: the answer holds the owner's "${title}"`).not.toContain(title);
 });
