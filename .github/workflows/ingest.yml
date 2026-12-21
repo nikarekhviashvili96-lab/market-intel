@@ -12,7 +12,7 @@
 name: ingest
 run-name: >-
   ${{ github.event_name == 'workflow_dispatch'
-      && format('ingest {0}{1}', inputs.part || 'all', inputs.backfill && ' backfill' || '')
+      && format('ingest {0}{1}', inputs.part || 'all', inputs.compare_fmp_adjusted && ' compare' || inputs.backfill && ' backfill' || '')
       || format('ingest backup {0}', github.event.schedule) }}
 
 on:
@@ -36,6 +36,10 @@ on:
         default: false
       basis_backfill:
         description: "One-time load of raw closes, split ratios and dividends: every price series' full history (SPEC-0015 REQ-1514, PLAN-0003 T13; no ticker names are sent). It also stores restated adjusted closes, which cannot be removed again — start it only with the owner present. Safe to repeat: a second run writes nothing"
+        type: boolean
+        default: false
+      compare_fmp_adjusted:
+        description: "Read-only measurement (PLAN-0003 T12): Yahoo's adjusted closes against the stored FMP ones, one line per ticker; stores nothing, owner-only tickers are not named. When ticked, nothing else runs"
         type: boolean
         default: false
 
@@ -113,6 +117,7 @@ jobs:
           SIMULATE_FAILURE: ${{ inputs.simulate_failure || false }}
           BACKFILL: ${{ inputs.backfill || false }}
           BASIS_BACKFILL: ${{ inputs.basis_backfill || false }}
+          COMPARE_FMP_ADJUSTED: ${{ inputs.compare_fmp_adjusted || false }}
           PART: ${{ needs.slot.outputs.part }}
         run: |
           py="$(bash scripts/venv_python.sh)"
@@ -120,7 +125,9 @@ jobs:
             echo "simulate_failure: this run uses a wrong FRED key on purpose (PLAN-0001 T6)"
             export FRED_API_KEY=00000000000000000000000000000000
           fi
-          if [ "$BASIS_BACKFILL" = "true" ]; then
+          if [ "$COMPARE_FMP_ADJUSTED" = "true" ]; then
+            "$py" -m ingest --compare-fmp-adjusted  # reads only; first, so no other tick can make this run write
+          elif [ "$BASIS_BACKFILL" = "true" ]; then
             "$py" -m ingest --basis-backfill
           elif [ "$BACKFILL" = "true" ]; then
             "$py" -m ingest --backfill
