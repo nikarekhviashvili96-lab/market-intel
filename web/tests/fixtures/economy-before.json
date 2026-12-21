@@ -1,0 +1,1598 @@
+{
+ "note": "SPEC-0017 AC-1703: what /markets/us-economy and /markets/georgia showed before the move, read by e2e/economy-record.spec.ts from the sample data on 2026-12-21. Written once; never regenerated. Texts are kept as shapes (digits '#', month names 'Mon', no signs): the sample data moves with the calendar.",
+ "states": {
+  "owner": {
+   "/markets/us-economy": {
+    "header": {
+     "title": "US Economy",
+     "description": "Inflation against the policy rate, and the labour market."
+    },
+    "figures": [
+     {
+      "group": "US Economy key figures",
+      "label": "CPIAUCSL",
+      "href": "/series/CPIAUCSL",
+      "value": null,
+      "stale": false,
+      "text": "CPIAUCSL Not in the registry"
+     },
+     {
+      "group": "US Economy key figures",
+      "label": "DFF",
+      "href": "/series/DFF",
+      "value": null,
+      "stale": false,
+      "text": "DFF Not in the registry"
+     },
+     {
+      "group": "US Economy key figures",
+      "label": "UNRATE",
+      "href": "/series/UNRATE",
+      "value": null,
+      "stale": false,
+      "text": "UNRATE Not in the registry"
+     },
+     {
+      "group": "US Economy key figures",
+      "label": "PAYEMS",
+      "href": "/series/PAYEMS",
+      "value": null,
+      "stale": false,
+      "text": "PAYEMS Not in the registry"
+     }
+    ],
+    "charts": [
+     {
+      "label": "Inflation and the Fed funds rate",
+      "title": "Inflation vs the Fed funds rate",
+      "caption": "CPIAUCSL and CPILFESL, year-on-year %; DFF, monthly average. # years. Latest: CPI no data, Fed funds no data.",
+      "series": [],
+      "empty": "No data has been loaded yet."
+     },
+     {
+      "label": "Payrolls and unemployment",
+      "title": "Payrolls and unemployment",
+      "caption": "PAYEMS, change on the month in thousands; UNRATE, %. # years. Latest: no data.",
+      "series": [],
+      "empty": "No data has been loaded yet."
+     }
+    ],
+    "lists": [],
+    "credits": [
+     "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.",
+     "By using this site you accept the FRED Terms of Use."
+    ],
+    "seriesLinks": [
+     "/series/CPIAUCSL",
+     "/series/DFF",
+     "/series/PAYEMS",
+     "/series/UNRATE"
+    ],
+    "links": [
+     "/account/password",
+     "/series/CPIAUCSL",
+     "/series/DFF",
+     "/series/PAYEMS",
+     "/series/UNRATE",
+     "https://fred.stlouisfed.org/docs/api/terms_of_use.html"
+    ],
+    "texts": [
+     "US Economy",
+     "Inflation against the policy rate, and the labour market.",
+     "CPIAUCSL",
+     "Not in the registry",
+     "DFF",
+     "Not in the registry",
+     "UNRATE",
+     "Not in the registry",
+     "PAYEMS",
+     "Not in the registry",
+     "Inflation vs the Fed funds rate",
+     "CPIAUCSL and CPILFESL, year-on-year %; DFF, monthly average. # years. Latest: CPI no data, Fed funds no data.",
+     "No data has been loaded yet.",
+     "Payrolls and unemployment",
+     "PAYEMS, change on the month in thousands; UNRATE, %. # years. Latest: no data.",
+     "No data has been loaded yet.",
+     "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.",
+     "By using this site you accept the .",
+     "FRED Terms of Use",
+     "Change password",
+     "Sign out"
+    ]
+   },
+   "/markets/georgia": {
+    "header": {
+     "title": "Georgia",
+     "description": "The National Bank of Georgia's rates, Geostat's economy figures, the Pension Fund of Georgia and the latest Georgia news. The news here shows four topics only: Economy & finance, Banking, Politics, Business."
+    },
+    "figures": [
+     {
+      "group": "National Bank of Georgia",
+      "label": "Georgia Policy Rate",
+      "href": "/series/NBGPOLICYRATE",
+      "value": "#%",
+      "stale": false,
+      "text": "Georgia Policy Rate #% Mon #, # vs prior: # #Y # #Y"
+     },
+     {
+      "group": "National Bank of Georgia",
+      "label": "GEL per USD",
+      "href": "/series/NBGGELUSD",
+      "value": "#",
+      "stale": false,
+      "text": "GEL per USD # Mon #, # #D # #Y # #Y"
+     },
+     {
+      "group": "National Bank of Georgia",
+      "label": "GEL per EUR",
+      "href": "/series/NBGGELEUR",
+      "value": null,
+      "stale": false,
+      "text": "GEL per EUR No data has been loaded yet"
+     },
+     {
+      "group": "Geostat",
+      "label": "Georgia CPI, YoY",
+      "href": "/series/GEOSTATCPIYOY",
+      "value": "#%",
+      "stale": false,
+      "text": "Georgia CPI, YoY #% Mon # #M # #Y # #Y"
+     },
+     {
+      "group": "Geostat",
+      "label": "Georgia Unemployment",
+      "href": "/series/GEOSTATUNEMP",
+      "value": "#%",
+      "stale": false,
+      "text": "Georgia Unemployment #% # vs prior year: # #Y # #Y"
+     },
+     {
+      "group": "Geostat",
+      "label": "Georgia Real GDP, YoY",
+      "href": "/series/GEOSTATGDPYOY",
+      "value": "#%",
+      "stale": false,
+      "text": "Georgia Real GDP, YoY #% Q# # #Q # #Y # #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Pension Fund net assets",
+      "href": "/series/PFGNAV",
+      "value": "₾#bn",
+      "stale": false,
+      "text": "Pension Fund net assets ₾#bn Mon #, # #M #% #Y #% #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Conservative portfolio, YTD",
+      "href": "/series/PFGUNITCONS",
+      "value": "#%",
+      "stale": false,
+      "text": "Conservative portfolio, YTD #% Mon #, # #M #% p.a. #% #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Balanced portfolio, YTD",
+      "href": "/series/PFGUNITBAL",
+      "value": "#%",
+      "stale": false,
+      "text": "Balanced portfolio, YTD #% Mon #, # #M #% p.a. #% #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Dynamic portfolio, YTD",
+      "href": "/series/PFGUNITDYN",
+      "value": "#%",
+      "stale": false,
+      "text": "Dynamic portfolio, YTD #% Mon #, # #M #% p.a. #% #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Pension participants",
+      "href": "/series/PFGPARTICIPANTS",
+      "value": "#M",
+      "stale": false,
+      "text": "Pension participants #M Mon # #M #K #Y #K #Y"
+     }
+    ],
+    "charts": [
+     {
+      "label": "Inflation and the policy rate",
+      "title": "Inflation vs the policy rate",
+      "caption": "Georgia CPI, YoY, %; Georgia Policy Rate, the rate in force at each month's end. # years. Latest: CPI Mon #, policy rate decision Mon #, #.",
+      "series": [
+       "CPI YoY",
+       "Policy rate"
+      ],
+      "empty": null
+     },
+     {
+      "label": "The three pension portfolios",
+      "title": "Unit price of each pension portfolio",
+      "caption": "Lari per unit, each portfolio starting at # (Conservative on Mon #, #; Balanced and Dynamic on Mon #, #); weekly, as the fund publishes it. Returns on the tiles are worked out here from these prices, so they can differ slightly from the fund's own monthly figures. Latest: Mon #, #.",
+      "series": [
+       "Conservative",
+       "Balanced",
+       "Dynamic"
+      ],
+      "empty": null
+     }
+    ],
+    "lists": [
+     {
+      "label": "Georgia news",
+      "heading": "Latest Georgia news",
+      "links": [
+       {
+        "text": "All Georgia news →",
+        "href": "/markets/news?region=georgia"
+       }
+      ],
+      "empty": null,
+      "headlines": [
+       {
+        "title": "Sample: Parliament adopts the budget for next year",
+        "href": "https://example.test/georgia/1",
+        "publisher": "JAMnews",
+        "topic": "Economy & finance",
+        "published": "2026-11-29T10:00:00.000Z"
+       },
+       {
+        "title": "Sample: National Bank keeps the policy rate unchanged",
+        "href": "https://example.test/georgia/2",
+        "publisher": "OC Media",
+        "topic": "Economy & finance",
+        "published": "2026-11-29T08:37:00.000Z"
+       },
+       {
+        "title": "Sample: საპარლამენტო ოპოზიცია ახალ კანონს აპროტესტებს",
+        "href": "https://example.test/georgia/3",
+        "publisher": "Netgazeti",
+        "topic": "Politics",
+        "published": "2026-11-29T07:14:00.000Z"
+       },
+       {
+        "title": "Sample: Local bank reports record deposits",
+        "href": "https://example.test/georgia/4",
+        "publisher": "JAMnews",
+        "topic": "Banking",
+        "published": "2026-11-29T05:51:00.000Z"
+       },
+       {
+        "title": "Sample: Airline company opens a new route to Kutaisi",
+        "href": "https://example.test/georgia/5",
+        "publisher": "Forbes Georgia",
+        "topic": "Business",
+        "published": "2026-11-29T04:28:00.000Z"
+       }
+      ]
+     }
+    ],
+    "credits": [
+     "Sample: Geostat.",
+     "Sample: National Bank of Georgia.",
+     "Sample: Pension Fund of Georgia.",
+     "Sources: OC Media, JAMnews, Netgazeti and Forbes Georgia (RSS), and Google News (search for Georgia the country); each headline belongs to its publisher."
+    ],
+    "seriesLinks": [
+     "/series/GEOSTATCPIYOY",
+     "/series/GEOSTATGDPYOY",
+     "/series/GEOSTATUNEMP",
+     "/series/NBGGELEUR",
+     "/series/NBGGELUSD",
+     "/series/NBGPOLICYRATE",
+     "/series/PFGNAV",
+     "/series/PFGPARTICIPANTS",
+     "/series/PFGUNITBAL",
+     "/series/PFGUNITCONS",
+     "/series/PFGUNITDYN"
+    ],
+    "links": [
+     "/account/password",
+     "/markets/news?region=georgia",
+     "/series/GEOSTATCPIYOY",
+     "/series/GEOSTATGDPYOY",
+     "/series/GEOSTATUNEMP",
+     "/series/NBGGELEUR",
+     "/series/NBGGELUSD",
+     "/series/NBGPOLICYRATE",
+     "/series/PFGNAV",
+     "/series/PFGPARTICIPANTS",
+     "/series/PFGUNITBAL",
+     "/series/PFGUNITCONS",
+     "/series/PFGUNITDYN",
+     "https://example.test/georgia/1",
+     "https://example.test/georgia/2",
+     "https://example.test/georgia/3",
+     "https://example.test/georgia/4",
+     "https://example.test/georgia/5"
+    ],
+    "texts": [
+     "Georgia",
+     "The National Bank of Georgia's rates, Geostat's economy figures, the Pension Fund of Georgia and the latest Georgia news. The news here shows four topics only: Economy & finance, Banking, Politics, Business.",
+     "National Bank of Georgia",
+     "Georgia Policy Rate",
+     "#%",
+     "Mon #, #",
+     "vs prior:",
+     "#",
+     "#Y",
+     "#",
+     "#Y",
+     "GEL per USD",
+     "#",
+     "Mon #, #",
+     "#D",
+     "#",
+     "",
+     "#Y",
+     "#",
+     "",
+     "#Y",
+     "GEL per EUR",
+     "No data has been loaded yet",
+     "Geostat",
+     "Georgia CPI, YoY",
+     "#%",
+     "Mon #",
+     "#M",
+     "#",
+     "",
+     "#Y",
+     "#",
+     "",
+     "#Y",
+     "Georgia Unemployment",
+     "#%",
+     "#",
+     "vs prior year:",
+     "#",
+     "#Y",
+     "#",
+     "#Y",
+     "Georgia Real GDP, YoY",
+     "#%",
+     "Q# #",
+     "#Q",
+     "#",
+     "",
+     "#Y",
+     "#",
+     "",
+     "#Y",
+     "Inflation vs the policy rate",
+     "Georgia CPI, YoY, %; Georgia Policy Rate, the rate in force at each month's end. # years. Latest: CPI Mon #, policy rate decision Mon #, #.",
+     "CPI YoY",
+     "Policy rate",
+     "Pension Fund of Georgia",
+     "Pension Fund net assets",
+     "₾#bn",
+     "Mon #, #",
+     "#M",
+     "#%",
+     "",
+     "#Y",
+     "#%",
+     "",
+     "#Y",
+     "Conservative portfolio, YTD",
+     "#%",
+     "Mon #, #",
+     "#M",
+     "#%",
+     "",
+     "p.a.",
+     "#%",
+     "",
+     "#Y",
+     "Balanced portfolio, YTD",
+     "#%",
+     "Mon #, #",
+     "#M",
+     "#%",
+     "",
+     "p.a.",
+     "#%",
+     "",
+     "#Y",
+     "Dynamic portfolio, YTD",
+     "#%",
+     "Mon #, #",
+     "#M",
+     "#%",
+     "",
+     "p.a.",
+     "#%",
+     "",
+     "#Y",
+     "Pension participants",
+     "#M",
+     "Mon #",
+     "#M",
+     "#K",
+     "",
+     "#Y",
+     "#K",
+     "",
+     "#Y",
+     "Unit price of each pension portfolio",
+     "Lari per unit, each portfolio starting at # (Conservative on Mon #, #; Balanced and Dynamic on Mon #, #); weekly, as the fund publishes it. Returns on the tiles are worked out here from these prices, so they can differ slightly from the fund's own monthly figures. Latest: Mon #, #.",
+     "Conservative",
+     "Balanced",
+     "Dynamic",
+     "Latest Georgia news",
+     "All Georgia news →",
+     "JA",
+     "Sample: Parliament adopts the budget for next year",
+     "JAMnews",
+     "Economy & finance",
+     "Mon #, #",
+     "OM",
+     "Sample: National Bank keeps the policy rate unchanged",
+     "OC Media",
+     "Economy & finance",
+     "Mon #, #",
+     "NE",
+     "Sample: საპარლამენტო ოპოზიცია ახალ კანონს აპროტესტებს",
+     "Netgazeti",
+     "Politics",
+     "Mon #, #",
+     "JA",
+     "Sample: Local bank reports record deposits",
+     "JAMnews",
+     "Banking",
+     "Mon #, #",
+     "FG",
+     "Sample: Airline company opens a new route to Kutaisi",
+     "Forbes Georgia",
+     "Business",
+     "Mon #, #",
+     "Sample: Geostat.",
+     "Sample: National Bank of Georgia.",
+     "Sample: Pension Fund of Georgia.",
+     "Sources: OC Media, JAMnews, Netgazeti and Forbes Georgia (RSS), and Google News (search for Georgia the country); each headline belongs to its publisher.",
+     "Change password",
+     "Sign out"
+    ]
+   }
+  },
+  "viewer": {
+   "/markets/us-economy": {
+    "header": {
+     "title": "US Economy",
+     "description": "Inflation against the policy rate, and the labour market."
+    },
+    "figures": [
+     {
+      "group": "US Economy key figures",
+      "label": "CPIAUCSL",
+      "href": "/series/CPIAUCSL",
+      "value": null,
+      "stale": false,
+      "text": "CPIAUCSL Not in the registry"
+     },
+     {
+      "group": "US Economy key figures",
+      "label": "DFF",
+      "href": "/series/DFF",
+      "value": null,
+      "stale": false,
+      "text": "DFF Not in the registry"
+     },
+     {
+      "group": "US Economy key figures",
+      "label": "UNRATE",
+      "href": "/series/UNRATE",
+      "value": null,
+      "stale": false,
+      "text": "UNRATE Not in the registry"
+     },
+     {
+      "group": "US Economy key figures",
+      "label": "PAYEMS",
+      "href": "/series/PAYEMS",
+      "value": null,
+      "stale": false,
+      "text": "PAYEMS Not in the registry"
+     }
+    ],
+    "charts": [
+     {
+      "label": "Inflation and the Fed funds rate",
+      "title": "Inflation vs the Fed funds rate",
+      "caption": "CPIAUCSL and CPILFESL, year-on-year %; DFF, monthly average. # years. Latest: CPI no data, Fed funds no data.",
+      "series": [],
+      "empty": "No data has been loaded yet."
+     },
+     {
+      "label": "Payrolls and unemployment",
+      "title": "Payrolls and unemployment",
+      "caption": "PAYEMS, change on the month in thousands; UNRATE, %. # years. Latest: no data.",
+      "series": [],
+      "empty": "No data has been loaded yet."
+     }
+    ],
+    "lists": [],
+    "credits": [
+     "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.",
+     "By using this site you accept the FRED Terms of Use."
+    ],
+    "seriesLinks": [
+     "/series/CPIAUCSL",
+     "/series/DFF",
+     "/series/PAYEMS",
+     "/series/UNRATE"
+    ],
+    "links": [
+     "/account/password",
+     "/series/CPIAUCSL",
+     "/series/DFF",
+     "/series/PAYEMS",
+     "/series/UNRATE",
+     "https://fred.stlouisfed.org/docs/api/terms_of_use.html"
+    ],
+    "texts": [
+     "US Economy",
+     "Inflation against the policy rate, and the labour market.",
+     "CPIAUCSL",
+     "Not in the registry",
+     "DFF",
+     "Not in the registry",
+     "UNRATE",
+     "Not in the registry",
+     "PAYEMS",
+     "Not in the registry",
+     "Inflation vs the Fed funds rate",
+     "CPIAUCSL and CPILFESL, year-on-year %; DFF, monthly average. # years. Latest: CPI no data, Fed funds no data.",
+     "No data has been loaded yet.",
+     "Payrolls and unemployment",
+     "PAYEMS, change on the month in thousands; UNRATE, %. # years. Latest: no data.",
+     "No data has been loaded yet.",
+     "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.",
+     "By using this site you accept the .",
+     "FRED Terms of Use",
+     "Change password",
+     "Sign out"
+    ]
+   },
+   "/markets/georgia": {
+    "header": {
+     "title": "Georgia",
+     "description": "The National Bank of Georgia's rates, Geostat's economy figures, the Pension Fund of Georgia and the latest Georgia news. The news here shows four topics only: Economy & finance, Banking, Politics, Business."
+    },
+    "figures": [
+     {
+      "group": "National Bank of Georgia",
+      "label": "Georgia Policy Rate",
+      "href": "/series/NBGPOLICYRATE",
+      "value": null,
+      "stale": false,
+      "text": "Georgia Policy Rate This data is not available to viewers yet"
+     },
+     {
+      "group": "National Bank of Georgia",
+      "label": "GEL per USD",
+      "href": "/series/NBGGELUSD",
+      "value": null,
+      "stale": false,
+      "text": "GEL per USD This data is not available to viewers yet"
+     },
+     {
+      "group": "National Bank of Georgia",
+      "label": "GEL per EUR",
+      "href": "/series/NBGGELEUR",
+      "value": null,
+      "stale": false,
+      "text": "GEL per EUR This data is not available to viewers yet"
+     },
+     {
+      "group": "Geostat",
+      "label": "Georgia CPI, YoY",
+      "href": "/series/GEOSTATCPIYOY",
+      "value": "#%",
+      "stale": false,
+      "text": "Georgia CPI, YoY #% Mon # #M # #Y # #Y"
+     },
+     {
+      "group": "Geostat",
+      "label": "Georgia Unemployment",
+      "href": "/series/GEOSTATUNEMP",
+      "value": "#%",
+      "stale": false,
+      "text": "Georgia Unemployment #% # vs prior year: # #Y # #Y"
+     },
+     {
+      "group": "Geostat",
+      "label": "Georgia Real GDP, YoY",
+      "href": "/series/GEOSTATGDPYOY",
+      "value": "#%",
+      "stale": false,
+      "text": "Georgia Real GDP, YoY #% Q# # #Q # #Y # #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Pension Fund net assets",
+      "href": "/series/PFGNAV",
+      "value": "₾#bn",
+      "stale": false,
+      "text": "Pension Fund net assets ₾#bn Mon #, # #M #% #Y #% #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Conservative portfolio, YTD",
+      "href": "/series/PFGUNITCONS",
+      "value": "#%",
+      "stale": false,
+      "text": "Conservative portfolio, YTD #% Mon #, # #M #% p.a. #% #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Balanced portfolio, YTD",
+      "href": "/series/PFGUNITBAL",
+      "value": "#%",
+      "stale": false,
+      "text": "Balanced portfolio, YTD #% Mon #, # #M #% p.a. #% #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Dynamic portfolio, YTD",
+      "href": "/series/PFGUNITDYN",
+      "value": "#%",
+      "stale": false,
+      "text": "Dynamic portfolio, YTD #% Mon #, # #M #% p.a. #% #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Pension participants",
+      "href": "/series/PFGPARTICIPANTS",
+      "value": "#M",
+      "stale": false,
+      "text": "Pension participants #M Mon # #M #K #Y #K #Y"
+     }
+    ],
+    "charts": [
+     {
+      "label": "Inflation and the policy rate",
+      "title": "Inflation vs the policy rate",
+      "caption": "Georgia CPI, YoY, %; Georgia Policy Rate, the rate in force at each month's end. # years. Latest: CPI Mon #, policy rate decision no data.",
+      "series": [
+       "CPI YoY",
+       "Policy rate"
+      ],
+      "empty": null
+     },
+     {
+      "label": "The three pension portfolios",
+      "title": "Unit price of each pension portfolio",
+      "caption": "Lari per unit, each portfolio starting at # (Conservative on Mon #, #; Balanced and Dynamic on Mon #, #); weekly, as the fund publishes it. Returns on the tiles are worked out here from these prices, so they can differ slightly from the fund's own monthly figures. Latest: Mon #, #.",
+      "series": [
+       "Conservative",
+       "Balanced",
+       "Dynamic"
+      ],
+      "empty": null
+     }
+    ],
+    "lists": [
+     {
+      "label": "Georgia news",
+      "heading": "Latest Georgia news",
+      "links": [
+       {
+        "text": "All Georgia news →",
+        "href": "/markets/news?region=georgia"
+       }
+      ],
+      "empty": "Georgia news is not available to viewers yet.",
+      "headlines": []
+     }
+    ],
+    "credits": [
+     "Sample: Geostat.",
+     "Sample: National Bank of Georgia.",
+     "Sample: Pension Fund of Georgia."
+    ],
+    "seriesLinks": [
+     "/series/GEOSTATCPIYOY",
+     "/series/GEOSTATGDPYOY",
+     "/series/GEOSTATUNEMP",
+     "/series/NBGGELEUR",
+     "/series/NBGGELUSD",
+     "/series/NBGPOLICYRATE",
+     "/series/PFGNAV",
+     "/series/PFGPARTICIPANTS",
+     "/series/PFGUNITBAL",
+     "/series/PFGUNITCONS",
+     "/series/PFGUNITDYN"
+    ],
+    "links": [
+     "/account/password",
+     "/markets/news?region=georgia",
+     "/series/GEOSTATCPIYOY",
+     "/series/GEOSTATGDPYOY",
+     "/series/GEOSTATUNEMP",
+     "/series/NBGGELEUR",
+     "/series/NBGGELUSD",
+     "/series/NBGPOLICYRATE",
+     "/series/PFGNAV",
+     "/series/PFGPARTICIPANTS",
+     "/series/PFGUNITBAL",
+     "/series/PFGUNITCONS",
+     "/series/PFGUNITDYN"
+    ],
+    "texts": [
+     "Georgia",
+     "The National Bank of Georgia's rates, Geostat's economy figures, the Pension Fund of Georgia and the latest Georgia news. The news here shows four topics only: Economy & finance, Banking, Politics, Business.",
+     "National Bank of Georgia",
+     "Georgia Policy Rate",
+     "This data is not available to viewers yet",
+     "GEL per USD",
+     "This data is not available to viewers yet",
+     "GEL per EUR",
+     "This data is not available to viewers yet",
+     "Geostat",
+     "Georgia CPI, YoY",
+     "#%",
+     "Mon #",
+     "#M",
+     "#",
+     "",
+     "#Y",
+     "#",
+     "",
+     "#Y",
+     "Georgia Unemployment",
+     "#%",
+     "#",
+     "vs prior year:",
+     "#",
+     "#Y",
+     "#",
+     "#Y",
+     "Georgia Real GDP, YoY",
+     "#%",
+     "Q# #",
+     "#Q",
+     "#",
+     "",
+     "#Y",
+     "#",
+     "",
+     "#Y",
+     "Inflation vs the policy rate",
+     "Georgia CPI, YoY, %; Georgia Policy Rate, the rate in force at each month's end. # years. Latest: CPI Mon #, policy rate decision no data.",
+     "CPI YoY",
+     "Policy rate",
+     "Pension Fund of Georgia",
+     "Pension Fund net assets",
+     "₾#bn",
+     "Mon #, #",
+     "#M",
+     "#%",
+     "",
+     "#Y",
+     "#%",
+     "",
+     "#Y",
+     "Conservative portfolio, YTD",
+     "#%",
+     "Mon #, #",
+     "#M",
+     "#%",
+     "",
+     "p.a.",
+     "#%",
+     "",
+     "#Y",
+     "Balanced portfolio, YTD",
+     "#%",
+     "Mon #, #",
+     "#M",
+     "#%",
+     "",
+     "p.a.",
+     "#%",
+     "",
+     "#Y",
+     "Dynamic portfolio, YTD",
+     "#%",
+     "Mon #, #",
+     "#M",
+     "#%",
+     "",
+     "p.a.",
+     "#%",
+     "",
+     "#Y",
+     "Pension participants",
+     "#M",
+     "Mon #",
+     "#M",
+     "#K",
+     "",
+     "#Y",
+     "#K",
+     "",
+     "#Y",
+     "Unit price of each pension portfolio",
+     "Lari per unit, each portfolio starting at # (Conservative on Mon #, #; Balanced and Dynamic on Mon #, #); weekly, as the fund publishes it. Returns on the tiles are worked out here from these prices, so they can differ slightly from the fund's own monthly figures. Latest: Mon #, #.",
+     "Conservative",
+     "Balanced",
+     "Dynamic",
+     "Latest Georgia news",
+     "All Georgia news →",
+     "Georgia news is not available to viewers yet.",
+     "Sample: Geostat.",
+     "Sample: National Bank of Georgia.",
+     "Sample: Pension Fund of Georgia.",
+     "Change password",
+     "Sign out"
+    ]
+   }
+  },
+  "owner-late": {
+   "/markets/us-economy": {
+    "header": {
+     "title": "US Economy",
+     "description": "Inflation against the policy rate, and the labour market."
+    },
+    "figures": [
+     {
+      "group": "US Economy key figures",
+      "label": "CPIAUCSL",
+      "href": "/series/CPIAUCSL",
+      "value": null,
+      "stale": false,
+      "text": "CPIAUCSL Not in the registry"
+     },
+     {
+      "group": "US Economy key figures",
+      "label": "DFF",
+      "href": "/series/DFF",
+      "value": null,
+      "stale": false,
+      "text": "DFF Not in the registry"
+     },
+     {
+      "group": "US Economy key figures",
+      "label": "UNRATE",
+      "href": "/series/UNRATE",
+      "value": null,
+      "stale": false,
+      "text": "UNRATE Not in the registry"
+     },
+     {
+      "group": "US Economy key figures",
+      "label": "PAYEMS",
+      "href": "/series/PAYEMS",
+      "value": null,
+      "stale": false,
+      "text": "PAYEMS Not in the registry"
+     }
+    ],
+    "charts": [
+     {
+      "label": "Inflation and the Fed funds rate",
+      "title": "Inflation vs the Fed funds rate",
+      "caption": "CPIAUCSL and CPILFESL, year-on-year %; DFF, monthly average. # years. Latest: CPI no data, Fed funds no data.",
+      "series": [],
+      "empty": "No data has been loaded yet."
+     },
+     {
+      "label": "Payrolls and unemployment",
+      "title": "Payrolls and unemployment",
+      "caption": "PAYEMS, change on the month in thousands; UNRATE, %. # years. Latest: no data.",
+      "series": [],
+      "empty": "No data has been loaded yet."
+     }
+    ],
+    "lists": [],
+    "credits": [
+     "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.",
+     "By using this site you accept the FRED Terms of Use."
+    ],
+    "seriesLinks": [
+     "/series/CPIAUCSL",
+     "/series/DFF",
+     "/series/PAYEMS",
+     "/series/UNRATE"
+    ],
+    "links": [
+     "/account/password",
+     "/series/CPIAUCSL",
+     "/series/DFF",
+     "/series/PAYEMS",
+     "/series/UNRATE",
+     "https://fred.stlouisfed.org/docs/api/terms_of_use.html"
+    ],
+    "texts": [
+     "US Economy",
+     "Inflation against the policy rate, and the labour market.",
+     "CPIAUCSL",
+     "Not in the registry",
+     "DFF",
+     "Not in the registry",
+     "UNRATE",
+     "Not in the registry",
+     "PAYEMS",
+     "Not in the registry",
+     "Inflation vs the Fed funds rate",
+     "CPIAUCSL and CPILFESL, year-on-year %; DFF, monthly average. # years. Latest: CPI no data, Fed funds no data.",
+     "No data has been loaded yet.",
+     "Payrolls and unemployment",
+     "PAYEMS, change on the month in thousands; UNRATE, %. # years. Latest: no data.",
+     "No data has been loaded yet.",
+     "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.",
+     "By using this site you accept the .",
+     "FRED Terms of Use",
+     "Change password",
+     "Sign out"
+    ]
+   },
+   "/markets/georgia": {
+    "header": {
+     "title": "Georgia",
+     "description": "The National Bank of Georgia's rates, Geostat's economy figures, the Pension Fund of Georgia and the latest Georgia news. The news here shows four topics only: Economy & finance, Banking, Politics, Business."
+    },
+    "figures": [
+     {
+      "group": "National Bank of Georgia",
+      "label": "Georgia Policy Rate",
+      "href": "/series/NBGPOLICYRATE",
+      "value": "#%",
+      "stale": false,
+      "text": "Georgia Policy Rate #% Mon #, # vs prior: # #Y # #Y"
+     },
+     {
+      "group": "National Bank of Georgia",
+      "label": "GEL per USD",
+      "href": "/series/NBGGELUSD",
+      "value": "#",
+      "stale": false,
+      "text": "GEL per USD # Mon #, # #D # #Y # #Y"
+     },
+     {
+      "group": "National Bank of Georgia",
+      "label": "GEL per EUR",
+      "href": "/series/NBGGELEUR",
+      "value": null,
+      "stale": false,
+      "text": "GEL per EUR No data has been loaded yet"
+     },
+     {
+      "group": "Geostat",
+      "label": "Georgia CPI, YoY",
+      "href": "/series/GEOSTATCPIYOY",
+      "value": "#%",
+      "stale": false,
+      "text": "Georgia CPI, YoY #% Mon # #M # #Y # #Y"
+     },
+     {
+      "group": "Geostat",
+      "label": "Georgia Unemployment",
+      "href": "/series/GEOSTATUNEMP",
+      "value": "#%",
+      "stale": false,
+      "text": "Georgia Unemployment #% # vs prior year: # #Y # #Y"
+     },
+     {
+      "group": "Geostat",
+      "label": "Georgia Real GDP, YoY",
+      "href": "/series/GEOSTATGDPYOY",
+      "value": "#%",
+      "stale": false,
+      "text": "Georgia Real GDP, YoY #% Q# # #Q # #Y # #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Pension Fund net assets",
+      "href": "/series/PFGNAV",
+      "value": "₾#bn",
+      "stale": true,
+      "text": "Pension Fund net assets stale ₾#bn Mon #, # #M #% #Y #% #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Conservative portfolio, YTD",
+      "href": "/series/PFGUNITCONS",
+      "value": "#%",
+      "stale": false,
+      "text": "Conservative portfolio, YTD #% Mon #, # #M #% p.a. #% #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Balanced portfolio, YTD",
+      "href": "/series/PFGUNITBAL",
+      "value": "#%",
+      "stale": false,
+      "text": "Balanced portfolio, YTD #% Mon #, # #M #% p.a. #% #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Dynamic portfolio, YTD",
+      "href": "/series/PFGUNITDYN",
+      "value": "#%",
+      "stale": false,
+      "text": "Dynamic portfolio, YTD #% Mon #, # #M #% p.a. #% #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Pension participants",
+      "href": "/series/PFGPARTICIPANTS",
+      "value": "#M",
+      "stale": false,
+      "text": "Pension participants #M Mon # #M #K #Y #K #Y"
+     }
+    ],
+    "charts": [
+     {
+      "label": "Inflation and the policy rate",
+      "title": "Inflation vs the policy rate",
+      "caption": "Georgia CPI, YoY, %; Georgia Policy Rate, the rate in force at each month's end. # years. Latest: CPI Mon #, policy rate decision Mon #, #.",
+      "series": [
+       "CPI YoY",
+       "Policy rate"
+      ],
+      "empty": null
+     },
+     {
+      "label": "The three pension portfolios",
+      "title": "Unit price of each pension portfolio",
+      "caption": "Lari per unit, each portfolio starting at # (Conservative on Mon #, #; Balanced and Dynamic on Mon #, #); weekly, as the fund publishes it. Returns on the tiles are worked out here from these prices, so they can differ slightly from the fund's own monthly figures. Latest: Mon #, #.",
+      "series": [
+       "Conservative",
+       "Balanced",
+       "Dynamic"
+      ],
+      "empty": null
+     }
+    ],
+    "lists": [
+     {
+      "label": "Georgia news",
+      "heading": "Latest Georgia news",
+      "links": [
+       {
+        "text": "All Georgia news →",
+        "href": "/markets/news?region=georgia"
+       }
+      ],
+      "empty": "No Georgia news has been loaded yet.",
+      "headlines": []
+     }
+    ],
+    "credits": [
+     "Sample: Geostat.",
+     "Sample: National Bank of Georgia.",
+     "Sample: Pension Fund of Georgia."
+    ],
+    "seriesLinks": [
+     "/series/GEOSTATCPIYOY",
+     "/series/GEOSTATGDPYOY",
+     "/series/GEOSTATUNEMP",
+     "/series/NBGGELEUR",
+     "/series/NBGGELUSD",
+     "/series/NBGPOLICYRATE",
+     "/series/PFGNAV",
+     "/series/PFGPARTICIPANTS",
+     "/series/PFGUNITBAL",
+     "/series/PFGUNITCONS",
+     "/series/PFGUNITDYN"
+    ],
+    "links": [
+     "/account/password",
+     "/markets/news?region=georgia",
+     "/series/GEOSTATCPIYOY",
+     "/series/GEOSTATGDPYOY",
+     "/series/GEOSTATUNEMP",
+     "/series/NBGGELEUR",
+     "/series/NBGGELUSD",
+     "/series/NBGPOLICYRATE",
+     "/series/PFGNAV",
+     "/series/PFGPARTICIPANTS",
+     "/series/PFGUNITBAL",
+     "/series/PFGUNITCONS",
+     "/series/PFGUNITDYN"
+    ],
+    "texts": [
+     "Georgia",
+     "The National Bank of Georgia's rates, Geostat's economy figures, the Pension Fund of Georgia and the latest Georgia news. The news here shows four topics only: Economy & finance, Banking, Politics, Business.",
+     "National Bank of Georgia",
+     "Georgia Policy Rate",
+     "#%",
+     "Mon #, #",
+     "vs prior:",
+     "#",
+     "#Y",
+     "#",
+     "#Y",
+     "GEL per USD",
+     "#",
+     "Mon #, #",
+     "#D",
+     "#",
+     "",
+     "#Y",
+     "#",
+     "",
+     "#Y",
+     "GEL per EUR",
+     "No data has been loaded yet",
+     "Geostat",
+     "Georgia CPI, YoY",
+     "#%",
+     "Mon #",
+     "#M",
+     "#",
+     "",
+     "#Y",
+     "#",
+     "",
+     "#Y",
+     "Georgia Unemployment",
+     "#%",
+     "#",
+     "vs prior year:",
+     "#",
+     "#Y",
+     "#",
+     "#Y",
+     "Georgia Real GDP, YoY",
+     "#%",
+     "Q# #",
+     "#Q",
+     "#",
+     "",
+     "#Y",
+     "#",
+     "",
+     "#Y",
+     "Inflation vs the policy rate",
+     "Georgia CPI, YoY, %; Georgia Policy Rate, the rate in force at each month's end. # years. Latest: CPI Mon #, policy rate decision Mon #, #.",
+     "CPI YoY",
+     "Policy rate",
+     "Pension Fund of Georgia",
+     "Pension Fund net assets",
+     "stale",
+     "₾#bn",
+     "Mon #, #",
+     "#M",
+     "#%",
+     "",
+     "#Y",
+     "#%",
+     "",
+     "#Y",
+     "Conservative portfolio, YTD",
+     "#%",
+     "Mon #, #",
+     "#M",
+     "#%",
+     "",
+     "p.a.",
+     "#%",
+     "",
+     "#Y",
+     "Balanced portfolio, YTD",
+     "#%",
+     "Mon #, #",
+     "#M",
+     "#%",
+     "",
+     "p.a.",
+     "#%",
+     "",
+     "#Y",
+     "Dynamic portfolio, YTD",
+     "#%",
+     "Mon #, #",
+     "#M",
+     "#%",
+     "",
+     "p.a.",
+     "#%",
+     "",
+     "#Y",
+     "Pension participants",
+     "#M",
+     "Mon #",
+     "#M",
+     "#K",
+     "",
+     "#Y",
+     "#K",
+     "",
+     "#Y",
+     "Unit price of each pension portfolio",
+     "Lari per unit, each portfolio starting at # (Conservative on Mon #, #; Balanced and Dynamic on Mon #, #); weekly, as the fund publishes it. Returns on the tiles are worked out here from these prices, so they can differ slightly from the fund's own monthly figures. Latest: Mon #, #.",
+     "Conservative",
+     "Balanced",
+     "Dynamic",
+     "Latest Georgia news",
+     "All Georgia news →",
+     "No Georgia news has been loaded yet.",
+     "Sample: Geostat.",
+     "Sample: National Bank of Georgia.",
+     "Sample: Pension Fund of Georgia.",
+     "Change password",
+     "Sign out"
+    ]
+   }
+  },
+  "viewer-late": {
+   "/markets/us-economy": {
+    "header": {
+     "title": "US Economy",
+     "description": "Inflation against the policy rate, and the labour market."
+    },
+    "figures": [
+     {
+      "group": "US Economy key figures",
+      "label": "CPIAUCSL",
+      "href": "/series/CPIAUCSL",
+      "value": null,
+      "stale": false,
+      "text": "CPIAUCSL Not in the registry"
+     },
+     {
+      "group": "US Economy key figures",
+      "label": "DFF",
+      "href": "/series/DFF",
+      "value": null,
+      "stale": false,
+      "text": "DFF Not in the registry"
+     },
+     {
+      "group": "US Economy key figures",
+      "label": "UNRATE",
+      "href": "/series/UNRATE",
+      "value": null,
+      "stale": false,
+      "text": "UNRATE Not in the registry"
+     },
+     {
+      "group": "US Economy key figures",
+      "label": "PAYEMS",
+      "href": "/series/PAYEMS",
+      "value": null,
+      "stale": false,
+      "text": "PAYEMS Not in the registry"
+     }
+    ],
+    "charts": [
+     {
+      "label": "Inflation and the Fed funds rate",
+      "title": "Inflation vs the Fed funds rate",
+      "caption": "CPIAUCSL and CPILFESL, year-on-year %; DFF, monthly average. # years. Latest: CPI no data, Fed funds no data.",
+      "series": [],
+      "empty": "No data has been loaded yet."
+     },
+     {
+      "label": "Payrolls and unemployment",
+      "title": "Payrolls and unemployment",
+      "caption": "PAYEMS, change on the month in thousands; UNRATE, %. # years. Latest: no data.",
+      "series": [],
+      "empty": "No data has been loaded yet."
+     }
+    ],
+    "lists": [],
+    "credits": [
+     "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.",
+     "By using this site you accept the FRED Terms of Use."
+    ],
+    "seriesLinks": [
+     "/series/CPIAUCSL",
+     "/series/DFF",
+     "/series/PAYEMS",
+     "/series/UNRATE"
+    ],
+    "links": [
+     "/account/password",
+     "/series/CPIAUCSL",
+     "/series/DFF",
+     "/series/PAYEMS",
+     "/series/UNRATE",
+     "https://fred.stlouisfed.org/docs/api/terms_of_use.html"
+    ],
+    "texts": [
+     "US Economy",
+     "Inflation against the policy rate, and the labour market.",
+     "CPIAUCSL",
+     "Not in the registry",
+     "DFF",
+     "Not in the registry",
+     "UNRATE",
+     "Not in the registry",
+     "PAYEMS",
+     "Not in the registry",
+     "Inflation vs the Fed funds rate",
+     "CPIAUCSL and CPILFESL, year-on-year %; DFF, monthly average. # years. Latest: CPI no data, Fed funds no data.",
+     "No data has been loaded yet.",
+     "Payrolls and unemployment",
+     "PAYEMS, change on the month in thousands; UNRATE, %. # years. Latest: no data.",
+     "No data has been loaded yet.",
+     "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.",
+     "By using this site you accept the .",
+     "FRED Terms of Use",
+     "Change password",
+     "Sign out"
+    ]
+   },
+   "/markets/georgia": {
+    "header": {
+     "title": "Georgia",
+     "description": "The National Bank of Georgia's rates, Geostat's economy figures, the Pension Fund of Georgia and the latest Georgia news. The news here shows four topics only: Economy & finance, Banking, Politics, Business."
+    },
+    "figures": [
+     {
+      "group": "National Bank of Georgia",
+      "label": "Georgia Policy Rate",
+      "href": "/series/NBGPOLICYRATE",
+      "value": null,
+      "stale": false,
+      "text": "Georgia Policy Rate This data is not available to viewers yet"
+     },
+     {
+      "group": "National Bank of Georgia",
+      "label": "GEL per USD",
+      "href": "/series/NBGGELUSD",
+      "value": null,
+      "stale": false,
+      "text": "GEL per USD This data is not available to viewers yet"
+     },
+     {
+      "group": "National Bank of Georgia",
+      "label": "GEL per EUR",
+      "href": "/series/NBGGELEUR",
+      "value": null,
+      "stale": false,
+      "text": "GEL per EUR This data is not available to viewers yet"
+     },
+     {
+      "group": "Geostat",
+      "label": "Georgia CPI, YoY",
+      "href": "/series/GEOSTATCPIYOY",
+      "value": "#%",
+      "stale": false,
+      "text": "Georgia CPI, YoY #% Mon # #M # #Y # #Y"
+     },
+     {
+      "group": "Geostat",
+      "label": "Georgia Unemployment",
+      "href": "/series/GEOSTATUNEMP",
+      "value": "#%",
+      "stale": false,
+      "text": "Georgia Unemployment #% # vs prior year: # #Y # #Y"
+     },
+     {
+      "group": "Geostat",
+      "label": "Georgia Real GDP, YoY",
+      "href": "/series/GEOSTATGDPYOY",
+      "value": "#%",
+      "stale": false,
+      "text": "Georgia Real GDP, YoY #% Q# # #Q # #Y # #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Pension Fund net assets",
+      "href": "/series/PFGNAV",
+      "value": "₾#bn",
+      "stale": true,
+      "text": "Pension Fund net assets stale ₾#bn Mon #, # #M #% #Y #% #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Conservative portfolio, YTD",
+      "href": "/series/PFGUNITCONS",
+      "value": "#%",
+      "stale": false,
+      "text": "Conservative portfolio, YTD #% Mon #, # #M #% p.a. #% #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Balanced portfolio, YTD",
+      "href": "/series/PFGUNITBAL",
+      "value": "#%",
+      "stale": false,
+      "text": "Balanced portfolio, YTD #% Mon #, # #M #% p.a. #% #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Dynamic portfolio, YTD",
+      "href": "/series/PFGUNITDYN",
+      "value": "#%",
+      "stale": false,
+      "text": "Dynamic portfolio, YTD #% Mon #, # #M #% p.a. #% #Y"
+     },
+     {
+      "group": "Pension Fund of Georgia",
+      "label": "Pension participants",
+      "href": "/series/PFGPARTICIPANTS",
+      "value": "#M",
+      "stale": false,
+      "text": "Pension participants #M Mon # #M #K #Y #K #Y"
+     }
+    ],
+    "charts": [
+     {
+      "label": "Inflation and the policy rate",
+      "title": "Inflation vs the policy rate",
+      "caption": "Georgia CPI, YoY, %; Georgia Policy Rate, the rate in force at each month's end. # years. Latest: CPI Mon #, policy rate decision no data.",
+      "series": [
+       "CPI YoY",
+       "Policy rate"
+      ],
+      "empty": null
+     },
+     {
+      "label": "The three pension portfolios",
+      "title": "Unit price of each pension portfolio",
+      "caption": "Lari per unit, each portfolio starting at # (Conservative on Mon #, #; Balanced and Dynamic on Mon #, #); weekly, as the fund publishes it. Returns on the tiles are worked out here from these prices, so they can differ slightly from the fund's own monthly figures. Latest: Mon #, #.",
+      "series": [
+       "Conservative",
+       "Balanced",
+       "Dynamic"
+      ],
+      "empty": null
+     }
+    ],
+    "lists": [
+     {
+      "label": "Georgia news",
+      "heading": "Latest Georgia news",
+      "links": [
+       {
+        "text": "All Georgia news →",
+        "href": "/markets/news?region=georgia"
+       }
+      ],
+      "empty": "Georgia news is not available to viewers yet.",
+      "headlines": []
+     }
+    ],
+    "credits": [
+     "Sample: Geostat.",
+     "Sample: National Bank of Georgia.",
+     "Sample: Pension Fund of Georgia."
+    ],
+    "seriesLinks": [
+     "/series/GEOSTATCPIYOY",
+     "/series/GEOSTATGDPYOY",
+     "/series/GEOSTATUNEMP",
+     "/series/NBGGELEUR",
+     "/series/NBGGELUSD",
+     "/series/NBGPOLICYRATE",
+     "/series/PFGNAV",
+     "/series/PFGPARTICIPANTS",
+     "/series/PFGUNITBAL",
+     "/series/PFGUNITCONS",
+     "/series/PFGUNITDYN"
+    ],
+    "links": [
+     "/account/password",
+     "/markets/news?region=georgia",
+     "/series/GEOSTATCPIYOY",
+     "/series/GEOSTATGDPYOY",
+     "/series/GEOSTATUNEMP",
+     "/series/NBGGELEUR",
+     "/series/NBGGELUSD",
+     "/series/NBGPOLICYRATE",
+     "/series/PFGNAV",
+     "/series/PFGPARTICIPANTS",
+     "/series/PFGUNITBAL",
+     "/series/PFGUNITCONS",
+     "/series/PFGUNITDYN"
+    ],
+    "texts": [
+     "Georgia",
+     "The National Bank of Georgia's rates, Geostat's economy figures, the Pension Fund of Georgia and the latest Georgia news. The news here shows four topics only: Economy & finance, Banking, Politics, Business.",
+     "National Bank of Georgia",
+     "Georgia Policy Rate",
+     "This data is not available to viewers yet",
+     "GEL per USD",
+     "This data is not available to viewers yet",
+     "GEL per EUR",
+     "This data is not available to viewers yet",
+     "Geostat",
+     "Georgia CPI, YoY",
+     "#%",
+     "Mon #",
+     "#M",
+     "#",
+     "",
+     "#Y",
+     "#",
+     "",
+     "#Y",
+     "Georgia Unemployment",
+     "#%",
+     "#",
+     "vs prior year:",
+     "#",
+     "#Y",
+     "#",
+     "#Y",
+     "Georgia Real GDP, YoY",
+     "#%",
+     "Q# #",
+     "#Q",
+     "#",
+     "",
+     "#Y",
+     "#",
+     "",
+     "#Y",
+     "Inflation vs the policy rate",
+     "Georgia CPI, YoY, %; Georgia Policy Rate, the rate in force at each month's end. # years. Latest: CPI Mon #, policy rate decision no data.",
+     "CPI YoY",
+     "Policy rate",
+     "Pension Fund of Georgia",
+     "Pension Fund net assets",
+     "stale",
+     "₾#bn",
+     "Mon #, #",
+     "#M",
+     "#%",
+     "",
+     "#Y",
+     "#%",
+     "",
+     "#Y",
+     "Conservative portfolio, YTD",
+     "#%",
+     "Mon #, #",
+     "#M",
+     "#%",
+     "",
+     "p.a.",
+     "#%",
+     "",
+     "#Y",
+     "Balanced portfolio, YTD",
+     "#%",
+     "Mon #, #",
+     "#M",
+     "#%",
+     "",
+     "p.a.",
+     "#%",
+     "",
+     "#Y",
+     "Dynamic portfolio, YTD",
+     "#%",
+     "Mon #, #",
+     "#M",
+     "#%",
+     "",
+     "p.a.",
+     "#%",
+     "",
+     "#Y",
+     "Pension participants",
+     "#M",
+     "Mon #",
+     "#M",
+     "#K",
+     "",
+     "#Y",
+     "#K",
+     "",
+     "#Y",
+     "Unit price of each pension portfolio",
+     "Lari per unit, each portfolio starting at # (Conservative on Mon #, #; Balanced and Dynamic on Mon #, #); weekly, as the fund publishes it. Returns on the tiles are worked out here from these prices, so they can differ slightly from the fund's own monthly figures. Latest: Mon #, #.",
+     "Conservative",
+     "Balanced",
+     "Dynamic",
+     "Latest Georgia news",
+     "All Georgia news →",
+     "Georgia news is not available to viewers yet.",
+     "Sample: Geostat.",
+     "Sample: National Bank of Georgia.",
+     "Sample: Pension Fund of Georgia.",
+     "Change password",
+     "Sign out"
+    ]
+   }
+  }
+ }
+}

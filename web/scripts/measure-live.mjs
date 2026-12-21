@@ -13,7 +13,7 @@ if (!SITE) {
 }
 const OUT = process.argv[3] ?? "test-results/live.json";
 const PAGES = [
-  "/markets", "/markets/us-economy", "/markets/georgia", "/markets/news", "/markets/radar", "/markets/digest",
+  "/markets", "/economy/united-states", "/economy/georgia", "/markets/news", "/markets/radar", "/markets/digest",
   "/company/MSFT", "/series/DGS10", "/portfolio", "/portfolio/portfolios", "/portfolio/analytics",
   "/portfolio/analytics/factsheet",
 ];

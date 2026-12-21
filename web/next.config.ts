@@ -14,13 +14,17 @@ const nextConfig: NextConfig = {
     deviceSizes: [256, 384],
     formats: ["image/webp"],
   },
-  // Two-level navigation (owner, 2026-11-29): the old pages now live under the Markets section; the two moved pages
-  // are permanent redirects. "/" is the home page, Today (SPEC-0016 REQ-1631) — its temporary redirect to /markets is
-  // gone. /series/<id> is unchanged.
-  redirects() {
+  // The Economy section (SPEC-0017 REQ-1702): the two country pages moved out of Markets, and their old addresses —
+  // the still older /georgia among them — lead to the new ones for good, each in ONE step (no destination is itself a
+  // source) and with anything after "?" kept. /economy leads to the first country for now, temporarily, so that it
+  // can become a page of its own later. "/" is the home page, Today (SPEC-0016 REQ-1631). /series/<id> is unchanged.
+  // These are answered before the sign-in check (proxy.ts): a signed-out old bookmark keeps its target.
+  async redirects() {
     return [
-      { source: "/economy", destination: "/markets/us-economy", permanent: true },
-      { source: "/georgia", destination: "/markets/georgia", permanent: true },
+      { source: "/markets/us-economy", destination: "/economy/united-states", permanent: true },
+      { source: "/markets/georgia", destination: "/economy/georgia", permanent: true },
+      { source: "/georgia", destination: "/economy/georgia", permanent: true },
+      { source: "/economy", destination: "/economy/united-states", permanent: false },
     ];
   },
 };

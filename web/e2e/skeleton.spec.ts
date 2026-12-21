@@ -10,8 +10,8 @@ const SLOW_MS = 1200;
 const PAGES: [string, string, string][] = [
   ["/", "Today", '[data-testid="today-links"]'], // the home page's last block (REQ-1631)
   ["/markets", "Overview", '[data-testid="tile"]'],
-  ["/markets/us-economy", "US Economy", 'section[aria-label="Payrolls and unemployment"]'],
-  ["/markets/georgia", "Georgia", '[data-testid="tile"]'],
+  ["/economy/united-states", "US Economy", 'section[aria-label="Payrolls and unemployment"]'],
+  ["/economy/georgia", "Georgia", '[data-testid="tile"]'],
   ["/markets/news", "News", '[data-testid="news-donut"]'],
   ["/markets/radar", "Radar", '[data-testid="radar-count"]'],
   ["/markets/digest", "Digest", '[data-testid="digest-full"]'],
@@ -93,5 +93,5 @@ test("in-app links are prefetched (AC-1606)", async ({ page }) => {
   await page.goto("/markets");
   await expect(page.getByTestId("tile").first()).toBeVisible({ timeout: 20_000 });
   // the section tabs on screen are fetched ahead, so a tap answers from memory
-  await expect.poll(() => [...prefetched].filter((p) => ["/markets/us-economy", "/markets/news", "/portfolio"].includes(p)).length, { timeout: 15_000 }).toBe(3);
+  await expect.poll(() => [...prefetched].filter((p) => ["/economy", "/markets/news", "/portfolio"].includes(p)).length, { timeout: 15_000 }).toBe(3);
 });

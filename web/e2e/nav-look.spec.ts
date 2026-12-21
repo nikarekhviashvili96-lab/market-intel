@@ -120,6 +120,7 @@ for (const scheme of ["light", "dark"] as const) {
       const low = await page.evaluate((l) => {
         const out: string[] = [];
         for (const a of document.querySelectorAll(`nav[aria-label="Sections"] a, nav[aria-label="${l}"] a`)) {
+          if (a.getClientRects().length === 0) continue; // not shown at this width: "Today", which the logo stands for on a phone (SPEC-0017 §9)
           const h = a.getBoundingClientRect().height;
           if (h < 44) out.push(`${(a.textContent ?? "").trim()}: ${h}px`);
         }
@@ -131,11 +132,12 @@ for (const scheme of ["light", "dark"] as const) {
       await page.screenshot({ path: `${SHOTS}/${name}-375-${scheme}.png`, fullPage: true });
     }
 
-    // the Markets row is wider than a phone: it scrolls inside itself and the page stays where it is
-    await open(page, "/markets", "main h1");
-    const list = page.locator('nav[aria-label="Markets"] ul');
+    // a row wider than a phone scrolls inside itself and the page stays where it is. Until SPEC-0017 this was the
+    // Markets row; with four tabs it fits a phone (REQ-1706), so the check reads the News topics' row, the same PillRow
+    await open(page, "/markets/news", '[data-testid="news-donut"]');
+    const list = page.locator('nav[aria-label="Category"] ul');
     const before = await list.evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
-    expect(before.scroll, "the Markets row is wider than its window").toBeGreaterThan(before.client);
+    expect(before.scroll, "the News topics' row is wider than its window").toBeGreaterThan(before.client);
     await list.evaluate((e) => e.scrollTo({ left: 9999 }));
     await expect.poll(() => list.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
     expect(await page.evaluate(() => window.scrollX), "the page did not move sideways").toBe(0);
@@ -201,7 +203,7 @@ test("f) a slow move inside the site: the header's mark starts after about 150 m
   expect(await markRuns(page), "still on a loaded page").toBe(false);
   await recordMark(page);
   await slow(1500);
-  await page.getByRole("navigation", { name: "Markets" }).getByRole("link", { name: "US Economy" }).click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Economy" }).click();
   await expect.poll(() => markRuns(page), { message: "the mark runs while the page loads", timeout: 10_000, intervals: [50] }).toBe(true);
   const { tap, first } = await recorded(page);
   expect(first! - tap!, "tap → the mark starts, ms").toBeGreaterThanOrEqual(140);

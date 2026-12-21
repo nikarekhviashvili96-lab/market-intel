@@ -465,9 +465,24 @@ const todaysDigest = () => {
   const written = new Date(Date.now() - 60_000).toISOString();
   return { ...digestRow(101, 0, written, "Sample digest written today: gold leads while stocks pause", true), digest_date: written.slice(0, 10) };
 };
+// SPEC-0017 AC-1703 (the Economy pages' "before" record): a late day, switched on for a test's own length through
+// POST /__fake/economy?late=1 and off again with late=0 — every other check keeps the sample data as it is.
+//   late=1   the Pension Fund's net assets stopped arriving two weeks ago and its registry row calls that late (so its
+//            tile is stale), and no Georgia headline is stored (the news block's "nothing loaded" state).
+// The tile hidden from viewers needs no switch: the National Bank's source is not shareable (GEORGIA_SOURCES below).
+let economyLate = false;
+const LATE_SERIES = "PFGNAV";
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+function lateRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
+  if (key === "core.series") return rows.map((r) => (r.id === LATE_SERIES ? { ...r, stale_after_business_days: 2 } : r));
+  if (key === "markets.observations_latest") return rows.filter((r) => r.series_id !== LATE_SERIES || String(r.observation_date) < daysAgo(14));
+  if (key === "markets.feed_items") return rows.filter((r) => r.region !== "georgia");
+  return rows;
+}
+
 /** The rows of a table as the signed-in account may read them. */
 function readableRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
-  let out = rows;
+  let out = economyLate ? lateRows(key, rows) : rows;
   if (key === "markets.feed_items") out = [...(radarFresh ? freshRadar() : []), ...out, ...(radarExtra ? EXTRA_RADAR : [])];
   if (key === "markets.digests") out = digestMode === "none" ? [] : digestMode === "today" ? [todaysDigest(), ...out] : out;
   if (fakeRole === "owner") return out;
@@ -988,6 +1003,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     // the portfolio flagged "Show on Today": an id, or "none" (the state after the migration)
     if (p.has("flag")) flagForToday(p.get("flag") === "none" ? null : p.get("flag"));
     await tellSite(p);
+    return send(req, res, 204);
+  }
+  if (req.method === "POST" && url.pathname === "/__fake/economy") {
+    economyLate = url.searchParams.get("late") === "1";
+    await tellSite(url.searchParams);
     return send(req, res, 204);
   }
   if (req.method === "POST" && url.pathname === "/__fake/latency") {

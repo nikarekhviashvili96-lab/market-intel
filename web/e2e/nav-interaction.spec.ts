@@ -21,8 +21,8 @@ const PAGES: [string, string][] = [
   ["/account/password", "main form"],
   ["/", '[data-testid="today-links"]'], // the home page, Today (REQ-1631)
   ["/markets", '[data-testid="tile"]'],
-  ["/markets/us-economy", "main section"],
-  ["/markets/georgia", '[data-testid="tile"]'],
+  ["/economy/united-states", "main section"],
+  ["/economy/georgia", '[data-testid="tile"]'],
   ["/markets/news", '[data-testid="news-donut"]'],
   ["/markets/news?region=georgia", '[data-testid="news-outlets"]'],
   ["/markets/news?region=ai", '[data-testid="news-outlets"]'],
@@ -255,7 +255,7 @@ const ROWS: [string, string, string, boolean][] = [
   ["radar-themes", "/markets/radar", 'nav[aria-label="Themes"]', true],
   ["news-topics", "/markets/news", 'nav[aria-label="Category"]', false],
   ["news-regions", "/markets/news", 'nav[aria-label="Region"]', false],
-  ["section-tabs", "/markets/radar", 'nav[aria-label="Markets"]', true],
+  ["section-tabs", "/markets/radar", 'nav[aria-label="Markets"]', false], // four tabs since SPEC-0017 REQ-1706: the row fits a phone
   ["analytics-tabs", ANALYTICS, 'nav[aria-label="Analytics view"]', true],
   ["performance-period", "/portfolio/portfolios", '[data-pill-row]:has(> [aria-label="Period"])', false],
 ];
