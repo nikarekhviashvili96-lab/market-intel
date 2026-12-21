@@ -4,7 +4,7 @@
 // and ingest/digest_facts.py, stored with the digest); no model asserts a crowd mood here. Colour is never the only
 // signal: arrows and written labels carry the same meaning.
 import type { AssetView, Positioning, Sentiment } from "@/lib/load-digest";
-import { formatDate } from "@/lib/format";
+import { formatDate, trueMinus } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const TONE_CLASS: Record<Sentiment, string> = { Bullish: "text-up", Neutral: "text-muted-foreground", Bearish: "text-down-text" };
@@ -49,20 +49,22 @@ export function AssetStrip({ assets }: { assets: AssetView[] }) {
 
 function PositionLine({ p }: { p: Positioning }) {
   const side = p.side === "flat" ? "flat" : `net ${p.side}`;
+  // the engine stores its texts with a hyphen; the page shows the minus sign U+2212 (DESIGN.md section 3, Figures)
+  const crowding = p.crowding_text ? trueMinus(p.crowding_text) : "";
   return (
     <>
-      {p.crowding_text ? (
+      {crowding ? (
         <dd className="text-sm font-medium">
           <span className="sr-only">Positioning: </span>
-          {p.crowding_text[0].toUpperCase() + p.crowding_text.slice(1)}
+          {crowding[0].toUpperCase() + crowding.slice(1)}
         </dd>
       ) : null}
       <dd className="text-sm">
         Speculators {side}
-        {p.side === "flat" ? null : <span className="tabular-nums"> {p.net_text}</span>}
+        {p.side === "flat" ? null : <span className="tabular-nums"> {trueMinus(p.net_text)}</span>}
       </dd>
       <dd className="text-xs text-muted-foreground tabular-nums">
-        {p.percentile_text} of 3 years · {p.change_text === "0" ? "unchanged" : p.change_text} vs last week
+        {trueMinus(p.percentile_text)} of 3 years · {p.change_text === "0" ? "unchanged" : trueMinus(p.change_text)} vs last week
       </dd>
       <dd className="text-xs text-muted-foreground">
         {p.group === "leveraged funds" ? "Leveraged funds" : "Non-commercial traders"}, {p.market} · as of {formatDate(p.report_date)}

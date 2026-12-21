@@ -137,7 +137,8 @@ GEORGIA_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
 
 # SPEC-0016 REQ-1651: Georgia news from Google News' RSS search — English, the last two days, never the bare word
 # "Georgia" (the US state fills such a search). The publisher of each item is the feed's own <source>. The query still
-# returns many US-state items ("Georgia's …"): is_us_state() drops them by title and publisher rules.
+# returns many US-state items ("Georgia's …"): an item is kept only when is_country() lets it in (its title names the
+# country, or its publisher is a Georgian or regional outlet), and is_us_state() still drops by title and publisher.
 GOOGLE_NEWS_ID = "googlenews"
 GOOGLE_NEWS_GEORGIA_URL = (
     "https://news.google.com/rss/search?q=Tbilisi%20OR%20%22Georgian%20Dream%22%20OR%20%22Georgia%27s%22%20when%3A2d"
@@ -286,11 +287,47 @@ _US_STATE_TITLE = re.compile(
     re.IGNORECASE,
 )
 # A title that names the country outright is kept even when a word above also appears ("Tbilisi court … Senate").
+# Since 2026-12-20 it is also one of the two ways INTO the section (is_country below), so no marker here may fit the
+# US state: never the bare "Georgia", "Georgia's" or "Georgian" (the state's people are Georgians too) — "Georgian"
+# and "Georgia's" count only with a noun the state does not have (a parliament, a prime minister, the lari …).
 _COUNTRY_TITLE = re.compile(
-    r"\b(?:tbilisi|georgian dream|batumi|kutaisi|rustavi|zugdidi|adjara|abkhazia|south ossetia|caucasus"
-    r"|kobakhidze|ivanishvili|kavelashvili|zourabichvili|papuashvili|saakashvili|lari\b|national bank of georgia)",
+    r"\b(?:tbilisi|georgian dream|batumi|kutaisi|rustavi|zugdidi|adjara|abkhazia|south ossetia|tskhinvali|caucasus"
+    r"|kakheti|svaneti|telavi|anaklia"
+    r"|kobakhidze|ivanishvili|kavelashvili|zourabichvili|papuashvili|saakashvili|lari\b|\bnbg\b|tbc bank"
+    r"|national bank of georgia|(?:parliament|government|president|prime minister) of georgia\b"
+    r"|georgian (?:government|parliament|president|prime minister|pm|ex-pm|foreign minist\w+|opposition|lari|wine"
+    r"|orthodox church|central bank|national bank|authorities|ruling party|capital)\b"
+    r"|georgia(?:'|’)s (?:\w+ )?(?:prime minister|pm|ex-pm|parliament|economy minister|foreign minist\w+"
+    r"|finance minist\w+|ruling party|central bank|national bank|breakaway|occupied|lari"
+    r"|eu (?:accession|candidacy|membership|bid|path|integration))\b"
+    r"|council of europe|venice commission)",
     re.IGNORECASE,
 )
+# The other way in: the item's publisher is a Georgian outlet or a regional one that covers the country. THE one
+# list (owner, 2026-12-20) — each entry is a regular expression tried, without regard to case, on the publisher's name
+# and on its site address as Google News gives them in <source>. Outlets the owner does not carry (_NOT_CARRIED
+# below: 1TV, Rustavi 2, Imedi …) are dropped before this list is read, so they are not named here.
+GEORGIA_PUBLISHERS: tuple[str, ...] = (
+    r"civil georgia", r"civil\.ge",
+    r"inter ?press ?news", r"\bipn\b",
+    r"agenda\.ge",
+    r"georgia today", r"georgiatoday",
+    r"\bbm\.ge\b", r"business media georgia",
+    r"bne intellinews", r"intellinews\.com",
+    r"eurasianet",
+    r"\brfe/?rl\b", r"radio free europe", r"radio liberty", r"rferl\.org",
+    r"\boc media\b", r"oc-media\.org",
+    r"\bjam-?news\b", r"jam-news\.net",
+    r"netgazeti",
+    r"forbes georgia", r"forbes\.ge",
+    r"commersant",
+    r"caucasus watch", r"caucasian knot", r"kavkaz-uzel",
+    r"^sova$", r"sovanews\.tv",
+    r"\bdfwatch\b", r"democracy (?:&|and) freedom watch",
+    r"georgian journal", r"\bfinchannel\b", r"caucasus business week", r"\bcbw\.ge\b",
+    r"\.ge(?:/|$)",  # any site under Georgia's own top-level domain (bm.ge, georgiaonline.ge, frontnews.ge …)
+)
+_GEORGIA_PUBLISHER = re.compile("|".join(f"(?:{p})" for p in GEORGIA_PUBLISHERS), re.IGNORECASE)
 # Publisher rules: the state's newspapers, broadcasters (by call sign) and team sites, and US sport desks.
 _US_STATE_PUBLISHER = re.compile(
     r"(?:atlanta|savannah|augusta|macon|athens banner|rome news|northwest georgia|georgia recorder"
@@ -318,6 +355,15 @@ def is_us_state(title: str, publisher: str, publisher_url: str = "") -> bool:
     if _US_STATE_PUBLISHER.search(publisher) or _US_STATE_PUBLISHER.search(publisher_url):
         return True
     return bool(_US_STATE_TITLE.search(title)) and not _COUNTRY_TITLE.search(title)
+
+
+def is_country(title: str, publisher: str, publisher_url: str = "") -> bool:
+    """True when a Google News item may enter the Georgia section (owner, 2026-12-20): its title names the country
+    outright, or its publisher is a Georgian or regional outlet (GEORGIA_PUBLISHERS). An item with neither is not
+    stored — the query's "Georgia's" brings far more of the US state than a denylist can name."""
+    if _COUNTRY_TITLE.search(title):
+        return True
+    return bool(_GEORGIA_PUBLISHER.search(publisher) or _GEORGIA_PUBLISHER.search(publisher_url.strip()))
 
 
 _NOT_WORD = re.compile(r"[^\w\s]|_")
@@ -359,12 +405,15 @@ class GoogleNewsAnswer:
     us_state: int  # dropped by is_us_state
     not_carried: int  # dropped by the owner's outlet decision (D-069)
     match_pages: int  # dropped as a score service's match page or a lifestyle headline
+    not_country: int = 0  # dropped by is_country: neither a title that names the country nor a listed publisher
 
 
 def parse_google_news(data: bytes) -> GoogleNewsAnswer:
     """Google News' RSS search answer → items with the title (without " - Publisher"), the link, the date and the
-    publisher named in the item's <source>. US-state items, outlets the owner does not carry, match pages and
-    lifestyle headlines are dropped and counted; an item without a <source> is not readable (no publisher to show)."""
+    publisher named in the item's <source>. Kept: an item that names the country in its title or comes from a listed
+    Georgian or regional publisher (is_country) and that the US-state rules (is_us_state) do not catch. US-state
+    items, items that do not show the country, outlets the owner does not carry, match pages and lifestyle headlines
+    are dropped and counted; an item without a <source> is not readable (no publisher to show)."""
     label = "Google News"
     if len(data) > MAX_BYTES:
         raise FeedParseError(f"{label}: the feed is larger than {MAX_BYTES} bytes")
@@ -377,7 +426,7 @@ def parse_google_news(data: bytes) -> GoogleNewsAnswer:
     if root.tag != "rss":
         raise FeedParseError(f"{label}: not an RSS feed")
     items: list[FeedItem] = []
-    readable = us_state = not_carried = match_pages = 0
+    readable = us_state = not_carried = match_pages = not_country = 0
     for item in root.iter("item"):
         source = item.find("source")
         source_url = (source.get("url") or "").strip() if source is not None else ""
@@ -395,14 +444,16 @@ def parse_google_news(data: bytes) -> GoogleNewsAnswer:
         if _NOT_CARRIED.search(publisher) or _NOT_CARRIED.search(source_url):
             not_carried += 1
         elif is_us_state(title, publisher, source_url):
-            us_state += 1
+            us_state += 1  # the denylist stays as a second layer: it also drops an item the allowlist would pass
+        elif not is_country(title, publisher, source_url):
+            not_country += 1
         elif _MATCH_PAGE.search(title) or is_lifestyle(title):
             match_pages += 1
         else:
             items.append(FeedItem(title, link, publisher, "News", when))
     if not readable:
         raise FeedParseError(f"{label}: the feed has no item with a title, a link, a date and a publisher")
-    return GoogleNewsAnswer(drop_duplicate_titles(items), readable, us_state, not_carried, match_pages)
+    return GoogleNewsAnswer(drop_duplicate_titles(items), readable, us_state, not_carried, match_pages, not_country)
 
 
 # D-041 (owner, 2026-11-29): Finnhub's "general" list mixes in lifestyle and personal-finance pieces (CNBC Make It,

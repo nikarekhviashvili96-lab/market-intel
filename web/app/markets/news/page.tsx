@@ -28,7 +28,7 @@ import { loadSentiment, sentimentCounts } from "@/lib/load-digest";
 import { cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
 import { latestSuccess, type LoadedFeed, type SourceInfo } from "@/lib/load-feed";
 import type { SeriesData } from "@/lib/load-many";
-import { categorizeItem, labelCounts } from "@/lib/news-category";
+import { categorizeItem, labelCounts, onGeorgiaTopics } from "@/lib/news-category";
 import { newsHref, REGIONS, regionOf } from "@/lib/news-regions";
 import { ETFS, signed, signOf } from "@/lib/overview";
 import { pageCount, pageOf, pageSlice, PAGE_SIZE } from "@/lib/pager";
@@ -78,11 +78,14 @@ async function NewsPage({ searchParams }: Props) {
   const supabase = await createClient(); // request time first (connection()), then the clock
   const now = new Date();
   const since = new Date(now.getTime() - 14 * 86_400_000).toISOString().slice(0, 10); // two weeks hold two trading days
-  const [loaded, prices] = await Promise.all([
+  const [read, prices] = await Promise.all([
     region.id === "ai" ? loadAi(supabase, region.sources) : loadFeed(supabase, "news", region.sources, NEWS_LIMIT, region.id),
     global ? loadMany(supabase, [{ ids: ETFS, since }]) : Promise.resolve(null),
   ]);
-  if (loaded.kind === "no-role") return <NoAccessBody />;
+  if (read.kind === "no-role") return <NoAccessBody />;
+  // Georgia shows its four topics only (owner, 2026-12-20): an item of no topic is left out here, after the read, so
+  // the list, the chips, the donut and the outlets' counts all leave it out, for the owner and a viewer alike
+  const loaded = region.id === "georgia" ? { ...read, items: onGeorgiaTopics(read.items) } : read;
   const run = latestRun([...loaded.sources.values()]);
   const updated = latestSuccess(loaded.sources.values());
   const labels = loaded.items.map((it) => categorizeItem(it, region.id));

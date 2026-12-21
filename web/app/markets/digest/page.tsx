@@ -9,7 +9,7 @@ import type { TrendPoint } from "@/app/components/DigestTrends";
 import { DigestTrends } from "@/app/components/lazy-charts";
 import { NoData, PageHeader } from "@/app/components/Page";
 import { CardSkeleton, RowsSkeleton } from "@/app/components/Skeleton";
-import { formatDate } from "@/lib/format";
+import { formatDate, signedNumber, trueMinus } from "@/lib/format";
 import { cachedDigests as loadDigests } from "@/lib/cached";
 import { dataDate, tbilisiTime, type Digest } from "@/lib/load-digest";
 import { roleAnswer } from "@/lib/role";
@@ -100,7 +100,7 @@ function NetChip({ net, total }: { net: number; total: number }) {
   const tone = net > 0 ? "bg-up/10 text-up" : net < 0 ? "bg-down/10 text-down-text" : "bg-muted text-muted-foreground";
   return (
     <span className={cn("inline-flex h-5 shrink-0 items-center rounded-md px-1.5 text-xs font-medium tabular-nums", tone)} title="Net news sentiment">
-      net {net > 0 ? `+${net}` : net}
+      net {signedNumber(net)}
     </span>
   );
 }
@@ -126,7 +126,7 @@ function Archive({ digests, selected }: { digests: Digest[]; selected: Digest })
                   <span className="font-medium text-foreground">{formatDate(dataDate(d))}</span>
                   <span>· {tbilisiTime(d.createdAt)}</span>
                 </span>
-                <span className="min-w-0 flex-1 text-sm leading-snug">{d.body.headline}</span>
+                <span className="min-w-0 flex-1 text-sm leading-snug">{trueMinus(d.body.headline)}</span>
                 <NetChip net={d.body.engine.sentiment.net} total={d.body.engine.sentiment.total} />
               </Link>
             </li>

@@ -8,6 +8,9 @@ Rules for every text:
   facts.json. If you cannot say it with those numbers, say it in words.
 - One sign only: after a direction word use the unsigned `abs_text` ("fell 2.93%", "rose 23 bp"); with no
   direction word use the signed `text` ("Brent: -2.93%"). Never "fell -2.93%".
+- A series with `stale` true has no value for the market day: it has no `moves`. Write its level only as its
+  `dated_text`, exactly ("4.88% (as of Dec 15)"), and never say it rose, fell, moved or was unchanged today; leave
+  it out of any comparison of today's moves.
 - No statistics jargon: never write "z-score", "sigma" or "standard deviation". Unusual moves (`notable`)
   are flagged on the page; you may call a move "unusual" or "large".
 - Outside events, policies and people (the Fed or any central bank, tariffs, elections, wars, officials,

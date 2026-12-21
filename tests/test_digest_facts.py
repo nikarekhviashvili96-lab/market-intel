@@ -167,6 +167,140 @@ def test_twenty_newest_headlines_with_stable_ids() -> None:
     assert facts["radar"][0]["title"] == "BIS speech"
 
 
+# ---- the 2026-12-16 digest (owner's report): DGS10 failed in the 22:30 UTC run, DGS2 arrived. The digest wrote the 10Y
+# as "4.88%, -5 bp" (the day before's level and move) next to the new 2Y, and a 2s10s of "14 bp" from the old day.
+
+DEC16 = dt.date(2026, 12, 16)
+
+
+def flat(days: list[dt.date], level: float, tail: list[float]) -> list[F.Point]:
+    """`level` on every day, except the last len(tail) days, which take `tail`."""
+    values = [level] * (len(days) - len(tail)) + tail
+    return list(zip(days, values))
+
+
+def dec16(ten_arrived: bool = False) -> F.Inputs:
+    days = weekdays(300, DEC16)
+    ten = flat(days[:-1], 4.90, [4.93, 4.88])  # Dec 14: 4.93, Dec 15: 4.88 — its own move that day is -5 bp
+    if ten_arrived:
+        ten.append((DEC16, 4.91))
+    history = {
+        "SPY": flat(days, 600.0, [601.0, 603.0]),
+        "DGS2": flat(days, 4.70, [4.74, 4.72]),  # Dec 15: 4.74, Dec 16: 4.72 (new)
+        "DGS10": ten,
+    }
+    return inputs(today=DEC16, history=history)
+
+
+def test_2026_12_16_a_lagging_10y_is_dated_and_has_no_move() -> None:
+    facts = F.build(dec16())
+    ten = by_id(facts, "DGS10")
+    assert ten["date"] == "2026-12-15" and ten["level_text"] == "4.88%"
+    assert ten["stale"] is True
+    assert ten["date_text"] == "Dec 15" and ten["dated_text"] == "4.88% (as of Dec 15)"
+    assert ten["moves"] == {}  # no 1D, and no 1W / 1M / YTD measured to a day that is not the market day
+    assert ten["notable"] is False
+    spy = by_id(facts, "SPY")  # a series that has the market day's value is untouched
+    assert spy["date"] == "2026-12-16" and spy["stale"] is False and "1D" in spy["moves"]
+    assert "date_text" not in spy and "dated_text" not in spy
+
+
+def test_2026_12_16_2y_10y_and_the_spread_come_from_one_common_date() -> None:
+    facts = F.build(dec16())
+    two, ten, spread = (by_id(facts, i) for i in ("DGS2", "DGS10", "2s10s"))
+    assert two["date"] == ten["date"] == spread["date"] == "2026-12-15"  # the latest day both yields have a value
+    assert two["level_text"] == "4.74%"  # the 2Y of that day, not the new 4.72 beside an old 10Y
+    assert spread["level"] == round((ten["level"] - two["level"]) * 100, 6)
+    assert spread["level_text"] == "14 bp" and spread["dated_text"] == "14 bp (as of Dec 15)"
+    for s in (two, ten, spread):
+        assert s["stale"] is True and s["moves"] == {} and s["notable"] is False, s["id"]
+    # the old day's moves are written nowhere in the facts, so the guard rejects a digest that writes one
+    from ingest import digest_guard as G
+    ok = G.allowed(facts)
+    assert not G.number_ok(G.tokens("-5 bp")[0], ok)
+    assert G.number_ok(G.tokens("as of Dec 15")[0], ok)
+    assert not {n["id"] for n in facts["notable"]} & {"DGS2", "DGS10", "2s10s"}
+    assert facts["breadth"]["total"] == 1  # SPY only: a dated series did not rise or fall today
+    assert facts["close_date"] == "2026-12-16"
+
+
+def test_2026_12_16_the_panel_tile_has_a_date_and_no_change() -> None:
+    from ingest import digest_panel as P
+    facts = F.build(dec16())
+    tile = P.series_tile(by_id(facts, "DGS10"))
+    assert tile["value"] == "4.88%" and tile["change"] is None and tile["direction"] is None
+    assert tile["as_of"] == "Dec 15" and tile["context"].startswith("as of Dec 15")
+    fresh = P.series_tile(by_id(facts, "SPY"))
+    assert "as_of" not in fresh and fresh["change"] is not None and not fresh["context"].startswith("as of")
+
+
+def test_when_both_yields_arrive_the_day_is_written_as_before() -> None:
+    facts = F.build(dec16(ten_arrived=True))
+    two, ten, spread = (by_id(facts, i) for i in ("DGS2", "DGS10", "2s10s"))
+    assert two["date"] == ten["date"] == spread["date"] == "2026-12-16"
+    assert (two["level_text"], ten["level_text"], spread["level_text"]) == ("4.72%", "4.91%", "19 bp")
+    assert (two["moves"]["1D"]["text"], ten["moves"]["1D"]["text"], spread["moves"]["1D"]["text"]) == ("-2 bp", "+3 bp", "+5 bp")
+    for s in (two, ten, spread):
+        assert s["stale"] is False and set(s["moves"]) == {"1D", "1W", "1M", "YTD"}, s["id"]
+    assert facts["breadth"]["total"] == 4
+
+
+def test_a_lagging_series_outside_the_curve_pair_is_dated_too_and_the_rest_keep_their_moves() -> None:
+    inp = dec16(ten_arrived=True)
+    inp.history["GLD"] = flat(weekdays(300, DEC16)[:-1], 400.0, [404.0])  # no Dec 16 close stored
+    inp.history["VIXCLS"] = flat(weekdays(300, DEC16)[:-1], 16.0, [17.0])  # published on its own calendar: not judged
+    facts = F.build(inp)
+    gld = by_id(facts, "GLD")
+    assert gld["stale"] is True and gld["moves"] == {} and gld["dated_text"] == "404.00 (as of Dec 15)"
+    assert by_id(facts, "VIXCLS")["stale"] is False and "1D" in by_id(facts, "VIXCLS")["moves"]
+    assert by_id(facts, "DGS10")["stale"] is False
+
+
+def lari_day(repeat: bool) -> tuple[F.Inputs, dict]:
+    """Dec 16: the lari's newest stored rate is Dec 15's (NBG publishes on its own calendar, so its date alone says
+    nothing). `repeat`: the last digest, of the Dec 15 close, already wrote that very level and change."""
+    inp = dec16(ten_arrived=True)
+    inp.history["NBGGELUSD"] = flat(weekdays(300, DEC16)[:-1], 2.7000, [2.7100, 2.6912])
+    lari = F.series_facts("NBGGELUSD", "fx", inp.history["NBGGELUSD"], "USD/GEL")
+    tile = {"id": "NBGGELUSD", "value": lari["level_text"], "change": lari["moves"]["1D"]["text"] if repeat else "+0.05%"}
+    engine = {"close_date": "2026-12-15", "sections": {"rates_fx": [tile, {"id": "DGS10", "value": "4.91%", "change": "+3 bp"}]}}
+    return inp, engine
+
+
+def test_a_value_the_previous_digest_already_wrote_is_dated_and_has_no_move() -> None:
+    inp, engine = lari_day(repeat=True)
+    lari = by_id(F.build(F.Inputs(**{**inp.__dict__, "previous": [engine]})), "NBGGELUSD")
+    assert lari["level_text"] == "2.6912" and lari["date"] == "2026-12-15"
+    assert lari["stale"] is True and lari["moves"] == {} and lari["notable"] is False
+    assert lari["dated_text"] == "2.6912 (as of Dec 15)"
+    # the day after, the digest before it had the value dated (no change on its tile): still the same observation
+    from ingest import digest_panel as P
+    dated = {"close_date": "2026-12-15", "sections": {"rates_fx": [P.series_tile(lari)]}}
+    assert dated["sections"]["rates_fx"][0]["change"] is None
+    third = by_id(F.build(F.Inputs(**{**inp.__dict__, "previous": [dated]})), "NBGGELUSD")
+    assert third["stale"] is True and third["moves"] == {}
+    # a digest of the same data date is a regeneration, not "the previous digest"
+    same_day = {**engine, "close_date": "2026-12-16"}
+    again = by_id(F.build(F.Inputs(**{**inp.__dict__, "previous": [same_day]})), "NBGGELUSD")
+    assert again["stale"] is False and "1D" in again["moves"]
+
+
+def test_a_new_value_or_no_previous_digest_keeps_its_move() -> None:
+    inp, engine = lari_day(repeat=False)  # the same level with another change is another day's figure
+    for previous in ([engine], [], [{"close_date": "2026-12-15"}], [{"close_date": "2026-12-15", "sections": "?"}]):
+        facts = F.build(F.Inputs(**{**inp.__dict__, "previous": previous}))
+        lari = by_id(facts, "NBGGELUSD")
+        assert lari["stale"] is False and set(lari["moves"]) == {"1D", "1W", "1M", "YTD"}, previous
+        # a yield that has the market day's value is fresh by its date, whatever an earlier digest wrote
+        assert by_id(facts, "DGS10")["stale"] is False
+
+
+def test_the_prompt_tells_the_writer_how_to_word_a_dated_value() -> None:
+    from pathlib import Path
+    prompt = (Path(__file__).resolve().parents[1] / "ingest/digest_prompt.md").read_text(encoding="utf-8")
+    assert "`stale`" in prompt and "`dated_text`" in prompt
+
+
 class StandIn:
     """Answers the builder's queries from a tiny in-memory database that also holds private data."""
 

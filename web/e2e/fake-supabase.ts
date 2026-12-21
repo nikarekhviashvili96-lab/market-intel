@@ -450,9 +450,10 @@ const SAMPLE_GEORGIA = [
   ["Sample: Local bank reports record deposits", "JAMnews", "jamnews"],
   ["Sample: Airline company opens a new route to Kutaisi", "Forbes Georgia", "forbesge"],
   ["Sample: ინფლაცია ნოემბერში შემცირდა", "Netgazeti", "netgazeti"],
+  // of none of Georgia's four topics: stored, but the Georgia pages leave it out (owner, 2026-12-20)
   ["Sample: Snowfall closes a mountain road", "OC Media", "ocmedia"],
   // SPEC-0016 REQ-1651: an item from Google News carries its own publisher (the oldest, so the newest five stay)
-  ["Sample: Tbilisi hosts a regional transport forum", "Sample Agency", "googlenews"],
+  ["Sample: Tbilisi hosts a regional investment forum", "Sample Agency", "googlenews"],
 ].map(([title, publisher, source_id], i) => ({
   link: `https://example.test/georgia/${i + 1}`, title, publisher, category: "News", source_id, kind: "news", region: "georgia",
   image_url: null, published_at: new Date(Date.UTC(2026, 10, 29, 10) - i * 83 * 60_000).toISOString(),
