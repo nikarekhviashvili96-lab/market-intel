@@ -42,13 +42,15 @@ def test_the_query_never_asks_for_the_bare_word_georgia() -> None:
 def test_the_saved_answer_keeps_the_country_with_each_publisher() -> None:
     answer = parse_google_news(SAVED)
     assert (answer.readable, answer.us_state, answer.not_carried, answer.match_pages) == (15, 6, 0, 1)
+    # since 2026-12-20 (the allowlist): "Georgia’s Mandarin Crop at Risk …" from EastFruit names no country marker and
+    # EastFruit is not a listed publisher — a country item given up, counted here
+    assert answer.not_country == 1
     assert [(it.title, it.publisher) for it in answer.items] == [
         ("Georgia’s Opposition Alliance Ceases to Exist", "Civil Georgia"),
         ("“Resign, Tbilisi mayor!” – Saturday pro-European march. Video podcast \"Protests in Georgia\"", "JAMnews"),
         ("The demand for the mayor's resignation was voiced by protesters in Tbilisi.", "Caucasian Knot"),
         ("Store Collapse Kills Two, Injures Five in Georgia’s Adjara Region", "Civil Georgia"),
         ("Tbilisi's Main New Year Tree to Be Lit on December 13", "SOVA"),
-        ("Georgia’s Mandarin Crop at Risk of Losses Due to Prolonged Rainfall", "EastFruit"),
         ("Heavy snowfall leaves six villages without electricity in Georgia’s Zugdidi Municipality", "georgiaonline.ge"),
         ("Moscow seeks closer ties with Tbilisi, renews call to join ‘3+3’ format", "Latest news from Azerbaijan"),
     ]

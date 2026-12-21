@@ -36,6 +36,12 @@ SERIES: dict[str, str] = {
     "NBGGELUSD": "fx", "NBGGELEUR": "fx",
 }
 SPREAD_ID = "2s10s"  # DGS10 − DGS2, in bp, derived here
+CURVE_PAIR = ("DGS2", "DGS10")  # the spread's two legs: always read on one common date
+# Series the evening run expects to hold the market day's own value: the ETF closes and the Treasury yields. One that
+# ends on an earlier date than the newest of them is stale (see `series_facts`). VIX, the effective Fed funds rate and
+# the lari are published on their own calendars (FRED posts the effective rate a business day late), so they are not
+# judged against that day.
+SAME_DAY = ("SPY", "QQQ", "IWM", "GLD", "TLT", "BNO", "DGS3MO", "DGS2", "DGS10", "DGS30")
 # Macro releases: id → how the release is written
 #   yoy    — an index (CPI): year-on-year % from the value 12 months earlier
 #   change — a level (payrolls, thousands): the change on the month before, "+119k"
@@ -116,19 +122,69 @@ def daily_changes(kind: str, points: list[Point]) -> list[float]:
     return [fmt_move(kind, b[1], a[1])[0] for a, b in zip(points, points[1:])]
 
 
-def series_facts(sid: str, kind: str, points: list[Point], name: str) -> dict[str, Any] | None:
+def market_day(history: dict[str, list[Point]]) -> dt.date | None:
+    """The newest date any of the `SAME_DAY` series has a value for: the day the digest describes as "today"."""
+    return max((max(d for d, _ in history[sid]) for sid in SAME_DAY if history.get(sid)), default=None)
+
+
+def on_common_date(history: dict[str, list[Point]]) -> dict[str, list[Point]]:
+    """The 2Y and the 10Y cut at the latest date on which both have a value, so the two yields and the spread derived
+    from them are always one day's figures — never a new 2Y beside an old 10Y."""
+    two, ten = (history.get(sid) or [] for sid in CURVE_PAIR)
+    shared = {d for d, _ in two} & {d for d, _ in ten}
+    if not shared:
+        return history
+    day = max(shared)
+    return {**history, **{sid: [p for p in history[sid] if p[0] <= day] for sid in CURVE_PAIR}}
+
+
+Shown = tuple[str, str | None, str | None]  # a tile of the previous digest: level text, 1D change text, `as_of`
+
+
+def shown_before(engines: Any, close: dt.date | None) -> dict[str, Shown]:
+    """Series id → what the last digest of an earlier data date wrote on its tile (`engine.sections`,
+    ingest/digest_panel.py). Empty when there is no such digest."""
+    engine = earlier_engine(engines, close) or {}
+    sections = engine.get("sections")
+    out: dict[str, Shown] = {}
+    for tiles in (sections.values() if isinstance(sections, dict) else []):
+        for t in (tiles if isinstance(tiles, list) else []):
+            if isinstance(t, dict) and isinstance(t.get("value"), str):
+                out[str(t.get("id"))] = (t["value"], t.get("change"), t.get("as_of"))
+    return out
+
+
+def appeared(shown: Shown | None, level_text: str, change_text: str, date_text: str) -> bool:
+    """The previous digest already wrote this very observation: the same level with the same 1D change, or — when it
+    was already dated there, so its tile had no change — the same level with the same date."""
+    if shown is None or shown[0] != level_text:
+        return False
+    return shown[1] == change_text if shown[1] is not None else shown[2] == date_text
+
+
+def series_facts(sid: str, kind: str, points: list[Point], name: str, day: dt.date | None = None,
+                 shown: Shown | None = None) -> dict[str, Any] | None:
     """Level, 1D / 1W / 1M moves, and `notable` when the latest daily change lies more than two standard deviations from
     the year's daily changes before it. The z-score itself stays here: the digest flags an unusual move in its layout and
-    never writes the statistic (the guard rejects the word)."""
+    never writes the statistic (the guard rejects the word).
+
+    The one stale rule. A series is `stale` when its latest date is before `day` (the market day, given for the series
+    that should have that day's value), or when its level and 1D change are exactly what the previous digest already
+    wrote (`shown`, given for the series whose own calendar makes their date no evidence). A stale series carries its
+    date (`date_text`, `dated_text`) and no moves at all, so nothing can present an earlier day's change as today's."""
     points = sorted(points)
     if len(points) < 2:
         return None
     last_date, last = points[-1]
+    level_text = f"{round(last):d} bp" if kind == "spread" else fmt_level(kind, last)
+    date_text = f"{last_date:%b} {last_date.day}"
+    stale = (day is not None and last_date < day) or appeared(
+        shown, level_text, fmt_move(kind, last, points[-2][1])[1], date_text)
     moves: dict[str, dict[str, Any]] = {}
     year_end = on_or_before(points, dt.date(last_date.year - 1, 12, 31))
     for label, ref in (("1D", points[-2]), ("1W", on_or_before(points, last_date - dt.timedelta(days=7))),
                        ("1M", on_or_before(points, last_date - dt.timedelta(days=30))), ("YTD", year_end)):
-        if ref is None:
+        if ref is None or stale:
             continue
         value, text = fmt_move(kind, last, ref[1])
         # abs_text: the same move without its sign, for "fell 2.93%" (the sign is in the verb, never twice)
@@ -147,8 +203,10 @@ def series_facts(sid: str, kind: str, points: list[Point], name: str) -> dict[st
         "id": sid,
         "name": name,
         "date": last_date.isoformat(),
+        "stale": stale,
+        **({"date_text": date_text, "dated_text": f"{level_text} (as of {date_text})"} if stale else {}),
         "level": round(last, 6),
-        "level_text": f"{round(last):d} bp" if kind == "spread" else fmt_level(kind, last),
+        "level_text": level_text,
         "moves": moves,
         "notable": z is not None and abs(z) > Z_NOTABLE,
         # where the level sits in its own past year (REQ-808 context): engine numbers the writer may quote
@@ -210,27 +268,35 @@ def close_date(series: list[dict[str, Any]]) -> dt.date | None:
     return max(days) if days else None
 
 
-def previous_digest(engines: Any, close: dt.date | None) -> dict[str, Any] | None:
-    """The last good digest of an earlier data date (a regenerated version of the same date is not "the last digest"):
-    its net news sentiment, VIX band and breadth, for "what changed since the last digest"."""
+def earlier_engine(engines: Any, close: dt.date | None) -> dict[str, Any] | None:
+    """The stored card numbers of the last good digest of an earlier data date (a regenerated version of the same date
+    is not "the last digest"); `engines` is newest first."""
     for e in engines or []:
         if not isinstance(e, dict) or not e.get("close_date"):
             continue
         if close is not None and dt.date.fromisoformat(e["close_date"]) >= close:
             continue
-        d = dt.date.fromisoformat(e["close_date"])
-        sent, vix, breadth = e.get("sentiment") or {}, e.get("vix") or {}, e.get("breadth") or {}
-        net = sent.get("net")
-        return {
-            "close_date": e["close_date"],
-            "close_text": f"{d:%b} {d.day}",
-            "net": net,
-            "net_text": None if net is None else signed(net, 0) if net else "0",
-            "vix_band": vix.get("band"),
-            "vix_level_text": vix.get("level_text"),
-            "breadth_text": breadth.get("text"),
-        }
+        return e
     return None
+
+
+def previous_digest(engines: Any, close: dt.date | None) -> dict[str, Any] | None:
+    """The last digest's net news sentiment, VIX band and breadth, for "what changed since the last digest"."""
+    e = earlier_engine(engines, close)
+    if e is None:
+        return None
+    d = dt.date.fromisoformat(e["close_date"])
+    sent, vix, breadth = e.get("sentiment") or {}, e.get("vix") or {}, e.get("breadth") or {}
+    net = sent.get("net")
+    return {
+        "close_date": e["close_date"],
+        "close_text": f"{d:%b} {d.day}",
+        "net": net,
+        "net_text": None if net is None else signed(net, 0) if net else "0",
+        "vix_band": vix.get("band"),
+        "vix_level_text": vix.get("level_text"),
+        "breadth_text": breadth.get("text"),
+    }
 
 
 COT_WEEKS = 156  # the percentile's window: three years of weekly reports
@@ -296,12 +362,19 @@ class Inputs:
 
 
 def build(inp: Inputs) -> dict[str, Any]:
-    series = []
-    for sid, kind in SERIES.items():
-        f = series_facts(sid, kind, inp.history.get(sid, []), inp.names.get(sid, sid))
-        if f:
-            series.append(f)
-    spread = series_facts(SPREAD_ID, "spread", spread_points(inp.history), NAMES[SPREAD_ID])
+    day = market_day(inp.history)  # from every series as stored, before the curve pair is cut to its common date
+    history = on_common_date(inp.history)
+
+    def facts_of(sid: str, shown: Shown | None = None) -> dict[str, Any] | None:
+        return series_facts(sid, SERIES[sid], history.get(sid, []), inp.names.get(sid, sid),
+                            day if sid in SAME_DAY else None, shown)
+
+    # the series judged by their date first: the data date comes from them, and it says which digest was "the previous"
+    by_sid = {sid: facts_of(sid) for sid in SERIES if sid in SAME_DAY}
+    shown = shown_before(inp.previous, close_date([f for f in by_sid.values() if f]))
+    by_sid.update({sid: facts_of(sid, shown.get(sid)) for sid in SERIES if sid not in SAME_DAY})
+    series = [f for sid in SERIES if (f := by_sid[sid])]
+    spread = series_facts(SPREAD_ID, "spread", spread_points(history), NAMES[SPREAD_ID], day)
     if spread:
         series.append(spread)
     releases = []

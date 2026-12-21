@@ -162,7 +162,7 @@ jobs:
       # ADR-0104: the site keeps its reads between requests; this tells it the digest (and the news read before it)
       # changed. regenerate.yml runs this job too, so a Regenerate is covered here. Switched off until the owner sets
       # the secret REVALIDATE_TOKEN and the variable SITE_URL; it never fails the run (the maximum age covers a miss).
-      - name: Tell the site its data changed (skipped until REVALIDATE_TOKEN and SITE_URL are set)
+      - name: Tell the site its data changed
         if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 1

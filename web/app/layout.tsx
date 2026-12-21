@@ -43,6 +43,11 @@ const overviewScript = `(function(){try{var d=document.documentElement;
 if(localStorage.getItem("ov-us")==="closed")d.dataset.ovUs="closed";
 if(localStorage.getItem("ov-georgia")==="closed")d.dataset.ovGeorgia="closed";}catch(e){}})();`;
 
+// The page frame, shared by the header and the page (design/DESIGN.md section 4): the width and the side padding are
+// the tokens --page-max / --page-pad in globals.css (light 1240 px / 48 px, dark 1440 px / 20 px). DESIGN.md gives no
+// padding for a narrow screen, so a phone keeps 16 px and a tablet at most 24 px; the design's padding starts at 1024 px.
+const PAGE_FRAME = "mx-auto w-full max-w-[var(--page-max)] px-4 sm:px-[min(1.5rem,var(--page-pad))] lg:px-[var(--page-pad)]";
+
 const mark = (
   <>
     {/* runs its thinking animation while the page is loading (HeaderMark.tsx) */}
@@ -61,7 +66,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body className="min-h-full">
         <header className="sticky top-0 z-40 border-b bg-background/90 backdrop-blur supports-[backdrop-filter]:bg-background/75">
-          <div className="mx-auto flex w-full max-w-6xl items-center gap-x-4 px-4 sm:gap-x-6 sm:px-6">
+          <div className={`${PAGE_FRAME} flex items-center gap-x-4 sm:gap-x-6`}>
             {/* the mark and the name open the home page, Today (SPEC-0016 REQ-1631); which page is open is known
                 only at request time, so the link streams in over the same mark */}
             <Suspense fallback={<span className={HOME_MARK}>{mark}</span>}>
@@ -82,7 +87,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </Suspense>
           </div>
         </header>
-        <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-8">{children}</div>
+        <div className={`${PAGE_FRAME} py-6 sm:py-8`}>{children}</div>
         {/* only on Vercel: a local or test build has no /_vercel/speed-insights address to load */}
         {process.env.VERCEL ? <SpeedInsightsTag /> : null}
       </body>

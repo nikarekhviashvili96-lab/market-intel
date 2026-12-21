@@ -8,6 +8,7 @@
 import { Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceArea, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import type { ReactNode } from "react";
 import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
+import { signedNumber, trueMinus } from "@/lib/format";
 
 export type TrendPoint = { date: string; label: string; net: number | null; vix: number | null; up: number | null; total: number | null };
 
@@ -41,8 +42,6 @@ function Panel({ title, note, children }: { title: string; note: string; childre
   );
 }
 
-const signed = (n: number) => (n > 0 ? `+${n}` : String(n));
-
 export default function DigestTrends({ points }: { points: TrendPoint[] }) {
   const vixMax = Math.max(40, ...points.map((p) => p.vix ?? 0));
   const total = Math.max(1, ...points.map((p) => p.total ?? 0));
@@ -54,9 +53,9 @@ export default function DigestTrends({ points }: { points: TrendPoint[] }) {
             <BarChart data={points} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={false} minTickGap={12} />
-              <YAxis domain={[-100, 100]} ticks={[-100, -50, 0, 50, 100]} width={34} tick={AXIS} tickLine={false} axisLine={false} />
+              <YAxis domain={[-100, 100]} ticks={[-100, -50, 0, 50, 100]} tickFormatter={(v) => trueMinus(String(v))} width={34} tick={AXIS} tickLine={false} axisLine={false} />
               <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.6} />
-              <Tooltip cursor={{ fill: "var(--muted)", opacity: 0.5 }} content={<Tip unit={(p) => `net ${p.net === null ? "—" : signed(p.net)}`} />} />
+              <Tooltip cursor={{ fill: "var(--muted)", opacity: 0.5 }} content={<Tip unit={(p) => `net ${p.net === null ? "—" : signedNumber(p.net)}`} />} />
               <Bar dataKey="net" radius={[4, 4, 4, 4]} maxBarSize={14} isAnimationActive={false}>
                 {points.map((p) => (
                   <Cell key={p.date} fill={(p.net ?? 0) >= 0 ? "var(--up)" : "var(--down)"} />
@@ -115,7 +114,7 @@ export default function DigestTrends({ points }: { points: TrendPoint[] }) {
               {[...points].reverse().map((p) => (
                 <tr key={p.date} className="border-t">
                   <td className="py-1 pr-3">{p.label}</td>
-                  <td className="py-1 pr-3">{p.net === null ? "—" : signed(p.net)}</td>
+                  <td className="py-1 pr-3">{p.net === null ? "—" : signedNumber(p.net)}</td>
                   <td className="py-1 pr-3">{p.vix ?? "—"}</td>
                   <td className="py-1">{p.up === null ? "—" : `${p.up} of ${p.total} up`}</td>
                 </tr>

@@ -14,7 +14,7 @@ import { CardSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import TileCard from "@/app/components/TileCard";
 import { formatDate, formatPeriod } from "@/lib/format";
 import { cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
-import { categorize } from "@/lib/news-category";
+import { categorize, GEORGIA_TOPICS_NOTE, onGeorgiaTopics } from "@/lib/news-category";
 import { newsHref, regionOf } from "@/lib/news-regions";
 import { buildTile, type TileDef } from "@/lib/overview";
 import { latestPriceDate, netAssetsTile, participantsTile, PORTFOLIOS, portfolioTile, weekly } from "@/lib/pension";
@@ -33,6 +33,10 @@ const GEOSTAT: TileDef[] = [
 ];
 const PENSION_START = "2019-01-01"; // the fund's first published day is 2019-01-07: the whole history
 const GEORGIA_NEWS = regionOf("georgia");
+/** Headlines shown, and how many of the newest are read to find them: the page shows four topics only (owner,
+ *  2026-12-20), so some of the newest are left out after the read — for the owner and a viewer alike. */
+const LATEST_SHOWN = 5;
+const LATEST_READ = 40;
 
 export default function Georgia() {
   return (
@@ -41,7 +45,7 @@ export default function Georgia() {
       <PageHeader
         section="georgia"
         title="Georgia"
-        description="The National Bank of Georgia's rates, Geostat's economy figures, the Pension Fund of Georgia and the latest Georgia news."
+        description={`The National Bank of Georgia's rates, Geostat's economy figures, the Pension Fund of Georgia and the latest Georgia news. The news here ${GEORGIA_TOPICS_NOTE.replace("Shows", "shows")}`}
       />
       <Suspense
         fallback={
@@ -71,7 +75,7 @@ async function GeorgiaPage() {
       { ids: ["PFGNAV", ...PORTFOLIOS.map((p) => p.id)], since: PENSION_START },
       { ids: ["PFGPARTICIPANTS"], since: monthsBefore(today, 26) },
     ]),
-    loadFeed(supabase, "news", GEORGIA_NEWS.sources, 5, GEORGIA_NEWS.id),
+    loadFeed(supabase, "news", GEORGIA_NEWS.sources, LATEST_READ, GEORGIA_NEWS.id),
   ]);
   if (loaded.kind === "no-role") return <NoAccessBody />;
   const s = loaded.series;
@@ -107,7 +111,7 @@ async function GeorgiaPage() {
 
   const shown = [...NBG, ...GEOSTAT].map((t) => t.base).concat("PFGNAV", "PFGPARTICIPANTS");
   const credits = [...new Set(shown.map((id) => s.get(id)?.row.credit_line).filter(Boolean))].sort() as string[];
-  const headlines = news.kind === "readable" ? news.items : [];
+  const headlines = news.kind === "readable" ? onGeorgiaTopics(news.items).slice(0, LATEST_SHOWN) : [];
 
   return (
     <>

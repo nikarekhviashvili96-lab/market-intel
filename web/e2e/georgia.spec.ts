@@ -56,6 +56,8 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await expect(page.getByTestId("pension-chart").locator(".recharts-line")).toHaveCount(3);
         const news = page.getByRole("region", { name: "Georgia news" });
         await expect(news.getByRole("list", { name: "Latest Georgia news" }).locator("li")).toHaveCount(5);
+        await expect(news).not.toContainText("Snowfall");
+        await expect(page.getByRole("main")).toContainText("shows four topics only: Economy & finance, Banking, Politics, Business.");
         await checks(page, `georgia ${scheme} ${width}`);
         await page.screenshot({ path: `${SCREENS}/georgia-${scheme}-${width}.png`, fullPage: true });
 
@@ -63,7 +65,13 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await expect(page).toHaveURL(/\/markets\/news\?region=georgia$/);
         const toggle = page.getByRole("navigation", { name: "Region" });
         await expect(toggle.getByRole("link", { name: "Georgia" })).toHaveAttribute("aria-current", "page");
-        await expect(page.getByRole("list", { name: "Market news" }).locator("li")).toHaveCount(8); // seven from the outlets, one from Google News
+        // six from the outlets, one from Google News; the fake's eighth, "Snowfall closes a mountain road", is stored
+        // but matches none of the four topics, so it is in no list and in no count (owner, 2026-12-20)
+        await expect(page.getByRole("list", { name: "Market news" }).locator("li")).toHaveCount(7);
+        await expect(page.getByRole("main")).not.toContainText("Snowfall");
+        await expect(page.getByRole("main")).toContainText("Shows four topics only: Economy & finance, Banking, Politics, Business.");
+        await expect(page.getByRole("navigation", { name: "Category" }).getByRole("link", { name: /^All/ })).toContainText("7");
+        await expect(page.getByTestId("news-donut")).not.toContainText("Other");
         await expect(page.getByTestId("news-outlets")).toContainText("Netgazeti");
         // SPEC-0016 AC-1651: a Google News item shows the publisher its <source> named, not "Google News"
         await expect(page.getByRole("list", { name: "Market news" })).toContainText("Sample Agency");

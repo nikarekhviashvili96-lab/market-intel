@@ -53,8 +53,8 @@ def test_google_news_line_counts_and_first_headlines_with_publishers() -> None:
 
     lines = probe_google_news(httpx.Client(), fetch, show=3)
     assert asked == [GOOGLE_NEWS_GEORGIA_URL]
-    assert lines[0] == ("googlenews  HTTP 200  15 items in the feed, 8 kept (6 US-state, 0 outlets not carried,"
-                        " 1 match pages or lifestyle, 0 repeated titles dropped)")
+    assert lines[0] == ("googlenews  HTTP 200  15 items in the feed, 7 kept (6 US-state, 1 not showing the"
+                        " country, 0 outlets not carried, 1 match pages or lifestyle, 0 repeated titles dropped)")
     assert lines[1:] == [
         "googlenews    2026-12-13  Georgia’s Opposition Alliance Ceases to Exist  [Civil Georgia]",
         "googlenews    2026-12-12  “Resign, Tbilisi mayor!” – Saturday pro-European march. Video podcast"
