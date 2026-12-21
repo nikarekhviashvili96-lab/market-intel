@@ -14,7 +14,7 @@ import { Suspense } from "react";
 import { ChartCard, PageHeader, SourcesFooter } from "@/app/components/Page";
 import { CardSkeleton, PillsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import { formatDate } from "@/lib/format";
-import { loadPortfolios } from "@/lib/load-portfolio";
+import { cachedPortfolios as loadPortfolios } from "@/lib/cached";
 import { createClient } from "@/lib/supabase/server";
 import { classWeights } from "@/lib/wm/analytics";
 import { defaultClass } from "@/lib/wm/classes";

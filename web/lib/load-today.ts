@@ -6,7 +6,8 @@
 // The closes are read over the page's full window: the price basis of a lot is read for the day the lot lands on, so
 // a shorter window would leave an older lot "adjusted basis unavailable" here and not on the page.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { loadPortfolios, loadUsdRates, NotSetUp, type Gate, type Portfolio } from "./load-portfolio";
+import { cachedPortfolios as loadPortfolios, cachedUsdRates as loadUsdRates } from "./cached";
+import { NotSetUp, type Gate, type Portfolio } from "./load-portfolio";
 import type { Summary } from "./portfolio-math";
 import { CLOSES_YEARS, soldSummary, yearsBack, type SellTotals } from "./portfolio-summary";
 import { todayPortfolio } from "./today";

@@ -4,12 +4,11 @@
 // records (Watchlist lists, lots) and the official rates are read as the owner through row-level security.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logoProfileOf, type LogoProfile } from "../logos";
-import { loadPortfolios, loadUsdRates } from "../load-portfolio";
+import { cachedCompany, cachedMarketRead, cachedOwnerRead, cachedPortfolios as loadPortfolios, cachedUsdRates as loadUsdRates } from "../cached";
 import { rateOn } from "../fx";
 import type { Point } from "../observations";
 import { roleAnswer } from "../role";
 import type { AppRole } from "../series-data";
-import { fetchCompany } from "./fetch";
 import { buildCompanyView, type CompanyView } from "./model";
 import type { Headline } from "./parse";
 import { positionIn, type Position } from "./position";
@@ -46,7 +45,14 @@ async function roleOf(supabase: SupabaseClient): Promise<AppRole> {
 }
 
 /** The owner's Watchlist lists and which of them hold the ticker (null if the portfolio schema is not readable). */
-async function watchlistsOf(supabase: SupabaseClient, symbol: string) {
+type ListsOf = { holding: { id: string; name: string }[] | null; generalListId: string | null };
+
+/** Kept between requests as the owner's own (lib/cached.ts `ownerOnly()`, tag `portfolio`); a failed read is not kept. */
+function watchlistsOf(supabase: SupabaseClient, symbol: string): Promise<ListsOf> {
+  return cachedOwnerRead(supabase, "company-lists", { symbol }, () => readWatchlistsOf(supabase, symbol), (v) => v.holding !== null);
+}
+
+async function readWatchlistsOf(supabase: SupabaseClient, symbol: string): Promise<ListsOf> {
   const [lists, rows] = await Promise.all([
     supabase.schema("portfolio").from("watchlists").select("id, name, is_default").order("is_default", { ascending: false }).order("created_at"),
     supabase.schema("portfolio").from("watchlist").select("watchlist_id").eq("symbol", symbol),
@@ -70,9 +76,18 @@ async function positionsOf(supabase: SupabaseClient, symbol: string, now: Date):
 }
 
 async function readPositions(supabase: SupabaseClient, symbol: string, now: Date): Promise<Position[] | null> {
-  const held = await supabase.schema("portfolio").from("lots").select("portfolio_id").eq("symbol", symbol);
-  if (held.error) return null;
-  const ids = [...new Set((held.data as { portfolio_id: string }[]).map((r) => r.portfolio_id))];
+  // which portfolios hold it: the owner's own record, kept as such (a failed read — null — is not kept)
+  const ids = await cachedOwnerRead<string[] | null>(
+    supabase,
+    "company-held",
+    { symbol },
+    async () => {
+      const held = await supabase.schema("portfolio").from("lots").select("portfolio_id").eq("symbol", symbol);
+      return held.error ? null : [...new Set((held.data as { portfolio_id: string }[]).map((r) => r.portfolio_id))];
+    },
+    (v) => v !== null,
+  );
+  if (ids === null) return null;
   const today = now.toISOString().slice(0, 10);
   // the latest close and the one before it are all a position needs; rates back to the oldest buy date
   const since = new Date(now.getTime() - 30 * DAY).toISOString().slice(0, 10);
@@ -110,9 +125,16 @@ export async function loadCompanyPage(supabase: SupabaseClient, symbol: string, 
   if (role !== "owner") return { kind: "not-owner" };
 
   const [yahoo, reg, quote, lists, positions] = await Promise.all([
-    fetchCompany(symbol),
-    supabase.schema("core").from("series").select("*").eq("id", symbol),
-    supabase.schema("markets").from("quotes_latest").select("website, fund_family").eq("series_id", symbol),
+    cachedCompany(supabase, symbol),
+    // the registry row and the quote's profile: market data, shared by role (a failed read is not kept)
+    cachedMarketRead(supabase, "company-registry", { symbol }, async () => {
+      const { data, error } = await supabase.schema("core").from("series").select("*").eq("id", symbol);
+      return { data: error ? null : (data as Record<string, unknown>[]) };
+    }, (v) => v.data !== null && v.data.length > 0),
+    cachedMarketRead(supabase, "company-quote", { symbol }, async () => {
+      const { data, error } = await supabase.schema("markets").from("quotes_latest").select("website, fund_family").eq("series_id", symbol);
+      return { data: error ? null : (data as Record<string, unknown>[]) };
+    }, (v) => v.data !== null && v.data.length > 0),
     watchlistsOf(supabase, symbol),
     positionsOf(supabase, symbol, now),
   ]);

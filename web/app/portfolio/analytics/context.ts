@@ -2,14 +2,14 @@
 // with it (Overview, Risk, Scenarios, Planning), and a Performance or Exposures block loaded on its own builds its own
 // (block.tsx). The same reads and the same lib/wm/ calls as the page always made — only moved here, nothing changed.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { currencyOf, historyOf, loadAnalyticsInputs, loadUsdRates, type Instrument, type Portfolio } from "@/lib/load-portfolio";
+import { cachedAnalyticsInputs as loadAnalyticsInputs, cachedIps as loadIps, cachedUsdRates as loadUsdRates } from "@/lib/cached";
+import { currencyOf, historyOf, type Instrument, type Portfolio } from "@/lib/load-portfolio";
 import { historyInUsd, toUsdPortfolio } from "@/lib/multi-currency";
 import { summarise, type Lot, type Sale } from "@/lib/portfolio-math";
 import type { Basis } from "@/lib/wm/basis";
 import { computeAnalytics } from "@/lib/wm/analytics";
 import { classifiedHoldings } from "@/lib/wm/holdings";
 import type { IpsLimits } from "@/lib/wm/ips";
-import { loadIps } from "@/lib/wm/load-batch2";
 import { STRESS_SINCE } from "@/lib/wm/risk";
 import type { Window } from "@/lib/wm/series";
 import type { Ctx } from "./Batch2";

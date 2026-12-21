@@ -8,10 +8,14 @@ let role: string | null = "owner";
 let clients = 0;
 let reads: string[] = [];
 
+// lib/cached.ts (ADR-0104): nothing is kept between requests here, so every read below is the block's own
+vi.mock("next/cache", () => ({ unstable_cache: (fn: () => Promise<unknown>) => fn }));
+
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => {
     clients++;
     return {
+      auth: { getSession: async () => ({ data: { session: { access_token: `x.${Buffer.from(JSON.stringify({ sub: "user-1" })).toString("base64url")}.x` } } }) },
       schema: (schema: string) => ({
         rpc: async () => ({ data: role, error: null }),
         from: (table: string) => {

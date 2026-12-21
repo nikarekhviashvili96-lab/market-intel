@@ -3,7 +3,7 @@
 // action of block-action.ts uses it when the tab is first opened in the browser. Read as the signed-in account through
 // row-level security, with the same role check as the page (loadPortfolios → gate): a viewer, a signed-out request or
 // an unknown portfolio gets nothing.
-import { loadPortfolios } from "@/lib/load-portfolio";
+import { cachedPortfolios as loadPortfolios } from "@/lib/cached";
 import { createClient } from "@/lib/supabase/server";
 import { isWindow } from "@/lib/wm/series";
 import { type Bench, ExposuresTab, isBench, PerformanceTab } from "./Batch2";

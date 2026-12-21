@@ -5,7 +5,7 @@
 import { Suspense } from "react";
 import { PageHeader, SourcesFooter } from "@/app/components/Page";
 import { PillsSkeleton, RowsSkeleton } from "@/app/components/Skeleton";
-import { loadUsdRates, loadWatchlist } from "@/lib/load-portfolio";
+import { cachedUsdRates as loadUsdRates, cachedWatchlist as loadWatchlist } from "@/lib/cached";
 import { latestRate } from "@/lib/multi-currency";
 import { createClient } from "@/lib/supabase/server";
 import AutoRefresh from "./AutoRefresh";
