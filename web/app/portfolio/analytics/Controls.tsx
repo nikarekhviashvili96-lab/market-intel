@@ -26,7 +26,7 @@ export function Picker({ portfolios, selected, window }: { portfolios: Portfolio
   const open = (id: string) => go(() => router.push(href(id, window)));
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-muted-foreground sm:max-w-xs sm:flex-none">
+      <label className="flex min-w-0 flex-1 flex-col gap-1.5 text-xs font-semibold text-muted-foreground sm:max-w-xs sm:flex-none">
         Portfolio
         <select className={inputClass} value={selected?.id ?? ""} onChange={(e) => e.target.value && open(e.target.value)}>
           {selected ? null : (
@@ -82,7 +82,7 @@ export function ClassTable({ rows }: { rows: ClassRow[] }) {
             <select
               name="assetClass"
               aria-label={`Asset class of ${r.symbol}`}
-              className={cn(inputClass, "h-9 w-52")}
+              className={cn(inputClass, "w-52")}
               defaultValue={r.overridden ? r.assetClass : ""}
               onChange={(e) => e.currentTarget.form?.requestSubmit()}
             >
