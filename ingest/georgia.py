@@ -68,10 +68,33 @@ class GeorgiaParseError(FredParseError):
     """The answer is not what the source publishes; nothing from it may be stored."""
 
 
+FAIL_FAST_DOMAIN = "pensions.ge"  # the Pension Fund's hosts share one server (D-096)
+
+
+def _connect_guard(client: httpx.Client, url: str) -> str:
+    """After one request to the Pension Fund's servers has failed to CONNECT in this run (one 60 s wait), the other
+    requests to it fail at once instead of waiting 60 s each. They are still recorded as failed."""
+    host = httpx.URL(url).host
+    if host == FAIL_FAST_DOMAIN or host.endswith("." + FAIL_FAST_DOMAIN):
+        if FAIL_FAST_DOMAIN in getattr(client, "_connect_failed", set()):
+            raise SourceError(f"request to {host} failed: skipped, an earlier request to {FAIL_FAST_DOMAIN} could not connect")
+        return FAIL_FAST_DOMAIN
+    return ""
+
+
+def _note_connect_failure(client: httpx.Client, domain: str, exc: Exception) -> None:
+    if domain and isinstance(exc, (httpx.ConnectTimeout, httpx.ConnectError)):
+        if not hasattr(client, "_connect_failed"):
+            client._connect_failed = set()  # type: ignore[attr-defined]
+        client._connect_failed.add(domain)  # type: ignore[attr-defined]
+
+
 def _get(client: httpx.Client, url: str, params: dict | None = None, headers: dict | None = None) -> httpx.Response:
+    domain = _connect_guard(client, url)
     try:
         response = client.get(url, params=params, headers=headers, timeout=60, follow_redirects=True)
     except httpx.HTTPError as exc:
+        _note_connect_failure(client, domain, exc)
         raise SourceError(f"request to {httpx.URL(url).host} failed: {type(exc).__name__}") from None
     if response.status_code != 200:
         raise SourceError(f"{httpx.URL(url).host} answered HTTP {response.status_code}")
@@ -542,9 +565,11 @@ def pfg_fetch(client: httpx.Client, series_id: str) -> Fetch:
 
 
 def _post(client: httpx.Client, url: str, body: dict) -> httpx.Response:
+    domain = _connect_guard(client, url)
     try:
         response = client.post(url, json=body, headers=PFG_HEADERS, timeout=60)
     except httpx.HTTPError as exc:
+        _note_connect_failure(client, domain, exc)
         raise SourceError(f"request to {httpx.URL(url).host} failed: {type(exc).__name__}") from None
     if response.status_code != 200:
         raise SourceError(f"{httpx.URL(url).host} answered HTTP {response.status_code}")
