@@ -15,5 +15,24 @@ if ! node -e 'const fs = require("node:fs"); const { chromium } = require("@play
   echo "e2e: Playwright's Chromium is not installed, so no browser check ran: run 'bash scripts/setup_web.sh --browsers'" >&2
   exit 2
 fi
+# P-014: a browser run on a computer short of memory takes three times as long, or is killed half-way and leaves
+# timings nobody can use (2026-12-15, 2026-12-21). So say how much memory is free, and do not start under a floor:
+# a run that could not start is a failure with a plain reason, never a pass. Not in CI (a fresh runner each time);
+# E2E_MIN_FREE_MB sets another floor, 0 switches the check off. Where the system does not say, the check is skipped.
+if [ -z "${CI:-}" ] && [ -r /proc/meminfo ]; then
+  free_kb="$(awk '/^MemAvailable:/ { a = $2 } /^MemFree:/ { f = $2 } END { print (a != "" ? a : f) }' /proc/meminfo)"
+  floor_mb="${E2E_MIN_FREE_MB:-1500}"
+  case "$free_kb$floor_mb" in
+    *[!0-9]* | "") echo "e2e: free memory not read; starting anyway" >&2 ;;
+    *)
+      free_mb=$((free_kb / 1024))
+      echo "e2e: free memory ${free_mb} MB (floor ${floor_mb} MB)" >&2
+      if [ "$free_mb" -lt "$floor_mb" ]; then
+        echo "e2e: not started: only ${free_mb} MB of memory is free and a full run needs about ${floor_mb} MB. Close other programs or wait for another run to end, or run single files (cd web && npm run --silent e2e -- e2e/<file>.spec.ts); CI runs the full suite on the pull request." >&2
+        exit 3
+      fi
+      ;;
+  esac
+fi
 # the limit only stops a run that hangs (a full run takes a few minutes); gate.py's own limit is 1800 s
 timeout 1500 npm run --silent e2e
