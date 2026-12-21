@@ -106,6 +106,21 @@ describe("a long series is stored in parts and read back identical", () => {
     await expect(ownerOnly(client("viewer"), entry(), async () => "never")).rejects.toThrow(/not the owner/);
   });
 
+  it("parts of an earlier version stored late — behind an invalidation — never land among the new version's parts", async () => {
+    // two versions of exactly the same length (two flags swapped): a length check alone could not tell them apart
+    const version = (flagged: "a" | "b") => ({ portfolios: [{ id: "a", on: flagged === "a" }, { id: "b", on: flagged !== "a" }], closes: longSeries() });
+    expect(JSON.stringify(version("a")).length).toBe(JSON.stringify(version("b")).length);
+    await sharedByRole(client("owner"), entry(), async () => version("a"));
+    const late = [...store].filter(([k]) => k.includes('"part"')); // what a slow request of version a is still writing
+    dropTag("portfolio"); // the owner's change
+    await sharedByRole(client("owner"), entry(), async () => version("b"));
+    for (const [k, v] of late) store.set(k, v); // … and its parts arrive now
+    let reads = 0;
+    const again = await sharedByRole(client("owner"), entry(), async () => (reads++, version("b")));
+    expect(JSON.stringify(again)).toBe(JSON.stringify(version("b")));
+    expect(reads).toBe(0); // from the cache, whole and of one version
+  });
+
   it("a part that is gone is filled from one fresh read when the data is the same, and a changed answer is never mixed", async () => {
     let reads = 0;
     let version = 1;

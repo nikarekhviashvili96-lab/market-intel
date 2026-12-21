@@ -17,6 +17,7 @@
 // whose text is longer than `SPLIT_OVER` is therefore stored in parts (`throughCache` below): a small head entry that
 // says how many, and the text cut into pieces of `PART_CHARS` under sub-keys of the same key, each with the entry's
 // own tags — so one invalidation drops the head and every part (D-085 part two, 2026-12-21).
+import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { unstable_cache } from "next/cache";
 import { loadDigests, type Digest } from "./load-digest";
@@ -122,18 +123,20 @@ export const SPLIT_OVER = 1_500_000;
  *  twice — at worst four characters for one: 250 000 stays under 2 MB even then. */
 export const PART_CHARS = 250_000;
 
-type Head = { "cache:parts": number; length: number };
+type Head = { "cache:parts": number; id: string };
 const isHead = (value: unknown): value is Head =>
-  typeof value === "object" && value !== null && typeof (value as Head)["cache:parts"] === "number" && typeof (value as Head).length === "number";
+  typeof value === "object" && value !== null && typeof (value as Head)["cache:parts"] === "number" && typeof (value as Head).id === "string";
+/** Which version of a long answer a head and its parts belong to: a digest of the whole text (not a secret). */
+const fingerprint = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 32);
 
 class PartsChanged extends Error {}
 
 /** What actually talks to Next.js's data cache — one place, so a later Next.js needs one change (ADR-0104). Every
  *  key, shared and owner-only, passes here and gets its time slot; the tags are unchanged.
- *  A long answer (see `SPLIT_OVER`) is kept as a head — `{ "cache:parts": n, length }` under the key itself — and n
- *  parts under `key · part · i · n`, all with the entry's tags and age. Reading it back joins the parts; a part that
+ *  A long answer (see `SPLIT_OVER`) is kept as a head — `{ "cache:parts": n, id }` under the key itself — and n
+ *  parts under `key · part · id · i · n`, all with the entry's tags and age. Reading it back joins the parts; a part that
  *  is not there (written a moment later, or dropped by the store) is filled from one fresh read when that read's text
- *  has the head's length, and otherwise the fresh read itself is the answer — never a mix of two versions. */
+ *  has the head's fingerprint, and otherwise the fresh read itself is the answer — never a mix of two versions. */
 async function throughCache<T>(roleKey: string[], entry: Entry<T>, read: () => Promise<T>): Promise<T> {
   const age = maxAgeSeconds(entry.age);
   const key = [...roleKey, timeSlot(age)];
@@ -145,7 +148,7 @@ async function throughCache<T>(roleKey: string[], entry: Entry<T>, read: () => P
       const { value, text } = await readFresh();
       if (entry.keep && !entry.keep(value)) throw new NotKept(value);
       if (JSON.stringify(text).length <= SPLIT_OVER) return value;
-      return { "cache:parts": Math.ceil(text.length / PART_CHARS), length: text.length };
+      return { "cache:parts": Math.ceil(text.length / PART_CHARS), id: fingerprint(text) };
     },
     key,
     options,
@@ -158,22 +161,25 @@ async function throughCache<T>(roleKey: string[], entry: Entry<T>, read: () => P
     throw error;
   }
   if (!isHead(head)) return head;
-  const { "cache:parts": count, length } = head;
+  const { "cache:parts": count, id } = head;
+  // the parts' keys hold the fingerprint of the whole text: a head is only ever joined with the parts of its own
+  // version. A request that read the earlier version and stores its parts a moment after an invalidation (they are
+  // written behind the answer) writes under the earlier fingerprint and cannot land among the new ones.
   const part = (i: number) =>
     unstable_cache(
       async () => {
         const { text } = await readFresh();
-        if (text.length !== length) throw new PartsChanged();
+        if (fingerprint(text) !== id) throw new PartsChanged();
         return text.slice(i * PART_CHARS, (i + 1) * PART_CHARS);
       },
-      [...key, "part", String(i), String(count)],
+      [...key, "part", id, String(i), String(count)],
       options,
     )();
   try {
     const parts = await Promise.all(Array.from({ length: count }, (_, i) => part(i)));
-    if (fresh) return (await fresh).value; // this request read it itself: that is the answer, its parts are stored
+    if (fresh) return (await fresh).value; // this request read it itself: that is the answer
     const text = parts.join("");
-    if (text.length === length) return JSON.parse(text) as T;
+    if (fingerprint(text) === id) return JSON.parse(text) as T;
   } catch (error) {
     if (!(error instanceof PartsChanged) && !(error instanceof SyntaxError)) throw error;
   }
