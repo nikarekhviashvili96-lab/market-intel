@@ -14,6 +14,16 @@ have their 10 years, and their quote fields — no FRED, NBG, Geostat, News or R
 News (Global, AI, Georgia) and the Regulatory Radar only — no prices, FRED, NBG or Geostat, so the digest is rebuilt
 from the latest headlines while prices stay at the last close. `python -m ingest --no-feeds` (SPEC-0013: once a day
 after the US close): prices, FRED, NBG, Geostat, the Pension Fund and the CFTC — everything but the feeds.
+`python -m ingest --basis-backfill` (SPEC-0015 REQ-1514 a, ADR-0105 "the backfill"; PLAN-0003 T11; started by hand
+with the workflow's `basis_backfill` input, no ticker is sent): one full-history download per price series the daily
+run fetches — tracked or not, each over the dates the job keeps for it — from Yahoo alone; one transaction and one run
+record per ticker, inserts only: the raw close, split ratio and dividend of every date, and a new adjusted close only
+where the stored one is beyond ADR-0105's tolerance. A second run writes nothing. No FRED, NBG, Geostat, quotes, News,
+Radar or CFTC. Exit 1 when any ticker is left without its history (start it again: a failed ticker stored nothing).
+In a daily prices run the same full pass is the weekly full check (ADR-0105 decision 4), when the last full pass
+succeeded 7 days ago or more — see `weekly_check_line` for when it does not run.
+`python -m ingest --compare-fmp-adjusted` (PLAN-0003 T7, the owner's answer 2): reads only — for each ticker with an FMP
+price series, whether Yahoo serves it and how far Yahoo's adjusted closes are from the stored FMP ones; stores nothing.
 
 Tracked tickers keep 10 years in the daily run too and get their quote fields; an owner-only ticker no longer tracked
 is not fetched.
@@ -24,7 +34,10 @@ fund family on its registry row (core.series), from this run's quotes and, for a
 
 Privacy (REQ-508): this repository is public, so its Actions logs are public. An owner-only ticker is never printed
 by name — it appears as "a private ticker" — and the site never sends ticker names to the workflow; yfinance's own
-error log is silenced for the same reason.
+error log is silenced for the same reason. The count lines (SPEC-0015 REQ-1514 a, ADR-0105; PLAN-0003 T10): a public
+ticker's run prints "raw closes stored: N, splits stored: M"; owner-only tickers get one total between them, each
+one's own counts go to its run record (core.job_runs, which only the owner reads), and an owner-only ticker whose
+history was restated or read in full gets no line of its own at all.
 
 Environment: `FRED_API_KEY` and `INGEST_DATABASE_URL` (GitHub Secrets; never printed); `FMP_API_KEY` and
 `FINNHUB_API_KEY` are optional — without them the FMP fallback, or the News source, is skipped with a note.
@@ -48,7 +61,22 @@ import httpx
 import psycopg
 
 from ingest import cot, ecb, feeds, fmp, georgia, prices
-from ingest.job import Sourced, SourceError, fred_fetch, history_start, run, run_start
+from ingest.job import (
+    KIND_BASIS_BACKFILL,
+    KIND_FULL_CHECK,
+    KIND_FULL_SERIES,
+    RunResult,
+    Sourced,
+    SourceError,
+    count_text,
+    fred_fetch,
+    full_check_due,
+    history_start,
+    last_full_pass,
+    record_pass,
+    run,
+    run_start,
+)
 
 FRED_SOURCES = ("fred", "fred-third-party")
 GEORGIA_SOURCES = ("nbg", "geostat", "pfg")  # pfg: the Pension Fund of Georgia (SPEC-0012)
@@ -100,6 +128,39 @@ def label(series_id: str, owner_only: set[str]) -> str:
     return PRIVATE if series_id in owner_only else series_id
 
 
+def count_lines(results: list[tuple[str, RunResult]], owner_only: set[str]) -> list[str]:
+    """The count lines of the public log (SPEC-0015 REQ-1514 a; ADR-0105 "the count line and private tickers").
+    `results`: each price series that got a price basis in this run, with its run. A public ticker gets its own line.
+    Owner-only tickers get one total between them — a ticker's own N and M would name it to anyone with public data;
+    each one's counts are in its run record (core.job_runs), which only the owner reads."""
+    lines = [f"{sid}: {count_text(r.basis_added, r.splits_added)}" for sid, r in results if sid not in owner_only]
+    private = [r for sid, r in results if sid in owner_only]
+    if private:
+        total = count_text(sum(r.basis_added for r in private), sum(r.splits_added for r in private))
+        lines.append(f"private tickers ({len(private)}): {total} in all; each one's own counts are in its run record")
+    return lines
+
+
+def shows_run_line(series_id: str, result: RunResult, owner_only: set[str], full: bool) -> bool:
+    """Whether the public log gets this series' own line (window, rows added, dates stored). An owner-only ticker
+    gets none when its history was restated or read in full: a restatement on a known date would name the ticker by
+    its ex-date, and the size of a full history by its listing date (ADR-0105). Its failure is still reported,
+    without details."""
+    return series_id not in owner_only or not (full or result.restated)
+
+
+def weekly_check_line(readable: bool, last: dt.datetime | None, due: bool) -> str:
+    """One line of the public log on the weekly full check (ADR-0105 decision 4): why this run is or is not one."""
+    if not readable:
+        return ("weekly full check: not run — the job's role cannot read the run log (core.job_runs), so it cannot"
+                " tell when the last one succeeded; start the ingest workflow with basis_backfill ticked instead")
+    if last is None:
+        return "weekly full check: not run — no full pass yet; the first one is the basis_backfill run"
+    if due:
+        return f"weekly full check: due (the last full pass succeeded {last:%Y-%m-%d}): every price series in full"
+    return f"weekly full check: not due (the last full pass succeeded {last:%Y-%m-%d})"
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")  # L-001
@@ -111,7 +172,18 @@ def main(argv: list[str] | None = None) -> int:
                         help="prices, macro and the CFTC only — no News, AI or Radar (SPEC-0013: the feeds run every 2 h)")
     parser.add_argument("--fresh-minutes", type=int, default=0,
                         help="with --feeds-only: skip when News was fetched less than this many minutes ago")
+    parser.add_argument("--compare-fmp-adjusted", action="store_true",
+                        help="read-only: Yahoo's adjusted closes against the stored FMP ones (PLAN-0003 T7)")
+    parser.add_argument("--basis-backfill", action="store_true",
+                        help="one full-history download per price series: raw close, split ratio and dividend, and"
+                             " the adjusted closes beyond the tolerance (PLAN-0003 T11); inserts only, safe to repeat")
     args = parser.parse_args(argv)
+    if args.compare_fmp_adjusted:
+        return compare_fmp_adjusted(os.environ.get("INGEST_DATABASE_URL", "").strip())
+    if args.basis_backfill and (args.backfill or args.feeds_only):
+        print("--basis-backfill runs alone: not with --backfill or --feeds-only", file=sys.stderr)
+        return 2
+    basis_only = args.basis_backfill  # prices only: no FRED, NBG, Geostat, quotes, News, Radar or CFTC
     backfill = args.backfill
     api_key = os.environ.get("FRED_API_KEY", "").strip()
     url = os.environ.get("INGEST_DATABASE_URL", "").strip()
@@ -119,7 +191,9 @@ def main(argv: list[str] | None = None) -> int:
     finnhub_key = os.environ.get("FINNHUB_API_KEY", "").strip()
     if args.feeds_only:
         return feeds_only(url, finnhub_key, args.fresh_minutes)
-    needed = [("INGEST_DATABASE_URL", url)] if backfill else [("FRED_API_KEY", api_key), ("INGEST_DATABASE_URL", url)]
+    needed = [("INGEST_DATABASE_URL", url)]
+    if not backfill and not basis_only:
+        needed.insert(0, ("FRED_API_KEY", api_key))
     missing = [name for name, value in needed if not value]
     if missing:
         print(f"not set: {', '.join(missing)}", file=sys.stderr)
@@ -148,53 +222,95 @@ def main(argv: list[str] | None = None) -> int:
         tracked = tracked_symbols(conn)
         today = now().date()
         rows = select_series(registry, tracked, backfill, today)
+        if basis_only:  # every price series the daily run fetches — tracked or not (ADR-0105 "the backfill")
+            rows = [(sid, source) for sid, source in rows if source in PRICE_SOURCES]
         series_ids = [r[0] for r in rows]
         if backfill and not series_ids:
             print("nothing to backfill")
             logo_profiles(conn, tracked, {})
             return 0
+        price_ids = [sid for sid, source in rows if source in PRICE_SOURCES]
+
+        # A full pass asks every price series for its full history: the manual backfill, or — in a daily prices run —
+        # the weekly full check when the last full pass succeeded 7 days ago or more (ADR-0105 decision 4)
+        full, pass_kind, pass_started = basis_only, KIND_BASIS_BACKFILL, now()
+        if not basis_only and not backfill and price_ids:
+            readable, last = last_full_pass(conn)
+            full, pass_kind = full_check_due(readable, last, now()), KIND_FULL_CHECK
+            print(weekly_check_line(readable, last, full))
 
         # Prices: one batch per distinct start date — a tracked ticker without its 10 years asks for them, the rest
         # only for the recent window (each series' run then keeps its own window)
         starts: dict[dt.date, list[str]] = {}
+        # the same window each series' own run computes (ingest/job.py run): 30 days back, or the ticker's latest
+        # stored date when that is earlier (ADR-0105 decision 4: no ex-date falls between two runs after an outage)
+        newest_of = dict(conn.execute(
+            "select o.series_id, max(o.observation_date) from markets.observations o join core.series s"
+            " on s.id = o.series_id where s.source_id = any(%s) group by o.series_id",
+            (list(PRICE_SOURCES),),
+        ).fetchall())
+        asked_from: dict[str, dt.date] = {}
         for sid, source in rows:
             if source in PRICE_SOURCES:
-                starts.setdefault(run_start(today, "Daily", oldest_of[sid], source, sid in tracked), []).append(sid)
+                if full:
+                    start = history_start(today, "Daily", source, sid in tracked)
+                else:
+                    start = run_start(today, "Daily", oldest_of[sid], source, sid in tracked, newest_of.get(sid))
+                starts.setdefault(start, []).append(sid)
+                asked_from[sid] = start
         price_results: dict[str, prices.PriceResult] = {}
         if starts:
-            if not fmp_key:
-                print("FMP_API_KEY not set: no FMP fallback for prices")
-            fallback = prices.FmpSource(client, fmp_key) if fmp_key else None
+            if basis_only:
+                fallback = None  # the price basis comes from Yahoo alone; FMP's closes are not part of a backfill
+            else:
+                if not fmp_key:
+                    print("FMP_API_KEY not set: no FMP fallback for prices")
+                fallback = prices.FmpSource(client, fmp_key) if fmp_key else None
             for start, symbols in sorted(starts.items()):
                 price_results.update(prices.fetch_prices(symbols, start, today, prices.YahooSource(), fallback))
             for sid, res in price_results.items():
-                if res.series is not None and res.source_id == "yahoo":  # FMP's free plan has US tickers only
-                    price_results[sid] = prices.PriceResult(prices.to_major(res.series, quoted_in.get(sid)),
-                                                            res.source_id, res.error)
+                price_results[sid] = _in_major(res, quoted_in.get(sid))
 
+        def full_history_of(sid: str) -> Callable[[dt.date, dt.date], prices.PriceResult]:
+            """One more download for one ticker — its full history, when its run met a new dividend or split."""
+            def again(start: dt.date, end: dt.date) -> prices.PriceResult:
+                got = prices.fetch_prices([sid], start, end, prices.YahooSource(), None)[sid]
+                return _in_major(got, quoted_in.get(sid))
+
+            return again
+
+        with_basis: list[tuple[str, RunResult]] = []  # the price series that got a price basis, for the count lines
+        pass_failed = 0
         for series_id, source_id in rows:
+            is_price = source_id in PRICE_SOURCES
             if source_id in FRED_SOURCES:
                 fetch = fred_fetch(client, api_key, series_id)
-            elif source_id in PRICE_SOURCES:
-                fetch = _price_fetch(price_results[series_id])
+            elif is_price:
+                fetch = _price_fetch(price_results[series_id], asked_from[series_id], full_history_of(series_id))
             elif source_id in ECB_SOURCES:
                 fetch = ecb.fetch_for(client, series_id)
             else:
                 fetch = georgia.fetch_for(client, series_id)
-            result = run(conn, fetch, now, series_id, series_id in tracked)
+            in_pass = full and is_price
+            result = run(conn, fetch, now, series_id, series_id in tracked, in_pass, KIND_FULL_SERIES if in_pass else None)
             count, newest = conn.execute(
                 "select count(*), max(observation_date) from markets.observations_latest where series_id = %s",
                 (series_id,),
             ).fetchone()
             start, end = result.window
             via = ""
-            if source_id in PRICE_SOURCES and price_results[series_id].source_id:
+            if is_price and price_results[series_id].source_id:
                 via = f" via {price_results[series_id].source_id}"
             name = label(series_id, owner_only)
-            print(
-                f"{name}: {result.result}{via}, window {start} .. {end}, rows added {result.rows_added};"
-                f" {count} dates stored, newest {newest}"
-            )
+            if shows_run_line(series_id, result, owner_only, in_pass):
+                print(
+                    f"{name}: {result.result}{via}, window {start} .. {end}, rows added {result.rows_added};"
+                    f" {count} dates stored, newest {newest}"
+                )
+            if is_price and result.result == "success" and price_results[series_id].source_id == "yahoo":
+                with_basis.append((series_id, result))
+            if in_pass and result.result != "success":
+                pass_failed += 1
             if result.result != "success":
                 error = result.error or ""
                 # a price error names its symbol: an owner-only one is kept to the database's run record
@@ -205,8 +321,20 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     failed.append(name)
 
+        for line in count_lines(with_basis, owner_only):
+            print(line)
+        pass_result = "success"
+        if full:
+            # the pass as its own run (ADR-0105 decision 4): a check that failed for any ticker is not a success, so
+            # tomorrow's run is due again
+            pass_result = record_pass(conn, pass_kind, pass_started, now(), len(price_ids), pass_failed)
+            what = "basis backfill" if basis_only else "weekly full check"
+            print(f"{what}: {pass_result}; {len(price_ids)} price series, {pass_failed} failed")
+            if pass_result != "success" and not basis_only:
+                notes.append("weekly full check")
+
         # Quote fields for this run's tracked tickers (soft: a ticker Yahoo did not answer keeps its last stored ones)
-        quoted = sorted(sid for sid, source in rows if source in PRICE_SOURCES and sid in tracked)
+        quoted = sorted(sid for sid, source in rows if source in PRICE_SOURCES and sid in tracked and not basis_only)
         quotes: dict[str, prices.Quote] = {}
         if quoted:
             quotes = prices.fetch_quotes(quoted)
@@ -214,9 +342,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"quotes: {written} of {len(quoted)} tickers")
             if written < len(quoted):
                 notes.append("quotes")
-        logo_profiles(conn, tracked, quotes)
+        if not basis_only:
+            logo_profiles(conn, tracked, quotes)
 
-        if not backfill and not args.no_feeds:  # a backfill run has no News and no Radar; --no-feeds neither
+        # a backfill run has no News and no Radar; --no-feeds neither
+        if not backfill and not basis_only and not args.no_feeds:
             if not finnhub_key:
                 print("FINNHUB_API_KEY not set: News is skipped")
             for fr in feeds.run_all(conn, client, finnhub_key, now):
@@ -224,7 +354,7 @@ def main(argv: list[str] | None = None) -> int:
                 if fr.result != "success":
                     print(f"{fr.source_id} note: {fr.error}")
                     notes.append(fr.source_id)
-        if not backfill:
+        if not backfill and not basis_only:
             # CFTC Commitments of Traders (SPEC-0009): weekly, public; a failure is a note like a feed's
             result, added, error = cot.run(conn, client, now)
             print(f"cftc: {result}, reports added {added}")
@@ -235,6 +365,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{len(series_ids)} series, {len(failed)} failed{': ' + ', '.join(failed) if failed else ''}")
     if notes:
         print(f"{len(notes)} with a note (recorded as failed, not a job failure): {', '.join(notes)}")
+    if basis_only and pass_result != "success":
+        return 1  # a backfill started by hand must show red when a ticker is left without its history: start it again
     return 1 if failed or not series_ids else 0
 
 
@@ -300,15 +432,108 @@ def feeds_only(url: str, finnhub_key: str, fresh_minutes: int = 0) -> int:
     return 0
 
 
-def _price_fetch(result: prices.PriceResult) -> Callable[[dt.date, dt.date], Sourced]:
-    """The batch's answer for one symbol, handed to ingest/job.py's run like any other fetch."""
+def _in_major(res: prices.PriceResult, quote_currency: str | None) -> prices.PriceResult:
+    """Yahoo's closes, raw closes and dividends in major units (REQ-1012); an FMP answer is in them already (its free
+    plan has US tickers only)."""
+    if res.series is None or res.source_id != "yahoo":
+        return res
+    return prices.PriceResult(
+        prices.to_major(res.series, quote_currency), res.source_id, res.error,
+        None if res.basis is None else prices.basis_to_major(res.basis, quote_currency))
+
+
+def _price_fetch(
+    result: prices.PriceResult,
+    asked_from: dt.date | None = None,
+    again: Callable[[dt.date, dt.date], prices.PriceResult] | None = None,
+) -> Callable[[dt.date, dt.date], Sourced]:
+    """The batch's answer for one symbol, handed to ingest/job.py's run like any other fetch. When the run asks for
+    dates before the batch's own start (`asked_from`) — the full history, after a new dividend or split in the window
+    (ADR-0105 decision 4) — `again` downloads them for this one symbol."""
 
     def fetch(start: dt.date, end: dt.date) -> Sourced:
-        if result.series is None or result.source_id is None:
-            raise SourceError(result.error or f"{prices.SOFT_FAIL} no prices")
-        return Sourced(result.series, result.source_id)
+        got = result
+        if again is not None and asked_from is not None and start < asked_from:
+            got = again(start, end)
+        if got.series is None or got.source_id is None:
+            raise SourceError(got.error or f"{prices.SOFT_FAIL} no prices")
+        return Sourced(got.series, got.source_id, got.basis)
 
     return fetch
+
+
+# ------------------------------------- Yahoo's adjusted closes against the stored FMP ones (PLAN-0003 T7, answer 2)
+
+SQL_FMP_PRICED = (
+    "select s.id, s.owner_only, s.quote_currency from core.series s"
+    " where s.source_id = 'fmp'"
+    " or exists (select 1 from markets.observations_latest o where o.series_id = s.id and o.source_id = 'fmp')"
+    " order by s.id"
+)
+SQL_FMP_STORED = (
+    "select observation_date, value from markets.observations_latest where series_id = %s and source_id = 'fmp'"
+)
+
+
+def fmp_comparison_lines(
+    stored: dict[str, dict[dt.date, Any]],
+    yahoo: dict[str, Any],
+    owner_only: set[str],
+) -> list[str]:
+    """One line per ticker whose registry source is FMP or whose newest stored adjusted closes came from FMP:
+    whether Yahoo serves it and how far Yahoo's adjusted closes are from the stored FMP ones. An owner-only ticker is
+    not named and its worst date is left out (REQ-508). `yahoo`: each ticker's adjusted closes, absent when Yahoo
+    did not serve it."""
+    lines: list[str] = []
+    for sid in sorted(stored):
+        name = label(sid, owner_only)
+        if sid not in yahoo:
+            lines.append(f"{name}: Yahoo does not serve it: stays 'adjusted basis unavailable'")
+            continue
+        got = prices.compare_adjusted(yahoo[sid], stored[sid])
+        if not got.compared:
+            lines.append(f"{name}: Yahoo serves it; no stored FMP adjusted close on a date Yahoo has: nothing compared")
+            continue
+        on = "" if sid in owner_only else f" on {got.worst_date}"
+        verdict = ("within the tolerance" if got.agrees
+                   else f"BEYOND the tolerance on {got.beyond} dates: report to the owner before its lots are shown")
+        lines.append(f"{name}: Yahoo serves it; {got.compared} dates compared, largest difference"
+                     f" {got.worst_percent} %{on}; {verdict}")
+    return lines
+
+
+def compare_fmp_adjusted(url: str) -> int:
+    """`python -m ingest --compare-fmp-adjusted`: the one-time measurement. Reads only — the database and Yahoo; writes
+    nothing anywhere. Exit 0 when it could measure, 1 when the database could not be reached, 2 without its address."""
+    if not url:
+        print("not set: INGEST_DATABASE_URL", file=sys.stderr)
+        return 2
+    try:
+        conn = psycopg.connect(url, autocommit=True, connect_timeout=20)
+    except psycopg.OperationalError as exc:
+        print(f"database connect failed: {type(exc).__name__}", file=sys.stderr)
+        return 1
+    with conn:
+        conn.execute("set default_transaction_read_only = on")
+        registry = conn.execute(SQL_FMP_PRICED).fetchall()
+        stored = {sid: dict(conn.execute(SQL_FMP_STORED, (sid,)).fetchall()) for sid, _, _ in registry}
+    owner_only = {sid for sid, private, _ in registry if private}
+    quoted_in = {sid: currency for sid, _, currency in registry}
+    print(f"{len(registry)} tickers with an FMP price series or stored FMP adjusted closes")
+    yahoo: dict[str, Any] = {}
+    dated = [min(days) for days in stored.values() if days]
+    if registry:
+        today = dt.datetime.now(dt.timezone.utc).date()
+        start = min(dated) if dated else today - dt.timedelta(days=30)
+        try:
+            got = prices.YahooSource().fetch(sorted(stored), start, today)
+        except SourceError as exc:
+            print(f"Yahoo could not be asked ({exc}): nothing measured", file=sys.stderr)
+            return 1
+        yahoo = {sid: prices.to_major(series, quoted_in.get(sid)) for sid, series in got.items()}
+    for line in fmp_comparison_lines(stored, yahoo, owner_only):
+        print(line)
+    return 0
 
 
 if __name__ == "__main__":

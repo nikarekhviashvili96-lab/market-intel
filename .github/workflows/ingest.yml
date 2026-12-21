@@ -34,6 +34,10 @@ on:
         description: "Only the tracked tickers still without their 10 years of prices (SPEC-0005: the site starts this after the owner adds a ticker; no ticker names are sent, the repository is public)"
         type: boolean
         default: false
+      basis_backfill:
+        description: "One-time load of raw closes, split ratios and dividends: every price series' full history (SPEC-0015 REQ-1514, PLAN-0003 T13; no ticker names are sent). It also stores restated adjusted closes, which cannot be removed again — start it only with the owner present. Safe to repeat: a second run writes nothing"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -108,6 +112,7 @@ jobs:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}  # optional: News (SPEC-0004); unset = News skipped
           SIMULATE_FAILURE: ${{ inputs.simulate_failure || false }}
           BACKFILL: ${{ inputs.backfill || false }}
+          BASIS_BACKFILL: ${{ inputs.basis_backfill || false }}
           PART: ${{ needs.slot.outputs.part }}
         run: |
           py="$(bash scripts/venv_python.sh)"
@@ -115,7 +120,9 @@ jobs:
             echo "simulate_failure: this run uses a wrong FRED key on purpose (PLAN-0001 T6)"
             export FRED_API_KEY=00000000000000000000000000000000
           fi
-          if [ "$BACKFILL" = "true" ]; then
+          if [ "$BASIS_BACKFILL" = "true" ]; then
+            "$py" -m ingest --basis-backfill
+          elif [ "$BACKFILL" = "true" ]; then
             "$py" -m ingest --backfill
           elif [ "$PART" = "feeds" ]; then
             "$py" -m ingest --feeds-only
