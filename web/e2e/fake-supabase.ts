@@ -7,6 +7,7 @@ import path from "node:path";
 import { majorUnits } from "../lib/fx";
 import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
+import { heldOn } from "../lib/wm/basis";
 
 export const FAKE_PORT = 54399;
 export const FAKE_URL = `http://127.0.0.1:${FAKE_PORT}`;
@@ -112,6 +113,108 @@ const DEMO_LOTS = [
   id: `00000000-0000-4000-8000-00000000010${i}`, portfolio_id: DEMO_PORTFOLIO, symbol, quantity,
   buy_price: closeOn(String(symbol), String(buy_date)), buy_date,
 }));
+
+// ---------------------------------------------------------------- SPEC-0015: the Sell demo portfolio (PLAN-0003 T15)
+// A SECOND made-up portfolio, beside the demo portfolio above (which stays the first one and the one every page
+// opens by default). It holds the spec's own hand-worked cases, so a page test can assert the spec's figures:
+//
+//   ZDIV  the dividend case (§5, AC-1511, H07/H20): 10 bought at 100; that day's raw close 100, adjusted close 85;
+//         a dividend of 15 on the ex-date; the latest close 110 (raw = adjusted).
+//         → cost paid 1 000, market value 1 100, price gain +100, adjustments +150, total gain +250, +29.41 %.
+//   ZSPL  the split case (§5, AC-1512, H08): 10 bought at 200; that day's raw close 200, adjusted close 100; a 2:1
+//         split after it; the latest close 105. → 20 shares at 100, value 2 100, +5.00 %, gain +100. Not sold.
+//   ZMAIN the main example (§5, AC-1501/AC-1502, H01–H03): 10 bought at 100 (close 100), then closes 110, 111 from
+//         the sale's day, 115 last; THE ONE SALE: 4 sold at 112. → realised +48, 6 held worth 690, unrealised +90.
+//   ZNOB  a lot without a raw close (REQ-1516, AC-1516): 10 bought at 50, closes 50 then 55, and NO price-basis row
+//         → "adjusted basis unavailable".
+//
+// Dates move with the clock like the demo walks: SELL_DAYS are the last 520 weekdays, the newest one yesterday (or
+// the last weekday before it). Every date below is one of them, so each entry lands on its own date.
+export const SELL_PORTFOLIO = "00000000-0000-4000-8000-0000000000d2";
+export const SELL_PORTFOLIO_NAME = "Sell cases (sample data)";
+const SELL_DAYS = demoCloses(1, 0, 1).map((p) => p.date).slice(-520);
+const LAST = SELL_DAYS.length - 1;
+/** From `from` on the first day to exactly `to` on the last, in even steps, two decimals. */
+const ramp = (from: number, to: number, n: number) => Array.from({ length: n }, (_, i) => (i === n - 1 ? to : Math.round((from + ((to - from) * i) / (n - 1)) * 100) / 100));
+type SellDay = { date: string; adjusted: number; raw: number | null; split: number; dividend: number };
+const DIV_EX = 260; // ZDIV's ex-dividend day
+const SPLIT_EX = 270; // ZSPL's split ex-date
+const MAIN_BUY = 270;
+const MAIN_SALE = 400;
+const NOB_BUY = 320;
+const SELL_SERIES: Record<string, { name: string; days: SellDay[] }> = {
+  ZDIV: {
+    name: "Dividend case (sample)",
+    // before the ex-date the price is 100 and its adjusted close 85 (ratio 0.85); on the ex-date the price drops by
+    // the dividend of 15 to 85 and the two meet; then it rises evenly to 110
+    days: [
+      ...SELL_DAYS.slice(0, DIV_EX).map((date) => ({ date, adjusted: 85, raw: 100, split: 1, dividend: 0 })),
+      ...ramp(85, 110, SELL_DAYS.length - DIV_EX).map((v, i) => ({ date: SELL_DAYS[DIV_EX + i], adjusted: v, raw: v, split: 1, dividend: i === 0 ? 15 : 0 })),
+    ],
+  },
+  ZSPL: {
+    name: "Split case (sample)",
+    // before the ex-date the price is 200 and its adjusted close 100; from the ex-date (ratio 2) both rise 100 → 105
+    days: [
+      ...SELL_DAYS.slice(0, SPLIT_EX).map((date) => ({ date, adjusted: 100, raw: 200, split: 1, dividend: 0 })),
+      ...ramp(100, 105, SELL_DAYS.length - SPLIT_EX).map((v, i) => ({ date: SELL_DAYS[SPLIT_EX + i], adjusted: v, raw: v, split: i === 0 ? 2 : 1, dividend: 0 })),
+    ],
+  },
+  ZMAIN: {
+    name: "Main example (sample)",
+    // the spec's four days stretched over a year: 100 on the buy day, 110 until the sale, 111 from the sale's day, 115 last
+    days: SELL_DAYS.slice(MAIN_BUY).map((date, k) => {
+      const i = MAIN_BUY + k;
+      const v = i === MAIN_BUY ? 100 : i < MAIN_SALE ? 110 : i < LAST ? 111 : 115;
+      return { date, adjusted: v, raw: v, split: 1, dividend: 0 };
+    }),
+  },
+  ZNOB: {
+    name: "No raw close (sample)",
+    days: SELL_DAYS.slice(NOB_BUY).map((date, k) => ({ date, adjusted: NOB_BUY + k < LAST ? 50 : 55, raw: null, split: 1, dividend: 0 })),
+  },
+};
+/** The Sell demo portfolio as the tests may name it: ids, dates and the entered figures (see the cases above). */
+export const SELL_DEMO = {
+  id: SELL_PORTFOLIO,
+  name: SELL_PORTFOLIO_NAME,
+  lastDate: SELL_DAYS[LAST],
+  lots: [
+    { id: "00000000-0000-4000-8000-000000000201", symbol: "ZDIV", quantity: 10, buy_price: 100, buy_date: SELL_DAYS[0] },
+    { id: "00000000-0000-4000-8000-000000000202", symbol: "ZSPL", quantity: 10, buy_price: 200, buy_date: SELL_DAYS[10] },
+    { id: "00000000-0000-4000-8000-000000000203", symbol: "ZMAIN", quantity: 10, buy_price: 100, buy_date: SELL_DAYS[MAIN_BUY] },
+    { id: "00000000-0000-4000-8000-000000000204", symbol: "ZNOB", quantity: 10, buy_price: 50, buy_date: SELL_DAYS[NOB_BUY] },
+  ],
+  sales: [
+    { id: "00000000-0000-4000-8000-000000000301", symbol: "ZMAIN", quantity: 4, sale_price: 112, sale_date: SELL_DAYS[MAIN_SALE] },
+  ],
+  dividendExDate: SELL_DAYS[DIV_EX],
+  splitExDate: SELL_DAYS[SPLIT_EX],
+} as const;
+const SELL_OBSERVATIONS = Object.entries(SELL_SERIES).flatMap(([series_id, s]) =>
+  s.days.map((d) => ({ series_id, observation_date: d.date, value: d.adjusted, as_of: "2026-11-29T03:00:00Z" })),
+);
+// PLAN-0003 T23: a THIRD made-up portfolio holding the dividend case's single lot and nothing else (10 ZDIV at 100,
+// adjusted entry 85, latest close 110), so a page test can compare one lot's return on the Portfolios tab with the
+// Analytics tab's time-weighted return since inception: both +29.41 % (REQ-1508 c, AC-1503a).
+export const ONE_LOT_PORTFOLIO = "00000000-0000-4000-8000-0000000000d3";
+export const ONE_LOT_PORTFOLIO_NAME = "One lot (sample data)";
+const ONE_LOT = { id: "00000000-0000-4000-8000-000000000205", portfolio_id: ONE_LOT_PORTFOLIO, symbol: "ZDIV", quantity: 10, buy_price: 100, buy_date: SELL_DAYS[0] };
+const SELL_LOTS = SELL_DEMO.lots.map((l) => ({ ...l, portfolio_id: SELL_PORTFOLIO }));
+const SELL_SALES = SELL_DEMO.sales.map((s) => ({ ...s, portfolio_id: SELL_PORTFOLIO, user_id: USER.id, created_at: `${s.sale_date}T12:00:00Z` }));
+// `markets.price_basis_latest` (ADR-0105): one row per series and date — the raw close, the split ratio (1 without a
+// split) and the dividend (0 without one). The Sell tickers carry the cases above (ZNOB none at all). The first demo
+// portfolio's tickers get raw close = stored close, no split and no dividend on every date, so on the adjusted basis
+// every figure of that portfolio is what it was before SPEC-0015. A ticker added by a test (the add flow) and the
+// benchmark ETFs have no row.
+const basisRow = (series_id: string, observation_date: string, raw_close: number, split_ratio = 1, dividend = 0) => ({
+  series_id, observation_date, raw_close, split_ratio, dividend, as_of: "2026-11-29T03:00:00Z", source_id: "yahoo",
+});
+const PRICE_BASIS = [
+  ...DEMO_OBSERVATIONS.map((o) => basisRow(o.series_id, o.observation_date, o.value)),
+  ...Object.entries(SELL_SERIES).flatMap(([id, s]) => s.days.flatMap((d) => (d.raw === null ? [] : [basisRow(id, d.date, d.raw, d.split, d.dividend)]))),
+];
+
 // D-039 / D-040 screenshots: the six tracked ETFs as made-up random walks and a dozen made-up headlines (sample data,
 // newest first), so Overview and News show their cards, snapshot and donut; never real prices or real articles.
 const DEMO_ETFS: [string, number, number, number][] = [
@@ -376,7 +479,11 @@ function readableRows(key: string, rows: Record<string, unknown>[]): Record<stri
     const sourceOf = new Map(TABLES["core.series"].map((s) => [String(s.id), String(s.source_id)]));
     return out.filter((r) => shareable.has(sourceOf.get(String(r.series_id)) ?? ""));
   }
-  return []; // the digests, the sentiment, the quotes and everything in the portfolio schema are the owner's
+  // ADR-0105 `price_basis_read_app`: the same readers as the adjusted close of the same series — a viewer reads a
+  // shareable source's rows only (and never an owner-only ticker's; every row here is Yahoo's, which is not shareable)
+  if (key === "markets.price_basis_latest") return out.filter((r) => shareable.has(String(r.source_id)));
+  // the digests, the sentiment, the quotes and everything in the portfolio schema — lots and sales — are the owner's
+  return [];
 }
 
 // SPEC-0013: News → AI — made-up items from the AI sources (sample text, not real posts)
@@ -496,6 +603,10 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
       instrument_type: QUOTE_TYPES[id]?.[0] ?? "EQUITY",
       website: id === "JNJ" ? null : (DEMO_PROFILE[id]?.website ?? null), fund_family: DEMO_PROFILE[id]?.fund_family ?? null,
     })),
+    // SPEC-0015: the Sell demo portfolio's four made-up US-dollar tickers
+    ...Object.entries(SELL_SERIES).map(([id, s]) => ({
+      id, source_id: "yahoo", title: s.name, currency: "USD", exchange: "NYSEArca", instrument_type: "EQUITY", website: null, fund_family: null,
+    })),
     { id: "NBGGELGBP", source_id: "nbg", title: "NBGGELGBP (sample data)" },
     ...GEORGIA_ROWS, // SPEC-0012 (NBGGELUSD among them)
     ...DEMO_ETFS.map(([id]) => ({
@@ -523,7 +634,8 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
     { source_id: "1tv", ended_at: "2026-11-29T12:05:00Z" }, { source_id: "yahoo", ended_at: "2026-11-28T22:34:00Z" },
     { source_id: "fred", ended_at: "2026-11-28T22:33:00Z" },
   ],
-  "markets.observations_latest": [...OBSERVATIONS, ...DEMO_OBSERVATIONS, ...ETF_OBSERVATIONS, ...DGS3MO_OBSERVATIONS, ...CPI_OBSERVATIONS, ...FX_OBSERVATIONS, ...GEORGIA_OBSERVATIONS],
+  "markets.observations_latest": [...OBSERVATIONS, ...DEMO_OBSERVATIONS, ...ETF_OBSERVATIONS, ...DGS3MO_OBSERVATIONS, ...CPI_OBSERVATIONS, ...FX_OBSERVATIONS, ...GEORGIA_OBSERVATIONS, ...SELL_OBSERVATIONS],
+  "markets.price_basis_latest": PRICE_BASIS,
   "markets.feed_items": [...SAMPLE_HEADLINES, ...SAMPLE_RADAR, ...SAMPLE_GEORGIA, ...SAMPLE_AI],
   "markets.digests": SAMPLE_DIGESTS,
   "markets.news_sentiment": SAMPLE_SENTIMENT,
@@ -537,8 +649,15 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
     ...["VOO", "MSFT", "JNJ", "IEUR", "EWJ", "AGG", "HYG", "BGEO.L"].map((symbol, i) => ({ watchlist_id: DEMO_GENERAL, symbol, added_at: `2026-11-0${i + 1}T00:00:00Z` })),
     ...["MSFT", "VOO"].map((symbol, i) => ({ watchlist_id: DEMO_SECOND, symbol, added_at: `2026-12-0${i + 1}T00:00:00Z` })),
   ],
-  "portfolio.portfolios": [{ id: DEMO_PORTFOLIO, name: "Demo portfolio (sample data)" }],
-  "portfolio.lots": DEMO_LOTS,
+  // the demo portfolio first (the pages open the first one), then SPEC-0015's Sell cases
+  // `show_on_today` (PLAN-0003 T4): false for every portfolio, as the migration leaves it — the owner flags one
+  "portfolio.portfolios": [
+    { id: DEMO_PORTFOLIO, name: "Demo portfolio (sample data)", show_on_today: false },
+    { id: SELL_PORTFOLIO, name: SELL_PORTFOLIO_NAME, show_on_today: false },
+    { id: ONE_LOT_PORTFOLIO, name: ONE_LOT_PORTFOLIO_NAME, show_on_today: false },
+  ],
+  "portfolio.lots": [...DEMO_LOTS, ...SELL_LOTS, ONE_LOT],
+  "portfolio.sales": SELL_SALES,
   // SPEC-0007: no class overrides; sample targets that add up to 100 %
   "portfolio.asset_classes": [],
   "portfolio.targets": [
@@ -683,11 +802,50 @@ function companyChart(symbol: string, params: URLSearchParams): unknown | null {
 const FAKE_NBG: Record<string, [number, number]> = { USD: [2.7, 1], EUR: [3.15, 1], GBP: [3.6, 1] };
 
 // the tables the add flow writes, as they start; POST /__fake/reset puts them back between tests
-const PRISTINE = { series: [...TABLES["core.series"]], watchlist: [...TABLES["portfolio.watchlist"]] };
+const PRISTINE = { series: [...TABLES["core.series"]], watchlist: [...TABLES["portfolio.watchlist"]], sales: [...TABLES["portfolio.sales"]] };
+/** PLAN-0003 T24: `portfolio.set_today_portfolio(p_portfolio)` as the database runs it — the flag leaves every other
+ *  portfolio and lands on this one; null only clears it. false: not one of the account's portfolios (nothing changes). */
+function flagForToday(id: string | null): boolean {
+  const rows = TABLES["portfolio.portfolios"];
+  if (id !== null && !rows.some((p) => p.id === id)) return false;
+  TABLES["portfolio.portfolios"] = rows.map((p) => ({ ...p, show_on_today: p.id === id }));
+  return true;
+}
 function resetTables() {
+  flagForToday(null);
   TABLES["core.series"] = [...PRISTINE.series];
   TABLES["portfolio.watchlist"] = [...PRISTINE.watchlist];
+  TABLES["portfolio.sales"] = [...PRISTINE.sales];
 }
+
+// PLAN-0003 T22: the holding check of `portfolio.sales` (SPEC-0015 REQ-1501), as the database's deferred trigger
+// decides it — with the site's own `heldOn` (lib/wm/basis.ts, the same rule as `portfolio.held_on`) over this fake's
+// lots, the sales as they would be after the write, and the ticker's price-basis rows. null: the write fits. Otherwise
+// the sentence the check raises with code PF001: what is held on the written sale's date before it.
+function saleRefusal(after: Record<string, unknown>[], written: Record<string, unknown>): string | null {
+  const mine = (r: Record<string, unknown>) => r.portfolio_id === written.portfolio_id && r.symbol === written.symbol;
+  const rows = PRICE_BASIS.filter((r) => r.series_id === written.symbol);
+  const basis = rows.length
+    ? {
+        firstDate: rows.reduce((m, r) => (r.observation_date < m ? r.observation_date : m), rows[0].observation_date),
+        splits: rows.filter((r) => r.split_ratio !== 1).map((r) => ({ date: r.observation_date, ratio: r.split_ratio })),
+        rawClose: {},
+      }
+    : undefined;
+  const buys = TABLES["portfolio.lots"].filter(mine).map((l) => ({ quantity: Number(l.quantity), date: String(l.buy_date) }));
+  const dated = (rs: Record<string, unknown>[]) => rs.map((s) => ({ quantity: Number(s.quantity), date: String(s.sale_date) }));
+  const sales = after.filter(mine);
+  for (const s of sales) {
+    const held = heldOn(buys, dated(sales), basis, String(s.sale_date));
+    if (held === null) return "Split data for this ticker is not loaded yet";
+    if (held < -1e-9) {
+      const before = heldOn(buys, dated(sales.filter((x) => x.id !== written.id)), basis, String(written.sale_date)) ?? 0;
+      return `You hold ${Math.max(0, Math.round(before * 1e6) / 1e6)} on that date`;
+    }
+  }
+  return null;
+}
+let saleSeq = 0;
 
 // PLAN-0003 T1: the answer the data API was recorded to send when a check of ours refuses a change — the same file the
 // database test holds the real data API to (tests/db/test_deferred_check_text.py). Served for a lot edit only while a
@@ -698,11 +856,33 @@ let refuseLotEdit = false;
 const NOT_FILTERS = new Set(["select", "order", "offset", "limit"]);
 const MAX_ROWS = 1000;
 
-/** PostgREST's eq., in.(…) and gte. filters, the only ones the site sends; a column a row lacks never filters it. */
+/** `or=(and(series_id.eq."A",observation_date.in.(d1,d2)),and(…))` — the one `or` the site sends (the price basis of
+ *  a portfolio's entries, lib/load-portfolio.ts loadBasis): each series with its own dates. Anything else in an
+ *  `or` matches no row, so a filter this fake does not know is noticed instead of answered in full. */
+function orFiltered(rows: Record<string, unknown>[], spec: string): Record<string, unknown>[] {
+  const wanted = new Map<string, Set<string>>();
+  const one = /and\(series_id\.eq\."([^"]*)",observation_date\.in\.\(([^)]*)\)\)/g;
+  let rest = spec.replace(/^\(|\)$/g, "");
+  for (const m of spec.matchAll(one)) {
+    const dates = wanted.get(m[1]) ?? new Set<string>();
+    m[2].split(",").forEach((d) => dates.add(d));
+    wanted.set(m[1], dates);
+    rest = rest.replace(m[0], "");
+  }
+  if (rest.replace(/,/g, "") !== "") return [];
+  return rows.filter((r) => wanted.get(String(r.series_id))?.has(String(r.observation_date)));
+}
+
+/** PostgREST's eq., neq., in.(…) and gte. filters and the one `or` above, the only ones the site sends; a column a
+ *  row lacks never filters it. */
 function filtered(rows: Record<string, unknown>[], params: URLSearchParams): Record<string, unknown>[] {
   let out = rows;
   for (const [column, spec] of params) {
     if (NOT_FILTERS.has(column)) continue;
+    if (column === "or") {
+      out = orFiltered(out, spec);
+      continue;
+    }
     const [op, ...rest] = spec.split(".");
     const arg = rest.join(".");
     // the list of an in.(…) is read once per request, not once per row: with many series in one read the fake's own
@@ -711,6 +891,7 @@ function filtered(rows: Record<string, unknown>[], params: URLSearchParams): Rec
     const keep = (v: unknown) => {
       if (v === undefined) return true;
       if (op === "eq") return String(v) === arg;
+      if (op === "neq") return String(v) !== arg;
       if (among) return among.has(String(v));
       if (op === "gte") return String(v) >= arg;
       return true;
@@ -764,6 +945,10 @@ export function shapeOf(method: string, schema: string, url: URL): string {
   const filters: string[] = [];
   for (const [column, spec] of url.searchParams) {
     if (NOT_FILTERS.has(column)) continue;
+    if (column === "or") {
+      filters.push("or"); // its text holds tickers and dates: only that it was sent is counted
+      continue;
+    }
     const op = spec.split(".")[0];
     filters.push(op === "in" ? `${column}.in×${spec.split(",").length}` : `${column}.${op}`);
   }
@@ -800,6 +985,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (role === "owner" || role === "viewer" || role === "none") fakeRole = role;
     if (digest === "sample" || digest === "none" || digest === "today") digestMode = digest;
     if (p.has("radar")) radarFresh = p.get("radar") === "1";
+    // the portfolio flagged "Show on Today": an id, or "none" (the state after the migration)
+    if (p.has("flag")) flagForToday(p.get("flag") === "none" ? null : p.get("flag"));
     await tellSite(p);
     return send(req, res, 204);
   }
@@ -948,6 +1135,16 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     rows.push({ watchlist_id: list, symbol, added_at: new Date().toISOString() });
     return send(req, res, 200, true);
   }
+  // PLAN-0003 T24: "Show on Today" — the database's function, with the caller's own rights: only the owner has
+  // portfolios, so for anyone else it changes nothing and raises as the function does (22023 → status 400)
+  if (req.method === "POST" && url.pathname === "/rest/v1/rpc/set_today_portfolio" && req.headers["content-profile"] === "portfolio") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
+    const b = await readBody(req);
+    const id = b.p_portfolio === null || b.p_portfolio === undefined ? null : String(b.p_portfolio);
+    const refuse = () => send(req, res, 400, { code: "22023", message: "not one of your portfolios", details: null, hint: null });
+    if (fakeRole !== "owner") return id === null ? send(req, res, 204) : refuse();
+    return flagForToday(id) ? send(req, res, 204) : refuse();
+  }
   // logos at Add: the profile kept on the ticker's registry row (portfolio.set_logo_profile)
   if (req.method === "POST" && url.pathname === "/rest/v1/rpc/set_logo_profile") {
     if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
@@ -973,6 +1170,47 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     return send(req, res, 400, REFUSED_CHECK);
   }
 
+  // PLAN-0003 T22: sale writes (insert, update, delete), per role as row-level security decides: only the owner's
+  // write reaches the table. A viewer's insert is refused (42501); a viewer's update or delete sees no row and changes
+  // nothing. A write the holding check refuses is answered with the recorded shape of the data API (status 400, code
+  // PF001) carrying the check's own sentence, and nothing is saved.
+  if (url.pathname === "/rest/v1/sales" && req.headers["content-profile"] === "portfolio" && (req.method === "POST" || req.method === "PATCH" || req.method === "DELETE")) {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied for table sales", details: null, hint: null });
+    if (fakeRole !== "owner") {
+      if (req.method === "POST") return send(req, res, 403, { code: "42501", message: 'new row violates row-level security policy for table "sales"', details: null, hint: null });
+      return send(req, res, 204);
+    }
+    const sales = TABLES["portfolio.sales"];
+    const body = req.method === "DELETE" ? {} : await readBody(req);
+    let after: Record<string, unknown>[];
+    let written: Record<string, unknown> | undefined;
+    if (req.method === "POST") {
+      written = {
+        id: `00000000-0000-4000-8000-0000000004${String(++saleSeq).padStart(2, "0")}`,
+        portfolio_id: body.portfolio_id, symbol: body.symbol, quantity: body.quantity, sale_price: body.sale_price, sale_date: body.sale_date,
+        user_id: USER.id, created_at: new Date().toISOString(),
+      };
+      // as the table's own rules: a known portfolio, positive numbers
+      if (!TABLES["portfolio.portfolios"].some((p) => p.id === written!.portfolio_id) || !(Number(body.quantity) > 0) || !(Number(body.sale_price) > 0)) {
+        return send(req, res, 400, { code: "23514", message: "new row violates a constraint of sales", details: null, hint: null });
+      }
+      after = [...sales, written];
+    } else {
+      const hit = new Set(filtered(sales, url.searchParams));
+      if (req.method === "DELETE") {
+        after = sales.filter((s) => !hit.has(s));
+        // a delete only frees shares: nothing to refuse
+      } else {
+        after = sales.map((s) => (hit.has(s) ? { ...s, ...body, id: s.id, portfolio_id: s.portfolio_id, user_id: s.user_id } : s));
+        written = after.find((s) => [...hit].some((h) => h.id === s.id));
+      }
+    }
+    const refusal = written ? saleRefusal(after, written) : null;
+    if (refusal) return send(req, res, 400, { ...(REFUSED_CHECK as object), message: refusal });
+    TABLES["portfolio.sales"] = after;
+    return send(req, res, req.method === "POST" ? 201 : 204);
+  }
+
   const table = /^\/rest\/v1\/(\w+)$/.exec(url.pathname)?.[1];
   const schema = String(req.headers["accept-profile"] ?? "public");
   const stored = table ? TABLES[`${schema}.${table}`] : undefined;
@@ -996,9 +1234,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   send(req, res, 404, { message: `the fake Supabase does not answer ${req.method} ${url.pathname}` });
 }
 
-export function startFakeSupabase(): Promise<Server> {
+/** `port`: the browser checks use FAKE_PORT; a unit test that starts its own fake (tests/load-sell.test.ts) names
+ *  another one, so it can run while the browser checks do. */
+export function startFakeSupabase(port: number = FAKE_PORT): Promise<Server> {
   const server = createServer((req, res) => {
     handle(req, res).catch(() => send(req, res, 500, { message: "fake failed" }));
   });
-  return new Promise((resolve) => server.listen(FAKE_PORT, "127.0.0.1", () => resolve(server)));
+  return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve(server)));
 }

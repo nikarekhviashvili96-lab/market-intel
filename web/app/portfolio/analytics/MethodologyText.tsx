@@ -102,15 +102,39 @@ export default function MethodologyText() {
         <h3>Performance on the real lots (D-065)</h3>
         <dl>
           <F term="The book">
-            Each lot enters at its ticker&apos;s first close on or after its buy date (the first stored close when bought earlier), worth
-            quantity × that close; from then on quantity × each day&apos;s close (carried over the ticker&apos;s holidays), in US dollars.
-            Money put in on day d, F(d), is the lots entering at that close. Buys are the only flows: the lots table records no sales,
-            so withdrawals are 0.
+            Each lot enters on its ticker&apos;s first close on or after its buy date (the first stored close when bought earlier) at the
+            price you entered, not at that day&apos;s close; from then on it is worth quantity × each day&apos;s close (carried over the
+            ticker&apos;s holidays), in US dollars. Money put in on day d is the lots entering that day at their entered prices; money
+            taken out is the proceeds of the sales landing on it. F(d) = money put in − money taken out.
           </F>
-          <F term="TWR">Daily r(d) = (V(d) − F(d)) ÷ V(d − 1) − 1, chained: Π(1 + r) − 1; a year: (1 + TWR)^(365 ÷ days) − 1.</F>
+          <F term="Sales (the flow convention)">
+            A recorded sale is money leaving the portfolio at the close of its sale date (the first stored close on or after it): F(d) is
+            negative by quantity × sale price, and the holding is smaller from that close on. A sale never counts as a loss and a buy never
+            as a gain. A sale dated after the latest stored close is &ldquo;sale pending&rdquo;: it is applied when that close arrives. In
+            another currency a sale is converted at the rate in force on its own date, a buy at its buy date&apos;s.
+          </F>
+          <F term="The adjusted basis">
+            Stored closes are adjusted for dividends and splits, so every return is a total return with dividends reinvested. An entered
+            price is put on that basis before it is compared with a close: adjusted price = entered price × adjusted close ÷ unadjusted
+            close of the same day; a quantity entered before a split is multiplied by the split ratios after it. A lot whose day has no
+            stored unadjusted close is &ldquo;adjusted basis unavailable&rdquo;: it is left out and named, never computed with a guess.
+          </F>
+          <F term="FIFO and the money lines">
+            A sale is matched to the oldest lots of its ticker first (first in, first out). Cost paid is quantity × the price you entered;
+            price gain is value (or proceeds) − cost paid; &ldquo;Dividends and adjustments (approx.)&rdquo; is what the price adjustment
+            adds to it — not the cash dividends received; total gain = price gain + that line, the gain on the adjusted basis. Realised
+            (sold) + unrealised (held) = the gain since inception.
+          </F>
+          <F term="TWR">
+            Daily r(d) = (V(d) − F(d)) ÷ V(d − 1) − 1, chained: Π(1 + r) − 1; a year: (1 + TWR)^(365 ÷ days) − 1. The first day, and the
+            first day after everything was sold, starts from the money put in: r = (V + money taken out that day) ÷ money put in − 1 —
+            the gap between the entered price and that day&apos;s close. It is part of the return since inception, of the first month and of
+            the first year.
+          </F>
           <F term="MWR (XIRR)">
-            The rate r with Σ CF_k ÷ (1 + r)^(days_k ÷ 365) = 0: the value at the period&apos;s start and each F(d) as money in (negative), the
-            value now as money out (positive). Solved by bisection.
+            The rate r with Σ CF_k ÷ (1 + r)^(days_k ÷ 365) = 0: the start (since inception the money put in on the first day, else the value
+            at the period&apos;s start) and each buy as money in (negative), each sale and the value now as money out (positive). Solved by
+            bisection; &ldquo;—&rdquo; when no yearly rate lies within its bounds. Gain = value now − start − put in + taken out.
           </F>
           <F term="Contribution to return">
             Each day holding i adds w_i(d − 1) × r_i(d); the days are linked with Cariño&apos;s factors k(d) ÷ k, k = ln(1 + R) ÷ R, so the

@@ -3,14 +3,18 @@
 // viewer sees no portfolio block and nothing from a non-shareable source; with no digest today the block says so; the
 // Radar block holds only items published today or yesterday, Tbilisi time. The fake Supabase is switched for the length
 // of one test through POST /__fake/today (role, digest, radar) and put back afterwards.
+import { mkdirSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL, SELL_PORTFOLIO, SELL_PORTFOLIO_NAME, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
-type Switches = { role?: "owner" | "viewer" | "none"; digest?: "sample" | "none" | "today"; radar?: 0 | 1 };
+// `flag` (owner, 2026-12-20 — PLAN-0003 T24): the portfolio flagged "Show on Today", or "none" — the state after the
+// migration and the fake's own start. A test that wants the portfolio block flags a portfolio first.
+type Switches = { role?: "owner" | "viewer" | "none"; digest?: "sample" | "none" | "today"; radar?: 0 | 1; flag?: string };
 const fake = (s: Switches) => fetch(`${FAKE_URL}/__fake/today?${new URLSearchParams(Object.entries(s).map(([k, v]) => [k, String(v)]))}`, { method: "POST" });
+const DEMO = "00000000-0000-4000-8000-0000000000d1";
 
 test.afterEach(async () => {
-  await fake({ role: "owner", digest: "sample", radar: 0 });
+  await fake({ role: "owner", digest: "sample", radar: 0, flag: "none" });
 });
 
 async function logIn(page: Page) {
@@ -59,7 +63,7 @@ test("login lands on Today, and / answers with the page itself — no redirect t
 
 test("the owner sees five blocks, and each figure is the one on the page it links to", async ({ page }) => {
   test.setTimeout(120_000);
-  await fake({ digest: "today", radar: 1 });
+  await fake({ digest: "today", radar: 1, flag: DEMO });
   await logIn(page);
   await openToday(page);
 
@@ -98,7 +102,7 @@ test("the owner sees five blocks, and each figure is the one on the page it link
     "/portfolio", "/portfolio/portfolios", "/portfolio/analytics",
   ]);
   // each block's link is the page the figures are compared with below
-  for (const [id, href] of [["digest", "/markets/digest"], ["portfolio", "/portfolio/portfolios"], ["markets", "/markets"], ["radar", "/markets/radar"]]) {
+  for (const [id, href] of [["digest", "/markets/digest"], ["portfolio", `/portfolio/portfolios?p=${DEMO}`], ["markets", "/markets"], ["radar", "/markets/radar"]]) {
     await expect(page.getByTestId(`today-${id}-link`)).toHaveAttribute("href", href);
   }
 
@@ -125,8 +129,8 @@ test("the owner sees five blocks, and each figure is the one on the page it link
   }
   expect(markets).toEqual(overview);
 
-  // ---- Portfolios, opened as Today links to it (no ?p=): the Day change card
-  await page.goto("/portfolio/portfolios");
+  // ---- Portfolios, opened as Today links to it (the flagged portfolio): the Day change card
+  await page.goto(`/portfolio/portfolios?p=${DEMO}`);
   const card = page.locator('[data-testid="summary"] > div').filter({ hasText: "Day change" });
   await expect(card).toBeVisible({ timeout: 20_000 });
   expect(squeeze(await card.getByTestId("kpi-value").innerText())).toBe(dayChange);
@@ -148,6 +152,7 @@ test("the owner sees five blocks, and each figure is the one on the page it link
 });
 
 test("with no digest today the block says so: the latest one with its date, or none at all", async ({ page }) => {
+  await fake({ flag: DEMO });
   await logIn(page);
   // the samples: the newest digest was written in November
   await openToday(page);
@@ -169,10 +174,10 @@ test("with no digest today the block says so: the latest one with its date, or n
 });
 
 test("a viewer sees no portfolio block and nothing from a non-shareable source", async ({ page }) => {
-  await fake({ role: "viewer", digest: "today", radar: 1 });
+  await fake({ role: "viewer", digest: "today", radar: 1, flag: DEMO });
   await logIn(page);
   await openToday(page);
-  // the portfolio and the digest are the owner's; the fake's markets (Yahoo) and Radar sources are not shareable
+  // the portfolio (flagged by the owner) and the digest are the owner's; the fake's markets (Yahoo) and Radar sources are not shareable
   for (const id of ["portfolio", "digest", "markets", "radar"]) await expect(page.getByTestId(`today-${id}`), id).toHaveCount(0);
   const body = await page.locator("main").innerText();
   for (const word of ["Sample", "Demo portfolio", "Day change", "$", "%"]) expect(body, word).not.toContain(word);
@@ -205,8 +210,104 @@ test("an account without a role sees the no-access sentence and no block", async
   await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(1);
 });
 
-test("Today opens with few database reads and no outside call", async ({ page }) => {
+// ---------------------------------------------------------------- "Show on Today" (owner, 2026-12-20 — PLAN-0003 T24)
+
+test("with no portfolio flagged — the state after the migration — there is no portfolio block and the digest spans the row", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await fake({ digest: "today", radar: 1 }); // nothing flagged: the fake starts as the migration leaves the table
+  await logIn(page);
+  await openToday(page);
+  await expect(page.getByTestId("today-portfolio")).toHaveCount(0);
+  await expect(page.getByTestId("today-day-change")).toHaveCount(0);
+  // the owner then sees four blocks, the others untouched
+  for (const id of ["digest", "markets", "radar", "links"]) await expect(page.getByTestId(`today-${id}`), id).toBeVisible();
+  const row = (await page.getByTestId("today-top").boundingBox())!;
+  const digest = (await page.getByTestId("today-digest").boundingBox())!;
+  expect(Math.abs(digest.width - row.width), "the digest takes the row's full width").toBeLessThanOrEqual(1);
+  // nothing of any portfolio left the server, the first one included
+  const html = await (await page.context().request.get("/")).text();
+  for (const word of ["today-portfolio", "today-day-change", "Demo portfolio", SELL_PORTFOLIO_NAME]) expect(html, word).not.toContain(word);
+  // with a portfolio flagged the digest shares the row again
+  await fake({ flag: DEMO });
+  await openToday(page);
+  await expect(page.getByTestId("today-portfolio")).toBeVisible();
+  const beside = (await page.getByTestId("today-digest").boundingBox())!;
+  expect(beside.width).toBeLessThan(row.width - 200);
+});
+
+test("the control on the Portfolios tab flags a portfolio: Today shows that portfolio's day change, equal to the page's", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await fake({ digest: "today", radar: 1 });
+  await logIn(page);
+  // the Sell cases portfolio: one sale, a split and a lot without a price basis — the old sum would differ from the page's
+  await page.goto(`/portfolio/portfolios?p=${SELL_PORTFOLIO}`);
+  const flag = page.getByTestId("today-flag");
+  await expect(flag).toHaveAttribute("aria-pressed", "false", { timeout: 20_000 });
+  await expect(flag).toHaveText("Show on Today");
+  await flag.click();
+  await expect(flag).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+  await expect(flag).toHaveText("Shown on Today");
+  const card = page.locator('[data-testid="summary"] > div').filter({ hasText: "Day change" });
+  const pageChange = squeeze(await card.getByTestId("kpi-value").innerText());
+  const pagePct = squeeze(await card.locator("span").last().innerText());
+  // ZMAIN's last close rose 111 → 115 on the 6 shares still held (+24.00, not +40.00 on the 10 bought); ZDIV and ZSPL
+  // moved too; ZNOB (no price basis) is in no total
+  expect(pageChange).toMatch(/^\+\$\d+\.\d{2}$/);
+
+  await openToday(page);
+  const block = page.getByTestId("today-portfolio");
+  await expect(block).toContainText(SELL_PORTFOLIO_NAME);
+  expect(squeeze(await page.getByTestId("today-day-change").innerText())).toBe(pageChange);
+  expect(squeeze(await page.getByTestId("today-day-change-pct").innerText())).toBe(pagePct);
+  await expect(page.getByTestId("today-portfolio-link")).toHaveAttribute("href", `/portfolio/portfolios?p=${SELL_PORTFOLIO}`);
+
+  // one portfolio at a time: the other portfolio's control is not pressed, and flagging it moves the flag
+  await page.goto(`/portfolio/portfolios?p=${DEMO}`);
+  await expect(flag).toHaveAttribute("aria-pressed", "false", { timeout: 20_000 });
+  await flag.click();
+  await expect(flag).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+  await page.goto(`/portfolio/portfolios?p=${SELL_PORTFOLIO}`);
+  await expect(flag).toHaveAttribute("aria-pressed", "false", { timeout: 20_000 });
+  await openToday(page);
+  await expect(page.getByTestId("today-portfolio")).toContainText("Demo portfolio (sample data)");
+
+  // clearing it: Today has no portfolio block again
+  await page.goto(`/portfolio/portfolios?p=${DEMO}`);
+  await expect(flag).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+  await flag.click();
+  await expect(flag).toHaveAttribute("aria-pressed", "false", { timeout: 20_000 });
+  await openToday(page);
+  await expect(page.getByTestId("today-portfolio")).toHaveCount(0);
+});
+
+for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
+    test(`screenshots of Today with the Sell cases portfolio flagged at ${width} px, light and dark`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const shots = ".tmp/night2/p2c/c5";
+      mkdirSync(shots, { recursive: true });
+      await fake({ digest: "today", radar: 1, flag: SELL_PORTFOLIO });
+      await logIn(page);
+      for (const scheme of ["light", "dark"] as const) {
+        await page.emulateMedia({ colorScheme: scheme });
+        await openToday(page);
+        await expect(page.getByTestId("today-day-change")).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+        await page.screenshot({ path: `${shots}/today-sell-${width}-${scheme}.png`, fullPage: true });
+        await page.getByTestId("today-portfolio").screenshot({ path: `${shots}/today-block-sell-${width}-${scheme}.png` });
+      }
+      await fake({ flag: "none" });
+      await page.emulateMedia({ colorScheme: "light" });
+      await openToday(page);
+      await page.screenshot({ path: `${shots}/today-none-flagged-${width}-light.png`, fullPage: true });
+    });
+  });
+}
+
+test("Today opens with few database reads and no outside call", async ({ page }) => {
+  await fake({ digest: "today", radar: 1, flag: DEMO });
   await logIn(page);
   // login lands on Today: let that render read to its end, or its last reads would be counted below
   await expect(page.getByTestId("today-links")).toBeVisible({ timeout: 20_000 });

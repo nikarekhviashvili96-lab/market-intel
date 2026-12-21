@@ -6,8 +6,10 @@ import { fxSeriesFor, usdPerUnit } from "./fx";
 import { logoProfileOf, type LogoProfile } from "./logos";
 import { readCloses } from "./load-many";
 import type { Point } from "./observations";
-import type { History, Lot } from "./portfolio-math";
+import { chunked, readAllRows } from "./paged";
+import type { History, Lot, Sale } from "./portfolio-math";
 import { roleAnswer } from "./role";
+import { landingDate, type Basis, type SplitRow } from "./wm/basis";
 import { BENCHMARK_ETFS } from "./wm/classes";
 import type { AppRole } from "./series-data";
 
@@ -39,14 +41,32 @@ export type Instrument = {
   /** What ties its logo to the company (lib/logos.ts logoProfileOf). */
   logo: LogoProfile;
 };
-export type Portfolio = { id: string; name: string };
+/** `showOnToday` (PLAN-0003 T4, T24): the one portfolio of the account, if any, whose day change the Today page shows. */
+export type Portfolio = { id: string; name: string; showOnToday: boolean };
 
 export type Gate = { kind: "no-role" } | { kind: "not-owner" } | { kind: "not-set-up" };
 export type WatchList = { id: string; name: string; isDefault: boolean };
 export type WatchlistData = Gate | { kind: "ok"; lists: WatchList[]; selected: WatchList | null; rows: Instrument[] };
+/** The selected portfolio as the owner recorded it, with what its numbers are computed from (SPEC-0015):
+ *  `lots`        — the buys, oldest first, as entered (real price and quantity of the day);
+ *  `sales`       — the recorded sales, oldest first, as entered ([] before any sale);
+ *  `instruments` — name, currency and the stored (adjusted) closes since `since`, for every symbol of a lot or sale;
+ *  `basis`       — per symbol of a lot or sale (every such symbol is a key): its split rows, how far back its
+ *                  price-basis data was seen, and the raw close of the dates the lots and sales land on — what
+ *                  lib/wm/basis.ts needs to convert an entry (`convertEntry`) and to count a holding (`heldOn`).
+ *                  A symbol with no price-basis data has `{ firstDate: null, splits: [], rawClose: {} }`: its
+ *                  entries are "adjusted basis unavailable" (REQ-1516). */
 export type PortfoliosData =
   | Gate
-  | { kind: "ok"; portfolios: Portfolio[]; selected: Portfolio | null; lots: Lot[]; instruments: Map<string, Instrument> };
+  | {
+      kind: "ok";
+      portfolios: Portfolio[];
+      selected: Portfolio | null;
+      lots: Lot[];
+      sales: Sale[];
+      instruments: Map<string, Instrument>;
+      basis: Basis;
+    };
 
 type ApiError = { code?: string; message: string } | null;
 
@@ -164,29 +184,170 @@ export async function loadWatchlist(supabase: SupabaseClient, since: string, wan
   }
 }
 
-/** `autoSelect: false` (the Analytics tab) selects only the wanted portfolio — none, and no holdings read, without one. */
+// ---------------------------------------------------------------- the price basis (SPEC-0015 REQ-1515, PLAN-0003 T15)
+// Read as the signed-in owner through row-level security from the view `markets.price_basis_latest` (ADR-0105: the
+// newest vintage per series and date). Nothing here is kept between requests; when a page keeps it, it goes through
+// `ownerOnly()` (lib/cached.ts, ADR-0104) — the shapes are plain JSON for that.
+
+const BASIS_VIEW = "price_basis_latest";
+/** An entry dated on a day without a price-basis row (a weekend, a holiday) is shown to be covered by a row of one
+ *  of this many calendar days before it. */
+const LOOK_BACK_DAYS = 7;
+// one read's filter travels in the request's address: at most this many symbols, and dates per symbol, in one
+const SYMBOLS_PER_READ = 15;
+const DATES_PER_READ = 100;
+/** The characters of a registered ticker (lib/ticker.ts TICKER_RE, a little wider): no quote, comma or bracket. */
+const FILTER_SAFE = /^[A-Za-z0-9.^=_-]+$/;
+
+const dayBefore = (date: string, n: number): string => new Date(Date.parse(`${date}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
+
+/** Every split row (`split_ratio <> 1`) of these tickers, whole history, oldest first: one read. */
+export async function loadSplits(supabase: SupabaseClient, symbols: readonly string[]): Promise<Map<string, SplitRow[]>> {
+  const out = new Map<string, SplitRow[]>(symbols.map((s) => [s, []]));
+  if (!symbols.length) return out;
+  type Row = { series_id: string; observation_date: string; split_ratio: number | string };
+  const rows = await readAllRows<Row>(
+    (from, to, counted) =>
+      supabase
+        .schema("markets")
+        .from(BASIS_VIEW)
+        .select("series_id, observation_date, split_ratio", counted ? { count: "exact" } : undefined)
+        .in("series_id", [...symbols])
+        .neq("split_ratio", 1)
+        .order("series_id", { ascending: true })
+        .order("observation_date", { ascending: true })
+        .range(from, to),
+    "the splits",
+  );
+  for (const r of rows) {
+    const ratio = Number(r.split_ratio);
+    // the filter is repeated here: a row with ratio 1 is never a split, whatever answered
+    if (ratio !== 1 && Number.isFinite(ratio) && ratio > 0) out.get(r.series_id)?.push({ date: r.observation_date, ratio });
+  }
+  for (const list of out.values()) list.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return out;
+}
+
+/**
+ * The price basis of one portfolio's entries: for each symbol its split rows (given), the raw close of ONLY the
+ * dates its lots and sales land on, and the earliest date a price-basis row was seen for it. One read (one per 15
+ * symbols): per symbol the landing dates, plus its earliest entry's own date and the week before it — a row there
+ * proves the ticker's price-basis data reaches back to its entries, which is what the database's holding check asks
+ * (`portfolio.held_on`: an entry older than the ticker's first row cannot be counted). The data API has no "earliest
+ * row per ticker" in one answer, and one read per ticker would not fit the pages' budget of database calls
+ * (e2e/closes-calls.spec.ts). Only a symbol made of the characters a ticker may hold (`FILTER_SAFE`) is written into
+ * the quoted filter value.
+ * An entry dated before `since` has no close of its own day among `instruments` and gets no raw close: it reads
+ * "adjusted basis unavailable" (`closesFrom`), never the ratio of a later day.
+ */
+export async function loadBasis(
+  supabase: SupabaseClient,
+  lots: readonly Lot[],
+  sales: readonly Sale[],
+  instruments: ReadonlyMap<string, Pick<Instrument, "points">>,
+  splits: ReadonlyMap<string, SplitRow[]>,
+  since: string,
+): Promise<Basis> {
+  const entries = [...lots.map((l) => ({ symbol: l.symbol, date: l.buyDate })), ...sales.map((s) => ({ symbol: s.symbol, date: s.saleDate }))];
+  const symbols = [...new Set(entries.map((e) => e.symbol))].sort();
+  const basis: Basis = Object.fromEntries(symbols.map((s) => [s, { firstDate: null, splits: splits.get(s) ?? [], rawClose: {}, closesFrom: since }]));
+  if (!symbols.length) return basis;
+  const landing = new Map<string, Set<string>>(symbols.map((s) => [s, new Set<string>()]));
+  const earliest = new Map<string, string>();
+  for (const e of entries) {
+    if (!earliest.has(e.symbol) || e.date < earliest.get(e.symbol)!) earliest.set(e.symbol, e.date);
+    if (e.date < since) continue;
+    const at = landingDate(instruments.get(e.symbol)?.points ?? [], e.date);
+    if (at !== null) landing.get(e.symbol)!.add(at); // null is pending: no close to land on yet
+  }
+  // what is asked, per symbol: its landing dates, and its earliest entry's own date with the week before it (a row
+  // at or before the earliest entry covers every later one). Each symbol with its own dates — `or=(and(…),and(…))`
+  // — so the answer holds only rows that are used, never symbols × dates.
+  const asks: { symbol: string; dates: string[] }[] = [];
+  for (const symbol of symbols) {
+    if (!FILTER_SAFE.test(symbol)) continue; // never written into a filter: it keeps no basis and reads "unavailable"
+    const dates = new Set(landing.get(symbol));
+    for (let n = 0; n <= LOOK_BACK_DAYS; n++) dates.add(dayBefore(earliest.get(symbol)!, n));
+    for (const group of chunked([...dates].sort(), DATES_PER_READ)) asks.push({ symbol, dates: group });
+  }
+  type Row = { series_id: string; observation_date: string; raw_close: number | string };
+  const groups = await Promise.all(
+    chunked(asks, SYMBOLS_PER_READ).map((group) =>
+      readAllRows<Row>(
+        (from, to, counted) =>
+          supabase
+            .schema("markets")
+            .from(BASIS_VIEW)
+            .select("series_id, observation_date, raw_close", counted ? { count: "exact" } : undefined)
+            // the symbol is quoted: a ticker may hold a dot ("BGEO.L"), which the filter grammar would read as its own
+            .or(group.map((a) => `and(series_id.eq."${a.symbol}",observation_date.in.(${a.dates.join(",")}))`).join(","))
+            .order("series_id", { ascending: true })
+            .order("observation_date", { ascending: true })
+            .range(from, to),
+        "the price basis",
+      ),
+    ),
+  );
+  for (const rows of groups) {
+    for (const r of rows) {
+      const b = basis[r.series_id];
+      if (!b) continue;
+      if (b.firstDate === null || r.observation_date < b.firstDate) b.firstDate = r.observation_date;
+      const raw = Number(r.raw_close);
+      if (landing.get(r.series_id)?.has(r.observation_date) && Number.isFinite(raw) && raw > 0) b.rawClose[r.observation_date] = raw;
+    }
+  }
+  return basis;
+}
+
+/** `autoSelect: false` (the Analytics tab) selects only the wanted portfolio — none, and no holdings read, without one.
+ *  Besides the lots it reads the portfolio's sales and the price basis of its entries (SPEC-0015; see PortfoliosData)
+ *  — three reads more than before, whatever the number of tickers; nothing of it is read for an account that is not
+ *  the owner (the gate answers first) or without a selected portfolio.
+ *  `choose` (the Today page, lib/today.ts todayPortfolio) picks the portfolio itself from the account's list — the
+ *  flagged one or none; `wanted` and `autoSelect` are then not used. */
 export async function loadPortfolios(
   supabase: SupabaseClient,
   wanted: string | null,
   since: string,
-  { autoSelect = true }: { autoSelect?: boolean } = {},
+  { autoSelect = true, choose }: { autoSelect?: boolean; choose?: (portfolios: Portfolio[]) => Portfolio | null } = {},
 ): Promise<PortfoliosData> {
   try {
-    // the role check runs beside the first read, not before it (SPEC-0016 REQ-1606; as loadWatchlist does)
-    const [g, list] = await Promise.all([gate(supabase), supabase.schema("portfolio").from("portfolios").select("id, name").order("created_at")]);
+    // the role check runs beside the first read, not before it (SPEC-0016 REQ-1606; as loadWatchlist does).
+    // "*": `show_on_today` arrives with the migration of PLAN-0003 T4; a page served before it is applied still
+    // loads, with nothing flagged (as loadInstruments reads the registry)
+    const [g, list] = await Promise.all([gate(supabase), supabase.schema("portfolio").from("portfolios").select("*").order("created_at")]);
     if (g) return g;
     if (list.error) fail("the portfolios", list.error);
-    const portfolios = list.data as Portfolio[];
-    const selected = portfolios.find((p) => p.id === wanted) ?? (autoSelect ? (portfolios[0] ?? null) : null);
+    const portfolios: Portfolio[] = (list.data as Record<string, unknown>[]).map((r) => ({ id: String(r.id), name: String(r.name), showOnToday: r.show_on_today === true }));
+    const selected = choose ? choose(portfolios) : (portfolios.find((p) => p.id === wanted) ?? (autoSelect ? (portfolios[0] ?? null) : null));
     let lots: Lot[] = [];
+    let sales: Sale[] = [];
     if (selected) {
-      const answer = await supabase
-        .schema("portfolio")
-        .from("lots")
-        .select("id, symbol, quantity, buy_price, buy_date")
-        .eq("portfolio_id", selected.id)
-        .order("buy_date");
+      const [answer, sold] = await Promise.all([
+        supabase
+          .schema("portfolio")
+          .from("lots")
+          .select("id, symbol, quantity, buy_price, buy_date")
+          .eq("portfolio_id", selected.id)
+          .order("buy_date"),
+        supabase
+          .schema("portfolio")
+          .from("sales")
+          .select("id, symbol, quantity, sale_price, sale_date")
+          .eq("portfolio_id", selected.id)
+          .order("sale_date")
+          .order("created_at"),
+      ]);
       if (answer.error) fail("the holdings", answer.error);
+      if (sold.error) fail("the sales", sold.error);
+      sales = (sold.data as Record<string, unknown>[]).map((r) => ({
+        id: String(r.id),
+        symbol: String(r.symbol),
+        quantity: Number(r.quantity),
+        salePrice: Number(r.sale_price),
+        saleDate: String(r.sale_date),
+      }));
       lots = (answer.data as Record<string, unknown>[]).map((r) => ({
         id: String(r.id),
         symbol: String(r.symbol),
@@ -195,9 +356,12 @@ export async function loadPortfolios(
         buyDate: String(r.buy_date),
       }));
     }
-    const symbols = [...new Set(lots.map((l) => l.symbol))].sort();
-    const instruments = await loadInstruments(supabase, symbols, since);
-    return { kind: "ok", portfolios, selected, lots, instruments };
+    // a sale's symbol always has a lot (the database's holding check), but the registry is asked for both anyway
+    const symbols = [...new Set([...lots.map((l) => l.symbol), ...sales.map((s) => s.symbol)])].sort();
+    const [instruments, splits] = await Promise.all([loadInstruments(supabase, symbols, since), loadSplits(supabase, symbols)]);
+    // the raw closes need the landing dates, which need the closes: one read after them
+    const basis = await loadBasis(supabase, lots, sales, instruments, splits, since);
+    return { kind: "ok", portfolios, selected, lots, sales, instruments, basis };
   } catch (e) {
     if (e instanceof NotSetUp) return { kind: "not-set-up" };
     throw e;

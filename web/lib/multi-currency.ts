@@ -8,8 +8,10 @@
 // A holding whose currency has no stored rate yet (a new currency's 10 years are still downloading), or whose buy date
 // is before the first stored rate, is left unpriced — never converted at a guessed rate.
 import type { Point } from "./observations";
-import type { History, Lot } from "./portfolio-math";
+import type { History, Lot, Sale } from "./portfolio-math";
 import { rateOn, stepAt, type RateOn } from "./fx";
+import type { Basis } from "./wm/basis";
+import { fifo, type FifoResult } from "./wm/fifo";
 
 export type CurrencyOf = (symbol: string) => string;
 /** USD per one unit of each currency held (lib/fx.ts usdPerUnit), keyed by currency; USD needs none. */
@@ -119,6 +121,44 @@ export function historyInUsd(local: History, currencyOf: CurrencyOf, rates: UsdR
     }) : []);
   }
   return out;
+}
+
+// ---------------------------------------------------------------- SPEC-0015 REQ-1503, REQ-1509 (PLAN-0003 T19): sales
+// A buy or a sale is converted at the rate in force on its OWN date — the last rate applying on or before it, so a day
+// without a published rate uses the one in force; before the first stored rate there is none and nothing is guessed.
+
+/**
+ * US dollars per one unit of a ticker's currency in force on a date, for every ticker: the `usdRate` that the book
+ * (`SellInput`, lib/wm/performance.ts) and FIFO (lib/wm/fifo.ts) take. 1 for a USD ticker; null when the currency has
+ * no stored rate or the date is before its first one.
+ */
+export function usdRateOf(currencyOf: CurrencyOf, rates: UsdRates): (symbol: string, date: string) => number | null {
+  const bySymbol = new Map<string, RateOn | null>();
+  return (symbol, date) => {
+    if (!bySymbol.has(symbol)) bySymbol.set(symbol, rateFor(symbol, currencyOf, rates));
+    return bySymbol.get(symbol)?.(date) ?? null;
+  };
+}
+
+/**
+ * A sale's proceeds in US dollars: entered quantity × entered price × the rate in force on the sale date. null — the
+ * sale has no USD value (dated before the first stored rate, or the currency has no rate): the form refuses it
+ * (REQ-1509, spec §2 scenario 5).
+ */
+export function saleProceedsUsd(sale: Pick<Sale, "symbol" | "quantity" | "salePrice" | "saleDate">, currencyOf: CurrencyOf, rates: UsdRates): number | null {
+  const rate = usdRateOf(currencyOf, rates)(sale.symbol, sale.saleDate);
+  return rate === null ? null : sale.quantity * sale.salePrice * rate;
+}
+
+/**
+ * FIFO and the money lines in US dollars (REQ-1503): the proceeds of a sale at the rate in force on its own date, the
+ * matched cost at each matched lot's buy-date rate, what is still held at the rate in force `today`. Each sale and
+ * holding carries the split of its return into price (local currency) and FX: (1 + USD) = (1 + price) × (1 + FX).
+ * `local` are the closes in each ticker's own currency. A ticker with an entry before its first rate is named in
+ * `noRate` and has no USD number.
+ */
+export function fifoInUsd(lots: readonly Lot[], sales: readonly Sale[], local: ReadonlyMap<string, readonly Point[]>, basis: Basis, currencyOf: CurrencyOf, rates: UsdRates, today: string): FifoResult {
+  return fifo({ lots, sales, local, basis, usdRate: usdRateOf(currencyOf, rates), today });
 }
 
 /** The latest rate in force on `today` for a currency (the Watchlist's USD column); 1 for USD, null without one. */

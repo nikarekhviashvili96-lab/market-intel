@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { formatDate } from "@/lib/format";
 import { currencyOf, historyOf, loadAnalyticsInputs, loadPortfolios, loadUsdRates } from "@/lib/load-portfolio";
 import { money } from "@/lib/money-format";
-import { historyInUsd, toUsdPortfolio } from "@/lib/multi-currency";
+import { historyInUsd, toUsdPortfolio, usdRateOf } from "@/lib/multi-currency";
 import { summarise } from "@/lib/portfolio-math";
 import { createClient } from "@/lib/supabase/server";
 import { classWeights, computeAnalytics } from "@/lib/wm/analytics";
@@ -97,8 +97,10 @@ async function FactsheetPage({ searchParams }: Props) {
   // the same default as the Performance tab: the owner's complete targets, else the policy mix (not today's mix)
   const bench = benchWeights({ a, holdings, inputs }, undefined);
   const real = realHistory({
-    lots: usd.lots,
+    // SPEC-0015: the book with sales and entered prices, as the Performance tab builds it (Batch2.tsx)
+    lots,
     history: usd.history,
+    sell: { sales: data.sales, basis: data.basis, local: historyOf(instruments), usdRate: usdRateOf(ccyOf, rates) },
     classOf: (s) => classOf.get(s) ?? "us_equity",
     etfByClass: new Map(ASSET_CLASSES.map((c) => [c.key, inputs.benchmarks.get(c.etf) ?? []])),
     benchWeights: bench.weights,
@@ -159,7 +161,7 @@ async function FactsheetPage({ searchParams }: Props) {
 
       {real.kind === "ok" ? (
         <section className={SECTION} aria-label="Performance">
-          <h2 className={H2}>Performance — real lots, since {formatDate(real.inception)}</h2>
+          <h2 className={H2}>Performance — real lots and sales, total return with dividends reinvested, since {formatDate(real.inception)}</h2>
           <div className="overflow-x-auto">
           <table className="w-full text-xs tabular-nums sm:text-sm" data-testid="factsheet-performance">
             <thead className="text-muted-foreground">
@@ -169,7 +171,7 @@ async function FactsheetPage({ searchParams }: Props) {
                 <th className="py-1 text-right font-medium">TWR a year</th>
                 <th className="py-1 text-right font-medium">MWR a year</th>
                 <th className="py-1 text-right font-medium">Put in</th>
-                <th className="py-1 text-right font-medium">Gain</th>
+                <th className="py-1 text-right font-medium">Total gain</th>
               </tr>
             </thead>
             <tbody>
@@ -179,7 +181,7 @@ async function FactsheetPage({ searchParams }: Props) {
                   <td className="py-1 text-right">{pct(x.twr)}</td>
                   <td className="py-1 text-right">{x.days >= 365 ? pct(x.twrAnnual) : "—"}</td>
                   <td className="py-1 text-right">{x.days >= 365 ? pct(x.mwr) : "—"}</td>
-                  <td className="py-1 text-right">{x.covered ? money(x.contributions) : "—"}</td>
+                  <td className="py-1 text-right">{x.covered ? money(x.paid.putIn) : "—"}</td>
                   <td className="py-1 text-right">{x.covered ? money(x.gain) : "—"}</td>
                 </tr>
               ))}

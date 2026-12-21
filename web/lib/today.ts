@@ -68,6 +68,15 @@ export function publishedLately<T extends { published_at: string }>(items: reado
 
 // ---------------------------------------------------------------- portfolio
 
+/**
+ * The portfolio whose day change Today shows (owner, 2026-12-20 — PLAN-0003 T24): the one flagged "Show on Today",
+ * or none. The database keeps at most one flagged per account; should a list ever hold two, the first is taken.
+ * With none flagged there is no portfolio block — never the first portfolio as a stand-in.
+ */
+export function todayPortfolio<T extends { showOnToday: boolean }>(portfolios: readonly T[]): T | null {
+  return portfolios.find((p) => p.showOnToday) ?? null;
+}
+
 /** The block reads this many days of closes — the day change needs each holding's last two. */
 export const RECENT_CLOSES_DAYS = 45;
 

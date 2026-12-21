@@ -7,7 +7,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL, ONE_LOT_PORTFOLIO, SELL_PORTFOLIO, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const DEMO = "00000000-0000-4000-8000-0000000000d1";
 const ANALYTICS = `/portfolio/analytics?p=${DEMO}`;
@@ -281,6 +281,123 @@ test("after a refresh and Back, a tab click still switches; the window switch ke
   await expect(page).toHaveURL(/w=1Y&tab=scenarios$/, { timeout: 30_000 });
   await expect(card(page, "scenarios")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('nav[aria-label="Window"] [aria-current]')).toHaveText("1Y");
+});
+
+// ---------------------------------------------------------------- SPEC-0015 (PLAN-0003 T23): Analytics reads the book with sales
+const performanceOf = (id: string) => `/portfolio/analytics?p=${id}&tab=performance`;
+const SHOTS = ".tmp/night2/p2c/c5";
+
+async function openPerformance(page: Page, id: string) {
+  await page.goto(performanceOf(id));
+  await expect(page.getByTestId("performance")).toBeVisible({ timeout: 30_000 });
+}
+const inception = (page: Page) => page.getByTestId("performance-row").filter({ hasText: "Since inception" });
+/** "+29.41 % Total return…" and "29.41%" → 29.41 */
+const percentOf = (text: string) => Number(text.replace("−", "-").replace(/[+\s]/g, "").match(/-?\d+\.\d+(?=%)/)?.[0]);
+
+test.describe("Analytics after SPEC-0015", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  test.afterEach(async ({ request }) => {
+    await request.post(`${FAKE_URL}/__fake/reset`);
+  });
+
+  test("the single lot: the TWR since inception equals the lot's return on the Portfolios tab", async ({ page }) => {
+    test.setTimeout(120_000);
+    await logIn(page);
+    // Portfolios: the dividend case's one lot — 10 at 100, adjusted entry 85, latest close 110
+    await page.goto(`/portfolio/portfolios?p=${ONE_LOT_PORTFOLIO}&period=10Y`);
+    const label = page.getByTestId("holdings").locator('tbody tr[data-symbol="ZDIV"]').getByTestId("holding-return-label");
+    await expect(label).toHaveText("+29.41 % Total return, dividends reinvested", { timeout: 20_000 });
+    const onPortfolios = percentOf(await label.innerText());
+    // the Performance chart draws the same book: over a period that reaches back to the first day its line ends there too
+    await expect(page.locator('[data-testid="performance"]')).toContainText("Portfolio over the period: +29.41%");
+
+    await openPerformance(page, ONE_LOT_PORTFOLIO);
+    const row = inception(page);
+    const twr = percentOf(await row.locator("td").first().innerText());
+    expect(twr).toBe(29.41);
+    expect(twr).toBe(onPortfolios);
+    // the money is what was paid, the adjustment its own line (AC-1517): never the adjusted cost of 850
+    await expect(row.getByTestId("performance-start")).toHaveText("$1,000.00");
+    await expect(row.getByTestId("performance-price-gain")).toHaveText("+$100.00");
+    await expect(row.getByTestId("performance-adjustments")).toHaveText("+$150.00");
+    await expect(row.getByTestId("performance-total-gain")).toHaveText("+$250.00");
+    await expect(row).not.toContainText("850");
+    await expect(page.getByTestId("basis-unavailable")).toHaveCount(0);
+    await expect(page.getByTestId("sale-pending")).toHaveCount(0);
+  });
+
+  test("the labels and the notes: money taken out, dividends reinvested, adjusted basis unavailable, sale pending", async ({ page }) => {
+    test.setTimeout(180_000);
+    await logIn(page);
+    await openPerformance(page, SELL_PORTFOLIO);
+    const table = page.getByTestId("performance");
+    // every return column says what it is; the old note is gone
+    await expect(table.locator("thead th").filter({ hasText: "dividends reinvested" })).toHaveCount(3);
+    await expect(table).toContainText("total return, dividends reinvested");
+    await expect(table).not.toContainText("Withdrawals are 0");
+    await expect(table.locator("thead")).toContainText("Dividends and adjustments (approx.)");
+    await expect(table).toContainText("not the cash dividends you received");
+    // the main example's sale: 4 at 112 = 448 taken out; ZDIV 1 000 on the first day; ZSPL 2 000 and ZMAIN 1 000 after it
+    const row = inception(page);
+    await expect(row.getByTestId("performance-start")).toHaveText("$1,000.00");
+    await expect(row.getByTestId("performance-put-in")).toHaveText("$3,000.00");
+    await expect(row.getByTestId("performance-taken-out")).toHaveText("$448.00");
+    // price gain 100 + 100 + 90 held and 48 sold; the dividend lot's adjustment 150; together 488
+    await expect(row.getByTestId("performance-price-gain")).toHaveText("+$338.00");
+    await expect(row.getByTestId("performance-adjustments")).toHaveText("+$150.00");
+    await expect(row.getByTestId("performance-total-gain")).toHaveText("+$488.00");
+    await expect(page.getByTestId("withdrawals-by-year")).toContainText("$448.00");
+    // the lot without a raw close is named, with its date, and left out
+    const unavailable = page.getByTestId("basis-unavailable");
+    await expect(unavailable).toContainText("ZNOB");
+    await expect(unavailable).toContainText("adjusted basis unavailable");
+    await expect(page.getByTestId("contribution")).not.toContainText("ZNOB");
+    await expect(page.getByTestId("sale-pending")).toHaveCount(0);
+
+    // the methodology drawer states the sale flow convention, FIFO and the adjusted basis
+    await page.getByRole("button", { name: "Methodology" }).click();
+    const drawer = page.getByTestId("methodology");
+    await expect(drawer).toBeVisible();
+    await expect(drawer).toContainText("Sales (the flow convention)");
+    await expect(drawer).toContainText("money leaving the portfolio at the close of its sale date");
+    await expect(drawer).toContainText("first in, first out");
+    await expect(drawer).toContainText("adjusted price = entered price × adjusted close ÷ unadjusted close");
+    await expect(drawer).not.toContainText("withdrawals are 0");
+    await page.keyboard.press("Escape");
+
+    // a sale dated today has no close yet: Analytics names it as pending and the figures do not move
+    await page.goto(`/portfolio/portfolios?p=${SELL_PORTFOLIO}`);
+    await page.getByTestId("holdings").locator('tbody tr[data-symbol="ZDIV"]').getByTestId("holding-sell").click({ timeout: 20_000 });
+    const form = page.getByTestId("sell-form");
+    await form.getByLabel("Quantity").fill("1");
+    await form.getByLabel("Sale price (USD)").fill("111");
+    await form.getByRole("button", { name: "Sell", exact: true }).click();
+    await expect(page.getByTestId("sales-list").getByTestId("sale-row")).toHaveCount(2, { timeout: 20_000 });
+    await openPerformance(page, SELL_PORTFOLIO);
+    await expect(page.getByTestId("sale-pending")).toContainText("ZDIV");
+    await expect(inception(page).getByTestId("performance-taken-out")).toHaveText("$448.00");
+  });
+
+  for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
+    test.describe(`${width} px`, () => {
+      test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
+      test(`screenshots of the Performance tab with the Sell cases at ${width} px, light and dark`, async ({ page }) => {
+        test.setTimeout(120_000);
+        mkdirSync(SHOTS, { recursive: true });
+        await logIn(page);
+        for (const scheme of ["light", "dark"] as const) {
+          await page.emulateMedia({ colorScheme: scheme });
+          await openPerformance(page, SELL_PORTFOLIO);
+          await page.waitForLoadState("networkidle");
+          await expect(page.locator("main [data-skeleton]")).toHaveCount(0);
+          // nothing wider than the screen: the wide table scrolls inside its own box
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+          await page.screenshot({ path: `${SHOTS}/analytics-performance-${width}-${scheme}.png`, fullPage: true });
+        }
+      });
+    });
+  }
 });
 
 test("measured after the change, every tab's text is the text recorded before it (N2_PHASE=after)", () => {

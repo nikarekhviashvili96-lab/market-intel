@@ -19,7 +19,10 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { SORRY, checkMessage } from "@/lib/check-message";
 import { startBackfill } from "@/lib/dispatch";
+import { loadUsdRates } from "@/lib/load-portfolio";
 import { checkLot, checkPortfolioName } from "@/lib/lot-input";
+import { saleProceedsUsd } from "@/lib/multi-currency";
+import { checkSale, type SaleInput } from "@/lib/sale-input";
 import { createClient } from "@/lib/supabase/server";
 import { fxSeriesFor, stepAt, usdPerUnit } from "@/lib/fx";
 import { nbgUsdRateToday } from "@/lib/fx-today";
@@ -303,6 +306,25 @@ export async function renamePortfolio(_prev: ActionState, form: FormData): Promi
   return { ok: true, message: "Renamed." };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * "Show on Today" (owner, 2026-12-20 — PLAN-0003 T24): flags the portfolio `id` as the one whose day change the
+ * Today page shows (`on` = "1"), or clears the flag. The database's own function moves the flag in one step, so the
+ * account never has two flagged, and refuses a portfolio that is not the caller's (migration
+ * 20261222000200_today_portfolio_flag.sql).
+ */
+export async function setTodayPortfolio(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const id = String(form.get("id") ?? "");
+  const on = form.get("on") === "1";
+  if (on && !UUID.test(id)) return { ok: false, message: SORRY };
+  const supabase = await createClient();
+  const done = await supabase.schema("portfolio").rpc("set_today_portfolio", { p_portfolio: on ? id : null });
+  if (done.error) return { ok: false, message: SORRY };
+  refresh();
+  return { ok: true, message: on ? "Today now shows this portfolio." : "Today shows no portfolio now." };
+}
+
 export async function deletePortfolio(form: FormData): Promise<void> {
   const supabase = await createClient();
   await supabase.schema("portfolio").from("portfolios").delete().eq("id", String(form.get("id") ?? ""));
@@ -343,10 +365,82 @@ export async function updateLot(_prev: ActionState, form: FormData): Promise<Act
   return { ok: true, message: "Saved." };
 }
 
-export async function deleteLot(form: FormData): Promise<void> {
+/** A delete the database's holding check refuses (a recorded sale would exceed what is left) answers with the check's
+ *  own sentence, as an edit does (SPEC-0015 AC-1505). */
+export async function deleteLot(_prev: ActionState, form: FormData): Promise<ActionState> {
   const supabase = await createClient();
-  await supabase.schema("portfolio").from("lots").delete().eq("id", String(form.get("id") ?? ""));
+  const done = await supabase.schema("portfolio").from("lots").delete().eq("id", String(form.get("id") ?? ""));
+  if (done.error) return { ok: false, message: checkMessage(done.error) };
   refresh();
+  return { ok: true, message: "Deleted." };
+}
+
+// ---------------------------------------------------------------- Sales (SPEC-0015 REQ-1509, REQ-1510; PLAN-0003 T22)
+// The database decides whether a sale fits the holding on its date (REQ-1501, a check at the end of the transaction);
+// its refusal — "You hold 6 on that date" — reaches the form in its own words through checkMessage (PLAN-0003 T1).
+
+/** REQ-1509: a sale in another currency needs the official rate in force on its own date; without one it has no
+ *  US-dollar value and is refused with a plain line. null: fine. */
+async function noUsdValue(supabase: Client, sale: SaleInput): Promise<string | null> {
+  const known = await supabase.schema("core").from("series").select("currency").eq("id", sale.symbol).maybeSingle();
+  if (known.error) return SORRY;
+  if (!known.data) return "Choose the holding to sell.";
+  const currency = String((known.data as { currency: string | null }).currency ?? "USD");
+  if (currency === "USD") return null;
+  try {
+    const rates = await loadUsdRates(supabase, [{ currency }], sale.saleDate);
+    if (saleProceedsUsd(sale, () => currency, rates) !== null) return null;
+  } catch {
+    return SORRY;
+  }
+  return `No official ${currency} exchange rate is stored for ${sale.saleDate}, so this sale has no US-dollar value — choose a later date.`;
+}
+
+const saleOf = (form: FormData) =>
+  checkSale(String(form.get("symbol") ?? ""), String(form.get("quantity") ?? ""), String(form.get("salePrice") ?? ""), String(form.get("saleDate") ?? ""), today());
+
+export async function addSale(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const sale = saleOf(form);
+  if (!sale.ok) return { ok: false, message: sale.message };
+  const supabase = await createClient();
+  const refused = await noUsdValue(supabase, sale.value);
+  if (refused) return { ok: false, message: refused };
+  const added = await supabase.schema("portfolio").from("sales").insert({
+    portfolio_id: String(form.get("portfolioId") ?? ""),
+    symbol: sale.value.symbol,
+    quantity: sale.value.quantity,
+    sale_price: sale.value.salePrice,
+    sale_date: sale.value.saleDate,
+  });
+  if (added.error) return { ok: false, message: checkMessage(added.error) };
+  refresh();
+  return { ok: true, message: `Sale of ${sale.value.symbol} saved.` };
+}
+
+/** Quantity, price and date of a recorded sale; its ticker stays (a sale of another ticker is a new sale). */
+export async function updateSale(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const sale = saleOf(form);
+  if (!sale.ok) return { ok: false, message: sale.message };
+  const supabase = await createClient();
+  const refused = await noUsdValue(supabase, sale.value);
+  if (refused) return { ok: false, message: refused };
+  const done = await supabase
+    .schema("portfolio")
+    .from("sales")
+    .update({ quantity: sale.value.quantity, sale_price: sale.value.salePrice, sale_date: sale.value.saleDate })
+    .eq("id", String(form.get("id") ?? ""))
+    .eq("symbol", sale.value.symbol);
+  if (done.error) return { ok: false, message: checkMessage(done.error) };
+  refresh();
+  return { ok: true, message: "Saved." };
+}
+
+export async function deleteSale(_prev: ActionState, form: FormData): Promise<ActionState> {
+  const supabase = await createClient();
+  const done = await supabase.schema("portfolio").from("sales").delete().eq("id", String(form.get("id") ?? ""));
+  if (done.error) return { ok: false, message: checkMessage(done.error) };
+  refresh();
+  return { ok: true, message: "Deleted." };
 }
 
 // ---------------------------------------------------------------- Analytics (SPEC-0007)

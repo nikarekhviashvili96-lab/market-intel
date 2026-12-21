@@ -5,9 +5,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ChartCard } from "@/app/components/Page";
 import { formatDate } from "@/lib/format";
 import { currencyOf, historyOf, loadInstruments, loadUsdRates, type AnalyticsInputs, type Instrument } from "@/lib/load-portfolio";
-import { historyInUsd } from "@/lib/multi-currency";
+import { historyInUsd, usdRateOf, type UsdRates } from "@/lib/multi-currency";
 import type { Point } from "@/lib/observations";
-import type { History, Lot, Summary } from "@/lib/portfolio-math";
+import type { History, Lot, Sale, Summary } from "@/lib/portfolio-math";
+import { BASIS_UNAVAILABLE, type Basis } from "@/lib/wm/basis";
 import { classWeights, type Analytics } from "@/lib/wm/analytics";
 import { activeWeights } from "@/lib/wm/attribution";
 import { realHistory } from "@/lib/wm/batch2";
@@ -47,6 +48,12 @@ export type Ctx = {
   instruments: Map<string, Instrument>;
   inputs: AnalyticsInputs;
   a: Analytics;
+  /** SPEC-0015 (PLAN-0003 T23): the lots as entered (each in its ticker's currency), the recorded sales, the price
+   *  basis of both and the US-dollar rates — what the book with sales (lib/wm/performance.ts `SellInput`) is built from. */
+  localLots: Lot[];
+  sales: Sale[];
+  basis: Basis;
+  rates: UsdRates;
 };
 
 /** The classes the US Fama–French factors can describe. */
@@ -104,13 +111,16 @@ export function ipsStatusOf(ctx: Pick<Ctx, "a" | "holdings">, ips: IpsLimits) {
 export async function PerformanceTab({ ctx, bench, href }: { ctx: Ctx; bench?: Bench; href: (b: Bench) => string }) {
   const classOf = new Map(ctx.holdings.map((h) => [h.symbol, h.assetClass]));
   const { weights, used, noTargets } = benchWeights(ctx, bench);
+  // SPEC-0015 (PLAN-0003 T23): the book with the recorded sales and the entered prices — the lots as entered, each
+  // buy and sale at its own date's rate
   const real = realHistory({
-    lots: ctx.lots,
+    lots: ctx.localLots,
     history: ctx.usdHistory,
     classOf: (s) => classOf.get(s) ?? "us_equity",
     etfByClass: etfByClass(ctx.inputs),
     benchWeights: weights,
     window: ctx.window,
+    sell: { sales: ctx.sales, basis: ctx.basis, local: historyOf(ctx.instruments), usdRate: usdRateOf(currencyOf(ctx.instruments), ctx.rates) },
   });
   const today = new Map(classWeights(ctx.holdings).filter((c) => c.weight > 0).map((c) => [c.assetClass, c.weight / 100]));
   const active = activeWeights(today, weights);
@@ -138,7 +148,15 @@ export async function PerformanceTab({ ctx, bench, href }: { ctx: Ctx; bench?: B
     latestFactorMonth = l3 && l5 ? (l3 === l5 ? l3 : `${l3} (3 factors), ${l5} (5 factors)`) : (l3 ?? l5 ?? null);
     factorRows = [f.FF3 ? factorExposure(months, f.FF3, "FF3") : null, f.FF5 ? factorExposure(months, f.FF5, "FF5") : null];
   }
-  if (real.kind === "empty") return <p className={EMPTY}>No holding has a stored close yet{real.excluded.length ? ` (${real.excluded.join(", ")})` : ""}.</p>;
+  const unavailableText = (list: { symbol: string; date: string }[]) => list.map((u) => `${u.symbol} (${formatDate(u.date)})`).join(", ");
+  if (real.kind === "empty") {
+    return (
+      <p className={EMPTY}>
+        No holding has a stored close yet{real.excluded.length ? ` (${real.excluded.join(", ")})` : ""}.
+        {real.unavailable.length ? <span data-testid="basis-unavailable"> {unavailableText(real.unavailable)}: {BASIS_UNAVAILABLE}.</span> : null}
+      </p>
+    );
+  }
   const notes = [
     real.excluded.length ? `No stored closes, left out: ${real.excluded.join(", ")}.` : "",
     real.early.length ? `Bought before the first stored close (counted from it): ${real.early.join(", ")}.` : "",
@@ -147,9 +165,21 @@ export async function PerformanceTab({ ctx, bench, href }: { ctx: Ctx; bench?: B
   const basis = `${formatDate(real.from)} – ${formatDate(real.asOf)}, ${real.days} daily returns of the real lots`;
   return (
     <>
-      <ChartCard label="Performance" title="Performance — time- and money-weighted" caption={`The real history: each lot from the close of its buy date, in US dollars from closes adjusted for dividends and splits. Since ${formatDate(real.inception)}, as of ${formatDate(real.asOf)}.`}>
-        <PerformanceTable periods={real.periods} byYear={real.byYear} />
+      <ChartCard label="Performance" title="Performance — time- and money-weighted" caption={`The real history: each lot from the price you entered on its buy date, each sale leaving on its sale date, in US dollars on closes adjusted for dividends and splits — total return, dividends reinvested. Since ${formatDate(real.inception)}, as of ${formatDate(real.asOf)}.`}>
+        <PerformanceTable periods={real.periods} byYear={real.byYear} takenOutByYear={real.takenOutByYear} />
         {notes.length ? <p className="mt-2 text-xs text-[var(--warn)]">{notes.join(" ")}</p> : null}
+        {real.unavailable.length ? (
+          <p className="mt-2 text-xs text-[var(--warn)]" data-testid="basis-unavailable">
+            {unavailableText(real.unavailable)}: {BASIS_UNAVAILABLE} — no unadjusted close is stored for that date, so the lot is left out of
+            every figure on this tab; nothing is guessed.
+          </p>
+        ) : null}
+        {real.salePending.length ? (
+          <p className="mt-2 text-xs text-[var(--warn)]" data-testid="sale-pending">
+            Sale pending: {real.salePending.join(", ")} — a sale dated after the latest stored close is applied when that day&apos;s close arrives;
+            until then the holding is unchanged.
+          </p>
+        ) : null}
       </ChartCard>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">Attribution and active weights against:</p>

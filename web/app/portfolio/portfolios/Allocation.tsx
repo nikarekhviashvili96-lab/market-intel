@@ -3,13 +3,14 @@
 // ticker past the fifth colour slot folds into "Other", and a sentence under the list names the tickers in it
 // (SPEC-0016 REQ-1618). Every slice carries its ticker and its percentage in the list, so colour is never the only cue.
 import { weightPct } from "@/lib/money-format";
-import type { HoldingRow } from "@/lib/portfolio-math";
 import { OTHER_COLOR } from "./colors";
 
 type Slice = { id: string; label: string; weight: number; color: string };
 
-export default function Allocation({ holdings, colorOf }: { holdings: HoldingRow[]; colorOf: (symbol: string) => string }) {
-  const priced = holdings.filter((h): h is HoldingRow & { weight: number } => h.weight !== null && h.weight > 0);
+type Weighted = { symbol: string; weight: number | null };
+
+export default function Allocation({ holdings, colorOf }: { holdings: Weighted[]; colorOf: (symbol: string) => string }) {
+  const priced = holdings.filter((h): h is Weighted & { weight: number } => h.weight !== null && h.weight > 0);
   const named: Slice[] = priced.filter((h) => colorOf(h.symbol) !== OTHER_COLOR).map((h) => ({ id: h.symbol, label: h.symbol, weight: h.weight, color: colorOf(h.symbol) }));
   const rest = priced.filter((h) => colorOf(h.symbol) === OTHER_COLOR);
   const slices: Slice[] = rest.length ? [...named, { id: "other", label: "Other", weight: rest.reduce((a, h) => a + h.weight, 0), color: OTHER_COLOR }] : named;
