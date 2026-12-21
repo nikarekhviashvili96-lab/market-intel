@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import datetime as dt
 from decimal import Decimal
+from pathlib import Path
 
+import psycopg
 import pytest
 
 from ingest import prices
@@ -16,6 +18,10 @@ from ingest.__main__ import _price_fetch, weekly_check_line
 from ingest.fred import Observation, ParsedSeries
 from ingest.job import (
     FULL_CHECK_DAYS,
+    KIND_BASIS_BACKFILL,
+    KIND_FULL_CHECK,
+    KIND_FULL_SERIES,
+    SQL_LAST_FULL_PASS,
     BasisRow,
     SourceError,
     _new_event,
@@ -97,33 +103,87 @@ def test_the_weekly_check_never_starts_the_first_full_pass_and_never_runs_blind(
 
 def test_the_log_says_why_the_weekly_check_runs_or_does_not() -> None:
     last = NOW - dt.timedelta(days=8)
-    assert "cannot read the run log" in weekly_check_line(False, None, False)
-    assert "basis_backfill" in weekly_check_line(False, None, False)
+    unknown = weekly_check_line(False, None, False)
+    assert unknown.startswith("weekly full check: not run — "), unknown
+    # why, in plain words: the function the job asks is missing or refused it, and which migration adds it
+    assert "core.last_full_check()" in unknown and "20261223000100" in unknown, unknown
+    assert "the daily run goes on" in unknown, unknown
     assert "no full pass yet" in weekly_check_line(True, None, False)
+    assert "basis_backfill" in weekly_check_line(True, None, False)
     assert weekly_check_line(True, last, True).startswith("weekly full check: due (the last full pass succeeded 2026-12-12)")
     assert weekly_check_line(True, last, False).startswith("weekly full check: not due")
 
 
-class RefusingConn:
-    """A connection whose role may not read the run log."""
+class AskedConn:
+    """Stands in for the one question `last_full_pass` asks; `answer` is a time, None, or the error to raise."""
 
-    def transaction(self) -> "RefusingConn":
+    def __init__(self, answer: object) -> None:
+        self.answer = answer
+        self.asked: list[tuple] = []
+
+    def transaction(self) -> "AskedConn":
         return self
 
-    def __enter__(self) -> "RefusingConn":
+    def __enter__(self) -> "AskedConn":
         return self
 
     def __exit__(self, *exc: object) -> bool:
         return False
 
-    def execute(self, sql: str, params: tuple) -> None:
-        import psycopg
+    def execute(self, sql: str, params: tuple = ()) -> "AskedConn":
+        self.asked.append((sql, params))
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self
 
-        raise psycopg.errors.InsufficientPrivilege("permission denied for table job_runs")
+    def fetchone(self) -> tuple:
+        return (self.answer,)
 
 
-def test_a_run_log_that_cannot_be_read_is_reported_as_unreadable_not_as_never() -> None:
-    assert last_full_pass(RefusingConn()) == (False, None)
+def test_the_job_asks_the_function_for_one_time_and_never_reads_the_run_log() -> None:
+    """D-095: the job's role has no SELECT on core.job_runs; `core.last_full_check()` answers with the one time."""
+    assert SQL_LAST_FULL_PASS == "select core.last_full_check()"
+    last = NOW - dt.timedelta(days=8)
+    conn = AskedConn(last)
+    assert last_full_pass(conn) == (True, last)
+    assert conn.asked == [("select core.last_full_check()", ())], conn.asked
+    assert last_full_pass(AskedConn(None)) == (True, None), "no full pass yet is an answer, not a failure"
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        psycopg.errors.UndefinedFunction("function core.last_full_check() does not exist"),  # code before migration
+        psycopg.errors.InsufficientPrivilege("permission denied for function last_full_check"),
+        psycopg.OperationalError("the connection is lost"),
+    ],
+)
+def test_a_question_that_fails_is_reported_as_unknown_not_as_never_and_starts_no_check(error: Exception) -> None:
+    readable, last = last_full_pass(AskedConn(error))
+    assert (readable, last) == (False, None)
+    assert full_check_due(readable, last, NOW) is False, "the job does not guess"
+
+
+def test_the_function_counts_the_same_runs_the_job_records_as_a_full_pass() -> None:
+    """The kinds and the result live in two texts — ingest/job.py writes them, the migration's function reads them.
+    This holds them together: a renamed kind here without a new migration goes red."""
+    root = Path(__file__).resolve().parents[1]
+    sql = (root / "supabase" / "migrations" / "20261223000100_d095_last_full_check.sql").read_text(encoding="utf-8")
+    body = sql.split("as $$", 1)[1].split("$$", 1)[0]
+    assert " ".join(body.split()) == (
+        "select max(j.ended_at) from core.job_runs j"
+        f" where j.result = 'success' and j.kind in ('{KIND_FULL_CHECK}', '{KIND_BASIS_BACKFILL}')"
+    ), body
+    assert KIND_FULL_SERIES not in body, "one ticker's run inside a pass is not the pass"
+    statements = " ".join(sql.split("$$;", 1)[1].split())
+    assert statements == (
+        "revoke all on function core.last_full_check() from public, anon, authenticated, ai_reader, ingest_writer;"
+        " grant execute on function core.last_full_check() to ingest_writer;"
+    ), statements
+    assert "security definer set search_path = ''" in sql and "returns timestamptz" in sql
+    down = (root / "supabase" / "down" / "20261223000100_d095_last_full_check.down.sql").read_text(encoding="utf-8")
+    code = [line for line in down.splitlines() if line.strip() and not line.startswith("--")]
+    assert code == ["drop function if exists core.last_full_check();"], code
 
 
 def series(*days: dt.date) -> ParsedSeries:

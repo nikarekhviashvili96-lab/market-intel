@@ -26,7 +26,8 @@ SPEC-0002 REQ-103; ADR-0101.
   and the next run meets the same event again.
 - A full pass (`full=True`: the weekly full check and the `--basis-backfill` mode) asks for the full history at once
   and compares it under the same rules; its run record carries `kind`. One more record per pass (`record_pass`) says
-  whether every ticker succeeded; `last_full_pass` reads the newest successful one.
+  whether every ticker succeeded; `last_full_pass` asks the database function
+  `core.last_full_check()` when the newest successful one ended (D-095: the job's role cannot read the run log).
 - The run record of a price series that got a price basis carries its counts ("raw closes stored: N, splits stored:
   M") in `error_text` — the record's only free text; only the owner reads the run log, so an owner-only ticker's
   counts never reach the public log (ADR-0105 "the count line and private tickers").
@@ -65,7 +66,10 @@ KIND_FULL_SERIES = "full-history"  # one ticker's run inside a full pass
 KIND_FULL_CHECK = "full-check"  # the weekly full check as a whole: success only when every ticker succeeded
 KIND_BASIS_BACKFILL = "basis-backfill"  # the manual backfill as a whole (PLAN-0003 T11)
 FULL_CHECK_DAYS = 7
-SQL_LAST_FULL_PASS = "select max(ended_at) from core.job_runs where result = 'success' and kind = any(%s)"
+# D-095: the job's role has no SELECT on core.job_runs (ADR-0101). The database function answers with one time — when
+# the newest successful full pass (KIND_FULL_CHECK or KIND_BASIS_BACKFILL) ended, NULL when there is none. Its text is
+# supabase/migrations/20261223000100_d095_last_full_check.sql; tests/test_full_pass.py holds the kinds together.
+SQL_LAST_FULL_PASS = "select core.last_full_check()"
 
 Fetch = Callable[[dt.date, dt.date], Any]
 Clock = Callable[[], dt.datetime]
@@ -129,20 +133,22 @@ def full_check_due(readable: bool, last: dt.datetime | None, now: dt.datetime) -
     """Whether this prices run is the weekly full check: the newest successful full pass (a full check or the
     backfill) ended 7 days ago or more. A failed check is not a success, so the next day's run is due again.
 
-    Not due when the run log cannot be read (the job's role may only insert there), and not due before the first
-    full pass: that one is the backfill the owner starts (PLAN-0003 T13) — a full pass writes restated closes that
-    cannot be removed, so the job never starts the first one by itself."""
+    Not due when the database could not say when the last one succeeded (the function is missing or the call
+    failed — the job does not guess), and not due before the first full pass: that one is the backfill the owner
+    starts (PLAN-0003 T13) — a full pass writes restated closes that cannot be removed, so the job never starts the
+    first one by itself."""
     if not readable or last is None:
         return False
     return now - last >= dt.timedelta(days=FULL_CHECK_DAYS)
 
 
 def last_full_pass(conn: psycopg.Connection) -> tuple[bool, dt.datetime | None]:
-    """(whether the run log could be read, when the newest successful full pass ended). A refused read leaves the
-    connection usable: it happens inside its own transaction block."""
+    """(whether the database answered, when the newest successful full pass ended — None when there is none yet).
+    The job asks `core.last_full_check()` (D-095), never the run log itself. A call that fails — the function is not
+    there yet, or is refused — leaves the connection usable: it happens inside its own transaction block."""
     try:
         with conn.transaction():
-            row = conn.execute(SQL_LAST_FULL_PASS, ([KIND_FULL_CHECK, KIND_BASIS_BACKFILL],)).fetchone()
+            row = conn.execute(SQL_LAST_FULL_PASS).fetchone()
     except psycopg.Error:
         return False, None
     return True, row[0] if row else None
