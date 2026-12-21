@@ -7,6 +7,7 @@ import type { SignalSection } from "@/app/components/SignalMark";
 import type { Region } from "@/lib/news-category";
 import type { TileDef } from "@/lib/overview";
 import type { PORTFOLIOS } from "@/lib/pension";
+import { GEORGIA } from "./georgia";
 import { UNITED_STATES } from "./united-states";
 
 /** A tile: a registry series (lib/overview.ts buildTile), or one of the fund tiles of lib/pension.ts. */
@@ -86,7 +87,7 @@ export type Country = {
   credits: { series: string[]; fred: boolean };
 };
 
-export const COUNTRIES: readonly Country[] = [UNITED_STATES];
+export const COUNTRIES: readonly Country[] = [UNITED_STATES, GEORGIA];
 
 /** The entry an address names; anything that is not in the list has none. */
 export function countryOf(slug: string, countries: readonly Country[] = COUNTRIES): Country | undefined {

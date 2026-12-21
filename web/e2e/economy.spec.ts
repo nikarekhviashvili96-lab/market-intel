@@ -21,6 +21,7 @@ const BEFORE = (JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtur
 /** Each country page, the old page it replaces, and its blocks in order. */
 const COUNTRIES: { name: string; path: string; old: OldPage; blocks: string[] }[] = [
   { name: "United States", path: "/economy/united-states", old: "/markets/us-economy", blocks: ["indicators", "calendar", "news"] },
+  { name: "Georgia", path: "/economy/georgia", old: "/markets/georgia", blocks: ["indicators", "more", "calendar", "news"] },
 ];
 
 async function logIn(page: Page) {
