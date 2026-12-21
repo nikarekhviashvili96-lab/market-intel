@@ -2,7 +2,7 @@
 // stale mark, the two changes (arrow and signed value, up, down or grey) and a 1-year sparkline. The whole tile opens
 // the series' chart. Every tile has the same fixed height (D-039, owner 2026-12-08): a long title is cut to one line and
 // shown whole on hover. Light: no box, a 1 px strong top line, a serif value. Dark: a 1 px box with a 10 px radius and a
-// mono value.
+// Schibsted value.
 import Link from "next/link";
 import { TickerLogo } from "./Logo";
 import Sparkline from "./Sparkline";
@@ -45,7 +45,7 @@ export default function TileCard({ tile }: { tile: Tile }) {
       href={tile.href}
       data-testid="tile"
       title={tile.title}
-      className="group flex h-44 min-w-0 flex-col gap-1.5 overflow-hidden border-t border-t-[var(--rule-strong)] bg-transparent px-0 pt-3 pb-3 text-card-foreground transition-colors hover:bg-hover/60 focus-visible:bg-hover/60 dark:rounded-panel dark:border dark:bg-card dark:p-4 dark:hover:border-[var(--ctl-border-hover)]"
+      className="group flex h-44 min-w-0 flex-col gap-1.5 overflow-hidden border-t border-t-[var(--rule-strong)] bg-transparent px-0 pt-3 pb-3 [--spark-surface:var(--bg)] dark:[--spark-surface:var(--panel)] text-card-foreground transition-colors hover:bg-hover/60 focus-visible:bg-hover/60 dark:rounded-panel dark:border dark:bg-card dark:p-4 dark:hover:border-[var(--ctl-border-hover)]"
     >
       <span className="flex min-w-0 items-start justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">
@@ -86,7 +86,7 @@ export default function TileCard({ tile }: { tile: Tile }) {
             ))}
           </span>
           <span className="mt-auto flex items-end gap-2 pt-1">
-            <span className="pb-0.5 text-[10px] font-medium tracking-wider text-ink-3 uppercase">1Y</span>
+            <span className="pb-0.5 text-[11px] font-medium tracking-wider text-ink-3 uppercase">1Y</span>
             <Sparkline points={tile.spark} />
           </span>
         </>

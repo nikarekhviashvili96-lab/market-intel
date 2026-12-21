@@ -237,8 +237,8 @@ export function ActiveWeights({ rows, activeShare, labelOf }: { rows: ActiveRow[
         <span className="text-xs text-muted-foreground"> — ½ Σ |portfolio − benchmark|; 0 % = the benchmark&apos;s mix.</span>
       </p>
       <div className="flex items-center gap-4 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm" style={{ background: "var(--chart-1)" }} />Overweight</span>
-        <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-sm" style={{ background: "var(--chart-2)" }} />Underweight</span>
+        <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-[2px]" style={{ background: "var(--chart-1)" }} />Overweight</span>
+        <span className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2.5 rounded-[2px]" style={{ background: "var(--chart-2)" }} />Underweight</span>
       </div>
       <div className="overflow-x-auto">
         <table className={TABLE}>

@@ -40,7 +40,7 @@ export default function Donut({ slices, label, shares = false }: { slices: Slice
         <ul className="flex flex-col gap-1.5 text-sm">
           {slices.map((s) => (
             <li key={s.name} className="flex items-center gap-2">
-              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-sm" style={{ background: s.color }} />
+              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-[2px]" style={{ background: s.color }} />
               <span className="min-w-0 text-foreground">{s.name}</span>
               <span className="whitespace-nowrap text-muted-foreground tabular-nums">
                 {shares ? `${((s.count / total) * 100).toFixed(1)}%` : `${s.count} · ${Math.round((s.count / total) * 100)}%`}
