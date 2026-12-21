@@ -38,7 +38,7 @@ export const GEORGIA_CATEGORIES = [
     name: "Economy & finance",
     color: "var(--chart-2)",
     rules: [
-      /\b(?:econom(?:y|ic|ics)|inflation|gdp|budget|tax(?:es)?|lari|gel|exchange rate|national bank|nbg|central bank|imf|world bank|exports?|imports?|trade|tariffs?|investments?|investors?|crypto|bonds?|stock exchange|financ(?:e|ial)|pensions?|tourism|tourists?|passengers)\b/i,
+      /\b(?:econom(?:y|ic|ics|ies|ists?)|inflation(?:ary)?|gdp|budget(?:s|ary)?|tax(?:es|ation|payers?)?|lari|gel|exchange rate|national bank|nbg|central bank|imf|world bank|export(?:s|ed|ers?)?|import(?:s|ed|ers?)?|trad(?:e|ers?|ing)|tariffs?|investments?|investors?|crypto|bonds?|stock exchange|financ(?:e|es|ial|ing)|pensions?|pensioners?|tourism|tourists?|passengers)\b/i,
       ka(["ეკონომიკ", "ინფლაცი", "მშპ", "ბიუჯეტ", "გადასახად", "ლარის", "ლარი", "ეროვნულ(?:ი|მა)? ბანკ", "ექსპორტ",
         "იმპორტ", "ინვესტიცი", "ინვესტორ", "ფინანს", "კრიპტო", "საპენსიო", "ტურიზმ", "ტურისტ", "ვალუტ"]),
     ],
