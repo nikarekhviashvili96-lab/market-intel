@@ -31,7 +31,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await page.emulateMedia({ colorScheme: scheme });
         await logIn(page);
 
-        await page.goto("/markets/georgia");
+        await page.goto("/economy/georgia");
         const sections = page.locator("main > section, main > div > section");
         await expect(page.getByRole("region", { name: "National Bank of Georgia" })).toBeVisible({ timeout: 30_000 });
         const labels = await sections.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));

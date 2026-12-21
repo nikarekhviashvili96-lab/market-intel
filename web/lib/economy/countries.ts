@@ -1,0 +1,98 @@
+// The Economy section's countries (SPEC-0017 REQ-1703): one entry per country, and the one page
+// app/economy/[country]/page.tsx draws every country from its entry. An entry is data only — which stored series are
+// tiles and charts, which stored news is shown, what goes into "More for this country". A tile or a line names a KIND
+// (code that already exists and knows no country); adding a country means adding an entry here, not page code.
+// Whether this list should become a table is asked when phase 2 adds countries (intent §5), not here.
+import type { SignalSection } from "@/app/components/SignalMark";
+import type { Region } from "@/lib/news-category";
+import type { TileDef } from "@/lib/overview";
+import type { PORTFOLIOS } from "@/lib/pension";
+import { GEORGIA } from "./georgia";
+import { UNITED_STATES } from "./united-states";
+
+/** A tile: a registry series (lib/overview.ts buildTile), or one of the fund tiles of lib/pension.ts. */
+export type TileSpec =
+  | ({ kind: "series" } & TileDef)
+  | { kind: "fund-net-assets" }
+  | { kind: "fund-portfolio-return"; portfolio: (typeof PORTFOLIOS)[number]["id"] }
+  | { kind: "fund-participants" };
+
+/** What is drawn of a series (lib/transforms.ts, lib/pension.ts): as stored; its change on a year in %; its average
+ *  per month; its change on the period before; the last point of each week; or the value in force at each month's
+ *  end, up to the newest month of another series. */
+export type Transform = "raw" | "yoy" | "monthly-average" | "difference" | "weekly" | { step: "monthly"; until: string };
+
+export type LineSpec = {
+  key: string;
+  series: string;
+  transform: Transform;
+  name: string;
+  color: string;
+  dashed?: boolean;
+  step?: boolean;
+  digits?: number;
+};
+
+/** A caption is plain text and facts read from the data: a series' registry title; the period of its newest value;
+ *  the newest month a line of this chart draws; the date of its newest value; the newest date among several series. */
+export type CaptionPart = string | { title: string } | { latest: string } | { plotted: string } | { lastDate: string } | { newestDate: readonly string[] };
+
+export type ChartSpec = {
+  /** the chart's name for a screen reader, and for the browser checks */
+  label: string;
+  title: string;
+  testId: string;
+  caption: CaptionPart[];
+  /** how far back the chart starts: so many months before today, or a fixed day */
+  from: { months: number } | { since: string };
+} & (
+  | { kind: "lines"; unitSymbol: string; lines: LineSpec[] }
+  | { kind: "bars-line"; bars: LineSpec & { unitSymbol: string }; line: LineSpec & { unitSymbol: string } }
+);
+
+/** A group of tiles with its charts. `look`: full tiles under a heading, or the short row of key figures. */
+export type GroupSpec = { label: string; title?: string; look: "tiles" | "figures"; tiles: TileSpec[]; charts: ChartSpec[] };
+
+/** The stored news a country shows: a region of lib/news-regions.ts (its sources and credit line), how many of the
+ *  newest are read and shown, and the existing topic filter (lib/news-category.ts) applied after the read. */
+export type NewsSpec = {
+  region: Region;
+  topics: Region;
+  read: number;
+  shown: number;
+  label: string;
+  heading: string;
+  all: string;
+  empty: { viewer: string; owner: string };
+};
+
+export type Country = {
+  /** the address: /economy/<slug> */
+  slug: string;
+  /** the tab's label */
+  name: string;
+  /** the page's title and description line */
+  heading: string;
+  description: string;
+  /** the lit cell of the mark beside the title */
+  mark: SignalSection;
+  /** the page's one read of series, window by window: the same windows as before the move, so what is kept between
+   *  requests (lib/cached.ts) is shared with every other page that asks for them */
+  reads: ({ ids: string[] } & ({ months: number } | { since: string }))[];
+  indicators: GroupSpec[];
+  /** "More for this country": left out when empty */
+  more: GroupSpec[];
+  news: NewsSpec | null;
+  /** whose credit lines the footer shows, and whether FRED's notice belongs under them */
+  credits: { series: string[]; fred: boolean };
+};
+
+export const COUNTRIES: readonly Country[] = [UNITED_STATES, GEORGIA];
+
+/** The Economy section's tabs and Today's quick links: [address, name] of every country, in the list's order. */
+export const COUNTRY_TABS: readonly (readonly [string, string])[] = COUNTRIES.map((c) => [`/economy/${c.slug}`, c.name] as const);
+
+/** The entry an address names; anything that is not in the list has none. */
+export function countryOf(slug: string, countries: readonly Country[] = COUNTRIES): Country | undefined {
+  return countries.find((c) => c.slug === slug);
+}

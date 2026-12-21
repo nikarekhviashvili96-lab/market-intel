@@ -3,6 +3,7 @@
 // every time. Each page is asked twice: the first request of the run (nothing cached) and a second one.
 // With CLOSES_RPC on (the default) the three portfolio pages must read their closes through `markets.closes` and page
 // through `markets.observations_latest` no more; with CLOSES_RPC=off nothing may call the function.
+// The two country pages of the Economy section also have limits (SPEC-0017 AC-1709): see PAGES.
 // Writes test-results/closes-calls-<on|off>.json (docs/perf/2026-12-15-closes-one-answer.md is made from two of them).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -15,11 +16,14 @@ const ON = process.env.CLOSES_RPC !== "off";
 const CACHE_ON = /^export const CACHE_ON = true;$/m.test(readFileSync(path.resolve(__dirname, "../lib/cached.ts"), "utf-8"));
 const DEMO_PORTFOLIO = "00000000-0000-4000-8000-0000000000d1";
 
-const PAGES: { name: string; path: string; portfolio?: true }[] = [
+// SPEC-0017 AC-1709 / M-003: `limit` — a country page of the Economy section makes no more database reads than the
+// page it replaced. The limits are the old pages' counts in this same run of pages, read by this check on 2026-12-21
+// before the move (PLAN-0004 T1: US Economy 5 then 1, Georgia 16 then 1); until then they were only printed.
+const PAGES: { name: string; path: string; portfolio?: true; limit?: { cold: number; warm: number } }[] = [
   { name: "Today", path: "/" },
   { name: "Overview", path: "/markets" },
-  { name: "US Economy", path: "/markets/us-economy" },
-  { name: "Georgia", path: "/markets/georgia" },
+  { name: "US Economy", path: "/economy/united-states", limit: { cold: 5, warm: 1 } },
+  { name: "Georgia", path: "/economy/georgia", limit: { cold: 16, warm: 1 } },
   { name: "News", path: "/markets/news" },
   { name: "Radar", path: "/markets/radar" },
   { name: "Digest", path: "/markets/digest" },
@@ -63,6 +67,11 @@ test("database calls per page: the portfolio pages read closes in one answer", a
     const pages = sum(read.detail, (s) => s.startsWith("markets.observations_latest"));
     rows.push({ page: def.name, path: def.path.replace(DEMO_PORTFOLIO, "<demo>"), first: first.rest, second: second.rest, closes, observationPages: pages, detail: second.detail });
     console.log(`${ON ? "on " : "off"} ${def.name}: ${first.rest} then ${second.rest} data calls (markets.closes ${closes}, observations_latest ${pages})`);
+    if (def.limit && CACHE_ON) {
+      expect(first.rest, `${def.name}: database reads on a cold start, not above the old page's — ${JSON.stringify(first.detail)}`).toBeLessThanOrEqual(def.limit.cold);
+      expect(first.rest, `${def.name}: the cold request reads its data`).toBeGreaterThan(1);
+      expect(second.rest, `${def.name}: database reads of a second request — ${JSON.stringify(second.detail)}`).toBeLessThanOrEqual(def.limit.warm);
+    }
     if (!ON) expect(closes, `${def.name}: CLOSES_RPC is off, nothing calls the function`).toBe(0);
     else if (def.portfolio) {
       expect(closes, `${def.name}: closes come through markets.closes`).toBeGreaterThan(0);

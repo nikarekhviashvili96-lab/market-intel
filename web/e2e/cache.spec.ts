@@ -30,8 +30,8 @@ const flush = () => post("/__fake/reset");
 const PAGES = [
   { name: "Today", path: "/", ready: '[data-testid="today-links"]' },
   { name: "Overview", path: "/markets", ready: 'section[aria-label="Latest headlines"]' },
-  { name: "US Economy", path: "/markets/us-economy", ready: 'section[aria-label="Payrolls and unemployment"]' },
-  { name: "Georgia", path: "/markets/georgia", ready: '[data-testid="tile"]' },
+  { name: "US Economy", path: "/economy/united-states", ready: 'section[aria-label="Payrolls and unemployment"]' },
+  { name: "Georgia", path: "/economy/georgia", ready: '[data-testid="tile"]' },
   { name: "News", path: "/markets/news", ready: '[data-testid="news-donut"], [data-testid="no-data"], main p' },
   { name: "Radar", path: "/markets/radar", ready: '[data-testid="radar-count"], main p' },
   { name: "Digest", path: "/markets/digest", ready: '[data-testid="digest-full"], main p' },

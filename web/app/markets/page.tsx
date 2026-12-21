@@ -93,10 +93,10 @@ async function OverviewPage() {
           <Headlines items={headlines} now={now} />
         </div>
       </div>
-      <OverviewBlock id="us" title="US Economy" href="/markets/us-economy">
+      <OverviewBlock id="us" title="US Economy" href="/economy/united-states">
         <KeyFigures label="US Economy key figures" tiles={US_KEY_TILES.map((def) => buildTile(def, loaded.series, loaded.role, now))} />
       </OverviewBlock>
-      <OverviewBlock id="georgia" title="Georgia" href="/markets/georgia">
+      <OverviewBlock id="georgia" title="Georgia" href="/economy/georgia">
         <KeyFigures label="Georgia key figures" tiles={GEORGIA_KEY_TILES.map((def) => buildTile(def, loaded.series, loaded.role, now))} />
       </OverviewBlock>
       {rest.length ? (

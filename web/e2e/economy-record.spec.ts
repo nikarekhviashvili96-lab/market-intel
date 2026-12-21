@@ -1,0 +1,1 @@
+// Retired by PLAN-0004 T5 (2026-12-21): the two old pages this file compared with the record are gone; the record (tests/fixtures/economy-before.json) is now compared with the new pages in e2e/economy.spec.ts ("nothing lost", "nothing added"), and tests/economy-before.test.ts still checks the record itself.
