@@ -18,8 +18,12 @@ after the US close): prices, FRED, NBG, Geostat, the Pension Fund and the CFTC �
 with the workflow's `basis_backfill` input, no ticker is sent): one full-history download per price series the daily
 run fetches — tracked or not, each over the dates the job keeps for it — from Yahoo alone; one transaction and one run
 record per ticker, inserts only: the raw close, split ratio and dividend of every date, and a new adjusted close only
-where the stored one is beyond ADR-0105's tolerance. A second run writes nothing. No FRED, NBG, Geostat, quotes, News,
-Radar or CFTC. Exit 1 when any ticker is left without its history (start it again: a failed ticker stored nothing).
+where the stored one is beyond ADR-0105's tolerance. A second run writes no price-basis row: the row of a date whose
+session may still be open is not stored yet (`prices.settled_through` — a US listing's from 22:00 UTC, a London one's
+from 17:30 UTC, any other ticker's once the date is over in UTC), in this mode and in every other run; the adjusted
+close of an open day is stored as before and follows the price. When Yahoo answers another raw close for a date already
+stored, the new version is stored and counted in one line of the log (`raw_changed_line`). No FRED, NBG, Geostat,
+quotes, News, Radar or CFTC. Exit 1 when any ticker is left without its history (start it again: a failed ticker stored nothing).
 In a daily prices run the same full pass is the weekly full check (ADR-0105 decision 4), when the last full pass
 succeeded 7 days ago or more — see `weekly_check_line` for when it does not run.
 `python -m ingest --compare-fmp-adjusted` (PLAN-0003 T7, the owner's answer 2): reads only — for each ticker with an FMP
@@ -149,6 +153,23 @@ def shows_run_line(series_id: str, result: RunResult, owner_only: set[str], full
     return series_id not in owner_only or not (full or result.restated)
 
 
+def raw_changed_line(results: list[tuple[str, RunResult]]) -> str | None:
+    """One line of the public log when the source answered another raw close for dates that already had one stored
+    (ADR-0105 decision 3: compared exactly, a correction is a new version). Totals only — no ticker and no date, so
+    an owner-only ticker is not named; each ticker's own count is in its run record. None when there was none."""
+    changed = [r.raw_changed for _, r in results if r.raw_changed]
+    if not changed:
+        return None
+    return (f"raw closes changed on dates already stored: {sum(changed)} in {len(changed)} price series — the source"
+            " restated a past day's price; each is stored as a new version beside the earlier one, and each ticker's"
+            " own count is in its run record")
+
+
+def utc_now() -> dt.datetime:
+    """The job's clock (a test replaces it)."""
+    return dt.datetime.now(dt.timezone.utc)
+
+
 def weekly_check_line(readable: bool, last: dt.datetime | None, due: bool) -> str:
     """One line of the public log on the weekly full check (ADR-0105 decision 4): why this run is or is not one."""
     if not readable:
@@ -205,7 +226,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"database connect failed: {type(exc).__name__}", file=sys.stderr)
         return 1
     print_dispatches(conn)
-    now = lambda: dt.datetime.now(dt.timezone.utc)  # noqa: E731
+    now = utc_now
+    # a price-basis row is stored only for a date whose session has closed by now (prices.settled_through): a second
+    # run on a trading day writes none for today
+    run_began = now()
     failed: list[str] = []
     notes: list[str] = []
     with conn, httpx.Client() as client:
@@ -293,7 +317,8 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 fetch = georgia.fetch_for(client, series_id)
             in_pass = full and is_price
-            result = run(conn, fetch, now, series_id, series_id in tracked, in_pass, KIND_FULL_SERIES if in_pass else None)
+            result = run(conn, fetch, now, series_id, series_id in tracked, in_pass, KIND_FULL_SERIES if in_pass else None,
+                         prices.settled_through(series_id, run_began) if is_price else None)
             count, newest = conn.execute(
                 "select count(*), max(observation_date) from markets.observations_latest where series_id = %s",
                 (series_id,),
@@ -324,6 +349,9 @@ def main(argv: list[str] | None = None) -> int:
 
         for line in count_lines(with_basis, owner_only):
             print(line)
+        changed_line = raw_changed_line(with_basis)
+        if changed_line:
+            print(changed_line)
         pass_result = "success"
         if full:
             # the pass as its own run (ADR-0105 decision 4): a check that failed for any ticker is not a success, so

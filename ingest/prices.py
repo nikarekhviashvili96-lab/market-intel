@@ -226,6 +226,43 @@ def basis_to_major(rows: tuple[BasisRow, ...], quote_currency: str | None) -> tu
     )
 
 
+# ------------------------------------------------- which dates' sessions have closed (the price basis only)
+
+# The end of the regular session in UTC at the time of year it is latest (winter time: summer time ends it an hour
+# earlier in UTC, a half-day earlier still), by Yahoo symbol form. Read from Yahoo's own chart metadata
+# (`currentTradingPeriod.regular.end`) on 2026-12-21: SPY 16:00 America/New_York = 21:00 UTC, VOD.L 16:30
+# Europe/London = 16:30 UTC. An exchange is added here only with such a reading; until then it gets the default.
+_US_LISTING = re.compile(r"[A-Z]{1,5}")  # no suffix: a US listing. A class share (BRK-B) gets the default below
+SESSION_END_UTC: dict[str, dt.time] = {"": dt.time(21, 0), ".L": dt.time(16, 30)}
+# the closing auction, Yahoo's delay for an exchange it quotes late and the consolidated US close all fit in it
+SETTLE_MARGIN = dt.timedelta(minutes=60)
+
+
+def settled_through(symbol: str, now: dt.datetime) -> dt.date:
+    """The last date whose price-basis row may be stored for `symbol` at `now`: the bar of a later date may still be
+    a session in progress, whose `Close` is the price so far and moves from one download to the next.
+
+    Today (the UTC date of `now`) counts once the exchange's regular session has ended and `SETTLE_MARGIN` has
+    passed — for the symbol forms in `SESSION_END_UTC`. For every other symbol (another exchange, an index, a
+    currency pair, a coin, anything unrecognised) only a date that is over in UTC counts: no regular session of a
+    calendar date runs past that date's midnight UTC — the latest, the Americas', end by about 21:00–22:00 UTC, and
+    an Asia-Pacific session that opens late in the UTC day carries the next day's date. The cost of the default is
+    one day: the row of date D is stored by the first run after D has ended in UTC.
+
+    A holiday has no bar, so nothing is held or stored for it; on a half-day the row is stored at the usual hour."""
+    if now.tzinfo is None:
+        raise ValueError("settled_through needs a clock with a time zone")
+    now = now.astimezone(dt.timezone.utc)
+    today = now.date()
+    if _US_LISTING.fullmatch(symbol):
+        end = SESSION_END_UTC[""]
+    else:
+        end = SESSION_END_UTC.get(symbol[symbol.rfind("."):]) if "." in symbol else None
+    if end is not None and now >= dt.datetime.combine(today, end, dt.timezone.utc) + SETTLE_MARGIN:
+        return today
+    return today - dt.timedelta(days=1)
+
+
 @dataclass(frozen=True)
 class AdjustedComparison:
     """Yahoo's adjusted closes against the stored ones of another source (FMP), on the dates both have."""

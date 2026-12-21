@@ -18,7 +18,9 @@ SPEC-0002 REQ-103; ADR-0101.
   transaction under one run id — both tables or neither. Raw close, split and dividend are compared exactly; an
   already stored adjusted close from Yahoo gets a new row only beyond the tolerance (`beyond_tolerance`); the window
   starts 30 days back or at the latest stored date, whichever is earlier; an incomplete answer stores nothing for
-  that ticker and the run is recorded as failed.
+  that ticker and the run is recorded as failed. The price-basis row of a date whose session may still be open is
+  not stored yet (`basis_through`; ingest/prices.py `settled_through`): its raw close is the price so far, and
+  compared exactly it would be stored again by every run of that day.
 - Restatement (ADR-0105 decision 4; PLAN-0003 T9): when the window's answer shows a dividend or a split that the
   newest stored price-basis row of that date does not have (a new ex-date or a changed amount), the same run asks
   once more — for the ticker's full history, the dates the job keeps for it — and stores the restated adjusted closes
@@ -122,11 +124,19 @@ class RunResult:
     basis_added: int = 0  # rows written to markets.price_basis in the same transaction (price series only)
     splits_added: int = 0  # of those, the rows that carry a split
     restated: bool = False  # the run downloaded the full history after a new dividend or split in its window
+    raw_changed: int = 0  # of basis_added, the rows whose date already had another raw close stored (a new version)
 
 
 def count_text(basis_added: int, splits_added: int) -> str:
     """The count line of SPEC-0015 REQ-1514 (a), the same words in the public log and in the run record."""
     return f"raw closes stored: {basis_added}, splits stored: {splits_added}"
+
+
+def record_text(basis_added: int, splits_added: int, raw_changed: int) -> str:
+    """The run record's count line: REQ-1514 (a)'s words and, only when the source answered another raw close for a
+    date already stored, how many such dates — each a new version beside the earlier one (ADR-0105 decision 3)."""
+    text = count_text(basis_added, splits_added)
+    return f"{text}, stored raw closes changed: {raw_changed}" if raw_changed else text
 
 
 def full_check_due(readable: bool, last: dt.datetime | None, now: dt.datetime) -> bool:
@@ -269,10 +279,13 @@ def run(
     full_history: bool = False,
     full: bool = False,
     kind: str | None = None,
+    basis_through: dt.date | None = None,
 ) -> RunResult:
     """One run of the job on `conn` (autocommit in production; each write block is its own transaction).
     `full` (a price series only): ask for the full history instead of the recent window — the weekly full check and
-    the backfill; `kind` goes to the run record."""
+    the backfill; `kind` goes to the run record. `basis_through` (a price series only; None: no limit): the last
+    date whose session has closed (ingest/prices.py `settled_through`) — the price-basis row of a later date is not
+    stored in this run and is not looked at for a new dividend or split; its adjusted close is stored as always."""
     run_id = uuid.uuid4()
     started = now()
     today = started.date()
@@ -295,11 +308,13 @@ def run(
     try:
         # a FRED answer, or observations a non-FRED fetcher parsed (ingest/georgia.py)
         parsed, row_source, basis = _ask(fetch, start, today, source_id)
+        basis = _closed_sessions(basis, basis_through)
         if (is_price and start > begin and row_source == BASIS_SOURCE and basis is not None
                 and _new_event(conn, series_id, start, today, basis)):
             # ADR-0105 decision 4: a dividend or split not stored yet — exactly one full-history download, stored
             # below in the same transaction as the row that carries it
             parsed, row_source, basis = _ask(fetch, begin, today, source_id)
+            basis = _closed_sessions(basis, basis_through)
             if row_source != BASIS_SOURCE or basis is None:
                 raise SourceError(f"{BASIS_INCOMPLETE} the full history came without a price basis; nothing stored")
             start, restated = begin, True
@@ -316,7 +331,8 @@ def run(
         tolerant = is_price and row_source == BASIS_SOURCE
         answered = [o for o in parsed.observations if start <= o.date <= today]
         rows = [o for o in answered if _changed(o, latest, tolerant)]
-        basis_rows = _new_basis(conn, series_id, start, today, answered, basis) if is_price else []
+        basis_rows, raw_changed = (
+            _new_basis(conn, series_id, start, today, answered, basis, basis_through) if is_price else ([], 0))
         # both tables or neither (REQ-1514): the adjusted closes, the price basis and the run record in one transaction
         with conn.transaction():
             with conn.cursor() as cur:
@@ -333,9 +349,9 @@ def run(
                 )
             splits = sum(1 for b in basis_rows if b.split_ratio != 1)
             # the counts of a price series that got a price basis: for the owner, in the run log (REQ-1514 a)
-            note = count_text(len(basis_rows), splits) if is_price and basis is not None else None
+            note = record_text(len(basis_rows), splits, raw_changed) if is_price and basis is not None else None
             _record(conn, run_id, source_id, started, now(), "success", len(rows), note, kind)
-        return RunResult(run_id, "success", len(rows), None, window, len(basis_rows), splits, restated)
+        return RunResult(run_id, "success", len(rows), None, window, len(basis_rows), splits, restated, raw_changed)
     except (SourceError, FredParseError, psycopg.Error) as exc:
         error = _describe(exc)
         _record(conn, run_id, source_id, started, now(), "failed", 0, error, kind)
@@ -352,6 +368,15 @@ def _ask(
         source_id, basis, answer = answer.source_id, answer.basis, answer.series
     parsed = answer if isinstance(answer, ParsedSeries) else parse_observations(answer)
     return parsed, source_id, basis
+
+
+def _closed_sessions(basis: tuple[BasisRow, ...] | None, through: dt.date | None) -> tuple[BasisRow, ...] | None:
+    """The answer's price basis without the rows dated after `through` — a session that may still be open, whose
+    raw close is the price so far. They are dropped after the parser has used them, so the raw closes of the earlier
+    dates already count a split dated on such a day. None (no basis at all) and no limit pass through."""
+    if basis is None or through is None:
+        return basis
+    return tuple(b for b in basis if b.observation_date <= through)
 
 
 def _new_event(
@@ -393,9 +418,15 @@ def _new_basis(
     today: dt.date,
     answered: list[Observation],
     basis: tuple[BasisRow, ...] | None,
-) -> list[BasisRow]:
+    through: dt.date | None = None,
+) -> tuple[list[BasisRow], int]:
     """The price-basis rows this run must add for a price series: a date not stored yet, or one whose raw close,
-    split ratio or dividend differs from the newest stored row — compared exactly (ADR-0105 decision 4).
+    split ratio or dividend differs from the newest stored row — compared exactly (ADR-0105 decision 4). With them,
+    how many of those rows give another raw close to a date that already had one: the source restated a past day's
+    price. It is stored as a new version like any correction; the count is for the owner (the run record, the log).
+
+    `through`: the last date whose session has closed (`run`'s `basis_through`); no row after it is added, and an
+    adjusted close after it needs no basis row yet. None: no limit.
 
     Raises SourceError (so nothing of the ticker is stored and the run is recorded as failed) when the answer is
     incomplete: it has an adjusted close for a date but no basis row for it; or it has no basis at all (the fallback
@@ -416,9 +447,10 @@ def _new_basis(
         ).fetchone()
         if has_basis:
             raise SourceError(f"{BASIS_INCOMPLETE} the answer has no raw close, split or dividend; nothing stored")
-        return []
-    given = {b.observation_date: b for b in basis if start <= b.observation_date <= today}
-    without = [o.date for o in answered if o.date not in given]
+        return [], 0
+    last_day = today if through is None else min(today, through)
+    given = {b.observation_date: b for b in basis if start <= b.observation_date <= last_day}
+    without = [o.date for o in answered if o.date not in given and o.date <= last_day]
     if without:
         raise SourceError(
             f"{BASIS_INCOMPLETE} {len(without)} dates with an adjusted close but no raw close; nothing stored")
@@ -428,10 +460,12 @@ def _new_basis(
         if dropped:
             raise SourceError(
                 f"{BASIS_INCOMPLETE} {len(dropped)} stored dates are missing from the answer; nothing stored")
-    return [
+    rows = [
         b for day, b in sorted(given.items())
         if day not in stored or stored[day] != (b.raw_close, b.split_ratio, b.dividend)
     ]
+    raw_changed = sum(1 for b in rows if b.observation_date in stored and stored[b.observation_date][0] != b.raw_close)
+    return rows, raw_changed
 
 
 def _describe(exc: Exception) -> str:
