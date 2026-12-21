@@ -1,0 +1,214 @@
+// SPEC-0017 AC-1703, AC-1704 — what a country page shows, read from the page itself: every figure (label, value,
+// note, badge, link), every chart (title, caption, plotted series), every headline with its topic, every credit line,
+// every link, and every piece of text. e2e/economy-record.spec.ts reads the two OLD pages with it and compares with
+// the committed record (tests/fixtures/economy-before.json); e2e/economy.spec.ts reads the new pages with it.
+//
+// The sample data moves with the calendar (e2e/fake-supabase.ts builds its series back from today), so a figure's
+// digits and its month differ from one day to the next. The committed record therefore holds each text's SHAPE —
+// `shape()` below: digits, signs and month names replaced by marks — and the exact values are compared side by side,
+// old page against new page in the same run, for as long as the old pages exist (economy.spec.ts).
+import { expect, type Page } from "@playwright/test";
+import { FAKE_URL } from "./fake-supabase";
+
+export type Figure = { group: string; label: string; href: string; value: string | null; stale: boolean; text: string };
+export type Chart = { label: string; title: string; caption: string; series: string[]; empty: string | null };
+export type Headline = { title: string; href: string; publisher: string; topic: string; published: string };
+export type List = { label: string; heading: string; links: { text: string; href: string }[]; empty: string | null; headlines: Headline[] };
+export type PageRecord = {
+  header: { title: string; description: string };
+  figures: Figure[];
+  charts: Chart[];
+  lists: List[];
+  credits: string[];
+  seriesLinks: string[];
+  links: string[];
+  texts: string[];
+};
+
+/** The four states of the record: who reads, and whether it is a late day (the fake's `/__fake/economy?late=1`: a
+ *  stale Pension Fund tile and no stored Georgia headline). A viewer always meets the tiles hidden from viewers. */
+export const STATES = {
+  owner: { role: "owner", late: false },
+  viewer: { role: "viewer", late: false },
+  "owner-late": { role: "owner", late: true },
+  "viewer-late": { role: "viewer", late: true },
+} as const;
+export type StateName = keyof typeof STATES;
+export const STATE_NAMES = Object.keys(STATES) as StateName[];
+
+/** The old pages, as the record names them. */
+export const OLD_PAGES = ["/markets/us-economy", "/markets/georgia"] as const;
+export type OldPage = (typeof OLD_PAGES)[number];
+
+const post = (path: string) => fetch(`${FAKE_URL}${path}`, { method: "POST" });
+
+/** Puts the fake into a state (and tells the site, so nothing kept from another state is shown). */
+export async function enter(state: StateName): Promise<void> {
+  await post(`/__fake/economy?late=${STATES[state].late ? 1 : 0}&quiet=1`);
+  await post(`/__fake/today?role=${STATES[state].role}`);
+}
+
+/** Back to the sample data every other check expects. */
+export async function leave(): Promise<void> {
+  await post("/__fake/economy?late=0&quiet=1");
+  await post("/__fake/today?role=owner");
+}
+
+/** Opens a page and waits until its data is in and has stopped changing. */
+export async function open(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await expect(page.locator("main footer")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("skeleton")).toHaveCount(0, { timeout: 30_000 });
+  await page.waitForLoadState("networkidle");
+}
+
+/** Everything the open page's <main> shows. */
+export async function collect(page: Page): Promise<PageRecord> {
+  return page.locator("main").first().evaluate((main) => {
+    const sq = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+    const text = (el: Element | null | undefined) => (el ? sq((el as HTMLElement).innerText) : "");
+    const all = (root: Element, selector: string) => [...root.querySelectorAll(selector)];
+
+    const figures = all(main, '[data-testid="tile"], [data-testid="key-figure"]').map((el) => {
+      const link = el.matches("a") ? el : el.querySelector("a");
+      const value = el.querySelector('[data-testid="tile-value"], [data-testid="key-value"]');
+      return {
+        group: el.closest("section[aria-label], ul[aria-label]")?.getAttribute("aria-label") ?? "",
+        label: link?.getAttribute("title") ?? "",
+        href: link?.getAttribute("href") ?? "",
+        value: value ? sq(value.textContent) : null,
+        stale: all(el, "*").some((e) => e.children.length === 0 && sq(e.textContent) === "stale"),
+        text: text(el),
+      };
+    });
+
+    const sections = all(main, "section[aria-label]");
+    const isChart = (s: Element) => Boolean(s.querySelector('[data-slot="card-description"]'));
+    const charts = sections.filter(isChart).map((s) => {
+      const body = s.querySelector('[data-slot="card-content"]');
+      const drawn = body?.querySelector("[data-testid]");
+      return {
+        label: s.getAttribute("aria-label") ?? "",
+        title: text(s.querySelector("h2")),
+        caption: text(s.querySelector('[data-slot="card-description"]')),
+        // a lines chart names its series in a legend, a bars-and-line chart above each of its two halves
+        series: drawn ? all(drawn, "ul li, :scope > p").map(text) : [],
+        empty: drawn ? null : text(body),
+      };
+    });
+    const lists = sections
+      .filter((s) => !isChart(s) && !s.querySelector('[data-testid="tile"]'))
+      .map((s) => ({
+        label: s.getAttribute("aria-label") ?? "",
+        heading: text(s.querySelector("h2")),
+        links: all(s, 'a[href^="/"]').map((a) => ({ text: text(a), href: a.getAttribute("href") ?? "" })),
+        empty: s.querySelector("li") ? null : text(s.querySelector(":scope > p")),
+        headlines: all(s, "li").map((li) => {
+          const a = li.querySelector("a");
+          const time = li.querySelector("time");
+          const meta = time?.parentElement;
+          return {
+            title: text(a),
+            href: a?.getAttribute("href") ?? "",
+            publisher: text(meta?.children[0]),
+            topic: text(meta?.children[1]),
+            published: time?.getAttribute("datetime") ?? "",
+          };
+        }),
+      }));
+
+    // every piece of text on the page that is not drawn inside a chart or a sparkline: the text an element holds
+    // directly, joined, so it does not matter how the page's code cut a sentence into parts
+    const texts: string[] = [];
+    for (const el of [main, ...all(main, "*")]) {
+      if (el.closest("svg") || !(el as HTMLElement).checkVisibility()) continue;
+      const own = sq([...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join(""));
+      if (own) texts.push(own);
+    }
+
+    return {
+      header: { title: text(main.querySelector("h1")), description: text(main.querySelector("header p")) },
+      figures,
+      charts,
+      lists,
+      credits: all(main, "footer p").map(text),
+      seriesLinks: [...new Set(all(main, 'a[href^="/series/"]').map((a) => a.getAttribute("href") ?? ""))].sort(),
+      links: all(main, "a[href]").map((a) => a.getAttribute("href") ?? "").sort(),
+      texts,
+    };
+  });
+}
+
+const MONTHS = /\b(January|February|March|April|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)\b/g;
+/** A text with what moves with the calendar taken out: "₾10.36bn" → "₾#bn", "▲ +0.45%" → "#%", "Nov 2026" → "Mon #".
+ *  A change in points is "#" whether it is "+0.3 pp", "−25 bp" or "n/a": the sample data's yearly series has fixed
+ *  years, so its change on the year before turns into "n/a" when the page's window has moved past them. */
+export function shapeOf(text: string): string {
+  return text
+    .replace(MONTHS, "Mon")
+    .replace(/[▲▼]\s*/g, "")
+    .replace(/[+\-−](?=[$₾]?\d)/g, "")
+    .replace(/\d[\d,.]*\d|\d/g, "#")
+    .replace(/# ?(pp|bp)\b|\bn\/a(?![\w/])/g, "#")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Addresses and a headline's stored time are kept as they are; every other text is reduced to its shape. */
+const EXACT = new Set(["href", "published", "seriesLinks", "links"]);
+export function shape<T>(value: T, key = ""): T {
+  if (EXACT.has(key)) return value;
+  if (typeof value === "string") return shapeOf(value) as T;
+  if (Array.isArray(value)) return value.map((v) => shape(v, key)) as T;
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, shape(v, k)])) as T;
+  return value;
+}
+
+/** A record as a list of items, each one line: what "nothing lost" and "nothing added" count. */
+export function items(r: PageRecord): string[] {
+  const j = JSON.stringify;
+  return [
+    `title: ${r.header.title}`,
+    `description: ${r.header.description}`,
+    `figures in order: ${j(r.figures.map((f) => f.label))}`,
+    ...r.figures.map((f) => `figure: ${j(f)}`),
+    `charts in order: ${j(r.charts.map((c) => c.title))}`,
+    ...r.charts.map((c) => `chart: ${j(c)}`),
+    ...r.lists.flatMap((l) => [
+      `list: ${j({ label: l.label, heading: l.heading, empty: l.empty })}`,
+      ...l.links.map((a) => `list link: ${j([l.label, a])}`),
+      `headlines in order: ${j([l.label, l.headlines.map((h) => h.title)])}`,
+      ...l.headlines.map((h) => `headline: ${j([l.label, h])}`),
+    ]),
+    ...r.credits.map((c) => `credit: ${c}`),
+    ...r.seriesLinks.map((h) => `series link: ${h}`),
+    ...r.links.map((h) => `link: ${h}`),
+    ...r.texts.map((t) => `text: ${t}`),
+  ];
+}
+
+/** The items of `a` that `b` does not hold (an item shown twice must be there twice). */
+export function missing(a: string[], b: string[]): string[] {
+  const left = new Map<string, number>();
+  for (const x of b) left.set(x, (left.get(x) ?? 0) + 1);
+  const out: string[] = [];
+  for (const x of a) {
+    const n = left.get(x) ?? 0;
+    if (n > 0) left.set(x, n - 1);
+    else out.push(x);
+  }
+  return out;
+}
+
+/** The only things a new page may hold that the old page did not (SPEC-0017 REQ-1704, REQ-1705): the block
+ *  headings, the two plain lines, and the one link of "No country news yet". */
+export const ALLOWED_NEW = [
+  "text: Indicators",
+  "text: More for this country",
+  "text: Calendar",
+  "text: News",
+  "text: No calendar yet",
+  "text: No country news yet",
+  "text: Markets → News",
+  "link: /markets/news",
+];
