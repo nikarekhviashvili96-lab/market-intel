@@ -56,7 +56,7 @@ export default function Today() {
       <Suspense fallback={null}>
         <NoRole />
       </Suspense>
-      <div className={TOP_ROW}>
+      <div className={TOP_ROW} data-testid="today-top">
         <Suspense fallback={<CardSkeleton label="digest" className="h-64" />}>
           <DigestBlock />
         </Suspense>
@@ -176,15 +176,15 @@ async function PortfolioBlock() {
   const now = new Date();
   const data = await loadDayChange(supabase, now);
   // owner only (a viewer or an account without a role reads nothing of it); nor before the schema is switched on
+  // nor when the owner has flagged no portfolio "Show on Today" (owner, 2026-12-20 — PLAN-0003 T24): the block is
+  // left out and the Digest beside it takes the full width
   if (data.kind !== "ok") return null;
-  const { selected, summary } = data;
+  const { selected, summary, totals } = data;
   const priced = summary.holdings.some((h) => h.marketValue !== null);
-  const sign = signOf(summary.totals.dayChange);
+  const sign = signOf(totals.dayChange);
   return (
-    <Block id="portfolio" title="Portfolio" href="/portfolio/portfolios" link="Portfolios" className={PORTFOLIO_COLUMN}>
-      {!selected ? (
-        <NoData>No portfolios yet.</NoData>
-      ) : !data.lots ? (
+    <Block id="portfolio" title="Portfolio" href={`/portfolio/portfolios?p=${selected.id}`} link="Portfolios" className={PORTFOLIO_COLUMN}>
+      {!data.lots ? (
         <NoData>No holdings yet in {selected.name}.</NoData>
       ) : !priced ? (
         <NoData>Prices for {selected.name} have not been loaded yet.</NoData>
@@ -198,10 +198,10 @@ async function PortfolioBlock() {
               sign === 1 ? "text-[var(--up)]" : sign === -1 ? "text-[var(--down-text)]" : "",
             )}
           >
-            {signedMoney(summary.totals.dayChange)}
+            {signedMoney(totals.dayChange)}
           </span>
           <span className="text-xs text-ink-2 tabular-nums" data-testid="today-day-change-pct">
-            {signedPct(summary.totals.dayChangePct)}
+            {signedPct(totals.dayChangePct)}
           </span>
           <span className="mt-1 text-xs text-ink-3">
             {selected.name}

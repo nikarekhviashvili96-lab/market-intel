@@ -11,7 +11,7 @@ import Sparkline from "@/app/components/Sparkline";
 import { formatDate } from "@/lib/format";
 import { signedPct } from "@/lib/money-format";
 import type { Point } from "@/lib/observations";
-import { PERIODS, mergeLines, normalise, periodStart, portfolioLine, type Lot, type Period } from "@/lib/portfolio-math";
+import { PERIODS, lineFromSteps, mergeLines, missingHistory, normalise, periodStart, type Lot, type Period, type Step } from "@/lib/portfolio-math";
 import { useUrlChoice } from "@/lib/use-url-state";
 import { OTHER_COLOR, colorAt } from "./colors";
 
@@ -33,7 +33,9 @@ function Segments<T extends string>({ label, items, value, onChange }: { label: 
   );
 }
 
-export default function PerformanceChart({ lots, history, symbols }: { lots: Lot[]; history: Record<string, Point[]>; symbols: string[] }) {
+/** `steps`: the daily steps of the book with sales and entered prices (lib/wm/performance.ts bookSteps), built on the
+ *  server — the portfolio line is chained from them, so it is the line the Analytics tab measures. */
+export default function PerformanceChart({ lots, history, symbols, steps }: { lots: Lot[]; history: Record<string, Point[]>; symbols: string[]; steps: Step[] }) {
   // view and period are in the address (?view=All&period=5Y; SPEC-0016 REQ-1621), replacing the current entry
   const [period, setPeriod] = useUrlChoice<Period>("period", PERIODS, "1Y");
   const [view, setView] = useUrlChoice<View>("view", VIEWS, "Portfolio");
@@ -46,7 +48,10 @@ export default function PerformanceChart({ lots, history, symbols }: { lots: Lot
     [history],
   );
   const start = latest ? periodStart(latest, period) : null;
-  const portfolio = useMemo(() => (start ? portfolioLine(lots, map, start) : { points: [], missing: [] }), [lots, map, start]);
+  const portfolio = useMemo(
+    () => (start ? { points: lineFromSteps(steps, start), missing: missingHistory(lots, map, start) } : { points: [], missing: [] }),
+    [lots, map, start, steps],
+  );
   const tickers = useMemo(
     () => symbols.map((s, i) => ({ symbol: s, key: `t${i}`, color: colorAt(i), points: start ? normalise(map.get(s), start) : [] })),
     [symbols, map, start],
@@ -90,7 +95,8 @@ export default function PerformanceChart({ lots, history, symbols }: { lots: Lot
         <p>
           Total return: closes adjusted for dividends and splits, each line = 100 at the start of the period
           {start ? ` (${formatDate(start)})` : ""}. The portfolio line is time-weighted — it uses the quantities you held
-          each day, so a purchase never moves it.
+          each day, so a purchase or a sale never moves it; a lot starts from the price you entered, so on the
+          portfolio&apos;s first day 100 is the money put in.
           {view === "All" && folded.length ? ` Not drawn here, as the palette has five colours: ${folded.join(", ")} (see Tickers).` : ""}
           {view !== "Tickers" && portfolio.points.length > 1 ? ` Portfolio over the period: ${signedPct(back(portfolio.points))}.` : ""}
         </p>

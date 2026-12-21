@@ -173,8 +173,9 @@ def utc_now() -> dt.datetime:
 def weekly_check_line(readable: bool, last: dt.datetime | None, due: bool) -> str:
     """One line of the public log on the weekly full check (ADR-0105 decision 4): why this run is or is not one."""
     if not readable:
-        return ("weekly full check: not run — the job's role cannot read the run log (core.job_runs), so it cannot"
-                " tell when the last one succeeded; start the ingest workflow with basis_backfill ticked instead")
+        return ("weekly full check: not run — the database did not say when the last one succeeded: the function"
+                " core.last_full_check() is missing (migration 20261223000100 not applied yet) or the call failed;"
+                " the job does not guess, and the daily run goes on")
     if last is None:
         return "weekly full check: not run — no full pass yet; the first one is the basis_backfill run"
     if due:

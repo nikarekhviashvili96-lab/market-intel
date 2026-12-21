@@ -440,21 +440,21 @@ def test_an_ordinary_run_has_no_kind_and_a_price_run_carries_its_counts(s, ticke
 
 
 def test_the_full_check_is_its_own_run_and_a_failed_one_runs_again_the_next_day(s) -> None:
-    """"Succeeded" is read from core.job_runs. The job's own role may not read that table today (tests/db/
-    test_access.py), so `last_full_pass` must answer "could not read" and leave the connection usable; read with a
-    role that may, it finds the last success and never a failed check."""
+    """"Succeeded" comes from core.job_runs. The job's own role may not read that table (tests/db/test_access.py);
+    it asks `core.last_full_check()` for the one time instead (D-095, tests/db/test_last_full_check.py). As that role,
+    `last_full_pass` finds the last success and never a failed check."""
     week, minute = dt.timedelta(days=7), dt.timedelta(minutes=1)
     s.role("ingest_writer")
     readable, last = last_full_pass(s.conn)
-    assert s.rows("select 1") == [(1,)], "a refused read must not break the job's connection"
-    assert (readable, last) in ((False, None), (True, None)), (readable, last)
-    assert full_check_due(readable, last, T0) is False, "no full pass yet, or unknown: the job does not start one"
+    assert s.rows("select 1") == [(1,)], "asking must not break the job's connection"
+    assert (readable, last) == (True, None), (readable, last)
+    assert full_check_due(readable, last, T0) is False, "no full pass yet: the job does not start the first one"
     assert record_pass(s.conn, KIND_FULL_CHECK, T0, T0 + minute, 3, 0) == "success"
     assert record_pass(s.conn, KIND_FULL_CHECK, T0 + week, T0 + week + minute, 3, 1) == "failed"
     assert record_pass(s.conn, KIND_FULL_CHECK, T0 + week, T0 + week + minute, 0, 0) == "failed", "no ticker: no check"
-    s.admin()
-    readable, last = last_full_pass(s.conn)
+    readable, last = last_full_pass(s.conn)  # still as the job's role
     assert (readable, last) == (True, T0 + minute), (readable, last)
+    s.admin()
     assert full_check_due(readable, last, T0 + week + dt.timedelta(days=1)) is True, "due again the day after it failed"
     assert full_check_due(readable, last, T0 + dt.timedelta(days=6)) is False
     records = s.rows("select result, rows_added, error_text from core.job_runs where kind = %s order by ended_at,"

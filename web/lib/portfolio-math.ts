@@ -5,6 +5,10 @@
 import type { Point } from "./observations";
 
 export type Lot = { id: string; symbol: string; quantity: number; buyPrice: number; buyDate: string };
+/** A recorded sale (SPEC-0015, `portfolio.sales`): quantity and price as the owner entered them — the real price of
+ *  the day in the instrument's quote currency and the shares of the sale date. lib/wm/basis.ts puts them on the basis
+ *  of the stored closes. */
+export type Sale = { id: string; symbol: string; quantity: number; salePrice: number; saleDate: string };
 /** Each ticker's prices, oldest first. */
 export type History = Map<string, Point[]>;
 
@@ -163,6 +167,43 @@ function priceOn(points: Point[], date: string, from: { i: number }): number | u
   return points[from.i] && points[from.i].date <= date ? points[from.i].value : undefined;
 }
 
+/** The tickers whose stored closes start after they are needed in a period from `start` (their first buy, when later),
+ *  or that have none: the note under the performance chart names them. */
+export function missingHistory(lots: readonly Lot[], history: History, start: string): Missing[] {
+  const missing: Missing[] = [];
+  for (const s of [...new Set(lots.map((l) => l.symbol))].sort()) {
+    const points = history.get(s) ?? [];
+    const firstBuy = lots.filter((l) => l.symbol === s).map((l) => l.buyDate).sort()[0];
+    const needed = firstBuy > start ? firstBuy : start;
+    if (!points.length) missing.push({ symbol: s, firstDate: null });
+    else if (points[0].date > addDays(needed, MISSING_SLACK_DAYS)) missing.push({ symbol: s, firstDate: points[0].date });
+  }
+  return missing;
+}
+
+/** One day of the book's time-weighted line (lib/wm/performance.ts `bookSteps`): the return into `date`; the first
+ *  step is the book's own first day, whose return is the gap between the entered price and that day's close. */
+export type Step = { date: string; ret: number };
+
+/**
+ * The time-weighted line of the book with sales and entered prices (SPEC-0015), from its daily steps: 100 at the
+ * first step on or after `start`, each later step chained. A sale or a buy is a flow inside its step's return and
+ * never moves the line. When the period reaches back to the book's first day, 100 is the money put in that day, so
+ * that day's own point is 100 × (1 + its return) — 100 when the lot was entered at the close — and the last point is
+ * the time-weighted return since inception, the Analytics tab's figure.
+ */
+export function lineFromSteps(steps: readonly Step[], start: string): Point[] {
+  const out: Point[] = [];
+  let index = 100;
+  steps.forEach((s, i) => {
+    if (s.date < start) return;
+    // the period's first day is the base, except the book's own first day, which already has a return
+    if (out.length || i === 0) index *= 1 + s.ret;
+    out.push({ date: s.date, value: index });
+  });
+  return out;
+}
+
 /**
  * The portfolio's time-weighted line, 100 at the first close on or after `start` at which something priced is held.
  * Each day's return uses the quantities held at the previous close: return(d) = Σ q·P(d) / Σ q·P(d−1) − 1 over the
@@ -172,14 +213,7 @@ function priceOn(points: Point[], date: string, from: { i: number }): number | u
  */
 export function portfolioLine(lots: Lot[], history: History, start: string): PortfolioLine {
   const symbols = [...new Set(lots.map((l) => l.symbol))].sort();
-  const missing: Missing[] = [];
-  for (const s of symbols) {
-    const points = history.get(s) ?? [];
-    const firstBuy = lots.filter((l) => l.symbol === s).map((l) => l.buyDate).sort()[0];
-    const needed = firstBuy > start ? firstBuy : start;
-    if (!points.length) missing.push({ symbol: s, firstDate: null });
-    else if (points[0].date > addDays(needed, MISSING_SLACK_DAYS)) missing.push({ symbol: s, firstDate: points[0].date });
-  }
+  const missing = missingHistory(lots, history, start);
   const dates = [...new Set(symbols.flatMap((s) => (history.get(s) ?? []).map((p) => p.date)))].sort();
   const cursors = new Map(symbols.map((s) => [s, { i: 0 }]));
   const heldAt = (date: string) => {

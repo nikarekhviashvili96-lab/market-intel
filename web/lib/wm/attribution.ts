@@ -153,23 +153,74 @@ export function contributionLinked(periods: readonly ContributionPeriod[]): Cont
   return { total: R, rows, residual: R - rows.reduce((a, r) => a + r.contribution, 0), periods: periods.length };
 }
 
-/** A book's per-key weights and returns for each day from `from` (an index into its dates) on. */
-export function bookPeriods(book: Book, from = 0): ContributionPeriod[] {
-  const out: ContributionPeriod[] = [];
-  for (let i = Math.max(from, 0) + 1; i < book.dates.length; i++) {
-    const total = book.value[i - 1];
-    if (!(total > 0)) continue;
+/**
+ * A day that starts with nothing held — the book's first day, or the first day after everything was sold: the money
+ * put in that day is the start (SPEC-0015 REQ-1508 a). Each key's weight is its share of that money and its return
+ * (what is left + what was taken out) / what was put in − 1, so Σ w · r is the day's return V / F − 1 (`entryReturn`,
+ * `twrDaily`). null when nothing was put in or no key has a gap — every lot entered at its close, as before SPEC-0015.
+ */
+function startPeriod(book: Book, i: number): ContributionPeriod | null {
+  const put = book.inflow[i];
+  if (!(put > 0)) return null;
+  const w = new Map<string, number>();
+  const r = new Map<string, number>();
+  let gap = false;
+  for (const [key, part] of book.parts) {
+    const paid = part.inflow[i];
+    if (!(paid > 0)) continue;
+    const ret = (part.value[i] + part.outflow[i]) / paid - 1;
+    w.set(key, paid / put);
+    r.set(key, ret);
+    if (ret !== 0) gap = true;
+  }
+  return gap ? { w, r } : null;
+}
+
+/**
+ * The book's days as periods, each with the index of its date. Day i of a held book: a key's weight is its share of
+ * the value at the end of day i − 1 and its return (V(i) − F(i)) / V(i − 1) − 1 with its own signed flow — a sale is a
+ * negative flow, so the gap between the sale price and the close counts to the key on the sale date, and a key sold in
+ * full (value 0) has no weight and contributes nothing after (REQ-1507, REQ-1511 item 6).
+ * `from` 0 is the book's first day, whose own return is a period (`startPeriod`); a later `from` is a window's start:
+ * the value then is the start and the periods begin the day after.
+ * `gaps`: a key NOT held the day before whose lot enters at an entered price away from the close has no weight, yet
+ * its gap V − F is part of that day's return (REQ-1508 b: contributions count F, not V). With `gaps` it is added as
+ * weight F / V(i − 1) and return V / F − 1, so the periods add up to the book's daily return; the weights then sum to
+ * more than 1, which Brinson cannot take — it passes false and that gap is not in its portfolio return.
+ */
+function periodsOf(book: Book, from: number, gaps: boolean): { i: number; period: ContributionPeriod }[] {
+  const out: { i: number; period: ContributionPeriod }[] = [];
+  const first = Math.max(from, 0);
+  for (let i = first === 0 ? 0 : first + 1; i < book.dates.length; i++) {
+    const total = i === 0 ? 0 : book.value[i - 1];
+    if (!(total > 0)) {
+      const start = startPeriod(book, i);
+      if (start) out.push({ i, period: start });
+      continue;
+    }
     const w = new Map<string, number>();
     const r = new Map<string, number>();
     for (const [key, part] of book.parts) {
       const v0 = part.value[i - 1];
-      if (!(v0 > 0)) continue;
-      w.set(key, v0 / total);
-      r.set(key, (part.value[i] - part.flow[i]) / v0 - 1);
+      if (v0 > 0) {
+        w.set(key, v0 / total);
+        r.set(key, (part.value[i] - part.flow[i]) / v0 - 1);
+      } else if (gaps && part.inflow[i] > 0) {
+        const ret = (part.value[i] + part.outflow[i]) / part.inflow[i] - 1;
+        if (ret === 0) continue; // entered at its close: nothing to add
+        w.set(key, part.inflow[i] / total);
+        r.set(key, ret);
+      }
     }
-    out.push({ w, r });
+    out.push({ i, period: { w, r } });
   }
   return out;
+}
+
+/** A book's per-key weights and returns for each day from `from` (an index into its dates) on; Σ w · r of a period is
+ *  the book's time-weighted return of that day, so linked they add up to its TWR from `from` (see `periodsOf`). */
+export function bookPeriods(book: Book, from = 0): ContributionPeriod[] {
+  return periodsOf(book, from, true).map((p) => p.period);
 }
 
 /**
@@ -187,15 +238,18 @@ export function bookBrinsonPeriods(
   for (const k of book.parts.keys()) if (!prices.has(k)) prices.set(k, carried(etfCloses.get(k) ?? [], book.dates));
   const i0 = book.dates.findIndex((d, i) => d >= start && [...benchWeights.keys()].every((k) => Number.isFinite(prices.get(k)![i])));
   if (i0 < 0) return { periods: [], from: null };
-  const daily = bookPeriods(book, i0);
   const periods: BrinsonPeriod[] = [];
-  let p = 0;
-  for (let i = i0 + 1; i < book.dates.length; i++) {
-    if (!(book.value[i - 1] > 0)) continue;
+  for (const { i, period } of periodsOf(book, i0, false)) {
     const rb = new Map<string, number>();
-    for (const [k, px] of prices) if (Number.isFinite(px[i - 1]) && Number.isFinite(px[i])) rb.set(k, px[i] / px[i - 1] - 1);
-    periods.push({ wp: daily[p].w, rp: daily[p].r, wb: benchWeights, rb });
-    p++;
+    // a day that starts with nothing held (SPEC-0015 REQ-1508 a): the portfolio's return is the gap between the money
+    // put in and that day's close; the benchmark enters at the close, so its return over that gap is 0
+    const start = i === 0 || !(book.value[i - 1] > 0);
+    for (const [k, px] of prices) {
+      if (start) {
+        if (Number.isFinite(px[i])) rb.set(k, 0);
+      } else if (Number.isFinite(px[i - 1]) && Number.isFinite(px[i])) rb.set(k, px[i] / px[i - 1] - 1);
+    }
+    periods.push({ wp: period.w, rp: period.r, wb: benchWeights, rb });
   }
   return { periods, from: book.dates[i0] };
 }
@@ -217,4 +271,4 @@ export function activeWeights(portfolio: Map<string, number>, benchmark: Map<str
 }
 
 /** The book's daily TWR between two indices (a convenience for the heatmap). */
-export const bookReturns = (book: Book): number[] => twrDaily(book.value, book.flow);
+export const bookReturns = (book: Book): number[] => twrDaily(book.value, book.flow, book.outflow);

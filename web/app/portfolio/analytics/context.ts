@@ -4,7 +4,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { currencyOf, historyOf, loadAnalyticsInputs, loadUsdRates, type Instrument, type Portfolio } from "@/lib/load-portfolio";
 import { historyInUsd, toUsdPortfolio } from "@/lib/multi-currency";
-import { summarise, type Lot } from "@/lib/portfolio-math";
+import { summarise, type Lot, type Sale } from "@/lib/portfolio-math";
+import type { Basis } from "@/lib/wm/basis";
 import { computeAnalytics } from "@/lib/wm/analytics";
 import { classifiedHoldings } from "@/lib/wm/holdings";
 import type { IpsLimits } from "@/lib/wm/ips";
@@ -32,6 +33,8 @@ export async function buildCtx(
   window: Window,
   since: string,
   now: Date,
+  /** SPEC-0015: the portfolio's recorded sales and its entries' price basis, as `loadPortfolios` read them. */
+  sold: { sales: Sale[]; basis: Basis },
 ): Promise<{ ctx: Ctx; ips: IpsLimits }> {
   const today = now.toISOString().slice(0, 10);
   const [inputs, rates, ips] = await Promise.all([loadAnalyticsInputs(supabase, selected.id, since, historyOf(instruments)), loadUsdRates(supabase, instruments.values(), since), loadIps(supabase, selected.id)]);
@@ -42,5 +45,11 @@ export async function buildCtx(
   // returns in USD: each close at the rate in force on its own date (the benchmark ETFs are USD-listed)
   const history = new Map([...inputs.benchmarks, ...historyInUsd(historyOf(instruments), ccyOf, rates)]);
   const a = computeAnalytics({ holdings, history, riskFree: inputs.riskFree, window });
-  return { ctx: { supabase, portfolioId: selected.id, window, since, lots: usd.lots, usdHistory: usd.history, history, holdings, summary, instruments, inputs, a }, ips };
+  return {
+    ctx: {
+      supabase, portfolioId: selected.id, window, since, lots: usd.lots, usdHistory: usd.history, history, holdings, summary, instruments, inputs, a,
+      localLots: lots, sales: sold.sales, basis: sold.basis, rates,
+    },
+    ips,
+  };
 }

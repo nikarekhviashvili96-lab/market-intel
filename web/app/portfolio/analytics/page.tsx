@@ -116,7 +116,7 @@ async function AnalyticsPage({ searchParams }: Props) {
     );
   }
 
-  const { ctx, ips } = await buildCtx(supabase, selected, lots, instruments, window, since, now);
+  const { ctx, ips } = await buildCtx(supabase, selected, lots, instruments, window, since, now, data);
   const { summary, holdings, history, inputs, a } = ctx;
   const markets = new Set([...instruments.values()].map((i) => i.exchange ?? (i.currency === "USD" ? "US" : i.currency)));
   const classes = classWeights(holdings);

@@ -11,7 +11,8 @@ import { buildTile, tileGroups, TILE_GROUPS } from "@/lib/overview";
 import type { Lot } from "@/lib/portfolio-math";
 import { summarise } from "@/lib/portfolio-math";
 import { toUsdPortfolio } from "@/lib/multi-currency";
-import { usdSummary } from "@/lib/portfolio-summary";
+import { soldSummary, usdSummary } from "@/lib/portfolio-summary";
+import { loadDayChange } from "@/lib/load-today";
 import type { SeriesRow } from "@/lib/series-data";
 import {
   dayBefore,
@@ -26,6 +27,7 @@ import {
   RECENT_CLOSES_DAYS,
   tbilisiDay,
   tbilisiLongDate,
+  todayPortfolio,
   writtenToday,
 } from "@/lib/today";
 
@@ -191,7 +193,57 @@ const LOTS: Lot[] = [
 const since = new Date(Date.parse(`${TODAY}T00:00:00Z`) - RECENT_CLOSES_DAYS * 86_400_000).toISOString().slice(0, 10);
 const recent = () => new Map([...FULL].map(([s, i]) => [s, { ...i, points: i.points.filter((p) => p.date >= since) }]));
 
+describe("the portfolio Today shows (owner, 2026-12-20 — PLAN-0003 T24)", () => {
+  const p = (id: string, showOnToday: boolean) => ({ id, name: id, showOnToday });
+
+  it("is the one flagged Show on Today, wherever it stands in the list", () => {
+    expect(todayPortfolio([p("a", false), p("b", true), p("c", false)])?.id).toBe("b");
+    expect(todayPortfolio([p("a", true)])?.id).toBe("a");
+  });
+
+  it("is none when nothing is flagged — the state after the migration — never the first portfolio as a stand-in", () => {
+    expect(todayPortfolio([p("a", false), p("b", false)])).toBeNull();
+    expect(todayPortfolio([])).toBeNull();
+  });
+
+  it("with no portfolio flagged the loader reads the list of portfolios and nothing else, and answers not-flagged", async () => {
+    const asked: string[] = [];
+    // the least of a data client the loader touches: the role, then the list of portfolios — every row unflagged
+    const client = {
+      rpc: async (name: string) => (asked.push(`rpc ${name}`), { data: "owner", error: null }),
+      schema: (schema: string) => ({
+        rpc: async (name: string) => (asked.push(`rpc ${schema}.${name}`), { data: "owner", error: null }),
+        from: (table: string) => {
+          asked.push(`${schema}.${table}`);
+          if (`${schema}.${table}` !== "portfolio.portfolios") throw new Error(`read ${schema}.${table} with no portfolio flagged`);
+          return { select: () => ({ order: async () => ({ data: [{ id: "a", name: "First", show_on_today: false }, { id: "b", name: "Second" }], error: null }) }) };
+        },
+      }),
+    };
+    const answer = await loadDayChange(client as never, new Date("2026-12-20T10:00:00Z"));
+    expect(answer).toEqual({ kind: "not-flagged" });
+    expect(asked.filter((a) => !a.startsWith("rpc "))).toEqual(["portfolio.portfolios"]);
+  });
+});
+
 describe("the portfolio's day change", () => {
+  it("counts what is held after a sale: soldSummary's day change is the close's move on the quantity held today", () => {
+    // 10 AAA bought, 4 sold: the day change is 6 × the last close's move, not 10 ×
+    const lots: Lot[] = [{ id: "1", symbol: "AAA", quantity: 10, buyPrice: 95, buyDate: "2024-03-01" }];
+    const points = FULL.get("AAA")!.points;
+    const rawClose = Object.fromEntries(points.map((q) => [q.date, q.value]));
+    const basis = { AAA: { firstDate: points[0].date, splits: [], rawClose } };
+    const saleDate = points[points.length - 5].date;
+    const sales = [{ id: "s", symbol: "AAA", quantity: 4, salePrice: 100, saleDate }];
+    const instruments = new Map([["AAA", FULL.get("AAA")!]]);
+    const before = soldSummary({ lots, sales: [], basis }, instruments, RATES, TODAY);
+    const after = soldSummary({ lots, sales, basis }, instruments, RATES, TODAY);
+    expect(before.totals.dayChange).toBe(before.summary.totals.dayChange);
+    expect(before.totals.dayChange).not.toBe(0);
+    expect(after.totals.dayChange).toBeCloseTo(before.totals.dayChange * 0.6, 9);
+    expect(after.sold.holdings[0].quantity).toBe(6);
+  });
+
   it("is the Portfolios page's own sum: toUsdPortfolio then summarise, nothing else", () => {
     const { usd, summary } = usdSummary(LOTS, FULL, RATES, TODAY);
     const history = new Map([...FULL].map(([s, i]) => [s, i.points]));
@@ -245,21 +297,30 @@ describe("Today's numbers come from the same functions as the pages it links to 
     }
   });
 
-  it("portfolio: the Portfolios page and Today both sum with usdSummary, after the same loaders and the same rates window", () => {
+  it("portfolio: the Portfolios page and Today both sum with soldSummary, after the same loaders and the same windows", () => {
+    // PLAN-0003 T24: the one call is soldSummary — usdSummary, FIFO in US dollars, sellView — so a portfolio with
+    // sales, a split or a lot without a price basis has the same day change on both pages
     const portfolios = read("app/portfolio/portfolios/page.tsx");
-    expect(imported(portfolios, "@/lib/portfolio-summary")).toEqual(expect.arrayContaining(["usdSummary", "yearsBack", "CLOSES_YEARS"]));
-    expect(portfolios).toMatch(/usdSummary\(localLots, instruments, rates, today\)/);
+    const summary = read("lib/portfolio-summary.ts");
+    expect(imported(portfolios, "@/lib/portfolio-summary")).toEqual(expect.arrayContaining(["soldSummary", "yearsBack", "CLOSES_YEARS"]));
+    expect(portfolios).toMatch(/soldSummary\(data, instruments, rates, today\)/);
     expect(portfolios).toMatch(/loadUsdRates\(supabase, instruments\.values\(\), since\)/);
     expect(portfolios).toMatch(/const since = yearsBack\(now, CLOSES_YEARS\)/);
-    expect(imported(loader, "./portfolio-summary")).toEqual(expect.arrayContaining(["usdSummary", "yearsBack", "CLOSES_YEARS"]));
-    expect(loader).toMatch(/usdSummary\(lots, instruments, rates, /);
+    expect(portfolios).toMatch(/loadPortfolios\(supabase, typeof wanted === "string" \? wanted : null, since\)/);
+    expect(imported(loader, "./portfolio-summary")).toEqual(expect.arrayContaining(["soldSummary", "yearsBack", "CLOSES_YEARS"]));
+    expect(loader).toMatch(/soldSummary\(data, instruments, rates, /);
     expect(loader).toMatch(/const full = yearsBack\(now, CLOSES_YEARS\)/);
     expect(loader).toMatch(/loadUsdRates\(supabase, instruments\.values\(\), full\)/);
-    expect(loader).toMatch(/loadPortfolios\(supabase, null, /); // no `?p=`: the page's default portfolio
+    // no `?p=`, and the page's own window (the price basis is read for the day a lot lands on): the flagged portfolio
+    expect(loader).toMatch(/loadPortfolios\(supabase, null, full, \{ choose: todayPortfolio \}\)/);
+    expect(imported(loader, "./today")).toContain("todayPortfolio");
+    // neither page sums with anything else on the way
+    for (const source of [portfolios, loader]) expect(source).not.toMatch(/sellView\(|usdSummary\(|fifoInUsd\(/);
+    expect(summary).toMatch(/return \{ usd, summary, sold, \.\.\.sellView\(sold, summary\) \}/);
     expect(imported(today, "@/lib/load-today")).toContain("loadDayChange");
     // shown with the Portfolios page's own formats
-    expect(today).toMatch(/signedMoney\(summary\.totals\.dayChange\)/);
-    expect(today).toMatch(/signedPct\(summary\.totals\.dayChangePct\)/);
+    expect(today).toMatch(/signedMoney\(totals\.dayChange\)/);
+    expect(today).toMatch(/signedPct\(totals\.dayChangePct\)/);
     expect(portfolios).toMatch(/signedMoney\(totals\.dayChange\)/);
     expect(portfolios).toMatch(/signedPct\(totals\.dayChangePct\)/);
   });
