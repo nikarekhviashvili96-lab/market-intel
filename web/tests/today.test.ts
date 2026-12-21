@@ -22,6 +22,7 @@ import type { SeriesRow } from "@/lib/series-data";
 import {
   dayBefore,
   DIGEST_POINTS,
+  digestHeadline,
   digestPoints,
   MARKET_IDS,
   MARKET_TILES,
@@ -100,6 +101,27 @@ describe("the digest's top three points", () => {
     expect(points).toHaveLength(DIGEST_POINTS);
     expect(points.map((p) => p.title)).toEqual(["Equities", "Rates & FX", "Commodities"]);
     expect(points.map((p) => p.text)).toEqual(["Stocks rose 0.4%.", "The 10-year eased to 4.12%.", "Gold at a 1-year high."]);
+  });
+  // design/DESIGN.md "Figures": the minus sign U+2212, never a hyphen before a number (docs/perf/design-drift.md row 42);
+  // the same conversion as the Overview's digest card, with trueMinus's own cases (tests/format.test.ts)
+  it("a hyphen standing as a minus sign in a stored point or the headline is shown as the minus sign", () => {
+    const stored = digest("2026-12-13T05:00:00Z");
+    stored.body.headline = "Stocks slip -0.35% as the 10-year yield falls -6 bp";
+    stored.body.sections.equities.text = "Small caps fell -0.35% (-9.10% this year), a loss of -$7.86.";
+    stored.body.sections.rates_fx.text = "The well-known 10-year yield moved -6 bp on 2026-11-14.";
+    stored.body.sections.commodities.text = "Brent held the 4.25-4.50% range; S&P-500 futures were flat.";
+    expect(digestHeadline(stored)).toBe("Stocks slip −0.35% as the 10-year yield falls −6 bp");
+    expect(digestPoints(stored).map((p) => p.text)).toEqual([
+      "Small caps fell −0.35% (−9.10% this year), a loss of −$7.86.",
+      "The well-known 10-year yield moved −6 bp on 2026-11-14.", // a word and a date keep their hyphens
+      "Brent held the 4.25-4.50% range; S&P-500 futures were flat.", // a range and a name keep theirs
+    ]);
+  });
+  it("the page shows the digest through these helpers, not the stored text", () => {
+    const page = readFileSync(path.join(import.meta.dirname, "..", "app", "page.tsx"), "utf8");
+    expect(page).toContain("{digestHeadline(digest)}");
+    expect(page).not.toContain("digest.body.headline");
+    expect(page).not.toMatch(/digest\.body\.sections/);
   });
   it("a digest is today's only when it was written on today's Tbilisi day", () => {
     const now = new Date("2026-12-13T20:30:00Z"); // Dec 14 in Tbilisi
