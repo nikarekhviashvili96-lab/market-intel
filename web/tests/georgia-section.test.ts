@@ -36,6 +36,41 @@ describe("Georgia news topics", () => {
     expect(categorize(headline, "georgia")).toBe(topic);
   });
 
+  it.each([
+    ["Exporter of Georgian wine opens an office in Poland", "export"],
+    ["Wine exporters ask for a new route to Asia", "exporters"],
+    ["Importers warn of delays at the Poti port", "importers"],
+    ["Importer of cars fined in Tbilisi", "importer"],
+    ["Fruit exported from Georgia doubles in volume", "exported"],
+    ["Medicine imported from Turkey gets cheaper", "imported"],
+    ["Georgia’s economies in the region grow at different speed", "economies"],
+    ["Economist expects a slow spring", "economist"],
+    ["Economists see slow growth in the region", "economists"],
+    ["Inflationary pressure builds in the capital", "inflationary"],
+    ["Budgets of the municipalities are published", "budgets"],
+    ["Budgetary talks begin in the capital", "budgetary"],
+    ["Taxation of rental income to change", "taxation"],
+    ["Taxpayers can file returns online from Monday", "taxpayers"],
+    ["Taxpayer service opens a new hotline", "taxpayer"],
+    ["Traders gather at the Tbilisi bazaar", "traders"],
+    ["Trader detained at the border crossing with cash", "trader"],
+    ["Trading hours extended at the Tbilisi port", "trading"],
+    ["Finances of the city hall under review", "finances"],
+    ["Financing for the new road is secured", "financing"],
+    ["Pensioners to receive a one-off payment", "pensioners"],
+    ["Pensioner dies after a fall at a bus stop", "pensioner"],
+  ])("Economy word forms: %s", (headline) => {
+    expect(categorize(headline, "georgia")).toBe("Economy & finance");
+  });
+
+  it.each([
+    "An important meeting is held in Kutaisi",
+    "Traditional dance festival opens in Batumi",
+    "Importance of sleep for children",
+  ])("a look-alike is not an Economy word: %s", (headline) => {
+    expect(categorize(headline, "georgia")).not.toBe("Economy & finance");
+  });
+
   it("a Georgian stem counts only at the start of a word", () => {
     // "ბანკ" inside another word is not a bank; at a word's start it is
     expect(categorize("სიახლე მობაილბანკი", "georgia")).toBe("Other");
