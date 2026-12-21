@@ -12,11 +12,13 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
-import { E2E_REVALIDATE_VALUE, FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { E2E_REVALIDATE_VALUE, FAKE_URL, ONE_LOT_PORTFOLIO_NAME, SELL_PORTFOLIO_NAME, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 // The off-switch (lib/cached.ts CACHE_ON), read from the file's own text: with the cache off the both-orders check
 // still runs — the pages must be the same either way — and the two checks of the cache's own effect are skipped.
 const CACHE_ON = /^export const CACHE_ON = true;$/m.test(readFileSync(path.resolve(__dirname, "../lib/cached.ts"), "utf-8"));
+
+const DEMO = "00000000-0000-4000-8000-0000000000d1"; // the fake's demo portfolio
 
 type Role = "owner" | "viewer";
 const post = (path: string) => fetch(`${FAKE_URL}${path}`, { method: "POST" });
@@ -34,7 +36,19 @@ const PAGES = [
   { name: "Radar", path: "/markets/radar", ready: '[data-testid="radar-count"], main p' },
   { name: "Digest", path: "/markets/digest", ready: '[data-testid="digest-full"], main p' },
   { name: "Series", path: "/series/DGS10", ready: '[data-testid="series-chart"], main p' },
+  // D-085 part two (2026-12-21): the Portfolio section and the company page — the owner's own records, kept under the
+  // owner's user id (lib/cached.ts ownerOnly()); a viewer is told the section is the owner's
+  { name: "Watchlist", path: "/portfolio", ready: "main p, main h1, main table" },
+  { name: "Portfolios", path: `/portfolio/portfolios?p=${DEMO}`, ready: '[data-testid="summary"], main p' },
+  { name: "Analytics", path: `/portfolio/analytics?p=${DEMO}`, ready: '[data-testid="as-of"], main p' },
+  { name: "Company", path: "/company/BGEO.L", ready: "body", root: "body" },
 ] as const;
+/** Counted, not read in the browser: the printable factsheet of the same portfolio. */
+const FACTSHEET = { name: "Factsheet", path: `/portfolio/analytics/factsheet?p=${DEMO}`, ready: "main" } as const;
+/** The pages part two put behind the cache: for the owner a warm request makes fewer data calls than a cold one. */
+const OWNER_CACHED = new Set(["Watchlist", "Portfolios", "Analytics", "Factsheet", "Company"]);
+/** What only the owner may read of the Portfolio section: the portfolios' names (the fake's sample data). */
+const PORTFOLIO_NAMES = ["Demo portfolio (sample data)", SELL_PORTFOLIO_NAME, ONE_LOT_PORTFOLIO_NAME];
 /** The pages whose every read goes through the cache: warm, they ask the data API for the role and nothing else. */
 const FULLY_CACHED = new Set(["Overview", "US Economy", "Georgia", "Radar", "Digest", "Series"]);
 
@@ -49,18 +63,19 @@ async function logIn(page: Page) {
 const squeeze = (s: string) => s.replace(/\s+/g, " ").trim();
 
 /** The text of every page's <main>, once its data is in and no skeleton is left. */
-async function readAll(page: Page): Promise<Record<string, string>> {
+async function readAll(page: Page, only?: ReadonlySet<string>): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
   for (const p of PAGES) {
+    if (only && !only.has(p.name)) continue;
     await page.goto(p.path);
     await expect(page.locator(p.ready).first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("skeleton")).toHaveCount(0, { timeout: 30_000 });
     // a chart draws its axis a moment after its card shows: the text is read once it has stopped changing
     await page.waitForLoadState("networkidle");
-    let text = squeeze(await page.locator("main").innerText());
+    let text = squeeze(await page.locator("root" in p ? p.root : "main").first().innerText());
     for (let same = 0, tries = 0; same < 3 && tries < 40; tries++) {
       await page.waitForTimeout(300);
-      const next = squeeze(await page.locator("main").innerText());
+      const next = squeeze(await page.locator("root" in p ? p.root : "main").first().innerText());
       same = next === text ? same + 1 : 0;
       text = next;
     }
@@ -80,7 +95,7 @@ async function ownerOnlyTexts(page: Page): Promise<string[]> {
   await page.goto("/");
   await expect(page.getByTestId("today-digest-headline")).toBeVisible({ timeout: 30_000 });
   const digest = await page.getByTestId("today-digest-headline").innerText();
-  const texts = [...headlines, ...radar, digest].map(squeeze).filter((t) => t.length > 12);
+  const texts = [...headlines, ...radar, digest, ...PORTFOLIO_NAMES].map(squeeze).filter((t) => t.length > 12);
   expect(headlines.length, "the owner sees headlines on the Overview").toBeGreaterThan(0);
   expect(radar.length, "the owner sees Radar items").toBeGreaterThan(0);
   return [...new Set(texts)];
@@ -98,7 +113,7 @@ test.afterEach(async () => {
 });
 
 test("a viewer never gets an owner's cached data — owner first, then viewer; and viewer first, then owner", async ({ page }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(1_200_000);
   await logIn(page);
 
   // what a viewer reads straight from the database: nothing is cached yet
@@ -113,6 +128,10 @@ test("a viewer never gets an owner's cached data — owner first, then viewer; a
   const ownerFirst = await readAll(page); // fills the owner's entries
   const ownerOnly = await ownerOnlyTexts(page);
   expectNothingOfTheOwner(viewerTruth, ownerOnly); // the check itself: the truth holds none of them
+  // the owner's own pages hold the owner's records — the portfolios' names, the holding on the company page
+  expect(ownerFirst.Portfolios).toContain(PORTFOLIO_NAMES[0]);
+  expect(ownerFirst.Analytics).toContain(PORTFOLIO_NAMES[0]);
+  expect(ownerFirst.Company, "the owner's company page names the portfolio that holds the ticker").toContain("In portfolio");
   await be("viewer");
   const viewerAfterOwner = await readAll(page);
   expectNothingOfTheOwner(viewerAfterOwner, ownerOnly);
@@ -130,7 +149,7 @@ test("a viewer never gets an owner's cached data — owner first, then viewer; a
   await be("owner");
   const ownerAfterViewer = await readAll(page);
   // the owner gets the owner's rows, not the viewer's emptier entries
-  for (const name of ["Overview", "Radar", "Digest", "News", "Georgia"]) {
+  for (const name of ["Overview", "Radar", "Digest", "News", "Georgia", "Watchlist", "Portfolios", "Analytics", "Company"]) {
     expect(ownerAfterViewer[name], `${name}: owner after viewer`).toBe(ownerFirst[name]);
     expect(ownerAfterViewer[name], `${name}: the owner's page differs from a viewer's`).not.toBe(viewerTruth[name]);
   }
@@ -151,7 +170,7 @@ test("the second request of the same role asks the data API for the role only �
     await flush();
     await be(role);
     table[role] = {};
-    for (const p of PAGES) {
+    for (const p of [...PAGES, FACTSHEET]) {
       const one = async () => {
         await post("/__fake/counts");
         await (await context.request.get(p.path)).body();
@@ -166,6 +185,11 @@ test("the second request of the same role asks the data API for the role only �
       } else {
         expect(warm.rest, `${role} ${p.name}: warm is not more than cold`).toBeLessThanOrEqual(cold.rest);
       }
+      if (role === "owner" && OWNER_CACHED.has(p.name)) {
+        expect(warm.rest, `owner ${p.name}: warm (${warm.rest}) makes fewer data calls than cold (${cold.rest}) — ${JSON.stringify(warm.detail)}`).toBeLessThan(cold.rest);
+      }
+      // a viewer's request never reaches a table of the portfolio schema through the cache or past it
+      if (role === "viewer" && OWNER_CACHED.has(p.name)) expect(warm.rest, `viewer ${p.name}: ${JSON.stringify(warm.detail)}`).toBeLessThanOrEqual(cold.rest);
     }
   }
   mkdirSync("test-results", { recursive: true });
@@ -202,4 +226,19 @@ test("new rows show after POST /api/revalidate with the right bearer value; a wr
   expect(await answer.json()).toEqual({ revalidated: ["kind:radar"] });
   const after = await count();
   expect(after, "the new rows show on the next request").not.toBe(before);
+});
+
+test("the owner's Watchlist, Portfolios, Analytics and company page read the same from the cache as from the database", async ({ page }) => {
+  test.skip(!CACHE_ON, "the cache is switched off (lib/cached.ts CACHE_ON)");
+  test.setTimeout(300_000);
+  await logIn(page);
+  const pages = new Set(["Watchlist", "Portfolios", "Analytics", "Company"]);
+  await flush(); // every entry stale: the first read below is computed from the database, as with the cache off
+  await be("owner");
+  const fromDatabase = await readAll(page, pages);
+  const fromCache = await readAll(page, pages); // the entries the first read stored
+  for (const name of pages) {
+    expect(fromDatabase[name].length, `${name}: the page has its figures`).toBeGreaterThan(200);
+    expect(fromCache[name], `${name}: every word and figure from the cache is the database's`).toBe(fromDatabase[name]);
+  }
 });

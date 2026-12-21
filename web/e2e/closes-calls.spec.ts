@@ -4,11 +4,15 @@
 // With CLOSES_RPC on (the default) the three portfolio pages must read their closes through `markets.closes` and page
 // through `markets.observations_latest` no more; with CLOSES_RPC=off nothing may call the function.
 // Writes test-results/closes-calls-<on|off>.json (docs/perf/2026-12-15-closes-one-answer.md is made from two of them).
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const ON = process.env.CLOSES_RPC !== "off";
+// ADR-0104 part two (2026-12-21): the portfolio pages are kept between requests, so their second request reads
+// almost nothing — how the closes are read shows on the first one (every entry is stale after the reset below).
+const CACHE_ON = /^export const CACHE_ON = true;$/m.test(readFileSync(path.resolve(__dirname, "../lib/cached.ts"), "utf-8"));
 const DEMO_PORTFOLIO = "00000000-0000-4000-8000-0000000000d1";
 
 const PAGES: { name: string; path: string; portfolio?: true }[] = [
@@ -54,14 +58,15 @@ test("database calls per page: the portfolio pages read closes in one answer", a
   for (const def of PAGES) {
     const first = await ask(def.path);
     const second = await ask(def.path);
-    const closes = sum(second.detail, (s) => s.startsWith("markets.rpc/closes"));
-    const pages = sum(second.detail, (s) => s.startsWith("markets.observations_latest"));
+    const read = CACHE_ON ? first : second; // the request that reads the closes from the database
+    const closes = sum(read.detail, (s) => s.startsWith("markets.rpc/closes"));
+    const pages = sum(read.detail, (s) => s.startsWith("markets.observations_latest"));
     rows.push({ page: def.name, path: def.path.replace(DEMO_PORTFOLIO, "<demo>"), first: first.rest, second: second.rest, closes, observationPages: pages, detail: second.detail });
     console.log(`${ON ? "on " : "off"} ${def.name}: ${first.rest} then ${second.rest} data calls (markets.closes ${closes}, observations_latest ${pages})`);
     if (!ON) expect(closes, `${def.name}: CLOSES_RPC is off, nothing calls the function`).toBe(0);
     else if (def.portfolio) {
       expect(closes, `${def.name}: closes come through markets.closes`).toBeGreaterThan(0);
-      expect(sum(second.detail, (s) => s.startsWith("markets.observations_latest") && / \+\d+$/.test(s)), `${def.name}: no later page of observations_latest — ${JSON.stringify(second.detail)}`).toBe(0);
+      expect(sum(read.detail, (s) => s.startsWith("markets.observations_latest") && / \+\d+$/.test(s)), `${def.name}: no later page of observations_latest — ${JSON.stringify(read.detail)}`).toBe(0);
       expect(second.rest, `${def.name}: data calls for one request — ${JSON.stringify(second.detail)}`).toBeLessThanOrEqual(20);
     }
   }
