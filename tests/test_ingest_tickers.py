@@ -119,14 +119,15 @@ def test_basis_rows_are_compared_exactly_and_a_new_date_is_always_stored() -> No
     stored = [(D1, Decimal("100.0000"), Decimal("1"), Decimal("0")), (D2, Decimal("100"), Decimal("1"), Decimal("0"))]
     start = D1 - dt.timedelta(days=30)
     same = (basis(D1), basis(D2))
-    assert _new_basis(BasisConn(stored), "X", start, D3, answered(D1, D2), same) == []
+    assert _new_basis(BasisConn(stored), "X", start, D3, answered(D1, D2), same) == ([], 0)
     got = _new_basis(BasisConn(stored), "X", start, D3, answered(D1, D2, D3),
                      (basis(D1, raw="100.0001"), basis(D2, dividend="0.5"), basis(D3)))
-    assert got == [basis(D1, raw="100.0001"), basis(D2, dividend="0.5"), basis(D3)]
-    assert _new_basis(BasisConn(stored), "X", start, D3, answered(D1, D2), (basis(D1), basis(D2, ratio="2"))) == [
-        basis(D2, ratio="2")]
+    # the second figure: of the rows, those that give another raw close to a date that already had one
+    assert got == ([basis(D1, raw="100.0001"), basis(D2, dividend="0.5"), basis(D3)], 1)
+    assert _new_basis(BasisConn(stored), "X", start, D3, answered(D1, D2), (basis(D1), basis(D2, ratio="2"))) == (
+        [basis(D2, ratio="2")], 0)
     # rows outside the window are not stored
-    assert _new_basis(BasisConn([]), "X", D2, D2, answered(D2), (basis(D1), basis(D2), basis(D3))) == [basis(D2)]
+    assert _new_basis(BasisConn([]), "X", D2, D2, answered(D2), (basis(D1), basis(D2), basis(D3))) == ([basis(D2)], 0)
 
 
 def test_an_incomplete_basis_is_refused_and_its_text_is_a_soft_failure_that_names_no_ticker() -> None:
@@ -143,7 +144,7 @@ def test_an_incomplete_basis_is_refused_and_its_text_is_a_soft_failure_that_name
             _new_basis(conn, "SECRETCO", start, D3, adjusted, given)
         assert str(info.value).startswith(prices.SOFT_FAIL) and "SECRETCO" not in str(info.value)
     # a ticker that never had a basis and is priced by the fallback: its adjusted closes are stored as before
-    assert _new_basis(BasisConn([]), "X", start, D3, answered(D3), None) == []
+    assert _new_basis(BasisConn([]), "X", start, D3, answered(D3), None) == ([], 0)
 
 
 def test_an_owner_only_ticker_is_never_named_in_the_log() -> None:
