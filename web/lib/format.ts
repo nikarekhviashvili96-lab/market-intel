@@ -27,6 +27,11 @@ export function trueMinus(text: string): string {
   return text.replace(/(^|[\s(])-(?=(?:[A-Z]{3}\s?|[$£€¥₾])?\.?\d)/g, `$1${MINUS}`);
 }
 
+/** A bare number with its sign, the way a net score reads: 17 → "+17", −3 → "−3" (U+2212), 0 → "0". */
+export function signedNumber(n: number): string {
+  return n > 0 ? `+${n}` : trueMinus(String(n));
+}
+
 /** A figure with a second one in brackets after a clear space: "−$7.86", "−1.11%" → "−$7.86 (−1.11%)". */
 export function withBracket(main: string, inBracket: string): string {
   return `${trueMinus(main)} (${trueMinus(inBracket)})`;

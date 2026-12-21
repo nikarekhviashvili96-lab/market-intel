@@ -260,3 +260,4 @@ Read 2026-11-29 on `https://www.tiingo.com/about/pricing`, `https://www.tiingo.c
   months for source `fmp`. Later runs append new days, so the stored span slowly grows past 13 months again;
   trimming it each day would need a standing exception to the append-only rule ([[ADR-0101-data-and-access-model]]).
 - To re-verify by hand: read FMP's terms in a browser (`/terms-of-service`, `/pricing-plans`) for a storage clause.
+- Whether FMP has a non-adjusted (raw close) price endpoint: [[fmp]] — not read as of 2026-12-20.

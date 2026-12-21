@@ -30,7 +30,7 @@ import httpx
 from ingest import fmp
 from ingest.fred import Observation, ParsedSeries
 from ingest.georgia import GeorgiaParseError, _plain, _series
-from ingest.job import HISTORY_MONTHS_BY_SOURCE, SourceError, months_back
+from ingest.job import HISTORY_MONTHS_BY_SOURCE, BasisRow, SourceError, beyond_tolerance, months_back
 
 # An error text that starts with this is recorded as a failed run but never makes the job exit 1.
 SOFT_FAIL = "Prices:"
@@ -78,6 +78,8 @@ class PriceResult:
     series: ParsedSeries | None
     source_id: str | None
     error: str | None
+    # raw close, split ratio and dividend of the same answer; None when the source gave none (FMP has no such fields)
+    basis: tuple[BasisRow, ...] | None = None
 
 
 def parse_rows(symbol: str, rows: Iterable[tuple[object, object]], what: str) -> ParsedSeries:
@@ -108,22 +110,156 @@ def parse_rows(symbol: str, rows: Iterable[tuple[object, object]], what: str) ->
     return _series(out, f"{what} {symbol}")
 
 
-def frame_rows(frame: Any, symbol: str) -> list[tuple[object, object]]:
-    """The (date, close) pairs of one symbol in a yfinance frame: columns (ticker, field) when several tickers were
-    asked for with group_by="ticker", plain fields for one ticker. A symbol not in the frame gives no rows."""
+def frame_rows(frame: Any, symbol: str, field: str = "Close") -> list[tuple[object, object]]:
+    """The (date, value) pairs of one symbol's `field` in a yfinance frame: columns (ticker, field) when several
+    tickers were asked for with group_by="ticker", plain fields for one ticker. A symbol (or a field) not in the
+    frame gives no rows."""
     columns = getattr(frame, "columns", None)
     if columns is None or len(frame) == 0:
         return []
     if getattr(columns, "nlevels", 1) > 1:
-        if (symbol, "Close") not in columns:
+        if (symbol, field) not in columns:
             return []
-        closes = frame[(symbol, "Close")]
-    elif "Close" in columns:
-        closes = frame["Close"]
+        values = frame[(symbol, field)]
+    elif field in columns:
+        values = frame[field]
     else:
         return []
     return [(index.to_pydatetime() if hasattr(index, "to_pydatetime") else index, value)
-            for index, value in closes.items()]
+            for index, value in values.items()]
+
+
+# ------------------------------------------------- the price basis (SPEC-0015 REQ-1513; ADR-0105 decision 3)
+
+BASIS_FIELDS = ("Close", "Adj Close", "Dividends", "Stock Splits")
+_FOUR_PLACES = Decimal("0.0001")
+_DIVIDEND_PLACES = Decimal("0.000001")
+_RATIO_PLACES = Decimal("0.0000000001")
+
+
+def _absent(value: object) -> bool:
+    return value is None or (isinstance(value, float) and math.isnan(value))
+
+
+def _figure(value: object, what: str) -> Decimal:
+    """A frame cell → a finite number that is not negative, or the whole answer is refused."""
+    try:
+        number = Decimal(str(value))
+    except InvalidOperation:
+        raise PriceParseError(f"{what}: not a number") from None
+    if not number.is_finite() or number < 0:
+        raise PriceParseError(f"{what}: not a number that can be stored")
+    return number
+
+
+def parse_basis(symbol: str, frame: Any) -> tuple[ParsedSeries, tuple[BasisRow, ...]]:
+    """One symbol of a yfinance frame asked with auto_adjust=False, actions=True → its adjusted closes (`Adj Close`,
+    what the job has always stored) and, for the same dates, the price basis:
+
+    - raw close: the price quoted on the day. Yahoo's `Close` is already divided by every later split, so it is
+      multiplied back by the ratios of the splits after that day (a `Close` of 100 before a 2:1 split is 200);
+    - split ratio: `Stock Splits` on the ex-date (2.0 for 2:1, 0.5 for a 1-for-2 reverse split), 1 elsewhere;
+    - dividend: `Dividends` on the ex-date as Yahoo gives it, 0 elsewhere.
+
+    A split or dividend dated on a day without a close goes to the next day that has one (several add up: ratios
+    multiply, dividends sum); one after the last priced day is not stored yet, but the raw closes before it count it.
+    Refused as a whole (PriceParseError — nothing of the ticker may be stored): a missing column, a day with only
+    one of the two closes, an event that is not a number or is negative."""
+    what = f"Yahoo {symbol}"
+    columns = {field: frame_rows(frame, symbol, field) for field in BASIS_FIELDS}
+    for field, cells in columns.items():
+        if not cells:
+            raise PriceParseError(f"{what}: the answer has no {field!r} column")
+    days: list[dt.date] = []
+    for index, _ in columns["Close"]:
+        day = index.date() if isinstance(index, dt.datetime) else index
+        if not isinstance(day, dt.date):
+            raise PriceParseError(f"{what}: a row without a date")
+        days.append(day)
+    order = sorted(range(len(days)), key=lambda i: days[i])
+    if any(days[a] == days[b] for a, b in zip(order, order[1:])):
+        raise PriceParseError(f"{what}: a date appears twice")
+
+    priced: list[tuple[dt.date, Decimal, object, Decimal, Decimal]] = []  # day, Close, Adj Close, ratio, dividend
+    ratio, dividend = Decimal(1), Decimal(0)  # events waiting for the next day that has a close
+    for i in order:
+        close, adjusted, paid, split = (columns[field][i][1] for field in BASIS_FIELDS)
+        if _absent(close) != _absent(adjusted):
+            raise PriceParseError(f"{what}: only one of the raw and the adjusted close on {days[i]}")
+        if _absent(close) and _absent(paid) and _absent(split):
+            continue  # a day this exchange was closed, in a batch with other exchanges' tickers
+        if _absent(paid) or _absent(split):
+            raise PriceParseError(f"{what}: no dividend or split figure on {days[i]}")
+        dividend += _figure(paid, f"{what} dividend on {days[i]}")
+        factor = _figure(split, f"{what} split on {days[i]}")
+        if factor != 0:  # Yahoo writes 0.0 on a day without a split
+            ratio *= factor
+        if _absent(close):
+            continue
+        price = _figure(close, f"{what} close on {days[i]}")
+        if price <= 0:
+            raise PriceParseError(f"{what}: a price that is not positive on {days[i]}")
+        priced.append((days[i], price, adjusted, ratio, dividend))
+        ratio, dividend = Decimal(1), Decimal(0)
+
+    rows: list[BasisRow] = []
+    later = ratio  # the product of every split after the day being written; starts with a split still waiting
+    for day, price, _, day_ratio, day_dividend in reversed(priced):
+        rows.append(BasisRow(day, _plain((price * later).quantize(_FOUR_PLACES)),
+                             _plain(day_ratio.quantize(_RATIO_PLACES)), _plain(day_dividend.quantize(_DIVIDEND_PLACES))))
+        later *= day_ratio
+    rows.reverse()
+    series = parse_rows(symbol, [(day, adjusted) for day, _, adjusted, _, _ in priced], "Yahoo")
+    return series, tuple(rows)
+
+
+def basis_to_major(rows: tuple[BasisRow, ...], quote_currency: str | None) -> tuple[BasisRow, ...]:
+    """Raw closes and dividends quoted in minor units → major units, like the adjusted closes (`to_major`); a split
+    ratio has no unit. Anything else is returned as it is."""
+    d = divisor(quote_currency)
+    if d == 1:
+        return rows
+    return tuple(
+        BasisRow(r.observation_date, _plain((r.raw_close / d).quantize(_FOUR_PLACES)), r.split_ratio,
+                 _plain((r.dividend / d).quantize(_DIVIDEND_PLACES)))
+        for r in rows
+    )
+
+
+@dataclass(frozen=True)
+class AdjustedComparison:
+    """Yahoo's adjusted closes against the stored ones of another source (FMP), on the dates both have."""
+
+    compared: int
+    beyond: int  # dates where the two differ by more than ADR-0105's tolerance
+    worst_date: dt.date | None
+    worst_percent: Decimal | None  # the largest difference, in percent of the stored figure
+
+    @property
+    def agrees(self) -> bool:
+        """Only a comparison that saw at least one date and found none beyond the tolerance."""
+        return self.compared > 0 and self.beyond == 0
+
+
+def compare_adjusted(yahoo: ParsedSeries, stored: dict[dt.date, Decimal]) -> AdjustedComparison:
+    """The owner's answer 2 (PLAN-0003, 2026-12-20): a ticker whose stored adjusted closes come from FMP gets its raw
+    closes from Yahoo, so two sources meet in one formula. This measures how far their adjusted closes are apart; a
+    ticker beyond the tolerance is reported with the size of the gap — it decides nothing and changes nothing."""
+    compared = beyond = 0
+    worst_date: dt.date | None = None
+    worst = Decimal(-1)
+    for o in yahoo.observations:
+        old = stored.get(o.date)
+        if old is None or old <= 0:
+            continue
+        compared += 1
+        beyond += beyond_tolerance(old, o.value)
+        percent = abs(o.value - old) / old * 100
+        if percent > worst:
+            worst, worst_date = percent, o.date
+    if not compared:
+        return AdjustedComparison(0, 0, None, None)
+    return AdjustedComparison(compared, beyond, worst_date, _plain(worst.quantize(_DIVIDEND_PLACES)))
 
 
 def _yfinance_download(symbols: list[str], start: dt.date, end: dt.date) -> Any:
@@ -133,8 +269,8 @@ def _yfinance_download(symbols: list[str], start: dt.date, end: dt.date) -> Any:
         symbols,
         start=start.isoformat(),
         end=(end + dt.timedelta(days=1)).isoformat(),  # yfinance's end is exclusive
-        auto_adjust=True,
-        actions=False,
+        auto_adjust=False,  # `Close` not adjusted for dividends beside `Adj Close` (REQ-1513)
+        actions=True,  # the `Dividends` and `Stock Splits` columns
         group_by="ticker",
         threads=False,
         progress=False,
@@ -142,7 +278,8 @@ def _yfinance_download(symbols: list[str], start: dt.date, end: dt.date) -> Any:
 
 
 class YahooSource:
-    """Yahoo Finance via yfinance: one batch call for every symbol, then one retry for the symbols still missing."""
+    """Yahoo Finance via yfinance: one batch call for every symbol, then one retry for the symbols still missing.
+    `fetch` returns the adjusted closes; the price basis of the same answer is kept in `basis`, by symbol."""
 
     source_id = "yahoo"
 
@@ -153,6 +290,7 @@ class YahooSource:
     ) -> None:
         self._download = download
         self._sleep = sleep
+        self.basis: dict[str, tuple[BasisRow, ...]] = {}
 
     def _once(self, symbols: list[str], start: dt.date, end: dt.date) -> tuple[dict[str, ParsedSeries], str | None]:
         try:
@@ -161,12 +299,10 @@ class YahooSource:
             return {}, f"Yahoo request failed: {type(exc).__name__}"
         got: dict[str, ParsedSeries] = {}
         for symbol in symbols:
-            rows = frame_rows(frame, symbol)
-            if rows:
-                try:
-                    got[symbol] = parse_rows(symbol, rows, "Yahoo")
-                except GeorgiaParseError:  # PriceParseError and the shared checks (two values for one date)
-                    continue  # an empty or broken column: the symbol counts as missing and is retried
+            try:
+                got[symbol], self.basis[symbol] = parse_basis(symbol, frame)
+            except GeorgiaParseError:  # PriceParseError and the shared checks (two values for one date)
+                continue  # absent, empty or incomplete: the symbol counts as missing and is retried
         return got, None
 
     def fetch(self, symbols: list[str], start: dt.date, end: dt.date) -> dict[str, ParsedSeries]:
@@ -213,7 +349,12 @@ def fetch_prices(
         primary_note = "no prices for it"
     except SourceError as exc:
         got, primary_note = {}, str(exc)
-    results = {s: PriceResult(got[s], primary.source_id, None) for s in symbols if s in got}
+    # The price basis rides with the primary's (Yahoo's) answer. Every price series is asked there first, whatever its
+    # registry source — so a ticker with FMP-supplied adjusted closes (SPY's rows of before 2026-11-29 and of any day
+    # Yahoo failed) gets its raw close, split and dividend from Yahoo (PLAN-0003, the owner's answer 2); a ticker only
+    # the fallback priced in this run has none.
+    basis = getattr(primary, "basis", {})
+    results = {s: PriceResult(got[s], primary.source_id, None, basis.get(s)) for s in symbols if s in got}
     missing = [s for s in symbols if s not in got]
     if missing and fallback is not None:
         try:

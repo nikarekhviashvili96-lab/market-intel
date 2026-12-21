@@ -68,6 +68,9 @@
   --btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); /* light buttons only */
   --ctl-h: 40px;
   --ctl-h-sm: 34px;
+  /* The page frame (DESIGN.md section 4): the one place the page width is set; app/layout.tsx reads it. */
+  --page-max: 1240px;
+  --page-pad: 48px;
   --radius-pill: 999px;
 
   /* Typography per theme (DESIGN.md section 3): light = Schibsted body, Newsreader headings; dark = Red Hat Mono for all. */
@@ -172,6 +175,8 @@
   --btn-shadow: none;
   --ctl-h: 36px;
   --ctl-h-sm: 30px;
+  --page-max: 1440px;
+  --page-pad: 20px;
 
   /* Owner's decision, 2026-12-15: dark text, headings and large figures are Schibsted Grotesk at the light theme's
      sizes, in sentence case with no added letter-spacing. Red Hat Mono is only for the numbers inside tables. */

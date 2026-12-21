@@ -7,8 +7,11 @@ import uuid
 import psycopg
 import pytest
 
-TABLES = ["core.sources", "core.series", "core.job_runs", "core.user_roles", "markets.observations"]
-VIEWS = ["markets.observations_latest", "core.run_status"]
+TABLES = [
+    "core.sources", "core.series", "core.job_runs", "core.user_roles", "markets.observations",
+    "markets.price_basis",  # + SPEC-0015 / ADR-0105: the same cells as markets.observations
+]
+VIEWS = ["markets.observations_latest", "core.run_status", "markets.price_basis_latest"]
 
 
 def insert_sql(table: str, user_id: uuid.UUID) -> tuple[str, tuple]:
@@ -34,6 +37,11 @@ def insert_sql(table: str, user_id: uuid.UUID) -> tuple[str, tuple]:
             " values ('DGS10', '2000-01-03', 1, now(), 'fred', gen_random_uuid())",
             (),
         ),
+        "markets.price_basis": (
+            "insert into markets.price_basis (series_id, observation_date, raw_close, as_of, source_id, run_id)"
+            " values ('DGS10', '2000-01-03', 1, now(), 'fred', gen_random_uuid())",
+            (),
+        ),
     }[table]
 
 
@@ -43,6 +51,7 @@ UPDATES = {
     "core.job_runs": "update core.job_runs set result = 'failed'",
     "core.user_roles": "update core.user_roles set role = 'owner'",
     "markets.observations": "update markets.observations set value = 0",
+    "markets.price_basis": "update markets.price_basis set raw_close = 1",
 }
 
 
@@ -60,6 +69,11 @@ def seed(s, closed: bool = True) -> None:
         " ('DGS10', '2026-11-12', 4.10, now(), 'fred', %s), ('DGS10', '2026-11-13', 4.12, now(), 'fred', %s)",
         (run, run),
     )
+    s.conn.execute(  # the same dates in the price-basis table (ADR-0105): its readers must be the observations' readers
+        "insert into markets.price_basis (series_id, observation_date, raw_close, as_of, source_id, run_id) values"
+        " ('DGS10', '2026-11-12', 4.10, now(), 'fred', %s), ('DGS10', '2026-11-13', 4.12, now(), 'fred', %s)",
+        (run, run),
+    )
     if closed:
         s.conn.execute(
             "insert into core.sources (id, name, terms_url, shareable, sharing_basis, sharing_decided)"
@@ -72,6 +86,11 @@ def seed(s, closed: bool = True) -> None:
         )
         s.conn.execute(
             "insert into markets.observations (series_id, observation_date, value, as_of, source_id, run_id)"
+            " values ('CLOSED1', '2026-11-13', 1.5, now(), 'closed', %s)",
+            (run,),
+        )
+        s.conn.execute(
+            "insert into markets.price_basis (series_id, observation_date, raw_close, as_of, source_id, run_id)"
             " values ('CLOSED1', '2026-11-13', 1.5, now(), 'closed', %s)",
             (run,),
         )
@@ -168,6 +187,8 @@ def test_viewer_reads_registry_status_and_shareable_rows_only(s) -> None:
     assert {"DGS10", "DGS2", "CPIAUCSL", "VIXCLS", "CLOSED1"} <= {r[0] for r in s.rows("select id from core.series")}
     assert {r[0] for r in s.rows("select distinct series_id from markets.observations")} == {"DGS10"}
     assert {r[0] for r in s.rows("select distinct series_id from markets.observations_latest")} == {"DGS10"}
+    assert {r[0] for r in s.rows("select distinct series_id from markets.price_basis")} == {"DGS10"}
+    assert {r[0] for r in s.rows("select distinct series_id from markets.price_basis_latest")} == {"DGS10"}
     assert s.rows("select * from core.job_runs") == []
     assert [r[:2] for r in s.rows("select source_id, result from core.run_status")] == [("fred", "success")]
 
@@ -223,6 +244,8 @@ def test_owner_reads_everything(s) -> None:
     s.user(uid)
     assert {r[0] for r in s.rows("select distinct series_id from markets.observations")} == {"DGS10", "CLOSED1"}
     assert {r[0] for r in s.rows("select distinct series_id from markets.observations_latest")} == {"DGS10", "CLOSED1"}
+    assert {r[0] for r in s.rows("select distinct series_id from markets.price_basis")} == {"DGS10", "CLOSED1"}
+    assert {r[0] for r in s.rows("select distinct series_id from markets.price_basis_latest")} == {"DGS10", "CLOSED1"}
     assert len(s.rows("select * from core.job_runs")) >= 1
     assert s.rows("select role from core.user_roles") == [("owner",)]
 
@@ -282,7 +305,14 @@ def test_ingest_writer_inserts_reads_and_nothing_else(s) -> None:
         " values (%s, 'fred', now(), now(), 'success', 1)",
         (run,),
     )
+    s.conn.execute(  # ADR-0105: the job inserts and reads the price-basis rows, under the same run id
+        "insert into markets.price_basis (series_id, observation_date, raw_close, split_ratio, dividend, as_of,"
+        " source_id, run_id) values ('DGS10', '2026-11-13', 4.12, 1, 0, now(), 'fred', %s)",
+        (run,),
+    )
     assert len(s.rows("select * from markets.observations")) >= 1
+    assert len(s.rows("select * from markets.price_basis")) >= 1
+    assert len(s.rows("select * from markets.price_basis_latest")) >= 1
     assert len(s.rows("select * from core.series")) >= 1
     s.refused("select * from core.user_roles")
     s.refused("select * from core.job_runs")
@@ -296,7 +326,7 @@ def test_ingest_writer_inserts_reads_and_nothing_else(s) -> None:
 # ---------------------------------------------------------------- append-only, for every role
 
 
-@pytest.mark.parametrize("table", ["markets.observations", "core.job_runs"])
+@pytest.mark.parametrize("table", ["markets.observations", "core.job_runs", "markets.price_basis"])
 def test_append_only_even_for_the_database_owner(s, table: str) -> None:
     seed(s, closed=False)
     s.admin()
@@ -304,3 +334,48 @@ def test_append_only_even_for_the_database_owner(s, table: str) -> None:
     s.refused(f"delete from {table}", error=psycopg.errors.RaiseException)
     s.conn.execute("set constraints all immediate")  # TRUNCATE refuses to run while the deferred run-id check waits
     s.refused(f"truncate {table} cascade", error=psycopg.errors.RaiseException)
+
+
+def test_the_price_basis_view_gives_the_newest_vintage_and_refuses_bad_values(s) -> None:  # ADR-0105 decision 3
+    seed(s, closed=False)
+    s.admin()
+    run = s.rows("select run_id from core.job_runs limit 1")[0][0]
+    s.conn.execute(  # the source corrects 2026-11-13: a new vintage, never a changed row
+        "insert into markets.price_basis (series_id, observation_date, raw_close, split_ratio, dividend, as_of,"
+        " source_id, run_id) values ('DGS10', '2026-11-13', 4.20, 2, 0.5, now() + interval '1 hour', 'fred', %s)",
+        (run,),
+    )
+    assert s.rows("select count(*) from markets.price_basis where series_id = 'DGS10' and observation_date = '2026-11-13'") == [(2,)]
+    latest = s.rows(
+        "select observation_date::text, raw_close, split_ratio, dividend from markets.price_basis_latest"
+        " where series_id = 'DGS10' order by 1"
+    )
+    assert [(day, str(raw), str(split), str(dividend)) for day, raw, split, dividend in latest] == [
+        ("2026-11-12", "4.10", "1", "0"), ("2026-11-13", "4.20", "2", "0.5")], latest
+    for column, value in (("raw_close", "0"), ("split_ratio", "0"), ("dividend", "-0.01")):
+        values = {"raw_close": "1", "split_ratio": "1", "dividend": "0"} | {column: value}
+        s.refused(
+            "insert into markets.price_basis (series_id, observation_date, raw_close, split_ratio, dividend, as_of,"
+            f" source_id, run_id) values ('DGS10', '2026-11-16', {values['raw_close']}, {values['split_ratio']},"
+            f" {values['dividend']}, now(), 'fred', %s)",
+            (run,),
+            error=psycopg.errors.CheckViolation,
+        )
+
+
+def test_the_new_run_kind_is_empty_for_ordinary_runs_and_the_job_can_write_it(s) -> None:  # ADR-0105 decision 4
+    ordinary, check = uuid.uuid4(), uuid.uuid4()
+    s.role("ingest_writer")
+    s.conn.execute(
+        "insert into core.job_runs (run_id, source_id, started_at, ended_at, result)"
+        " values (%s, 'fred', now(), now(), 'success')",
+        (ordinary,),
+    )
+    s.conn.execute(
+        "insert into core.job_runs (run_id, source_id, started_at, ended_at, result, kind)"
+        " values (%s, 'fred', now(), now(), 'success', 'full-check')",
+        (check,),
+    )
+    s.admin()
+    kinds = s.rows("select run_id, kind from core.job_runs where run_id = any(%s)", ([ordinary, check],))
+    assert sorted(kinds, key=lambda r: r[1] or "") == [(ordinary, None), (check, "full-check")], kinds
