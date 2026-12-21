@@ -11,6 +11,7 @@ _Generated automatically (`.claude/hooks/episodic.py index`) — never edited by
 
 | date | episode | title | status | closed by | compact | ⚠ |
 |---|---|---|---|---|---|---|
+| 2026-12-20 | [[EP-2026-12-20-748019f7]] | ADR-0106 live, PLAN-0003 and the Sell night batch | closed | session-close | 1 |  |
 | 2026-12-15 | [[EP-2026-12-15-1ea2dada]] | Housekeeping and the night batch N1-N5 | closed | session-close | 1 |  |
 | 2026-12-13 | [[EP-2026-12-13-d76ac9fd]] | Design batch Warm Desk: phases 0-6 | closed | session-close | 2 |  |
 | 2026-12-13 | [[EP-2026-12-13-9bd44d99]] | Fixes batch: Brinson, logos, Georgia feeds, SPEC-0015 | closed | session-close | 0 |  |

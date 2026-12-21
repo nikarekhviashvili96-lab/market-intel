@@ -3,8 +3,8 @@ id: intent
 type: intent
 title: განზრახვა — რას ვაშენებთ, ვისთვის და რატომ
 status: accepted
-version: "0.6"
-updated: 2026-11-15
+version: "0.7"
+updated: 2026-12-21
 kind: website
 related:
   - "[[plan]]"
@@ -40,6 +40,21 @@ related:
 - ჩატვირთვისას არასწორი მნიშვნელობები (−100%), ტაბის სათაური „Create Next App".
 - correlation matrix არადამაჯერებლად დაბალი (სავარაუდოდ თარიღები არ ემთხვეოდა); Monte Carlo „Prob. of 2×: 100%".
 
+### Economy hub (the next scope) — **owner**, 2026-12-21
+
+Written in English: since the owner's language decision of 2026-11-15 new text is English; the older sections keep the Georgian the owner approved.
+
+- **One Economy section.** US Economy and Georgia — today two pages under Markets — become one section, "Economy", that stands next to Markets in the top navigation. — **owner**, 2026-12-21
+- **One country template.** Every country page is the same page with the same four blocks: indicators, calendar, news, and an intro paragraph. — **owner**, 2026-12-21
+- **The intro paragraph.** 3–5 sentences of plain English, written by AI from numbers the code fetched and checked by a guard before it is shown, the way the Digest works. The AI computes no number (§5, principle 4). — **owner**, 2026-12-21
+- **Three phases** — **owner**, 2026-12-21; each gets its own spec:
+  1. **Re-layout, no new data.** The United States and Georgia move into the Economy section on the one template, with what is stored today.
+  2. **Euro area, United Kingdom, Japan** — from FRED.
+  3. **Armenia, Azerbaijan, Kazakhstan, Uzbekistan, Kyrgyzstan** — indicators from the IMF DataMapper / the World Bank API (annual or quarterly is enough), plus English-language news by an allowlist of outlets (Eurasianet, bne IntelliNews, Civil.ge and similar).
+- Not part of this scope: the Regulatory Newsletter is not started (§4). — **owner**, 2026-12-21
+
+What is still open about it is listed in §5, "Economy hub — to be settled in its specs".
+
 ## 2. მიზნები
 
 ყოველი მიზანი შენი წარმატების კრიტერიუმიდან მოდის (**მფლობელი**, 2026-11-14); „როგორ გავზომავთ" სვეტის ფორმულირება — **ჰიპოთეზა**, სანამ არ დაადასტურებ.
@@ -55,6 +70,11 @@ related:
 | G7 | CI (build + tests + gitleaks) მწვანეა ყოველ PR-ზე; main დაცულია branch protection-ით | GitHub-ის PR-ის სტატუსი; main-ზე პირდაპირი push უარყოფილია | მფლობელი, 2026-11-14 |
 | G8 | მობილურზე და light/dark რეჟიმში მუშაობს | ეკრანის შემოწმება ტელეფონის სიგანეზე, ორივე რეჟიმში (ხელით + screenshot) | მფლობელი, 2026-11-14 |
 | G9 | ავტორიზაციის გარეშე მოთხოვნა (UI-ს გვერდის ავლით, პირდაპირ Supabase API-ზე) მონაცემს ვერ კითხულობს და ვერ წერს; მნახველი (`viewer`) ვერასდროს იღებს იმ წყაროს მონაცემს, რომელიც გასაზიარებლად მონიშნული არ არის; AI-ის ბაზის როლი ვერაფერს წერს | test: ავტორიზაციის გარეშე — 0 წაკითხული/ჩაწერილი სტრიქონი; viewer-თან — 0 სტრიქონი გაუზიარებელი წყაროდან; AI როლი — 0 ჩანაწერი | მფლობელი, 2026-11-14; გაფართოვდა 2026-11-15 |
+| G10 | Every country page of the Economy section is built by one template | test: every country in the country list is rendered by the same page code with the same four blocks; adding a country adds data (registry rows and one country entry) and no page code | owner, 2026-12-21; the measure — hypothesis |
+| G11 | Every number in a country's intro paragraph equals the stored number it was written from | the guard refuses a paragraph that holds a number not among the facts the code gave the AI; a refused or missing paragraph leaves the block out — an unchecked text is never shown; tested on recorded cases, as the Digest's guard is | owner, 2026-12-21; the measure — hypothesis |
+| G12 | Phase 1 of the Economy hub adds no data and loses none | test: the series, calendar items and news shown on Economy → United States and Economy → Georgia are exactly those the two pages show before the change; the old addresses lead to the new pages | owner, 2026-12-21 ("re-layout with no new data"); the measure — hypothesis |
+
+G10–G12 come from the Economy hub scope (§1, **owner**, 2026-12-21).
 
 ## 3. ვისთვის
 
@@ -76,6 +96,7 @@ v1-ში არ შედის (roadmap — არქიტექტურა 
 - **ფაზა 7:** PDF ატვირთვა (Lion Finance, ქართული კომპანიები reportal.ge-დან) → extraction გვერდის მითითებით → აუდიტორის შემოწმებები → ქართული peer comparison → Excel export.
 - **v2 — Georgia news ფილტრის სიზუსტე (ყოფილი G5):** მფლობელის მიერ მონიშნულ ~50 ამბავზე precision ≥80% (ნაჩვენები ამბებიდან ≥80% რელევანტურია); მონიშვნა ტესტის fixture ხდება; AI ფილტრი — მხოლოდ თუ წესები 80%-ს ვერ მიაღწევს, ცალკე spec-ით. — **მფლობელი**, 2026-11-14
 - **შემდეგ:** challenger benchmarks (TradingAgents, AI Hedge Fund, damodaranbot.com — forward-only შედარება), ETF Lens, Georgia მოდული, ქართული ბანკების peer პანელი, weekly brief, stress tests.
+- **Regulatory Newsletter — not started.** It is not part of the Economy hub and nothing of it is built until the owner says so. — **owner**, 2026-12-21
 
 სხვა:
 - საჯარო გამოყენება, თავისუფალი რეგისტრაცია, გაყიდვა — **მფლობელი**, 2026-11-14; 2026-11-15-იდან მოწვეული მნახველები (`viewer`, მხოლოდ კითხვა) დაშვებულია (§3). — **მფლობელი**, 2026-11-15
@@ -142,6 +163,40 @@ Next.js + Tailwind (UI); Supabase Postgres (data, auth; free tier — მეო�
 8. main-ის დაცვის პრაქტიკული შემოწმება: PR-ზე `gates` მწვანეა და მის გარეშე merge იბლოკება.
 - **NBG / Geostat:** ავტომატურად, ოფიციალური მანქანურად წასაკითხი წყაროდან (API ან ოფიციალური ფაილი); რომელი არსებობს — ეტაპ 2-ზე გადამოწმდება. ხელით შეყვანა მხოლოდ უკანასკნელ გამოსავლად და შენი თანხმობით.
 
+### Economy hub — sources — **owner**, 2026-12-21
+
+- Phase 2 (Euro area, United Kingdom, Japan): FRED. Phase 3 (Armenia, Azerbaijan, Kazakhstan, Uzbekistan, Kyrgyzstan): the IMF DataMapper / the World Bank API for indicators; English-language news from an allowlist of outlets (Eurasianet, bne IntelliNews, Civil.ge and similar). — **owner**, 2026-12-21
+- Not verified, and nothing is built on it before it is: which series each source really carries for each country and how current they are; each source's terms (may an invited viewer see the data — §3); request limits; whether each outlet offers a feed and what its terms allow. Each is read in the source's own documentation at the spec of its phase and recorded, dated, in `docs/domain/`. — **hypothesis**, 2026-12-21
+- The principles above hold unchanged: pages read only the database (1), append-only with `as_of` (2), every shown figure has a registry row (3), the AI computes no number (4), one source failing does not stop the others (5).
+
+### Economy hub — to be settled in its specs — **owner**, 2026-12-21 (the owner asked for every open question to be written here instead of asked)
+
+These do not hold up the intent. Each is settled in the spec of the phase named, where the owner approves it; in brackets is Claude's recommendation (**hypothesis**).
+
+1. **Phase 1 — what stays under Markets.** (Rec.: Overview, News, the Regulatory Radar and the Digest stay under Markets unchanged; only US Economy and Georgia move.)
+2. **Phase 1 — Georgia's blocks beyond the four.** The Georgia section today shows more than indicators, calendar and news. (Rec.: phase 1 keeps every block shown today — G12; what does not fit the four blocks goes into one "More for this country" area of the same template, filled from data, so the page code still has no country-specific branch — G10.)
+3. **Phase 1 — the calendar block for a country with no stored calendar.** (Rec.: the block shows only release dates that are stored; with none stored it says "No calendar yet" rather than being invented or hidden silently.)
+4. **Phase 1 — addresses and the first page.** (Rec.: `/economy/united-states`, `/economy/georgia`; the old `/markets/us-economy` and `/markets/georgia` addresses redirect; "Economy" opens on the United States; no cross-country comparison page in phase 1.)
+5. **Phase 1 — the order in the top navigation, also on a phone.** (Rec.: Today · Markets · Economy · Portfolio.)
+6. **All phases — the common indicator list.** (Rec.: one list for every country — policy rate, inflation (headline and, where published, core), unemployment, real GDP growth, a 10-year government yield where one exists, the exchange rate against the US dollar; a country shows the ones it has, a missing one is left out with no empty tile.)
+7. **The intro paragraph — when it is rewritten, by which model, at what cost.** (Rec.: rewritten only when a number it cites changes, at most once a day, in the existing Digest workflow; the same model class as the Digest; a monthly cost ceiling stated in the spec and enforced in code; §5 "runtime cost ≈ $0" is already exceeded by the Digest, so the ceiling is the owner's number.)
+8. **The intro paragraph — which numbers it may cite, and who sees it.** (Rec.: only the country's own indicators shown on the same page, each with its date; a viewer sees the paragraph only when every source it cites may be shared.)
+9. **Phase 2 — "from FRED" where FRED's copy is late or discontinued.** FRED republishes other agencies' series, some with a long delay. (Rec.: a series is used only if FRED's copy is current by the registry's stale rule; otherwise that indicator is left out for that country and named in the spec, not replaced by a second source without the owner's yes.)
+10. **Phase 3 — annual and quarterly figures, and forecasts.** The IMF DataMapper mixes actual figures with forecasts. (Rec.: every figure shows its period, e.g. "2025, annual"; a forecast is shown only if labelled "IMF forecast", never as an actual.)
+11. **Phase 3 — the news allowlist.** Which outlets exactly, how an item is assigned to a country, and whether Civil.ge — a Georgian outlet — belongs to Georgia's news rather than to the five countries'. (Rec.: an outlet list per phase-3 spec, each verified for a feed and its terms; an item is assigned by a country word list, as Georgia's Google News allowlist does; Civil.ge feeds Georgia only.)
+12. **Phase 3 — one page per country, or one regional page.** (Rec.: one page per country on the one template — G10; a regional comparison table can follow as its own spec.)
+13. **Order of work.** (Rec.: phase 1 is specified and built first; phases 2 and 3 are specified only after phase 1 is live, each after its sources are verified.)
+14. **When a country has little data.** A phase-3 country may have a few annual figures and no calendar. (Rec.: a country is shown once it has at least three indicators of the common list; a block with nothing stored says so in one line — "No calendar yet" — and is never filled with something else; the page is still the one template.)
+15. **The intro paragraph on old or annual figures.** G11 checks that numbers match, not that they are recent. (Rec.: the paragraph names the period of every figure it cites; when a country's newest figure is older than 18 months no paragraph is written and the block is left out.)
+
+Who sees the Economy section is already settled by §3: the owner and invited viewers, signed in; nothing is public. — **owner**, 2026-11-15
+
+Decided by Claude after the builder check — **hypothesis**, 2026-12-21 (the owner can change any of them):
+
+- **The inventory of Georgia's blocks** is taken from the live Georgia page when the phase-1 spec is written, and every block on it is kept (question 2, G12).
+- **Where a country lives.** Its series are registry rows added by a migration, as every series is today; the country itself (name, address, which registry rows, which news) is one entry in a list in the code. Whether that list should be a table is a stage-3 question (an ADR).
+- **One guard, not two.** The intro paragraph uses the Digest's guard code rather than a copy; how that is done without weakening the Digest's own tests is a stage-3 question (an ADR).
+
 ## 6. როგორ ვაშენებთ
 
 ძრავის სამუშაო წესები ([[docs/adr/README]], `scope: engine`) პროექტს ნაკრებთან ერთად მოჰყვება და შენგან დამტკიცებას არ ელოდება. პროექტის საკუთარი პრინციპები — §5-ის „არქიტექტურის პრინციპები".
@@ -154,6 +209,8 @@ Next.js + Tailwind (UI); Supabase Postgres (data, auth; free tier — მეო�
 
 რაუნდი 1-ის ხუთივე კითხვას მფლობელმა უპასუხა 2026-11-14; პასუხები თავის ადგილასაა (§2, §5). მშენებლის შემოწმების ორ კითხვასაც მფლობელმა უპასუხა 2026-11-14 (§5). ღია კითხვა აღარ არის.
 
+Economy hub (2026-12-21): the owner asked for every open question to be written into the document instead of asked. They are in §5, "Economy hub — to be settled in its specs" (15, each with a recommendation), and none of them holds up the intent.
+
 ## 8. წყაროები
 
 - მფლობელის იდეა და მოთხოვნები — სესიის პირველი შეტყობინება, 2026-11-14.
@@ -162,6 +219,8 @@ Next.js + Tailwind (UI); Supabase Postgres (data, auth; free tier — მეო�
 
 ## ცვლილებების ისტორია
 
+- 0.7 — 2026-12-21 — Builder check: 7 questions — 1 already answered, 3 decided myself (hypothesis), 3 asked the person
+- 0.7 — 2026-12-21 — Reopened (draft) on the owner's word: the Economy hub. §1 — the new scope (one Economy section next to Markets, one country template with indicators, calendar, news and a guarded AI intro paragraph, three phases); §2 — G10–G12; §4 — the Regulatory Newsletter is not started; §5 — its sources (not verified yet) and 15 questions to be settled in its specs, each with a recommendation, written here instead of asked, as the owner asked. Nothing older was changed. Re-approval: `/approve intent`.
 - 0.6 — 2026-11-15 — ხელახლა გაიხსნა (draft) მფლობელის გადაწყვეტილებით: §3 — მფლობელი + მოწვეული მნახველები (მხოლოდ კითხვა, როლები owner/viewer, გაზიარება მხოლოდ გადამოწმებული პირობების მქონე წყაროებზე); §4 — non-goal რჩება საჯარო გამოყენება, თავისუფალი რეგისტრაცია და გაყიდვა; §2 — G9 გაფართოვდა: მნახველი გაუზიარებელი წყაროს მონაცემს ვერ იღებს, AI-ის ბაზის როლი ვერაფერს წერს; §3 — ინტერფეისი მხოლოდ ინგლისურად, თარიღი და რიცხვი en-US ფორმატით. ხელახალი დამტკიცება: `/approve intent`.
 - 0.5 — 2026-11-14 — G5 v1-იდან ამოღებულია და roadmap-ში (v2) გადატანილია; Georgia news ნაკადი v1-ში რჩება წესებით. დარჩენილი ღია საკითხები (8) — §5 „v1-ის ფარგლებში გადასაწყვეტი", ეტაპ 2-ზე.
 - 0.4 — 2026-11-14 — მშენებლის შემოწმების ორი პასუხი: ისტორია 10 წ. (მაკრო) / 1 წ. (ETF); Georgia news ფილტრი წესებით, AI-ის გარეშე. repo public-ია. §7 ცარიელია.

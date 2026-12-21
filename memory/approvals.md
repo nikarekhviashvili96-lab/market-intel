@@ -40,3 +40,6 @@ status: living
 | 2026-12-16 06:32 +0400 | SPEC-0015 | draft → approved | docs/specs/SPEC-0015-sell-lots-and-entered-price.md | — |
 | 2026-12-20 17:37 +0400 | ADR-0106 | proposed → accepted | docs/adr/ADR-0106-closes-in-one-answer.md | — |
 | 2026-12-20 18:25 +0400 | PLAN-0003 | draft → approved | docs/plans/PLAN-0003-sell-lots-and-entered-price.md | — |
+| 2026-12-21 14:31 +0400 | intent | draft → accepted | intent.md | — |
+| 2026-12-21 14:46 +0400 | SPEC-0017 | review → approved | docs/specs/SPEC-0017-economy-hub-phase-1.md | — |
+| 2026-12-21 14:48 +0400 | PLAN-0004 | draft → approved | docs/plans/PLAN-0004-economy-hub-phase-1.md | — |
