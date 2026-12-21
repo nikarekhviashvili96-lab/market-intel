@@ -32,6 +32,8 @@ status: living
   under a floor (say 3 GB) with a plain message, and the night rules tell subagents to run single spec files and
   leave the full suite to CI. Needs the owner's yes (a script change).
 - [ ] **P-015** A receipt on a ticked box of an approved plan: on 2026-12-20 the guard (G5) allowed ticking PLAN-0003's T1 but refused adding `✓ date · commit` to the same line, so the receipt went under the deviations heading. Either G5 accepts a receipt appended to a ticked line, or the rule says receipts of plan tasks live under deviations. (a change to `.claude/hooks/guard.py` — the owner's yes)
+- [ ] **P-016** An intent change that can be committed before it is approved: on 2026-12-21 reopening `intent.md` as a draft made the `graph` gate fail for all 16 approved specs (CHAIN-SPEC), so the draft could not be committed and lived only in the working folder until `/approve intent`. Proposal: the chain gates accept a draft intent whose previous version was accepted (the approved specs stay valid against that version), or the engine gets an "intent amendment" document type. (a change to `tools/context_graph.py` — the owner's yes)
+- [ ] **P-017** A read-only reviewer needs a folder that stays still: on 2026-12-21 the orchestrator switched the checkout's branch while a security reviewer was reading it, and the review came back inconclusive on four files. Proposal: the orchestrator's rule says a reviewer is given a commit and reads from its own worktree (reading needs no `.venv`), or no branch switch while a reviewer runs. (a line in CLAUDE.md's Subagents section — the owner's yes)
 <!-- auto: proposals:end -->
 
 ## გადაწყვეტილი

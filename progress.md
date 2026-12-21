@@ -16,15 +16,21 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — Sell lots and the entered price (PLAN-0003, approved): built on three open pull requests, waiting for the owner-present database steps.
-- **Last done** ([[EP-2026-12-20-748019f7]]): ADR-0106 live (PR #123–#126), PLAN-0003 approved; night batch merged #128–#130, #134, #135; PR-A #131, PR-B #132, PR-C #133 green and open.
-- **Next step:** PLAN-0003 T5 with the owner (D-092), then T12 (D-093), T13 (D-094), then merge #133; after it D-085 second part and the design-drift items left out.
-- **Waiting for the owner:** T5, T12, T13 (D-092 … D-094); the decision D-095 (weekly full check); the probe's viewer check (D-091); the look at live (now 1240/1440 px wide); Speed Insights; `/approve live 0002`.
+- **Phase and goal:** F4 — the Economy hub, phase 1 ([[PLAN-0004-economy-hub-phase-1]], in progress): built and merged, waiting for the owner's look; Sell (PLAN-0003) is on live with its database steps done.
+- **Last done** ([[EP-2026-12-21-17936c48]]): merged #131–#133 and #136–#147 — the Sell database steps, D-095, the closed-session rule, the cache's second part, the Economy hub T1–T6, the Allocation bar, a trial Weekly letter.
+- **Next step:** merge #148 on green; the owner's look at the Economy hub on live (D-100), then T7 and `done`; a spec for the real Weekly letter (D-099).
+- **Waiting for the owner:** the look at the new header and the Economy pages (D-100); D-096 (Pension Fund — pick an option); "Show on Today" on one portfolio; 18 design-drift decisions (D-101); D-091; `/approve live 0002`.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-21 · [[EP-2026-12-21-17936c48]] · Sell database steps, Economy hub phase 1, the day batch
+- With the owner: PLAN-0003's database steps — #131 (`migrate` applied the two Sell migrations), #132 and one prices run, the basis backfill twice, #133; database 36 → 46 → 53 MB. From them: #138 (FMP comparison: 0 tickers), #139 (D-095, migration applied), #140 (Pension Fund fail fast, D-096), #141 (a price-basis row only for a closed session).
+- Economy hub: intent 0.7 accepted, [[SPEC-0017-economy-hub-phase-1]] and [[PLAN-0004-economy-hub-phase-1]] approved (#143); T1–T6 merged (#145) — one Economy section, one country template, old addresses redirect; live answers the redirects. The owner's look is owed: at 17:40 the owner still saw the old header.
+- Also merged: #142 (D-085 second part), #146 (Allocation bar, Today minus signs), #144 (a trial Weekly letter; format approved as a starting point), #147 (free-memory check before a local browser run). Open: #148 (19 design-drift rows).
+- Not verified: any signed-in page on live; the header on a real phone; D-096's cause (inferred); the Weekly letter's secondary sources. A `gh pr update-branch` was refused once for a workflow file (the owner clicked instead); one `git restore --staged` slip, admitted, nothing lost.
+
 ### 2026-12-21 · [[EP-2026-12-20-748019f7]] · ADR-0106 live, PLAN-0003 and the Sell night batch
 - Day, with the owner: [[ADR-0106-closes-in-one-answer]] accepted and shipped in order — decision (PR #123), migration applied live (#124), the owner's probe clean for the owner (1,258.7 KB, 1,691 ms, 0 of 52,137 points missing), code (#125); [[PLAN-0003-sell-lots-and-entered-price]] drafted, approved, the owner's three answers recorded (#127).
 - Night, merged on green: #128 (T1 — the database's own sentence reaches the site with the end-of-transaction check, code `PF001`), #129 (digest: one common date), #130 (Georgia news: country allowlist, four topics), #134 (housekeeping), #135 (page width from DESIGN.md, the true minus sign in the digest).
