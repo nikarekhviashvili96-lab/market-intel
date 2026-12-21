@@ -18,8 +18,8 @@ const DEMO_PORTFOLIO = "00000000-0000-4000-8000-0000000000d1";
 const PAGES: { name: string; path: string; portfolio?: true }[] = [
   { name: "Today", path: "/" },
   { name: "Overview", path: "/markets" },
-  { name: "US Economy", path: "/markets/us-economy" },
-  { name: "Georgia", path: "/markets/georgia" },
+  { name: "US Economy", path: "/economy/united-states" },
+  { name: "Georgia", path: "/economy/georgia" },
   { name: "News", path: "/markets/news" },
   { name: "Radar", path: "/markets/radar" },
   { name: "Digest", path: "/markets/digest" },

@@ -1,4 +1,4 @@
-// Georgia's entry (SPEC-0017 REQ-1704): what /markets/georgia showed (SPEC-0012 REQ-1208), in the owner's order of
+// Georgia's entry (SPEC-0017 REQ-1704): what the Georgia tab of Markets showed before the move (SPEC-0012 REQ-1208), in the owner's order of
 // 2026-12-12 — the National Bank of Georgia's tiles, Geostat's tiles with inflation against the policy rate, the
 // Pension Fund of Georgia's tiles and its three portfolios' unit prices ("More for this country"), and the five
 // newest Georgia headlines of the four topics with the link to News → Georgia.

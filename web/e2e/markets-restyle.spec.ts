@@ -36,11 +36,11 @@ test.describe("Overview blocks (AC-1632)", () => {
     expect(onOverview.georgia.length).toBeGreaterThanOrEqual(2);
     expect(onOverview.us.length).toBe(4);
 
-    await page.goto("/markets/georgia");
+    await page.goto("/economy/georgia");
     for (const f of onOverview.georgia) {
       await expect(page.getByTestId("tile").filter({ hasText: f.title }).first(), `Georgia: ${f.title}`).toContainText(f.value, { timeout: 30_000 });
     }
-    await page.goto("/markets/us-economy");
+    await page.goto("/economy/united-states");
     await expect(page.getByTestId("key-figure").first()).toBeVisible({ timeout: 30_000 });
     expect(await figures(page.locator("main"))).toEqual(onOverview.us);
 
@@ -56,7 +56,7 @@ test.describe("Overview blocks (AC-1632)", () => {
     await expect(georgia.getByRole("button", { name: "Georgia" })).toHaveAttribute("aria-expanded", "false");
     // "Full page →" stays and opens the full page
     await georgia.getByRole("link", { name: "Full page →" }).click();
-    await expect(page).toHaveURL(/\/markets\/georgia$/);
+    await expect(page).toHaveURL(/\/economy\/georgia$/);
     // open it again
     await page.goto("/markets");
     await georgia.getByRole("button", { name: "Georgia" }).click();
@@ -157,7 +157,7 @@ test.describe("Charts carry a text label per series (REQ-1618)", () => {
       expect(legend.length).toBe(slices.length);
       for (const name of slices) expect(legend.some((l) => l.startsWith(name)), `${url}: ${name} in the legend`).toBe(true);
     }
-    await page.goto("/markets/georgia");
+    await page.goto("/economy/georgia");
     const pension = page.getByTestId("pension-chart");
     await expect(pension).toBeVisible({ timeout: 30_000 });
     for (const name of ["Conservative", "Balanced", "Dynamic"]) await expect(pension).toContainText(name);
@@ -167,8 +167,8 @@ test.describe("Charts carry a text label per series (REQ-1618)", () => {
 const PAGES = [
   "/", // the home page, Today (REQ-1631): the Overview's figures in five columns
   "/markets",
-  "/markets/us-economy",
-  "/markets/georgia",
+  "/economy/united-states",
+  "/economy/georgia",
   "/markets/news",
   "/markets/radar",
   "/markets/digest",

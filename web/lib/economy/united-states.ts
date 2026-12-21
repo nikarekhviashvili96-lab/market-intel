@@ -1,4 +1,4 @@
-// The United States' entry (SPEC-0017 REQ-1704): what /markets/us-economy showed (SPEC-0002 REQ-106) — the four key
+// The United States' entry (SPEC-0017 REQ-1704): what the US Economy tab of Markets showed before the move (SPEC-0002 REQ-106) — the four key
 // figures, inflation against the Fed funds rate over 10 years, monthly payroll change with the unemployment rate over
 // 5 years, and FRED's notice. No news list and nothing for "More for this country" (REQ-1705).
 import { US_KEY_TILES } from "@/lib/overview";

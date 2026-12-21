@@ -1,12 +1,13 @@
 // SPEC-0017 AC-1703, AC-1704 — what a country page shows, read from the page itself: every figure (label, value,
 // note, badge, link), every chart (title, caption, plotted series), every headline with its topic, every credit line,
-// every link, and every piece of text. e2e/economy-record.spec.ts reads the two OLD pages with it and compares with
-// the committed record (tests/fixtures/economy-before.json); e2e/economy.spec.ts reads the new pages with it.
+// every link, and every piece of text. PLAN-0004 T1 read the two OLD pages with it and wrote the committed record
+// (tests/fixtures/economy-before.json — a historical record, never written again); e2e/economy.spec.ts reads the new
+// pages with it and compares them with that record.
 //
 // The sample data moves with the calendar (e2e/fake-supabase.ts builds its series back from today), so a figure's
 // digits and its month differ from one day to the next. The committed record therefore holds each text's SHAPE —
 // `shape()` below: digits, signs and month names replaced by marks — and the exact values are compared side by side,
-// old page against new page in the same run, for as long as the old pages exist (economy.spec.ts).
+// old page against new page in the same run, for as long as the old pages existed (economy.spec.ts, until PLAN-0004 T5).
 import { expect, type Page } from "@playwright/test";
 import { FAKE_URL } from "./fake-supabase";
 
@@ -36,7 +37,7 @@ export const STATES = {
 export type StateName = keyof typeof STATES;
 export const STATE_NAMES = Object.keys(STATES) as StateName[];
 
-/** The old pages, as the record names them. */
+/** The old pages, as the record names them: its keys are the addresses the pages had before the move. */
 export const OLD_PAGES = ["/markets/us-economy", "/markets/georgia"] as const;
 export type OldPage = (typeof OLD_PAGES)[number];
 

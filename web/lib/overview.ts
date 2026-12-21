@@ -215,7 +215,7 @@ export const GEORGIA_KEY_TILES: TileDef[] = [
   { base: "GEOSTATUNEMP", derive: "raw" },
 ];
 
-/** The windows the Georgia page reads for these four series (app/markets/georgia/page.tsx), so the numbers match. */
+/** The windows the Georgia page reads for these four series (lib/economy/georgia.ts), so the numbers match. */
 export function georgiaKeyWindows(today: string, monthsBefore: (d: string, n: number) => string): { ids: string[]; since: string }[] {
   return [
     { ids: ["NBGPOLICYRATE", "GEOSTATCPIYOY"], since: monthsBefore(today, 12 * 12) },

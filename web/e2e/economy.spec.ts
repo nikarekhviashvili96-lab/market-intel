@@ -5,8 +5,11 @@
 //   AC-1704 "nothing added": the new page holds no figure, chart, headline, credit line, link or text that is not in
 //            the record, except the block headings and the two plain lines with their one link;
 //   AC-1706 "an empty block says so";  AC-1702 (part): a country that is not in the list is "not found".
-// The record holds each text's shape (e2e/economy-record.ts: the sample data moves with the calendar). While the old
-// pages still exist, each check also reads the old page in the same run and compares every exact value with it.
+//   AC-1701, AC-1708: the header's four sections and the links into the section;  AC-1702: the old addresses.
+// The record holds each text's shape (e2e/economy-record.ts: digits and dates masked, because the sample data moves
+// with the calendar). The old pages are gone since PLAN-0004 T5: until then each check also read the old page in the
+// same run and compared every exact value with it (T2–T3). The check that the old pages matched the record
+// (e2e/economy-record.spec.ts, T1) ended with them; what remains of it is here — the new pages against the record.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
@@ -18,7 +21,7 @@ const BEFORE = (JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtur
   states: Record<StateName, Record<OldPage, PageRecord>>;
 }).states;
 
-/** Each country page, the old page it replaces, and its blocks in order. */
+/** Each country page, the key of the old page's record (the address it had before the move), and its blocks in order. */
 const COUNTRIES: { name: string; path: string; old: OldPage; blocks: string[] }[] = [
   { name: "United States", path: "/economy/united-states", old: "/markets/us-economy", blocks: ["indicators", "calendar", "news"] },
   { name: "Georgia", path: "/economy/georgia", old: "/markets/georgia", blocks: ["indicators", "more", "calendar", "news"] },
@@ -41,14 +44,11 @@ for (const country of COUNTRIES) {
       await logIn(page);
       for (const state of STATE_NAMES) {
         await enter(state);
-        await open(page, country.old);
-        const old = await collect(page);
         await open(page, country.path);
         expect(new URL(page.url()).pathname, "the new address is a page of its own, not a redirect").toBe(country.path);
         const now = await collect(page);
         expect(BEFORE[state][country.old].figures.length + BEFORE[state][country.old].charts.length, "the record is not empty").toBeGreaterThan(3);
         expect(missing(items(BEFORE[state][country.old]), items(shape(now))), `${state}: in the record, not on ${country.path}`).toEqual([]);
-        expect(missing(items(old), items(now)), `${state}: on ${country.old} today, not on ${country.path} (exact values)`).toEqual([]);
       }
     });
 
@@ -57,13 +57,10 @@ for (const country of COUNTRIES) {
       await logIn(page);
       for (const state of STATE_NAMES) {
         await enter(state);
-        await open(page, country.old);
-        const old = await collect(page);
         await open(page, country.path);
         const now = await collect(page);
         const extra = (than: PageRecord, have: PageRecord) => missing(missing(items(have), items(than)), ALLOWED_NEW);
         expect(extra(BEFORE[state][country.old], shape(now)), `${state}: on ${country.path}, not in the record`).toEqual([]);
-        expect(extra(old, now), `${state}: on ${country.path}, not on ${country.old} today (exact values)`).toEqual([]);
       }
     });
   });
@@ -234,4 +231,60 @@ test("the links lead to Economy: Markets has four tabs; the Overview's blocks, T
   // one click on the other country's tab
   await page.getByRole("navigation", { name: "Economy" }).getByRole("link", { name: "Georgia", exact: true }).click();
   await landed("/economy/georgia", "Georgia");
+});
+
+// ---- PLAN-0004 T5: the old addresses (AC-1702) ----
+
+/** [old address, where it leads for good] */
+const MOVED = [
+  ["/markets/us-economy", "/economy/united-states"],
+  ["/markets/georgia", "/economy/georgia"],
+  ["/georgia", "/economy/georgia"],
+] as const;
+
+test("old addresses lead to the new pages in one step, with ?x=1 kept — signed in and signed out", async ({ page, playwright, baseURL }) => {
+  test.setTimeout(120_000);
+  await logIn(page);
+  const signedOut = await playwright.request.newContext({ baseURL });
+  const where = (location: string | undefined) => {
+    const u = new URL(location ?? "missing://", baseURL);
+    return u.pathname + u.search;
+  };
+
+  for (const [who, api] of [["signed in", page.context().request], ["signed out", signedOut]] as const) {
+    for (const query of ["", "?x=1"]) {
+      for (const [old, now] of MOVED) {
+        // the first answer: moved for good, straight to the final address
+        const first = await api.get(old + query, { maxRedirects: 0 });
+        expect([301, 308], `${who} ${old}${query}: a permanent redirect, got ${first.status()}`).toContain(first.status());
+        expect(where(first.headers().location), `${who} ${old}${query}`).toBe(now + query);
+        // no second redirect to another address of the site: signed in, the new address answers with the page itself;
+        // signed out, the old address still answered with its redirect above, and the new one asks for the login
+        const second = await api.get(now + query, { maxRedirects: 0 });
+        if (who === "signed in") expect(second.status(), `${who} ${now}${query}: the page itself`).toBe(200);
+        else {
+          expect([302, 307], `${who} ${now}${query}: to the login, got ${second.status()}`).toContain(second.status());
+          expect(where(second.headers().location), `${who} ${now}${query}`).toBe("/login");
+        }
+      }
+      // /economy: for now only, so that it can become a page of its own
+      const economy = await api.get(`/economy${query}`, { maxRedirects: 0 });
+      expect([302, 307], `${who} /economy${query}: a temporary redirect, got ${economy.status()}`).toContain(economy.status());
+      expect(where(economy.headers().location), `${who} /economy${query}`).toBe(`/economy/united-states${query}`);
+    }
+  }
+  await signedOut.dispose();
+
+  // an old bookmark in the browser arrives on the new page
+  await page.goto("/markets/georgia?x=1");
+  expect(where(page.url())).toBe("/economy/georgia?x=1");
+  await expect(page.getByRole("heading", { level: 1, name: "Georgia", exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.goto("/markets/us-economy");
+  expect(where(page.url())).toBe("/economy/united-states");
+  await expect(page.getByRole("heading", { level: 1, name: "US Economy", exact: true })).toBeVisible({ timeout: 30_000 });
+  // and the header's Economy button lands on the first country
+  await page.goto("/markets");
+  await page.locator(`${sectionLinks}[href="/economy"]`).click();
+  await page.waitForURL((u) => u.pathname === "/economy/united-states");
+  await expect(page.getByRole("heading", { level: 1, name: "US Economy", exact: true })).toBeVisible({ timeout: 30_000 });
 });
