@@ -25,18 +25,20 @@ related:
 <!-- auto: todo-now:start -->
 ## ახლა
 
-- Night batch of 2026-12-15 done: N1 design (PR #116), N2 instant Analytics tabs (#117), N3 the cache for the Markets pages (#118) merged on green; N4 closes in one answer is draft PR #119, not merged (2026-12-20: its ADR-0106 is accepted and #119 is being split — see D-089); N5 `docs/perf/design-drift.md`.
-- 2026-12-16 morning: the owner accepted [[ADR-0105-sales-table-and-raw-close-storage]] and approved SPEC-0015 (PR #121). **Next step: the PLAN for SPEC-0015 (`/feature-plan`), only on the owner's word — not started (owner, 2026-12-16).** 2026-12-20, on the owner's word: PLAN-0003 drafted (PR #127, `status: draft`, 25 tasks, the 20 hand-worked cases as named tests, "Show on Today" included) — the owner reads it, then `/approve plan 0003`; nothing is built before that.
-- **Night batch of 2026-12-20.** Merged on green: #125 (ADR-0106 code), #128 (PLAN-0003 T1 — the check's sentence reaches the site with the end-of-transaction form, code `PF001`; no fallback needed), #129 (the digest's common date), #130 (Georgia news: country allowlist and four topics), and the housekeeping PR. **Open and prepared, not merged — they wait for the owner: #131 PR-A (T2–T4), #132 PR-B (T6–T11), #133 PR-C (T14–T24)** — see D-092 … D-095. All 20 hand-worked cases exist under their plan names (H10, H17, H18 in #131; H19 in #132; the other 16 in #133). Reviews: security lens on T2–T4 and correctness lens on T3 — 0 findings; correctness lens on T16–T20 — one MEDIUM, fixed in T23. Skipped: Phase 6 (D-085 second part changes `web/lib/load-portfolio.ts`, which PR-C changes — it goes after PR-C). Choices made without the owner, each recorded in PLAN-0003 `## გადახრები` or the PR texts: Georgia news loses 6 real country items of a 100-item sample to get zero US-state items; a bond-market holiday shows yields dated with no move; the weekly full check is switched off (D-095). Not verified: anything against the live database; the loader's combined raw-close filter against the real data API; the "no exchange rate on that date" refusal of a non-USD sale; `python -m ingest --compare-fmp-adjusted` not run. Events: the computer ran short of memory (~19:40; local full browser runs stopped, CI ran them) and a usage limit paused the batch ~21:45–22:00. Temporary files left: `web/.tmp/night2/` (briefs, notes, logs, screenshots, PR texts). The security hook reported a key-like pattern in one screenshot there (`p2c/c4/sell-cases-1440-light.png`, git-ignored, demo data) — not seen by the agent, the owner may look.
-- The cache's maximum age made real — the time slot in every key (PR #122, owner's bug report 2026-12-16): if #122 is still open, merge it once its checks are green.
+- **Night batch of 2026-12-20 done.** Merged on green: #125, #128 (PLAN-0003 T1: the check's sentence reaches the site, code `PF001`, no fallback), #129, #130, #134, #135. **Open, green, waiting for the owner: #131 PR-A (T2–T4), #132 PR-B (T6–T11), #133 PR-C (T14–T24)**; all 20 hand-worked cases pass under their plan names. The night's choices are in PLAN-0003 `## გადახრები` and the PR texts; its story is in `progress.md`'s log.
+- Not verified: anything against the live database; the loader's combined raw-close filter against the real data API; the "no exchange rate on that date" refusal of a non-USD sale; `python -m ingest --compare-fmp-adjusted` not run.
+- Temporary files left: `web/.tmp/night2/`. The security hook reported a key-like pattern in one screenshot there (`p2c/c4/sell-cases-1440-light.png`, git-ignored, demo data) — not seen by the agent; the owner may look.
 
 ## შემდეგი
 
-- D-085 — the cache, second part: portfolio pages through `ownerOnly()` with refresh on the owner's edits, the company page, splitting long series — after PR-C (#133), which changes the same loader; `REVALIDATE_TOKEN` and the variable `SITE_URL` are set (owner, 2026-12-20) and the refresh step of the ingest run answered 200
-- D-089 — ADR-0106 accepted (owner, 2026-12-20, PR #123); draft PR #119 is being split: the migration PR (merged with the owner present), then the probe, then the code PR
-- D-091 — the probe of ADR-0106: run by the owner 2026-12-20, clean for the owner (1,258.7 KB, 1,691 ms, 0 of 52,137 points missing); **owed: the probe's viewer check**, when a viewer account is at hand
-- D-076 — the owner's look at the restyled live pages (now with tonight's N1 and N2); Speed Insights switch in Vercel
-- D-075 — the plan for SPEC-0015: PLAN-0003 drafted 2026-12-20 (PR #127) — the owner: `/approve plan 0003` (the command works once the plan file is on the checked-out branch)
+- D-092 — PLAN-0003 T5, owner present: merge #131, watch `migrate`
+- D-093 — T12: database size first, then merge #132 and one prices run; the FMP comparison
+- D-094 — T13, owner present: the backfill, sizes before and after, run twice; then merge #133 (T25)
+- D-095 — the owner decides: may the ingest job read when its last full check succeeded
+- D-085 — the cache, second part — after PR-C (#133), which changes the same loader; with it the design-drift items left out of #135 (Allocation donut, the Today page's digest minus signs)
+- D-091 — the probe of ADR-0106: **owed: the viewer check**, when a viewer account is at hand
+- D-076 — the owner's look at the restyled live pages (now 1240 / 1440 px wide, PR #135); Speed Insights switch in Vercel
+- D-089 · D-075 — finished in this session (ADR-0106 shipped: PR #123–#126; PLAN-0003 approved 2026-12-20): their boxes are ticked at the next tidy-up
 - D-066 · D-067 · D-073 · D-058 · D-059 — the owner's look on live; D-049 — the next prices run's log
 - D-068 · D-047 · D-050 · D-012 · D-053 · D-048 · D-046 · D-039 · D-040 · D-017 · D-042 — see the queue
 <!-- auto: todo-now:end -->
