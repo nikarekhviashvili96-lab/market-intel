@@ -28,6 +28,7 @@ import { applyRadar, parseRadar } from "@/lib/radar-query";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 import {
+  digestHeadline,
   digestPoints,
   MARKET_IDS,
   MARKETS_GROUP,
@@ -150,7 +151,7 @@ async function DigestBlock() {
             </p>
           )}
           <h3 className="font-serif text-xl leading-snug font-semibold text-balance sm:text-2xl" data-testid="today-digest-headline">
-            {digest.body.headline}
+            {digestHeadline(digest)}
           </h3>
           <DigestDates digest={digest} />
           <ol className="flex flex-col divide-y border-y" data-testid="today-digest-points">

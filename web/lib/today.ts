@@ -2,6 +2,7 @@
 // return. Nothing here computes a number — every figure is built by the page it links to (lib/overview.ts buildTile,
 // lib/portfolio-summary.ts usdSummary, the stored digest, lib/radar-query.ts applyRadar); these helpers only choose
 // and order. Tested in web/tests/today.test.ts.
+import { trueMinus } from "./format";
 import { SECTION_KEYS, SECTION_TITLE, type Digest, type SectionKey } from "./load-digest";
 import type { Instrument } from "./load-portfolio";
 import { TILE_GROUPS, type Tile, type TileDef } from "./overview";
@@ -30,9 +31,15 @@ export const DIGEST_POINTS = 3;
 export type DigestPoint = { key: SectionKey; title: string; text: string };
 
 /** The digest's top three points: its first three sections in the digest's own order (Equities, Rates & FX,
- *  Commodities), each with the short text the Overview's digest card shows. */
+ *  Commodities), each with the short text the Overview's digest card shows — as that card shows it, a hyphen before a
+ *  number as the minus sign (DESIGN.md "Figures"). */
 export function digestPoints(digest: Digest): DigestPoint[] {
-  return SECTION_KEYS.slice(0, DIGEST_POINTS).map((key) => ({ key, title: SECTION_TITLE[key], text: digest.body.sections[key].text }));
+  return SECTION_KEYS.slice(0, DIGEST_POINTS).map((key) => ({ key, title: SECTION_TITLE[key], text: trueMinus(digest.body.sections[key].text) }));
+}
+
+/** The digest's headline as the Overview's digest card shows it: the stored words, the minus sign for a hyphen sign. */
+export function digestHeadline(digest: Digest): string {
+  return trueMinus(digest.body.headline);
 }
 
 /** Was this digest written today, Tbilisi time? Otherwise the block says there is none yet today. */
