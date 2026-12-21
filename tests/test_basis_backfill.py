@@ -18,6 +18,7 @@ from ingest import __main__ as M
 from ingest.fred import Observation, ParsedSeries
 from ingest.job import (
     KIND_BASIS_BACKFILL,
+    KIND_FULL_CHECK,
     KIND_FULL_SERIES,
     SQL_LAST_FULL_PASS,
     BasisRow,
@@ -97,9 +98,11 @@ class Database:
         if sql == M.SQL_RECENT_DISPATCHES:
             return Result([])
         if sql == SQL_LAST_FULL_PASS:
-            if not self.readable:
-                raise psycopg.errors.InsufficientPrivilege("permission denied for table job_runs")
-            done = [r[3] for r in self.runs if r[4] == "success" and len(r) == 8 and r[7] in params[0]]
+            assert "job_runs" not in sql and params == (), "the job asks the function, never the table (D-095)"
+            if not self.readable:  # the code is deployed before the migration
+                raise psycopg.errors.UndefinedFunction("function core.last_full_check() does not exist")
+            passes = (KIND_FULL_CHECK, KIND_BASIS_BACKFILL)
+            done = [r[3] for r in self.runs if r[4] == "success" and len(r) == 8 and r[7] in passes]
             return Result([(max(done) if done else None,)])
         if "s.owner_only," in sql:  # the registry, with each series' oldest stored date
             return Result([(sid, "yahoo", private, min((r[1] for r in self.obs if r[0] == sid), default=None))
@@ -258,9 +261,136 @@ def test_the_daily_run_restates_a_private_ticker_without_a_line_of_its_own(
     full = (("HID",), history_start(TODAY, "Daily", "yahoo", True), TODAY)
     # one batch for the window, then exactly one full-history download — for the ticker with the new dividend alone
     assert asked == [(("HID", "PUB"), ago(30), TODAY), full], asked
-    assert "weekly full check: not run" in out.out and "cannot read the run log" in out.out, out.out
+    # the function is missing here (code deployed before the migration): said plainly, and the daily run goes on
+    assert "weekly full check: not run" in out.out and "core.last_full_check()" in out.out, out.out
     assert "PUB: success via yahoo" in out.out and "PUB: raw closes stored: 1, splits stored: 0" in out.out, out.out
     assert "private tickers (1): raw closes stored: 2, splits stored: 0 in all" in out.out, out.out
     assert M.PRIVATE not in out.out and "HID" not in out.out + out.err, out.out
     assert sorted(r[1] for r in db.basis if r[0] == "HID") == sorted(HID), "the restated history is stored in full"
     assert all(len(r) == 7 for r in db.runs), "a daily run without a full check writes no kind"
+
+
+# ------------------------------------------------- the weekly full check through `main` (D-095; ADR-0105 decision 4)
+
+
+def daily(monkeypatch: pytest.MonkeyPatch, answers: dict[str, Answer], asked: list) -> Database:
+    """A daily prices run's world: the two series with their price basis stored, and a database that answers
+    `core.last_full_check()` from its own run records."""
+    db = Database([("HID", True), ("PUB", False)], {"HID"}, run_log_readable=True)
+    db.seed("PUB", PUB)
+    db.seed("HID", HID)
+    old = dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc)
+    for sid, answer in (("PUB", PUB), ("HID", HID)):  # the price basis as the backfill stored it
+        db.basis.extend((sid, day, *(Decimal(v) for v in cells[1:]), old, "yahoo", None) for day, cells in answer.items())
+    monkeypatch.setenv("INGEST_DATABASE_URL", "postgresql://stand-in")
+    monkeypatch.setenv("FRED_API_KEY", "stand-in")
+    monkeypatch.delenv("FMP_API_KEY", raising=False)
+    monkeypatch.setattr(M.psycopg, "connect", lambda *a, **k: db)
+    monkeypatch.setattr(M.prices, "YahooSource", yahoo(answers, asked))
+    monkeypatch.setattr(M.prices, "RETRY_PAUSE_SECONDS", 0)
+    monkeypatch.setattr(M.prices.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(M.prices, "fetch_quotes", lambda symbols: {})
+    monkeypatch.setattr(M.prices, "store_quotes", lambda *a, **k: 0)
+    monkeypatch.setattr(M.prices, "fill_profiles", lambda *a, **k: (0, 0))
+    monkeypatch.setattr(M.cot, "run", lambda *a, **k: ("success", 0, None))
+    return db
+
+
+def a_pass(db: Database, kind: str, days_ago: float, result: str = "success") -> dt.datetime:
+    ended = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days_ago)
+    db.runs.append(("run", "yahoo", ended, ended, result, 0, None, kind))
+    return ended
+
+
+def full_histories() -> list[tuple[tuple[str, ...], dt.date, dt.date]]:
+    return sorted([
+        (("HID",), history_start(TODAY, "Daily", "yahoo", True), TODAY),
+        (("PUB",), history_start(TODAY, "Daily", "yahoo", False), TODAY),
+    ])
+
+
+def test_a_daily_run_8_days_after_the_last_full_pass_is_the_weekly_check_and_the_next_day_is_not(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    asked: list = []
+    db = daily(monkeypatch, {"PUB": PUB, "HID": HID}, asked)
+    last = a_pass(db, KIND_BASIS_BACKFILL, 8)  # the owner's backfill counts as the last full pass
+    assert M.main(["--no-feeds"]) == 0
+    out = capsys.readouterr()
+    assert sorted(asked) == full_histories(), f"every price series in full, once: {asked}"
+    assert f"weekly full check: due (the last full pass succeeded {last:%Y-%m-%d})" in out.out, out.out
+    assert "weekly full check: success; 2 price series, 0 failed" in out.out, out.out
+    assert "HID" not in out.out + out.err and M.PRIVATE not in out.out, out.out
+    checks = [r for r in db.runs if len(r) == 8 and r[7] == KIND_FULL_CHECK]
+    assert [(r[1], r[4], r[5], r[6]) for r in checks] == [("yahoo", "success", 0, None)], db.runs
+    assert sorted(r[7] for r in db.runs if len(r) == 8) == sorted(
+        [KIND_BASIS_BACKFILL, KIND_FULL_SERIES, KIND_FULL_SERIES, KIND_FULL_CHECK]), db.runs
+
+    asked.clear()
+    records = len(db.runs)
+    assert M.main(["--no-feeds"]) == 0  # the next run: the check just succeeded
+    out = capsys.readouterr()
+    assert asked == [(("HID", "PUB"), ago(30), TODAY)], f"the window only: {asked}"
+    assert f"weekly full check: not due (the last full pass succeeded {TODAY:%Y-%m-%d})" in out.out, out.out
+    assert all(len(r) == 7 for r in db.runs[records:]), "no kind on an ordinary day's run records"
+
+
+def test_a_daily_run_6_days_after_the_last_full_pass_is_an_ordinary_one(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    asked: list = []
+    db = daily(monkeypatch, {"PUB": PUB, "HID": HID}, asked)
+    a_pass(db, KIND_FULL_CHECK, 30)
+    last = a_pass(db, KIND_FULL_CHECK, 6.9)  # the newest success decides
+    assert M.main(["--no-feeds"]) == 0
+    out = capsys.readouterr()
+    assert asked == [(("HID", "PUB"), ago(30), TODAY)], asked
+    assert f"weekly full check: not due (the last full pass succeeded {last:%Y-%m-%d})" in out.out, out.out
+    assert not [r for r in db.runs[2:] if len(r) == 8], db.runs
+
+
+def test_a_weekly_check_that_failed_for_a_ticker_is_due_again_on_the_next_run(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    asked: list = []
+    db = daily(monkeypatch, {"PUB": PUB}, asked)  # Yahoo has nothing for the private ticker
+    a_pass(db, KIND_FULL_CHECK, 7)
+    assert M.main(["--no-feeds"]) == 0, "a failed check is a note in the log, not a red run"
+    out = capsys.readouterr()
+    assert "weekly full check: failed; 2 price series, 1 failed" in out.out, out.out
+    assert "HID" not in out.out + out.err, out.out + out.err
+    assert [r[4] for r in db.runs if len(r) == 8 and r[7] == KIND_FULL_CHECK] == ["success", "failed"], db.runs
+    asked.clear()
+    M.main(["--no-feeds"])
+    out = capsys.readouterr()
+    assert "weekly full check: due" in out.out, out.out
+    assert (("PUB",), history_start(TODAY, "Daily", "yahoo", False), TODAY) in asked, asked
+
+
+def test_without_a_full_pass_yet_the_daily_run_does_not_start_the_first_one(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    asked: list = []
+    db = daily(monkeypatch, {"PUB": PUB, "HID": HID}, asked)
+    a_pass(db, KIND_BASIS_BACKFILL, 30, result="failed")  # a backfill that failed is not a full pass
+    assert M.main(["--no-feeds"]) == 0
+    out = capsys.readouterr()
+    assert "weekly full check: not run — no full pass yet" in out.out and "basis_backfill" in out.out, out.out
+    assert asked == [(("HID", "PUB"), ago(30), TODAY)], asked
+    assert all(len(r) == 7 for r in db.runs[1:]), db.runs
+
+
+def test_a_database_without_the_function_does_not_fail_the_daily_run_and_starts_no_check(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    asked: list = []
+    db = daily(monkeypatch, {"PUB": PUB, "HID": HID}, asked)
+    db.readable = False  # the code is deployed, the migration is not applied
+    a_pass(db, KIND_FULL_CHECK, 60)  # long overdue — but the job cannot know, and does not guess
+    assert M.main(["--no-feeds"]) == 0
+    out = capsys.readouterr()
+    assert "weekly full check: not run — " in out.out and "core.last_full_check()" in out.out, out.out
+    assert "20261223000100" in out.out, "the line names the migration that adds the function"
+    assert asked == [(("HID", "PUB"), ago(30), TODAY)], f"the window only: {asked}"
+    assert "PUB: success via yahoo" in out.out, out.out
+    assert all(len(r) == 7 for r in db.runs[1:]), db.runs
