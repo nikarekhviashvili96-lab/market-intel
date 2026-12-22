@@ -24,6 +24,9 @@ export const INSTITUTIONS: readonly Institution[] = [
   { id: "ecb", short: "ECB", name: "European Central Bank", group: "Central banks & supervisors", domain: "ecb.europa.eu", live: true },
   { id: "boe", short: "BoE", name: "Bank of England", group: "Central banks & supervisors", domain: "bankofengland.co.uk", live: true },
   { id: "eba", short: "EBA", name: "European Banking Authority", group: "Central banks & supervisors", domain: "eba.europa.eu", live: true },
+  // owner, 2026-12-22 (docs/domain/radar-sources.md)
+  { id: "esrb", short: "ESRB", name: "European Systemic Risk Board", group: "Central banks & supervisors", domain: "esrb.europa.eu", live: true },
+  { id: "finma", short: "FINMA", name: "Swiss Financial Market Supervisory Authority", group: "Central banks & supervisors", domain: "finma.ch", live: true },
   { id: "srb", short: "SRB", name: "Single Resolution Board", group: "Resolution & deposit insurance", domain: "srb.europa.eu", live: true },
   { id: "fdic", short: "FDIC", name: "Federal Deposit Insurance Corporation", group: "Resolution & deposit insurance", domain: "fdic.gov", live: true },
   { id: "imf", short: "IMF", name: "International Monetary Fund", group: "IFIs", domain: "imf.org", live: false },

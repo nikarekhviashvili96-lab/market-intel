@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { categorize, categoryCounts } from "@/lib/news-category";
 import { isAiHeadline } from "@/lib/ai-news";
 import { applyRadar, parseRadar, radarHref, toggle, typeOf } from "@/lib/radar-query";
-import { publisherDomain, RADAR_IDS } from "@/lib/radar-institutions";
+import { institution, publisherDomain, RADAR_IDS } from "@/lib/radar-institutions";
 
 const NOW = new Date("2026-12-12T12:00:00Z");
 const day = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
@@ -42,6 +42,10 @@ describe("Radar filters", () => {
     expect(typeOf("worldbank", "Statement")).toBe("Statement");
     expect(typeOf("eib", "Publication")).toBe("Publication");
     expect(typeOf("srb", "News")).toBe("News");
+    // FINMA names each item's kind itself (owner, 2026-12-22): its speeches are "Addresses and specialist articles"
+    expect(typeOf("finma", "Addresses and specialist articles")).toBe("Speech");
+    expect(typeOf("finma", "Press release")).toBe("Press release");
+    expect(typeOf("esrb", "Publication")).toBe("Publication");
   });
 
   it("counts each filter over the items that pass the others, and pages the rest", () => {
@@ -69,6 +73,12 @@ describe("Radar filters", () => {
 
   it("knows the official domain of a shown publisher for its logo", () => {
     expect(publisherDomain("SRB")).toBe("srb.europa.eu");
+    expect(publisherDomain("FINMA")).toBe("finma.ch");
+    expect(publisherDomain("ESRB")).toBe("esrb.europa.eu");
+    // both are read (owner, 2026-12-22), among the central banks and supervisors, after the EBA
+    expect(RADAR_IDS.slice(RADAR_IDS.indexOf("eba"), RADAR_IDS.indexOf("eba") + 3)).toEqual(["eba", "esrb", "finma"]);
+    expect(institution("finma")?.group).toBe("Central banks & supervisors");
+    expect(institution("esrb")?.group).toBe("Central banks & supervisors");
     expect(publisherDomain("World Bank")).toBe("worldbank.org");
     expect(publisherDomain("OpenAI")).toBe("openai.com");
     expect(publisherDomain("Reuters")).toBeNull();

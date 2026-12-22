@@ -59,6 +59,8 @@ _NOT_NEWS = (
     r"|tenders?|procurements?|ex-ante publicity|negotiated procedure|contract notice|award of (?:a )?contract"
     r"|provision of (?:advice|services)|specialist|officer|assistant|job opening|selection procedure)\b"
 )
+# A title in German on FINMA's English feed (owner, 2026-12-22: the Radar stays English): words no English title has.
+_GERMAN_TITLE = r"\b(?:und|für|über|zur|vom|sowie)\b"
 
 # source id (core.sources) → its feeds; the publisher shown is the source's short name
 FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
@@ -94,6 +96,18 @@ FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
         Feed("Publication", "https://www.eib.org/en/infocentre/publications/index.rss", exclude=_NOT_NEWS),
     )),
     "aiib": ("AIIB", (Feed("News", "https://www.aiib.org/en/rss/aiib-news-rss.xml", exclude=_NOT_NEWS),)),
+    # Owner, 2026-12-22 (checked that day, docs/domain/radar-sources.md). FINMA's English news feed names each item's
+    # kind in its <category> and mixes in the Swiss sanction-list notices (German titles, with a feed of their own):
+    # those two categories are skipped, and so is the rare speech published with a German title only.
+    "finma": ("FINMA", (Feed("News", "https://www.finma.ch/en/rss/news/", item_category=True,
+                             skip=("Financial sanction", "International sanction"), exclude=_GERMAN_TITLE),)),
+    # The ESRB's own three feeds: press releases and speeches, publications, and its policy acts (opinions, warnings,
+    # recommendations, responses). Its fourth feed, national authorities' notifications, is not read.
+    "esrb": ("ESRB", (
+        Feed("News", "https://www.esrb.europa.eu/rss/press.xml"),
+        Feed("Publication", "https://www.esrb.europa.eu/rss/pub.rss"),
+        Feed("Policy", "https://www.esrb.europa.eu/rss/esrb_policy.rss"),
+    )),
 }
 
 # The World Bank (SPEC-0013): no RSS or Atom feed answers on worldbank.org; its public search API's news collection
@@ -194,16 +208,35 @@ def _parse_date(text: str) -> dt.datetime | None:
     return stamp.astimezone(dt.timezone.utc)
 
 
+# D-108: a CDATA section (left as it is), or an "&" that does not begin a reference ("&amp;", "&#38;", "&#x26;",
+# "&name;"). The ECB's publications feed sent "R&D" inside a <description> from 2026-12-18 on.
+_BARE_AMPERSAND = re.compile(rb"<!\[CDATA\[.*?\]\]>|&(?![A-Za-z_][A-Za-z0-9._-]*;|#[0-9]+;|#x[0-9A-Fa-f]+;)", re.DOTALL)
+
+
+def _parse_xml(data: bytes, label: str) -> ET.Element:
+    """The document's root. Refused: one larger than MAX_BYTES, one that declares entities, one that is not
+    well-formed. One fault is repaired, and only after the document as sent has failed to parse: an "&" that begins no
+    reference is read as the character "&" (D-108). Any other fault — an unclosed tag, a stray "<", an entity XML does
+    not define — still refuses the whole feed."""
+    if len(data) > MAX_BYTES:
+        raise FeedParseError(f"{label}: the feed is larger than {MAX_BYTES} bytes")
+    if _ENTITY.search(data):
+        raise FeedParseError(f"{label}: the feed declares XML entities; refused")
+    try:
+        return ET.fromstring(data)
+    except ET.ParseError:
+        repaired = _BARE_AMPERSAND.sub(lambda m: b"&amp;" if m.group() == b"&" else m.group(), data)
+        if repaired != data:
+            try:
+                return ET.fromstring(repaired)
+            except ET.ParseError:
+                pass
+        raise FeedParseError(f"{label}: the feed is not well-formed XML") from None
+
+
 def parse_feed(data: bytes, publisher: str, feed: Feed) -> list[FeedItem]:
     """An RSS 2.0, RSS 1.0 (RDF) or Atom document → its items with a title, an http(s) link and a date."""
-    if len(data) > MAX_BYTES:
-        raise FeedParseError(f"{publisher}: the feed is larger than {MAX_BYTES} bytes")
-    if _ENTITY.search(data):
-        raise FeedParseError(f"{publisher}: the feed declares XML entities; refused")
-    try:
-        root = ET.fromstring(data)
-    except ET.ParseError:
-        raise FeedParseError(f"{publisher}: the feed is not well-formed XML") from None
+    root = _parse_xml(data, publisher)
 
     entries: list[tuple[str, str, str, str]] = []  # title, link, date text, own category
     tags: list[set[str]] = []  # every <category> of each entry (RSS 2.0 only), for Feed.only and Feed.skip
@@ -415,14 +448,7 @@ def parse_google_news(data: bytes) -> GoogleNewsAnswer:
     items, items that do not show the country, outlets the owner does not carry, match pages and lifestyle headlines
     are dropped and counted; an item without a <source> is not readable (no publisher to show)."""
     label = "Google News"
-    if len(data) > MAX_BYTES:
-        raise FeedParseError(f"{label}: the feed is larger than {MAX_BYTES} bytes")
-    if _ENTITY.search(data):
-        raise FeedParseError(f"{label}: the feed declares XML entities; refused")
-    try:
-        root = ET.fromstring(data)
-    except ET.ParseError:
-        raise FeedParseError(f"{label}: the feed is not well-formed XML") from None
+    root = _parse_xml(data, label)
     if root.tag != "rss":
         raise FeedParseError(f"{label}: not an RSS feed")
     items: list[FeedItem] = []
