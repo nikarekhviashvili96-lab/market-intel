@@ -16,7 +16,7 @@ related:
 <!-- auto: current-phase:start -->
 ## Current stage: F4 — plan and build (v1 Markets, v2 Portfolio, v3 WM Analytics live, v6a AI Digest merged)
 
-Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SPEC-0002 … SPEC-0014 approved; [[SPEC-0015-sell-lots-and-entered-price]] approved, being built. Engine frozen except the fast commit hook.
+Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SPEC-0002 … SPEC-0014 approved; [[SPEC-0015-sell-lots-and-entered-price]] built and merged; the Economy hub phase 1 ([[SPEC-0017-economy-hub-phase-1]]) merged, waiting for the owner's look. Engine frozen except the fast commit hook.
 
 - [ ] v2.1 on live with a real non-USD ticker: its NBG rate series downloads (D-058)
 - [ ] Watchlist add flow (PR #75): the owner's look on live — search, VWRA.L, logos (D-059)
@@ -26,9 +26,10 @@ Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SP
 - [ ] Fixes of 2026-12-13 (PR #95): the owner's look at GOOG's logo and "—" cells; next prices run asks young tickers the recent window (D-066, D-067, D-049)
 - [ ] News picture hosts from live data (D-047)
 - [ ] Georgia news: Alia in or out — the owner decides (D-069)
-- [ ] Sell lots and the entered price: SPEC-0015 approved, ADR-0105 accepted, [[PLAN-0003-sell-lots-and-entered-price]] approved (2026-12-20); T1 merged (PR #128); PR-A #131, PR-B #132, PR-C #133 green and open — the owner-present steps T5, T12, T13 come next (D-092 … D-095)
-- [ ] Design batch "Warm Desk" ([[SPEC-0016-design-batch-warm-desk]]): phases 0-6 and the owner's design decisions merged (PR #102-#112, #116, #117); the cache of ADR-0104 — Markets side merged (PR #118), portfolio side open (D-085); the owner's look on live (D-076)
+- [ ] Sell lots and the entered price ([[PLAN-0003-sell-lots-and-entered-price]]): all pull requests merged and the database steps done with the owner on 2026-12-21 (#131–#133, #139, #141); owed — the owner ticks one portfolio "Show on Today", the re-check of D-097 on 2026-12-28, the Pension Fund decision (D-096)
+- [ ] Design batch "Warm Desk" ([[SPEC-0016-design-batch-warm-desk]]): phases 0-6 merged; the cache of ADR-0104 complete (PR #118, #142); design drift — #135, #146 merged, #148 open, 18 rows wait for the owner's decision (D-101); the owner's look on live (D-076)
 - [ ] Closes in one database answer ([[ADR-0106-closes-in-one-answer]]): decision, migration, probe and code merged 2026-12-20 (PR #123–#126); owed — the probe's viewer check (D-091) and the owner's look at the live portfolio pages
+- [ ] Economy hub, phase 1 ([[SPEC-0017-economy-hub-phase-1]], [[PLAN-0004-economy-hub-phase-1]], both approved 2026-12-21): T1–T6 merged (PR #145); owed — the owner's look on live, then T7 (D-100, D-102)
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far
