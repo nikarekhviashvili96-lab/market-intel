@@ -194,16 +194,35 @@ def _parse_date(text: str) -> dt.datetime | None:
     return stamp.astimezone(dt.timezone.utc)
 
 
+# D-108: a CDATA section (left as it is), or an "&" that does not begin a reference ("&amp;", "&#38;", "&#x26;",
+# "&name;"). The ECB's publications feed sent "R&D" inside a <description> from 2026-12-18 on.
+_BARE_AMPERSAND = re.compile(rb"<!\[CDATA\[.*?\]\]>|&(?![A-Za-z_][A-Za-z0-9._-]*;|#[0-9]+;|#x[0-9A-Fa-f]+;)", re.DOTALL)
+
+
+def _parse_xml(data: bytes, label: str) -> ET.Element:
+    """The document's root. Refused: one larger than MAX_BYTES, one that declares entities, one that is not
+    well-formed. One fault is repaired, and only after the document as sent has failed to parse: an "&" that begins no
+    reference is read as the character "&" (D-108). Any other fault — an unclosed tag, a stray "<", an entity XML does
+    not define — still refuses the whole feed."""
+    if len(data) > MAX_BYTES:
+        raise FeedParseError(f"{label}: the feed is larger than {MAX_BYTES} bytes")
+    if _ENTITY.search(data):
+        raise FeedParseError(f"{label}: the feed declares XML entities; refused")
+    try:
+        return ET.fromstring(data)
+    except ET.ParseError:
+        repaired = _BARE_AMPERSAND.sub(lambda m: b"&amp;" if m.group() == b"&" else m.group(), data)
+        if repaired != data:
+            try:
+                return ET.fromstring(repaired)
+            except ET.ParseError:
+                pass
+        raise FeedParseError(f"{label}: the feed is not well-formed XML") from None
+
+
 def parse_feed(data: bytes, publisher: str, feed: Feed) -> list[FeedItem]:
     """An RSS 2.0, RSS 1.0 (RDF) or Atom document → its items with a title, an http(s) link and a date."""
-    if len(data) > MAX_BYTES:
-        raise FeedParseError(f"{publisher}: the feed is larger than {MAX_BYTES} bytes")
-    if _ENTITY.search(data):
-        raise FeedParseError(f"{publisher}: the feed declares XML entities; refused")
-    try:
-        root = ET.fromstring(data)
-    except ET.ParseError:
-        raise FeedParseError(f"{publisher}: the feed is not well-formed XML") from None
+    root = _parse_xml(data, publisher)
 
     entries: list[tuple[str, str, str, str]] = []  # title, link, date text, own category
     tags: list[set[str]] = []  # every <category> of each entry (RSS 2.0 only), for Feed.only and Feed.skip
@@ -415,14 +434,7 @@ def parse_google_news(data: bytes) -> GoogleNewsAnswer:
     items, items that do not show the country, outlets the owner does not carry, match pages and lifestyle headlines
     are dropped and counted; an item without a <source> is not readable (no publisher to show)."""
     label = "Google News"
-    if len(data) > MAX_BYTES:
-        raise FeedParseError(f"{label}: the feed is larger than {MAX_BYTES} bytes")
-    if _ENTITY.search(data):
-        raise FeedParseError(f"{label}: the feed declares XML entities; refused")
-    try:
-        root = ET.fromstring(data)
-    except ET.ParseError:
-        raise FeedParseError(f"{label}: the feed is not well-formed XML") from None
+    root = _parse_xml(data, label)
     if root.tag != "rss":
         raise FeedParseError(f"{label}: not an RSS feed")
     items: list[FeedItem] = []
