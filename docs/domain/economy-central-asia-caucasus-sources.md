@@ -242,11 +242,19 @@ Terms: as in 2.4 (found only for Kazakhstan, and those speak of statistical info
 
 ### 4.3 How many items fit the owner's topics
 
-The sample is saved next to this document: `docs/domain/economy-em-news-sample-2026-12-22.json` — **1,069 real items**
-dated 2026-11-22 to 2026-12-22 from the seventeen feeds (fifteen outlets and the two Central Bank of Uzbekistan
-feeds), each with its feed, date, title, link, the country assignment and the yes/no judgement. Summaries are not
-stored (the repository is public and several outlets forbid reuse); the file records which country matches came from
-the title alone.
+The sample was **1,069 real items** dated 2026-11-22 to 2026-12-22 from the seventeen feeds (fifteen outlets and the
+two Central Bank of Uzbekistan feeds), each with its feed, date, title, link, the country assignment and the yes/no
+judgement. Summaries are not stored (the repository is public and several outlets forbid reuse); the file records
+which country matches came from the title alone.
+
+The file saved next to this document, `docs/domain/economy-em-news-sample-2026-12-22.json`, now holds **648 items of
+ten feeds**. On 2026-12-22, on the owner's decision (D-106), the 421 items of the seven outlets whose terms restrict
+reuse were removed from it entirely — title, link and date: The Times of Central Asia (256), 24.kg (50), Trend (25),
+AzerNews (25), Kun.uz (15), Daryo (30) and AKIpress (20). For them the file keeps only counts, in its
+`titles_removed` block: items removed, items assigned to each country, and how many of those were judged yes, no or
+not judged. The figures in this section were computed on 2026-12-22 on the full sample before the titles of N3/N4
+outlets were removed from the public file; they cannot be recomputed from the public file for those outlets (N3 and
+N4 are SPEC-0018's names for the outlets left out for their terms: these seven).
 
 **Country** — a case-insensitive keyword match in title plus feed summary:
 
@@ -257,8 +265,8 @@ the title alone.
 - Azerbaijan: `azerbaijan`, `azeri`, `baku`, `manat`, `cbar`, `aliyev`, `socar`
 - every item of the Central Bank of Uzbekistan's own feeds counts as Uzbekistan.
 
-An item can belong to several countries. A national outlet's item with no such word gets **no** country (so 24.kg's
-"Hide processing plant under construction in Chui region" is not counted). 727 items got a country; 124 of them only
+An item can belong to several countries. A national outlet's item with no such word gets **no** country (so a 24.kg
+headline about a processing plant in a Kyrgyz region, which names the region and not the country, is not counted). 727 items got a country; 124 of them only
 through the summary.
 
 **Topic** — yes/no by reading the title of each of the 727 items: yes when the title is about the economy (growth,
@@ -301,8 +309,8 @@ What the sample shows for a filter rule:
 
 - A mechanical keyword pre-check for the topic (stored as `topic_keyword_hit`) agreed poorly with reading: of the 727
   items, 105 were keyword-yes and read-yes, **130 keyword-yes but read-no**, 16 keyword-no but read-yes, 476 both no.
-- Country false matches seen: `manat` catches Turkmenistan's currency ("Turkmenistan's 200-Manat Banknote Wins
-  International Award in Hong Kong" was assigned to Azerbaijan); The Astana Times' summaries open with the dateline
+- Country false matches seen: `manat` catches Turkmenistan's currency (a headline from The Times of Central Asia
+  about a Turkmen manat banknote was assigned to Azerbaijan); The Astana Times' summaries open with the dateline
   "ASTANA", so nearly every item of that feed is assigned to Kazakhstan whatever its subject (e.g. "EDB Plans to
   Invest at Least $500 Million in Uzbekistan in 2027").
 - bne IntelliNews' general feed held no item naming any of the five countries in two days.

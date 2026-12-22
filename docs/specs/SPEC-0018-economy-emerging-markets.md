@@ -290,7 +290,7 @@ spec does with each one it touches:
 | AC-1806 | Given the recorded World Economic Outlook answer, When the job runs, Then every year after `LATEST_ACTUAL_ANNUAL_DATA` is stored as a forecast, and on the page a forecast carries the label "IMF forecast", is never in the key line and is never on an actual's chart line; every figure on the five pages shows a period and a frequency. (REQ-1805) | Under "More data" you read "IMF forecast 2027" next to the projected growth. | unit `tests/test_economy_sources.py` "actual or forecast"; e2e `economy.spec.ts` "every figure has its period" |
 | AC-1807 | Given demo data with no policy rate for Kazakhstan and an owner-only exchange rate for Armenia, When the owner and a viewer open the pages, Then Kazakhstan's key line has three figures and no empty tile; the viewer's Armenia line lacks the exchange rate and the viewer's page holds none of that source's values. (REQ-1806, REQ-1814) | Kazakhstan shows inflation, growth and the tenge — no blank box. | e2e `economy.spec.ts` "a missing figure is left out", "who sees what" |
 | AC-1808 | Given a run where one source of S1–S9 cannot connect and one answers garbage, When the job runs, Then the other sources' figures are stored, the two failures are recorded as failed runs, the output names both sources, the host that could not connect is asked once, and the command exits 0; the same failure of a FRED series still exits 1. (REQ-1807) | In the run's log you read "economy sources: 7 ok, 2 unreachable: …". | unit `tests/test_ingest_main.py` "an economy source's failure is a note" |
-| AC-1809 | Given the sample's 1,069 items as a fixture, When the rule of REQ-1809 runs, Then, on the items of the proposed feeds N1+N2 that a person judged: at least 90 % of the shown items are "yes" and at least 70 % of the "yes" items are shown (today 49 of 53 and 49 of 65; over all seventeen feeds 90 of 96 and 90 of 121); none of the 342 items the person did not judge is shown; "Turkmenistan's 200-Manat Banknote Wins International Award in Hong Kong" is assigned to no country; "EDB Plans to Invest at Least $500 Million in Uzbekistan in 2027" is assigned to Uzbekistan only; no item is assigned by a summary. (REQ-1809) | Not visible on screen — a test proves it. | unit `tests/test_country_news_rule.py` on the sample as fixture (the rule lives in one place, the feeds run — REQ-1808) |
+| AC-1809 | Given the sample's 1,069 items as a fixture, When the rule of REQ-1809 runs, Then, on the items of the proposed feeds N1+N2 that a person judged: at least 90 % of the shown items are "yes" and at least 70 % of the "yes" items are shown (today 49 of 53 and 49 of 65; over all seventeen feeds 90 of 96 and 90 of 121); none of the 342 items the person did not judge is shown; the headline from The Times of Central Asia about a Turkmen manat banknote is assigned to no country; "EDB Plans to Invest at Least $500 Million in Uzbekistan in 2027" is assigned to Uzbekistan only; no item is assigned by a summary. (REQ-1809) | Not visible on screen — a test proves it. | unit `tests/test_country_news_rule.py` on the sample as fixture (the rule lives in one place, the feeds run — REQ-1808) |
 | AC-1810 | Given stored items of an N1 feed and an N2 feed, When owner and viewer open a country, Then the owner sees both, the viewer only N1's; each headline shows outlet and date and links to the outlet; no summary is stored in any row; a country with no passing item says "No country news in the last 30 days"; and given Georgia demo headlines of all four topics, Then from step C the Georgia country page lists only those sorted into "Economy & finance" or "Banking", News → Georgia still lists all four, and Georgia's empty line is the same text. (REQ-1808, REQ-1809) | You click a headline and land on the outlet's page. | e2e `economy.spec.ts` "country news"; database test (CI) on the stored columns |
 | AC-1811 | Given recorded writer answers — a good one; one with a number not in the facts; one with a wrong unit; an event with no news item; an unknown item; a forecast without "IMF forecast"; a date not in the facts; two given items and no "little news" sentence; 220 words — When the guard runs, Then only the first is stored as good, each other is refused with its rule named (the last gets one second attempt), and the Digest's own guard tests pass unchanged. (REQ-1810, REQ-1811) | Not visible on screen — a test proves it. | unit `tests/test_country_analysis_guard.py`; the existing `tests/test_digest_guard.py` |
 | AC-1812 | Given the workflow's run list in each state — none today; 6 today; the same country 10 minutes ago; another country 10 minutes ago (one cooldown for all countries); one running; and 6 runs of the Digest's Regenerate today with none of this workflow — When the owner's Generate is requested, Then it starts in the first and the last state only; the others answer with the reason and the next allowed time and call nothing; a viewer gets 403 and a signed-out request 401 before GitHub is called; the workflow file has no schedule. (REQ-1812) | Under the button you read "5 runs left today". | unit `web/tests/country-generate.test.ts` (as `regenerate.test.ts`); unit test that the workflow has no `schedule` trigger |
@@ -381,15 +381,19 @@ figures. Reading the HTML pages is a separate proposal with its own risk (§9 qu
 
 ### The news rule, tested on the sample
 
+The figures were computed on 2026-12-22 on the full sample before the titles of N3/N4 outlets were removed from the
+public file; they cannot be recomputed from the public file for those outlets (owner's decision D-106: the file now
+holds 648 items and, for the seven N3/N4 outlets, counts only).
+
 The rule of REQ-1809 was run by script over all 1,069 items (titles only — the sample holds no summaries) and compared
 with the yes/no a person gave to the 727 items that had a country in the sample. The remaining 342 were never judged
 by that person. The title rule uses a few country words the sample's match did not (samruk, sofaz), so it could have
 assigned some of them; the script counted them separately: **the rule assigns a country to, and shows, 0 of the 342**
 — so there was no title for Claude to judge, and the figures below need no correction for them. (With the rejected
 home-country fallback it would have shown 13 of them. Claude's own reading of those 13 titles — Claude's judgement,
-not the sample's: 6 are foreign stories, such as "Iran's export inflation reaches 5.6%" under Azerbaijan and "China
-forecasts record GDP in 2026" under Armenia; 3 would fit — "S&P maintains Freedom Holding Corp. ratings", "Kumtor Gold
-Company pays $941.3 million in dividends over 2022-2026", "Almost $1.9M in bets against Freedom placed before SEC
+not the sample's: 6 are foreign stories, such as a Trend headline about Iran's export inflation under Azerbaijan and "China
+forecasts record GDP in 2026" under Armenia; 3 would fit — "S&P maintains Freedom Holding Corp. ratings", an AKIpress
+headline about a gold company's dividends, "Almost $1.9M in bets against Freedom placed before SEC
 lawsuit expire worthless"; 4 do not fit or cannot be told from the title. That is why the fallback is rejected, and
 it is the price: such stories without a country word in the title are missed.)
 
@@ -399,14 +403,14 @@ it is the price: such stories without a country word in the title are missed.)
 | A broader list tried first in this session (the weak words of REQ-1809 count without a figure; pension, credit, money and deposits are added) | 106 | 39 | 15 | 567 |
 | **REQ-1809 (strong word, or weak word with a figure)** | **90** | **6** | **31** | **600** |
 
-- **Wrong hits (6):** "Kyrgyzstan, Uzbekistan agree on pension payments regardless of place of residence";
-  "Kazakhstan forecasts 23% growth in Caspian port container traffic"; "Kazakhstan Joins World Bank's Water
+- **Wrong hits (6):** a headline from AKIpress about a pension agreement between Kyrgyzstan and Uzbekistan;
+  a headline from Trend about a forecast for Caspian port container traffic; "Kazakhstan Joins World Bank's Water
   Initiative, Targets $8.4 Billion in Investment"; "Kazakhstan Tourism Investment Jumps 68% …"; "Tokayev, Putin Focus
   on AI Cooperation as Bilateral Trade Nears $30 Billion"; "Kazakhstan Handles 84% of China-Central Asia Freight as
   Regional Trade Nearly Triples".
 - **Misses (31):** 27 by the topic words — mostly investment and trade stories without a figure in the title
-  ("Kazakhstan Seeks Higher-Quality Investment Through Stronger OECD Ties", "Kyrgyzstan Construction Boom Drives
-  Growth, but for How Long?", "Azerbaijani oil trades at around $97 per barrel", "Kazakhstan, Uzbekistan taking steps
+  ("Kazakhstan Seeks Higher-Quality Investment Through Stronger OECD Ties", a headline from The Times of Central Asia
+  about Kyrgyzstan's construction boom, "Azerbaijani oil trades at around $97 per barrel", "Kazakhstan, Uzbekistan taking steps
   to defend against Chinese e-commerce encroachment"); 4 because the title names no country and the sample had
   assigned them by the summary's dateline ("Freedom Holding Denies SEC Fraud Charges, Vows to Defend Itself in
   Court", "Bank CenterCredit Expands Access to International Financing").
