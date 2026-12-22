@@ -43,9 +43,11 @@ What exists (read in the code on 2026-12-22):
 1. **One workflow file, `.github/workflows/newsletter.yml`**, with four inputs on `workflow_dispatch`:
    `kind` (`regulatory` | `weekly`), `origin` (`generated` — the default — | `scheduled`), `period` (for the
    regulatory kind a month `YYYY-MM`; empty means "the last 30 days") and `request` (the id of a row of
-   `markets.issue_requests`, empty unless the site started the run). The run's name is built from the first three —
-   "newsletter regulatory scheduled 2026-12", "newsletter regulatory generated" — and never from the owner's
-   choices. Nothing else is ever passed in: focus topics, links and pasted texts travel only through the database
+   `markets.issue_requests`, empty unless the site started the run). A started run's name is built from the first
+   three — "newsletter regulatory scheduled 2026-12", "newsletter regulatory generated" — and never from the owner's
+   choices. A backup is a `schedule` event: it has no inputs and its name cannot compute a month, so it carries the
+   fixed name "newsletter regulatory scheduled backup"; its kind is fixed by which backup entry fired, and its
+   period — the previous calendar month — is computed in the `slot` step, not in the name. Nothing else is ever passed in: focus topics, links and pasted texts travel only through the database
    ([[ADR-0108-issue-storage-one-set-of-tables-for-every-kind]]).
 2. **Two jobs.** `slot` decides; `write` — in the job-level concurrency group `newsletter-writer`,
    `cancel-in-progress: false`, stopped after 25 minutes — builds the shortlist, reads the sources, runs the writer
@@ -64,8 +66,12 @@ What exists (read in the code on 2026-12-22):
      starts the workflow with the kind and the request's id, using `GITHUB_DISPATCH_TOKEN` as Regenerate does.
 4. **"Should this start write?" — one function, `ingest/newsletter_schedule.py`, run by `slot`.** A `generated`
    start always writes. A `scheduled` start (the scheduler's or a backup's) writes if and only if (a) the database
-   holds no good (`ok`) scheduled issue of that kind and period, and (b) no other run of this workflow with the same
-   name is running or waiting. A **refused** scheduled issue does not count as written, so the next backup tries
+   holds no good (`ok`) scheduled issue of that kind and period, and (b) no other run of this workflow — the run's
+   own id left out — whose name begins with that kind and "scheduled" ("newsletter regulatory scheduled …", the
+   backup's fixed name included) is running or waiting. The match is on the kind and "scheduled", not on an exact
+   title as `ingest/schedule.py` does for the Digest, because a backup's name holds no period. To read the run list
+   the `slot` job has `permissions: actions: read` on its own job token, as the Digest's `slot` job has; no stored
+   token is used for it and nothing is widened. A **refused** scheduled issue does not count as written, so the next backup tries
    again — at most three scheduled attempts a month (**hypothesis**: REQ-1903 says "does not exist"; a refused record
    is not an issue the owner can read, and a second try is the cheapest protection for the morning of the 3rd). If
    GitHub's run list cannot be read, the database's answer alone decides.
@@ -101,16 +107,18 @@ What exists (read in the code on 2026-12-22):
 - (−) The Vault token and the Vercel token are the Digest's: if either is rotated or expires, the newsletter stops
   with it (the daily Digest shows it first).
 - (−) The first real firing of the monthly scheduler entry is 2027-01-03 itself. It can be rehearsed only by the
-  owner running the same `scheduler.dispatch` call once from Supabase's SQL editor for a past month
-  ([[PLAN-0006-regulatory-newsletter]]).
+  owner running the entry's own stored command once from Supabase's SQL editor in December, when it yields November
+  ([[PLAN-0006-regulatory-newsletter]]); that is a write to live and the owner's decision.
 - (−) A Digest and one issue may be written at the same time on the one subscription (REQ-1903 accepts this).
 - (−) Changing an input's name later needs a new migration, because the scheduler entry names the inputs.
 
 ## Verification
 
 - `tests/test_newsletter_schedule.py`: the "should this start write" decision, one case per state of AC-1910, the
-  refused-then-retried case included; and a test that reads `newsletter.yml` — the group `newsletter-writer` on the
-  writer job with `cancel-in-progress: false`, the two backup entries, the four inputs.
+  refused-then-retried case included, and the cases "a backup with its fixed name meets a running dispatched run"
+  and "a run does not count itself"; and a test that reads `newsletter.yml` — the group `newsletter-writer` on the
+  writer job with `cancel-in-progress: false`, the two backup entries, `actions: read` on the `slot` job only, and
+  the four input names, compared with the names the scheduler's migration passes.
 - `tests/db/test_newsletter_scheduler.py` (CI): the scheduler entry's name, cron and inputs; `scheduler.dispatch`
   accepts `newsletter.yml` and still refuses any other name; no site role can execute it;
   `tests/db/test_radar_ai_schedule.py` passes unchanged.

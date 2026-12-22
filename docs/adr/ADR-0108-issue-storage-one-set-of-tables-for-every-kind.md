@@ -53,8 +53,15 @@ What exists (read in `supabase/migrations/` on 2026-12-22, not in the database):
    - `issues`, `issue_sources`: `select` for the owner (`core.app_role() = 'owner'`) and for `ingest_writer`;
      `insert` for `ingest_writer` only.
    - `issue_requests`: `select` for the owner and `ingest_writer`; `insert` for the owner — only rows with
-     `origin = 'generated'` and `created_by = auth.uid()` — and for `ingest_writer` — only rows with
-     `origin = 'scheduled'`, no focus and no links (the job records a scheduled start itself).
+     `origin = 'generated'` and `created_by = auth.uid()` — and for `ingest_writer` — only rows with no focus, no
+     links and no creator (`created_by` empty). The job records such a row itself in two cases: a scheduled start,
+     and a start by hand from GitHub's "Run workflow" page, which reaches the job with no request id. The second is
+     stored truthfully as `origin = 'generated'` with an empty creator — "started by hand from GitHub, with no
+     choices" — and is how the first issue is made before the site's button exists. The job can therefore never
+     store a focus, a link or a pasted text, and never a row that names a user.
+   - This insert by the owner is the **first write by a role of the site in the schema `markets`** (until now only
+     the job wrote there; the owner's writes were in `portfolio`). It is limited to this one table, to the owner, to
+     their own rows, and the table is append-only.
    - `public`, `anon`, `ai_reader`, a viewer and an account without a role: every right revoked, no policy, no row.
    - No existing grant, policy or table is changed. The job gets nothing in the schema `portfolio`
      ([[ADR-0102-portfolio-records-and-dispatch-token]], [[ADR-0107-percent-only-weekly-portfolio-return]] stay as
@@ -82,7 +89,10 @@ What exists (read in `supabase/migrations/` on 2026-12-22, not in the database):
 
 ## Consequences
 
-- (+) The Weekly letter needs no storage work: its kind, facts and reading records have their columns from day one.
+- (+) The Weekly letter's issues need no new issue tables: its kind, facts and reading records have their columns
+  from day one. It still brings its own storage work — the table `portfolio.weekly_returns` of
+  [[ADR-0107-percent-only-weekly-portfolio-return]] — and a check here may need widening by a later additive
+  migration once its plan reads these tables against SPEC-0020.
 - (+) Access is proven per table by the same kind of database tests the Digest has; a viewer cannot be given issues
   by a mistake in page code, because the database returns no row.
 - (−) A third kind of issue needs a migration that widens the `kind` check.
@@ -93,8 +103,9 @@ What exists (read in `supabase/migrations/` on 2026-12-22, not in the database):
 ## Verification
 
 - `tests/db/test_issue_access.py` (CI, as `tests/db/test_digest_access.py`): owner reads all three tables; viewer,
-  no-role account and anonymous read 0 rows of each and cannot insert; `ingest_writer` inserts issues and sources and
-  only `scheduled` requests; the owner inserts only `generated` requests of their own; update, delete and truncate
+  no-role account and anonymous read 0 rows of each and cannot insert; `ingest_writer` inserts issues and sources, a
+  `scheduled` request and a hand-started `generated` request with no focus, no links and no creator, and is refused
+  a request that carries a focus, a link or a creator; the owner inserts only `generated` requests of their own; update, delete and truncate
   are refused for every role; a `weekly` row with facts and a `regulatory` row without both store and read back.
 - The existing `tests/db/test_access.py`, `test_digest_access.py` and `test_portfolio_access.py` pass unchanged.
 - `migrate.yml`'s dry run on the pull request shows exactly one new migration for this decision.

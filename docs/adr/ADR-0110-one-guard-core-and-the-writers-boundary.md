@@ -36,12 +36,18 @@ whole feature exists to prevent.
 
 ## Decision
 
-1. **A new module `ingest/guard_core.py` holds the shared parts**, moved out of `ingest/digest_guard.py` without a
-   change of behaviour: reading numbers out of text and comparing them digit for digit, reading Claude's answer
-   file, the verdict with its hard and format problems, the public counts-only lines, and the feedback file for the
-   one retry. `ingest/digest_guard.py` imports them and keeps exporting the same names, so
-   `tests/test_digest_guard.py` and `digest.yml` are not edited. The move is its own commit, proven by the Digest's
-   tests passing unchanged before any newsletter rule exists.
+1. **One implementation of the shared parts, reached in two steps so that the live Digest is not touched before
+   3 January 2027.** The shared parts are: reading numbers out of text and comparing them digit for digit, reading
+   Claude's answer file, the verdict with its hard and format problems, the public counts-only lines, and the
+   feedback file for the one retry.
+   - *Now:* the newsletter's guard **imports** these from `ingest/digest_guard.py` exactly as they are. That file,
+     `tests/test_digest_guard.py` and `digest.yml` are not edited at all. There is one guard, not two — the Digest's
+     code is the one copy.
+   - *After 3 January, in its own pull request:* the shared parts move into a new module `ingest/guard_core.py`
+     without a change of behaviour; `ingest/digest_guard.py` imports them and keeps exporting the same names, so the
+     Digest's tests still pass unedited. The move is made only when no issue is due within a week.
+   The safer route is chosen on purpose: a refactor of the live Digest's guard merged around 25 December would have
+   run under too few daily Digests to be trusted before the newsletter and the 3rd depended on it.
 2. **`ingest/newsletter_guard.py` holds the per-item checks every kind uses** — each number, date and link of an item
    against that item's own source text (exactly the text the writer was given), "an item must be a read candidate",
    "no web address inside a sentence", the retry — and takes a kind's own rules as a plug-in:
@@ -52,8 +58,8 @@ whole feature exists to prevent.
    [[ADR-0109-one-newsletter-workflow-schedule-and-generate]].
 4. **The writer's boundary is one table in code, `ingest/newsletter_terms.py`**: for each Radar institution, whether
    its documents may be given to the writer, with the date and the place in [[radar-sources]] where its terms were
-   read. A source marked "no" is not fetched, reaches no writer file in any form — not even its title — and is
-   listed by code under "Could not be read" with the words "Not summarised: the source's terms do not allow it"
+   read. A source marked "no" is taken out **before** the shortlist is chosen, so it never takes one of the
+   24 places; it is not fetched, reaches no writer file in any form — not even its title — and is listed by code under "Could not be read" with the words "Not summarised: the source's terms do not allow it"
    (REQ-1907, REQ-1908). The table starts with **FINMA: no**; every other official institution: yes, the spec's
    default, each confirmed or changed when its terms are read in the plan's first task.
 5. **Turning the FINMA switch is one line in that table**, changed by a pull request after the owner's word that its
@@ -79,14 +85,18 @@ whole feature exists to prevent.
 - (+) One place decides how a number is compared — for the Digest, the Regulatory Newsletter and the Weekly letter.
 - (+) A publisher's text cannot reach the writer by oversight: the default for a source missing from the table is
   "no".
-- (−) `digest_guard.py` is touched once (imports only); the proof that nothing changed is its untouched test file.
+- (−) Until the move, the newsletter's guard depends on a file named for the Digest, and a change to the Digest's
+  guard could change the newsletter's; the newsletter's own tests would show it.
+- (−) `digest_guard.py` is touched once, after 3 January (imports only); the proof that nothing changed is its
+  untouched test file.
 - (−) Turning a source's mark takes a pull request and about 20 minutes of checks, not a click.
 - (−) The digit check's known limit stays (SPEC-0019 §8): a figure inside an injected line of an item's own source
   passes; the owner's check of three items per issue covers it.
 
 ## Verification
 
-- `tests/test_digest_guard.py` passes with no edit after the move (checked by `git diff --stat` on that file: empty).
+- Before 3 January: `git diff --stat main -- ingest/digest_guard.py tests/test_digest_guard.py .github/workflows/digest.yml`
+  is empty on every pull request of the newsletter. After the move: `tests/test_digest_guard.py` passes with no edit.
 - `tests/test_newsletter_guard.py`: one case per rule of AC-1905, AC-1906, AC-1913, AC-1915 and AC-1918, each seen
   failing first.
 - `tests/test_newsletter_terms.py`: with FINMA marked "no", a FINMA candidate is not requested, is in no writer

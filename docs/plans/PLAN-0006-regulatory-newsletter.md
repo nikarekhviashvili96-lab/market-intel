@@ -36,8 +36,9 @@ Three decisions are written as ADRs and are approved together with this plan:
   (`regulatory`, `weekly`) from the first day; the job writes, the owner reads, nobody else gets a row.
 - [[ADR-0109-one-newsletter-workflow-schedule-and-generate]] — one workflow `newsletter.yml`, its four ways to start,
   the group `newsletter-writer`, the limits, no new secret.
-- [[ADR-0110-one-guard-core-and-the-writers-boundary]] — the Digest's guard parts shared without touching the
-  Digest's tests; one table in code says which sources may be given to the writer (FINMA: no).
+- [[ADR-0110-one-guard-core-and-the-writers-boundary]] — one guard: before 3 January the newsletter's guard imports
+  the Digest's checks as they are and the live Digest's files are not edited at all; the move into a shared module
+  comes after 3 January. One table in code says which sources may be given to the writer (FINMA: no).
 
 **Not ADRs, and why.** The PDF: SPEC-0019 §3 and REQ-1912 already decide it — the browser's own "Save as PDF" from a
 print layout, no package and no service — so nothing is installed and nothing is left to choose. Reading original
@@ -81,47 +82,53 @@ value on live — step 2 checks it without showing any value.
 |---|---|---|
 | 1 | Approve the three ADRs and this plan, in this order: `/approve adr 0108`, `/approve adr 0109`, `/approve adr 0110`, `/approve plan 0006` | the Claude Code chat |
 | 2 | Look, do not change: the four names exist. (a) `CLAUDE_CODE_OAUTH_TOKEN`, `INGEST_DATABASE_URL`, `SUPABASE_DB_PASSWORD` (b) `GITHUB_DISPATCH_TOKEN` (c) `github_dispatch_token` | (a) GitHub → the repository → Settings → Secrets and variables → Actions → Repository secrets; (b) Vercel → the project → Settings → Environment Variables (Production); (c) Supabase → the project → Vault → Secrets (in the left menu under Integrations; in older layouts under Project Settings) |
-| 3 | Look at the expiry date of the token behind `GITHUB_DISPATCH_TOKEN`: it must be later than 3 January 2027. If it is not, renew it and put the new value in both places of 2b and 2c | GitHub → your profile picture → Settings → Developer settings → Personal access tokens → Fine-grained tokens |
+| 3 | Look at the expiry date of the token behind `GITHUB_DISPATCH_TOKEN`: it must be later than 3 January 2027. If it is not, renew it and paste the new value **only into Vercel (2b) and Supabase Vault (2c) — never into the chat**. The model's token (`CLAUDE_CODE_OAUTH_TOKEN`) shows no expiry date anywhere you can look: the daily Digest arriving each morning is the only sign that it works | GitHub → your profile picture → Settings → Developer settings → Personal access tokens → Fine-grained tokens |
 | 4 | Say yes to merging the one pull request that holds **both** migrations (T1). They are applied to live by the merge. `20261224000100_spec0019_issues.sql` adds the three tables `markets.issue_requests`, `markets.issues`, `markets.issue_sources` with their owner-only rules. `20261224000200_spec0019_newsletter_schedule.sql` lets the scheduler start `newsletter.yml` and adds the entry for the 3rd of each month at 04:30 UTC. Both only add; neither has a down script | the chat (your yes), then the pull request on GitHub shows "migrate" green |
 
 **Later, each on its day:**
 
 | # | When | What | Exact place |
 |---|---|---|---|
-| 5 | 27 December (at the latest 29) | Start the first real issue by hand: press **Run workflow**, branch `main`, kind `regulatory`, origin `generated`, period empty (= the last 30 days), request empty | GitHub → the repository → Actions → "newsletter" in the left list → Run workflow |
+| 5 | 29 December (at the latest 30) | Start the first real issue by hand: press **Run workflow**, branch `main`, kind `regulatory`, origin `generated`, period empty (= the last 30 days), request empty | GitHub → the repository → Actions → "newsletter" in the left list → Run workflow |
 | 6 | By 30 December | Read that issue. Open three items' links — at least one written from a PDF — and compare numbers and dates (AC-1912). Tell the agent what you found | the site → Regulatory → Newsletter (or the link "Newsletter" on the Radar page) |
-| 7 | 29 or 30 December | Rehearse the automatic start once — the only way to prove the scheduler's route before the 3rd. Paste and run the one line the agent gives you in the chat that day (a call of `scheduler.dispatch` for November 2026). It writes a real "Monthly" issue for November — a partial month, kept like any other — and leaves December untouched | Supabase → the project → SQL Editor → New query → Run |
+| 7 | 30 December; the last safe day is 31 December before 20:00 Tbilisi. **Never on 1 or 2 January** | **Your decision — this is a write to the live database made by your own click.** Rehearse the automatic start once; it is the only way to prove the scheduler's route before the 3rd. Only after PR-8 (the "should this start write" check) is merged — the agent says when. Two queries: first, read-only, look at the entry: `select jobname, schedule, command from cron.job where jobname = 'newsletter-regulatory-0830-tbilisi';` — the schedule must read `30 4 3 * *`. Second, run the text of its `command` column exactly as shown, not a call written by hand. In December that command yields **November**. What it writes on live, permanently: one row in the scheduler's dispatch log; then the run writes one request row, one "Monthly" issue for November 2026 (a partial month) and its reading records. Nothing is removed afterwards; December is untouched. On 1 or 2 January the same command would yield December, write it early, and the run of the 3rd would then write nothing. If you decide not to rehearse, the scheduler's route stays unproven until the 3rd and the two GitHub backups are the protection | Supabase → the project → SQL Editor → New query → Run |
 | 8 | 3 January, about 09:00 Tbilisi | Look for the draft "International Regulatory Review — December 2026", marked "Monthly". If it is not there, see §7 | the site → Regulatory → Newsletter |
 | 9 | After 3 January | Label December's titles with their topics (M-003), about 20 minutes; say yes or no to each later pull request of milestone 3 | a file the agent prepares; the chat |
 
-No other step needs the owner. Steps 5 and 7 are the only writes to the live database made by a person's hand, and
-both go through the product's own path.
+No other step needs the owner. Steps 5 and 7 are the only writes to the live database started by a person's hand,
+and both go through the product's own path; step 7 is optional and the owner's to decide.
+
+**What the terms rule will probably leave out at first.** T2 marks a source "no" when its terms forbid giving its
+text to an AI writer **or cannot be found**. [[radar-sources]] records that the terms pages of the FDIC (fdic.gov) and
+of the ADB (adb.org) refuse scripts, so both will probably start as "no": their items appear as title and link only,
+with FINMA's, until the owner reads those two pages and says otherwise. This is a consequence of the rule, stated
+here so that the first issue does not surprise; each mark is one line to turn.
 
 ## 3. Tasks
 
 Every task writes its failing test first and is one commit; tasks are grouped into small pull requests (PR-1 …
 PR-12), each green by itself. "Guard" and "Reading" mark the tasks that may never be cut (§5).
 
-**Milestone 1 — a real issue generated by hand on live (target 27 December, latest 30 December)**
+**Milestone 1 — a real issue generated by hand on live (target 29 December, latest 30 December)**
 
-- [ ] T1 — **Storage for both kinds, and the scheduler's entry** (PR-1; needs the owner's yes, step 4). The two migrations of ADR-0108 and ADR-0109. Failing tests first: `tests/db/test_issue_access.py` (every role × every table; append-only; a `weekly` row with facts and a `regulatory` row without) and `tests/db/test_newsletter_scheduler.py` (entry name, cron `30 4 3 * *`, inputs; `newsletter.yml` accepted, any other new name refused). (REQ-1902, REQ-1903; AC-1901 database part, AC-1910 scheduler part) — verify: CI `gates` and `migrate` dry run green on the pull request; after the merge `migrate` green
-- [ ] T2 — **Reading — the terms, and the switch** (PR-2). Read each Radar institution's terms on giving a page or a PDF to an AI writer for one private reader; record each, dated and quoted from the primary page, in `docs/domain/radar-sources.md`; write `ingest/newsletter_terms.py` (ADR-0110) with **FINMA: no** — title and link only, never fetched, never given to the writer — as the one switch the owner can have turned after its terms are clear. Failing test first: `tests/test_newsletter_terms.py` (FINMA off: not requested, in no writer file, listed with "Not summarised: the source's terms do not allow it"; switch on in the test: read like any other; unknown source: no). An institution whose terms forbid it or cannot be found is marked "no" and named to the owner. (REQ-1907 terms, REQ-1908; AC-1916 marked-source case) — verify: `.venv` pytest `tests/test_newsletter_terms.py`; `context_graph.py check`
-- [ ] T3 — **Topics and candidates, the job's side** (PR-3). One rules file `ingest/newsletter_topics.json` (used later by the site too), `ingest/newsletter_select.py`; the shared fixture of the 191 titles of the evidence file §5 without FINMA's titles, and the eval set folder `evals/newsletter-topics/` with its README. Failing tests first: `tests/test_newsletter_topics.py`, `tests/test_newsletter_select.py` (24 + 4, 4 per institution, the merge of the two FSB items, "a focus never hides a top story"). (REQ-1905 job side, REQ-1906; AC-1902 job side, AC-1903, AC-1915 selection part) — verify: pytest on the two files
+- [ ] T1 — **Storage for both kinds, and the scheduler's entry** (PR-1; needs the owner's yes, step 4). The two migrations of ADR-0108 and ADR-0109. Failing tests first: `tests/db/test_issue_access.py` (every role × every table; append-only; a `weekly` row with facts and a `regulatory` row without; the job's role stores a hand-started `generated` request with no focus, no links and no creator, and is refused one that carries any of them) and `tests/db/test_newsletter_scheduler.py` (entry name, cron `30 4 3 * *`, inputs; `newsletter.yml` accepted, any other new name refused). (REQ-1902, REQ-1903; AC-1901 database part, AC-1910 scheduler part) — verify: CI `gates` and `migrate` dry run green on the pull request; after the merge `migrate` green
+- [ ] T2 — **Reading — the terms, and the switch** (PR-2). Read each Radar institution's terms on giving a page or a PDF to an AI writer for one private reader; record each, dated and quoted from the primary page, in `docs/domain/radar-sources.md`; write `ingest/newsletter_terms.py` (ADR-0110) with **FINMA: no** — title and link only, never fetched, never given to the writer — as the one switch the owner can have turned after its terms are clear. Failing test first: `tests/test_newsletter_terms.py` (FINMA off: not requested, in no writer file, listed with "Not summarised: the source's terms do not allow it"; switch on in the test: read like any other; unknown source: no). An institution whose terms forbid it or cannot be found is marked "no" and named to the owner (probably the FDIC and the ADB, §2). An institution whose terms are not read by the end of 24 December is marked "no" too and read later, so this task cannot hold up the path. (REQ-1907 terms, REQ-1908; AC-1916 marked-source case) — verify: `"$(bash scripts/venv_python.sh)" -m pytest tests/test_newsletter_terms.py -q`; `bash .claude/hooks/py.sh tools/context_graph.py check docs/domain/radar-sources.md`
+- [ ] T3 — **Topics and candidates, the job's side** (PR-3). One rules file `ingest/newsletter_topics.json` (used later by the site too), `ingest/newsletter_select.py`; the shared fixture of the 191 titles of the evidence file §5 without FINMA's titles, and the eval set folder `evals/newsletter-topics/` with its README. Failing tests first: `tests/test_newsletter_topics.py`, `tests/test_newsletter_select.py` (24 + 4, 4 per institution, the merge of the two FSB items, "a focus never hides a top story", and "a source marked no is taken out before the shortlist is chosen" — it takes none of the 24 places and is handed to the "Could not be read" block instead). (REQ-1905 job side, REQ-1906; AC-1902 job side, AC-1903, AC-1915 selection part) — verify: pytest on the two files
 - [ ] T4 — **Reading — pages** (PR-4). `ingest/newsletter_sources.py`: one polite request at a time, the job's User-Agent, at most 70 requests, main text of at least 400 characters, "read / not read" with the reason, one source's failure never touching another. Failing test first: `tests/test_newsletter_sources.py` on answers recorded from the evidence file §2 and §4 (readable page, "forbidden", 54 characters). (REQ-1907, REQ-1908; AC-1904) — verify: pytest on the file
 - [ ] T5 — **Reading — original documents with `pypdf`** (PR-4). Choosing the one PDF by shared title words (never by position, never a site-wide file), the 10 MB / 15 pages / 20 seconds / 400 characters bounds, the cuts (12,000 + 4,000, or 8,000), the press-release fallback. Failing test first: `tests/test_newsletter_pdf.py` on small hand-made PDFs (text; empty password; real password; no text; not a PDF; too large; too slow; text only after page 15) and the five link cases. No install: `pypdf==7.4.2` is already pinned. (REQ-1907; AC-1916) — verify: pytest on the file
-- [ ] T6 — **Guard — the shared core** (PR-5). Move the shared parts into `ingest/guard_core.py` (ADR-0110, decision 1); `ingest/digest_guard.py` keeps its names. No new behaviour. (REQ-1910 "reused") — verify: pytest `tests/test_digest_guard.py tests/test_digest_prompt.py tests/test_digest_facts.py` green and `git diff --stat main -- tests/test_digest_guard.py` empty
+- [ ] T6 — **Guard — one guard, the live Digest untouched** (PR-5). The newsletter's guard imports the Digest's existing checks from `ingest/digest_guard.py` exactly as they are (ADR-0110, decision 1, "now"): how a number is read and compared, how the answer file is read, the verdict, the public lines, the feedback file. No file of the Digest is edited before 3 January; the move into `ingest/guard_core.py` is T23. Failing test first: `tests/test_newsletter_guard.py` "the shared checks are the Digest's own" (the imported functions are the same objects). (REQ-1910 "reused") — verify: `"$(bash scripts/venv_python.sh)" -m pytest tests/test_digest_guard.py tests/test_newsletter_guard.py -q` green and `git diff --stat main -- ingest/digest_guard.py tests/test_digest_guard.py .github/workflows/digest.yml` empty
 - [ ] T7 — **Guard — every number, date and link, per item** (PR-5). `ingest/newsletter_guard.py` and `ingest/newsletter_regulatory.py`. Failing tests first, one per rule of AC-1905, each seen failing: digits swapped, a date one day off, a number in "Why it matters", a number after the 12,000th character, a link on no fetched page, an address inside a sentence, an item that was not a read candidate, a document that was not read, "always stay" counts, 6 stars, 16 items, a sentence about an unread item, a left-out kind outside "Also worth knowing". (REQ-1910, REQ-1909 limits; AC-1905, AC-1915 guard part; M-001, M-002) — verify: pytest `tests/test_newsletter_guard.py`
 - [ ] T8 — **Guard — format retry, "From the press release", an instruction inside a source** (PR-5). Format faults get one second attempt and never a third; the press-release mark is put by code from the reading record; recorded answers that obey an injected line are refused. (REQ-1910, REQ-1911 mark; AC-1906, AC-1913 unit part, AC-1918 guard part) — verify: pytest `tests/test_newsletter_guard.py`
-- [ ] T9 — **The title, the issue's assembly and storing** (PR-6). `ingest/newsletter.py` with its two commands — `prepare` (shortlist, reading, the writer's files, counts-only log) and `guard` (check, feedback, store good or refused with the reason, the "Could not be read" block added by code after the guard, the reading records, the use counts); the title by code. Failing tests first: `tests/test_newsletter_title.py` (twelve months; the owner's range example letter by letter; the year-end range) and `tests/test_newsletter_store.py` against the test database. (REQ-1902, REQ-1908, REQ-1911; AC-1907 title part, AC-1914 counts) — verify: pytest on both files
-- [ ] T10 — **The writer and the workflow, started by hand** (PR-6). `ingest/newsletter_prompt.md`, `ingest/newsletter_schema.json`, `.github/workflows/newsletter.yml` as ADR-0109 describes — in this task with the hand start only, the group `newsletter-writer`, Sonnet through `claude-code-action` with the subscription token, the one tool "read the prepared files", full output off, stop after 25 minutes. Failing tests first: `tests/test_newsletter_workflow.py` reads the file — the group and `cancel-in-progress: false`, the allowed tools, no upload of the sources, the four inputs; `tests/test_newsletter_prompt.py` as the Digest's. (REQ-1909, REQ-1903 group; AC-1910 group part, AC-1918 tools part) — verify: pytest on both files; CI green
-- [ ] T11 — **A plain page that shows the stored issue** (PR-7). `web/app/regulatory/newsletter/page.tsx` (the list, "No newsletter yet") and `web/app/regulatory/newsletter/[id]/page.tsx` (the issue: title, period, "Draft", In short, topics in order, Also worth knowing, Could not be read, the count line), both taking a kind through shared components in `web/app/components/issues/`; the owner-only link on the Radar page (or the tab, if PLAN-0005's menu is merged). Plain look, the site's existing styles. Failing tests first: `web/e2e/newsletters.spec.ts` "who sees what" (owner; viewer and no-role get "not found"; signed-out gets the login page) and "the issue page" (order, the two titles of AC-1907, read and unread items); `outside-calls.spec.ts` gets the two addresses. (REQ-1901, REQ-1911; AC-1901, AC-1907, AC-1913 page part) — verify: `bash scripts/e2e.sh`; `bash .claude/hooks/py.sh tools/gates/gate.py`
+- [ ] T9 — **The title, the issue's assembly and storing** (PR-6). `ingest/newsletter.py` with its two commands — `prepare` (shortlist, reading, the writer's files, counts-only log) and `guard` (check, feedback, store good or refused with the reason, the "Could not be read" block added by code after the guard, the reading records, the use counts); the title by code. Failing tests first: `tests/test_newsletter_title.py` (twelve months; the owner's range example letter by letter; the year-end range) and `tests/test_newsletter_store.py` against the test database, with the case "a hand start with no request id stores its own request row, `generated`, no creator" and the case "no request other than the reading step's own": with the network refused in the test, the `guard` command still runs, and `prepare` asks only the addresses on its list. (REQ-1902, REQ-1908, REQ-1911; AC-1907 title part, AC-1914 counts, AC-1918 "no other request") — verify: pytest on both files
+- [ ] T10 — **The writer and the workflow, started by hand** (PR-6). `ingest/newsletter_prompt.md`, `ingest/newsletter_schema.json`, `.github/workflows/newsletter.yml` as ADR-0109 describes — in this task with the hand start only, the group `newsletter-writer`, Sonnet through `claude-code-action` with the subscription token, the one tool "read the prepared files", full output off, stop after 25 minutes. Failing tests first: `tests/test_newsletter_workflow.py` reads the file — the group and `cancel-in-progress: false`, the allowed tools, no upload of the sources, and the four input names, which must equal the names the scheduler's migration of T1 passes (the test reads both files); `tests/test_newsletter_prompt.py` as the Digest's. (REQ-1909, REQ-1903 group; AC-1910 group part, AC-1918 tools part) — verify: pytest on both files; CI green
+- [ ] T11 — **A plain page that shows the stored issue** (PR-7). `web/app/regulatory/newsletter/page.tsx` (the list, "No newsletter yet") and `web/app/regulatory/newsletter/[id]/page.tsx` (the issue: title, period, "Draft", In short, topics in order, Also worth knowing, Could not be read, the count line), both taking a kind through shared components in `web/app/components/issues/`; the owner-only link on the Radar page (or the tab, if PLAN-0005's menu is merged). Plain look, the site's existing styles. **A new issue appears at once:** the two pages read the issues on every request, under the owner's session, and are not put in the cross-request cache — the revalidate route accepts only its fixed list of tags, and that list is not changed; a test opens the list, stores an issue, opens it again and finds it. Failing tests first: `web/e2e/newsletters.spec.ts` "who sees what" (owner; viewer and no-role get "not found"; signed-out gets the login page) and "the issue page" (order, the two titles of AC-1907, read and unread items); `outside-calls.spec.ts` gets the two addresses. (REQ-1901, REQ-1911; AC-1901, AC-1907, AC-1913 page part) — verify: `bash scripts/e2e.sh`; `bash .claude/hooks/py.sh tools/gates/gate.py`
 - [ ] T12 — **The first real issue on live** (no code; the owner's steps 5 and 6). The run is green; its public log is read line by line for counts only; the issue is on the page; the real use is written under `## გადახრები` next to the spec's estimate — pages and documents read, characters given, writer steps, retry, tokens if the answer file carries them; above 300,000 tokens the candidates (24) or the document cut (12,000) are lowered before the next run and the line says which. (AC-1912, AC-1914; M-004 first issue) — verify: the run's log; the owner's word, recorded
 
 **Milestone 2 — the automatic run of 3 January 2027, 04:30 UTC**
 
-- [ ] T13 — **"Should this start write?" and the two backups** (PR-8). `ingest/newsletter_schedule.py` and the `slot` job; the backup entries `30 6 3 * *` and `30 8 3 * *`; a refused scheduled issue lets the next backup try again (ADR-0109, decision 4). Failing test first: `tests/test_newsletter_schedule.py`, one case per state of AC-1910. (REQ-1903; AC-1910) — verify: pytest on the file and on `tests/test_newsletter_workflow.py`
-- [ ] T14 — **The rehearsal of the automatic start** (no code; the owner's step 7). The scheduler's own call for November 2026: the run appears as "newsletter regulatory scheduled 2026-11" and writes one issue; the same call a second time writes nothing. Recorded under `## გადახრები`. (AC-1910 "one hand-started run on live") — verify: the two runs' logs; the page shows one "Monthly" November issue
-- [ ] T15 — **Generate on the site, with a period** (PR-9). `web/app/api/newsletter/generate/route.ts`, `web/lib/newsletter-generate.ts`, the button with its steps and "2 runs left today, both kinds"; the period choice ("Last 30 days", past months, "partial" from the data); the request row written under the owner's session, only its id passed on. Failing test first: `web/tests/newsletter-generate.test.ts`, every state of AC-1909, a viewer refused before GitHub is called. (REQ-1904 a, REQ-1914; AC-1909) — verify: `web` unit tests; `bash scripts/e2e.sh`
+- [ ] T13 — **"Should this start write?" and the two backups** (PR-8). `ingest/newsletter_schedule.py` and the `slot` job; the backup entries `30 6 3 * *` and `30 8 3 * *`; a refused scheduled issue lets the next backup try again (ADR-0109, decision 4). A backup has the fixed name "newsletter regulatory scheduled backup"; the `slot` step computes its period (the previous calendar month), matches other runs on the kind and "scheduled", leaves out the run's own id, and reads the run list with `permissions: actions: read` on its own job token only. Failing test first: `tests/test_newsletter_schedule.py`, one case per state of AC-1910, plus "a backup meets a running dispatched run", "a run does not count itself" and "the period on 3 January is December of the year before". (REQ-1903; AC-1910) — verify: pytest on the file and on `tests/test_newsletter_workflow.py`
+- [ ] T14 — **The rehearsal of the automatic start** (no code; the owner's step 7 and the owner's decision; only after PR-8 is merged; never on 1 or 2 January). The owner runs the scheduler entry's own stored command: the run appears as "newsletter regulatory scheduled 2026-11" and writes one issue; if the owner runs it a second time, that run writes nothing. Recorded under `## გადახრები`. (AC-1910 "one hand-started run on live") — verify: the two runs' logs; the page shows one "Monthly" November issue
+- [ ] T15 — **Generate on the site, with a period** (PR-9; built before 3 January only if no day was lost — otherwise it is the first thing to move after it, §5). `web/app/api/newsletter/generate/route.ts`, `web/lib/newsletter-generate.ts`, the button with its steps and "2 runs left today, both kinds"; the period choice ("Last 30 days", past months, "partial" from the data); the request row written under the owner's session, only its id passed on. Failing test first: `web/tests/newsletter-generate.test.ts`, every state of AC-1909, a viewer refused before GitHub is called. (REQ-1904 a, REQ-1914; AC-1909) — verify: `web` unit tests; `bash scripts/e2e.sh`
 - [ ] T16 — **Freeze and the morning of the 3rd** (no code). From 1 January 12:00 UTC nothing that touches `newsletter.yml`, the guard, the reading or a migration is merged, except a fix for a fault found by T12 or T14. On 3 January the agent, if a session is open, reads the run's log after 04:50 UTC and reports; the owner's look is step 8. (REQ-1903; scenario 1) — verify: the run "newsletter regulatory scheduled 2026-12" green; one new draft
 
 **Milestone 3 — after 3 January (what was cut, in the order it returns)**
@@ -131,11 +138,12 @@ PR-12), each green by itself. "Guard" and "Reading" mark the tasks that may neve
 - [ ] T19 — **The print layout and "Save as PDF"** (PR-12). A print stylesheet in the shared issue frame and the button that opens the browser's print window; no package, no service. Failing test first: `web/e2e/newsletters.spec.ts` "print layout" — the test browser's own PDF output at A4, 4 or 5 pages for the 15-item fixture, 1 or 2 for the 3-item one, no header, tab or button, no item split. (REQ-1912; AC-1908) — verify: `bash scripts/e2e.sh`
 - [ ] T20 — **The look** (PR-12). Stars' styling and their text for screen readers, 375 px and 1440 px, light and dark, screenshots. (REQ-1911, §7 accessibility; AC-1907 screenshots) — verify: `bash scripts/e2e.sh`; the screenshots in the pull request
 - [ ] T21 — **The topic rules measured on December** (owner's step 9). December 2026's stored titles, FINMA's left out, labelled by the owner into `evals/newsletter-topics/`; `tests/test_newsletter_topics.py` reports wrong and missed against 10 % each; if it fails the rules are corrected and measured on January — thresholds are not lowered. (M-003; REQ-1905 and REQ-1906 proven or not) — verify: pytest on the file; the result in `progress.md`
+- [ ] T23 — **The guard core's move** (its own pull request, after 3 January, when no issue is due within a week; listed here before T22 because T22 closes the plan). The shared parts move into `ingest/guard_core.py` without a change of behaviour; `ingest/digest_guard.py` imports them and keeps its names (ADR-0110, decision 1, "after"). (REQ-1910 "reused") — verify: pytest on `tests/test_digest_guard.py` and `tests/test_newsletter_guard.py` green; `git diff --stat main -- tests/test_digest_guard.py .github/workflows/digest.yml` empty; the next morning's Digest run green
 - [ ] T22 — **Done.** The `verifier` subagent; the owner's check of the first three issues recorded (M-004). — verify: `verifier` → `VERDICT: pass`; the owner's word
 
 **Requirements → tasks.** REQ-1901 → T11 · REQ-1902 → T1, T9 · REQ-1903 → T1, T10, T13, T14, T16 · REQ-1904 → T15,
 T17, T18 · REQ-1905 → T3, T17, T21 · REQ-1906 → T3, T21 · REQ-1907 → T2, T4, T5 · REQ-1908 → T2, T4, T9 · REQ-1909 →
-T7, T10 · REQ-1910 → T6, T7, T8 · REQ-1911 → T8, T9, T11, T20 · REQ-1912 → T19 · REQ-1913 → T18 · REQ-1914 → T12, T15.
+T7, T10 · REQ-1910 → T6, T7, T8, T23 · REQ-1911 → T8, T9, T11, T20 · REQ-1912 → T19 · REQ-1913 → T18 · REQ-1914 → T12, T15.
 
 **Acceptance criteria → tasks.**
 
@@ -158,7 +166,7 @@ T7, T10 · REQ-1910 → T6, T7, T8 · REQ-1911 → T8, T9, T11, T20 · REQ-1912 
 | AC-1915 a focus never hides a top story; left-out kinds | T3, T7 | milestone 1 |
 | AC-1916 PDFs and the marked source | T5, T2 | milestone 1 |
 | AC-1917 pasted text | T18 (and T1 for the database part) | **after 3 January** (cut 3) |
-| AC-1918 an instruction inside a source | T8, T10; the pasted-text case with T18 | milestone 1; pasted case after 3 January |
+| AC-1918 an instruction inside a source | T8 (the guard), T10 (the writer's tools), T9 ("no other request during the run"); the pasted-text case with T18 | milestone 1; pasted case after 3 January |
 
 Measures: M-001, M-002 → T7, T8 · M-003 → T21 · M-004 → T12, T22.
 
@@ -169,27 +177,39 @@ request, again after each `gh pr update-branch`; the feeds run every 2 hours, so
 last even hour. Every date below is an **estimate** — none of this code exists yet. The agent can work on any day;
 the owner's steps are kept off 31 December, 1 and 2 January (New Year in Georgia).
 
+Also counted in, as the plan review asked: the terms of about 15 institutions take most of a day (T2); the guard and
+the writer pull requests (PR-5, PR-6) each get a review by the critic lenses and one round of fixes, about half a day
+each; and PLAN-0005's pull requests share the same checks, so a merge there makes these branches stale once more.
+
 | Day | Work | Pull requests merged | Critical path |
 |---|---|---|---|
-| Tue 22 Dec | The owner's sitting (steps 1–3). | — | yes |
-| Wed 23 Dec | T1 (owner's yes, step 4); T2; T3 | PR-1, PR-2, PR-3 | PR-1 yes |
-| Thu 24 Dec | T4, T5 | PR-4 | yes |
-| Fri 25 Dec | T6, T7, T8 | PR-5 | yes |
-| Sat 26 Dec | T9, T10 | PR-6 | yes |
-| Sun 27 Dec | T11; then **T12: the first hand run (step 5)** — milestone 1 target | PR-7 | yes |
-| Mon 28 Dec | Slack day 1: fix what the first run showed; a second hand run if needed. T13 starts | (fixes) | slack |
-| Tue 29 Dec | T13; T14 the rehearsal (step 7). Slack day 2 for milestone 1 | PR-8 | PR-8 yes |
-| Wed 30 Dec | **Latest day for the owner to have read a real issue (step 6).** T15 | PR-9 | step 6 yes |
-| Thu 31 Dec | Fixes only. Last day for a rehearsal that slipped | — | slack |
-| Fri 1 Jan | Freeze from 12:00 UTC (T16) | — | — |
-| Sat 2 Jan | Nothing merged. The daily Digest's run is the sign that the tokens still work | — | — |
+| Tue 22 Dec | The owner's sitting (steps 1–3). T1 written, PR-1 opened | — | yes |
+| Wed 23 Dec | PR-1 merged with the owner's yes (step 4). T2: the terms, all day. T3 beside it, in its own subagent | PR-1 | yes |
+| Thu 24 Dec | T2 and T3 finished and merged; T4 starts | PR-2, PR-3 | yes |
+| Fri 25 Dec | T4, T5 | PR-4 | yes |
+| Sat 26 Dec | T6, T7, T8; PR-5 opened; its review | — | yes |
+| Sun 27 Dec | PR-5's fixes, merged. T9, T10 start | PR-5 | yes |
+| Mon 28 Dec | T9, T10; PR-6's review and fixes, merged. T11 and T13 start, side by side | PR-6 | yes |
+| Tue 29 Dec | T11 merged; **T12: the first hand run (step 5) — milestone 1 target.** T13 finished | PR-7 | yes |
+| Wed 30 Dec | **Latest day for the owner to have read a real issue (step 6)** — the one day of slack for milestone 1. PR-8 merged; the rehearsal (step 7), if the owner decides for it | PR-8 | yes |
+| Thu 31 Dec | Fixes only. Last safe day for the rehearsal (before 20:00 Tbilisi). T15 only if no day was lost | (PR-9) | slack |
+| Fri 1 Jan | No rehearsal. Freeze from 12:00 UTC (T16) | — | — |
+| Sat 2 Jan | No rehearsal. Nothing merged. The daily Digest's run is the sign that the tokens still work | — | — |
 | Sun 3 Jan | 04:30 UTC the scheduler starts the run; backups 06:30 and 08:30 UTC; step 8 | — | yes |
-| after | T17 – T22 | PR-10 … PR-12 | — |
+| after | T15 if it moved, T17 – T23 | PR-9 … PR-12 and the guard core's own | — |
 
-**The critical path** is PR-1 → PR-4 → PR-5 → PR-6 → PR-7 → the hand run, five working days for seven tasks of
-substance, then PR-8 for the automatic start. **The slack** is three days before 30 December (28, 29, 30) for
-milestone 1 and two days (30, 31) for PR-8. PR-2 and PR-3 are off the critical path only by a day: PR-6 needs both.
-If the path is two days late by 26 December, the cuts of §5 are taken at once rather than on the last day.
+**The critical path** is PR-1 → PR-2 and PR-3 → PR-4 → PR-5 → PR-6 → PR-7 → the hand run on 29 December, then PR-8
+on the 30th. PR-2 and PR-3 **are** on it: T4 needs T2's switch, and PR-6 needs both.
+
+**The honest slack is one day** for milestone 1 (the target is 29 December, the limit 30) and **one day** for the
+automatic start (PR-8 on the 30th, the 31st spare). It is not three days. The Generate button (T15) is therefore not
+promised before 3 January.
+
+**If a day is lost, in this order:** (1) T15 moves after 3 January — the hand start from GitHub stays as the way to
+generate; (2) institutions whose terms are not yet read are marked "no" and read later (T2), so the first issue is
+shorter but true; (3) the page of T11 shows the issue with no styling work at all; (4) the rehearsal is dropped, by
+the owner's decision, and the backups carry the risk. **If two days are lost,** milestone 1 misses 30 December: the
+owner is told on the day it becomes clear, and the guard and the reading are still not cut (§5).
 
 ## 5. What can be cut if time runs short
 
@@ -204,14 +224,15 @@ In this order; each cut is said to the owner the day it is taken.
 | 5 | The look: stars' styling, screenshots in both themes (T20) | A plain but complete page |
 | 6 | The December measurement of the topic rules (T21) — already after 3 January by the spec | REQ-1905 and REQ-1906 stay "not proven" until it is done |
 
-Already planned after 3 January even with no delay: cuts 1, 2, 3, 5 and 6 (milestone 3). Only cut 4 is a real loss
-against the schedule above.
+Already planned after 3 January even with no delay: cuts 1, 2, 3, 5 and 6 (milestone 3). Cut 4, the Generate
+button, is the first thing given up when a day is lost (§4) and is not promised before 3 January. The move of the
+guard's shared parts into their own module (T23) is after 3 January by decision, not a cut.
 
 **May not be cut, whatever the date** (owner: "the guard and the reading of sources may not be cut"):
 
 - **The reading of sources:** T2 (terms and the FINMA switch), T4 (pages, "Could not be read"), T5 (original
   documents with `pypdf`, the press-release fallback).
-- **The guard:** T6 (the shared core), T7 (numbers, dates, links, candidates), T8 (the retry, the press-release mark,
+- **The guard:** T6 (the Digest's own checks, imported), T7 (numbers, dates, links, candidates), T8 (the retry, the press-release mark,
   an instruction inside a source).
 - With them, because they are what makes an issue owner-only and not doubled: T1's access rules and T13's "should
   this start write".
@@ -245,8 +266,8 @@ cannot be met with the guard and the reading whole, the dates move, and the owne
 - **Good:** by about 08:50 Tbilisi (04:50 UTC) the page Regulatory → Newsletter shows a new draft, "International
   Regulatory Review — December 2026", "Monthly". No email arrives.
 - **Refused or failed:** GitHub emails the owner that the run "newsletter regulatory scheduled 2026-12" failed. The
-  page shows the earlier issues and nothing of the refused one. The backups try again at 10:30 and 12:30 Tbilisi —
-  GitHub may start them late, by an hour or more.
+  page shows the earlier issues and nothing of the refused one. The backups — runs named "newsletter regulatory
+  scheduled backup" — try again at 10:30 and 12:30 Tbilisi; GitHub may start them late, by an hour or more.
 - **Nothing at all by 09:00 Tbilisi and no email:** the scheduler's start did not reach GitHub. The backups still
   run. The owner need not wait for them.
 - **The fallback by hand, at any time:** GitHub → the repository → Actions → newsletter → Run workflow → kind
@@ -273,7 +294,8 @@ page is hidden by taking away its link or tab; the stored issues stay.
 | A source site is down or blocks GitHub's runners (the evidence was gathered on the owner's machine; ADB answered "forbidden", the World Bank "not found") | One source's failure touches only its item; it is listed under "Could not be read"; the count line says how many were read | None needed; T12 shows the real share on the runners |
 | `pypdf` behaves differently on GitHub's Linux runners (tried on Windows only) | T5's tests run in CI on Linux; any parser failure means "not read", never a crash | The item rests on the page and says "From the press release" |
 | The checks take about 20 minutes per pull request and each merge makes the next branch stale | Small pull requests; independent ones opened side by side; `gh pr update-branch` only | Cuts of §5 |
-| The scheduler's monthly entry has never fired before the 3rd; a wrong cron line or input name would show only then | The database test of T1 pins the entry; T14 rehearses the same call on live | The two GitHub backups; §7 |
+| The Digest's guard is changed while the newsletter depends on it | Before 3 January no file of the Digest is edited (T6); the shared module is T23, after it | Revert T23's pull request |
+| The scheduler's monthly entry has never fired before the 3rd; a wrong cron line or input name would show only then | The database test of T1 pins the entry; T10's test compares the input names in both files; T14 rehearses the entry's own command on live, if the owner decides for it | The two GitHub backups; §7 |
 | GitHub's scheduled backups start late or are skipped under load | They are backups only; the first start is Supabase's | §7 |
 | The subscription token or the dispatch token expires over the holidays | Step 3; the daily Digest fails first and emails the owner | The owner renews the token (L-028: from their own terminal) |
 | One run uses more than 300,000 tokens, or the Digest and an issue together exhaust the subscription's window | T12 records the real use; above the threshold the candidates or the cut are lowered before the next run | A smaller run; the Digest is an hour earlier and is not delayed by the issue |
