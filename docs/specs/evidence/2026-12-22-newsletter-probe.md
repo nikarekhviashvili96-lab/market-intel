@@ -6,6 +6,9 @@ owner's own machine (not from a GitHub runner), with the ingest job's generic Us
 installed) and the project's own feed parser (`ingest/feeds.py`). No database was read. A figure that is not in this
 file was not measured.
 
+Sections 1 to 6 are that first session and stand as written: where they say no PDF library is installed, that was
+true then. Section 7 is a second session of the same day, after the owner approved `pypdf`.
+
 ## 1. What each Radar feed carried today
 
 | Institution | Feed | Items | Oldest | Newest |
@@ -212,3 +215,71 @@ where kind = 'radar'
 group by 1, 2
 order by 2, 1;
 ```
+
+## 7. `pypdf`: licence, dependencies, and a test on the real PDFs (second session, about 07:20 UTC)
+
+The owner approved the install on 2026-12-22 ("D-109: yes to pypdf. Check its licence and its dependencies, pin the
+version, and test it on the real PDFs in your evidence file").
+
+### What the primary sources say
+
+- PyPI's record, `https://pypi.org/pypi/pypdf/json`: newest version **7.4.2**, uploaded **2026-12-19 09:25 UTC**
+  (wheel `pypdf-7.4.2-py3-none-any.whl`, 441 kB, pure Python, not yanked); licence expression **BSD-3-Clause**;
+  `requires_python` **>=3.10** (classifiers list 3.10 to 3.15). The six newest versions: 7.2.0 (2026-11-26), 7.3.0
+  (12-06), 7.3.1 (12-08), 7.4.0 (12-14), 7.4.1 (12-17), 7.4.2 (12-19).
+- Required packages: one, `typing_extensions>=4.0`, and only for Python below 3.11. On the project's Python 3.12
+  (local 3.12.10; CI `python-version: "3.12"`) **nothing is required**. Optional extras, none taken: `crypto`
+  (cryptography>=43), `cryptodome` (pycryptodome), `image` (pillow), `brotli`, `fonts` (fonttools), `rtl-text`
+  (arabic-reshaper, python-bidi), `full`, and the developers' `dev` and `docs`.
+- The licence file, `https://raw.githubusercontent.com/py-pdf/pypdf/7.4.2/LICENSE`: the three-clause BSD text
+  ("Redistribution and use in source and binary forms, with or without modification, are permitted provided …"),
+  copyright 2006–2008 Mathieu Fenniak and contributors.
+- The install: a dry run first ("Would install pypdf-7.4.2" and nothing else), then
+  `{venv_python} -m pip install pypdf==7.4.2` — "Successfully installed pypdf-7.4.2"; `pip check`: "No broken
+  requirements found". The line `pypdf==7.4.2` is in `ingest/requirements.txt`, in the file's own format (exact
+  versions, no hashes).
+
+### The test
+
+Each PDF named in §2 and §3 was fetched again with the job's User-Agent, and its text taken out page by page with
+`pypdf.PdfReader(...).pages[i].extract_text()` by a script kept outside the repository. For the ESRB the two newest
+PDF links of the publications feed and of the policy feed were taken. "Characters" is all pages, with runs of white
+space made one space. "Title words on pages 1–2" is whether words of the document's own title or issuer, chosen
+before the run, stand in the text of the first two pages. "Ordinary words" is the share of space-separated pieces
+that are plain words — low where the file is tables or charts. Seconds are for the whole file, on the owner's
+machine.
+
+| Institution | Document | Size (bytes) | Pages | Characters | First 5 pages | First 10 pages | Title words on pages 1–2 | Ordinary words | Seconds | Failure |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Federal Reserve | letter with the release of 2026-12-21 (`bcreg20261221a1.pdf`) | 244,869 | 2 | 4,571 | 4,571 | 4,571 | yes | 87 % | 0.09 | none |
+| Federal Reserve | staff memo with the release of 2026-12-17 (`bcreg20261217a1.pdf`) | 262,640 | 10 | 17,607 | 9,311 | 17,607 | yes | 90 % | 0.17 | none |
+| EBA | Opinion on the transitional treatment of Article 500a CRR | 187,158 | 5 | 13,815 | 13,815 | 13,815 | yes | 88 % | 0.08 | none |
+| EBA | Risk Dashboard Q3 2026 | 3,593,900 | 46 | 171,454 | 7,218 | 14,138 | yes | 35 % | 2.36 | none — mostly tables; the first page's text also holds a stray line from an older report's template |
+| ECB | Eurosystem position paper on reforms (`ecb.eurosystem_positionpaper_on_reforms202612.en.pdf`) | 201,900 | 8 | 23,902 | 17,006 | 23,902 | yes | 92 % | 0.23 | none |
+| ECB | speech slides of 2026-12-21, the item's own link (`ecb.sp261221~52c73f342b.en.pdf`) | 1,502,899 | 23 | 31,748 | 5,094 | 11,391 | yes | 71 % | 0.73 | none |
+| BIS | BIS Papers No 179, Stablecoin 101 | 815,100 | 56 | 199,882 | 11,335 | 30,530 | yes | 88 % | 1.73 | none |
+| BIS | BIS Bulletin No 145 | 741,574 | 8 | 21,187 | 11,138 | 21,187 | yes | 88 % | 0.24 | none |
+| FSB | Global Monitoring Report on NBFI 2026: Methodological note (`P151226-2.pdf`) | 598,973 | 19 | 44,174 | 8,744 | 21,594 | yes | 90 % | 0.34 | none |
+| SRB | Operational guidance on liquidity and funding in resolution | 1,085,092 | 51 | 119,392 | 3,430 | 13,712 | yes | 93 % | 1.04 | none |
+| SRB | MREL dashboard H1 2026 | 1,275,953 | 28 | 31,027 | 3,200 | 9,584 | yes | 60 % | 0.42 | none |
+| AIIB | Climate Action Plan (the site-wide file every page links; dated September 2023) | 7,298,477 | 40 | 109,791 | 5,950 | 16,688 | yes | 93 % | 0.53 | none |
+| Bank of England | Staff Working Paper No. 1,223 | 1,436,590 | 122 | 314,598 | 13,024 | 27,444 | yes | 77 % | 2.22 | none — the file is marked encrypted; it opened with the empty password |
+| Bank of England | Staff Working Paper No. 1,222 | 4,785,262 | 48 | 75,881 | 9,759 | 20,968 | yes | 87 % | 1.19 | none — marked encrypted; opened with the empty password |
+| ESRB | risk dashboard (`esrb.risk_dashboard_external_261203~36336b3265.en.pdf`) | 7,985,192 | 54 | 23,477 | 8,219 | 9,548 | yes | 79 % | 0.35 | none |
+| ESRB | Working Paper 156 (`esrb.wp156.en.pdf`) | 1,389,406 | 65 | 184,840 | 12,554 | 28,020 | yes | 84 % | 1.06 | none |
+| ESRB | response letter of 2026-12-14 (`ESRB.response261214~d639e733e8.en.pdf`) | 485,162 | 15 | 52,926 | 16,842 | 37,068 | yes | 93 % | 0.46 | none |
+| ESRB | opinion of 2026-12-18 (`esrb.opinion261218~d36c4a2a1f.en.pdf`) | 234,768 | 3 | 6,828 | 6,828 | 6,828 | yes | 83 % | 0.06 | none |
+
+**18 files, 18 read: no exception, no page without text, none a scan.** In all 1,447,100 characters; the middle
+value is 37,961; 16 of the 18 are longer than 12,000 characters.
+
+What this does and does not show:
+
+- The page counts are `pypdf`'s. §2's counts came from a rough search for page marks in the raw bytes and differ for
+  one file (the EBA dashboard: 62 there, 46 here).
+- The two Bank of England files, "not decided" in §2, are readable: `is_encrypted` is true and `decrypt("")` returned
+  1 (the user password is empty). No package beyond `pypdf` was needed. A file protected with an AES cipher would
+  need the `crypto` extra, which is not installed; none of the 18 was such a file, so that refusal was not seen.
+- "Readable" was judged by title words on the first pages and by the share of ordinary words — not by comparing
+  figures with the document. Tables come out as runs of numbers without their column labels.
+- Not tested: a scanned PDF, a PDF with a real password, a damaged file, `pypdf` on a Linux runner.
