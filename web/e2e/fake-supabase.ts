@@ -480,9 +480,60 @@ function lateRows(key: string, rows: Record<string, unknown>[]): Record<string, 
   return rows;
 }
 
+// D-102 (the Economy pages' exact figures): the United States' five series, switched on for a test's own length through
+// POST /__fake/economy?us=1 and off again by any call without it — every other check keeps the sample data as it is
+// (without the switch the US page shows "Not in the registry", which is what the "before" record holds).
+//   us=1   the registry rows of CPIAUCSL, CPILFESL, DFF, UNRATE and PAYEMS, and observations on FIXED dates ending in
+//          November 2026 (made-up numbers, not FRED's), so the page's figures are the same on every day the checks run.
+// What e2e/economy.spec.ts expects on the page is worked out by hand from the numbers below:
+//   CPIAUCSL  Nov 2024 300.000 · Oct 2025 309.000 · Nov 2025 310.000 · Oct 2026 318.888 · Nov 2026 319.300
+//             → year on year: Nov 2026 3.0 %, Oct 2026 3.2 %, Nov 2025 3.33 %
+//   DFF       4.83 to Dec 10, 2025 · 4.33 from Dec 11, 2025 to Nov 29, 2026 · 4.08 on Nov 30, 2026
+//   UNRATE    4.0 in every month but Nov 2025 3.7 · Oct 2026 3.9 · Nov 2026 4.1
+//   PAYEMS    +100 a month but Nov 2025 +200 · Oct 2026 +150 · Nov 2026 −70 (thousands)
+let economyUs = false;
+const US_FIRST = [2024, 1] as const; // January 2024 … November 2026: 35 months
+const US_MONTHS = Array.from({ length: 35 }, (_, i) => new Date(Date.UTC(US_FIRST[0], US_FIRST[1] - 1 + i, 1)).toISOString().slice(0, 10));
+const US_CPI: Record<string, number> = { "2024-11-01": 300, "2025-10-01": 309, "2025-11-01": 310, "2026-10-01": 318.888, "2026-11-01": 319.3 };
+const US_UNRATE: Record<string, number> = { "2025-11-01": 3.7, "2026-10-01": 3.9, "2026-11-01": 4.1 };
+const US_JOBS: Record<string, number> = { "2025-11-01": 200, "2026-10-01": 150, "2026-11-01": -70 };
+const US_ROW = (id: string, short_title: string, units: string, unit_symbol: string, frequency: string) => ({
+  id, source_id: "fred", title: `${short_title} (sample data)`, short_title, units, unit_symbol, frequency,
+  stale_after_business_days: 9999, credit_line: "Sample: FRED", definition: "Sample data for the browser checks", transformation: "none",
+  source_url: "https://example.test/",
+});
+const US_ROWS = [
+  US_ROW("CPIAUCSL", "US CPI", "Index 1982-1984=100", "", "Monthly"),
+  US_ROW("CPILFESL", "US Core CPI", "Index 1982-1984=100", "", "Monthly"),
+  US_ROW("DFF", "Fed Funds Rate", "Percent", "%", "Daily"),
+  US_ROW("UNRATE", "US Unemployment Rate", "Percent", "%", "Monthly"),
+  US_ROW("PAYEMS", "US Nonfarm Payrolls", "Thousands of Persons", "", "Monthly"),
+];
+const usDays = (from: string, to: string) => {
+  const out: string[] = [];
+  for (let d = new Date(`${from}T00:00:00Z`); d.toISOString().slice(0, 10) <= to; d.setUTCDate(d.getUTCDate() + 1)) out.push(d.toISOString().slice(0, 10));
+  return out;
+};
+const usObs = (series_id: string, points: { date: string; value: number }[]) =>
+  points.map((p) => ({ series_id, observation_date: p.date, value: p.value, as_of: "2026-12-01T03:00:00Z" }));
+const US_OBSERVATIONS = [
+  ...usObs("CPIAUCSL", US_MONTHS.map((date, i) => ({ date, value: US_CPI[date] ?? 290 + i * 0.5 }))),
+  ...usObs("CPILFESL", US_MONTHS.map((date, i) => ({ date, value: 295 + i * 0.6 }))),
+  ...usObs("DFF", usDays("2025-11-01", "2026-11-30").map((date) => ({ date, value: date <= "2025-12-10" ? 4.83 : date <= "2026-11-29" ? 4.33 : 4.08 }))),
+  ...usObs("UNRATE", US_MONTHS.map((date) => ({ date, value: US_UNRATE[date] ?? 4 }))),
+  ...usObs("PAYEMS", US_MONTHS.map((date, i, all) => ({ date, value: 155_000 + all.slice(1, i + 1).reduce((sum, m) => sum + (US_JOBS[m] ?? 100), 0) }))),
+];
+const US_IDS = new Set(US_ROWS.map((r) => r.id));
+function usRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
+  if (key === "core.series") return [...rows.filter((r) => !US_IDS.has(String(r.id))), ...US_ROWS];
+  if (key === "markets.observations_latest") return [...rows.filter((r) => !US_IDS.has(String(r.series_id))), ...US_OBSERVATIONS];
+  return rows;
+}
+
 /** The rows of a table as the signed-in account may read them. */
 function readableRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
   let out = economyLate ? lateRows(key, rows) : rows;
+  if (economyUs) out = usRows(key, out);
   if (key === "markets.feed_items") out = [...(radarFresh ? freshRadar() : []), ...out, ...(radarExtra ? EXTRA_RADAR : [])];
   if (key === "markets.digests") out = digestMode === "none" ? [] : digestMode === "today" ? [todaysDigest(), ...out] : out;
   if (fakeRole === "owner") return out;
@@ -491,7 +542,8 @@ function readableRows(key: string, rows: Record<string, unknown>[]): Record<stri
   const shareable = new Set(TABLES["core.sources"].filter((s) => s.shareable).map((s) => String(s.id)));
   if (key === "markets.feed_items") return out.filter((r) => shareable.has(String(r.source_id)));
   if (key === "markets.observations_latest") {
-    const sourceOf = new Map(TABLES["core.series"].map((s) => [String(s.id), String(s.source_id)]));
+    const registry = economyUs ? usRows("core.series", TABLES["core.series"]) : TABLES["core.series"];
+    const sourceOf = new Map(registry.map((s) => [String(s.id), String(s.source_id)]));
     return out.filter((r) => shareable.has(sourceOf.get(String(r.series_id)) ?? ""));
   }
   // ADR-0105 `price_basis_read_app`: the same readers as the adjusted close of the same series — a viewer reads a
@@ -587,6 +639,15 @@ const GEORGIA_SOURCES = [
     ["googlenews", "Google News"]]
     .map(([id, name]) => ({ id, name, shareable: false })),
 ];
+/** D-102: the Georgia page's series whose source is not shareable, with their credit lines — what a viewer's answer
+ *  must hold nothing of (e2e/economy-numbers.spec.ts). Read from the sample rows above, so a source that stops being
+ *  shareable is covered without a change to the check. */
+const HIDDEN_SOURCES = new Set(GEORGIA_SOURCES.filter((s) => !s.shareable).map((s) => s.id));
+const HIDDEN_ROWS = GEORGIA_ROWS.filter((r) => HIDDEN_SOURCES.has(r.source_id));
+export const NOT_SHAREABLE_GEORGIA = {
+  ids: HIDDEN_ROWS.map((r) => r.id),
+  credits: [...new Set(HIDDEN_ROWS.map((r) => r.credit_line))],
+};
 
 // what ties each demo logo to its company (lib/logos.ts): the real websites and fund issuers Yahoo gives
 const DEMO_PROFILE: Record<string, { website?: string; fund_family?: string }> = {
@@ -1007,6 +1068,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   }
   if (req.method === "POST" && url.pathname === "/__fake/economy") {
     economyLate = url.searchParams.get("late") === "1";
+    economyUs = url.searchParams.get("us") === "1";
     await tellSite(url.searchParams);
     return send(req, res, 204);
   }
