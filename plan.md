@@ -113,3 +113,5 @@ Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SP
 - PLAN-0001 T1: yes to switch on the `lint` and `unit` gates; later owner steps in T3, T5, T7, T9
 - წინადადებები → [[PROPOSALS]]
 - ძრავის ADR-ები (`scope: engine`) შენგან დამტკიცებას არ ელოდება — [[docs/adr/README]]
+
+probe [[NO-SUCH-DOCUMENT-PROBE]]
