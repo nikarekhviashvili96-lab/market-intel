@@ -1,0 +1,37 @@
+# Report-only: can a GitHub-hosted runner reach the feeds checked for the Investing tab (SPEC-0021)?
+# No database, no secrets, no checkout; one curl per address, prints the HTTP code, the time and the size, always
+# exits 0. Lives only on the branch probe-investing-sources (never merged).
+name: investing-sources-probe
+
+on:
+  push:
+    branches:
+      - probe-investing-sources
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Feeds from the runner
+        run: |
+          UA="Mozilla/5.0 (compatible; rss-reader/1.0)"
+          probe() {
+            out=$(curl -sS -L -m 25 -A "$UA" -o /tmp/body -w "%{http_code} %{time_total}s %{size_download}b" "$1" 2>&1 | tr '\n' ' ')
+            items=$(grep -o -E "<item[ >]|<entry[ >]" /tmp/body 2>/dev/null | wc -l)
+            echo "PROBE | $out | items=$items | $1"
+          }
+          date -u
+          probe "https://www.cnbc.com/id/10000664/device/rss/rss.html"
+          probe "https://www.cnbc.com/id/10001147/device/rss/rss.html"
+          probe "https://www.semafor.com/rss.xml"
+          probe "https://techcrunch.com/category/venture/feed/"
+          probe "https://news.crunchbase.com/feed/"
+          probe "https://privateequitywire.com/feed/"
+          probe "https://hedgeweek.com/feed/"
+          probe "https://alternativecreditinvestor.com/feed/"
+          probe "https://www.bankingdive.com/feeds/news/"
+          exit 0
