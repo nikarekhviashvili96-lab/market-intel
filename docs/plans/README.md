@@ -18,4 +18,5 @@ title: ფუნქციების გეგმები — ინდექ�
 | [[PLAN-0002-georgia-and-etfs]] | Economy (Georgia) and ETF tiles — build plan for SPEC-0003 | [[SPEC-0003-georgia-and-etfs]] | draft |
 | [[PLAN-0003-sell-lots-and-entered-price]] | Sell lots and the entered price — build plan for SPEC-0015, with the "Show on Today" flag | [[SPEC-0015-sell-lots-and-entered-price]] | approved |
 | [[PLAN-0004-economy-hub-phase-1]] | Economy hub, phase 1 — build plan for SPEC-0017 (one Economy section, one country template, no new data) | [[SPEC-0017-economy-hub-phase-1]] | draft |
+| [[PLAN-0005-menu-and-page-order]] | The new menu, then the new country page order — build plan for SPEC-0018 step A, parts A1 and A2 | [[SPEC-0018-economy-emerging-markets]] | draft |
 | [[PLAN-0006-regulatory-newsletter]] | Regulatory Newsletter — build plan for SPEC-0019 (a real issue by hand on live by 30 December 2026, the first automatic issue on 3 January 2027) | [[SPEC-0019-regulatory-newsletter]] | draft |
