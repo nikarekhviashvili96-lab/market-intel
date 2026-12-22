@@ -2,7 +2,7 @@
 id: SPEC-0020
 type: spec
 title: Weekly letter — a second kind of issue in the newsletter system, shown at Markets → Weekly (market figures from the database, the portfolio as two percentages, AI from the companies' own posts)
-status: draft
+status: approved
 created: 2026-12-22
 updated: 2026-12-22
 intent: "[[intent]]"

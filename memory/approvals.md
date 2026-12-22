@@ -47,3 +47,4 @@ status: living
 | 2026-12-22 13:03 +0400 | ADR-0107 | proposed → accepted | docs/adr/ADR-0107-percent-only-weekly-portfolio-return.md | — |
 | 2026-12-22 13:09 +0400 | SPEC-0018 | draft → approved | docs/specs/SPEC-0018-economy-emerging-markets.md | — |
 | 2026-12-22 13:09 +0400 | SPEC-0019 | draft → approved | docs/specs/SPEC-0019-regulatory-newsletter.md | — |
+| 2026-12-22 13:10 +0400 | SPEC-0020 | draft → approved | docs/specs/SPEC-0020-weekly-letter.md | — |
