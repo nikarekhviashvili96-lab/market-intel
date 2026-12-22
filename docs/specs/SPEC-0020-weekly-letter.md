@@ -198,11 +198,11 @@ changed and it is measured again on the next three issues — the threshold is n
      headlines and posts of Friday (US time) before 05:30.
   3. *Other writers.* The Digest runs at 03:30 UTC with its backup at 04:10 (`.github/workflows/digest.yml`, writer
      group `digest-writer`). The monthly Regulatory issue is started at 04:30 UTC on the 3rd (next Saturdays that
-     are a 3rd: 3 April and 3 July 2027). SPEC-0019 REQ-1903 puts the newsletter's writer job of every kind in one
-     concurrency group "as the Digest's is" and does not say whether it is the Digest's own group; the name is
-     SPEC-0019's to settle in its plan. The Weekly's rule holds either way: whichever writer the 05:30 start meets —
-     the monthly run, or a late Digest if the group is shared — it is GitHub's one pending run, and a lost start is
-     written by the weekly's backups at 07:30 and 09:30 UTC (REQ-2009).
+     are a 3rd: 3 April and 3 July 2027). SPEC-0019 REQ-1903 puts the writer job of both kinds of issue in one
+     job-level concurrency group, `newsletter-writer`, separate from the Digest's `digest-writer`. So the Digest
+     never holds up a letter, and the only writer the 05:30 start can meet is the monthly run or a generated one:
+     it is then GitHub's one pending run, and a lost start is written by the weekly's backups at 07:30 and
+     09:30 UTC (REQ-2009).
   4. *Friday's VIX and yields come from FRED,* and when FRED posts a Friday's values was not measured (§10). If they
      are not stored at 05:30 UTC the letter says "Not in this issue" for each and is written without them.
 - **Use of the Claude subscription (no API key) — an estimate.** One issue is one writer run and at most one retry.
@@ -340,7 +340,6 @@ tables, and where the return is computed, was read in the code and the migration
 - The customer-story rule and the "1 to 4 items" choice on any week but the one tried (M-003).
 - The size of the market facts and of the cause titles, and the token figures of §7 — estimates.
 - That the site's save step gives the pages' own figures (AC-2003) — nothing was computed in this session.
-- Which concurrency group SPEC-0019's writer job will use (§7, 3).
 - The trial's SPY closes (705.29, 688.57, 727.39) against the database; the percentages in AC-2002 are arithmetic on
   them.
 - That GitHub holds a second run of a concurrency group as pending — SPEC-0019 quotes its documentation; not tried.
@@ -387,10 +386,9 @@ guard's frame, with the check of an instruction inside a source (AC-1918).
 REQ-2004), its candidates (REQ-2005, REQ-2006), its rules in the guard (REQ-2007), its thin-week rules (REQ-2008),
 its slot (REQ-2009) and three feeds (REQ-2011).
 
-**What SPEC-0019 still must allow: one wording, and one name to settle.** (a) REQ-1908 lists "Could not be read"
-entries "highest points first"; points are the regulatory kind's own, so the order must be the kind's — the Weekly
-lists them newest first. Until SPEC-0019 says so, this is the first deviation recorded when this spec is planned.
-(b) The name of the writer's concurrency group (§7, 3). Everything else is in it: each of the eight changes this section asked for was checked against
+**What SPEC-0019 still must allow: nothing.** Its commit `6217e10` took in the last two points: the order of
+"Could not be read" is the kind's own — newest first for the Weekly (REQ-1908) — and the writer's group is
+`newsletter-writer` for both kinds, separate from the Digest's (REQ-1903). Each of the eight changes this section asked for was checked against
 SPEC-0019 as rewritten and reviewed on 2026-12-22, and each is in it: the reading step, the "Could not be read"
 block, the per-item checks and the owner's links for any kind (REQ-1907, REQ-1908, REQ-1910, REQ-1913); a
 scheduled run of any kind outside the count, limits over all kinds, the threshold per kind (REQ-1914); a News item's
@@ -433,7 +431,7 @@ Not reviewed yet. What each decision replaced was removed, not struck through.
    with pasted text (REQ-2006, REQ-2009); the injected-instruction check (AC-2016); retention follows SPEC-0019's
    open point (§7). The use estimate follows its 16,000-character limit; proposed threshold 120,000, up from 70,000
    (§7, §9, 4).
-8. **§12** — one wording and one name remain for SPEC-0019. **§11** — lines 176 and 180 added; line 98 and the
+8. **§12** — nothing remains for SPEC-0019 to allow (its commit `6217e10` took in the last two points). **§11** — lines 176 and 180 added; line 98 and the
    goal reworded.
 
 ### After the spec review of the rewrite (2026-12-22; one round, 12 findings, not re-reviewed)
