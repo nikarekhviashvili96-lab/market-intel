@@ -1,0 +1,76 @@
+# Report-only: can a GitHub-hosted runner reach the sources checked for the Economy hub's next countries?
+# No database, no secrets, no checkout; one curl per address, prints the HTTP code and the time, always exits 0.
+# Lives only on the branch probe-economy-sources (never merged).
+name: economy-sources-probe
+
+on:
+  push:
+    branches:
+      - probe-economy-sources
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Sources from the runner
+        run: |
+          UA="Mozilla/5.0 (compatible; source-check/1.0)"
+          probe() {
+            # $1 = address, $2 = optional user agent
+            out=$(curl -sS -L -m 25 -A "${2:-$UA}" -o /tmp/body -w "%{http_code} %{time_total}s %{size_download}b" "$1" 2>&1 | tr '\n' ' ')
+            echo "PROBE | $out | $1"
+          }
+          date -u
+          probe "https://www.imf.org/external/datamapper/api/v1/NGDP_RPCH/KAZ/UZB/KGZ/ARM/AZE" "curl/8.5.0"
+          probe "https://www.imf.org/external/datamapper/api/v1/NGDP_RPCH/KAZ/UZB/KGZ/ARM/AZE"
+          probe "https://api.imf.org/external/sdmx/2.1/data/WEO/KAZ+UZB+KGZ+ARM+AZE.NGDP_RPCH+PCPIPCH+PCPIEPCH+LUR.A?startPeriod=2023"
+          probe "https://api.imf.org/external/sdmx/2.1/data/CPI/KAZ+UZB+KGZ+ARM+AZE.CPI._T..M?startPeriod=2026"
+          probe "https://api.imf.org/external/sdmx/2.1/data/ER/KAZ+UZB+KGZ+ARM+AZE.XDC_USD.PA_RT+EOP_RT.M?startPeriod=2026"
+          probe "https://api.imf.org/external/sdmx/2.1/data/MFS_IR/KAZ+UZB+KGZ+ARM+AZE..M?startPeriod=2024"
+          probe "https://api.worldbank.org/v2/country/KAZ;UZB;KGZ;ARM;AZE/indicator/NY.GDP.MKTP.KD.ZG?format=json&mrv=4"
+          probe "https://api.worldbank.org/v2/country/KAZ;UZB;KGZ;ARM;AZE/indicator/FP.CPI.TOTL.ZG?format=json&mrv=4"
+          probe "https://nationalbank.kz/rss/rates_all.xml"
+          probe "https://nationalbank.kz/rss/get_rates.cfm?fdate=22.12.2026"
+          probe "https://nationalbank.kz/en"
+          probe "https://nationalbank.kz/en/news/press-relizy"
+          probe "https://cbu.uz/en/arkhiv-kursov-valyut/json/USD/2026-12-22/"
+          probe "https://cbu.uz/en/"
+          probe "https://cbu.uz/en/press_center/releases/rss/"
+          probe "https://cbu.uz/en/press_center/news/rss/"
+          probe "https://www.nbkr.kg/XML/daily.xml"
+          probe "https://www.nbkr.kg/index.jsp?lang=ENG"
+          probe "https://api.cba.am/exchangerates.asmx?WSDL"
+          probe "https://www.cba.am/en/"
+          probe "https://www.cbar.az/currencies/22.12.2026.xml"
+          probe "https://www.cbar.az/press-releases?language=en"
+          probe "https://stat.gov.kz/en/"
+          probe "https://siat.stat.uz/"
+          probe "https://stat.gov.kg/en/"
+          probe "https://armstat.am/en/"
+          probe "https://www.stat.gov.az/?lang=en"
+          probe "https://eurasianet.org/rss"
+          probe "https://www.intellinews.com/feed"
+          probe "https://timesca.com/feed/"
+          probe "https://astanatimes.com/feed/"
+          probe "https://kz.kursiv.media/en/feed/"
+          probe "https://www.rferl.org/api/"
+          probe "https://kun.uz/en/news/rss"
+          probe "https://daryo.uz/en/feed/"
+          probe "https://24.kg/english/rss/"
+          probe "https://akipress.com/rss/news.rss"
+          probe "https://www.azatutyun.am/api/"
+          probe "https://news.am/eng/rss/"
+          probe "https://en.trend.az/feeds/index.rss"
+          probe "https://en.apa.az/rss"
+          probe "https://www.azernews.az/feed.php"
+          # The Central Bank of Armenia's rates are a SOAP call (POST).
+          out=$(curl -sS -m 25 -A "$UA" -o /tmp/body -w "%{http_code} %{time_total}s %{size_download}b" \
+            -H 'Content-Type: text/xml; charset=utf-8' -H 'SOAPAction: "http://www.cba.am/ExchangeRatesLatestByISO"' \
+            --data '<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><ExchangeRatesLatestByISO xmlns="http://www.cba.am/"><ISO>USD</ISO></ExchangeRatesLatestByISO></soap:Body></soap:Envelope>' \
+            "https://api.cba.am/exchangerates.asmx" 2>&1 | tr '\n' ' ')
+          echo "PROBE | $out | POST https://api.cba.am/exchangerates.asmx (ExchangeRatesLatestByISO USD)"
+          exit 0
