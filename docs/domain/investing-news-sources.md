@@ -100,8 +100,10 @@ Finnhub and the AI and Georgia outlets. No page read allows giving the headlines
 
 ## The selection rule and its test
 
-**The rule** ([[SPEC-0021-investing-tab]] REQ-2104 and REQ-2105; keyword rules on the title, no model). Tried in
-this order, the first match decides:
+**The rule** (keyword rules on the title, no model). The order of the steps is stated once, in
+[[SPEC-0021-investing-tab]] REQ-2102; the lists below are the words of each step as tested, numbered as the test
+script ran them (the left-out list first — which gives the same tab for every title as applying it last, as the spec
+words it):
 
 1. *Left out* — advice and tips ("stock picks", "best ETFs", "stocks to buy / watch", "what to buy", "how to",
    "ways to play", "here's how / where / one …", "should you buy", "I'm buying", "shopping list", "3 dividend stocks",
@@ -119,8 +121,14 @@ this order, the first match decides:
 4. On a *specialist* feed (Private Equity Wire, Hedgeweek, Alternative Credit Investor, Banking Dive, Crunchbase News,
    TechCrunch Venture) every remaining item is shown — as *Markets* when the existing Markets rule matches, else as
    *Banks & funds*.
-5. On a *general* feed (CNBC, Semafor Business, Finnhub): the existing Economy & policy rule → not Investing (it stays
-   in Global); then the existing *Markets* rule; then the existing *Companies* rule; anything else is not Investing.
+   (Banking Dive was run as a specialist feed in the test; the spec does not propose it.)
+5. On a *general* feed (CNBC, Semafor Business, Finnhub): first the *market-move* step, added after the spec review —
+   a market word (stocks, shares, an index by name, futures, yields, Treasuries, bonds, dollar, yen, euro, pound,
+   currency, oil, gold, bitcoin, crypto, "Wall Street", market, sector) together with a move word (rises, falls,
+   jumps, slumps, surges, plunges, tumbles, drops, slides, sinks, soars, climbs, gains, rally, rebound, sell-off,
+   rout, bear or bull market, correction, record high or low, losing or winning streak) → *Markets*; then the existing
+   Economy & policy rule → not Investing (it stays in Global); then the existing *Markets* rule; then the existing
+   *Companies* rule; anything else is not Investing.
 
 **The sample.** 290 titles: the newest 30 of each feed (all of a feed with fewer), 12 feeds, fetched 2026-12-22.
 286 distinct links and 286 distinct titles after normalising (the four repeats are one article in two CNBC feeds).
@@ -156,6 +164,20 @@ optimistic):
 | Banks & funds | 50 | 48 | 2 | 34 |
 | Markets | 23 | 18 | 5 | 6 |
 | Companies | 23 | 15 | 8 | 9 |
+
+**With the market-move step tried before the Economy & policy rule** (the final rule): the same 125 / 117 / 31 / 17
+— no title of the sample changed tab; one title changed chip. The 12 feeds hold almost no title where a market move
+and a central bank meet, so this step's effect, which is on Finnhub's headlines, is **not tested on real titles**.
+
+**Totals by set of feeds, final rule** (the table above is all 12 feeds fetched, most of which are not proposed):
+
+| Set | Titles | Rightly shown | Rightly left out | Wrong hits | Misses | Shown that are right | Wanted that are shown |
+|---|---|---|---|---|---|---|---|
+| The 6 proposed feeds (CNBC Finance, CNBC Business News, Semafor Business, Private Equity Wire, Hedgeweek, Alternative Credit Investor) | 160 | 88 | 53 | 6 | 13 | 94 % | 87 % |
+| Those 6 and the 2 that wait for the owner's yes (TechCrunch Venture, Crunchbase News) | 190 | 105 | 53 | 19 | 13 | 85 % | 89 % |
+
+Kinds on the 6 proposed feeds (wanted / shown / shown under the same kind): Deals & IPOs 29 / 27 / 24; Banks & funds
+40 / 38 / 26; Markets 16 / 13 / 4; Companies 16 / 10 / 6.
 
 Of the 15 titles the reader marked as tips or lifestyle (13 of them in CNBC's Investing feed), the rule left out 14.
 
