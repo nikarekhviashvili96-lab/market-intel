@@ -29,7 +29,7 @@ Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SP
 - [ ] Sell lots and the entered price ([[PLAN-0003-sell-lots-and-entered-price]]): all pull requests merged and the database steps done with the owner on 2026-12-21 (#131–#133, #139, #141); owed — the owner ticks one portfolio "Show on Today", the re-check of D-097 on 2026-12-28, the Pension Fund decision (D-096)
 - [ ] Design batch "Warm Desk" ([[SPEC-0016-design-batch-warm-desk]]): phases 0-6 merged; the cache of ADR-0104 complete (PR #118, #142); design drift — #135, #146 merged, #148 open, 18 rows wait for the owner's decision (D-101); the owner's look on live (D-076)
 - [ ] Closes in one database answer ([[ADR-0106-closes-in-one-answer]]): decision, migration, probe and code merged 2026-12-20 (PR #123–#126); owed — the probe's viewer check (D-091) and the owner's look at the live portfolio pages
-- [ ] Economy hub, phase 1 ([[SPEC-0017-economy-hub-phase-1]], [[PLAN-0004-economy-hub-phase-1]], both approved 2026-12-21): T1–T6 merged (PR #145); owed — the owner's look on live, then T7 (D-100, D-102)
+- [ ] Economy hub, phase 1 ([[SPEC-0017-economy-hub-phase-1]], [[PLAN-0004-economy-hub-phase-1]], both approved 2026-12-21): T1–T7 done, the plan is `done` (the owner's look on live, 2026-12-22; the phone view not verified); owed — D-102 (tests that catch a wrong number), then `/approve live 0004`. Order of the next phases (owner, 2026-12-22, D-103): Kazakhstan, Uzbekistan, Kyrgyzstan, Armenia and Azerbaijan (an "Emerging Markets" entry) before the Euro area, United Kingdom and Japan
 <!-- auto: current-phase:end -->
 
 ### F4 — done so far
