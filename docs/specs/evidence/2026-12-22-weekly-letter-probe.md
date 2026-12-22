@@ -103,5 +103,36 @@ Read in the code and the migrations on 2026-12-22 (branch `spec-0020-weekly-lett
 - Anything in the database: how many market headlines, Radar items and AI items a week holds; since when AI items
   are stored; whether Friday's VIX and Treasury yields are stored by Saturday morning.
 - Whether the addresses of §1 and §2 answer GitHub's runners as they answered here.
-- The terms of use of Google's blog, Mistral, NVIDIA and Hugging Face (not read).
+- The terms of use of Hugging Face and Amazon's blog (not read). Those of Google, Mistral, NVIDIA and OpenAI were
+  read in a second session — §6.
 - When FRED posts a Friday's VIX and Treasury yields.
+
+## 6. Second session, 2026-12-22 about 07:28–07:31 UTC — the three feeds again, and the terms
+
+The owner decided: "AI feeds: add Google's AI blog, Mistral and NVIDIA after reading their terms." Requested from the
+owner's machine with `curl` and the same generic User-Agent, one request at a time with a pause; at most seven
+requests to one site. Nothing was installed. The pages were read by a small pattern that removes scripts and tags;
+a clause that is on a page but was not searched for may have been missed, and no lawyer read any of this.
+
+**The three feeds answered again:**
+
+| Feed | Address that answered | Items | Newest item |
+|---|---|---|---|
+| Google, the blog's AI section | `https://blog.google/technology/ai/rss/` → `https://blog.google/innovation-and-ai/technology/ai/rss/` (200) | 20 | 2026-12-21 16:00 UTC |
+| Mistral | `https://mistral.ai/rss.xml` → `https://mistral.ai/news/rss` (200) | 100 | 2026-12-17 12:00 GMT |
+| NVIDIA | `https://blogs.nvidia.com/feed/` (200) | 18 | 2026-12-17 17:00 UTC |
+
+**The terms.** Two points per site: (i) storing a title and a link and showing them with a link; (ii) giving a
+post's text, fetched by a script, to an AI writer that summarises it in its own words for one private reader.
+
+| Site | Terms page that answered | Wording that matters | Machine-readable instructions | (i) | (ii) |
+|---|---|---|---|---|---|
+| Google (blog.google) | `https://policies.google.com/terms` — "Google Terms of Service", "Effective July 30, 2026"; blog.google's own pages link to this address | Not allowed: "using automated means to access content from any of our services in violation of the machine-readable instructions on our web pages (for example, robots.txt files that disallow crawling, training, or other activities)"; "using AI-generated content from our services to develop machine learning models or related AI technology". And: "You may use Google's content as allowed by these terms and any service-specific additional terms, but we retain any intellectual property rights that we have in our content." | `https://blog.google/robots.txt`: for every agent, only the search addresses are disallowed (`/search/?`, `/search?` and their `/intl/*/` forms) | not forbidden | not named; automated access is forbidden only against the robots file, and the robots file does not disallow the posts |
+| Google DeepMind (deepmind.google) — already stored | the same `https://policies.google.com/terms` (the address the domain file records for it; no link to a terms page was found in the blog page's HTML by the pattern) | as above | `https://deepmind.google/robots.txt`: "User-agent: *", "Allow: /" | not forbidden | as for Google |
+| Mistral (mistral.ai) | `https://mistral.ai/legal/` — "Legal notice": the publisher, the publication director and the host of the website, nothing on using its content. `https://mistral.ai/terms` → `https://legal.mistral.ai/terms/get-started/` — a "Legal Center" that lists terms for consumers and commercial customers of the products, a usage policy, a privacy policy and a licence notice; none of the listed documents is a terms of use for the website's content (the documents themselves were not opened) | none found on either point | `https://mistral.ai/robots.txt`: "User-agent: *", "Allow: /" | silent | silent |
+| NVIDIA (blogs.nvidia.com) | `https://www.nvidia.com/en-us/about-nvidia/terms-of-service/` (200; the address `/terms-of-use/` answered 404). No date was found on the page by the pattern, and whether it names blogs.nvidia.com as part of "the Site" was not found | Section 3.2, "you may not (a) modify the Site or use it for any commercial purpose, or any public display, performance, sale or rental; … (f) use any robot, spider, scraper, crawler, data mining tool, data gathering or extraction tool, or any other automatic device, program, algorithm or methodology, or any similar or equivalent manual process, to access, acquire, copy or monitor any portion of the Site, or in any way reproduce or circumvent the navigational structure or presentation of the Site, to obtain or attempt to obtain any materials, documents or information through any means not purposely made available through the Site" | `https://blogs.nvidia.com/robots.txt`: "User-Agent: *", "Content-Signal: ai-train=yes, search=yes, ai-input=yes", "Allow: /"; it lists `https://blogs.nvidia.com/feed/` | not forbidden — the feed is made available by the site itself; the use is personal, not commercial | **two readings.** Clause (f) can be read to forbid any script reading a post page; the blog's own robots file says "ai-input=yes" for every agent. Not settled here |
+| OpenAI (openai.com) — already stored | `https://openai.com/policies/terms-of-use/` — "Terms of Use", "Effective: January 1, 2026" | "These Terms of Use apply to your use of ChatGPT, DALL·E, and OpenAI's other services for individuals, along with any associated software applications and websites (all together, "Services")." Under "What you cannot do": "Automatically or programmatically extract data or Output (defined below)." | `https://openai.com/robots.txt`: "User-agent: *", "Allow: /", one path disallowed (`/microsoft-for-startups/`) | not named; the news feed is published by OpenAI for feed readers, and reading it is what the product does since SPEC-0013 | **the wording can be read to forbid it**: a post page fetched by a script is data extracted programmatically from a website the terms count among the "Services". The robots file allows every agent. Not settled here |
+
+Not read in this session: Hugging Face's and Amazon's terms; the documents inside Mistral's Legal Center; NVIDIA's
+terms beyond the clauses found by the pattern; the terms of the three outlets (MIT Technology Review, Ars Technica,
+The Verge), which are never given to the writer.
