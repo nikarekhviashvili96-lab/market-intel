@@ -82,8 +82,11 @@ dated 2026-12-18 11:00 +0100), so the document was not well-formed XML and the p
 is one run, the ECB's press feed was not stored either while this lasted. The parser now reads an "&" that begins no
 reference as the character itself, only after the document as sent has failed to parse; any other fault still refuses
 the feed (`_parse_xml` in `ingest/feeds.py`; the answer is saved as `tests/fixtures/radar/feed_ecb_pub.xml`). The
-feed holds 15 items (2026-12-09 … 2026-12-21 that day) and the press feed 15 (2026-12-02 … 2026-12-21); no older
-window was found.
+run logs of the `ingest` workflow (read 2026-12-22, all 233 runs since 2026-11-28) show the `ecb` source succeeding
+96 times from 2026-11-29 15:51 UTC to 2026-12-18 10:05 UTC and failing 50 times in a row from 2026-12-18 12:05 UTC to
+2026-12-22 06:05 UTC, each time with "the feed is not well-formed XML". On 2026-12-22 the publications feed held 15
+items (2026-12-09 … 2026-12-21) and the press feed 15 (2026-12-02 … 2026-12-21): both reach back before the first
+failed run, so every item missed in that period was still in the feeds; an older window was not looked for.
 
 ## Skipped — no feed a script can read
 
