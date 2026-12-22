@@ -40,20 +40,20 @@ export default function LoginPage() {
     <main className="mx-auto mt-6 flex w-full max-w-sm flex-col gap-4 rounded-panel border bg-card p-6 sm:mt-12">
       <h1 className="font-serif text-3xl font-semibold dark:text-accent">Log in</h1>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-1.5 text-xs font-semibold">
           Email
-          <input name="email" type="email" autoComplete="email" required className="h-[var(--ctl-h)] rounded-ctl border border-ctl-border bg-ctl px-3 focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_var(--halo)] focus-visible:outline-none" />
+          <input name="email" type="email" autoComplete="email" required className="h-[var(--ctl-h)] rounded-ctl border border-ctl-border bg-ctl px-3 text-sm font-normal focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_var(--halo)] focus-visible:outline-none" />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-1.5 text-xs font-semibold">
           Password
-          <input name="password" type="password" autoComplete="current-password" required className="h-[var(--ctl-h)] rounded-ctl border border-ctl-border bg-ctl px-3 focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_var(--halo)] focus-visible:outline-none" />
+          <input name="password" type="password" autoComplete="current-password" required className="h-[var(--ctl-h)] rounded-ctl border border-ctl-border bg-ctl px-3 text-sm font-normal focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_var(--halo)] focus-visible:outline-none" />
         </label>
         {error && (
           <p role="alert" className="text-sm text-warn">
             {error}
           </p>
         )}
-        <PendingButton pending={busy} pendingText="Logging in…" className="inline-flex h-[var(--ctl-h)] min-h-11 items-center justify-center gap-1.5 rounded-ctl bg-accent px-4 text-sm font-semibold text-accent-on hover:bg-accent-hover active:bg-accent-press disabled:cursor-not-allowed disabled:opacity-60 dark:uppercase dark:tracking-[0.04em]">
+        <PendingButton pending={busy} pendingText="Logging in…" className="inline-flex h-[var(--ctl-h)] min-h-11 items-center justify-center gap-1.5 rounded-ctl bg-accent px-4 text-[13px] font-semibold sm:min-h-0 text-accent-on hover:bg-accent-hover active:bg-accent-press disabled:cursor-not-allowed disabled:opacity-60">
           Log in
         </PendingButton>
       </form>

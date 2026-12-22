@@ -179,12 +179,12 @@ function Curve({ series }: { series: Map<string, SeriesData> }) {
   const lines = dates
     ? [
         // legend in this order: latest → about a month ago → about a year ago
-        { key: "latest", name: `Latest (${formatDate(dates.latest)})`, color: "var(--chart-1)" },
+        { key: "latest", name: `Latest (${formatDate(dates.latest)})`, color: "var(--ink)" },
         ...(dates.monthAgo
-          ? [{ key: "monthAgo", name: `1M ago (${formatDate(dates.monthAgo)})`, color: "var(--chart-2)" }]
+          ? [{ key: "monthAgo", name: `1M ago (${formatDate(dates.monthAgo)})`, color: "var(--line-2)" }]
           : []),
         ...(dates.yearAgo
-          ? [{ key: "yearAgo", name: `1Y ago (${formatDate(dates.yearAgo)})`, color: "var(--muted-foreground)", dashed: true }]
+          ? [{ key: "yearAgo", name: `1Y ago (${formatDate(dates.yearAgo)})`, color: "var(--ink-3)", dashed: true }]
           : []),
       ]
     : [];

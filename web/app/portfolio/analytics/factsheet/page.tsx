@@ -128,7 +128,7 @@ async function FactsheetPage({ searchParams }: Props) {
           </p>
         </div>
         <div className="flex gap-2 print:hidden">
-          <Link href={`/portfolio/analytics?p=${selected.id}&w=${window}`} className="inline-flex min-h-11 items-center rounded-ctl border border-ctl-border bg-ctl px-3 text-sm font-semibold shadow-[var(--btn-shadow)] hover:border-[var(--ctl-border-hover)] hover:bg-ctl-hover sm:min-h-[var(--ctl-h-sm)] dark:uppercase dark:tracking-[0.04em]">
+          <Link href={`/portfolio/analytics?p=${selected.id}&w=${window}`} className="inline-flex min-h-11 items-center rounded-ctl border border-ctl-border bg-ctl px-3 text-[13px] font-semibold shadow-[var(--btn-shadow)] hover:border-[var(--ctl-border-hover)] hover:bg-ctl-hover sm:min-h-[var(--ctl-h-sm)]">
             Back to Analytics
           </Link>
           <PrintButton />

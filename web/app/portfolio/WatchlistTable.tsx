@@ -274,13 +274,13 @@ function Range({ low, high, price, format }: { low: number | null; high: number 
   const at = price === null || high === low ? null : Math.min(1, Math.max(0, (price - low) / (high - low)));
   return (
     <span className="flex min-w-36 flex-col gap-1 text-xs tabular-nums">
-      <span className="flex justify-between gap-2 text-muted-foreground">
+      <span className="flex justify-between gap-2 text-[11px] text-ink-3">
         <span>{format(low)}</span>
         <span>{format(high)}</span>
       </span>
-      <span className="relative h-1 rounded-full bg-muted" aria-hidden="true">
+      <span className="relative h-0.5 rounded-full bg-[var(--rule)]" aria-hidden="true" data-testid="range-track">
         {at === null ? null : (
-          <span className="absolute top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary" style={{ left: `${at * 100}%` }} />
+          <span className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent ring-2 ring-[var(--card)]" data-testid="range-dot" style={{ left: `${at * 100}%` }} />
         )}
       </span>
     </span>

@@ -22,7 +22,7 @@ function parseShock(raw: string): number | null {
 
 export function CustomShocks({ holdings }: { holdings: { assetClass: AssetClass; marketValue: number }[] }) {
   const classes = [...new Set(holdings.map((h) => h.assetClass))];
-  const [typed, setTyped] = useState<Record<string, string>>(() => Object.fromEntries(classes.map((c) => [c, EQUITY.has(c) ? "-20" : "0"])));
+  const [typed, setTyped] = useState<Record<string, string>>(() => Object.fromEntries(classes.map((c) => [c, EQUITY.has(c) ? "−20" : "0"])));
   const parsed = classes.map((c) => [c, parseShock(typed[c] ?? "")] as const);
   const valid = parsed.every(([, v]) => v !== null);
   const result = valid ? customShock(holdings, new Map(parsed.map(([c, v]) => [c, v!]))) : null;
@@ -48,7 +48,7 @@ export function CustomShocks({ holdings }: { holdings: { assetClass: AssetClass;
                   <td className="py-1.5 text-right">{money(holdings.filter((h) => h.assetClass === c).reduce((a, h) => a + h.marketValue, 0))}</td>
                   <td className="py-1.5 text-right">
                     <input
-                      className={cn(inputClass, "ml-auto h-9 w-16 text-right sm:w-20")}
+                      className={cn(inputClass, "ml-auto w-16 text-right sm:w-20")}
                       inputMode="decimal"
                       aria-label={`Shock to ${classInfo(c).label}, %`}
                       aria-invalid={bad}
@@ -83,7 +83,7 @@ export function MarketShock({ beta, window, value, history }: { beta: number | n
   const m = marketShock(beta, shock / 100, value);
   return (
     <div className="flex flex-col gap-4" data-testid="market-shock">
-      <label className="flex flex-col gap-1 text-xs font-medium text-muted-foreground">
+      <label className="flex flex-col gap-1.5 text-xs font-semibold text-muted-foreground">
         Market (SPY) move: <span className="text-sm text-foreground tabular-nums">{signedPctOf(shock / 100, 0)}</span>
         <input type="range" min={-50} max={20} step={1} value={shock} onChange={(e) => setShock(Number(e.target.value))} className="h-11 accent-[var(--primary)]" />
       </label>

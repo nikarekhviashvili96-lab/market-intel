@@ -16,7 +16,7 @@ const BUTTON = {
 
 export function buttonClass(variant: keyof typeof BUTTON = "primary", className?: string): string {
   return cn(
-    "inline-flex h-[var(--ctl-h)] min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-ctl px-4 text-sm font-semibold whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 dark:uppercase dark:tracking-[0.04em]",
+    "inline-flex h-[var(--ctl-h)] min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-ctl px-4 text-[13px] font-semibold sm:min-h-0 whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50",
     BUTTON[variant],
     className,
   );
@@ -24,7 +24,7 @@ export function buttonClass(variant: keyof typeof BUTTON = "primary", className?
 
 export function Field({ label, children, className }: { label: string; children: React.ReactNode; className?: string }) {
   return (
-    <label className={cn("flex min-w-0 flex-col gap-1 text-xs font-medium text-muted-foreground", className)}>
+    <label className={cn("flex min-w-0 flex-col gap-1.5 text-xs font-semibold text-muted-foreground", className)}>
       {label}
       {children}
     </label>

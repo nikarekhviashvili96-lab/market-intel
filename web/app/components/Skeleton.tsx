@@ -23,7 +23,7 @@ export function TilesSkeleton({ count = 8, label = "figures" }: { count?: number
       <Bone className="h-3 w-24" />
       <div className={TILE_COLUMNS}>
         {Array.from({ length: count }, (_, i) => (
-          <Bone key={i} className="h-28 rounded-xl" />
+          <Bone key={i} className="h-28 rounded-panel" />
         ))}
       </div>
     </Block>
@@ -34,7 +34,7 @@ export function TilesSkeleton({ count = 8, label = "figures" }: { count?: number
 export function CardSkeleton({ label = "chart", className }: { label?: string; className?: string }) {
   return (
     <Block label={label}>
-      <Bone className={cn("h-80 rounded-xl", className)} />
+      <Bone className={cn("h-80 rounded-panel", className)} />
     </Block>
   );
 }

@@ -11,7 +11,7 @@ export default function NotShared({ entry, stale }: { entry: SeriesEntry; stale:
       <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">{entry.shortTitle}</h1>
       <p className="text-sm text-muted-foreground">{entry.title}</p>
       <StaleBadge text={stale} />
-      <p className="mt-4 rounded-xl border bg-card p-4">{NOT_SHARED_TEXT}</p>
+      <p className="mt-4 rounded-panel border bg-card p-4">{NOT_SHARED_TEXT}</p>
     </article>
   );
 }

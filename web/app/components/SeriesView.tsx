@@ -76,14 +76,14 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null }:
               <StaleBadge text={stale} />
             </div>
 
-            <PillRow as="div" role="group" label="Chart range" tone="muted" className="w-fit rounded-panel bg-muted p-1" listClassName="gap-1">
+            <PillRow as="div" role="group" label="Chart range" tone="muted" className="w-fit rounded-[11px] bg-muted p-1" listClassName="gap-1">
               {RANGES.map((key) => (
                 <button
                   key={key}
                   type="button"
                   aria-pressed={range === key}
                   onClick={() => setRange(key)}
-                  className="min-h-11 min-w-14 rounded-ctl px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-accent aria-pressed:text-accent-on sm:min-h-9"
+                  className="min-h-11 min-w-14 rounded-[8px] px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-accent aria-pressed:text-accent-on sm:min-h-9"
                 >
                   {key}
                 </button>

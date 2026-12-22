@@ -25,7 +25,7 @@ export default function RiskTiles({ m }: { m: Metrics }) {
               {t.label}
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <button type="button" aria-label={`How ${t.label} is computed`} className="inline-flex size-6 items-center justify-center rounded-full border border-ctl-border text-[11px] normal-case tracking-normal hover:text-foreground">
+                  <button type="button" aria-label={`How ${t.label} is computed`} className="inline-flex size-6 items-center justify-center rounded-full border border-ctl-border text-[11px] hover:text-foreground">
                     i
                   </button>
                 </TooltipTrigger>

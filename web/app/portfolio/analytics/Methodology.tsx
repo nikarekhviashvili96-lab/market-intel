@@ -11,7 +11,7 @@ export default function Methodology({ children }: { children: React.ReactNode })
       <button
         type="button"
         onClick={() => ref.current?.showModal()}
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-ctl border border-ctl-border bg-ctl px-3 text-sm font-semibold shadow-[var(--btn-shadow)] hover:border-[var(--ctl-border-hover)] hover:bg-ctl-hover sm:min-h-[var(--ctl-h-sm)] dark:uppercase dark:tracking-[0.04em]"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-ctl border border-ctl-border bg-ctl px-3 text-[13px] font-semibold shadow-[var(--btn-shadow)] hover:border-[var(--ctl-border-hover)] hover:bg-ctl-hover sm:min-h-[var(--ctl-h-sm)]"
         aria-haspopup="dialog"
       >
         Methodology

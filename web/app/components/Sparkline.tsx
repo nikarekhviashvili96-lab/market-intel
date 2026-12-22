@@ -1,6 +1,6 @@
-// A tile's 1-year line (SPEC-0002 REQ-105): plain SVG drawn on the server, no axes, with a soft fill under it and a
-// dot on the latest value. Green when the line ends at or above where it starts, red when below (D-039, owner
-// 2026-12-08) — the same up/down colours as the change badges.
+// A tile's 1-year line (SPEC-0002 REQ-105): plain SVG drawn on the server, no axes: a 1.5 px line in ink2 and a
+// dot (r = 3) on the latest value, ringed with the surface it sits on (--spark-surface, the panel by default). Only the
+// dot takes the up/down colour — up when the line ends at or above where it starts (DESIGN.md section 5, "Sparkline").
 import type { Point } from "@/lib/observations";
 import { toTime } from "@/lib/time-axis";
 
@@ -34,7 +34,7 @@ export default function Sparkline({ points }: { points: Point[] }) {
       <span
         aria-hidden="true"
         data-testid="spark-dot"
-        className="absolute size-[9px] -translate-x-1/2 -translate-y-1/2 rounded-full ring-[1.5px] ring-[var(--panel)]"
+        className="absolute size-[6px] -translate-x-1/2 -translate-y-1/2 rounded-full ring-[1.5px] ring-[var(--spark-surface,var(--panel))]"
         style={{ left: `${(((end[0] + 1) / 102) * 100).toFixed(2)}%`, top: `${(((end[1] + 2) / 32) * 100).toFixed(2)}%`, background: up ? "var(--up)" : "var(--down)" }}
       />
     </span>
