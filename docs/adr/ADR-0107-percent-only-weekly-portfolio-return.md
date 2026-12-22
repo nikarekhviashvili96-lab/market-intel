@@ -2,7 +2,7 @@
 id: ADR-0107
 type: adr
 title: A percent-only reading of one portfolio's return for the Weekly letter — two percentages computed in the owner's session and shown by code; the job and the writer read nothing of the portfolio
-status: proposed
+status: accepted
 date: 2026-12-22
 deciders: owner (`/approve`); proposed by Claude Fable 5.2
 related:
