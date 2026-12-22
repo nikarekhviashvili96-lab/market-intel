@@ -91,6 +91,11 @@ Sizes for the cost estimate: the 28 pages that were read hold 1,151 to 19,617 ch
 
 ## 5. The topic counting and the importance rule, tried on real items
 
+**This is not the test "on one real past month" the owner asked for.** It is a 30-day window of what the feeds
+carried on one day, not a calendar month from the database, and the rules were tuned on these same items. It shows
+how the rules behave and where they are weak; it does not prove them. The real test is SPEC-0019's M-003 on December
+2026, at the first automatic run after 3 January 2027, on titles the owner labels.
+
 **Period:** 2026-11-22 to 2026-12-21 (the default "last 30 days"). **Items:** the 200 of the 323 feed items dated
 inside it; 191 after the same title twice within one institution is counted once (the FDIC sends one item through
 several of its feeds). This is what the feeds carried today, **not** what the database holds: the World Bank and the
