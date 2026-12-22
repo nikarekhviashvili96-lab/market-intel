@@ -2,7 +2,7 @@
 id: SPEC-0019
 type: spec
 title: Regulatory Newsletter — a monthly issue written from the Radar's sources, a Generate button, shown at Regulatory → Newsletter
-status: draft
+status: approved
 created: 2026-12-22
 updated: 2026-12-22
 intent: "[[intent]]"
