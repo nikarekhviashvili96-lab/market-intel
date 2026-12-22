@@ -36,10 +36,11 @@ export const themeSlug = (t: ThemeName) => slug(themeStyle(t).short);
 export const typeSlug = (t: ItemType) => slug(t.split(" ")[0]);
 
 /** What kind of publication a stored category is: the feeds' own labels ("Press release", "Speech", "Letter"), and the
- *  Fed's feed, whose category names a topic, counts as press releases (ingest/feeds.py). */
+ *  Fed's feed, whose category names a topic, counts as press releases (ingest/feeds.py). FINMA's speeches are its
+ *  "Addresses and specialist articles". */
 export function typeOf(sourceId: string, category: string): ItemType {
   if (sourceId === "fed") return "Press release";
-  if (/speech|testimony|remarks|interview/i.test(category)) return "Speech";
+  if (/speech|testimony|remarks|interview|addresses/i.test(category)) return "Speech";
   if (/press/i.test(category)) return "Press release";
   if (/letter/i.test(category)) return "Letter";
   if (/statement/i.test(category)) return "Statement";

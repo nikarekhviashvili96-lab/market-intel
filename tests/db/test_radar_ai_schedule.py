@@ -13,12 +13,28 @@ import psycopg
 from ingest import feeds
 
 NEW_SOURCES = {"srb", "fdic", "worldbank", "adb", "eib", "aiib", "openai", "deepmind", "mittr", "arstechnica", "theverge"}
+RADAR_2026_12_22 = {"finma", "esrb"}  # owner, 2026-12-22: supabase/migrations/20261223000200_radar_finma_esrb.sql
 
 
 def test_new_sources_are_registered_owner_only(s) -> None:
     s.admin()
     rows = dict(s.rows("select id, shareable from core.sources where id = any(%s)", (list(NEW_SOURCES),)))
     assert set(rows) == NEW_SOURCES and not any(rows.values())
+
+
+def test_finma_and_esrb_are_registered_owner_only_and_take_radar_items(s) -> None:
+    s.admin()
+    rows = dict(s.rows("select id, shareable from core.sources where id = any(%s)", (list(RADAR_2026_12_22),)))
+    assert set(rows) == RADAR_2026_12_22 and not any(rows.values())
+    assert RADAR_2026_12_22 <= set(feeds.FEEDS)  # every feed source has its registry row
+    s.role("ingest_writer")
+    now = lambda: dt.datetime.now(dt.timezone.utc)  # noqa: E731
+    at = dt.datetime(2026, 12, 14, 9, tzinfo=dt.timezone.utc)
+    for source_id, publisher in (("finma", "FINMA"), ("esrb", "ESRB")):
+        item = [feeds.FeedItem("A publication", f"https://{source_id}.test/1", publisher, "Press release", at)]
+        assert feeds.store(s.conn, source_id, "radar", lambda item=item: item, now).rows_added == 1
+    assert s.rows("select count(*) from markets.feed_items where source_id = any(%s) and kind = 'radar'",
+                  (list(RADAR_2026_12_22),)) == [(2,)]
 
 
 def test_ai_items_carry_their_region(s) -> None:

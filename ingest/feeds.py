@@ -59,6 +59,8 @@ _NOT_NEWS = (
     r"|tenders?|procurements?|ex-ante publicity|negotiated procedure|contract notice|award of (?:a )?contract"
     r"|provision of (?:advice|services)|specialist|officer|assistant|job opening|selection procedure)\b"
 )
+# A title in German on FINMA's English feed (owner, 2026-12-22: the Radar stays English): words no English title has.
+_GERMAN_TITLE = r"\b(?:und|für|über|zur|vom|sowie)\b"
 
 # source id (core.sources) → its feeds; the publisher shown is the source's short name
 FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
@@ -94,6 +96,18 @@ FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
         Feed("Publication", "https://www.eib.org/en/infocentre/publications/index.rss", exclude=_NOT_NEWS),
     )),
     "aiib": ("AIIB", (Feed("News", "https://www.aiib.org/en/rss/aiib-news-rss.xml", exclude=_NOT_NEWS),)),
+    # Owner, 2026-12-22 (checked that day, docs/domain/radar-sources.md). FINMA's English news feed names each item's
+    # kind in its <category> and mixes in the Swiss sanction-list notices (German titles, with a feed of their own):
+    # those two categories are skipped, and so is the rare speech published with a German title only.
+    "finma": ("FINMA", (Feed("News", "https://www.finma.ch/en/rss/news/", item_category=True,
+                             skip=("Financial sanction", "International sanction"), exclude=_GERMAN_TITLE),)),
+    # The ESRB's own three feeds: press releases and speeches, publications, and its policy acts (opinions, warnings,
+    # recommendations, responses). Its fourth feed, national authorities' notifications, is not read.
+    "esrb": ("ESRB", (
+        Feed("News", "https://www.esrb.europa.eu/rss/press.xml"),
+        Feed("Publication", "https://www.esrb.europa.eu/rss/pub.rss"),
+        Feed("Policy", "https://www.esrb.europa.eu/rss/esrb_policy.rss"),
+    )),
 }
 
 # The World Bank (SPEC-0013): no RSS or Atom feed answers on worldbank.org; its public search API's news collection
