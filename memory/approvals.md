@@ -43,3 +43,4 @@ status: living
 | 2026-12-21 14:31 +0400 | intent | draft → accepted | intent.md | — |
 | 2026-12-21 14:46 +0400 | SPEC-0017 | review → approved | docs/specs/SPEC-0017-economy-hub-phase-1.md | — |
 | 2026-12-21 14:48 +0400 | PLAN-0004 | draft → approved | docs/plans/PLAN-0004-economy-hub-phase-1.md | — |
+| 2026-12-22 13:01 +0400 | intent | draft → accepted | intent.md | — |
