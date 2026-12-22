@@ -25,3 +25,4 @@ title: სპეციფიკაციები — ინდექსი დ�
 | [[SPEC-0015-sell-lots-and-entered-price]] | Sell lots and the entered price — realised P&L, withdrawals in TWR and MWR, lots at the price paid | draft |
 | [[SPEC-0016-design-batch-warm-desk]] | Design batch — speed, the Warm Desk look, the Signal brand, a Home page, and navigation that works with Back | review |
 | [[SPEC-0017-economy-hub-phase-1]] | Economy hub, phase 1 — one Economy section and one country template, with no new data | review |
+| [[SPEC-0021-investing-tab]] | News → Investing — deals, banks and funds, markets and large companies from free outlets, moved out of Global | draft |
