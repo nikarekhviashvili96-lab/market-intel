@@ -2,7 +2,7 @@
 id: SPEC-0018
 type: spec
 title: The site's menu, the new country page order, and the Economy hub's Emerging Markets (Kazakhstan, Uzbekistan, Kyrgyzstan, Armenia, Azerbaijan)
-status: draft
+status: approved
 created: 2026-12-22
 updated: 2026-12-22
 intent: "[[intent]]"
