@@ -30,9 +30,9 @@ economy, central banks, trade and geopolitics." The tab is not yet in `intent.md
 to change. It keeps G3, G4, G6, G8 and G9 true for the new tab. The source check, the terms and the rule's test on
 real titles are in [[investing-news-sources]].
 
-**Where this spec does not yet meet the owner's words.** "Nothing appears twice" holds between Global and Investing.
-But a Finnhub headline about AI shows today in the AI tab *and* in Global (SPEC-0013 REQ-1308), and would show in the
-AI tab and Investing. §9 asks the owner; the recommended default makes the words hold across all tabs.
+**"Nothing appears twice" across all tabs.** A Finnhub headline about AI shows today in the AI tab *and* in Global
+(SPEC-0013 REQ-1308), and would show in the AI tab and Investing. The owner decided on 2026-12-22: "AI headlines
+appear in the AI tab only." So the words hold across all tabs, not only between Global and Investing.
 
 **What the owner asked for and what the agent proposes.** The owner asked for: the tab, its four subjects, free and
 open outlets only, no tips, moving the Markets and Companies topics, nothing twice. Everything else below is marked
@@ -54,7 +54,8 @@ open outlets only, no tips, moving the Markets and Companies topics, nothing twi
 ## 3. Scope
 
 - **In:** a fourth News tab, Investing; one rule that sends each stored Finnhub headline to Global, to Investing or
-  to neither; new feeds from free outlets, each proposed separately in §4.1; four kinds of story as chips; the rule
+  to neither; six new feeds from free outlets, the rows 1–6 of §4.1 the owner said yes to on 2026-12-22 (rows 7 and
+  8, TechCrunch — Venture and Crunchbase News, are not added: the owner said no); four kinds of story as chips; the rule
   that leaves advice out; one card per story where the link or the title is the same.
 - **Out:** the menu itself — the five sections, News' place in it and hiding a tab that is empty for a viewer are
   SPEC-0018's step A, written in parallel (named without a link because it is a draft on another branch); any AI
@@ -73,12 +74,12 @@ open outlets only, no tips, moving the Markets and Companies topics, nothing twi
   hands over:** a moved headline that matches the left-out rule (advice and the like, REQ-2105) is shown in neither
   tab. Such headlines show in Global today; after this spec they are only counted, in a line the owner sees under
   both lists. Nothing stored is changed or removed.
-- **AI headlines.** With §9's recommended default a Finnhub headline that the AI rule matches shows in the AI tab
-  only — it leaves Global too. Without it, it stays in two tabs as today.
+- **AI headlines** (owner, 2026-12-22: "AI headlines appear in the AI tab only"). A Finnhub headline that the AI
+  rule matches shows in the AI tab only — it leaves Global too, and is not shown in Investing (REQ-2102).
 - **What this changes in approved specs** (they are not edited; approving this spec approves these changes):
   - [[SPEC-0013-news-radar-redesign]] — REQ-1308 made AI the third region; News now has four, in the order Global,
-    Investing, AI, Georgia. If §9's default is taken, REQ-1308's Finnhub headlines about AI show in the AI tab only,
-    no longer in Global as well. REQ-1309's "parser test on a saved real response": for the new feeds the saved
+    Investing, AI, Georgia. By the owner's decision of 2026-12-22, REQ-1308's Finnhub headlines about AI show in the
+    AI tab only, no longer in Global as well. REQ-1309's "parser test on a saved real response": for the new feeds the saved
     response keeps the feed's real structure, with titles and links replaced by invented ones (REQ-2103).
   - [[SPEC-0004-prices-news-radar]] — REQ-406 (News = Finnhub general market news): Global shows the Finnhub
     headlines that REQ-2102 leaves it; the topics Markets and Companies leave Global.
@@ -90,8 +91,8 @@ open outlets only, no tips, moving the Markets and Companies topics, nothing twi
 | ID | Requirement | Goal | Priority |
 |---|---|---|---|
 | REQ-2101 | **The tab.** News has a tab "Investing" between Global and AI. It lists headlines newest first with the same card (title, publisher, date, link to the publisher's site), the same 10-a-page pager, "Updated" line and donut as the other tabs. *(Proposal)* its chips are four kinds — **Deals & IPOs**, **Banks & funds**, **Markets**, **Company news** — each with its count; every shown item has exactly one kind. The fourth chip is not called "Companies" because the owner's later sixth section has that name. It works at 375 px and 1440 px, light and dark. | G8 | must |
-| REQ-2102 | **The one rule, and one tab per headline.** A title is judged by keyword rules tried in this one order, and the first that matches decides: **(1)** deal words → Investing, Deals & IPOs; **(2)** bank and fund words → Investing, Banks & funds; **(3)** on a specialist feed only: every remaining item → Investing, as Markets when today's Markets rule matches, otherwise as Banks & funds; **(4)** a market-move title — a market word (stocks, shares, an index, bonds, yields, a currency, oil, gold, "market") together with a move word (rises, falls, jumps, slumps, rally, sell-off, record high and the like) → Investing, Markets, also when it names a central bank; **(5)** today's Economy & policy rule → Global; **(6)** today's Markets rule → Investing, Markets; **(7)** today's Companies rule → Investing, Company news; **(8)** anything else → Global as "Other" for Finnhub, and not shown for a general new feed. Then: an item bound for Investing that matches the left-out rule (REQ-2105) is shown in neither tab. So each stored Finnhub headline is in exactly one of Global, Investing or left out, and Global's chips are Economy & policy and Other only. Steps 1 and 2 standing before step 5 is a *proposal* (default: as written; the other choice is that only today's Markets and Companies topics and step 4 move). The split is made when the page is drawn, as topics are today; nothing stored is changed. | G9, G8 | must |
-| REQ-2103 | **New feeds.** Each feed the owner says yes to in §9.1 is read by the two-hourly feeds job and stored like every News item: the five facts only (title, link, publisher, category, date — SPEC-0004 REQ-404), one source record per outlet with its terms address, owner-only. A second run of the same answer stores nothing new (G3). Each feed has a parser test on a saved response that keeps the real structure with invented titles and links — no real headline enters the public repository. Semafor's feed is read for its category "Business" only. | G3, G9 | must |
+| REQ-2102 | **The one rule, and one tab per headline.** A title is judged by keyword rules tried in this one order, and the first that matches decides: **(1)** deal words → Investing, Deals & IPOs; **(2)** bank and fund words → Investing, Banks & funds; **(3)** on a specialist feed only: every remaining item → Investing, as Markets when today's Markets rule matches, otherwise as Banks & funds; **(4)** a market-move title — a market word (stocks, shares, an index, bonds, yields, a currency, oil, gold, "market") together with a move word (rises, falls, jumps, slumps, rally, sell-off, record high and the like) → Investing, Markets, also when it names a central bank; **(5)** today's Economy & policy rule → Global; **(6)** today's Markets rule → Investing, Markets; **(7)** today's Companies rule → Investing, Company news; **(8)** anything else → Global as "Other" for Finnhub, and not shown for a general new feed. Then: an item bound for Investing that matches the left-out rule (REQ-2105) is shown in neither tab. A Finnhub headline that the AI rule of SPEC-0013 REQ-1308 matches shows in the AI tab only, in neither Global nor Investing (owner, 2026-12-22). So each stored Finnhub headline is in exactly one of Global, Investing, the AI tab or left out, and Global's chips are Economy & policy and Other only. Steps 1 and 2 standing before step 5 is a *proposal* (default: as written; the other choice is that only today's Markets and Companies topics and step 4 move). The split is made when the page is drawn, as topics are today; nothing stored is changed. | G9, G8 | must |
+| REQ-2103 | **New feeds.** Each of the six feeds the owner said yes to on 2026-12-22 (§4.1 rows 1–6) is read by the two-hourly feeds job and stored like every News item: the five facts only (title, link, publisher, category, date — SPEC-0004 REQ-404), one source record per outlet with its terms address, owner-only. A second run of the same answer stores nothing new (G3). Each feed has a parser test on a saved response that keeps the real structure with invented titles and links — no real headline enters the public repository. Semafor's feed is read for its category "Business" only. Rows 7 and 8 of §4.1 (TechCrunch — Venture, Crunchbase News) are not read: the owner said no on 2026-12-22. | G3, G9 | must |
 | REQ-2104 | **The word lists.** The rule of REQ-2102 uses keyword lists only, no model; the lists are in [[investing-news-sources]] *(proposal: the exact words)* and live in one file the site and its tests read. "Central bank", "World Bank", "Bank of England" and "trade deal" are not bank or deal words. Which feed is *specialist* (its whole subject is deals, banks or funds) and which is *general* is the last column of §4.1; Finnhub is general. | G8 | must |
 | REQ-2105 | **What is left out.** The owner's words: no "buy these stocks" articles and no ETF tips. *(Proposal: the exact sorts and words)* not shown in Investing, from any feed: advice and tips on what to buy, sell or hold — stock picks, ETF tips, "how to" pieces, lists of stocks, "your portfolio" pieces; lifestyle and personal finance (the existing rule, D-041); events, awards and house notices; betting-market odds; staff moves. A left-out item stays stored. *(Proposal)* under the list of Investing **and of Global** the owner sees one line with how many headlines of the last 7 days were left out. | G8 | must |
 | REQ-2106 | **One card per story, as far as a rule can tell** *(proposal; the project does this for Georgia's news today)*. One stored item per link, as today. In Investing, when two items have the same title after lower-casing and removing punctuation and the publisher's name, only the older is shown. The same story under two different titles is shown twice; this spec does not try to detect it. | G3 | must |
@@ -105,11 +106,12 @@ divided by the days it covered. **The open-article check is thin:** two articles
 by one reader; it does not show that every article opens, nor that an outlet does not meter a reader after a few.
 No terms page read grants a right to reuse headlines. The owner's precedents of 2026-12-22 for country news are
 applied: an outlet whose terms say personal use is taken as "owner-only headlines with a link, for my personal use",
-and an outlet is "owner only where terms are not found". Every row, if accepted, is: owner-only, title and link only,
-never given to any AI model, never shown to a viewer. **Accepting a row is the owner's to do knowing the words quoted
-beside it** — §9.1 has one yes or no per feed.
+and an outlet is "owner only where terms are not found". Every accepted row is: owner-only, title and link only,
+never given to any AI model, never shown to a viewer. **The owner's decision of 2026-12-22, made with the words
+quoted beside each row: "yes to rows 1 to 6, no to rows 7 and 8."**
 
-**Proposed (rows 1–6):**
+**Accepted by the owner on 2026-12-22 (rows 1–6)** — rows 3 and 6 owner only, their terms not being found; rows 4
+and 5 owner only, for personal use:
 
 | # | Outlet — feed | Address | Per week (seen) | Two articles fetched | Terms, as read | Kind |
 |---|---|---|---|---|---|---|
@@ -120,7 +122,7 @@ beside it** — §9.1 has one yes or no per feed.
 | 5 | Hedgeweek | `https://hedgeweek.com/feed/` | about 54 | both opened, full text | <https://hedgeweek.com/terms-conditions>: the same publisher's same words — "strictly for personal purpose"; "shall not recompile, disassemble, copy, modify, distribute, transmit, display" | specialist |
 | 6 | Alternative Credit Investor | `https://alternativecreditinvestor.com/feed/` | about 21 | both opened, full text | **terms not found** (two guessed addresses answered 404; the home page links none) | specialist |
 
-**Left out unless the owner says an explicit yes for the row** — their terms bar automated tools:
+**Not added — the owner said no on 2026-12-22 (rows 7 and 8)** — their terms bar automated tools:
 
 | # | Outlet — feed | Address | Per week (seen) | Two articles fetched | Terms, as read | Kind |
 |---|---|---|---|---|---|---|
@@ -151,8 +153,8 @@ All test data are invented headlines written for the tests; no real headline is 
 |---|---|---|---|
 | AC-2101 | Given stored Investing items, when the owner opens the tab at 375 px and at 1440 px, light and dark, then the list, four chips with counts, the pager and the "Updated" line show, the page never scrolls sideways and has no accessibility violation. | You open News → Investing on your phone and see the headlines and four chips. | e2e: `web/e2e/news-radar.spec.ts` (gate `e2e`) |
 | AC-2102 | Given a table of invented titles with at least two for each of the eight steps of REQ-2102 — among them a market move that names a central bank (→ Investing), a central-bank title with no market-move word (→ Global), and each "not a bank / not a deal" phrase of REQ-2104 — when the rule runs for Finnhub, for a general feed and for a specialist feed, then each title gets the tab and kind the table expects; in particular a specialist feed's title that matches no word is shown under Banks & funds, and a general feed's is not shown. The test proves the order of the steps, not that the words suit real news — that is M-001. | You tap a chip and the list holds only that kind. | unit: `web/tests/news-investing.test.ts` (gate `unit`) |
-| AC-2103 | Given the same table as stored Finnhub headlines, when Global and Investing are drawn, then every headline is in exactly one of Global, Investing or left out, none is in two, and Global's chips are Economy & policy and Other only. | You see no headline in both tabs. | unit as AC-2102; e2e as AC-2101 |
-| AC-2104 | Given each accepted feed's saved response, when the job parses and stores it twice, then only the five facts are stored, the second run adds no row, and the source is owner-only. | Not visible on screen — a test proves it. | `tests/test_investing_feeds_parse.py` (gate `unit`); `tests/db/` source-flag test (CI) |
+| AC-2103 | Given the same table as stored Finnhub headlines, when Global and Investing are drawn, then every headline is in exactly one of Global, Investing or left out, none is in two, and Global's chips are Economy & policy and Other only; and given a Finnhub headline the AI rule matches, then it is shown in the AI tab and in neither Global nor Investing. | You see no headline in both tabs. | unit as AC-2102; e2e as AC-2101 |
+| AC-2104 | Given the saved response of each of the six accepted feeds (§4.1 rows 1–6), when the job parses and stores it twice, then only the five facts are stored, the second run adds no row, and the source is owner-only; and the job's feed list holds those six and neither TechCrunch nor Crunchbase. | Not visible on screen — a test proves it. | `tests/test_investing_feeds_parse.py` (gate `unit`); `tests/db/` source-flag test (CI) |
 | AC-2105 | Given titles of each left-out sort of REQ-2105, some from Finnhub, when Global and Investing are drawn for the owner, then none is shown in either, each is still stored, and the line under both lists counts them. | You see "N left out as advice, events or notices in the last 7 days" under Investing and under Global. | unit as AC-2102; e2e as AC-2101 |
 | AC-2106 | Given two items with one title from two feeds, and one link offered twice, when the tab is drawn, then one card shows for each. | You do not see the same title twice. | unit as AC-2102; `tests/test_investing_feeds_parse.py` |
 | AC-2107 | Given a signed-in viewer, when they ask the database directly for News items, then 0 rows come from Finnhub or any new feed. | Not visible on screen — a test proves it. | `tests/db/` viewer test (CI, as G9's) |
@@ -165,7 +167,7 @@ All test data are invented headlines written for the tests; no real headline is 
 
 | ID | Measure | Threshold | Where it is measured (test / eval set / gate) | When |
 |---|---|---|---|---|
-| M-001 | Of the headlines shown in Investing during one week, the share the owner does **not** mark as wrong — in all, and for each feed | at least 80 % in all; a feed under 80 % is struck or its rule changed | the owner reads one week and marks wrong items; the marks become invented-title test cases of the same shape | once after the build, before `/approve live`; again after any rule change |
+| M-001 | Of the headlines shown in Investing during one week, the share the owner does **not** mark as wrong — in all, and for each of the six accepted feeds and Finnhub | at least 80 % in all; a feed under 80 % is struck or its rule changed | the owner reads one week and marks wrong items; the marks become invented-title test cases of the same shape | once after the build, before `/approve live`; again after any rule change |
 | M-002 | Advice or tip headlines shown in Investing in that week | at most 2 in 100 shown | the same reading | the same |
 | M-003 | Headlines shown in both Global and Investing | 0 | AC-2103 in the `unit` gate | every change |
 | M-004 | Rule table (steps, kinds, left-out, not-a-bank phrases) passing | 100 % | AC-2102 and AC-2105 in the `unit` gate | every change |
@@ -179,14 +181,15 @@ M-001: only the owner's week decides.
 |---|---|---|---|---|---|---|---|
 | All 12 feeds fetched, first run, untuned | 290 | 127 | 109 | 39 | 15 | 77 % | 89 % |
 | All 12 feeds fetched, final rule | 290 | 125 | 117 | 31 | 17 | 80 % | 88 % |
-| **The 6 proposed feeds**, final rule | 160 | 88 | 53 | 6 | 13 | 94 % | 87 % |
-| The 6 proposed and the 2 that wait for a yes | 190 | 105 | 53 | 19 | 13 | 85 % | 89 % |
+| **The 6 accepted feeds** (rows 1–6), final rule | 160 | 88 | 53 | 6 | 13 | 94 % | 87 % |
+| The 6 accepted and the 2 the owner said no to (rows 7 and 8, not added) | 190 | 105 | 53 | 19 | 13 | 85 % | 89 % |
 
 - **Feeds under the 80 % measure:** TechCrunch Venture (55 % of shown right) and Crunchbase News (60 %) — on a
-  specialist feed everything is shown, and these two carry many interviews and forecasts. Of the proposed six none is
+  specialist feed everything is shown, and these two carry many interviews and forecasts; the owner said no to both
+  on 2026-12-22, so neither is added. Of the accepted six none is
   under 80 % for what is shown (Hedgeweek is lowest, 83 %), but the two CNBC feeds miss much: only 62 % (Business
   News) and 70 % (Finance) of the wanted items are shown.
-- **Kinds, on the six proposed feeds:** Deals & IPOs 27 of 29 wanted shown, 24 under the right chip; Banks & funds 38
+- **Kinds, on the six accepted feeds:** Deals & IPOs 27 of 29 wanted shown, 24 under the right chip; Banks & funds 38
   of 40, 26 under the right chip; **Markets 13 of 16, only 4 under the right chip; Company news 10 of 16, 6 under the
   right chip.** The two kinds the owner named last — markets and large companies' main stories — are the weak ones:
   a company's main story often has none of the listed words, and a market story about a bank or a fund lands under
@@ -200,7 +203,7 @@ No AI writes or judges anything here, so no eval set is needed.
 
 ## 7. Non-functional requirements
 
-- **Speed and cost:** no new service and no AI call; up to eight more feed requests every two hours; the page
+- **Speed and cost:** no new service and no AI call; six more feed requests every two hours; the page
   JavaScript budget of the `e2e` gate is not raised. Private Equity Wire and Hedgeweek carry about 50 items a week
   each: if they crowd the list, each is capped at its newest items per run, as Netgazeti is.
 - **Security:** a feed is outside text — parsed as data with the existing limits (size, no entity expansion, https
@@ -212,7 +215,7 @@ No AI writes or judges anything here, so no eval set is needed.
 
 | Risk / assumption | Effect | Mitigation |
 |---|---|---|
-| No terms page read grants reuse of headlines; two say "strictly for personal purpose" and forbid to "copy … display"; two were not found | An outlet may object to its feed being read | The owner accepts each row knowingly (§9.1); owner-only, title and link only, never to an AI, a few requests a day; an outlet is dropped by removing one list entry |
+| No terms page read grants reuse of headlines; two say "strictly for personal purpose" and forbid to "copy … display"; two were not found | An outlet may object to its feed being read | The owner accepted rows 1–6 knowingly and said no to rows 7 and 8, whose terms bar automated tools (2026-12-22, §4.1); owner-only, title and link only, never to an AI, a few requests a day; an outlet is dropped by removing one list entry |
 | The split of Global and the market-move step were not tested on Finnhub's own stored titles (no database access in this phase) | Global may be left thin, or with "Other" as its largest group | The plan's first task counts the split on stored titles, locally, and reports the counts only; M-001's week covers both tabs |
 | Global shrinks: moved headlines that match the left-out rule are shown nowhere | The owner may miss something Global shows today | The count line under both lists (REQ-2105); nothing stored is removed, so a rule change brings them back |
 | Keyword rules misjudge, most on Markets and Company news (§6) | Noise and gaps; a story under the wrong chip | The wrong items the owner marks become test cases; an AI filter only by a later spec, as intent §4 says for Georgia's filter |
@@ -221,22 +224,8 @@ No AI writes or judges anything here, so no eval set is needed.
 
 ## 9. Open questions
 
-1. **Finnhub headlines about AI show in two tabs today (AI and Global).** Recommended default, taken if not
-   answered: an AI headline shows in the AI tab only, so that "nothing appears twice" holds across all tabs; this
-   changes SPEC-0013 REQ-1308 as §3 lists. The other choice: as today, the AI tab keeps a copy.
-
-### 9.1 One yes or no per feed (the owner's to accept, knowing the terms quoted in §4.1)
-
-| # | Feed | The terms in short | Default if not answered |
-|---|---|---|---|
-| 1 | CNBC — Finance | a no-scrape, no-republish sentence in the paid services' parts; nothing found on the free feeds | yes |
-| 2 | CNBC — Business News | as row 1 | yes |
-| 3 | Semafor — Business | terms not found | yes, owner only |
-| 4 | Private Equity Wire | "strictly for personal purpose"; shall not "copy … display" | yes, owner only, for personal use |
-| 5 | Hedgeweek | the same words as row 4 | yes, owner only, for personal use |
-| 6 | Alternative Credit Investor | terms not found | yes, owner only |
-| 7 | TechCrunch — Venture | bars robots, spiders and scrapers | **no** — only on an explicit yes |
-| 8 | Crunchbase News | bars crawling and scraping, and model training | **no** — only on an explicit yes |
+None remain. The owner answered both on 2026-12-22: AI headlines appear in the AI tab only (§3, REQ-2102), and the
+feeds are yes to rows 1 to 6 and no to rows 7 and 8 (§4.1).
 
 ## 10. What intent 0.8 has to change (intent.md is not edited here)
 
@@ -252,7 +241,7 @@ No AI writes or judges anything here, so no eval set is needed.
   მხოლოდ თუ პირდაპირი წყარო არ არსებობს და ბმული ნამდვილ სტატიამდე იხსნება. ყოველ ამბავს წყაროდ ის გამოცემა აწერია,
   რომლის ბმულიც არის. (**მფლობელი (დაეთანხმა რეკომენდაციას)**, 2026-11-14)" — a new line is added under §5's
   sources: "News — Investing: Finnhub's headlines on markets and companies, and the free feeds the owner accepted in
-  SPEC-0021 §9.1, each owner-only, title and link only, never given to an AI model; no FT, Bloomberg or WSJ. —
+  SPEC-0021 §4.1 (rows 1–6), each owner-only, title and link only, never given to an AI model; no FT, Bloomberg or WSJ. —
   **owner**, 2026-12-22".
 - Line 176 ("1. **Phase 1 — what stays under Markets.** …") names News under Markets; the new menu changes it, and
   that line belongs to SPEC-0018's list, not to this spec.
@@ -268,3 +257,7 @@ No AI writes or judges anything here, so no eval set is needed.
   the default "AI tab only"; Global's shrinking said plainly, with the count line under Global too; the agent's
   proposals marked; the chip "Company news"; the test's weak spots and the totals on the proposed feeds in §6. These
   fixes were not reviewed again.
+- 2026-12-22 — the owner's answers to §9, written in: AI headlines appear in the AI tab only (§1, §3, REQ-2102,
+  AC-2103); feeds — yes to rows 1 to 6, no to rows 7 and 8, so TechCrunch — Venture and Crunchbase News are not
+  added (§3, REQ-2103, §4.1, AC-2104, M-001, §6, §7, §8). §9 holds no open question; the per-feed table that was
+  §9.1 is removed, its content being §4.1. Not reviewed again.
