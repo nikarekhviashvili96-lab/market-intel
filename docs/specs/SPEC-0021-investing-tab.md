@@ -2,7 +2,7 @@
 id: SPEC-0021
 type: spec
 title: News → Investing — deals, banks and funds, markets and large companies from free outlets, moved out of Global
-status: draft
+status: approved
 created: 2026-12-22
 updated: 2026-12-22
 intent: "[[intent]]"
