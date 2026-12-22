@@ -52,6 +52,23 @@ application; a title with a link to FINMA's own page, kept for the owner alone, 
 of FINMA's text beyond the title may be shown to other people or reproduced (in a newsletter, for instance) without
 FINMA's written consent — so the flag stays owner-only, and it may not change without that consent.
 
+**FINMA — a summary for one private reader: unclear** (checked 2026-12-22 by a subagent, from the pages named here;
+the owner confirmed the same day: owner only, title and link only in the Radar, and title and link only in the
+newsletter until this is clear — D-115). This is a reading of published wording, not legal advice.
+- FINMA's terms (`https://www.finma.ch/en/terms-and-conditions/`, read whole) say nothing about summaries, private
+  use, text mining, AI or automated access; the only rule is "Any reproduction requires the prior written consent of
+  the copyright holder", with no exception for private use. Its RSS page sets no terms of reuse.
+- `https://www.finma.ch/robots.txt` (read whole) has one block for every agent, allows the site (`Allow: /`), blocks
+  only search, error and register-search paths, and names no AI agent.
+- The Swiss Copyright Act (SR 231.1; English text of the Fedlex file, status 1 January 2022, which says it has no
+  legal force): Art. 5(1)(c) — copyright does not protect "decisions, minutes and reports issued by authorities and
+  public administrations"; Art. 19(1)(a) — "Published works may be used for private use", meaning "any personal use
+  of a work or use within a circle of persons closely connected to each other". Whether a press release is a
+  "report" in the sense of Art. 5 the text does not say.
+- So: not clearly allowed by FINMA's own terms, not clearly forbidden by the law. What would make it clear is a
+  written question to FINMA (its Contact page gives `questions@finma.ch`). Not verified: a version of the law newer
+  than 1 January 2022, any court ruling or FINMA practice, notices on the press releases' own pages.
+
 **FINMA — what is not stored.** The English feed mixes in the Swiss sanction-list notices (categories "Financial
 sanction" and "International sanction", 25 of the 50, German titles; FINMA has a separate feed for them,
 `/en/rss/sanktionen/`): skipped by category. One speech of the 50 had a German title only: dropped by a short
