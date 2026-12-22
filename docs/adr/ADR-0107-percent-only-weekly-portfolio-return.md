@@ -92,7 +92,7 @@ holding.
 - − **A scheduled Saturday letter has the portfolio section only if the owner's session saved that week's row
   first** — that is, if the owner opened the Portfolio or Home page between Friday's closes being stored (about
   22:30 UTC) and 05:30 UTC on Saturday. Otherwise the scheduled issue says "Portfolio: not in this issue — the
-  week's two figures were not computed yet", and a generated issue for the same week has them. If the owner finds
+  week's two figures were not saved", and a generated issue for the same week has them. If the owner finds
   this too weak, the database-function alternative is the one that fixes it, at the costs named above.
 - − The two percentages of each week stay in the database (owner and job can read them). They are returns, not
   amounts; a series of them still says something about the portfolio.
