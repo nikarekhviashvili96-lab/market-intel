@@ -25,3 +25,7 @@ title: სპეციფიკაციები — ინდექსი დ�
 | [[SPEC-0015-sell-lots-and-entered-price]] | Sell lots and the entered price — realised P&L, withdrawals in TWR and MWR, lots at the price paid | draft |
 | [[SPEC-0016-design-batch-warm-desk]] | Design batch — speed, the Warm Desk look, the Signal brand, a Home page, and navigation that works with Back | review |
 | [[SPEC-0017-economy-hub-phase-1]] | Economy hub, phase 1 — one Economy section and one country template, with no new data | review |
+| [[SPEC-0018-economy-emerging-markets]] | The site's menu (Markets, Economy, News, Regulatory, Portfolio; a bottom bar on a phone), the new country page order, and the Economy hub's Emerging Markets (Kazakhstan, Uzbekistan, Kyrgyzstan, Armenia, Azerbaijan): key figures, the policy rate from the central banks' pages, filtered news, analysis on Generate, "More data" | draft |
+| [[SPEC-0019-regulatory-newsletter]] | Regulatory Newsletter — a monthly issue written from the Radar's sources, a Generate button, shown at Regulatory → Newsletter | draft |
+| [[SPEC-0020-weekly-letter]] | Weekly letter — a second kind of issue in the newsletter system, shown at Markets → Weekly (market figures from the database, the portfolio as two percentages, AI from the companies' own posts) | draft |
+| [[SPEC-0021-investing-tab]] | News → Investing — deals, banks and funds, markets and large companies from free outlets, moved out of Global | draft |

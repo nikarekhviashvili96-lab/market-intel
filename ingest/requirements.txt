@@ -2,6 +2,8 @@
 # Direct (approved by the owner, 2026-11-15): pytest, httpx, psycopg[binary].
 # Direct (owner, 2026-11-29, D-033 / SPEC-0004): yfinance — ETF prices from Yahoo Finance; the rest of its block
 # below are its own dependencies (pandas, numpy, curl_cffi, …).
+# Direct (owner, 2026-12-22, D-109 / SPEC-0019): pypdf — text out of PDF documents; BSD-3-Clause; on Python 3.12 it
+# needs no other package (its extras — crypto, image, full — are not taken).
 # Install: {venv_python} -m pip install -r ingest/requirements.txt
 anyio==4.16.0
 beautifulsoup4==4.15.0
@@ -27,6 +29,7 @@ psycopg==3.3.9
 psycopg-binary==3.3.9
 pycparser==3.12
 Pygments==2.21.0
+pypdf==7.4.2
 pytest==9.2.0
 python-dateutil==4.0.0
 pytz==2026.6
