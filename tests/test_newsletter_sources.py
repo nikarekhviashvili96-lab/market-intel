@@ -10,6 +10,7 @@ import datetime as dt
 import gzip
 import hashlib
 import socket
+import ssl
 import threading
 import time
 from collections.abc import Callable, Iterator
@@ -176,6 +177,29 @@ def test_one_request_at_a_time_with_a_pause_between_requests_to_one_site() -> No
     web.read(candidate(links[0]), candidate(links[1]), candidate(links[2], "bis"))
     assert web.asked == links  # each stored link once, in order; Web fails on two at one time
     assert web.pauses == [sources.PAUSE_SECONDS]
+
+
+def test_the_real_client_checks_certificates_uses_no_proxy_and_follows_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HTTPS_PROXY", "http://proxy.example.org:3128")
+    with sources.open_client() as client:
+        context = client._transport._pool._ssl_context  # type: ignore[attr-defined]
+        assert (context.verify_mode, context.check_hostname) == (ssl.CERT_REQUIRED, True)
+        assert client.trust_env is False
+        assert client._mounts == {}  # no proxy
+        assert client.follow_redirects is False
+
+
+def test_the_real_client_is_the_one_used_when_none_is_given(monkeypatch: pytest.MonkeyPatch) -> None:
+    web = Web({PAGE: html(text_of(500))})
+    opened: list[httpx.Client] = []
+
+    def open_client() -> httpx.Client:
+        opened.append(httpx.Client(transport=httpx.MockTransport(web._handle)))
+        return opened[0]
+
+    monkeypatch.setattr(sources, "open_client", open_client)
+    assert len(sources.read_sources([candidate(PAGE)], resolve=web._resolve).read) == 1
+    assert opened[0].is_closed
 
 
 def test_the_jobs_user_agent_on_every_request() -> None:

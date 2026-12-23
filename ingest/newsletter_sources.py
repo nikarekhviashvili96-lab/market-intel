@@ -185,6 +185,12 @@ class _Connection:
                 pass  # already closed
 
 
+def open_client() -> httpx.Client:
+    """The client for real runs: certificates checked, no proxy or other setting taken from the environment, and no
+    redirect followed by itself — each one is checked first (_Fetcher.get)."""
+    return httpx.Client(verify=True, trust_env=False, follow_redirects=False)
+
+
 class _Fetcher:
     def __init__(self, client: httpx.Client, resolve: Callable[[str], list[str]], sleep: Callable[[float], None],
                  clock: Callable[[], float]) -> None:
@@ -603,11 +609,16 @@ def _utc_now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
 
-def read_sources(candidates: Iterable[C], client: httpx.Client, *, now: Callable[[], dt.datetime] = _utc_now,
-                 resolve: Callable[[str], list[str]] = system_resolve, sleep: Callable[[float], None] = time.sleep,
+def read_sources(candidates: Iterable[C], client: httpx.Client | None = None, *,
+                 now: Callable[[], dt.datetime] = _utc_now,
+                 resolve: Callable[[str], list[str]] = system_resolve,
+                 sleep: Callable[[float], None] = time.sleep,
                  clock: Callable[[], float] = time.monotonic) -> SourcesRead[C]:
     """Read every candidate's stored link, then every original document, one after another. Never raises for a
-    source's fault."""
+    source's fault. A real run gives no `client`; tests give one that answers without a network."""
+    if client is None:
+        with open_client() as real:
+            return read_sources(candidates, real, now=now, resolve=resolve, sleep=sleep, clock=clock)
     fetcher = _Fetcher(client, resolve, sleep, clock)
     readers = [_Reader(c) for c in candidates]
     for reader in readers:
