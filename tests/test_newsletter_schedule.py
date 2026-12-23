@@ -15,6 +15,7 @@ DECEMBER = (dt.date(2026, 12, 1), dt.date(2026, 12, 31))
 BACKUP = "newsletter regulatory scheduled backup"
 DISPATCHED = "newsletter regulatory scheduled 2026-12"
 OWN = {"id": 500, "run_number": 50}
+_real_other_runs = S.other_runs  # the `out` fixture puts an empty list in its place
 
 
 def run(title: str, id_: int, number: int, status: str = "in_progress", conclusion: str | None = None,
@@ -328,7 +329,7 @@ def test_the_run_list_is_asked_at_a_fixed_address_with_the_jobs_own_token(monkey
         seen.append(request)
         return Answer()
 
-    monkeypatch.setattr(S.urllib.request, "urlopen", fake)
+    monkeypatch.setattr(S, "_OPENER", type("Opener", (), {"open": staticmethod(fake)}))
     since = dt.datetime(2027, 1, 1, 6, 30, tzinfo=dt.UTC)
     assert S.other_runs("owner/repo", since, "t0ken") == [{"id": 1}]
     (request,) = seen
@@ -338,3 +339,54 @@ def test_the_run_list_is_asked_at_a_fixed_address_with_the_jobs_own_token(monkey
         with pytest.raises(S.Stop):
             S.other_runs(repo, since, "t0ken")
     assert len(seen) == 1
+
+
+def test_a_redirect_is_not_followed_so_the_token_goes_to_no_other_host(
+    out: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Two servers of this machine: the first answers with a redirect to the second. The second must never be asked —
+    a followed redirect would carry the job's token along. A refused redirect is a run list that cannot be read."""
+    import http.server
+    import threading
+    import urllib.error
+
+    asked: list[tuple[str, str | None]] = []
+
+    class Other(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:  # noqa: N802 — the library's name
+            asked.append(("other", self.headers.get("Authorization")))
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"workflow_runs": []}')
+
+        def log_message(self, *_: object) -> None:
+            return None
+
+    other = http.server.HTTPServer(("127.0.0.1", 0), Other)
+
+    class First(Other):
+        def do_GET(self) -> None:  # noqa: N802
+            asked.append(("first", self.headers.get("Authorization")))
+            self.send_response(302)
+            self.send_header("Location", f"http://127.0.0.1:{other.server_port}/elsewhere")
+            self.end_headers()
+
+    first = http.server.HTTPServer(("127.0.0.1", 0), First)
+    threads = [threading.Thread(target=server.serve_forever, daemon=True) for server in (first, other)]
+    for thread in threads:
+        thread.start()
+    try:
+        monkeypatch.setattr(S, "API", f"http://127.0.0.1:{first.server_port}")
+        with pytest.raises(urllib.error.HTTPError):
+            _real_other_runs("owner/repo", dt.datetime(2027, 1, 1, tzinfo=dt.UTC), "t0ken")
+        assert asked == [("first", "Bearer t0ken")]
+        # and the command, with the real reading in place of the fixture's: the database alone decides
+        monkeypatch.setattr(S, "other_runs", _real_other_runs)
+        assert S.main([]) == 0 and outputs(out)["run"] == "true"
+        assert "the run list could not be read (HTTPError)" in capsys.readouterr().out
+        assert [name for name, _ in asked] == ["first", "first"]
+    finally:
+        for server in (first, other):
+            server.shutdown()
+            server.server_close()
