@@ -520,16 +520,38 @@ def test_a_backfill_that_fails_for_a_ticker_stores_nothing_for_it(s, ticker) -> 
     assert record == [(KIND_FULL_SERIES, "failed")], record
 
 
-SQL_TABLE_BYTES = (
-    "select pg_total_relation_size('markets.observations'::regclass),"
-    " pg_total_relation_size('markets.price_basis'::regclass)"
-)
+MEASURED_TABLES = ("observations", "price_basis")
 
 
-def test_bytes_per_stored_row_of_both_tables_are_measured(s, ticker, capsys) -> None:
+def bytes_a_row_in_an_empty_copy(s, table: str, rows: int) -> float:
+    """What the test ticker's stored rows take in a table of the same definition that holds nothing else: an empty
+    copy of `markets.<table>` with its columns, defaults, checks and every index (a temporary table, gone with the
+    test's transaction), filled with the rows the job stored, in date order as the job writes them. The copy's growth
+    from empty, table with its indexes (pg_total_relation_size), is divided by the rows.
+
+    Why a copy and not the growth of the stored table itself: new rows go first into free room the table and its
+    indexes already have, and how much there is depends on what was written and rolled back before and on when the
+    database's own clean-up last ran. On 2026-12-23 the CI run on main measured 12 pages of growth (98,304 bytes,
+    37.7 bytes a row) for 2,610 rows of `markets.observations` — fewer bytes than the rows themselves hold."""
+    assert table in MEASURED_TABLES, table
+    copy_name = f"bytes_a_row_{table}"
+    s.admin()
+    s.conn.execute(f"create temporary table {copy_name} (like markets.{table} including all) on commit drop")
+    empty = s.rows("select pg_total_relation_size(%s::regclass)", (copy_name,))[0][0]
+    copied = s.conn.execute(
+        f"insert into {copy_name} select * from markets.{table} where series_id = %s"
+        " order by observation_date, as_of", (TICKER,)).rowcount
+    assert copied == rows, f"markets.{table}: {copied} rows of the test ticker copied, {rows} written"
+    filled = s.rows("select pg_total_relation_size(%s::regclass)", (copy_name,))[0][0]
+    return (filled - empty) / rows
+
+
+def test_bytes_per_stored_row_of_both_tables_are_measured(s, ticker, measured) -> None:
     """The measuring query of PLAN-0003 T11: ten years of weekdays for one tracked ticker go through the backfill, and
-    the growth of each table with its indexes (pg_total_relation_size) is divided by the rows written. The figure is
-    printed in the test run's output — it replaces ADR-0105's estimate of 150 bytes a row once it is read there."""
+    the rows it stored are measured in an empty copy of each table, with its indexes (pg_total_relation_size), divided
+    by the rows written — so the figure does not move with what other tests left in the tables. The figure is
+    printed at the end of the test run's output (tests/db/conftest.py) — it replaces ADR-0105's estimate of 150 bytes
+    a row once it is read there."""
     first = dt.date(2016, 11, 14)  # ten years before T0: the first date the job keeps for a tracked ticker
     days = [first + dt.timedelta(days=n) for n in range((TODAY - first).days + 1)]
     days = [d for d in days if d.weekday() < 5]
@@ -537,14 +559,9 @@ def test_bytes_per_stored_row_of_both_tables_are_measured(s, ticker, capsys) -> 
     for i, day in enumerate(days):
         close = Decimal("80") + Decimal(i % 400) * Decimal("0.3717")
         answer[day] = (str(close), str(close + Decimal("1.2345")), "1", "0.4125" if i % 63 == 0 else "0")
-    s.admin()
-    before = s.rows(SQL_TABLE_BYTES)[0]
     result = backfill(s, fake(answer), Clock(T0), tracked=True)
     assert (result.result, result.rows_added, result.basis_added) == ("success", len(days), len(days)), result
-    s.admin()
-    after = s.rows(SQL_TABLE_BYTES)[0]
-    per_row = [(after[i] - before[i]) / len(days) for i in range(2)]
-    with capsys.disabled():
-        print(f"\nMEASURED (PLAN-0003 T11, {len(days)} rows a table, table with its indexes):"
-              f" markets.observations {per_row[0]:.0f} bytes a row; markets.price_basis {per_row[1]:.0f} bytes a row")
+    per_row = [bytes_a_row_in_an_empty_copy(s, table, len(days)) for table in MEASURED_TABLES]
+    measured(f"MEASURED (PLAN-0003 T11, {len(days)} rows a table, an empty copy of the table with its indexes):"
+             f" markets.observations {per_row[0]:.0f} bytes a row; markets.price_basis {per_row[1]:.0f} bytes a row")
     assert all(40 < size < 600 for size in per_row), f"bytes a row {per_row}: not a believable measurement"
