@@ -383,6 +383,19 @@ def test_both_attempts_in_one_file_the_second_counts_and_the_firsts_use_is_kept(
     assert [w["steps"] for w in db.issues[0]["usage"]["writer"]] == [9, 4]
 
 
+@pytest.mark.parametrize("given", [1, 2], ids=["no second file named", "the first attempt's file named again"])
+def test_the_first_answer_is_never_taken_for_the_second(db: Database, steps: Steps, given: int) -> None:
+    """The second attempt fails before it writes anything."""
+    steps.prepare()
+    path = execution(steps.tmp / "one.json", too_many_sentences())
+    newsletter.main(["guard", str(steps.state), path, "--feedback", str(steps.folder / "feedback.json")])
+    assert not Path(path).exists()
+    assert newsletter.main(["guard", str(steps.state), *[path] * given]) == 1
+    (issue,) = db.issues
+    assert issue["status"] == "rejected" and "no structured answer" in issue["reason"]
+    assert issue["usage"]["retry"] is True and issue["usage"]["writer"] == [{"steps": 9, "input": 1200, "output": 340}, {}]
+
+
 def test_a_second_attempt_without_an_answer_is_refused(db: Database, steps: Steps) -> None:
     steps.prepare()
     assert steps.guard(too_many_sentences()) == 1

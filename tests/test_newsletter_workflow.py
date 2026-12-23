@@ -123,6 +123,7 @@ def test_the_state_stays_out_of_the_writers_reach_and_everything_is_removed_at_t
     assert 'prepare writer "$RUNNER_TEMP/newsletter.json"' in run_of(prepare)
     last = STEPS[-1]
     assert "if: always()" in last and run_of(last).startswith("rm -f writer/*.json \"$RUNNER_TEMP/newsletter.json\"")
+    assert f'"$RUNNER_TEMP/{newsletter.FIRST_ANSWER}"' in run_of(last)
     for name in ("EXECUTION_FILE", "RETRY_FILE"):
         assert f'${{{name}:+"${name}"}}' in run_of(last)
 
