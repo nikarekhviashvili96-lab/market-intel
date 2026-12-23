@@ -1,4 +1,4 @@
-// Regulatory Radar, /markets/radar (SPEC-0004 REQ-407; redesigned by SPEC-0013): what regulators, standard setters,
+// Regulatory Radar, /regulatory/radar (SPEC-0004 REQ-407; redesigned by SPEC-0013; moved by SPEC-0018 REQ-1817): what regulators, standard setters,
 // resolution authorities and development banks published lately, from their own feeds (ingest/feeds.py). Read per
 // request as the logged-in user through row-level security. Layout, top to bottom (owner, 2026-12-12):
 //   1. Institutions — "All", then card buttons with logo, short name and count, multi-select, in five groups; the last

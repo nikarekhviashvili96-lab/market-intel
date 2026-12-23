@@ -5,13 +5,15 @@
 //   - every other main page opens with no outside call at all — the Watchlist and Portfolios included, which used to
 //     start a Yahoo session on open (D-084).
 // ASML.AS is opened by no other check, so its first open here is the server's first.
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const DEMO_PORTFOLIO = "00000000-0000-4000-8000-0000000000d1";
 const NO_OUTSIDE_CALLS = [
   "/", // the home page, Today (REQ-1605: "no other page — Home included")
-  "/markets", "/economy/united-states", "/economy/georgia", "/markets/news", "/markets/radar", "/markets/digest",
+  "/markets", "/economy/united-states", "/economy/georgia", "/news/global", "/regulatory/radar", "/markets/digest",
   "/series/DGS10", "/portfolio", "/portfolio/portfolios",
   `/portfolio/analytics?p=${DEMO_PORTFOLIO}`, `/portfolio/analytics/factsheet?p=${DEMO_PORTFOLIO}`,
 ];
@@ -67,4 +69,60 @@ test("the company page reads Yahoo once per cache window; every other page opens
     expect(outside(c), `${path}: outside calls on open`).toBe(0);
   }
   await fetch(`${FAKE_URL}/__fake/reset`, { method: "POST" });
+});
+
+// PLAN-0005 T6 (SPEC-0018 REQ-1814, REQ-1818): every page the menu knows, read from the menu's own list, so a tab added
+// later is opened here too. A viewer who types the address of a tab hidden from them is answered without an outside call.
+test("every page of the menu opens with no outside call, for the owner and for a viewer; signed out it leads to the login", async ({ page, playwright, baseURL }) => {
+  test.setTimeout(120_000);
+  const menu = JSON.parse(readFileSync(path.resolve(__dirname, "../lib/menu.json"), "utf-8")) as { sections: { tabs: { href: string }[] }[] };
+  const pages = menu.sections.flatMap((s) => s.tabs.map((t) => t.href));
+  expect(pages).toEqual(expect.arrayContaining(["/markets", "/economy/georgia", "/news/global", "/news/ai", "/news/georgia", "/regulatory/radar", "/portfolio"]));
+  const be = (role: "owner" | "viewer") => fetch(`${FAKE_URL}/__fake/today?role=${role}`, { method: "POST" });
+  await logIn(page);
+  await page.goto("about:blank");
+  try {
+    for (const role of ["owner", "viewer"] as const) {
+      await be(role);
+      for (const address of pages) {
+        const c = await countsFor(page, address);
+        expect(c.rest, `${role} ${address} asked the database`).toBeGreaterThan(0);
+        expect(outside(c), `${role} ${address}: outside calls on open`).toBe(0);
+      }
+    }
+  } finally {
+    await be("owner");
+  }
+  // The newsletter's two pages stand in the Regulatory section without a tab of their own (PLAN-0006 T11), so the list
+  // above does not name them: the owner gets them, a viewer is told "not found" — for both with no outside call.
+  const stored = await fetch(`${FAKE_URL}/__fake/issues`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ title: "Sample issue", period_start: "2026-12-01", period_end: "2026-12-31", body: { counts: { read: 0, not_read: 0 } } }),
+  });
+  const { id } = (await stored.json()) as { id: number };
+  const newsletter = ["/regulatory/newsletter", `/regulatory/newsletter/${id}`];
+  try {
+    for (const role of ["owner", "viewer"] as const) {
+      await be(role);
+      for (const address of newsletter) {
+        const c = await countsFor(page, address);
+        expect(c.rest, `${role} ${address} asked the database`).toBeGreaterThan(0);
+        expect(outside(c), `${role} ${address}: outside calls on open`).toBe(0);
+        // the page is streamed, so a viewer's "not found" arrives inside an answer that began as 200; the issue is the owner's alone
+        const body = await (await page.context().request.get(address)).text();
+        expect(body.includes("Sample issue"), `${role} ${address}: the issue is in the answer`).toBe(role === "owner");
+      }
+    }
+  } finally {
+    await be("owner");
+    await fetch(`${FAKE_URL}/__fake/reset`, { method: "POST" });
+  }
+  const signedOut = await playwright.request.newContext({ baseURL });
+  for (const address of [...pages, ...newsletter]) {
+    const r = await signedOut.get(address, { maxRedirects: 0 });
+    expect(r.status(), `signed out ${address}`).toBe(307);
+    expect(new URL(r.headers().location, baseURL).pathname, `signed out ${address}`).toBe("/login");
+  }
+  await signedOut.dispose();
 });

@@ -1,6 +1,6 @@
 // Owner's decisions of 2026-12-15 (night batch N1, part 2; design/DESIGN.md section 5, "Navigation" and "Thinking"):
-//  d) Markets / Portfolio are two buttons (38 px, radius 8, the open one filled with the accent); a section's tabs —
-//     Markets, Portfolio, Analytics — are one segmented control on the --seg-track background (radius 10, the open
+//  d) the sections are separate buttons (38 px, radius 8, the open one filled with the accent), on a phone in a bar at
+//     the bottom of the screen (SPEC-0018 REQ-1816); a section's tabs — News, Portfolio, Analytics — are one segmented control on the --seg-track background (radius 10, the open
 //     segment raised and weight 600); News and Radar filters stay smaller pills; on a phone the row scrolls sideways
 //     and every target is at least 44 px high;
 //  f) the header's Signal mark runs its thinking animation while a page is loading (see the second half of this file).
@@ -47,7 +47,7 @@ const look = (page: Page, selector: string) =>
 
 /** [path, a selector that shows once the page is ready, the label of its segmented row, the picture's name] */
 const ROWS = [
-  ["/markets/news", '[data-testid="news-donut"]', "Markets", "markets-news"],
+  ["/news/global", '[data-testid="news-donut"]', "News", "news-global"],
   ["/portfolio", '[data-testid="watchlist"]', "Portfolio", "portfolio-watchlist"],
   [ANALYTICS, '[data-testid="kpi-strip"]', "Analytics view", "analytics"],
 ] as const;
@@ -66,7 +66,7 @@ for (const scheme of ["light", "dark"] as const) {
       const accent = await token(page, "--accent");
       const track = await token(page, "--seg-track");
 
-      // Markets / Portfolio: two separate buttons
+      // the sections: separate buttons
       const on = await look(page, 'nav[aria-label="Sections"] a[aria-current="page"]');
       const off = await look(page, 'nav[aria-label="Sections"] a:not([aria-current])');
       for (const [which, b] of [["selected", on], ["other", off]] as const) {
@@ -89,7 +89,7 @@ for (const scheme of ["light", "dark"] as const) {
       expect(plain.background, `${path}: another segment has no fill of its own`).toBe("rgba(0, 0, 0, 0)");
       expect(await page.locator(`nav[aria-label="${label}"] [data-pill-row]`).evaluate((e) => getComputedStyle(e).paddingTop), `${path}: the track's padding`).toBe("4px");
 
-      if (path === "/markets/news") {
+      if (path === "/news/global") {
         // News filters stay smaller pills than the section's segments
         const pill = await look(page, 'nav[aria-label="Category"] a');
         expect(pill.height, "a News filter pill is lower than a section segment").toBeLessThan(plain.height);
@@ -99,9 +99,10 @@ for (const scheme of ["light", "dark"] as const) {
       await page.screenshot({ path: `${SHOTS}/${name}-1440-${scheme}.png`, fullPage: true });
     }
 
-    // Radar's theme filters are smaller pills too
-    await open(page, "/markets/radar", '[data-testid="radar-count"]');
-    const segment = await look(page, 'nav[aria-label="Markets"] a:not([aria-current])');
+    // Radar's theme filters are smaller pills too (the Radar is its section's only tab, so the segment is another page's)
+    await open(page, "/news/global", '[data-testid="news-donut"]');
+    const segment = await look(page, 'nav[aria-label="News"] a:not([aria-current])');
+    await open(page, "/regulatory/radar", '[data-testid="radar-count"]');
     const pill = await look(page, 'nav[aria-label="Themes"] a');
     expect(pill.height, "a Radar filter pill is lower than a section segment").toBeLessThan(segment.height);
     expect(pill.size, "a Radar filter pill's text is smaller than a section segment's").toBeLessThan(segment.size);
@@ -117,16 +118,23 @@ for (const scheme of ["light", "dark"] as const) {
 
     for (const [path, ready, label, name] of ROWS) {
       await open(page, path, ready);
-      const low = await page.evaluate((l) => {
-        const out: string[] = [];
-        for (const a of document.querySelectorAll(`nav[aria-label="Sections"] a, nav[aria-label="${l}"] a`)) {
-          if (a.getClientRects().length === 0) continue; // not shown at this width: "Today", which the logo stands for on a phone (SPEC-0017 §9)
-          const h = a.getBoundingClientRect().height;
-          if (h < 44) out.push(`${(a.textContent ?? "").trim()}: ${h}px`);
-        }
-        return out;
+      const targets = await page.evaluate((l) => {
+        const boxes = (selector: string) =>
+          [...document.querySelectorAll(selector)]
+            .filter((a) => a.getClientRects().length > 0) // the header's own section buttons are not shown at this width
+            .map((a) => ({ name: (a.textContent ?? "").trim(), height: a.getBoundingClientRect().height, inHeader: a.closest("header") !== null }));
+        return { sections: boxes('nav[aria-label="Sections"] a'), tabs: boxes(`nav[aria-label="${l}"] a`) };
       }, label);
-      expect(low, `${path}: navigation targets under 44 px high`).toEqual([]);
+      expect([...targets.sections, ...targets.tabs].filter((t) => t.height < 44), `${path}: navigation targets under 44 px high`).toEqual([]);
+      expect(targets.tabs.length, `${path}: the section's row is on screen`).toBeGreaterThan(1);
+      // the sections are the bar at the bottom (SPEC-0018 REQ-1816): five, none in the header, the open one filled
+      expect(targets.sections.map((t) => [t.name, t.inHeader]), `${path}: the bar's sections`).toEqual(["Markets", "Economy", "News", "Regulatory", "Portfolio"].map((n) => [n, false]));
+      const accent = await token(page, "--accent");
+      const on = await look(page, 'nav[aria-label="Sections"]:visible a[aria-current="page"]');
+      const off = await look(page, 'nav[aria-label="Sections"]:visible a:not([aria-current])');
+      expect([on.radius, off.radius, off.border], `${path}: the bar's buttons are the header's`).toEqual(["8px", "8px", "1px"]);
+      expect(on.background, `${path}: the open section is filled with the accent`).toBe(accent);
+      expect(off.background, `${path}: another section is not`).not.toBe(accent);
       const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(sideways, `${path}: the page scrolls sideways by, px`).toBeLessThanOrEqual(0);
       await page.screenshot({ path: `${SHOTS}/${name}-375-${scheme}.png`, fullPage: true });
@@ -134,7 +142,7 @@ for (const scheme of ["light", "dark"] as const) {
 
     // a row wider than a phone scrolls inside itself and the page stays where it is. Until SPEC-0017 this was the
     // Markets row; with four tabs it fits a phone (REQ-1706), so the check reads the News topics' row, the same PillRow
-    await open(page, "/markets/news", '[data-testid="news-donut"]');
+    await open(page, "/news/global", '[data-testid="news-donut"]');
     const list = page.locator('nav[aria-label="Category"] ul');
     const before = await list.evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
     expect(before.scroll, "the News topics' row is wider than its window").toBeGreaterThan(before.client);
@@ -208,11 +216,12 @@ test("f) a slow move inside the site: the header's mark starts after about 150 m
   const { tap, first } = await recorded(page);
   expect(first! - tap!, "tap → the mark starts, ms").toBeGreaterThanOrEqual(140);
   // the section mark beside the title is on screen and stays still
-  await expect(page.getByRole("heading", { level: 1, name: "US Economy" })).toBeVisible();
+  // (Economy opens on Georgia, its first tab: SPEC-0018 REQ-1803)
+  await expect(page.getByRole("heading", { level: 1, name: "Georgia", exact: true })).toBeVisible();
   expect(await page.locator("svg.mi-signal:not(.mi-header-mark)").count(), "a title mark is on the page").toBeGreaterThan(0);
   expect(await otherMarksMoving(page), "title marks that move").toBe(0);
   // the data arrives: the mark is still again
-  await expect(page.locator('section[aria-label="Payrolls and unemployment"]').first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("tile").filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("skeleton")).toHaveCount(0, { timeout: 60_000 });
   await expect.poll(() => markRuns(page), { message: "the mark stops when the page has arrived" }).toBe(false);
   await expect(page.locator(HEADER_MARK)).toHaveAttribute("aria-label", "Market Intel");
@@ -224,7 +233,7 @@ test("f) a fast move inside the site never starts the header's mark", async ({ b
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   await logIn(page);
-  await open(page, "/markets/news", '[data-testid="news-donut"]');
+  await open(page, "/news/global", '[data-testid="news-donut"]');
   await page.waitForLoadState("networkidle");
   await recordMark(page);
   // a filter of the page that is open: the answer comes at once

@@ -19,7 +19,10 @@ async function checks(page: Page, what: string) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  expect(axe.violations.map((v) => `${what}: ${v.id} — ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  // the list is also the failure's own first line, so the gate's last lines name the rule and the element (D-086):
+  // the red CI runs of 2026-12-23 said only that the list was not empty
+  const found = axe.violations.map((v) => `${what}: ${v.id} — ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
+  expect(found, `accessibility: ${found.join("; ")}`).toEqual([]);
 }
 
 for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
@@ -62,8 +65,8 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await page.screenshot({ path: `${SCREENS}/georgia-${scheme}-${width}.png`, fullPage: true });
 
         await news.getByRole("link", { name: "All Georgia news →" }).click();
-        await expect(page).toHaveURL(/\/markets\/news\?region=georgia$/);
-        const toggle = page.getByRole("navigation", { name: "Region" });
+        await expect(page).toHaveURL(/\/news\/georgia$/);
+        const toggle = page.getByRole("navigation", { name: "News", exact: true }); // the section's tab row (SPEC-0018 REQ-1815)
         await expect(toggle.getByRole("link", { name: "Georgia" })).toHaveAttribute("aria-current", "page");
         // six from the outlets, one from Google News; the fake's eighth, "Snowfall closes a mountain road", is stored
         // but matches none of the four topics, so it is in no list and in no count (owner, 2026-12-20)
@@ -82,9 +85,9 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
 
         // a chip keeps the region; Global is one click back and shows the market news again
         await page.getByRole("navigation", { name: "Category" }).getByRole("link", { name: /^Politics/ }).click();
-        await expect(page).toHaveURL(/region=georgia&c=Politics/);
+        await expect(page).toHaveURL(/\/news\/georgia\?c=Politics/);
         await toggle.getByRole("link", { name: "Global" }).click();
-        await expect(page).toHaveURL(/\/markets\/news$/);
+        await expect(page).toHaveURL(/\/news\/global$/);
         await expect(page.getByRole("list", { name: "Market news" }).locator("li")).toHaveCount(10); // 12 headlines, 10 a page (SPEC-0013)
       });
     }

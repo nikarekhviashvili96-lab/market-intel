@@ -107,7 +107,7 @@ describe("one template for every country", () => {
     expect(screen.getByText("No calendar yet")).toBeTruthy();
     const news = within(screen.getByRole("region", { name: "Testland news" }));
     expect(news.getAllByRole("listitem").length).toBe(2);
-    expect(news.getByRole("link", { name: "All Testland news →" }).getAttribute("href")).toBe("/markets/news");
+    expect(news.getByRole("link", { name: "All Testland news →" }).getAttribute("href")).toBe("/news/global");
     expect(screen.queryByText(/No country news yet/)).toBeNull();
     // the credit lines of the entry's series, the news region's, and FRED's notice because the entry asks for it
     expect(container.querySelector("footer")?.textContent).toContain("Sample: DGS10.");
@@ -128,7 +128,7 @@ describe("one template for every country", () => {
     expect(countryOf("testland", [...COUNTRIES, TESTLAND])).toBe(TESTLAND);
     expect(countryOf("testland")).toBeUndefined();
     expect(countryOf("france")).toBeUndefined();
-    expect(COUNTRIES.map((c) => c.slug)).toEqual(["united-states", "georgia"]);
+    expect(COUNTRIES.map((c) => c.slug)).toEqual(["georgia", "united-states"]); // SPEC-0018 REQ-1803
     expect(windowsOf(TESTLAND, "2026-12-21")).toEqual([
       { ids: ["DGS10", "CPIAUCSL"], since: "2024-12-21" },
       { ids: ["PFGNAV", "PFGPARTICIPANTS"], since: "2019-01-01" },
@@ -169,7 +169,7 @@ describe("one template for every country", () => {
     expect(screen.getByTestId("inflation-chart").getAttribute("data-drawn")).toBe("CPI YoY | Core CPI YoY | Fed funds");
     expect(screen.getByTestId("labour-chart").getAttribute("data-drawn")).toBe("Payrolls change | Unemployment rate");
     expect(within(screen.getByRole("list", { name: "US Economy key figures" })).getAllByTestId("key-figure").length).toBe(4);
-    expect(screen.getByText("No country news yet").querySelector("a")?.getAttribute("href")).toBe("/markets/news");
+    expect(screen.getByText("No country news yet").querySelector("a")?.getAttribute("href")).toBe("/news/global");
     expect(screen.queryByText("More for this country")).toBeNull();
   });
 

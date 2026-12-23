@@ -15,12 +15,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { ALLOWED_NEW, collect, enter, items, leave, missing, open, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName } from "./economy-record";
+import { ALLOWED_NEW, collect, enter, items, leave, missing, open, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName, withTodaysAddresses } from "./economy-record";
 import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
-const BEFORE = (JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
+const BEFORE = withTodaysAddresses((JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
   states: Record<StateName, Record<OldPage, PageRecord>>;
-}).states;
+}).states);
 
 /** Each country page, the key of the old page's record (the address it had before the move), and its blocks in order. */
 const COUNTRIES: { name: string; path: string; old: OldPage; blocks: string[] }[] = [
@@ -86,7 +86,7 @@ test("an empty block says so: no calendar yet, no country news yet with its link
       await expect(more, `${country.name} has nothing for "More for this country"`).toHaveCount(0);
       await expect(none).toHaveCount(1);
       await expect(none.getByRole("link")).toHaveCount(1);
-      await expect(none.getByRole("link")).toHaveAttribute("href", "/markets/news");
+      await expect(none.getByRole("link")).toHaveAttribute("href", "/news/global");
     }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `${country.name}: no sideways scroll`).toBeLessThanOrEqual(0);
@@ -108,52 +108,52 @@ test("a country that is not in the list is not found, and nothing is read for it
   expect(body).toContain("could not be found");
   expect(body).toMatch(/<meta name="robots" content="noindex"/);
   for (const word of ["Indicators", "No calendar yet", "No country news yet"]) expect(body, `not an empty template: ${word}`).not.toContain(word);
-  // the session is checked as on every page; no table and no data function is asked for anything
-  expect(Object.keys(counts.detail).filter((shape) => /^(core|markets|portfolio)\./.test(shape))).toEqual([]);
+  // the session is checked as on every page, and the header asks the reader's role once for its menu (SPEC-0018
+  // REQ-1818); no table and no data function is asked for anything
+  expect(Object.entries(counts.detail).filter(([shape]) => /^(core|markets|portfolio)\./.test(shape))).toEqual([["core.rpc/app_role", 1]]);
 });
 
-// ---- PLAN-0004 T4: the header's four sections and the links into the Economy section (AC-1701, AC-1708) ----
+// ---- PLAN-0004 T4: the header's sections and the links into the Economy section (AC-1701, AC-1708), with the five
+// sections of SPEC-0018 REQ-1815 (PLAN-0005 T4a) ----
 
-const SECTION_NAMES = ["Today", "Markets", "Economy", "Portfolio"];
-/** Whether the item "Today" is shown at phone width. SPEC-0017 §9: if the four names do not fit a 375 px header after
- *  the spacing is tightened, the logo alone stands for Today there and the three other names stay whole. */
-const PHONE_SHOWS_TODAY = false; // measured 2026-12-21: the four need 295 px, the header has 239 px (PLAN-0004, deviations)
+const SECTION_NAMES = ["Markets", "Economy", "News", "Regulatory", "Portfolio"];
 const HEADER_SHOTS = path.resolve(__dirname, "../.tmp/evening/hub");
 
-const sectionLinks = 'nav[aria-label="Sections"] a';
+/** The section links on screen: while an answer streams in, the reader's menu waits hidden beside the shared part. */
+const sectionLinks = 'nav[aria-label="Sections"]:visible a';
 const currentSection = (page: Page) => page.locator(`${sectionLinks}[aria-current="page"]`).evaluateAll((els) => els.map((e) => (e.textContent ?? "").trim()));
 
-/** The header as it is on screen: every section item's box, the room its row has, and how far the page scrolls sideways. */
+/** The sections as they are on screen — in the header, on a phone in the bar at the bottom (SPEC-0018 REQ-1816): every
+ *  item's box, the room its row has, and how far the page scrolls sideways. */
 const headerBoxes = (page: Page) =>
-  page.evaluate((selector) => {
-    const nav = document.querySelector('nav[aria-label="Sections"]')!.getBoundingClientRect();
+  page.evaluate(() => {
+    const shown = [...document.querySelectorAll('nav[aria-label="Sections"]')].filter((n) => n.getClientRects().length > 0);
+    const nav = shown[0].getBoundingClientRect();
     const home = document.querySelector('header a[href="/"][aria-label]')?.getBoundingClientRect();
     return {
       screen: document.documentElement.clientWidth,
       sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       row: { left: nav.left, right: nav.right },
       home: home ? { left: home.left, right: home.right, width: home.width } : null,
-      items: [...document.querySelectorAll(selector)].map((a) => {
+      items: shown.flatMap((n) => [...n.querySelectorAll("a")]).map((a) => {
         const r = a.getBoundingClientRect();
         return { name: (a.textContent ?? "").trim(), left: r.left, right: r.right, width: r.width, height: r.height };
       }),
     };
-  }, sectionLinks);
+  });
 
 for (const [width, height] of [[375, 812], [1440, 900]] as const) {
-  test(`four sections, also on a phone: Today, Markets, Economy, Portfolio at ${width} px, each whole, the right one current`, async ({ browser }) => {
+  test(`five sections: Markets, Economy, News, Regulatory, Portfolio at ${width} px, each whole, the right one current`, async ({ browser }) => {
     test.setTimeout(180_000);
     const phone = width < 640;
     const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
     const page = await context.newPage();
     await logIn(page);
 
-    const shown = phone && !PHONE_SHOWS_TODAY ? SECTION_NAMES.slice(1) : SECTION_NAMES;
     const whole = async (where: string) => {
       const h = await headerBoxes(page);
-      expect(h.items.map((i) => i.name), `${where}: the sections in order`).toEqual(SECTION_NAMES);
-      expect(h.items.filter((i) => i.width > 0).map((i) => i.name), `${where}: the names on screen — ${JSON.stringify(h)}`).toEqual(shown);
-      for (const i of h.items.filter((x) => x.width > 0)) {
+      expect(h.items.map((i) => i.name), `${where}: the sections on screen, in order — ${JSON.stringify(h)}`).toEqual(SECTION_NAMES);
+      for (const i of h.items) {
         // wholly inside the screen, and inside its own row: an item pushed under the row's edge is cut off
         expect(i.left, `${where}: ${i.name} starts inside the screen — ${JSON.stringify(h)}`).toBeGreaterThanOrEqual(Math.max(0, h.row.left) - 0.5);
         expect(i.right, `${where}: ${i.name} ends inside the screen — ${JSON.stringify(h)}`).toBeLessThanOrEqual(Math.min(h.screen, h.row.right) + 0.5);
@@ -165,8 +165,8 @@ for (const [width, height] of [[375, 812], [1440, 900]] as const) {
     };
 
     await open(page, "/");
-    await expect(page.locator(`${sectionLinks}[aria-current="page"]`)).toHaveCount(1);
-    expect(await currentSection(page), "on /").toEqual(["Today"]);
+    await expect(page.locator(sectionLinks)).toHaveCount(SECTION_NAMES.length);
+    expect(await currentSection(page), "on /: no section is current").toEqual([]);
     await whole("/");
 
     await page.goto("/markets");
@@ -177,7 +177,7 @@ for (const [width, height] of [[375, 812], [1440, 900]] as const) {
     await whole("/economy/georgia");
     // the section's own tabs: one per country, the open one marked
     const tabs = page.getByRole("navigation", { name: "Economy" }).getByRole("link");
-    expect(await tabs.allInnerTexts()).toEqual(["United States", "Georgia"]);
+    expect(await tabs.allInnerTexts()).toEqual(["Georgia", "United States"]); // SPEC-0018 REQ-1803
     await expect(tabs.filter({ hasText: "Georgia" })).toHaveAttribute("aria-current", "page");
     await expect(tabs.filter({ hasText: "United States" })).not.toHaveAttribute("aria-current", "page");
     if (phone) for (const box of await tabs.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(box, "a country tab is a 44 px target").toBeGreaterThanOrEqual(44);
@@ -201,7 +201,7 @@ for (const [width, height] of [[375, 812], [1440, 900]] as const) {
   });
 }
 
-test("the links lead to Economy: Markets has four tabs; the Overview's blocks, Today's quick links and the country tabs open the new pages", async ({ page }) => {
+test("the links lead to Economy: Markets has two tabs, Overview and Digest; the Overview's blocks, Today's quick links and the country tabs open the new pages", async ({ page }) => {
   test.setTimeout(120_000);
   await logIn(page);
   const landed = async (address: string, title: string) => {
@@ -211,7 +211,7 @@ test("the links lead to Economy: Markets has four tabs; the Overview's blocks, T
   };
 
   await open(page, "/markets");
-  expect(await page.getByRole("navigation", { name: "Markets" }).getByRole("link").allInnerTexts(), "the Markets tabs").toEqual(["Overview", "News", "Radar", "Digest"]);
+  expect(await page.getByRole("navigation", { name: "Markets" }).getByRole("link").allInnerTexts(), "the Markets tabs").toEqual(["Overview", "Digest"]);
   for (const [block, address, title] of [["us", "/economy/united-states", "US Economy"], ["georgia", "/economy/georgia", "Georgia"]] as const) {
     await open(page, "/markets");
     const link = page.locator(`[data-ov-block="${block}"] a[href^="/"]`).filter({ hasText: "Full page" });
@@ -220,12 +220,12 @@ test("the links lead to Economy: Markets has four tabs; the Overview's blocks, T
     await landed(address, title);
   }
 
-  // Today's quick links: the countries under Economy, the four Markets tabs under Markets
+  // Today's quick links: the countries under Economy, in the menu's order (SPEC-0018 REQ-1816)
   await open(page, "/");
   const quick = page.getByTestId("today-links");
   const hrefs = await quick.locator("a").evaluateAll((els) => els.map((e) => e.getAttribute("href")));
-  expect(hrefs.slice(0, 6)).toEqual(["/markets", "/markets/news", "/markets/radar", "/markets/digest", "/economy/united-states", "/economy/georgia"]);
-  expect(await quick.locator("span").evaluateAll((els) => els.map((e) => e.textContent))).toEqual(["Markets", "Economy", "Portfolio"]);
+  expect(hrefs.slice(0, 4)).toEqual(["/markets", "/markets/digest", "/economy/georgia", "/economy/united-states"]);
+  expect(await quick.locator("span").evaluateAll((els) => els.map((e) => e.textContent))).toEqual(SECTION_NAMES);
   await quick.getByRole("link", { name: "United States", exact: true }).click();
   await landed("/economy/united-states", "US Economy");
 
@@ -271,7 +271,7 @@ test("old addresses lead to the new pages in one step, with ?x=1 kept — signed
       // /economy: for now only, so that it can become a page of its own
       const economy = await api.get(`/economy${query}`, { maxRedirects: 0 });
       expect([302, 307], `${who} /economy${query}: a temporary redirect, got ${economy.status()}`).toContain(economy.status());
-      expect(where(economy.headers().location), `${who} /economy${query}`).toBe(`/economy/united-states${query}`);
+      expect(where(economy.headers().location), `${who} /economy${query}`).toBe(`/economy/georgia${query}`); // the first tab (SPEC-0018 REQ-1803)
     }
   }
   await signedOut.dispose();
@@ -285,9 +285,9 @@ test("old addresses lead to the new pages in one step, with ?x=1 kept — signed
   await expect(page.getByRole("heading", { level: 1, name: "US Economy", exact: true })).toBeVisible({ timeout: 30_000 });
   // and the header's Economy button lands on the first country
   await page.goto("/markets");
-  await page.locator(`${sectionLinks}[href="/economy"]`).click();
-  await page.waitForURL((u) => u.pathname === "/economy/united-states");
-  await expect(page.getByRole("heading", { level: 1, name: "US Economy", exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Economy", exact: true }).click();
+  await page.waitForURL((u) => u.pathname === "/economy/georgia");
+  await expect(page.getByRole("heading", { level: 1, name: "Georgia", exact: true })).toBeVisible({ timeout: 30_000 });
 });
 
 // ---- PLAN-0004 T6: the same access as before the move (AC-1707) ----

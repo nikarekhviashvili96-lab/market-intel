@@ -1,25 +1,24 @@
 "use client";
 
-// Two-level navigation (owner, 2026-11-29). The header's nav lists the site's sections — Today, Markets, Economy and
-// Portfolio (SPEC-0017 REQ-1701); a section's own sub-tabs sit under the header (SectionTabs).
-// Their look (owner, 2026-12-15): the sections are separate buttons, a section's tabs one segmented control (lib/nav.ts).
-// Both stay on one line at every width and scroll sideways on a phone. Hidden on the login and password-setting pages.
+// Two-level navigation (owner, 2026-11-29). The sections this reader sees are handed over by the server (Menu.tsx;
+// SPEC-0018 REQ-1815, REQ-1818) — this code knows none by name: buttons in the header, on a phone a bar at the bottom of
+// the screen (REQ-1816). A section's own sub-tabs sit under the header at every width.
+// Their look (owner, 2026-12-15): the sections are separate buttons, a section's tabs one segmented control (lib/nav.ts)
+// that scrolls sideways inside itself on a phone. No sections on the login and password-setting pages.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import PillRow from "./PillRow";
-import { MARKETS_TABS, PORTFOLIO_TABS, SECTION_BUTTON, SECTIONS, SEGMENT, SEGMENT_TRACK } from "@/lib/nav";
+import { BAR_ROOM, type MenuPlace, SECTION_LOOK, sectionAt, SEGMENT, SEGMENT_TRACK, type SeenSection, under } from "@/lib/nav";
 import SignOutButton from "./SignOutButton";
 
 type Tabs = readonly (readonly [string, string])[];
 
 const WITHOUT_NAV = ["/login", "/auth"];
 
-const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
-
-export default function AppNav() {
+export default function AppNav({ sections, place }: { sections: readonly SeenSection[]; place: MenuPlace }) {
   const path = usePathname() ?? "/";
   if (WITHOUT_NAV.some((p) => under(path, p))) return null;
-  return <NavList path={path} />;
+  return <NavList sections={sections} path={path} place={place} />;
 }
 
 export const HOME_MARK = "flex min-h-14 min-w-11 shrink-0 items-center justify-center gap-2 font-serif text-lg font-semibold tracking-tight";
@@ -37,53 +36,33 @@ export function HomeLink({ label, children }: { label: string; children: React.R
   );
 }
 
-/** The item "Today" at phone width (SPEC-0017 §9, measured 2026-12-21): with the spacing tightened the four names
- *  need 295 px and a 375 px header has 239 px for them, so there the logo alone stands for Today — it already leads
- *  there — and Markets, Economy and Portfolio stay whole. From Tailwind's `sm` all four are shown. */
-const TODAY_ITEM = "hidden sm:flex";
-
-/** The section links; `path` null (while the page streams in) marks none as current. */
-export function NavList({ path }: { path: string | null }) {
-  return (
-    <nav aria-label="Sections" className="no-scrollbar min-w-0 overflow-x-auto">
-      <ul className="flex min-h-14 min-w-max items-center gap-1 sm:gap-2">
-        {SECTIONS.map(([href, label, owns]) => (
-          <li key={href} className={href === "/" ? TODAY_ITEM : "flex"}>
-            <Link
-              href={href}
-              aria-current={path !== null && (href === "/" ? path === "/" : owns.some((p) => under(path, p))) ? "page" : undefined}
-              className={SECTION_BUTTON}
-            >
-              {label}
+/** The section links, each to the first tab this reader sees of it (where the section's bare address leads too, one
+ *  redirect later); `path` null (while the page streams in) marks none as current. The home page is the logo's. */
+export function NavList({ sections, path, place }: { sections: readonly SeenSection[]; path: string | null; place: MenuPlace }) {
+  if (sections.length === 0) return null; // an account without a role has no menu
+  const current = path === null ? null : sectionAt(path, sections);
+  const look = SECTION_LOOK[place];
+  const nav = (
+    <nav aria-label="Sections" className={look.nav}>
+      <ul className={look.list}>
+        {sections.map((s) => (
+          <li key={s.href} className={look.item}>
+            <Link href={s.tabs[0][0]} aria-current={s === current ? "page" : undefined} className={look.button}>
+              {s.name}
             </Link>
           </li>
         ))}
       </ul>
     </nav>
   );
+  // the bar's room comes and goes with the bar
+  return place === "bar" ? <div className={BAR_ROOM}>{nav}</div> : nav;
 }
 
-/** Markets' sub-tab bar: the current tab is the one whose route matches exactly (Overview is /markets itself). */
-export function MarketsTabs() {
-  const path = usePathname() ?? "";
-  return <TabList path={path} />;
-}
-
-export function TabList({ path }: { path: string | null }) {
-  return <SectionTabList path={path} label="Markets" tabs={MARKETS_TABS} />;
-}
-
-/** The Economy section's tab bar: one tab per country, handed over by the section's layout (app/economy/layout.tsx),
- *  which makes them from the list of countries — the list itself stays out of the browser's code. */
-export function EconomyTabs({ tabs }: { tabs: Tabs }) {
-  const path = usePathname() ?? "";
-  return <SectionTabList path={path} label="Economy" tabs={tabs} />;
-}
-
-/** Portfolio's sub-tab bar, the same as Markets'. */
-export function PortfolioTabs() {
-  const path = usePathname() ?? "";
-  return <SectionTabList path={path} label="Portfolio" tabs={PORTFOLIO_TABS} />;
+/** A section's tab row, its tabs handed over by the server (Menu.tsx): the current tab is the one whose address is
+ *  exactly the page's (Overview is /markets itself). */
+export function SectionTabs({ label, tabs }: { label: string; tabs: Tabs }) {
+  return <SectionTabList path={usePathname()} label={label} tabs={tabs} />;
 }
 
 export function SectionTabList({ path, label, tabs }: { path: string | null; label: string; tabs: Tabs }) {

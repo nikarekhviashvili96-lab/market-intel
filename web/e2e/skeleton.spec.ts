@@ -12,8 +12,8 @@ const PAGES: [string, string, string][] = [
   ["/markets", "Overview", '[data-testid="tile"]'],
   ["/economy/united-states", "US Economy", 'section[aria-label="Payrolls and unemployment"]'],
   ["/economy/georgia", "Georgia", '[data-testid="tile"]'],
-  ["/markets/news", "News", '[data-testid="news-donut"]'],
-  ["/markets/radar", "Radar", '[data-testid="radar-count"]'],
+  ["/news/global", "News", '[data-testid="news-donut"]'],
+  ["/regulatory/radar", "Radar", '[data-testid="radar-count"]'],
   ["/markets/digest", "Digest", '[data-testid="digest-full"]'],
   ["/portfolio", "Watchlist", '[data-testid="watchlist"]'],
   ["/portfolio/portfolios", "Portfolios", '[data-testid="holdings"]'],
@@ -92,6 +92,7 @@ test("in-app links are prefetched (AC-1606)", async ({ page }) => {
   });
   await page.goto("/markets");
   await expect(page.getByTestId("tile").first()).toBeVisible({ timeout: 20_000 });
-  // the section tabs on screen are fetched ahead, so a tap answers from memory
-  await expect.poll(() => [...prefetched].filter((p) => ["/economy", "/markets/news", "/portfolio"].includes(p)).length, { timeout: 15_000 }).toBe(3);
+  // the sections on screen are fetched ahead, so a tap answers from memory: each link leads to its section's first tab
+  // (SPEC-0018 REQ-1815), so what is fetched is a page, not a redirect
+  await expect.poll(() => [...prefetched].filter((p) => ["/economy/georgia", "/news/global", "/portfolio"].includes(p)).length, { timeout: 15_000 }).toBe(3);
 });

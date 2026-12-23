@@ -35,4 +35,7 @@ if [ -z "${CI:-}" ] && [ -r /proc/meminfo ]; then
   esac
 fi
 # the limit only stops a run that hangs (a full run takes a few minutes); gate.py's own limit is 1800 s
-timeout 1500 npm run --silent e2e
+# One stream, in the order written: gate.py shows the last 15 lines of the standard output followed by the error
+# output, and the test server's error lines (15 and more) pushed the failed checks' own lines (D-086,
+# web/e2e/failure-lines.ts) out of sight — the red runs of 2026-12-23 named no check.
+timeout 1500 npm run --silent e2e 2>&1

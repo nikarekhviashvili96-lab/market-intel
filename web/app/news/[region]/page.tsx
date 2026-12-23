@@ -1,24 +1,25 @@
-// News, /markets/news (SPEC-0004 REQ-406): Finnhub's general market news, newest first — headline, source, category,
+// News, /news/<region> (SPEC-0004 REQ-406; moved by SPEC-0018 REQ-1817: each region of lib/news-regions.ts is an address,
+// /news/global, /news/ai and /news/georgia, and any other is "not found"): Finnhub's general market news, newest first — headline, source, category,
 // time ago, link. Read per request as the logged-in user through row-level security; nothing is fetched from Finnhub
 // here (the daily job stores the items). Layout (D-040, owner 2026-12-08): the feed on the left; on the right a Market
 // Snapshot (the tracked ETFs' 1-day change) and the headlines by category as a donut. The category comes from keyword
 // rules on the headline (lib/news-category.ts), not from a model. Cards and category chips (owner, 2026-12-08): a
 // picture or the publisher's logo on each card; chips filter by category (?c=<name>), each with its count. SPEC-0008: a
 // card judged by the AI digest carries its sentiment chip (reason on hover); the donut shows category or sentiment
-// (?d=sentiment). SPEC-0012: a region switch at the top (?region=georgia; Global is the bare address) — Georgia shows its
+// (?d=sentiment). SPEC-0012: a tab per region, in the section's row (layout.tsx) — Georgia shows its
 // outlets' headlines with their own four topics, the same cards, chips and donut, and the count per outlet in place of
-// the Market Snapshot. SPEC-0013: a third region, AI (?region=ai: the AI labs' and outlets' feeds plus Finnhub's headlines
+// the Market Snapshot. SPEC-0013: a third region, AI (the AI labs' and outlets' feeds plus Finnhub's headlines
 // the shared AI keyword rule matches), with its five topics and the digest's sentiment; 10 headlines a page with a
 // numbered pager (?page=), the chips and the donut counting every headline loaded; "Updated … Tbilisi" from the newest
 // successful run of the region's sources.
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Donut from "@/app/components/Donut";
 import FeedCards, { Chips } from "@/app/components/FeedCards";
 import { NoAccessBody, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
 import { CardSkeleton, PillsSkeleton, RowsSkeleton } from "@/app/components/Skeleton";
 import Pager from "@/app/components/Pager";
-import RegionToggle from "@/app/components/RegionToggle";
 import Updated from "@/app/components/Updated";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,50 +30,49 @@ import { cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
 import { latestSuccess, type LoadedFeed, type SourceInfo } from "@/lib/load-feed";
 import type { SeriesData } from "@/lib/load-many";
 import { categorizeItem, labelCounts, onGeorgiaTopics } from "@/lib/news-category";
-import { newsHref, REGIONS, regionOf } from "@/lib/news-regions";
+import { newsHref, REGIONS, type RegionDef } from "@/lib/news-regions";
 import { ETFS, signed, signOf } from "@/lib/overview";
 import { pageCount, pageOf, pageSlice, PAGE_SIZE } from "@/lib/pager";
 import { createClient } from "@/lib/supabase/server";
 
-type Props = {
-  searchParams: Promise<{ c?: string | string[]; d?: string | string[]; region?: string | string[]; page?: string | string[] }>;
-};
+type SearchParams = Promise<{ c?: string | string[]; d?: string | string[]; page?: string | string[] }>;
 
 /** The newest headlines read per region: 10 pages' worth and more, for the chips and the donut (SPEC-0013 REQ-1314). */
 const NEWS_LIMIT = 200;
 /** Finnhub headlines read to find the AI ones among them (the shared keyword rule picks about one in five). */
 const FINNHUB_FOR_AI = 600;
 
-export default function News({ searchParams }: Props) {
+/** The regions of the list: their frames (title and description) are ready before a request arrives. */
+export function generateStaticParams() {
+  return REGIONS.map((r) => ({ region: r.id }));
+}
+
+/** The frame first (SPEC-0016 REQ-1606). The region is in the address and is matched here, above every placeholder and
+ *  before any read: an address that names no region is "not found". */
+export default async function News({ params, searchParams }: { params: Promise<{ region: string }>; searchParams: SearchParams }) {
+  const asked = (await params).region;
+  const region = REGIONS.find((r) => r.id === asked);
+  if (!region) notFound();
   return (
     <main className="flex flex-col gap-6">
-      {/* the frame first (SPEC-0016 REQ-1606): the title is in the first bytes; the description depends on the region
-          in the address, so it follows with the request */}
-      <Suspense fallback={<PageHeader section="news" title="News" />}>
-        <NewsHeader searchParams={searchParams} />
-      </Suspense>
+      <PageHeader section="news" title="News" description={region.description} />
       <Suspense
         fallback={
           <>
-            <PillsSkeleton count={3} label="regions" />
+            <PillsSkeleton count={5} label="categories" />
             <CardSkeleton label="summary" className="h-56" />
             <RowsSkeleton rows={8} label="headlines" />
           </>
         }
       >
-        <NewsPage searchParams={searchParams} />
+        <NewsPage region={region} searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function NewsHeader({ searchParams }: Props) {
-  return <PageHeader section="news" title="News" description={regionOf((await searchParams).region).description} />;
-}
-
-async function NewsPage({ searchParams }: Props) {
-  const { c: asked, d, region: askedRegion, page: askedPage } = await searchParams;
-  const region = regionOf(askedRegion);
+async function NewsPage({ region, searchParams }: { region: RegionDef; searchParams: SearchParams }) {
+  const { c: asked, d, page: askedPage } = await searchParams;
   const global = region.id === "global";
   const bySentiment = d === "sentiment";
   const supabase = await createClient(); // request time first (connection()), then the clock
@@ -106,14 +106,7 @@ async function NewsPage({ searchParams }: Props) {
       : [];
   return (
     <>
-      <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <RegionToggle
-          regions={REGIONS.map((r) => ({
-            href: newsHref(r.id, null, mode),
-            label: r.label,
-            current: r.id === region.id,
-          }))}
-        />
+      <div className="-mt-2">
         <Updated at={updated} failed={run?.result === "failed"} />
       </div>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">

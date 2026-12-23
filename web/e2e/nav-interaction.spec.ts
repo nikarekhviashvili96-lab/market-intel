@@ -23,10 +23,10 @@ const PAGES: [string, string][] = [
   ["/markets", '[data-testid="tile"]'],
   ["/economy/united-states", "main section"],
   ["/economy/georgia", '[data-testid="tile"]'],
-  ["/markets/news", '[data-testid="news-donut"]'],
-  ["/markets/news?region=georgia", '[data-testid="news-outlets"]'],
-  ["/markets/news?region=ai", '[data-testid="news-outlets"]'],
-  ["/markets/radar", '[data-testid="radar-count"]'],
+  ["/news/global", '[data-testid="news-donut"]'],
+  ["/news/georgia", '[data-testid="news-outlets"]'],
+  ["/news/ai", '[data-testid="news-outlets"]'],
+  ["/regulatory/radar", '[data-testid="radar-count"]'],
   ["/markets/digest", '[data-testid="digest-archive"]'],
   ["/series/DGS10", '[data-testid="series-chart"]'],
   ["/company/MSFT", '[data-testid="financials"]'],
@@ -252,10 +252,10 @@ const scrollRow = (page: Page, nav: string, to: "start" | "end") =>
 
 const ROWS: [string, string, string, boolean][] = [
   // [name, page, the row's nav (or the row itself), must overflow at 375 px]
-  ["radar-themes", "/markets/radar", 'nav[aria-label="Themes"]', true],
-  ["news-topics", "/markets/news", 'nav[aria-label="Category"]', false],
-  ["news-regions", "/markets/news", 'nav[aria-label="Region"]', false],
-  ["section-tabs", "/markets/radar", 'nav[aria-label="Markets"]', false], // four tabs since SPEC-0017 REQ-1706: the row fits a phone
+  ["radar-themes", "/regulatory/radar", 'nav[aria-label="Themes"]', true],
+  ["news-topics", "/news/global", 'nav[aria-label="Category"]', false],
+  ["news-regions", "/news/global", 'nav[aria-label="News"]', false], // the section's tab row (SPEC-0018 REQ-1815)
+  ["section-tabs", "/markets/digest", 'nav[aria-label="Markets"]', false],
   ["analytics-tabs", ANALYTICS, 'nav[aria-label="Analytics view"]', true],
   ["performance-period", "/portfolio/portfolios", '[data-pill-row]:has(> [aria-label="Period"])', false],
 ];
@@ -301,7 +301,7 @@ for (const width of [375, 640, 1440]) {
       // (sideways: the current tab's underline sits 1 px over the bar's bottom edge, so not "wholly in the viewport")
       await expect(page.locator('nav[aria-label="Markets"] [aria-current="page"]')).toBeInViewport({ ratio: 0.9 });
       await expect.poll(async () => (await rowState(page, 'nav[aria-label="Markets"]')).hidden.includes("Digest")).toBe(false);
-      await page.goto("/markets/radar?t=other");
+      await page.goto("/regulatory/radar?t=other");
       await expect(page.getByTestId("radar-count")).toBeVisible({ timeout: 20_000 });
       const chosen = page.locator('nav[aria-label="Themes"] a[aria-current="true"]');
       await expect(chosen).toHaveCount(1);
