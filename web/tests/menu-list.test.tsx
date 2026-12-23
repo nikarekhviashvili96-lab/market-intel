@@ -128,6 +128,13 @@ describe("the current section of an address", () => {
     expect(["/portfolio", "/portfolio/analytics/factsheet", "/company/MSFT"].map(at)).toEqual(["Portfolio", "Portfolio", "Portfolio"]);
     expect(["/", "/login", "/account/password", "/newsletter"].map(at)).toEqual([null, null, null, null]);
   });
+
+  it("the newsletter's two pages belong to Regulatory, and the menu has no entry for them (PLAN-0006 T11)", () => {
+    const owner = menuOf("owner");
+    expect(["/regulatory/newsletter", "/regulatory/newsletter/7"].map((a) => sectionAt(a, owner)?.name ?? null)).toEqual(["Regulatory", "Regulatory"]);
+    expect(MENU.flatMap((s) => [s.name, ...s.tabs.flatMap((t) => [t.name, t.href])]).filter((x) => /newsletter/i.test(x))).toEqual([]);
+    expect(MENU.find((s) => s.name === "Regulatory")?.tabs.map((t) => t.name)).toEqual(["Radar"]);
+  });
 });
 
 describe("who sees what of the menu", () => {

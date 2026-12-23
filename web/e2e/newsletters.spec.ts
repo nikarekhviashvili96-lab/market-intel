@@ -98,7 +98,7 @@ test("who sees what: the owner — the link, the list and the issue; a viewer an
   await logIn(page);
 
   // the owner: the link on the Radar, the list, the issue
-  await page.goto("/markets/radar");
+  await page.goto("/regulatory/radar");
   await expect(page.getByTestId("radar-count")).toBeVisible({ timeout: 20_000 });
   const link = page.getByTestId("newsletter-link");
   await expect(link).toHaveText("Newsletter");
@@ -132,6 +132,8 @@ test("who sees what: the owner — the link, the list and the issue; a viewer an
         expect(body, `${role}, ${address}: nothing of an issue, not even "${word}"`).not.toContain(word);
       }
       expect(Object.keys(counts.detail).filter((shape) => shape.includes("issues")), `${role}, ${address}: the issues are not even asked for`).toEqual([]);
+      // PLAN-0005 T6: the section's menu around the page gives a viewer nothing of the newsletter or of Regulatory either
+      expect(body.match(/[">](?:Newsletter|Regulatory|Radar)(?=[\\"<])/g) ?? [], `${role}, ${address}: no hidden name in the answer`).toEqual([]);
       await page.goto(address);
       await expect(page.getByText("could not be found")).toBeVisible();
       await expect(page.getByTestId("issue")).toHaveCount(0);
@@ -142,7 +144,7 @@ test("who sees what: the owner — the link, the list and the issue; a viewer an
   // a viewer's Radar has no way to the newsletter (an account without a role has no Radar at all)
   await be("viewer");
   await post("/__fake/reset"); // the Radar's kept answer is thrown away; the stored issue goes with it, no longer needed
-  await page.goto("/markets/radar");
+  await page.goto("/regulatory/radar");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Radar");
   await expect(page.getByTestId("radar-count")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("newsletter-link")).toHaveCount(0);
@@ -247,6 +249,40 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       // the way back to the list
       await issue.getByRole("link", { name: "All issues" }).click();
       await page.waitForURL((u) => u.pathname === LIST);
+    });
+  });
+}
+
+// PLAN-0005 T6: the two pages stand in the Regulatory section (lib/menu.json "owns": /regulatory) — the header marks
+// Regulatory as the current section, on a phone the bar at the bottom shows, and no menu names the newsletter (the
+// section ships with the Radar alone; the way in is the link on the Radar page).
+for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`the menu on the newsletter pages, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
+
+    test(`Regulatory is the current section at ${width} px, and no menu names the newsletter`, async ({ page }) => {
+      const id = await store(december);
+      await logIn(page);
+      for (const address of [LIST, `${LIST}/${id}`]) {
+        await page.goto(address);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        const shown = page.locator('nav[aria-label="Sections"]:visible');
+        await expect(shown, `${address}: one menu of sections on screen`).toHaveCount(1);
+        await expect(shown.getByRole("link"), `${address}: the five sections`).toHaveText(["Markets", "Economy", "News", "Regulatory", "Portfolio"]);
+        await expect(shown.locator('[aria-current="page"]'), `${address}: the current section`).toHaveText(["Regulatory"]);
+        // one tab only (the Radar), so no row of tabs; and nothing in any menu reads "Newsletter"
+        await expect(page.getByRole("navigation", { name: "Regulatory", exact: true }), `${address}: no row of tabs`).toHaveCount(0);
+        const menus = (await page.locator("nav").allInnerTexts()).join(" ");
+        expect(menus, `${address}: no "Newsletter" in a menu`).not.toContain("Newsletter");
+        const bar = await shown.evaluate((n) => ({ fixed: getComputedStyle(n).position === "fixed", inHeader: document.querySelector("body > header")!.contains(n), gap: Math.abs(n.getBoundingClientRect().bottom - window.innerHeight) }));
+        if (mobile) {
+          expect([bar.fixed, bar.inHeader], `${address}: on a phone the menu is the bar at the bottom`).toEqual([true, false]);
+          expect(bar.gap, `${address}: the bar ends where the screen ends`).toBeLessThanOrEqual(1);
+        } else {
+          expect(bar.inHeader, `${address}: on a wide screen the menu is in the header`).toBe(true);
+        }
+        await noSidewaysScroll(page);
+      }
     });
   });
 }
