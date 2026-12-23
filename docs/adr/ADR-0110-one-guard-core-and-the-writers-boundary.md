@@ -2,7 +2,7 @@
 id: ADR-0110
 type: adr
 title: One guard core for the Digest and every kind of issue, and the writer's boundary — a per-source mark in code decides what may be given to the writer (FINMA: no, until its terms are clear)
-status: proposed
+status: accepted
 date: 2026-12-22
 deciders: owner (`/approve`); proposed by Claude Fable 5.2
 related:

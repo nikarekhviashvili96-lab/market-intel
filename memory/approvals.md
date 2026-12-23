@@ -52,3 +52,4 @@ status: living
 | 2026-12-23 08:53 +0400 | PLAN-0005 | draft → approved | docs/plans/PLAN-0005-menu-and-page-order.md | — |
 | 2026-12-23 08:56 +0400 | ADR-0108 | proposed → accepted | docs/adr/ADR-0108-issue-storage-one-set-of-tables-for-every-kind.md | — |
 | 2026-12-23 08:57 +0400 | ADR-0109 | proposed → accepted | docs/adr/ADR-0109-one-newsletter-workflow-schedule-and-generate.md | — |
+| 2026-12-23 08:57 +0400 | ADR-0110 | proposed → accepted | docs/adr/ADR-0110-one-guard-core-and-the-writers-boundary.md | — |
