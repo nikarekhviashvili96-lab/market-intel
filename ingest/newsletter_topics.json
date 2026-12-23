@@ -1,0 +1,389 @@
+{
+  "standard_topics": [
+    {"id": 1, "name": "Recovery, Resolution and Deposit Insurance"},
+    {"id": 2, "name": "Banking Supervision and Capital"},
+    {"id": 3, "name": "Financial Stability"},
+    {"id": 4, "name": "Fintech, AI and Cyber"}
+  ],
+  "focus_topics": [
+    {
+      "name": "Resolution",
+      "standard_topic": 1,
+      "terms": [
+        "resolution",
+        "resolvab\\w+",
+        "bail-?in",
+        "mrel",
+        "tlac",
+        "crisis management",
+        "cmdi",
+        "wind-?down",
+        "bridge bank",
+        "receiver(?:ship)?",
+        "fail(?:ed|ing|ure)s? (?:bank|institution)",
+        "bank failures?",
+        "failed banks?",
+        "single resolution",
+        "srb",
+        "orderly liquidation",
+        "living wills?",
+        "assumes (?:substantially )?all (?:of the )?deposits"
+      ]
+    },
+    {"name": "Recovery planning", "standard_topic": 1, "terms": ["recovery (?:plans?|planning|options?)"]},
+    {
+      "name": "Deposit insurance",
+      "standard_topic": 1,
+      "terms": [
+        "deposit (?:insurance|guarantee|protection)",
+        "insured deposits?",
+        "deposit insurance fund",
+        "dgs",
+        "assessment rates?",
+        "brokered deposits?",
+        "pass-through insurance"
+      ]
+    },
+    {
+      "name": "AI",
+      "standard_topic": 4,
+      "terms": [
+        "ai",
+        "a\\.i\\.",
+        "artificial intelligence",
+        "machine learning",
+        "generative",
+        "large language models?",
+        "llms?",
+        "agentic"
+      ]
+    },
+    {
+      "name": "Crypto and stablecoins",
+      "standard_topic": 4,
+      "terms": [
+        "crypto\\w*",
+        "stablecoins?",
+        "bitcoin",
+        "mica",
+        "tokeni[sz]\\w+",
+        "tokens?",
+        "distributed ledger",
+        "dlt",
+        "digital assets?",
+        "genius act"
+      ]
+    },
+    {
+      "name": "Cyber and operational resilience",
+      "standard_topic": 4,
+      "terms": [
+        "cyber\\w*",
+        "operational resilience",
+        "dora",
+        "third[- ]party",
+        "outsourcing",
+        "cloud",
+        "ict risk",
+        "quantum",
+        "incident reporting"
+      ]
+    },
+    {
+      "name": "Payments and fintech",
+      "standard_topic": 4,
+      "terms": [
+        "fintechs?",
+        "digital euro",
+        "cbdc",
+        "central bank digital",
+        "instant payments?",
+        "payments?",
+        "open (?:banking|finance)",
+        "big ?techs?",
+        "innovation hub",
+        "digital pound",
+        "settlement",
+        "rtgs",
+        "chaps"
+      ]
+    },
+    {"name": "Stress tests", "standard_topic": 2, "terms": ["stress[- ]tests?(?:ing)?"]},
+    {
+      "name": "Capital and Basel",
+      "standard_topic": 2,
+      "terms": [
+        "capital",
+        "basel",
+        "crr3?",
+        "crd ?\\w*",
+        "leverage ratio",
+        "own funds",
+        "buffers?",
+        "risk[- ]weight\\w*",
+        "rwa",
+        "irrbb",
+        "frtb",
+        "pillar [123]",
+        "g-sibs?",
+        "output floor",
+        "large exposures?",
+        "securiti[sz]ation"
+      ]
+    },
+    {
+      "name": "Liquidity",
+      "standard_topic": 2,
+      "terms": ["liquidity", "lcr", "nsfr", "funding risk", "lender of last resort", "discount window"]
+    },
+    {
+      "name": "Financial stability",
+      "standard_topic": 3,
+      "terms": [
+        "financial stability",
+        "systemic\\w*",
+        "macroprudential",
+        "financial policy committee",
+        "fpc",
+        "countercyclical",
+        "ccyb",
+        "non-?bank\\w*",
+        "nbfi",
+        "vulnerabilit\\w+",
+        "private credit",
+        "hedge funds?",
+        "leverage in",
+        "esrb",
+        "interconnect\\w+",
+        "contagion",
+        "fragilit\\w+",
+        "financial resilience",
+        "quarterly banking profile",
+        "fdic-insured institutions reported"
+      ]
+    },
+    {
+      "name": "Supervision",
+      "standard_topic": 2,
+      "terms": [
+        "supervis\\w+",
+        "srep",
+        "prudential",
+        "guidelines?",
+        "supervisory (?:priorities|statement|reporting)",
+        "reporting (?:framework|requirements?)",
+        "its on",
+        "rts on",
+        "technical standards?",
+        "community bank\\w*",
+        "call reports?",
+        "camels",
+        "examinations?",
+        "fit and proper",
+        "internal governance",
+        "credit risk",
+        "exposures?",
+        "remuneration",
+        "initial margin",
+        "banking regulations?",
+        "no-action",
+        "interest rate risk",
+        "non-performing",
+        "npls?"
+      ]
+    }
+  ],
+  "left_out": [
+    {
+      "kind": "development bank announcement",
+      "only_sources": ["adb", "eib", "aiib", "worldbank"],
+      "marks": ["€", "$"],
+      "terms": ["usd", "loans?", "financing", "invests?", "grants?", "approves", "signs?", "commits", "lends", "appoints"]
+    },
+    {
+      "kind": "academic paper",
+      "link_parts": [
+        "/working-paper/",
+        "/working-paper-",
+        "/staff-working-paper",
+        "/work\\d+",
+        "/wp\\d+",
+        "bank-?underground",
+        "/research/"
+      ],
+      "terms": [
+        "working papers?",
+        "staff (?:working )?papers?",
+        "discussion papers?",
+        "occasional papers?",
+        "research (?:paper|bulletin|note)",
+        "bank underground",
+        "financial stability paper",
+        "wp ?\\d\\w*"
+      ]
+    },
+    {
+      "kind": "enforcement",
+      "terms": [
+        "enforcement actions?",
+        "enforcement orders?",
+        "prohibition",
+        "cease and desist",
+        "civil money penalt\\w+",
+        "consent order",
+        "fines? ",
+        "fined",
+        "penalt(?:y|ies)",
+        "terminat\\w+ of (?:enforcement|orders?)",
+        "orders? (?:of|against)",
+        "sanctions?",
+        "final notice",
+        "decision notice",
+        "bans? "
+      ]
+    },
+    {
+      "kind": "insurance",
+      "unless": ["deposit insurance", "deposit guarantee"],
+      "terms": [
+        "insur(?:ers?|ance)(?! (?:fund|application|coverage))",
+        "solvency ii",
+        "reinsur\\w+",
+        "pension schemes?",
+        "life insurance"
+      ]
+    },
+    {
+      "kind": "securities",
+      "terms": [
+        "securities (?:markets?|law|regulation)",
+        "prospectus",
+        "market abuse",
+        "listing rules?",
+        "ucits",
+        "mifid\\w*",
+        "investment funds? rules"
+      ]
+    },
+    {
+      "kind": "AML",
+      "terms": [
+        "aml",
+        "anti-money",
+        "money laundering",
+        "terroris[mt] financing",
+        "fatf",
+        "financial crime",
+        "bank secrecy act"
+      ]
+    }
+  ],
+  "document_kinds": [
+    {
+      "name": "consultation or proposal",
+      "points": 4,
+      "terms": [
+        "consult\\w+",
+        "cp\\d+/\\d+",
+        "propos\\w+",
+        "requests? (?:comment|information)",
+        "call for (?:evidence|input)",
+        "discussion paper",
+        "invites? comment",
+        "seeks? (?:comment|views)"
+      ]
+    },
+    {
+      "name": "final rule or standard",
+      "points": 5,
+      "terms": [
+        "final (?:rules?|standards?|guidelines|report|policy)",
+        "finali[sz]es?",
+        "adopts?",
+        "publishes final",
+        "policy statement",
+        "ps\\d+/\\d+",
+        "regulation \\(eu\\)",
+        "delegated regulation",
+        "approves? (?:final|rule)"
+      ]
+    },
+    {
+      "name": "flagship report or results",
+      "points": 4,
+      "terms": [
+        "financial stability (?:report|review)",
+        "annual report",
+        "results of",
+        "stress test results",
+        "risk (?:assessment|dashboard|review)",
+        "quarterly banking profile",
+        "record of the financial policy committee",
+        "global monitoring report",
+        "progress report",
+        "peer review",
+        "work programme",
+        "priorities"
+      ]
+    },
+    {
+      "name": "report or guidance",
+      "points": 3,
+      "terms": [
+        "report",
+        "guidance",
+        "guidelines?",
+        "statement",
+        "framework",
+        "standards?",
+        "recommendations?",
+        "opinion",
+        "review",
+        "decision",
+        "letter",
+        "handbook",
+        "q&a",
+        "faqs?"
+      ]
+    },
+    {
+      "name": "speech",
+      "points": 1,
+      "terms": ["speech", "remarks", "keynote", "lecture", "interview", "testimony", "panel"]
+    },
+    {
+      "name": "data or routine",
+      "points": 0,
+      "terms": [
+        "statistics",
+        "statistical",
+        "weekly report",
+        "minutes",
+        "agenda",
+        "calendar",
+        "consolidated financial statement",
+        "monetary developments",
+        "euro area (?:monthly|quarterly)",
+        "balance of payments",
+        "interest rate statistics",
+        "survey results",
+        "discount rate",
+        "h\\.\\d",
+        "money and credit",
+        "effective interest rates",
+        "mortgage lenders",
+        "bank rate (?:maintained|held|reduced)",
+        "events?",
+        "conference",
+        "(?:re)?appoint\\w+",
+        "joins",
+        "elected",
+        "board members?"
+      ]
+    }
+  ],
+  "points_by_category": {"Letter": 3, "Publication": 3, "Press release": 2, "News": 2, "Speech": 1},
+  "points_for_another_category": 2,
+  "points": {"in_a_standard_topic": 3, "in_no_topic": -2, "topic_1": 1, "chosen_focus": 3},
+  "shortlist": {"main": 24, "per_institution": 4, "always_kept_without_focus": 5, "left_out": 4}
+}

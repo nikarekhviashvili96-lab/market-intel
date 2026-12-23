@@ -318,3 +318,5 @@ December, has seen the automatic issue of 3 January, and has checked three items
 ## გადახრები
 
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
+
+2026-12-23 — T3: the shared fixture is the evidence's 191 titles minus the 116 rows of the sources whose terms do not allow it (T2: FINMA, Bank of England, SRB, FDIC, ADB, EIB, AIIB, World Bank; FINMA had none there), so 75 rows remain and the topic counts differ from evidence §5. Why: §6 keeps titles of a source marked "no" out of this public repository. They stand in the first commit of pull request 168, which is not rewritten.
