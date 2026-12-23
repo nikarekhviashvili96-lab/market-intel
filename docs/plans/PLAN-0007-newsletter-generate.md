@@ -1,0 +1,148 @@
+---
+id: PLAN-0007
+type: plan
+title: Generate newsletter on the site — build plan for SPEC-0022 (three period choices, "Skip what I already have") and for the parts of SPEC-0019 REQ-1904 and REQ-1914 that stay; it replaces PLAN-0006's task T15
+status: draft
+created: 2026-12-23
+updated: 2026-12-23
+spec: "[[SPEC-0022-newsletter-generate-period-and-skip]]"
+adrs:
+  - "[[ADR-0111-skip-tick-box-is-a-column-of-the-request-row]]"
+  - "[[ADR-0108-issue-storage-one-set-of-tables-for-every-kind]]"
+  - "[[ADR-0109-one-newsletter-workflow-schedule-and-generate]]"
+  - "[[ADR-0110-one-guard-core-and-the-writers-boundary]]"
+  - "[[ADR-0102-portfolio-records-and-dispatch-token]]"
+  - "[[ADR-0007-ai-security-and-observability]]"
+---
+
+# PLAN-0007: Generate newsletter on the site
+
+**A draft written ahead of its spec's approval**, at the owner's word of 2026-12-23 ("leave it ready for my
+approval. Do not build Generate before I approve."). It cannot be approved before
+[[SPEC-0022-newsletter-generate-period-and-skip]] is: the approval tool refuses a plan on a spec that is not
+approved. If the spec changes at its review or approval, this plan is corrected before it is offered. **Nothing here
+is built until the owner has approved the spec, the ADR and this plan.**
+
+## 1. Approach
+
+The Generate button was task T15 of [[PLAN-0006-regulatory-newsletter]], planned with a "Last 30 days" period. The
+owner's decision of 2026-12-23 changed the period and added the tick box, so T15 is built here instead, whole:
+SPEC-0019's button, steps and limits (REQ-1904, REQ-1914, AC-1909) together with SPEC-0022's period and skip.
+**This plan replaces PLAN-0006's T15 and nothing else of it.** PLAN-0006 is not edited now; when this plan is
+approved, T1 appends one dated line under PLAN-0006's deviations heading saying that T15 is built by PLAN-0007, and
+PLAN-0006's T17 (focus topics) and T18 (own links) then add their fields to the form this plan builds.
+
+The order is the shortest path to something the owner can press: **the one new column → the job honours the skip →
+the form and the server route** (the owner sees the form and can generate) **→ the "nothing new" ending of a run →
+what the issue page says → the check on live.** One decision is an ADR, approved together with this plan:
+[[ADR-0111-skip-tick-box-is-a-column-of-the-request-row]] — one additive column and one check; the workflow keeps
+its four inputs.
+
+**It must not disturb the first automatic issue (3 January 2027, 04:30 UTC).** PLAN-0006's T16 freezes
+`newsletter.yml`, the guard, the reading and migrations from 1 January 12:00 UTC. So T1 (a migration), T2 (the job)
+and T4 (the workflow) are merged **before 1 January 12:00 UTC or after the issue of 3 January has been seen — never
+between**. If the approvals come later than 30 December, the whole plan starts after 3 January; nothing is squeezed
+in. T3 (the site) touches none of the frozen parts, but it needs T1 and T2 on live, so it follows the same rule.
+
+**Rules of the build**, as PLAN-0006's: no delete of any kind; no `npx`; no new install; no agent write to the live
+database — a migration reaches live only by a merge to `main` with the owner's yes; no secret is ever printed;
+pull-request branches are updated only with `gh pr update-branch`; each phase in a fresh subagent with a 90-minute
+limit; one browser test run at a time on the owner's computer.
+
+## 2. Steps that need the owner by hand — all of them, in order
+
+No new secret, token or setting: Generate uses `GITHUB_DISPATCH_TOKEN` in Vercel, which the Digest's Regenerate
+already uses (names only; no value was read).
+
+| # | When | What | Exact place |
+|---|---|---|---|
+| 1 | First | The spec review's findings are answered; then approve, in this order: `/approve spec 0022`, `/approve adr 0111`, `/approve plan 0007` | the Claude Code chat |
+| 2 | With T1 | Say yes to merging the pull request that holds the one migration. It adds the column `skip_covered` and one check to `markets.issue_requests` on live. It only adds; it has no down script | the chat (your yes); the pull request then shows "migrate" green |
+| 3 | After T3 | Open Regulatory → Newsletter, press "Generate newsletter", look at the three choices and the count, and press Generate once with "Since my last issue". **This is a real run: it uses one of the day's 3 and writes one issue on live.** | the site |
+| 4 | After T4, at least 30 minutes after step 3 | Press Generate again with the same choice. You should read "Nothing new … No issue was started, and no run was used", and "runs left today" should not change. Tell the agent what you saw | the site |
+
+## 3. Tasks
+
+Every task writes its failing test first and is one commit; PR-A to PR-E are small pull requests, each green alone.
+
+- [ ] T1 — **The column for the tick, and the hand-over from PLAN-0006** (PR-A; needs the owner's yes, step 2; a migration — a step `git revert` cannot undo, so the question comes first). One migration that adds `skip_covered boolean not null default false` and the check "true only when `origin = 'generated'` and `created_by` is set" to `markets.issue_requests`; no policy, grant or trigger touched. Failing tests first, new cases in `tests/db/test_issue_access.py`: the owner stores a generated request with the tick; the job's role and a scheduled row are refused it; a row stored without the column reads false; viewer, no-role and anonymous read 0 rows; update and delete still refused. In the same pull request: one dated line appended under PLAN-0006's deviations heading — "T15 is built by PLAN-0007". (REQ-2204, REQ-2206; AC-2205 database part, AC-2210 database part; ADR-0111) — verify: CI `gates` and `migrate` dry run green and showing exactly one new migration; after the merge `migrate` green; `tests/db/test_access.py`, `test_digest_access.py`, `test_portfolio_access.py` unedited and green
+- [ ] T2 — **The job honours the skip, and checks the stored request again** (PR-B). The shared fixture `tests/fixtures/newsletter_covered.json` (hand-made rows only; no title of a source marked "no", no real issue text). In `ingest/newsletter.py`: read the tick with the request; the covered links from `issue_sources.used`, `item_link` and the issue's `shortlist` links, good issues of the same kind only; covered items taken out before `select`; a scheduled run never skips whatever the row says; the row checked again (first day not after last, last day not after today, at most 92 days) before any request is made; the counts "new" and "left out as covered" carried into the issue's body. No change to `ingest/newsletter_guard.py`, the prompt or the schema. Failing tests first: `tests/test_newsletter_skip.py` (the covered set case by case; later-the-same-day items stay; tick off equals today's shortlist; a scheduled run never skips) and the cases "the stored request is checked again" and "never filled with old items" in `tests/test_newsletter_run.py`. (REQ-2203, REQ-2204, REQ-2205 "never filled", REQ-2206 job side; AC-2204 job side, AC-2205, AC-2208 job part, AC-2209; M-2201, M-2202) — verify: `"$(bash scripts/venv_python.sh)" -m pytest tests/test_newsletter_skip.py tests/test_newsletter_run.py tests/test_newsletter_guard.py tests/test_newsletter_select.py -q`; `git diff --stat main -- ingest/newsletter_guard.py ingest/newsletter_prompt.md ingest/newsletter_schema.json` empty
+- [ ] T3 — **The form and the server route — the owner can press Generate** (PR-C; the first thing the owner sees). `web/lib/newsletter-period.ts` (the three choices resolved and checked on the server: exact patterns, real dates, not after today, at most 92 days, a month only from the list; "my last issue" from the latest `period_end` of a good issue), `web/lib/newsletter-new-items.ts` (the covered set and the count, by the same rule as the job, on the same fixture), `web/lib/newsletter-generate.ts` and `web/app/api/newsletter/generate/route.ts` (the owner checked first; the limits of REQ-1914 from the workflow's run list, as `web/lib/regenerate.ts` does for the Digest; "nothing new" refused before anything is stored or started; the request row inserted under the owner's session; the workflow started with the kind, `generated`, an empty period and the row's id), and the form on `/regulatory/newsletter`: three radio choices, two date fields, the month list with "partial", the ticked box, the period in words, the count line, the fixed sentences, the steps (Reading sources → Writing → Checking → Done) and "2 runs left today, both kinds". Failing tests first: `web/tests/newsletter-period.test.ts`, `web/tests/newsletter-new-items.test.ts`, `web/tests/newsletter-generate.test.ts` (every state of AC-1909; "a refused period starts nothing"; "nothing new starts nothing"; "little is said and still starts"; "who may ask"), and `web/e2e/newsletters.spec.ts` "the generate form" at 375 and 1440 px, light and dark; `outside-calls.spec.ts` stays green. (REQ-2201, REQ-2202, REQ-2205 site side, REQ-2206 site side, REQ-2207; SPEC-0019 REQ-1904 button and steps, REQ-1914; AC-2201, AC-2202, AC-2203, AC-2204 site side, AC-2206, AC-2210; AC-1909; M-2203, M-2204) — verify: the `web` unit tests; `bash scripts/e2e.sh`; `bash .claude/hooks/py.sh tools/gates/gate.py`; then the owner's step 3
+- [ ] T4 — **A run that finds nothing new ends quietly** (PR-D; touches `newsletter.yml`, so the freeze rule of §1 applies). `prepare` stores the refused row with the fixed reason, writes no writer file, sets one output and ends without failure; the workflow skips the writer, check, retry and guard steps on that output, the way it already skips them on `steps.again.outputs.written`; the form shows the fixed sentence with "This run counted towards today's limit." The `inputs:` block is not touched. Failing tests first: `tests/test_newsletter_run.py` "nothing new by the time the job runs"; a new case in `tests/test_newsletter_workflow.py` that reads the step conditions; the existing "four inputs" and "allowed tools" cases stay unedited and green. (REQ-2205 job side; AC-2207, AC-2209 workflow part) — verify: pytest on both files; CI green; the owner's step 4
+- [ ] T5 — **The issue says what it did** (PR-E). In the shared issue frame `web/app/components/issues/`: the lines "Left out as already covered: N items." and "Short issue: only N new items in this period.", put by code from the stored body, absent when the number is 0 or the issue is not short; in `ingest/newsletter.py` `title`, a period of one day is titled with the one date. Failing tests first: `tests/test_newsletter_title.py` "one day" (the twelve months and the two existing range cases stay green), `web/e2e/newsletters.spec.ts` "the issue page" (the two lines; an old issue without the counts shows neither). (REQ-2207; AC-2208 page part) — verify: pytest on the title file; `bash scripts/e2e.sh`
+- [ ] T6 — **Focus-topic counts are counted after the skip** (no pull request of its own: one test case added to PLAN-0006's T17 when that task is built, on this plan's fixture). Until T17 exists the form shows no topic counts, so there is nothing to build here. (REQ-2203 last sentence) — verify: `web/tests/newsletter-topics.test.ts` "counts after the skip", in T17's pull request
+- [ ] T7 — **The check on live** (no code; the owner's steps 3 and 4). One generated issue with "Since my last issue"; then a second press answered "Nothing new" with the runs left unchanged; a read-only count, written in this plan's deviations, of items in the new issue that an earlier good issue had summarised — it must be 0. The public log of the run is read line by line: counts only, no date of the request, no title. (AC-2206 on live; M-2201, M-2203) — verify: the run's log; the owner's word, recorded
+- [ ] T8 — **Done.** The `verifier` subagent on every criterion AC-2201 to AC-2210 and AC-1909. — verify: `verifier` → `VERDICT: pass`
+
+**Requirements → tasks.** REQ-2201 → T3 · REQ-2202 → T3 · REQ-2203 → T2, T3, T6 · REQ-2204 → T1, T2 · REQ-2205 → T2,
+T3, T4 · REQ-2206 → T1, T2, T3 · REQ-2207 → T3, T5 · SPEC-0019 REQ-1904 (the button, the steps, the reference; a's
+period replaced) → T3 · SPEC-0019 REQ-1904 b, c → stay PLAN-0006's T17, T18 · SPEC-0019 REQ-1914 → T3.
+
+**Acceptance criteria → tasks.** AC-2201 → T3 · AC-2202 → T3 · AC-2203 → T3 · AC-2204 → T2, T3 · AC-2205 → T1, T2 ·
+AC-2206 → T3, T7 · AC-2207 → T4 · AC-2208 → T2, T5 · AC-2209 → T2, T4 · AC-2210 → T1, T3 · AC-1909 → T3.
+
+## 4. Gates, tests and evals
+
+- Must be green before every merge: `bash .claude/hooks/py.sh tools/gates/gate.py` (graph, json, toml, python,
+  shell, eol, secrets, instructions, tasks, budget, lint, unit, e2e) and the pull request's CI `gates`; for PR-A
+  also `migrate`'s dry run. A red gate is fixed, never bypassed.
+- Must stay green **unedited**: `tests/test_newsletter_guard.py`, `tests/test_digest_guard.py`,
+  `tests/test_newsletter_select.py`, the "four inputs" and "allowed tools" cases of
+  `tests/test_newsletter_workflow.py`, `tests/db/test_newsletter_scheduler.py`, and the access tests named in T1.
+- Added: unit, database and browser tests only — the files named in §3. No new gate, so no new drill case. No eval
+  set: nothing the writer or the guard does changes. The page JavaScript budget of the `e2e` gate is not raised.
+- No install. If a task finds it needs one, it stops and the owner is asked first.
+
+## 5. Security review points
+
+The `critic-security` lens reads PR-B, PR-C and PR-D before each is merged, and looks for exactly these:
+
+1. **The dates are outside input.** Checked by an exact pattern and as real calendar dates on the server; stored as
+   typed `date` values through the database client, never joined into a query text; checked again by the job; never
+   in a command line, a workflow input, a run name or a log.
+2. **Who may ask.** The route checks the owner before it reads the database or calls GitHub; a viewer, an account
+   without a role and a signed-out request are refused first. The count is an owner-only answer too.
+3. **The request row.** Inserted under the owner's own session, so the database's own rule decides; the server never
+   uses a stronger key for it. The tick cannot be stored on a scheduled or creator-less row.
+4. **The start of the workflow.** Only the kind, the fixed word `generated`, an empty period and the row's id leave
+   the site; the id is checked as an id by the job. `GITHUB_DISPATCH_TOKEN` is read from the environment, never
+   returned, logged or sent to the browser.
+5. **The skip only removes.** No path lets the skip, the period or the count add a candidate, reach the writer's
+   files, or change what the guard checks. The writer's allowed tools and denied folders in `newsletter.yml` are
+   untouched.
+6. **The public log.** New lines print fixed words and counts only.
+
+## 6. Orchestration
+
+Code loop ([[ADR-0005-maker-checker-orchestration]], stage I): only if `orchestration/config.toml` has
+`enabled = true`. Otherwise the review is the three critic lenses on PR-B and PR-C, the security lens on PR-D, and
+`verifier` at the end.
+
+## 7. Risks and rollback
+
+**Rollback, with no delete.** A code pull request is undone by `git revert` and a new merge. The migration is never
+reverted: the column stays, reads `false`, and is unused. The form is hidden by reverting PR-C; a hand start from
+GitHub → Actions → newsletter → Run workflow stays as the way to generate, as today.
+
+| Risk | Mitigation | Rollback |
+|---|---|---|
+| The migration or the job change disturbs the automatic issue of 3 January | Merged before 1 January 12:00 UTC or after the issue of the 3rd is seen, never between (§1); a scheduled run never reads the tick; the access and scheduler tests stay green unedited | Revert PR-B or PR-D; the column stays unused |
+| Adding a column with a default to an append-only table fails on Supabase | T1 runs it on the test database and in `migrate`'s dry run before any merge | The pull request is not merged; ADR-0111's alternative is put to the owner |
+| The site and the job count "new items" differently | One fixture, two tests, the same links (AC-2204); the job's own "nothing new" ending is the net under it | Fix the side that is wrong; until then the form's count is only a hint and the job decides |
+| The first Generate finds no earlier good issue on live | REQ-2202's fallback: the last 30 days, said on the form | — |
+| PLAN-0006's T17 or T18 is built first and adds fields to a form that does not exist yet | They are milestone 3 of PLAN-0006, after 3 January; this plan's T3 comes before them, and each says so in its pull request | — |
+| The approvals come too late for a build before the freeze | The whole plan starts after 3 January; the hand start stays | — |
+
+**Not verified:** the live database (only migration files were read); the column on Supabase (see T1); how many
+items a real period holds after the skip; that `GITHUB_DISPATCH_TOKEN` in Vercel still holds a valid value; whether
+PLAN-0006's first hand-run issue (its T12) exists yet — until it does, "Since my last issue" shows the 30-day
+fallback on live; every statement about files that do not exist yet (`web/lib/newsletter-*.ts`, the route).
+
+## 8. Done when
+
+Every task is ticked; every gate is green; `verifier` → `VERDICT: pass`; the owner has generated one issue with
+"Since my last issue" on live and has read "Nothing new" on the second press with the runs left unchanged.
+
+## გადახრები
+
+(Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
