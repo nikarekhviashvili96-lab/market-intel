@@ -3,8 +3,8 @@ the writer may be given, and one reading record per source for `markets.issue_so
 
 - A source whose terms do not allow it (ingest/newsletter_terms.py) is never requested.
 - One request at a time, a pause between requests to one site, the job's User-Agent, at most MAX_REQUESTS a run
-  (every redirect is one). Only https addresses on the public internet are asked, a redirect's target included, and
-  only on the site the request began at: the terms were read for that site.
+  (every redirect is one). Only https addresses on the public internet are asked, and only on the site the source's
+  terms were read on (newsletter_terms.covers) — the stored link, a redirect's target and a linked PDF alike.
 - The original document is the stored link itself when it is a PDF, otherwise at most one PDF linked from the page's
   main text, chosen by the words it shares with the title (choose_document).
 - Whatever goes wrong with one source is its own record's reason; the others are not touched.
@@ -33,7 +33,7 @@ import httpx
 
 from ingest.feeds import USER_AGENT
 from ingest.newsletter_pdf import MAX_PAGES, PdfNotRead, pdf_text
-from ingest.newsletter_terms import NOT_SUMMARISED, may_give_to_writer
+from ingest.newsletter_terms import NOT_SUMMARISED, covers, may_give_to_writer
 
 MAX_REQUESTS = 70
 MAX_REDIRECTS = 5
@@ -149,10 +149,6 @@ def _site(url: httpx.URL) -> str:
     return url.host.removeprefix("www.")
 
 
-def _same_site(first: httpx.URL, other: httpx.URL) -> bool:
-    return _site(other) == _site(first) or _site(other).endswith("." + _site(first))
-
-
 _TOO_SLOW = "the answer took longer than {} seconds"
 
 
@@ -186,19 +182,17 @@ class _Fetcher:
         self._last: dict[str, float] = {}  # site → when its last request ended
         self.requests = 0
 
-    def get(self, address: str) -> _Answer:
+    def get(self, address: str, source_id: str) -> _Answer:
         """The answer "200 OK" at the address, or NotRead."""
-        url = start = self._checked(address)
+        url = self._checked(address, source_id)
         for _ in range(MAX_REDIRECTS + 1):
             answer = self._ask(url)
             if isinstance(answer, _Answer):
                 return answer
-            url = self._checked(answer)
-            if not _same_site(start, url):
-                raise NotRead("sent on to another site")
+            url = self._checked(answer, source_id)
         raise NotRead("sent on too many times")
 
-    def _checked(self, address: str) -> httpx.URL:
+    def _checked(self, address: str, source_id: str) -> httpx.URL:
         """The address, if it may be asked. The name is looked up again for the connection itself; a name that turned
         private in between would still have to show a valid certificate for that name."""
         try:
@@ -207,6 +201,8 @@ class _Fetcher:
             raise NotRead("not a plain https address") from None
         if url.scheme != "https" or not url.host or url.userinfo:
             raise NotRead("not a plain https address")
+        if not covers(source_id, url.host):
+            raise NotRead("the link is on a site whose terms were not read")
         try:
             addresses = [str(ipaddress.ip_address(url.host))]
         except ValueError:
@@ -460,11 +456,11 @@ def _is_pdf_link(address: str) -> bool:
     return _file(address).lower().endswith(".pdf")
 
 
-def choose_document(story: Story, page: Page, page_url: str, site_wide: frozenset[str]) -> str | None:
+def choose_document(story: Story, page: Page, site_wide: frozenset[str]) -> str | None:
     """The one PDF linked from the page's main text whose link text and file name share the most words with the
     title, at least MIN_SHARED_WORDS, common words and the institution's name not counted. Between equals the one
     with the fewest other words ("Annex to …" loses); still equal, none — a place on the page never decides. Not
-    taken: a file another candidate's page links too, and a file on another site, whose terms may differ."""
+    taken: a file another candidate's page links too, and a file on a site whose terms were not read."""
     if page.has_too_many_links:
         return None
     own_name = _words(f"{INSTITUTIONS.get(story.source_id, '')} {story.publisher}")
@@ -473,7 +469,7 @@ def choose_document(story: Story, page: Page, page_url: str, site_wide: frozense
     addresses: dict[str, str] = {}  # file address → the address as linked
     for address, link_text in page.links:
         file = _file(address)
-        if not _is_pdf_link(address) or file in site_wide or not _same_site(httpx.URL(page_url), httpx.URL(address)):
+        if not _is_pdf_link(address) or file in site_wide or not covers(story.source_id, httpx.URL(address).host):
             continue
         name = _words(f"{link_text} {unquote(file.rpartition('/')[2])}")
         shared = name & title
@@ -530,7 +526,7 @@ class _Reader(Generic[C]):
         kind = "document" if _is_pdf_link(self.candidate.link) else "page"  # what it is when nothing comes back
         asked = fetcher.requests
         try:
-            answer = fetcher.get(self.candidate.link)
+            answer = fetcher.get(self.candidate.link, self.candidate.source_id)
             kind = "document" if answer.is_pdf else "page"
             if answer.is_pdf:
                 self.document_text = _document(answer)
@@ -550,12 +546,12 @@ class _Reader(Generic[C]):
         """Ask for the one PDF the page links as its original document, if there is one."""
         if self.page is None:
             return
-        self.document_url = choose_document(self.candidate, self.page, self.page_url, site_wide)
+        self.document_url = choose_document(self.candidate, self.page, site_wide)
         if self.document_url is None:
             return
         asked = fetcher.requests
         try:
-            answer = fetcher.get(self.document_url)
+            answer = fetcher.get(self.document_url, self.candidate.source_id)
             if not answer.is_pdf:
                 raise NotRead("not a PDF")
             self.document_text = _document(answer)

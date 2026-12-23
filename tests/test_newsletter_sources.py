@@ -5,6 +5,7 @@ what docs/specs/evidence/2026-12-22-newsletter-probe.md §2 and §4 recorded —
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import gzip
 import hashlib
@@ -56,6 +57,7 @@ class Web:
         self.answers = answers
         self.requests: list[httpx.Request] = []
         self.addresses: dict[str, list[str]] = {}  # host → what the name lookup says; public when not listed
+        self.looked_up: list[str] = []
         self.time = 0.0
         self.pauses: list[float] = []
         self._busy = threading.Lock()
@@ -80,12 +82,21 @@ class Web:
         self.time += seconds
 
     def _resolve(self, host: str) -> list[str]:
+        self.looked_up.append(host)
         return self.addresses.get(host, ["93.184.216.34"])
 
     def read(self, *candidates: Candidate) -> sources.SourcesRead[Candidate]:
         with httpx.Client(transport=httpx.MockTransport(self._handle)) as client:
             return sources.read_sources(candidates, client, now=lambda: NOW, resolve=self._resolve,
                                         sleep=self._sleep, clock=lambda: self.time)
+
+
+@pytest.fixture
+def eba_hosts(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
+    """As if the EBA's terms had been read on these hosts, to reach the checks behind the terms."""
+    def allow(*hosts: str) -> None:
+        monkeypatch.setitem(terms.TERMS, "eba", dataclasses.replace(terms.TERMS["eba"], hosts=hosts))
+    return allow
 
 
 def reason_of(web: Web, link: str) -> str:
@@ -106,7 +117,7 @@ PAGE = "https://www.eba.europa.eu/news/one"
 
 # ── AC-1904: read, not read, and the stored reason ─────────────────────────────────────────────────────────────────
 def test_only_the_readable_page_is_read_and_the_reasons_are_stored() -> None:
-    good, forbidden, short = PAGE, "https://www.imf.org/en/News/one", "https://www.iadi.org/en/news/one"
+    good, forbidden, short = PAGE, f"{PAGE}/forbidden", f"{PAGE}/short"
     web = Web({good: html(text_of(3156)), forbidden: httpx.Response(403, text="Access Denied"),
                short: httpx.Response(200, html=f"<body><div>{text_of(1096)}</div><main>{text_of(54)}</main></body>")})
     result = web.read(candidate(good), candidate(forbidden), candidate(short))
@@ -162,7 +173,7 @@ def test_an_answer_that_is_not_a_page() -> None:
 def test_one_request_at_a_time_with_a_pause_between_requests_to_one_site() -> None:
     links = ["https://www.eba.europa.eu/1", "https://www.eba.europa.eu/2", "https://www.bis.org/1"]
     web = Web({link: html(text_of(500)) for link in links})
-    web.read(*map(candidate, links))
+    web.read(candidate(links[0]), candidate(links[1]), candidate(links[2], "bis"))
     assert web.asked == links  # each stored link once, in order; Web fails on two at one time
     assert web.pauses == [sources.PAUSE_SECONDS]
 
@@ -199,6 +210,17 @@ def test_a_source_that_may_not_be_given_to_the_writer_is_never_requested() -> No
     assert (record.was_read, record.reason, record.read_at) == (False, terms.NOT_SUMMARISED, None)
 
 
+@pytest.mark.parametrize("link", [
+    "https://www.finma.ch/en/news/one", "https://www.bankofengland.co.uk/news/one", "https://www.ecb.europa.eu/one",
+    "https://evil-eba.europa.eu/one", "https://eba.europa.eu.evil.com/one", "https://www.eba.europa.eu./one",
+])
+def test_an_allowed_sources_link_on_another_site_is_never_requested(link: str) -> None:
+    """The mark was given for the institution's own site; its feed can link anywhere."""
+    web = Web({link: html(text_of(500))})
+    assert reason_of(web, link) == "the link is on a site whose terms were not read"
+    assert (web.requests, web.looked_up) == ([], [])
+
+
 # ── which addresses may be asked ───────────────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("link", ["http://www.eba.europa.eu/one", "ftp://www.eba.europa.eu/one", "file:///etc/hosts",
                                   "https://user@www.eba.europa.eu/one", "https:///one", "https://www.eba.europa.eu:port/one"])
@@ -211,7 +233,8 @@ def test_only_plain_https_addresses(link: str) -> None:
 @pytest.mark.parametrize("address", ["127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254",
                                      "0.0.0.0", "100.64.0.1", "224.0.0.1", "::1", "fe80::1", "fc00::1",
                                      "::ffff:127.0.0.1", "::ffff:10.0.0.1"])
-def test_no_private_loopback_or_link_local_address(address: str) -> None:
+def test_no_private_loopback_or_link_local_address(address: str, eba_hosts: Callable[..., None]) -> None:
+    eba_hosts(address, "inside.example.org")
     literal = f"[{address}]" if ":" in address else address
     web = Web({})
     web.addresses["inside.example.org"] = ["93.184.216.34", address]  # one bad address is enough
@@ -221,10 +244,11 @@ def test_no_private_loopback_or_link_local_address(address: str) -> None:
 
 
 @pytest.mark.parametrize("target", ["https://169.254.169.254/latest", "http://www.eba.europa.eu/two",
-                                    "https://inside.www.eba.europa.eu/"])
-def test_a_redirect_is_checked_like_the_first_address(target: str) -> None:
+                                    "https://inside.example.org/"])
+def test_a_redirect_is_checked_like_the_first_address(target: str, eba_hosts: Callable[..., None]) -> None:
+    eba_hosts("www.eba.europa.eu", "169.254.169.254", "inside.example.org")
     web = Web({PAGE: httpx.Response(302, headers={"Location": target})})
-    web.addresses["inside.www.eba.europa.eu"] = ["10.0.0.1"]
+    web.addresses["inside.example.org"] = ["10.0.0.1"]
     reason_of(web, PAGE)
     assert web.asked == [PAGE]
 
@@ -232,7 +256,7 @@ def test_a_redirect_is_checked_like_the_first_address(target: str) -> None:
 def test_a_redirect_to_another_site_is_not_followed() -> None:
     """The terms were read for the institution's own site; another publisher's page must not come in through it."""
     web = Web({PAGE: httpx.Response(302, headers={"Location": "https://www.finma.ch/one"})})
-    assert reason_of(web, PAGE) == "sent on to another site"
+    assert reason_of(web, PAGE) == "the link is on a site whose terms were not read"
     assert web.asked == [PAGE]
 
 

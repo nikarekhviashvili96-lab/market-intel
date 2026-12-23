@@ -104,6 +104,27 @@ def _section(heading: str) -> str:
 
 
 @pytest.mark.parametrize("source_id", sorted(terms.TERMS))
+def test_every_row_covers_only_the_site_its_terms_were_read_on(source_id: str) -> None:
+    row = terms.TERMS[source_id]
+    read_at = set(re.findall(r"<https://([^/>]+)/", _section(row.place)))
+    assert len(read_at) == 1
+    site = read_at.pop().removeprefix("www.")
+    assert row.hosts == (site, f"www.{site}")
+
+
+@pytest.mark.parametrize(("source_id", "host", "covered"), [
+    ("eba", "www.eba.europa.eu", True), ("eba", "eba.europa.eu", True),
+    ("eba", "www.finma.ch", False), ("eba", "www.bankofengland.co.uk", False), ("eba", "www.ecb.europa.eu", False),
+    ("eba", "evil-eba.europa.eu", False), ("eba", "eba.europa.eu.evil.com", False), ("eba", "eba.europa.eu.", False),
+    ("eba", "files.eba.europa.eu", False), ("eba", "europa.eu", False), ("eba", "", False),
+    ("ecb", "www.bankingsupervision.europa.eu", False),  # a site of its own, whose terms were not read
+    ("nobody", "www.eba.europa.eu", False),
+])
+def test_a_host_is_covered_only_when_its_own_terms_were_read(source_id: str, host: str, covered: bool) -> None:
+    assert terms.covers(source_id, host) is covered
+
+
+@pytest.mark.parametrize("source_id", sorted(terms.TERMS))
 def test_every_row_names_the_date_and_the_place_its_terms_were_read(source_id: str) -> None:
     row = terms.TERMS[source_id]
     section = _section(row.place)

@@ -225,7 +225,7 @@ def test_a_page_with_very_many_links_is_done_fast_and_gives_no_document() -> Non
     many = "".join(link(f"/files/{n}-liquidity-funding.pdf") for n in range(100_000))
     started = time.monotonic()
     page = sources.parse_page(f"<main>{many}{link(GOOD, TITLE)}</main>", PAGE)
-    assert sources.choose_document(candidate(PAGE, title=TITLE), page, PAGE, frozenset()) is None
+    assert sources.choose_document(candidate(PAGE, title=TITLE), page, frozenset()) is None
     assert time.monotonic() - started < 20
     assert len(page.links) == sources.MAX_LINKS
 
@@ -233,7 +233,7 @@ def test_a_page_with_very_many_links_is_done_fast_and_gives_no_document() -> Non
 def test_many_equal_links_are_compared_once_each() -> None:
     page = sources.parse_page("".join(link(f"/files/{n}-liquidity-funding.pdf") for n in range(sources.MAX_LINKS)), PAGE)
     started = time.monotonic()
-    assert sources.choose_document(candidate(PAGE, title=TITLE), page, PAGE, frozenset()) is None
+    assert sources.choose_document(candidate(PAGE, title=TITLE), page, frozenset()) is None
     assert time.monotonic() - started < 5
 
 
