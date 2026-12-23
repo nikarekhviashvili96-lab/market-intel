@@ -8,6 +8,7 @@ import { createPortfolio, deletePortfolio, renamePortfolio, setTodayPortfolio, t
 import PendingButton from "@/app/components/PendingButton";
 import { ActionMessage, buttonClass, inputClass } from "../ui";
 import { useBusyStart } from "@/lib/busy";
+import { useScriptReady } from "@/lib/script-ready";
 import type { Portfolio } from "@/lib/load-portfolio";
 
 type Mode = "idle" | "create" | "rename" | "delete";
@@ -23,6 +24,7 @@ export default function PortfolioBar({ portfolios, selected, lotCount }: { portf
     return r;
   }, null);
   const [flagged, flag, flagging] = useActionState<ActionState, FormData>(setTodayPortfolio, null);
+  const ready = useScriptReady();
 
   return (
     <div className="flex flex-col gap-3">
@@ -70,7 +72,7 @@ export default function PortfolioBar({ portfolios, selected, lotCount }: { portf
             <button
               type="submit"
               aria-pressed={selected.showOnToday}
-              disabled={flagging}
+              disabled={flagging || !ready}
               data-testid="today-flag"
               title={selected.showOnToday ? "The Today page shows this portfolio's day change. Press to show no portfolio there." : "Show this portfolio's day change on the Today page (one portfolio at a time)."}
               className={`${buttonClass("outline")} aria-pressed:bg-accent aria-pressed:text-accent-on`}

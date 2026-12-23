@@ -294,6 +294,39 @@ test("the control on the Portfolios tab flags a portfolio: Today shows that port
   await expect(page.getByTestId("today-portfolio")).toHaveCount(0);
 });
 
+// Until the page's script runs, a pressed form button makes the browser send the form the plain way, and Next.js answers
+// that on a partly prerendered page without the page's beginning: saved, but a blank screen (PLAN-0005 T6).
+test("pressing a form's button before the page's script is ready sends nothing and leaves the page standing", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await logIn(page);
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(/\/_next\/static\/.*\.js/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const posts: string[] = [];
+  page.on("request", (r) => void (r.method() === "POST" && r.url().includes("/portfolio/") && posts.push(r.url())));
+
+  await page.goto(`/portfolio/portfolios?p=${SELL_PORTFOLIO}`, { waitUntil: "commit" });
+  const flag = page.getByTestId("today-flag");
+  await expect(flag).toBeVisible({ timeout: 20_000 });
+  await flag.click({ force: true, noWaitAfter: true }); // as a person presses: whatever state the button is in
+  await page.waitForTimeout(1500); // time for a wrongly sent form to be answered
+  expect(posts, "nothing is sent before the script is ready").toEqual([]);
+  await expect(page.getByRole("heading", { level: 1, name: "Portfolios", exact: true })).toBeVisible();
+  // the same for every other button of the page that saves something
+  const early = await page.locator('form:not([method="get"]) button[type="submit"]:enabled').allInnerTexts();
+  expect(early, "buttons that could be pressed too early").toEqual([]);
+
+  release();
+  await expect(flag).toBeEnabled({ timeout: 20_000 });
+  await flag.click();
+  await expect(flag).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Add lot" })).toBeEnabled();
+});
+
 for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
   test.describe(`${width} px`, () => {
     test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
