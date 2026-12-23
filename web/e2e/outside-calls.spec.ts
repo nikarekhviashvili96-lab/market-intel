@@ -5,6 +5,8 @@
 //   - every other main page opens with no outside call at all — the Watchlist and Portfolios included, which used to
 //     start a Yahoo session on open (D-084).
 // ASML.AS is opened by no other check, so its first open here is the server's first.
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
@@ -53,4 +55,35 @@ test("the company page reads Yahoo once per cache window; every other page opens
     expect(c.rest, `${path} read its data`).toBeGreaterThan(0);
     expect(outside(c), `${path}: outside calls on open`).toBe(0);
   }
+});
+
+// PLAN-0005 T6 (SPEC-0018 REQ-1814, REQ-1818): every page the menu knows, read from the menu's own list, so a tab added
+// later is opened here too. A viewer who types the address of a tab hidden from them is answered without an outside call.
+test("every page of the menu opens with no outside call, for the owner and for a viewer; signed out it leads to the login", async ({ page, playwright, baseURL }) => {
+  test.setTimeout(120_000);
+  const menu = JSON.parse(readFileSync(path.resolve(__dirname, "../lib/menu.json"), "utf-8")) as { sections: { tabs: { href: string }[] }[] };
+  const pages = menu.sections.flatMap((s) => s.tabs.map((t) => t.href));
+  expect(pages).toEqual(expect.arrayContaining(["/markets", "/economy/georgia", "/news/global", "/news/ai", "/news/georgia", "/regulatory/radar", "/portfolio"]));
+  const be = (role: "owner" | "viewer") => fetch(`${FAKE_URL}/__fake/today?role=${role}`, { method: "POST" });
+  await logIn(page);
+  await page.goto("about:blank");
+  try {
+    for (const role of ["owner", "viewer"] as const) {
+      await be(role);
+      for (const address of pages) {
+        const c = await countsFor(page, address);
+        expect(c.rest, `${role} ${address} asked the database`).toBeGreaterThan(0);
+        expect(outside(c), `${role} ${address}: outside calls on open`).toBe(0);
+      }
+    }
+  } finally {
+    await be("owner");
+  }
+  const signedOut = await playwright.request.newContext({ baseURL });
+  for (const address of pages) {
+    const r = await signedOut.get(address, { maxRedirects: 0 });
+    expect(r.status(), `signed out ${address}`).toBe(307);
+    expect(new URL(r.headers().location, baseURL).pathname, `signed out ${address}`).toBe("/login");
+  }
+  await signedOut.dispose();
 });
