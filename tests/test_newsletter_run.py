@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from ingest import newsletter
+from ingest import newsletter, newsletter_sources
 from ingest.digest_facts import item_id
 from ingest.newsletter_sources import COULD_NOT_BE_READ
 from ingest.newsletter_terms import NOT_SUMMARISED
@@ -187,6 +187,20 @@ def test_an_input_that_is_not_allowed_stops_the_run_before_anything_is_stored(
     assert "a fault of the run" not in "".join(capfd.readouterr())  # refused by its own rule
 
 
+@pytest.mark.parametrize("today, accepted", [
+    (dt.date(2026, 12, 31), False),  # its last day is not over
+    (dt.date(2027, 1, 1), True), (dt.date(2027, 1, 3), True),  # the scheduler's first real start
+])
+def test_a_month_can_be_asked_for_once_it_has_ended(today: dt.date, accepted: bool) -> None:
+    given = {"ISSUE_KIND": "regulatory", "ISSUE_ORIGIN": "scheduled", "ISSUE_PERIOD": "2026-12", "ISSUE_REQUEST": ""}
+    if accepted:
+        inputs = newsletter.read_inputs(given, today)
+        assert inputs.period == (dt.date(2026, 12, 1), dt.date(2026, 12, 31)) and inputs.request is None
+    else:
+        with pytest.raises(newsletter.Stop, match="has not ended"):
+            newsletter.read_inputs(given, today)
+
+
 ROW = ("regulatory", "generated", TODAY - dt.timedelta(days=29), TODAY, ["Resolution"], [])
 
 
@@ -273,6 +287,29 @@ def test_a_good_answer_is_stored_with_every_field_by_code(
         "characters": sum(row[8] or 0 for row in db.sources),
         "writer": [{"steps": 9, "input": 1200, "output": 340}]}
     assert "issue stored as a draft: 2 items under 2 topics" in public_log()
+
+
+def test_an_item_that_rests_on_its_document(db: Database, steps: Steps, monkeypatch: pytest.MonkeyPatch) -> None:
+    link, pdf = READ[0], f"{READ[0]}-resolution-buffer.pdf"
+    text = "The Marlowe buffer is EUR 3.2 billion." + fixture.FILLER
+    page = f'{fixture.PAGES[link]} <a href="{pdf}">Quillback resolution buffer</a>'
+    monkeypatch.setattr(newsletter_sources, "pdf_text", lambda data: text)
+    asked = fixture.answer_the_web(monkeypatch, {**fixture.PAGES, link: page, pdf: "%PDF-"})
+    assert steps.prepare() == 0 and pdf in asked
+    index = json.loads((steps.folder / "index.json").read_text(encoding="utf-8"))
+    (eba,) = [i for i in index["items"] if i["item"] == EBA]
+    assert eba["rests_on_can_be"] == ["document", "page"] and eba["links"] == [link, pdf]
+    given = answer()
+    given["items"][1].update(summary="The buffer is EUR 3.2 billion. It binds at once.", rests_on="document", link=pdf)
+    given["in_short"][0]["text"] = "A buffer of EUR 3.2 billion is now law."
+    assert steps.guard(given) == 0
+    (item,) = db.issues[0]["body"]["topics"][1]["items"]
+    assert (item["link"], item["rests_on"], item["mark"]) == (pdf, "document", None)
+    of_item = [(row[1], row[3], row[4], row[5], row[10]) for row in db.sources if row[2] == link]
+    first = of_item[0][0]
+    assert of_item == [(first, link, "page", True, False), (first + 1, pdf, "document", True, True)]
+    assert [row[1] for row in db.sources] == [1, 2, 3, 4, 5]
+    assert (db.issues[0]["usage"]["pages"], db.issues[0]["usage"]["documents"]) == (2, 1)
 
 
 def test_at_most_five_are_listed_the_highest_points_first(db: Database, steps: Steps) -> None:

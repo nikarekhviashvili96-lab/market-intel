@@ -35,6 +35,22 @@ def job(s, monkeypatch: pytest.MonkeyPatch):
     return s
 
 
+def test_the_items_of_a_month_are_the_radars_from_its_first_second_to_its_last(job) -> None:
+    job.admin()
+    run = job.rows("select run_id from core.job_runs limit 1")[0][0]
+    for name, kind, at in (
+            ("before", "radar", "2025-10-31 23:59:59+00"), ("first", "radar", "2025-11-01 00:00:00+00"),
+            ("news", "news", "2025-11-15 12:00:00+00"), ("last", "radar", "2025-11-30 23:59:59+00"),
+            ("after", "radar", "2025-12-01 00:00:00+00")):
+        job.conn.execute(
+            "insert into markets.feed_items (link, source_id, kind, title, publisher, category, published_at, as_of,"
+            " run_id) values (%s, 'eba', %s, 'A hand-made title', 'EBA', 'report', %s, now(), %s)",
+            (f"https://www.eba.europa.eu/{name}", kind, at, run))
+    job.role("ingest_writer")
+    request = newsletter.Request("", "regulatory", "scheduled", dt.date(2025, 11, 1), dt.date(2025, 11, 30))
+    assert [i.link.rpartition("/")[2] for i in newsletter.load_items(job.conn, request)] == ["first", "last"]
+
+
 def prepare(tmp: Path) -> int:
     return newsletter.main(["prepare", str(tmp / "writer"), str(tmp / "state.json")])
 

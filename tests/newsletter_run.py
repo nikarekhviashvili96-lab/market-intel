@@ -60,7 +60,10 @@ def answer_the_web(monkeypatch: pytest.MonkeyPatch, pages: dict[str, str] = PAGE
 
     def handle(request: httpx.Request) -> httpx.Response:
         asked.append(str(request.url))
-        return httpx.Response(200, html=f"<main><p>{pages[str(request.url)]}</p></main>")
+        text = pages[str(request.url)]
+        if text.startswith("%PDF-"):
+            return httpx.Response(200, content=text.encode(), headers={"Content-Type": "application/pdf"})
+        return httpx.Response(200, html=f"<main><p>{text}</p></main>")
 
     monkeypatch.setattr(newsletter_sources, "open_client", lambda: httpx.Client(transport=httpx.MockTransport(handle)))
     monkeypatch.setattr(newsletter, "read_sources", lambda candidates: newsletter_sources.read_sources(
