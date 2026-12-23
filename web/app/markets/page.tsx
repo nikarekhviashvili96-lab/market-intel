@@ -15,6 +15,7 @@ import { cachedDigests as loadDigests, cachedFeed as loadFeed, cachedLastSuccess
 import Updated from "@/app/components/Updated";
 import { NEWS_SOURCES, type FeedItem } from "@/lib/load-feed";
 import type { SeriesData } from "@/lib/load-many";
+import { seesTab } from "@/lib/menu-list";
 import { buildTile, DAILY_IDS, DAILY_WINDOW_DAYS, daysBefore, GEORGIA_KEY_TILES, georgiaKeyWindows, SLOW_IDS, TENORS, tileGroups, US_KEY_TILES } from "@/lib/overview";
 import { createClient } from "@/lib/supabase/server";
 import { curveDates as curveDatesOf, monthsBefore } from "@/lib/transforms";
@@ -90,7 +91,7 @@ async function OverviewPage() {
           <Curve series={loaded.series} />
         </div>
         <div className="min-w-0 lg:col-span-2">
-          <Headlines items={headlines} now={now} />
+          <Headlines items={headlines} now={now} all={seesTab(ALL_NEWS, loaded.role) ? ALL_NEWS : null} />
         </div>
       </div>
       <OverviewBlock id="us" title="US Economy" href="/economy/united-states">
@@ -121,8 +122,11 @@ async function OverviewPage() {
   );
 }
 
-/** The latest eight headlines beside the curve (D-039), each opening on the publisher's site. */
-function Headlines({ items, now }: { items: FeedItem[]; now: Date }) {
+const ALL_NEWS = "/news/global";
+
+/** The latest eight headlines beside the curve (D-039), each opening on the publisher's site. `all`: the link to the News
+ *  page, for a reader whose menu has it (SPEC-0018 REQ-1818: nothing of a hidden entry is in a viewer's page). */
+function Headlines({ items, now, all }: { items: FeedItem[]; now: Date; all: string | null }) {
   return (
     <section aria-label="Latest headlines" className="h-full">
       <Card className="h-full gap-3">
@@ -130,9 +134,11 @@ function Headlines({ items, now }: { items: FeedItem[]; now: Date }) {
           <CardTitle>
             <h2 className="section-title">Latest headlines</h2>
           </CardTitle>
-          <Link href="/news/global" className="inline-flex min-h-11 items-center text-xs text-primary underline-offset-2 hover:underline">
-            All news
-          </Link>
+          {all ? (
+            <Link href={all} className="inline-flex min-h-11 items-center text-xs text-primary underline-offset-2 hover:underline">
+              All news
+            </Link>
+          ) : null}
         </CardHeader>
         <CardContent>
           {items.length ? (

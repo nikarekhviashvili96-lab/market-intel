@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import PillRow from "./PillRow";
-import { MARKETS_TABS, PORTFOLIO_TABS, SECTION_BUTTON, sectionAt, SEGMENT, SEGMENT_TRACK, type SeenSection, under } from "@/lib/nav";
+import { SECTION_BUTTON, sectionAt, SEGMENT, SEGMENT_TRACK, type SeenSection, under } from "@/lib/nav";
 import SignOutButton from "./SignOutButton";
 
 type Tabs = readonly (readonly [string, string])[];
@@ -56,29 +56,10 @@ export function NavList({ sections, path }: { sections: readonly SeenSection[]; 
   );
 }
 
-/** Markets' sub-tab bar: the current tab is the one whose route matches exactly (Overview is /markets itself); the one
- *  tab News is current on every region's page. Until PLAN-0005 T4b gives News and Regulatory rows of their own, their
- *  pages keep this one. */
-export function MarketsTabs() {
-  const path = usePathname() ?? "";
-  return <TabList path={under(path, "/news") ? "/news/global" : path} />;
-}
-
-export function TabList({ path }: { path: string | null }) {
-  return <SectionTabList path={path} label="Markets" tabs={MARKETS_TABS} />;
-}
-
-/** The Economy section's tab bar: one tab per country, handed over by the section's layout (app/economy/layout.tsx),
- *  which makes them from the list of countries — the list itself stays out of the browser's code. */
-export function EconomyTabs({ tabs }: { tabs: Tabs }) {
-  const path = usePathname() ?? "";
-  return <SectionTabList path={path} label="Economy" tabs={tabs} />;
-}
-
-/** Portfolio's sub-tab bar, the same as Markets'. */
-export function PortfolioTabs() {
-  const path = usePathname() ?? "";
-  return <SectionTabList path={path} label="Portfolio" tabs={PORTFOLIO_TABS} />;
+/** A section's tab row, its tabs handed over by the server (Menu.tsx): the current tab is the one whose address is
+ *  exactly the page's (Overview is /markets itself). */
+export function SectionTabs({ label, tabs }: { label: string; tabs: Tabs }) {
+  return <SectionTabList path={usePathname()} label={label} tabs={tabs} />;
 }
 
 export function SectionTabList({ path, label, tabs }: { path: string | null; label: string; tabs: Tabs }) {

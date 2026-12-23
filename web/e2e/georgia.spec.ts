@@ -63,7 +63,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
 
         await news.getByRole("link", { name: "All Georgia news →" }).click();
         await expect(page).toHaveURL(/\/news\/georgia$/);
-        const toggle = page.getByRole("navigation", { name: "Region" });
+        const toggle = page.getByRole("navigation", { name: "News", exact: true }); // the section's tab row (SPEC-0018 REQ-1815)
         await expect(toggle.getByRole("link", { name: "Georgia" })).toHaveAttribute("aria-current", "page");
         // six from the outlets, one from Google News; the fake's eighth, "Snowfall closes a mountain road", is stored
         // but matches none of the four topics, so it is in no list and in no count (owner, 2026-12-20)

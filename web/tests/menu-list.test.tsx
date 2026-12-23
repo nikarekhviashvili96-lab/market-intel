@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { COUNTRIES, COUNTRY_TABS } from "@/lib/economy/countries";
-import { firstTab, MENU, menuOf, type MenuSection } from "@/lib/menu-list";
+import { firstTab, MENU, menuOf, seesTab, SHARED_MENU, type MenuSection } from "@/lib/menu-list";
 import { sectionAt, tabRow } from "@/lib/nav";
 import { REGIONS } from "@/lib/news-regions";
 import { RADAR_IDS } from "@/lib/radar-institutions";
@@ -140,6 +140,19 @@ describe("who sees what of the menu", () => {
     expect(firstTab("/markets", "viewer")).toBe("/markets");
     expect(firstTab("/economy", "viewer")).toBe("/economy/georgia");
     expect(["/news", "/regulatory", "/economy"].map((s) => firstTab(s, "owner"))).toEqual(["/news/global", "/regulatory/radar", "/economy/georgia"]);
+  });
+
+  it("before the role is known: only what both roles see", () => {
+    expect(tabsOf([...SHARED_MENU])).toEqual({ Markets: ["Overview"], Economy: ["Georgia", "United States"] });
+    const owner = menuOf("owner").flatMap((s) => s.tabs.map(([href]) => href));
+    const viewer = menuOf("viewer").flatMap((s) => s.tabs.map(([href]) => href));
+    for (const [href] of SHARED_MENU.flatMap((s) => s.tabs)) expect([owner.includes(href), viewer.includes(href)], href).toEqual([true, true]);
+  });
+
+  it("a page's own link to a tab is for a reader whose menu has the tab", () => {
+    expect(["owner", "viewer", null].map((role) => seesTab("/news/global", role))).toEqual([true, false, false]);
+    expect(["owner", "viewer", null].map((role) => seesTab("/economy/georgia", role))).toEqual([true, true, false]);
+    expect(seesTab("/nowhere", "owner"), "an address that is no tab").toBe(false);
   });
 
   it("what is handed on for a role holds the marks and the sources of no entry, and nothing hidden from it", () => {

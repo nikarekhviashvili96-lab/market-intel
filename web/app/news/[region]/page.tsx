@@ -6,7 +6,7 @@
 // rules on the headline (lib/news-category.ts), not from a model. Cards and category chips (owner, 2026-12-08): a
 // picture or the publisher's logo on each card; chips filter by category (?c=<name>), each with its count. SPEC-0008: a
 // card judged by the AI digest carries its sentiment chip (reason on hover); the donut shows category or sentiment
-// (?d=sentiment). SPEC-0012: a region switch at the top — Georgia shows its
+// (?d=sentiment). SPEC-0012: a tab per region, in the section's row (layout.tsx) — Georgia shows its
 // outlets' headlines with their own four topics, the same cards, chips and donut, and the count per outlet in place of
 // the Market Snapshot. SPEC-0013: a third region, AI (the AI labs' and outlets' feeds plus Finnhub's headlines
 // the shared AI keyword rule matches), with its five topics and the digest's sentiment; 10 headlines a page with a
@@ -20,7 +20,6 @@ import FeedCards, { Chips } from "@/app/components/FeedCards";
 import { NoAccessBody, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
 import { CardSkeleton, PillsSkeleton, RowsSkeleton } from "@/app/components/Skeleton";
 import Pager from "@/app/components/Pager";
-import RegionToggle from "@/app/components/RegionToggle";
 import Updated from "@/app/components/Updated";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -60,7 +59,7 @@ export default async function News({ params, searchParams }: { params: Promise<{
       <Suspense
         fallback={
           <>
-            <PillsSkeleton count={3} label="regions" />
+            <PillsSkeleton count={5} label="categories" />
             <CardSkeleton label="summary" className="h-56" />
             <RowsSkeleton rows={8} label="headlines" />
           </>
@@ -107,14 +106,7 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
       : [];
   return (
     <>
-      <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <RegionToggle
-          regions={REGIONS.map((r) => ({
-            href: newsHref(r.id, null, mode),
-            label: r.label,
-            current: r.id === region.id,
-          }))}
-        />
+      <div className="-mt-2">
         <Updated at={updated} failed={run?.result === "failed"} />
       </div>
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">

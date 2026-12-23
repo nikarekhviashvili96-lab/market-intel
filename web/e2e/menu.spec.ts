@@ -167,6 +167,19 @@ const sections = (page: Page) => page.getByRole("navigation", { name: "Sections"
 const sectionNames = (page: Page) => sections(page).getByRole("link").allInnerTexts();
 const currentSection = (page: Page) => sections(page).locator('[aria-current="page"]').allInnerTexts();
 
+/** The tabs of each section as the owner sees them. */
+const TABS: Record<string, [string, string][]> = {
+  Markets: [["/markets", "Overview"], ["/markets/digest", "Digest"]],
+  Economy: [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"]],
+  News: [["/news/global", "Global"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]],
+  Regulatory: [["/regulatory/radar", "Radar"]],
+  Portfolio: [["/portfolio", "Watchlist"], ["/portfolio/portfolios", "Portfolios"], ["/portfolio/analytics", "Analytics"]],
+};
+/** Entries whose pages do not exist yet. */
+const NOT_YET = ["Weekly", "Newsletter", "Investing", "Companies"];
+/** A section's tab row is a navigation landmark with the section's name. */
+const tabRow = (page: Page, section: string) => page.getByRole("navigation", { name: section, exact: true });
+
 /** The page with its data: the menu for this reader has arrived and no placeholder is left. */
 async function settled(page: Page, address: string) {
   await page.goto(address);
@@ -205,6 +218,28 @@ test.describe("the menu at 1440 px", () => {
       await expect(header.getByRole("link", { name: "Today", exact: true }), `${address}: no item "Today"`).toHaveCount(0);
       await expect(header.locator('a[href="/"]'), `${address}: the logo alone leads home`).toHaveCount(1);
     }
+    // the tab rows: the section's own tabs in order, the open one marked; one tab only — no row
+    for (const [section, tabs] of Object.entries(TABS)) {
+      for (const [address, name] of tabs) {
+        await settled(page, address);
+        const row = tabRow(page, section);
+        if (tabs.length === 1) {
+          await expect(row, `${section}: one tab, no row`).toHaveCount(0);
+        } else {
+          expect(await row.getByRole("link").allInnerTexts(), `${address}: the row`).toEqual(tabs.map(([, n]) => n));
+          expect(await row.locator('[aria-current="page"]').allInnerTexts(), `${address}: the open tab`).toEqual([name]);
+        }
+        const others = Object.keys(TABS).filter((s) => s !== section);
+        for (const other of others) await expect(tabRow(page, other), `${address}: no row of ${other}`).toHaveCount(0);
+        await expect(page.getByRole("navigation", { name: "Region" }), `${address}: no second row of regions`).toHaveCount(0);
+        for (const nav of [sections(page), row]) {
+          const text = (await nav.allInnerTexts()).join(" ");
+          for (const word of NOT_YET) expect(text, `${address}: no "${word}" in a menu`).not.toContain(word);
+        }
+      }
+    }
+    await page.goto("/regulatory/radar");
+    await expect(page.getByRole("heading", { level: 1, name: "Radar", exact: true }), "Regulatory shows the Radar").toBeVisible();
     // the logo opens the home page; its top reads "Today" and today's date
     await page.locator("body > header").locator('a[href="/"]').click();
     await page.waitForURL((u) => u.pathname === "/");
@@ -226,13 +261,35 @@ test.describe("the menu at 1440 px", () => {
     for (const address of ["/", "/markets", "/economy/georgia", "/account/password"]) {
       await settled(page, address);
       expect(await sectionNames(page), `a viewer on ${address}`).toEqual(["Markets", "Economy"]);
+      await expect(tabRow(page, "Markets"), `a viewer on ${address}: Markets has one tab, no row`).toHaveCount(0);
     }
-    // the answer as it left the server, the parts before and after the role arrived alike; and the scripts it loads
-    for (const address of ["/account/password"]) {
+    await settled(page, "/economy/georgia");
+    expect(await tabRow(page, "Economy").getByRole("link").allInnerTexts(), "Economy's tabs are everyone's").toEqual(["Georgia", "United States"]);
+    // a viewer who types a hidden tab's address gets the page as before, and no row that names its neighbours
+    for (const [address, section] of [["/news/global", "News"], ["/markets/digest", "Markets"], ["/portfolio", "Portfolio"]] as const) {
+      await settled(page, address);
+      await expect(tabRow(page, section), `a viewer on ${address}`).toHaveCount(0);
+    }
+    // the answer as it left the server, the parts before and after the role arrived alike
+    for (const address of ["/account/password", "/markets", "/series/DGS10"]) {
       const html = await (await api.get(address)).text();
       expect(html, `${address}: the menu is in the answer`).toContain(">Economy<");
       expect(hiddenIn(html), `${address}: the raw answer names nothing hidden`).toEqual([]);
     }
+    // a country page has a news block of its own — headed "News", with one link to that news — for every reader until
+    // PLAN-0005 T10; the menu adds nothing to it
+    for (const address of ["/economy/georgia", "/economy/united-states"]) {
+      const html = await (await api.get(address)).text();
+      expect(html, `${address}: the tab row is in the answer`).toContain(">United States<");
+      const itsOwn = ['"/news', ">News", '"News'];
+      expect(hiddenIn(html).filter((found) => !itsOwn.includes(found)), `${address}: the raw answer names nothing else hidden`).toEqual([]);
+      expect(html.match(/<a [^>]*href="\/news\/[^"]*"/g), `${address}: one link to its own news`).toHaveLength(1);
+    }
+    // nor do the scripts a viewer's page loads carry a hidden section
+    await settled(page, "/markets");
+    const scripts = await page.locator("script[src]").evaluateAll((els) => els.map((e) => (e as HTMLScriptElement).src));
+    expect(scripts.length).toBeGreaterThan(3);
+    for (const src of scripts) expect(hiddenIn(await (await api.get(src)).text()), `${src}: names nothing hidden`).toEqual([]);
 
     // an account without a role has no menu
     await be("none");

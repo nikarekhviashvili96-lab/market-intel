@@ -32,6 +32,11 @@ export function menuOf(role: unknown, menu: readonly MenuSection[] = MENU): Seen
  *  so it is what a viewer sees. */
 export const SHARED_MENU: readonly SeenSection[] = menuOf("viewer");
 
+/** Whether a tab is in the menu this role sees: a page's own link to it is drawn only then. */
+export function seesTab(address: string, role: unknown, menu: readonly MenuSection[] = MENU): boolean {
+  return menuOf(role, menu).some((s) => s.tabs.some(([href]) => href === address));
+}
+
 /** Where a section's bare address leads a reader: its first visible tab, or null when the reader sees none. */
 export function firstTab(section: string, role: unknown, menu: readonly MenuSection[] = MENU): string | null {
   return menuOf(role, menu).find((s) => s.href === section)?.tabs[0][0] ?? null;

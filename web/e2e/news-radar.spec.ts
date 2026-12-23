@@ -91,8 +91,8 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await checks(page, `news global ${scheme} ${width}`);
         await shot("news-global");
 
-        // News → AI: the toggle, the AI sources and Finnhub's AI headline, five topics in the donut
-        await page.getByRole("navigation", { name: "Region" }).getByRole("link", { name: "AI" }).click();
+        // News → AI: the tab, the AI sources and Finnhub's AI headline, five topics in the donut
+        await page.getByRole("navigation", { name: "News", exact: true }).getByRole("link", { name: "AI" }).click();
         await expect(page).toHaveURL(/\/news\/ai$/);
         const ai = page.getByRole("list", { name: "AI news" });
         await expect(ai.locator("> li")).toHaveCount(8);

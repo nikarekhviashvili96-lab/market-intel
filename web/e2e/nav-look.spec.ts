@@ -47,7 +47,7 @@ const look = (page: Page, selector: string) =>
 
 /** [path, a selector that shows once the page is ready, the label of its segmented row, the picture's name] */
 const ROWS = [
-  ["/news/global", '[data-testid="news-donut"]', "Markets", "markets-news"],
+  ["/news/global", '[data-testid="news-donut"]', "News", "news-global"],
   ["/portfolio", '[data-testid="watchlist"]', "Portfolio", "portfolio-watchlist"],
   [ANALYTICS, '[data-testid="kpi-strip"]', "Analytics view", "analytics"],
 ] as const;
@@ -99,9 +99,10 @@ for (const scheme of ["light", "dark"] as const) {
       await page.screenshot({ path: `${SHOTS}/${name}-1440-${scheme}.png`, fullPage: true });
     }
 
-    // Radar's theme filters are smaller pills too
+    // Radar's theme filters are smaller pills too (the Radar is its section's only tab, so the segment is another page's)
+    await open(page, "/news/global", '[data-testid="news-donut"]');
+    const segment = await look(page, 'nav[aria-label="News"] a:not([aria-current])');
     await open(page, "/regulatory/radar", '[data-testid="radar-count"]');
-    const segment = await look(page, 'nav[aria-label="Markets"] a:not([aria-current])');
     const pill = await look(page, 'nav[aria-label="Themes"] a');
     expect(pill.height, "a Radar filter pill is lower than a section segment").toBeLessThan(segment.height);
     expect(pill.size, "a Radar filter pill's text is smaller than a section segment's").toBeLessThan(segment.size);

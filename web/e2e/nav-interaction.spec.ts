@@ -254,8 +254,8 @@ const ROWS: [string, string, string, boolean][] = [
   // [name, page, the row's nav (or the row itself), must overflow at 375 px]
   ["radar-themes", "/regulatory/radar", 'nav[aria-label="Themes"]', true],
   ["news-topics", "/news/global", 'nav[aria-label="Category"]', false],
-  ["news-regions", "/news/global", 'nav[aria-label="Region"]', false],
-  ["section-tabs", "/regulatory/radar", 'nav[aria-label="Markets"]', false], // four tabs since SPEC-0017 REQ-1706: the row fits a phone
+  ["news-regions", "/news/global", 'nav[aria-label="News"]', false], // the section's tab row (SPEC-0018 REQ-1815)
+  ["section-tabs", "/markets/digest", 'nav[aria-label="Markets"]', false],
   ["analytics-tabs", ANALYTICS, 'nav[aria-label="Analytics view"]', true],
   ["performance-period", "/portfolio/portfolios", '[data-pill-row]:has(> [aria-label="Period"])', false],
 ];

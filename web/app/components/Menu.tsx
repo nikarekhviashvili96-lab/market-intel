@@ -3,9 +3,9 @@
 // that to the browser code (AppNav.tsx), so nothing hidden from a reader is in the answer or in the scripts. Until the
 // role is known the page holds what both roles share. Hiding an entry protects nothing: the database decides (ADR-0101).
 import { Suspense } from "react";
-import AppNav, { NavList } from "./AppNav";
+import AppNav, { NavList, SectionTabList, SectionTabs } from "./AppNav";
 import { menuOf, SHARED_MENU } from "@/lib/menu-list";
-import type { SeenSection } from "@/lib/nav";
+import { SEGMENT_ROW_HEIGHT, tabRow, type SeenSection } from "@/lib/nav";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 
@@ -38,4 +38,36 @@ export default function Menu() {
 
 async function RoleMenu() {
   return <AppNav sections={await readMenu()} />;
+}
+
+/** A section's tabs as one row above its pages (the section's layout draws it; `section` is its address in the list). A
+ *  reader who sees one tab of the section, or none, gets no row. */
+export function TabRow({ section }: { section: string }) {
+  return (
+    <Suspense
+      fallback={
+        <Suspense fallback={<Row section={section} menu={SHARED_MENU} waiting />}>
+          <Row section={section} menu={SHARED_MENU} live waiting />
+        </Suspense>
+      }
+    >
+      <RoleRow section={section} />
+    </Suspense>
+  );
+}
+
+async function RoleRow({ section }: { section: string }) {
+  return <Row section={section} menu={await readMenu()} live />;
+}
+
+/** `live`: with the open tab marked. `waiting`: the role is not known yet, so where the owner has a row and the shared
+ *  part has none its height is kept free, without a word of what may come. */
+function Row({ section, menu, live = false, waiting = false }: { section: string; menu: readonly SeenSection[]; live?: boolean; waiting?: boolean }) {
+  const rowOf = (m: readonly SeenSection[]) => {
+    const s = m.find((x) => x.href === section);
+    return s && tabRow(s).length ? s : null;
+  };
+  const seen = rowOf(menu);
+  if (seen) return live ? <SectionTabs label={seen.name} tabs={seen.tabs} /> : <SectionTabList path={null} label={seen.name} tabs={seen.tabs} />;
+  return waiting && rowOf(menuOf("owner")) ? <div aria-hidden="true" className={SEGMENT_ROW_HEIGHT} /> : null;
 }

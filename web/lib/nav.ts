@@ -18,8 +18,7 @@ export function tabRow(section: SeenSection): SeenSection["tabs"] {
   return section.tabs.length > 1 ? section.tabs : [];
 }
 
-// What the tab rows (app/components/AppNav.tsx) and the home page's quick links (app/page.tsx) draw until PLAN-0005 T4b
-// and T4c move them to the list of lib/menu.json.
+// What the home page's quick links (app/page.tsx) draw until PLAN-0005 T4c moves them to the list of lib/menu.json.
 
 /** Markets' sub-tabs: each its own route, loading only its own data. The countries' pages are the Economy section's
  *  tabs, made from the list of countries (lib/economy/countries.ts COUNTRY_TABS). */
@@ -48,6 +47,9 @@ export const SECTION_BUTTON =
 
 /** A row of section tabs is one joined segmented control: this is its track (PillRow's wrapper, with tone "track"). */
 export const SEGMENT_TRACK = "w-fit rounded-[10px] bg-[var(--seg-track)] p-1";
+
+/** The height of that row: a segment and the track's padding above and below it. */
+export const SEGMENT_ROW_HEIGHT = "h-[52px] sm:h-[44px]";
 
 /** One segment; the open one is raised (white with a light shadow in light, a lighter grey in dark) and weight 600. */
 export const SEGMENT =
