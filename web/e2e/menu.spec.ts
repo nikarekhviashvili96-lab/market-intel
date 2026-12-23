@@ -457,3 +457,72 @@ for (const width of [640, 768, 1440]) {
     await context.close();
   });
 }
+
+// ---- PLAN-0005 T6: the open section's button changes colour at once ----
+// CI run 51392325423: the accessibility scan of News → Georgia, reached by a click from the Economy section, found
+// `color-contrast` on the section button "News". The button had just become the open one and its colours were fading
+// from the plain look to the filled one (150 ms): half-way the text and the background are nearly the same grey. So
+// the section buttons do not fade. Read in the page itself, at the moment `aria-current` changes and 75 ms later.
+
+type Look = { color: string; background: string; running: number };
+type Change = { name: string; current: string | null; at: Look; later: Look | null };
+
+/** A CSS colour as the browser reports it, as red, green and blue of 0–255. */
+const rgb = (css: string) => {
+  const n = (css.match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number);
+  return (css.startsWith("color(") ? n.slice(0, 3).map((v) => v * 255) : n.slice(0, 3)) as [number, number, number];
+};
+/** The WCAG contrast of a text on its background. */
+const contrast = (look: Look) => {
+  const light = (css: string) => {
+    const [r, g, b] = rgb(css).map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [a, b] = [light(look.color), light(look.background)];
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+};
+
+for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`a section button that opens or closes changes colour at once, no fade: ${width} px, ${scheme}`, async ({ browser }) => {
+      const context = await browser.newContext({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, colorScheme: scheme });
+      const page = await context.newPage();
+      await logIn(page);
+      await settled(page, "/economy/georgia");
+      await expect.poll(() => currentSection(page)).toEqual(["Economy"]);
+      // watch the buttons on screen: what each looks like the moment it becomes or stops being the open one, and 75 ms on
+      await page.evaluate(() => {
+        const look = (a: HTMLElement) => {
+          const s = getComputedStyle(a);
+          return { color: s.color, background: s.backgroundColor, running: a.getAnimations().length };
+        };
+        const seen: unknown[] = [];
+        (window as unknown as { seen: unknown[] }).seen = seen;
+        new MutationObserver((records) => {
+          for (const r of records) {
+            const a = r.target as HTMLElement;
+            if (!a.closest('nav[aria-label="Sections"]') || a.getClientRects().length === 0) continue;
+            const change = { name: a.textContent, current: a.getAttribute("aria-current"), at: look(a), later: null as unknown };
+            seen.push(change);
+            setTimeout(() => { change.later = look(a); }, 75);
+          }
+        }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["aria-current"] });
+      });
+      // a move inside the site from one section to another: the header and the bar stay, two buttons change
+      await sections(page).getByRole("link", { name: "News", exact: true }).click();
+      await page.waitForURL((u) => u.pathname === "/news/global");
+      const changes = () => page.evaluate(() => (window as unknown as { seen: Change[] }).seen);
+      await expect.poll(async () => (await changes()).filter((c) => c.later !== null).length).toBe(2);
+      const seen = await changes();
+      expect(seen.map((c) => [c.name, c.current]).sort(), JSON.stringify(seen)).toEqual([["Economy", null], ["News", "page"]]);
+      for (const c of seen) {
+        const what = `${c.name} at ${width} px, ${scheme} — ${JSON.stringify(c)}`;
+        expect(c.at.running, `${what}: no colour is on its way`).toBe(0);
+        expect([c.at.color, c.at.background], `${what}: the colours are the final ones at once`).toEqual([c.later!.color, c.later!.background]);
+        expect(contrast(c.at), `${what}: the contrast at the moment of the change`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(c.later!), `${what}: the contrast 75 ms later`).toBeGreaterThanOrEqual(4.5);
+      }
+      await context.close();
+    });
+  }
+}
