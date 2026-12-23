@@ -75,9 +75,12 @@ def _fits(v: IssueVerdict, where: str, value: Any, shape: Any) -> bool:
 
 
 def _texts(v: IssueVerdict, where: str, value: dict[str, Any], *names: str) -> None:
+    """The sentences hold plain text; an id, a link and "rests on" are compared whole with the ones the job knows."""
     for name in names:
-        if not one_line(value[name]):
-            v.fail("shape", f"{where}: {name} must be a text on one line without hidden characters")
+        if name in ("text", "summary") and not one_line(value[name]):
+            v.fail("shape", f"{where}: {name} must be a text of plain characters on one line")
+        elif not isinstance(value[name], str):
+            v.fail("shape", f"{where}: {name} must be a text")
 
 
 def _item(v: IssueVerdict, where: str, value: Any, shape: Any) -> WrittenItem | None:
@@ -92,7 +95,7 @@ def _item(v: IssueVerdict, where: str, value: Any, shape: Any) -> WrittenItem | 
     if isinstance(why, str) and not why.strip():
         why = None
     if why is not None and not one_line(why):
-        v.fail("shape", f"{where}: why_it_matters must be a text on one line without hidden characters")
+        v.fail("shape", f"{where}: why_it_matters must be a text of plain characters on one line")
     return WrittenItem(where, value["item"], value["rests_on"], value["link"], value["summary"], why)
 
 

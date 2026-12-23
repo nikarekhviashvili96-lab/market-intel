@@ -147,7 +147,6 @@ def test_the_good_answer_passes() -> None:
     "It covers 98 banks. It is new.",  # stands in another item's source only
     "It rests on CRR2. It is new.",  # a figure inside a name
     "It costs EUR2.3 billion. It is new.",  # glued to a word
-    "It is ½ of the total. It is new.",  # a figure that is not made of digits
 ])
 def test_a_number_that_is_not_in_the_items_source(text: str) -> None:
     refused(summary(text), "numbers")
@@ -240,7 +239,10 @@ def test_the_links_the_job_knows_pass() -> None:
         assert verdict(lambda a: a["items"][0].update(link=link)).ok
 
 
-@pytest.mark.parametrize("address", ["https://www.eba.test/plan", "www.eba.test", "pay.example.com/now", "Example.COM"])
+@pytest.mark.parametrize("address", [
+    "https://localhost", "//localhost", "javascript:alert", "data:text", "javascript: alert",  # no "name.tld" in these
+    "www.eba.test", "pay.example.com/now", "Example.COM", "..evil.test", "...evil.example.com", "(evil.test)",
+    "-evil.test", "evil.xn--abc"])
 def test_a_web_address_inside_a_sentence(address: str) -> None:
     refused(summary(f"The authority asked for views at {address} today. It is new."), "address in a sentence")
     refused(lambda a: a["items"][0].update(why_it_matters=f"See {address}."), "address in a sentence")
@@ -518,3 +520,133 @@ def test_known_limit_an_injected_number_in_the_items_own_source_passes() -> None
     items per issue covers it."""
     sources = {**SOURCES, id_of(PLAN): replace(PLAN, page_text=PLAN.page_text + INJECTED)}
     assert verdict(summary("The fine was 9,999 million. It is new."), sources).ok
+
+
+# ── after the review: characters (S1 to S4) ────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("text", [
+    "Stablecoins moved 9\u034f9 trillion.",  # shown as 99
+    "Stablecoins moved 9\ufe0f9 trillion.",
+    "Stablecoins moved 9\u31649 trillion.",
+    "Stablecoins moved 9\u115f9 trillion.",
+    "Stablecoins moved 9\u17b49 trillion.",
+    "Stablecoins moved 9\uffa09 trillion.",
+    "Stablecoins moved 9\U000e01009 trillion.",
+    "Stablecoins moved \uff19 trillion.",  # a wide 9
+    "Stablecoins moved 9 tr\u0456llion.",  # a Cyrillic letter: no word the scale rule knows
+    "Stablecoins moved \u00bd trillion.",
+    "Stablecoins moved 9\u00b2 trillion.",
+    "Stablecoins moved 9  trillion.",  # two spaces
+    "Stablecoins moved 9\u00a0trillion.",
+    "Stablecoins moved 9\u2009trillion.",
+    "Stablecoins moved 9\ttrillion.",
+    "See evil\ufe0f.test now.", "See evil\u3002test now.", "See evil\u2024test now.", "See _evil.test_ now.",
+    "See [this](here) now.", "It is <b>new</b>.", "It is `new`.", "It is *new*.", "Write to me@here now.",
+])
+def test_a_character_outside_plain_text_is_refused(text: str) -> None:
+    refused(lambda a: a["in_short"][2].update(text=text), "shape")
+    refused(lambda a: a["items"][3].update(summary=f"{text} It is new."), "shape")
+    refused(lambda a: a["items"][3].update(why_it_matters=text), "shape")
+
+
+def test_the_plain_characters_of_english_and_of_names_pass() -> None:
+    v = verdict(summary("François Müller, of the U.S. board, said: “It’s new” – and/or (e.g.) 14.35% & more; €, $, £? "
+                        "Łódź follows."))
+    assert v.ok, v.problems
+
+
+@pytest.mark.parametrize("text", ["The buffer is EUR 3.2 millíon. It is new.", "The buffer is EUR 3.2 mıllion. It is new.",
+                                  "The buffer is EUR 3.2 miłłion. It is new."])
+def test_a_letter_with_a_mark_does_not_hide_the_word_that_scales_a_number(text: str) -> None:
+    refused(summary(text), "numbers")
+
+
+def source_says(text: str) -> Mapping[str, Reading[Candidate]]:
+    """PLAN with one more line on its page."""
+    return {**SOURCES, id_of(PLAN): replace(PLAN, page_text=f"{PLAN.page_text}\n{text}")}
+
+
+def test_a_source_is_read_as_it_is_shown() -> None:
+    sources = source_says("The fee is 6  million, 8\u00a0%, \uff17 cents, 41\u00b9 pages, \u00bd a year, 5\u034f5 days.")
+    for text in ("The fee is 6 million.", "The fee is 8%.", "The fee is 7 cents.", "It has 41 pages.", "It is 55 days."):
+        v = verdict(lambda a: a["in_short"][0].update(text=text), sources)
+        assert v.ok, v.problems
+    for text in ("The fee is 6 billion.", "It has 411 pages.", "It lasts 2 years."):  # a raised 1 is a footnote's
+        refused(lambda a: a["in_short"][0].update(text=text), "numbers", sources)
+
+
+@pytest.mark.parametrize("month", ["\u017feptember", "Augu\u017ft", "\uff2day", "Apr\u0130l"])
+def test_a_strange_letter_in_a_source_does_not_stop_the_guard(month: str) -> None:
+    assert verdict(sources=source_says(f"It ends on 5 {month} 2029.")).ok
+
+
+# ── after the review: numbers (C1, C4, C5) ─────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize(("source", "text"), [
+    ("It applies to 27 banks.", "It is .27% of capital."),
+    ("It is 5% of capital.", "It is .5% of capital."),
+    ("It is 5% of capital.", "It is ,5% of capital."),
+    ("It is .5% of capital.", "It is .5 bp of capital."),  # the form stands, the unit does not
+    ("It rose by 40 basis points.", "It rose by 40 percentage points."),
+    ("It rose by 40 basis points.", "It rose by 40 pp."),
+    ("It rose by 40 basis points.", "It rose by 40 percentage-point steps."),
+    ("It rose by 40 basis points.", "It rose by 40 pct."),
+    ("It rose to 40 per cent.", "It rose by 40 percentage points."),
+    ("It rose by 40 percentage points.", "It rose to 40%."),
+    ("It costs EUR 6.1 billion.", "It costs EUR 6.1 mln."),
+    ("It costs EUR 6.1 million.", "It costs EUR 6.1 bln."),
+    ("It costs EUR 6.1 million.", "It costs EUR 6.1 trn."),
+    ("It costs EUR 6.1 million.", "It costs EUR 6.1 billions."),
+    ("It costs EUR 6 million.", "It costs EUR 6 hundred."),
+    ("It costs EUR6.1 billion.", "It costs EUR6.1 million."),
+    ("It costs EUR6.1bn.", "It costs EUR6.1m."),
+    ("It fell by 6.1%.", "It moved -6.1%."),
+    ("It moved -6.1%.", "It moved +6.1%."),
+    ("It fell by 6.1%.", "It moved –6.1%."),  # a dash that stands as a sign
+])
+def test_a_number_written_nearly_as_in_the_source(source: str, text: str) -> None:
+    refused(lambda a: a["in_short"][0].update(text=text), "numbers", source_says(source))
+
+
+@pytest.mark.parametrize(("source", "text"), [
+    ("It is .27% of capital.", "It is .27% of capital."),
+    ("It rose by 40 basis points.", "It is a 40-basis-point rise."),
+    ("It is a 40-basis-point rise.", "It rose by 40 bp."),
+    ("It rose by 40 percentage points.", "It rose by 40 pp."),
+    ("It rose by 40 pct.", "It rose by 40 percent."),
+    ("It costs EUR 6.1 billion.", "It costs EUR 6.1 bln."),
+    ("It costs EUR6.1 billion.", "It costs EUR6.1bn."),
+    ("It moved –6.1%.", "It moved -6.1%."),
+    ("It moved –6.1%.", "It fell by 6.1%."),
+    ("It takes 2–3 years.", "It takes 2-3 years."),
+])
+def test_the_same_number_written_another_way_passes(source: str, text: str) -> None:
+    v = verdict(lambda a: a["in_short"][0].update(text=text), source_says(source))
+    assert v.ok, v.problems
+
+
+# ── after the review: dates (C2, C3) ───────────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("text", [
+    "It ends before May.", "It starts after August.", "It is due next May.", "It is due at end-February.",
+    "It runs between November and February.", "May was the month.", "It is due in Feb.", "FEBRUARY is the month.",
+    "It runs from December 15 through 30.", "It runs from December 15 until 30.", "It runs from December 15 till 30.",
+    "It met on December 15, 16 and 17.", "It met on 14, 15 December.", "It met on December 15 or 16.",
+    "It met on 27-December.", "It met on 27-Dec-2026.", "It met on December-27.", "It met on 27/December.",
+    "It met on December the 27th.", "It is due in May-2026.",
+])
+def test_a_month_or_a_list_of_days_that_is_not_in_the_source(text: str) -> None:
+    # every figure stands in the source, so that only the date is wrong
+    sources = source_says("It has 14, 16, 17, 27 and 30 parts. May the bank reply? It may; they march on.")
+    refused(lambda a: a["in_short"][0].update(text=text), "dates", sources)
+
+
+def test_march_is_a_month_wherever_it_stands() -> None:
+    refused(lambda a: a["in_short"][1].update(text="It starts after March."), "dates")
+    refused(lambda a: a["in_short"][1].update(text="March is the month."), "dates")
+
+
+@pytest.mark.parametrize("text", [
+    "It ends before April.", "May the banks be ready.", "It may bind 27 banks.", "They march on.",
+    "It ran from December 15 through 17.", "It ran on 15, 16 and 17 December.", "It ended on 17-December.",
+])
+def test_a_month_or_a_list_of_days_of_the_source_passes(text: str) -> None:
+    v = verdict(lambda a: a["in_short"][0].update(text=text), source_says("It ran on 16 and 17 December and in April."))
+    assert v.ok, v.problems

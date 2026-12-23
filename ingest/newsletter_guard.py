@@ -42,6 +42,44 @@ class IssueVerdict(Verdict):
         return any(rule not in FORMAT_RULES for rule in self.rules)
 
 
+# ── characters ─────────────────────────────────────────────────────────────────────────────────────────────────────
+_PLAIN = frozenset("0123456789 .,;:!?'\"()-/&%+§°‘’“”–—−")  # besides letters and currency signs
+_LETTERS = {"ı": "i", "ł": "l", "Ł": "L", "ø": "o", "Ø": "O", "đ": "d", "Đ": "D"}  # a base letter that has no parts
+_OTHER_LETTERS = frozenset("ßæÆœŒðÐþÞ")
+_NOT_SHOWN = frozenset("\u115f\u1160\u3164")  # letters that show nothing; the others are marks and controls
+_DASHES = {"\u2010": "-", "\u2011": "-", "\u2012": "–", "\u2212": "−"}
+
+
+def _base(c: str) -> str:
+    """The character as a reader takes it: wide and ornamental forms plain, marks and unseen characters away."""
+    if c.isspace():
+        return " "
+    if c.isdecimal():
+        return str(unicodedata.decimal(c))
+    if c.isnumeric():
+        return f" {c} "  # "½", and the "¹" of a footnote: no part of the number next to it
+    parts = unicodedata.normalize("NFKD", _DASHES.get(c, c))
+    return "".join(_LETTERS.get(p, p) for p in parts if unicodedata.category(p)[0] not in "MC" and p not in _NOT_SHOWN)
+
+
+def _shown(text: str) -> str:
+    """The text as every rule compares it, a source's and the writer's alike: base letters, single spaces."""
+    return " ".join("".join(c if " " <= c <= "~" else _base(c) for c in text).split())
+
+
+def _is_plain(c: str) -> bool:
+    if c in _PLAIN or c in _OTHER_LETTERS or unicodedata.category(c) == "Sc":
+        return unicodedata.normalize("NFKC", c) == c
+    base = _base(c)
+    return c.isalpha() and len(base) == 1 and base.isascii() and unicodedata.normalize("NFKC", c) == c
+
+
+def one_line(text: Any) -> bool:
+    """A text of plain characters with single spaces. Whatever could be shown in another way than the rules read it — an
+    unseen mark, a letter of another script, a wide digit, markup — is not one."""
+    return isinstance(text, str) and bool(text.strip()) and "  " not in text and all(map(_is_plain, text))
+
+
 # ── what is checked ────────────────────────────────────────────────────────────────────────────────────────────────
 class StoredItem(Story, Protocol):
     """What the guard needs of a candidate (ingest.newsletter_select.Candidate has it)."""
@@ -117,26 +155,30 @@ class Day(NamedTuple):
 
 
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
-# "may" and "march" are ordinary words too: in lower case they are months only before a year
+# "may" and "march" are ordinary words too: in lower case they are months only next to a year
 _MONTH = (r"(?:(?:January|February|(?-i:March|MARCH|May|MAY)|(?:march|may)(?=(?:\s+\d{1,2})?,?\s+\d{4}\b)|April|June|July"
           r"|August|September|October|November|December)(?!\w)"
           r"|(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)(?:\.|(?!\w)))")
 _DAY = r"\d{1,2}(?:st|nd|rd|th)?\b(?![.,]\d|\s?%)"
-_DAYS = rf"{_DAY}(?:\s*(?:[-–—/&]|and|to)\s*{_DAY}){{0,4}}"  # "15 and 16", "15–16"
+_AND = r"\s*(?:,\s*(?:(?:and|or)\s+)?|[-–—/&]\s*|(?:and|or|to|through|until|till)\s+)"
+_DAYS = rf"{_DAY}(?:{_AND}(?:the\s+)?{_DAY}){{0,30}}"  # "15 and 16", "15–16", "15, 16 and 17"
 _YEAR = r"\d{4}\b(?![.,]\d)"
 _DATE = re.compile(
     rf"(?<![\w.,])(?P<iso>\d{{4}}-\d{{1,2}}-\d{{1,2}})(?!\d)"
     rf"|(?<![\w.,/])(?P<figures>\d{{1,2}}(?P<sep>[/.-])\d{{1,2}}(?P=sep)\d{{4}})(?!\d)"
-    rf"|(?<![\w.,])(?P<days1>{_DAYS})\s+(?:of\s+)?(?P<month1>{_MONTH})(?:,?\s+(?P<year1>{_YEAR}))?"
-    rf"|\b(?P<month2>{_MONTH})\s*(?P<days2>{_DAYS})(?:,?\s+(?P<year2>{_YEAR}))?"
-    rf"|\b(?P<month3>{_MONTH})(?:,?\s+(?P<year3>{_YEAR}))?",
+    rf"|(?<![\w.,])(?P<days1>{_DAYS})(?:\s+(?:of\s+)?|[-/])(?P<month1>{_MONTH})(?:(?:,?\s+|[-/])(?P<year1>{_YEAR}))?"
+    rf"|\b(?P<month2>{_MONTH})(?:\s*(?:the\s+)?|[-/])(?P<days2>{_DAYS})(?:(?:,?\s+|[-/])(?P<year2>{_YEAR}))?"
+    rf"|\b(?P<month3>{_MONTH})(?:(?:,?\s+|[-/])(?P<year3>{_YEAR}))?",
     re.IGNORECASE,
 )
+# "May the bank …": the one capitalised month that is no month
+_MAY_OPENS = re.compile(r"(?:^|[.!?][\"'”’)]*\s)(?=May (?:the|a|an|it|they|we|he|she|this|that|these|those|all)\b)")
 
 
 def _dates(text: str) -> Iterator[tuple[re.Match[str], list[Day]]]:
     """Every date written in the text, with the days it may mean: one for each day it names; for figures that can be
     read in two orders ("5/12/2026"), both; none for figures that are no date."""
+    opens = {m.end() for m in _MAY_OPENS.finditer(text)}
     for m in _DATE.finditer(text):
         if m["iso"]:
             year, month, day = map(int, m["iso"].split("-"))
@@ -148,33 +190,48 @@ def _dates(text: str) -> Iterator[tuple[re.Match[str], list[Day]]]:
             written = m["month1"] or m["month2"] or m["month3"]
             days = m["days1"] or m["days2"]
             year = m["year1"] or m["year2"] or m["year3"]
-            if not days and not year and written.lower() in ("may", "march", "mar") and not _AFTER_IN.search(text[:m.start()]):
-                continue  # no month's name: "May the bank …"
+            if not days and not year and (written == "mar" or m.start() in opens):
+                continue
             month = _MONTHS.index(written[:3].lower()) + 1
             numbers = [int(n) for n in re.findall(r"\d+", days)] if days else [None]
             yield m, [Day(int(year) if year else None, month, n) for n in numbers]
 
 
-_AFTER_IN = re.compile(r"\b(?:in|since|by|from|until|during|of|to|last|early|late|mid)[\s-]$", re.IGNORECASE)
-
-
 # ── numbers ────────────────────────────────────────────────────────────────────────────────────────────────────────
-_SCALE = re.compile(r"[\s-]?(thousand|million|billion|trillion|mn|bn|tn|m|b)\b", re.IGNORECASE)
-_SCALES = {"mn": "million", "m": "million", "bn": "billion", "b": "billion", "tn": "trillion"}
+_MEASURE = re.compile(r"[\s-]?(%|(?:bps?|k|pp|hundreds?|thousands?|millions?|billions?|trillions?"
+                      r"|mio|mln|mn|m|bln|bn|b|trn|tn)\b)", re.IGNORECASE)
+_SCALES = {"mio": "million", "mln": "million", "mn": "million", "m": "million", "bln": "billion", "bn": "billion",
+           "b": "billion", "trn": "trillion", "tn": "trillion"}
+_UNITS = frozenset(("%", "bp", "k", "pp"))
 
 
 def _same_units(text: str) -> str:
-    """The units of the Digest's number reading, for the words an institution writes instead."""
-    text = re.sub(r"\s?\bper\s?cent\b", "%", text, flags=re.IGNORECASE)
-    return re.sub(r"\bbasis\spoints?\b", "bp", text, flags=re.IGNORECASE)
+    """The units of the Digest's number reading, for the words an institution writes instead, and one kind of minus."""
+    for words, unit in ((r"(?:per\s?cent(?:age)?|%)[\s-]points?|ppts?", " pp"), (r"basis[\s-]points?", " bp"),
+                        (r"per\s?cent|pct", "%")):
+        text = re.sub(rf"[\s-]?(?<![A-Za-z])(?:{words})\b", unit, text, flags=re.IGNORECASE)
+    return re.sub(r"(?<![\w.,%)])[–—](?=[.,]?\d)", "-", text)
+
+
+def _measure(text: str, end: int) -> str:
+    """What a number that ends there counts: a unit, a word that scales it ("billion"), or ""."""
+    m = _MEASURE.match(text, end)
+    word = m[1].lower() if m else ""
+    return _SCALES.get(word, word.rstrip("s"))
 
 
 def _figures(text: str) -> Iterator[tuple[re.Match[str], Token, str]]:
-    """Every number as the Digest reads it, with the word that scales it ("billion") or ""."""
+    """Every number as the Digest reads it, with what it counts."""
     for m in NUMBER.finditer(text):
-        scale = _SCALE.match(text, m.end())
-        word = scale[1].lower() if scale else ""
-        yield m, tokens(m[0])[0], _SCALES.get(word, word)
+        token = tokens(m[0])[0]
+        yield m, token, token.unit or _measure(text, m.end())
+
+
+def _counts_the_same(measure: str, in_source: Iterable[str]) -> bool:
+    """`in_source` is what the source counts with the same digits. A unit must be there; a scale must be there or be
+    left open ("2.3 billion" is not "2.3 million", and may be the "2.3" of a table)."""
+    in_source = set(in_source)
+    return not measure or measure in in_source or (measure not in _UNITS and "" in in_source)
 
 
 def _blank(text: str, spans: Iterable[tuple[int, int]]) -> str:
@@ -187,10 +244,13 @@ class _Source:
     """What one item's sentences may say: the numbers and dates of the texts given to the writer, and its stored date."""
 
     def __init__(self, reading: Reading[Any]) -> None:
-        self._texts = [_same_units(t) for t in (reading.page_text, reading.document_text) if t]
-        figures = [(token, scale) for text in self._texts for _, token, scale in _figures(text)]
-        self._numbers = {token for token, _ in figures}
-        self._scaled = {(token.digits, scale) for token, scale in figures if not token.unit}
+        self._texts = [_same_units(_shown(t)) for t in (reading.page_text, reading.document_text) if t]
+        self._numbers: set[Token] = set()
+        self._measures: dict[str, set[str]] = {}  # digits → what they count
+        for text in self._texts:
+            for _, token, measure in _figures(text):
+                self._numbers.add(token)
+                self._measures.setdefault(token.digits, set()).add(measure)
         # figures that can be read in two orders name no certain day
         self._days = {day for text in self._texts for m, days in _dates(text) if not m["figures"] or len(days) == 1
                       for day in days}
@@ -202,14 +262,15 @@ class _Source:
             return True
         return bool(days) and all(day.stands_in(self._days) for day in days)
 
-    def has_number(self, token: Token, scale: str) -> bool:
-        """The same digits — and not "2.3 billion" where the source says "2.3 million"."""
-        return number_ok(token, self._numbers) and (
-            not scale or bool({(token.digits, scale), (token.digits, "")} & self._scaled))
+    def has_number(self, token: Token, measure: str) -> bool:
+        return number_ok(token, self._numbers) and _counts_the_same(measure, self._measures[token.digits])
 
-    def has_word(self, word: str) -> bool:
-        rule = re.compile(rf"(?<!\w)(?<!\d[.,]){re.escape(word)}(?!\w|[.,]\d)", re.IGNORECASE)
-        return any(rule.search(text) for text in self._texts)
+    def has_word(self, word: str, measure: str = "") -> bool:
+        """A word with a figure in it that the number reading leaves out, and what the figure counts."""
+        rule = re.compile(rf"(?<!\w)(?<!\d[.,]){re.escape(word)}(?!\d|[.,]\d)", re.IGNORECASE)
+        found = [(_measure(text, m.end()), text[m.end():m.end() + 1]) for text in self._texts for m in rule.finditer(text)]
+        found = [measure for measure, after in found if measure or not (after.isalnum() or after == "_")]
+        return bool(found) and _counts_the_same(measure, found)
 
     def copied(self, text: str) -> bool:
         words = _words(text)
@@ -218,41 +279,42 @@ class _Source:
 
 
 def _words(text: str) -> list[str]:
-    return re.findall(r"[^\W_]+(?:[-'.,][^\W_]+)*", _same_units(text).replace("’", "'").lower())
+    return re.findall(r"[^\W_]+(?:[-'.,][^\W_]+)*", text.replace("’", "'").lower())
 
 
 # ── one text ───────────────────────────────────────────────────────────────────────────────────────────────────────
-# "https://…", "www.…" and a bare "name.tld": "U.S." and "2.3bn" are none
-_ADDRESS = re.compile(r"\w://|\bwww\.|(?<![\w.])(?:[^\W_][\w-]*\.)+[^\W\d_]{2,}(?!\w)", re.IGNORECASE)
-
-
-def one_line(text: Any) -> bool:
-    """A text with something in it, on one line, with no character a reader would not see."""
-    return (isinstance(text, str) and bool(text.strip())
-            and not any(unicodedata.category(c) in ("Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp") for c in text))
+# The rules on a text of the writer hold because of what `one_line` lets through: nothing else reaches them.
+# A colon or a full stop with a word right behind it ("data:x", "evil.test"; "U.S." and "10:30" are neither), or "//"
+_ADDRESS = re.compile(r"[^\W\d]:(?=[^\s\"'”’)])|//|\b(?:java|vb)script\b|[^\s.]\.[^\W\d_]{2,}", re.IGNORECASE)
 
 
 def _check_text(v: IssueVerdict, where: str, text: str, source: _Source) -> None:
+    text = _same_units(_shown(text))
     if _ADDRESS.search(text):
         v.fail("address in a sentence", f"{where}: holds a web address")
     if source.copied(text):
         v.fail("copied words", f"{where}: {COPIED_WORDS} or more words in a row are the source's own")
         v.counts.append(f"{where}: a run of {COPIED_WORDS} or more copied words")
-    text = _same_units(text)
     dates = list(_dates(text))
     for m, days in dates:
         if not source.has_date(m, days):
             v.fail("dates", f"{where}: {m[0]!r} is neither in the item's source nor its stored date")
     text = _blank(text, (m.span() for m, _ in dates))
     figures = list(_figures(text))
-    for m, token, scale in figures:
-        if not source.has_number(token, scale):
-            v.fail("numbers", f"{where}: {' '.join((m[0], scale)).strip()!r} is not a number in the item's source")
-    # a digit the number reading leaves out ("CRR3", "EUR2.3") is part of a word, and that word must be the source's
+    for m, token, measure in figures:
+        if not source.has_number(token, measure):
+            v.fail("numbers", f"{where}: {m[0] + text[m.end():m.end() + 12]!r} is not a number in the item's source")
+    # a digit the number reading leaves out (".5", "CRR3", "EUR2.3bn") is part of a word, and that word must be the source's
     left = _blank(text, (m.span() for m, _, _ in figures))
     for m in re.finditer(r"[\w.,]+", text):
-        word = m[0].strip(".,")
-        if any(c.isnumeric() for c in left[m.start():m.end()]) and not source.has_word(word):
+        if not any(c.isnumeric() for c in left[m.start():m.end()]):
+            continue
+        word = re.sub(r"^[.,]+(?![.,]?\d)|[.,]+$", "", m[0])
+        end = text.index(word, m.start()) + len(word)
+        scaled = re.fullmatch(r"(.*\d)([A-Za-z]+)", word)
+        if scaled and _measure(text, end - len(scaled[2])):
+            word, end = scaled[1], end - len(scaled[2])
+        if not source.has_word(word, _measure(text, end)):
             v.fail("numbers", f"{where}: {word!r} is not in the item's source")
 
 
