@@ -1,7 +1,13 @@
 # The newsletters (SPEC-0019, ADR-0109): one workflow for every kind of issue; the regulatory kind is built. Started by
 # hand (Actions → newsletter → Run workflow) or by a dispatch with the same four inputs — Supabase's scheduler on the 3rd
-# of a month (supabase/migrations/20261224000200_spec0019_newsletter_schedule.sql names them). The two backups and the
-# question "should this start write?" are PLAN-0006 T13.
+# of a month (supabase/migrations/20261224000200_spec0019_newsletter_schedule.sql names them) — and by GitHub's own
+# schedule twice as the late backup, two and four hours after the scheduler's 04:30 UTC. A backup has no inputs: its name
+# is fixed, and its kind and period (the previous calendar month) are worked out in the `slot` job.
+#
+# "Should this start write?" (ADR-0109 decision 4, ingest/newsletter_schedule.py): a start by hand or by the site always
+# writes; a scheduled start writes only when the database holds no good scheduled issue of its kind and month and no
+# earlier scheduled run is still running or waiting. A refused issue does not count, so the next backup tries again. If
+# the question cannot be answered the `slot` job fails and no writer starts.
 #
 # ingest/newsletter.py `prepare` stores the run's request, chooses and reads the sources and writes the writer's files to
 # writer/; Claude writes the issue through claude-code-action with the owner's subscription token (CLAUDE_CODE_OAUTH_TOKEN,
@@ -12,9 +18,12 @@
 # The repository, its run pages and its logs are public: the owner's choices travel only through the database, the
 # run's name holds no request, full output and the step summary stay off, no file is uploaded, and the log shows counts.
 name: newsletter
-run-name: newsletter ${{ inputs.kind }} ${{ inputs.origin }}${{ inputs.period && format(' {0}', inputs.period) }}
+run-name: newsletter ${{ github.event_name == 'schedule' && 'regulatory scheduled backup' || format('{0} {1}{2}', inputs.kind, inputs.origin, inputs.period && format(' {0}', inputs.period) || '') }}
 
 on:
+  schedule:
+    - cron: "30 6 3 * *"  # the first backup for the 04:30 UTC dispatch on the 3rd (10:30 Tbilisi)
+    - cron: "30 8 3 * *"  # the second backup (12:30 Tbilisi)
   workflow_dispatch:
     inputs:
       kind:
@@ -40,7 +49,54 @@ permissions:
   contents: read
 
 jobs:
+  slot:
+    # A start by hand or by the site passes without a step. A scheduled start and a backup ask the database and the run
+    # list; with no answer the output is 'false' — and the job has failed, so GitHub emails the owner.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.check.outputs.run || (github.event_name == 'workflow_dispatch' && inputs.origin == 'generated' && 'true') || 'false' }}
+      kind: ${{ steps.check.outputs.kind }}
+      origin: ${{ steps.check.outputs.origin }}
+      period: ${{ steps.check.outputs.period }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        if: github.event_name == 'schedule' || inputs.origin == 'scheduled'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        id: python
+        if: github.event_name == 'schedule' || inputs.origin == 'scheduled'
+        with:
+          python-version: "3.12"
+      - name: Restore the cached .venv
+        id: venv
+        if: github.event_name == 'schedule' || inputs.origin == 'scheduled'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('ingest/requirements.txt') }}
+      - name: The project's .venv from the pinned ingest/requirements.txt
+        if: (github.event_name == 'schedule' || inputs.origin == 'scheduled') && steps.venv.outputs.cache-hit != 'true'
+        run: bash scripts/setup_venv.sh
+      # The run list is read with the job's own token; the names in it are compared with fixed words and never printed.
+      - name: Scheduled only — does the month's issue exist, or is an earlier run on it?
+        id: check
+        if: github.event_name == 'schedule' || inputs.origin == 'scheduled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_KIND: ${{ inputs.kind }}
+          ISSUE_ORIGIN: ${{ inputs.origin }}
+          ISSUE_PERIOD: ${{ inputs.period }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.newsletter_schedule'
+
   write:
+    needs: slot
+    if: needs.slot.outputs.run == 'true'
     # one writer at a time over all kinds; apart from the Digest's group, because a group keeps only one waiting run
     concurrency:
       group: newsletter-writer
@@ -73,9 +129,10 @@ jobs:
         id: prepare
         env:
           INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
-          ISSUE_KIND: ${{ inputs.kind }}
-          ISSUE_ORIGIN: ${{ inputs.origin }}
-          ISSUE_PERIOD: ${{ inputs.period }}
+          # a backup has no inputs: the slot's checked kind, origin and month stand in for them
+          ISSUE_KIND: ${{ inputs.kind || needs.slot.outputs.kind }}
+          ISSUE_ORIGIN: ${{ inputs.origin || needs.slot.outputs.origin }}
+          ISSUE_PERIOD: ${{ inputs.period || needs.slot.outputs.period }}
           ISSUE_REQUEST: ${{ inputs.request }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.newsletter prepare writer "$RUNNER_TEMP/newsletter.json"'
       - name: The writer's instructions and answer shape

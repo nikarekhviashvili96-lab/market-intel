@@ -1,5 +1,6 @@
-"""PLAN-0006 T10 (SPEC-0019 REQ-1903, REQ-1909; ADR-0109; AC-1910 group part, AC-1918 tools part): the newsletter's
-workflow, read as text — the project has no YAML reader. Comments are left out, so no sentence can stand in for a rule."""
+"""PLAN-0006 T10, T13 (SPEC-0019 REQ-1903, REQ-1909; ADR-0109; AC-1910 group and backups part, AC-1918 tools part): the
+newsletter's workflow, read as text — the project has no YAML reader. Comments are left out, so no sentence can stand
+in for a rule. The names without a prefix are the writer job's; the `slot` job (T13) has its own, at the end."""
 
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from ingest import newsletter, newsletter_pdf, newsletter_sources
+from ingest import newsletter, newsletter_pdf, newsletter_schedule, newsletter_sources
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -22,8 +23,16 @@ def without_comments(path: str) -> str:
 WORKFLOW = without_comments(".github/workflows/newsletter.yml")
 DIGEST = without_comments(".github/workflows/digest.yml")
 HEAD, JOBS = WORKFLOW.split("\njobs:\n")
-JOB_HEAD, _, REST = JOBS.partition("    steps:\n")
-STEPS = [f"      - {step}" for step in re.split(r"^      - ", REST, flags=re.MULTILINE)[1:]]
+SLOT, WRITE = JOBS.split("\n  write:\n")
+
+
+def head_and_steps(job: str) -> tuple[str, list[str]]:
+    head, _, rest = job.partition("    steps:\n")
+    return head, [f"      - {step}" for step in re.split(r"^      - ", rest, flags=re.MULTILINE)[1:]]
+
+
+JOB_HEAD, STEPS = head_and_steps(f"  write:\n{WRITE}")
+SLOT_HEAD, SLOT_STEPS = head_and_steps(SLOT)
 WRITERS = [step for step in STEPS if "anthropics/claude-code-action@" in step]
 
 
@@ -38,9 +47,12 @@ def step_with(text: str) -> str:
     return step
 
 
-def test_it_is_started_by_hand_or_by_a_dispatch_only() -> None:
+def test_it_is_started_by_hand_by_a_dispatch_or_by_its_two_backups_only() -> None:
     events = HEAD.split("\non:\n")[1].split("\npermissions:")[0]
-    assert re.findall(r"^  (\w+):", events, re.MULTILINE) == ["workflow_dispatch"]
+    assert re.findall(r"^  (\w+):", events, re.MULTILINE) == ["schedule", "workflow_dispatch"]
+    # AC-1910: two backup entries per kind, two and four hours after the scheduler's 04:30 UTC on the 3rd
+    assert re.findall(r'^    - cron: "([^"]+)"', events, re.MULTILINE) == ["30 6 3 * *", "30 8 3 * *"]
+    assert WORKFLOW.count("cron:") == 2
 
 
 def test_its_inputs_are_the_ones_the_schedulers_entry_passes() -> None:
@@ -71,7 +83,7 @@ def test_the_steps_fit_in_the_jobs_time_so_that_the_guard_can_store_a_result() -
 
 
 def test_the_job_may_only_read_the_repository() -> None:
-    assert "\npermissions:\n  contents: read\n" in f"{HEAD}\n" and WORKFLOW.count("permissions:") == 1
+    assert "\npermissions:\n  contents: read\n" in f"{HEAD}\n" and "permissions:" not in JOB_HEAD + "".join(STEPS)
     checkout = [step for step in STEPS if "actions/checkout@" in step]
     assert len(checkout) == 1 and "persist-credentials: false" in checkout[0]
 
@@ -132,10 +144,12 @@ def test_nothing_from_outside_is_put_into_a_command() -> None:
     for step in STEPS:
         assert "${{" not in run_of(step)
     in_steps = "".join(STEPS)
-    lines = re.findall(r"^ {10}(\w+): \$\{\{ inputs\.(\w+) \}\}$", in_steps, re.MULTILINE)
-    assert lines == [("ISSUE_KIND", "kind"), ("ISSUE_ORIGIN", "origin"), ("ISSUE_PERIOD", "period"),
-                     ("ISSUE_REQUEST", "request")]
-    assert in_steps.count("inputs.") == 4
+    # a backup has no inputs: what the `slot` job worked out and checked stands in for the first three
+    lines = re.findall(r"^ {10}(\w+): \$\{\{ inputs\.(\w+)(?: \|\| needs\.slot\.outputs\.(\w+))? \}\}$", in_steps,
+                       re.MULTILINE)
+    assert lines == [("ISSUE_KIND", "kind", "kind"), ("ISSUE_ORIGIN", "origin", "origin"),
+                     ("ISSUE_PERIOD", "period", "period"), ("ISSUE_REQUEST", "request", "")]
+    assert in_steps.count("inputs.") == 4 and in_steps.count("needs.") == 3
 
 
 def test_the_state_stays_out_of_the_writers_reach_and_everything_is_removed_at_the_end() -> None:
@@ -180,3 +194,82 @@ def test_with_githubs_debug_log_on_the_job_stops_before_it_reads_anything() -> N
 
 def test_a_second_attempt_only_when_the_guard_asks_for_it() -> None:
     assert "steps.check.outputs.retry == 'true'" in WRITERS[1] and "        if:" not in WRITERS[0]
+
+
+# ── T13: the `slot` job, "should this start write?" (ADR-0109 decision 4) ──────────────────────────────────────────
+SCHEDULED = "github.event_name == 'schedule' || inputs.origin == 'scheduled'"
+
+
+def slot_step_with(text: str) -> str:
+    (step,) = [step for step in SLOT_STEPS if text in run_of(step)]
+    return step
+
+
+def test_there_are_two_jobs_and_the_writer_waits_for_the_slots_yes() -> None:
+    assert re.findall(r"^  (\w+):$", JOBS, re.MULTILINE) == ["slot", "write"]
+    assert "    needs: slot\n" in JOB_HEAD and "    if: needs.slot.outputs.run == 'true'\n" in JOB_HEAD
+    assert "always()" not in JOB_HEAD and "failure()" not in JOB_HEAD  # a failed slot starts no writer
+    assert "concurrency" not in SLOT  # the slot never waits in the writer's group, and cancels nobody in it
+
+
+def test_a_backup_has_the_fixed_name_that_the_slot_looks_for() -> None:
+    (name,) = re.findall(r"^run-name: (.+)$", HEAD, re.MULTILINE)
+    assert name.startswith("newsletter ${{ github.event_name == 'schedule' && 'regulatory scheduled backup' || ")
+    assert newsletter_schedule.BACKUP_KIND == "regulatory" and newsletter_schedule.WORKFLOW == "newsletter.yml"
+    assert "github.event." not in WORKFLOW  # nothing of an event's content is read
+
+
+def test_the_slots_token_may_read_the_run_list_and_nothing_else() -> None:
+    assert WORKFLOW.count("permissions:") == 2  # the workflow's `contents: read` and the slot's own
+    assert re.findall(r"^    permissions:\n((?:      .+\n)+)", SLOT_HEAD, re.MULTILINE) == ["      actions: read\n"]
+    assert "write" not in SLOT_HEAD and "id-token" not in WORKFLOW
+    assert "    timeout-minutes: 5\n" in SLOT_HEAD
+    token = [step for step in SLOT_STEPS if "github.token" in step]
+    assert len(token) == 1 and "ingest.newsletter_schedule" in run_of(token[0])
+    assert "          GH_TOKEN: ${{ github.token }}\n" in token[0] and WORKFLOW.count("github.token") == 1
+    checkout = [step for step in SLOT_STEPS if "actions/checkout@" in step]
+    assert len(checkout) == 1 and "persist-credentials: false" in checkout[0]
+
+
+def test_the_slot_gets_the_databases_address_for_its_one_question_and_no_other_secret() -> None:
+    assert re.findall(r"secrets\.(\w+)", SLOT) == ["INGEST_DATABASE_URL"]
+    step = slot_step_with("ingest.newsletter_schedule")
+    assert "          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}\n" in step
+    assert run_of(step).strip() == "'\"$(bash scripts/venv_python.sh)\" -m ingest.newsletter_schedule'"
+    assert "claude" not in SLOT.lower() and "secrets." not in SLOT_HEAD
+    assert "REVALIDATE" not in WORKFLOW and "vars." not in WORKFLOW
+
+
+def test_nothing_from_outside_is_put_into_a_command_of_the_slot() -> None:
+    assert len([step for step in SLOT_STEPS if run_of(step)]) == 2  # the .venv and the question
+    for step in SLOT_STEPS:
+        assert "${{" not in run_of(step)
+    step = slot_step_with("ingest.newsletter_schedule")
+    assert re.findall(r"^ {10}(\w+): \$\{\{ (.+) \}\}$", step, re.MULTILINE) == [
+        ("GH_TOKEN", "github.token"), ("INGEST_DATABASE_URL", "secrets.INGEST_DATABASE_URL"),
+        ("EVENT_NAME", "github.event_name"), ("ISSUE_KIND", "inputs.kind"), ("ISSUE_ORIGIN", "inputs.origin"),
+        ("ISSUE_PERIOD", "inputs.period")]
+    assert "request" not in SLOT  # the slot has no use for the site's request
+    # what the slot hands on is what its code checked and wrote, never an input or an answer of the run list as it came
+    outputs = re.findall(r"^      (\w+): \$\{\{ (.+) \}\}$", SLOT_HEAD, re.MULTILINE)
+    assert [name for name, _ in outputs] == ["run", "kind", "origin", "period"]
+    assert outputs[1:] == [(name, f"steps.check.outputs.{name}") for name in ("kind", "origin", "period")]
+    assert "        id: check\n" in step
+
+
+def test_every_step_of_the_slot_is_for_a_scheduled_start_only() -> None:
+    """A start by hand or by Generate passes the slot without a step: nothing there can hold it up."""
+    assert len(SLOT_STEPS) == 5
+    for step in SLOT_STEPS:
+        conditions = re.findall(r"^        if: (.+)$", step, re.MULTILINE)
+        assert conditions in ([SCHEDULED], [f"({SCHEDULED}) && steps.venv.outputs.cache-hit != 'true'"]), step
+        assert "continue-on-error" not in step  # a question that failed fails the job, and no writer starts
+    assert "continue-on-error" not in SLOT_HEAD
+
+
+def test_without_the_slots_answer_only_a_generated_dispatch_writes() -> None:
+    """No silent yes: when the question did not run, a scheduled start and a backup do not write."""
+    (run,) = re.findall(r"^      run: \$\{\{ (.+) \}\}$", SLOT_HEAD, re.MULTILINE)
+    assert run == ("steps.check.outputs.run"
+                   " || (github.event_name == 'workflow_dispatch' && inputs.origin == 'generated' && 'true')"
+                   " || 'false'")
