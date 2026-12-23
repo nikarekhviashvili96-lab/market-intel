@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Newsreader, Noto_Sans_Georgian, Noto_Serif_Georgian, Red_Hat_Mono, Schibsted_Grotesk } from "next/font/google";
 import { Suspense } from "react";
-import AppNav, { HOME_MARK, HomeLink, NavList } from "./components/AppNav";
+import { HOME_MARK, HomeLink } from "./components/AppNav";
+import Menu from "./components/Menu";
 import SpeedInsightsTag from "./components/SpeedInsightsTag";
 import { BusyWatch, HeaderMark } from "./components/HeaderMark";
 import ThemeToggle from "./components/ThemeToggle";
@@ -30,6 +31,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // the page has the whole screen, so the phone says how much of it is its own area (--safe-bottom in globals.css)
+  viewportFit: "cover",
 };
 
 // Sets light or dark before the first paint: the visitor's saved choice, else the phone's setting.
@@ -52,8 +55,8 @@ const mark = (
   <>
     {/* runs its thinking animation while the page is loading (HeaderMark.tsx) */}
     <HeaderMark />
-    {/* on a phone the mark stands for the name — and for the item "Today" — so the section links fit beside it */}
-    <span className="max-sm:sr-only">{SITE_NAME}</span>
+    {/* below 768 px the mark stands for the name, so the five section names fit beside it from 640 px */}
+    <span className="max-md:sr-only">{SITE_NAME}</span>
   </>
 );
 
@@ -73,10 +76,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               <HomeLink label={`${SITE_NAME} — Today`}>{mark}</HomeLink>
             </Suspense>
             <div className="min-w-0 flex-1">
-              {/* the current page is known only at request time: the links stream in with it */}
-              <Suspense fallback={<NavList path={null} />}>
-                <AppNav />
-              </Suspense>
+              {/* the reader's role and the current page are known only at request time: the links stream in with them */}
+              <Menu place="header" />
             </div>
             <div className="shrink-0">
               <ThemeToggle />
@@ -88,6 +89,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </div>
         </header>
         <div className={`${PAGE_FRAME} py-6 sm:py-8`}>{children}</div>
+        {/* on a phone: the sections as a bar at the bottom of the screen, and its room after the page's last line. Outside
+            the header, whose blur would hold a fixed child inside it (SPEC-0018 REQ-1816) */}
+        <Menu place="bar" />
         {/* only on Vercel: a local or test build has no /_vercel/speed-insights address to load */}
         {process.env.VERCEL ? <SpeedInsightsTag /> : null}
       </body>

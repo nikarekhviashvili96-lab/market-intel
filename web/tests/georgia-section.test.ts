@@ -117,11 +117,11 @@ describe("Georgia's pages show four topics only (owner, 2026-12-20)", () => {
 });
 
 describe("News regions", () => {
-  it("Global is the bare address; Georgia carries ?region=georgia and keeps category and donut mode", () => {
+  it("each region has its own address (SPEC-0018 REQ-1817), which keeps category and donut mode", () => {
     expect(REGIONS.map((r) => r.id)).toEqual(["global", "ai", "georgia"]); // SPEC-0013: Global | AI | Georgia
-    expect(newsHref("global", null, "category")).toBe("/markets/news");
-    expect(newsHref("georgia", null, "category")).toBe("/markets/news?region=georgia");
-    expect(newsHref("georgia", "Politics", "sentiment")).toBe("/markets/news?region=georgia&c=Politics&d=sentiment");
+    expect(newsHref("global", null, "category")).toBe("/news/global");
+    expect(newsHref("georgia", null, "category")).toBe("/news/georgia");
+    expect(newsHref("georgia", "Politics", "sentiment")).toBe("/news/georgia?c=Politics&d=sentiment");
   });
 
   it("an unknown or repeated region falls back to Global", () => {

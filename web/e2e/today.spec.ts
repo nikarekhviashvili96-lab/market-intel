@@ -40,6 +40,10 @@ async function openToday(page: Page) {
   await expect(page.getByTestId("skeleton")).toHaveCount(0);
 }
 
+/** The quick links as they read: each section's name, then its tabs' names. */
+const quickLinks = (page: Page) =>
+  page.locator('[data-testid="today-links"] > div').evaluateAll((els) => els.map((e) => [...e.querySelectorAll("span, a")].map((x) => (x.textContent ?? "").trim())));
+
 test("login lands on Today, and / answers with the page itself — no redirect to Markets", async ({ page }) => {
   await logIn(page);
   expect(new URL(page.url()).pathname).toBe("/");
@@ -51,8 +55,8 @@ test("login lands on Today, and / answers with the page itself — no redirect t
   const stamp = await page.getByTestId("today-date").locator("time").getAttribute("datetime");
   expect(tbilisiDay(stamp as string)).toBe(tbilisiDay(new Date()));
   // the mark in the header leads back here from any page
-  await page.goto("/markets/radar");
-  await page.locator("body > header a[href='/']").first().click(); // the mark; the item "Today" is the second link to "/" (SPEC-0017 REQ-1701)
+  await page.goto("/regulatory/radar");
+  await page.locator("body > header a[href='/']").click(); // the mark, the header's one link to "/" (SPEC-0018 REQ-1815)
   await page.waitForURL((u) => u.pathname === "/");
   // signed out, / asks for the login like every other page
   await page.context().clearCookies();
@@ -98,11 +102,19 @@ test("the owner sees five blocks, and each figure is the one on the page it link
   const more = squeeze(await page.getByTestId("today-radar-more").innerText());
   const links = await page.locator('[data-testid="today-links"] a').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
   expect(links).toEqual([
-    "/markets", "/markets/news", "/markets/radar", "/markets/digest", "/economy/united-states", "/economy/georgia",
-    "/portfolio", "/portfolio/portfolios", "/portfolio/analytics",
+    "/markets", "/markets/digest", "/economy/georgia", "/economy/united-states", "/news/global", "/news/ai", "/news/georgia",
+    "/regulatory/radar", "/portfolio", "/portfolio/portfolios", "/portfolio/analytics",
+  ]);
+  // the menu's five sections, each with its tabs' names (SPEC-0018 REQ-1816)
+  expect(await quickLinks(page)).toEqual([
+    ["Markets", "Overview", "Digest"],
+    ["Economy", "Georgia", "United States"],
+    ["News", "Global", "AI", "Georgia"],
+    ["Regulatory", "Radar"],
+    ["Portfolio", "Watchlist", "Portfolios", "Analytics"],
   ]);
   // each block's link is the page the figures are compared with below
-  for (const [id, href] of [["digest", "/markets/digest"], ["portfolio", `/portfolio/portfolios?p=${DEMO}`], ["markets", "/markets"], ["radar", "/markets/radar"]]) {
+  for (const [id, href] of [["digest", "/markets/digest"], ["portfolio", `/portfolio/portfolios?p=${DEMO}`], ["markets", "/markets"], ["radar", "/regulatory/radar"]]) {
     await expect(page.getByTestId(`today-${id}-link`)).toHaveAttribute("href", href);
   }
 
@@ -137,7 +149,7 @@ test("the owner sees five blocks, and each figure is the one on the page it link
   expect(squeeze(await card.locator("span").last().innerText())).toBe(dayChangePct);
 
   // ---- the Radar, newest first: Today holds its items of today and yesterday (Tbilisi), six at the most
-  await page.goto("/markets/radar");
+  await page.goto("/regulatory/radar");
   const rows = page.locator('ul[aria-label="Regulator publications"] > li');
   await expect(rows.first()).toBeVisible({ timeout: 20_000 });
   const all = await rows.evaluateAll((els) => els.map((li) => ({ title: (li.querySelector("a")?.textContent ?? "").replace(/\s+/g, " ").trim(), at: li.querySelector("time")?.getAttribute("datetime") ?? "" })));
@@ -183,7 +195,8 @@ test("a viewer sees no portfolio block and nothing from a non-shareable source",
   for (const word of ["Sample", "Demo portfolio", "Day change", "$", "%"]) expect(body, word).not.toContain(word);
   // the quick links leave the owner-only pages out
   const links = await page.locator('[data-testid="today-links"] a').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
-  expect(links).toEqual(["/markets", "/markets/news", "/markets/radar", "/economy/united-states", "/economy/georgia"]);
+  expect(links).toEqual(["/markets", "/economy/georgia", "/economy/united-states"]);
+  expect(await quickLinks(page)).toEqual([["Markets", "Overview"], ["Economy", "Georgia", "United States"]]);
   // and the answer itself, as it left the server, carries none of it either
   const html = await (await page.context().request.get("/")).text();
   expect(html).toContain(">Today</h1>");
@@ -279,6 +292,39 @@ test("the control on the Portfolios tab flags a portfolio: Today shows that port
   await expect(flag).toHaveAttribute("aria-pressed", "false", { timeout: 20_000 });
   await openToday(page);
   await expect(page.getByTestId("today-portfolio")).toHaveCount(0);
+});
+
+// Until the page's script runs, a pressed form button makes the browser send the form the plain way, and Next.js answers
+// that on a partly prerendered page without the page's beginning: saved, but a blank screen (PLAN-0005 T6).
+test("pressing a form's button before the page's script is ready sends nothing and leaves the page standing", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await logIn(page);
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(/\/_next\/static\/.*\.js/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  const posts: string[] = [];
+  page.on("request", (r) => void (r.method() === "POST" && r.url().includes("/portfolio/") && posts.push(r.url())));
+
+  await page.goto(`/portfolio/portfolios?p=${SELL_PORTFOLIO}`, { waitUntil: "commit" });
+  const flag = page.getByTestId("today-flag");
+  await expect(flag).toBeVisible({ timeout: 20_000 });
+  await flag.click({ force: true, noWaitAfter: true }); // as a person presses: whatever state the button is in
+  await page.waitForTimeout(1500); // time for a wrongly sent form to be answered
+  expect(posts, "nothing is sent before the script is ready").toEqual([]);
+  await expect(page.getByRole("heading", { level: 1, name: "Portfolios", exact: true })).toBeVisible();
+  // the same for every other button of the page that saves something
+  const early = await page.locator('form:not([method="get"]) button[type="submit"]:enabled').allInnerTexts();
+  expect(early, "buttons that could be pressed too early").toEqual([]);
+
+  release();
+  await expect(flag).toBeEnabled({ timeout: 20_000 });
+  await flag.click();
+  await expect(flag).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+  await expect(page.getByRole("button", { name: "Add lot" })).toBeEnabled();
 });
 
 for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {

@@ -8,7 +8,7 @@ import { writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
-const PAGES = ["/markets", "/markets/digest", "/markets/news", "/portfolio"];
+const PAGES = ["/markets", "/markets/digest", "/news/global", "/portfolio"];
 const LABEL = process.env.TIMING_LABEL ?? "run";
 
 type Sample = { profile: string; path: string; visit: "cold" | "warm"; ttfbMs: number; loadMs: number };

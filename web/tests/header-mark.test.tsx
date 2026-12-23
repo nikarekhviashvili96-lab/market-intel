@@ -15,6 +15,9 @@ import { BusyWatch, HeaderMark } from "@/app/components/HeaderMark";
 import PendingButton from "@/app/components/PendingButton";
 import { SignalMark } from "@/app/components/SignalMark";
 
+/** Where the plain link of this small header leads (a real page's link is next/link; the mark listens to any). */
+const NEWS = "/news/global";
+
 const Header = ({ saving = false, form = true }: { saving?: boolean; form?: boolean }) => (
   <>
     <HeaderMark />
@@ -22,7 +25,7 @@ const Header = ({ saving = false, form = true }: { saving?: boolean; form?: bool
     <h1>
       <SignalMark section="news" label="News" className="title-mark" />
     </h1>
-    <a href="/markets/news" onClick={(e) => e.preventDefault()}>News</a>
+    <a href={NEWS} onClick={(e) => e.preventDefault()}>News</a>
     <a href="/markets">Here</a>
     <a href="https://example.com/x" onClick={(e) => e.preventDefault()}>Outside</a>
     {form ? <PendingButton pending={saving} pendingText="Saving…">Save</PendingButton> : null}
@@ -57,7 +60,7 @@ describe("the header's mark on an in-app move", () => {
     expect(mark().getAttribute("aria-label")).toBe("Thinking");
     expect(status()).toBe("Loading…");
     expect(document.querySelector("svg.title-mark")!.classList.contains("is-thinking"), "the title's mark stays still").toBe(false);
-    path = "/markets/news";
+    path = "/news/global";
     rerender(<Header />);
     expect(thinking(), "the page arrived").toBe(false);
     expect(status()).toBe("");
@@ -68,7 +71,7 @@ describe("the header's mark on an in-app move", () => {
     const { rerender } = render(<Header />);
     tap("News");
     wait(100);
-    path = "/markets/news";
+    path = "/news/global";
     rerender(<Header />);
     wait(1000);
     expect(thinking()).toBe(false);
@@ -120,7 +123,7 @@ describe("the header's mark while a form is being saved", () => {
     expect(thinking()).toBe(true);
     rerender(<Header saving={false} />);
     expect(thinking(), "the move is still on its way").toBe(true);
-    path = "/markets/news";
+    path = "/news/global";
     rerender(<Header />);
     expect(thinking()).toBe(false);
   });

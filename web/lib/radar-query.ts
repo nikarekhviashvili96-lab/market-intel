@@ -69,7 +69,7 @@ export function radarHref(s: Omit<RadarState, "page"> & { page?: number }): stri
   if (s.byInstitution) q.set("sort", "institution");
   if (s.page && s.page > 1) q.set("page", String(s.page));
   const qs = q.toString().replace(/%2C/g, ",");
-  return qs ? `/markets/radar?${qs}` : "/markets/radar";
+  return qs ? `/regulatory/radar?${qs}` : "/regulatory/radar";
 }
 
 /** Adds the value to the list, or takes it out if it is there (a multi-select button). */

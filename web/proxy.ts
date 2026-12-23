@@ -3,9 +3,19 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isPublicPath } from "@/lib/auth-confirm";
+import { oldNews } from "@/lib/redirects";
 import { supabaseEnv } from "@/lib/supabase/env";
 
 export async function proxy(request: NextRequest) {
+  // the old News address, before the sign-in check as next.config.ts's redirects are (SPEC-0018 REQ-1817): a fixed page
+  // on the request's own origin; it shows nothing, and the page it leads to is checked like any other
+  const moved = oldNews(request.nextUrl.pathname, request.nextUrl.search);
+  if (moved) {
+    const to = request.nextUrl.clone();
+    to.pathname = moved.pathname;
+    to.search = moved.search;
+    return NextResponse.redirect(to, 308);
+  }
   const { url, anonKey } = supabaseEnv();
   let response = NextResponse.next({ request });
   const supabase = createServerClient(url, anonKey, {

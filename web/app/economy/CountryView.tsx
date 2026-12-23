@@ -219,7 +219,7 @@ export default function CountryView({
         ) : (
           <p className={PLAIN_LINE}>
             No country news yet{" "}
-            <Link href="/markets/news" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-2">
+            <Link href="/news/global" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-2">
               Markets → News
             </Link>
           </p>

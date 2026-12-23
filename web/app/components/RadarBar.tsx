@@ -62,7 +62,7 @@ export default function RadarBar({ state, typeCounts, active }: { state: State; 
         </select>
       </label>
       {active ? (
-        <Link href="/markets/radar" scroll={false} className="col-span-3 inline-flex min-h-11 items-center justify-end sm:ml-auto text-sm font-medium text-primary hover:underline sm:min-h-9">
+        <Link href="/regulatory/radar" scroll={false} className="col-span-3 inline-flex min-h-11 items-center justify-end sm:ml-auto text-sm font-medium text-primary hover:underline sm:min-h-9">
           Clear all
         </Link>
       ) : null}

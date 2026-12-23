@@ -1,0 +1,50 @@
+{
+  "sections": [
+    {
+      "name": "Markets",
+      "href": "/markets",
+      "owns": ["/markets", "/series"],
+      "tabs": [
+        { "href": "/markets", "name": "Overview", "sees": "everyone", "why": "sources", "sources": ["fred", "fred-third-party", "yahoo", "fmp", "nbg", "geostat", "finnhub"] },
+        { "href": "/markets/digest", "name": "Digest", "sees": "owner", "why": "page", "sources": [] }
+      ]
+    },
+    {
+      "name": "Economy",
+      "href": "/economy",
+      "owns": ["/economy"],
+      "tabs": [
+        { "href": "/economy/georgia", "name": "Georgia", "sees": "everyone", "why": "sources", "sources": ["nbg", "geostat", "pfg", "ocmedia", "jamnews", "netgazeti", "forbesge", "googlenews"] },
+        { "href": "/economy/united-states", "name": "United States", "sees": "everyone", "why": "sources", "sources": ["fred"] }
+      ]
+    },
+    {
+      "name": "News",
+      "href": "/news",
+      "owns": ["/news"],
+      "tabs": [
+        { "href": "/news/global", "name": "Global", "sees": "owner", "why": "sources", "sources": ["finnhub"] },
+        { "href": "/news/ai", "name": "AI", "sees": "owner", "why": "sources", "sources": ["openai", "deepmind", "mittr", "arstechnica", "theverge", "finnhub"] },
+        { "href": "/news/georgia", "name": "Georgia", "sees": "owner", "why": "sources", "sources": ["ocmedia", "jamnews", "netgazeti", "forbesge", "googlenews"] }
+      ]
+    },
+    {
+      "name": "Regulatory",
+      "href": "/regulatory",
+      "owns": ["/regulatory"],
+      "tabs": [
+        { "href": "/regulatory/radar", "name": "Radar", "sees": "owner", "why": "sources", "sources": ["bis", "fsb", "fed", "ecb", "boe", "eba", "esrb", "finma", "srb", "fdic", "worldbank", "adb", "eib", "aiib"] }
+      ]
+    },
+    {
+      "name": "Portfolio",
+      "href": "/portfolio",
+      "owns": ["/portfolio", "/company"],
+      "tabs": [
+        { "href": "/portfolio", "name": "Watchlist", "sees": "owner", "why": "page", "sources": ["yahoo", "fmp", "nbg", "ecb"] },
+        { "href": "/portfolio/portfolios", "name": "Portfolios", "sees": "owner", "why": "page", "sources": ["yahoo", "fmp", "nbg", "ecb"] },
+        { "href": "/portfolio/analytics", "name": "Analytics", "sees": "owner", "why": "page", "sources": ["yahoo", "fmp", "nbg", "ecb"] }
+      ]
+    }
+  ]
+}

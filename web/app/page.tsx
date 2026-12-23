@@ -2,7 +2,7 @@
 // and the same functions as the page it links to — no number of its own and no new source: the latest digest's top
 // three points (lib/load-digest.ts), the portfolio's day change (lib/load-today.ts → lib/portfolio-summary.ts), five
 // markets from the Overview's tiles (lib/overview.ts), the Radar's items of today and yesterday, Tbilisi time
-// (lib/radar-query.ts), and quick links to every section (lib/nav.ts). Read per request as the logged-in user through
+// (lib/radar-query.ts), and quick links to every section the reader sees (lib/menu-list.ts). Read per request as the logged-in user through
 // row-level security, so a reader sees in a block only what the linked page would show them: a viewer gets no
 // portfolio block and nothing from a non-shareable source, and a block with nothing readable is left out. Each block
 // streams in on its own behind a skeleton (REQ-1606) and says so when it is empty or out of date. No outside call.
@@ -21,8 +21,7 @@ import { cachedDigests as loadDigests, cachedFeed as loadFeed, cachedLastSuccess
 import { latestSuccess } from "@/lib/load-feed";
 import { loadDayChange } from "@/lib/load-today";
 import { signOf, signedMoney, signedPct } from "@/lib/money-format";
-import { COUNTRY_TABS } from "@/lib/economy/countries";
-import { MARKETS_TABS, PORTFOLIO_TABS } from "@/lib/nav";
+import { menuOf } from "@/lib/menu-list";
 import { DAILY_WINDOW_DAYS, daysBefore, tileGroups } from "@/lib/overview";
 import { institution, RADAR_IDS } from "@/lib/radar-institutions";
 import { applyRadar, parseRadar } from "@/lib/radar-query";
@@ -265,7 +264,7 @@ async function RadarBlock() {
   const lately = publishedLately(applyRadar(named, state, asked, now).matching, now);
   const shown = lately.slice(0, RADAR_SHOWN);
   return (
-    <Block id="radar" title="Radar" href="/markets/radar" link="Radar">
+    <Block id="radar" title="Radar" href="/regulatory/radar" link="Radar">
       <p className="-mt-2 text-xs text-muted-foreground">Published today or yesterday, Tbilisi time.</p>
       {shown.length ? (
         <>
@@ -288,28 +287,20 @@ async function RadarBlock() {
 
 const PILL =
   "inline-flex min-h-11 items-center rounded-full border bg-card px-3.5 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground";
-/** Pages only the owner can read: a viewer's list leaves them out, as their blocks are left out above. */
-const OWNER_ONLY = new Set<string>(["/markets/digest", ...PORTFOLIO_TABS.map(([href]) => href)]);
 
+/** The sections and tabs of the reader's own menu (SPEC-0018 REQ-1816), the same list as the header's. */
 async function QuickLinks() {
-  const role = await readRole();
-  if (role === null) return null;
-  const groups: { title: string; tabs: readonly (readonly [string, string])[] }[] = [
-    { title: "Markets", tabs: MARKETS_TABS },
-    { title: "Economy", tabs: COUNTRY_TABS },
-    { title: "Portfolio", tabs: PORTFOLIO_TABS },
-  ]
-    .map((g) => ({ title: g.title, tabs: g.tabs.filter(([href]) => role === "owner" || !OWNER_ONLY.has(href)) }))
-    .filter((g) => g.tabs.length > 0);
+  const menu = menuOf(await readRole());
+  if (menu.length === 0) return null;
   return (
     <>
       <nav aria-label="Quick links" data-testid="today-links" className="flex flex-col gap-3">
         <h2 className="section-title">Quick links</h2>
-        {groups.map((g) => (
-          <div key={g.title} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-            <span className="shrink-0 text-xs font-semibold tracking-wider text-muted-foreground uppercase sm:w-20">{g.title}</span>
+        {menu.map((s) => (
+          <div key={s.href} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+            <span className="shrink-0 text-xs font-semibold tracking-wider text-muted-foreground uppercase sm:w-24">{s.name}</span>
             <ul className="flex flex-wrap gap-2">
-              {g.tabs.map(([href, label]) => (
+              {s.tabs.map(([href, label]) => (
                 <li key={href}>
                   <Link href={href} className={PILL}>
                     {label}

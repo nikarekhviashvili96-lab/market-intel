@@ -25,8 +25,8 @@ describe("Radar filters", () => {
     expect(s.type).toBe("Speech");
     expect(s.range).toBe("30d");
     expect(s.byInstitution).toBe(true);
-    expect(radarHref({ ...s, page: 2 })).toBe("/markets/radar?i=srb,fdic&t=resolution,ai&type=speech&range=30d&sort=institution&page=2");
-    expect(radarHref(parseRadar({}))).toBe("/markets/radar");
+    expect(radarHref({ ...s, page: 2 })).toBe("/regulatory/radar?i=srb,fdic&t=resolution,ai&type=speech&range=30d&sort=institution&page=2");
+    expect(radarHref(parseRadar({}))).toBe("/regulatory/radar");
     expect(parseRadar({ range: "bogus" }).range).toBe("all");
   });
 

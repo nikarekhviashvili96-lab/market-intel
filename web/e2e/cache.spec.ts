@@ -32,8 +32,8 @@ const PAGES = [
   { name: "Overview", path: "/markets", ready: 'section[aria-label="Latest headlines"]' },
   { name: "US Economy", path: "/economy/united-states", ready: 'section[aria-label="Payrolls and unemployment"]' },
   { name: "Georgia", path: "/economy/georgia", ready: '[data-testid="tile"]' },
-  { name: "News", path: "/markets/news", ready: '[data-testid="news-donut"], [data-testid="no-data"], main p' },
-  { name: "Radar", path: "/markets/radar", ready: '[data-testid="radar-count"], main p' },
+  { name: "News", path: "/news/global", ready: '[data-testid="news-donut"], [data-testid="no-data"], main p' },
+  { name: "Radar", path: "/regulatory/radar", ready: '[data-testid="radar-count"], main p' },
   { name: "Digest", path: "/markets/digest", ready: '[data-testid="digest-full"], main p' },
   { name: "Series", path: "/series/DGS10", ready: '[data-testid="series-chart"], main p' },
   // D-085 part two (2026-12-21): the Portfolio section and the company page — the owner's own records, kept under the
@@ -89,7 +89,7 @@ async function ownerOnlyTexts(page: Page): Promise<string[]> {
   await page.goto("/markets");
   await expect(page.locator('section[aria-label="Latest headlines"] li a').first()).toBeVisible({ timeout: 30_000 });
   const headlines = await page.locator('section[aria-label="Latest headlines"] li a').allInnerTexts();
-  await page.goto("/markets/radar");
+  await page.goto("/regulatory/radar");
   await expect(page.getByTestId("radar-count")).toBeVisible({ timeout: 30_000 });
   const radar = await page.locator('main a[href^="https://example.test/radar/"]').allInnerTexts();
   await page.goto("/");
@@ -202,7 +202,7 @@ test("new rows show after POST /api/revalidate with the right bearer value; a wr
   await logIn(page);
   await flush();
   const count = async () => {
-    await page.goto("/markets/radar");
+    await page.goto("/regulatory/radar");
     await expect(page.getByTestId("radar-count")).toBeVisible({ timeout: 30_000 });
     return squeeze(await page.getByTestId("radar-count").innerText());
   };
