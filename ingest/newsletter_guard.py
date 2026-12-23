@@ -91,8 +91,9 @@ def _base(c: str) -> str:
 
 
 def _shown(text: str) -> str:
-    """The text as every rule compares it, a source's and the writer's alike: base letters, single spaces."""
-    return " ".join("".join(c if " " <= c <= "~" else _base(c) for c in text).split())
+    """The text as every rule compares it, a source's and the writer's alike: base letters, single spaces, its lines."""
+    lines = ("".join(c if " " <= c <= "~" else _base(c) for c in line) for line in text.splitlines())
+    return "\n".join(" ".join(line.split()) for line in lines)
 
 
 def _is_plain(c: str) -> bool:
@@ -186,34 +187,45 @@ class Day(NamedTuple):
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 # "may" and "march" are ordinary words too: in lower case they are months only next to a year or
 # at the end of a clause
-_MONTH = (r"(?:(?:January|February|(?-i:March|MARCH|May|MAY)|(?:march|may)(?=(?:\s+\d{1,2})?,?\s+\d{4}\b|\s*(?:[.,;:!?)]|$))|April|June|July"
+_MONTH = (r"(?:(?:January|February|(?-i:March|MARCH|May|MAY)|(?:march|may)(?=(?:\s+\d{1,2})?,?\s+(?:(?:of|in)\s+)?\d{4}\b|\s*(?:[.,;:!?)]|$))|April|June|July"
           r"|August|September|October|November|December)(?!\w)"
           r"|(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)(?:\.|(?!\w)))")
 _DAY = r"\d{1,2}(?:st|nd|rd|th)?\b(?![.,]\d|\s?%)"
-# a comma goes on with the days when what follows is no counted thing ("December 15, 27 banks")
-_AND = (r"\s*(?:,\s*(?:and|or)\s+|,\s*(?=\d{1,2}(?:st|nd|rd|th)?(?:\s*(?:[,.;:!?)/–-]|$)"
-        r"|\s+(?:and|or|to|through|until|till)\b|\s+(?-i:[A-Z])))"
-        r"|[-–—/&]\s*|(?:and|or|to|through|until|till)\s+)")
-_DAYS = rf"{_DAY}(?:{_AND}(?:the\s+)?{_DAY}){{0,30}}"  # "15 and 16", "15–16", "15, 16 and 17"
 _YEAR = r"\d{4}\b(?![.,]\d)"
-_DATE = re.compile(
-    rf"(?<![\w.,])(?P<iso>\d{{4}}(?P<sep0>[/.-])\d{{1,2}}(?P=sep0)\d{{1,2}})(?!\d)"
-    rf"|(?<![\w.,/])(?P<month_year>\d{{1,2}}/\d{{4}})(?!\d)"
-    rf"|(?<![\w.,/])(?P<figures>\d{{1,2}}(?P<sep>[/.-])\d{{1,2}}(?P=sep)\d{{4}})(?!\d)"
-    rf"|(?<![\w.,])(?P<days1>{_DAYS})(?:\s+(?:of\s+)?|[-/])(?P<month1>{_MONTH})(?:(?:,?\s+|[-/])(?P<year1>{_YEAR}))?"
-    rf"|\b(?P<month2>{_MONTH})(?:\s*(?:the\s+)?|[-/])(?P<days2>{_DAYS})(?:(?:,?\s+|[-/])(?P<year2>{_YEAR}))?"
-    rf"|\b(?P<month3>{_MONTH})(?:(?:,?\s+|[-/])(?P<year3>{_YEAR}))?",
-    re.IGNORECASE,
-)
+_TO_YEAR = r"(?:,?\s+(?:(?:of|in)\s+(?:the\s+year\s+)?)?|[-/])"
+_LINKS = r"(?:and|or|to|through|until|till)"
+# What follows a further day that is no count: "December 15, 27 banks" is one day and one number
+_DAY_ENDS = rf"(?:\s*(?:[,.;:!?)\"”]|$)|[/–-]\d|\s+(?:of\b|\d{{4}}\b|{_MONTH}))"
+_NO_COUNT = (rf"(?=(?:the\s+)?\d{{1,2}}(?:st|nd|rd|th)?"
+             rf"(?:{_DAY_ENDS}|\s+{_LINKS}\s+(?:the\s+)?\d{{1,2}}(?:st|nd|rd|th)?{_DAY_ENDS}))")
+
+
+def _date_rule(after_a_link: str) -> re.Pattern[str]:
+    more = rf"\s*(?:,\s*{_LINKS}\s+{after_a_link}|,\s*{_NO_COUNT}|[-–—/&]\s*{after_a_link}|{_LINKS}\s+{after_a_link})"
+    days = rf"{_DAY}(?:{more}(?:the\s+)?{_DAY}){{0,30}}"  # "15 and 16", "15–16", "15, 16 and 17"
+    return re.compile(
+        rf"(?<![\w.,])(?P<iso>\d{{4}}(?P<sep0>[/.-])\d{{1,2}}(?P=sep0)\d{{1,2}})(?!\d)"
+        rf"|(?<![\w.,/])(?P<month_year>\d{{1,2}}/\d{{4}})(?!\d)"
+        rf"|(?<![\w.,/])(?P<figures>\d{{1,2}}(?P<sep>[/.-])\d{{1,2}}(?P=sep)\d{{4}})(?!\d)"
+        rf"|(?<![\w.,])(?P<days1>{days})(?:\s+(?:of\s+)?|[-/])(?P<month1>{_MONTH})(?:{_TO_YEAR}(?P<year1>{_YEAR}))?"
+        rf"|\b(?P<month2>{_MONTH})(?:\s*(?:the\s+)?|[-/])(?P<days2>{days})(?:{_TO_YEAR}(?P<year2>{_YEAR}))?"
+        rf"|\b(?P<month3>{_MONTH})(?:{_TO_YEAR}(?P<year3>{_YEAR}))?",
+        re.IGNORECASE)
+
+
+# A figure that may be a day or a count ("December 15 and 27 banks") is a day to check where the writer says it, and
+# no known day where the source does.
+_WRITERS_DATE, _SOURCES_DATE = _date_rule(""), _date_rule(_NO_COUNT)
+_IN = re.compile(r"\b(?:in|during)\s\Z", re.IGNORECASE)
 # "May the bank …": the one capitalised month that is no month
 _MAY_OPENS = re.compile(r"(?:^|[.!?][\"'”’)]*\s)(?=May (?:the|a|an|it|they|we|he|she|this|that|these|those|all)\b)")
 
 
-def _dates(text: str) -> Iterator[tuple[re.Match[str], list[Day]]]:
+def _dates(text: str, rule: re.Pattern[str] = _WRITERS_DATE) -> Iterator[tuple[re.Match[str], list[Day]]]:
     """Every date written in the text, with the days it may mean: one for each day it names; for figures that can be
     read in two orders ("5/12/2026"), both; none for figures that are no date."""
     opens = {m.end() for m in _MAY_OPENS.finditer(text)}
-    for m in _DATE.finditer(text):
+    for m in rule.finditer(text):
         if m["iso"]:
             year, month, day = map(int, m["iso"].split(m["sep0"]))
             yield m, [Day(year, month, day)]
@@ -231,6 +243,8 @@ def _dates(text: str) -> Iterator[tuple[re.Match[str], list[Day]]]:
                 continue
             month = _MONTHS.index(written[:3].lower()) + 1
             numbers = [int(n) for n in re.findall(r"\d+", days)] if days else [None]
+            if rule is _SOURCES_DATE and m["days2"] and not year and _IN.search(text[max(0, m.start() - 8):m.start()]):
+                numbers = [None]  # "In December 27 banks replied"
             yield m, [Day(int(year) if year else None, month, n) for n in numbers]
 
 
@@ -241,12 +255,16 @@ _MEASURE = re.compile(rf"[\s(\"'“‘-]{{0,3}}(?:{_MONEY}\s?)"
 _SCALES = {"mio": "million", "mln": "million", "mn": "million", "m": "million", "bln": "billion", "bn": "billion",
            "b": "billion", "trn": "trillion", "tn": "trillion"}
 _RANGE = re.compile(rf"\s?(?:[-–—]|to)\s?(?:{_MONEY}\s?)", re.IGNORECASE)  # "1.5–2.0 billion": the word is said once
+_A_YEAR = re.compile(r"[+-]?(?:19|20)\d\d")  # "by 2028 to 14.35%" is no range
+_SIZES = frozenset(("k", "dozen", "hundred", "thousand", "million", "billion", "trillion"))
 _ORDINAL = re.compile(r"(?:st|nd|rd|th|s)\b", re.IGNORECASE)
-_GROUPS = re.compile(r"(?:\d[.,]?)+(?:[ '’]\d{3})+(?!\d)")  # "27 000"
+# "27 000" and "27'000", on one line, are "27,000"
+_GROUPS = re.compile(r"(?:(?<![\w.,])|(?<=EUR)|(?<=USD)|(?<=GBP)|(?<=CHF))\d{1,3}(?:[ '’]\d{3})+(?!\d)")
 
 
 def _same_units(text: str) -> str:
     """The units of the Digest's number reading, for the words an institution writes instead, and one kind of minus."""
+    text = _GROUPS.sub(lambda m: re.sub("[ '’]", ",", m[0]), text)
     for words, unit in ((r"(?:per\s?cent(?:age)?|%)[\s-]points?|ppts?", " pp"), (r"basis[\s-]points?", " bp"),
                         (r"per\s?cent|pct", "%")):
         text = re.sub(rf"[\s-]?(?<![A-Za-z])(?:{words})\b", unit, text, flags=re.IGNORECASE)
@@ -261,16 +279,27 @@ def _measure(text: str, end: int) -> str:
     return _SCALES.get(word, word.rstrip("s"))
 
 
-def _figures(text: str) -> Iterator[tuple[re.Match[str], Token, str]]:
-    """Every number as the Digest reads it, with what it counts."""
-    for m in NUMBER.finditer(text):
+def _figures(text: str) -> list[tuple[re.Match[str], Token, str]]:
+    """Every number as the Digest reads it, with what it counts. A range says it once, for both its figures."""
+    found: list[tuple[re.Match[str], Token, str]] = []
+    after: tuple[int, str] = (-1, "")  # where the next figure starts, and what it counts
+    for m in reversed(list(NUMBER.finditer(text))):
         token = tokens(m[0])[0]
-        yield m, token, token.unit or _measure(text, m.end())
+        measure = token.unit or _measure(text, m.end())
+        between = _RANGE.match(text, m.end())
+        if not measure and between and between.end() == after[0] and not _A_YEAR.fullmatch(m[0]):
+            measure = after[1]
+            if measure in ("%", "bp", "k"):  # the units the Digest's reading knows
+                token = Token(token.sign, token.digits, measure)
+        found.append((m, token, measure))
+        after = (m.start(), measure)
+    return found[::-1]
 
 
 def _counts_the_same(measure: str, in_source: Iterable[str]) -> bool:
-    """`in_source` is what the source counts with the same digits: "2.3 billion" is neither "2.3 million" nor "2.3"."""
-    return not measure or measure in in_source
+    """`in_source` is what the source counts with the same digits: "2.3 billion" is neither "2.3 million" nor "2.3",
+    and "2.3" is not "2.3 billion". Another unit may be left out, as in the Digest."""
+    return measure in in_source if measure else not _SIZES.issuperset(in_source)
 
 
 def _blank(text: str, spans: Iterable[tuple[int, int]]) -> str:
@@ -287,18 +316,11 @@ class _Source:
         self._numbers: set[Token] = set()
         self._measures: dict[str, set[str]] = {}  # digits → what they count
         for text in self._texts:
-            after: tuple[int, str] = (-1, "")  # where the next figure starts, and what it counts
-            for m, token, measure in reversed(list(_figures(text))):
-                between = _RANGE.match(text, m.end())
-                if not measure and between and between.end() == after[0]:
-                    measure = after[1]
-                    if measure in ("%", "bp", "k"):  # the units the Digest's reading knows
-                        self._numbers.add(Token(token.sign, token.digits, measure))
+            for _, token, measure in _figures(text):
                 self._numbers.add(token)
                 self._measures.setdefault(token.digits, set()).add(measure)
-                after = (m.start(), measure)
         # figures that can be read in two orders name no certain day
-        self._days = {day for text in self._texts for m, days in _dates(text)
+        self._days = {day for text in self._texts for m, days in _dates(text, _SOURCES_DATE)
                       if not m["month_year"] and (not m["figures"] or len(days) == 1)
                       for day in days}
         self._days.add(Day(*reading.candidate.published_at.astimezone(dt.UTC).timetuple()[:3]))
@@ -347,16 +369,13 @@ def _check_text(v: IssueVerdict, where: str, text: str, source: _Source) -> None
         if not source.has_date(m, days):
             v.fail("dates", f"{where}: {m[0]!r} is neither in the item's source nor its stored date")
     text = _blank(text, (m.span() for m, _ in dates))
-    figures = list(_figures(text))
+    figures = _figures(text)
     for m, token, measure in figures:
         if not source.has_number(token, measure):
             v.fail("numbers", f"{where}: {m[0] + text[m.end():m.end() + 12]!r} is not a number in the item's source")
         glued = re.match(r"[^\W\d_]\w*", text[m.end():])
         if glued and not measure and not _ORDINAL.match(glued[0]) and not source.has_word(m[0].lstrip("+-−") + glued[0]):
             v.fail("numbers", f"{where}: {m[0] + glued[0]!r} is not in the item's source")
-    for m in _GROUPS.finditer(text):
-        if not source.has_word(m[0]):
-            v.fail("numbers", f"{where}: {m[0]!r} is not in the item's source")
     # a digit the number reading leaves out (".5", "CRR3", "EUR2.3bn") is part of a word, and that word must be the source's
     left = _blank(text, (m.span() for m, _, _ in figures))
     for m in re.finditer(r"[\w.,]+", text):

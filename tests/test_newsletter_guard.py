@@ -755,3 +755,86 @@ def test_what_is_kept_of_a_refused_answer_can_be_stored() -> None:
     v = guard.IssueVerdict()
     v.fail("shape", bad)
     assert v.problems == ["shape: It is \ufffd new ? now."]
+
+
+# ── after the second review (F1 to F4) ─────────────────────────────────────────────────────────────────────────────
+def in_short(text: str) -> Change:
+    return lambda a: a["in_short"][0].update(text=text)
+
+
+@pytest.mark.parametrize("text", [
+    "Comments close in March of 2028.", "It starts in January of 2027.", "Comments close on March 31 of 2028.",
+    "Comments close on 31 March of 2028.", "Comments close in March in 2028.", "Comments close in March, 2028.",
+    "Comments close on March 31, in 2028.", "Comments close on the 31st of March of the year 2028.",
+])
+def test_the_year_belongs_to_its_month(text: str) -> None:
+    refused(in_short(text), "dates")  # the source: 31 March 2027 and 1 January 2028
+    v = verdict(in_short(text.replace("2027", "2029").replace("2028", "2027").replace("2029", "2028")))
+    assert v.ok, v.problems
+
+
+@pytest.mark.parametrize(("source", "wrong", "right"), [
+    ("It covers 41 000 banks.", "It covers 41 banks.", "It covers 41,000 banks."),
+    ("It covers 41\u00a0000 banks.", "It covers 41 banks.", "It covers 41,000 banks."),
+    ("It covers 41\u2009000 banks.", "It covers 41 banks.", "It covers 41 000 banks."),
+    ("It covers 41'000 banks.", "It covers 41 banks.", "It covers 41,000 banks."),
+    ("It covers 41,000 banks.", "It covers 41 banks.", "It covers 41’000 banks."),
+    ("It costs EUR 6 240 million.", "It costs EUR 240 million.", "It costs EUR 6,240 million."),
+    ("It costs EUR6 240 million.", "It costs EUR 240 million.", "It costs EUR6,240 million."),
+    ("It costs 6 240 519.5 euros.", "It costs 519.5 euros.", "It costs 6,240,519.5 euros."),
+])
+def test_grouped_thousands_are_one_number(source: str, wrong: str, right: str) -> None:
+    refused(in_short(wrong), "numbers", source_says(source))
+    v = verdict(in_short(right), source_says(source))
+    assert v.ok, v.problems
+
+
+def test_figures_on_two_lines_of_a_source_are_two_numbers() -> None:
+    sources = source_says("Part 6\n240 banks")
+    assert verdict(in_short("It covers 240 banks."), sources).ok
+    refused(in_short("It covers 6,240 banks."), "numbers", sources)
+
+
+@pytest.mark.parametrize("source", [
+    "On December 15 and 27 banks replied.", "On December 15 or 27 banks replied.", "On December 15 to 27 banks replied.",
+    "On December 15 and 27 European banks replied.", "On December 15 and 27 to 30 banks replied.",
+    "On December 15, 27 banks replied.", "On December 15 and 27-member boards met.", "In December 27 banks replied.",
+])
+def test_a_number_next_to_a_date_of_the_source_is_no_day(source: str) -> None:
+    refused(in_short("It met on December 27."), "dates", source_says(source))
+    assert verdict(in_short("It covers 27 banks."), source_says(source)).ok
+
+
+@pytest.mark.parametrize("source", [
+    "It met on December 15 and 27.", "It met on December 15 and 27, 2026.", "It met on 15 and 27 December.",
+    "It met on the 15th and 27th of December.", "It met on December 15, 16 and 27.", "It met from December 15 to 27 2026.",
+    "It met on December 27 and the board agreed.", "On December 27 the board met.",
+])
+def test_a_day_joined_to_a_date_of_the_source_is_known(source: str) -> None:
+    v = verdict(in_short("It met on December 27."), source_says(source))
+    assert v.ok, v.problems
+
+
+@pytest.mark.parametrize(("source", "text"), [
+    ("It costs EUR 6.1 billion.", "It costs EUR 6.1."),
+    ("It costs EUR 6.1bn.", "It costs EUR 6.1 in all."),
+    ("It costs EUR 6.1 mln.", "It costs EUR 6.1."),
+    ("It covers 41 thousand banks.", "It covers 41 banks."),
+    ("It covers 41k banks.", "It covers 41 banks."),
+    ("It costs EUR6.1 billion.", "It costs EUR6.1."),
+    ("It costs EUR 1.5–2.5 billion.", "It costs EUR 1.5."),
+])
+def test_a_size_word_of_the_source_may_not_be_left_out(source: str, text: str) -> None:
+    refused(in_short(text), "numbers", source_says(source))
+
+
+@pytest.mark.parametrize(("source", "text"), [
+    ("It costs EUR 6.1 billion, or 6.1 a head.", "It costs EUR 6.1 a head."),
+    ("It covers 41 banks.", "It covers 41."),
+    ("It rose by 41 basis points.", "It rose by 41."),  # other units: as the Digest's reading has it
+    ("It costs EUR 1.5–2.5 billion.", "It costs EUR 1.5 to 2.5 billion."),
+    ("It rises to 6.1%.", "It rises by 2028 to 6.1%."),
+])
+def test_a_number_without_a_size_word_passes_when_the_source_has_it_so(source: str, text: str) -> None:
+    v = verdict(in_short(text), source_says(source))
+    assert v.ok, v.problems
