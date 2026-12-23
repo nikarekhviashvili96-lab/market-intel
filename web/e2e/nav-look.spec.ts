@@ -208,11 +208,12 @@ test("f) a slow move inside the site: the header's mark starts after about 150 m
   const { tap, first } = await recorded(page);
   expect(first! - tap!, "tap → the mark starts, ms").toBeGreaterThanOrEqual(140);
   // the section mark beside the title is on screen and stays still
-  await expect(page.getByRole("heading", { level: 1, name: "US Economy" })).toBeVisible();
+  // (Economy opens on Georgia, its first tab: SPEC-0018 REQ-1803)
+  await expect(page.getByRole("heading", { level: 1, name: "Georgia", exact: true })).toBeVisible();
   expect(await page.locator("svg.mi-signal:not(.mi-header-mark)").count(), "a title mark is on the page").toBeGreaterThan(0);
   expect(await otherMarksMoving(page), "title marks that move").toBe(0);
   // the data arrives: the mark is still again
-  await expect(page.locator('section[aria-label="Payrolls and unemployment"]').first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("tile").filter({ visible: true }).first()).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("skeleton")).toHaveCount(0, { timeout: 60_000 });
   await expect.poll(() => markRuns(page), { message: "the mark stops when the page has arrived" }).toBe(false);
   await expect(page.locator(HEADER_MARK)).toHaveAttribute("aria-label", "Market Intel");

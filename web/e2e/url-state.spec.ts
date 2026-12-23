@@ -32,8 +32,10 @@ type Control = {
   key: string;
 };
 
+/** What the reader sees: the page left behind stays in the document, hidden (Cache Components keep up to three routes), and
+ *  since SPEC-0018 REQ-1817 two News regions are two pages. */
 const texts = (page: Page, selector: string) =>
-  page.locator(selector).evaluateAll((els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()).join(" | "));
+  page.locator(selector).filter({ visible: true }).evaluateAll((els) => els.map((e) => (e.textContent ?? "").replace(/\s+/g, " ").trim()).join(" | "));
 const pressed = (label: string) => (page: Page) => texts(page, `[role="group"][aria-label="${label}"] [aria-pressed="true"]`);
 const current = (label: string) => (page: Page) => texts(page, `nav[aria-label="${label}"] [aria-current]`);
 const selected = (selector: string) => (page: Page) => page.locator(selector).inputValue();
