@@ -145,8 +145,18 @@ def _is_public(address: str) -> bool:
     return ip.is_global and not ip.is_multicast
 
 
+# A site's name: labels of plain letters, digits and hyphens, the last one beginning with a letter — so no address in
+# figures, whatever its spelling (127.0.0.1, 2130706433, 0177.0.0.1, 0x7f.1), and no name without a dot.
+_HOST_NAME = re.compile(r"(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*")
+
+
+def _host(url: httpx.URL) -> str:
+    """The name as the connection uses it (url.host may show other letters)."""
+    return url.raw_host.decode("ascii")
+
+
 def _site(url: httpx.URL) -> str:
-    return url.host.removeprefix("www.")
+    return _host(url).removeprefix("www.")
 
 
 _TOO_SLOW = "the answer took longer than {} seconds"
@@ -199,14 +209,12 @@ class _Fetcher:
             url = httpx.URL(address)
         except httpx.InvalidURL:
             raise NotRead("not a plain https address") from None
-        if url.scheme != "https" or not url.host or url.userinfo:
+        host = _host(url)
+        if url.scheme != "https" or url.port is not None or url.userinfo or not _HOST_NAME.fullmatch(host):
             raise NotRead("not a plain https address")
-        if not covers(source_id, url.host):
+        if not covers(source_id, host):
             raise NotRead("the link is on a site whose terms were not read")
-        try:
-            addresses = [str(ipaddress.ip_address(url.host))]
-        except ValueError:
-            addresses = self._resolve(url.host)
+        addresses = self._resolve(host)
         if not addresses:
             raise NotRead("the site's name was not found")
         if not all(map(_is_public, addresses)):
@@ -469,7 +477,7 @@ def choose_document(story: Story, page: Page, site_wide: frozenset[str]) -> str 
     addresses: dict[str, str] = {}  # file address → the address as linked
     for address, link_text in page.links:
         file = _file(address)
-        if not _is_pdf_link(address) or file in site_wide or not covers(story.source_id, httpx.URL(address).host):
+        if not _is_pdf_link(address) or file in site_wide or not covers(story.source_id, _host(httpx.URL(address))):
             continue
         name = _words(f"{link_text} {unquote(file.rpartition('/')[2])}")
         shared = name & title

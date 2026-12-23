@@ -212,7 +212,7 @@ def test_a_source_that_may_not_be_given_to_the_writer_is_never_requested() -> No
 
 @pytest.mark.parametrize("link", [
     "https://www.finma.ch/en/news/one", "https://www.bankofengland.co.uk/news/one", "https://www.ecb.europa.eu/one",
-    "https://evil-eba.europa.eu/one", "https://eba.europa.eu.evil.com/one", "https://www.eba.europa.eu./one",
+    "https://evil-eba.europa.eu/one", "https://eba.europa.eu.evil.com/one",
 ])
 def test_an_allowed_sources_link_on_another_site_is_never_requested(link: str) -> None:
     """The mark was given for the institution's own site; its feed can link anywhere."""
@@ -223,7 +223,8 @@ def test_an_allowed_sources_link_on_another_site_is_never_requested(link: str) -
 
 # ── which addresses may be asked ───────────────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("link", ["http://www.eba.europa.eu/one", "ftp://www.eba.europa.eu/one", "file:///etc/hosts",
-                                  "https://user@www.eba.europa.eu/one", "https:///one", "https://www.eba.europa.eu:port/one"])
+                                  "https://user@www.eba.europa.eu/one", "https://www.eba.europa.eu:8443/one",
+                                  "https:///one", "https://www.eba.europa.eu:port/one"])
 def test_only_plain_https_addresses(link: str) -> None:
     web = Web({})
     assert reason_of(web, link) == "not a plain https address"
@@ -234,13 +235,31 @@ def test_only_plain_https_addresses(link: str) -> None:
                                      "0.0.0.0", "100.64.0.1", "224.0.0.1", "::1", "fe80::1", "fc00::1",
                                      "::ffff:127.0.0.1", "::ffff:10.0.0.1"])
 def test_no_private_loopback_or_link_local_address(address: str, eba_hosts: Callable[..., None]) -> None:
-    eba_hosts(address, "inside.example.org")
-    literal = f"[{address}]" if ":" in address else address
+    eba_hosts("inside.example.org")
     web = Web({})
     web.addresses["inside.example.org"] = ["93.184.216.34", address]  # one bad address is enough
-    for host in (literal, "inside.example.org"):
-        assert reason_of(web, f"https://{host}/one") == "the address is not on the public internet"
+    assert reason_of(web, "https://inside.example.org/one") == "the address is not on the public internet"
     assert web.requests == []
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "93.184.216.34", "[::1]", "[::ffff:10.0.0.1]", "2130706433", "127.1",
+                                  "0177.0.0.1", "017700000001", "0x7f000001", "0x7f.0.0.1", "0x7f.0x1", "localhost",
+                                  "127%2e0%2e0%2e1", "www.eba.europa.eu."])
+def test_a_number_in_any_spelling_is_not_a_sites_name(host: str, eba_hosts: Callable[..., None]) -> None:
+    link = f"https://{host}/one"
+    eba_hosts(host.strip("[]"))  # even if a row named it
+    web = Web({link: html(text_of(500))})
+    assert reason_of(web, link) == "not a plain https address"
+    assert (web.requests, web.looked_up) == ([], [])
+
+
+def test_the_name_looked_up_is_the_name_connected_to(eba_hosts: Callable[..., None]) -> None:
+    """A name with other letters is one name on screen and another on the wire: the wire's is checked."""
+    eba_hosts("xn--mller-kva.example")
+    web = Web({"https://m\u00fcller.example/one": html(text_of(500))})
+    web.read(candidate("https://m\u00fcller.example/one"))
+    assert web.looked_up == ["xn--mller-kva.example"]
+    assert [r.url.raw_host for r in web.requests] == [b"xn--mller-kva.example"]
 
 
 @pytest.mark.parametrize("target", ["https://169.254.169.254/latest", "http://www.eba.europa.eu/two",
