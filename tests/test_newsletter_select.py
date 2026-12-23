@@ -1,5 +1,6 @@
 """PLAN-0006 T3 (SPEC-0019 REQ-1906; AC-1903, AC-1915 selection part; ADR-0110 decision 4): the shortlist the writer is
-given — 24 plus up to 4 flagged left-out kinds, chosen by points in code. Pure functions; the terms table is a stub."""
+given — 24 plus up to 4 flagged left-out kinds, chosen by points in code. Pure functions; the terms table is a stub.
+The fixture has five institutions, so the cases that need more add invented titles of made-up ones."""
 
 from __future__ import annotations
 
@@ -17,6 +18,20 @@ def everyone(source_id: str) -> bool:
     return True
 
 
+WORDS = ("alpha", "bravo", "charlie", "delta")
+
+
+def made_up(source_id: str, start: str) -> list[T.RadarItem]:
+    """Four invented items of one made-up institution, too different to be merged."""
+    return [item(f"{start} {w} {w}a {w}b {w}c {w}d {w}e", source_id, f"https://x.test/{source_id}/{w}") for w in WORDS]
+
+
+def seven_institutions() -> list[T.RadarItem]:
+    # the loan carries a real source id: the rule on loans holds for the development banks alone
+    return [*fixture_items(), *made_up("one", "Guidance on capital"), *made_up("two", "Guidance on resolution"),
+            item("Invented loan for a payments lighthouse", "adb", "https://x.test/loan")]
+
+
 def main_and_flagged(chosen: Selection) -> tuple[list[Candidate], list[Candidate]]:
     return ([c for c in chosen.candidates if c.left_out is None], [c for c in chosen.candidates if c.left_out])
 
@@ -27,27 +42,25 @@ def by_title(chosen: Selection, start: str) -> Candidate:
 
 @pytest.mark.parametrize("focus", [frozenset(), frozenset({"Resolution"})])
 def test_the_shortlist_is_24_plus_4_and_4_per_institution(focus: frozenset[str]) -> None:
-    main, flagged = main_and_flagged(select(fixture_items(), everyone, focus))
+    main, flagged = main_and_flagged(select(seven_institutions(), everyone, focus))
     assert len(main) == 24 and len(flagged) == 4
     assert max(Counter(c.source_id for c in main).values()) == 4
-    kinds = {i.link: T.left_out_kind(i) for i in fixture_items()}
+    kinds = {i.link: T.left_out_kind(i) for i in seven_institutions()}
     assert all(kinds[link] is None for c in main for link in c.links)
     assert all(kinds[link] == c.left_out for c in flagged for link in c.links)
     assert "development bank announcement" in {c.left_out for c in flagged}
 
 
 def test_no_known_left_out_item_is_an_unflagged_candidate() -> None:
-    # judged by reading the titles and links, not by the rules: these two scored 6 in the evidence's table
+    # judged by reading the link, not by the rules: one BIS working paper scored 6 in the evidence's table
     main, _ = main_and_flagged(select(fixture_items(), everyone))
-    assert not [c.title for c in main if "Bank Secrecy Act" in c.title or "/working-paper" in c.link]
+    assert not [c.title for c in main if "/working-paper" in c.link]
 
 
 def test_the_points_are_those_of_the_evidence_ranking() -> None:
     chosen = select(fixture_items(), everyone)
-    for start, points in (("SRB finalises operational guidance", 9), ("Final sterling-denominated", 8),
-                          ("Agencies issue final rules", 8), ("Crisis readiness", 8), ("The EBA consults", 8),
-                          ("Eurosystem position paper", 7), ("Global Monitoring Report", 7),
-                          ("Financial Stability Report", 7)):
+    for start, points in (("Agencies issue final rules", 8), ("The EBA consults", 8), ("Eurosystem position paper", 7),
+                          ("Global Monitoring Report", 7), ("Stablecoin 101", 6)):
         assert by_title(chosen, start).points == points, start
 
 
@@ -59,6 +72,7 @@ def test_the_points_are_those_of_the_evidence_ranking() -> None:
     ("Speech on capital", "News", 4),  # 1 + 3
     ("Statistics on capital", "News", 3),  # 0 + 3
     ("Guidance on resolution", "News", 7),  # 3 + 3 + 1 for topic 1
+    ("Final rule on resolution", "News", 9),
     ("Guidance on banknotes", "News", 1),  # 3 - 2
 ])
 def test_points_by_kind_of_document_and_topic(title: str, category: str, points: int) -> None:
@@ -66,14 +80,10 @@ def test_points_by_kind_of_document_and_topic(title: str, category: str, points:
 
 
 def test_the_focus_changes_the_points_of_the_ticked_topic_only() -> None:
-    every = [i for i in fixture_items() if i.source_id in ("srb", "ecb")]  # few enough that all stay on the list
-    small = [i for n, i in enumerate(every) if n % 3 == 0]
-    plain = {c.link: c for c in select(small, everyone).candidates}
-    ticked = {c.link: c for c in select(small, everyone, {"Resolution"}).candidates}
-    both = plain.keys() & ticked.keys()
-    assert any(plain[link].focus == "Resolution" for link in both) and any(plain[k].focus != "Resolution" for k in both)
-    for link in both:
-        assert ticked[link].points - plain[link].points == (3 if plain[link].focus == "Resolution" else 0)
+    items = [item("Guidance on resolution", "one"), item("Guidance on capital", "two"), item("Banknotes", "three")]
+    plain = {c.source_id: c.points for c in select(items, everyone).candidates}
+    ticked = {c.source_id: c.points for c in select(items, everyone, {"Resolution"}).candidates}
+    assert {source: ticked[source] - plain[source] for source in plain} == {"one": 3, "two": 0, "three": 0}
 
 
 def test_an_unknown_focus_topic_is_refused() -> None:
@@ -116,13 +126,9 @@ def test_the_order_of_the_input_does_not_matter() -> None:
     assert select(items, everyone) == select(items[::-1], everyone)
 
 
-WORDS = ("alpha", "bravo", "charlie", "delta")
-
-
 def liquidity_items() -> list[T.RadarItem]:
     """32 reports on liquidity, 4 from each of 8 institutions: 6 points each, 9 with the focus."""
-    return [item(f"Liquidity guidance {w} {w}{n} {w}x {w}y {w}z", f"bank{n}", f"https://x.test/{n}{w}")
-            for n in range(8) for w in WORDS]
+    return [i for n in range(8) for i in made_up(f"bank{n}", "Liquidity guidance")]
 
 
 def test_a_focus_never_hides_a_top_story() -> None:
@@ -143,25 +149,25 @@ def test_the_five_top_stories_keep_the_limit_of_four_per_institution() -> None:
 
 
 def test_a_source_marked_no_is_taken_out_before_the_shortlist_is_chosen() -> None:
-    items = fixture_items()
+    items = [*seven_institutions(), *made_up("closed", "Final rule on resolution")]
     asked: list[str] = []
 
-    def not_the_srb(source_id: str) -> bool:
+    def not_the_closed_one(source_id: str) -> bool:
         asked.append(source_id)
-        return source_id != "srb"
+        return source_id != "closed"
 
-    before, after = select(items, everyone), select(items, not_the_srb)
-    assert any(c.source_id == "srb" for c in before.candidates)
-    assert all(c.source_id != "srb" for c in after.candidates)
+    before, after = select(items, everyone), select(items, not_the_closed_one)
+    assert sum(c.source_id == "closed" for c in before.candidates) == 4  # the highest points of all
+    assert all(c.source_id != "closed" for c in after.candidates)
     assert len(main_and_flagged(after)[0]) == 24  # its places went to others
-    assert {c.link for c in after.withheld} == {i.link for i in items if i.source_id == "srb"}
+    assert {c.link for c in after.withheld} == {i.link for i in items if i.source_id == "closed"}
     assert [c.points for c in after.withheld] == sorted((c.points for c in after.withheld), reverse=True)
     assert before.withheld == () and set(asked) == {i.source_id for i in items}
 
 
 def test_a_withheld_item_of_a_left_out_kind_is_not_listed_either() -> None:
-    chosen = select([item("ADB Approves $650 Million Loan", "adb"), item("ADB report on bank capital", "adb",
-                                                                          "https://x.test/2")], lambda s: False)
+    chosen = select([item("Invented loan for a lighthouse", "adb"),
+                     item("Invented report on bank capital", "adb", "https://x.test/2")], lambda s: False)
     assert chosen.candidates == () and [c.link for c in chosen.withheld] == ["https://x.test/2"]
 
 

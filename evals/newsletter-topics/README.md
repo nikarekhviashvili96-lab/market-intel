@@ -14,10 +14,14 @@ model ([[SPEC-0019-regulatory-newsletter]] REQ-1905, REQ-1906). This set measure
 
 | Set | Where | Labels |
 |---|---|---|
-| The 191 feed titles of 2026-11-22 to 2026-12-21 | `tests/fixtures/newsletter/radar_titles_2026-11-22_2026-12-21.json` | none by the owner; the rules were tuned on these titles, so they show that the code counts as expected, not that the rules are good |
+| 75 feed titles of 2026-11-22 to 2026-12-21 | `tests/fixtures/newsletter/radar_titles_2026-11-22_2026-12-21.json` | none by the owner; the rules were tuned on these titles, so they show that the code counts as expected, not that the rules are good |
 | December 2026, as stored in the database | this folder, added by [[PLAN-0006-regulatory-newsletter]] T21 after 3 January 2027 | the owner's |
 
-No title of a source marked "may not be given to the writer" (FINMA) goes into either set: this repository is public.
+The first set is the evidence's 191 titles minus the 116 rows of the sources whose terms do not allow it. It keeps BIS
+27, ECB 15, Federal Reserve 13, EBA 10 and FSB 10, so its counts differ from section 5 of the evidence.
+
+No title of a source marked "may not be given to the writer" goes into either set: this repository is public. On
+2026-12-23 those were FINMA, the Bank of England, the SRB, the FDIC, the ADB, the EIB, the AIIB and the World Bank.
 
 ## How December is labelled
 
@@ -51,4 +55,4 @@ the two languages read differently.
 
 The rules are the table tried in section 5 of the evidence, with three terms added because the table let through kinds
 the owner leaves out: BIS working papers (`/working-paper-` in the link), "enforcement orders" and "bank secrecy act".
-That moved AI from 6 to 5 and Supervision from 18 to 17.
+On the 75 titles this moves one count: AI is 4, where the tried table gives 5.

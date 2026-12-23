@@ -1,6 +1,7 @@
 """PLAN-0006 T3 (SPEC-0019 REQ-1905, AC-1902 job side): the focus topics of the Radar items are counted by code from
-one rules file, on the 191 titles of the evidence file §5 (no FINMA title: this repository is public). The site's own
-counting (T17) must give the same numbers on the same fixture."""
+one rules file, on a fixture of 75 titles: the 191 of the evidence file §5 minus the rows of the institutions whose
+terms do not allow their text to be given to the writer (this repository is public). The site's own counting (T17)
+must give the same numbers on the same fixture. Every other title in this file is invented."""
 
 from __future__ import annotations
 
@@ -16,12 +17,12 @@ from ingest import newsletter_topics as T
 
 FIXTURE = Path(__file__).parent / "fixtures" / "newsletter" / "radar_titles_2026-11-22_2026-12-21.json"
 
-# Evidence §5 "Suggestions the code would show", less the two items the tried table let through although REQ-1906 (a)
-# leaves their kind out: a BIS working paper (AI 6 -> 5) and a Bank Secrecy Act statement (Supervision 18 -> 17).
+# The evidence's own scoring gives these counts for the same 75 rows, but for one: AI is 4, not 5, because a BIS
+# working paper is of a left-out kind (REQ-1906 a) and the tried table let it through.
 EXPECTED = [
-    ("Supervision", 17), ("Financial stability", 16), ("Capital and Basel", 11), ("Resolution", 8),
-    ("Crypto and stablecoins", 7), ("AI", 5), ("Payments and fintech", 5), ("Cyber and operational resilience", 2),
-    ("Deposit insurance", 1),
+    ("Financial stability", 10), ("Capital and Basel", 9), ("Supervision", 8), ("AI", 4),
+    ("Crypto and stablecoins", 4), ("Payments and fintech", 2), ("Resolution", 1),
+    ("Cyber and operational resilience", 1),
 ]
 STANDARD = {
     "Resolution": 1, "Recovery planning": 1, "Deposit insurance": 1,
@@ -41,11 +42,9 @@ def item(title: str, source_id: str = "fsb", link: str = "https://x.test/1", cat
     return T.RadarItem(source_id, source_id.upper(), category, title, link, dt.datetime.fromisoformat(when))
 
 
-def test_the_fixture_is_the_evidence_period_without_finma() -> None:
+def test_the_fixture_holds_only_institutions_whose_terms_allow_it() -> None:
     by_source = Counter(i.source_id for i in fixture_items())
-    assert by_source == {"boe": 48, "bis": 27, "fdic": 22, "adb": 20, "eib": 17, "ecb": 15, "fed": 13, "eba": 10,
-                         "fsb": 10, "srb": 5, "aiib": 4}  # evidence §5, "By institution"
-    assert "finma" not in FIXTURE.read_text(encoding="utf-8").lower()
+    assert by_source == {"bis": 27, "ecb": 15, "fed": 13, "eba": 10, "fsb": 10}  # evidence §5, "By institution"
 
 
 def test_topic_counts_on_the_shared_fixture_largest_first() -> None:
@@ -54,11 +53,11 @@ def test_topic_counts_on_the_shared_fixture_largest_first() -> None:
 
 def test_a_title_stored_twice_by_one_institution_counts_once() -> None:
     items = fixture_items()
-    twin = next(i for i in items if i.title.startswith("SRB finalises operational guidance"))
+    twin = next(i for i in items if i.title.startswith("The EBA consults on amendments"))
     again = dataclasses.replace(twin, link=twin.link + "?again", title=twin.title.upper() + " ")
     assert T.topic_counts([*items, again]) == EXPECTED
     elsewhere = dataclasses.replace(again, source_id="fsb")  # another institution's item is another item
-    assert dict(T.topic_counts([*items, elsewhere]))["Resolution"] == 9
+    assert dict(T.topic_counts([*items, elsewhere]))["Resolution"] == 2
 
 
 def test_titles_without_latin_letters_are_not_taken_for_one_another() -> None:
@@ -66,27 +65,28 @@ def test_titles_without_latin_letters_are_not_taken_for_one_another() -> None:
 
 
 def test_left_out_kinds_are_not_counted() -> None:
-    assert T.topic_counts([item("General insurance stress test", "boe")]) == []
-    assert T.topic_counts([item("A bank stress test", "boe")]) == [("Stress tests", 1)]
+    assert T.topic_counts([item("Stress test of insurers in an invented storm")]) == []
+    assert T.topic_counts([item("Stress test of banks in an invented storm")]) == [("Stress tests", 1)]
 
 
 @pytest.mark.parametrize(("title", "source_id", "link", "kind"), [
     ("Federal Reserve Board issues enforcement action with former employee of a bank", "fed", "", "enforcement"),
-    ("FDIC Publishes Enforcement Orders for October 2026", "fdic", "", "enforcement"),
-    ("Staff Working Paper No. 1,223", "boe", "", "academic paper"),
-    ("Drivers of credit risk", "boe", "https://www.bankofengland.co.uk/working-paper/2026/drivers", "academic paper"),
+    ("Invented list of enforcement orders", "one", "", "enforcement"),
+    ("Invented staff working paper", "one", "", "academic paper"),
+    ("Invented study of lending", "one", "https://x.test/working-paper/2026/lending", "academic paper"),
     ("AI misalignment", "bis", "https://www.bis.org/publications/working-paper-1405-ai", "academic paper"),
-    ("New rules for insurers", "boe", "", "insurance"),
+    ("Invented rulebook for insurers", "one", "", "insurance"),
     ("New MiFID guidance", "esrb", "", "securities"),
     ("Anti-money laundering guidance", "eba", "", "AML"),
-    ("Joint Statement of Supervisory Policy for Bank Secrecy Act Reporting", "fdic", "", "AML"),
-    ("ADB Approves $650 Million Loan", "adb", "", "development bank announcement"),
-    ("€30 million in EU grants for water", "eib", "", "development bank announcement"),
-    ("ADB Appoints a Director General", "adb", "", "development bank announcement"),
+    ("Invented note on the Bank Secrecy Act", "one", "", "AML"),
+    # the rule holds for the development banks alone, so these three carry a real source id
+    ("Invented lighthouse gets $7", "adb", "", "development bank announcement"),
+    ("Invented bridge gets €7", "eib", "", "development bank announcement"),
+    ("Invented bank appoints a lighthouse keeper", "aiib", "", "development bank announcement"),
     # not of a left-out kind
-    ("FDIC updates its deposit insurance rule", "fdic", "", None),
-    ("Agencies issue final capital rule on loans above $10 billion", "fed", "", None),
-    ("Final stablecoins policy statement", "boe", "https://www.bankofengland.co.uk/paper/2026/ps/final", None),
+    ("Invented rule on deposit insurance", "one", "", None),
+    ("Invented capital rule on loans above $7", "one", "", None),
+    ("Invented policy statement on tokens", "one", "https://x.test/paper/2026/ps/tokens", None),
 ])
 def test_the_left_out_kinds_of_the_owner_are_recognised(title: str, source_id: str, link: str, kind: str | None) -> None:
     assert T.left_out_kind(item(title, source_id, link or "https://x.test/1")) == kind
