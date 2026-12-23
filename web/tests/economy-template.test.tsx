@@ -128,7 +128,7 @@ describe("one template for every country", () => {
     expect(countryOf("testland", [...COUNTRIES, TESTLAND])).toBe(TESTLAND);
     expect(countryOf("testland")).toBeUndefined();
     expect(countryOf("france")).toBeUndefined();
-    expect(COUNTRIES.map((c) => c.slug)).toEqual(["united-states", "georgia"]);
+    expect(COUNTRIES.map((c) => c.slug)).toEqual(["georgia", "united-states"]); // SPEC-0018 REQ-1803
     expect(windowsOf(TESTLAND, "2026-12-21")).toEqual([
       { ids: ["DGS10", "CPIAUCSL"], since: "2024-12-21" },
       { ids: ["PFGNAV", "PFGPARTICIPANTS"], since: "2019-01-01" },

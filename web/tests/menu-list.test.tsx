@@ -1,16 +1,22 @@
 // SPEC-0018 AC-1818, AC-1821 (unit part) — PLAN-0005 T2: the menu is one list, lib/menu.json, read by the functions of
-// lib/nav.ts. A section is an entry: a sixth one added to a copy comes out of every function with no code change. Who
+// lib/menu-list.ts and lib/nav.ts. A section is an entry: a sixth one added to a copy comes out of every function with no code change. Who
 // sees a tab is its mark; that the marks agree with the sources' sharing flags is checked on the migrated database
 // (tests/db/test_menu_marks.py).
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { COUNTRIES, COUNTRY_TABS } from "@/lib/economy/countries";
-import { firstTab, MENU, menuOf, sectionAt, tabRow, type MenuSection } from "@/lib/nav";
+import { firstTab, MENU, menuOf, type MenuSection } from "@/lib/menu-list";
+import { sectionAt, tabRow } from "@/lib/nav";
 import { REGIONS } from "@/lib/news-regions";
 import { RADAR_IDS } from "@/lib/radar-institutions";
 
 const WEB = path.resolve(__dirname, "..");
+
+const files = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name)) : /\.(tsx?|json)$/.test(e.name) ? [path.join(dir, e.name)] : []));
+/** The site's code, read once — outside a test, so that a slow disk does not run into a test's time limit. */
+const CODE = ["app", "lib", "components"].flatMap((f) => files(path.join(WEB, f))).map((f) => ({ name: path.relative(WEB, f).replaceAll("\\", "/"), text: readFileSync(f, "utf-8") }));
 
 const names = (menu: readonly { name: string }[]) => menu.map((s) => s.name);
 const tabsOf = (menu: ReturnType<typeof menuOf>) => Object.fromEntries(menu.map((s) => [s.name, s.tabs.map(([, name]) => name)]));
@@ -39,10 +45,16 @@ describe("the shipped list", () => {
     expect(new Set(tabs.map((t) => t.href)).size, "no address twice").toBe(tabs.length);
   });
 
-  it("Economy's tabs are the list of countries", () => {
+  it("stays on the server: no browser file, nor lib/nav.ts that browser files import, imports the list", () => {
+    const browser = CODE.filter((f) => /^\s*["']use client["']/.test(f.text));
+    expect(browser.map((f) => f.name)).toContain("app/components/AppNav.tsx");
+    const importers = [...browser, CODE.find((f) => f.name === "lib/nav.ts")!].filter((f) => /from ["'][^"']*\/(menu-list|menu\.json|redirects|first-tab)["']/.test(f.text));
+    expect(importers.map((f) => f.name)).toEqual([]);
+  });
+
+  it("Economy's tabs are the list of countries, in its order", () => {
     const economy = MENU.find((s) => s.name === "Economy")!;
-    // the order is compared from PLAN-0005 T3b on, which puts Georgia first in the list of countries too
-    expect(economy.tabs.map((t) => [t.href, t.name]).sort()).toEqual([...COUNTRY_TABS].sort());
+    expect(economy.tabs.map((t) => [t.href, t.name])).toEqual(COUNTRY_TABS);
     expect(economy.tabs.length).toBe(COUNTRIES.length);
   });
 
@@ -57,17 +69,10 @@ describe("the shipped list", () => {
   });
 
   it("a search of app and lib finds no section named Companies", () => {
-    const files = (dir: string): string[] =>
-      readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name)) : /\.(tsx?|json)$/.test(e.name) ? [path.join(dir, e.name)] : []));
-    const all = ["app", "lib"].flatMap((f) => files(path.join(WEB, f)));
-    expect(all.length).toBeGreaterThan(100);
-    const found = all.filter((f) => {
-      const text = readFileSync(f, "utf-8");
-      // the News topic "Companies" (lib/news-category.ts) is a category of headlines, not a section of the site
-      const topic = path.relative(WEB, f).replaceAll("\\", "/") === "lib/news-category.ts";
-      return /["'`]\/companies\b/.test(text) || (!topic && /["'`>]Companies["'`<]/.test(text));
-    });
-    expect(found).toEqual([]);
+    expect(CODE.length).toBeGreaterThan(100);
+    // the News topic "Companies" (lib/news-category.ts) is a category of headlines, not a section of the site
+    const found = CODE.filter((f) => /["'`]\/companies\b/.test(f.text) || (f.name !== "lib/news-category.ts" && /["'`>]Companies["'`<]/.test(f.text)));
+    expect(found.map((f) => f.name)).toEqual([]);
     expect(names(MENU)).not.toContain("Companies");
   });
 });

@@ -87,7 +87,8 @@ export type Country = {
   credits: { series: string[]; fred: boolean };
 };
 
-export const COUNTRIES: readonly Country[] = [UNITED_STATES, GEORGIA];
+/** In the order of the Economy tabs (SPEC-0018 REQ-1803): the menu's list (lib/menu.json) names the same. */
+export const COUNTRIES: readonly Country[] = [GEORGIA, UNITED_STATES];
 
 /** The Economy section's tabs and Today's quick links: [address, name] of every country, in the list's order. */
 export const COUNTRY_TABS: readonly (readonly [string, string])[] = COUNTRIES.map((c) => [`/economy/${c.slug}`, c.name] as const);

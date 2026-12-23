@@ -177,7 +177,7 @@ for (const [width, height] of [[375, 812], [1440, 900]] as const) {
     await whole("/economy/georgia");
     // the section's own tabs: one per country, the open one marked
     const tabs = page.getByRole("navigation", { name: "Economy" }).getByRole("link");
-    expect(await tabs.allInnerTexts()).toEqual(["United States", "Georgia"]);
+    expect(await tabs.allInnerTexts()).toEqual(["Georgia", "United States"]); // SPEC-0018 REQ-1803
     await expect(tabs.filter({ hasText: "Georgia" })).toHaveAttribute("aria-current", "page");
     await expect(tabs.filter({ hasText: "United States" })).not.toHaveAttribute("aria-current", "page");
     if (phone) for (const box of await tabs.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(box, "a country tab is a 44 px target").toBeGreaterThanOrEqual(44);
@@ -224,7 +224,7 @@ test("the links lead to Economy: Markets has four tabs; the Overview's blocks, T
   await open(page, "/");
   const quick = page.getByTestId("today-links");
   const hrefs = await quick.locator("a").evaluateAll((els) => els.map((e) => e.getAttribute("href")));
-  expect(hrefs.slice(0, 6)).toEqual(["/markets", "/news/global", "/regulatory/radar", "/markets/digest", "/economy/united-states", "/economy/georgia"]);
+  expect(hrefs.slice(0, 6)).toEqual(["/markets", "/news/global", "/regulatory/radar", "/markets/digest", "/economy/georgia", "/economy/united-states"]);
   expect(await quick.locator("span").evaluateAll((els) => els.map((e) => e.textContent))).toEqual(["Markets", "Economy", "Portfolio"]);
   await quick.getByRole("link", { name: "United States", exact: true }).click();
   await landed("/economy/united-states", "US Economy");
@@ -271,7 +271,7 @@ test("old addresses lead to the new pages in one step, with ?x=1 kept — signed
       // /economy: for now only, so that it can become a page of its own
       const economy = await api.get(`/economy${query}`, { maxRedirects: 0 });
       expect([302, 307], `${who} /economy${query}: a temporary redirect, got ${economy.status()}`).toContain(economy.status());
-      expect(where(economy.headers().location), `${who} /economy${query}`).toBe(`/economy/united-states${query}`);
+      expect(where(economy.headers().location), `${who} /economy${query}`).toBe(`/economy/georgia${query}`); // the first tab (SPEC-0018 REQ-1803)
     }
   }
   await signedOut.dispose();
@@ -286,8 +286,8 @@ test("old addresses lead to the new pages in one step, with ?x=1 kept — signed
   // and the header's Economy button lands on the first country
   await page.goto("/markets");
   await page.locator(`${sectionLinks}[href="/economy"]`).click();
-  await page.waitForURL((u) => u.pathname === "/economy/united-states");
-  await expect(page.getByRole("heading", { level: 1, name: "US Economy", exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.waitForURL((u) => u.pathname === "/economy/georgia");
+  await expect(page.getByRole("heading", { level: 1, name: "Georgia", exact: true })).toBeVisible({ timeout: 30_000 });
 });
 
 // ---- PLAN-0004 T6: the same access as before the move (AC-1707) ----
