@@ -260,10 +260,13 @@ def test_a_page_with_very_many_links_is_done_fast_and_gives_no_document() -> Non
 
 
 def test_many_equal_links_are_compared_once_each() -> None:
-    page = sources.parse_page("".join(link(f"/files/{n}-liquidity-funding.pdf") for n in range(sources.MAX_LINKS)), PAGE)
+    """Without the cap on links, so that it is the choice itself that is measured: comparing each
+    link with the highest of all again is 40,000 times 40,000 steps."""
+    links = tuple((f"{SITE}/files/{n}-liquidity-funding.pdf", "") for n in range(40_000))
+    page = sources.Page("", links, frozenset(), has_too_many_links=False)
     started = time.monotonic()
     assert sources.choose_document(candidate(PAGE, title=TITLE), page, frozenset()) is None
-    assert time.monotonic() - started < 5
+    assert time.monotonic() - started < 15
 
 
 def test_every_source_has_its_name_left_out_of_the_match() -> None:
