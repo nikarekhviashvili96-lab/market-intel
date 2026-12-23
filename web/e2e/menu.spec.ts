@@ -172,11 +172,11 @@ const TABS: Record<string, [string, string][]> = {
   Markets: [["/markets", "Overview"], ["/markets/digest", "Digest"]],
   Economy: [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"]],
   News: [["/news/global", "Global"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]],
-  Regulatory: [["/regulatory/radar", "Radar"]],
+  Regulatory: [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"]],
   Portfolio: [["/portfolio", "Watchlist"], ["/portfolio/portfolios", "Portfolios"], ["/portfolio/analytics", "Analytics"]],
 };
 /** Entries whose pages do not exist yet. */
-const NOT_YET = ["Weekly", "Newsletter", "Investing", "Companies"];
+const NOT_YET = ["Weekly", "Investing", "Companies"];
 /** A section's tab row is a navigation landmark with the section's name. */
 const tabRow = (page: Page, section: string) => page.getByRole("navigation", { name: section, exact: true });
 
@@ -190,7 +190,7 @@ async function settled(page: Page, address: string) {
 /** What a page's raw answer says of the sections a viewer does not see: their names as a text or a value of their own,
  *  and addresses of theirs. Both in the HTML and in the data React reads from it (where a quote is written \"). */
 const hiddenIn = (text: string) => [
-  ...(text.match(/[">](?:News|Regulatory|Portfolio|Digest|Radar|Watchlist|Portfolios|Analytics)(?=[\\"<])/g) ?? []),
+  ...(text.match(/[">](?:News|Regulatory|Portfolio|Digest|Radar|Newsletter|Watchlist|Portfolios|Analytics)(?=[\\"<])/g) ?? []),
   ...(text.match(/"\/(?:news|regulatory|portfolio|company|markets\/digest)(?=[/"\\?])/g) ?? []),
 ];
 

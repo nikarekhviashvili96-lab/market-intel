@@ -1,7 +1,10 @@
 // PLAN-0006 T11 — the page that shows a stored issue (SPEC-0019 REQ-1901, REQ-1911; AC-1901, AC-1907, AC-1913, the
 // page's part). The issues are made up and stored in the fake Supabase the way the newsletter job stores one
 // (POST /__fake/issues); nothing here is a real issue and no real database is touched.
-//   "who sees what"      the owner sees the link on the Radar, the list and the issue; a viewer and an account without
+// PLAN-0006 T20 — the look (the owner's nine points, 2026-12-23): the two Regulatory tabs, the head, "In short", the
+// topics' pills, the two columns, the disclosure, the list page, the links and the logos — at 375 and 1440 px, in
+// light and dark, with the accessibility scan, no sideways scroll, and pictures under test-results/screens.
+//   "who sees what"      the owner sees the Newsletter tab beside the Radar, the list and the issue; a viewer and an account without
 //                        a role get "not found" at both addresses, with nothing of an issue in the answer and not one
 //                        read of the issues; a signed-out visitor gets the login page.
 //   "the issue page"     the two titles of AC-1907 letter by letter, the order of the parts, a read item, an unread
@@ -9,10 +12,14 @@
 //   "appears at once"    the list is opened, an issue is stored without telling the site, the list is opened again
 //                        and the issue is there — the pages are not in the cross-request cache.
 //   "stored markup"      a stored body full of markup and script addresses is shown as text and runs nothing.
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const LIST = "/regulatory/newsletter";
+const NAME = "International Regulatory Review";
+/** The section's row of tabs: a navigation landmark with the section's name. */
+const tabs = (page: Page) => page.getByRole("navigation", { name: "Regulatory", exact: true });
 const DECEMBER = "International Regulatory Review — December 2026";
 const RANGE = "International Regulatory Review — November 22 to December 21, 2026";
 const MARK = "From the press release";
@@ -79,7 +86,7 @@ test.afterEach(async () => {
   await post("/__fake/reset");
 });
 
-test("who sees what: the owner — the link, the list and the issue; a viewer and an account without a role — not found; signed out — the login", async ({ page, browser, context }) => {
+test("who sees what: the owner — the tab, the list and the issue; a viewer and an account without a role — not found; signed out — the login", async ({ page, browser, context }) => {
   test.setTimeout(180_000);
   const id = await store(december);
   const ISSUE = `${LIST}/${id}`;
@@ -97,26 +104,33 @@ test("who sees what: the owner — the link, the list and the issue; a viewer an
 
   await logIn(page);
 
-  // the owner: the link on the Radar, the list, the issue
+  // the owner: the two tabs on the Radar (point 1) — no text link any more —, the list, the issue
   await page.goto("/regulatory/radar");
   await expect(page.getByTestId("radar-count")).toBeVisible({ timeout: 20_000 });
-  const link = page.getByTestId("newsletter-link");
-  await expect(link).toHaveText("Newsletter");
-  await expect(link).toHaveAttribute("href", LIST);
-  await link.click();
+  await expect(tabs(page).getByRole("link")).toHaveText(["Radar", "Newsletter"]);
+  await expect(tabs(page).locator('[aria-current="page"]')).toHaveText(["Radar"]);
+  await expect(page.getByTestId("newsletter-link")).toHaveCount(0);
+  await expect(page.locator(`main a[href="${LIST}"]`), "the Radar page itself has no link to the newsletter").toHaveCount(0);
+  const tab = tabs(page).getByRole("link", { name: "Newsletter" });
+  await expect(tab).toHaveAttribute("href", LIST);
+  await tab.click();
   await page.waitForURL((u) => u.pathname === LIST);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Newsletter");
-  const row = page.getByTestId("issues-list").getByRole("listitem");
+  await expect(tabs(page).locator('[aria-current="page"]')).toHaveText(["Newsletter"]);
+  const row = page.getByTestId("issue-newest");
   await expect(row).toHaveCount(1);
-  await expect(row).toContainText(DECEMBER);
+  await expect(row.getByRole("heading", { level: 2 })).toHaveText(NAME);
+  await expect(row).toContainText("December 2026");
   await expect(row).toContainText("Draft");
   await expect(row).toContainText("Monthly");
   await expect(row).toContainText("December 1, 2026 to December 31, 2026");
   await expect(row).toContainText("Focus: Capital, Crypto-assets");
-  await expect(row.getByRole("link")).toHaveAttribute("href", ISSUE);
-  await row.getByRole("link").click();
+  await expect(row.getByRole("link", { name: "Read the issue" })).toHaveAttribute("href", ISSUE);
+  await row.getByRole("link", { name: "Read the issue" }).click();
   await page.waitForURL((u) => u.pathname === ISSUE);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(DECEMBER);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(NAME);
+  await expect(page.getByTestId("issue-period")).toHaveText("December 2026");
+  await expect(tabs(page).locator('[aria-current="page"]'), "one issue stands under the Newsletter tab").toHaveText(["Newsletter"]);
 
   // a viewer, then an account without a role: the same session, the database now answers another role
   for (const role of ["viewer", "none"] as const) {
@@ -138,6 +152,9 @@ test("who sees what: the owner — the link, the list and the issue; a viewer an
       await expect(page.getByText("could not be found")).toBeVisible();
       await expect(page.getByTestId("issue")).toHaveCount(0);
       await expect(page.getByTestId("issues-list")).toHaveCount(0);
+      // PLAN-0006 T20: no row of tabs, and no word "Newsletter" anywhere on the page a viewer is shown
+      await expect(tabs(page), `${role}, ${address}: no row of tabs`).toHaveCount(0);
+      await expect(page.getByText("Newsletter", { exact: false }), `${role}, ${address}: the tab's name is nowhere`).toHaveCount(0);
     }
   }
 
@@ -148,7 +165,9 @@ test("who sees what: the owner — the link, the list and the issue; a viewer an
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Radar");
   await expect(page.getByTestId("radar-count")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("newsletter-link")).toHaveCount(0);
+  await expect(tabs(page), "a viewer has no row of Regulatory tabs").toHaveCount(0);
   expect(await page.content()).not.toContain(LIST);
+  expect(await page.content()).not.toContain("Newsletter");
 });
 
 test("an address that is no issue is not found for the owner too, and never reaches the database", async ({ page, context }) => {
@@ -174,93 +193,262 @@ test("an address that is no issue is not found for the owner too, and never reac
   }
   // … and neither is listed: the list holds the one good regulatory issue
   await page.goto(LIST);
-  await expect(page.getByTestId("issues-list").getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByTestId("issue-newest")).toHaveCount(1);
+  await expect(page.getByTestId("issues-older")).toHaveCount(0);
   await expect(page.getByTestId("issues-list")).not.toContainText("Refused sample");
   await expect(page.getByTestId("issues-list")).not.toContainText("Weekly sample");
 });
+
+/** The look's own issue: the made-up one, with three institutions that show the three kinds of tile — a file saved with
+ *  the site (EBA), an institution of the Radar's list without a file (ESRB: its own domain through the image route) and
+ *  a name nobody knows (initials). */
+const LOOK = {
+  ...december,
+  body: {
+    ...BODY,
+    topics: [
+      { topic: 4, name: "Sample topic four", items: [item(4, { star: true, institution: "ESRB" })] },
+      { topic: 1, name: "Sample topic one", items: [item(1, { star: true, institution: "European Banking Authority" }), item(2, { mark: MARK, link: "https://example.test/press/2", rests_on: "page" })] },
+      { topic: 2, name: "Sample topic two", items: [item(3, { star: true, why_it_matters: null })] },
+    ],
+  },
+};
+
+/** The image route's requests are answered here, so the site's server never asks an outside logo source in a test; the
+ *  addresses asked for are kept. */
+async function noOutsideLogos(page: Page): Promise<string[]> {
+  const asked: string[] = [];
+  await page.route("**/_next/image**", (route) => {
+    asked.push(decodeURIComponent(new URL(route.request().url()).searchParams.get("url") ?? ""));
+    return route.fulfill({ status: 404, body: "" });
+  });
+  return asked;
+}
+
+async function scan(page: Page, what: string) {
+  const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), what).toEqual([]);
+}
 
 for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
   test.describe(`${width} px`, () => {
     test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
 
-    test(`the issue page at ${width} px: the two titles, the order of the parts, a read item, an unread item`, async ({ page }) => {
+    test(`the issue page at ${width} px: the head, In short, the pills, the two columns, the disclosure, the links, the logos — light and dark`, async ({ page }) => {
+      test.setTimeout(180_000);
       const second = await store(range);
-      const first = await store(december);
+      const first = await store(LOOK);
+      const asked = await noOutsideLogos(page);
       await logIn(page);
 
-      // the list: newest first by the time written (the December issue was written later, and stored last)
-      await page.goto(LIST);
-      const rows = page.getByTestId("issues-list").getByRole("listitem");
-      await expect(rows).toHaveCount(2);
-      await expect(rows.nth(0)).toContainText(DECEMBER);
-      await expect(rows.nth(0)).toContainText("Monthly");
-      await expect(rows.nth(1)).toContainText(RANGE);
-      await expect(rows.nth(1)).toContainText("Generated");
-      await noSidewaysScroll(page);
-
+      // an issue made for a range of dates: the same name, the range under it, no focus line
       await page.goto(`${LIST}/${second}`);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(RANGE);
-      await expect(page.getByTestId("issue-period")).toHaveText("November 22, 2026 to December 21, 2026");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(NAME);
+      await expect(page.getByTestId("issue-period")).toHaveText("November 22 to December 21, 2026");
+      await expect(page.getByTestId("issue-facts")).toHaveText("Draft· Generated· 5 stories· 1 min read");
       await expect(page.getByTestId("issue-focus")).toHaveCount(0);
 
       await page.goto(`${LIST}/${first}`);
       const issue = page.getByTestId("issue");
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(DECEMBER);
-      await expect(page.getByTestId("issue-period")).toHaveText("December 1, 2026 to December 31, 2026");
+      // point 2 — AC-1907's title, letter by letter, in the head's two lines; then the quiet line
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(NAME);
+      await expect(page.getByTestId("issue-period")).toHaveText("December 2026");
+      expect(`${await page.getByRole("heading", { level: 1 }).innerText()} — ${await page.getByTestId("issue-period").innerText()}`).toBe(DECEMBER);
       await expect(page.getByTestId("issue-draft")).toHaveText("Draft");
+      await expect(page.getByTestId("issue-facts")).toHaveText("Draft· Monthly· 5 stories· 1 min read");
       await expect(page.getByTestId("issue-focus")).toHaveText("Focus: Capital, Crypto-assets");
-      // the order: In short, the topics in their fixed order with the empty one left out, Also worth knowing, Could
-      // not be read, the count line last
-      await expect(issue.getByRole("heading", { level: 2 })).toHaveText(["In short", "Sample topic one", "Sample topic two", "Sample topic four", "Also worth knowing", "Could not be read"]);
+      const head = await page.evaluate(() => {
+        const top = (id: string) => document.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect().top;
+        const size = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
+        return { h1: document.querySelector("h1")!.getBoundingClientRect().top, period: top("issue-period"), facts: top("issue-facts"), sizes: [size(document.querySelector("h1")!), size(document.querySelector('[data-testid="issue-period"]')!), size(document.querySelector('[data-testid="issue-facts"]')!)] };
+      });
+      expect(head.h1, "the title, then the period under it").toBeLessThan(head.period);
+      expect(head.period, "then the quiet line").toBeLessThan(head.facts);
+      expect(head.sizes[0], "the title is the largest").toBeGreaterThan(head.sizes[1]);
+      expect(head.sizes[1], "the quiet line is the smallest").toBeGreaterThan(head.sizes[2]);
+
+      // the order: In short, the topics in their fixed order with the empty one left out, Also worth knowing; then the
+      // disclosure, the count line and the logos' credit
+      await expect(issue.getByRole("heading", { level: 2 })).toHaveText(["In short", "Sample topic one", "Sample topic two", "Sample topic four", "Also worth knowing"]);
       await expect(page.getByTestId("issue-topic-3")).toHaveCount(0);
-      const last = await issue.evaluate((el) => (el.lastElementChild as HTMLElement).dataset.testid);
-      expect(last).toBe("issue-counts");
+      const parts = await issue.evaluate((el) => [...el.children].slice(-3).map((c) => (c as HTMLElement).dataset.testid));
+      expect(parts).toEqual(["issue-unread-list", "issue-counts", "issue-logo-credit"]);
       await expect(page.getByTestId("issue-counts")).toHaveText("Sources read: 5 · not read: 2");
-      await expect(page.getByTestId("issue-in-short").getByRole("listitem")).toHaveText(["Sample line one of In short.", "Sample line two of In short."]);
+
+      // point 3 — In short: a flat panel (a border, no shadow), its points one under another with a thin rule between
+      const short = page.getByTestId("issue-in-short");
+      await expect(short.getByRole("listitem")).toHaveText(["Sample line one of In short.", "Sample line two of In short."]);
+      const panel = await short.evaluate((el) => {
+        const s = getComputedStyle(el);
+        const lines = [...el.querySelectorAll("li")].map((li) => getComputedStyle(li));
+        return { border: s.borderTopWidth, shadow: s.boxShadow, rules: lines.map((l) => `${l.borderTopWidth}/${l.borderBottomWidth}`) };
+      });
+      expect(panel.border).toBe("1px");
+      expect(panel.shadow).toBe("none");
+      expect(panel.rules.filter((r) => r !== "0px/0px"), "one thin rule between the two points").toHaveLength(1);
+
+      // point 4 — one pill per topic with its count; a click jumps to that topic
+      const pills = page.getByTestId("issue-topics").getByRole("link");
+      await expect(pills).toHaveText(["Sample topic one2", "Sample topic two1", "Sample topic four1"]);
+      await expect(page.getByTestId("issue-topic-count")).toHaveText(["2", "1", "1"]);
+      const below = await page.evaluate(() => document.querySelector('[data-testid="issue-in-short"]')!.getBoundingClientRect().bottom <= document.querySelector('[data-testid="issue-topics"]')!.getBoundingClientRect().top);
+      expect(below, "the pills stand under In short").toBe(true);
+      if (mobile) expect((await pills.first().boundingBox())!.height, "a target of 44 px on a phone").toBeGreaterThanOrEqual(44);
+      await pills.nth(2).click();
+      await expect(page).toHaveURL(/#topic-4$/);
+      await expect(page.getByTestId("issue-topic-4").getByRole("heading", { level: 2 })).toBeInViewport();
       await expect(page.getByTestId("issue-star")).toHaveCount(3);
 
-      // a read item: institution, date (en-US), the title as a link to its document, the sentences, "Why it matters"
+      // point 5 — a story: left the logo, the name, the date and "Top story"; right the headline, the summary and
+      // "Why it matters" on the accent tint. Two columns on a wide screen, one on a phone.
       const read = page.getByTestId("issue-topic-1").getByTestId("issue-item").nth(0);
-      await expect(read).toContainText("Sample Authority 1 · December 1, 2026");
+      const source = read.getByTestId("issue-item-source");
+      await expect(source).toHaveText("EBEuropean Banking AuthorityDecember 1, 2026Top story");
+      await expect(read.getByTestId("issue-star")).toHaveText("Top story");
       const title = read.getByRole("link", { name: "Sample publication 1" });
       await expect(title).toHaveAttribute("href", "https://example.test/doc/1.pdf");
-      await expect(title).toHaveAttribute("rel", "noopener noreferrer");
+      await expect(read.getByRole("heading", { level: 3 })).toHaveText("Sample publication 1");
       await expect(read).toContainText("Sample summary 1, first sentence. Sample summary 1, second sentence.");
-      await expect(read).toContainText("Why it matters: Sample reason 1.");
-      await expect(read.getByTestId("issue-star")).toHaveCount(1);
+      await expect(read.getByTestId("issue-why")).toHaveText("Why it matters: Sample reason 1.");
       await expect(read.getByTestId("issue-mark")).toHaveCount(0);
-      // AC-1913: the item that rests on its press release says so next to its date and links to the stored page
+      const boxes = { left: (await source.boundingBox())!, right: (await read.getByRole("heading", { level: 3 }).boundingBox())! };
+      if (mobile) {
+        expect(boxes.right.y, "one column on a phone: the headline under the source").toBeGreaterThanOrEqual(boxes.left.y + boxes.left.height);
+      } else {
+        expect(boxes.left.x + boxes.left.width, "two columns: the source left of the headline").toBeLessThanOrEqual(boxes.right.x);
+        expect(Math.abs(boxes.left.y - boxes.right.y), "… and beside it").toBeLessThan(12);
+      }
+      // AC-1913: the item that rests on its press release says so under its date and links to the stored page
       const press = page.getByTestId("issue-topic-1").getByTestId("issue-item").nth(1);
-      await expect(press).toContainText(`Sample Authority 2 · December 2, 2026 · ${MARK}`);
+      await expect(press.getByTestId("issue-item-source")).toHaveText(`SASample Authority 2December 2, 2026${MARK}`);
       await expect(press.getByRole("link", { name: "Sample publication 2" })).toHaveAttribute("href", "https://example.test/press/2");
       await expect(page.getByTestId("issue-mark")).toHaveCount(1);
+      await expect(press.getByTestId("issue-star")).toHaveCount(0);
       // an item the writer gave no "Why it matters" shows none
       await expect(page.getByTestId("issue-topic-2").getByTestId("issue-item")).not.toContainText("Why it matters");
       await expect(page.getByTestId("issue-also").getByTestId("issue-item")).toHaveCount(1);
 
-      // an unread item: only institution, date, title, link and the fixed sentence
+      // point 9 — the logos: the site's own file where it exists; the institution's own domain through the image
+      // route otherwise (answered here, so no outside call); initials in the same tile for the rest
+      const tile = (topic: number, n: number) => page.getByTestId(`issue-topic-${topic}`).getByTestId("issue-item").nth(n).locator("[data-logo]");
+      await expect(tile(1, 0), "a saved file").toHaveAttribute("data-logo", "picture");
+      await expect(tile(1, 0).locator("img"), "the site's own file, not the image route").toHaveAttribute("src", /^(http:\/\/127\.0\.0\.1:3100)?\/logos\/eba\.png$/);
+      await expect(tile(1, 1), "a name nobody knows").toHaveAttribute("data-logo", "initials");
+      await expect(tile(1, 1)).toHaveText("SA");
+      await expect(tile(1, 1).locator("img")).toHaveCount(0);
+      await expect(tile(4, 0), "no saved file and no picture from the route: the initials stay").toHaveAttribute("data-logo", "initials");
+      await expect(tile(4, 0)).toHaveText("ES");
+      await expect.poll(() => asked, "the route was asked for the institution's own domain, and for nothing else").toEqual(expect.arrayContaining(["https://logos.hunter.io/esrb.europa.eu"]));
+      expect([...new Set(asked)]).toEqual(["https://logos.hunter.io/esrb.europa.eu"]);
+      const sizes = await page.locator("[data-logo]").evaluateAll((els) => els.map((e) => { const s = getComputedStyle(e); return `${s.width} ${s.height} ${s.borderTopLeftRadius} ${s.borderTopWidth}`; }));
+      expect(new Set(sizes), "one tile for all: 30 px, radius 6, a 1 px border").toEqual(new Set(["30px 30px 6px 1px"]));
+      await expect(page.getByTestId("issue-logo-credit")).toContainText("Hunter (logos.hunter.io)");
+
+      // point 6 — what could not be read or may not be summarised: one disclosure at the end, closed, with the count
+      const box = page.getByTestId("issue-unread-list");
+      await expect(issue.locator("details")).toHaveCount(1);
+      await expect(box.locator("summary")).toHaveText("Could not be read or not summarised (2)");
+      expect(await box.evaluate((d) => (d as HTMLDetailsElement).open), "closed until asked for").toBe(false);
       const unread = page.getByTestId("issue-unread");
       await expect(unread).toHaveCount(2);
+      await expect(unread.nth(0)).toBeHidden();
+      await box.locator("summary").click();
+      await expect(unread.nth(0)).toBeVisible();
       await expect(unread.nth(0)).toHaveText(`Sample Board 6 · December 6, 2026Sample unread 6${NOT_READ}`);
       await expect(unread.nth(0).getByRole("link", { name: "Sample unread 6" })).toHaveAttribute("href", "https://example.test/unread/6");
       await expect(unread.nth(0).getByTestId("issue-star")).toHaveCount(0);
-      await noSidewaysScroll(page);
+
+      // point 8 — every link to a source opens in a new tab, with rel="noopener noreferrer"; the site's own do not
+      const links = await issue.locator("a").evaluateAll((as) => as.map((a) => [a.getAttribute("href"), a.getAttribute("target"), a.getAttribute("rel")]));
+      const outside = links.filter(([href]) => href!.startsWith("https://"));
+      expect(outside.map(([href]) => href)).toEqual([1, 2, 3, 4, 5].map((n) => (n === 2 ? "https://example.test/press/2" : `https://example.test/doc/${n}.pdf`)).concat(["https://example.test/unread/6", "https://example.test/unread/7"]));
+      for (const [href, target, rel] of outside) expect([target, rel], href!).toEqual(["_blank", "noopener noreferrer"]);
+      for (const [href, target] of links.filter((l) => !outside.includes(l))) expect(target, `${href}: a link of the site opens in the same tab`).toBeNull();
+
+      // both themes: the accessibility scan with the disclosure open, no sideways scroll, a picture
+      for (const scheme of ["light", "dark"] as const) {
+        await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, scheme);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await scan(page, `the issue, ${scheme}, ${width} px`);
+        await noSidewaysScroll(page);
+        const tint = await read.getByTestId("issue-why").evaluate((el) => getComputedStyle(el).backgroundColor);
+        expect(tint.replace(/\s/g, ""), `${scheme}: "Why it matters" stands on the accent tint`).toBe(scheme === "light" ? "rgba(59,92,135,0.1)" : "rgba(224,172,121,0.14)");
+        await page.screenshot({ path: `test-results/screens/newsletter-issue-${scheme}-${width}.png`, fullPage: true });
+      }
+      await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
 
       // the way back to the list
       await issue.getByRole("link", { name: "All issues" }).click();
       await page.waitForURL((u) => u.pathname === LIST);
     });
+
+    // point 7 — the list page: the newest issue large, with its In short; older issues below as compact rows
+    test(`the list page at ${width} px: the newest issue large with its In short, the older ones as compact rows — light and dark`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const oldest = await store({ ...range, title: `${NAME} — October 2026`, period_start: "2026-10-01", period_end: "2026-10-31", origin: "scheduled", created_at: "2026-11-03T04:50:00Z" });
+      const older = await store(range);
+      const newest = await store(december); // written last, so it is the newest
+      await logIn(page);
+      await page.goto(LIST);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Newsletter");
+      await expect(tabs(page).getByRole("link")).toHaveText(["Radar", "Newsletter"]);
+      await expect(tabs(page).locator('[aria-current="page"]')).toHaveText(["Newsletter"]);
+
+      const large = page.getByTestId("issue-newest");
+      await expect(large).toHaveCount(1);
+      await expect(large.getByRole("heading", { level: 2 })).toHaveText(NAME);
+      await expect(large).toContainText("December 2026");
+      await expect(large).toContainText("Draft · Monthly · 5 stories · 1 min read");
+      await expect(page.getByTestId("issue-newest-in-short").getByRole("listitem")).toHaveText(["Sample line one of In short.", "Sample line two of In short."]);
+      await expect(large.getByRole("link", { name: NAME })).toHaveAttribute("href", `${LIST}/${newest}`);
+
+      const rows = page.getByTestId("issues-older").getByRole("listitem");
+      await expect(rows).toHaveCount(2);
+      await expect(rows.nth(0)).toContainText(RANGE);
+      await expect(rows.nth(0)).toContainText("Generated");
+      await expect(rows.nth(1)).toContainText(`${NAME} — October 2026`);
+      await expect(rows.nth(0).getByRole("link")).toHaveAttribute("href", `${LIST}/${older}`);
+      await expect(rows.nth(1).getByRole("link")).toHaveAttribute("href", `${LIST}/${oldest}`);
+      await expect(page.getByTestId("issues-older")).not.toContainText("Sample line one of In short.");
+      const look = await page.evaluate(() => {
+        const box = (el: Element) => el.getBoundingClientRect();
+        const size = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
+        const large = document.querySelector('[data-testid="issue-newest"]')!;
+        const rows = [...document.querySelectorAll('[data-testid="issues-older"] li')];
+        return { large: box(large).height, rows: rows.map((r) => box(r).height), above: box(large).bottom <= box(rows[0]).top, title: size(large.querySelector("h2")!), row: size(rows[0].querySelector("span")!) };
+      });
+      expect(look.above, "the newest first, the older ones below").toBe(true);
+      expect(look.title, "the newest issue's name is larger than a row's").toBeGreaterThan(look.row * 1.5);
+      for (const h of look.rows) {
+        expect(h, "a row is compact").toBeLessThan(look.large / 2);
+        expect(h, "… and still a target of 44 px").toBeGreaterThanOrEqual(44);
+      }
+
+      for (const scheme of ["light", "dark"] as const) {
+        await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, scheme);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+        await scan(page, `the list, ${scheme}, ${width} px`);
+        await noSidewaysScroll(page);
+        await page.screenshot({ path: `test-results/screens/newsletter-list-${scheme}-${width}.png`, fullPage: true });
+      }
+      await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+
+      await rows.nth(0).getByRole("link").click();
+      await page.waitForURL((u) => u.pathname === `${LIST}/${older}`);
+      await expect(page.getByTestId("issue-period")).toHaveText("November 22 to December 21, 2026");
+    });
   });
 }
 
-// PLAN-0005 T6: the two pages stand in the Regulatory section (lib/menu.json "owns": /regulatory) — the header marks
-// Regulatory as the current section, on a phone the bar at the bottom shows, and no menu names the newsletter (the
-// section ships with the Radar alone; the way in is the link on the Radar page).
+// PLAN-0005 T6, PLAN-0006 T20: the two pages stand in the Regulatory section (lib/menu.json "owns": /regulatory) — the
+// header marks Regulatory as the current section, on a phone the bar at the bottom shows, and the section's row of tabs
+// is the site's joined segmented control with "Newsletter" open on both pages.
 for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
   test.describe(`the menu on the newsletter pages, ${width} px`, () => {
     test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
 
-    test(`Regulatory is the current section at ${width} px, and no menu names the newsletter`, async ({ page }) => {
+    test(`Regulatory is the current section at ${width} px, and its row of tabs is Radar and Newsletter`, async ({ page }) => {
       const id = await store(december);
       await logIn(page);
       for (const address of [LIST, `${LIST}/${id}`]) {
@@ -270,10 +458,23 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await expect(shown, `${address}: one menu of sections on screen`).toHaveCount(1);
         await expect(shown.getByRole("link"), `${address}: the five sections`).toHaveText(["Markets", "Economy", "News", "Regulatory", "Portfolio"]);
         await expect(shown.locator('[aria-current="page"]'), `${address}: the current section`).toHaveText(["Regulatory"]);
-        // one tab only (the Radar), so no row of tabs; and nothing in any menu reads "Newsletter"
-        await expect(page.getByRole("navigation", { name: "Regulatory", exact: true }), `${address}: no row of tabs`).toHaveCount(0);
-        const menus = (await page.locator("nav").allInnerTexts()).join(" ");
-        expect(menus, `${address}: no "Newsletter" in a menu`).not.toContain("Newsletter");
+        // the row of tabs: one joined segmented control (a track with its segments inside), "Newsletter" raised
+        await expect(tabs(page), `${address}: one row of tabs`).toHaveCount(1);
+        await expect(tabs(page).getByRole("link"), `${address}: the two tabs`).toHaveText(["Radar", "Newsletter"]);
+        await expect(tabs(page).locator('[aria-current="page"]'), `${address}: the open tab`).toHaveText(["Newsletter"]);
+        const control = await tabs(page).evaluate((nav) => {
+          const track = nav.querySelector("[data-pill-row]")!;
+          const t = getComputedStyle(track);
+          const [radar, letter] = [...nav.querySelectorAll("a")].map((a) => ({ s: getComputedStyle(a), box: a.getBoundingClientRect() }));
+          const inside = (b: DOMRect) => b.left >= track.getBoundingClientRect().left && b.right <= track.getBoundingClientRect().right + 1;
+          return { trackFill: t.backgroundColor, trackRadius: t.borderTopLeftRadius, radius: letter.s.borderTopLeftRadius, weights: [radar.s.fontWeight, letter.s.fontWeight], fills: [radar.s.backgroundColor, letter.s.backgroundColor], inside: inside(radar.box) && inside(letter.box), height: letter.box.height };
+        });
+        expect([control.trackRadius, control.radius], `${address}: the track 10 px, a segment 7 px`).toEqual(["10px", "7px"]);
+        expect(control.trackFill, `${address}: the track has a fill`).not.toBe("rgba(0, 0, 0, 0)");
+        expect(control.inside, `${address}: both segments stand inside the one track`).toBe(true);
+        expect(control.weights, `${address}: the open segment is weight 600`).toEqual(["500", "600"]);
+        expect(control.fills[1], `${address}: the open segment is raised`).not.toBe(control.fills[0]);
+        expect(control.height, `${address}: a segment's height`).toBe(mobile ? 44 : 36);
         const bar = await shown.evaluate((n) => ({ fixed: getComputedStyle(n).position === "fixed", inHeader: document.querySelector("body > header")!.contains(n), gap: Math.abs(n.getBoundingClientRect().bottom - window.innerHeight) }));
         if (mobile) {
           expect([bar.fixed, bar.inHeader], `${address}: on a phone the menu is the bar at the bottom`).toEqual([true, false]);
@@ -283,6 +484,10 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         }
         await noSidewaysScroll(page);
       }
+      // the tab leads back to the Radar, whose own tab is then the open one
+      await tabs(page).getByRole("link", { name: "Radar" }).click();
+      await page.waitForURL((u) => u.pathname === "/regulatory/radar");
+      await expect(tabs(page).locator('[aria-current="page"]')).toHaveText(["Radar"]);
     });
   });
 }
@@ -295,10 +500,11 @@ test("a new issue appears at once: the list is read on every request, nothing of
 
   const id = await store(december); // the job's insert: the site is not told
   await page.goto(LIST);
-  await expect(page.getByTestId("issues-list").getByRole("listitem")).toHaveCount(1);
-  await expect(page.getByTestId("issues-list")).toContainText(DECEMBER);
+  await expect(page.getByTestId("issue-newest")).toHaveCount(1);
+  await expect(page.getByTestId("issue-newest")).toContainText("December 2026");
   await page.goto(`${LIST}/${id}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(DECEMBER);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(NAME);
+  await expect(page.getByTestId("issue-period")).toHaveText("December 2026");
 
   // a second one, a moment later: listed first, and each plain request reads the database again
   await store({ ...range, created_at: "2027-01-04T10:00:00Z" });
@@ -313,9 +519,9 @@ test("a new issue appears at once: the list is read on every request, nothing of
     expect(body).toContain("International Regulatory Review");
   }
   await page.goto(LIST);
-  const rows = page.getByTestId("issues-list").getByRole("listitem");
-  await expect(rows).toHaveCount(2);
-  await expect(rows.nth(0)).toContainText(RANGE);
+  await expect(page.getByTestId("issue-newest")).toContainText("November 22 to December 21, 2026");
+  await expect(page.getByTestId("issues-older").getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByTestId("issues-older")).toContainText(DECEMBER);
 });
 
 test("stored markup and script addresses are shown as text: nothing of them runs, no stored address but https becomes a link", async ({ page }) => {
@@ -350,7 +556,7 @@ test("stored markup and script addresses are shown as text: nothing of them runs
 
   // the list shows the hostile title as text
   await page.goto(LIST);
-  await expect(page.getByTestId("issues-list").getByRole("listitem").nth(0)).toContainText(`Hostile ${X}`);
+  await expect(page.getByTestId("issue-newest")).toContainText(`Hostile ${X}`);
 
   await page.goto(`${LIST}/${id}`);
   const issue = page.getByTestId("issue");
@@ -359,7 +565,7 @@ test("stored markup and script addresses are shown as text: nothing of them runs
   await expect(issue.locator("img, script, svg, iframe")).toHaveCount(0);
   // the only stored address that became a link is the https one; the rest are plain titles
   const hrefs = await issue.locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-  expect(hrefs).toEqual([LIST, "https://example.test/doc/5.pdf"]);
+  expect(hrefs).toEqual([LIST, "#topic-1", "https://example.test/doc/5.pdf"]);
   for (const title of ["second, a data address", "third, plain http", "fourth, a relative address"]) await expect(issue.getByText(title)).toBeVisible();
   // the mark is the job's fixed words or nothing; a count that is no number leaves the line out
   await expect(page.getByTestId("issue-mark")).toHaveCount(0);

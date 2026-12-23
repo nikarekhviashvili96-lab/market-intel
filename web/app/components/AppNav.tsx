@@ -8,7 +8,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import PillRow from "./PillRow";
-import { BAR_ROOM, type MenuPlace, SECTION_LOOK, sectionAt, SEGMENT, SEGMENT_TRACK, type SeenSection, under } from "@/lib/nav";
+import { BAR_ROOM, type MenuPlace, SECTION_LOOK, currentTab, sectionAt, SEGMENT, SEGMENT_TRACK, type SeenSection, under } from "@/lib/nav";
 import SignOutButton from "./SignOutButton";
 
 type Tabs = readonly (readonly [string, string])[];
@@ -60,18 +60,19 @@ export function NavList({ sections, path, place }: { sections: readonly SeenSect
 }
 
 /** A section's tab row, its tabs handed over by the server (Menu.tsx): the current tab is the one whose address is
- *  exactly the page's (Overview is /markets itself). */
+ *  the page's (Overview is /markets itself), or the one the page lies below (lib/nav.ts currentTab). */
 export function SectionTabs({ label, tabs }: { label: string; tabs: Tabs }) {
   return <SectionTabList path={usePathname()} label={label} tabs={tabs} />;
 }
 
 export function SectionTabList({ path, label, tabs }: { path: string | null; label: string; tabs: Tabs }) {
+  const current = currentTab(path, tabs);
   return (
     <nav aria-label={label}>
       <PillRow tone="track" className={SEGMENT_TRACK} listClassName="gap-1">
         {tabs.map(([href, label]) => (
           <li key={href} className="flex shrink-0">
-            <Link href={href} aria-current={path === href ? "page" : undefined} className={SEGMENT}>
+            <Link href={href} aria-current={href === current ? "page" : undefined} className={SEGMENT}>
               {label}
             </Link>
           </li>

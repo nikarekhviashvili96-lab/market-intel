@@ -18,6 +18,18 @@ export function tabRow(section: SeenSection): SeenSection["tabs"] {
   return section.tabs.length > 1 ? section.tabs : [];
 }
 
+/** The tab of a row that is open at an address: the tab whose address it is; else — a page below a tab, as one issue is
+ *  below Regulatory → Newsletter — the tab with the longest address the page lies under. A tab whose address other tabs
+ *  lie under (Markets → Overview is /markets itself) is open at its own address only. */
+export function currentTab(path: string | null, tabs: SeenSection["tabs"]): string | null {
+  if (path === null) return null;
+  if (tabs.some(([href]) => href === path)) return path;
+  const below = tabs
+    .map(([href]) => href)
+    .filter((href) => under(path, href) && !tabs.some(([other]) => other !== href && under(other, href)));
+  return below.sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
 // The look of the navigation (owner's decision, 2026-12-15; design/DESIGN.md section 5, "Navigation"). Plain strings in
 // a plain module, so a server component (the Analytics tabs) and a client one (AppNav) read the same classes.
 
