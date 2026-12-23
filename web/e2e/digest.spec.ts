@@ -170,7 +170,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(fullNow.getByTestId("regenerate-steps")).toContainText("Fetching news→Writing→Checking→Done");
       await expect(fullNow.getByTestId("regenerate-steps").locator("[aria-current=step]")).toHaveText("Writing", { timeout: 15_000 });
 
-      await page.goto("/markets/news");
+      await page.goto("/news/global");
       const chips = page.getByTestId("sentiment").filter({ visible: true });
       await expect(chips).toHaveCount(5, { timeout: 20_000 }); // six judged; the sixth (headline 12) is on page 2 (SPEC-0013)
       await expect(chips.first()).toHaveAttribute("aria-label", "Bullish: Lower yields support equity valuations (sample).");

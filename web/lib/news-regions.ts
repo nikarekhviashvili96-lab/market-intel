@@ -47,14 +47,13 @@ export function regionOf(asked: string | string[] | undefined): RegionDef {
   return REGIONS.find((r) => r.id === asked) ?? REGIONS[0];
 }
 
-/** The News page's address for a region, a category, a donut mode and a page (SPEC-0013: 10 a page); Global's first
- *  page is the bare /markets/news. */
+/** The News page's address for a region, a category, a donut mode and a page (SPEC-0013: 10 a page): each region has
+ *  its own, /news/<region> (SPEC-0018 REQ-1817). */
 export function newsHref(region: Region, category: string | null, mode: "category" | "sentiment", page = 1): string {
   const q = new URLSearchParams();
-  if (region !== REGIONS[0].id) q.set("region", region);
   if (category) q.set("c", category);
   if (mode === "sentiment") q.set("d", "sentiment");
   if (page > 1) q.set("page", String(page));
   const s = q.toString();
-  return s ? `/markets/news?${s}` : "/markets/news";
+  return s ? `/news/${region}?${s}` : `/news/${region}`;
 }

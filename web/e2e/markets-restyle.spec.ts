@@ -73,7 +73,7 @@ for (const scheme of ["light", "dark"] as const) {
     test("labels, order, neutral icons, accent tint, no feed", async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await logIn(page);
-      await page.goto("/markets/radar");
+      await page.goto("/regulatory/radar");
       const inst = page.getByRole("navigation", { name: "Institutions" });
       await expect(inst).toBeVisible({ timeout: 30_000 });
 
@@ -146,7 +146,7 @@ test.describe("Charts carry a text label per series (REQ-1618)", () => {
 
   test("donuts name every slice; line charts name every line", async ({ page }) => {
     await logIn(page);
-    for (const url of ["/markets/news", "/markets/news?region=georgia", "/markets/news?region=ai"]) {
+    for (const url of ["/news/global", "/news/georgia", "/news/ai"]) {
       await page.goto(url);
       const donut = page.getByTestId("news-donut").filter({ visible: true });
       await expect(donut).toBeVisible({ timeout: 30_000 });
@@ -169,8 +169,8 @@ const PAGES = [
   "/markets",
   "/economy/united-states",
   "/economy/georgia",
-  "/markets/news",
-  "/markets/radar",
+  "/news/global",
+  "/regulatory/radar",
   "/markets/digest",
   "/series/DGS10",
   "/company/MSFT",
@@ -228,7 +228,7 @@ test.describe("Georgian text (AC-1612)", () => {
     test(`a Georgian headline is drawn in a Noto Georgian face, ${scheme}`, async ({ page, context }) => {
       await page.emulateMedia({ colorScheme: scheme });
       await logIn(page);
-      await page.goto("/markets/news?region=georgia");
+      await page.goto("/news/georgia");
       const headline = page.locator("a", { hasText: /[Ⴀ-ჿ]/ }).first();
       await expect(headline).toBeVisible({ timeout: 30_000 });
       // the face the browser really used for those glyphs, not the declared family

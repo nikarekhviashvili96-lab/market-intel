@@ -51,7 +51,7 @@ test("login lands on Today, and / answers with the page itself — no redirect t
   const stamp = await page.getByTestId("today-date").locator("time").getAttribute("datetime");
   expect(tbilisiDay(stamp as string)).toBe(tbilisiDay(new Date()));
   // the mark in the header leads back here from any page
-  await page.goto("/markets/radar");
+  await page.goto("/regulatory/radar");
   await page.locator("body > header a[href='/']").first().click(); // the mark; the item "Today" is the second link to "/" (SPEC-0017 REQ-1701)
   await page.waitForURL((u) => u.pathname === "/");
   // signed out, / asks for the login like every other page
@@ -98,11 +98,11 @@ test("the owner sees five blocks, and each figure is the one on the page it link
   const more = squeeze(await page.getByTestId("today-radar-more").innerText());
   const links = await page.locator('[data-testid="today-links"] a').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
   expect(links).toEqual([
-    "/markets", "/markets/news", "/markets/radar", "/markets/digest", "/economy/united-states", "/economy/georgia",
+    "/markets", "/news/global", "/regulatory/radar", "/markets/digest", "/economy/united-states", "/economy/georgia",
     "/portfolio", "/portfolio/portfolios", "/portfolio/analytics",
   ]);
   // each block's link is the page the figures are compared with below
-  for (const [id, href] of [["digest", "/markets/digest"], ["portfolio", `/portfolio/portfolios?p=${DEMO}`], ["markets", "/markets"], ["radar", "/markets/radar"]]) {
+  for (const [id, href] of [["digest", "/markets/digest"], ["portfolio", `/portfolio/portfolios?p=${DEMO}`], ["markets", "/markets"], ["radar", "/regulatory/radar"]]) {
     await expect(page.getByTestId(`today-${id}-link`)).toHaveAttribute("href", href);
   }
 
@@ -137,7 +137,7 @@ test("the owner sees five blocks, and each figure is the one on the page it link
   expect(squeeze(await card.locator("span").last().innerText())).toBe(dayChangePct);
 
   // ---- the Radar, newest first: Today holds its items of today and yesterday (Tbilisi), six at the most
-  await page.goto("/markets/radar");
+  await page.goto("/regulatory/radar");
   const rows = page.locator('ul[aria-label="Regulator publications"] > li');
   await expect(rows.first()).toBeVisible({ timeout: 20_000 });
   const all = await rows.evaluateAll((els) => els.map((li) => ({ title: (li.querySelector("a")?.textContent ?? "").replace(/\s+/g, " ").trim(), at: li.querySelector("time")?.getAttribute("datetime") ?? "" })));
@@ -183,7 +183,7 @@ test("a viewer sees no portfolio block and nothing from a non-shareable source",
   for (const word of ["Sample", "Demo portfolio", "Day change", "$", "%"]) expect(body, word).not.toContain(word);
   // the quick links leave the owner-only pages out
   const links = await page.locator('[data-testid="today-links"] a').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
-  expect(links).toEqual(["/markets", "/markets/news", "/markets/radar", "/economy/united-states", "/economy/georgia"]);
+  expect(links).toEqual(["/markets", "/news/global", "/regulatory/radar", "/economy/united-states", "/economy/georgia"]);
   // and the answer itself, as it left the server, carries none of it either
   const html = await (await page.context().request.get("/")).text();
   expect(html).toContain(">Today</h1>");

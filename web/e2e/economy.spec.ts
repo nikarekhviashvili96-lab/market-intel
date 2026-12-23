@@ -15,12 +15,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { ALLOWED_NEW, collect, enter, items, leave, missing, open, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName } from "./economy-record";
+import { ALLOWED_NEW, collect, enter, items, leave, missing, open, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName, withTodaysAddresses } from "./economy-record";
 import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
-const BEFORE = (JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
+const BEFORE = withTodaysAddresses((JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
   states: Record<StateName, Record<OldPage, PageRecord>>;
-}).states;
+}).states);
 
 /** Each country page, the key of the old page's record (the address it had before the move), and its blocks in order. */
 const COUNTRIES: { name: string; path: string; old: OldPage; blocks: string[] }[] = [
@@ -86,7 +86,7 @@ test("an empty block says so: no calendar yet, no country news yet with its link
       await expect(more, `${country.name} has nothing for "More for this country"`).toHaveCount(0);
       await expect(none).toHaveCount(1);
       await expect(none.getByRole("link")).toHaveCount(1);
-      await expect(none.getByRole("link")).toHaveAttribute("href", "/markets/news");
+      await expect(none.getByRole("link")).toHaveAttribute("href", "/news/global");
     }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow, `${country.name}: no sideways scroll`).toBeLessThanOrEqual(0);
@@ -224,7 +224,7 @@ test("the links lead to Economy: Markets has four tabs; the Overview's blocks, T
   await open(page, "/");
   const quick = page.getByTestId("today-links");
   const hrefs = await quick.locator("a").evaluateAll((els) => els.map((e) => e.getAttribute("href")));
-  expect(hrefs.slice(0, 6)).toEqual(["/markets", "/markets/news", "/markets/radar", "/markets/digest", "/economy/united-states", "/economy/georgia"]);
+  expect(hrefs.slice(0, 6)).toEqual(["/markets", "/news/global", "/regulatory/radar", "/markets/digest", "/economy/united-states", "/economy/georgia"]);
   expect(await quick.locator("span").evaluateAll((els) => els.map((e) => e.textContent))).toEqual(["Markets", "Economy", "Portfolio"]);
   await quick.getByRole("link", { name: "United States", exact: true }).click();
   await landed("/economy/united-states", "US Economy");

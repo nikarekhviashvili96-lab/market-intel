@@ -56,12 +56,12 @@ const RADAR_SELECT = (i: number) => `[aria-label="Filters"] select >> nth=${i}`;
 
 const CONTROLS: Control[] = [
   {
-    n: 1, name: "Radar institutions", start: "/markets/radar", ready: '[data-testid="radar-count"]', key: "i", mode: "push",
+    n: 1, name: "Radar institutions", start: "/regulatory/radar", ready: '[data-testid="radar-count"]', key: "i", mode: "push",
     change: follow('nav[aria-label="Institutions"] a:has-text("FDIC")'), url: /\?i=fdic$/,
     probe: async (page) => `${await current("Institutions")(page)} / ${await texts(page, '[data-testid="radar-count"]')}`,
   },
   {
-    n: 2, name: "Radar: two themes on page 3", start: "/markets/radar", ready: '[data-testid="radar-count"]', key: "t", mode: "push",
+    n: 2, name: "Radar: two themes on page 3", start: "/regulatory/radar", ready: '[data-testid="radar-count"]', key: "t", mode: "push",
     change: async (page) => {
       await tap(page, 'nav[aria-label="Themes"] a:has-text("Capital")');
       await page.waitForURL(/\?t=capital$/);
@@ -72,14 +72,14 @@ const CONTROLS: Control[] = [
     url: /\?t=capital,climate&page=3$/,
     probe: async (page) => `${await current("Themes")(page)} / page ${await current("Pages")(page)} / ${await texts(page, '[data-testid="radar-count"]')}`,
   },
-  { n: 3, name: "Radar type", start: "/markets/radar", ready: '[data-testid="radar-count"]', key: "type", mode: "push", change: async (page) => { await page.locator(RADAR_SELECT(0)).selectOption("Speech"); }, url: /\?type=speech$/, probe: selected(RADAR_SELECT(0)) },
-  { n: 4, name: "Radar date range", start: "/markets/radar", ready: '[data-testid="radar-count"]', key: "range", mode: "push", change: async (page) => { await page.locator(RADAR_SELECT(1)).selectOption("90d"); }, url: /\?range=90d$/, probe: selected(RADAR_SELECT(1)) },
-  { n: 5, name: "Radar sort", start: "/markets/radar", ready: '[data-testid="radar-count"]', key: "sort", mode: "replace", change: async (page) => { await page.locator(RADAR_SELECT(2)).selectOption("institution"); }, url: /\?sort=institution$/, probe: selected(RADAR_SELECT(2)) },
-  { n: 6, name: "Radar pager", start: "/markets/radar", ready: '[data-testid="radar-count"]', key: "page", mode: "push", change: follow('nav[aria-label="Pages"] a[aria-label="Page 2"]'), url: /\?page=2$/, probe: current("Pages") },
-  { n: 7, name: "News region", start: "/markets/news", ready: '[data-testid="news-donut"]', key: "region", mode: "push", change: follow('nav[aria-label="Region"] a:has-text("Georgia")'), url: /region=georgia/, probe: current("Region") },
-  { n: 8, name: "News topic", start: "/markets/news", ready: '[data-testid="news-donut"]', key: "c", mode: "push", change: follow('nav[aria-label="Category"] a >> nth=1'), url: /[?&]c=/, probe: current("Category") },
-  { n: 9, name: "News donut mode", start: "/markets/news", ready: '[data-testid="news-donut"]', key: "d", mode: "push", change: follow('nav[aria-label="Donut"] a:has-text("Sentiment")'), url: /d=sentiment/, probe: current("Donut") },
-  { n: 10, name: "News pager", start: "/markets/news", ready: '[data-testid="news-donut"]', key: "page", mode: "push", change: follow('nav[aria-label="Pages"] a[aria-label="Page 2"]'), url: /page=2/, probe: current("Pages") },
+  { n: 3, name: "Radar type", start: "/regulatory/radar", ready: '[data-testid="radar-count"]', key: "type", mode: "push", change: async (page) => { await page.locator(RADAR_SELECT(0)).selectOption("Speech"); }, url: /\?type=speech$/, probe: selected(RADAR_SELECT(0)) },
+  { n: 4, name: "Radar date range", start: "/regulatory/radar", ready: '[data-testid="radar-count"]', key: "range", mode: "push", change: async (page) => { await page.locator(RADAR_SELECT(1)).selectOption("90d"); }, url: /\?range=90d$/, probe: selected(RADAR_SELECT(1)) },
+  { n: 5, name: "Radar sort", start: "/regulatory/radar", ready: '[data-testid="radar-count"]', key: "sort", mode: "replace", change: async (page) => { await page.locator(RADAR_SELECT(2)).selectOption("institution"); }, url: /\?sort=institution$/, probe: selected(RADAR_SELECT(2)) },
+  { n: 6, name: "Radar pager", start: "/regulatory/radar", ready: '[data-testid="radar-count"]', key: "page", mode: "push", change: follow('nav[aria-label="Pages"] a[aria-label="Page 2"]'), url: /\?page=2$/, probe: current("Pages") },
+  { n: 7, name: "News region", start: "/news/global", ready: '[data-testid="news-donut"]', key: "region", mode: "push", change: follow('nav[aria-label="Region"] a:has-text("Georgia")'), url: /\/news\/georgia$/, probe: current("Region") },
+  { n: 8, name: "News topic", start: "/news/global", ready: '[data-testid="news-donut"]', key: "c", mode: "push", change: follow('nav[aria-label="Category"] a >> nth=1'), url: /[?&]c=/, probe: current("Category") },
+  { n: 9, name: "News donut mode", start: "/news/global", ready: '[data-testid="news-donut"]', key: "d", mode: "push", change: follow('nav[aria-label="Donut"] a:has-text("Sentiment")'), url: /d=sentiment/, probe: current("Donut") },
+  { n: 10, name: "News pager", start: "/news/global", ready: '[data-testid="news-donut"]', key: "page", mode: "push", change: follow('nav[aria-label="Pages"] a[aria-label="Page 2"]'), url: /page=2/, probe: current("Pages") },
   { n: 11, name: "Digest day", start: "/markets/digest", ready: '[data-testid="digest-archive"]', key: "date", mode: "push", change: follow('[data-testid="digest-archive"] a:not([aria-current])'), url: /\?date=\d{4}-\d\d-\d\d$/, probe: (page) => texts(page, '[data-testid="digest-archive"] [aria-current]') },
   { n: 12, name: "Series chart range", start: "/series/DGS10", ready: '[data-testid="series-chart"]', key: "range", mode: "replace", client: true, change: press("Chart range", "5Y"), url: /\?range=5Y$/, probe: pressed("Chart range") },
   { n: 13, name: "Company price range", start: "/company/MSFT", ready: '[data-testid="price-chart"]', key: "range", mode: "replace", client: true, change: follow('[data-testid="range-1Y"]'), url: /\?range=1Y$/, probe: (page) => texts(page, '[data-testid="price-chart"] [role="group"][aria-label="Range"] [aria-pressed="true"] span:first-child') },
@@ -178,7 +178,8 @@ for (const c of CONTROLS) {
       await expect.poll(() => c.probe(page), "Back returns the same state").toBe(state);
 
       // one more Back: push → still this page, an earlier state; replace → the page before
-      const here = pathOf(page);
+      // (a News region is a page of its own since SPEC-0018 REQ-1817: its earlier state is the address it started from)
+      const here = c.start.split("?")[0];
       await page.goBack();
       if (c.mode === "push") {
         await expect.poll(() => pathOf(page)).toBe(here);

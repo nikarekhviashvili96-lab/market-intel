@@ -26,6 +26,15 @@ const ALLOWED = new Set([
 /** The two moved pages, and the older Georgia address as a quoted path ("/georgia", '/georgia?…', `/georgia/…`). */
 /** A slash may be written escaped, as inside a pattern (\/markets\/georgia). */
 const OLD = [/\/markets\\?\/us-economy/, /\/markets\\?\/georgia/, /["'`]\/georgia(?=["'`?#/])/];
+/** SPEC-0018 REQ-1817 (PLAN-0005 T3a): News and the Radar left Markets. Their old addresses stand in the record of the
+ *  old pages and the files that read it, and in the tests of the redirects. */
+const OLD_A1 = /\/markets\\?\/(news|radar)\b/;
+const ALLOWED_A1 = new Set([
+  "e2e/economy-record.ts",
+  "tests/economy-before.test.ts",
+  "tests/fixtures/economy-before.json",
+  "tests/no-old-address.test.ts",
+]);
 
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -57,6 +66,22 @@ describe("no old address is left in the site's code", () => {
     expect(found).toEqual([]);
   });
 
+  it("finds /markets/news and /markets/radar only in the redirect tests and the record (SPEC-0018 REQ-1817)", () => {
+    const found: string[] = [];
+    for (const file of all) {
+      const name = path.relative(WEB, file).replaceAll("\\", "/");
+      if (ALLOWED_A1.has(name)) continue;
+      readFileSync(file, "utf-8")
+        .split("\n")
+        .forEach((line, i) => {
+          if (OLD_A1.test(line)) found.push(`${name}:${i + 1}: ${line.trim().slice(0, 120)}`);
+        });
+    }
+    expect(found).toEqual([]);
+    expect(OLD_A1.test(String.raw`toHaveURL(/\/markets\/radar\?page=2$/)`)).toBe(true);
+    expect(OLD_A1.test('"/markets/newsletter"'), "another address that only begins the same").toBe(false);
+  });
+
   it("the search itself works: the record, which may hold them, does", () => {
     const record = readFileSync(path.join(WEB, "tests/fixtures/economy-before.json"), "utf-8");
     expect(OLD[0].test(record) && OLD[1].test(record)).toBe(true);
@@ -74,6 +99,8 @@ describe("the redirect list (next.config.ts)", () => {
       { source: "/markets/us-economy", destination: "/economy/united-states", permanent: true },
       { source: "/markets/georgia", destination: "/economy/georgia", permanent: true },
       { source: "/georgia", destination: "/economy/georgia", permanent: true },
+      { source: "/markets/news", destination: "/news/global", permanent: true },
+      { source: "/markets/radar", destination: "/regulatory/radar", permanent: true },
       { source: "/economy", destination: "/economy/united-states", permanent: false },
     ]);
     // one step: no destination is itself a source

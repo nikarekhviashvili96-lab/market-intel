@@ -211,5 +211,15 @@ export const ALLOWED_NEW = [
   "text: No calendar yet",
   "text: No country news yet",
   "text: Markets → News",
-  "link: /markets/news",
+  "link: /news/global",
 ];
+
+/** Pages that moved after the record was written (SPEC-0018 REQ-1817): the record names the address the page had then. */
+const MOVED_SINCE: Record<string, string> = { "/markets/news?region=georgia": "/news/georgia" };
+/** The record with the addresses its links have today; nothing else of it is changed. */
+export function withTodaysAddresses<T>(value: T): T {
+  if (typeof value === "string") return (MOVED_SINCE[value] ?? value) as T;
+  if (Array.isArray(value)) return value.map((v) => withTodaysAddresses(v)) as T;
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withTodaysAddresses(v)])) as T;
+  return value;
+}

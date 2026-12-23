@@ -33,7 +33,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         const shot = (name: string) => page.screenshot({ path: `${SCREENS}/${name}-${scheme}-${width}.png`, fullPage: true });
 
         // Radar, all: institutions in their groups, themes, the slim bar, 10 of 21 with a pager
-        await page.goto("/markets/radar");
+        await page.goto("/regulatory/radar");
         const institutions = page.getByRole("navigation", { name: "Institutions" });
         await expect(institutions).toBeVisible({ timeout: 30_000 });
         for (const group of ["Standard setters", "Central banks & supervisors", "Resolution & deposit insurance", "IFIs"]) {
@@ -52,25 +52,25 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
 
         // the pager keeps the filters and moves to page 2
         await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Page 2" }).click();
-        await expect(page).toHaveURL(/\/markets\/radar\?page=2$/);
+        await expect(page).toHaveURL(/\/regulatory\/radar\?page=2$/);
         await expect(list.locator("> li")).toHaveCount(10);
 
         // one institution (multi-select: a second one adds to it)
-        await page.goto("/markets/radar");
+        await page.goto("/regulatory/radar");
         await institutions.getByRole("link", { name: /^FDIC/ }).click();
-        await expect(page).toHaveURL(/\/markets\/radar\?i=fdic$/);
+        await expect(page).toHaveURL(/\/regulatory\/radar\?i=fdic$/);
         await expect(page.getByTestId("radar-count")).toHaveText("2 publications");
         await expect(institutions.getByRole("link", { name: /^FDIC/ })).toHaveAttribute("aria-current", "true");
         await checks(page, `radar institution ${scheme} ${width}`);
         await shot("radar-institution");
         await institutions.getByRole("link", { name: /^SRB/ }).click();
-        await expect(page).toHaveURL(/\/markets\/radar\?i=srb,fdic$/);
+        await expect(page).toHaveURL(/\/regulatory\/radar\?i=srb,fdic$/);
         await expect(page.getByTestId("radar-count")).toHaveText("3 publications");
 
         // one theme: its tag on each card, in the theme's colour and icon
-        await page.goto("/markets/radar");
+        await page.goto("/regulatory/radar");
         await themes.getByRole("link", { name: /^AI/ }).click();
-        await expect(page).toHaveURL(/\/markets\/radar\?t=ai$/);
+        await expect(page).toHaveURL(/\/regulatory\/radar\?t=ai$/);
         await expect(list.locator("[data-theme-tag]").first()).toHaveAttribute("data-theme-tag", "AI");
         const n = await list.locator("> li").count();
         await expect(list.locator('[data-theme-tag="AI"]')).toHaveCount(n);
@@ -81,10 +81,10 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await page.getByLabel("Type").selectOption("Speech");
         await expect(page).toHaveURL(/type=speech/);
         await page.getByRole("link", { name: "Clear all" }).click();
-        await expect(page).toHaveURL(/\/markets\/radar$/);
+        await expect(page).toHaveURL(/\/regulatory\/radar$/);
 
         // News → Global: 10 a page, the pager, "Updated … Tbilisi"
-        await page.goto("/markets/news");
+        await page.goto("/news/global");
         await expect(page.getByRole("list", { name: "Market news" }).locator("> li")).toHaveCount(10, { timeout: 30_000 });
         await expect(page.getByRole("navigation", { name: "Pages" })).toContainText("1–10 of 12");
         await expect(page.getByTestId("updated")).toContainText("Tbilisi");
@@ -93,7 +93,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
 
         // News → AI: the toggle, the AI sources and Finnhub's AI headline, five topics in the donut
         await page.getByRole("navigation", { name: "Region" }).getByRole("link", { name: "AI" }).click();
-        await expect(page).toHaveURL(/\/markets\/news\?region=ai$/);
+        await expect(page).toHaveURL(/\/news\/ai$/);
         const ai = page.getByRole("list", { name: "AI news" });
         await expect(ai.locator("> li")).toHaveCount(8);
         await expect(ai).toContainText("Chipmaker beats quarterly earnings estimates");

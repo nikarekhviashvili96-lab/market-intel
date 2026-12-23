@@ -24,6 +24,9 @@ const nextConfig: NextConfig = {
       { source: "/markets/us-economy", destination: "/economy/united-states", permanent: true },
       { source: "/markets/georgia", destination: "/economy/georgia", permanent: true },
       { source: "/georgia", destination: "/economy/georgia", permanent: true },
+      // News and the Radar left Markets (SPEC-0018 REQ-1817)
+      { source: "/markets/news", destination: "/news/global", permanent: true },
+      { source: "/markets/radar", destination: "/regulatory/radar", permanent: true },
       { source: "/economy", destination: "/economy/united-states", permanent: false },
     ];
   },

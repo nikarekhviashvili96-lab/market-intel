@@ -31,11 +31,11 @@ const tab = (href: string): Tap => ({ what: `tab ${href}`, selector: `nav a[href
 
 /** `ready`: a selector that is on screen only once the page's data has arrived. */
 const PAGES: PageDef[] = [
-  { name: "Overview", path: "/markets", ready: '[data-testid="tile"]', tap: tab("/markets/news") },
+  { name: "Overview", path: "/markets", ready: '[data-testid="tile"]', tap: tab("/news/global") },
   { name: "US Economy", path: "/economy/united-states", ready: 'section[aria-label="Payrolls and unemployment"]', tap: tab("/economy/georgia") },
   { name: "Georgia", path: "/economy/georgia", ready: '[data-testid="tile"]', tap: tab("/economy/united-states") },
-  { name: "News", path: "/markets/news", ready: '[data-testid="news-donut"]', tap: { what: "region filter", selector: 'nav[aria-label="Region"] a >> nth=1' } },
-  { name: "Radar", path: "/markets/radar", ready: '[data-testid="radar-count"]', tap: { what: "theme filter", selector: 'nav[aria-label="Themes"] a >> nth=1' } },
+  { name: "News", path: "/news/global", ready: '[data-testid="news-donut"]', tap: { what: "region filter", selector: 'nav[aria-label="Region"] a >> nth=1' } },
+  { name: "Radar", path: "/regulatory/radar", ready: '[data-testid="radar-count"]', tap: { what: "theme filter", selector: 'nav[aria-label="Themes"] a >> nth=1' } },
   { name: "Digest", path: "/markets/digest", ready: '[data-testid="digest-full"]', tap: { what: "archive day", selector: '[data-testid="digest-archive"] a >> nth=1' } },
   { name: "Company (MSFT)", path: "/company/MSFT", ready: '[data-testid="company-header"]', tap: { what: "chart range", selector: '[data-testid="range-1Y"]' } },
   { name: "Series (DGS10)", path: "/series/DGS10", ready: '[data-testid="series-chart"]', tap: { what: "chart range", selector: '[aria-label="Chart range"] button >> nth=1' } },

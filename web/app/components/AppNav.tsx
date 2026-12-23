@@ -7,14 +7,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import PillRow from "./PillRow";
-import { MARKETS_TABS, PORTFOLIO_TABS, SECTION_BUTTON, SECTIONS, SEGMENT, SEGMENT_TRACK } from "@/lib/nav";
+import { MARKETS_TABS, PORTFOLIO_TABS, SECTION_BUTTON, SECTIONS, SEGMENT, SEGMENT_TRACK, under } from "@/lib/nav";
 import SignOutButton from "./SignOutButton";
 
 type Tabs = readonly (readonly [string, string])[];
 
 const WITHOUT_NAV = ["/login", "/auth"];
-
-const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
 export default function AppNav() {
   const path = usePathname() ?? "/";
@@ -63,10 +61,12 @@ export function NavList({ path }: { path: string | null }) {
   );
 }
 
-/** Markets' sub-tab bar: the current tab is the one whose route matches exactly (Overview is /markets itself). */
+/** Markets' sub-tab bar: the current tab is the one whose route matches exactly (Overview is /markets itself); the one
+ *  tab News is current on every region's page. Until PLAN-0005 T4b gives News and Regulatory rows of their own, their
+ *  pages keep this one. */
 export function MarketsTabs() {
   const path = usePathname() ?? "";
-  return <TabList path={path} />;
+  return <TabList path={under(path, "/news") ? "/news/global" : path} />;
 }
 
 export function TabList({ path }: { path: string | null }) {

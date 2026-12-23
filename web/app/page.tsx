@@ -265,7 +265,7 @@ async function RadarBlock() {
   const lately = publishedLately(applyRadar(named, state, asked, now).matching, now);
   const shown = lately.slice(0, RADAR_SHOWN);
   return (
-    <Block id="radar" title="Radar" href="/markets/radar" link="Radar">
+    <Block id="radar" title="Radar" href="/regulatory/radar" link="Radar">
       <p className="-mt-2 text-xs text-muted-foreground">Published today or yesterday, Tbilisi time.</p>
       {shown.length ? (
         <>

@@ -130,7 +130,7 @@ function Headlines({ items, now }: { items: FeedItem[]; now: Date }) {
           <CardTitle>
             <h2 className="section-title">Latest headlines</h2>
           </CardTitle>
-          <Link href="/markets/news" className="inline-flex min-h-11 items-center text-xs text-primary underline-offset-2 hover:underline">
+          <Link href="/news/global" className="inline-flex min-h-11 items-center text-xs text-primary underline-offset-2 hover:underline">
             All news
           </Link>
         </CardHeader>

@@ -11,7 +11,7 @@ import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 const DEMO_PORTFOLIO = "00000000-0000-4000-8000-0000000000d1";
 const NO_OUTSIDE_CALLS = [
   "/", // the home page, Today (REQ-1605: "no other page — Home included")
-  "/markets", "/economy/united-states", "/economy/georgia", "/markets/news", "/markets/radar", "/markets/digest",
+  "/markets", "/economy/united-states", "/economy/georgia", "/news/global", "/regulatory/radar", "/markets/digest",
   "/series/DGS10", "/portfolio", "/portfolio/portfolios",
   `/portfolio/analytics?p=${DEMO_PORTFOLIO}`, `/portfolio/analytics/factsheet?p=${DEMO_PORTFOLIO}`,
 ];

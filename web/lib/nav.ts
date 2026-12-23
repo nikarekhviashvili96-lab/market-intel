@@ -52,7 +52,7 @@ export function tabRow(section: SeenSection): SeenSection["tabs"] {
  *  Markets, also when it was opened from a country page. */
 export const SECTIONS: readonly (readonly [string, string, readonly string[]])[] = [
   ["/", "Today", []],
-  ["/markets", "Markets", ["/markets", "/series"]],
+  ["/markets", "Markets", ["/markets", "/series", "/news", "/regulatory"]],
   ["/economy", "Economy", ["/economy"]],
   ["/portfolio", "Portfolio", ["/portfolio", "/company"]],
 ];
@@ -61,8 +61,8 @@ export const SECTIONS: readonly (readonly [string, string, readonly string[]])[]
  *  tabs, made from the list of countries (lib/economy/countries.ts COUNTRY_TABS). */
 export const MARKETS_TABS = [
   ["/markets", "Overview"],
-  ["/markets/news", "News"],
-  ["/markets/radar", "Radar"],
+  ["/news/global", "News"],
+  ["/regulatory/radar", "Radar"],
   ["/markets/digest", "Digest"],
 ] as const;
 

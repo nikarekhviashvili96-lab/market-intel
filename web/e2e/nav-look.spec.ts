@@ -47,7 +47,7 @@ const look = (page: Page, selector: string) =>
 
 /** [path, a selector that shows once the page is ready, the label of its segmented row, the picture's name] */
 const ROWS = [
-  ["/markets/news", '[data-testid="news-donut"]', "Markets", "markets-news"],
+  ["/news/global", '[data-testid="news-donut"]', "Markets", "markets-news"],
   ["/portfolio", '[data-testid="watchlist"]', "Portfolio", "portfolio-watchlist"],
   [ANALYTICS, '[data-testid="kpi-strip"]', "Analytics view", "analytics"],
 ] as const;
@@ -89,7 +89,7 @@ for (const scheme of ["light", "dark"] as const) {
       expect(plain.background, `${path}: another segment has no fill of its own`).toBe("rgba(0, 0, 0, 0)");
       expect(await page.locator(`nav[aria-label="${label}"] [data-pill-row]`).evaluate((e) => getComputedStyle(e).paddingTop), `${path}: the track's padding`).toBe("4px");
 
-      if (path === "/markets/news") {
+      if (path === "/news/global") {
         // News filters stay smaller pills than the section's segments
         const pill = await look(page, 'nav[aria-label="Category"] a');
         expect(pill.height, "a News filter pill is lower than a section segment").toBeLessThan(plain.height);
@@ -100,7 +100,7 @@ for (const scheme of ["light", "dark"] as const) {
     }
 
     // Radar's theme filters are smaller pills too
-    await open(page, "/markets/radar", '[data-testid="radar-count"]');
+    await open(page, "/regulatory/radar", '[data-testid="radar-count"]');
     const segment = await look(page, 'nav[aria-label="Markets"] a:not([aria-current])');
     const pill = await look(page, 'nav[aria-label="Themes"] a');
     expect(pill.height, "a Radar filter pill is lower than a section segment").toBeLessThan(segment.height);
@@ -134,7 +134,7 @@ for (const scheme of ["light", "dark"] as const) {
 
     // a row wider than a phone scrolls inside itself and the page stays where it is. Until SPEC-0017 this was the
     // Markets row; with four tabs it fits a phone (REQ-1706), so the check reads the News topics' row, the same PillRow
-    await open(page, "/markets/news", '[data-testid="news-donut"]');
+    await open(page, "/news/global", '[data-testid="news-donut"]');
     const list = page.locator('nav[aria-label="Category"] ul');
     const before = await list.evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
     expect(before.scroll, "the News topics' row is wider than its window").toBeGreaterThan(before.client);
@@ -224,7 +224,7 @@ test("f) a fast move inside the site never starts the header's mark", async ({ b
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await context.newPage();
   await logIn(page);
-  await open(page, "/markets/news", '[data-testid="news-donut"]');
+  await open(page, "/news/global", '[data-testid="news-donut"]');
   await page.waitForLoadState("networkidle");
   await recordMark(page);
   // a filter of the page that is open: the answer comes at once
