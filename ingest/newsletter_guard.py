@@ -14,16 +14,20 @@ into the item's own source passes.
 from __future__ import annotations
 
 import datetime as dt
+import json
+import math
 import re
 import unicodedata
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal, NamedTuple, Protocol, TypeVar
 
+import httpx
+
 from ingest.digest_facts import item_id
 from ingest.digest_guard import (NUMBER, Token, Verdict, number_ok, public_lines, read_execution, sentences, tokens,
                                  write_feedback)
-from ingest.newsletter_sources import Reading, SourcesRead, Story
+from ingest.newsletter_sources import Reading, SourcesRead, Story, _same_site
 
 __all__ = ["NUMBER", "Token", "Verdict", "number_ok", "public_lines", "read_execution", "sentences", "tokens",
            "write_feedback", "FORMAT_RULES", "IssueVerdict", "Kind", "Pointer", "StoredItem", "Written", "WrittenItem",
@@ -31,15 +35,39 @@ __all__ = ["NUMBER", "Token", "Verdict", "number_ok", "public_lines", "read_exec
 
 PRESS_RELEASE = "From the press release"
 COPIED_WORDS = 12  # a run of this many words of the source is a copy
+# The spec sets no length. These are far above any issue (its longest fixture: three sentences of 25 words) and are
+# there so that no rule is run on a text without an end.
+MAX_TEXT = 1_500  # characters of a summary, a "Why it matters" or a sentence of "In short"
+MAX_FIELD = 2_000  # characters of an id or a link
+MAX_LIST = 30  # entries of a list
+MAX_DETAIL = 300  # characters of one problem
+MAX_REASON = 4_000  # as the Digest's
+MAX_STORED = 200_000  # characters of a refused answer that is kept
 FORMAT_RULES = frozenset({"sentences", "copied words", "why it matters"})  # every other rule refuses the issue
 
 
 class IssueVerdict(Verdict):
     """The Digest's verdict with the newsletter's split between hard rules and format rules."""
 
+    def fail(self, rule: str, detail: str) -> None:
+        super().fail(rule, _storable(detail[:MAX_DETAIL]))
+
     @property
     def rejects(self) -> bool:
         return any(rule not in FORMAT_RULES for rule in self.rules)
+
+
+def _storable(value: Any) -> Any:
+    """The value without what PostgreSQL refuses in a text or in jsonb: zero characters, halves of a pair, NaN."""
+    if isinstance(value, str):
+        return value.replace("\0", "\ufffd").encode("utf-8", "replace").decode("utf-8")
+    if isinstance(value, dict):
+        return {_storable(str(k)): _storable(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_storable(v) for v in value]
+    if value is None or isinstance(value, (bool, int)) or isinstance(value, float) and math.isfinite(value):
+        return value
+    return str(value)
 
 
 # ── characters ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -77,7 +105,8 @@ def _is_plain(c: str) -> bool:
 def one_line(text: Any) -> bool:
     """A text of plain characters with single spaces. Whatever could be shown in another way than the rules read it — an
     unseen mark, a letter of another script, a wide digit, markup — is not one."""
-    return isinstance(text, str) and bool(text.strip()) and "  " not in text and all(map(_is_plain, text))
+    return (isinstance(text, str) and len(text) <= MAX_TEXT and bool(text.strip()) and "  " not in text
+            and all(map(_is_plain, text)))
 
 
 # ── what is checked ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -327,10 +356,13 @@ def _check_origin(v: IssueVerdict, item: WrittenItem, reading: Reading[Any]) -> 
     """The text the item says it rests on was read, and its link is one the job knows for it."""
     if not _was_read(reading, item.rests_on):
         v.fail("source not read", f"{item.where}: rests on a {item.rests_on!r} that was not read for it")
-    links = {reading.candidate.link, *reading.candidate.links, *reading.page_links}
+    own = httpx.URL(reading.candidate.link)
+    # a page can link anywhere, and what it links may be somebody else's insertion: only its own site counts
+    links = {reading.candidate.link, *reading.candidate.links,
+             *(link for link in reading.page_links if link == item.link and _same_site(own, httpx.URL(link)))}
     if reading.document_text and reading.document_url:
         links.add(reading.document_url)
-    if item.link not in links:
+    if item.link not in links or not item.link.startswith("https://"):
         v.fail("links", f"{item.where}: {item.link!r} is not a link of this item")
 
 
@@ -377,8 +409,31 @@ class Judgement:
     store it as refused with `verdict.problems` as the reason, and fail; "retry": give the writer the list, once."""
 
     decision: Literal["good", "retry", "refused"]
-    answer: Any
+    answer: Any  # of a refused one only what the database can hold; None when that is nothing
     verdict: IssueVerdict
+
+    @property
+    def reason(self) -> str | None:
+        """What is stored with a refused issue. For the owner: it may quote the answer and is never printed."""
+        return "; ".join(self.verdict.problems)[:MAX_REASON] if self.decision == "refused" else None
+
+
+def _checked(answer: Any, sources: Mapping[str, Reading[C]], kind: Kind[W, C]) -> IssueVerdict:
+    """The verdict; a fault of the guard itself is a refusal, for then nothing was checked."""
+    try:
+        return check(answer, sources, kind)
+    except Exception as exc:  # noqa: BLE001 — its message could hold a word of a source, so only its kind is kept
+        v = IssueVerdict()
+        v.fail("guard fault", type(exc).__name__)
+        return v
+
+
+def _to_keep(answer: Any) -> Any:
+    try:
+        kept = _storable(answer)
+        return kept if len(json.dumps(kept, ensure_ascii=False)) <= MAX_STORED else None
+    except (RecursionError, ValueError):
+        return None
 
 
 def judge(answers: Sequence[Any], sources: Mapping[str, Reading[C]], kind: Kind[W, C]) -> Judgement:
@@ -386,12 +441,12 @@ def judge(answers: Sequence[Any], sources: Mapping[str, Reading[C]], kind: Kind[
     sole faults are format faults gets it, and then the second answer is the one that counts."""
     if len(answers) not in (1, 2):
         raise ValueError("a run has one answer of the writer, or two")
-    answer, verdict = answers[0], check(answers[0], sources, kind)
+    answer, verdict = answers[0], _checked(answers[0], sources, kind)
     if verdict.rank == 1:
         if len(answers) == 1:
             return Judgement("retry", answer, verdict)
-        answer, verdict = answers[1], check(answers[1], sources, kind)
-    return Judgement("refused" if verdict.rejects else "good", answer, verdict)
+        answer, verdict = answers[1], _checked(answers[1], sources, kind)
+    return Judgement("refused", _to_keep(answer), verdict) if verdict.rejects else Judgement("good", answer, verdict)
 
 
 # ── what code puts on an item ──────────────────────────────────────────────────────────────────────────────────────

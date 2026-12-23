@@ -271,6 +271,8 @@ def test_a_sentence_in_short_about_a_story_that_is_not_in_the_issue() -> None:
 
 def test_an_item_that_is_there_twice() -> None:
     refused(lambda a: a["items"].append(a["items"][0]), "candidates")
+    refused(lambda a: a["also_worth_knowing"].append(
+        {k: v for k, v in a["items"][0].items() if k != "topic"}), "candidates")  # once in each part
 
 
 def test_the_sources_are_the_read_candidates_only() -> None:
@@ -399,7 +401,6 @@ def judge(*answers: Any) -> guard.Judgement:
     (lambda a: a["also_worth_knowing"][0].update(summary=FOUR), "sentences"),
     (lambda a: a["in_short"][0].update(text="It is new. It is short."), "sentences"),
     (lambda a: a["in_short"].pop(), "sentences"),
-    (lambda a: a["in_short"].extend([a["in_short"][0]] * 3), "sentences"),
     (summary(COPIED, 1), "copied words"),
     (lambda a: a["items"][1].update(why_it_matters="Depositors were paid within 7 days, and no public money was used."),
      "copied words"),
@@ -650,3 +651,76 @@ def test_march_is_a_month_wherever_it_stands() -> None:
 def test_a_month_or_a_list_of_days_of_the_source_passes(text: str) -> None:
     v = verdict(lambda a: a["in_short"][0].update(text=text), source_says("It ran on 16 and 17 December and in April."))
     assert v.ok, v.problems
+
+
+# ── after the review: links, limits and faults of the guard itself (S5, S6, U1) ───────────────────────────────────
+def test_a_link_found_on_the_page_must_stay_on_the_items_own_site() -> None:
+    on_page = ("https://pay.evil.test/now", "http://www.eba.test/old", "https://www.eba.test.evil.test/x",
+               "https://www.eba.test@evil.test/", "https://www.eba.test/annex", "https://files.eba.test/table")
+    sources = {**SOURCES, id_of(PLAN): replace(PLAN, page_links=on_page)}
+    for link in on_page[:4]:
+        refused(lambda a: a["items"][0].update(link=link), "links", sources)
+    for link in on_page[4:]:
+        assert verdict(lambda a: a["items"][0].update(link=link), sources).ok
+
+
+@pytest.mark.parametrize("change", [
+    summary("It is new. " * 200),
+    lambda a: a["items"][0].update(why_it_matters="new " * 2000),
+    lambda a: a["in_short"][0].update(text="new " * 2000),
+    lambda a: a["items"][0].update(item="c" * 50_000),
+    lambda a: a["items"][0].update(link="https://www.eba.test/" + "a" * 50_000),
+    lambda a: a["items"][0].update(rests_on="page" * 50_000),
+    lambda a: a.update(items=a["items"] * 100),
+    lambda a: a.update(in_short=a["in_short"] * 100),
+    lambda a: a.update(always_stay=["c" * 50_000]),
+    lambda a: a.update(always_stay=a["always_stay"] * 100),
+])
+def test_an_answer_out_of_all_proportion(change: Change) -> None:
+    v = verdict(change)
+    assert v.rejects and v.rules == ["shape"]
+    assert sum(map(len, v.problems)) < 2000
+
+
+def test_more_than_five_stories_in_short_are_refused() -> None:
+    refused(lambda a: a["in_short"].extend(a["in_short"][:3]), "size")
+    assert verdict(lambda a: a["in_short"].extend(a["in_short"][:2])).ok
+
+
+@pytest.mark.parametrize("piece", ["a-", "a.", "1 and ", "1, ", "1-", "1/1/", "15 ", "1,111", "May ", "Dec. 1 ", "3 per ",
+                                   "per cent ", "- ", "\u034f", "a\u0301", "\u00bd", ". May "])
+def test_long_hostile_text_is_judged_in_time(piece: str) -> None:
+    long = piece * (100_000 // len(piece))
+    started = time.monotonic()
+    page, document = long[:newsletter_sources.PAGE_CHARS], long[:newsletter_sources.DOCUMENT_CHARS]
+    sources = {**SOURCES, id_of(PLAN): replace(PLAN, page_text=page, document_text=document)}
+    verdict(sources=sources)
+    verdict(summary(long), sources)
+    verdict(summary(long[:1500].strip()), sources)
+    assert time.monotonic() - started < 3
+
+
+def test_a_fault_inside_the_guard_refuses_the_issue() -> None:
+    class Broken(Regulatory):
+        def check(self, *args: Any) -> None:
+            raise KeyError("secretword")
+    for answers in ([good()], [answer(summary(FOUR)), good()]):
+        result = guard.judge(answers, SOURCES, Broken())
+        assert (result.decision, result.verdict.rules) == ("refused", ["guard fault"])
+        assert "secretword" not in "\n".join(guard.public_lines(result.verdict))
+
+
+def test_what_is_kept_of_a_refused_answer_can_be_stored() -> None:
+    """PostgreSQL's jsonb takes neither a zero character nor half of a pair, nor "not a number"."""
+    bad = "It is \x00 new \ud800 now."
+    result = judge(answer(lambda a: a.update({bad: float("nan"), "more": [bad, 1, None, True]})))
+    kept = json.dumps(result.answer, ensure_ascii=False, allow_nan=False)
+    for text in (kept, result.reason):
+        assert text and "\x00" not in text and "\\u0000" not in kept and text.encode("utf-8")
+    assert result.answer["items"] == good()["items"] and result.answer["more"][1:] == [1, None, True]
+    deep: Any = "x"
+    for _ in range(100_000):
+        deep = [deep]
+    assert judge(deep).answer is None
+    assert judge({"items": "x" * 1_000_000}).answer is None  # too large to keep
+    assert judge(good()).reason is None and len(judge({f"{n}": n for n in range(9999)}).reason or "") <= 4000

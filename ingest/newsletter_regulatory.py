@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, TypedDict
 
-from ingest.newsletter_guard import IssueVerdict, Pointer, Written, WrittenItem, one_line, sentences
+from ingest.newsletter_guard import MAX_FIELD, MAX_LIST, IssueVerdict, Pointer, Written, WrittenItem, one_line, sentences
 from ingest.newsletter_select import Candidate
 from ingest.newsletter_sources import Reading
 from ingest.newsletter_topics import STANDARD_TOPICS
@@ -70,8 +70,12 @@ def _fits(v: IssueVerdict, where: str, value: Any, shape: Any) -> bool:
         return False
     missing, extra = shape.__required_keys__ - value.keys(), value.keys() - shape.__annotations__.keys()
     if missing or extra:
-        v.fail("shape", f"{where}: missing {sorted(missing)}, not known {sorted(map(str, extra))}")
+        v.fail("shape", f"{where}: missing {sorted(missing)}, not known {sorted(map(str, extra))[:5]}")
     return not missing and not extra
+
+
+def _is_short(value: Any) -> bool:
+    return isinstance(value, str) and len(value) <= MAX_FIELD
 
 
 def _texts(v: IssueVerdict, where: str, value: dict[str, Any], *names: str) -> None:
@@ -79,8 +83,8 @@ def _texts(v: IssueVerdict, where: str, value: dict[str, Any], *names: str) -> N
     for name in names:
         if name in ("text", "summary") and not one_line(value[name]):
             v.fail("shape", f"{where}: {name} must be a text of plain characters on one line")
-        elif not isinstance(value[name], str):
-            v.fail("shape", f"{where}: {name} must be a text")
+        elif not _is_short(value[name]):
+            v.fail("shape", f"{where}: {name} must be a text of at most {MAX_FIELD} characters")
 
 
 def _item(v: IssueVerdict, where: str, value: Any, shape: Any) -> WrittenItem | None:
@@ -106,8 +110,8 @@ class Regulatory:
         if not _fits(v, "the answer", answer, Answer):
             return None
         for name in Answer.__annotations__:
-            if not isinstance(answer[name], list):
-                v.fail("shape", f"{name}: must be a list")
+            if not isinstance(answer[name], list) or len(answer[name]) > MAX_LIST:
+                v.fail("shape", f"{name}: must be a list of at most {MAX_LIST}")
         if v.rejects:
             return None
         topics = [_item(v, f"item {n}", i, TopicItem) for n, i in enumerate(answer["items"], 1)]
@@ -117,7 +121,7 @@ class Regulatory:
             if _fits(v, f"in short {n}", s, InShort):
                 _texts(v, f"in short {n}", s, "item", "text")
                 short.append(Pointer(f"in short {n}", s["item"], s["text"]))
-        if not all(isinstance(id_, str) for id_ in answer["always_stay"]):
+        if not all(_is_short(id_) for id_ in answer["always_stay"]):
             v.fail("shape", "always_stay: must hold ids")
         if v.rejects:
             return None
@@ -143,6 +147,8 @@ class Regulatory:
             v.fail("size", f"{issue.topic_items} items, more than {MAX_ITEMS}")
         if issue.also_items > MAX_ALSO:
             v.fail("size", f"{issue.also_items} items under Also worth knowing, more than {MAX_ALSO}")
+        if len(issue.in_short) > IN_SHORT[1]:
+            v.fail("size", f"{len(issue.in_short)} stories in short, more than {IN_SHORT[1]}")
         if issue.stars > MAX_STARS:
             v.fail("stars", f"{issue.stars} stars, more than {MAX_STARS}")
 
@@ -165,8 +171,9 @@ class Regulatory:
             self._count(v, item.where, _sentences_in(item.summary), least, most)
         for sentence in issue.in_short:
             self._count(v, sentence.where, _sentences_in(sentence.text), 1, 1)
-        least, most = IN_SHORT
-        self._count(v, "in short", len(issue.in_short), min(least, len(issue.items)), most)
+        # too few is a fault of format; too many is a size, and refused
+        least, most = min(IN_SHORT[0], len(issue.items)), max(IN_SHORT[1], len(issue.in_short))
+        self._count(v, "in short", len(issue.in_short), least, most)
 
     @staticmethod
     def _count(v: IssueVerdict, where: str, found: int, least: int, most: int) -> None:
