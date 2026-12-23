@@ -2,9 +2,9 @@
 id: PLAN-0006
 type: plan
 title: Regulatory Newsletter — build plan for SPEC-0019 (a real issue by hand on live by 30 December 2026, the first automatic issue on 3 January 2027 at 08:30 Tbilisi)
-status: draft
+status: approved
 created: 2026-12-22
-updated: 2026-12-22
+updated: 2026-12-23
 spec: "[[SPEC-0019-regulatory-newsletter]]"
 adrs:
   - "[[ADR-0108-issue-storage-one-set-of-tables-for-every-kind]]"
