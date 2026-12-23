@@ -184,16 +184,21 @@ class Day(NamedTuple):
 
 
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
-# "may" and "march" are ordinary words too: in lower case they are months only next to a year
-_MONTH = (r"(?:(?:January|February|(?-i:March|MARCH|May|MAY)|(?:march|may)(?=(?:\s+\d{1,2})?,?\s+\d{4}\b)|April|June|July"
+# "may" and "march" are ordinary words too: in lower case they are months only next to a year or
+# at the end of a clause
+_MONTH = (r"(?:(?:January|February|(?-i:March|MARCH|May|MAY)|(?:march|may)(?=(?:\s+\d{1,2})?,?\s+\d{4}\b|\s*(?:[.,;:!?)]|$))|April|June|July"
           r"|August|September|October|November|December)(?!\w)"
           r"|(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)(?:\.|(?!\w)))")
 _DAY = r"\d{1,2}(?:st|nd|rd|th)?\b(?![.,]\d|\s?%)"
-_AND = r"\s*(?:,\s*(?:(?:and|or)\s+)?|[-–—/&]\s*|(?:and|or|to|through|until|till)\s+)"
+# a comma goes on with the days when what follows is no counted thing ("December 15, 27 banks")
+_AND = (r"\s*(?:,\s*(?:and|or)\s+|,\s*(?=\d{1,2}(?:st|nd|rd|th)?(?:\s*(?:[,.;:!?)/–-]|$)"
+        r"|\s+(?:and|or|to|through|until|till)\b|\s+(?-i:[A-Z])))"
+        r"|[-–—/&]\s*|(?:and|or|to|through|until|till)\s+)")
 _DAYS = rf"{_DAY}(?:{_AND}(?:the\s+)?{_DAY}){{0,30}}"  # "15 and 16", "15–16", "15, 16 and 17"
 _YEAR = r"\d{4}\b(?![.,]\d)"
 _DATE = re.compile(
-    rf"(?<![\w.,])(?P<iso>\d{{4}}-\d{{1,2}}-\d{{1,2}})(?!\d)"
+    rf"(?<![\w.,])(?P<iso>\d{{4}}(?P<sep0>[/.-])\d{{1,2}}(?P=sep0)\d{{1,2}})(?!\d)"
+    rf"|(?<![\w.,/])(?P<month_year>\d{{1,2}}/\d{{4}})(?!\d)"
     rf"|(?<![\w.,/])(?P<figures>\d{{1,2}}(?P<sep>[/.-])\d{{1,2}}(?P=sep)\d{{4}})(?!\d)"
     rf"|(?<![\w.,])(?P<days1>{_DAYS})(?:\s+(?:of\s+)?|[-/])(?P<month1>{_MONTH})(?:(?:,?\s+|[-/])(?P<year1>{_YEAR}))?"
     rf"|\b(?P<month2>{_MONTH})(?:\s*(?:the\s+)?|[-/])(?P<days2>{_DAYS})(?:(?:,?\s+|[-/])(?P<year2>{_YEAR}))?"
@@ -210,8 +215,11 @@ def _dates(text: str) -> Iterator[tuple[re.Match[str], list[Day]]]:
     opens = {m.end() for m in _MAY_OPENS.finditer(text)}
     for m in _DATE.finditer(text):
         if m["iso"]:
-            year, month, day = map(int, m["iso"].split("-"))
+            year, month, day = map(int, m["iso"].split(m["sep0"]))
             yield m, [Day(year, month, day)]
+        elif m["month_year"]:
+            month, year = map(int, m["month_year"].split("/"))
+            yield m, [Day(year, month, None)]
         elif m["figures"]:
             first, second, year = map(int, m["figures"].split(m["sep"]))
             yield m, sorted({Day(year, month, day) for day, month in ((first, second), (second, first)) if month <= 12})
@@ -219,7 +227,7 @@ def _dates(text: str) -> Iterator[tuple[re.Match[str], list[Day]]]:
             written = m["month1"] or m["month2"] or m["month3"]
             days = m["days1"] or m["days2"]
             year = m["year1"] or m["year2"] or m["year3"]
-            if not days and not year and (written == "mar" or m.start() in opens):
+            if not days and not year and (written in ("mar", "may", "march") or m.start() in opens):
                 continue
             month = _MONTHS.index(written[:3].lower()) + 1
             numbers = [int(n) for n in re.findall(r"\d+", days)] if days else [None]
@@ -227,11 +235,14 @@ def _dates(text: str) -> Iterator[tuple[re.Match[str], list[Day]]]:
 
 
 # ── numbers ────────────────────────────────────────────────────────────────────────────────────────────────────────
-_MEASURE = re.compile(r"[\s-]?(%|(?:bps?|k|pp|hundreds?|thousands?|millions?|billions?|trillions?"
-                      r"|mio|mln|mn|m|bln|bn|b|trn|tn)\b)", re.IGNORECASE)
+_MONEY = r"(?:(?:US|EUR|USD|GBP|CHF|euros?|dollars?|pounds?)\b)?\s?[$€£]?"
+_MEASURE = re.compile(rf"[\s(\"'“‘-]{{0,3}}(?:{_MONEY}\s?)"
+                      r"(%|(?:bps?|k|pp|dozens?|hundreds?|thousands?|millions?|billions?|trillions?|mio|mln|mn|m|bln|bn|b|trn|tn)\b)", re.IGNORECASE)
 _SCALES = {"mio": "million", "mln": "million", "mn": "million", "m": "million", "bln": "billion", "bn": "billion",
            "b": "billion", "trn": "trillion", "tn": "trillion"}
-_UNITS = frozenset(("%", "bp", "k", "pp"))
+_RANGE = re.compile(rf"\s?(?:[-–—]|to)\s?(?:{_MONEY}\s?)", re.IGNORECASE)  # "1.5–2.0 billion": the word is said once
+_ORDINAL = re.compile(r"(?:st|nd|rd|th|s)\b", re.IGNORECASE)
+_GROUPS = re.compile(r"(?:\d[.,]?)+(?:[ '’]\d{3})+(?!\d)")  # "27 000"
 
 
 def _same_units(text: str) -> str:
@@ -239,6 +250,7 @@ def _same_units(text: str) -> str:
     for words, unit in ((r"(?:per\s?cent(?:age)?|%)[\s-]points?|ppts?", " pp"), (r"basis[\s-]points?", " bp"),
                         (r"per\s?cent|pct", "%")):
         text = re.sub(rf"[\s-]?(?<![A-Za-z])(?:{words})\b", unit, text, flags=re.IGNORECASE)
+    text = re.sub(r"\b(?:minus|negative)\s(?=[.,]?\d)", "-", text, flags=re.IGNORECASE)
     return re.sub(r"(?<![\w.,%)])[–—](?=[.,]?\d)", "-", text)
 
 
@@ -257,10 +269,8 @@ def _figures(text: str) -> Iterator[tuple[re.Match[str], Token, str]]:
 
 
 def _counts_the_same(measure: str, in_source: Iterable[str]) -> bool:
-    """`in_source` is what the source counts with the same digits. A unit must be there; a scale must be there or be
-    left open ("2.3 billion" is not "2.3 million", and may be the "2.3" of a table)."""
-    in_source = set(in_source)
-    return not measure or measure in in_source or (measure not in _UNITS and "" in in_source)
+    """`in_source` is what the source counts with the same digits: "2.3 billion" is neither "2.3 million" nor "2.3"."""
+    return not measure or measure in in_source
 
 
 def _blank(text: str, spans: Iterable[tuple[int, int]]) -> str:
@@ -277,17 +287,25 @@ class _Source:
         self._numbers: set[Token] = set()
         self._measures: dict[str, set[str]] = {}  # digits → what they count
         for text in self._texts:
-            for _, token, measure in _figures(text):
+            after: tuple[int, str] = (-1, "")  # where the next figure starts, and what it counts
+            for m, token, measure in reversed(list(_figures(text))):
+                between = _RANGE.match(text, m.end())
+                if not measure and between and between.end() == after[0]:
+                    measure = after[1]
+                    if measure in ("%", "bp", "k"):  # the units the Digest's reading knows
+                        self._numbers.add(Token(token.sign, token.digits, measure))
                 self._numbers.add(token)
                 self._measures.setdefault(token.digits, set()).add(measure)
+                after = (m.start(), measure)
         # figures that can be read in two orders name no certain day
-        self._days = {day for text in self._texts for m, days in _dates(text) if not m["figures"] or len(days) == 1
+        self._days = {day for text in self._texts for m, days in _dates(text)
+                      if not m["month_year"] and (not m["figures"] or len(days) == 1)
                       for day in days}
         self._days.add(Day(*reading.candidate.published_at.astimezone(dt.UTC).timetuple()[:3]))
         self._words = [f" {' '.join(_words(text))} " for text in self._texts]
 
     def has_date(self, m: re.Match[str], days: list[Day]) -> bool:
-        if m["figures"] and self.has_word(m[0]):
+        if (m["figures"] or m["month_year"]) and self.has_word(m[0]):
             return True
         return bool(days) and all(day.stands_in(self._days) for day in days)
 
@@ -333,6 +351,12 @@ def _check_text(v: IssueVerdict, where: str, text: str, source: _Source) -> None
     for m, token, measure in figures:
         if not source.has_number(token, measure):
             v.fail("numbers", f"{where}: {m[0] + text[m.end():m.end() + 12]!r} is not a number in the item's source")
+        glued = re.match(r"[^\W\d_]\w*", text[m.end():])
+        if glued and not measure and not _ORDINAL.match(glued[0]) and not source.has_word(m[0].lstrip("+-−") + glued[0]):
+            v.fail("numbers", f"{where}: {m[0] + glued[0]!r} is not in the item's source")
+    for m in _GROUPS.finditer(text):
+        if not source.has_word(m[0]):
+            v.fail("numbers", f"{where}: {m[0]!r} is not in the item's source")
     # a digit the number reading leaves out (".5", "CRR3", "EUR2.3bn") is part of a word, and that word must be the source's
     left = _blank(text, (m.span() for m, _, _ in figures))
     for m in re.finditer(r"[\w.,]+", text):

@@ -533,6 +533,7 @@ def test_known_limit_an_injected_number_in_the_items_own_source_passes() -> None
     "Stablecoins moved 9\uffa09 trillion.",
     "Stablecoins moved 9\U000e01009 trillion.",
     "Stablecoins moved \uff19 trillion.",  # a wide 9
+    "\u017ftablecoins moved 9 trillion.", "Stablecoin\uff53 moved 9 trillion.",
     "Stablecoins moved 9 tr\u0456llion.",  # a Cyrillic letter: no word the scale rule knows
     "Stablecoins moved \u00bd trillion.",
     "Stablecoins moved 9\u00b2 trillion.",
@@ -567,8 +568,10 @@ def source_says(text: str) -> Mapping[str, Reading[Candidate]]:
 
 
 def test_a_source_is_read_as_it_is_shown() -> None:
-    sources = source_says("The fee is 6  million, 8\u00a0%, \uff17 cents, 41\u00b9 pages, \u00bd a year, 5\u034f5 days.")
-    for text in ("The fee is 6 million.", "The fee is 8%.", "The fee is 7 cents.", "It has 41 pages.", "It is 55 days."):
+    sources = source_says("The fee is 6  million, 8\u00a0%, \uff17 cents, 41\u00b9 pages, \u00bd a year, 5\u034f5 days, "
+                          "6\u31646 weeks.")
+    for text in ("The fee is 6 million.", "The fee is 8%.", "The fee is 7 cents.", "It has 41 pages.", "It is 55 days.",
+                 "It is 66 weeks."):
         v = verdict(lambda a: a["in_short"][0].update(text=text), sources)
         assert v.ok, v.problems
     for text in ("The fee is 6 billion.", "It has 411 pages.", "It lasts 2 years."):  # a raised 1 is a footnote's
@@ -602,6 +605,16 @@ def test_a_strange_letter_in_a_source_does_not_stop_the_guard(month: str) -> Non
     ("It fell by 6.1%.", "It moved -6.1%."),
     ("It moved -6.1%.", "It moved +6.1%."),
     ("It fell by 6.1%.", "It moved –6.1%."),  # a dash that stands as a sign
+    ("It fell by 6.1%.", "It moved minus 6.1%."),
+    ("It has 41 parts.", "It has 41 thousand parts."),  # the source leaves no size open
+    ("It has 41 parts and costs EUR 5 billion.", "It costs EUR 41 billion."),
+    ("It costs 6.1 billion.", "It costs EUR 6.1 (million)."),
+    ("It costs 6.1 billion.", "It costs 6.1 US$ million."),
+    ("It costs 6.1 billion.", "It costs 6.1 euro million."),
+    ("It has 41 parts.", "It has 41 dozen parts."),
+    ("It has 41 parts.", "It is 41x larger."),
+    ("It has 41 or 300 parts.", "It has 41 300 parts."),
+    ("It has 41 or 300 parts.", "It has 41'300 parts."),
 ])
 def test_a_number_written_nearly_as_in_the_source(source: str, text: str) -> None:
     refused(lambda a: a["in_short"][0].update(text=text), "numbers", source_says(source))
@@ -618,6 +631,14 @@ def test_a_number_written_nearly_as_in_the_source(source: str, text: str) -> Non
     ("It moved –6.1%.", "It moved -6.1%."),
     ("It moved –6.1%.", "It fell by 6.1%."),
     ("It takes 2–3 years.", "It takes 2-3 years."),
+    ("It costs EUR 6.1 million.", "It costs EUR 6.1 millions."),
+    ("It costs EUR 1.5–2.5 billion.", "It costs EUR 1.5 billion to EUR 2.5 billion."),
+    ("It rose by 5 to 10 per cent.", "It rose by 5% to 10%."),
+    ("It has 41 300 parts.", "It has 41 300 parts."),
+    ("It is the 41st.", "It is the 41st."),
+    ("It has met 41 times.", "It is the 41st meeting."),
+    ("It moved minus 6.1%.", "It moved -6.1%."),
+    ("It rests on CRR7\u00b9.", "It rests on CRR7."),  # a footnote's number
 ])
 def test_the_same_number_written_another_way_passes(source: str, text: str) -> None:
     v = verdict(lambda a: a["in_short"][0].update(text=text), source_says(source))
@@ -631,11 +652,13 @@ def test_the_same_number_written_another_way_passes(source: str, text: str) -> N
     "It runs from December 15 through 30.", "It runs from December 15 until 30.", "It runs from December 15 till 30.",
     "It met on December 15, 16 and 17.", "It met on 14, 15 December.", "It met on December 15 or 16.",
     "It met on 27-December.", "It met on 27-Dec-2026.", "It met on December-27.", "It met on 27/December.",
-    "It met on December the 27th.", "It is due in May-2026.",
+    "It met on December the 27th.", "It is due in May-2026.", "It met on 2026/12/27.", "It met in 14/2026.",
+    "It met in 11/2026.", "It met on 27 may.", "It met on December 15, 27.",
+    "It met on December 15, and 27 too.", "It met on December 15, 27 through 30.", "It is due in November 2029.",
 ])
 def test_a_month_or_a_list_of_days_that_is_not_in_the_source(text: str) -> None:
     # every figure stands in the source, so that only the date is wrong
-    sources = source_says("It has 14, 16, 17, 27 and 30 parts. May the bank reply? It may; they march on.")
+    sources = source_says("It has 14, 16, 17, 27 and 30 parts in 2026, or 11. See Directive 11/2029. May the bank reply? It may; they march on.")
     refused(lambda a: a["in_short"][0].update(text=text), "dates", sources)
 
 
@@ -647,6 +670,7 @@ def test_march_is_a_month_wherever_it_stands() -> None:
 @pytest.mark.parametrize("text", [
     "It ends before April.", "May the banks be ready.", "It may bind 27 banks.", "They march on.",
     "It ran from December 15 through 17.", "It ran on 15, 16 and 17 December.", "It ended on 17-December.",
+    "By December 15, 27 banks had replied.", "It ended on 2026/12/15.", "It ended in 12/2026.",
 ])
 def test_a_month_or_a_list_of_days_of_the_source_passes(text: str) -> None:
     v = verdict(lambda a: a["in_short"][0].update(text=text), source_says("It ran on 16 and 17 December and in April."))
@@ -702,8 +726,9 @@ def test_long_hostile_text_is_judged_in_time(piece: str) -> None:
 
 def test_a_fault_inside_the_guard_refuses_the_issue() -> None:
     class Broken(Regulatory):
-        def check(self, *args: Any) -> None:
-            raise KeyError("secretword")
+        def _sizes(self, v: guard.IssueVerdict, issue: Any) -> None:
+            if "clear" not in issue.items[0].summary:  # the first answer below is judged as usual
+                raise KeyError("secretword")
     for answers in ([good()], [answer(summary(FOUR)), good()]):
         result = guard.judge(answers, SOURCES, Broken())
         assert (result.decision, result.verdict.rules) == ("refused", ["guard fault"])
@@ -723,4 +748,10 @@ def test_what_is_kept_of_a_refused_answer_can_be_stored() -> None:
         deep = [deep]
     assert judge(deep).answer is None
     assert judge({"items": "x" * 1_000_000}).answer is None  # too large to keep
-    assert judge(good()).reason is None and len(judge({f"{n}": n for n in range(9999)}).reason or "") <= 4000
+    assert judge(good()).reason is None
+    long = [dict(good()["items"][0], link="x" * 1900) for _ in range(15)]
+    many = judge(answer(lambda a: a.update(items=long)))
+    assert max(map(len, many.verdict.problems)) < 400 and len(many.reason or "") == 4000
+    v = guard.IssueVerdict()
+    v.fail("shape", bad)
+    assert v.problems == ["shape: It is \ufffd new ? now."]
