@@ -17,14 +17,16 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import ipaddress
+import queue
 import re
 import socket
+import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from html.parser import HTMLParser
-from typing import Generic, Literal, Protocol, TypeVar
+from typing import Any, Generic, Literal, Protocol, TypeVar
 from urllib.parse import unquote
 
 import httpx
@@ -150,6 +152,32 @@ def _same_site(first: httpx.URL, other: httpx.URL) -> bool:
     return _site(other) == _site(first) or _site(other).endswith("." + _site(first))
 
 
+_TOO_SLOW = "the answer took longer than {} seconds"
+
+
+class _Connection:
+    """The network connection of one request, so that another thread can end it."""
+
+    def __init__(self) -> None:
+        self._socket: socket.socket | None = None
+        self.is_shut = False
+
+    def follow(self, event: str, info: dict[str, Any]) -> None:
+        """httpx's "trace" hook: remember the socket when it is opened, and again when TLS wraps it."""
+        if event in ("connection.connect_tcp.complete", "connection.start_tls.complete"):
+            self._socket = info["return_value"].get_extra_info("socket")
+            if self.is_shut:
+                self.shut()
+
+    def shut(self) -> None:
+        self.is_shut = True
+        if self._socket is not None:
+            try:
+                self._socket.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass  # already closed
+
+
 class _Fetcher:
     def __init__(self, client: httpx.Client, resolve: Callable[[str], list[str]], sleep: Callable[[float], None],
                  clock: Callable[[], float]) -> None:
@@ -199,16 +227,43 @@ class _Fetcher:
                 self._sleep(wait)
         self.requests += 1
         try:
-            return self._stream(url)
+            return self._within_limit(url)
         except httpx.HTTPError as exc:
             raise NotRead(f"the request failed: {type(exc).__name__}") from None
         finally:
             self._last[site] = self._clock()
 
-    def _stream(self, url: httpx.URL) -> _Answer | str:
+    def _within_limit(self, url: httpx.URL) -> _Answer | str:
+        """One request within DOWNLOAD_SECONDS from its start to its last byte. httpx limits each read, not their
+        sum, so the request runs in a thread and this one waits: at the limit the connection is shut, which ends the
+        thread's read, and the run goes on whatever the thread does."""
+        done: queue.SimpleQueue[_Answer | str | BaseException] = queue.SimpleQueue()
+        connection = _Connection()
+
+        def work() -> None:
+            try:
+                done.put(self._stream(url, connection))
+            except BaseException as exc:  # noqa: BLE001 — raised again below, in the thread that waits
+                done.put(exc)
+
+        thread = threading.Thread(target=work, daemon=True)
+        thread.start()
+        try:
+            result = done.get(timeout=DOWNLOAD_SECONDS)
+        except queue.Empty:
+            connection.shut()
+            thread.join(1)  # so that the next request does not overlap this one
+            raise NotRead(_TOO_SLOW.format(DOWNLOAD_SECONDS)) from None
+        if isinstance(result, BaseException):
+            raise result
+        return result
+
+    def _stream(self, url: httpx.URL, connection: _Connection) -> _Answer | str:
         started = self._clock()
         with self._client.stream("GET", url, timeout=DOWNLOAD_SECONDS, follow_redirects=False,
-                                 headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity"}) as response:
+                                 headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity",
+                                          "Connection": "close"},
+                                 extensions={"trace": connection.follow}) as response:
             if response.has_redirect_location:
                 try:
                     return str(url.join(response.headers["Location"]))
@@ -224,12 +279,12 @@ class _Fetcher:
             if declared.isdecimal() and int(declared) > MAX_DOWNLOAD:
                 raise too_large
             body = bytearray()
-            for chunk in response.stream:  # the bytes as sent
+            for chunk in response.stream:  # the bytes as sent; unlike iter_raw it also shows empty pieces
                 body += chunk
                 if len(body) > MAX_DOWNLOAD:
                     raise too_large
-                if self._clock() - started > DOWNLOAD_SECONDS:
-                    raise NotRead(f"the answer took longer than {DOWNLOAD_SECONDS} seconds")
+                if connection.is_shut or self._clock() - started > DOWNLOAD_SECONDS:
+                    raise NotRead(_TOO_SLOW.format(DOWNLOAD_SECONDS))
             content_type = response.headers.get("Content-Type", "").partition(";")[0].strip().lower()
             return _Answer(str(url), content_type, response.charset_encoding, bytes(body))
 

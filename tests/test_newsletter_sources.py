@@ -8,8 +8,10 @@ from __future__ import annotations
 import datetime as dt
 import gzip
 import hashlib
+import socket
 import threading
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 import httpx
@@ -290,6 +292,61 @@ def test_a_compressed_answer_is_refused_before_it_is_unpacked(encoding: str) -> 
                                     headers={"Content-Type": "text/html", "Content-Encoding": encoding})})
     assert reason_of(web, PAGE) == "the answer came compressed, which was not asked for"
     assert web.requests[0].headers["Accept-Encoding"] == "identity"
+
+
+def test_headers_that_never_come_stop_at_the_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sources, "DOWNLOAD_SECONDS", 0.3)
+    never = threading.Event()
+
+    def hang(request: httpx.Request) -> httpx.Response:
+        never.wait(20)
+        return httpx.Response(200)
+
+    started = time.monotonic()
+    assert reason_of(Web({PAGE: hang}), PAGE) == "the answer took longer than 0.3 seconds"
+    assert time.monotonic() - started < 10
+    never.set()
+
+
+def test_a_stream_that_yields_nothing_stops_at_the_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sources, "DOWNLOAD_SECONDS", 0.3)
+    end = time.monotonic() + 20
+
+    def nothing() -> Iterator[bytes]:
+        while time.monotonic() < end:
+            time.sleep(0.01)
+            yield b""
+
+    web = Web({PAGE: httpx.Response(200, content=nothing(), headers={"Content-Type": "text/html"})})
+    assert reason_of(web, PAGE) == "the answer took longer than 0.3 seconds"
+    assert time.monotonic() < end - 10
+
+
+def test_at_the_limit_the_real_connection_is_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A server on this computer that drips one header for ever: no single read is slow, so no read limit helps."""
+    monkeypatch.setattr(sources, "DOWNLOAD_SECONDS", 0.5)
+    server = socket.create_server(("127.0.0.1", 0))
+    hung_up = threading.Event()
+
+    def drip() -> None:
+        connection, _ = server.accept()
+        with connection:
+            connection.recv(65536)
+            connection.sendall(b"HTTP/1.1 200 OK\r\nX: ")
+            for _ in range(400):
+                try:
+                    connection.sendall(b"x")
+                except OSError:
+                    hung_up.set()
+                    return
+                time.sleep(0.05)
+
+    threading.Thread(target=drip, daemon=True).start()
+    with server, httpx.Client(trust_env=False) as client:
+        fetcher = sources._Fetcher(client, lambda host: [], time.sleep, time.monotonic)
+        with pytest.raises(sources.NotRead, match="longer than 0.5 seconds"):
+            fetcher._ask(httpx.URL(f"http://127.0.0.1:{server.getsockname()[1]}/"))
+        assert hung_up.wait(5)
 
 
 # ── the main text ──────────────────────────────────────────────────────────────────────────────────────────────────
