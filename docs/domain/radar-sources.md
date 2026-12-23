@@ -3,7 +3,7 @@ id: radar-sources
 type: domain
 title: Radar institutions — feed addresses, terms, and the ones a script cannot read
 status: living
-updated: 2026-12-22
+updated: 2026-12-23
 related:
   - "[[SPEC-0013-news-radar-redesign]]"
   - "[[news-and-radar-sources]]"
@@ -104,6 +104,127 @@ run logs of the `ingest` workflow (read 2026-12-22, all 233 runs since 2026-11-2
 2026-12-22 06:05 UTC, each time with "the feed is not well-formed XML". On 2026-12-22 the publications feed held 15
 items (2026-12-09 … 2026-12-21) and the press feed 15 (2026-12-02 … 2026-12-21): both reach back before the first
 failed run, so every item missed in that period was still in the feeds; an older window was not looked for.
+
+## Writer terms — may a source's text be given to the AI writer (PLAN-0006 T2)
+
+The question for each institution: may the text of its public pages and PDFs be given to an AI writer that makes a
+short summary with a link back, for one private reader? Read 2026-12-23 from each site's own page, fetched one at a
+time with the job's generic User-Agent. "Yes" needs a quoted sentence that permits reuse; forbidden, permission
+required, not found, not fetched or unclear is "no". None of the sentences quoted for a "yes" names AI or summaries:
+the "yes" is a reading of a general reuse permission, not legal advice. The same marks are in code, in
+`ingest/newsletter_terms.py` (ADR-0110); a mark changes by a pull request.
+
+### Writer terms — BIS
+
+Read 2026-12-23, <https://www.bis.org/about/terms-conditions>: "Users may download, display, print out, photocopy or
+redistribute any BIS Material for non-commercial purposes."
+
+**Mark: yes** — redistribution for non-commercial purposes is permitted. Reproduction inside another publication is
+limited to 400 words and 10 % of the publication, with the BIS cited.
+
+### Writer terms — FSB
+
+Read 2026-12-23, <https://www.fsb.org/terms_conditions/>: permission to "distribute or reproduce the material
+presented on this site except for commercial purposes, provided that the information appears accurately and that the
+FSB is cited as the source". The same list: "Material may not be modified without the permission of the FSB."
+
+**Mark: yes** — non-commercial reproduction is permitted. Reading (the doubt): a summary in the writer's own words,
+with a link, is not a modified copy of the material.
+
+### Writer terms — ECB
+
+Read 2026-12-23, <https://www.ecb.europa.eu/services/using-our-site/disclaimer/html/index.en.html>: "Subject to the
+exception below, users of this website may make free use of the information obtained directly from it". The
+exception: "any reproduction, publication or reprint, in whole or in part, of documents that bear the name of their
+authors, such as ECB Working Papers and ECB Occasional Papers, in the form of a different publication" needs written
+authorisation.
+
+**Mark: yes** — free use with the ECB cited. Reading (the doubt): a summary for one reader is not a reproduction of a
+named author's paper in a different publication.
+
+### Writer terms — EBA
+
+Read 2026-12-23, <https://www.eba.europa.eu/find-out-about-us/legal-notice>: "Reproduction of all EBA material on this
+site is authorised, provided the source is acknowledged, save where otherwise stated."
+
+**Mark: yes**.
+
+### Writer terms — Federal Reserve
+
+Read 2026-12-23, <https://www.federalreserve.gov/disclaimer.htm>: "Unless otherwise indicated, information on Board's
+website is in the public domain and may be copied and distributed without permission."
+
+**Mark: yes**.
+
+### Writer terms — ESRB
+
+Read 2026-12-23, <https://www.esrb.europa.eu/services/disclaimer/html/index.en.html>: "Subject to the exception below,
+users of the ESRB's website may make free use of the information obtained directly from it". The exception is the
+ECB's kind: reproduction of documents that bear their authors' names, in a different publication, needs written
+authorisation.
+
+**Mark: yes** — free use with the ESRB cited, with the same reading as for the ECB.
+
+### Writer terms — Bank of England
+
+Read 2026-12-23, <https://www.bankofengland.co.uk/legal>: users may "download, display or print the Resources for
+personal use or internal use within an individual organisation for non-commercial purposes", and "The Bank typically
+grants permission for non-commercial re-use of the Resources, particularly in an academic or education context."
+
+**Mark: no** — unclear: download, display and print for personal use are permitted, but re-use is something the Bank
+grants on request, and handing the text to an AI service is not among the permitted acts. The owner may judge this
+"personal use" or ask the Bank.
+
+### Writer terms — SRB
+
+Read 2026-12-23, <https://www.srb.europa.eu/en/content/legal-notice>: the page answered 200; it is a personal-data
+notice and holds no sentence on reuse or reproduction (its footer says "© SRB").
+
+**Mark: no** — no permission found on the website. A web search of the same day reported a reproduction notice printed
+inside SRB's PDF publications; that is a secondary report, not read here, and it would not cover the news pages.
+
+### Writer terms — FDIC
+
+Read 2026-12-23, <https://www.fdic.gov/about/website-policies>: not read — the site answered 403 "Access Denied".
+
+**Mark: no** — the terms could not be fetched.
+
+### Writer terms — ADB
+
+Read 2026-12-23, <https://www.adb.org/terms-use>: not read — the site answered 403 with a browser check page.
+
+**Mark: no** — the terms could not be fetched.
+
+### Writer terms — EIB
+
+Read 2026-12-23, <https://www.eib.org/en/terms-of-use.htm>: "You may not modify, publish, transmit, display,
+participate in the transfer or sale, create derivative works, or in any way commercially exploit the content of this
+website without the express prior written permission of the EIB".
+
+**Mark: no** — prior written permission is required.
+
+### Writer terms — AIIB
+
+Read 2026-12-23, <https://www.aiib.org/en/general/copyright/index.html> (the address in the table above,
+`/en/terms-of-use/index.html`, now leads to the site's "404" page): "Users are restricted from making any derivative
+work or commercial use thereof". The disclaimer page (<https://www.aiib.org/en/general/disclaimer/index.html>) speaks
+of "a Creative Commons license" for "this work" without naming which.
+
+**Mark: no** — a summary may be a derivative work; the licence named elsewhere does not say what it allows.
+
+### Writer terms — World Bank
+
+Read 2026-12-23, <https://www.worldbank.org/ext/en/legal/terms-conditions>: "you may make non-commercial uses thereof,
+but you may not make any derivative work or commercial use" without written consent.
+
+**Mark: no** — a summary may be a derivative work.
+
+### Writer terms — FINMA
+
+Read 2026-12-22 (the FINMA paragraphs above, <https://www.finma.ch/en/terms-and-conditions/>): unclear; "Any
+reproduction requires the prior written consent of the copyright holder."
+
+**Mark: no** — the owner's decision of 2026-12-22.
 
 ## Skipped — no feed a script can read
 
