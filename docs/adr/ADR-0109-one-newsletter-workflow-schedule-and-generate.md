@@ -2,7 +2,7 @@
 id: ADR-0109
 type: adr
 title: One newsletter workflow for every kind — started by Supabase's scheduler on the 3rd at 04:30 UTC, by two GitHub backups, by hand and by the site's Generate; one writer at a time; no new secret
-status: proposed
+status: accepted
 date: 2026-12-22
 deciders: owner (`/approve`); proposed by Claude Fable 5.2
 related:
