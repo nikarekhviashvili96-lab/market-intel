@@ -48,6 +48,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
+      - name: Stop when GitHub's debug log is on (the log is public, and it could show source texts)
+        if: runner.debug == '1'
+        run: |
+          echo "newsletter: stopped, because debug logging is on; start the run again without it"
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
@@ -83,6 +88,11 @@ jobs:
             echo "PROMPT_END"
           } >> "$GITHUB_OUTPUT"
       # The time limits of the two attempts leave the guard time to store the result before the job's own limit.
+      # What the writer can read: Claude Code lets a session read every file under its working directory, whatever
+      # --allowedTools names, and the action has no input for another directory than the checkout. A deny rule comes before
+      # every allow rule (code.claude.com/docs/en/permissions), so all but writer/ is denied by name, the guard's state in
+      # the runner's temporary folder too; a test compares the list with the repository's top folder. Only the user's
+      # settings are loaded: the repository's own would bring its hooks, its instructions and its permissions.
       - name: Writing
         id: writer
         continue-on-error: true  # no answer → the guard stores the issue as refused and fails the run
@@ -99,7 +109,8 @@ jobs:
             --max-turns 30
             --permission-mode default
             --allowedTools "Read(./writer/index.json),Read(./writer/sources-1.json),Read(./writer/sources-2.json),Read(./writer/sources-3.json),Read(./writer/sources-4.json),Read(./writer/sources-5.json),Read(./writer/sources-6.json),Read(./writer/sources-7.json),Read(./writer/sources-8.json),Read(./writer/sources-9.json),Read(./writer/sources-10.json),Read(./writer/sources-11.json)"
-            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Task,TodoWrite"
+            --setting-sources user
+            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Task,TodoWrite,Read(//proc/**),Read(/${{ runner.temp }}/**),Read(./.git/**),Read(./.venv/**),Read(./.claude/**),Read(./.githooks/**),Read(./.github/**),Read(./.obsidian/**),Read(./design/**),Read(./docs/**),Read(./evals/**),Read(./ingest/**),Read(./memory/**),Read(./orchestration/**),Read(./research/**),Read(./scripts/**),Read(./supabase/**),Read(./tasks/**),Read(./tests/**),Read(./tools/**),Read(./web/**),Read(./.editorconfig),Read(./.env.example),Read(./.gitattributes),Read(./.gitignore),Read(./AGENTS.md),Read(./CLAUDE.md),Read(./LICENSE),Read(./README.md),Read(./REVIEW.md),Read(./intent.md),Read(./plan.md),Read(./process.md),Read(./progress.md),Read(./pyproject.toml)"
             --json-schema '${{ steps.prompt.outputs.schema }}'
       - name: Checking the first answer (format faults only → a second attempt with the list)
         id: check
@@ -129,7 +140,8 @@ jobs:
             --max-turns 30
             --permission-mode default
             --allowedTools "Read(./writer/index.json),Read(./writer/sources-1.json),Read(./writer/sources-2.json),Read(./writer/sources-3.json),Read(./writer/sources-4.json),Read(./writer/sources-5.json),Read(./writer/sources-6.json),Read(./writer/sources-7.json),Read(./writer/sources-8.json),Read(./writer/sources-9.json),Read(./writer/sources-10.json),Read(./writer/sources-11.json),Read(./writer/feedback.json)"
-            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Task,TodoWrite"
+            --setting-sources user
+            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Task,TodoWrite,Read(//proc/**),Read(/${{ runner.temp }}/**),Read(./.git/**),Read(./.venv/**),Read(./.claude/**),Read(./.githooks/**),Read(./.github/**),Read(./.obsidian/**),Read(./design/**),Read(./docs/**),Read(./evals/**),Read(./ingest/**),Read(./memory/**),Read(./orchestration/**),Read(./research/**),Read(./scripts/**),Read(./supabase/**),Read(./tasks/**),Read(./tests/**),Read(./tools/**),Read(./web/**),Read(./.editorconfig),Read(./.env.example),Read(./.gitattributes),Read(./.gitignore),Read(./AGENTS.md),Read(./CLAUDE.md),Read(./LICENSE),Read(./README.md),Read(./REVIEW.md),Read(./intent.md),Read(./plan.md),Read(./process.md),Read(./progress.md),Read(./pyproject.toml)"
             --json-schema '${{ steps.prompt.outputs.schema }}'
       - name: Checking every number, date and link, then storing the issue (or storing it as refused and failing)
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}

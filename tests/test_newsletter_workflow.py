@@ -4,6 +4,7 @@ workflow, read as text — the project has no YAML reader. Comments are left out
 from __future__ import annotations
 
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -85,16 +86,35 @@ def test_every_action_is_pinned_and_the_same_as_the_digests() -> None:
 def test_the_writer_reads_the_prepared_files_and_can_do_nothing_else() -> None:
     files = ["index.json", *(f"sources-{n}.json" for n in range(1, newsletter.MAX_FILES + 1))]
     assert len(WRITERS) == 2
-    denied = re.findall(r'--disallowedTools "([^"]+)"', DIGEST)[0]
+    digests = re.findall(r'--disallowedTools "([^"]+)"', DIGEST)[0].split(",")
     for step, more in zip(WRITERS, ([], ["feedback.json"])):
         (allowed,) = re.findall(r'--allowedTools "([^"]+)"', step)
         assert allowed.split(",") == [f"Read(./writer/{name})" for name in [*files, *more]]
-        assert re.findall(r'--disallowedTools "([^"]+)"', step) == [denied]
+        (denied,) = re.findall(r'--disallowedTools "([^"]+)"', step)
+        assert denied.split(",")[:len(digests)] == digests
+        assert all(re.fullmatch(r"Read\([^(),]+\)", rule) for rule in denied.split(",")[len(digests):])
+        assert "--setting-sources user\n" in step  # not the repository's own settings, hooks and instructions
         for line in ("--model sonnet", "--permission-mode default", 'show_full_output: "false"',
                      'display_report: "false"', "claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}",
                      "continue-on-error: true"):
             assert line in step, line
         assert "mcp" not in step.lower() and "api_key" not in step.lower()
+
+
+def test_the_writer_is_denied_every_other_file_of_its_folder() -> None:
+    """An allowed Read only pre-approves: Claude Code lets a session read anything under its working directory, which the
+    action fixes to the checkout. So everything else there is denied by name; a new entry of the repository's top folder
+    fails this test until both writer steps deny it."""
+    tracked = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, check=True).stdout.decode()
+    top = {(name.split("/")[0], "/" in name) for name in tracked.split("\0") if name}
+    assert len(top) > 20 and ("ingest", True) in top and ("writer", True) not in top
+    wanted = {f"Read(./{name}/**)" if folder else f"Read(./{name})" for name, folder in top}
+    wanted |= {"Read(./.git/**)", "Read(./.venv/**)",  # the action writes the job's token into .git/config
+               "Read(/${{ runner.temp }}/**)", "Read(//proc/**)"}  # the guard's state; the job's environment
+    for step in WRITERS:
+        denied = set(re.findall(r"Read\([^()]+\)", re.findall(r'--disallowedTools "([^"]+)"', step)[0]))
+        assert not wanted - denied, f"add to --disallowedTools: {sorted(wanted - denied)}"
+        assert not [rule for rule in denied if "writer" in rule]
 
 
 def test_the_secrets_go_only_to_the_steps_that_need_them() -> None:
@@ -135,6 +155,18 @@ def test_the_state_stays_out_of_the_writers_reach_and_everything_is_removed_at_t
 def test_the_guard_runs_whatever_the_writer_did(text: str, condition: str) -> None:
     (step,) = [s for s in STEPS if "ingest.newsletter guard" in run_of(s) and text in run_of(s)]
     assert "!cancelled()" in step and condition in step and "continue-on-error" not in step
+
+
+def test_with_githubs_debug_log_on_the_job_stops_before_it_reads_anything() -> None:
+    first = STEPS[0]
+    assert "        if: runner.debug == '1'\n" in first and run_of(first).rstrip().endswith("exit 1")
+    assert "continue-on-error" not in first and "uses:" not in first
+    # and no later step but the clearing away runs after a failed one, unless the sources were prepared
+    for step in STEPS[1:-1]:
+        condition = re.search(r"^        if: (.+)$", step, re.MULTILINE)
+        assert not condition or "always()" not in condition[1]
+        if condition and "cancelled()" in condition[1]:
+            assert "steps.prepare.outcome == 'success'" in condition[1] or "steps.check.outputs.retry" in condition[1]
 
 
 def test_a_second_attempt_only_when_the_guard_asks_for_it() -> None:
