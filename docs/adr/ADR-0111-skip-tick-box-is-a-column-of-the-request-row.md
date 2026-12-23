@@ -46,15 +46,19 @@ automatic issue is due on 2027-01-03, so it is written down as a decision.
 2. **One new check on the same table: the tick may be true only when `origin = 'generated'` and `created_by` is
    set.** With the existing insert rules this means only a request the owner stored from the site can carry it. A
    scheduled request and a hand start from GitHub's page can never carry it, so "the automatic monthly issue never
-   skips" (SPEC-0022 REQ-2204) holds in the database as well as in the job's code.
+   skips" (SPEC-0022 REQ-2204) holds in the database as well as in the job's code. That a hand start never skips
+   is Claude's proposal in the spec (its open question 3), not the owner's words; if the owner wants a hand start
+   to skip, this check is the place that changes, before the migration is written.
 3. **Nothing else in the database changes.** No policy, grant, trigger, index or existing check is changed or
    removed — a policy would have to be dropped and made again, and this project deletes nothing. `markets.issues` and
    `markets.issue_sources` get no column: what an issue says about its skipping goes into the existing `body`
    (JSON). Which items an earlier issue "already had" is read from columns that exist today, whichever way the
    owner answers SPEC-0022's open question 1: the issues' periods, the moment each was asked for
    (`issue_requests.created_at`) and the moment each item was stored (`feed_items.as_of`) for the recommended
-   answer; `issue_sources.used`, `issue_sources.item_link` and `issues.shortlist` for the other. Neither needs a
-   new column or index.
+   answer, with `issue_sources.used` and `issue_sources.item_link` for its rule on copies; `issue_sources.used`,
+   `issue_sources.item_link` and `issues.shortlist` for the other. Where "Since my last issue" starts (SPEC-0022
+   open question 2) is worked out from the same columns under every answer. None of it needs a new column or
+   index.
 4. **The workflow keeps exactly its four inputs.** The site starts it with `kind`, `origin = generated`, an empty
    `period` and the request's id, as ADR-0109 decision 3 already says. The scheduler's entry and its migration are
    not touched. ADR-0108 and ADR-0109 stay in force; this decision adds one column to the first and changes nothing
