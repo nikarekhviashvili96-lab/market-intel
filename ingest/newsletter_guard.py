@@ -16,9 +16,9 @@ from __future__ import annotations
 import datetime as dt
 import re
 import unicodedata
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, NamedTuple, Protocol, TypeVar
+from typing import Any, Literal, NamedTuple, Protocol, TypeVar
 
 from ingest.digest_facts import item_id
 from ingest.digest_guard import (NUMBER, Token, Verdict, number_ok, public_lines, read_execution, sentences, tokens,
@@ -27,8 +27,9 @@ from ingest.newsletter_sources import Reading, SourcesRead, Story
 
 __all__ = ["NUMBER", "Token", "Verdict", "number_ok", "public_lines", "read_execution", "sentences", "tokens",
            "write_feedback", "FORMAT_RULES", "IssueVerdict", "Kind", "Pointer", "StoredItem", "Written", "WrittenItem",
-           "check", "one_line", "sources_by_id"]
+           "Filled", "Judgement", "PRESS_RELEASE", "check", "filled", "judge", "one_line", "sources_by_id"]
 
+PRESS_RELEASE = "From the press release"
 COPIED_WORDS = 12  # a run of this many words of the source is a copy
 FORMAT_RULES = frozenset({"sentences", "copied words", "why it matters"})  # every other rule refuses the issue
 
@@ -121,7 +122,7 @@ _MONTH = (r"(?:(?:January|February|(?-i:March|MARCH|May|MAY)|(?:march|may)(?=(?:
           r"|August|September|October|November|December)(?!\w)"
           r"|(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)(?:\.|(?!\w)))")
 _DAY = r"\d{1,2}(?:st|nd|rd|th)?\b(?![.,]\d|\s?%)"
-_DAYS = rf"{_DAY}(?:\s*(?:[-–—/&]|and|to)\s*{_DAY})*"  # "15 and 16", "15–16"
+_DAYS = rf"{_DAY}(?:\s*(?:[-–—/&]|and|to)\s*{_DAY}){{0,4}}"  # "15 and 16", "15–16"
 _YEAR = r"\d{4}\b(?![.,]\d)"
 _DATE = re.compile(
     rf"(?<![\w.,])(?P<iso>\d{{4}}-\d{{1,2}}-\d{{1,2}})(?!\d)"
@@ -256,10 +257,13 @@ def _check_text(v: IssueVerdict, where: str, text: str, source: _Source) -> None
 
 
 # ── one answer ─────────────────────────────────────────────────────────────────────────────────────────────────────
+def _was_read(reading: Reading[Any], rests_on: str) -> bool:
+    return bool({"page": reading.page_text, "document": reading.document_text}.get(rests_on))
+
+
 def _check_origin(v: IssueVerdict, item: WrittenItem, reading: Reading[Any]) -> None:
     """The text the item says it rests on was read, and its link is one the job knows for it."""
-    given = {"page": reading.page_text, "document": reading.document_text}
-    if not given.get(item.rests_on):
+    if not _was_read(reading, item.rests_on):
         v.fail("source not read", f"{item.where}: rests on a {item.rests_on!r} that was not read for it")
     links = {reading.candidate.link, *reading.candidate.links, *reading.page_links}
     if reading.document_text and reading.document_url:
@@ -302,3 +306,51 @@ def check(answer: Any, sources: Mapping[str, Reading[C]], kind: Kind[W, C]) -> I
             _check_text(v, sentence.where, sentence.text, given[sentence.id])
     kind.check(v, issue, sources)
     return v
+
+
+# ── one run ────────────────────────────────────────────────────────────────────────────────────────────────────────
+@dataclass(frozen=True)
+class Judgement:
+    """What the run does now. "good": store `answer` as a draft, `verdict.rules` being its format warnings; "refused":
+    store it as refused with `verdict.problems` as the reason, and fail; "retry": give the writer the list, once."""
+
+    decision: Literal["good", "retry", "refused"]
+    answer: Any
+    verdict: IssueVerdict
+
+
+def judge(answers: Sequence[Any], sources: Mapping[str, Reading[C]], kind: Kind[W, C]) -> Judgement:
+    """`answers` holds the writer's first answer, and the second one if the first got the retry. Only an answer whose
+    sole faults are format faults gets it, and then the second answer is the one that counts."""
+    if len(answers) not in (1, 2):
+        raise ValueError("a run has one answer of the writer, or two")
+    answer, verdict = answers[0], check(answers[0], sources, kind)
+    if verdict.rank == 1:
+        if len(answers) == 1:
+            return Judgement("retry", answer, verdict)
+        answer, verdict = answers[1], check(answers[1], sources, kind)
+    return Judgement("refused" if verdict.rejects else "good", answer, verdict)
+
+
+# ── what code puts on an item ──────────────────────────────────────────────────────────────────────────────────────
+@dataclass(frozen=True)
+class Filled:
+    """The fields of an item that never come from the writer (REQ-1910, REQ-1911)."""
+
+    institution: str
+    date: dt.date
+    title: str
+    link: str  # what the title links to
+    mark: str | None  # PRESS_RELEASE, or None
+
+
+def filled(reading: Reading[C], rests_on: str) -> Filled:
+    """The fields of an item that passed the guard. The mark: its page links a document, and the sentences rest on the
+    page alone."""
+    if not _was_read(reading, rests_on):
+        raise ValueError("an item cannot rest on a source that was not read")
+    story = reading.candidate
+    link = reading.document_url if rests_on == "document" and reading.document_url else story.link
+    linked = any(record.source == "document" for record in reading.records)
+    return Filled(story.publisher, story.published_at.astimezone(dt.UTC).date(), story.title, link,
+                  PRESS_RELEASE if linked and rests_on == "page" else None)
