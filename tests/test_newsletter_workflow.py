@@ -148,6 +148,15 @@ def test_the_state_stays_out_of_the_writers_reach_and_everything_is_removed_at_t
         assert f'${{{name}:+"${name}"}}' in run_of(last)
 
 
+def test_every_file_of_the_last_step_is_a_word_of_its_own() -> None:
+    """Two files written with no space between them are one name to the shell, and neither is removed."""
+    assert run_of(STEPS[-1]).split() == [
+        "rm", "-f", "writer/*.json", '"$RUNNER_TEMP/newsletter.json"',
+        f'"$RUNNER_TEMP/{newsletter.FIRST_ANSWER}"',
+        '${EXECUTION_FILE:+"$EXECUTION_FILE"}', '${RETRY_FILE:+"$RETRY_FILE"}',
+    ]
+
+
 @pytest.mark.parametrize("text, condition", [
     ("--feedback", "steps.prepare.outcome == 'success'"),
     ("${RETRY_FILE:+", "steps.prepare.outcome == 'success'"),

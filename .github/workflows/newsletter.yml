@@ -155,4 +155,4 @@ jobs:
         env:
           EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
           RETRY_FILE: ${{ steps.retry.outputs.execution_file }}
-        run: rm -f writer/*.json "$RUNNER_TEMP/newsletter.json" "$RUNNER_TEMP/newsletter-first-answer.json"${EXECUTION_FILE:+"$EXECUTION_FILE"} ${RETRY_FILE:+"$RETRY_FILE"}
+        run: rm -f writer/*.json "$RUNNER_TEMP/newsletter.json" "$RUNNER_TEMP/newsletter-first-answer.json" ${EXECUTION_FILE:+"$EXECUTION_FILE"} ${RETRY_FILE:+"$RETRY_FILE"}
