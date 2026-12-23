@@ -38,6 +38,7 @@ WORKFLOW = "newsletter.yml"
 BACKUP_KIND = "regulatory"  # both backup entries of the workflow are the regulatory kind's (ADR-0109, decision 3)
 KINDS = ("regulatory",)
 ORIGINS = ("scheduled", "generated")
+EVENTS = ("schedule", "workflow_dispatch")  # what starts a scheduled issue: a backup, the scheduler's dispatch
 LOOK_BACK = dt.timedelta(days=2)  # a run that is still running or waiting was started within the last hours
 MAX_ANSWER = 5_000_000  # bytes of the run list
 
@@ -103,6 +104,11 @@ def _in_the_way(run: Any, kind: str, own_id: int, own_number: int) -> bool:
     Only an earlier run counts: of two starts of the same minute the later one sees the earlier and writes nothing, the
     earlier one writes; counted both ways, both would write nothing. A run whose number cannot be read is counted."""
     if not isinstance(run, dict) or run.get("id") == own_id:
+        return False
+    # A pull request from a fork can change the workflow's file and so list a run of any name under this workflow;
+    # the schedule and a dispatch need the repository's own rights.
+    event = run.get("event")
+    if not isinstance(event, str) or event not in EVENTS:
         return False
     title, words = run.get("display_title"), f"newsletter {kind} scheduled"
     if not isinstance(title, str) or not (title == words or title.startswith(f"{words} ")):

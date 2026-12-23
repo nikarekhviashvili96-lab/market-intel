@@ -17,8 +17,11 @@ DISPATCHED = "newsletter regulatory scheduled 2026-12"
 OWN = {"id": 500, "run_number": 50}
 
 
-def run(title: str, id_: int, number: int, status: str = "in_progress", conclusion: str | None = None) -> dict:
-    return {"id": id_, "run_number": number, "display_title": title, "status": status, "conclusion": conclusion}
+def run(title: str, id_: int, number: int, status: str = "in_progress", conclusion: str | None = None,
+        event: str | None = None) -> dict:
+    event = event or ("schedule" if title == BACKUP else "workflow_dispatch")
+    return {"id": id_, "run_number": number, "display_title": title, "status": status, "conclusion": conclusion,
+            "event": event}
 
 
 def decide(*, origin: str = "scheduled", exists: bool = False, runs: list[Any] | None = ()) -> bool:
@@ -100,9 +103,22 @@ def test_what_the_run_list_holds_is_data() -> None:
                       {"display_title": ["newsletter regulatory scheduled"], "id": 1, "run_number": 1}]
     assert decide(runs=odd)
     # a matching run without a usable number is counted: when in doubt about the order, a second issue is not written
-    assert not decide(runs=[{"display_title": BACKUP, "id": 400, "status": "queued"}])
-    assert not decide(runs=[{"display_title": BACKUP, "id": 400, "run_number": "$(id)", "status": "queued"}])
-    assert not decide(runs=[{"display_title": BACKUP, "id": 400, "run_number": True}])  # no status: not finished
+    ours = {"display_title": BACKUP, "id": 400, "event": "schedule"}
+    assert not decide(runs=[{**ours, "status": "queued"}])
+    assert not decide(runs=[{**ours, "run_number": "$(id)", "status": "queued"}])
+    assert not decide(runs=[{**ours, "run_number": True}])  # no status: not finished
+
+
+@pytest.mark.parametrize("event", ["pull_request", "pull_request_target", "push", "workflow_run", "", None, 7])
+def test_a_run_of_another_event_with_a_look_alike_name_does_not_stop_the_months_issue(event: object) -> None:
+    """A pull request from a fork can change the workflow's file and so list a run of any name under this workflow.
+    Only a run that the schedule or a dispatch started — which need the repository's own rights — is counted."""
+    for title in (BACKUP, DISPATCHED):
+        other = {**run(title, 400, 40, status="queued"), "event": event}
+        assert decide(runs=[other])
+        assert S.should_write("scheduled", "regulatory", exists=False, runs=[other], own_id=1, own_number=1)
+    assert not decide(runs=[run(BACKUP, 400, 40, event="schedule")])
+    assert not decide(runs=[run(DISPATCHED, 400, 40, event="workflow_dispatch")])
 
 
 def test_an_unknown_origin_or_kind_is_refused_and_not_guessed() -> None:
