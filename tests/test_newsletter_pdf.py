@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import sys
 import time
 from collections.abc import Callable
 
@@ -130,6 +131,34 @@ def test_a_slow_pdf_stops_only_its_own_item(monkeypatch: pytest.MonkeyPatch) -> 
     result = Web({LINK: answer(make_pdf([20])), PAGE: html(text_of(500))}).read(candidate(LINK, "ecb"), candidate(PAGE))
     assert [r.candidate.link for r in result.read] == [PAGE]
     assert "took longer than" in (result.not_read[0].records[0].reason or "")
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the memory limit is Linux's, where the job runs")
+def test_the_reading_process_has_a_memory_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    data = make_pdf([20])
+    assert LINE in pdf.pdf_text(data)
+    monkeypatch.setattr(pdf, "MAX_MEMORY", 20_000_000)  # less than Python and pypdf need
+    with pytest.raises(pdf.PdfNotRead):
+        pdf.pdf_text(data)
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the memory limit is Linux's, where the job runs")
+def test_a_10_mb_pdf_of_15_pages_is_read_within_the_memory_limit() -> None:
+    data = make_pdf([2_000] * 15)
+    assert LINE in pdf.pdf_text(data + b"\n" * (pdf.MAX_PDF_BYTES - len(data)))
+
+
+def test_the_memory_limit_is_handed_to_the_reading_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[list[str]] = []
+
+    def run(command: list[str], **_: object) -> None:
+        seen.append(command)
+        raise OSError
+
+    monkeypatch.setattr(pdf.subprocess, "run", run)
+    with pytest.raises(pdf.PdfNotRead):
+        pdf.pdf_text(b"%PDF-")
+    assert seen[0][-1] == "1000000000"
 
 
 def test_the_reading_process_gets_no_secret(monkeypatch: pytest.MonkeyPatch) -> None:
