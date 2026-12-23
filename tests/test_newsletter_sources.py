@@ -6,6 +6,7 @@ what docs/specs/evidence/2026-12-22-newsletter-probe.md §2 and §4 recorded —
 from __future__ import annotations
 
 import datetime as dt
+import gzip
 import hashlib
 import threading
 from collections.abc import Callable
@@ -278,6 +279,17 @@ def test_a_download_that_drips_is_stopped() -> None:
 
     web.answers[PAGE] = httpx.Response(200, content=body(), headers={"Content-Type": "text/html"})
     assert reason_of(web, PAGE) == "the answer took longer than 30 seconds"
+
+
+@pytest.mark.parametrize("encoding", ["gzip", "gzip, gzip", "br", "unknown"])
+def test_a_compressed_answer_is_refused_before_it_is_unpacked(encoding: str) -> None:
+    """40 kB that unpack to 40 MB (twice packed: a few hundred bytes). Nothing asks httpx to unpack them."""
+    packed = gzip.compress(b"<main>" + b"x" * 40_000_000)
+    packed = gzip.compress(packed) if encoding == "gzip, gzip" else packed
+    web = Web({PAGE: httpx.Response(200, content=iter([packed]),
+                                    headers={"Content-Type": "text/html", "Content-Encoding": encoding})})
+    assert reason_of(web, PAGE) == "the answer came compressed, which was not asked for"
+    assert web.requests[0].headers["Accept-Encoding"] == "identity"
 
 
 # ── the main text ──────────────────────────────────────────────────────────────────────────────────────────────────

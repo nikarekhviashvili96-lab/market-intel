@@ -208,7 +208,7 @@ class _Fetcher:
     def _stream(self, url: httpx.URL) -> _Answer | str:
         started = self._clock()
         with self._client.stream("GET", url, timeout=DOWNLOAD_SECONDS, follow_redirects=False,
-                                 headers={"User-Agent": USER_AGENT}) as response:
+                                 headers={"User-Agent": USER_AGENT, "Accept-Encoding": "identity"}) as response:
             if response.has_redirect_location:
                 try:
                     return str(url.join(response.headers["Location"]))
@@ -216,12 +216,15 @@ class _Fetcher:
                     raise NotRead("sent on to an address that is not one") from None
             if response.status_code != 200:
                 raise NotRead(f"answered HTTP {response.status_code}")
+            if response.headers.get("Content-Encoding", "identity").strip().lower() not in ("", "identity"):
+                # a few kilobytes can unpack to gigabytes, and httpx unpacks before a size can be counted
+                raise NotRead("the answer came compressed, which was not asked for")
             too_large = NotRead(f"larger than {MAX_DOWNLOAD // 1_000_000} MB")
             declared = response.headers.get("Content-Length", "")
             if declared.isdecimal() and int(declared) > MAX_DOWNLOAD:
                 raise too_large
             body = bytearray()
-            for chunk in response.iter_bytes():
+            for chunk in response.stream:  # the bytes as sent
                 body += chunk
                 if len(body) > MAX_DOWNLOAD:
                     raise too_large
