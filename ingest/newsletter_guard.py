@@ -27,7 +27,7 @@ import httpx
 from ingest.digest_facts import item_id
 from ingest.digest_guard import (NUMBER, Token, Verdict, number_ok, public_lines, read_execution, sentences, tokens,
                                  write_feedback)
-from ingest.newsletter_sources import Reading, SourcesRead, Story, _same_site
+from ingest.newsletter_sources import Reading, SourcesRead, Story
 
 __all__ = ["NUMBER", "Token", "Verdict", "number_ok", "public_lines", "read_execution", "sentences", "tokens",
            "write_feedback", "FORMAT_RULES", "IssueVerdict", "Kind", "Pointer", "StoredItem", "Written", "WrittenItem",
@@ -395,14 +395,20 @@ def _was_read(reading: Reading[Any], rests_on: str) -> bool:
     return bool({"page": reading.page_text, "document": reading.document_text}.get(rests_on))
 
 
+def _on_site(link: str, address: str) -> bool:
+    """The address is on the link's own site, or on a part of it ("files.example.org" for "www.example.org")."""
+    url = httpx.URL(address)
+    site, host = httpx.URL(link).host.removeprefix("www."), url.host
+    return url.scheme == "https" and not url.userinfo and (host == site or host.endswith(f".{site}"))
+
+
 def _check_origin(v: IssueVerdict, item: WrittenItem, reading: Reading[Any]) -> None:
     """The text the item says it rests on was read, and its link is one the job knows for it."""
     if not _was_read(reading, item.rests_on):
         v.fail("source not read", f"{item.where}: rests on a {item.rests_on!r} that was not read for it")
-    own = httpx.URL(reading.candidate.link)
     # a page can link anywhere, and what it links may be somebody else's insertion: only its own site counts
     links = {reading.candidate.link, *reading.candidate.links,
-             *(link for link in reading.page_links if link == item.link and _same_site(own, httpx.URL(link)))}
+             *(link for link in reading.page_links if link == item.link and _on_site(reading.candidate.link, link))}
     if reading.document_text and reading.document_url:
         links.add(reading.document_url)
     if item.link not in links or not item.link.startswith("https://"):

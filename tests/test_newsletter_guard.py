@@ -166,7 +166,9 @@ def test_a_number_under_also_worth_knowing() -> None:
 
 def test_a_number_after_the_12000th_character(monkeypatch: pytest.MonkeyPatch) -> None:
     """Read by the real reading step: the writer is given the start of the document, the guard checks the same text."""
-    story = candidate("long.pdf", "ecb")
+    # a site whose terms were read: the reading step asks no other
+    story = replace(candidate("long", "ecb"), link="https://www.ecb.europa.eu/long.pdf",
+                    links=("https://www.ecb.europa.eu/long.pdf",))
     monkeypatch.setattr(newsletter_sources, "pdf_text",
                         lambda data: "At the start stands 4,711 and then comes much text. " + "word " * 2500 + "8,642")
     client = httpx.Client(transport=httpx.MockTransport(
