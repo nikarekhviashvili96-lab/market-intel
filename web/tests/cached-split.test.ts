@@ -2,7 +2,7 @@
 // data-cache entry over 2 MB, so before this an answer that long was simply read again on every request. Here the
 // stand-in for Next.js's data cache refuses an oversized entry the way Next.js does (it measures the entry's JSON,
 // the body being a string inside it) and drops entries by tag, as `revalidateTag` / `updateTag` do.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const LIMIT = 2 * 1024 * 1024;
 const store = new Map<string, { body: string; tags: string[] }>();
@@ -40,9 +40,20 @@ const longSeries = (seed = 1) =>
 
 const entry = (tags: Entry<unknown>["tags"] = ["portfolio", "series"]): Entry<unknown> => ({ what: "long", params: { id: "X" }, tags, age: "prices" });
 
+// Every key ends with its time slot (the clock divided by the entry's age, lib/cached.ts `timeSlot`). On the real
+// clock a test that happened to run across a slot's end did not find what it had just stored and failed — rarely,
+// and only by the time of day. So the clock stands still here, in the middle of a slot; only `Date` is replaced,
+// timers and promises run as always.
+const MID_SLOT = Date.UTC(2026, 11, 16, 3, 7, 30);
+
 beforeEach(() => {
   store.clear();
   refused.length = 0;
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(MID_SLOT);
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("a long series is stored in parts and read back identical", () => {
