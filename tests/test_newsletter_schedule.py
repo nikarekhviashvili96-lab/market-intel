@@ -99,32 +99,51 @@ def test_two_starts_of_the_same_minute_do_not_stop_each_other() -> None:
                               own_id=600, own_number=60)
 
 
-def test_rerun_all_jobs_of_an_old_run_does_not_write_while_a_newer_run_is_writing() -> None:
-    """"Re-run all jobs" keeps the old run's number, so "only an earlier run counts" would let it pass a newer run
-    that is writing. A run that is not on its first attempt counts every other scheduled run, as ADR-0109 says."""
-    newer = run(BACKUP, 600, 60)
-    again = dict(exists=False, runs=[newer], own_id=OWN["id"], own_number=OWN["run_number"])
-    assert S.should_write("scheduled", "regulatory", **again, attempt=1)
-    assert not S.should_write("scheduled", "regulatory", **again, attempt=2)
-    assert not S.should_write("scheduled", "regulatory", **again, attempt=7)
-    # itself it still does not count, and a newer run that has ended is not in the way
-    own = run(BACKUP, OWN["id"], OWN["run_number"])
-    ended = run(BACKUP, 600, 60, status="completed", conclusion="success")
-    assert S.should_write("scheduled", "regulatory", **{**again, "runs": [own, ended]}, attempt=2)
-
-
-@pytest.mark.parametrize("attempt, written", [("1", "true"), ("2", "false"), ("", "false"), ("x", "false"),
-                                              ("-1", "false"), ("0", "false"), (None, "false")])
-def test_the_command_reads_the_attempt_and_doubts_one_it_cannot_read(
-    out: Path, monkeypatch: pytest.MonkeyPatch, attempt: str | None, written: str
-) -> None:
-    monkeypatch.setattr(S, "other_runs", lambda *_: [run(BACKUP, 600, 60)])
-    if attempt is None:
-        monkeypatch.delenv("GITHUB_RUN_ATTEMPT", raising=False)
-    else:
+def slots_say(out: Path, monkeypatch: pytest.MonkeyPatch, both: list[tuple[dict, str]]) -> list[str]:
+    """Each of the runs, all running at once and each on the given attempt, asks its slot: the answers in order."""
+    said = []
+    monkeypatch.setattr(S, "other_runs", lambda *_: [one for one, _ in both])
+    for one, attempt in both:
+        monkeypatch.setenv("GITHUB_RUN_ID", str(one["id"]))
+        monkeypatch.setenv("GITHUB_RUN_NUMBER", str(one["run_number"]))
         monkeypatch.setenv("GITHUB_RUN_ATTEMPT", attempt)
-    assert S.main([]) == 0
-    assert outputs(out)["run"] == written
+        assert S.main([]) == 0
+        said.append(outputs(out)["run"])
+        out.unlink()
+    return said
+
+
+def test_of_two_runs_started_again_at_once_exactly_one_passes_the_slot(
+    out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Both sides decided: counted both ways, each would see the other, both would end green and no issue is written."""
+    older, newer = run(DISPATCHED, 300, 30), run(BACKUP, 400, 40)
+    assert slots_say(out, monkeypatch, [(older, "2"), (newer, "2")]) == ["true", "false"]
+
+
+def test_of_an_old_run_started_again_and_a_newer_first_backup_exactly_one_passes_the_slot(
+    out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run started again keeps its old number, so it is the earlier one whenever it runs: it passes, the backup does
+    not. The second issue that this could give is stopped inside the writer job's group (see `again` below)."""
+    again, backup = run(DISPATCHED, 300, 30), run(BACKUP, 500, 50)
+    assert slots_say(out, monkeypatch, [(again, "2"), (backup, "1")]) == ["true", "false"]
+    assert slots_say(out, monkeypatch, [(backup, "1"), (again, "3")]) == ["false", "true"]
+
+
+@pytest.mark.parametrize("attempt", ["1", "2", "", "x", None])
+def test_the_attempt_does_not_change_the_slots_answer(
+    out: Path, monkeypatch: pytest.MonkeyPatch, attempt: str | None
+) -> None:
+    for other, written in ((run(BACKUP, 600, 60), "true"), (run(BACKUP, 400, 40), "false")):
+        monkeypatch.setattr(S, "other_runs", lambda *_, other=other: [other])
+        if attempt is None:
+            monkeypatch.delenv("GITHUB_RUN_ATTEMPT", raising=False)
+        else:
+            monkeypatch.setenv("GITHUB_RUN_ATTEMPT", attempt)
+        assert S.main([]) == 0
+        assert outputs(out)["run"] == written
+        out.unlink()
 
 
 def test_what_the_run_list_holds_is_data() -> None:
@@ -256,13 +275,21 @@ def test_the_run_list_is_read_before_the_database(out: Path, monkeypatch: pytest
     monkeypatch.setattr(S, "_exists_in_database", lambda start: bool(asked.append("database")))
     assert S.main([]) == 0
     assert asked == ["run list", "database"]
-
-    def stored_in_between(start: object) -> bool:
-        return True  # the run that was in the list a moment ago has stored its issue by now
-
-    monkeypatch.setattr(S, "other_runs", lambda *_: [])
-    monkeypatch.setattr(S, "_exists_in_database", stored_in_between)
+    # The other run stores its issue and ends right after the first reading, whichever that is. Read in this order it is
+    # seen at least once; the other way round the database says "none" and then the run list says "ended".
     out.unlink()
+    readings: list[str] = []
+
+    def the_list(*_: object) -> list[dict]:
+        readings.append("run list")
+        return [run(DISPATCHED, 400, 40, **({} if len(readings) == 1 else {"status": "completed"}))]
+
+    def the_database(start: object) -> bool:
+        readings.append("database")
+        return len(readings) > 1
+
+    monkeypatch.setattr(S, "other_runs", the_list)
+    monkeypatch.setattr(S, "_exists_in_database", the_database)
     assert S.main([]) == 0 and outputs(out)["run"] == "false"
 
 
@@ -368,9 +395,11 @@ def test_rerun_failed_jobs_of_an_old_scheduled_run_stores_no_second_issue(
 def test_rerun_all_jobs_that_passed_the_slot_still_stores_no_second_issue(
     out: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The slot of a run started again says yes (nothing stored yet, nobody else running); while its writer job waits
-    in the group, the run before it stores the issue. Asked again inside the group, the answer is "written"."""
+    """The end of the chain: an old run started again passes the slot while a newer run is writing (its old number
+    makes it the earlier one). Its writer job waits in the group; the newer run stores the issue. Asked again inside
+    the group, the answer is "written", and no second issue is stored."""
     monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "2")
+    monkeypatch.setattr(S, "other_runs", lambda *_: [run(BACKUP, 600, 60)])  # newer, and writing
     assert S.main([]) == 0
     said = outputs(out)
     assert said["run"] == "true"
