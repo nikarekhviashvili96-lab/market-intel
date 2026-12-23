@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import IssueList from "@/app/components/issues/IssueList";
 import IssueView from "@/app/components/issues/IssueView";
 import { TAGS } from "@/lib/cached";
-import { PRESS_RELEASE_MARK, isoDate, parseIssueBody, parseIssueId, parseIssueRow, periodText, safeLink, type IssueRow } from "@/lib/issues";
+import { ISSUE_DATE_FORMAT, PRESS_RELEASE_MARK, isoDate, itemDate, parseIssueBody, parseIssueId, parseIssueRow, periodText, safeLink, type IssueRow } from "@/lib/issues";
 
 afterEach(cleanup);
 
@@ -193,6 +193,17 @@ describe("a stored row", () => {
     expect(periodText("2026-11-22", "2026-12-21")).toBe("November 22, 2026 to December 21, 2026");
     expect(periodText("2026-12-01", null)).toBeNull();
   });
+
+  it("a period that crosses a year end carries the year on both dates", () => {
+    expect(periodText("2026-12-22", "2027-01-21")).toBe("December 22, 2026 to January 21, 2027");
+  });
+
+  it("a date never moves by a day: it is formatted in UTC, whatever the machine's time zone", () => {
+    expect(ISSUE_DATE_FORMAT.resolvedOptions().timeZone).toBe("UTC");
+    expect(itemDate("2026-12-01")).toBe("December 1, 2026");
+    expect(itemDate("2027-01-01")).toBe("January 1, 2027");
+    expect(periodText("2026-12-01", "2026-12-31")).toBe("December 1, 2026 to December 31, 2026");
+  });
 });
 
 describe("the issue on the page", () => {
@@ -208,6 +219,14 @@ describe("the issue on the page", () => {
     expect(read.querySelector("a")!.getAttribute("rel")).toBe("noopener noreferrer");
     expect(read.textContent).toContain("Why it matters");
     expect(read.querySelector('[data-testid="issue-star"]')).not.toBeNull();
+  });
+
+  it("the count line names the sources that may not be summarised, when there are any", () => {
+    const withheld = render(<IssueView kind="regulatory" issue={row({ counts: { read: 12, not_read: 2, withheld: 3 } })} />);
+    expect(withheld.getByTestId("issue-counts").textContent).toBe("Sources read: 12 · not read: 2 · not summarised: 3");
+    cleanup();
+    const none = render(<IssueView kind="regulatory" issue={row({ counts: { read: 12, not_read: 2, withheld: 0 } })} />);
+    expect(none.getByTestId("issue-counts").textContent).toBe("Sources read: 12 · not read: 2");
   });
 
   it("an empty body shows the title and nothing broken", () => {
@@ -284,17 +303,34 @@ describe("the code of the two pages", () => {
     join("app", "regulatory", "newsletter", "[id]", "page.tsx"),
     join("lib", "issues.ts"),
   ];
-  const code = (f: string) => readFileSync(join(WEB, f), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+  // comments are taken out, but not the "//" of an address inside a string (it follows a colon)
+  const strip = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, "");
+  const code = (f: string) => strip(readFileSync(join(WEB, f), "utf8"));
+  const HTML = /dangerouslySetInnerHTML|innerHTML|markdown|marked|remark|rehype|\beval\(/i;
+  const CACHE = /lib\/cached|unstable_cache|use cache|cacheTag|cacheLife|revalidate/;
+  const OUTSIDE = /\bfetch\(|https?:\/\/(?!example\.test)/;
+
+  it("the scans below can fail: a seeded line of each kind is caught, a comment is not", () => {
+    expect(strip('const a = "https://outside.test/x"; // a note')).toMatch(OUTSIDE);
+    expect(strip('const a = "http://outside.test/x";')).toMatch(OUTSIDE);
+    expect(strip('const u = "https://example.test/a"; await fetch(u);')).toMatch(OUTSIDE);
+    expect(strip('const u = "https://example.test/a"; el.innerHTML = u;')).toMatch(HTML);
+    expect(strip('const u = "https://example.test/a"; unstable_cache(read);')).toMatch(CACHE);
+    expect(strip('const u = "https://example.test/a";')).not.toMatch(OUTSIDE);
+    for (const quiet of ["// fetch(x) from https://outside.test and innerHTML, revalidate", "/* fetch(x)\n https://outside.test innerHTML revalidate */", "const a = 1; // https://outside.test"]) {
+      for (const scan of [OUTSIDE, HTML, CACHE]) expect(strip(quiet), quiet).not.toMatch(scan);
+    }
+  });
 
   it("never sets HTML from a string and renders no markdown", () => {
     expect(files.length).toBeGreaterThanOrEqual(5);
-    for (const f of files) expect(code(f), f).not.toMatch(/dangerouslySetInnerHTML|innerHTML|markdown|marked|remark|rehype|\beval\(/i);
+    for (const f of files) expect(code(f), f).not.toMatch(HTML);
   });
 
   it("is not in the cross-request cache, and calls no outside address", () => {
     for (const f of files) {
-      expect(code(f), f).not.toMatch(/lib\/cached|unstable_cache|use cache|cacheTag|cacheLife|revalidate/);
-      expect(code(f), f).not.toMatch(/\bfetch\(|https?:\/\/(?!example\.test)/);
+      expect(code(f), f).not.toMatch(CACHE);
+      expect(code(f), f).not.toMatch(OUTSIDE);
     }
   });
 

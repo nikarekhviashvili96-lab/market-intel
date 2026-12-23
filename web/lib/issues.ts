@@ -219,8 +219,9 @@ export async function loadIssue(supabase: SupabaseClient, kind: IssueKind, id: n
   return row && row.id === id ? row : null;
 }
 
-const longDate = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
-const day = (iso: string) => longDate.format(new Date(`${iso}T00:00:00Z`));
+/** Calendar dates are formatted in UTC, so the machine's time zone can never move a day (as lib/format.ts). */
+export const ISSUE_DATE_FORMAT = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+const day = (iso: string) => ISSUE_DATE_FORMAT.format(new Date(`${iso}T00:00:00Z`));
 
 /** "December 1, 2026 to December 31, 2026" (en-US), or null when either edge is missing. */
 export function periodText(start: string | null, end: string | null): string | null {
