@@ -50,3 +50,4 @@ status: living
 | 2026-12-22 13:10 +0400 | SPEC-0020 | draft → approved | docs/specs/SPEC-0020-weekly-letter.md | — |
 | 2026-12-22 13:10 +0400 | SPEC-0021 | draft → approved | docs/specs/SPEC-0021-investing-tab.md | — |
 | 2026-12-23 08:53 +0400 | PLAN-0005 | draft → approved | docs/plans/PLAN-0005-menu-and-page-order.md | — |
+| 2026-12-23 08:56 +0400 | ADR-0108 | proposed → accepted | docs/adr/ADR-0108-issue-storage-one-set-of-tables-for-every-kind.md | — |

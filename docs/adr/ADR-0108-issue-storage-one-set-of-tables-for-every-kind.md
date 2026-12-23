@@ -2,7 +2,7 @@
 id: ADR-0108
 type: adr
 title: Issue storage — one set of three append-only tables in `markets` carries every kind of issue (regulatory, weekly); the job writes, the owner reads, nobody else gets a row, nothing is ever deleted
-status: proposed
+status: accepted
 date: 2026-12-22
 deciders: owner (`/approve`); proposed by Claude Fable 5.2
 related:
