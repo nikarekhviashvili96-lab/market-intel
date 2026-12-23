@@ -14,7 +14,7 @@
   GitHub emails the owner, and the next backup asks again. Never a silent "write" and never a silent "nothing".
 
 Reads EVENT_NAME and ISSUE_KIND, ISSUE_ORIGIN, ISSUE_PERIOD (the event and the workflow's inputs), GH_TOKEN (the job's
-own token, `actions: read`), GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_NUMBER and INGEST_DATABASE_URL; writes `run`,
+own token, `actions: read`), GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_NUMBER, GITHUB_RUN_ATTEMPT and INGEST_DATABASE_URL; writes `run`,
 `kind`, `origin` and `period` to $GITHUB_OUTPUT. What the run list answers is data: names are compared with fixed words
 and nothing of them is printed, stored or passed on. The log is public: fixed words only, and a fault's kind, never
 its message.
@@ -86,23 +86,26 @@ def read_start(env: Mapping[str, str], today: dt.date) -> Start:
 
 
 def should_write(origin: str, kind: str, *, exists: bool, runs: Sequence[Any] | None, own_id: int,
-                 own_number: int) -> bool:
+                 own_number: int, attempt: int = 1) -> bool:
     """ADR-0109, decision 4. `exists`: the database holds a good scheduled issue of the kind and period; `runs`: the
-    workflow's run list as GitHub answered it, or None when it could not be read."""
+    workflow's run list as GitHub answered it, or None when it could not be read; `attempt`: 1 unless the run was
+    started again from GitHub's page."""
     if origin not in ORIGINS or kind not in KINDS:
         raise Stop("the origin or the kind is not known")
     if origin == "generated":
         return True
     if exists:
         return False
-    return not any(_in_the_way(run, kind, own_id, own_number) for run in runs or ())
+    return not any(_in_the_way(run, kind, own_id, own_number, first=attempt == 1) for run in runs or ())
 
 
-def _in_the_way(run: Any, kind: str, own_id: int, own_number: int) -> bool:
+def _in_the_way(run: Any, kind: str, own_id: int, own_number: int, *, first: bool = True) -> bool:
     """A scheduled run of the kind, not this one, started before this one, and not finished.
 
     Only an earlier run counts: of two starts of the same minute the later one sees the earlier and writes nothing, the
-    earlier one writes; counted both ways, both would write nothing. A run whose number cannot be read is counted."""
+    earlier one writes; counted both ways, both would write nothing. A run whose number cannot be read is counted.
+    A run started again ("Re-run all jobs") keeps its old number, which then says nothing of the order: not on its
+    `first` attempt, every other such run counts."""
     if not isinstance(run, dict) or run.get("id") == own_id:
         return False
     # A pull request from a fork can change the workflow's file and so list a run of any name under this workflow;
@@ -114,7 +117,7 @@ def _in_the_way(run: Any, kind: str, own_id: int, own_number: int) -> bool:
     if not isinstance(title, str) or not (title == words or title.startswith(f"{words} ")):
         return False
     number = run.get("run_number")
-    if type(number) is int and number > own_number:
+    if first and type(number) is int and number > own_number:
         return False
     return run.get("status") != "completed"
 
@@ -192,9 +195,13 @@ def _decide() -> tuple[Start, bool, str]:
         return start, False, "the issue exists: nothing to write"
     if runs is None:
         return start, True, f"no issue yet, and the run list could not be read ({unread}): writing"
-    if should_write(start.origin, start.kind, exists=False, runs=runs, own_id=own_id, own_number=own_number):
-        return start, True, "no issue yet and no earlier run: writing"
-    return start, False, "an earlier scheduled run is running or waiting: nothing to write"
+    given = os.environ.get("GITHUB_RUN_ATTEMPT", "")
+    attempt = int(given) if re.fullmatch(r"[1-9][0-9]{0,5}", given) else 2  # not readable: not taken for the first
+    other = "earlier" if attempt == 1 else "other"
+    if should_write(start.origin, start.kind, exists=False, runs=runs, own_id=own_id, own_number=own_number,
+                    attempt=attempt):
+        return start, True, f"no issue yet and no {other} run: writing"
+    return start, False, f"an {other} scheduled run is running or waiting: nothing to write"
 
 
 def _output(lines: Mapping[str, str]) -> None:

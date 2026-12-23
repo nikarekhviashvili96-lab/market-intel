@@ -99,6 +99,34 @@ def test_two_starts_of_the_same_minute_do_not_stop_each_other() -> None:
                               own_id=600, own_number=60)
 
 
+def test_rerun_all_jobs_of_an_old_run_does_not_write_while_a_newer_run_is_writing() -> None:
+    """"Re-run all jobs" keeps the old run's number, so "only an earlier run counts" would let it pass a newer run
+    that is writing. A run that is not on its first attempt counts every other scheduled run, as ADR-0109 says."""
+    newer = run(BACKUP, 600, 60)
+    again = dict(exists=False, runs=[newer], own_id=OWN["id"], own_number=OWN["run_number"])
+    assert S.should_write("scheduled", "regulatory", **again, attempt=1)
+    assert not S.should_write("scheduled", "regulatory", **again, attempt=2)
+    assert not S.should_write("scheduled", "regulatory", **again, attempt=7)
+    # itself it still does not count, and a newer run that has ended is not in the way
+    own = run(BACKUP, OWN["id"], OWN["run_number"])
+    ended = run(BACKUP, 600, 60, status="completed", conclusion="success")
+    assert S.should_write("scheduled", "regulatory", **{**again, "runs": [own, ended]}, attempt=2)
+
+
+@pytest.mark.parametrize("attempt, written", [("1", "true"), ("2", "false"), ("", "false"), ("x", "false"),
+                                              ("-1", "false"), ("0", "false"), (None, "false")])
+def test_the_command_reads_the_attempt_and_doubts_one_it_cannot_read(
+    out: Path, monkeypatch: pytest.MonkeyPatch, attempt: str | None, written: str
+) -> None:
+    monkeypatch.setattr(S, "other_runs", lambda *_: [run(BACKUP, 600, 60)])
+    if attempt is None:
+        monkeypatch.delenv("GITHUB_RUN_ATTEMPT", raising=False)
+    else:
+        monkeypatch.setenv("GITHUB_RUN_ATTEMPT", attempt)
+    assert S.main([]) == 0
+    assert outputs(out)["run"] == written
+
+
 def test_what_the_run_list_holds_is_data() -> None:
     odd: list[Any] = [None, "newsletter regulatory scheduled", 7, {}, {"display_title": None, "id": None},
                       {"display_title": ["newsletter regulatory scheduled"], "id": 1, "run_number": 1}]
@@ -190,7 +218,8 @@ def test_the_database_is_asked_for_a_good_scheduled_issue_of_that_kind_and_month
 def out(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = tmp_path / "out"
     for name, value in {"GITHUB_OUTPUT": str(path), "GITHUB_REPOSITORY": "owner/repo", "GITHUB_RUN_ID": "500",
-                        "GITHUB_RUN_NUMBER": "50", "EVENT_NAME": "schedule", "GH_TOKEN": "t"}.items():
+                        "GITHUB_RUN_NUMBER": "50", "GITHUB_RUN_ATTEMPT": "1", "EVENT_NAME": "schedule",
+                        "GH_TOKEN": "t"}.items():
         monkeypatch.setenv(name, value)
     for name in ("ISSUE_KIND", "ISSUE_ORIGIN", "ISSUE_PERIOD"):
         monkeypatch.delenv(name, raising=False)
