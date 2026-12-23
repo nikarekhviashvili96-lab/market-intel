@@ -197,10 +197,27 @@ def test_an_issue_that_exists_ends_the_run_green_without_a_writer(
     out: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.setattr(S, "_exists_in_database", lambda start: True)
-    monkeypatch.setattr(S, "other_runs", lambda *_: pytest.fail("the run list is not needed"))
     assert S.main([]) == 0
     assert outputs(out)["run"] == "false"
     assert "the issue exists: nothing to write" in capsys.readouterr().out
+
+
+def test_the_run_list_is_read_before_the_database(out: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A run that stores its issue and ends between the two readings is then seen by one of them: read the other way
+    round, it would be gone from the run list and not yet looked for in the database, and a second issue is written."""
+    asked: list[str] = []
+    monkeypatch.setattr(S, "other_runs", lambda *_: asked.append("run list") or [])
+    monkeypatch.setattr(S, "_exists_in_database", lambda start: bool(asked.append("database")))
+    assert S.main([]) == 0
+    assert asked == ["run list", "database"]
+
+    def stored_in_between(start: object) -> bool:
+        return True  # the run that was in the list a moment ago has stored its issue by now
+
+    monkeypatch.setattr(S, "other_runs", lambda *_: [])
+    monkeypatch.setattr(S, "_exists_in_database", stored_in_between)
+    out.unlink()
+    assert S.main([]) == 0 and outputs(out)["run"] == "false"
 
 
 def test_an_earlier_run_that_still_writes_ends_the_run_green_without_a_writer(

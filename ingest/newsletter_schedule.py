@@ -163,14 +163,19 @@ def _decide() -> tuple[Start, bool, str]:
     start = read_start(os.environ, _today())
     if start.origin == "generated":
         return start, True, "a start by hand or by Generate: writing"
+    own_id, own_number = int(os.environ["GITHUB_RUN_ID"]), int(os.environ["GITHUB_RUN_NUMBER"])
+    # The run list first, the database second: a run that stores its issue and ends between the two readings is then
+    # still in the list or already in the database. The other way round it could be in neither.
+    runs: list[Any] | None
+    try:
+        runs, unread = other_runs(os.environ["GITHUB_REPOSITORY"], dt.datetime.now(dt.UTC) - LOOK_BACK,
+                                  os.environ.get("GH_TOKEN", "")), ""
+    except Exception as exc:  # noqa: BLE001 — the database's answer alone decides; the kind only (no address, no token)
+        runs, unread = None, type(exc).__name__
     if _exists_in_database(start):
         return start, False, "the issue exists: nothing to write"
-    own_id, own_number = int(os.environ["GITHUB_RUN_ID"]), int(os.environ["GITHUB_RUN_NUMBER"])
-    try:
-        runs: list[Any] | None = other_runs(os.environ["GITHUB_REPOSITORY"],
-                                            dt.datetime.now(dt.UTC) - LOOK_BACK, os.environ.get("GH_TOKEN", ""))
-    except Exception as exc:  # noqa: BLE001 — the database's answer alone decides; the kind only (no address, no token)
-        return start, True, f"no issue yet, and the run list could not be read ({type(exc).__name__}): writing"
+    if runs is None:
+        return start, True, f"no issue yet, and the run list could not be read ({unread}): writing"
     if should_write(start.origin, start.kind, exists=False, runs=runs, own_id=own_id, own_number=own_number):
         return start, True, "no issue yet and no earlier run: writing"
     return start, False, "an earlier scheduled run is running or waiting: nothing to write"
