@@ -1,0 +1,60 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["in_short", "items", "also_worth_knowing", "always_stay"],
+ "properties": {
+  "in_short": {
+   "type": "array",
+   "maxItems": 5,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["item", "text"],
+    "properties": {
+     "item": {"type": "string"},
+     "text": {"type": "string"}
+    }
+   }
+  },
+  "items": {
+   "type": "array",
+   "maxItems": 15,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["item", "topic", "summary", "why_it_matters", "rests_on", "link", "star"],
+    "properties": {
+     "item": {"type": "string"},
+     "topic": {"type": "integer", "enum": [1, 2, 3, 4]},
+     "summary": {"type": "string"},
+     "why_it_matters": {"type": "string"},
+     "rests_on": {"type": "string", "enum": ["page", "document"]},
+     "link": {"type": "string"},
+     "star": {"type": "boolean"}
+    }
+   }
+  },
+  "also_worth_knowing": {
+   "type": "array",
+   "maxItems": 3,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["item", "summary", "why_it_matters", "rests_on", "link", "star"],
+    "properties": {
+     "item": {"type": "string"},
+     "summary": {"type": "string"},
+     "why_it_matters": {"type": "string"},
+     "rests_on": {"type": "string", "enum": ["page", "document"]},
+     "link": {"type": "string"},
+     "star": {"type": "boolean"}
+    }
+   }
+  },
+  "always_stay": {
+   "type": "array",
+   "maxItems": 3,
+   "items": {"type": "string"}
+  }
+ }
+}

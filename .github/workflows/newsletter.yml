@@ -1,0 +1,158 @@
+# The newsletters (SPEC-0019, ADR-0109): one workflow for every kind of issue; the regulatory kind is built. Started by
+# hand (Actions → newsletter → Run workflow) or by a dispatch with the same four inputs — Supabase's scheduler on the 3rd
+# of a month (supabase/migrations/20261224000200_spec0019_newsletter_schedule.sql names them). The two backups and the
+# question "should this start write?" are PLAN-0006 T13.
+#
+# ingest/newsletter.py `prepare` stores the run's request, chooses and reads the sources and writes the writer's files to
+# writer/; Claude writes the issue through claude-code-action with the owner's subscription token (CLAUDE_CODE_OAUTH_TOKEN,
+# no API key), its one tool being to read those files; `guard` checks every number, date and link against the item's own
+# source and stores the issue as a draft, or as refused and fails the run, so GitHub emails the owner. A format fault gets
+# one second attempt.
+#
+# The repository, its run pages and its logs are public: the owner's choices travel only through the database, the
+# run's name holds no request, full output and the step summary stay off, no file is uploaded, and the log shows counts.
+name: newsletter
+run-name: newsletter ${{ inputs.kind }} ${{ inputs.origin }}${{ inputs.period && format(' {0}', inputs.period) }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      kind:
+        description: The kind of issue
+        type: choice
+        options: [regulatory]
+        default: regulatory
+      origin:
+        description: Leave "generated" for a start by hand
+        type: choice
+        options: [generated, scheduled]
+        default: generated
+      period:
+        description: A past month as YYYY-MM; empty for the last 30 days
+        type: string
+        default: ""
+      request:
+        description: Leave empty (the site fills it in)
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  write:
+    # one writer at a time over all kinds; apart from the Digest's group, because a group keeps only one waiting run
+    concurrency:
+      group: newsletter-writer
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Stop when GitHub's debug log is on (the log is public, and it could show source texts)
+        if: runner.debug == '1'
+        run: |
+          echo "newsletter: stopped, because debug logging is on; start the run again without it"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        id: python
+        with:
+          python-version: "3.12"
+      - name: Restore the cached .venv
+        id: venv
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('ingest/requirements.txt') }}
+      - name: The project's .venv from the pinned ingest/requirements.txt
+        if: steps.venv.outputs.cache-hit != 'true'
+        run: bash scripts/setup_venv.sh
+      - name: Reading sources (counts only in the log)
+        id: prepare
+        env:
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          ISSUE_KIND: ${{ inputs.kind }}
+          ISSUE_ORIGIN: ${{ inputs.origin }}
+          ISSUE_PERIOD: ${{ inputs.period }}
+          ISSUE_REQUEST: ${{ inputs.request }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.newsletter prepare writer "$RUNNER_TEMP/newsletter.json"'
+      - name: The writer's instructions and answer shape
+        id: prompt
+        run: |
+          {
+            echo "schema=$(python -c 'import json; print(json.dumps(json.load(open("ingest/newsletter_schema.json")), separators=(",", ":")))')"
+            echo "text<<PROMPT_END"
+            cat ingest/newsletter_prompt.md
+            echo "PROMPT_END"
+          } >> "$GITHUB_OUTPUT"
+      # The time limits of the two attempts leave the guard time to store the result before the job's own limit.
+      # What the writer can read: Claude Code lets a session read every file under its working directory, whatever
+      # --allowedTools names, and the action has no input for another directory than the checkout. A deny rule comes before
+      # every allow rule (code.claude.com/docs/en/permissions), so all but writer/ is denied by name, the guard's state in
+      # the runner's temporary folder too; a test compares the list with the repository's top folder. Only the user's
+      # settings are loaded: the repository's own would bring its hooks, its instructions and its permissions.
+      - name: Writing
+        id: writer
+        continue-on-error: true  # no answer → the guard stores the issue as refused and fails the run
+        timeout-minutes: 8
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          prompt: ${{ steps.prompt.outputs.text }}
+          claude_args: >-
+            --model sonnet
+            --max-turns 30
+            --permission-mode default
+            --allowedTools "Read(./writer/index.json),Read(./writer/sources-1.json),Read(./writer/sources-2.json),Read(./writer/sources-3.json),Read(./writer/sources-4.json),Read(./writer/sources-5.json),Read(./writer/sources-6.json),Read(./writer/sources-7.json),Read(./writer/sources-8.json),Read(./writer/sources-9.json),Read(./writer/sources-10.json),Read(./writer/sources-11.json)"
+            --setting-sources user
+            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Task,TodoWrite,Read(//proc/**),Read(/${{ runner.temp }}/**),Read(./.git/**),Read(./.venv/**),Read(./.claude/**),Read(./.githooks/**),Read(./.github/**),Read(./.obsidian/**),Read(./design/**),Read(./docs/**),Read(./evals/**),Read(./ingest/**),Read(./memory/**),Read(./orchestration/**),Read(./research/**),Read(./scripts/**),Read(./supabase/**),Read(./tasks/**),Read(./tests/**),Read(./tools/**),Read(./web/**),Read(./.editorconfig),Read(./.env.example),Read(./.gitattributes),Read(./.gitignore),Read(./AGENTS.md),Read(./CLAUDE.md),Read(./LICENSE),Read(./README.md),Read(./REVIEW.md),Read(./intent.md),Read(./plan.md),Read(./process.md),Read(./progress.md),Read(./pyproject.toml)"
+            --json-schema '${{ steps.prompt.outputs.schema }}'
+      - name: Checking the first answer (format faults only → a second attempt with the list)
+        id: check
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.newsletter guard "$RUNNER_TEMP/newsletter.json" "${EXECUTION_FILE:-missing}" --feedback writer/feedback.json'
+      - name: Writing, the second attempt with the list of faults
+        id: retry
+        if: ${{ !cancelled() && steps.check.outputs.retry == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 6
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          prompt: |
+            ${{ steps.prompt.outputs.text }}
+
+            Second attempt: your first answer broke the rules listed in ./writer/feedback.json (`problems`; your first
+            answer is `first_answer`). Read that file and the prepared files, fix every listed problem, keep what was
+            right, and answer again in full with the structured output only.
+          claude_args: >-
+            --model sonnet
+            --max-turns 30
+            --permission-mode default
+            --allowedTools "Read(./writer/index.json),Read(./writer/sources-1.json),Read(./writer/sources-2.json),Read(./writer/sources-3.json),Read(./writer/sources-4.json),Read(./writer/sources-5.json),Read(./writer/sources-6.json),Read(./writer/sources-7.json),Read(./writer/sources-8.json),Read(./writer/sources-9.json),Read(./writer/sources-10.json),Read(./writer/sources-11.json),Read(./writer/feedback.json)"
+            --setting-sources user
+            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Task,TodoWrite,Read(//proc/**),Read(/${{ runner.temp }}/**),Read(./.git/**),Read(./.venv/**),Read(./.claude/**),Read(./.githooks/**),Read(./.github/**),Read(./.obsidian/**),Read(./design/**),Read(./docs/**),Read(./evals/**),Read(./ingest/**),Read(./memory/**),Read(./orchestration/**),Read(./research/**),Read(./scripts/**),Read(./supabase/**),Read(./tasks/**),Read(./tests/**),Read(./tools/**),Read(./web/**),Read(./.editorconfig),Read(./.env.example),Read(./.gitattributes),Read(./.gitignore),Read(./AGENTS.md),Read(./CLAUDE.md),Read(./LICENSE),Read(./README.md),Read(./REVIEW.md),Read(./intent.md),Read(./plan.md),Read(./process.md),Read(./progress.md),Read(./pyproject.toml)"
+            --json-schema '${{ steps.prompt.outputs.schema }}'
+      - name: Checking every number, date and link, then storing the issue (or storing it as refused and failing)
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        env:
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
+          RETRY_FILE: ${{ steps.retry.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.newsletter guard "$RUNNER_TEMP/newsletter.json" "${EXECUTION_FILE:-missing}" ${RETRY_FILE:+"$RETRY_FILE"}'
+      - name: Remove the sources and Claude's output from the runner
+        if: always()
+        env:
+          EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
+          RETRY_FILE: ${{ steps.retry.outputs.execution_file }}
+        run: rm -f writer/*.json "$RUNNER_TEMP/newsletter.json" "$RUNNER_TEMP/newsletter-first-answer.json" ${EXECUTION_FILE:+"$EXECUTION_FILE"} ${RETRY_FILE:+"$RETRY_FILE"}
