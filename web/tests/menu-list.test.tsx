@@ -18,6 +18,51 @@ const files = (dir: string): string[] =>
 /** The site's code, read once — outside a test, so that a slow disk does not run into a test's time limit. */
 const CODE = ["app", "lib", "components"].flatMap((f) => files(path.join(WEB, f))).map((f) => ({ name: path.relative(WEB, f).replaceAll("\\", "/"), text: readFileSync(f, "utf-8") }));
 
+type Code = readonly { name: string; text: string }[];
+
+/** The files that hold the whole menu, the hidden entries too: they stay on the server. */
+const SERVER_ONLY = ["lib/menu-list.ts", "lib/menu.json", "lib/redirects.ts", "lib/first-tab.ts"];
+
+/** The site's own files a file imports, in every way of writing it: `import … from`, `export … from`, a bare `import`,
+ *  `import()` and `require()`; `@/` is the site's root, a folder stands for its `index`. Type-only imports count too. */
+function importsOf(code: Code, file: { name: string; text: string }): string[] {
+  const all = new Set(code.map((f) => f.name));
+  const asked = [...file.text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["']([^"']+)["']/g)].map((m) => m[1]);
+  return asked.flatMap((to) => {
+    if (!/^(@\/|\.)/.test(to)) return []; // a package
+    const base = to.startsWith("@/") ? to.slice(2) : path.posix.join(path.posix.dirname(file.name), to);
+    const found = ["", ".ts", ".tsx", ".json", "/index.ts", "/index.tsx"].map((end) => base + end).find((name) => all.has(name));
+    return found ? [found] : [];
+  });
+}
+
+/** Every file a file leads to through imports, each with the way there. A file of server actions ("use server") is
+ *  where the way ends: the browser calls it and never gets what it imports. */
+function reached(code: Code, from: string): Map<string, string[]> {
+  const byName = new Map(code.map((f) => [f.name, f]));
+  const ways = new Map<string, string[]>([[from, [from]]]);
+  const queue = [from];
+  while (queue.length > 0) {
+    const name = queue.shift()!;
+    if (name !== from && /^\s*["']use server["']/.test(byName.get(name)!.text)) continue;
+    for (const next of importsOf(code, byName.get(name)!)) {
+      if (ways.has(next)) continue;
+      ways.set(next, [...ways.get(name)!, next]);
+      queue.push(next);
+    }
+  }
+  return ways;
+}
+
+/** Each way from a browser file ("use client") to a file that must stay on the server. */
+function waysToTheList(code: Code): string[] {
+  const browser = code.filter((f) => /^\s*["']use client["']/.test(f.text));
+  return browser.flatMap((f) => {
+    const ways = reached(code, f.name);
+    return SERVER_ONLY.filter((s) => ways.has(s)).map((s) => ways.get(s)!.join(" → "));
+  });
+}
+
 const names = (menu: readonly { name: string }[]) => menu.map((s) => s.name);
 const tabsOf = (menu: ReturnType<typeof menuOf>) => Object.fromEntries(menu.map((s) => [s.name, s.tabs.map(([, name]) => name)]));
 
@@ -50,6 +95,56 @@ describe("the shipped list", () => {
     expect(browser.map((f) => f.name)).toContain("app/components/AppNav.tsx");
     const importers = [...browser, CODE.find((f) => f.name === "lib/nav.ts")!].filter((f) => /from ["'][^"']*\/(menu-list|menu\.json|redirects|first-tab)["']/.test(f.text));
     expect(importers.map((f) => f.name)).toEqual([]);
+  });
+
+  it("stays on the server: no browser file reaches the list through other files either", () => {
+    for (const f of SERVER_ONLY) expect(CODE.map((c) => c.name), `${f} exists`).toContain(f);
+    // the search does follow the site's imports: AppNav reaches lib/nav.ts, and its Link's file through a folder's own name
+    const fromAppNav = [...reached(CODE, "app/components/AppNav.tsx").keys()];
+    expect(fromAppNav).toEqual(expect.arrayContaining(["lib/nav.ts", "app/components/PillRow.tsx", "app/components/SignOutButton.tsx"]));
+    expect(waysToTheList(CODE)).toEqual([]);
+  });
+
+  it("the search finds a list imported two files away, in each way of writing an import", () => {
+    const menu = { name: "lib/menu.json", text: "[]" };
+    const clean = [
+      { name: "app/Button.tsx", text: `"use client";\nimport { a } from "@/lib/a";\nimport Other from "./Other";` },
+      { name: "app/Other.tsx", text: `export default function Other() { return null; }` },
+      { name: "lib/a.ts", text: `export { b as a } from "./b";` },
+      { name: "lib/b.ts", text: `export const b = 1;` },
+      { name: "lib/menu-list.ts", text: `export const MENU = [];` },
+      menu,
+    ];
+    expect(waysToTheList(clean)).toEqual([]);
+    const withB = (text: string) => clean.map((f) => (f.name === "lib/b.ts" ? { ...f, text } : f));
+    for (const [how, text] of [
+      ["import … from", `import { MENU } from "./menu-list";\nexport const b = MENU;`],
+      ["import of the file alone", `import "@/lib/menu-list";\nexport const b = 1;`],
+      ["export … from", `export * from "../lib/menu-list";\nexport const b = 1;`],
+      ["import()", `export const b = () => import("./menu-list");`],
+      ["require()", `export const b = require("./menu.json");`],
+      ["over several lines", `import {\n  MENU,\n} from\n  "@/lib/menu-list";\nexport const b = MENU;`],
+      ["with the file's ending", `import { MENU } from "./menu-list.ts";\nexport const b = MENU;`],
+    ] as const) {
+      const ways = waysToTheList(withB(text));
+      expect(ways.map((w) => w.split(" → ")[0]), how).toEqual(["app/Button.tsx"]);
+      expect(ways[0], how).toMatch(/^app\/Button\.tsx → lib\/a\.ts → lib\/b\.ts → lib\/(menu-list\.ts|menu\.json)$/);
+    }
+    // a folder's own file (index.ts), and a file that is itself a browser file further down the way
+    const viaFolder = [
+      { name: "app/Button.tsx", text: `"use client";\nimport { x } from "@/lib/kit";` },
+      { name: "lib/kit/index.ts", text: `export { x } from "./x";` },
+      { name: "lib/kit/x.tsx", text: `"use client";\nimport { firstTab } from "@/lib/first-tab";\nexport const x = firstTab;` },
+      { name: "lib/first-tab.ts", text: `export const firstTab = 1;` },
+    ];
+    expect(waysToTheList(viaFolder)).toEqual(["app/Button.tsx → lib/kit/index.ts → lib/kit/x.tsx → lib/first-tab.ts", "lib/kit/x.tsx → lib/first-tab.ts"]);
+    // a file of server actions is called from the browser, not sent to it: what it imports stays on the server
+    const viaAction = [
+      { name: "app/Form.tsx", text: `"use client";\nimport { save } from "./actions";` },
+      { name: "app/actions.ts", text: `"use server";\nimport { MENU } from "@/lib/menu-list";\nexport async function save() { return MENU; }` },
+      { name: "lib/menu-list.ts", text: `export const MENU = [];` },
+    ];
+    expect(waysToTheList(viaAction)).toEqual([]);
   });
 
   it("Economy's tabs are the list of countries, in its order", () => {
