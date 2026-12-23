@@ -50,8 +50,11 @@ automatic issue is due on 2027-01-03, so it is written down as a decision.
 3. **Nothing else in the database changes.** No policy, grant, trigger, index or existing check is changed or
    removed — a policy would have to be dropped and made again, and this project deletes nothing. `markets.issues` and
    `markets.issue_sources` get no column: what an issue says about its skipping goes into the existing `body`
-   (JSON), and "already covered" is read from the existing `issue_sources.used`, `issue_sources.item_link` and
-   `issues.shortlist`.
+   (JSON). Which items an earlier issue "already had" is read from columns that exist today, whichever way the
+   owner answers SPEC-0022's open question 1: the issues' periods, the moment each was asked for
+   (`issue_requests.created_at`) and the moment each item was stored (`feed_items.as_of`) for the recommended
+   answer; `issue_sources.used`, `issue_sources.item_link` and `issues.shortlist` for the other. Neither needs a
+   new column or index.
 4. **The workflow keeps exactly its four inputs.** The site starts it with `kind`, `origin = generated`, an empty
    `period` and the request's id, as ADR-0109 decision 3 already says. The scheduler's entry and its migration are
    not touched. ADR-0108 and ADR-0109 stay in force; this decision adds one column to the first and changes nothing
