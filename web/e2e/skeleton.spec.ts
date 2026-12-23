@@ -92,6 +92,7 @@ test("in-app links are prefetched (AC-1606)", async ({ page }) => {
   });
   await page.goto("/markets");
   await expect(page.getByTestId("tile").first()).toBeVisible({ timeout: 20_000 });
-  // the section tabs on screen are fetched ahead, so a tap answers from memory
-  await expect.poll(() => [...prefetched].filter((p) => ["/economy", "/news/global", "/portfolio"].includes(p)).length, { timeout: 15_000 }).toBe(3);
+  // the sections on screen are fetched ahead, so a tap answers from memory: each link leads to its section's first tab
+  // (SPEC-0018 REQ-1815), so what is fetched is a page, not a redirect
+  await expect.poll(() => [...prefetched].filter((p) => ["/economy/georgia", "/news/global", "/portfolio"].includes(p)).length, { timeout: 15_000 }).toBe(3);
 });

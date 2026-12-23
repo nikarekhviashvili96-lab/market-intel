@@ -18,18 +18,8 @@ export function tabRow(section: SeenSection): SeenSection["tabs"] {
   return section.tabs.length > 1 ? section.tabs : [];
 }
 
-// What the header, the tab rows (app/components/AppNav.tsx) and the home page's quick links (app/page.tsx) draw until
-// PLAN-0005 T4a–T4c move them to the list of lib/menu.json.
-
-/** [href, label, the paths that belong to the section]. Today is the home page alone (SPEC-0017 REQ-1701): it is
- *  current on exactly "/". Economy opens at /economy, which leads to its first country; a series page stays under
- *  Markets, also when it was opened from a country page. */
-export const SECTIONS: readonly (readonly [string, string, readonly string[]])[] = [
-  ["/", "Today", []],
-  ["/markets", "Markets", ["/markets", "/series", "/news", "/regulatory"]],
-  ["/economy", "Economy", ["/economy"]],
-  ["/portfolio", "Portfolio", ["/portfolio", "/company"]],
-];
+// What the tab rows (app/components/AppNav.tsx) and the home page's quick links (app/page.tsx) draw until PLAN-0005 T4b
+// and T4c move them to the list of lib/menu.json.
 
 /** Markets' sub-tabs: each its own route, loading only its own data. The countries' pages are the Economy section's
  *  tabs, made from the list of countries (lib/economy/countries.ts COUNTRY_TABS). */

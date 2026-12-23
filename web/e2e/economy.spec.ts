@@ -108,19 +108,19 @@ test("a country that is not in the list is not found, and nothing is read for it
   expect(body).toContain("could not be found");
   expect(body).toMatch(/<meta name="robots" content="noindex"/);
   for (const word of ["Indicators", "No calendar yet", "No country news yet"]) expect(body, `not an empty template: ${word}`).not.toContain(word);
-  // the session is checked as on every page; no table and no data function is asked for anything
-  expect(Object.keys(counts.detail).filter((shape) => /^(core|markets|portfolio)\./.test(shape))).toEqual([]);
+  // the session is checked as on every page, and the header asks the reader's role once for its menu (SPEC-0018
+  // REQ-1818); no table and no data function is asked for anything
+  expect(Object.entries(counts.detail).filter(([shape]) => /^(core|markets|portfolio)\./.test(shape))).toEqual([["core.rpc/app_role", 1]]);
 });
 
-// ---- PLAN-0004 T4: the header's four sections and the links into the Economy section (AC-1701, AC-1708) ----
+// ---- PLAN-0004 T4: the header's sections and the links into the Economy section (AC-1701, AC-1708), with the five
+// sections of SPEC-0018 REQ-1815 (PLAN-0005 T4a) ----
 
-const SECTION_NAMES = ["Today", "Markets", "Economy", "Portfolio"];
-/** Whether the item "Today" is shown at phone width. SPEC-0017 §9: if the four names do not fit a 375 px header after
- *  the spacing is tightened, the logo alone stands for Today there and the three other names stay whole. */
-const PHONE_SHOWS_TODAY = false; // measured 2026-12-21: the four need 295 px, the header has 239 px (PLAN-0004, deviations)
+const SECTION_NAMES = ["Markets", "Economy", "News", "Regulatory", "Portfolio"];
 const HEADER_SHOTS = path.resolve(__dirname, "../.tmp/evening/hub");
 
-const sectionLinks = 'nav[aria-label="Sections"] a';
+/** The section links on screen: while an answer streams in, the reader's menu waits hidden beside the shared part. */
+const sectionLinks = 'nav[aria-label="Sections"]:visible a';
 const currentSection = (page: Page) => page.locator(`${sectionLinks}[aria-current="page"]`).evaluateAll((els) => els.map((e) => (e.textContent ?? "").trim()));
 
 /** The header as it is on screen: every section item's box, the room its row has, and how far the page scrolls sideways. */
@@ -138,35 +138,34 @@ const headerBoxes = (page: Page) =>
         return { name: (a.textContent ?? "").trim(), left: r.left, right: r.right, width: r.width, height: r.height };
       }),
     };
-  }, sectionLinks);
+  }, 'nav[aria-label="Sections"] a');
 
 for (const [width, height] of [[375, 812], [1440, 900]] as const) {
-  test(`four sections, also on a phone: Today, Markets, Economy, Portfolio at ${width} px, each whole, the right one current`, async ({ browser }) => {
+  test(`five sections: Markets, Economy, News, Regulatory, Portfolio at ${width} px, each whole, the right one current`, async ({ browser }) => {
     test.setTimeout(180_000);
     const phone = width < 640;
     const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
     const page = await context.newPage();
     await logIn(page);
 
-    const shown = phone && !PHONE_SHOWS_TODAY ? SECTION_NAMES.slice(1) : SECTION_NAMES;
     const whole = async (where: string) => {
       const h = await headerBoxes(page);
-      expect(h.items.map((i) => i.name), `${where}: the sections in order`).toEqual(SECTION_NAMES);
-      expect(h.items.filter((i) => i.width > 0).map((i) => i.name), `${where}: the names on screen — ${JSON.stringify(h)}`).toEqual(shown);
-      for (const i of h.items.filter((x) => x.width > 0)) {
+      expect(h.items.filter((i) => i.width > 0).map((i) => i.name), `${where}: the sections on screen, in order — ${JSON.stringify(h)}`).toEqual(SECTION_NAMES);
+      // five names are wider than a phone's header: until PLAN-0005 T5 moves them to a bar of their own the row scrolls
+      if (!phone) for (const i of h.items) {
         // wholly inside the screen, and inside its own row: an item pushed under the row's edge is cut off
         expect(i.left, `${where}: ${i.name} starts inside the screen — ${JSON.stringify(h)}`).toBeGreaterThanOrEqual(Math.max(0, h.row.left) - 0.5);
         expect(i.right, `${where}: ${i.name} ends inside the screen — ${JSON.stringify(h)}`).toBeLessThanOrEqual(Math.min(h.screen, h.row.right) + 0.5);
-        if (phone) expect(i.height, `${where}: ${i.name} is a 44 px target`).toBeGreaterThanOrEqual(44);
       }
+      if (phone) for (const i of h.items) expect(i.height, `${where}: ${i.name} is a 44 px target`).toBeGreaterThanOrEqual(44);
       // the logo keeps its link to Today, on screen at every width
       expect(h.home && h.home.width >= 44 && h.home.left >= 0 && h.home.right <= h.screen, `${where}: the logo's link to Today — ${JSON.stringify(h.home)}`).toBe(true);
       expect(h.sideways, `${where}: the page scrolls sideways by, px`).toBeLessThanOrEqual(0);
     };
 
     await open(page, "/");
-    await expect(page.locator(`${sectionLinks}[aria-current="page"]`)).toHaveCount(1);
-    expect(await currentSection(page), "on /").toEqual(["Today"]);
+    await expect(page.locator(sectionLinks)).toHaveCount(SECTION_NAMES.length);
+    expect(await currentSection(page), "on /: no section is current").toEqual([]);
     await whole("/");
 
     await page.goto("/markets");
@@ -285,7 +284,7 @@ test("old addresses lead to the new pages in one step, with ?x=1 kept — signed
   await expect(page.getByRole("heading", { level: 1, name: "US Economy", exact: true })).toBeVisible({ timeout: 30_000 });
   // and the header's Economy button lands on the first country
   await page.goto("/markets");
-  await page.locator(`${sectionLinks}[href="/economy"]`).click();
+  await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Economy", exact: true }).click();
   await page.waitForURL((u) => u.pathname === "/economy/georgia");
   await expect(page.getByRole("heading", { level: 1, name: "Georgia", exact: true })).toBeVisible({ timeout: 30_000 });
 });

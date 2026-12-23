@@ -159,3 +159,93 @@ test("an address that names no region of the News is not found", async ({ page }
   await expect(page.getByText("could not be found")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("news-donut")).toHaveCount(0);
 });
+
+// ---- PLAN-0005 T4a–T5: the menu itself (AC-1817, AC-1819, AC-1821) ----
+
+const FIVE = ["Markets", "Economy", "News", "Regulatory", "Portfolio"];
+const sections = (page: Page) => page.getByRole("navigation", { name: "Sections" });
+const sectionNames = (page: Page) => sections(page).getByRole("link").allInnerTexts();
+const currentSection = (page: Page) => sections(page).locator('[aria-current="page"]').allInnerTexts();
+
+/** The page with its data: the menu for this reader has arrived and no placeholder is left. */
+async function settled(page: Page, address: string) {
+  await page.goto(address);
+  await expect(page.getByTestId("skeleton")).toHaveCount(0, { timeout: 30_000 });
+  await page.waitForLoadState("networkidle");
+}
+
+/** What a page's raw answer says of the sections a viewer does not see: their names as a text or a value of their own,
+ *  and addresses of theirs. Both in the HTML and in the data React reads from it (where a quote is written \"). */
+const hiddenIn = (text: string) => [
+  ...(text.match(/[">](?:News|Regulatory|Portfolio|Digest|Radar|Watchlist|Portfolios|Analytics)(?=[\\"<])/g) ?? []),
+  ...(text.match(/"\/(?:news|regulatory|portfolio|company|markets\/digest)(?=[/"\\?])/g) ?? []),
+];
+
+test.describe("the menu at 1440 px", () => {
+  test.use({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false });
+
+  test("five sections, the logo is home", async ({ page }) => {
+    test.setTimeout(180_000);
+    await logIn(page);
+    for (const [address, section] of [
+      ["/", null],
+      ["/markets", "Markets"],
+      ["/series/DGS10", "Markets"],
+      ["/economy/georgia", "Economy"],
+      ["/news/ai", "News"],
+      ["/regulatory/radar", "Regulatory"],
+      ["/portfolio", "Portfolio"],
+      ["/company/MSFT", "Portfolio"],
+      ["/account/password", null],
+    ] as const) {
+      await settled(page, address);
+      await expect.poll(() => sectionNames(page), `${address}: the sections in order`).toEqual(FIVE);
+      expect(await currentSection(page), `${address}: the current section`).toEqual(section === null ? [] : [section]);
+      const header = page.locator("body > header");
+      await expect(header.getByRole("link", { name: "Today", exact: true }), `${address}: no item "Today"`).toHaveCount(0);
+      await expect(header.locator('a[href="/"]'), `${address}: the logo alone leads home`).toHaveCount(1);
+    }
+    // the logo opens the home page; its top reads "Today" and today's date
+    await page.locator("body > header").locator('a[href="/"]').click();
+    await page.waitForURL((u) => u.pathname === "/");
+    await expect(page.getByRole("heading", { level: 1, name: "Today", exact: true })).toBeVisible();
+    await expect(page.getByTestId("today-date")).toBeVisible();
+    // each button opens its section's first tab in one step
+    for (const [name, address] of [["News", "/news/global"], ["Regulatory", "/regulatory/radar"], ["Economy", "/economy/georgia"], ["Portfolio", "/portfolio"], ["Markets", "/markets"]] as const) {
+      await sections(page).getByRole("link", { name, exact: true }).click();
+      await page.waitForURL((u) => u.pathname === address);
+      await expect.poll(() => currentSection(page), `after a click on ${name}`).toEqual([name]);
+    }
+  });
+
+  test("what a viewer sees of the menu", async ({ page }) => {
+    test.setTimeout(180_000);
+    await be("viewer");
+    await logIn(page);
+    const api = page.context().request;
+    for (const address of ["/", "/markets", "/economy/georgia", "/account/password"]) {
+      await settled(page, address);
+      expect(await sectionNames(page), `a viewer on ${address}`).toEqual(["Markets", "Economy"]);
+    }
+    // the answer as it left the server, the parts before and after the role arrived alike; and the scripts it loads
+    for (const address of ["/account/password"]) {
+      const html = await (await api.get(address)).text();
+      expect(html, `${address}: the menu is in the answer`).toContain(">Economy<");
+      expect(hiddenIn(html), `${address}: the raw answer names nothing hidden`).toEqual([]);
+    }
+
+    // an account without a role has no menu
+    await be("none");
+    for (const address of ["/", "/markets", "/account/password"]) {
+      await settled(page, address);
+      await expect(sections(page), `no role, ${address}`).toHaveCount(0);
+    }
+
+    // the owner has all five, and the search above does find them in the owner's answer
+    await be("owner");
+    await settled(page, "/account/password");
+    expect(await sectionNames(page), "the owner").toEqual(FIVE);
+    const found = hiddenIn(await (await api.get("/account/password")).text()).join(" ");
+    for (const word of [">News", ">Regulatory", ">Portfolio", '"/news', '"/regulatory', '"/portfolio']) expect(found, `the search finds ${word}`).toContain(word);
+  });
+});

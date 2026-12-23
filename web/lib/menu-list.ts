@@ -28,6 +28,10 @@ export function menuOf(role: unknown, menu: readonly MenuSection[] = MENU): Seen
     .filter((s) => s.tabs.length > 0);
 }
 
+/** What both roles share of the menu — all a page may hold before the reader's role is known. The owner sees every entry,
+ *  so it is what a viewer sees. */
+export const SHARED_MENU: readonly SeenSection[] = menuOf("viewer");
+
 /** Where a section's bare address leads a reader: its first visible tab, or null when the reader sees none. */
 export function firstTab(section: string, role: unknown, menu: readonly MenuSection[] = MENU): string | null {
   return menuOf(role, menu).find((s) => s.href === section)?.tabs[0][0] ?? null;

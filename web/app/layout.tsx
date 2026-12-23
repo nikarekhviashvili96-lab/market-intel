@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Newsreader, Noto_Sans_Georgian, Noto_Serif_Georgian, Red_Hat_Mono, Schibsted_Grotesk } from "next/font/google";
 import { Suspense } from "react";
-import AppNav, { HOME_MARK, HomeLink, NavList } from "./components/AppNav";
+import { HOME_MARK, HomeLink } from "./components/AppNav";
+import Menu from "./components/Menu";
 import SpeedInsightsTag from "./components/SpeedInsightsTag";
 import { BusyWatch, HeaderMark } from "./components/HeaderMark";
 import ThemeToggle from "./components/ThemeToggle";
@@ -52,7 +53,7 @@ const mark = (
   <>
     {/* runs its thinking animation while the page is loading (HeaderMark.tsx) */}
     <HeaderMark />
-    {/* on a phone the mark stands for the name — and for the item "Today" — so the section links fit beside it */}
+    {/* on a phone the mark stands for the name */}
     <span className="max-sm:sr-only">{SITE_NAME}</span>
   </>
 );
@@ -73,10 +74,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               <HomeLink label={`${SITE_NAME} — Today`}>{mark}</HomeLink>
             </Suspense>
             <div className="min-w-0 flex-1">
-              {/* the current page is known only at request time: the links stream in with it */}
-              <Suspense fallback={<NavList path={null} />}>
-                <AppNav />
-              </Suspense>
+              {/* the reader's role and the current page are known only at request time: the links stream in with them */}
+              <Menu />
             </div>
             <div className="shrink-0">
               <ThemeToggle />
