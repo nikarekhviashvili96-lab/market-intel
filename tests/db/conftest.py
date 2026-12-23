@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import os
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 import pytest
 
@@ -94,3 +94,19 @@ class Session:
 @pytest.fixture()
 def s(db: psycopg.Connection) -> Session:
     return Session(db)
+
+
+# A figure a test measured in the database, for a person to read in the run's output. Printed in the middle of the run
+# it is lost: the `unit` gate shows only the last lines of a passing run. So it is printed again at the end.
+_MEASURED: list[str] = []
+
+
+@pytest.fixture()
+def measured() -> Callable[[str], None]:
+    """Hands a test the way to leave one line for the end of the run's output."""
+    return _MEASURED.append
+
+
+def pytest_terminal_summary(terminalreporter: pytest.TerminalReporter) -> None:
+    for line in _MEASURED:
+        terminalreporter.write_line(line)
