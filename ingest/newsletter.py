@@ -28,7 +28,7 @@ import uuid
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -174,6 +174,7 @@ class Run:
     items: int = 0  # Radar items of the period
     selection: Selection = Selection((), ())
     sources: SourcesRead[Candidate] = SourcesRead((), (), 0)
+    first_use: Json | None = None  # the first attempt's counts once it got the retry, whose output takes its file's place
 
 
 def save_state(path: Path, run: Run) -> None:
@@ -186,7 +187,8 @@ def load_state(path: Path) -> Run:
     dates = {name: dt.date.fromisoformat(request[name]) for name in ("start", "end")}
     return Run(Request(**{**request, **dates, "focus": tuple(request["focus"])}), state["items"],
                Selection(*(tuple(map(_candidate, state["selection"][n])) for n in ("candidates", "withheld"))),
-               SourcesRead(*(tuple(map(_reading, sources[n])) for n in ("read", "not_read")), sources["requests"]))
+               SourcesRead(*(tuple(map(_reading, sources[n])) for n in ("read", "not_read")), sources["requests"]),
+               state["first_use"])
 
 
 def _candidate(row: Json) -> Candidate:
@@ -406,13 +408,14 @@ def _answer(path: str) -> tuple[Any, str]:
     return answer, re.sub(r"[^A-Za-z0-9._:/@()\[\]-]", "", model)[:100] or "unknown"
 
 
-def _check_first(run: Run, execution: str, feedback: Path) -> int:
+def _check_first(state: Path, run: Run, execution: str, feedback: Path) -> int:
     answer, _ = _answer(execution)
     result = judge([answer], sources_by_id(run.sources), Regulatory())
     if result.decision != "retry":
         print(f"first answer: {'clean' if result.decision == 'good' else 'refused, no second attempt'}")
         return 0
     write_feedback(str(feedback), answer, result.verdict)
+    save_state(state, replace(run, first_use=writer_use(execution)))
     print("first answer: " + "\n".join(public_lines(result.verdict)) + "\na second attempt gets the list")
     if out := os.environ.get("GITHUB_OUTPUT"):
         with open(out, "a", encoding="utf-8") as f:
@@ -437,8 +440,11 @@ def guard(state: Path, executions: Sequence[str], feedback: Path | None) -> int:
     try:
         run = load_state(state)
         if feedback is not None:
-            return _check_first(run, executions[0], feedback)
-        use = {**reading_use(run), "retry": len(executions) > 1, "writer": [writer_use(path) for path in executions]}
+            return _check_first(state, run, executions[0], feedback)
+        attempts = [writer_use(path) for path in executions]
+        if run.first_use is not None:
+            attempts[0] = run.first_use
+        use = {**reading_use(run), "retry": run.first_use is not None, "writer": attempts}
         result, model = _judge(run, executions)
         good = result.decision == "good"
         body = assemble(result.answer, run, result.verdict.rules) if good else result.answer

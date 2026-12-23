@@ -1,0 +1,133 @@
+"""PLAN-0006 T10 (SPEC-0019 REQ-1903, REQ-1909; ADR-0109; AC-1910 group part, AC-1918 tools part): the newsletter's
+workflow, read as text — the project has no YAML reader. Comments are left out, so no sentence can stand in for a rule."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+
+from ingest import newsletter
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def without_comments(path: str) -> str:
+    text = (ROOT / path).read_text(encoding="utf-8")
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+
+
+WORKFLOW = without_comments(".github/workflows/newsletter.yml")
+DIGEST = without_comments(".github/workflows/digest.yml")
+HEAD, JOBS = WORKFLOW.split("\njobs:\n")
+JOB_HEAD, _, REST = JOBS.partition("    steps:\n")
+STEPS = [f"      - {step}" for step in re.split(r"^      - ", REST, flags=re.MULTILINE)[1:]]
+WRITERS = [step for step in STEPS if "anthropics/claude-code-action@" in step]
+
+
+def run_of(step: str) -> str:
+    """What the step gives to the shell: the `run:` line, or the block under it."""
+    found = re.search(r"^        run: (.*(?:\n(?: {10}.*|\s*$))*)", step, re.MULTILINE)
+    return found[1] if found else ""
+
+
+def step_with(text: str) -> str:
+    (step,) = [step for step in STEPS if text in run_of(step)]
+    return step
+
+
+def test_it_is_started_by_hand_or_by_a_dispatch_only() -> None:
+    events = HEAD.split("\non:\n")[1].split("\npermissions:")[0]
+    assert re.findall(r"^  (\w+):", events, re.MULTILINE) == ["workflow_dispatch"]
+
+
+def test_its_inputs_are_the_ones_the_schedulers_entry_passes() -> None:
+    migration = (ROOT / "supabase/migrations/20261224000200_spec0019_newsletter_schedule.sql").read_text(encoding="utf-8")
+    entry = migration[migration.index("cron.schedule("):]
+    passed = re.findall(r"^    '(\w+)', ", entry, re.MULTILINE)
+    inputs = HEAD.split("    inputs:\n")[1].split("\npermissions:")[0]
+    assert re.findall(r"^      (\w+):", inputs, re.MULTILINE) == passed == ["kind", "origin", "period", "request"]
+
+
+def test_its_name_is_built_from_the_first_three_inputs_only() -> None:
+    (name,) = re.findall(r"^run-name: (.+)$", HEAD, re.MULTILINE)
+    assert name.startswith("newsletter ") and set(re.findall(r"inputs\.(\w+)", name)) == {"kind", "origin", "period"}
+
+
+def test_one_writer_at_a_time_and_none_is_cancelled() -> None:
+    assert re.findall(r"^  (\w+):", JOB_HEAD, re.MULTILINE) == ["write"]
+    assert "    concurrency:\n      group: newsletter-writer\n      cancel-in-progress: false\n" in JOB_HEAD
+    assert WORKFLOW.count("concurrency:") == 1 and "newsletter-writer" not in DIGEST
+    assert "    timeout-minutes: 25\n" in JOB_HEAD
+
+
+def test_the_job_may_only_read_the_repository() -> None:
+    assert "\npermissions:\n  contents: read\n" in f"{HEAD}\n" and WORKFLOW.count("permissions:") == 1
+    checkout = [step for step in STEPS if "actions/checkout@" in step]
+    assert len(checkout) == 1 and "persist-credentials: false" in checkout[0]
+
+
+def test_every_action_is_pinned_and_the_same_as_the_digests() -> None:
+    used = re.findall(r"uses: (\S+)", WORKFLOW)
+    assert used and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", action) for action in used)
+    assert set(used) <= set(re.findall(r"uses: (\S+)", DIGEST))
+    assert not [action for action in used if "artifact" in action]  # nothing is uploaded
+
+
+def test_the_writer_reads_the_prepared_files_and_can_do_nothing_else() -> None:
+    files = ["index.json", *(f"sources-{n}.json" for n in range(1, newsletter.MAX_FILES + 1))]
+    assert len(WRITERS) == 2
+    denied = re.findall(r'--disallowedTools "([^"]+)"', DIGEST)[0]
+    for step, more in zip(WRITERS, ([], ["feedback.json"])):
+        (allowed,) = re.findall(r'--allowedTools "([^"]+)"', step)
+        assert allowed.split(",") == [f"Read(./writer/{name})" for name in [*files, *more]]
+        assert re.findall(r'--disallowedTools "([^"]+)"', step) == [denied]
+        for line in ("--model sonnet", "--permission-mode default", 'show_full_output: "false"',
+                     'display_report: "false"', "claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}",
+                     "continue-on-error: true"):
+            assert line in step, line
+        assert "mcp" not in step.lower() and "api_key" not in step.lower()
+
+
+def test_the_secrets_go_only_to_the_steps_that_need_them() -> None:
+    with_database = [step for step in STEPS if "INGEST_DATABASE_URL" in step]
+    assert [run_of(step).split(" -m ")[1].split(" ")[:2] for step in with_database] == [
+        ["ingest.newsletter", "prepare"], ["ingest.newsletter", "guard"]]
+    assert not [step for step in WRITERS if "DATABASE" in step]
+    assert set(re.findall(r"secrets\.(\w+)", WORKFLOW)) == {
+        "CLAUDE_CODE_OAUTH_TOKEN", "GITHUB_TOKEN", "INGEST_DATABASE_URL"}
+    assert "secrets." not in HEAD + JOB_HEAD
+
+
+def test_nothing_from_outside_is_put_into_a_command() -> None:
+    assert len([step for step in STEPS if run_of(step)]) >= 6
+    for step in STEPS:
+        assert "${{" not in run_of(step)
+    in_steps = "".join(STEPS)
+    lines = re.findall(r"^ {10}(\w+): \$\{\{ inputs\.(\w+) \}\}$", in_steps, re.MULTILINE)
+    assert lines == [("ISSUE_KIND", "kind"), ("ISSUE_ORIGIN", "origin"), ("ISSUE_PERIOD", "period"),
+                     ("ISSUE_REQUEST", "request")]
+    assert in_steps.count("inputs.") == 4
+
+
+def test_the_state_stays_out_of_the_writers_reach_and_everything_is_removed_at_the_end() -> None:
+    prepare = step_with("ingest.newsletter prepare")
+    assert 'prepare writer "$RUNNER_TEMP/newsletter.json"' in run_of(prepare)
+    last = STEPS[-1]
+    assert "if: always()" in last and run_of(last).startswith("rm -f writer/*.json \"$RUNNER_TEMP/newsletter.json\"")
+    for name in ("EXECUTION_FILE", "RETRY_FILE"):
+        assert f'${{{name}:+"${name}"}}' in run_of(last)
+
+
+@pytest.mark.parametrize("text, condition", [
+    ("--feedback", "steps.prepare.outcome == 'success'"),
+    ("${RETRY_FILE:+", "steps.prepare.outcome == 'success'"),
+])
+def test_the_guard_runs_whatever_the_writer_did(text: str, condition: str) -> None:
+    (step,) = [s for s in STEPS if "ingest.newsletter guard" in run_of(s) and text in run_of(s)]
+    assert "!cancelled()" in step and condition in step and "continue-on-error" not in step
+
+
+def test_a_second_attempt_only_when_the_guard_asks_for_it() -> None:
+    assert "steps.check.outputs.retry == 'true'" in WRITERS[1] and "        if:" not in WRITERS[0]

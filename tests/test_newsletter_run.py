@@ -332,6 +332,20 @@ def test_a_format_fault_asks_for_a_second_answer_once(
     assert db.issues[0]["usage"]["retry"] is True and len(db.issues[0]["usage"]["writer"]) == 2
 
 
+@pytest.mark.parametrize("second, warnings", [(answer(), []), (too_many_sentences(), ["sentences"])])
+def test_both_attempts_in_one_file_the_second_counts_and_the_firsts_use_is_kept(
+        db: Database, steps: Steps, second: dict[str, Any], warnings: list[str]) -> None:
+    """The writer's action gives every run the same file, so the second attempt takes the first one's place."""
+    steps.prepare()
+    path = execution(steps.tmp / "one.json", too_many_sentences())
+    newsletter.main(["guard", str(steps.state), path, "--feedback", str(steps.folder / "feedback.json")])
+    text = Path(execution(steps.tmp / "one.json", second)).read_text(encoding="utf-8")
+    Path(path).write_text(text.replace('"num_turns": 9', '"num_turns": 4'), encoding="utf-8")
+    assert newsletter.main(["guard", str(steps.state), path, path]) == 0
+    assert db.issues[0]["body"]["warnings"] == warnings
+    assert [w["steps"] for w in db.issues[0]["usage"]["writer"]] == [9, 4]
+
+
 def test_a_second_attempt_without_an_answer_is_refused(db: Database, steps: Steps) -> None:
     steps.prepare()
     assert steps.guard(too_many_sentences()) == 1
