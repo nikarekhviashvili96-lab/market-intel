@@ -118,11 +118,18 @@ def test_only_the_readable_page_is_read_and_the_reasons_are_stored() -> None:
 
 def test_the_reading_record_describes_exactly_the_text_given_to_the_writer() -> None:
     reading = Web({PAGE: html(text_of(9000))}).read(candidate(PAGE)).read[0]
-    assert reading.page_text == text_of(9000)[:8000]
+    text = reading.page_text
+    assert text_of(9000).startswith(text)
     assert reading.records == (sources.SourceRecord(
-        item_link=PAGE, url=PAGE, source="page", was_read=True, reason=None, read_at=NOW, length=8000,
-        fingerprint=hashlib.sha256(text_of(9000)[:8000].encode()).hexdigest()),)
+        item_link=PAGE, url=PAGE, source="page", was_read=True, reason=None, read_at=NOW, length=len(text),
+        fingerprint=hashlib.sha256(text.encode()).hexdigest()),)
     assert reading.words is None
+
+
+@pytest.mark.parametrize(("before", "end"), [(7994, " 14.35"), (7995, "x"), (7993, " 14.35")])
+def test_a_page_is_cut_to_8000_characters_and_never_inside_a_figure(before: int, end: str) -> None:
+    text = "x" * before + " 14.35 percent"
+    assert Web({PAGE: html(text)}).read(candidate(PAGE)).read[0].page_text == "x" * before + end.removeprefix("x")
 
 
 @pytest.mark.parametrize(("size", "read"), [(399, False), (400, True)])

@@ -5,9 +5,11 @@ the writer may be given, and one reading record per source for `markets.issue_so
 - One request at a time, a pause between requests to one site, the job's User-Agent, at most MAX_REQUESTS a run
   (every redirect is one). Only https addresses on the public internet are asked, a redirect's target included, and
   only on the site the request began at: the terms were read for that site.
+- The original document is the stored link itself when it is a PDF, otherwise at most one PDF linked from the page's
+  main text, chosen by the words it shares with the title (choose_document).
 - Whatever goes wrong with one source is its own record's reason; the others are not touched.
 
-Page text is outside text (ADR-0007): it is data here and for the writer, never an instruction. Nothing is printed.
+Page and PDF text is outside text (ADR-0007): it is data here and for the writer, never an instruction. Nothing is printed.
 """
 
 from __future__ import annotations
@@ -23,10 +25,12 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from typing import Generic, Literal, Protocol, TypeVar
+from urllib.parse import unquote
 
 import httpx
 
 from ingest.feeds import USER_AGENT
+from ingest.newsletter_pdf import MAX_PAGES, PdfNotRead, pdf_text
 from ingest.newsletter_terms import NOT_SUMMARISED, may_give_to_writer
 
 MAX_REQUESTS = 70
@@ -35,7 +39,10 @@ MAX_DOWNLOAD = 10_000_000  # bytes
 DOWNLOAD_SECONDS = 30
 PAUSE_SECONDS = 2.0
 MIN_CHARS = 400
+DOCUMENT_CHARS = 12_000  # what the writer may be given: the document and a shorter page, or the page alone
+PAGE_CHARS_WITH_DOCUMENT = 4_000
 PAGE_CHARS = 8_000
+MIN_SHARED_WORDS = 2
 
 COULD_NOT_BE_READ = "Source could not be read, so it is not summarised"
 
@@ -78,6 +85,7 @@ class Reading(Generic[C]):
     records: tuple[SourceRecord, ...]
     page_text: str = ""
     document_text: str = ""
+    document_url: str | None = None  # the original document the code chose, read or not; None when there is none
     page_links: tuple[str, ...] = ()  # every web address linked from the page's main text
 
     @property
@@ -110,6 +118,10 @@ class _Answer:
     content_type: str
     charset: str | None
     body: bytes
+
+    @property
+    def is_pdf(self) -> bool:
+        return self.content_type == "application/pdf" or self.body.startswith(b"%PDF-")
 
 
 def system_resolve(host: str) -> list[str]:
@@ -343,51 +355,178 @@ def _markup(answer: _Answer) -> str:
     return answer.body.decode("utf-8", errors="replace")
 
 
+# ── the original document ──────────────────────────────────────────────────────────────────────────────────────────
+# Words that say nothing about which document it is: grammar, kinds of paper, file words, months.
+COMMON_WORDS = frozenset("""
+a an and are as at be by for from has in into is it its of on or that the their this to under was will with
+annex announcement appendix article bulletin consultation document download english en file final full guidance
+guidelines letter media new news note paper pdf press publication publishes published read release report reports
+speech statement summary text update version view
+january february march april may june july august september october november december
+""".split())
+# An institution's own name is on all of its files (core.sources has the same names).
+INSTITUTIONS = {
+    "bis": "Bank for International Settlements BIS",
+    "fsb": "Financial Stability Board FSB",
+    "ecb": "European Central Bank ECB",
+    "eba": "European Banking Authority EBA",
+    "fed": "Board of Governors of the Federal Reserve System",
+    "esrb": "European Systemic Risk Board ESRB",
+    "boe": "Bank of England BoE",
+    "srb": "Single Resolution Board SRB",
+    "fdic": "Federal Deposit Insurance Corporation FDIC",
+    "adb": "Asian Development Bank ADB",
+    "eib": "European Investment Bank EIB",
+    "aiib": "Asian Infrastructure Investment Bank AIIB",
+    "worldbank": "World Bank",
+    "finma": "Swiss Financial Market Supervisory Authority FINMA",
+}
+
+
+def _words(text: str) -> set[str]:
+    """Lower-case words of two letters or more; figures are not words (a shared year says nothing)."""
+    return set(re.findall(r"[^\W\d_]{2,}", text.lower()))
+
+
+def _file(address: str) -> str:
+    """The address without its query and fragment: one file, however it is linked."""
+    return address.partition("#")[0].partition("?")[0]
+
+
+def _is_pdf_link(address: str) -> bool:
+    return _file(address).lower().endswith(".pdf")
+
+
+def choose_document(story: Story, page: Page, page_url: str, site_wide: frozenset[str]) -> str | None:
+    """The one PDF linked from the page's main text whose link text and file name share the most words with the
+    title, at least MIN_SHARED_WORDS, common words and the institution's name not counted. Between equals the one
+    with the fewest other words ("Annex to …" loses); still equal, none — a place on the page never decides. Not
+    taken: a file another candidate's page links too, and a file on another site, whose terms may differ."""
+    own_name = _words(f"{INSTITUTIONS.get(story.source_id, '')} {story.publisher}")
+    title = _words(story.title) - COMMON_WORDS - own_name
+    best: dict[str, tuple[int, int]] = {}  # file address → (shared words, minus the other words)
+    addresses: dict[str, str] = {}  # file address → the address as linked
+    for address, link_text in page.links:
+        file = _file(address)
+        if not _is_pdf_link(address) or file in site_wide or not _same_site(httpx.URL(page_url), httpx.URL(address)):
+            continue
+        name = _words(f"{link_text} {unquote(file.rpartition('/')[2])}")
+        shared = name & title
+        if len(shared) >= MIN_SHARED_WORDS:
+            score = (len(shared), -len(name - title - COMMON_WORDS - own_name))
+            best[file] = max(score, best.get(file, score))
+            addresses.setdefault(file, address.partition("#")[0])
+    top = [file for file, score in best.items() if score == max(best.values())]
+    return addresses[top[0]] if len(top) == 1 else None
+
+
 # ── the reading step ───────────────────────────────────────────────────────────────────────────────────────────────
+def _long_enough(text: str, where: str) -> str:
+    if len(text) < MIN_CHARS:
+        raise NotRead(f"{where} has {len(text)} characters of text, fewer than {MIN_CHARS}")
+    return text
+
+
+def _cut(text: str, size: int) -> str:
+    """The start of the text, at most `size` characters, ending with a whole word: "14.35" cut to "14.3" would be a
+    figure the source does not hold, and the guard compares with the cut text."""
+    cut = text[:size]
+    if len(text) > size and not text[size].isspace():
+        cut = re.sub(r"\S+\Z", "", cut) or cut
+    return cut.rstrip()
+
+
+def _document(answer: _Answer) -> str:
+    return _long_enough(clean_text(pdf_text(answer.body)), f"the PDF, in its first {MAX_PAGES} pages,")
+
+
 def _reason(exc: Exception) -> str:
-    return str(exc) if isinstance(exc, NotRead) else f"the reading step failed: {type(exc).__name__}"
+    return str(exc) if isinstance(exc, (NotRead, PdfNotRead)) else f"the reading step failed: {type(exc).__name__}"
 
 
 class _Reader(Generic[C]):
-    """One candidate on its way through the step."""
+    """One candidate on its way through the step: its stored link first, then its original document."""
 
     def __init__(self, candidate: C) -> None:
         self.candidate = candidate
         self.page: Page | None = None
-        self.page_at: dt.datetime | None = None
-        self.page_reason: str | None = None
+        self.page_url = ""  # where the page answered
+        self.document_url: str | None = None
+        self.page_text = self.document_text = ""  # not yet cut
+        self._reasons: dict[str, str] = {}  # "page" or "document" → why it was not read
+        self._asked_at: dict[str, dt.datetime] = {}
 
     def read_link(self, fetcher: _Fetcher, now: Callable[[], dt.datetime]) -> None:
-        """Ask for the stored link, once."""
+        """Ask for the stored link, once: a page, or the original document itself."""
         if not may_give_to_writer(self.candidate.source_id):
-            self.page_reason = NOT_SUMMARISED
+            self._reasons["page"] = NOT_SUMMARISED
             return
+        kind = "document" if _is_pdf_link(self.candidate.link) else "page"  # what it is when nothing comes back
         asked = fetcher.requests
         try:
             answer = fetcher.get(self.candidate.link)
-            if answer.content_type not in ("", "text/html", "application/xhtml+xml"):
+            kind = "document" if answer.is_pdf else "page"
+            if answer.is_pdf:
+                self.document_text = _document(answer)
+            elif answer.content_type in ("", "text/html", "application/xhtml+xml"):
+                self.page, self.page_url = parse_page(_markup(answer), answer.url), answer.url
+                self.page_text = _long_enough(self.page.text, "the page")
+            else:
                 raise NotRead("neither a web page nor a PDF")
-            self.page = parse_page(_markup(answer), answer.url)
-            if len(self.page.text) < MIN_CHARS:
-                raise NotRead(f"the page has {len(self.page.text)} characters of text, fewer than {MIN_CHARS}")
         except Exception as exc:  # noqa: BLE001 — a fault with one source must not reach the others
-            self.page_reason = _reason(exc)
+            self._reasons[kind] = _reason(exc)
         if fetcher.requests > asked:
-            self.page_at = now()
+            self._asked_at[kind] = now()
+        if kind == "document":
+            self.document_url = self.candidate.link
+
+    def read_document(self, fetcher: _Fetcher, now: Callable[[], dt.datetime], site_wide: frozenset[str]) -> None:
+        """Ask for the one PDF the page links as its original document, if there is one."""
+        if self.page is None:
+            return
+        self.document_url = choose_document(self.candidate, self.page, self.page_url, site_wide)
+        if self.document_url is None:
+            return
+        asked = fetcher.requests
+        try:
+            answer = fetcher.get(self.document_url)
+            if not answer.is_pdf:
+                raise NotRead("not a PDF")
+            self.document_text = _document(answer)
+        except Exception as exc:  # noqa: BLE001 — as above
+            self._reasons["document"] = _reason(exc)
+        if fetcher.requests > asked:
+            self._asked_at["document"] = now()
 
     def result(self) -> Reading[C]:
-        page_text = self.page.text[:PAGE_CHARS] if self.page and self.page_reason is None else ""
-        record = _record(self.candidate.link, self.candidate.link, "page", page_text, self.page_reason, self.page_at)
-        return Reading(self.candidate, (record,), page_text,
-                       page_links=tuple(url for url, _ in self.page.links) if self.page else ())
+        link = self.candidate.link
+        document = _cut(self.document_text, DOCUMENT_CHARS)
+        page = _cut(self.page_text, PAGE_CHARS_WITH_DOCUMENT if document else PAGE_CHARS)
+        records: list[SourceRecord] = []
+        if self.document_url != link:
+            records.append(self._record(link, "page", page))
+        if self.document_url is not None:
+            records.append(self._record(self.document_url, "document", document))
+        return Reading(self.candidate, tuple(records), page, document, self.document_url,
+                       tuple(url for url, _ in self.page.links) if self.page else ())
+
+    def _record(self, url: str, source: Literal["page", "document"], text: str) -> SourceRecord:
+        item_link, read_at = self.candidate.link, self._asked_at.get(source)
+        if source in self._reasons:
+            return SourceRecord(item_link, url, source, False, self._reasons[source], read_at, None, None)
+        return SourceRecord(item_link, url, source, True, None, read_at, len(text),
+                            hashlib.sha256(text.encode()).hexdigest())
 
 
-def _record(item_link: str, url: str, source: Literal["page", "document"], text: str, reason: str | None,
-            read_at: dt.datetime | None) -> SourceRecord:
-    if reason is not None:
-        return SourceRecord(item_link, url, source, False, reason, read_at, None, None)
-    return SourceRecord(item_link, url, source, True, None, read_at, len(text),
-                        hashlib.sha256(text.encode()).hexdigest())
+def _site_wide(readers: Iterable[_Reader[C]]) -> frozenset[str]:
+    """The PDFs that two or more candidates' pages of one site link, anywhere on the page: no item's own document."""
+    pages: dict[tuple[str, str], set[str]] = {}
+    for reader in readers:
+        if reader.page:
+            for address in reader.page.all_links:
+                if _is_pdf_link(address):
+                    pages.setdefault((_site(httpx.URL(reader.page_url)), _file(address)), set()).add(reader.page_url)
+    return frozenset(file for (_, file), linked_from in pages.items() if len(linked_from) > 1)
 
 
 def _utc_now() -> dt.datetime:
@@ -397,11 +536,15 @@ def _utc_now() -> dt.datetime:
 def read_sources(candidates: Iterable[C], client: httpx.Client, *, now: Callable[[], dt.datetime] = _utc_now,
                  resolve: Callable[[str], list[str]] = system_resolve, sleep: Callable[[float], None] = time.sleep,
                  clock: Callable[[], float] = time.monotonic) -> SourcesRead[C]:
-    """Read every candidate's stored link, one after another. Never raises for a source's fault."""
+    """Read every candidate's stored link, then every original document, one after another. Never raises for a
+    source's fault."""
     fetcher = _Fetcher(client, resolve, sleep, clock)
     readers = [_Reader(c) for c in candidates]
     for reader in readers:
         reader.read_link(fetcher, now)
+    site_wide = _site_wide(readers)
+    for reader in readers:
+        reader.read_document(fetcher, now, site_wide)
     results = [reader.result() for reader in readers]
     return SourcesRead(tuple(r for r in results if r.was_read), tuple(r for r in results if not r.was_read),
                        fetcher.requests)
