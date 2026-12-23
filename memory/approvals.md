@@ -49,3 +49,8 @@ status: living
 | 2026-12-22 13:09 +0400 | SPEC-0019 | draft → approved | docs/specs/SPEC-0019-regulatory-newsletter.md | — |
 | 2026-12-22 13:10 +0400 | SPEC-0020 | draft → approved | docs/specs/SPEC-0020-weekly-letter.md | — |
 | 2026-12-22 13:10 +0400 | SPEC-0021 | draft → approved | docs/specs/SPEC-0021-investing-tab.md | — |
+| 2026-12-23 08:53 +0400 | PLAN-0005 | draft → approved | docs/plans/PLAN-0005-menu-and-page-order.md | — |
+| 2026-12-23 08:56 +0400 | ADR-0108 | proposed → accepted | docs/adr/ADR-0108-issue-storage-one-set-of-tables-for-every-kind.md | — |
+| 2026-12-23 08:57 +0400 | ADR-0109 | proposed → accepted | docs/adr/ADR-0109-one-newsletter-workflow-schedule-and-generate.md | — |
+| 2026-12-23 08:57 +0400 | ADR-0110 | proposed → accepted | docs/adr/ADR-0110-one-guard-core-and-the-writers-boundary.md | — |
+| 2026-12-23 08:57 +0400 | PLAN-0006 | draft → approved | docs/plans/PLAN-0006-regulatory-newsletter.md | — |
