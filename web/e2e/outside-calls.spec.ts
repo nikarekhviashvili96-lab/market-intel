@@ -48,9 +48,23 @@ test("the company page reads Yahoo once per cache window; every other page opens
   expect(outside(second), "the second open inside the cache window asks nothing outside").toBe(0);
   expect(second.rest, "the second open still reads the database").toBeGreaterThan(0);
 
-  for (const path of NO_OUTSIDE_CALLS) {
+  // PLAN-0006 T11: the newsletter's list and one issue (SPEC-0019 REQ-1901: "opening either page calls no outside
+  // service"). The issue is made up and stored in the fake, as the job stores one; taken away again at the end.
+  const stored = await fetch(`${FAKE_URL}/__fake/issues`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      title: "Sample issue", period_start: "2026-12-01", period_end: "2026-12-31",
+      body: { also_worth_knowing: [{ title: "Sample publication", link: "https://example.test/doc/1.pdf", summary: "Sample summary." }], counts: { read: 1, not_read: 0 } },
+    }),
+  });
+  const { id } = (await stored.json()) as { id: number };
+  const NEWSLETTER = ["/regulatory/newsletter", `/regulatory/newsletter/${id}`];
+
+  for (const path of [...NO_OUTSIDE_CALLS, ...NEWSLETTER]) {
     const c = await countsFor(page, path);
     expect(c.rest, `${path} read its data`).toBeGreaterThan(0);
     expect(outside(c), `${path}: outside calls on open`).toBe(0);
   }
+  await fetch(`${FAKE_URL}/__fake/reset`, { method: "POST" });
 });
