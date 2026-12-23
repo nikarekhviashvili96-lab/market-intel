@@ -40,6 +40,10 @@ async function openToday(page: Page) {
   await expect(page.getByTestId("skeleton")).toHaveCount(0);
 }
 
+/** The quick links as they read: each section's name, then its tabs' names. */
+const quickLinks = (page: Page) =>
+  page.locator('[data-testid="today-links"] > div').evaluateAll((els) => els.map((e) => [...e.querySelectorAll("span, a")].map((x) => (x.textContent ?? "").trim())));
+
 test("login lands on Today, and / answers with the page itself — no redirect to Markets", async ({ page }) => {
   await logIn(page);
   expect(new URL(page.url()).pathname).toBe("/");
@@ -52,7 +56,7 @@ test("login lands on Today, and / answers with the page itself — no redirect t
   expect(tbilisiDay(stamp as string)).toBe(tbilisiDay(new Date()));
   // the mark in the header leads back here from any page
   await page.goto("/regulatory/radar");
-  await page.locator("body > header a[href='/']").first().click(); // the mark; the item "Today" is the second link to "/" (SPEC-0017 REQ-1701)
+  await page.locator("body > header a[href='/']").click(); // the mark, the header's one link to "/" (SPEC-0018 REQ-1815)
   await page.waitForURL((u) => u.pathname === "/");
   // signed out, / asks for the login like every other page
   await page.context().clearCookies();
@@ -98,8 +102,16 @@ test("the owner sees five blocks, and each figure is the one on the page it link
   const more = squeeze(await page.getByTestId("today-radar-more").innerText());
   const links = await page.locator('[data-testid="today-links"] a').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
   expect(links).toEqual([
-    "/markets", "/news/global", "/regulatory/radar", "/markets/digest", "/economy/georgia", "/economy/united-states",
-    "/portfolio", "/portfolio/portfolios", "/portfolio/analytics",
+    "/markets", "/markets/digest", "/economy/georgia", "/economy/united-states", "/news/global", "/news/ai", "/news/georgia",
+    "/regulatory/radar", "/portfolio", "/portfolio/portfolios", "/portfolio/analytics",
+  ]);
+  // the menu's five sections, each with its tabs' names (SPEC-0018 REQ-1816)
+  expect(await quickLinks(page)).toEqual([
+    ["Markets", "Overview", "Digest"],
+    ["Economy", "Georgia", "United States"],
+    ["News", "Global", "AI", "Georgia"],
+    ["Regulatory", "Radar"],
+    ["Portfolio", "Watchlist", "Portfolios", "Analytics"],
   ]);
   // each block's link is the page the figures are compared with below
   for (const [id, href] of [["digest", "/markets/digest"], ["portfolio", `/portfolio/portfolios?p=${DEMO}`], ["markets", "/markets"], ["radar", "/regulatory/radar"]]) {
@@ -183,7 +195,8 @@ test("a viewer sees no portfolio block and nothing from a non-shareable source",
   for (const word of ["Sample", "Demo portfolio", "Day change", "$", "%"]) expect(body, word).not.toContain(word);
   // the quick links leave the owner-only pages out
   const links = await page.locator('[data-testid="today-links"] a').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
-  expect(links).toEqual(["/markets", "/news/global", "/regulatory/radar", "/economy/georgia", "/economy/united-states"]);
+  expect(links).toEqual(["/markets", "/economy/georgia", "/economy/united-states"]);
+  expect(await quickLinks(page)).toEqual([["Markets", "Overview"], ["Economy", "Georgia", "United States"]]);
   // and the answer itself, as it left the server, carries none of it either
   const html = await (await page.context().request.get("/")).text();
   expect(html).toContain(">Today</h1>");

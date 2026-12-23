@@ -263,6 +263,10 @@ test.describe("the menu at 1440 px", () => {
       expect(await sectionNames(page), `a viewer on ${address}`).toEqual(["Markets", "Economy"]);
       await expect(tabRow(page, "Markets"), `a viewer on ${address}: Markets has one tab, no row`).toHaveCount(0);
     }
+    // the home page's quick links list the same
+    await settled(page, "/");
+    const quick = await page.getByTestId("today-links").locator("a").evaluateAll((els) => els.map((e) => [e.getAttribute("href"), e.textContent]));
+    expect(quick, "a viewer's quick links").toEqual([["/markets", "Overview"], ["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"]]);
     await settled(page, "/economy/georgia");
     expect(await tabRow(page, "Economy").getByRole("link").allInnerTexts(), "Economy's tabs are everyone's").toEqual(["Georgia", "United States"]);
     // a viewer who types a hidden tab's address gets the page as before, and no row that names its neighbours
@@ -271,7 +275,7 @@ test.describe("the menu at 1440 px", () => {
       await expect(tabRow(page, section), `a viewer on ${address}`).toHaveCount(0);
     }
     // the answer as it left the server, the parts before and after the role arrived alike
-    for (const address of ["/account/password", "/markets", "/series/DGS10"]) {
+    for (const address of ["/account/password", "/markets", "/series/DGS10", "/"]) {
       const html = await (await api.get(address)).text();
       expect(html, `${address}: the menu is in the answer`).toContain(">Economy<");
       expect(hiddenIn(html), `${address}: the raw answer names nothing hidden`).toEqual([]);

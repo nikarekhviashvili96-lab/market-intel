@@ -18,24 +18,6 @@ export function tabRow(section: SeenSection): SeenSection["tabs"] {
   return section.tabs.length > 1 ? section.tabs : [];
 }
 
-// What the home page's quick links (app/page.tsx) draw until PLAN-0005 T4c moves them to the list of lib/menu.json.
-
-/** Markets' sub-tabs: each its own route, loading only its own data. The countries' pages are the Economy section's
- *  tabs, made from the list of countries (lib/economy/countries.ts COUNTRY_TABS). */
-export const MARKETS_TABS = [
-  ["/markets", "Overview"],
-  ["/news/global", "News"],
-  ["/regulatory/radar", "Radar"],
-  ["/markets/digest", "Digest"],
-] as const;
-
-/** Portfolio's sub-tabs (SPEC-0005 REQ-500). */
-export const PORTFOLIO_TABS = [
-  ["/portfolio", "Watchlist"],
-  ["/portfolio/portfolios", "Portfolios"],
-  ["/portfolio/analytics", "Analytics"],
-] as const;
-
 // The look of the navigation (owner's decision, 2026-12-15; design/DESIGN.md section 5, "Navigation"). Plain strings in
 // a plain module, so a server component (the Analytics tabs) and a client one (AppNav) read the same classes.
 

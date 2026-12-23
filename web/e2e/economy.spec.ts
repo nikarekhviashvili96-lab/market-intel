@@ -219,12 +219,12 @@ test("the links lead to Economy: Markets has two tabs, Overview and Digest; the 
     await landed(address, title);
   }
 
-  // Today's quick links: the countries under Economy, the four Markets tabs under Markets
+  // Today's quick links: the countries under Economy, in the menu's order (SPEC-0018 REQ-1816)
   await open(page, "/");
   const quick = page.getByTestId("today-links");
   const hrefs = await quick.locator("a").evaluateAll((els) => els.map((e) => e.getAttribute("href")));
-  expect(hrefs.slice(0, 6)).toEqual(["/markets", "/news/global", "/regulatory/radar", "/markets/digest", "/economy/georgia", "/economy/united-states"]);
-  expect(await quick.locator("span").evaluateAll((els) => els.map((e) => e.textContent))).toEqual(["Markets", "Economy", "Portfolio"]);
+  expect(hrefs.slice(0, 4)).toEqual(["/markets", "/markets/digest", "/economy/georgia", "/economy/united-states"]);
+  expect(await quick.locator("span").evaluateAll((els) => els.map((e) => e.textContent))).toEqual(SECTION_NAMES);
   await quick.getByRole("link", { name: "United States", exact: true }).click();
   await landed("/economy/united-states", "US Economy");
 
