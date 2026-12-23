@@ -1,0 +1,35 @@
+// Regulatory → Newsletter, /regulatory/newsletter (SPEC-0019 REQ-1901; PLAN-0006 T11): every good issue of the
+// regulatory kind, newest first. Owner only, decided on the server: the role is asked first (lib/role.ts, the same
+// answer every owner-only page uses), and anyone else gets "not found" before a single issue is read. Read on every
+// request under the owner's own session — never kept between requests, so an issue written a moment ago is listed.
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import IssueList from "@/app/components/issues/IssueList";
+import { PageHeader } from "@/app/components/Page";
+import { RowsSkeleton } from "@/app/components/Skeleton";
+import { ISSUE_PLACES, loadIssues } from "@/lib/issues";
+import { roleAnswer } from "@/lib/role";
+import { createClient } from "@/lib/supabase/server";
+
+const KIND = "regulatory";
+
+export default function NewsletterPage() {
+  return (
+    <Suspense fallback={<RowsSkeleton rows={4} label="newsletters" />}>
+      <Issues />
+    </Suspense>
+  );
+}
+
+async function Issues() {
+  const supabase = await createClient();
+  const role = await roleAnswer(supabase);
+  if (role.error || role.data !== "owner") notFound();
+  const issues = await loadIssues(supabase, KIND);
+  return (
+    <main className="flex flex-col gap-6">
+      <PageHeader title={ISSUE_PLACES[KIND].title} description="The regulatory newsletter: each issue as it was written. Every issue is a draft until you have read it." />
+      <IssueList kind={KIND} issues={issues} />
+    </main>
+  );
+}

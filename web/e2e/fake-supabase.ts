@@ -715,6 +715,9 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
   "markets.feed_items": [...SAMPLE_HEADLINES, ...SAMPLE_RADAR, ...SAMPLE_GEORGIA, ...SAMPLE_AI],
   "markets.digests": SAMPLE_DIGESTS,
   "markets.news_sentiment": SAMPLE_SENTIMENT,
+  // SPEC-0019 / ADR-0108: stored issues — none until a check stores one (POST /__fake/issues below); the owner's
+  // alone, as row-level security answers (readableRows: nothing for a viewer or an account without a role)
+  "markets.issues": [],
   "markets.quotes_latest": quotesOf(),
   // SPEC-0006: General holds the seven demo tickers, a second sample list holds two of them
   "portfolio.watchlists": [
@@ -892,7 +895,11 @@ function resetTables() {
   TABLES["core.series"] = [...PRISTINE.series];
   TABLES["portfolio.watchlist"] = [...PRISTINE.watchlist];
   TABLES["portfolio.sales"] = [...PRISTINE.sales];
+  TABLES["markets.issues"] = [];
+  issueSeq = 0;
 }
+// PLAN-0006 T11: the id the fake gives the next stored issue, as the table's identity column does
+let issueSeq = 0;
 
 // PLAN-0003 T22: the holding check of `portfolio.sales` (SPEC-0015 REQ-1501), as the database's deferred trigger
 // decides it — with the site's own `heldOn` (lib/wm/basis.ts, the same rule as `portfolio.held_on`) over this fake's
@@ -1149,6 +1156,15 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     radarExtra = url.searchParams.get("on") === "1";
     await tellSite(url.searchParams);
     return send(req, res, 204);
+  }
+  // PLAN-0006 T11: store one issue, as the newsletter job's insert does (the site itself never writes one). The body
+  // is the row's columns; the fake adds the id and answers it. The site is NOT told — the pages that show issues are
+  // not in the cross-request cache, and e2e/newsletters.spec.ts holds them to that. /__fake/reset empties the table.
+  if (req.method === "POST" && url.pathname === "/__fake/issues") {
+    const row = await readBody(req);
+    const id = ++issueSeq;
+    TABLES["markets.issues"].push({ kind: "regulatory", status: "ok", origin: "scheduled", created_at: new Date().toISOString(), ...row, id });
+    return send(req, res, 200, { id });
   }
   if (req.method === "POST" && url.pathname === "/__fake/refuse-lot-edit") {
     refuseLotEdit = url.searchParams.get("on") === "1";
