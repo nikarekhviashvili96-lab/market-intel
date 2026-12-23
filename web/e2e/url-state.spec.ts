@@ -173,7 +173,7 @@ for (const c of CONTROLS) {
 
       // away, by a link of the site, and Back
       const away = pathOf(page).startsWith("/markets") || pathOf(page).startsWith("/series") ? "/portfolio" : "/markets";
-      await page.locator(`nav[aria-label="Sections"] a[href="${away}"]`).click();
+      await page.locator(`nav[aria-label="Sections"]:visible a[href="${away}"]`).click();
       await page.waitForURL((u) => u.pathname === away);
       await page.goBack();
       await expect(page).toHaveURL(address);

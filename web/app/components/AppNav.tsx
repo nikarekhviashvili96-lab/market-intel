@@ -1,24 +1,24 @@
 "use client";
 
-// Two-level navigation (owner, 2026-11-29). The header's nav lists the sections this reader sees, handed over by the
-// server (Menu.tsx; SPEC-0018 REQ-1815, REQ-1818) — this code knows none by name; a section's own sub-tabs sit under
-// the header.
-// Their look (owner, 2026-12-15): the sections are separate buttons, a section's tabs one segmented control (lib/nav.ts).
-// Both stay on one line at every width and scroll sideways on a phone. Hidden on the login and password-setting pages.
+// Two-level navigation (owner, 2026-11-29). The sections this reader sees are handed over by the server (Menu.tsx;
+// SPEC-0018 REQ-1815, REQ-1818) — this code knows none by name: buttons in the header, on a phone a bar at the bottom of
+// the screen (REQ-1816). A section's own sub-tabs sit under the header at every width.
+// Their look (owner, 2026-12-15): the sections are separate buttons, a section's tabs one segmented control (lib/nav.ts)
+// that scrolls sideways inside itself on a phone. No sections on the login and password-setting pages.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import PillRow from "./PillRow";
-import { SECTION_BUTTON, sectionAt, SEGMENT, SEGMENT_TRACK, type SeenSection, under } from "@/lib/nav";
+import { BAR_ROOM, type MenuPlace, SECTION_LOOK, sectionAt, SEGMENT, SEGMENT_TRACK, type SeenSection, under } from "@/lib/nav";
 import SignOutButton from "./SignOutButton";
 
 type Tabs = readonly (readonly [string, string])[];
 
 const WITHOUT_NAV = ["/login", "/auth"];
 
-export default function AppNav({ sections }: { sections: readonly SeenSection[] }) {
+export default function AppNav({ sections, place }: { sections: readonly SeenSection[]; place: MenuPlace }) {
   const path = usePathname() ?? "/";
   if (WITHOUT_NAV.some((p) => under(path, p))) return null;
-  return <NavList sections={sections} path={path} />;
+  return <NavList sections={sections} path={path} place={place} />;
 }
 
 export const HOME_MARK = "flex min-h-14 min-w-11 shrink-0 items-center justify-center gap-2 font-serif text-lg font-semibold tracking-tight";
@@ -38,15 +38,16 @@ export function HomeLink({ label, children }: { label: string; children: React.R
 
 /** The section links, each to the first tab this reader sees of it (where the section's bare address leads too, one
  *  redirect later); `path` null (while the page streams in) marks none as current. The home page is the logo's. */
-export function NavList({ sections, path }: { sections: readonly SeenSection[]; path: string | null }) {
+export function NavList({ sections, path, place }: { sections: readonly SeenSection[]; path: string | null; place: MenuPlace }) {
   if (sections.length === 0) return null; // an account without a role has no menu
   const current = path === null ? null : sectionAt(path, sections);
-  return (
-    <nav aria-label="Sections" className="no-scrollbar min-w-0 overflow-x-auto">
-      <ul className="flex min-h-14 min-w-max items-center gap-1 sm:gap-2">
+  const look = SECTION_LOOK[place];
+  const nav = (
+    <nav aria-label="Sections" className={look.nav}>
+      <ul className={look.list}>
         {sections.map((s) => (
-          <li key={s.href} className="flex">
-            <Link href={s.tabs[0][0]} aria-current={s === current ? "page" : undefined} className={SECTION_BUTTON}>
+          <li key={s.href} className={look.item}>
+            <Link href={s.tabs[0][0]} aria-current={s === current ? "page" : undefined} className={look.button}>
               {s.name}
             </Link>
           </li>
@@ -54,6 +55,8 @@ export function NavList({ sections, path }: { sections: readonly SeenSection[]; 
       </ul>
     </nav>
   );
+  // the bar's room comes and goes with the bar
+  return place === "bar" ? <div className={BAR_ROOM}>{nav}</div> : nav;
 }
 
 /** A section's tab row, its tabs handed over by the server (Menu.tsx): the current tab is the one whose address is

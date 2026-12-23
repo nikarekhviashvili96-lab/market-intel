@@ -21,11 +21,33 @@ export function tabRow(section: SeenSection): SeenSection["tabs"] {
 // The look of the navigation (owner's decision, 2026-12-15; design/DESIGN.md section 5, "Navigation"). Plain strings in
 // a plain module, so a server component (the Analytics tabs) and a client one (AppNav) read the same classes.
 
-/** The sections in the header: separate buttons, 38 px high from Tailwind's `sm` (44 px on a phone, with less room
- *  at the sides so the names fit — SPEC-0017 REQ-1701), radius 8; the open section is filled with the accent, the
- *  others have a border. */
-export const SECTION_BUTTON =
-  "inline-flex min-h-11 items-center rounded-[8px] border border-input bg-ctl px-2 text-sm sm:px-3.5 font-medium whitespace-nowrap text-foreground transition-colors hover:bg-ctl-hover sm:h-[38px] sm:min-h-0 aria-[current=page]:border-accent aria-[current=page]:bg-accent aria-[current=page]:text-accent-on aria-[current=page]:hover:bg-accent-hover";
+/** Where the sections stand (SPEC-0018 REQ-1816): in the header from Tailwind's `sm` up; below it in a bar fixed at the
+ *  bottom of the screen, above the phone's own area (--safe-bottom, app/globals.css). Each place is drawn, one is shown. */
+export type MenuPlace = "header" | "bar";
+
+type PlaceLook = { nav: string; list: string; item: string; button: string };
+
+const CURRENT = "aria-[current=page]:border-accent aria-[current=page]:bg-accent aria-[current=page]:text-accent-on aria-[current=page]:hover:bg-accent-hover";
+
+/** The sections are separate buttons, radius 8; the open one is filled with the accent, the others have a border. In the
+ *  header 38 px high; in the bar 44 px high and of equal widths, in smaller type so that the longest name stays whole. */
+export const SECTION_LOOK: Record<MenuPlace, PlaceLook> = {
+  header: {
+    nav: "no-scrollbar min-w-0 overflow-x-auto max-sm:hidden",
+    list: "flex min-h-14 min-w-max items-center gap-1 md:gap-2",
+    item: "flex",
+    button: `inline-flex h-[38px] items-center rounded-[8px] border border-input bg-ctl px-3 text-sm md:px-3.5 font-medium whitespace-nowrap text-foreground transition-colors hover:bg-ctl-hover ${CURRENT}`,
+  },
+  bar: {
+    nav: "fixed inset-x-0 bottom-0 z-40 border-t bg-background pb-[var(--safe-bottom)] sm:hidden print:hidden",
+    list: "grid h-14 auto-cols-fr grid-flow-col items-center gap-1 px-1.5",
+    item: "flex min-w-0",
+    button: `inline-flex h-11 min-w-11 flex-1 items-center justify-center rounded-[8px] border border-input bg-ctl text-xs font-medium whitespace-nowrap text-foreground transition-colors hover:bg-ctl-hover ${CURRENT}`,
+  },
+};
+
+/** The room the bar takes, kept free after the page's content so that its last line can be scrolled clear of the bar. */
+export const BAR_ROOM = "h-[calc(var(--menu-bar-h)+var(--safe-bottom))] sm:hidden print:hidden";
 
 /** A row of section tabs is one joined segmented control: this is its track (PillRow's wrapper, with tone "track"). */
 export const SEGMENT_TRACK = "w-fit rounded-[10px] bg-[var(--seg-track)] p-1";

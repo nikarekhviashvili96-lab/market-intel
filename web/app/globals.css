@@ -71,6 +71,10 @@
   /* The page frame (DESIGN.md section 4): the one place the page width is set; app/layout.tsx reads it. */
   --page-max: 1240px;
   --page-pad: 48px;
+  /* A phone's menu bar at the bottom (SPEC-0018 REQ-1816; lib/nav.ts): its height — 56 px and its top line — and the
+     phone's own area below it (the home indicator). The one place the inset is read: a test sets it to 34 px. */
+  --menu-bar-h: 57px;
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
   --radius-pill: 999px;
 
   /* Typography per theme (DESIGN.md section 3): light = Schibsted body, Newsreader headings; dark = Schibsted for both (mono only for numbers in tables). */
@@ -270,6 +274,8 @@
     color: var(--foreground);
     font-family: var(--font-body);
     font-size: var(--text-base);
+    /* the page has the whole screen (viewport-fit=cover): on its side, a phone's notch takes no text away */
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
     /* no page-wide tabular figures: in Schibsted Grotesk they also widen ":" "," "." in running text; only tables
        get them, from the table rule below (DESIGN.md section 7) */
   }
@@ -403,6 +409,10 @@ table {
    component's own classes (absolute, its own ::before) win. e2e/nav-interaction.spec.ts measures every page. */
 @layer base {
   @media (max-width: 639px) {
+    /* what the keyboard or a link brings into view stops above the menu bar, not behind it */
+    html {
+      scroll-padding-bottom: calc(var(--menu-bar-h) + var(--safe-bottom));
+    }
     :where(a[href], button, summary, [role="button"]) {
       position: relative;
     }

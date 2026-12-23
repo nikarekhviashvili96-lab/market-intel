@@ -5,7 +5,7 @@
 import { Suspense } from "react";
 import AppNav, { NavList, SectionTabList, SectionTabs } from "./AppNav";
 import { menuOf, SHARED_MENU } from "@/lib/menu-list";
-import { SEGMENT_ROW_HEIGHT, tabRow, type SeenSection } from "@/lib/nav";
+import { type MenuPlace, SEGMENT_ROW_HEIGHT, tabRow, type SeenSection } from "@/lib/nav";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 
@@ -20,24 +20,25 @@ async function readMenu(): Promise<readonly SeenSection[]> {
   return role.error ? SHARED_MENU : menuOf(role.data);
 }
 
-/** The sections in the header. */
-export default function Menu() {
+/** The sections, in one of their two places: the header, or the bar at the bottom of a phone (app/layout.tsx draws both,
+ *  the width shows one). The role is asked once for both. */
+export default function Menu({ place }: { place: MenuPlace }) {
   return (
     // two waits: the role, and — on an address with a part of its own, /series/… — which page is open
     <Suspense
       fallback={
-        <Suspense fallback={<NavList sections={SHARED_MENU} path={null} />}>
-          <AppNav sections={SHARED_MENU} />
+        <Suspense fallback={<NavList sections={SHARED_MENU} path={null} place={place} />}>
+          <AppNav sections={SHARED_MENU} place={place} />
         </Suspense>
       }
     >
-      <RoleMenu />
+      <RoleMenu place={place} />
     </Suspense>
   );
 }
 
-async function RoleMenu() {
-  return <AppNav sections={await readMenu()} />;
+async function RoleMenu({ place }: { place: MenuPlace }) {
+  return <AppNav sections={await readMenu()} place={place} />;
 }
 
 /** A section's tabs as one row above its pages (the section's layout draws it; `section` is its address in the list). A

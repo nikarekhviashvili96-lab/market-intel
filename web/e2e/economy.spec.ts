@@ -123,22 +123,24 @@ const HEADER_SHOTS = path.resolve(__dirname, "../.tmp/evening/hub");
 const sectionLinks = 'nav[aria-label="Sections"]:visible a';
 const currentSection = (page: Page) => page.locator(`${sectionLinks}[aria-current="page"]`).evaluateAll((els) => els.map((e) => (e.textContent ?? "").trim()));
 
-/** The header as it is on screen: every section item's box, the room its row has, and how far the page scrolls sideways. */
+/** The sections as they are on screen — in the header, on a phone in the bar at the bottom (SPEC-0018 REQ-1816): every
+ *  item's box, the room its row has, and how far the page scrolls sideways. */
 const headerBoxes = (page: Page) =>
-  page.evaluate((selector) => {
-    const nav = document.querySelector('nav[aria-label="Sections"]')!.getBoundingClientRect();
+  page.evaluate(() => {
+    const shown = [...document.querySelectorAll('nav[aria-label="Sections"]')].filter((n) => n.getClientRects().length > 0);
+    const nav = shown[0].getBoundingClientRect();
     const home = document.querySelector('header a[href="/"][aria-label]')?.getBoundingClientRect();
     return {
       screen: document.documentElement.clientWidth,
       sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       row: { left: nav.left, right: nav.right },
       home: home ? { left: home.left, right: home.right, width: home.width } : null,
-      items: [...document.querySelectorAll(selector)].map((a) => {
+      items: shown.flatMap((n) => [...n.querySelectorAll("a")]).map((a) => {
         const r = a.getBoundingClientRect();
         return { name: (a.textContent ?? "").trim(), left: r.left, right: r.right, width: r.width, height: r.height };
       }),
     };
-  }, 'nav[aria-label="Sections"] a');
+  });
 
 for (const [width, height] of [[375, 812], [1440, 900]] as const) {
   test(`five sections: Markets, Economy, News, Regulatory, Portfolio at ${width} px, each whole, the right one current`, async ({ browser }) => {
@@ -150,14 +152,13 @@ for (const [width, height] of [[375, 812], [1440, 900]] as const) {
 
     const whole = async (where: string) => {
       const h = await headerBoxes(page);
-      expect(h.items.filter((i) => i.width > 0).map((i) => i.name), `${where}: the sections on screen, in order — ${JSON.stringify(h)}`).toEqual(SECTION_NAMES);
-      // five names are wider than a phone's header: until PLAN-0005 T5 moves them to a bar of their own the row scrolls
-      if (!phone) for (const i of h.items) {
+      expect(h.items.map((i) => i.name), `${where}: the sections on screen, in order — ${JSON.stringify(h)}`).toEqual(SECTION_NAMES);
+      for (const i of h.items) {
         // wholly inside the screen, and inside its own row: an item pushed under the row's edge is cut off
         expect(i.left, `${where}: ${i.name} starts inside the screen — ${JSON.stringify(h)}`).toBeGreaterThanOrEqual(Math.max(0, h.row.left) - 0.5);
         expect(i.right, `${where}: ${i.name} ends inside the screen — ${JSON.stringify(h)}`).toBeLessThanOrEqual(Math.min(h.screen, h.row.right) + 0.5);
+        if (phone) expect(i.height, `${where}: ${i.name} is a 44 px target`).toBeGreaterThanOrEqual(44);
       }
-      if (phone) for (const i of h.items) expect(i.height, `${where}: ${i.name} is a 44 px target`).toBeGreaterThanOrEqual(44);
       // the logo keeps its link to Today, on screen at every width
       expect(h.home && h.home.width >= 44 && h.home.left >= 0 && h.home.right <= h.screen, `${where}: the logo's link to Today — ${JSON.stringify(h.home)}`).toBe(true);
       expect(h.sideways, `${where}: the page scrolls sideways by, px`).toBeLessThanOrEqual(0);

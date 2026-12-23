@@ -31,6 +31,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  // the page has the whole screen, so the phone says how much of it is its own area (--safe-bottom in globals.css)
+  viewportFit: "cover",
 };
 
 // Sets light or dark before the first paint: the visitor's saved choice, else the phone's setting.
@@ -53,8 +55,8 @@ const mark = (
   <>
     {/* runs its thinking animation while the page is loading (HeaderMark.tsx) */}
     <HeaderMark />
-    {/* on a phone the mark stands for the name */}
-    <span className="max-sm:sr-only">{SITE_NAME}</span>
+    {/* below 768 px the mark stands for the name, so the five section names fit beside it from 640 px */}
+    <span className="max-md:sr-only">{SITE_NAME}</span>
   </>
 );
 
@@ -75,7 +77,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             </Suspense>
             <div className="min-w-0 flex-1">
               {/* the reader's role and the current page are known only at request time: the links stream in with them */}
-              <Menu />
+              <Menu place="header" />
             </div>
             <div className="shrink-0">
               <ThemeToggle />
@@ -87,6 +89,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </div>
         </header>
         <div className={`${PAGE_FRAME} py-6 sm:py-8`}>{children}</div>
+        {/* on a phone: the sections as a bar at the bottom of the screen, and its room after the page's last line. Outside
+            the header, whose blur would hold a fixed child inside it (SPEC-0018 REQ-1816) */}
+        <Menu place="bar" />
         {/* only on Vercel: a local or test build has no /_vercel/speed-insights address to load */}
         {process.env.VERCEL ? <SpeedInsightsTag /> : null}
       </body>

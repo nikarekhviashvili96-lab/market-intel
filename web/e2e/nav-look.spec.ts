@@ -1,6 +1,6 @@
 // Owner's decisions of 2026-12-15 (night batch N1, part 2; design/DESIGN.md section 5, "Navigation" and "Thinking"):
-//  d) Markets / Portfolio are two buttons (38 px, radius 8, the open one filled with the accent); a section's tabs —
-//     Markets, Portfolio, Analytics — are one segmented control on the --seg-track background (radius 10, the open
+//  d) the sections are separate buttons (38 px, radius 8, the open one filled with the accent), on a phone in a bar at
+//     the bottom of the screen (SPEC-0018 REQ-1816); a section's tabs — News, Portfolio, Analytics — are one segmented control on the --seg-track background (radius 10, the open
 //     segment raised and weight 600); News and Radar filters stay smaller pills; on a phone the row scrolls sideways
 //     and every target is at least 44 px high;
 //  f) the header's Signal mark runs its thinking animation while a page is loading (see the second half of this file).
@@ -66,7 +66,7 @@ for (const scheme of ["light", "dark"] as const) {
       const accent = await token(page, "--accent");
       const track = await token(page, "--seg-track");
 
-      // Markets / Portfolio: two separate buttons
+      // the sections: separate buttons
       const on = await look(page, 'nav[aria-label="Sections"] a[aria-current="page"]');
       const off = await look(page, 'nav[aria-label="Sections"] a:not([aria-current])');
       for (const [which, b] of [["selected", on], ["other", off]] as const) {
@@ -118,16 +118,23 @@ for (const scheme of ["light", "dark"] as const) {
 
     for (const [path, ready, label, name] of ROWS) {
       await open(page, path, ready);
-      const low = await page.evaluate((l) => {
-        const out: string[] = [];
-        for (const a of document.querySelectorAll(`nav[aria-label="Sections"] a, nav[aria-label="${l}"] a`)) {
-          if (a.getClientRects().length === 0) continue; // not shown at this width: "Today", which the logo stands for on a phone (SPEC-0017 §9)
-          const h = a.getBoundingClientRect().height;
-          if (h < 44) out.push(`${(a.textContent ?? "").trim()}: ${h}px`);
-        }
-        return out;
+      const targets = await page.evaluate((l) => {
+        const boxes = (selector: string) =>
+          [...document.querySelectorAll(selector)]
+            .filter((a) => a.getClientRects().length > 0) // the header's own section buttons are not shown at this width
+            .map((a) => ({ name: (a.textContent ?? "").trim(), height: a.getBoundingClientRect().height, inHeader: a.closest("header") !== null }));
+        return { sections: boxes('nav[aria-label="Sections"] a'), tabs: boxes(`nav[aria-label="${l}"] a`) };
       }, label);
-      expect(low, `${path}: navigation targets under 44 px high`).toEqual([]);
+      expect([...targets.sections, ...targets.tabs].filter((t) => t.height < 44), `${path}: navigation targets under 44 px high`).toEqual([]);
+      expect(targets.tabs.length, `${path}: the section's row is on screen`).toBeGreaterThan(1);
+      // the sections are the bar at the bottom (SPEC-0018 REQ-1816): five, none in the header, the open one filled
+      expect(targets.sections.map((t) => [t.name, t.inHeader]), `${path}: the bar's sections`).toEqual(["Markets", "Economy", "News", "Regulatory", "Portfolio"].map((n) => [n, false]));
+      const accent = await token(page, "--accent");
+      const on = await look(page, 'nav[aria-label="Sections"]:visible a[aria-current="page"]');
+      const off = await look(page, 'nav[aria-label="Sections"]:visible a:not([aria-current])');
+      expect([on.radius, off.radius, off.border], `${path}: the bar's buttons are the header's`).toEqual(["8px", "8px", "1px"]);
+      expect(on.background, `${path}: the open section is filled with the accent`).toBe(accent);
+      expect(off.background, `${path}: another section is not`).not.toBe(accent);
       const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(sideways, `${path}: the page scrolls sideways by, px`).toBeLessThanOrEqual(0);
       await page.screenshot({ path: `${SHOTS}/${name}-375-${scheme}.png`, fullPage: true });

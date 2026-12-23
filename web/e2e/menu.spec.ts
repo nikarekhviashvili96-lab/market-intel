@@ -310,3 +310,150 @@ test.describe("the menu at 1440 px", () => {
     for (const word of [">News", ">Regulatory", ">Portfolio", '"/news', '"/regulatory', '"/portfolio']) expect(found, `the search finds ${word}`).toContain(word);
   });
 });
+
+/** The menu as it stands on screen: the one shown navigation "Sections" and its buttons, where the header ends, and
+ *  where the page's own content ends. A name is cut when its text is wider than its button or leaves it. */
+const menuOnScreen = (page: Page) =>
+  page.evaluate(() => {
+    const box = (e: Element | Range) => {
+      const { left, right, top, bottom, width, height } = e.getBoundingClientRect();
+      return { left, right, top, bottom, width, height };
+    };
+    const navs = [...document.querySelectorAll<HTMLElement>('nav[aria-label="Sections"]')].filter((n) => n.getClientRects().length > 0);
+    const header = document.querySelector("body > header")!;
+    const shown = [...document.querySelectorAll<HTMLElement>("main *")].filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden" && !e.closest(".sr-only"));
+    return {
+      width: document.documentElement.clientWidth,
+      height: window.innerHeight,
+      sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      navs: navs.map((n) => ({ ...box(n), fixed: getComputedStyle(n).position === "fixed", inHeader: header.contains(n) })),
+      headerBottom: box(header).bottom,
+      contentBottom: Math.max(...shown.map((e) => box(e).bottom)),
+      buttons: navs.flatMap((n) => [...n.querySelectorAll<HTMLElement>("a")]).map((a) => {
+        const text = document.createRange();
+        text.selectNodeContents(a);
+        const t = box(text);
+        const b = box(a);
+        return { name: a.textContent ?? "", ...b, whole: t.left >= b.left - 0.5 && t.right <= b.right + 0.5 && a.scrollWidth <= a.clientWidth, current: a.getAttribute("aria-current") };
+      }),
+    };
+  });
+
+const SCREENS = "test-results/screens";
+
+test.describe("the menu at 375 px", () => {
+  test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+
+  /** The bar at the bottom, whole, with exactly these names; nothing of the sections in the header. */
+  async function bar(page: Page, where: string, names: string[], inset = 0) {
+    const m = await menuOnScreen(page);
+    const seen = JSON.stringify(m);
+    expect(m.navs.map((n) => [n.fixed, n.inHeader]), `${where}: one menu, fixed, outside the header — ${seen}`).toEqual([[true, false]]);
+    expect(Math.abs(m.navs[0].bottom - m.height), `${where}: the bar ends where the screen ends — ${seen}`).toBeLessThanOrEqual(1);
+    expect(m.buttons.map((b) => b.name), `${where}: the sections in order`).toEqual(names);
+    for (const b of m.buttons) {
+      expect(b.width, `${where}: ${b.name} is 44 px wide — ${seen}`).toBeGreaterThanOrEqual(44);
+      expect(b.height, `${where}: ${b.name} is 44 px high — ${seen}`).toBeGreaterThanOrEqual(44);
+      expect(b.left >= 0 && b.right <= m.width && b.top >= 0, `${where}: ${b.name} is inside the screen — ${seen}`).toBe(true);
+      expect(b.bottom, `${where}: ${b.name} lies above the phone's own area — ${seen}`).toBeLessThanOrEqual(m.height - inset);
+      expect(b.whole, `${where}: the name ${b.name} is not cut — ${seen}`).toBe(true);
+      expect(Math.abs(b.width - m.buttons[0].width), `${where}: equal widths — ${seen}`).toBeLessThanOrEqual(1);
+    }
+    expect(m.sideways, `${where}: the page scrolls sideways by, px`).toBeLessThanOrEqual(0);
+    return m;
+  }
+
+  /** Scrolled to its end, the page's last element lies wholly above the bar. */
+  async function endIsClear(page: Page, where: string) {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(200);
+    const m = await menuOnScreen(page);
+    expect(m.contentBottom, `${where}: the page's last line is above the bar — ${JSON.stringify(m)}`).toBeLessThanOrEqual(m.navs[0].top);
+    await page.evaluate(() => window.scrollTo(0, 0));
+  }
+
+  test("a bar at the bottom of a phone", async ({ page }) => {
+    test.setTimeout(240_000);
+    // no bar where there is no menu
+    for (const address of ["/login", "/auth/confirm"]) {
+      await page.goto(address);
+      await page.waitForLoadState("networkidle");
+      await expect(page.locator('nav[aria-label="Sections"]'), `${address}: no menu`).toHaveCount(0);
+      expect((await menuOnScreen(page)).sideways, address).toBeLessThanOrEqual(0);
+    }
+    await logIn(page);
+    for (const [address, section] of [
+      ["/", null],
+      ["/markets", "Markets"],
+      ["/series/DGS10", "Markets"],
+      ["/economy/georgia", "Economy"],
+      ["/news/ai", "News"],
+      ["/regulatory/radar", "Regulatory"],
+      ["/portfolio", "Portfolio"],
+      ["/company/MSFT", "Portfolio"],
+      ["/account/password", null],
+    ] as const) {
+      await settled(page, address);
+      const m = await bar(page, address, FIVE);
+      expect(m.buttons.filter((b) => b.current === "page").map((b) => b.name), `${address}: the current one`).toEqual(section === null ? [] : [section]);
+      if (section !== null && TABS[section].length > 1 && TABS[section].some(([a]) => a === address)) {
+        const row = (await tabRow(page, section).boundingBox())!;
+        expect(row.y, `${address}: the section's tabs are at the top, under the header`).toBeGreaterThanOrEqual(m.headerBottom);
+        expect(row.y - m.headerBottom, `${address}: the section's tabs are at the top, under the header`).toBeLessThan(60);
+      }
+      await endIsClear(page, address);
+      if (["/", "/news/ai"].includes(address)) {
+        for (const scheme of ["light", "dark"] as const) {
+          await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, scheme);
+          await page.waitForTimeout(400); // the colours move over a moment
+          await page.screenshot({ path: `${SCREENS}/menu-bar${address.replaceAll("/", "-")}-375-${scheme}.png` });
+        }
+      }
+      // with the phone's own area below it: the buttons lie above that area, and the last line still clears the bar
+      await page.evaluate(() => document.documentElement.style.setProperty("--safe-bottom", "34px"));
+      await bar(page, `${address}, 34 px inset`, FIVE, 34);
+      await endIsClear(page, `${address}, 34 px inset`);
+    }
+    // the bar leads: a tap opens the section
+    await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Regulatory" }).tap();
+    await page.waitForURL((u) => u.pathname === "/regulatory/radar");
+    await expect.poll(() => currentSection(page)).toEqual(["Regulatory"]);
+
+    // the browser is told to give the page the whole screen, or the inset would always be 0
+    expect(await page.locator('meta[name="viewport"]').getAttribute("content")).toContain("viewport-fit=cover");
+  });
+
+  test("a viewer's bar holds the two sections they see; no role, no bar", async ({ page }) => {
+    await be("viewer");
+    await logIn(page);
+    for (const address of ["/", "/markets", "/economy/georgia"]) {
+      await settled(page, address);
+      await bar(page, `a viewer on ${address}`, ["Markets", "Economy"]);
+      await expect(tabRow(page, "Markets"), `a viewer on ${address}: Markets has one tab, no row`).toHaveCount(0);
+      await endIsClear(page, `a viewer on ${address}`);
+    }
+    await settled(page, "/");
+    const quick = await page.getByTestId("today-links").locator("span").allInnerTexts();
+    expect(quick.map((t) => t.toLowerCase()), "a viewer's quick links").toEqual(["markets", "economy"]);
+    await be("none");
+    await settled(page, "/markets");
+    await expect(page.locator('nav[aria-label="Sections"]'), "no role, no menu").toHaveCount(0);
+  });
+});
+
+for (const width of [640, 768, 1440]) {
+  test(`from 640 px up the five names stand whole in the header and there is no bar: ${width} px`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width, height: 900 } });
+    const page = await context.newPage();
+    await logIn(page);
+    await settled(page, "/markets");
+    const m = await menuOnScreen(page);
+    const seen = JSON.stringify(m);
+    expect(m.navs.map((n) => [n.fixed, n.inHeader]), `one menu, in the header — ${seen}`).toEqual([[false, true]]);
+    expect(m.buttons.map((b) => b.name)).toEqual(FIVE);
+    for (const b of m.buttons) expect(b.whole && b.left >= m.navs[0].left - 0.5 && b.right <= m.navs[0].right + 0.5, `${b.name} is whole in its row — ${seen}`).toBe(true);
+    expect(m.sideways).toBeLessThanOrEqual(0);
+    await page.screenshot({ path: `${SCREENS}/menu-header-${width}.png`, clip: { x: 0, y: 0, width, height: 200 } });
+    await context.close();
+  });
+}
