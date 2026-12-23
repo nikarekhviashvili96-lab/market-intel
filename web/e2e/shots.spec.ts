@@ -17,6 +17,7 @@ const PAGES: [string, string][] = [
   ["georgia", "/economy/georgia"],
   ["news", "/news/global"],
   ["radar", "/regulatory/radar"],
+  ["newsletter", "/regulatory/newsletter"],
   ["digest", "/markets/digest"],
   ["company-MSFT", "/company/MSFT"],
   ["series-DGS10", "/series/DGS10"],
@@ -25,6 +26,8 @@ const PAGES: [string, string][] = [
   ["analytics", `/portfolio/analytics?p=${DEMO_PORTFOLIO}`],
   ["factsheet", `/portfolio/analytics/factsheet?p=${DEMO_PORTFOLIO}`],
 ];
+/** What a viewer is shown of the menu: the home page, Markets and the two country pages. */
+const VIEWER_PAGES: [string, string][] = [["home", "/"], ["overview", "/markets"], ["georgia", "/economy/georgia"], ["us-economy", "/economy/united-states"]];
 
 async function logIn(page: Page) {
   await page.goto("/login");
@@ -61,6 +64,20 @@ for (const width of [375, 1440]) {
         await page.screenshot({ path: `test-results/shots/${LABEL}/${name}-${theme}-${width}.png`, fullPage: true });
         const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         if (over > 1) sideways.push(`${name} (+${over}px)`);
+      }
+      // PLAN-0005 T7: the same session as a viewer — the menu a viewer sees (viewer-<page>-<theme>-<width>.png)
+      await fetch(`${FAKE_URL}/__fake/today?role=viewer`, { method: "POST" });
+      try {
+        for (const [name, path] of VIEWER_PAGES) {
+          await page.goto(path, { waitUntil: "load" });
+          await page.waitForLoadState("networkidle");
+          await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+          await page.screenshot({ path: `test-results/shots/${LABEL}/viewer-${name}-${theme}-${width}.png`, fullPage: true });
+          const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+          if (over > 1) sideways.push(`viewer ${name} (+${over}px)`);
+        }
+      } finally {
+        await fetch(`${FAKE_URL}/__fake/today?role=owner`, { method: "POST" });
       }
       await context.close();
       expect(sideways, "pages that scroll sideways").toEqual([]);
