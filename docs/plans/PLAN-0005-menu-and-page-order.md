@@ -2,9 +2,9 @@
 id: PLAN-0005
 type: plan
 title: The new menu, then the new country page order — build plan for SPEC-0018 step A, parts A1 and A2
-status: draft
+status: approved
 created: 2026-12-22
-updated: 2026-12-22
+updated: 2026-12-23
 spec: "[[SPEC-0018-economy-emerging-markets]]"
 adrs:
   - "[[ADR-0100-stack-and-hosting]]"

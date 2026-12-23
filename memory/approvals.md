@@ -49,3 +49,4 @@ status: living
 | 2026-12-22 13:09 +0400 | SPEC-0019 | draft → approved | docs/specs/SPEC-0019-regulatory-newsletter.md | — |
 | 2026-12-22 13:10 +0400 | SPEC-0020 | draft → approved | docs/specs/SPEC-0020-weekly-letter.md | — |
 | 2026-12-22 13:10 +0400 | SPEC-0021 | draft → approved | docs/specs/SPEC-0021-investing-tab.md | — |
+| 2026-12-23 08:53 +0400 | PLAN-0005 | draft → approved | docs/plans/PLAN-0005-menu-and-page-order.md | — |
