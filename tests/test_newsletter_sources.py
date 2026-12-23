@@ -361,6 +361,25 @@ def test_a_compressed_answer_is_refused_before_it_is_unpacked(encoding: str) -> 
     assert web.requests[0].headers["Accept-Encoding"] == "identity"
 
 
+def test_after_the_steps_whole_time_nothing_more_is_asked_and_the_run_goes_on() -> None:
+    """Slow sites: each answer takes 25 seconds. What was read by then stays read."""
+    links = [f"https://www.eba.europa.eu/{n}" for n in range(30)]
+    web = Web({})
+
+    def slow(request: httpx.Request) -> httpx.Response:
+        web.time += 25
+        return html(text_of(500))
+
+    web.answers = dict.fromkeys(links, slow)
+    result = web.read(*(candidate(link) for link in links))
+    # every request starts within the limit, 27 seconds after the one before it (25 and the pause of 2)
+    assert len(result.read) == result.requests == len(web.requests) == sources.READING_SECONDS // 27 + 1
+    assert web.time <= sources.READING_SECONDS + sources.DOWNLOAD_SECONDS
+    assert len(result.read) + len(result.not_read) == len(links)
+    assert {(r.records[0].reason, r.records[0].read_at) for r in result.not_read} == {
+        (f"the run's {sources.READING_SECONDS // 60} minutes for reading were over", None)}
+
+
 def test_headers_that_never_come_stop_at_the_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sources, "DOWNLOAD_SECONDS", 0.3)
     never = threading.Event()

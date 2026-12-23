@@ -3,7 +3,7 @@ the writer may be given, and one reading record per source for `markets.issue_so
 
 - A source whose terms do not allow it (ingest/newsletter_terms.py) is never requested.
 - One request at a time, a pause between requests to one site, the job's User-Agent, at most MAX_REQUESTS a run
-  (every redirect is one). Only https addresses on the public internet are asked, and only on the site the source's
+  (every redirect is one), none begun after READING_SECONDS. Only https addresses on the public internet are asked, and only on the site the source's
   terms were read on (newsletter_terms.covers) — the stored link, a redirect's target and a linked PDF alike.
 - The original document is the stored link itself when it is a PDF, otherwise at most one PDF linked from the page's
   main text, chosen by the words it shares with the title (choose_document).
@@ -36,6 +36,7 @@ from ingest.newsletter_pdf import MAX_PAGES, PdfNotRead, pdf_text
 from ingest.newsletter_terms import NOT_SUMMARISED, covers, may_give_to_writer
 
 MAX_REQUESTS = 70
+READING_SECONDS = 360  # of the whole step, so that the writer's two attempts and the guard fit in the job's 25 minutes
 MAX_REDIRECTS = 5
 MAX_DOWNLOAD = 10_000_000  # bytes
 DOWNLOAD_SECONDS = 30
@@ -196,6 +197,7 @@ class _Fetcher:
                  clock: Callable[[], float]) -> None:
         self._client, self._resolve, self._sleep, self._clock = client, resolve, sleep, clock
         self._last: dict[str, float] = {}  # site → when its last request ended
+        self._started = clock()
         self.requests = 0
 
     def get(self, address: str, source_id: str) -> _Answer:
@@ -211,6 +213,8 @@ class _Fetcher:
     def _checked(self, address: str, source_id: str) -> httpx.URL:
         """The address, if it may be asked. The name is looked up again for the connection itself; a name that turned
         private in between would still have to show a valid certificate for that name."""
+        if self._clock() - self._started > READING_SECONDS:
+            raise NotRead(f"the run's {READING_SECONDS // 60} minutes for reading were over")
         try:
             url = httpx.URL(address)
         except httpx.InvalidURL:

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from ingest import newsletter
+from ingest import newsletter, newsletter_pdf, newsletter_sources
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -60,6 +60,13 @@ def test_one_writer_at_a_time_and_none_is_cancelled() -> None:
     assert "    concurrency:\n      group: newsletter-writer\n      cancel-in-progress: false\n" in JOB_HEAD
     assert WORKFLOW.count("concurrency:") == 1 and "newsletter-writer" not in DIGEST
     assert "    timeout-minutes: 25\n" in JOB_HEAD
+
+
+def test_the_steps_fit_in_the_jobs_time_so_that_the_guard_can_store_a_result() -> None:
+    writers = [int(re.findall(r"^        timeout-minutes: (\d+)$", step, re.MULTILINE)[0]) for step in WRITERS]
+    # the last request and the last PDF may still end after the reading step's own limit
+    reading = (newsletter_sources.READING_SECONDS + newsletter_sources.DOWNLOAD_SECONDS + newsletter_pdf.PDF_SECONDS) / 60
+    assert reading + sum(writers) + 3 <= 25  # 3 minutes for the setting up, the guard and the clearing away
 
 
 def test_the_job_may_only_read_the_repository() -> None:
