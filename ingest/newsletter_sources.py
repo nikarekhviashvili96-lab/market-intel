@@ -45,6 +45,7 @@ DOCUMENT_CHARS = 12_000  # what the writer may be given: the document and a shor
 PAGE_CHARS_WITH_DOCUMENT = 4_000
 PAGE_CHARS = 8_000
 MIN_SHARED_WORDS = 2
+MAX_LINKS = 2_000  # a page with more is a list, not an item's page: its document is not looked for
 
 COULD_NOT_BE_READ = "Source could not be read, so it is not summarised"
 
@@ -315,6 +316,7 @@ class Page:
     text: str
     links: tuple[tuple[str, str], ...]  # (address, link text) from the main text
     all_links: frozenset[str]  # from the whole page, menus and footer included
+    has_too_many_links: bool  # more than MAX_LINKS on the whole page; only the first ones are kept
 
 
 class _PageParser(HTMLParser):
@@ -324,7 +326,8 @@ class _PageParser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.parts: dict[str, list[str]] = {"main": [], "article": [], "body": []}
         self.links: dict[str, list[tuple[str, list[str]]]] = {"main": [], "article": [], "body": []}
-        self.hrefs: list[str] = []
+        self.hrefs: list[str] = []  # at most MAX_LINKS, and so are the links of each region
+        self.link_count = 0
         self._open: list[tuple[str, str | None]] = []  # the open elements: tag, and "left out", "main" or "article"
         self._tags: Counter[str] = Counter()
         self._marks: Counter[str | None] = Counter()
@@ -348,7 +351,8 @@ class _PageParser(HTMLParser):
         if tag == "a":
             href = (dict(attrs).get("href") or "").strip()
             self._link_text = []
-            if href:
+            self.link_count += bool(href)
+            if href and self.link_count <= MAX_LINKS:
                 self.hrefs.append(href)
                 for region in self._regions():
                     self.links[region].append((href, self._link_text))
@@ -396,7 +400,8 @@ def parse_page(markup: str, address: str) -> Page:
     base = httpx.URL(address)
     links = [(_join(base, href), clean_text("".join(text))) for href, text in parser.links[region]]
     return Page(clean_text("".join(parser.parts[region])), tuple((url, text) for url, text in links if url),
-                frozenset(url for url in (_join(base, href) for href in parser.hrefs) if url))
+                frozenset(url for url in (_join(base, href) for href in parser.hrefs) if url),
+                parser.link_count > MAX_LINKS)
 
 
 _META_CHARSET = re.compile(rb"<meta[^>]{0,200}?charset\s*=\s*[\"']?([A-Za-z0-9_-]{1,40})", re.IGNORECASE)
@@ -460,6 +465,8 @@ def choose_document(story: Story, page: Page, page_url: str, site_wide: frozense
     title, at least MIN_SHARED_WORDS, common words and the institution's name not counted. Between equals the one
     with the fewest other words ("Annex to …" loses); still equal, none — a place on the page never decides. Not
     taken: a file another candidate's page links too, and a file on another site, whose terms may differ."""
+    if page.has_too_many_links:
+        return None
     own_name = _words(f"{INSTITUTIONS.get(story.source_id, '')} {story.publisher}")
     title = _words(story.title) - COMMON_WORDS - own_name
     best: dict[str, tuple[int, int]] = {}  # file address → (shared words, minus the other words)
@@ -474,7 +481,8 @@ def choose_document(story: Story, page: Page, page_url: str, site_wide: frozense
             score = (len(shared), -len(name - title - COMMON_WORDS - own_name))
             best[file] = max(score, best.get(file, score))
             addresses.setdefault(file, address.partition("#")[0])
-    top = [file for file, score in best.items() if score == max(best.values())]
+    highest = max(best.values(), default=None)
+    top = [file for file, score in best.items() if score == highest]
     return addresses[top[0]] if len(top) == 1 else None
 
 

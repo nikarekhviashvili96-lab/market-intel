@@ -221,6 +221,22 @@ def test_two_equal_links_are_no_choice(turn: int) -> None:
     assert web.asked == [PAGE]
 
 
+def test_a_page_with_very_many_links_is_done_fast_and_gives_no_document() -> None:
+    many = "".join(link(f"/files/{n}-liquidity-funding.pdf") for n in range(100_000))
+    started = time.monotonic()
+    page = sources.parse_page(f"<main>{many}{link(GOOD, TITLE)}</main>", PAGE)
+    assert sources.choose_document(candidate(PAGE, title=TITLE), page, PAGE, frozenset()) is None
+    assert time.monotonic() - started < 20
+    assert len(page.links) == sources.MAX_LINKS
+
+
+def test_many_equal_links_are_compared_once_each() -> None:
+    page = sources.parse_page("".join(link(f"/files/{n}-liquidity-funding.pdf") for n in range(sources.MAX_LINKS)), PAGE)
+    started = time.monotonic()
+    assert sources.choose_document(candidate(PAGE, title=TITLE), page, PAGE, frozenset()) is None
+    assert time.monotonic() - started < 5
+
+
 def test_every_source_has_its_name_left_out_of_the_match() -> None:
     assert set(sources.INSTITUTIONS) == set(terms.TERMS)
 
