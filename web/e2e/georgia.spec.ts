@@ -19,7 +19,10 @@ async function checks(page: Page, what: string) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-  expect(axe.violations.map((v) => `${what}: ${v.id} — ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  // the list is also the failure's own first line, so the gate's last lines name the rule and the element (D-086):
+  // the red CI runs of 2026-12-23 said only that the list was not empty
+  const found = axe.violations.map((v) => `${what}: ${v.id} — ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`);
+  expect(found, `accessibility: ${found.join("; ")}`).toEqual([]);
 }
 
 for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
