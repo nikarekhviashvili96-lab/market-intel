@@ -14,8 +14,10 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { MENU } from "@/lib/menu-list";
-import { REDIRECTS } from "@/lib/redirects";
+import { oldNews, REDIRECTS } from "@/lib/redirects";
+import { NextRequest } from "next/server";
 import nextConfig from "../next.config";
+import { proxy } from "../proxy";
 
 const WEB = path.resolve(__dirname, "..");
 const FOLDERS = ["app", "lib", "e2e", "tests"];
@@ -94,7 +96,6 @@ describe("the redirect list (lib/redirects.ts)", () => {
       { source: "/markets/us-economy", destination: "/economy/united-states", permanent: true },
       { source: "/markets/georgia", destination: "/economy/georgia", permanent: true },
       { source: "/georgia", destination: "/economy/georgia", permanent: true },
-      { source: "/markets/news", destination: "/news/global", permanent: true },
       { source: "/markets/radar", destination: "/regulatory/radar", permanent: true },
       { source: "/economy", destination: "/economy/georgia", permanent: false },
     ]);
@@ -102,5 +103,55 @@ describe("the redirect list (lib/redirects.ts)", () => {
     const sources = new Set([...list.map((r) => r.source), ...MENU.map((s) => s.href).filter((href) => !MENU.some((s) => s.tabs.some((t) => t.href === href)))]);
     expect([...sources]).toEqual(expect.arrayContaining(["/markets/radar", "/economy", "/news", "/regulatory"]));
     for (const r of list) expect(sources.has(r.destination), `${r.source} → ${r.destination} would go on`).toBe(false);
+  });
+});
+
+describe("the old News address and its region= (lib/redirects.ts oldNews, answered by proxy.ts before the sign-in check)", () => {
+  const SITE = "https://site.example";
+  const NEWS = ["/news/global", "/news/ai", "/news/georgia"];
+  const ask = (address: string, headers: Record<string, string> = {}) => proxy(new NextRequest(address.startsWith("http") ? address : SITE + address, { headers }));
+
+  it.each([
+    ["", "/news/global"],
+    ["?region=ai", "/news/ai"],
+    ["?region=georgia", "/news/georgia"],
+    ["?region=ai&c=x&page=2", "/news/ai?c=x&page=2"],
+    ["?c=Economy%20%26%20finance&region=georgia&d=sentiment", "/news/georgia?c=Economy%20%26%20finance&d=sentiment"],
+    ["?c=x&page=2", "/news/global?c=x&page=2"],
+    ["?region=zz", "/news/global"],
+    ["?region=zz&page=3", "/news/global?page=3"],
+    ["?region=", "/news/global"],
+    ["?region", "/news/global"],
+    ["?region=ai&region=georgia", "/news/global"],
+    ["?region=ai&region=ai", "/news/global"],
+    ["?region=AI", "/news/global"],
+    ["?%72egion=ai&c=x", "/news/ai?c=x"],
+    ["?subregion=ai", "/news/global?subregion=ai"],
+  ])("/markets/news%s → %s, for good, in one step", async (query, target) => {
+    const answer = await ask(`/markets/news${query}`);
+    expect(answer.status).toBe(308);
+    expect(answer.headers.get("location")).toBe(SITE + target);
+  });
+
+  it("answers for that one address only", () => {
+    for (const path of ["/", "/markets", "/markets/newsletter", "/markets/news/x", "/news/ai", "//evil.example/markets/news", "/evil.example/markets/news", "/markets//news", "/MARKETS/NEWS", "/markets/news%2f..%2f", "https://evil.example/markets/news", ""]) {
+      expect(oldNews(path, "?region=ai"), path).toBeNull();
+    }
+  });
+
+  it("is no open redirect: whatever is sent, the target is one of the three pages, on the site's own origin", async () => {
+    const values = ["https://evil.example", "//evil.example", "/\\evil.example", "%2F%2Fevil.example", "ai/../../evil", "ai%00", "ai%0d%0aLocation:%20https://evil.example", "ai#x", "constructor", "__proto__"];
+    for (const query of [...values.map((v) => `?region=${v}`), ...values.map((v) => `?region=ai&next=${v}`), ...values.map((v) => `?${v}`), "?//evil.example", "?region=ai&?//evil.example"]) {
+      const answer = await ask(`/markets/news${query}`);
+      const to = new URL(answer.headers.get("location")!);
+      expect(to.origin, query).toBe(SITE);
+      expect(NEWS, query).toContain(to.pathname);
+      expect(to.searchParams.has("region"), query).toBe(false);
+    }
+    // a value that holds an address travels on as a query only
+    expect((await ask("/markets/news?region=ai&next=https://evil.example/x")).headers.get("location")).toBe(`${SITE}/news/ai?next=https://evil.example/x`);
+    // headers that name another host change nothing
+    const forged = await ask("/markets/news?region=ai", { host: "evil.example", "x-forwarded-host": "evil.example", "x-forwarded-proto": "http", forwarded: "host=evil.example" });
+    expect(forged.headers.get("location")).toBe(`${SITE}/news/ai`);
   });
 });

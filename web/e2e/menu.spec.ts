@@ -2,7 +2,9 @@
 //   AC-1820 "old addresses lead to the new pages in one step": signed in and signed out, the first answer is a permanent
 //           redirect straight to the final address, with everything else after "?" kept; the bare address of a section
 //           leads a reader, for now, to the first tab they see, and is "not found" for one who sees none.
+import { request } from "node:http";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { SITE_URL } from "../playwright.config";
 import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 /** Who the database says the session is. */
@@ -41,6 +43,11 @@ async function first(api: APIRequestContext, address: string, baseURL: string) {
 const MOVED: [string, string][] = [
   ["/markets/news", "/news/global"],
   ["/markets/news?c=x&page=2", "/news/global?c=x&page=2"],
+  ["/markets/news?region=ai&c=x&page=2", "/news/ai?c=x&page=2"],
+  ["/markets/news?region=georgia", "/news/georgia"],
+  ["/markets/news?region=zz", "/news/global"],
+  ["/markets/news?region=", "/news/global"],
+  ["/markets/news?region=ai&region=georgia", "/news/global"],
   ["/markets/radar", "/regulatory/radar"],
   ["/markets/radar?x=1", "/regulatory/radar?x=1"],
   // SPEC-0017's three
@@ -69,6 +76,56 @@ test("old addresses lead to the new pages in one step, signed in and signed out"
   await page.goto("/markets/radar?i=fdic");
   expect(new URL(page.url()).pathname + new URL(page.url()).search).toBe("/regulatory/radar?i=fdic");
   await expect(page.getByTestId("radar-count")).toHaveText("2 publications", { timeout: 30_000 });
+});
+
+/** One raw request, its path and headers sent exactly as written (a browser or a client library would tidy them). */
+const raw = (path: string, headers: Record<string, string> = {}) =>
+  new Promise<{ status: number; location: string | undefined }>((resolve, reject) => {
+    const { hostname, port } = new URL(SITE_URL);
+    request({ hostname, port, path, headers }, (r) => {
+      r.resume();
+      resolve({ status: r.statusCode ?? 0, location: r.headers.location });
+    })
+      .on("error", reject)
+      .end();
+  });
+
+test("old addresses are no way to another site: hostile paths, values and host headers", async () => {
+  const PAGES = ["/news/global", "/news/ai", "/news/georgia"];
+  const own = (location: string) => new URL(location, SITE_URL);
+  for (const query of ["?region=https://evil.example", "?region=//evil.example", "?region=%2F%2Fevil.example", "?region=ai&next=//evil.example", "?//evil.example"]) {
+    const r = await raw(`/markets/news${query}`);
+    expect(r.status, query).toBe(308);
+    expect(own(r.location!).origin, `${query}: ${r.location}`).toBe(SITE_URL);
+    expect(PAGES, `${query}: ${r.location}`).toContain(own(r.location!).pathname);
+  }
+  // an address that only looks like the old one: no redirect at all, or one that stays on the site
+  for (const path of ["//evil.example/markets/news", "//evil.example/markets/news?region=ai", "/\\evil.example/markets/news", "/markets/news/..//evil.example"]) {
+    const r = await raw(path);
+    if (r.location !== undefined) expect(own(r.location).origin, `${path}: ${r.status} ${r.location}`).toBe(SITE_URL);
+  }
+  // a foreign Host header
+  for (const headers of [{ host: "evil.example" }, { "x-forwarded-host": "evil.example" }] as Record<string, string>[]) {
+    const r = await raw("/markets/news?region=ai", headers);
+    if (r.location !== undefined) expect(own(r.location).origin + own(r.location).pathname, `${JSON.stringify(headers)}: ${r.status} ${r.location}`).toBe(`${SITE_URL}/news/ai`);
+  }
+});
+
+test("a signed-out visitor with an old Radar bookmark meets the login; signed in as a viewer, the Radar is what a viewer gets today", async ({ page }) => {
+  await be("viewer");
+  const steps: string[] = [];
+  page.on("response", (r) => {
+    if (r.request().isNavigationRequest()) steps.push(new URL(r.url()).pathname);
+  });
+  await page.goto("/markets/radar?i=fdic");
+  expect(steps).toEqual(["/markets/radar", "/regulatory/radar", "/login"]);
+  await fillLogin(page);
+  await page.goto("/markets/radar?i=fdic");
+  expect(new URL(page.url()).pathname).toBe("/regulatory/radar");
+  // no Radar source is shareable: the page's frame, and not one publication
+  await expect(page.getByRole("heading", { level: 1, name: "Radar", exact: true })).toBeVisible();
+  await expect(page.getByText("No publications have been loaded yet.")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("list", { name: "Regulator publications" })).toHaveCount(0);
 });
 
 test("a section's bare address leads to the first tab the reader sees, for now; not found for one who sees none", async ({ page, playwright, baseURL }) => {
