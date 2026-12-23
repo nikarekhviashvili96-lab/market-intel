@@ -125,8 +125,22 @@ jobs:
       - name: The project's .venv from the pinned ingest/requirements.txt
         if: steps.venv.outputs.cache-hit != 'true'
         run: bash scripts/setup_venv.sh
+      # The slot's yes can be old by now: this job may have waited in its group behind the run that stored the issue, and
+      # "Re-run failed jobs" starts this job alone with the yes of an earlier attempt. So a scheduled start asks the
+      # database once more here, inside the group. Already written: every later step but the last is skipped and the job
+      # ends green. The database cannot be read: the job fails, and nothing is read or written.
+      - name: Scheduled only — is the month's issue written by now?
+        id: again
+        if: needs.slot.outputs.origin == 'scheduled'
+        env:
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          ISSUE_KIND: ${{ needs.slot.outputs.kind }}
+          ISSUE_ORIGIN: ${{ needs.slot.outputs.origin }}
+          ISSUE_PERIOD: ${{ needs.slot.outputs.period }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.newsletter_schedule again'
       - name: Reading sources (counts only in the log)
         id: prepare
+        if: steps.again.outputs.written != 'true'
         env:
           INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
           # a backup has no inputs: the slot's checked kind, origin and month stand in for them
@@ -137,6 +151,7 @@ jobs:
         run: '"$(bash scripts/venv_python.sh)" -m ingest.newsletter prepare writer "$RUNNER_TEMP/newsletter.json"'
       - name: The writer's instructions and answer shape
         id: prompt
+        if: steps.again.outputs.written != 'true'
         run: |
           {
             echo "schema=$(python -c 'import json; print(json.dumps(json.load(open("ingest/newsletter_schema.json")), separators=(",", ":")))')"
@@ -152,6 +167,7 @@ jobs:
       # settings are loaded: the repository's own would bring its hooks, its instructions and its permissions.
       - name: Writing
         id: writer
+        if: steps.again.outputs.written != 'true'
         continue-on-error: true  # no answer → the guard stores the issue as refused and fails the run
         timeout-minutes: 8
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
@@ -171,13 +187,13 @@ jobs:
             --json-schema '${{ steps.prompt.outputs.schema }}'
       - name: Checking the first answer (format faults only → a second attempt with the list)
         id: check
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.again.outputs.written != 'true' && steps.prepare.outcome == 'success' }}
         env:
           EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.newsletter guard "$RUNNER_TEMP/newsletter.json" "${EXECUTION_FILE:-missing}" --feedback writer/feedback.json'
       - name: Writing, the second attempt with the list of faults
         id: retry
-        if: ${{ !cancelled() && steps.check.outputs.retry == 'true' }}
+        if: ${{ !cancelled() && steps.again.outputs.written != 'true' && steps.check.outputs.retry == 'true' }}
         continue-on-error: true
         timeout-minutes: 6
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
@@ -201,7 +217,7 @@ jobs:
             --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Task,TodoWrite,Read(//proc/**),Read(/${{ runner.temp }}/**),Read(./.git/**),Read(./.venv/**),Read(./.claude/**),Read(./.githooks/**),Read(./.github/**),Read(./.obsidian/**),Read(./design/**),Read(./docs/**),Read(./evals/**),Read(./ingest/**),Read(./memory/**),Read(./orchestration/**),Read(./research/**),Read(./scripts/**),Read(./supabase/**),Read(./tasks/**),Read(./tests/**),Read(./tools/**),Read(./web/**),Read(./.editorconfig),Read(./.env.example),Read(./.gitattributes),Read(./.gitignore),Read(./AGENTS.md),Read(./CLAUDE.md),Read(./LICENSE),Read(./README.md),Read(./REVIEW.md),Read(./intent.md),Read(./plan.md),Read(./process.md),Read(./progress.md),Read(./pyproject.toml)"
             --json-schema '${{ steps.prompt.outputs.schema }}'
       - name: Checking every number, date and link, then storing the issue (or storing it as refused and failing)
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.again.outputs.written != 'true' && steps.prepare.outcome == 'success' }}
         env:
           INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
           EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}

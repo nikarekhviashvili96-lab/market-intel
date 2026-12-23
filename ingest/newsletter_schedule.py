@@ -1,7 +1,9 @@
 """SPEC-0019 REQ-1903, AC-1910; ADR-0109 decision 4 (PLAN-0006 T13): "should this start write?" — the `slot` job of
 .github/workflows/newsletter.yml asks it before the writer job may start.
 
-    python -m ingest.newsletter_schedule
+    python -m ingest.newsletter_schedule          the `slot` job
+    python -m ingest.newsletter_schedule again    the writer job's first working step, for a scheduled start: asks the
+                                                  database once more inside the job's group (`written=true|false`)
 
 - A `generated` start (by hand, or the site's Generate) always writes.
 - A `scheduled` start — the scheduler's dispatch with its month, or a backup (a `schedule` event: no inputs; its kind
@@ -210,9 +212,32 @@ def _output(lines: Mapping[str, str]) -> None:
             f.write("".join(f"{name}={value}\n" for name, value in lines.items()))
 
 
+def _again() -> int:
+    """The writer job's first working step, for a scheduled start, inside the job's group: is the issue written by now?
+
+    The slot's yes can be old — the job waited in its group behind the run that then stored the issue, or "Re-run
+    failed jobs" started the job alone with the yes of an earlier attempt. `written=true` skips every later step and
+    the job ends green; a fault fails the job before anything is read or written."""
+    try:
+        start = read_start({**{name: os.environ.get(name, "") for name in ("ISSUE_KIND", "ISSUE_ORIGIN", "ISSUE_PERIOD")},
+                            "EVENT_NAME": "workflow_dispatch"}, _today())
+        if start.origin != "scheduled":
+            raise Stop("the question is for a scheduled start only")
+        written = _exists_in_database(start)
+    except Exception as exc:  # noqa: BLE001 — fail closed: the job fails; see _why for what may be said
+        print(f"newsletter: stopped: {_why(exc)}")
+        return 1
+    print("newsletter: already written - nothing to do" if written else "newsletter: not written yet - going on")
+    _output({"written": "true" if written else "false"})
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    if list(sys.argv[1:] if argv is None else argv):
-        print("usage: python -m ingest.newsletter_schedule")
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args == ["again"]:
+        return _again()
+    if args:
+        print("usage: python -m ingest.newsletter_schedule [again]")
         return 2
     try:
         start, write, note = _decide()

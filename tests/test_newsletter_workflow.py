@@ -131,8 +131,9 @@ def test_the_writer_is_denied_every_other_file_of_its_folder() -> None:
 
 def test_the_secrets_go_only_to_the_steps_that_need_them() -> None:
     with_database = [step for step in STEPS if "INGEST_DATABASE_URL" in step]
-    assert [run_of(step).split(" -m ")[1].split(" ")[:2] for step in with_database] == [
-        ["ingest.newsletter", "prepare"], ["ingest.newsletter", "guard"]]
+    assert [run_of(step).rstrip("'\n").split(" -m ")[1].split(" ")[:2] for step in with_database] == [
+        ["ingest.newsletter_schedule", "again"], ["ingest.newsletter", "prepare"], ["ingest.newsletter", "guard"]]
+    assert WORKFLOW.count("secrets.INGEST_DATABASE_URL") == 4  # those three and the slot's one question
     assert not [step for step in WRITERS if "DATABASE" in step]
     assert set(re.findall(r"secrets\.(\w+)", WORKFLOW)) == {
         "CLAUDE_CODE_OAUTH_TOKEN", "GITHUB_TOKEN", "INGEST_DATABASE_URL"}
@@ -149,7 +150,13 @@ def test_nothing_from_outside_is_put_into_a_command() -> None:
                        re.MULTILINE)
     assert lines == [("ISSUE_KIND", "kind", "kind"), ("ISSUE_ORIGIN", "origin", "origin"),
                      ("ISSUE_PERIOD", "period", "period"), ("ISSUE_REQUEST", "request", "")]
-    assert in_steps.count("inputs.") == 4 and in_steps.count("needs.") == 3
+    # and the job's own question about a scheduled start works from the slot's checked values alone
+    again = step_with("ingest.newsletter_schedule again")
+    assert re.findall(r"^ {10}(\w+): \$\{\{ (.+) \}\}$", again, re.MULTILINE) == [
+        ("INGEST_DATABASE_URL", "secrets.INGEST_DATABASE_URL"), ("ISSUE_KIND", "needs.slot.outputs.kind"),
+        ("ISSUE_ORIGIN", "needs.slot.outputs.origin"), ("ISSUE_PERIOD", "needs.slot.outputs.period")]
+    assert "inputs." not in again and again.count("needs.") == 4
+    assert in_steps.count("inputs.") == 4 and in_steps.count("needs.") == 3 + 4
 
 
 def test_the_state_stays_out_of_the_writers_reach_and_everything_is_removed_at_the_end() -> None:
@@ -193,7 +200,45 @@ def test_with_githubs_debug_log_on_the_job_stops_before_it_reads_anything() -> N
 
 
 def test_a_second_attempt_only_when_the_guard_asks_for_it() -> None:
-    assert "steps.check.outputs.retry == 'true'" in WRITERS[1] and "        if:" not in WRITERS[0]
+    assert "steps.check.outputs.retry == 'true'" in WRITERS[1]
+    # the first attempt is held back by nothing but "the month's issue is already written" (T13)
+    assert re.findall(r"^        if: (.+)$", WRITERS[0], re.MULTILINE) == [NOT_WRITTEN]
+
+
+# ── T13: inside its group the writer job asks the database once more ───────────────────────────────────────────────
+NOT_WRITTEN = "steps.again.outputs.written != 'true'"
+
+
+def test_the_writer_job_asks_again_as_its_first_working_step_and_only_for_a_scheduled_start() -> None:
+    """Between the slot's yes and the writer job's turn in the group another run can store the month's issue, and
+    "Re-run failed jobs" starts the writer job alone with a yes of long ago."""
+    again = step_with("ingest.newsletter_schedule again")
+    place = STEPS.index(again)
+    assert place == 5 and "        id: again\n" in again
+    before = STEPS[:place]  # the debug stop and the setting up: no secret, no source, no writer
+    assert run_of(before[0]).rstrip().endswith("exit 1")
+    assert ["checkout", "setup-python", "cache"] == [re.findall(r"uses: actions/([\w-]+)@", s)[0] for s in before[1:4]]
+    assert run_of(before[4]).strip() == "bash scripts/setup_venv.sh"
+    assert "secrets." not in "".join(before) and "ingest." not in "".join(run_of(s) for s in before)
+    # a start by hand or by the site has no origin from the slot, so the step does not run for it
+    assert re.findall(r"^        if: (.+)$", again, re.MULTILINE) == ["needs.slot.outputs.origin == 'scheduled'"]
+    assert run_of(again).strip() == "'\"$(bash scripts/venv_python.sh)\" -m ingest.newsletter_schedule again'"
+    assert "continue-on-error" not in again  # a database that cannot be read fails the job; nothing is written
+
+
+def test_every_later_step_of_the_writer_job_is_skipped_when_the_issue_is_already_written() -> None:
+    """Walked step by step: a step added later without the condition fails here. The clearing away still runs."""
+    place = STEPS.index(step_with("ingest.newsletter_schedule again"))
+    later, last = STEPS[place + 1:-1], STEPS[-1]
+    assert len(later) >= 6 and all(writer in later for writer in WRITERS)
+    for step in later:
+        conditions = re.findall(r"^        if: (.+)$", step, re.MULTILINE)
+        assert len(conditions) == 1, step
+        condition = conditions[0].removeprefix("${{ ").removesuffix(" }}")
+        assert NOT_WRITTEN in condition.split(" && "), step
+        assert "||" not in condition and "always()" not in condition, step
+    assert re.findall(r"^        if: (.+)$", last, re.MULTILINE) == ["always()"]
+    assert WORKFLOW.count("steps.again.outputs.written") == len(later)
 
 
 # ── T13: the `slot` job, "should this start write?" (ADR-0109 decision 4) ──────────────────────────────────────────

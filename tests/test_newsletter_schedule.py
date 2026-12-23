@@ -340,6 +340,86 @@ def test_a_generated_start_writes_without_asking_anybody(out: Path, monkeypatch:
     assert outputs(out) == {"run": "true", "kind": "regulatory", "origin": "generated", "period": ""}
 
 
+# ── the writer job asks the database once more, inside its group (`again`) ─────────────────────────────────────────
+@pytest.fixture
+def writer_job(out: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """The writer job's first working step: the slot's checked kind, origin and month, and no run list."""
+    for name, value in {"ISSUE_KIND": "regulatory", "ISSUE_ORIGIN": "scheduled", "ISSUE_PERIOD": "2026-12"}.items():
+        monkeypatch.setenv(name, value)
+    for name in ("EVENT_NAME", "GH_TOKEN", "GITHUB_RUN_ID", "GITHUB_RUN_NUMBER", "GITHUB_RUN_ATTEMPT"):
+        monkeypatch.delenv(name)
+    monkeypatch.setattr(S, "other_runs", lambda *_: pytest.fail("the writer job does not read the run list"))
+    return out
+
+
+def test_rerun_failed_jobs_of_an_old_scheduled_run_stores_no_second_issue(
+    writer_job: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """"Re-run failed jobs" runs the writer job alone with the slot's old "yes". A backup has stored the month's
+    issue since: the writer job's own question finds it, and every later step is skipped."""
+    asked: list[S.Start] = []
+    monkeypatch.setattr(S, "_exists_in_database", lambda start: asked.append(start) or True)
+    assert S.main(["again"]) == 0
+    assert outputs(writer_job) == {"written": "true"}
+    assert asked == [S.Start("regulatory", "scheduled", DECEMBER)]
+    assert capsys.readouterr().out.strip() == "newsletter: already written - nothing to do"
+
+
+def test_rerun_all_jobs_that_passed_the_slot_still_stores_no_second_issue(
+    out: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The slot of a run started again says yes (nothing stored yet, nobody else running); while its writer job waits
+    in the group, the run before it stores the issue. Asked again inside the group, the answer is "written"."""
+    monkeypatch.setenv("GITHUB_RUN_ATTEMPT", "2")
+    assert S.main([]) == 0
+    said = outputs(out)
+    assert said["run"] == "true"
+    out.unlink()
+    for name in ("KIND", "ORIGIN", "PERIOD"):
+        monkeypatch.setenv(f"ISSUE_{name}", said[name.lower()])
+    monkeypatch.setattr(S, "_exists_in_database", lambda start: True)
+    assert S.main(["again"]) == 0
+    assert outputs(out) == {"written": "true"}
+
+
+def test_nothing_written_yet_lets_the_writer_job_go_on(writer_job: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert S.main(["again"]) == 0
+    assert outputs(writer_job) == {"written": "false"}
+    assert capsys.readouterr().out.strip() == "newsletter: not written yet - going on"
+
+
+def test_a_database_that_cannot_be_read_fails_the_writer_job_before_anything_is_written(
+    writer_job: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def broken(start: object) -> bool:
+        raise OSError("an address that must not be printed")
+
+    monkeypatch.setattr(S, "_exists_in_database", broken)
+    assert S.main(["again"]) == 1
+    assert not writer_job.exists()  # no output at all: the later steps are skipped because the step failed
+    said = capsys.readouterr().out
+    assert "stopped: a fault of the check (OSError)" in said and "address" not in said
+
+
+@pytest.mark.parametrize("change", [
+    {"ISSUE_ORIGIN": "generated"}, {"ISSUE_ORIGIN": ""}, {"ISSUE_KIND": "weekly"}, {"ISSUE_PERIOD": ""},
+    {"ISSUE_PERIOD": "2026-12\nwritten=true"}, {"ISSUE_PERIOD": "2026-00"},
+])
+def test_the_writer_jobs_question_is_for_a_checked_scheduled_start_only(
+    writer_job: Path, monkeypatch: pytest.MonkeyPatch, change: dict[str, str]
+) -> None:
+    for name, value in change.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(S, "_exists_in_database", lambda start: pytest.fail("not asked"))
+    assert S.main(["again"]) == 1
+    assert not writer_job.exists()
+
+
+def test_any_other_word_is_not_a_command(writer_job: Path) -> None:
+    assert S.main(["again", "x"]) == 2 and S.main(["slot"]) == 2
+    assert not writer_job.exists()
+
+
 # ── the run list's address ─────────────────────────────────────────────────────────────────────────────────────────
 def test_the_run_list_is_asked_at_a_fixed_address_with_the_jobs_own_token(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[Any] = []
