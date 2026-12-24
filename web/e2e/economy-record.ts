@@ -67,7 +67,9 @@ export async function open(page: Page, path: string): Promise<void> {
 export async function collect(page: Page): Promise<PageRecord> {
   return page.locator("main").first().evaluate((main) => {
     const sq = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
-    const text = (el: Element | null | undefined) => (el ? sq((el as HTMLElement).innerText) : "");
+    // what a reader sees of an element; of one inside the closed "More data" (SPEC-0018 REQ-1801), which the browser
+    // does not draw and so gives no drawn text for, the text it holds — so a page is read whole, open or closed
+    const text = (el: Element | null | undefined) => (el ? sq((el as HTMLElement).innerText || el.textContent) : "");
     const all = (root: Element, selector: string) => [...root.querySelectorAll(selector)];
 
     const figures = all(main, '[data-testid="tile"], [data-testid="key-figure"]').map((el) => {
@@ -234,7 +236,7 @@ export const ALLOWED_NEW = [
   "text: More for this country",
   "text: Calendar",
   "text: No calendar yet",
-  "text: No country news in the last 30 days",
+  "text: No country news in the last # days", // as the comparison reads it: a number is "#" (shapeOf)
   "text: News",
   "link: /news/global",
 ];
