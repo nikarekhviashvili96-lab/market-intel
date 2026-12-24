@@ -323,7 +323,9 @@ const menuOnScreen = (page: Page) =>
     };
     const navs = [...document.querySelectorAll<HTMLElement>('nav[aria-label="Sections"]')].filter((n) => n.getClientRects().length > 0);
     const header = document.querySelector("body > header")!;
-    const shown = [...document.querySelectorAll<HTMLElement>("main *")].filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden" && !e.closest(".sr-only"));
+    // (checkVisibility: what stands inside a closed disclosure — a country page's "More data", SPEC-0018 REQ-1801 — is
+    // not drawn and takes no room, but the browser still reports a box for it, far below the page's end)
+    const shown = [...document.querySelectorAll<HTMLElement>("main *")].filter((e) => e.getClientRects().length > 0 && e.checkVisibility() && getComputedStyle(e).visibility !== "hidden" && !e.closest(".sr-only"));
     return {
       width: document.documentElement.clientWidth,
       height: window.innerHeight,
