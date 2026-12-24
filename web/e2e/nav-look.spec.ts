@@ -99,7 +99,7 @@ for (const scheme of ["light", "dark"] as const) {
       await page.screenshot({ path: `${SHOTS}/${name}-1440-${scheme}.png`, fullPage: true });
     }
 
-    // Radar's theme filters are smaller pills too (the Radar is its section's only tab, so the segment is another page's)
+    // Radar's theme filters are smaller pills too (compared with a News segment, as the News filters are above)
     await open(page, "/news/global", '[data-testid="news-donut"]');
     const segment = await look(page, 'nav[aria-label="News"] a:not([aria-current])');
     await open(page, "/regulatory/radar", '[data-testid="radar-count"]');

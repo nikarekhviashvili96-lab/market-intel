@@ -103,14 +103,14 @@ test("the owner sees five blocks, and each figure is the one on the page it link
   const links = await page.locator('[data-testid="today-links"] a').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
   expect(links).toEqual([
     "/markets", "/markets/digest", "/economy/georgia", "/economy/united-states", "/news/global", "/news/ai", "/news/georgia",
-    "/regulatory/radar", "/portfolio", "/portfolio/portfolios", "/portfolio/analytics",
+    "/regulatory/radar", "/regulatory/newsletter", "/portfolio", "/portfolio/portfolios", "/portfolio/analytics",
   ]);
   // the menu's five sections, each with its tabs' names (SPEC-0018 REQ-1816)
   expect(await quickLinks(page)).toEqual([
     ["Markets", "Overview", "Digest"],
     ["Economy", "Georgia", "United States"],
     ["News", "Global", "AI", "Georgia"],
-    ["Regulatory", "Radar"],
+    ["Regulatory", "Radar", "Newsletter"],
     ["Portfolio", "Watchlist", "Portfolios", "Analytics"],
   ]);
   // each block's link is the page the figures are compared with below
@@ -201,6 +201,8 @@ test("a viewer sees no portfolio block and nothing from a non-shareable source",
   const html = await (await page.context().request.get("/")).text();
   expect(html).toContain(">Today</h1>");
   for (const word of ["Sample fresh", "Sample digest", "Demo portfolio", "today-day-change", "key-figure"]) expect(html, word).not.toContain(word);
+  // PLAN-0006 T20: the owner's Newsletter tab is not in a viewer's Today — neither its address nor its name, in any letter case
+  expect(html.toLowerCase(), "a viewer's Today names no newsletter").not.toContain("newsletter");
 
   // the same account as the owner, right after: the blocks are back (nothing was kept from the viewer's request)
   await fake({ role: "owner" });
@@ -221,6 +223,10 @@ test("an account without a role sees the no-access sentence and no block", async
   await expect(page.getByTestId("skeleton")).toHaveCount(0);
   for (const id of ["portfolio", "digest", "markets", "radar", "links"]) await expect(page.getByTestId(`today-${id}`), id).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(1);
+  // PLAN-0006 T20: nor does the answer name the owner's Newsletter tab, in any letter case
+  const html = await (await page.context().request.get("/")).text();
+  expect(html).toContain(">Today</h1>");
+  expect(html.toLowerCase(), "Today without a role names no newsletter").not.toContain("newsletter");
 });
 
 // ---------------------------------------------------------------- "Show on Today" (owner, 2026-12-20 — PLAN-0003 T24)
