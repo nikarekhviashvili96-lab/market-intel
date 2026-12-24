@@ -69,15 +69,25 @@ export async function collect(page: Page): Promise<PageRecord> {
     const sq = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
     // what a reader sees of an element; of one inside the closed "More data" (SPEC-0018 REQ-1801), which the browser
     // does not draw and so gives no drawn text for, the text it holds — so a page is read whole, open or closed
-    const text = (el: Element | null | undefined) => (el ? sq((el as HTMLElement).innerText || el.textContent) : "");
+    // Only there: an element that is not drawn for another reason (hidden by a style, say) has no text for a reader,
+    // and reads as empty here too.
+    const text = (el: Element | null | undefined) => (el ? sq((el as HTMLElement).innerText || (el.closest("details:not([open])") ? el.textContent : "")) : "");
     const all = (root: Element, selector: string) => [...root.querySelectorAll(selector)];
+    // the source a tile of the key line names: the caption a reader sees beside it, and nothing when no caption is
+    // drawn — an attribute a reader cannot see does not count (the old page named the source in a visible heading)
+    const shownSource = (tile: Element) => {
+      const caption = tile.querySelector('[data-testid="tile-source"]') as HTMLElement | null;
+      return caption && caption.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && caption.getClientRects().length > 0 ? sq(caption.innerText) : "";
+    };
 
     const figures = all(main, '[data-testid="tile"], [data-testid="key-figure"]').map((el) => {
       const link = el.matches("a") ? el : el.querySelector("a");
       const value = el.querySelector('[data-testid="tile-value"], [data-testid="key-value"]');
+      const keyTile = el.closest("[data-group]");
       return {
-        // a figure of the key line names the group it comes from itself (SPEC-0018 REQ-1801: the line mixes groups)
-        group: el.closest("[data-group]")?.getAttribute("data-group") ?? el.closest("section[aria-label], ul[aria-label]")?.getAttribute("aria-label") ?? "",
+        // a figure of the key line names the group it comes from itself (SPEC-0018 REQ-1801: the line mixes groups),
+        // in words on the page
+        group: keyTile ? shownSource(keyTile) : (el.closest("section[aria-label], ul[aria-label]")?.getAttribute("aria-label") ?? ""),
         label: link?.getAttribute("title") ?? "",
         href: link?.getAttribute("href") ?? "",
         value: value ? sq(value.textContent) : null,

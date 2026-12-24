@@ -287,9 +287,13 @@ test.describe("the menu at 1440 px", () => {
     for (const [address, links] of [["/economy/georgia", 1], ["/economy/united-states", 0]] as const) {
       const html = await (await api.get(address)).text();
       expect(html, `${address}: the tab row is in the answer`).toContain(">United States<");
-      const itsOwn = links ? ['"/news'] : [];
-      expect(hiddenIn(html).filter((found) => !itsOwn.includes(found)), `${address}: the raw answer names nothing else hidden`).toEqual([]);
-      expect(html.match(/<a [^>]*href="\/news\/[^"]*"/g) ?? [], `${address}: links to its own news`).toHaveLength(links);
+      // every News address in the answer, whole (in the HTML or in the data React reads from it): only the page's own
+      // news list's, exactly — no other address of News, and nothing else hidden
+      const newsAddresses = [...new Set((html.match(/"\/news(?=[/"\\?])[^"\\]*/g) ?? []).map((found) => found.slice(1)))];
+      expect(newsAddresses, `${address}: the News addresses in the raw answer`).toEqual(links ? ["/news/georgia"] : []);
+      expect(hiddenIn(html).filter((found) => found !== '"/news'), `${address}: the raw answer names nothing else hidden`).toEqual([]);
+      const hrefs = (html.match(/<a [^>]*href="\/news[^"]*"/g) ?? []).map((a) => /href="([^"]*)"/.exec(a)?.[1]);
+      expect(hrefs, `${address}: links to its own news`).toEqual(links ? ["/news/georgia"] : []);
     }
     // nor do the scripts a viewer's page loads carry a hidden section
     await settled(page, "/markets");

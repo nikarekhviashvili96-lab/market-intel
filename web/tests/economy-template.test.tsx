@@ -115,6 +115,9 @@ describe("one template for every country", () => {
     expect(hrefs(line, '[data-testid="tile"]')).toEqual(["/series/CPIAUCSL", "/series/PFGNAV"]);
     expect([...line.querySelectorAll('[data-testid="tile-value"]')].map((v) => v.textContent)).toEqual(["3.7%", "₾6.20bn"]);
     expect([...line.querySelectorAll("[data-group]")].map((e) => e.getAttribute("data-group"))).toEqual(["Testland rates", "Testland fund"]);
+    // and names that group in words a reader sees, beside the tile and not inside it (the tile's own text is unchanged)
+    expect([...line.querySelectorAll('[data-group] > [data-testid="tile-source"]')].map((e) => e.textContent)).toEqual(["Testland rates", "Testland fund"]);
+    expect(line.querySelectorAll('[data-testid="tile"] [data-testid="tile-source"]').length).toBe(0);
     // a figure of the key line is not drawn a second time in its group: every figure is on the page once
     expect(hrefs(container, '[data-testid="tile"]')).toEqual(["/series/CPIAUCSL", "/series/PFGNAV", "/series/DGS10", "/series/PFGPARTICIPANTS"]);
     const rates = within(screen.getByRole("region", { name: "Testland rates" }));

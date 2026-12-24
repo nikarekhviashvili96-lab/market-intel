@@ -39,13 +39,20 @@ export function ChangeBadge({ change }: { change: Change }) {
   );
 }
 
-export default function TileCard({ tile }: { tile: Tile }) {
+/** `roomy`: a tile of a country page's key line (SPEC-0018 REQ-1802), which stands two to a row on a phone — about
+ *  165 px each. Such a tile is at least the fixed height and grows with what it holds, and its date goes under the
+ *  value when the two do not fit one row, so the value, the date, the stale mark, both changes and the 1-year line are
+ *  whole at every width. Every other tile keeps the fixed height (D-039). */
+export default function TileCard({ tile, roomy = false }: { tile: Tile; roomy?: boolean }) {
   return (
     <Link
       href={tile.href}
       data-testid="tile"
       title={tile.title}
-      className="group flex h-44 min-w-0 flex-col gap-1.5 overflow-hidden border-t border-t-[var(--rule-strong)] bg-transparent px-0 pt-3 pb-3 [--spark-surface:var(--bg)] dark:[--spark-surface:var(--panel)] text-card-foreground transition-colors hover:bg-hover/60 focus-visible:bg-hover/60 dark:rounded-panel dark:border dark:bg-card dark:p-4 dark:hover:border-[var(--ctl-border-hover)]"
+      className={cn(
+        "group flex min-w-0 flex-col gap-1.5 overflow-hidden border-t border-t-[var(--rule-strong)] bg-transparent px-0 pt-3 pb-3 [--spark-surface:var(--bg)] dark:[--spark-surface:var(--panel)] text-card-foreground transition-colors hover:bg-hover/60 focus-visible:bg-hover/60 dark:rounded-panel dark:border dark:bg-card dark:p-4 dark:hover:border-[var(--ctl-border-hover)]",
+        roomy ? "min-h-44 flex-1" : "h-44",
+      )}
     >
       <span className="flex min-w-0 items-start justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2">
@@ -74,11 +81,11 @@ export default function TileCard({ tile }: { tile: Tile }) {
         <span className="mt-auto text-sm text-muted-foreground">{tile.note}</span>
       ) : (
         <>
-          <span className="flex items-baseline justify-between gap-2">
+          <span className={cn("flex items-baseline justify-between", roomy ? "flex-wrap gap-x-2 gap-y-1" : "gap-2")}>
             <span data-testid="tile-value" className="font-serif text-[34px] leading-none font-semibold tracking-tight tabular-nums">
               {tile.value}
             </span>
-            <span className="truncate text-xs text-ink-3">{tile.date}</span>
+            <span data-testid="tile-date" className={cn("text-xs text-ink-3", roomy ? "whitespace-nowrap" : "truncate")}>{tile.date}</span>
           </span>
           <span className="flex flex-wrap gap-x-2 gap-y-1 text-xs tabular-nums">
             {tile.changes.map((c) => (

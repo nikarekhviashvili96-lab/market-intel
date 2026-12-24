@@ -24,16 +24,43 @@ const BEFORE = withTodaysAddresses((JSON.parse(readFileSync(path.resolve(__dirna
 
 /** Each country page, the key of the old page's record (the address it had before the move), its blocks in order
  *  (SPEC-0018 REQ-1801: the key line, the news, "More data" and what is inside it), and its key line (REQ-1802). */
-const COUNTRIES: { name: string; path: string; old: OldPage; blocks: string[]; key: string[] }[] = [
+const COUNTRIES: { name: string; path: string; old: OldPage; blocks: string[]; key: string[]; captions: boolean }[] = [
   {
     name: "United States", path: "/economy/united-states", old: "/markets/us-economy", blocks: ["key", "news", "more-data", "calendar"],
     key: ["CPIAUCSL", "DFF", "UNRATE", "PAYEMS"], // the sample data's registry holds no US series: a tile is titled by its id
+    captions: false, // its key figures are one group, as on the old page, which named no source above them
   },
   {
     name: "Georgia", path: "/economy/georgia", old: "/markets/georgia", blocks: ["key", "news", "more-data", "more", "calendar"],
     key: ["Georgia Policy Rate", "Georgia CPI, YoY", "Georgia Real GDP, YoY", "GEL per USD"],
+    captions: true, // its key line mixes two sources' tiles: each names its own, as the old page's headings did
   },
 ];
+
+/** Every figure of the key line whole (SPEC-0018 REQ-1802; AC-1801 "same text and value"): the value and the date are
+ *  not cut, and nothing a tile holds passes its edges. Returns what is wrong, one line each. */
+const keyLineFaults = (page: Page) =>
+  page.locator('main [data-block="key"]').locator('[data-testid="tile"], [data-testid="key-figure"]').evaluateAll((tiles) => {
+    const faults: string[] = [];
+    for (const tile of tiles) {
+      const name = tile.getAttribute("title") ?? tile.querySelector("a")?.getAttribute("title") ?? "?";
+      const box = tile.getBoundingClientRect();
+      for (const id of ["tile-value", "key-value", "tile-date"]) {
+        for (const el of tile.querySelectorAll(`[data-testid="${id}"]`)) {
+          if (!(el.textContent ?? "").trim()) faults.push(`${name}: ${id} is empty`);
+          if (el.scrollWidth > el.clientWidth) faults.push(`${name}: ${id} "${el.textContent}" is cut — ${el.scrollWidth} px of text in ${el.clientWidth} px`);
+        }
+      }
+      for (const el of tile.querySelectorAll("*")) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        if (r.bottom > box.bottom + 0.5) faults.push(`${name}: <${el.tagName.toLowerCase()}> "${(el.textContent ?? "").trim().slice(0, 30)}" passes the tile's bottom edge by ${Math.round(r.bottom - box.bottom)} px`);
+        // (the 1-year line's end dot is drawn centred on the line's last point, so half of it stands past the edge)
+        if (r.right > box.right + 0.5 && el.getAttribute("data-testid") !== "spark-dot") faults.push(`${name}: <${el.tagName.toLowerCase()}> "${(el.textContent ?? "").trim().slice(0, 30)}" passes the tile's right edge by ${Math.round(r.right - box.right)} px`);
+      }
+    }
+    return faults;
+  });
 
 async function logIn(page: Page) {
   await page.goto("/login");
@@ -75,8 +102,12 @@ for (const country of COUNTRIES) {
         await open(page, country.path);
         await openMore(page);
         const now = await collect(page);
-        const extra = (than: PageRecord, have: PageRecord) => missing(missing(items(have), items(than)), ALLOWED_NEW);
+        // a key line of full tiles names each tile's source in a caption (PLAN-0005, 2026-12-24): exactly one such
+        // text per tile of the line, the name the record has for that figure's group — and no other new text
+        const captions = country.captions ? country.key.map((label) => `text: ${BEFORE[state][country.old].figures.find((f) => f.label === label)?.group}`) : [];
+        const extra = (than: PageRecord, have: PageRecord) => missing(missing(items(have), items(than)), [...ALLOWED_NEW, ...captions]);
         expect(extra(keyFirst(BEFORE[state][country.old], country.key), shape(now)), `${state}: on ${country.path}, not in the record`).toEqual([]);
+        expect(missing(captions, items(shape(now))), `${state}: each tile of the key line names its source in words`).toEqual([]);
       }
     });
   });
@@ -146,6 +177,40 @@ test("an empty block says so: no country news in the last 30 days with its link 
 // ---- PLAN-0005 T9: one order, and a closed "More data" whose opening loads nothing (SPEC-0018 AC-1802 without its
 // A3 clause; REQ-1801, REQ-1802) ----
 
+/** Pictures of the two pages for the eye (PLAN-0005 T11): written by the check below as it goes. */
+const ORDER_SHOTS = path.resolve(__dirname, "../.tmp/page-order");
+
+/** Waits until the page has asked the site for nothing for a full second (at most 15 s — then the check fails). */
+async function quiet(page: Page) {
+  let last = Date.now();
+  const seen = () => {
+    last = Date.now();
+  };
+  page.on("request", seen);
+  const started = Date.now();
+  while (Date.now() - last < 1000) {
+    expect(Date.now() - started, "the page goes quiet within 15 s").toBeLessThan(15_000);
+    await page.waitForTimeout(200);
+  }
+  page.off("request", seen);
+}
+
+/** Runs `look` with the page in the light and then the dark theme, and puts the page's own theme back. */
+async function inBothThemes(page: Page, look: (theme: "light" | "dark") => Promise<void>) {
+  const before = await page.evaluate(() => document.documentElement.dataset.theme ?? null);
+  for (const theme of ["light", "dark"] as const) {
+    await page.evaluate((t) => {
+      document.documentElement.dataset.theme = t;
+    }, theme);
+    await page.waitForTimeout(500); // the colours move over a moment
+    await look(theme);
+  }
+  await page.evaluate((t) => {
+    if (t === null) delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = t;
+  }, before);
+}
+
 for (const [width, height] of [[1440, 900], [375, 812]] as const) {
   test(`one order for every country at ${width} px: key figures, Important news, More data — closed, and opening it loads nothing`, async ({ browser }) => {
     test.setTimeout(300_000);
@@ -178,6 +243,11 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const) {
         // Georgia: exactly policy rate, CPI, GDP, GEL/USD — for the owner, and until part A3 for a viewer too, who
         // keeps the two National Bank tiles with their note (PLAN-0005 T8, hypothesis 2)
         if (country.name === "Georgia") expect(await keyLine(page), `${where}: the key line`).toEqual(country.key);
+        // every figure of the line whole, in both themes (the dark tile has a box, so less room): no value or date cut
+        await inBothThemes(page, async (theme) => {
+          expect(await keyLineFaults(page), `${where}, ${theme}: the key line's figures are whole`).toEqual([]);
+          if (role === "owner") await page.screenshot({ path: `${ORDER_SHOTS}/${country.path.split("/").pop()}-${width}-${theme}-closed.png`, fullPage: true });
+        });
 
         // "More data": the browser's own disclosure, closed on arrival, its content in the page but not on screen
         const more = main.locator('details[data-block="more-data"]');
@@ -194,18 +264,29 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const) {
         // comes on screen may be fetched ahead by the framework (a prefetch, as on every page): that is not the page
         // loading its own content, and it is the only kind of request left out.
         const asked: string[] = [];
+        // And only of a figure's own chart page (/series/…), the one kind of link "More data" holds: a prefetch of
+        // any other address is counted.
         const note = (r: { url(): string; headers(): Record<string, string> }) => {
           const h = r.headers();
-          if (!h["next-router-prefetch"] && !h["next-router-segment-prefetch"]) asked.push(r.url());
+          const prefetch = Boolean(h["next-router-prefetch"] || h["next-router-segment-prefetch"]);
+          if (!(prefetch && new URL(r.url()).pathname.startsWith("/series/"))) asked.push(r.url());
         };
-        page.on("request", note);
+        // The keyboard reaches the line first, and the browser scrolls it into view: on a long page that brings the
+        // page's last links (the account's, below the sources) on screen, and the framework fetches them ahead — the
+        // scroll's doing, not the opening's (CI's red run of ea18850: one such request). So the line is focused, the
+        // site is left to go quiet, and only then does the count start: it covers the opening itself.
         await line.focus();
+        await quiet(page);
+        const scrolled = await page.evaluate(() => window.scrollY);
+        page.on("request", note);
         await page.keyboard.press("Enter");
         await expect(more, `${where}: opened with the keyboard`).toHaveJSProperty("open", true);
         await expect(inside.first()).toBeVisible();
         await page.waitForTimeout(1500);
         page.off("request", note);
-        expect(asked, `${where}: opening "More data" asked for`).toEqual([]);
+        expect(await page.evaluate(() => window.scrollY), `${where}: opening it does not move the page`).toBe(scrolled);
+        // (the addresses stand in the message, so a red run names them in its first line)
+        expect(asked, `${where}: opening "More data" asked for ${JSON.stringify(asked.map((u) => new URL(u).pathname))}`).toEqual([]);
 
         // each chart inside draws its line at the chart's own width, not at the zero width it had while closed
         const charts = await more.locator('[data-slot="card-content"] [data-testid]').evaluateAll((els) =>
@@ -224,8 +305,24 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const) {
 
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(overflow, `${where}: no sideways scroll, "More data" open`).toBeLessThanOrEqual(0);
+        if (role === "owner") {
+          await inBothThemes(page, (theme) => page.screenshot({ path: `${ORDER_SHOTS}/${country.path.split("/").pop()}-${width}-${theme}-open.png`, fullPage: true }).then(() => {}));
+        }
       }
     }
+
+    // the tallest state of a key-line tile: a late figure with its "stale" mark and its two changes (afterEach: off)
+    await fetch(`${FAKE_URL}/__fake/economy?late=0&stalekey=1&quiet=1`, { method: "POST" });
+    await fetch(`${FAKE_URL}/__fake/today?role=owner`, { method: "POST" });
+    const georgia = COUNTRIES.find((c) => c.name === "Georgia")!;
+    await open(page, georgia.path);
+    const late = page.locator('main [data-block="key"] [data-testid="tile"]').filter({ hasText: "stale" });
+    await expect(late, `${width} px: the check itself — a figure of the key line is stale`).toHaveCount(1);
+    await expect(late.locator("svg"), `${width} px: the stale figure keeps its 1-year line`).toBeVisible();
+    await inBothThemes(page, async (theme) => {
+      expect(await keyLineFaults(page), `Georgia, a stale figure, ${width} px, ${theme}: the key line's figures are whole`).toEqual([]);
+      await page.screenshot({ path: `${ORDER_SHOTS}/georgia-${width}-${theme}-stale.png`, clip: { x: 0, y: 0, width, height } });
+    });
     await context.close();
   });
 }

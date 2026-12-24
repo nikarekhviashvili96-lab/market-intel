@@ -30,7 +30,8 @@ type Rows = ReturnType<typeof rowsByDate>;
 const BLOCK_HEADING = "font-serif text-2xl leading-tight font-semibold";
 const PLAIN_LINE = "text-sm text-muted-foreground";
 const GROUP_GAP = { tiles: "gap-4", figures: "gap-8" } as const;
-/** The key line of full tiles: two rows of two on a phone, one row of four from 1024 px (SPEC-0018 REQ-1801). */
+/** The key line of full tiles: two rows of two on a phone, one row of four from 1024 px (SPEC-0018 REQ-1801). The
+ *  tiles of a row are as tall as the tallest of them (the grid stretches them; TileCard `roomy`). */
 const KEY_COLUMNS = "grid grid-cols-2 gap-3 lg:grid-cols-4";
 
 const since = (from: { months: number } | { since: string }, today: string) => ("months" in from ? monthsBefore(today, from.months) : from.since);
@@ -193,8 +194,12 @@ export default function CountryView({
         ) : (
           <section aria-label={entry.keyFigures.label} className={KEY_COLUMNS}>
             {keyTiles.map((k) => (
-              <div key={k.tile.key} data-group={k.group} className="min-w-0">
-                <TileCard tile={k.tile} />
+              <div key={k.tile.key} data-group={k.group} className="flex min-w-0 flex-col gap-1.5">
+                {/* the figure's source, by name, for the reader: in "More data" its group's heading says it */}
+                <p data-testid="tile-source" className="text-xs text-ink-3">
+                  {k.group}
+                </p>
+                <TileCard tile={k.tile} roomy />
               </div>
             ))}
           </section>
