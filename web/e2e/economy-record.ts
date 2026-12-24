@@ -225,15 +225,17 @@ export function keyFirst(r: PageRecord, key: string[]): PageRecord {
 }
 
 /** The only things a new page may hold that the old page did not (SPEC-0017 REQ-1704, REQ-1705; SPEC-0018 AC-1801):
- *  the "More data" line, the block headings, the two plain lines, and the one link of "No country news yet". */
+ *  the "More data" line, the block headings, the two plain lines, and the one link of the empty news line — which
+ *  reads "No country news in the last 30 days" and leads to News since PLAN-0005 T10 (it was "No country news yet",
+ *  "Markets → News"): the one text AC-1801 names as changed. A viewer's page has the sentence without the link. */
 export const ALLOWED_NEW = [
   "text: Important news",
   "text: More data",
   "text: More for this country",
   "text: Calendar",
   "text: No calendar yet",
-  "text: No country news yet",
-  "text: Markets → News",
+  "text: No country news in the last 30 days",
+  "text: News",
   "link: /news/global",
 ];
 

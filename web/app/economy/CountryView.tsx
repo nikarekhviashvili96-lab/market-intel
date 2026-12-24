@@ -15,6 +15,7 @@ import { KEY_LINE, type CaptionPart, type ChartSpec, type Country, type GroupSpe
 import { formatDate, formatPeriod } from "@/lib/format";
 import type { LoadedFeed } from "@/lib/load-feed";
 import type { SeriesData } from "@/lib/load-many";
+import { firstTab } from "@/lib/menu-list";
 import { categorize, OTHER } from "@/lib/news-category";
 import { newsHref, REGIONS } from "@/lib/news-regions";
 import type { Point } from "@/lib/observations";
@@ -178,6 +179,9 @@ export default function CountryView({
     return { tile, group: home?.label ?? entry.keyFigures.label };
   });
   const drawnAbove = new Set(keyTiles.map((k) => k.tile.key));
+  // the link of the empty news line: only for a reader whose menu has the News section (SPEC-0018 REQ-1818 — nobody
+  // is sent to a section hidden from them), and to the first tab they see there
+  const allNews = firstTab("/news", role);
 
   return (
     <>
@@ -220,10 +224,15 @@ export default function CountryView({
           </section>
         ) : (
           <p className={PLAIN_LINE}>
-            No country news yet{" "}
-            <Link href="/news/global" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-2">
-              Markets → News
-            </Link>
+            No country news in the last 30 days
+            {allNews ? (
+              <>
+                {" "}
+                <Link href={allNews} className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-2">
+                  News
+                </Link>
+              </>
+            ) : null}
           </p>
         )}
       </div>

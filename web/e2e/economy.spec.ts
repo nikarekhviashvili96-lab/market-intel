@@ -82,27 +82,45 @@ for (const country of COUNTRIES) {
   });
 }
 
-test("an empty block says so: no calendar yet, no country news yet with its link, no More area, no intro", async ({ page }) => {
-  test.setTimeout(120_000);
+// PLAN-0005 T10 (SPEC-0018 REQ-1801, REQ-1809 "in step A"; AC-1801): the news block is headed "Important news"; a
+// page with no country news says "No country news in the last 30 days", with a link to News only for a reader whose
+// menu has News; "No calendar yet" sits under "More data".
+test("an empty block says so: no country news in the last 30 days with its link to News, no calendar yet under More data, no More area, no intro", async ({ page, context }) => {
+  test.setTimeout(180_000);
   await logIn(page);
   for (const country of COUNTRIES) {
     await open(page, country.path);
     const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { level: 2, name: "Important news", exact: true }), country.name).toBeVisible();
+    await expect(main.getByText("No country news yet"), `${country.name}: the old line is gone`).toHaveCount(0);
+    await expect(main.getByText("Markets → News"), `${country.name}: the old link is gone`).toHaveCount(0);
+    // the calendar line is inside "More data": in the page, not on screen until it is opened
+    const calendar = main.locator('details[data-block="more-data"]').getByText("No calendar yet", { exact: true });
+    await expect(calendar, country.name).toHaveCount(1);
+    await expect(calendar, `${country.name}: under the closed "More data"`).toBeHidden();
     // the blocks in the template's order; nothing stands between the page's header and the key line (the place of
     // "What is happening", SPEC-0018 REQ-1801)
     expect(await main.locator("[data-block]").evaluateAll((els) => els.map((e) => e.getAttribute("data-block"))), country.name).toEqual(country.blocks);
     expect(await main.locator(":scope > *").evaluateAll((els) => els.slice(0, 2).map((e) => e.tagName + (e.getAttribute("data-block") ?? ""))), `${country.name}: no intro`).toEqual(["HEADER", "DIVkey"]);
     await openMore(page); // the scan below then reads the whole page
     await expect(main.getByText("No calendar yet", { exact: true })).toHaveCount(1);
+    await expect(calendar).toBeVisible();
     const more = main.getByRole("heading", { name: "More for this country" });
-    const none = main.getByText("No country news yet");
+    const none = main.getByText("No country news in the last 30 days");
     if (country.blocks.includes("more")) {
       await expect(more).toHaveCount(1);
       await expect(none, `${country.name} has a news list`).toHaveCount(0);
+      // its block is unchanged in content: the five headlines and the link to all of them, at its new address
+      const list = main.getByRole("region", { name: "Georgia news" });
+      await expect(list.getByRole("listitem")).toHaveCount(5);
+      await expect(list.getByRole("link", { name: "All Georgia news →" })).toHaveAttribute("href", "/news/georgia");
     } else {
       await expect(more, `${country.name} has nothing for "More for this country"`).toHaveCount(0);
       await expect(none).toHaveCount(1);
+      await expect(none, "the line is outside More data").toBeVisible();
+      await expect(main.locator("details").getByText("No country news in the last 30 days")).toHaveCount(0);
       await expect(none.getByRole("link")).toHaveCount(1);
+      await expect(none.getByRole("link")).toHaveText("News");
       await expect(none.getByRole("link")).toHaveAttribute("href", "/news/global");
     }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -110,6 +128,19 @@ test("an empty block says so: no calendar yet, no country news yet with its link
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(axe.violations.map((v) => `${country.name}: ${v.id} — ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   }
+
+  // a viewer, whose menu has no News section (SPEC-0018 REQ-1818): the same sentence, and no link into it — on the
+  // page and in the answer as it left the server (afterEach puts the owner back)
+  await fetch(`${FAKE_URL}/__fake/today?role=viewer`, { method: "POST" });
+  const empty = COUNTRIES.find((c) => !c.blocks.includes("more"))!;
+  await open(page, empty.path);
+  const line = page.getByRole("main").getByText("No country news in the last 30 days");
+  await expect(line, "a viewer reads the sentence").toBeVisible();
+  await expect(line.getByRole("link"), "a viewer gets no link to a section hidden from them").toHaveCount(0);
+  const answer = await (await context.request.get(empty.path)).text();
+  expect(answer, "the check itself: the answer is the page").toContain("No country news in the last 30 days");
+  // (an address as a value of its own, in the HTML or in the data React reads from it — as e2e/menu.spec.ts searches)
+  expect(answer.match(/"\/news(?=[/"\\?])/g) ?? [], "a viewer's answer names no News address").toEqual([]);
 });
 
 // ---- PLAN-0005 T9: one order, and a closed "More data" whose opening loads nothing (SPEC-0018 AC-1802 without its
@@ -211,7 +242,7 @@ test("a country that is not in the list is not found, and nothing is read for it
   // status is 200 and the page itself says "not found" and asks not to be indexed — as an unknown /series/<id> does
   expect(body).toContain("could not be found");
   expect(body).toMatch(/<meta name="robots" content="noindex"/);
-  for (const word of ["Important news", "More data", "No calendar yet", "No country news yet"]) expect(body, `not an empty template: ${word}`).not.toContain(word);
+  for (const word of ["Important news", "More data", "No calendar yet", "No country news in the last 30 days"]) expect(body, `not an empty template: ${word}`).not.toContain(word);
   // the session is checked as on every page, and the header asks the reader's role once for its menu (SPEC-0018
   // REQ-1818); no table and no data function is asked for anything
   expect(Object.entries(counts.detail).filter(([shape]) => /^(core|markets|portfolio)\./.test(shape))).toEqual([["core.rpc/app_role", 1]]);

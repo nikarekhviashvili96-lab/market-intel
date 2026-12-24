@@ -130,7 +130,7 @@ describe("one template for every country", () => {
     const news = within(screen.getByRole("region", { name: "Testland news" }));
     expect(news.getAllByRole("listitem").length).toBe(2);
     expect(news.getByRole("link", { name: "All Testland news →" }).getAttribute("href")).toBe("/news/global");
-    expect(screen.queryByText(/No country news yet/)).toBeNull();
+    expect(screen.queryByText(/No country news/)).toBeNull();
     // the credit lines of the entry's series, the news region's, and FRED's notice because the entry asks for it
     expect(container.querySelector("footer")?.textContent).toContain("Sample: DGS10.");
     expect(container.querySelector("footer")?.textContent).toContain("Finnhub");
@@ -226,8 +226,20 @@ describe("one template for every country", () => {
     expect(screen.getByTestId("inflation-chart").getAttribute("data-drawn")).toBe("CPI YoY | Core CPI YoY | Fed funds");
     expect(screen.getByTestId("labour-chart").getAttribute("data-drawn")).toBe("Payrolls change | Unemployment rate");
     expect(within(screen.getByRole("list", { name: "US Economy key figures" })).getAllByTestId("key-figure").length).toBe(4);
-    expect(screen.getByText("No country news yet").querySelector("a")?.getAttribute("href")).toBe("/news/global");
+    // PLAN-0005 T10: the empty news line and its link to News — the owner's menu has that section
+    const none = screen.getByText("No country news in the last 30 days");
+    expect([...none.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["News", "/news/global"]]);
+    expect(container.querySelector("details")?.contains(none), "the line is outside More data").toBe(false);
+    expect(screen.queryByText(/No country news yet|Markets → News/)).toBeNull();
     expect(screen.queryByText("More for this country")).toBeNull();
+    // the calendar line sits under "More data"
+    expect(container.querySelector("details")?.textContent).toContain("No calendar yet");
+    // a viewer, whose menu has no News: the same sentence, and no link into a section hidden from them
+    cleanup();
+    const viewer = render(<CountryView entry={us} series={series} role="viewer" news={null} now={NOW} />);
+    const sentence = screen.getByText("No country news in the last 30 days");
+    expect(sentence.querySelectorAll("a").length).toBe(0);
+    expect([...viewer.container.querySelectorAll("a")].map((a) => a.getAttribute("href")).filter((h) => h?.startsWith("/news")), "no link to News anywhere on a viewer's page").toEqual([]);
   });
 
   it("a search finds no country's name in the template's files", () => {
