@@ -69,6 +69,10 @@ export const SEGMENT_TRACK = "w-fit rounded-[10px] bg-[var(--seg-track)] p-1";
 /** The height of that row: a segment and the track's padding above and below it. */
 export const SEGMENT_ROW_HEIGHT = "h-[52px] sm:h-[44px]";
 
-/** One segment; the open one is raised (white with a light shadow in light, a lighter grey in dark) and weight 600. */
+/** One segment; the open one is raised (white with a light shadow in light, a lighter grey in dark) and weight 600.
+ *  Like the section buttons, its colours change at once, with no fade (no `transition-colors`): when the theme is
+ *  changed the open segment's fill and its name would cross half-way, and the name is unreadable there — the
+ *  accessibility scan of the newsletter's pages, taken right after a change to dark, was red in CI for it (PLAN-0006
+ *  T20; tests/issue-look.test.tsx, e2e/newsletters.spec.ts setTheme). */
 export const SEGMENT =
-  "inline-flex min-h-11 items-center rounded-[7px] px-3.5 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground sm:min-h-9 aria-[current=page]:bg-[var(--seg-on)] aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:shadow-[var(--seg-shadow)]";
+  "inline-flex min-h-11 items-center rounded-[7px] px-3.5 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground sm:min-h-9 aria-[current=page]:bg-[var(--seg-on)] aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:shadow-[var(--seg-shadow)]";

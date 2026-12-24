@@ -64,6 +64,30 @@ const BODY = {
 const december = { title: DECEMBER, period_start: "2026-12-01", period_end: "2026-12-31", origin: "scheduled", created_at: "2027-01-03T04:50:00Z", model: "sample", body: BODY };
 const range = { title: RANGE, period_start: "2026-11-22", period_end: "2026-12-21", origin: "generated", created_at: "2026-12-22T09:00:00Z", model: "sample", body: { ...BODY, focus: [] } };
 
+/** Where an answer says "newsletter" (any letter case) outside the address the reader typed. The address is taken
+ *  out first in the two ways the framework writes it back: whole ("/regulatory/newsletter") and cut into its parts,
+ *  where the part stands alone between quotation marks, in small letters ("regulatory","newsletter"). Every place
+ *  left — a label, a name, a link's text, a longer word — is returned with the letters around it. */
+function elsewhere(body: string): string[] {
+  const rest = body.replaceAll(LIST, "/regulatory/…").replace(/(\\?")newsletter\1/g, "$1…$1");
+  return [...rest.matchAll(/[\s\S]{0,60}newsletter[\s\S]{0,60}/gi)].map((m) => m[0]);
+}
+
+/** Switch the theme the way the header's button does (the attribute on <html>), and check that the section's tabs
+ *  take their new colours at once: a segment that fades is unreadable half-way — dark letters on a darkening fill —
+ *  and the accessibility scan that follows would meet it there (CI run 51425153852; lib/nav.ts SEGMENT). */
+async function setTheme(page: Page, scheme: "light" | "dark") {
+  const fading = await page.evaluate((t) => {
+    document.documentElement.dataset.theme = t;
+    return [...document.querySelectorAll('nav[aria-label="Regulatory"] a')].map((a) => {
+      void getComputedStyle(a).color; // the new colours are worked out now, so a fade would have begun
+      return a.getAnimations().length;
+    });
+  }, scheme);
+  expect(fading, `${scheme}: the two tabs, and no colour of theirs on its way`).toEqual([0, 0]);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+}
+
 async function logIn(page: Page) {
   await page.goto("/login");
   await page.getByLabel("Email").fill(TEST_EMAIL);
@@ -148,6 +172,10 @@ test("who sees what: the owner — the tab, the list and the issue; a viewer and
       expect(Object.keys(counts.detail).filter((shape) => shape.includes("issues")), `${role}, ${address}: the issues are not even asked for`).toEqual([]);
       // PLAN-0005 T6: the section's menu around the page gives a viewer nothing of the newsletter or of Regulatory either
       expect(body.match(/[">](?:Newsletter|Regulatory|Radar)(?=[\\"<])/g) ?? [], `${role}, ${address}: no hidden name in the answer`).toEqual([]);
+      // PLAN-0006 T20 (review S2): the word "newsletter", in any letter case, is nowhere in the answer but in the address
+      // the reader typed themselves — not in a loading label streamed before the role is known, not in a name, not in
+      // a link. Every place it stands is listed with the letters around it, so a failure shows where.
+      expect(elsewhere(body), `${role}, ${address}: "newsletter" outside the typed address`).toEqual([]);
       await page.goto(address);
       await expect(page.getByText("could not be found")).toBeVisible();
       await expect(page.getByTestId("issue")).toHaveCount(0);
@@ -367,8 +395,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
 
       // both themes: the accessibility scan with the disclosure open, no sideways scroll, a picture
       for (const scheme of ["light", "dark"] as const) {
-        await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, scheme);
-        await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+        await setTheme(page, scheme);
         await page.evaluate(() => window.scrollTo(0, 0));
         await scan(page, `the issue, ${scheme}, ${width} px`);
         await noSidewaysScroll(page);
@@ -426,8 +453,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       }
 
       for (const scheme of ["light", "dark"] as const) {
-        await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, scheme);
-        await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+        await setTheme(page, scheme);
         await scan(page, `the list, ${scheme}, ${width} px`);
         await noSidewaysScroll(page);
         await page.screenshot({ path: `test-results/screens/newsletter-list-${scheme}-${width}.png`, fullPage: true });

@@ -93,8 +93,9 @@ test("every page of the menu opens with no outside call, for the owner and for a
   } finally {
     await be("owner");
   }
-  // The newsletter's two pages stand in the Regulatory section without a tab of their own (PLAN-0006 T11), so the list
-  // above does not name them: the owner gets them, a viewer is told "not found" — for both with no outside call.
+  // The newsletter's list is a tab of the Regulatory section since PLAN-0006 T20, so the list above opens it once
+  // already; one issue stands under that tab and is in no list. Both again here with an issue stored: the owner gets
+  // them, a viewer is told "not found" — for both with no outside call.
   const stored = await fetch(`${FAKE_URL}/__fake/issues`, {
     method: "POST",
     headers: { "content-type": "application/json" },

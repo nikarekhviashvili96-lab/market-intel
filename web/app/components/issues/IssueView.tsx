@@ -10,7 +10,7 @@
 // link did not pass is shown without a link. Every link to a source opens in a new tab (lib/issue-look.ts SOURCE_LINK).
 import Link from "next/link";
 import { SourceLogo } from "@/app/components/Logo";
-import { issueFacts, issueHead, issueLogo, SOURCE_LINK, topicAnchor, topicPills } from "@/lib/issue-look";
+import { issueFacts, issueHead, issueLogo, SOURCE_LINK, topicAnchor, topicPills, unreadCount } from "@/lib/issue-look";
 import { ISSUE_PLACES, itemDate, periodText, type IssueItem, type IssueRow, type MountedKind, type UnreadItem } from "@/lib/issues";
 
 const OUTSIDE = "text-primary underline underline-offset-2";
@@ -168,7 +168,7 @@ export default function IssueView({ kind, issue }: { kind: MountedKind; issue: I
       {body.also.length ? <Part title="Also worth knowing" testId="issue-also" items={body.also} /> : null}
       {body.unread.length ? (
         <details className={PANEL} data-testid="issue-unread-list">
-          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold sm:px-5">Could not be read or not summarised ({body.unread.length})</summary>
+          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold sm:px-5">Could not be read or not summarised ({unreadCount(body)})</summary>
           <ul className="flex flex-col divide-y border-t px-4 sm:px-5">
             {body.unread.map((item, i) => (
               <Unread key={i} item={item} />

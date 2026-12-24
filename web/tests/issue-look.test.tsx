@@ -7,11 +7,11 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import IssueList from "@/app/components/issues/IssueList";
 import IssueView from "@/app/components/issues/IssueView";
-import { issueFacts, issueHead, issueLogo, minutesToRead, SOURCE_LINK, storiesOf, topicPills, WORDS_A_MINUTE } from "@/lib/issue-look";
+import { issueFacts, issueHead, issueLogo, minutesToRead, SOURCE_LINK, storiesOf, topicPills, unreadCount, WORDS_A_MINUTE } from "@/lib/issue-look";
 import { parseIssueBody, parseIssueRow, type IssueRow } from "@/lib/issues";
-import { domainLogoUrl } from "@/lib/logos";
+import { domainLogoUrl, sourceLogoPath } from "@/lib/logos";
 import { INSTITUTIONS } from "@/lib/radar-institutions";
-import { currentTab } from "@/lib/nav";
+import { currentTab, SECTION_LOOK, SEGMENT } from "@/lib/nav";
 
 afterEach(cleanup);
 
@@ -153,6 +153,18 @@ describe("In short, the stories and the disclosure (points 3, 5, 6)", () => {
     const none = render(<IssueView kind="regulatory" issue={row({ also_worth_knowing: [item(1)] })} />);
     expect(none.container.querySelector("details")).toBeNull();
   });
+
+  it("a cut list says so: the writer stores a few of them, the counts hold them all — \"2 of 22 shown\", never a bare 2", () => {
+    const cut = { ...BODY, counts: { read: 5, not_read: 15, withheld: 7 } };
+    expect(unreadCount(row(cut).body)).toBe("2 of 22 shown");
+    const { getByTestId } = render(<IssueView kind="regulatory" issue={row(cut)} />);
+    expect(getByTestId("issue-unread-list").querySelector("summary")!.textContent).toBe("Could not be read or not summarised (2 of 22 shown)");
+    expect(getByTestId("issue-unread-list").querySelectorAll('[data-testid="issue-unread"]')).toHaveLength(2);
+    // the whole list, counts that are smaller than the list, and no counts at all: the plain number of what is listed
+    expect(unreadCount(row(BODY).body)).toBe("2");
+    expect(unreadCount(row({ ...BODY, counts: { read: 5, not_read: 1, withheld: 0 } }).body)).toBe("2");
+    expect(unreadCount(row({ ...BODY, counts: undefined }).body)).toBe("2");
+  });
 });
 
 describe("links to a source (point 8)", () => {
@@ -199,6 +211,14 @@ describe("the logo of a story's institution (point 9)", () => {
     expect(issueLogo("evil.example")).toMatchObject({ file: null, domain: null });
     expect(issueLogo("https://evil.example/logo.png")).toMatchObject({ file: null, domain: null });
     expect(issueLogo("../../etc/passwd")).toMatchObject({ file: null, domain: null });
+  });
+
+  it("a stored name that is a word every object carries finds no saved file: the list of files is asked for its own names only", () => {
+    for (const name of ["constructor", "__proto__", "toString", "hasOwnProperty", "valueOf", "Constructor", "to-string"]) {
+      expect(sourceLogoPath(name), name).toBeNull();
+      expect(issueLogo(name), name).toMatchObject({ name, file: null, domain: null });
+    }
+    expect(sourceLogoPath("Reuters")).toBe("/logos/reuters.png");
   });
 
   it("no institution stored: no tile", () => {
@@ -265,6 +285,11 @@ describe("the open tab of a row (point 1)", () => {
     expect(currentTab("/regulatory/radar", regulatory)).toBe("/regulatory/radar");
     expect(currentTab("/regulatory/newsletters", regulatory), "an address that only begins the same").toBeNull();
     expect(currentTab(null, regulatory)).toBeNull();
+  });
+
+  it("a segment's colours change at once: no fade, in which the open tab's name is unreadable half-way through a change of theme", () => {
+    expect(SEGMENT).not.toMatch(/\btransition(?!-(?:opacity|transform)\b)/);
+    for (const place of Object.values(SECTION_LOOK)) expect(place.button).not.toMatch(/\btransition/);
   });
 
   it("a tab that other tabs lie under is open at its own address only", () => {

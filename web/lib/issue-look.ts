@@ -56,6 +56,15 @@ export function topicPills(body: IssueBody): { topic: number; name: string; coun
   return body.topics.map((t) => ({ topic: t.topic, name: t.name, count: t.items.length, anchor: topicAnchor(t.topic) }));
 }
 
+/** The number in the disclosure's title (point 6). The writer stores only a few of what could not be read or may not
+ *  be summarised, while the counts hold them all: when the counts say more than the list shows, "5 of 22 shown";
+ *  otherwise the plain number of what is listed. */
+export function unreadCount(body: IssueBody): string {
+  const listed = body.unread.length;
+  const all = body.counts ? body.counts.notRead + body.counts.withheld : listed;
+  return all > listed ? `${listed} of ${all} shown` : String(listed);
+}
+
 const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** The logo of a story's institution (point 9; docs/domain/logos.md). `name` is what the tile component is given: the
