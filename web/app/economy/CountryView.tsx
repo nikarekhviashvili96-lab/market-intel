@@ -9,7 +9,7 @@ import FeedCards from "@/app/components/FeedCards";
 import KeyFigures from "@/app/components/KeyFigures";
 import { BarsLineChart, LinesChart } from "@/app/components/lazy-charts";
 import { ChartCard, NoData, SourcesFooter, TileGrid } from "@/app/components/Page";
-import { CardSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
+import { CardSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import TileCard from "@/app/components/TileCard";
 import { KEY_LINE, type CaptionPart, type ChartSpec, type Country, type GroupSpec, type LineSpec, type TileSpec } from "@/lib/economy/countries";
 import { formatDate, formatPeriod } from "@/lib/format";
@@ -262,18 +262,14 @@ export default function CountryView({
   );
 }
 
-/** Grey placeholders of about the page's shape, from the entry, until its data arrives (SPEC-0016 REQ-1606). */
+/** Grey placeholders of about the page's shape, from the entry, until its data arrives (SPEC-0016 REQ-1606): the key
+ *  line, the news and the one closed line of "More data" — the page's new order (SPEC-0018 REQ-1801). */
 export function CountrySkeleton({ entry }: { entry: Country }) {
   return (
     <>
-      {[...entry.indicators, ...entry.more].map((g) => (
-        <div key={g.label} className="flex flex-col gap-4">
-          <TilesSkeleton count={g.tiles.length} label={g.label} />
-          {g.charts.map((c) => (
-            <CardSkeleton key={c.testId} label={c.label} />
-          ))}
-        </div>
-      ))}
+      <TilesSkeleton count={Math.min(KEY_LINE, entry.keyFigures.tiles.length)} label={entry.keyFigures.label} />
+      <RowsSkeleton rows={entry.news ? entry.news.shown : 1} label="news" />
+      <CardSkeleton label="more data" className="h-11" />
     </>
   );
 }

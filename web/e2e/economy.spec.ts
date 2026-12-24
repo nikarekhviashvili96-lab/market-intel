@@ -112,6 +112,93 @@ test("an empty block says so: no calendar yet, no country news yet with its link
   }
 });
 
+// ---- PLAN-0005 T9: one order, and a closed "More data" whose opening loads nothing (SPEC-0018 AC-1802 without its
+// A3 clause; REQ-1801, REQ-1802) ----
+
+for (const [width, height] of [[1440, 900], [375, 812]] as const) {
+  test(`one order for every country at ${width} px: key figures, Important news, More data — closed, and opening it loads nothing`, async ({ browser }) => {
+    test.setTimeout(300_000);
+    const phone = width < 640;
+    const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
+    const page = await context.newPage();
+    await logIn(page);
+    for (const role of ["owner", "viewer"] as const) {
+      // the United States' sample series switched on, so that its two charts have a line to draw (afterEach: off)
+      await fetch(`${FAKE_URL}/__fake/economy?late=0&us=1&quiet=1`, { method: "POST" });
+      await fetch(`${FAKE_URL}/__fake/today?role=${role}`, { method: "POST" });
+      for (const country of COUNTRIES) {
+        const where = `${country.name}, ${role}, ${width} px`;
+        await open(page, country.path);
+        const main = page.getByRole("main");
+
+        // the blocks, top to bottom: the key line, the news, "More data", and below it the sources
+        const parts = await main.locator(':scope > [data-block="key"], :scope > div > [data-block="news"], :scope > [data-block="more-data"], :scope > footer').evaluateAll((els) =>
+          els.map((e) => ({ what: e.getAttribute("data-block") ?? e.tagName, top: e.getBoundingClientRect().top, shown: (e as HTMLElement).checkVisibility() })),
+        );
+        expect(parts.map((p) => p.what), `${where}: the blocks in order`).toEqual(["key", "news", "more-data", "FOOTER"]);
+        expect(parts.every((p) => p.shown), `${where}: each is on the page without opening anything — ${JSON.stringify(parts)}`).toBe(true);
+        expect([...parts].sort((a, b) => a.top - b.top).map((p) => p.what), `${where}: and stand in that order on screen`).toEqual(parts.map((p) => p.what));
+        await expect(main.getByRole("heading", { level: 2, name: "Important news", exact: true }), where).toBeVisible();
+
+        // the key line: three or four figures, one row on a computer and at most two on a phone
+        const figures = await main.locator('[data-block="key"]').locator('[data-testid="tile"], [data-testid="key-figure"]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+        expect([3, 4], `${where}: figures in the key line — ${figures.length}`).toContain(figures.length);
+        expect(new Set(figures).size, `${where}: rows of the key line — ${JSON.stringify(figures)}`).toBeLessThanOrEqual(phone ? 2 : 1);
+        // Georgia: exactly policy rate, CPI, GDP, GEL/USD — for the owner, and until part A3 for a viewer too, who
+        // keeps the two National Bank tiles with their note (PLAN-0005 T8, hypothesis 2)
+        if (country.name === "Georgia") expect(await keyLine(page), `${where}: the key line`).toEqual(country.key);
+
+        // "More data": the browser's own disclosure, closed on arrival, its content in the page but not on screen
+        const more = main.locator('details[data-block="more-data"]');
+        const line = more.locator("summary");
+        await expect(more, `${where}: closed on arrival`).toHaveJSProperty("open", false);
+        await expect(line).toHaveText("More data");
+        const inside = more.locator("section[aria-label]");
+        expect(await inside.count(), `${where}: the groups and charts are already in the page`).toBeGreaterThanOrEqual(2);
+        await expect(inside.first(), `${where}: and not on screen`).toBeHidden();
+        if (phone) expect((await line.boundingBox())?.height ?? 0, `${where}: the line is a 44 px target`).toBeGreaterThanOrEqual(44);
+        await expect(main.locator("footer"), `${where}: the sources are visible without opening it`).toBeVisible();
+
+        // opening it — by keyboard, as the browser's own control allows — asks the site for nothing. A link that
+        // comes on screen may be fetched ahead by the framework (a prefetch, as on every page): that is not the page
+        // loading its own content, and it is the only kind of request left out.
+        const asked: string[] = [];
+        const note = (r: { url(): string; headers(): Record<string, string> }) => {
+          const h = r.headers();
+          if (!h["next-router-prefetch"] && !h["next-router-segment-prefetch"]) asked.push(r.url());
+        };
+        page.on("request", note);
+        await line.focus();
+        await page.keyboard.press("Enter");
+        await expect(more, `${where}: opened with the keyboard`).toHaveJSProperty("open", true);
+        await expect(inside.first()).toBeVisible();
+        await page.waitForTimeout(1500);
+        page.off("request", note);
+        expect(asked, `${where}: opening "More data" asked for`).toEqual([]);
+
+        // each chart inside draws its line at the chart's own width, not at the zero width it had while closed
+        const charts = await more.locator('[data-slot="card-content"] [data-testid]').evaluateAll((els) =>
+          els.map((e) => ({
+            chart: e.getAttribute("data-testid"),
+            width: Math.round(e.getBoundingClientRect().width),
+            lines: [...e.querySelectorAll(".recharts-line path")].map((p) => Math.round(p.getBoundingClientRect().width)),
+          })),
+        );
+        expect(charts.length, `${where}: charts inside "More data"`).toBe(2);
+        for (const c of charts) {
+          expect(c.lines.length, `${where}: ${c.chart} has a drawn line — ${JSON.stringify(c)}`).toBeGreaterThan(0);
+          expect(c.width, `${where}: ${c.chart} has its room — ${JSON.stringify(c)}`).toBeGreaterThan(250);
+          expect(Math.max(...c.lines), `${where}: ${c.chart}'s line is drawn wide, not at zero width — ${JSON.stringify(c)}`).toBeGreaterThan(100);
+        }
+
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(overflow, `${where}: no sideways scroll, "More data" open`).toBeLessThanOrEqual(0);
+      }
+    }
+    await context.close();
+  });
+}
+
 test("a country that is not in the list is not found, and nothing is read for it", async ({ page, context }) => {
   await logIn(page);
   await page.goto("about:blank"); // no prefetch of a link blurs the count
