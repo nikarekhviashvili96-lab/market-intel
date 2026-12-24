@@ -159,6 +159,8 @@ test.describe("Charts carry a text label per series (REQ-1618)", () => {
     }
     await page.goto("/economy/georgia");
     const pension = page.getByTestId("pension-chart");
+    // the chart is inside "More data", closed on arrival (SPEC-0018 REQ-1801): open it as a reader does
+    await page.locator('main details[data-block="more-data"] summary').click({ timeout: 30_000 });
     await expect(pension).toBeVisible({ timeout: 30_000 });
     for (const name of ["Conservative", "Balanced", "Dynamic"]) await expect(pension).toContainText(name);
   });

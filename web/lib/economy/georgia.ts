@@ -22,6 +22,18 @@ export const GEORGIA: Country = {
     { ids: ["PFGNAV", ...PORTFOLIOS.map((p) => p.id)], since: PENSION_START },
     { ids: ["PFGPARTICIPANTS"], months: 26 },
   ],
+  // SPEC-0018 REQ-1802: policy rate, CPI, GDP, GEL/USD. The fifth candidate (Geostat's unemployment rate) is part A3,
+  // postponed, and is not in the list.
+  keyFigures: {
+    label: "Georgia key figures",
+    look: "tiles",
+    tiles: [
+      { kind: "series", base: "NBGPOLICYRATE", derive: "raw" },
+      { kind: "series", base: "GEOSTATCPIYOY", derive: "raw" },
+      { kind: "series", base: "GEOSTATGDPYOY", derive: "raw" },
+      { kind: "series", base: "NBGGELUSD", derive: "raw" },
+    ],
+  },
   indicators: [
     {
       label: "National Bank of Georgia",

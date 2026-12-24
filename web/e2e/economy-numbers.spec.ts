@@ -114,16 +114,29 @@ const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** A figure standing alone: not a part of a longer number ("2.6544" is not found in "12.6544" or "2.65441"). */
 const alone = (figureText: string) => new RegExp(`(?<![\\d.,])${escapeRe(figureText)}(?!\\d)`);
 
-/** The group's own part of the answer's HTML (its <section>), as text. */
-const sectionText = (html: string, label: string) =>
-  (new RegExp(`<section aria-label="${escapeRe(label)}"[\\s\\S]*?</section>`).exec(html)?.[0] ?? "(no such section)").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-/** The group's own part of the data stream: from its label to the next group's. */
+/** The group's own parts of the answer's HTML, as text: its <section>, and — since the page order of SPEC-0018
+ *  REQ-1801 (PLAN-0005 T8) — each of its figures that stands in the key line, which names its group itself
+ *  (`data-group`). Both places are read, so the check covers every tile of the group wherever it is drawn. */
+const sectionText = (html: string, label: string) => {
+  const parts = [
+    ...html.matchAll(new RegExp(`<section aria-label="${escapeRe(label)}"[\\s\\S]*?</section>`, "g")),
+    ...html.matchAll(new RegExp(`<div data-group="${escapeRe(label)}"[\\s\\S]*?</a></div>`, "g")),
+  ].map((m) => m[0]);
+  return parts.length ? parts.join(" ").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() : "(no such section)";
+};
+/** The group's own parts of the data stream: from each place that names it — its label, or a key-line figure's
+ *  `data-group` — to the next named place. */
 const streamPart = (text: string, label: string) => {
-  const mark = `"aria-label":"${label}"`;
-  const from = text.indexOf(mark);
-  if (from < 0) return "(no such group)";
-  const to = text.indexOf('"aria-label":', from + mark.length);
-  return text.slice(from, to < 0 ? undefined : to);
+  const NEXT = /"aria-label":|"data-group":/g;
+  const parts: string[] = [];
+  for (const mark of [`"aria-label":"${label}"`, `"data-group":"${label}"`]) {
+    for (let from = text.indexOf(mark); from >= 0; from = text.indexOf(mark, from + mark.length)) {
+      NEXT.lastIndex = from + mark.length;
+      const next = NEXT.exec(text);
+      parts.push(text.slice(from, next ? next.index : undefined));
+    }
+  }
+  return parts.length ? parts.join(" ") : "(no such group)";
 };
 /** The texts of a part of the stream that hold a digit ("children":"8.00%"). */
 const figuresIn = (part: string) => [...part.matchAll(/"children":"([^"]*\d[^"]*)"/g)].map((m) => m[1]);

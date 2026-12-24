@@ -30,7 +30,7 @@ const flush = () => post("/__fake/reset");
 const PAGES = [
   { name: "Today", path: "/", ready: '[data-testid="today-links"]' },
   { name: "Overview", path: "/markets", ready: 'section[aria-label="Latest headlines"]' },
-  { name: "US Economy", path: "/economy/united-states", ready: 'section[aria-label="Payrolls and unemployment"]' },
+  { name: "US Economy", path: "/economy/united-states", ready: '[data-testid="key-figure"]' }, // its charts are inside the closed "More data" (SPEC-0018 REQ-1801)
   { name: "Georgia", path: "/economy/georgia", ready: '[data-testid="tile"]' },
   { name: "News", path: "/news/global", ready: '[data-testid="news-donut"], [data-testid="no-data"], main p' },
   { name: "Radar", path: "/regulatory/radar", ready: '[data-testid="radar-count"], main p' },

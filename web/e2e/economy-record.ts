@@ -74,7 +74,8 @@ export async function collect(page: Page): Promise<PageRecord> {
       const link = el.matches("a") ? el : el.querySelector("a");
       const value = el.querySelector('[data-testid="tile-value"], [data-testid="key-value"]');
       return {
-        group: el.closest("section[aria-label], ul[aria-label]")?.getAttribute("aria-label") ?? "",
+        // a figure of the key line names the group it comes from itself (SPEC-0018 REQ-1801: the line mixes groups)
+        group: el.closest("[data-group]")?.getAttribute("data-group") ?? el.closest("section[aria-label], ul[aria-label]")?.getAttribute("aria-label") ?? "",
         label: link?.getAttribute("title") ?? "",
         href: link?.getAttribute("href") ?? "",
         value: value ? sq(value.textContent) : null,
@@ -201,13 +202,35 @@ export function missing(a: string[], b: string[]): string[] {
   return out;
 }
 
-/** The only things a new page may hold that the old page did not (SPEC-0017 REQ-1704, REQ-1705): the block
- *  headings, the two plain lines, and the one link of "No country news yet". */
+/** Opens "More data" as a reader does — one click on its line — so that everything the page holds is on screen
+ *  (SPEC-0018 REQ-1801: it is closed when the page opens). */
+export async function openMore(page: Page): Promise<void> {
+  const more = page.locator('main details[data-block="more-data"]');
+  await expect(more, '"More data" is closed on arrival').toHaveJSProperty("open", false);
+  await more.locator("summary").click();
+  await expect(more).toHaveJSProperty("open", true);
+  await page.waitForLoadState("networkidle");
+}
+
+/** The figures of the key line, in order: the titles of what stands in the page's first block. */
+export function keyLine(page: Page): Promise<string[]> {
+  return page.locator('main [data-block="key"]').locator('[data-testid="tile"], [data-testid="key-figure"] a').evaluateAll((els) => els.map((e) => e.getAttribute("title") ?? ""));
+}
+
+/** The record with its figures in the new page order (SPEC-0018 REQ-1801): those of the key line first, in the key
+ *  line's order, then the others in the order the record has them. Nothing else of the record is changed. */
+export function keyFirst(r: PageRecord, key: string[]): PageRecord {
+  const first = key.flatMap((label) => r.figures.filter((f) => f.label === label));
+  return { ...r, figures: [...first, ...r.figures.filter((f) => !first.includes(f))] };
+}
+
+/** The only things a new page may hold that the old page did not (SPEC-0017 REQ-1704, REQ-1705; SPEC-0018 AC-1801):
+ *  the "More data" line, the block headings, the two plain lines, and the one link of "No country news yet". */
 export const ALLOWED_NEW = [
-  "text: Indicators",
+  "text: Important news",
+  "text: More data",
   "text: More for this country",
   "text: Calendar",
-  "text: News",
   "text: No calendar yet",
   "text: No country news yet",
   "text: Markets → News",

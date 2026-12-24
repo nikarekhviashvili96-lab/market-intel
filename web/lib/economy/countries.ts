@@ -79,6 +79,11 @@ export type Country = {
   /** the page's one read of series, window by window: the same windows as before the move, so what is kept between
    *  requests (lib/cached.ts) is shared with every other page that asks for them */
   reads: ({ ids: string[] } & ({ months: number } | { since: string }))[];
+  /** The key line at the top of the page (SPEC-0018 REQ-1801): an ordered list of candidates, each a tile that one of
+   *  the groups below also names; the line shows the first KEY_LINE of them, and a figure drawn there is not drawn a
+   *  second time in its group. `look`: full tiles, or the short row of key figures — as the page drew them before. */
+  keyFigures: { label: string; look: "tiles" | "figures"; tiles: TileSpec[] };
+  /** The groups below are the content of "More data", in this order: `indicators`, then `more`. */
   indicators: GroupSpec[];
   /** "More for this country": left out when empty */
   more: GroupSpec[];
@@ -86,6 +91,9 @@ export type Country = {
   /** whose credit lines the footer shows, and whether FRED's notice belongs under them */
   credits: { series: string[]; fred: boolean };
 };
+
+/** How many of an entry's key-figure candidates the key line shows (SPEC-0018 REQ-1801: "the first four"). */
+export const KEY_LINE = 4;
 
 /** In the order of the Economy tabs (SPEC-0018 REQ-1803): the menu's list (lib/menu.json) names the same. */
 export const COUNTRIES: readonly Country[] = [GEORGIA, UNITED_STATES];

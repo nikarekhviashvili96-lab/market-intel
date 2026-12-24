@@ -35,20 +35,31 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await logIn(page);
 
         await page.goto("/economy/georgia");
-        const sections = page.locator("main > section, main > div > section");
-        await expect(page.getByRole("region", { name: "National Bank of Georgia" })).toBeVisible({ timeout: 30_000 });
+        // SPEC-0018 REQ-1801 (PLAN-0005 T8): the key line, the news, then "More data" — closed — with every other block
+        const sections = page.locator("main section[aria-label]");
+        const key = page.getByRole("region", { name: "Georgia key figures" });
+        await expect(key).toBeVisible({ timeout: 30_000 });
+        await expect(key.getByTestId("tile")).toHaveCount(4);
+        const more = page.locator('main details[data-block="more-data"]');
+        await expect(more).toHaveJSProperty("open", false);
+        await expect(page.getByRole("region", { name: "National Bank of Georgia" })).toBeHidden();
+        await more.locator("summary").click();
+        await expect(page.getByRole("region", { name: "National Bank of Georgia" })).toBeVisible();
         const labels = await sections.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
         expect(labels).toEqual([
+          "Georgia key figures",
+          "Georgia news",
           "National Bank of Georgia",
           "Geostat",
           "Inflation and the policy rate",
           "Pension Fund of Georgia",
           "The three pension portfolios",
-          "Georgia news",
         ]);
-        await expect(page.getByRole("region", { name: "National Bank of Georgia" }).getByTestId("tile")).toHaveCount(3);
+        // each group keeps the figures the key line does not show: 3 − 2 and 3 − 2 (policy rate and GEL/USD; CPI and GDP)
+        await expect(page.getByRole("region", { name: "National Bank of Georgia" }).getByTestId("tile")).toHaveCount(1);
         const geostat = page.getByRole("region", { name: "Geostat" });
-        await expect(geostat.getByTestId("tile")).toHaveCount(3);
+        await expect(geostat.getByTestId("tile")).toHaveCount(1);
+        await expect(page.locator("main").getByTestId("tile"), "every figure once").toHaveCount(11);
         await expect(geostat).toContainText("Georgia Unemployment");
         await expect(geostat).toContainText("2025"); // an annual figure is dated by its year
         const pension = page.getByRole("region", { name: "Pension Fund of Georgia" });

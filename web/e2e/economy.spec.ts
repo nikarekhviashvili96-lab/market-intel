@@ -15,17 +15,24 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { ALLOWED_NEW, collect, enter, items, leave, missing, open, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName, withTodaysAddresses } from "./economy-record";
+import { ALLOWED_NEW, collect, enter, items, keyFirst, keyLine, leave, missing, open, openMore, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName, withTodaysAddresses } from "./economy-record";
 import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const BEFORE = withTodaysAddresses((JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
   states: Record<StateName, Record<OldPage, PageRecord>>;
 }).states);
 
-/** Each country page, the key of the old page's record (the address it had before the move), and its blocks in order. */
-const COUNTRIES: { name: string; path: string; old: OldPage; blocks: string[] }[] = [
-  { name: "United States", path: "/economy/united-states", old: "/markets/us-economy", blocks: ["indicators", "calendar", "news"] },
-  { name: "Georgia", path: "/economy/georgia", old: "/markets/georgia", blocks: ["indicators", "more", "calendar", "news"] },
+/** Each country page, the key of the old page's record (the address it had before the move), its blocks in order
+ *  (SPEC-0018 REQ-1801: the key line, the news, "More data" and what is inside it), and its key line (REQ-1802). */
+const COUNTRIES: { name: string; path: string; old: OldPage; blocks: string[]; key: string[] }[] = [
+  {
+    name: "United States", path: "/economy/united-states", old: "/markets/us-economy", blocks: ["key", "news", "more-data", "calendar"],
+    key: ["CPIAUCSL", "DFF", "UNRATE", "PAYEMS"], // the sample data's registry holds no US series: a tile is titled by its id
+  },
+  {
+    name: "Georgia", path: "/economy/georgia", old: "/markets/georgia", blocks: ["key", "news", "more-data", "more", "calendar"],
+    key: ["Georgia Policy Rate", "Georgia CPI, YoY", "Georgia Real GDP, YoY", "GEL per USD"],
+  },
 ];
 
 async function logIn(page: Page) {
@@ -40,28 +47,36 @@ test.afterEach(leave);
 
 for (const country of COUNTRIES) {
   test.describe(country.name, () => {
-    test(`nothing lost: ${country.name} shows everything the old page showed, in every state of the record`, async ({ page }) => {
+    // SPEC-0018 AC-1801 (PLAN-0005 T8). The record is compared whole, item by item; the one thing read differently is
+    // the ORDER of the figures, which is the change itself: the figures of the key line come first (keyFirst), and
+    // which figures those are is checked here against REQ-1802, for the owner and for a viewer alike.
+    test(`nothing lost in the new order: ${country.name}, with "More data" opened, shows everything the old page showed, in every state of the record`, async ({ page }) => {
       test.setTimeout(300_000);
       await logIn(page);
       for (const state of STATE_NAMES) {
         await enter(state);
         await open(page, country.path);
         expect(new URL(page.url()).pathname, "the new address is a page of its own, not a redirect").toBe(country.path);
+        expect(await keyLine(page), `${state}: the key line`).toEqual(country.key);
+        await openMore(page);
         const now = await collect(page);
-        expect(BEFORE[state][country.old].figures.length + BEFORE[state][country.old].charts.length, "the record is not empty").toBeGreaterThan(3);
-        expect(missing(items(BEFORE[state][country.old]), items(shape(now))), `${state}: in the record, not on ${country.path}`).toEqual([]);
+        const before = keyFirst(BEFORE[state][country.old], country.key);
+        expect(before.figures.length, `${state}: the reordered record holds every figure once`).toBe(BEFORE[state][country.old].figures.length);
+        expect(before.figures.length + before.charts.length, "the record is not empty").toBeGreaterThan(3);
+        expect(missing(items(before), items(shape(now))), `${state}: in the record, not on ${country.path}`).toEqual([]);
       }
     });
 
-    test(`nothing added: ${country.name} shows nothing the old page did not, but the headings and the two plain lines`, async ({ page }) => {
+    test(`nothing added in the new order: ${country.name} shows nothing the old page did not, but the "More data" line, the block headings and the two plain lines`, async ({ page }) => {
       test.setTimeout(300_000);
       await logIn(page);
       for (const state of STATE_NAMES) {
         await enter(state);
         await open(page, country.path);
+        await openMore(page);
         const now = await collect(page);
         const extra = (than: PageRecord, have: PageRecord) => missing(missing(items(have), items(than)), ALLOWED_NEW);
-        expect(extra(BEFORE[state][country.old], shape(now)), `${state}: on ${country.path}, not in the record`).toEqual([]);
+        expect(extra(keyFirst(BEFORE[state][country.old], country.key), shape(now)), `${state}: on ${country.path}, not in the record`).toEqual([]);
       }
     });
   });
@@ -73,9 +88,11 @@ test("an empty block says so: no calendar yet, no country news yet with its link
   for (const country of COUNTRIES) {
     await open(page, country.path);
     const main = page.getByRole("main");
-    // the blocks in the template's order; nothing stands between the page's header and Indicators (the intro's place)
+    // the blocks in the template's order; nothing stands between the page's header and the key line (the place of
+    // "What is happening", SPEC-0018 REQ-1801)
     expect(await main.locator("[data-block]").evaluateAll((els) => els.map((e) => e.getAttribute("data-block"))), country.name).toEqual(country.blocks);
-    expect(await main.locator(":scope > *").evaluateAll((els) => els.slice(0, 2).map((e) => e.tagName + (e.getAttribute("data-block") ?? ""))), `${country.name}: no intro`).toEqual(["HEADER", "H2indicators"]);
+    expect(await main.locator(":scope > *").evaluateAll((els) => els.slice(0, 2).map((e) => e.tagName + (e.getAttribute("data-block") ?? ""))), `${country.name}: no intro`).toEqual(["HEADER", "DIVkey"]);
+    await openMore(page); // the scan below then reads the whole page
     await expect(main.getByText("No calendar yet", { exact: true })).toHaveCount(1);
     const more = main.getByRole("heading", { name: "More for this country" });
     const none = main.getByText("No country news yet");
@@ -107,7 +124,7 @@ test("a country that is not in the list is not found, and nothing is read for it
   // status is 200 and the page itself says "not found" and asks not to be indexed — as an unknown /series/<id> does
   expect(body).toContain("could not be found");
   expect(body).toMatch(/<meta name="robots" content="noindex"/);
-  for (const word of ["Indicators", "No calendar yet", "No country news yet"]) expect(body, `not an empty template: ${word}`).not.toContain(word);
+  for (const word of ["Important news", "More data", "No calendar yet", "No country news yet"]) expect(body, `not an empty template: ${word}`).not.toContain(word);
   // the session is checked as on every page, and the header asks the reader's role once for its menu (SPEC-0018
   // REQ-1818); no table and no data function is asked for anything
   expect(Object.entries(counts.detail).filter(([shape]) => /^(core|markets|portfolio)\./.test(shape))).toEqual([["core.rpc/app_role", 1]]);

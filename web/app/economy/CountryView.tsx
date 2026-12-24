@@ -1,8 +1,9 @@
 // The country template (SPEC-0017 REQ-1703): one page shape for every country of lib/economy/countries.ts, drawn from
-// the country's entry alone. The blocks come in one order — the intro paragraph's place (nothing is shown there in
-// phase 1), Indicators, More for this country (left out when the entry has none), Calendar, News — and a block with
-// nothing stored says so in one plain line (REQ-1705). This file knows tile kinds, line transforms and caption
-// parts, which are code; it names no country — a country is data.
+// the country's entry alone. The blocks come in one order (SPEC-0018 REQ-1801): the key figures in one line, "Important
+// news", then a closed "More data" that holds every other block — the entry's groups with their charts, More for this
+// country (left out when the entry has none) and the calendar line — and below it, always visible, the sources. A
+// block with nothing stored says so in one plain line (REQ-1705). This file knows tile kinds, line transforms and
+// caption parts, which are code; it names no country — a country is data.
 import Link from "next/link";
 import FeedCards from "@/app/components/FeedCards";
 import KeyFigures from "@/app/components/KeyFigures";
@@ -10,7 +11,7 @@ import { BarsLineChart, LinesChart } from "@/app/components/lazy-charts";
 import { ChartCard, NoData, SourcesFooter, TileGrid } from "@/app/components/Page";
 import { CardSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import TileCard from "@/app/components/TileCard";
-import type { CaptionPart, ChartSpec, Country, GroupSpec, LineSpec, TileSpec } from "@/lib/economy/countries";
+import { KEY_LINE, type CaptionPart, type ChartSpec, type Country, type GroupSpec, type LineSpec, type TileSpec } from "@/lib/economy/countries";
 import { formatDate, formatPeriod } from "@/lib/format";
 import type { LoadedFeed } from "@/lib/load-feed";
 import type { SeriesData } from "@/lib/load-many";
@@ -28,6 +29,8 @@ type Rows = ReturnType<typeof rowsByDate>;
 const BLOCK_HEADING = "font-serif text-2xl leading-tight font-semibold";
 const PLAIN_LINE = "text-sm text-muted-foreground";
 const GROUP_GAP = { tiles: "gap-4", figures: "gap-8" } as const;
+/** The key line of full tiles: two rows of two on a phone, one row of four from 1024 px (SPEC-0018 REQ-1801). */
+const KEY_COLUMNS = "grid grid-cols-2 gap-3 lg:grid-cols-4";
 
 const since = (from: { months: number } | { since: string }, today: string) => ("months" in from ? monthsBefore(today, from.months) : from.since);
 
@@ -124,12 +127,13 @@ function Chart({ chart, d }: { chart: ChartSpec; d: Data }) {
   );
 }
 
-function Group({ group, d }: { group: GroupSpec; d: Data }) {
-  const tiles = group.tiles.map((spec) => tileOf(spec, d));
+/** A group under "More data". `drawnAbove`: the keys of the figures the key line shows — they are not drawn again. */
+function Group({ group, d, drawnAbove }: { group: GroupSpec; d: Data; drawnAbove: Set<string> }) {
+  const tiles = group.tiles.map((spec) => tileOf(spec, d)).filter((t) => !drawnAbove.has(t.key));
   const charts = group.charts.map((chart) => <Chart key={chart.testId} chart={chart} d={d} />);
   return (
     <div className={`flex flex-col ${GROUP_GAP[group.look]}`}>
-      {group.look === "figures" ? (
+      {tiles.length === 0 ? null : group.look === "figures" ? (
         <KeyFigures label={group.label} tiles={tiles} />
       ) : (
         <TileGrid label={group.label} title={group.title}>
@@ -166,38 +170,36 @@ export default function CountryView({
       : [];
   const credits = [...new Set(entry.credits.series.map((id) => series.get(id)?.row.credit_line).filter(Boolean))].sort() as string[];
 
+  // the key line: the first KEY_LINE candidates, each named with the group it belongs to under "More data"
+  const groups = [...entry.indicators, ...entry.more];
+  const keyTiles = entry.keyFigures.tiles.slice(0, KEY_LINE).map((spec) => {
+    const tile = tileOf(spec, d);
+    const home = groups.find((g) => g.tiles.some((other) => tileOf(other, d).key === tile.key));
+    return { tile, group: home?.label ?? entry.keyFigures.label };
+  });
+  const drawnAbove = new Set(keyTiles.map((k) => k.tile.key));
+
   return (
     <>
-      {/* the intro paragraph's place (REQ-1703): phase 1 shows nothing here */}
+      {/* the place of "What is happening" (SPEC-0018 REQ-1801, from step D): nothing is shown here yet */}
 
-      <h2 data-block="indicators" className={BLOCK_HEADING}>
-        Indicators
-      </h2>
-      {entry.indicators.map((g) => (
-        <Group key={g.label} group={g} d={d} />
-      ))}
-
-      {entry.more.length ? (
-        <>
-          <h2 data-block="more" className={BLOCK_HEADING}>
-            More for this country
-          </h2>
-          {entry.more.map((g) => (
-            <Group key={g.label} group={g} d={d} />
-          ))}
-        </>
-      ) : null}
-
-      <div className="flex flex-col gap-3">
-        <h2 data-block="calendar" className={BLOCK_HEADING}>
-          Calendar
-        </h2>
-        <p className={PLAIN_LINE}>No calendar yet</p>
+      <div data-block="key">
+        {entry.keyFigures.look === "figures" ? (
+          <KeyFigures label={entry.keyFigures.label} tiles={keyTiles.map((k) => k.tile)} />
+        ) : (
+          <section aria-label={entry.keyFigures.label} className={KEY_COLUMNS}>
+            {keyTiles.map((k) => (
+              <div key={k.tile.key} data-group={k.group} className="min-w-0">
+                <TileCard tile={k.tile} />
+              </div>
+            ))}
+          </section>
+        )}
       </div>
 
       <div className="flex flex-col gap-3">
         <h2 data-block="news" className={BLOCK_HEADING}>
-          News
+          Important news
         </h2>
         {spec && region ? (
           <section aria-label={spec.label} className="flex flex-col gap-3">
@@ -225,6 +227,35 @@ export default function CountryView({
           </p>
         )}
       </div>
+
+      {/* every other block of the page: closed when the page opens, its content already in the page (REQ-1801) */}
+      <details data-block="more-data">
+        {/* the browser's own disclosure: its mark, the keyboard and no script; 44 px high for a finger */}
+        <summary className={`${BLOCK_HEADING} min-h-11 cursor-pointer py-2`}>More data</summary>
+        <div className="flex flex-col gap-8 pt-6">
+          {entry.indicators.map((g) => (
+            <Group key={g.label} group={g} d={d} drawnAbove={drawnAbove} />
+          ))}
+
+          {entry.more.length ? (
+            <>
+              <h2 data-block="more" className={BLOCK_HEADING}>
+                More for this country
+              </h2>
+              {entry.more.map((g) => (
+                <Group key={g.label} group={g} d={d} drawnAbove={drawnAbove} />
+              ))}
+            </>
+          ) : null}
+
+          <div className="flex flex-col gap-3">
+            <h2 data-block="calendar" className={BLOCK_HEADING}>
+              Calendar
+            </h2>
+            <p className={PLAIN_LINE}>No calendar yet</p>
+          </div>
+        </div>
+      </details>
 
       <SourcesFooter credits={headlines.length && region ? [...credits, region.credit] : credits} fred={entry.credits.fred} />
     </>
