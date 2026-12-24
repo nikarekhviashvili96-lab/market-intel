@@ -201,6 +201,7 @@ const SOURCE_LOGOS: Record<string, string> = {
 };
 
 export function sourceLogoPath(name: string): string | null {
-  const slug = SOURCE_LOGOS[name.toLowerCase().replace(/[^a-z0-9]/g, "")];
-  return slug ? `/logos/${slug}.png` : null;
+  // Only the list's own names: "constructor" or "toString" is on every object, and must not pass for a saved file.
+  const key = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return Object.prototype.hasOwnProperty.call(SOURCE_LOGOS, key) ? `/logos/${SOURCE_LOGOS[key]}.png` : null;
 }

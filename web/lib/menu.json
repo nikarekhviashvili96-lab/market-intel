@@ -33,7 +33,8 @@
       "href": "/regulatory",
       "owns": ["/regulatory"],
       "tabs": [
-        { "href": "/regulatory/radar", "name": "Radar", "sees": "owner", "why": "sources", "sources": ["bis", "fsb", "fed", "ecb", "boe", "eba", "esrb", "finma", "srb", "fdic", "worldbank", "adb", "eib", "aiib"] }
+        { "href": "/regulatory/radar", "name": "Radar", "sees": "owner", "why": "sources", "sources": ["bis", "fsb", "fed", "ecb", "boe", "eba", "esrb", "finma", "srb", "fdic", "worldbank", "adb", "eib", "aiib"] },
+        { "href": "/regulatory/newsletter", "name": "Newsletter", "sees": "owner", "why": "page", "sources": [] }
       ]
     },
     {

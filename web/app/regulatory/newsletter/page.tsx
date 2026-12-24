@@ -15,7 +15,8 @@ const KIND = "regulatory";
 
 export default function NewsletterPage() {
   return (
-    <Suspense fallback={<RowsSkeleton rows={4} label="newsletters" />}>
+    // the label is read out before the role is known, so it names nothing a viewer may not learn
+    <Suspense fallback={<RowsSkeleton rows={4} label="page" />}>
       <Issues />
     </Suspense>
   );

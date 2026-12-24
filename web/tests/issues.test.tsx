@@ -209,10 +209,12 @@ describe("a stored row", () => {
 describe("the issue on the page", () => {
   it("shows the parts in their order, with Draft and the count line", () => {
     const { container, getByRole, getByTestId } = render(<IssueView kind="regulatory" issue={row(BODY)} />);
-    expect(getByRole("heading", { level: 1 }).textContent).toBe("International Regulatory Review — December 2026");
-    expect(getByTestId("issue-period").textContent).toBe("December 1, 2026 to December 31, 2026");
+    // PLAN-0006 T20: the title's two parts are the head's two lines, and "Could not be read" is a closed disclosure
+    expect(getByRole("heading", { level: 1 }).textContent).toBe("International Regulatory Review");
+    expect(getByTestId("issue-period").textContent).toBe("December 2026");
     expect(getByTestId("issue-draft").textContent).toBe("Draft");
-    expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["In short", "Capital and liquidity", "Also worth knowing", "Could not be read"]);
+    expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual(["In short", "Capital and liquidity", "Also worth knowing"]);
+    expect(getByTestId("issue-unread-list").querySelector("summary")!.textContent).toBe("Could not be read or not summarised (1)");
     expect(getByTestId("issue-counts").textContent).toBe("Sources read: 2 · not read: 1");
     const read = getByTestId("issue-topic-2").querySelector("article")!;
     expect(read.querySelector("a")!.getAttribute("href")).toBe("https://example.test/eba/guidelines.pdf");
@@ -231,7 +233,7 @@ describe("the issue on the page", () => {
 
   it("an empty body shows the title and nothing broken", () => {
     const { container, getByRole, queryByTestId } = render(<IssueView kind="regulatory" issue={row(null)} />);
-    expect(getByRole("heading", { level: 1 }).textContent).toBe("International Regulatory Review — December 2026");
+    expect(getByRole("heading", { level: 1 }).textContent).toBe("International Regulatory Review");
     expect(container.querySelectorAll("h2")).toHaveLength(0);
     expect(queryByTestId("issue-counts")).toBeNull();
     expect(container.textContent).not.toMatch(/undefined|null|NaN|\[object/);
@@ -248,9 +250,9 @@ describe("the issue on the page", () => {
     };
     const { container } = render(<IssueView kind="regulatory" issue={row(body, { title: `Title ${X}` })} />);
     expect(container.querySelectorAll("img, script, iframe, object, embed, style, form")).toHaveLength(0);
-    // the only link left is the way back to the list: no stored address became one
+    // the only links left are the way back to the list and the topic's pill (a jump inside the page): no stored address became one
     const hrefs = [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["/regulatory/newsletter"]);
+    expect(hrefs).toEqual(["/regulatory/newsletter", "#topic-1"]);
     for (const el of container.querySelectorAll("*")) {
       for (const attr of el.getAttributeNames()) expect(attr.startsWith("on"), `${el.tagName} ${attr}`).toBe(false);
     }
@@ -281,10 +283,12 @@ describe("the list on the page", () => {
   it("each issue: title as the link to its own address, period, how it was started, Draft, focus", () => {
     const issues = [row(BODY), row({}, { id: 8, origin: "generated", title: "<b>Second</b>" })];
     const { getByTestId, container } = render(<IssueList kind="regulatory" issues={issues} />);
-    const rows = [...getByTestId("issues-list").querySelectorAll("li")];
+    // PLAN-0006 T20: the newest issue is the large one, the older ones are rows
+    const rows = [getByTestId("issue-newest"), ...getByTestId("issues-older").querySelectorAll("li")];
     expect(rows).toHaveLength(2);
     expect(rows[0].querySelector("a")!.getAttribute("href")).toBe("/regulatory/newsletter/7");
-    expect(rows[0].textContent).toContain("International Regulatory Review — December 2026");
+    expect(rows[0].textContent).toContain("International Regulatory Review");
+    expect(rows[0].textContent).toContain("December 2026");
     expect(rows[0].textContent).toContain("December 1, 2026 to December 31, 2026");
     expect(rows[0].textContent).toContain("Monthly");
     expect(rows[0].textContent).toContain("Draft");
@@ -302,6 +306,7 @@ describe("the code of the two pages", () => {
     join("app", "regulatory", "newsletter", "page.tsx"),
     join("app", "regulatory", "newsletter", "[id]", "page.tsx"),
     join("lib", "issues.ts"),
+    join("lib", "issue-look.ts"),
   ];
   // comments are taken out, but not the "//" of an address inside a string (it follows a colon)
   const strip = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, "");

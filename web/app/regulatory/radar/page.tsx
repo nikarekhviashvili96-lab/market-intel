@@ -7,7 +7,6 @@
 //   3. A slim bar — Type, Date range, Sort, "Clear all" (components/RadarBar.tsx).
 // Then the list, 10 a page, with a numbered pager; every filter and the page are in the address (lib/radar-query.ts),
 // and the counts use every matching item.
-import Link from "next/link";
 import { Suspense } from "react";
 import FeedCards from "@/app/components/FeedCards";
 import { NoAccessBody, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
@@ -21,7 +20,6 @@ import { latestSuccess } from "@/lib/load-feed";
 import { INSTITUTIONS, RADAR_IDS, institution } from "@/lib/radar-institutions";
 import { applyRadar, DEFAULT_RANGE, parseRadar, radarHref, toggle, TYPES } from "@/lib/radar-query";
 import { THEME_NAMES } from "@/lib/radar-theme";
-import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -59,10 +57,6 @@ async function RadarPage({ searchParams }: { searchParams: SearchParams }) {
   const now = new Date();
   const loaded = await loadFeed(supabase, "radar", RADAR_IDS, RADAR_LIMIT);
   if (loaded.kind === "no-role") return <NoAccessBody />;
-  // PLAN-0006 T11: the way to the regulatory newsletter, for the owner alone (SPEC-0019 REQ-1901) — a link here until
-  // the Regulatory section has its own tabs (PLAN-0005). The role is the answer the feed's read already asked for.
-  const role = await roleAnswer(supabase);
-  const owner = !role.error && role.data === "owner";
   const sources = [...loaded.sources.values()];
   const failed = sources.filter((s) => s.lastRun?.result === "failed").map((s) => institution(s.id)?.short ?? s.name);
   const items = loaded.items.map((it) => ({ ...it, publisher: institution(it.source_id)?.short ?? it.publisher }));
@@ -76,11 +70,6 @@ async function RadarPage({ searchParams }: { searchParams: SearchParams }) {
     <>
       <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <Updated at={latestSuccess(sources)} />
-        {owner ? (
-          <Link href="/regulatory/newsletter" prefetch={false} data-testid="newsletter-link" className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-2 sm:min-h-0">
-            Newsletter
-          </Link>
-        ) : null}
       </div>
       <InstitutionGrid
         selected={state.inst}

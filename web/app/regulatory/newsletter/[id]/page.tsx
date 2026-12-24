@@ -16,7 +16,8 @@ type Params = Promise<{ id: string }>;
 
 export default function IssuePage({ params }: { params: Params }) {
   return (
-    <Suspense fallback={<RowsSkeleton rows={6} label="newsletter" />}>
+    // the label is read out before the role is known, so it names nothing a viewer may not learn
+    <Suspense fallback={<RowsSkeleton rows={6} label="page" />}>
       <Issue params={params} />
     </Suspense>
   );
