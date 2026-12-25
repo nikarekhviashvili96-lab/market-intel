@@ -1,0 +1,287 @@
+---
+id: PLAN-0014
+type: plan
+title: The analysis What is happening, with Generate — build plan for SPEC-0018 step D
+status: approved
+created: 2026-12-25
+updated: 2026-12-25
+spec: "[[SPEC-0018-economy-emerging-markets]]"
+adrs:
+  - "[[ADR-0114-country-analysis-storage-and-who-reads-it]]"
+  - "[[ADR-0115-country-analysis-workflow]]"
+  - "[[ADR-0110-one-guard-core-and-the-writers-boundary]]"
+  - "[[ADR-0102-portfolio-records-and-dispatch-token]]"
+  - "[[ADR-0101-data-and-access-model]]"
+  - "[[ADR-0007-ai-security-and-observability]]"
+---
+
+# PLAN-0014: the analysis "What is happening" (SPEC-0018 step D)
+
+## 1. Approach
+
+On each of the seven country pages the owner presses Generate; a workflow of its own builds the facts from the page's
+stored figures and headlines, Claude writes about 130 words, a guard checks every number, date and event, and the page
+shows the newest good text. Covers REQ-1810 to REQ-1814; AC-1811, AC-1812, AC-1813, AC-1815, AC-1816, AC-1814.
+
+**Needs, none merged when this was written:** step A's page order; step B (`PLAN-0010`, the five pages);
+step B2 (`PLAN-0012`, the policy rate — D works without it); step C (`PLAN-0013`, country news and Georgia's two
+topics). PR 1 and PR 2 need B and C; PR 3 also needs A.
+
+**The terms task the spec names is recorded** (section 5 of [[economy-central-asia-caucasus-sources]], 2026-12-25):
+**only OC Media may be given to the writer.** What follows: **the five new countries' texts are written from figures
+alone** and say that no headline was used; Georgia's can use OC Media's headlines; the United States has no country
+news by design. The plan builds in full either way, and would also build with every mark "no".
+
+**Decisions:** storage and access — ADR-0114; workflow — ADR-0115; one guard — already decided by ADR-0110; the
+soft-failure class and the country list — `ADR-0113`, proposed with `PLAN-0010`.
+
+## 2. Migrations
+
+**The approval of this plan is the yes to merge migration 1 on green.** Migration 2 is not covered (§5, line 3). No
+other write to the live database by an agent. Both follow `20261224000100_spec0019_issues.sql`; columns and rules are
+those of ADR-0114 decisions 1, 2 and 5.
+
+| File | Adds to the live database, for good |
+|---|---|
+| 1. `supabase/migrations/<build date>000100_spec0018_country_analysis.sql` | Table `markets.country_analyses`: `id` bigint identity key; `country` text, one of `kz uz kg am az ge us`; `created_at` timestamptz; `model` text of 1–100; `body` jsonb; `figures` jsonb; `sources` text[], never empty, no empty element; an index by country and time. Table `markets.country_analysis_facts`: `analysis_id` bigint key and foreign key to the first; `facts` jsonb. On both: row-level security on; triggers refusing update, delete and truncate; all revoked from `public`, `anon`, `authenticated`, `ai_reader`; select granted to `authenticated` and `ingest_writer`, insert to `ingest_writer`; policies — owner reads, job reads, job inserts. No source, series or existing object changed |
+| 2. `supabase/migrations/<build date>000200_spec0018_country_analysis_viewer.sql` | One policy on `country_analyses`: a viewer reads a row only when every id in `sources` is a known source marked shareable. Nothing else |
+
+Then every press of Generate that passes the guard adds two rows that are never removed.
+
+**The newsletter of 3 January.** No task edits `newsletter.yml`, `ingest/newsletter*.py`, `ingest/digest_guard.py`,
+`ingest/digest_facts.py`, `ingest/feeds.py` or their migrations; guard functions are imported unchanged, and the
+existing guard tests stay green unedited. So no task falls under the 1–3 January rule. A task that finds it must edit
+one of these says so and is merged before 1 January 2027 12:00 UTC or after the owner has seen the issue, never
+between. Also, as caution: from 1 January 12:00 UTC until the owner has seen the issue, nothing of this plan is merged
+and the agent starts no analysis run (it shares the Claude subscription).
+
+## 3. Tasks
+
+Tests first, one task per commit, small pull requests each green alone. Full checks run in CI only; locally only the
+task's own test files. One review round per pull request; a second for a high finding or for access rights,
+migrations, secrets or a guard. No `npx`, no install without the owner's yes. A blocked task never stops the rest.
+Commands below: `PY="$(bash scripts/venv_python.sh)"`.
+
+### PR 1 — storage (`em-analysis-storage`)
+
+- [ ] T1 — **Migration 1.** Failing test first: `tests/db/test_country_analysis.py` — owner reads both tables;
+  viewer, no-role and anonymous read nothing; `ingest_writer` inserts; update, delete and truncate refused; an empty
+  source list, an unknown country and a facts row with no analysis refused. (REQ-1813, REQ-1814; AC-1813 database
+  part) — verify: CI `gates`; the `migrate` dry run
+
+### PR 2 — the job (`em-analysis-job`)
+
+- [ ] T2 — **The marks.** `ingest/country_news.py` (step C's empty set) gets `ocmedia`; a new
+  `web/lib/economy/analysis.json` holds the figure sources withheld from the writer (`fred`, `fred-third-party`;
+  §5 line 5). Failing test first: `tests/test_country_analysis_facts.py` "every feed has a dated line in the record
+  and a mark; a feed without one is no"; step C's "every mark is no" assertion is changed here and the pull request
+  says so. (REQ-1808, REQ-1810; AC-1816 marks) — verify:
+  `"$PY" -m pytest -q tests/test_country_analysis_facts.py tests/test_country_news_rule.py`
+- [ ] T3 — **The facts.** New `ingest/analysis_facts.py`. **How Python reads the page's figure list:** the page's
+  list is TypeScript (`web/lib/economy/`, kept in code by `ADR-0113` decision 5), so the same
+  `web/lib/economy/analysis.json` also names, per country, the series ids of the figures the page shows and which are
+  key; a web test fails when it differs from the page entries (as `tests/db/test_menu_marks.py` reads `menu.json`).
+  **Only figures the page shows as stored are given:** the same test fails when a listed series has a tile with a
+  `derive` other than `raw` (or a `transform`, if `PLAN-0010`'s entries use one), so the writer never gets a raw value
+  for a figure the page shows transformed; such a figure is listed in the file as not given (today: the United
+  States' CPI year on year and payrolls change, which "FRED yes" alone would therefore not give). The shape of the
+  entries is `PLAN-0010`'s and is re-read once merged. Facts: those figures with period, frequency
+  and source, and at most 30 passing items of the last 30 days from feeds marked yes; Georgia only "Economy &
+  finance" and "Banking"; United States no items; no call to the writer when the newest key figure is older than 18
+  months, or when no figure may be given. Failing tests first: `tests/test_country_analysis_facts.py` (AC-1816's
+  data) and `web/tests/country-analysis-figures.test.ts`. (REQ-1810; AC-1816) — verify:
+  `"$PY" -m pytest -q tests/test_country_analysis_facts.py`; `npm --prefix web run test -- country-analysis-figures`
+- [ ] T4 — **The guard.** New `ingest/analysis_guard.py`: the answer is a list of sentences, each marked figure, event,
+  meaning or note, with item and figure ids. Imports the Digest's number reading and comparing, answer-file reading,
+  verdict, public lines, feedback and its `OUTSIDE` and `CONNECTORS` patterns, and the newsletter's date check, all
+  unchanged. **Rules that do not depend on the writer's own label:**
+  (a) a sentence with no item id (a "note" sentence is exempt, being fixed text) may hold:
+  no `OUTSIDE` or `CONNECTORS` match — **except** that the exact figure names and source names of the facts are
+  blanked first, so "Central Bank of Uzbekistan" as a source passes while "central bank" elsewhere is refused;
+  "rate cut" and "rate hike" are never exempt; a plain "The policy rate is 15.75%" matches nothing and passes;
+  no cause phrase: because, due to, owing to, thanks to, as a result, after, following, led to, leading to, leads to,
+  caused, causing, driven by, on the back of, in response to, prompted, helped by, hurt by;
+  no reporting verb: said, says, announced, approved, signed, launched, agreed, reported, decided, plans, will;
+  no capitalised word, other than one of: the country's name and adjective, a word of the facts' figure and source
+  names, a month, and the abbreviations IMF, GDP, CPI, US, U.S. plus every all-capital word of those names.
+  **The first word of a sentence is judged too:** it passes only if it is one of the words just listed or in the
+  guard's fixed list of openers (The, This, These, That, It, Its, In, At, On, For, With, A, An, As, By, Over, Both,
+  Together, Overall, Taken, Compared, However, Still, Yet, Meanwhile, Higher, Lower, Stable, Real, Annual, Monthly,
+  Headline, Economic, Inflation, Growth, Output, Unemployment, Exchange, Policy, Prices, Households, Borrowers,
+  Lenders, Banks), so a leading name is refused;
+  (b) "note" is accepted only as one of the fixed sentences, letter for letter;
+  (c) a number in any sentence is among the facts.
+  Also refuses every case of AC-1811 and, for the United States, any event and a missing "no country news" sentence.
+  **When no item was given although the page shows stored headlines,** the fixed sentence "No headline of the stored
+  country news was used for this text." replaces both "no country news is stored" and "little or no news was stored",
+  which would be untrue (§5 line 5).
+  The tests include one good text per new country, with a policy-rate sentence, that passes.
+  Stores a good text with `sources` = the source of every figure and every item given (ADR-0114 decision 4); stores
+  nothing else. Failing tests first: `tests/test_country_analysis_guard.py`, one recorded answer per rule, each seen
+  failing, including **an event labelled "meaning" and one labelled "figure" (both refused)**, **an owner-only figure
+  given and not named (its source is in `sources`)** and **a headline that holds an instruction** (the text is judged
+  as any other; the title is only quoted data and the writer's command and tools are unchanged). (REQ-1811,
+  REQ-1813; AC-1811, M-003) — verify:
+  `"$PY" -m pytest -q tests/test_country_analysis_guard.py tests/test_digest_guard.py`;
+  `git diff --stat origin/main -- ingest/digest_guard.py ingest/newsletter_guard.py tests/test_digest_guard.py` empty
+- [ ] T5 — **Prompt, shape, limits, workflow.** `ingest/analysis_prompt.md`, `ingest/analysis_schema.json`,
+  `ingest/analysis_limits.py`, `.github/workflows/country-analysis.yml` as ADR-0115. **First test, not verified
+  until run:** a probe with the writer's own flags is asked to read a second file holding a marker; the marker must
+  not come out; if it does, the writer runs in an empty folder outside the checkout and the probe is repeated. The
+  probe's result is written under `## გადახრები`. Failing tests first: `tests/test_country_analysis_workflow.py` (no
+  `schedule`; the group; `inputs.country` only through `env` and matched against the fixed list; the allow list and
+  the deny list; the prompt says titles are data; the limits step comes before the writer; nothing uploaded) and
+  `tests/test_country_analysis_limits.py` (refused: an 11th run today, 4 minutes after the previous end, a re-run,
+  an unreadable list, a redirect (not followed); allowed: 9 today and 6 minutes; the Digest's runs not counted; runs
+  with a higher run number than the job's own not counted). (REQ-1812; AC-1812, G6) —
+  verify: `"$PY" -m pytest -q tests/test_country_analysis_workflow.py tests/test_country_analysis_limits.py`. Review
+  (guard: two rounds allowed), merge on green. **The owner sees:** nothing on the site yet; the workflow is listed
+  under Actions
+
+### PR 3 — the button and the block (`em-analysis-page`, after PR 2)
+
+- [ ] T6 — **Generate.** `web/app/api/economy/analysis/route.ts`, `web/lib/country-generate.ts` (its own limits: 10 a
+  Tbilisi day, one at a time, 5 minutes after the previous run ended); the country matched against the fixed list
+  before anything is sent. **Before dispatch the server computes the job's two refusals** (REQ-1810): the newest key
+  figure is older than 18 months, or no figure may be given (from `analysis.json`; the United States today) — then no
+  run is started, none is counted, and the reason is returned. Failing test first:
+  `web/tests/country-generate.test.ts`: the seven states of AC-1812, 403 for a viewer and 401 signed out before
+  GitHub is called, the two refusals with GitHub's dispatch never called, and a redirected run-list answer refused and
+  not followed. (REQ-1810, REQ-1812, REQ-1814;
+  AC-1812) — verify: `npm --prefix web run test -- country-generate`
+- [ ] T7 — **The block.** "What is happening" first on the page: the newest good text, its links, "Written …",
+  "Figures have changed since this was written", the outlets' names, and for the owner the
+  button, runs left, reason and progress. **With no good text yet the owner sees one line and the button; a viewer
+  sees nothing** (REQ-1813). Where Generate would be refused (T6's two cases) the button is off and says why. Read
+  uncached, one read per page, under the reader's rights. **Whenever the text's `sources` hold `ocmedia`, even with no
+  headline linked,** the block shows "Summarised by AI from OC Media headlines" with the credit and a link to the
+  CC BY-NC 4.0 licence; a test has such a text with no link. Failing tests first:
+  `web/tests/economy-template.test.tsx`; demo rows in `web/e2e/fake-supabase.ts`; `web/e2e/economy.spec.ts` "who sees
+  the analysis", "no text yet: one line and the button", "Generate says why"; `web/e2e/closes-calls.spec.ts` rises by
+  at most one per country page, written under `## გადახრები`; CI runs `outside-calls.spec.ts`; the page-JavaScript
+  budget is not raised. (REQ-1810, REQ-1812 to REQ-1814; AC-1813, AC-1814) — verify:
+  `cd web && npm run --silent e2e -- e2e/economy.spec.ts`
+- [ ] T8 — **Show and merge.** Pictures of one new country page and the United States page, 375 and 1440 px, light and
+  dark, once each. Review (access: two rounds allowed), merge on green. — verify: CI `gates` green; the owner's look
+
+### After merge
+
+- [ ] T9 — **One real Generate on live for Kazakhstan,** pressed by the owner (never 1 January 12:00 UTC to the look
+  at the issue). The run is green and its log holds counts only; the text is 100–170 words; the real use (input,
+  output, cache written and read, per attempt) is written under `## გადახრები` beside the estimate of §5 — the spec is
+  frozen and is not edited, so AC-1815's "written into §7" is recorded here. (REQ-1810 to REQ-1812; AC-1815) —
+  verify: the run's log; the owner's word
+- [ ] T10 — **The viewer's rule** (only after the owner's word, §5 line 3): migration 2, its rows in
+  `tests/db/test_country_analysis.py` first, with a text that does not name the owner-only figure it was given.
+  (REQ-1813; AC-1813 viewer part) — verify: CI `gates`; `migrate` dry run. Two review rounds allowed
+
+### Trace
+
+| Requirement | Tasks |
+|---|---|
+| REQ-1810 | T2, T3, T5, T6, T7, T9 |
+| REQ-1811 | T4 |
+| REQ-1812 | T5, T6, T7, T9 |
+| REQ-1813 | T1, T4, T7, T10 |
+| REQ-1814 | T1, T6, T7 |
+
+| Criterion | Tasks |
+|---|---|
+| AC-1811 | T4 |
+| AC-1812 | T5, T6 |
+| AC-1813 | T1, T7, T10 (the database part for a viewer waits for §5 line 3) |
+| AC-1814 (these pages) | T7 |
+| AC-1815 | T9 |
+| AC-1816 | T2, T3, T4 (the United States case) |
+
+## 4. Choices where the spec leaves the "how" open
+
+Each is Claude's recommendation, taken on the owner's word of 2026-12-25.
+
+| Choice | Why | Undo |
+|---|---|---|
+| Refused texts are not stored | The spec keeps good ones; less to protect | a column and a later migration |
+| `sources` = everything given to the writer, not only what is cited | A text can rest on a figure it does not name (stricter than REQ-1813) | one function in the guard; stored rows keep their list |
+| Code checks every sentence that has no item, whatever its label says | The writer must not decide whether the event rule applies to it | the lists in the guard |
+| Where the page shows stored headlines but none may be given, the fixed sentence "No headline of the stored country news was used for this text." replaces both "news" sentences (departs from REQ-1811 / AC-1816, §5 line 5) | Both of the others would be untrue there; the United States keeps the spec's sentence | one line of the prompt and the guard |
+| Only figures the page shows as stored are given | The writer must not get a raw value where the page shows a change | carry the transform in `analysis.json` and compute it in the job |
+| Sonnet, at most one second attempt, 6 and 8 turns, 15 minutes | The Digest's model and limits | lines of the workflow |
+| The analysis read is not cached | A new text shows at once; no revalidate change | move it into the kept reader (ADR-0104) |
+| No caps beyond the spec's 10 a day | The subscription has no price per call | one constant |
+
+## 5. Steps that need the owner
+
+1. Approve ADR-0114, ADR-0115 (and ADR-0113 with `PLAN-0010`), then this plan.
+2. **Secrets:** none new. Names used: `CLAUDE_CODE_OAUTH_TOKEN`, `INGEST_DATABASE_URL`, `FINNHUB_API_KEY`,
+   `GITHUB_DISPATCH_TOKEN` (optional `REVALIDATE_TOKEN`: not used here).
+3. **Who sees an analysis: the owner only** (safe default). REQ-1813 also lets a viewer see a text resting only on
+   shareable sources; say "viewers may read analyses" and migration 2 is merged. **Until then this departs from
+   approved REQ-1813 / AC-1813; approving the plan accepts that until you say otherwise.**
+4. **Cost:** no money; the Claude subscription. **Estimate (hypothesis):** the spec's own content is 7,000 tokens in
+   and 500 out per press. Claude Code's re-read per writer step, from `PLAN-0006`'s first run: about 13,400 in its
+   first attempt (173,904 over 13 steps, large files) and about 6,600 in its second (26,232 over 4 steps). With
+   `--max-turns 6` (8 for a second attempt) and about 3 steps expected: **30,000 to 50,000 tokens a press, up to about
+   double with a second attempt.** One round of seven countries a week is about 30 presses, 1 to 1.5 million tokens a
+   month; the ceiling of 10 a day is about 9 to 30 million. Default: the spec's 10 a day; T9 replaces the estimate.
+5. **FRED figures (the United States page): withheld from the writer** (safe default), so the United States has no
+   analysis and its button says why. FRED's terms forbid use "in connection with the development or training" of AI
+   software; whether writing from a figure is that use is yours to judge. Say "FRED yes" to turn it on. The Digest
+   already gives its writer FRED figures; this plan does not change that. **This departs from approved REQ-1810 and
+   AC-1816 (and, for viewers, REQ-1813 / AC-1813); approving the plan accepts that until you say otherwise.** It also
+   accepts one more departure, from REQ-1811 / AC-1816: where a page shows headlines but none may be given to the
+   writer (the five new countries today), the text says "No headline of the stored country news was used for this
+   text." instead of the spec's "no country news is stored" sentence.
+6. **Feed marks** (SPEC-0018 §9 question 1; default: as recorded — yes: OC Media only). Any other "yes" is yours,
+   feed by feed.
+   - **No terms found:** The Astana Times; Central Bank of Uzbekistan releases; Central Bank of Uzbekistan news;
+     Azatutyun; JAMnews; Forbes Georgia (only "All Rights Reserved").
+   - **Terms page not read (refused):** Eurasianet; News.am; bne IntelliNews.
+   - **Read, and no on their words:** Kursiv Media (conditions not fully met; the nearest to a yes); APA (forbids);
+     The Times of Central Asia; 24.kg (personal use only); Netgazeti (headline may not be changed); Google News.
+   - **RFE/RL English:** its page welcomes reuse of text but says nothing of giving it to an AI (only training is
+     banned), and `www.rferl.org`'s robots.txt disallows the feed's own path. Say "RFE/RL yes" to give its headlines.
+7. **OC Media** is "yes" under CC BY-NC 4.0, which holds only for non-commercial use; your decision of 2026-11-15
+   records this project's use as non-commercial ([[vercel-hobby]], [[fred]]). Say "OC Media no" to withhold it; every text is then from figures.
+8. **Reading feeds at all** (not this plan's build): APA forbids automated collection, and Google News' robots.txt
+   does not allow the address used. Default: nothing changes until you say; say "drop it" for either.
+9. Press Generate once (T9) and read the text; on later presses, check that each event matches its headline.
+   **What the guard does not catch:** an event or cause worded without a listed word, verb or unfamiliar name, and a
+   linked headline that does not in fact say what the sentence says.
+
+## 6. Gates, risks, rollback
+
+Every pull request: CI `gates` green (and `migrate`'s dry run where there is a migration). Added: unit, database and
+browser tests only; no new gate. No limit loosened beyond one counted read per country page. Orchestration loop: only
+if `orchestration/config.toml` has `enabled = true`.
+
+| Risk | Fallback |
+|---|---|
+| Texts of the five new countries hold figures only | Said in the text; the owner may mark feeds; the headlines on the page are unchanged |
+| The writer states a cause or event no headline holds | The guard's label-independent rules; the owner's reading; each bad text becomes a test case |
+| The guard refuses often | One second attempt; the last good text stays; the rule's name is in the log |
+| Step B or C is late | PR 1 can merge alone; PR 2 and 3 wait; nothing else depends on this plan |
+| A token expires | The Digest fails first; the owner renews it |
+
+**Rollback:** `git revert` of PR 3 removes the block and button; of PR 2 removes the workflow. The two tables and
+their rows stay (append-only), readable by the owner only.
+
+## 7. Not verified
+
+Nothing was built or run. The terms were read through a tool that quotes at most 125 characters; pages were refused
+for three feeds. Names from `PLAN-0010`, `PLAN-0012` and `PLAN-0013` are their words, not code, and none of
+`ingest/country_news.py`, `ingest/analysis_*.py`, `web/lib/economy/analysis.json`, the workflow or the route exists
+yet. That the newsletter's date check can be imported as it is, that `ingest_writer` may read every row the facts
+need, and that the writer is refused other files are T3's, T4's and T5's to prove. Token figures are estimates.
+
+## 8. Done when
+
+Every task is ticked (T10 only if the owner says so); CI green; `verifier` → `VERDICT: pass`; the owner has read a
+real analysis on live.
+
+## Change history
+
+- 2026-12-25 — one review round (needs-changes: 4 high, 5 medium, 2 low), all fixed.
+- 2026-12-25 — second round (allowed: high findings, access, a migration, a guard): verdict ok, three medium and two
+  low, fixed.
+
+## გადახრები

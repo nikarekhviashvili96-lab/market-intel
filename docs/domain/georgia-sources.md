@@ -217,6 +217,11 @@ user agent on 2026-12-13:
 - Not checked: robots.txt of news.google.com for this path; the publishers that reach the page only through Google
   News (the saved answer includes Civil.ge, whose own feed is not used because of its robots.txt — above).
 
+### May the titles be given to an AI writer?
+
+Read on 2026-12-25 for all five Georgian feeds; the one record is section 5 of
+[[economy-central-asia-caucasus-sources]] (of the five, only OC Media is "yes").
+
 ## ETF prices — Tiingo checked, not used
 
 Read 2026-11-29 on `https://www.tiingo.com/about/pricing`, `https://www.tiingo.com/documentation/end-of-day` and
