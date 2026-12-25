@@ -1,0 +1,73 @@
+"""SPEC-0018 REQ-1804, REQ-1814; PLAN-0010 T2 (CI database): the Emerging Markets sources and series are in the registry
+as the owner approved them; a viewer reads the figures of the shareable sources only; the job can store every one of
+them; the Radar's World Bank feed is as it was. The Central Bank of Armenia is not there (the plan's deviations)."""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+
+SHAREABLE = {"imf": True, "wbdata": True, "nbk": True, "cbu": False, "nbkr": False, "cbar": False}
+COUNTRIES = ("KAZ", "UZB", "KGZ", "ARM", "AZE")
+PER_COUNTRY = {
+    "IMFCPIYOY": ("imf", "Monthly", 90),
+    "WBGDPGROWTH": ("wbdata", "Annual", 650),
+    "WBUNEMP": ("wbdata", "Annual", 650),
+    "IMFWEOGDPF": ("imf", "Annual", 650),
+    "IMFWEOCPIF": ("imf", "Annual", 650),
+}
+RATES = {"NBKKZTUSD": "nbk", "CBUUZSUSD": "cbu", "NBKRKGSUSD": "nbkr", "CBARAZNUSD": "cbar"}
+EXPECTED = {
+    **{f"{base}{iso}": row for base, row in PER_COUNTRY.items() for iso in COUNTRIES},
+    **{sid: (source, "Daily", 3) for sid, source in RATES.items()},
+}
+
+
+def seed(s) -> None:
+    """One value for every new series, stored as the job stores it."""
+    s.role("ingest_writer")
+    now = dt.datetime.now(dt.timezone.utc)
+    for source in SHAREABLE:
+        run_id = uuid.uuid4()
+        s.conn.execute(
+            "insert into core.job_runs (run_id, source_id, started_at, ended_at, result, rows_added, error_text)"
+            " values (%s, %s, %s, %s, 'success', 1, null)", (run_id, source, now, now))
+        for sid, (src, _, _) in EXPECTED.items():
+            if src == source:
+                s.conn.execute(
+                    "insert into markets.observations (series_id, observation_date, value, as_of, source_id, run_id)"
+                    " values (%s, date '2025-01-01', 1.5, %s, %s, %s)", (sid, now, source, run_id))
+
+
+def test_the_sources_and_their_sharing(s) -> None:
+    s.admin()
+    assert dict(s.rows("select id, shareable from core.sources where id = any(%s)", (list(SHAREABLE),))) == SHAREABLE
+    assert s.rows("select count(*) from core.sources where id = 'cba'") == [(0,)]
+
+
+def test_the_series_have_a_unit_a_frequency_a_stale_rule_and_a_credit_line(s) -> None:
+    s.admin()
+    rows = s.rows("select id, source_id, frequency, stale_after_business_days, units, credit_line, title from core.series"
+                  " where source_id = any(%s)", (list(SHAREABLE),))
+    assert {r[0]: r[1:4] for r in rows} == EXPECTED and len(rows) == 29
+    for sid, _, _, _, units, credit, title in rows:
+        assert units and credit.startswith("Source: "), sid
+        assert ("IMF Forecast" in title) == sid.startswith("IMFWEO"), "a forecast says so in its title, and only a forecast"
+        assert "policy" not in f"{sid} {title}".lower(), "no policy rate in step B"
+
+
+def test_the_radars_world_bank_feed_is_unchanged(s) -> None:
+    s.admin()
+    assert s.rows("select shareable from core.sources where id = 'worldbank'") == [(False,)]
+    assert s.rows("select count(*) from core.series where source_id = 'worldbank'") == [(0,)]
+
+
+def test_a_viewer_reads_the_shareable_sources_figures_and_no_others(s) -> None:
+    owner, viewer = s.new_account(), s.new_account()
+    s.make_owner(owner)
+    seed(s)  # also proves that the job's role can store a value for each source
+    sql = "select series_id from markets.observations_latest where series_id = any(%s)"
+    s.user(owner)
+    assert {r[0] for r in s.rows(sql, (list(EXPECTED),))} == set(EXPECTED)
+    s.user(viewer)
+    assert {r[0] for r in s.rows(sql, (list(EXPECTED),))} == {sid for sid, row in EXPECTED.items() if SHAREABLE[row[0]]}
