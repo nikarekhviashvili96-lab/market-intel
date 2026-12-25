@@ -121,7 +121,7 @@ export function onGeorgiaTopics<T extends { title: string }>(items: readonly T[]
 export const GEORGIA_TOPICS_NOTE = `Shows four topics only: ${GEORGIA_CATEGORIES.map((c) => c.name).join(", ")}.`;
 
 // SPEC-0013: an AI lab's own post that names no other topic is about its models and research.
-const AI_LABS = new Set(["openai", "deepmind"]);
+const AI_LABS = new Set(["openai", "deepmind", "googleai", "mistral", "nvidia"]);
 
 /** A stored item's topic: its headline's, and on the AI tab a lab's own post defaults to "Models & labs". */
 export function categorizeItem(item: { title: string; source_id: string }, region: Region = "global"): CategoryName {

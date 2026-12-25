@@ -25,7 +25,7 @@ import Pager from "@/app/components/Pager";
 import Updated from "@/app/components/Updated";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { isAiHeadline } from "@/lib/ai-news";
+import { isAiHeadline, onAiTab } from "@/lib/ai-news";
 import { formatValue } from "@/lib/format";
 import { loadSentiment, sentimentCounts } from "@/lib/load-digest";
 import { cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
@@ -208,8 +208,8 @@ async function loadSplit(supabase: Client, tab: "global" | "investing", now: Dat
   return { kind: "readable", role: finnhub.role, items, labels: items.map((it) => it.label), leftOut: split.leftOut, sources };
 }
 
-/** News → AI (SPEC-0013 REQ-1308): the AI sources' items and the Finnhub headlines the shared AI keyword rule matches,
- *  newest first, one card per link. */
+/** News → AI (SPEC-0013 REQ-1308): the AI sources' items (NVIDIA's by the rule, onAiTab) and the Finnhub headlines the
+ *  shared AI keyword rule matches, newest first, one card per link. */
 async function loadAi(supabase: Client, sources: readonly string[]): Promise<LoadedFeed> {
   const [own, finnhub] = await Promise.all([
     loadFeed(supabase, "news", sources, NEWS_LIMIT, "ai"),
@@ -217,7 +217,7 @@ async function loadAi(supabase: Client, sources: readonly string[]): Promise<Loa
   ]);
   if (own.kind === "no-role" || finnhub.kind === "no-role") return { kind: "no-role" };
   const seen = new Set<string>();
-  const items = [...own.items, ...finnhub.items.filter((it) => isAiHeadline(it.title))]
+  const items = [...own.items.filter(onAiTab), ...finnhub.items.filter((it) => isAiHeadline(it.title))]
     .sort((a, b) => b.published_at.localeCompare(a.published_at))
     .filter((it) => !seen.has(it.link) && seen.add(it.link))
     .slice(0, NEWS_LIMIT);

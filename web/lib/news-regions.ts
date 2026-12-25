@@ -35,11 +35,11 @@ export const REGIONS: readonly RegionDef[] = [
     label: "AI",
     // ingest/feeds.py AI_FEEDS (docs/domain/ai-news-sources.md), plus Finnhub's headlines that the shared AI keyword
     // rule matches (lib/ai-news.ts; SPEC-0013 REQ-1308)
-    sources: ["openai", "deepmind", "mittr", "arstechnica", "theverge"],
+    sources: ["openai", "deepmind", "googleai", "mistral", "nvidia", "mittr", "arstechnica", "theverge"],
     description:
-      "AI news: the AI labs' own posts, the AI sections of three outlets, and the market headlines about AI, newest first.",
+      "AI news: five AI companies' own posts, the AI sections of three outlets, and the market headlines about AI, newest first.",
     credit:
-      "Sources: OpenAI, Google DeepMind, MIT Technology Review, Ars Technica and The Verge (RSS), and Finnhub's headlines about AI; each headline belongs to its publisher",
+      "Sources: OpenAI, Google DeepMind, Google, Mistral, NVIDIA (its posts about AI), MIT Technology Review, Ars Technica and The Verge (RSS), and Finnhub's headlines about AI; each headline belongs to its publisher",
   },
   {
     id: "georgia",

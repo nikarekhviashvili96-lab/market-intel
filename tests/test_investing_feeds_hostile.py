@@ -146,7 +146,8 @@ def test_a_fault_of_our_own_code(monkeypatch: pytest.MonkeyPatch, capsys: pytest
     db = _Db()
     got, log = _job(monkeypatch, capsys, url, db)
     assert got == code
-    every = [*FEEDS, *feeds.GEORGIA_FEEDS, *feeds.AI_FEEDS, "worldbank", feeds.GOOGLE_NEWS_ID, *INVESTING_FEEDS]
+    every = [*FEEDS, *feeds.GEORGIA_FEEDS, *feeds.AI_FEEDS, "worldbank", feeds.GOOGLE_NEWS_ID, *INVESTING_FEEDS,
+             *feeds.COUNTRY_FEEDS, *feeds.AI_OUTLETS]
     assert [r[0] for r in db.runs] == every  # each source has its record …
     assert [line.split(":")[0] for line in log if ", items added " in line] == every  # … and its line
     assert {r[0] for r in db.runs if r[1] == "failed"} == {source_id}
