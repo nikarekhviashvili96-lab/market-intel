@@ -35,13 +35,14 @@ from ingest.newsletter_guard import sources_by_id
 from ingest.newsletter_sources import Reading, SourceRecord, SourcesRead, clean_text, read_sources
 from ingest.newsletter_terms import NOT_SUMMARISED
 from ingest.weekly_candidates import Candidates, Cause, Post, causes_for_writer, choose, load_items
-from ingest.weekly_facts import (Week, build, day_text, has_material, last_finished_week, read_inputs as read_facts,
-                                 release_links)
+from ingest.weekly_facts import (Week, build, closes_are_stored, day_text, has_material, last_finished_week,
+                                 read_inputs as read_facts, release_links)
 from ingest.weekly_guard import Judgement, Weekly, judge, public_lines, write_feedback
 from ingest.weekly_render import body as render
 
 KIND = "weekly"
 NO_MATERIAL = "no material"
+NOT_FINISHED = "the closes of the week's last trading day are not stored yet"
 FIRST_ANSWER = "weekly-first-answer.json"  # as newsletter.FIRST_ANSWER: both attempts write one and the same file
 
 Json = dict[str, Any]
@@ -249,6 +250,8 @@ def prepare(folder: Path, state: Path) -> int:
         with _connect() as conn:
             found = read_facts(conn, run.request.week)
             run = replace(run, facts=build(found), release_links=release_links(found))
+            if not closes_are_stored(found):
+                raise Stop(NOT_FINISHED)
             items = load_items(conn, run.request.week)
         run = replace(run, items=len(items), chosen=choose(items))
         run = replace(run, sources=read_posts(run.chosen.posts))

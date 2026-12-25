@@ -355,6 +355,9 @@ REQ-2007 excepts only "%" after "gained" or "lost". Proposed: except bp and poin
 because it changes the spec's rule.
 2026-12-25 — T5: two runs for one week store two letters. "Once per week" is T9's (`ingest/weekly_schedule.py`), as
 planned; nothing in T5 checks it.
+2026-12-25 — T5: the run now asks `closes_are_stored` and stops before it reads a post when the closes of the week's last
+trading day are missing: a refused record with a fixed reason, exit 1, no writer. The later starts of the same Saturday
+(T9's backups) can then write the letter.
 2026-12-25 — T4: built. The word lists start as REQ-2007 gives them, with one exception made by code: a count the facts
 write themselves ("+119k" of payrolls) is no amount of money, or a letter could never tell the payrolls. Three points
 the spec leaves open: (1) a market paragraph that cites nothing may not name an outside event either (the Digest's own

@@ -150,6 +150,20 @@ def test_a_start_stores_its_request_for_the_week(db: Database, steps: Steps) -> 
     assert db.requests == [("weekly", "scheduled", dt.date(2026, 12, 12), dt.date(2026, 12, 18))]
 
 
+def test_a_week_whose_last_closes_are_not_stored_stops_the_run(db: Database, steps: Steps,
+                                                               public_log: Callable[[], str]) -> None:
+    """REQ-2003: finished only once its Friday's closes are stored, whatever the clock says."""
+    db.history = {sid: [p for p in points if p[0] < dt.date(2026, 12, 18)] for sid, points in db.history.items()}
+    assert steps.prepare() == 1
+    assert not steps.folder.exists() and not steps.state.exists()  # nothing for a writer
+    assert weekly_candidates.SQL_ITEMS not in db.asked  # and no post was read
+    [issue] = db.issues
+    assert (issue["status"], issue["body"]) == ("rejected", None)
+    assert issue["reason"] == ("The run stopped before the writer: the closes of the week's last trading day are not"
+                               " stored yet")
+    assert "the closes of the week's last trading day are not stored yet" in public_log()
+
+
 def test_an_empty_period_is_the_last_finished_week() -> None:
     now = dt.datetime(2026, 12, 19, 5, 30, tzinfo=dt.UTC)
     inputs = weekly.read_inputs({"ISSUE_KIND": "weekly", "ISSUE_ORIGIN": "scheduled"}, now)
