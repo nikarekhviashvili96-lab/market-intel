@@ -2,7 +2,7 @@
 id: ADR-0111
 type: adr
 title: The tick box "Skip what I already have" is one new column of the request row — an additive migration; the workflow keeps its four inputs and the period keeps its two date columns
-status: proposed
+status: accepted
 date: 2026-12-23
 deciders: owner (`/approve`); proposed by Claude Fable 5.2
 related:
