@@ -13,10 +13,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type IssueKind = "regulatory" | "weekly";
 
-/** Where a kind is listed and how its page names things (`title`: the list page's). The weekly kind is mounted by SPEC-0020. */
+/** Where a kind is listed and how its page names things (`title`: the list page's). */
 export const ISSUE_PLACES = {
   regulatory: { path: "/regulatory/newsletter", title: "International Regulatory Review", empty: "No newsletter yet", scheduled: "Monthly" },
-} as const satisfies Partial<Record<IssueKind, { path: string; title: string; empty: string; scheduled: string }>>;
+  weekly: { path: "/markets/weekly", title: "Weekly letter", empty: "No weekly letter yet", scheduled: "Weekly" },
+} as const satisfies Record<IssueKind, { path: string; title: string; empty: string; scheduled: string }>;
 export type MountedKind = keyof typeof ISSUE_PLACES;
 
 /** The only mark the job puts next to an item's date (REQ-1911, AC-1913); any other stored text is not shown. */
@@ -92,11 +93,11 @@ export function safeLink(raw: unknown): string | null {
   return url.href;
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v.slice(0, MAX_LIST) : []);
+export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+export const list = (v: unknown): unknown[] => (Array.isArray(v) ? v.slice(0, MAX_LIST) : []);
 
 /** A string field as text to show: trimmed, cut at the limit; null when it is not a string or is empty. */
-function text(v: unknown): string | null {
+export function text(v: unknown): string | null {
   if (typeof v !== "string") return null;
   const t = v.trim();
   return t ? t.slice(0, MAX_TEXT) : null;
@@ -135,7 +136,7 @@ function readUnread(raw: unknown): UnreadItem | null {
   return { institution: text(raw.institution), date: isoDate(raw.date), title, href: safeLink(raw.link), words: text(raw.words) };
 }
 
-const present = <T,>(v: T | null): v is T => v !== null;
+export const present = <T,>(v: T | null): v is T => v !== null;
 
 /** The stored `body` as the page shows it. Never throws: whatever is valid is kept, the rest is left out. The topics
  *  come in their fixed order (1 to 4), each number once, a topic with no valid item left out (REQ-1911). */
@@ -189,12 +190,17 @@ export const LIST_LIMIT = 200;
 
 type Answer = { data: unknown; error: { message: string } | null };
 
-const newestFirst = (a: IssueRow, b: IssueRow) =>
+type Head = Pick<IssueRow, "id" | "createdAt">;
+const newestFirst = (a: Head, b: Head) =>
   (b.createdAt ? Date.parse(b.createdAt) : 0) - (a.createdAt ? Date.parse(a.createdAt) : 0) || b.id - a.id;
 
-/** Every good issue of a kind, newest first by the time written (REQ-1901). Read with the caller's own session:
- *  row-level security answers the owner alone. A failed read throws — the site's own error page, no detail. */
-export async function loadIssues(supabase: SupabaseClient, kind: IssueKind): Promise<IssueRow[]> {
+export const loadIssues = (supabase: SupabaseClient, kind: IssueKind) => readIssues(supabase, kind, parseIssueRow);
+export const loadIssue = (supabase: SupabaseClient, kind: IssueKind, id: number) => readIssue(supabase, kind, id, parseIssueRow);
+
+/** Every good issue of a kind, newest first by the time written (REQ-1901); `parse` reads one stored row of the kind.
+ *  Read with the caller's own session: row-level security answers the owner alone. A failed read throws — the site's
+ *  own error page, no detail. */
+export async function readIssues<T extends Head>(supabase: SupabaseClient, kind: IssueKind, parse: (raw: unknown) => T | null): Promise<T[]> {
   const answer = (await supabase
     .schema("markets")
     .from("issues")
@@ -204,12 +210,12 @@ export async function loadIssues(supabase: SupabaseClient, kind: IssueKind): Pro
     .order("created_at", { ascending: false })
     .limit(LIST_LIMIT)) as Answer;
   if (answer.error) throw new Error("issues: the list could not be read");
-  return (Array.isArray(answer.data) ? answer.data : []).map(parseIssueRow).filter(present).sort(newestFirst);
+  return (Array.isArray(answer.data) ? answer.data : []).map(parse).filter(present).sort(newestFirst);
 }
 
 /** One good issue of a kind by its id (already checked by parseIssueId), or null: an id of another kind, of a
  *  refused run, or of no row at all is the same "not found". */
-export async function loadIssue(supabase: SupabaseClient, kind: IssueKind, id: number): Promise<IssueRow | null> {
+export async function readIssue<T extends Head>(supabase: SupabaseClient, kind: IssueKind, id: number, parse: (raw: unknown) => T | null): Promise<T | null> {
   const answer = (await supabase
     .schema("markets")
     .from("issues")
@@ -220,7 +226,7 @@ export async function loadIssue(supabase: SupabaseClient, kind: IssueKind, id: n
     .limit(1)) as Answer;
   if (answer.error) throw new Error("issues: the issue could not be read");
   const rows = Array.isArray(answer.data) ? answer.data : [];
-  const row = rows.length ? parseIssueRow(rows[0]) : null;
+  const row = rows.length ? parse(rows[0]) : null;
   return row && row.id === id ? row : null;
 }
 
