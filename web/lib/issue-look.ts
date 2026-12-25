@@ -42,10 +42,19 @@ export function minutesToRead(body: IssueBody): number {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** The quiet line after "Draft": how the issue was started, the number of stories, the minutes to read. */
+/** How the issue was started — the kind's own word for a scheduled one, or "Generated"; null when it is not stored. */
+export function issueStarted(issue: IssueRow, scheduled: string): string | null {
+  return issue.origin === "scheduled" ? scheduled : issue.origin === "generated" ? "Generated" : null;
+}
+
+/** The number of stories and the minutes to read: "5 stories", "3 min read". */
+export function issueSize(body: IssueBody): string[] {
+  return [plural(storiesOf(body).length, "story", "stories"), `${minutesToRead(body)} min read`];
+}
+
+/** The quiet line after "Draft" on the issue page: how the issue was started, the stories, the minutes to read. */
 export function issueFacts(issue: IssueRow, scheduled: string): string[] {
-  const started = issue.origin === "scheduled" ? scheduled : issue.origin === "generated" ? "Generated" : null;
-  return [started, plural(storiesOf(issue.body).length, "story", "stories"), `${minutesToRead(issue.body)} min read`].filter((f): f is string => f !== null);
+  return [issueStarted(issue, scheduled), ...issueSize(issue.body)].filter((f): f is string => f !== null);
 }
 
 /** Where a topic's part stands on the page: the address its pill jumps to. */
