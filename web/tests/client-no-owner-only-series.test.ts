@@ -10,10 +10,10 @@ import { describe, expect, it } from "vitest";
 const WEB = path.resolve(__dirname, "..");
 const MIGRATIONS = path.resolve(WEB, "../supabase/migrations");
 
-/** Older cases, on main before PLAN-0010 and left as they are here (D-147): well-known funds in the Portfolio section's
- *  code, which is for the owner only on screen but whose files are not secret, and two exchange-rate ids. They are ids,
- *  never values. A line is taken out when its case is mended — the test fails on a line that is no longer true — and
- *  none is added for a new series. */
+/** Older cases, on main before PLAN-0010, accepted by the owner on 2026-12-25 (D-147): "accepted, do not move them. They
+ *  are public fund tickers and exchange-rate names, with no values. […] The test stays as strict as it is: any new name
+ *  must fail it." So no line is added for a new series; a line is taken out when it is no longer true (the test fails
+ *  on one that is not). */
 const KNOWN_OLDER: string[] = [
   "app/portfolio/analytics/Shocks.tsx: SPY",
   "app/portfolio/portfolios/BenchmarkChart.tsx: SPY",
