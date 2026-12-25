@@ -199,7 +199,7 @@ One task, one commit; the test is written first and seen failing. `gate` below m
 
 ### PR 4 — the tab (branch `investing-tab`, from `main` after #176 and PR 3 are merged)
 
-- [ ] T7 — **The tab, for the owner.** Test first: `web/e2e/news-radar.spec.ts` gains "News → Investing" at 375 and
+- [x] T7 — **The tab, for the owner.** Test first: `web/e2e/news-radar.spec.ts` gains "News → Investing" at 375 and
   1440 px, light and dark, on new invented sample items in `web/e2e/fake-supabase.ts` (the five sources and Finnhub
   titles of every kind): the tab stands between Global and AI; the list, four chips whose counts match the list,
   the pager, "Updated … Tbilisi"; a tap on "Deals & IPOs" shows only those; no sideways scroll; no accessibility
@@ -221,7 +221,7 @@ One task, one commit; the test is written first and seen failing. `gate` below m
   (`web/tests/menu-list.test.tsx`, `web/e2e/menu.spec.ts`) are updated for the fourth tab. Then the code: Global
   shows what the rule leaves it; its description says what it holds now. (REQ-2102; AC-2103, AC-2111; M-003) —
   verify: `bash scripts/e2e.sh`, then gate
-- [ ] T9 — **The "left out" line.** Test first (e2e, and the unit case of T2): with sample titles of each left-out
+- [x] T9 — **The "left out" line.** Test first (e2e, and the unit case of T2): with sample titles of each left-out
   sort, some from Finnhub, none is shown in either tab, and under both lists the owner reads "N left out as advice,
   events or notices in the last 7 days" with the right N. Then the code. **Hypothesis:** the same one number under
   both lists (Q7). (REQ-2105; AC-2105; M-002's ground) — verify: `bash scripts/e2e.sh`, then gate
@@ -365,6 +365,15 @@ execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
   first. When CNBC's own feed brings an article before Finnhub does, Finnhub's row for the same link is never stored, so
   that headline does not reach Global, the AI tab or the Digest. Inside one run Finnhub is stored first, so this can
   happen only between runs; how often is not known (no database access). Undo: remove `cnbc` from `INVESTING_FEEDS`.
+- 2026-12-25 — T7 to T10 are one commit: the split of Global and Investing is one read of the page, so a commit with
+  only one half of it would show headlines twice. Undo: revert that commit.
+- 2026-12-25 — T8 and T10 stay open until PR 4's CI run is green: `web/e2e/menu.spec.ts` and
+  `tests/db/test_menu_marks.py` were not run on the agent's machine; `web/e2e/news-radar.spec.ts` was, 8 of 8 green.
+- 2026-12-25 — T9: the line also stands when nothing was left out ("0 left out …"), so that the owner can tell "none"
+  from "not counted". Global and Investing each show their newest 200 headlines, as every News tab does, so a chip's
+  number stops there; T3's count must say so. Undo: one condition, and `NEWS_LIMIT` in the page.
+- 2026-12-25 — T8: Global's page reads Investing's feeds too, for the shared "left out" number only (Q7); its menu entry
+  names Finnhub alone, whose headlines are all it shows. Undo: count per tab.
 - 2026-12-25 — T6 stays open: its tests pass, and its last check is the first live feeds run's log after the merge.
 - 2026-12-25 — T4: the migration's number is `20261225000300`, not `20261225000100`: that number and
   `20261225000200` belong to the work on Generate and Today of the same day, and an older number that arrives after a

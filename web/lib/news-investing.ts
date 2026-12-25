@@ -4,15 +4,7 @@
 // page is drawn: nothing stored is changed. The steps are tried in the spec's order and the first match decides.
 import { isAiHeadline } from "./ai-news";
 import words from "./investing-news.json";
-import { CATEGORIES } from "./news-category";
-
-/** The four kinds of story, in the owner's order, in the colours Georgia's four topics use (design/DESIGN.md). */
-export const KINDS = [
-  { name: "Deals & IPOs", color: "var(--chart-1)" },
-  { name: "Banks & funds", color: "var(--chart-2)" },
-  { name: "Markets", color: "var(--chart-3)" },
-  { name: "Company news", color: "var(--cat-4)" },
-] as const;
+import { CATEGORIES, KINDS } from "./news-category";
 
 export type InvestingKind = (typeof KINDS)[number]["name"];
 export type GlobalTopic = "Economy & policy" | "Other";

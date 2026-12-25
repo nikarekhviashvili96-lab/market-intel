@@ -1,9 +1,10 @@
 // SPEC-0013 AC-1302–AC-1306 — the redesigned Radar (institution cards, theme tabs, the slim bar, 10 a page with a
-// numbered pager, filters in the address) and News → AI, with the fake's sample data (e2e/fake-supabase.ts), at 375 and
+// numbered pager, filters in the address) and News → AI; SPEC-0021 AC-2101, AC-2103, AC-2105, AC-2106, AC-2108, AC-2111 —
+// News → Investing, Global after the split, the "left out" line and what a viewer gets. With the fake's sample data (e2e/fake-supabase.ts), at 375 and
 // 1440 px, light and dark: no sideways scroll, no axe violation, and screenshots under test-results/screens.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL, LEFT_OUT_TITLES, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const SCREENS = "test-results/screens";
 
@@ -91,6 +92,32 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await checks(page, `news global ${scheme} ${width}`);
         await shot("news-global");
 
+        // News → Investing (SPEC-0021): between Global and AI; the list, four chips that count it, the pager, "Updated"
+        const newsTabs = page.getByRole("navigation", { name: "News", exact: true });
+        expect(await newsTabs.getByRole("link").allInnerTexts()).toEqual(["Global", "Investing", "AI", "Georgia"]);
+        await newsTabs.getByRole("link", { name: "Investing" }).click();
+        await expect(page).toHaveURL(/\/news\/investing$/); // read afresh: after a tap the browser keeps the last tab's page, hidden
+        await page.goto("/news/investing");
+        const investing = page.getByRole("list", { name: "Investing news" });
+        await expect(investing.locator("> li")).toHaveCount(10, { timeout: 30_000 });
+        await expect(page.getByRole("navigation", { name: "Pages" })).toContainText("1–10 of 12");
+        await expect(page.getByTestId("updated")).toContainText("Tbilisi");
+        const kinds = page.getByRole("navigation", { name: "Category" }).getByRole("link");
+        expect(await kinds.allInnerTexts().then((all) => all.map((t) => t.replace(/\s+/g, " ").trim()))).toEqual(
+          ["All 12", "Deals & IPOs 3", "Banks & funds 3", "Markets 5", "Company news 1"].map((t) => expect.stringMatching(new RegExp(`^${t.replace(/ (\d+)$/, " ?$1")}$`))),
+        );
+        if (mobile) for (const box of await Promise.all((await kinds.all()).map((k) => k.boundingBox()))) expect(box!.height, "a chip on a phone").toBeGreaterThanOrEqual(44);
+        const times = await investing.locator("time").evaluateAll((els) => els.map((e) => e.getAttribute("datetime") ?? ""));
+        expect(times, "newest first").toEqual([...times].sort().reverse());
+        await expect(page.getByTestId("news-outlets")).toContainText("Private Equity Wire");
+        for (const kind of ["Deals & IPOs", "Banks & funds", "Markets", "Company news"]) await expect(page.getByTestId("news-donut")).toContainText(kind);
+        await checks(page, `news investing ${scheme} ${width}`);
+        await shot("news-investing");
+        await kinds.filter({ hasText: "Deals & IPOs" }).click();
+        await expect(page).toHaveURL(/\/news\/investing\?c=Deals/);
+        await expect(investing.locator("> li")).toHaveCount(3);
+        await expect(investing.locator('[data-slot="badge"]', { hasText: "Deals & IPOs" })).toHaveCount(3);
+
         // News → AI: the tab, the AI sources and Finnhub's AI headline, five topics in the donut
         await page.getByRole("navigation", { name: "News", exact: true }).getByRole("link", { name: "AI" }).click();
         await expect(page).toHaveURL(/\/news\/ai$/);
@@ -104,3 +131,85 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
     }
   });
 }
+
+/** Every headline of a News tab, page after page. */
+async function allTitles(page: Page, address: string): Promise<string[]> {
+  const titles: string[] = [];
+  for (let n = 1; n < 10; n++) {
+    await page.goto(n === 1 ? address : `${address}?page=${n}`);
+    await expect(page.locator('main a[href^="https://example.test/"]').first()).toBeVisible({ timeout: 30_000 });
+    titles.push(...(await page.locator('main ul li a[href^="https://example.test/"]').allInnerTexts()));
+    if ((await page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: `Page ${n + 1}` }).count()) === 0) break;
+  }
+  return titles;
+}
+const plain = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
+
+test("each headline is in one News tab only, and one card stands for one title (SPEC-0021 AC-2103, AC-2106)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await logIn(page);
+  const [inGlobal, inInvesting, inAi] = [await allTitles(page, "/news/global"), await allTitles(page, "/news/investing"), await allTitles(page, "/news/ai")];
+  expect([inGlobal.length, inInvesting.length, inAi.length]).toEqual([12, 12, 8]);
+  const all = [...inGlobal, ...inInvesting, ...inAi].map(plain);
+  expect(new Set(all).size, "no title twice, in one tab or in two").toBe(all.length);
+  expect(inAi).toContain("Chipmaker beats quarterly earnings estimates, raises guidance");
+  // of the two cards of one title the older one, Finnhub's, stays
+  expect(inInvesting).toContain("Retailer announces acquisition of a smaller rival");
+  // a general outlet's headline that fits no kind is shown nowhere
+  expect(all).not.toContain(plain("Sample: Parliament sets a date"));
+});
+
+test("Global holds two topics; an old bookmark with a topic that left it opens all its headlines (SPEC-0021 AC-2111)", async ({ page }) => {
+  await logIn(page);
+  for (const address of ["/news/global", "/news/global?c=Markets", "/news/global?c=Companies"]) { // the oldest address keeps its topic: e2e/menu.spec.ts
+    await page.goto(address);
+    await expect(page.getByRole("list", { name: "Market news" }).locator("> li"), address).toHaveCount(10, { timeout: 30_000 });
+    const chips = page.getByRole("navigation", { name: "Category" }).getByRole("link");
+    expect((await chips.allInnerTexts()).map((t) => t.replace(/[\s\d]+$/, "")), address).toEqual(["All", "Economy & policy", "Other"]);
+    await expect(chips.first(), address).toHaveAttribute("aria-current", "page");
+  }
+});
+
+test.describe("switched samples", () => {
+  const leftOut = (on: 0 | 1) => fetch(`${FAKE_URL}/__fake/news?leftout=${on}`, { method: "POST" });
+  const be = (role: "owner" | "viewer") => fetch(`${FAKE_URL}/__fake/today?role=${role}`, { method: "POST" });
+  test.afterEach(async () => {
+    await leftOut(0);
+    await be("owner");
+  });
+
+  test("advice, events and notices are in no list, and both tabs count those of the last 7 days (SPEC-0021 AC-2105)", async ({ page }) => {
+    test.setTimeout(120_000);
+    await leftOut(1);
+    await logIn(page);
+    for (const address of ["/news/global", "/news/investing"]) {
+      const titles = await allTitles(page, address);
+      expect(titles.length, address).toBe(12);
+      for (const t of LEFT_OUT_TITLES) expect(titles, address).not.toContain(t);
+      // six are stored; the sixth is nine days old
+      await expect(page.getByTestId("left-out"), address).toHaveText("5 left out as advice, events or notices in the last 7 days");
+    }
+    await page.goto("/news/ai");
+    await expect(page.getByRole("list", { name: "AI news" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("left-out")).toHaveCount(0);
+  });
+
+  test("a viewer who opens Global or Investing by its address gets the empty line and nothing else (SPEC-0021 AC-2108)", async ({ page }) => {
+    test.setTimeout(120_000);
+    await leftOut(1);
+    await be("viewer");
+    await logIn(page);
+    for (const address of ["/news/global", "/news/investing"]) {
+      const answer = await page.context().request.get(address);
+      const html = await answer.text();
+      expect(html, `${address}: no headline in the raw answer`).not.toMatch(/example\.test\/(?:news|investing)\//);
+      for (const t of ["Sample: Toolmaker files for IPO", "Retailer announces acquisition", ...LEFT_OUT_TITLES]) expect(html, `${address}: ${t}`).not.toContain(t);
+      await page.goto(address);
+      await expect(page.getByText("No news has been loaded yet."), address).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole("navigation", { name: "Category" }), address).toHaveCount(0);
+      await expect(page.getByTestId("news-donut"), address).toHaveCount(0);
+      await expect(page.getByTestId("left-out"), address).toHaveCount(0);
+      await expect(page.locator('nav a[href^="/news"]'), `${address}: the menu shows no News tab`).toHaveCount(0);
+    }
+  });
+});

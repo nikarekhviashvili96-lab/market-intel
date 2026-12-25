@@ -176,7 +176,7 @@ describe("the shipped list", () => {
     expect(menuOf("owner").map((s) => [s.name, s.href, s.tabs])).toEqual([
       ["Markets", "/markets", [["/markets", "Overview"], ["/markets/digest", "Digest"]]],
       ["Economy", "/economy", [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"]]],
-      ["News", "/news", [["/news/global", "Global"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]]],
+      ["News", "/news", [["/news/global", "Global"], ["/news/investing", "Investing"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]]],
       ["Regulatory", "/regulatory", [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"]]],
       ["Portfolio", "/portfolio", [["/portfolio", "Watchlist"], ["/portfolio/portfolios", "Portfolios"], ["/portfolio/analytics", "Analytics"]]],
     ]);
@@ -368,8 +368,9 @@ describe("the shipped list", () => {
   it("the News tabs and the Radar name the sources their pages read", () => {
     const sources = (href: string) => [...MENU.flatMap((s) => s.tabs).find((t) => t.href === href)!.sources].sort();
     for (const r of REGIONS) {
-      // the AI page also reads Finnhub's headlines and keeps those about AI (app/…/page.tsx loadAi)
-      const read = r.id === "ai" ? [...r.sources, "finnhub"] : [...r.sources];
+      // the AI page also reads Finnhub's headlines and keeps those about AI (app/…/page.tsx loadAi), and Investing's
+      // keeps those the rule sends to it (loadSplit); Global reads Investing's feeds for its "left out" count alone
+      const read = r.id === "ai" || r.id === "investing" ? [...r.sources, "finnhub"] : [...r.sources];
       expect(sources(`/news/${r.id}`), r.id).toEqual(read.sort());
     }
     expect(sources("/regulatory/radar")).toEqual([...RADAR_IDS].sort());

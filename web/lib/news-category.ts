@@ -71,11 +71,21 @@ export const GEORGIA_CATEGORIES = [
   },
 ] as const;
 
-export type Region = "global" | "georgia" | "ai";
+/** SPEC-0021 REQ-2101: News → Investing's four kinds of story, in the owner's order, in the four colours of Georgia's
+ *  topics. Which headline is which kind is decided by placeOf (lib/news-investing.ts), not by a rule of this file. */
+export const KINDS = [
+  { name: "Deals & IPOs", color: "var(--chart-2)" },
+  { name: "Banks & funds", color: "var(--chart-3)" },
+  { name: "Markets", color: "var(--chart-1)" },
+  { name: "Company news", color: "var(--cat-4)" },
+] as const;
+
+export type Region = "global" | "investing" | "georgia" | "ai";
 export type CategoryName =
   | (typeof CATEGORIES)[number]["name"]
   | (typeof GEORGIA_CATEGORIES)[number]["name"]
   | (typeof AI_TOPICS)[number]["name"]
+  | (typeof KINDS)[number]["name"]
   | typeof OTHER.name;
 
 type Topic = { name: CategoryName; color: string; test: (headline: string) => boolean };
@@ -86,6 +96,7 @@ const AI_MATCH: Topic[] = AI_TOPICS.map((c) => ({ name: c.name, color: c.color, 
 
 const TOPICS: Record<Region, Topic[]> = {
   global: CATEGORIES.map((c) => ({ name: c.name, color: c.color, test: (h: string) => c.rule.test(h) })),
+  investing: KINDS.map((k) => ({ name: k.name, color: k.color, test: () => false })), // the item brings its kind
   georgia: GEORGIA_CATEGORIES.map((c) => ({
     name: c.name,
     color: c.color,

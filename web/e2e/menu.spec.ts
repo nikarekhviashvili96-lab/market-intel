@@ -171,12 +171,12 @@ const currentSection = (page: Page) => sections(page).locator('[aria-current="pa
 const TABS: Record<string, [string, string][]> = {
   Markets: [["/markets", "Overview"], ["/markets/digest", "Digest"]],
   Economy: [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"]],
-  News: [["/news/global", "Global"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]],
+  News: [["/news/global", "Global"], ["/news/investing", "Investing"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]],
   Regulatory: [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"]],
   Portfolio: [["/portfolio", "Watchlist"], ["/portfolio/portfolios", "Portfolios"], ["/portfolio/analytics", "Analytics"]],
 };
 /** Entries whose pages do not exist yet. */
-const NOT_YET = ["Weekly", "Investing", "Companies"];
+const NOT_YET = ["Weekly", "Companies"];
 /** A section's tab row is a navigation landmark with the section's name. */
 const tabRow = (page: Page, section: string) => page.getByRole("navigation", { name: section, exact: true });
 

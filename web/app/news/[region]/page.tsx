@@ -11,7 +11,9 @@
 // the Market Snapshot. SPEC-0013: a third region, AI (the AI labs' and outlets' feeds plus Finnhub's headlines
 // the shared AI keyword rule matches), with its five topics and the digest's sentiment; 10 headlines a page with a
 // numbered pager (?page=), the chips and the donut counting every headline loaded; "Updated … Tbilisi" from the newest
-// successful run of the region's sources.
+// successful run of the region's sources. SPEC-0021: a fourth region, Investing — its own feeds and the Finnhub headlines
+// that one rule (lib/news-investing.ts) sends there; Global keeps the rest, a headline about AI is in the AI tab only,
+// and under both lists the owner reads how many headlines of the last 7 days were left out as advice and the like.
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -29,18 +31,23 @@ import { loadSentiment, sentimentCounts } from "@/lib/load-digest";
 import { cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
 import { latestSuccess, type LoadedFeed, type SourceInfo } from "@/lib/load-feed";
 import type { SeriesData } from "@/lib/load-many";
-import { categorizeItem, labelCounts, onGeorgiaTopics } from "@/lib/news-category";
-import { newsHref, REGIONS, type RegionDef } from "@/lib/news-regions";
+import { categorizeItem, labelCounts, onGeorgiaTopics, type CategoryName } from "@/lib/news-category";
+import { splitNews } from "@/lib/news-investing";
+import { newsHref, regionOf, REGIONS, type RegionDef } from "@/lib/news-regions";
 import { ETFS, signed, signOf } from "@/lib/overview";
 import { pageCount, pageOf, pageSlice, PAGE_SIZE } from "@/lib/pager";
 import { createClient } from "@/lib/supabase/server";
 
+/** `labels`: each item's topic when the read already knows it; `leftOut`: Global's and Investing's count (SPEC-0021). */
+type NewsRead = LoadedFeed & { labels?: CategoryName[]; leftOut?: number };
 type SearchParams = Promise<{ c?: string | string[]; d?: string | string[]; page?: string | string[] }>;
 
 /** The newest headlines read per region: 10 pages' worth and more, for the chips and the donut (SPEC-0013 REQ-1314). */
 const NEWS_LIMIT = 200;
-/** Finnhub headlines read to find the AI ones among them (the shared keyword rule picks about one in five). */
-const FINNHUB_FOR_AI = 600;
+/** Finnhub headlines read by Global, Investing and AI alike: one kept answer for the three, so the split of the
+ *  headlines between them cannot disagree (the shared AI rule picks about one in five). */
+const FINNHUB_LIMIT = 600;
+const LIST_LABEL: Partial<Record<RegionDef["id"], string>> = { ai: "AI news", investing: "Investing news" };
 
 /** The regions of the list: their frames (title and description) are ready before a request arrives. */
 export function generateStaticParams() {
@@ -78,8 +85,10 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
   const supabase = await createClient(); // request time first (connection()), then the clock
   const now = new Date();
   const since = new Date(now.getTime() - 14 * 86_400_000).toISOString().slice(0, 10); // two weeks hold two trading days
-  const [read, prices] = await Promise.all([
-    region.id === "ai" ? loadAi(supabase, region.sources) : loadFeed(supabase, "news", region.sources, NEWS_LIMIT, region.id),
+  const [read, prices]: [NewsRead, Awaited<ReturnType<typeof loadMany>> | null] = await Promise.all([
+    region.id === "ai" ? loadAi(supabase, region.sources)
+      : region.id === "global" || region.id === "investing" ? loadSplit(supabase, region.id, now)
+      : loadFeed(supabase, "news", region.sources, NEWS_LIMIT, region.id),
     global ? loadMany(supabase, [{ ids: ETFS, since }]) : Promise.resolve(null),
   ]);
   if (read.kind === "no-role") return <NoAccessBody />;
@@ -88,7 +97,7 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
   const loaded = region.id === "georgia" ? { ...read, items: onGeorgiaTopics(read.items) } : read;
   const run = latestRun([...loaded.sources.values()]);
   const updated = latestSuccess(loaded.sources.values());
-  const labels = loaded.items.map((it) => categorizeItem(it, region.id));
+  const labels = read.labels ?? loaded.items.map((it) => categorizeItem(it, region.id));
   const slices = labelCounts(labels, region.id);
   // owner only, through row-level security; without it (or if it cannot be read) the cards carry no chip
   const judged = await loadSentiment(supabase, loaded.items.map((it) => it.link)).catch(() => new Map());
@@ -125,8 +134,13 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
                   })),
                 ]}
               />
-              <FeedCards items={pageSlice(items, page)} now={now} label={region.id === "ai" ? "AI news" : "Market news"} pictures />
+              <FeedCards items={pageSlice(items, page)} now={now} label={LIST_LABEL[region.id] ?? "Market news"} pictures />
               <Pager page={page} pages={pages} total={items.length} size={PAGE_SIZE} href={(n) => keep(chosen, mode, n)} />
+              {read.leftOut !== undefined ? (
+                <p data-testid="left-out" className="text-xs text-muted-foreground">
+                  {read.leftOut} left out as advice, events or notices in the last 7 days
+                </p>
+              ) : null}
             </>
           ) : (
             <NoData>No news has been loaded yet.</NoData>
@@ -171,12 +185,32 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
   );
 }
 
+type Client = Awaited<ReturnType<typeof createClient>>;
+
+const loadFinnhub = (supabase: Client) => loadFeed(supabase, "news", ["finnhub"], FINNHUB_LIMIT, "global");
+
+/** Global and Investing (SPEC-0021 REQ-2102): Finnhub's headlines and Investing's own feeds, split by the one rule. Each
+ *  item comes with its topic or kind, and both tabs with the same count of what was left out. Global shows nothing of
+ *  the feeds, so its "Updated" time and its sources are Finnhub's alone. A viewer gets no row of either (row-level
+ *  security), so both lists are empty for them. */
+async function loadSplit(supabase: Client, tab: "global" | "investing", now: Date): Promise<NewsRead> {
+  const [finnhub, feeds] = await Promise.all([
+    loadFinnhub(supabase),
+    loadFeed(supabase, "news", regionOf("investing").sources, NEWS_LIMIT, "investing"),
+  ]);
+  if (finnhub.kind === "no-role" || feeds.kind === "no-role") return { kind: "no-role" };
+  const split = splitNews(finnhub.items, feeds.items, now);
+  const items = split[tab].slice(0, NEWS_LIMIT);
+  const sources = tab === "global" ? finnhub.sources : new Map([...feeds.sources, ...finnhub.sources]);
+  return { kind: "readable", role: finnhub.role, items, labels: items.map((it) => it.label), leftOut: split.leftOut, sources };
+}
+
 /** News → AI (SPEC-0013 REQ-1308): the AI sources' items and the Finnhub headlines the shared AI keyword rule matches,
  *  newest first, one card per link. */
-async function loadAi(supabase: Awaited<ReturnType<typeof createClient>>, sources: readonly string[]): Promise<LoadedFeed> {
+async function loadAi(supabase: Client, sources: readonly string[]): Promise<LoadedFeed> {
   const [own, finnhub] = await Promise.all([
     loadFeed(supabase, "news", sources, NEWS_LIMIT, "ai"),
-    loadFeed(supabase, "news", ["finnhub"], FINNHUB_FOR_AI, "global"),
+    loadFinnhub(supabase),
   ]);
   if (own.kind === "no-role" || finnhub.kind === "no-role") return { kind: "no-role" };
   const seen = new Set<string>();
