@@ -15,11 +15,6 @@ export function tbilisiDay(when: Date | string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TBILISI, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(when));
 }
 
-/** The calendar day before a "YYYY-MM-DD" day. */
-export function dayBefore(day: string): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-}
-
 /** "Monday, December 14" in Tbilisi — the line under the page's title. */
 export function tbilisiLongDate(now: Date): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: TBILISI, weekday: "long", month: "long", day: "numeric" }).format(now);
@@ -79,16 +74,10 @@ export function marketTiles(groups: readonly { title: string; tiles: Tile[] }[])
 
 // ---------------------------------------------------------------- radar
 
-export const RADAR_SHOWN = 6;
-/** How many of the newest Radar items the block reads: two days of sixteen institutions with room to spare. */
-export const RADAR_READ = 60;
-
-/** The items published today or yesterday, Tbilisi time, in the order given (the Radar's: newest first). */
-export function publishedLately<T extends { published_at: string }>(items: readonly T[], now: Date): T[] {
-  const today = tbilisiDay(now);
-  const days = new Set([today, dayBefore(today)]);
-  return items.filter((it) => days.has(tbilisiDay(it.published_at)));
-}
+/** The Radar's newest items, whatever their day (SPEC-0023 §10 A10). */
+export const RADAR_SHOWN = 3;
+/** How many are read: a few more, should the Radar's own rules leave one out. */
+export const RADAR_READ = 12;
 
 // ---------------------------------------------------------------- portfolio
 

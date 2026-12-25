@@ -192,9 +192,9 @@ type Answer = { data: unknown; error: { message: string } | null };
 const newestFirst = (a: IssueRow, b: IssueRow) =>
   (b.createdAt ? Date.parse(b.createdAt) : 0) - (a.createdAt ? Date.parse(a.createdAt) : 0) || b.id - a.id;
 
-/** Every good issue of a kind, newest first by the time written (REQ-1901). Read with the caller's own session:
+/** Every good issue of a kind, or only the newest `limit`, newest first by the time written (REQ-1901). Read with the caller's own session:
  *  row-level security answers the owner alone. A failed read throws — the site's own error page, no detail. */
-export async function loadIssues(supabase: SupabaseClient, kind: IssueKind): Promise<IssueRow[]> {
+export async function loadIssues(supabase: SupabaseClient, kind: IssueKind, limit = LIST_LIMIT): Promise<IssueRow[]> {
   const answer = (await supabase
     .schema("markets")
     .from("issues")
@@ -202,7 +202,7 @@ export async function loadIssues(supabase: SupabaseClient, kind: IssueKind): Pro
     .eq("kind", kind)
     .eq("status", "ok")
     .order("created_at", { ascending: false })
-    .limit(LIST_LIMIT)) as Answer;
+    .limit(limit)) as Answer;
   if (answer.error) throw new Error("issues: the list could not be read");
   return (Array.isArray(answer.data) ? answer.data : []).map(parseIssueRow).filter(present).sort(newestFirst);
 }

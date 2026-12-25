@@ -1,7 +1,8 @@
 // Today, / (SPEC-0023; before it SPEC-0016 REQ-1631): the home page and where login lands. In the owner's order: the
 // head with three cities' times, the three lari cards, the main story, the watchlist's movers, the chart "How the
-// markets compare" and the Radar — "Market mood", "From the digest", policy rates and the newsletter card come with
-// PLAN-0008's second pull request. Read per request as the logged-in user through row-level security, so a reader
+// markets compare", policy rates and inflation, the newsletter card and the Radar; the digest's four points stand after
+// the movers. "Market mood" (block 4) waits for the owner's look at its test (PLAN-0008 T11): the page holds no place
+// for it. Read per request as the logged-in user through row-level security, so a reader
 // sees in a block only what the page it links to would show them, and a block with nothing readable is left out: a
 // viewer gets nothing of the digest, the watchlist or a source that is not shared. Each block streams in on its own
 // behind a skeleton (SPEC-0016 REQ-1606). No outside call and no model call.
@@ -33,6 +34,7 @@ import { companyHref } from "@/lib/company/format";
 import { COMPARE_FUNDS } from "@/lib/compare";
 import { formatDate, timeAgo, trueMinus } from "@/lib/format";
 import { localMoney } from "@/lib/fx";
+import { ISSUE_PLACES, loadIssues, periodText } from "@/lib/issues";
 import { LARI_CARDS, lariCard } from "@/lib/lari";
 import { loadSentiment } from "@/lib/load-digest";
 import { latestSuccess } from "@/lib/load-feed";
@@ -47,7 +49,7 @@ import { institution, RADAR_IDS } from "@/lib/radar-institutions";
 import { applyRadar, parseRadar } from "@/lib/radar-query";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
-import { cityTimes, digestHeadline, digestPoints, publishedLately, RADAR_READ, RADAR_SHOWN, tbilisiDay, tbilisiLongDate, writtenToday } from "@/lib/today";
+import { cityTimes, digestHeadline, digestPoints, RADAR_READ, RADAR_SHOWN, tbilisiDay, tbilisiLongDate, writtenToday } from "@/lib/today";
 
 /** A flat card in both themes (DESIGN.md, "Today only for now"). */
 const CARD = "flex min-w-0 flex-col gap-1 rounded-panel border bg-card p-4";
@@ -83,7 +85,11 @@ export default function Today() {
       <Suspense fallback={<CardSkeleton label="inflation" className="h-96" />}>
         <RatesBlock />
       </Suspense>
-      <Suspense fallback={<RowsSkeleton rows={4} label="radar" />}>
+      {/* no skeleton: its label would name the owner's page to a reader who has none */}
+      <Suspense fallback={null}>
+        <NewsletterBlock />
+      </Suspense>
+      <Suspense fallback={<RowsSkeleton rows={3} label="radar" />}>
         <RadarBlock />
       </Suspense>
       <Suspense fallback={null}>
@@ -446,7 +452,28 @@ async function RatesBlock() {
   );
 }
 
-// ---------------------------------------------------------------- the Radar, today and yesterday
+// ---------------------------------------------------------------- block 9: the newsletter and the Radar
+
+async function NewsletterBlock() {
+  // the issues are the owner's: for anyone else nothing is read at all
+  if ((await readRole()) !== "owner") return null;
+  const [issue] = await loadIssues(await createClient(), "regulatory", 1).catch(() => []);
+  if (!issue) return null;
+  const { path } = ISSUE_PLACES.regulatory;
+  const period = periodText(issue.periodStart, issue.periodEnd);
+  return (
+    <Block id="newsletter" title="Newsletter" href={path} link="All issues">
+      <div className={CARD}>
+        <h3 className="text-lg font-semibold">
+          <Link href={`${path}/${issue.id}`} className="inline-flex min-h-11 items-center decoration-primary/60 underline-offset-2 hover:underline sm:min-h-0">
+            {issue.title}
+          </Link>
+        </h3>
+        {period ? <p className="text-sm text-muted-foreground">{period}</p> : null}
+      </div>
+    </Block>
+  );
+}
 
 async function RadarBlock() {
   const supabase = await createClient();
@@ -458,22 +485,13 @@ async function RadarBlock() {
   // the Radar page's own naming, labels and order (newest first), with no filter set
   const named = loaded.items.map((it) => ({ ...it, publisher: institution(it.source_id)?.short ?? it.publisher }));
   const { asked, ...state } = parseRadar({});
-  const lately = publishedLately(applyRadar(named, state, asked, now).matching, now);
-  const shown = lately.slice(0, RADAR_SHOWN);
+  const shown = applyRadar(named, state, asked, now).matching.slice(0, RADAR_SHOWN);
   return (
     <Block id="radar" title="Radar" href="/regulatory/radar" link="Radar">
-      <p className="-mt-2 text-xs text-muted-foreground">Published today or yesterday, Tbilisi time.</p>
       {shown.length ? (
-        <>
-          <FeedCards items={shown.map((it) => ({ ...it, label: it.theme }))} now={now} label="New regulator publications" pictures={false} />
-          {lately.length > shown.length ? (
-            <p className="text-sm text-muted-foreground tabular-nums" data-testid="today-radar-more">
-              {lately.length === RADAR_READ ? "More" : `${lately.length - shown.length} more`} on the Radar.
-            </p>
-          ) : null}
-        </>
+        <FeedCards items={shown.map((it) => ({ ...it, label: it.theme }))} now={now} label="New regulator publications" pictures={false} />
       ) : (
-        <NoData>Nothing new on the Radar today or yesterday.</NoData>
+        <NoData>Nothing on the Radar yet.</NoData>
       )}
       <Updated at={latestSuccess(loaded.sources.values())} />
     </Block>

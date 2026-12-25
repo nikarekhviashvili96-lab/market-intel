@@ -222,9 +222,9 @@ test("with no digest today the block says so: the latest one with its date, or n
   await expect(page.getByTestId("today-story-stale")).toContainText("No digest yet today");
   await expect(page.getByTestId("today-story-headline")).toHaveText("Sample digest: stocks edge up while yields ease before payrolls");
   await expect(page.locator('[data-testid="today-story"] [data-testid="digest-dates"]')).toContainText("written Nov 30");
-  // and nothing was published on the Radar today or yesterday
-  await expect(page.getByTestId("today-radar")).toContainText("Nothing new on the Radar today or yesterday.");
-  await expect(page.locator('[data-testid="today-radar"] ul')).toHaveCount(0);
+  // and nothing was published on the Radar today or yesterday: its three newest items stand there whatever their day
+  await expect(page.locator('[data-testid="today-radar"] ul > li')).toHaveCount(3);
+  await expect(page.locator('[data-testid="today-radar"] time').first()).toHaveAttribute("datetime", /^2026-11-/);
 
   await fake({ digest: "none" });
   await openToday(page);
@@ -419,24 +419,55 @@ test("policy rates and inflation: every line named by its exact measure, the tar
   await expect(chart("georgia")).toBeVisible();
 });
 
-// ---------------------------------------------------------------- the Radar (its three newest items: PLAN-0008 T16)
+// ---------------------------------------------------------------- block 9, the newsletter and the Radar
 
-test("the Radar block holds the Radar page's items of today and yesterday, Tbilisi time", async ({ page }) => {
+test("the newsletter card: the latest good issue's title, period and link, and no word of the issue; the owner's alone", async ({ page }) => {
+  const store = async (row: Record<string, unknown>) => {
+    const answer = await fetch(`${FAKE_URL}/__fake/issues`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(row) });
+    return ((await answer.json()) as { id: number }).id;
+  };
+  const body = { in_short: ["Sample first line of the issue."], also_worth_knowing: [{ title: "Sample publication", link: "https://example.test/doc/1.pdf", summary: "Sample summary." }], counts: { read: 1, not_read: 0 } };
+  try {
+    await store({ title: "Sample Review — October 2026", period_start: "2026-10-01", period_end: "2026-10-31", created_at: "2026-11-01T06:00:00Z", body });
+    const latest = await store({ title: "Sample Review — November 2026", period_start: "2026-11-01", period_end: "2026-11-30", created_at: "2026-12-01T06:00:00Z", body });
+    await store({ title: "Sample refused run", status: "refused", period_start: "2026-12-01", period_end: "2026-12-10", created_at: "2026-12-11T06:00:00Z", body });
+    await store({ title: "Sample weekly letter", kind: "weekly", period_start: "2026-12-07", period_end: "2026-12-11", created_at: "2026-12-12T06:00:00Z", body });
+    await fake({ ...FULL });
+    await logIn(page);
+    await openToday(page);
+    expect(await order(page)).toEqual([...BLOCKS.slice(0, -1), "newsletter", "radar"]);
+    const card = page.getByTestId("today-newsletter");
+    await expect(card.getByRole("link", { name: "Sample Review — November 2026" })).toHaveAttribute("href", `/regulatory/newsletter/${latest}`);
+    await expect(card).toContainText("November 1, 2026 to November 30, 2026");
+    const mine = await (await page.context().request.get("/")).text();
+    for (const word of ["Sample first line", "Sample publication", "Sample summary", "October 2026 to", "Sample refused run", "Sample weekly letter"]) expect(mine, word).not.toContain(word);
+    // anyone else: no card, no word of it, and the issues are not even asked for
+    for (const role of ["viewer", "none"] as const) {
+      await fake({ role });
+      await fetch(`${FAKE_URL}/__fake/counts`, { method: "POST" });
+      const html = (await (await page.context().request.get("/")).text()).toLowerCase();
+      expect(html).toContain(">today</h1>");
+      for (const word of ["newsletter", "sample review"]) expect(html, `${role}: ${word}`).not.toContain(word);
+      const { detail } = (await (await fetch(`${FAKE_URL}/__fake/counts`)).json()) as { detail: Record<string, number> };
+      expect(Object.keys(detail).filter((k) => k.includes("issues")), role).toEqual([]);
+    }
+  } finally {
+    await fetch(`${FAKE_URL}/__fake/reset`, { method: "POST" });
+  }
+});
+
+test("the Radar block holds the Radar page's three newest items", async ({ page }) => {
   await fake({ ...FULL });
   await logIn(page);
   await openToday(page);
   const shown = await texts(page.locator('[data-testid="today-radar"] ul[aria-label="New regulator publications"] > li a'));
-  const more = squeeze(await page.getByTestId("today-radar-more").innerText());
   await page.goto("/regulatory/radar");
   const rows = page.locator('ul[aria-label="Regulator publications"] > li');
   await expect(rows.first()).toBeVisible({ timeout: 20_000 });
   const all = await rows.evaluateAll((els) => els.map((li) => ({ title: (li.querySelector("a")?.textContent ?? "").replace(/\s+/g, " ").trim(), at: li.querySelector("time")?.getAttribute("datetime") ?? "" })));
-  const days = [tbilisiDay(new Date()), tbilisiDay(new Date(Date.now() - 86_400_000))];
-  const lately = all.filter((r) => days.includes(tbilisiDay(r.at)));
-  expect(lately.length, "the fake's fresh items of the last 24 hours").toBeGreaterThanOrEqual(7);
-  expect(lately.length, "an older item is on the Radar's first page too").toBeLessThan(all.length);
-  expect(shown).toEqual(lately.slice(0, 6).map((r) => r.title));
-  expect(more).toBe(`${lately.length - 6} more on the Radar.`);
+  expect(all.length).toBeGreaterThan(3);
+  expect(shown).toEqual(all.slice(0, 3).map((r) => r.title));
+  expect(all[0].at >= all[1].at && all[1].at >= all[2].at && all[2].at >= all[3].at, "newest first").toBe(true);
 });
 
 // ---------------------------------------------------------------- who sees what
