@@ -2,7 +2,7 @@
 id: PLAN-0011
 type: plan
 title: Weekly letter — build plan for SPEC-0020 (Markets → Weekly, the kind "weekly" in the newsletter's system)
-status: draft
+status: approved
 created: 2026-12-25
 updated: 2026-12-25
 spec: "[[SPEC-0020-weekly-letter]]"
