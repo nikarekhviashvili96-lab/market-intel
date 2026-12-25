@@ -14,6 +14,8 @@ stored is skipped). One run record per source in `core.job_runs`.
   (parse_worldbank); and the AI sources in AI_FEEDS, stored with region 'ai' (docs/domain/radar-sources.md,
   docs/domain/ai-news-sources.md, checked 2026-12-12). IMF, IADI, EBRD, Anthropic and Meta AI have no feed a script
   can read and are not listed.
+- SPEC-0021: News → Investing's five outlets in INVESTING_FEEDS, stored with region 'investing' after every other source
+  (docs/domain/investing-news-sources.md, checked 2026-12-22 and 2026-12-25); never given to an AI model.
 
 News and Radar never fail the daily job: a source that fails is recorded as failed and printed as a note.
 """
@@ -51,6 +53,7 @@ class Feed:
     lifestyle: bool = False  # drop lifestyle headlines (D-041), as for Finnhub's news
     newest: int | None = None  # keep only this many of the newest items, so one busy outlet cannot fill the list
     exclude: str | None = None  # drop items whose title matches this pattern (a feed that mixes in jobs or tenders)
+    https_only: bool = False  # drop items whose link is not https (SPEC-0021)
 
 
 # A vacancy, a tender or a procurement notice is not regulatory news (SPEC-0013: the SRB's feed mixes them in).
@@ -147,6 +150,22 @@ GEORGIA_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
     "netgazeti": ("Netgazeti", (Feed("News", "https://netgazeti.ge/feed/", lifestyle=True, newest=10),)),
     "forbesge": ("Forbes Georgia", (Feed("News", "https://forbes.ge/feed/", skip=("პარტნიორის კონტენტი",),
                                          lifestyle=True),)),
+}
+
+# SPEC-0021 REQ-2103: News → Investing. The six feeds the owner said yes to on 2026-12-22 (§4.1 rows 1–6), one source per
+# outlet, owner-only, title and link only. No headline is dropped here by its title: the site decides what it shows
+# (web/lib/news-investing.ts). Private Equity Wire's and Hedgeweek's feeds hold 100 items each: their ten newest a run.
+INVESTING_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
+    "cnbc": ("CNBC", (
+        Feed("News", "https://www.cnbc.com/id/10000664/device/rss/rss.html", https_only=True),  # Finance
+        Feed("News", "https://www.cnbc.com/id/10001147/device/rss/rss.html", https_only=True),  # Business News
+    )),
+    "semafor": ("Semafor", (Feed("News", "https://www.semafor.com/rss.xml", only="Business", https_only=True),)),
+    "pewire": ("Private Equity Wire", (
+        Feed("News", "https://privateequitywire.com/feed/", newest=10, https_only=True),)),
+    "hedgeweek": ("Hedgeweek", (Feed("News", "https://hedgeweek.com/feed/", newest=10, https_only=True),)),
+    "altcredit": ("Alternative Credit Investor", (
+        Feed("News", "https://alternativecreditinvestor.com/feed/", https_only=True),)),
 }
 
 # SPEC-0016 REQ-1651: Georgia news from Google News' RSS search — English, the last two days, never the bare word
@@ -286,6 +305,8 @@ def parse_feed(data: bytes, publisher: str, feed: Feed) -> list[FeedItem]:
             continue  # SPEC-0012: a regional outlet's item about another country
         if any(s.lower() in have for s in feed.skip):
             continue  # sponsored or partner content
+        if feed.https_only and not link.startswith("https://"):
+            continue
         if feed.lifestyle and is_lifestyle(title):
             continue  # D-041's filter, the same for Georgia news (SPEC-0012 REQ-1206)
         if feed.exclude and re.search(feed.exclude, title, re.IGNORECASE):
@@ -640,7 +661,7 @@ def store(
     region: str = "global",
 ) -> FeedRun:
     """One source's run: load its items, insert those whose link is new, write one run record. `region` (SPEC-0012):
-    "global" for Finnhub and the Radar, "georgia" for the Georgia outlets."""
+    "global" for Finnhub and the Radar, "georgia" for the Georgia outlets, "investing" for Investing's (SPEC-0021)."""
     run_id = uuid.uuid4()
     started = now()
     try:
@@ -676,13 +697,14 @@ def run_all(
     conn: psycopg.Connection, client: httpx.Client, finnhub_key: str, now: Callable[[], dt.datetime]
 ) -> list[FeedRun]:
     """Finnhub (when its key is set), every regulator in FEEDS, then every Georgia outlet in GEORGIA_FEEDS (SPEC-0012),
-    the AI sources, the World Bank and Google News for Georgia (SPEC-0016); each source is its own run. The sources
-    are fetched at the same time (threads; the database writes stay one after another)."""
+    the AI sources, the World Bank and Google News for Georgia (SPEC-0016), and last Investing's outlets (SPEC-0021);
+    each source is its own run. The sources are fetched at the same time (threads; the database writes stay one after
+    another)."""
     jobs: list[tuple[str, str, str, Callable[[], list[FeedItem]]]] = []
     if finnhub_key:
         jobs.append(("finnhub", "news", "global", lambda: parse_finnhub(fetch_finnhub(client, finnhub_key))))
-    for kind, region, registry in (("radar", "global", FEEDS), ("news", "georgia", GEORGIA_FEEDS),
-                                   ("news", "ai", AI_FEEDS)):
+
+    def add(kind: str, region: str, registry: dict[str, tuple[str, tuple[Feed, ...]]]) -> None:
         for source_id, (publisher, feeds) in registry.items():
             def load(publisher: str = publisher, feeds: tuple[Feed, ...] = feeds) -> list[FeedItem]:
                 items: list[FeedItem] = []
@@ -691,12 +713,18 @@ def run_all(
                 return unique(items)
 
             jobs.append((source_id, kind, region, load))
+
+    add("radar", "global", FEEDS)
+    add("news", "georgia", GEORGIA_FEEDS)
+    add("news", "ai", AI_FEEDS)
     jobs.append(("worldbank", "radar", "global",
                  lambda: parse_worldbank(fetch_json(client, WORLD_BANK_URL, WORLD_BANK_PARAMS))))
     # SPEC-0016 REQ-1651: Google News for Georgia, after the outlets — their items of this run are stored first, so a
     # headline an outlet's own feed gave is not stored again from Google News
     jobs.append((GOOGLE_NEWS_ID, "news", "georgia",
                  lambda: parse_google_news(fetch_feed(client, GOOGLE_NEWS_GEORGIA_URL)).items))
+    # SPEC-0021: after every source that was here before, so nothing about these can stop the Radar or change its rows
+    add("news", "investing", INVESTING_FEEDS)
     with ThreadPoolExecutor(max_workers=8) as pool:
         fetched = [(sid, kind, region, pool.submit(_settle, load)) for sid, kind, region, load in jobs]
     runs: list[FeedRun] = []

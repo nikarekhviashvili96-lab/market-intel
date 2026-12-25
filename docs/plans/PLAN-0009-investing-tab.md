@@ -176,7 +176,7 @@ One task, one commit; the test is written first and seen failing. `gate` below m
 
 ### PR 3 — the six feeds (branch `investing-feeds`, from `main` after PR 2's `migrate` run is green)
 
-- [ ] T5 — **The feed list and one parser test per feed.** First the saved answers: each of the six feeds is
+- [x] T5 — **The feed list and one parser test per feed.** First the saved answers: each of the six feeds is
   fetched once from the agent's machine (as on 2026-12-22), and a copy with the **real structure and invented titles
   and links** is saved as `tests/fixtures/investing/feed_<name>.xml`; the real answer stays in the session's working
   folder. Test first: `tests/test_investing_feeds_parse.py` — each fixture parses to items with the five facts
@@ -355,6 +355,17 @@ execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
 - 2026-12-25 — A ticked box of T2 and later means: the task's own test files, the type check and the linter passed on
   the agent's machine. The full test script and the full gate were not run there (two builders share it); each pull
   request's CI run is that check, and it must be green before the merge.
+- 2026-12-25 — T5: Investing's feeds are stored after every other source of the run (last, not one more entry of the
+  loop), so that nothing about them can stop the Radar's rows from being stored; one order check in
+  `tests/test_google_news_store.py` was reworded for it. `tests/test_feeds_run_unchanged.py` compares the rows and log
+  lines of every earlier source with a record made before `ingest/feeds.py` was changed. Undo: move one line.
+- 2026-12-25 — T5: "https links only" is a mark of the new feeds alone (`Feed.https_only`); the other sources' link
+  check is as it was. Undo: remove the mark.
+- 2026-12-25 — T5, a risk the plan's table does not name: one link is stored once, under the source that brings it
+  first. When CNBC's own feed brings an article before Finnhub does, Finnhub's row for the same link is never stored, so
+  that headline does not reach Global, the AI tab or the Digest. Inside one run Finnhub is stored first, so this can
+  happen only between runs; how often is not known (no database access). Undo: remove `cnbc` from `INVESTING_FEEDS`.
+- 2026-12-25 — T6 stays open: its tests pass, and its last check is the first live feeds run's log after the merge.
 - 2026-12-25 — T4: the migration's number is `20261225000300`, not `20261225000100`: that number and
   `20261225000200` belong to the work on Generate and Today of the same day, and an older number that arrives after a
   newer one is refused. So this pull request merges after those two migrations are on `main`; should this one land
