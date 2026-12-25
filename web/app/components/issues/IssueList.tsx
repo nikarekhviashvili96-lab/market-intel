@@ -9,11 +9,14 @@ import { Card } from "@/components/ui/card";
 import { issueHead, issueSize, issueStarted } from "@/lib/issue-look";
 import { ISSUE_PLACES, periodText, type IssueRow, type MountedKind } from "@/lib/issues";
 
-function IssueCard({ issue, kind }: { issue: IssueRow; kind: MountedKind }) {
+/** A regulatory issue, or an issue of another kind with what its card says. */
+type Listed = IssueRow | (Omit<IssueRow, "body"> & { card: { point: string | null; facts: string[] } });
+
+function IssueCard({ issue, kind }: { issue: Listed; kind: MountedKind }) {
   const place = ISSUE_PLACES[kind];
   const head = issueHead(issue.title, periodText(issue.periodStart, issue.periodEnd));
   const started = issueStarted(issue, place.scheduled);
-  const point = issue.body.inShort.at(0);
+  const { point, facts } = "card" in issue ? issue.card : { point: issue.body.inShort.at(0), facts: issueSize(issue.body) };
   return (
     // no label of its own: the card's text, which begins with the kind and the period, is the link's name, read once
     <Link href={`${place.path}/${issue.id}`} className="group block h-full rounded-panel" data-testid="issue-card">
@@ -33,14 +36,14 @@ function IssueCard({ issue, kind }: { issue: IssueRow; kind: MountedKind }) {
           </p>
         ) : null}
         <p className="mt-auto text-xs text-muted-foreground" data-testid="issue-card-facts">
-          {issueSize(issue.body).join(" · ")}
+          {facts.join(" · ")}
         </p>
       </Card>
     </Link>
   );
 }
 
-export default function IssueList({ kind, issues }: { kind: MountedKind; issues: IssueRow[] }) {
+export default function IssueList({ kind, issues }: { kind: MountedKind; issues: Listed[] }) {
   if (!issues.length) {
     return (
       <p className="px-2 py-10 text-center text-sm text-muted-foreground" data-testid="issues-empty">

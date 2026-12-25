@@ -174,7 +174,7 @@ describe("the shipped list", () => {
   it("has exactly five sections, in order, with the tabs of step A", () => {
     expect(names(MENU)).toEqual(["Markets", "Economy", "News", "Regulatory", "Portfolio"]);
     expect(menuOf("owner").map((s) => [s.name, s.href, s.tabs])).toEqual([
-      ["Markets", "/markets", [["/markets", "Overview"], ["/markets/digest", "Digest"]]],
+      ["Markets", "/markets", [["/markets", "Overview"], ["/markets/digest", "Digest"], ["/markets/weekly", "Weekly"]]],
       ["Economy", "/economy", [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"]]],
       ["News", "/news", [["/news/global", "Global"], ["/news/investing", "Investing"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]]],
       ["Regulatory", "/regulatory", [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"]]],
@@ -477,14 +477,14 @@ describe("who sees what of the menu", () => {
 
   it("what is handed on for a role holds the marks and the sources of no entry, and nothing hidden from it", () => {
     const text = JSON.stringify(menuOf("viewer"));
-    for (const word of ["Digest", "News", "Radar", "Regulatory", "Newsletter", "Portfolio", "sees", "sources", "finnhub"]) expect(text, word).not.toContain(word);
+    for (const word of ["Digest", "Weekly", "News", "Radar", "Regulatory", "Newsletter", "Portfolio", "sees", "sources", "finnhub"]) expect(text, word).not.toContain(word);
   });
 
   it("a section with one visible tab has no tab row", () => {
     const row = (role: string, name: string) => tabRow(menuOf(role).find((s) => s.name === name)!).map(([, label]) => label);
     expect(row("owner", "Regulatory")).toEqual(["Radar", "Newsletter"]);
     expect(row("viewer", "Markets")).toEqual([]);
-    expect(row("owner", "Markets")).toEqual(["Overview", "Digest"]);
+    expect(row("owner", "Markets")).toEqual(["Overview", "Digest", "Weekly"]);
     expect(row("viewer", "Economy")).toEqual(["Georgia", "United States"]);
   });
 

@@ -383,7 +383,7 @@ for (const [width, height] of [[375, 812], [1440, 900]] as const) {
   });
 }
 
-test("the links lead to Economy: Markets has two tabs, Overview and Digest; the Overview's blocks, Today's quick links and the country tabs open the new pages", async ({ page }) => {
+test("the links lead to Economy: Markets has three tabs, Overview, Digest and Weekly; the Overview's blocks, Today's quick links and the country tabs open the new pages", async ({ page }) => {
   test.setTimeout(120_000);
   await logIn(page);
   const landed = async (address: string, title: string) => {
@@ -393,7 +393,7 @@ test("the links lead to Economy: Markets has two tabs, Overview and Digest; the 
   };
 
   await open(page, "/markets");
-  expect(await page.getByRole("navigation", { name: "Markets" }).getByRole("link").allInnerTexts(), "the Markets tabs").toEqual(["Overview", "Digest"]);
+  expect(await page.getByRole("navigation", { name: "Markets" }).getByRole("link").allInnerTexts(), "the Markets tabs").toEqual(["Overview", "Digest", "Weekly"]);
   for (const [block, address, title] of [["us", "/economy/united-states", "US Economy"], ["georgia", "/economy/georgia", "Georgia"]] as const) {
     await open(page, "/markets");
     const link = page.locator(`[data-ov-block="${block}"] a[href^="/"]`).filter({ hasText: "Full page" });

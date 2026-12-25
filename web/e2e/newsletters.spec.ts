@@ -782,3 +782,168 @@ test("stored markup and script addresses are shown as text: nothing of them runs
   await expect(page.getByText("Something went wrong")).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { __hit?: number }).__hit)).toBeUndefined();
 });
+
+// ---- PLAN-0011 T6 (SPEC-0020 AC-2001, AC-2007, AC-2009, AC-2018): the Weekly letter at Markets → Weekly. Made-up texts
+// in the shape ingest/weekly_render.py stores. ----
+
+const WEEKLY = "/markets/weekly";
+const marketTabs = (page: Page) => page.getByRole("navigation", { name: "Markets", exact: true });
+const line = (text: string, n: number) => ({ text, link: `https://example.test/source/${n}` });
+const aiItem = (n: number) => ({
+  opening: `Sample lab ${n} released a sample model.`, text: `Sample sentence ${n} says what changed. A second one says for whom.`,
+  what_is_practical: `Try sample ${n} on a small task first.`, source: line(`Source: Sample Lab ${n}, December 1${n}`, n), added_by_you: false,
+});
+const WEEK = {
+  week: "December 12 – 18, 2026",
+  market: [
+    { text: "Sample shares rose in the week, after a low on Tuesday.", source: line("Source: Sample Board, December 16", 11) },
+    { text: "The sample rate stood at 4.50% in November.", source: line("Source: Sample Bureau, December 16", 12) },
+    { text: "Sample makers fell late in the week, according to Sample Press.", source: line("Source: Sample Press, December 17 — secondary source", 13) },
+    { text: "Sample gold hardly moved.", source: null },
+  ],
+  ai: [aiItem(3), aiItem(4), aiItem(5)],
+  not_in_this_issue: ["Sample index: no value for the last trading day."],
+  could_not_be_read: [{ title: "Sample unread post", publisher: "Sample Lab 9", date: "December 14", link: "https://example.test/unread/9", words: NOT_READ }],
+  warnings: [],
+};
+const letterOf = (saturday: string, extra: Record<string, unknown> = {}) => ({
+  kind: "weekly", title: `Weekly letter — Saturday, ${saturday}`, period_start: "2026-12-12", period_end: "2026-12-18", origin: "scheduled", created_at: "2026-12-19T05:40:00Z", model: "sample", body: WEEK, ...extra,
+});
+
+test("the letter — two kinds, two places: each list holds its own kind, newest first, and each letter opens", async ({ page }) => {
+  await logIn(page);
+  await page.goto(WEEKLY);
+  await expect(page.getByTestId("issues-empty")).toHaveText("No weekly letter yet");
+  await store(december);
+  const older = await store(letterOf("December 12, 2026", { created_at: "2026-12-12T05:40:00Z" }));
+  const newer = await store(letterOf("December 19, 2026"));
+
+  await page.goto("/markets");
+  await marketTabs(page).getByRole("link", { name: "Weekly" }).click();
+  await page.waitForURL((u) => u.pathname === WEEKLY);
+  await expect(marketTabs(page).getByRole("link")).toHaveText(["Overview", "Digest", "Weekly"]);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Weekly letter");
+  const cards = page.getByTestId("issue-card");
+  expect(await cards.evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual([`${WEEKLY}/${newer}`, `${WEEKLY}/${older}`]);
+  await expect(cards.first()).toHaveText("WeeklyDraftSaturday, December 19, 2026Sample shares rose in the week, after a low on Tuesday.3 AI items · 1 min read");
+  await cards.first().click();
+  await page.waitForURL((u) => u.pathname === `${WEEKLY}/${newer}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Weekly letter — Saturday, December 19, 2026");
+  await expect(marketTabs(page).locator('[aria-current="page"]'), "one letter stands under the Weekly tab").toHaveText(["Weekly"]);
+
+  await page.goto(LIST);
+  await expect(page.getByTestId("issue-card")).toHaveCount(1);
+  await expect(page.getByTestId("issues-list")).not.toContainText("December 19");
+});
+
+test("the letter — who sees what: a viewer and an account without a role get \"not found\" and no read of a letter; signed out — the login", async ({ page, browser, context }) => {
+  test.setTimeout(120_000);
+  const id = await store(letterOf("December 19, 2026"));
+  const addresses = [WEEKLY, `${WEEKLY}/${id}`];
+  const visitor = await browser.newContext();
+  const outside = await visitor.newPage();
+  for (const address of addresses) {
+    await outside.goto(address);
+    expect(new URL(outside.url()).pathname, `signed out, ${address}`).toBe("/login");
+  }
+  await visitor.close();
+
+  await logIn(page);
+  for (const role of ["viewer", "none"] as const) {
+    await be(role);
+    await page.goto("about:blank");
+    for (const address of addresses) {
+      await post("/__fake/counts");
+      const body = await (await context.request.get(address)).text();
+      const counts = (await (await fetch(`${FAKE_URL}/__fake/counts`)).json()) as { detail: Record<string, number> };
+      expect(body, `${role}, ${address}`).toContain("could not be found");
+      for (const word of ["Weekly", "Sample shares", "Sample lab", "No weekly letter yet"]) expect(body, `${role}, ${address}: "${word}"`).not.toContain(word);
+      expect(Object.keys(counts.detail).filter((shape) => shape.includes("issues")), `${role}, ${address}: the letters are not even asked for`).toEqual([]);
+      await page.goto(address);
+      await expect(page.getByText("could not be found")).toBeVisible();
+      await expect(marketTabs(page), `${role}, ${address}: no row of tabs`).toHaveCount(0);
+    }
+  }
+  // the owner's own wrong ids: a regulatory issue is no letter, and a word is no id
+  await be("owner");
+  const other = await store(december);
+  for (const bad of [String(other), "abc", "987654"]) expect(await (await context.request.get(`${WEEKLY}/${bad}`)).text(), bad).toContain("could not be found");
+});
+
+for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`the letter, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
+
+    test(`the letter's page at ${width} px: the parts in order, the source lines, "What is practical" — light and dark`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const id = await store(letterOf("December 19, 2026"));
+      await logIn(page);
+      for (const [address, name] of [[WEEKLY, "list"], [`${WEEKLY}/${id}`, "page"]]) {
+        await page.goto(address);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        for (const scheme of ["light", "dark"] as const) {
+          await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, scheme);
+          await scan(page, `the letter's ${name}, ${scheme}, ${width} px`);
+          await noSidewaysScroll(page);
+          await page.screenshot({ path: `test-results/screens/letter-${name}-${scheme}-${width}.png`, fullPage: true });
+        }
+        await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+      }
+
+      const letter = page.getByTestId("weekly-issue");
+      await expect(page.getByTestId("weekly-week")).toHaveText("December 12 – 18, 2026");
+      await expect(page.getByTestId("issue-facts")).toHaveText("Draft · Weekly · 1 min read");
+      await expect(letter.getByRole("heading", { level: 2 })).toHaveText(["Part one — Investment", "Part two — AI", "Not in this issue", "Could not be read"]);
+      await expect(letter.getByRole("heading", { level: 3 })).toHaveText(["The week in the markets"]);
+      // AC-2018: which line stands under which paragraph; only the newspaper's headline is marked
+      const paragraphs = page.getByTestId("weekly-paragraph");
+      expect(await paragraphs.evaluateAll((ps) => ps.map((p) => p.querySelector("a")?.textContent ?? null))).toEqual(WEEK.market.map((p) => p.source?.text ?? null));
+      await expect(letter.getByText("secondary source")).toHaveCount(1);
+      // every item ends with "What is practical"
+      const items = page.getByTestId("weekly-ai-item");
+      await expect(items).toHaveCount(3);
+      expect(await items.evaluateAll((els) => els.map((e) => e.lastElementChild!.textContent))).toEqual([3, 4, 5].map((n) => `What is practical: Try sample ${n} on a small task first.`));
+      await expect(items.first().locator("strong")).toHaveText("Sample lab 3 released a sample model.");
+      // every source is a link in a new tab
+      const links = await letter.locator('a[href^="https://"]').evaluateAll((as) => as.map((a) => [a.getAttribute("target"), a.getAttribute("rel")].join(" ")));
+      expect(links).toHaveLength(7);
+      expect(new Set(links)).toEqual(new Set(["_blank noopener noreferrer"]));
+      if (mobile) expect((await page.getByRole("button", { name: "Save as PDF" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    });
+  });
+}
+
+test("the letter — a short weekly issue: one absent part, one reason, no heading and nothing in its place", async ({ page }) => {
+  const id = await store(letterOf("December 19, 2026", { body: { ...WEEK, ai: [], could_not_be_read: [], not_in_this_issue: ["Sample reason why there is no AI part."] } }));
+  await logIn(page);
+  await page.goto(`${WEEKLY}/${id}`);
+  const letter = page.getByTestId("weekly-issue");
+  await expect(letter.getByRole("heading", { level: 2 })).toHaveText(["Part one — Investment", "Not in this issue"]);
+  await expect(page.getByTestId("weekly-not-in").getByRole("listitem")).toHaveText(["Sample reason why there is no AI part."]);
+  await expect(letter).not.toContainText("week ahead");
+});
+
+test("the letter — print layout: A4, one or two pages for the longest letter, light on white, no header, tab or button", async ({ page }) => {
+  const words = (n: number) => Array.from({ length: n }, (_, i) => (i % 9 === 8 ? "sample." : "sample")).join(" ");
+  const body = {
+    ...WEEK, // the guard's limit, 750 words, and as many source lines as it can carry
+    market: Array.from({ length: 8 }, (_, i) => ({ text: words(60), source: line(`Source: Sample Press ${i}, December 17 — secondary source`, i) })),
+    ai: [1, 2, 3, 4].map((n) => ({ ...aiItem(n), text: words(40), what_is_practical: words(15) })),
+    could_not_be_read: Array.from({ length: 9 }, () => WEEK.could_not_be_read[0]),
+  };
+  const id = await store(letterOf("December 19, 2026", { body }));
+  await logIn(page);
+  await page.goto(`${WEEKLY}/${id}`);
+  await expect(page.getByTestId("weekly-issue")).toBeVisible();
+  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  const pdf = await page.pdf({ path: "test-results/screens/letter.pdf", format: "A4", printBackground: true });
+  const pages = pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g)?.length;
+  expect([1, 2], `${pages} pages`).toContain(pages);
+  await page.emulateMedia({ media: "print" });
+  for (const gone of [page.locator("body > header"), page.locator("nav:visible"), page.getByRole("button", { name: "Save as PDF" }), page.getByRole("link", { name: "All letters" })]) {
+    await expect(gone.locator("visible=true")).toHaveCount(0);
+  }
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect(await page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('[data-testid="weekly-paragraph"] p')!).color])).toEqual(["rgb(255, 255, 255)", "rgb(31, 31, 34)"]);
+  await page.screenshot({ path: "test-results/screens/letter-print.png", fullPage: true });
+});

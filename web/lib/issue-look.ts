@@ -44,7 +44,7 @@ export function minutesToRead(body: IssueBody): number {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** How the issue was started — the kind's own word for a scheduled one, or "Generated"; null when it is not stored. */
-export function issueStarted(issue: IssueRow, scheduled: string): string | null {
+export function issueStarted(issue: Pick<IssueRow, "origin">, scheduled: string): string | null {
   return issue.origin === "scheduled" ? scheduled : issue.origin === "generated" ? "Generated" : null;
 }
 
