@@ -15,6 +15,8 @@ adrs:
 
 # PLAN-0013: country news (SPEC-0018 step C)
 
+**Changes:** 2026-12-25 — one review round (needs-changes), all findings fixed, not reviewed again.
+
 ## 1. Approach
 
 The existing feeds run also reads the 11 outlets of groups N1–N3, a title-only rule decides country and topic when an
@@ -35,39 +37,54 @@ The owner's approval of this plan is the yes to merge it on green. No other writ
 
 | File | Adds to the live database, for good |
 |---|---|
-| `supabase/migrations/<build date>000100_spec0018_country_news.sql` | 11 sources (below); columns `markets.feed_items.countries text[]` (values `kz uz kg am az` only) and `topic_pass boolean`, empty for every existing and every non-country item; a check that `timesca` and `kg24` can never be marked shareable |
+| `supabase/migrations/<build date>000100_spec0018_country_news.sql` | 11 rows in `core.sources` (below); columns `markets.feed_items.countries text[]` (values `kz uz kg am az` only, may be empty) and `topic_pass boolean`, null for every existing and every non-country item; a check constraint on `core.sources` that `timesca` and `kg24` can never be shareable. No grant, policy or role change. |
 
-| Source id | Outlet (feeds: SPEC-0018 §3) | Group | Shareable |
+`sharing_decided` is 2026-12-22 for all (SPEC-0018 §3). `terms_url` and the basis from
+[[economy-central-asia-caucasus-sources]] §4.1–4.2; where terms were not found, `terms_url` is the outlet's site and the
+basis says so. Every basis ends "only title, link, outlet, category and date are stored".
+
+| Id (outlet; feeds: SPEC-0018 §3) | Shareable | `terms_url` | `sharing_basis` |
 |---|---|---|---|
-| `eurasianet`, `rferl` | Eurasianet; RFE/RL English | N1 | yes |
-| `astanatimes`, `kursiv`, `cbunews` (two feeds), `azatutyun`, `newsam`, `apaaz`, `bne` | The Astana Times; Kursiv Media; Central Bank of Uzbekistan; Azatutyun; News.am; APA; bne IntelliNews | N2 | no |
-| `timesca`, `kg24` | The Times of Central Asia; 24.kg | N3 | no, never |
+| `eurasianet` (Eurasianet, N1) | yes | `https://eurasianet.org/about/republishing` | CC BY-ND 4.0: reuse with credit and a link |
+| `rferl` (RFE/RL English, N1) | yes | `https://about.rferl.org/use-our-content/` | Reuse of text welcomed with credit and a link; sale and AI training prohibited |
+| `astanatimes` (The Astana Times, N2) | no | `https://astanatimes.com/` | Terms not found: owner only |
+| `kursiv` (Kursiv Media English, N2) | no | `https://kz.kursiv.media/en/` | Terms not found: owner only |
+| `cbunews` (Central Bank of Uzbekistan, releases and news, N2) | no | `https://cbu.uz/en/` | Terms not found: owner only |
+| `azatutyun` (Azatutyun, N2) | no | `https://www.azatutyun.am/` | Terms not verified for this site: owner only |
+| `newsam` (News.am English, N2) | no | `https://news.am/eng/` | "not … without proper attribution": owner only until recorded |
+| `apaaz` (APA English, N2) | no | `https://en.apa.az/` | Asks for a link: owner only until recorded |
+| `bne` (bne IntelliNews, N2) | no | `https://www.intellinews.com/terms/` | Nothing found on headline reuse: owner only |
+| `timesca` (The Times of Central Asia, N3) | no, never | `https://timesca.com/contact-us/terms-of-service/` | Personal, non-commercial use: the owner's own use only (owner, 2026-12-22) |
+| `kg24` (24.kg English, N3) | no, never | `https://24.kg/english/` | Personal use only: the owner's own use only (owner, 2026-12-22) |
 
 Trend, AzerNews, Kun.uz, Daryo, AKIpress and Armenpress are not read.
 
 **Newsletter of 3 January.** The newsletter imports from `ingest/feeds.py` and reads stored items. **T2 and T4 touch
-these, so PR 1 and PR 2 (T2, T4, T5) are merged before 1 January 2027 12:00 UTC or after the owner has seen the issue
-of 3 January — never between.** If either is not merged by then, it waits; T1, T3 and T6–T7 can still be written on
-their branches. No task touches `newsletter.yml`, the guard or the newsletter's own migrations.
+these.** PR 1 and PR 2 are merged **no later than 30 December 2026**. PR 2 counts as done only when a live feeds run
+after the merge is seen green; if it is not green, the merge is reverted at once. Whatever misses 30 December waits
+until the owner has seen the issue of 3 January — never between. No task touches `newsletter.yml`, the guard or the
+newsletter's own migrations.
 
 ## 3. Tasks
 
 Commands below: `PY="$(bash scripts/venv_python.sh)"`. **No title of a `timesca`, `kg24` or left-out outlet is ever
 written to a log, fixture or file**; all feed fixtures of this plan hold made-up titles.
 
-### PR 1 — the rows (`em-news-migration`; under the 1–3 January rule)
+### PR 1 — the rows (`em-news-migration`; by 30 December, or after the issue of 3 January is seen)
 
 - [ ] T1 — **Each feed read once.** One request per address (12) with the job's user agent; record, dated, in
   [[economy-central-asia-caucasus-sources]] (new section "Re-checked for PLAN-0013"): status, format, how the date is
   written — no titles. A feed that does not answer or is refused is left out of T2 and T4 and the owner is told.
   (REQ-1808) — verify: `bash .claude/hooks/py.sh tools/context_graph.py check docs/domain/economy-central-asia-caucasus-sources.md`
 - [ ] T2 — **The migration** of §2. Failing test first: `tests/db/test_country_news.py` (CI) — the 11 sources and
-  their flags; the two columns refuse another country code; `ingest_writer` inserts; a viewer reads only `eurasianet`
-  and `rferl` rows; updating `timesca` to shareable is refused. Merged alone, so the columns exist before any code
+  their flags; the two columns refuse another country code; `ingest_writer` inserts; of the new sources' items a viewer reads only
+  `eurasianet` and `rferl`; updating `timesca` to shareable is refused. **One existing assertion changes:** the exact set
+  of source ids a viewer reads in `tests/db/test_access.py` gains the 11 ids — additions only. (The owner-only ids belong
+  there too: every role reads registry rows, as the set's `googlenews` shows; what a viewer may not read is their items.) Merged alone, so the columns exist before any code
   writes them. (REQ-1808, REQ-1814; AC-1810) — verify: CI `gates`; the `migrate` dry run. Review: one round, a second
   if needed (migration, access)
 
-### PR 2 — the rule and the storing (`em-news-ingest`, after PR 1; under the rule)
+### PR 2 — the rule and the storing (`em-news-ingest`, after PR 1; same dates)
 
 - [ ] T3 — **The rule.** New `ingest/country_news.py`, pure: title → countries and topic, word lists exactly as
   REQ-1809; a central bank's own item belongs to its country and passes. It also holds the writer's mark: an empty set,
@@ -75,28 +92,37 @@ written to a log, fixture or file**; all feed fixtures of this plan hold made-up
   `docs/domain/economy-em-news-sample-2026-12-22.json` (at least 90 % and 70 %, none of the 230 unjudged shown, the
   Astana Times item to Uzbekistan only, the two made-up manat titles to no country); every feed has mark "no".
   (REQ-1808, REQ-1809; AC-1809, M-002) — verify: `"$PY" -m pytest -q tests/test_country_news_rule.py`
-- [ ] T4 — **The feeds run stores them.** `ingest/feeds.py`: a registry `COUNTRY_FEEDS`; the date form "Dec 21, 2026"
-  (Eurasianet) if T1 confirms the parser does not read it; **a separate insert statement** for these items with
-  `countries` and `topic_pass` — the existing insert and every other source's rows are unchanged. Only items naming at
-  least one of the five are stored (§4). A failing feed is a note; output holds source ids and counts only. Failing
-  tests first: `tests/test_country_news_store.py` — stored columns (no summary anywhere); region `em`; an unassigned
-  item not stored; a dead feed is a note; no title in the output; the existing statement's text unchanged. The existing
-  feed tests stay as they are. (REQ-1808, REQ-1809; AC-1810) — verify:
+- [ ] T4 — **The feeds run stores them, and cannot be broken by them.** `ingest/feeds.py`: a registry `COUNTRY_FEEDS`;
+  **a separate insert statement** for these items with `countries` and `topic_pass` — the existing insert and every
+  other source's rows are unchanged. **Every item of these feeds is stored**, with an empty `countries` list when the
+  title names none of the five (REQ-1808, REQ-1809). The date form "Dec 21, 2026" (Eurasianet), if T1 confirms the
+  parser does not read it, is applied to the country feeds only: the shared `_parse_date` behaviour for Radar and the
+  other feeds does not change. The country jobs are stored **after all existing ones**, and **any** exception from one
+  of them (fetch, parse, store or writing its run record) is a note naming the source and the error's type, never the
+  end of the run — today `store` catches three error types only and the run record is written unguarded. Output holds
+  source ids, counts and error types or existing safe texts only. Failing tests first:
+  `tests/test_country_news_store.py` — stored columns (no summary anywhere); region `em`; an unassigned item stored
+  with no country; a dead feed, an unexpected exception and a missing source row are notes and every existing source is
+  still stored; no title in the output; the existing statement's text unchanged; `_parse_date` still refuses the new
+  form for a Radar feed. The existing feed tests stay as they are. (REQ-1808, REQ-1809; AC-1810) — verify:
   `"$PY" -m pytest -q tests/test_country_news_store.py tests/test_feeds_parse.py`
-- [ ] T5 — **Show it and merge PR 2.** One review round; CI green; merge (inside the dates of §2). **The owner sees:**
-  the next feeds run's log lists each of the 11 sources with "items added"; the agent records in `tasks/todo.md` which
-  stored nothing or failed, and adds the sources line to it. — verify: the run's log lines
+- [ ] T5 — **Show it and merge PR 2.** First check the migration is applied on live (the `migrate` run of PR 1 is
+  green); one review round; CI green; merge no later than 30 December, or after the issue of 3 January is seen (§2).
+  Done only when a live feeds run after the merge is seen green. **The owner sees:** that run's log lists each of the 11
+  sources with "items added"; the agent records in `tasks/todo.md` which stored nothing or failed, and adds the sources
+  line to it. — verify: the `migrate` run; the feeds run's log lines
 
 ### PR 3 — the pages (`em-news-page`, after PR 2 and step B's pages)
 
-- [ ] T6 — **Country news on the five pages.** The entry's news may name a country code; the page reads `region='em'`,
+- [ ] T6 — **Stop if step B's five entries and the page order of pull request #188 are not on `main`.** **Country news
+  on the five pages.** The entry's news may name a country code; the page reads `region='em'`,
   that code, `topic_pass`, last 30 days, newest 8, through the kept reader (by role, ADR-0104); each headline shows
   outlet and date and links out; the credit line names only the outlets shown; with none, "No country news in the last
   30 days". The page applies no rule. Failing tests first: `web/tests/economy-template.test.tsx`;
   `web/e2e/fake-supabase.ts` gets made-up items of an N1, an N2 and an N3 source; `web/e2e/economy.spec.ts` "country
   news" (owner all three, viewer N1 only, nothing of N2/N3 in the viewer's raw answer). (REQ-1808, REQ-1809; AC-1810)
   — verify: `npm --prefix web run test -- economy-template`; `cd web && npm run --silent e2e -- e2e/economy.spec.ts`
-- [ ] T7 — **Georgia: two topics.** Its entry says which topics its country page shows ("Economy & finance",
+- [ ] T7 — **Stop if step B's entries and the page order of #188 are not on `main`.** **Georgia: two topics.** Its entry says which topics its country page shows ("Economy & finance",
   "Banking"); News → Georgia unchanged; the page's description text says two topics; 30-day window, 5 shown, more read
   so that five can be found. The assertion on Georgia's recorded headlines in the "nothing lost" test changes as
   AC-1810 requires — named in the pull request; the record file is not edited. (REQ-1809; AC-1810) — verify:
@@ -126,7 +152,6 @@ Each is Claude's recommendation, taken on the owner's word of 2026-12-25.
 
 | Choice | Why | Undo |
 |---|---|---|
-| Store only items that name one of the five (the topic result is stored for both) | Stored rows can never be removed, the free database is small, and no page or step uses the others | remove one filter; earlier unassigned items are not recovered beyond what the feed still holds |
 | The database itself refuses to share `timesca` and `kg24` | "Never shared with a viewer" should not rest on one flag | a migration drops the check (only with the outlet's written permission) |
 | A source id of its own for the Uzbek bank's news (`cbunews`, not step B's `cbu`) | Sharing its rates later must not share its news | the id is for ever; the flags are independent |
 | The writer's mark is a set in code, empty | ADR-0110's pattern; step D fills it | step D's change |
@@ -141,7 +166,8 @@ requests, one review round each (a second only for a high finding or for access 
 | Risk | Fallback (a blocked task does not stop the rest) |
 |---|---|
 | A feed is refused to the runner or changes | Left out or a note; the others ship |
-| PR 1 or PR 2 misses 1 January 12:00 UTC | Waits until the owner has seen the issue of 3 January |
+| PR 1 or PR 2 misses 30 December, or the live run after PR 2 is not green | Waits (reverted if merged) until the owner has seen the issue of 3 January |
+| The table grows by every item of 12 feeds, roughly 150 a day (from the feeds' sizes on 2026-12-22, not measured); rows cannot be removed | Looked at with the free plan's size after the first week |
 | Step B's pages are late | PR 1 and PR 2 still ship and collect items; PR 3 waits |
 | Azatutyun's or bne's items do not parse | That source only is left out, owner told |
 | Thin pages: viewers see almost nothing, Armenia and Azerbaijan little | Stated by the spec; the empty line |
