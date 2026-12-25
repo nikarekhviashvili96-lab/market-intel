@@ -331,5 +331,9 @@ list: "Fed", "tariffs", "election" …), as the Digest's guard has it; (2) an em
 one retry and is then refused; (3) when the writer writes about the portfolio, the refused record keeps the fixed
 reason only, not the answer, so that nothing it invented is stored. The guard uses some inner functions of
 `newsletter_guard.py` and `newsletter_regulatory.py`, which are not edited; after 3 January they can get public names.
+2026-12-25 — T5: built; its box is ticked when CI has run `tests/db/test_weekly_store.py`. No letter was written: the
+two commands ran only in tests. `ingest/weekly.py` repeats about 60 lines of `ingest/newsletter.py` (the retry, the
+refusal), because that file may not be edited now; the two can share them after 3 January. A request with the owner's
+links is refused with a fixed sentence until T12.
 
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)

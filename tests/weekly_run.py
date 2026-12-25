@@ -5,8 +5,11 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
+import httpx
+import pytest
+
+from ingest import newsletter_sources, weekly, weekly_facts
 from ingest import weekly_candidates as candidates
-from ingest import weekly_facts
 from ingest.newsletter_sources import Reading, SourceRecord
 from tests.test_weekly_facts import history, inputs
 
@@ -52,6 +55,20 @@ def reading(post: candidates.Post, text: str | None) -> Reading[candidates.Post]
 
 READINGS = {p.id: reading(p, TEXTS[p.link]) for p in CHOSEN.posts}
 MISTRAL, DEEPMIND, NVIDIA = (next(p for p in CHOSEN.posts if p.source_id == s) for s in ("mistral", "deepmind", "nvidia"))
+
+
+def answer_the_web(monkeypatch: pytest.MonkeyPatch, pages: dict[str, str]) -> list[str]:
+    """The reading step's own client answers from `pages`; returns the list of the addresses it asks."""
+    asked: list[str] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        return httpx.Response(200, html=f"<main><p>{pages[str(request.url)]}</p></main>")
+
+    monkeypatch.setattr(newsletter_sources, "open_client", lambda: httpx.Client(transport=httpx.MockTransport(handle)))
+    monkeypatch.setattr(weekly, "read_sources", lambda posts, **more: newsletter_sources.read_sources(
+        posts, resolve=lambda host: ["93.184.216.34"], sleep=lambda seconds: None, **more))
+    return asked
 
 
 def ai_item(post: candidates.Post, opening: str, text: str, practical: str | None) -> dict[str, Any]:
