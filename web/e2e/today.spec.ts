@@ -236,6 +236,9 @@ test("with no digest today the block says so: the latest one with its date, or n
   await expect(page.getByTestId("today-story-stale")).toContainText("No digest yet today");
   await expect(page.getByTestId("today-story-headline")).toHaveText("Sample digest: stocks edge up while yields ease before payrolls");
   await expect(page.locator('[data-testid="today-story"] [data-testid="digest-dates"]')).toContainText("written Nov 30");
+  // the four points are the same digest's, and say so too
+  await expect(page.getByTestId("today-points-stale")).toContainText("No digest yet today");
+  await expect(page.locator('[data-testid="today-points"] [data-testid="digest-dates"]')).toContainText("written Nov 30");
   // and nothing was published on the Radar today or yesterday: its three newest items stand there whatever their day
   await expect(page.locator('[data-testid="today-radar"] ul > li')).toHaveCount(3);
   await expect(page.locator('[data-testid="today-radar"] time').first()).toHaveAttribute("datetime", /^2026-11-/);
@@ -256,6 +259,7 @@ test("from the digest: its four short points in its own words and order, the cit
   await logIn(page);
   await openToday(page);
   const points = page.getByTestId("digest-point");
+  await expect(page.getByTestId("today-points-stale")).toHaveCount(0); // written today
   expect(await points.locator("h3").allInnerTexts()).toEqual(["Equities", "Rates & FX", "Commodities", "Macro"]);
   const words = await texts(points.locator("p"));
   // a tone only where the point cites a stored headline the digest judged: headline 4, under Commodities

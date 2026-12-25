@@ -253,12 +253,7 @@ async function StoryBlock() {
     <Block id="story" title="Main story" href="/markets/digest" link="Full digest">
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-3">
-          {writtenToday(digest, now) ? null : (
-            <p className="flex flex-wrap items-center gap-2 text-ink-2" data-testid="today-story-stale">
-              <Badge variant="warn">No digest yet today</Badge>
-              The latest one is shown.
-            </p>
-          )}
+          {writtenToday(digest, now) ? null : <NotToday block="story" />}
           <h3 className="font-serif text-[30px] leading-tight font-semibold text-balance lg:text-[36px]" data-testid="today-story-headline">
             {digestHeadline(digest)}
           </h3>
@@ -276,6 +271,16 @@ async function StoryBlock() {
         ) : null}
       </div>
     </Block>
+  );
+}
+
+/** Above what a digest of an earlier day says (AC-2309). */
+function NotToday({ block }: { block: "story" | "points" }) {
+  return (
+    <p className="flex flex-wrap items-center gap-2 text-ink-2" data-testid={`today-${block}-stale`}>
+      <Badge variant="warn">No digest yet today</Badge>
+      The latest one is shown.
+    </p>
   );
 }
 
@@ -366,12 +371,19 @@ async function PointsBlock() {
   const digest = await newestDigest();
   // none to read: the main story above says so to the owner, and this block is left out
   if (!digest) return null;
+  const today = writtenToday(digest, new Date());
   const points = digestPoints(digest);
   // the tone is the stored judgement of the headline a point cites; a point that cites none has none
   const cited = points.flatMap((p) => (p.cites ? [p.cites] : []));
   const tones = await loadSentiment(await createClient(), cited).catch(() => new Map());
   return (
     <Block id="points" title="From the digest" href="/markets/digest" link="Full digest">
+      {today ? null : (
+        <>
+          <NotToday block="points" />
+          <DigestDates digest={digest} />
+        </>
+      )}
       <ul className="grid gap-3 sm:grid-cols-2">
         {points.map((p) => {
           const tone = p.cites ? tones.get(p.cites) : undefined;
