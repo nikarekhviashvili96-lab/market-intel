@@ -8,7 +8,7 @@ export type SeenSection = { name: string; href: string; owns: readonly string[];
 /** Whether an address is a prefix's own or lies below it. */
 export const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
-/** The section an address belongs to; the home page belongs to none. */
+/** The section an address belongs to, the first of the menu that owns it; the home page belongs to none. */
 export function sectionAt<T extends { owns: readonly string[] }>(path: string, menu: readonly T[]): T | null {
   return menu.find((s) => s.owns.some((p) => under(path, p))) ?? null;
 }
