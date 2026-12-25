@@ -20,9 +20,11 @@ stored is skipped). One run record per source in `core.job_runs`.
 - SPEC-0018 step C: country news for the five Emerging Markets countries, the outlets in COUNTRY_FEEDS, region 'em'
   (docs/domain/economy-central-asia-caucasus-sources.md §4 and §6, checked 2026-12-25). Asked last of all; only items
   whose title names one of the five are stored, with the result of the rule in ingest/country_news.py.
+- SPEC-0020: three AI companies' own posts in AI_OUTLETS, region 'ai' (docs/domain/ai-news-sources.md, checked
+  2026-12-25), read as Investing's outlets are and after the country news.
 
 News and Radar never fail the daily job: a source that fails is recorded as failed and printed as a note. One thing does:
-an error nobody expected (a fault of this code) in a source other than Investing's and the country outlets'. Every source
+an error nobody expected (a fault of this code) in a source that is not an outlet of these three groups. Every source
 is still stored and printed, and then the job ends red (FeedRun.fault).
 """
 
@@ -199,6 +201,13 @@ COUNTRY_FEEDS: dict[str, tuple[Outlet, ...]] = {
     "bne": (Outlet("bne IntelliNews", "https://www.intellinews.com/feed", "intellinews.com"),),
     "timesca": (Outlet("The Times of Central Asia", "https://timesca.com/feed/", "timesca.com"),),
     "kg24": (Outlet("24.kg", "https://24.kg/english/rss/", "24.kg"),),
+}
+# SPEC-0020 REQ-2011 (owner, 2026-12-22): three more AI companies' own posts, region 'ai', owner-only. NVIDIA's feed is
+# its whole blog: News → AI shows only its items that pass the AI keyword rule (web/lib/ai-news.ts onAiTab).
+AI_OUTLETS: dict[str, Outlet] = {
+    "googleai": Outlet("Google", "https://blog.google/technology/ai/rss/", "blog.google", newest=20),
+    "mistral": Outlet("Mistral", "https://mistral.ai/rss.xml", "mistral.ai", newest=20),
+    "nvidia": Outlet("NVIDIA", "https://blogs.nvidia.com/feed/", "blogs.nvidia.com", newest=20),
 }
 OUTLET_SECONDS = 60  # one outlet's whole answer, redirects included
 OUTLETS_WAIT = 75.0  # all of them together (they are asked at the same time)
@@ -710,7 +719,7 @@ def fetch_json(client: httpx.Client, url: str, params: dict[str, str]) -> object
 
 # ── fetching and storing ───────────────────────────────────────────────────────────────────────────────────────────
 def fetch_feed(client: httpx.Client, url: str) -> bytes:
-    outlets = [*INVESTING_FEEDS.values(), *(o for group in COUNTRY_FEEDS.values() for o in group)]
+    outlets = [*INVESTING_FEEDS.values(), *AI_OUTLETS.values(), *(o for group in COUNTRY_FEEDS.values() for o in group)]
     outlet = next((o for o in outlets if o.url == url), None)
     if outlet is not None:
         return _fetch_outlet(client, outlet)
@@ -824,7 +833,7 @@ def store(
         error = f"database error: {type(exc).__name__}" if isinstance(exc, psycopg.Error) else str(exc)
         fault = False
     except Exception as exc:  # noqa: BLE001 — a fault of this code: the other sources are stored first, then the job is red
-        error, fault = _unexpected(exc), region != "investing"
+        error, fault = _unexpected(exc), region != "investing" and source_id not in AI_OUTLETS
     _record(conn, run_id, source_id, started, now(), "failed", 0, error)
     return FeedRun(source_id, "failed", 0, error, fault=fault)
 
@@ -853,7 +862,7 @@ def run_all(
     the AI sources, the World Bank and Google News for Georgia (SPEC-0016); each source is its own run. The sources
     are fetched at the same time (threads; the database writes stay one after another). Investing's outlets (SPEC-0021)
     are asked only when all of these are stored, so nothing they answer can cost the Radar a row; the country outlets
-    (SPEC-0018 step C) only when Investing's are stored too."""
+    (SPEC-0018 step C) only when Investing's are stored too, and the three AI companies' (SPEC-0020) last of all."""
     jobs: list[tuple[str, str, str, Callable[[], list[FeedItem]]]] = []
     if finnhub_key:
         jobs.append(("finnhub", "news", "global", lambda: parse_finnhub(fetch_finnhub(client, finnhub_key))))
@@ -881,13 +890,16 @@ def run_all(
         if sid == GOOGLE_NEWS_ID:
             load = _without_stored_titles(conn, load, now)
         runs.append(store(conn, sid, kind, load, now, region))
-    runs += _run_investing(conn, client, now)
-    return runs + _run_country(conn, client, now)
+    runs += _run_outlets(conn, client, now, INVESTING_FEEDS, "investing")
+    runs += _run_country(conn, client, now)
+    return runs + _run_outlets(conn, client, now, AI_OUTLETS, "ai")
 
 
-def _run_investing(conn: psycopg.Connection, client: httpx.Client, now: Callable[[], dt.datetime]) -> list[FeedRun]:
-    """Investing's outlets, asked at the same time and waited for OUTLETS_WAIT seconds at most. The threads are daemons: one
-    that is still waiting then (a server that never begins its answer) is left behind and does not hold the job."""
+def _run_outlets(conn: psycopg.Connection, client: httpx.Client, now: Callable[[], dt.datetime],
+                 outlets: dict[str, Outlet], region: str) -> list[FeedRun]:
+    """One group's outlets, asked at the same time and waited for OUTLETS_WAIT seconds at most. The threads are daemons: one
+    that is still waiting then (a server that never begins its answer) is left behind and does not hold the job. No error
+    of an outlet turns the run red."""
     done: dict[str, Callable[[], list[FeedItem]]] = {}
     dropped: dict[str, int] = {}
 
@@ -900,16 +912,16 @@ def _run_investing(conn: psycopg.Connection, client: httpx.Client, now: Callable
     def late() -> list[FeedItem]:
         raise SourceError(f"the outlet did not answer in {OUTLETS_WAIT:.0f} s")
 
-    threads = [threading.Thread(target=ask, args=pair, daemon=True) for pair in INVESTING_FEEDS.items()]
+    threads = [threading.Thread(target=ask, args=pair, daemon=True) for pair in outlets.items()]
     end = time.monotonic() + OUTLETS_WAIT
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join(max(0.0, end - time.monotonic()))
     runs: list[FeedRun] = []
-    for source_id in INVESTING_FEEDS:
+    for source_id in outlets:
         try:
-            runs.append(store(conn, source_id, "news", done.get(source_id, late), now, "investing", dropped.get(source_id, 0)))
+            runs.append(store(conn, source_id, "news", done.get(source_id, late), now, region, dropped.get(source_id, 0)))
         except psycopg.Error as exc:  # the database is gone: the runs before these are stored, and their lines are printed
             runs.append(FeedRun(source_id, "failed", 0, f"database error: {type(exc).__name__}; this run is not recorded"))
     return runs

@@ -97,7 +97,7 @@ def test_the_registry_is_the_specs_list() -> None:
 
 def test_they_are_stored_after_every_older_source() -> None:
     runs = _run(Db())
-    assert [r.source_id for r in runs] == [*OLDER, *IDS]
+    assert [r.source_id for r in runs] == [*OLDER, *IDS, *feeds.AI_OUTLETS]  # SPEC-0020's come after them
 
 
 # ── what is stored ───────────────────────────────────────────────────────────────────────────────────────────────────

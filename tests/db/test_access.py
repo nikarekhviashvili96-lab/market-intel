@@ -188,6 +188,7 @@ def test_viewer_reads_registry_status_and_shareable_rows_only(s) -> None:
         "cnbc", "semafor", "pewire", "hedgeweek", "altcredit",  # SPEC-0021 (names only; their headlines are owner-only)
         "eurasianet",  # SPEC-0018 step C (shareable), then the owner-only outlets' names
         "astanatimes", "kursiv", "cbunews", "newsam", "bne", "timesca", "kg24",
+        "googleai", "mistral", "nvidia",  # SPEC-0020 REQ-2011 (names only; their posts are owner-only)
     }
     assert {"DGS10", "DGS2", "CPIAUCSL", "VIXCLS", "CLOSED1"} <= {r[0] for r in s.rows("select id from core.series")}
     assert {r[0] for r in s.rows("select distinct series_id from markets.observations")} == {"DGS10"}

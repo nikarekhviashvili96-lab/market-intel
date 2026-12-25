@@ -96,7 +96,7 @@ def test_stored_as_georgia_news_with_each_publisher_and_not_the_outlets_own_head
                      "published_at": NOW - dt.timedelta(days=1)})
     runs = feeds.run_all(db, httpx.Client(), "", lambda: NOW)  # type: ignore[arg-type]
     order = [r.source_id for r in runs]
-    later = [*feeds.INVESTING_FEEDS, *feeds.COUNTRY_FEEDS]  # SPEC-0021, SPEC-0018 step C
+    later = [*feeds.INVESTING_FEEDS, *feeds.COUNTRY_FEEDS, *feeds.AI_OUTLETS]  # SPEC-0021, SPEC-0018 step C, SPEC-0020
     assert order[-1 - len(later):] == ["googlenews", *later]  # after every outlet but those
     assert (_google(runs).result, _google(runs).rows_added) == ("success", 6)  # 7 kept by the rules, 1 already stored
     mine = [r for r in db.items if r["source_id"] == "googlenews"]
