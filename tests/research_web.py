@@ -8,6 +8,7 @@ from pathlib import Path
 
 import httpx
 
+from ingest.research.fetch import open_client
 from ingest.research.reader import Reader
 
 Handler = Callable[[httpx.Request], httpx.Response]
@@ -73,7 +74,7 @@ class Web:
         self.now += seconds
 
     def reader(self, session: str = "law") -> Reader:
-        return Reader(self.folder, session, httpx.Client(transport=httpx.MockTransport(self._handle)),
+        return Reader(self.folder, session, open_client(httpx.MockTransport(self._handle)),  # the real client's settings
                       resolve=self._resolve, sleep=self._sleep, clock=lambda: self.now)
 
     def open(self, address: str, instead_of: int | None = None, session: str = "law") -> dict:

@@ -4,6 +4,7 @@ network (tests/research_web.py)."""
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import threading
 from collections.abc import Iterator
@@ -57,6 +58,32 @@ def test_an_address_that_is_not_a_plain_https_one_is_never_asked(folder: Path, a
     web = Web(folder, {})
     assert web.open(address) == {"not_read": reader.WHY["address"]}
     assert (web.requests, web.looked_up) == ([], [])
+
+
+@pytest.mark.parametrize("path", [
+    "ok/%2e%2e/private", "ok/%2E./private", "ok/.%2e/private", "%2e%2e/private", "ok/%2e%2e", "ok/%2e/private", "ok/%252e%252e/private",
+    "ok/%25252e%25252e/private", "ok%2f..%2fprivate", "ok%2f%2e%2e%2fprivate", "ok/%5c..%5cprivate", "ok/..;/private",
+    "ok/%2e%2e;x=1/private", "ok/%2e%2e?x=1",
+])
+def test_a_path_that_climbs_in_disguise_is_never_asked(folder: Path, path: str) -> None:
+    """A site may read it as /private, which its robots rules forbid, while the rules are compared with /ok/…"""
+    web = Web(folder, {"bank.gov.uz/robots.txt": page("User-agent: *\nDisallow: /private", "text/plain"), "bank.gov.uz/law": to(f"/{path}")})
+    assert web.open(f"https://bank.gov.uz/{path}") == {"not_read": reader.WHY["address"]}
+    assert web.requests == []
+    assert web.open(LAW) == {"not_read": reader.WHY["address"]}  # nor through a redirect
+    assert web.asked == ["bank.gov.uz/law"]
+
+
+@pytest.mark.parametrize("path", ["law..pdf", "a/..b", "a/v1.2/.well-known", "a/...", "x?back=/../y", "100%25", "a%2fb"])
+def test_dots_that_climb_nowhere_are_no_fault(path: str) -> None:
+    assert fetch.path(fetch.plain(f"https://bank.gov.uz/{path}")) == f"/{path}"
+
+
+@pytest.mark.parametrize("address", ["https://user%40bank.gov.uz/", "https://user\uff20bank.gov.uz/", "https://user:x%40bank.gov.uz/",
+                                     "https://@bank.gov.uz/", "https://:@bank.gov.uz/"])
+def test_a_user_name_in_any_spelling(address: str) -> None:
+    with pytest.raises(fetch.NotRead, match="address"):
+        fetch.plain(address)
 
 
 @pytest.mark.parametrize("address", [None, 5, ["https://bank.gov.uz/law"], b"https://bank.gov.uz/law"])
@@ -128,6 +155,18 @@ def test_a_name_that_leads_to_a_private_address_is_not_asked(folder: Path, priva
     assert web.requests == []
 
 
+@pytest.mark.parametrize("address", [
+    "168.63.129.16", "::ffff:168.63.129.16",  # Azure's own service, reachable from GitHub's machines
+    "2002:7f00:1::1", "2002:a9fe:a9fe::1", "2002:808:808::1", "2001:0:7f00:1::1", "2001:0:808:808::1",  # they wrap an IPv4 address
+])
+def test_refused_by_our_own_list_whatever_python_knows(monkeypatch: pytest.MonkeyPatch, address: str) -> None:
+    """Which ranges Python calls global differs between its 3.12 releases."""
+    for kind in (ipaddress.IPv4Address, ipaddress.IPv6Address):
+        monkeypatch.setattr(kind, "is_global", True)
+    assert fetch.is_public(PUBLIC) and fetch.is_public("2606:4700::1111")
+    assert not fetch.is_public(address)
+
+
 def test_a_name_that_leads_nowhere(folder: Path) -> None:
     web = Web(folder, {}, {"bank.gov.uz": []})
     assert web.open(LAW) == {"not_read": reader.WHY["no_name"]}
@@ -149,7 +188,8 @@ def test_the_real_client_checks_certificates_takes_no_proxy_and_follows_nothing(
     given: dict = {}
     monkeypatch.setattr(httpx, "Client", lambda **settings: given.update(settings))
     fetch.open_client()
-    assert given == {"verify": True, "trust_env": False, "follow_redirects": False}
+    del given["cookies"]  # test_one_reader_never_sends_a_cookie_back
+    assert given == {"verify": True, "trust_env": False, "follow_redirects": False, "transport": None}
 
 
 def test_only_a_plain_get_without_anything_of_ours(folder: Path) -> None:
@@ -161,6 +201,24 @@ def test_only_a_plain_get_without_anything_of_ours(folder: Path) -> None:
         assert request.headers["User-Agent"] == fetch.USER_AGENT
         assert request.headers["Accept-Encoding"] == "identity"
         assert not {"Authorization", "Cookie", "Referer"} & {h.title() for h in request.headers}
+
+
+COOKIE = {"Set-Cookie": "id=1; Path=/"}
+
+
+@pytest.mark.parametrize(("answers", "addresses"), [
+    ({"bank.gov.uz/law": page(**COOKIE), "bank.gov.uz/2": page("<p>two</p>")}, [LAW, "https://bank.gov.uz/2"]),
+    ({"blog.test/": page(**COOKIE), "bank.gov.uz/law": page("<p>two</p>")}, ["https://blog.test/", LAW]),  # one shared address
+    ({"bank.gov.uz/law": httpx.Response(302, headers={"Location": "/new", **COOKIE}), "bank.gov.uz/new": page()}, [LAW]),
+    ({"bank.gov.uz/robots.txt": page("", "text/plain", **COOKIE), "bank.gov.uz/law": page()}, [LAW]),
+], ids=["same site", "two sites on one address", "redirect", "robots file"])
+def test_one_reader_never_sends_a_cookie_back(folder: Path, answers: dict, addresses: list[str]) -> None:
+    web = Web(folder, answers)
+    reading = web.reader()
+    reading.shown.add(addresses)
+    assert all("document" in reading.open(address) for address in addresses)
+    assert len(web.requests) >= 2
+    assert [r.headers["Host"] for r in web.requests if "Cookie" in r.headers] == []
 
 
 # ---------------------------------------------------------------- redirect
@@ -355,6 +413,10 @@ def test_a_robots_file_too_large_to_read_forbids(folder: Path) -> None:
     ("europa.eu", "official"), ("eur-lex.europa.eu", "official"), ("publications.europa.eu", "official"),
     ("www.fsb.org", "international"), ("fsb.org", "international"), ("www.bis.org", "international"), ("iadi.org", "international"),
     ("www.imf.org", "international"), ("www.eba.europa.eu", "international"), ("www.ecb.europa.eu", "international"),
+    ("nbg.gov.ge", "official"), ("gov.kz", "official"), ("gov.uk", "official"),
+    ("bank.gov.co", "official"),  # Colombia's own ending, by design
+    ("x.gov.eu", "press"), ("gov.eu", "press"), ("x.gov.su", "press"), ("x.gov.ac", "press"), ("x.gov.tp", "press"),  # no country's
+    ("x.gov.yu", "press"), ("x.gov.zz", "press"), ("x.gov.xx", "press"),
     # look-alike hosts
     ("x.eu", "press"), ("europa.eu.test", "press"), ("noteuropa.eu", "press"), ("notgov.uz", "press"),
     ("gov.uz.example.com", "press"), ("gov.example.com", "press"), ("gov", "press"), ("bank-gov.uz", "press"),

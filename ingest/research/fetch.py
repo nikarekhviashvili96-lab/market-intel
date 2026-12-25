@@ -15,7 +15,9 @@ import socket
 import threading
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from http.cookiejar import CookieJar, DefaultCookiePolicy
 from typing import Any
+from urllib.parse import unquote
 
 import httpx
 
@@ -65,6 +67,12 @@ class LimitReached(Exception):
 # Labels of plain letters, digits and hyphens, the last one beginning with a letter — so no address in figures, whatever
 # its spelling (127.0.0.1, 2130706433, 0177.0.0.1, 0x7f.1), no name without a dot and none with a dot at its end.
 HOST_NAME = re.compile(r"(?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*")
+_CLIMBS = re.compile(r"(?:^|[/\\])\.\.?(?:[/\\;]|$)")
+# Refused whatever Python says of them: its own table differs between the releases of 3.12.
+_NEVER = tuple(map(ipaddress.ip_network, (
+    "168.63.129.16/32",  # Azure's service for its own machines, on which GitHub's jobs run
+    "2002::/16", "2001::/32",  # 6to4 and Teredo: they wrap an IPv4 address
+)))
 
 
 def host(url: httpx.URL) -> str:
@@ -92,14 +100,23 @@ def plain(address: object) -> httpx.URL:
         url = httpx.URL(f"https://{host(url)}{path(url)}")
     except (httpx.InvalidURL, ValueError):
         raise NotRead("address") from None
-    if len(str(url)) > MAX_ADDRESS or len(url.query) > MAX_QUERY:
+    if len(str(url)) > MAX_ADDRESS or len(url.query) > MAX_QUERY or _climbs(path(url)):
         raise NotRead("address")
     return url
 
 
+def _climbs(sent: str) -> bool:
+    """A "." or ".." step written in disguise (%2e%2e, %252e): the site may walk it, while robots rules are compared with
+    the path as it stands. httpx has already walked the open ones."""
+    steps = sent.partition("?")[0]
+    while (opened := unquote(steps)) != steps:
+        steps = opened
+    return bool(_CLIMBS.search(steps))
+
+
 def is_public(address: str) -> bool:
     """On the public internet. Of IPv6 only its ordinary range: outside it an address can wrap a private IPv4 one
-    (64:ff9b::7f00:1), which Python calls global. Those that wrap one inside it (6to4, Teredo) it does not."""
+    (64:ff9b::7f00:1), which Python calls global."""
     try:
         ip = ipaddress.ip_address(address)
     except ValueError:
@@ -109,7 +126,7 @@ def is_public(address: str) -> bool:
             ip = ip.ipv4_mapped
         elif ip not in ipaddress.ip_network("2000::/3"):
             return False
-    return ip.is_global and not ip.is_multicast
+    return ip.is_global and not ip.is_multicast and not any(ip in network for network in _NEVER)
 
 
 def system_resolve(name: str) -> list[str]:
@@ -131,9 +148,11 @@ def checked_ip(url: httpx.URL, resolve: Callable[[str], Sequence[str]]) -> str:
 
 
 # ── the request ────────────────────────────────────────────────────────────────────────────────────────────────────
-def open_client() -> httpx.Client:
-    """Certificates checked, no proxy or other setting from the environment, no redirect followed by itself."""
-    return httpx.Client(verify=True, trust_env=False, follow_redirects=False)
+def open_client(transport: httpx.BaseTransport | None = None) -> httpx.Client:
+    """Certificates checked, no proxy or other setting from the environment, no redirect followed by itself, no cookie
+    kept: they would be filed under the IP address, which many sites can share. Only the tests give a transport."""
+    no_cookies = CookieJar(DefaultCookiePolicy(allowed_domains=[]))
+    return httpx.Client(verify=True, trust_env=False, follow_redirects=False, cookies=no_cookies, transport=transport)
 
 
 @dataclass(frozen=True)
