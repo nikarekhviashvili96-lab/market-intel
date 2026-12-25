@@ -70,3 +70,4 @@ status: living
 | 2026-12-25 11:20 +0400 | PLAN-0014 | draft → approved | docs/plans/PLAN-0014-emerging-markets-analysis.md | — |
 | 2026-12-25 11:21 +0400 | SPEC-0024 | review → approved | docs/specs/SPEC-0024-economy-euro-area-uk-japan.md | — |
 | 2026-12-25 11:22 +0400 | PLAN-0015 | draft → approved | docs/plans/PLAN-0015-economy-euro-area-uk-japan.md | — |
+| 2026-12-25 11:26 +0400 | SPEC-0025 | review → approved | docs/specs/SPEC-0025-research.md | — |
