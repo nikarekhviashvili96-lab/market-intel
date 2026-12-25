@@ -2,7 +2,7 @@
 id: PLAN-0016
 type: plan
 title: Research — build plan for SPEC-0025 (Overview first, then Comparison; after Generate and Investing, before Emerging Markets)
-status: approved
+status: in-progress
 created: 2026-12-25
 updated: 2026-12-25
 spec: "[[SPEC-0025-research]]"
@@ -53,10 +53,10 @@ Pull requests, in order: A = T1, T1b, T2, T2b; B = T3; C = T4; C2 = T4b–T5; D 
   which session gets which file (ADR-0117 §1), `skills/versions.json` with the hashes, and each part's list of expected
   topics with its ids (kept with the form, T1). **The owner is shown the five in short plain words; his changes make a new
   version** (REQ-2512, REQ-2513, REQ-2516, AC-2516, AC-2517) — verify: `tests/test_research_skills.py`
-- [ ] T2 — The whole check, `ingest/research/check.py`: schema, document numbers, quotes against the parts read, numbers,
+- [x] T2 — The whole check, `ingest/research/check.py`: schema, document numbers, quotes against the parts read, numbers,
   table fields and grades, press, absence wording, laws, comparison rows, labels, lengths, Georgian, plain text (REQ-2505,
   REQ-2506, AC-2504 to AC-2509) — verify: `tests/test_research_check.py`
-- [ ] T2b — The review's code, `ingest/research/review.py`, and two rules of the check: statement and part ids issued by
+- [x] T2b — The review's code, `ingest/research/review.py`, and two rules of the check: statement and part ids issued by
   code; the strict list of `remove` and `mark` with the fixed reasons; the sentences code writes for each reason, in both
   languages; applying the list; distinct statements per review session, one operation per id; the 1-in-4 rule and the
   notice above the conclusions; "not reviewed" for statements over the cap; reviewer operations never counted in the
@@ -263,3 +263,11 @@ Every task is ticked; every gate is green; `verifier` → `VERDICT: pass`; the o
 - 2026-12-25 — **The owner's answers after the approval** (owner, 2026-12-25, with "approvals done"): the limits as proposed — yes; two reports a day — yes; scanned PDFs without text — no new install, they are listed as "could not be read"; reusing the existing GitHub start token — yes; "Prepare the exact steps for the database role's password and the two keys, one command at a time, and give them to me when the code is ready for them."
 - 2026-12-25 — **Usage credits and the search fee, answered** (owner, 2026-12-25, a later message): "Usage credits are off in my Claude account, the balance is 0 and auto-reload is off, so no run can cost money beyond my plan. This answers your question about usage credits and the search fee." The stop "no run before the owner's answer" is therefore lifted for both points; the first run still waits for the role's secret and the two keys, made by the owner in their own terminal.
 - 2026-12-25 — **A run that meets the plan's limit** (owner, same message): "If a Research run meets the plan's limit, it stops, the page tells me so in plain words, and I start it again myself later. No automatic retry." Added to the build: the run ends as refused with the reason "the plan's usage limit was reached", nothing is stored as a report, the page shows that sentence, and no code path starts a run again by itself — with a test for each.
+- 2026-12-25 — **Pull request A (T1, T1b, T2, T2b) built.** T1 and T1b stay unticked: their code and tests are done, the owner's reading is not (the Georgian headings and glossary; the five methods). The text rules stand in a file of their own, `ingest/research/text.py`; the tests' stand-ins in `tests/research_answers.py`. Tests written first and seen red for T1 and T1b; for T2 and T2b the code was written before its tests, and instead each of 37 rules was broken on purpose in a copy (two were missed at first, their tests were sharpened, then all 37 went red).
+- 2026-12-25 — **The grade list comes from a real assessment** (T1): IMF Country Report No. 18/233, euro area, June 2018 (<https://www.imf.org/-/media/files/publications/cr/2018/cr18233.pdf>), read in part. It writes "materially noncompliant" and "Materially Non-Compliant"; both are taken. The short form "NA" was not seen there.
+- 2026-12-25 — **Found there, not decided: a short grade in a summary table.** ADR-0116 §5 takes a short form ("MNC") only directly after the principle's number; in the real table the principle's title stands between them ("7. Major acquisitions MNC"). Built as the ADR says, so such a row reads "could not be established" and grades come from the detailed pages, where they are written in full. Loosening it needs the owner's word.
+- 2026-12-25 — **What refuses the whole report and what is only counted** (T2): an unknown or unread document, an altered quote, markup or a web address (also inside a quote), a wrong shape, a requirement missing or twice, too long conclusions and an unknown statement id refuse at once (AC-2506, AC-2508, AC-2512, §2a); every other failure leaves the statement or field out and counts toward 1 in 10. Sentences of the conclusions count in the same 1 in 10.
+- 2026-12-25 — **One operation an id, except missing topics** (T2b): ADR-0117 §4 refuses two operations on one id. A part can miss several topics, so for `missing_topic` the pair part and topic must be single; for a statement the rule stands as written. Undo: `_operations` in `ingest/research/review.py`, use the id alone.
+- 2026-12-25 — **"Not found" is a name, not a sentence of the model** (T1): a session returns only what it looked for, and code writes "Not found in this run: …"; useful links are document numbers only. So parts 13 and 14 hold no statement without a source.
+- 2026-12-25 — **Left for T9 (Georgian):** the pass returns prose by statement number and nothing else (ADR-0116 §5.11), so in a Georgian report a row's name, a law's title, a quote's translation and the removed statements stay in English. To be settled before the choice stands on the form.
+- 2026-12-25 — **Left for T5 and T7:** `store` must set each document's label from its address again, and not take it from the research machine; the session's tools and caps are literals of `research.yml`, so here only the schema, parts and task are proven independent of a method's text.

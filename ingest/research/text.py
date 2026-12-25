@@ -256,9 +256,9 @@ def is_english(text: str, stated: str | None) -> bool:
     return len(_ENGLISH.findall(text)) >= 2 or (stated or "").lower().startswith("en")
 
 
-_MARKUP = re.compile(r"<\s*[/!?]?\s*[a-z]|&(?:#\w+|[a-z]+);|\]\s*\(|!\[|\*\*|__|`|^\s{0,3}#{1,6}\s|^\s*\|.*\|\s*$",
+_MARKUP = re.compile(r"<[/!?]?[a-z]|&(?:#\w+|[a-z]+);|\]\s*\(|!\[|\*\*|__|`|^\s{0,3}#{1,6}\s|^\s*\|.*\|\s*$",
                      re.IGNORECASE | re.MULTILINE)
-_ADDRESS = re.compile(r"\b(?:https?|ftp|file|javascript|vbscript|mailto)\s*:|\bdata:\S|//|\bwww\.|\S@\S"
+_ADDRESS = re.compile(r"\b(?:https?|ftp|file|javascript|vbscript|mailto|data):\S|//|\bwww\.|\S@\S"
                       r"|\b(?:[a-z0-9-]+\.)+(?:com|org|net|int|gov|edu|info|io|eu|ge|uz|ru|kz|az|kg|tj|ua|uk|de|fr|ch)\b",
                       re.IGNORECASE)
 

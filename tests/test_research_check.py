@@ -299,6 +299,13 @@ def test_markup_and_addresses_refuse(text: str):
     assert refusal(a.answers(a.statement("p2", text))) == "plain_text"
 
 
+@pytest.mark.parametrize("text", [
+    "What a bank keeps on file: names and dates.", "The data: capital and liquidity.", "A ratio of < 5% and/or a fine.",
+    "Banks & insurers; see Art. 5.", "The U.S. rule, i.e. the act."])
+def test_ordinary_sentences_are_plain(text: str):
+    assert t.is_plain(text)
+
+
 def test_an_answer_of_another_shape_or_none_refuses():
     given = a.answers()
     assert refusal({**given, "sector": None}) == "no_answer"
