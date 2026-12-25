@@ -2,7 +2,7 @@
 id: PLAN-0010
 type: plan
 title: Emerging Markets pages with figures — build plan for SPEC-0018 step B (Kazakhstan, Uzbekistan, Kyrgyzstan, Armenia, Azerbaijan)
-status: draft
+status: approved
 created: 2026-12-23
 updated: 2026-12-25
 spec: "[[SPEC-0018-economy-emerging-markets]]"

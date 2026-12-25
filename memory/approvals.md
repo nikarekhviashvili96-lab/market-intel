@@ -61,3 +61,4 @@ status: living
 | 2026-12-25 11:17 +0400 | PLAN-0007 | draft → approved | docs/plans/PLAN-0007-newsletter-generate.md | — |
 | 2026-12-25 11:17 +0400 | PLAN-0009 | draft → approved | docs/plans/PLAN-0009-investing-tab.md | — |
 | 2026-12-25 11:18 +0400 | ADR-0113 | proposed → accepted | docs/adr/ADR-0113-economy-sources-soft-failure-forecast-series-country-list.md | — |
+| 2026-12-25 11:18 +0400 | PLAN-0010 | draft → approved | docs/plans/PLAN-0010-emerging-markets-figures.md | — |
