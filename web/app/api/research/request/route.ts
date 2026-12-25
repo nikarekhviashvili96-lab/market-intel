@@ -10,10 +10,15 @@ import { createClient } from "@/lib/supabase/server";
 const no = (status: number, error: string) => NextResponse.json({ error }, { status });
 const NOT_SAVED = "The request could not be saved. Nothing was stored and nothing was started.";
 
+const notFound = () => no(404, "Not found.");
+
+// The framework's own answer to another method (405, with the list of methods) would tell a stranger that the route is here.
+export { notFound as DELETE, notFound as GET, notFound as HEAD, notFound as OPTIONS, notFound as PATCH, notFound as PUT };
+
 export async function POST(request: Request) {
   const supabase = await createClient();
   const role = await roleAnswer(supabase);
-  if (role.error || role.data !== "owner") return no(404, "Not found.");
+  if (role.error || role.data !== "owner") return notFound();
   const asked = readRequest(await request.json().catch(() => null));
   if ("error" in asked) return no(400, asked.error);
   try {

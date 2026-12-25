@@ -3,8 +3,8 @@
 //
 // The body is what ingest/research/check.py `body` made: the parts in their order with their headings, tables, marks and
 // sentences. The page renders what it is given, so the form is corrected in one place (ingest/research/form). It is not
-// trusted here, as lib/issues.ts does not trust an issue's: every field is checked for its type, a broken one is left out,
-// nothing throws, and an address becomes a link only through safeLink. Every string is shown as a text node.
+// trusted here, as lib/issues.ts does not trust an issue's: every field is checked for its type, a broken one is left out
+// (one that would weaken a statement refuses the whole body, `honest`), nothing throws, and an address becomes a link only through safeLink. Every string is shown as a text node.
 //
 // Not in the cross-request cache, on purpose, as the issues are not. A read that fails never shows an error's text: the
 // list says that nothing could be read, a report is "not found".
@@ -90,8 +90,11 @@ const TEXTS = {
 };
 export const NOT_ESTABLISHED = "could not be established";
 
-// Far above what a run stores (at most some hundred statements), so that a body that is not the run's cannot make the page huge.
-const MAX_STATEMENTS = 600;
+// A body that is not the run's must not make the page huge: above these totals, over all parts and the removed list, it is
+// no report. A run stores far less (ingest/research/form/__init__.py): a Comparison with two standards has six sessions of at
+// most 80 statements with at most 4 quotes each, so 480 and 1,920, or 960 and 3,840 if every one were also removed.
+const MAX_STATEMENTS = 2000;
+const MAX_QUOTES = 8000;
 const MAX_ENTRIES = 100;
 const many = (v: unknown, most = MAX_ENTRIES): unknown[] => (Array.isArray(v) ? v.slice(0, most) : []);
 const strings = (v: unknown): string[] => many(v).map(text).filter(present);
@@ -103,12 +106,33 @@ function readSource(raw: unknown): Source | null {
   return { number: raw.number, title: text(raw.title) ?? address ?? `Document ${raw.number}`, href, address, label: text(raw.label_text) };
 }
 
-type Known = Map<number, Source>;
+type Known = Map<unknown, Source>; // by number; asked with stored values
 /** The documents of these numbers, in the body's order: official and international first. */
 const sourcesOf = (known: Known, raw: unknown): Source[] => {
   const wanted = new Set(many(raw));
   return [...known.values()].filter((s) => wanted.has(s.number));
 };
+
+/** False when what weakens a statement — the reviewer's marks, "only the press", its documents — is there but cannot be
+ *  read whole. Left out, it would show a doubted statement as a sound one, so such a body is refused. */
+function honest(s: Record<string, unknown>, known: Known): boolean {
+  const { marks, press, documents } = s;
+  return (
+    (marks === undefined || (Array.isArray(marks) && marks.length <= MAX_ENTRIES && marks.every((m) => isRecord(m) && text(m.sentence)))) &&
+    (press === undefined || typeof press === "boolean") &&
+    (documents === undefined || (Array.isArray(documents) && documents.length <= MAX_ENTRIES && documents.every((n) => known.has(n))))
+  );
+}
+
+/** Every statement of the body is honest, and there are not more of them than a run could store. */
+function acceptable(raw: Record<string, unknown>, known: Known): boolean {
+  const holders = [...many(raw.parts), raw.removed].filter(isRecord);
+  const lists = holders.map((h) => (Array.isArray(h.statements) ? (h.statements as unknown[]) : []));
+  if (lists.reduce((n, l) => n + l.length, 0) > MAX_STATEMENTS) return false;
+  const statements = lists.flat().filter(isRecord);
+  if (statements.reduce((n, s) => n + (Array.isArray(s.quotes) ? s.quotes.length : 0), 0) > MAX_QUOTES) return false;
+  return statements.every((s) => honest(s, known));
+}
 
 function readStatement(raw: unknown, known: Known): Statement | null {
   if (!isRecord(raw)) return null;
@@ -122,7 +146,7 @@ function readStatement(raw: unknown, known: Known): Statement | null {
     level: text(raw.level),
     sources: sourcesOf(known, raw.documents),
     quotes: many(raw.quotes)
-      .map((q) => (isRecord(q) && text(q.text) ? { text: text(q.text)!, translation: text(q.translation), source: known.get(q.document as number) ?? null } : null))
+      .map((q) => (isRecord(q) && text(q.text) ? { text: text(q.text)!, translation: text(q.translation), source: known.get(q.document) ?? null } : null))
       .filter(present),
     press: raw.press === true,
     marks: many(raw.marks)
@@ -164,11 +188,13 @@ function readPart(raw: unknown, known: Known): Part | null {
   };
 }
 
-/** The stored body as the page shows it, or null when it holds no part at all: then there is no report to show. */
+/** The stored body as the page shows it, or null when there is no report to show: it holds no part at all, or it is not
+ *  `acceptable`. */
 export function parseReportBody(raw: unknown): ReportBody | null {
   if (!isRecord(raw)) return null;
   const sources = many(raw.documents, MAX_STATEMENTS).map(readSource).filter(present);
-  const known: Known = new Map(sources.map((s) => [s.number, s]));
+  const known: Known = new Map<unknown, Source>(sources.map((s) => [s.number, s]));
+  if (!acceptable(raw, known)) return null;
   const parts = many(raw.parts)
     .map((p) => readPart(p, known))
     .filter(present);

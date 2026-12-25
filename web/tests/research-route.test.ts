@@ -18,7 +18,9 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-import { POST } from "@/app/api/research/request/route";
+import * as route from "@/app/api/research/request/route";
+
+const { POST } = route;
 
 const ASKED = { mode: "overview", language: "en", country: "Sampleland", topic: "aml" };
 const send = async (body: unknown) => {
@@ -38,6 +40,15 @@ describe("POST /api/research/request", () => {
     for (const role of [{ data: "viewer", error: null }, { data: null, error: null }, { data: "owner", error: { message: "x" } }]) {
       fake.role = role;
       expect(await send(ASKED)).toEqual([404, { error: "Not found." }]);
+    }
+    expect(fake.inserted).toEqual([]);
+  });
+
+  it("every other method answers what a viewer's POST gets, the owner too, so nothing tells that the route is there", async () => {
+    const others = route as unknown as Record<string, (() => Promise<Response> | Response) | undefined>;
+    for (const method of ["GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
+      const res = await others[method]?.();
+      expect([method, res?.status, await res?.json()]).toEqual([method, 404, { error: "Not found." }]);
     }
     expect(fake.inserted).toEqual([]);
   });

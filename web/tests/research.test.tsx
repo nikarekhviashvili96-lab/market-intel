@@ -135,12 +135,55 @@ describe("the report page", () => {
 
   it("a broken body never throws: what is valid is kept, and one without a part is no report", () => {
     for (const raw of [null, 7, "x", [], {}, { parts: "x" }, { parts: [{ id: "p1" }] }]) expect(parseReportBody(raw)).toBeNull();
-    const broken = { parts: [null, { id: "p2", heading: "Kept", statements: [null, { id: "x y" }, { id: "s1", documents: "x", quotes: [{}], marks: 5, row: 3, law: [] }], columns: [1], sentences: {} }], documents: [{}], methods: [{ name: 5 }], notes: 3, removed: { statements: 5 } };
+    const broken = { parts: [null, { id: "p2", heading: "Kept", statements: [null, { id: "x y" }, { id: "s1", quotes: [{}], row: 3, law: [] }], columns: [1], sentences: {} }], documents: [{}], methods: [{ name: 5 }], notes: 3, removed: { statements: 5 } };
     expect(parseReportBody(broken)!.parts.map((p) => [p.heading, p.statements.length])).toEqual([["Kept", 1]]);
     show(broken);
     expect(document.body.textContent).not.toMatch(/undefined|null|NaN|\[object/);
     // the list's own card of such a row says so and opens nothing
     expect(cardOf(parseRequest(ASKED)!, { id: 3, status: "ok", body: {} })).toMatchObject({ href: null, point: "The stored report could not be shown." });
+  });
+
+  // Each of these would otherwise draw a doubted or press-only statement as a sound one.
+  it.each([
+    ["marks that are no list", { marks: 5 }],
+    ["marks that are null", { marks: null }],
+    ["a mark that is no object", { marks: ["doubted"] }],
+    ["a mark without its sentence", { marks: [{ reason: "quote_does_not_support" }] }],
+    ["one mark of two without its sentence", { marks: [{ sentence: "Doubted." }, { sentence: 7 }] }],
+    ["a mark with an empty sentence", { marks: [{ sentence: "  " }] }],
+    ["more marks than can be shown", { marks: Array(101).fill({ sentence: "Doubted." }) }],
+    ["press that is no yes or no", { press: "true" }],
+    ["documents that are no list", { documents: "1" }],
+    ["a document the report does not have", { documents: [1, 99] }],
+  ])("a report with %s is refused whole, in its parts and in the removed list", (_what, change) => {
+    const s = { ...BODY.parts[1].statements[0], ...change };
+    expect(parseReportBody(withPart("p2", { statements: [s] }))).toBeNull();
+    expect(parseReportBody({ ...BODY, removed: { heading: "Removed", statements: [s] } })).toBeNull();
+  });
+
+  it("a body with far more statements or quotes than a run can store is refused, however they are spread", () => {
+    const { quotes, ...s } = BODY.parts[1].statements[0];
+    const spread = (statements: number, quotesEach: number) => ({
+      ...BODY,
+      removed: { heading: "Removed", statements: Array(statements / 5).fill({ ...s, quotes: Array(quotesEach).fill(quotes[0]) }) },
+      parts: [1, 2, 3, 4].map((n) => ({ id: `p${n}`, heading: "Part", statements: Array(statements / 5).fill({ ...s, quotes: Array(quotesEach).fill(quotes[0]) }) })),
+    });
+    // the most a run stores: six sessions of 80 statements, all of them removed too, four quotes each
+    expect(parseReportBody(spread(960, 4))).not.toBeNull();
+    expect(parseReportBody(spread(2000, 4))).not.toBeNull();
+    expect(parseReportBody(spread(2005, 0))).toBeNull();
+    expect(parseReportBody(spread(1000, 9))).toBeNull();
+  });
+
+  it("a stored finding that is a word every object carries is no finding, and the page still stands", () => {
+    for (const mark of ["constructor", "__proto__", "toString"]) {
+      show(withPart("p3", {
+        columns: ["Requirement", "Finding"], fields: ["requirement", "mark"],
+        statements: [{ ...BODY.parts[2].statements[0], requirement: { title: "A requirement", mark, gap: null, chosen_by_ai: false } }],
+      }));
+      expect([...statement("s1").querySelectorAll("tr:first-child > *")].map((c) => c.textContent), mark).toEqual(["A requirement", "could not be established"]);
+      cleanup();
+    }
   });
 
   it("an official source stands before the press, whatever order a statement names them in", () => {

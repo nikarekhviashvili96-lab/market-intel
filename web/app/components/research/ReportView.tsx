@@ -97,7 +97,10 @@ function Cell({ field, s, body }: { field: string; s: Statement; body: ReportBod
   const missing = body.marks[NOT_ESTABLISHED] ?? NOT_ESTABLISHED;
   if (field === "source") return s.sources.length ? <Sources sources={s.sources} /> : NONE;
   if (field === "gap") return s.requirement?.gap ?? NONE;
-  if (field === "mark") return body.marks[s.requirement?.mark ?? ""] ?? missing;
+  if (field === "mark") {
+    const mark = s.requirement?.mark ?? "";
+    return Object.hasOwn(body.marks, mark) ? body.marks[mark] : missing; // "constructor" is a word every object carries
+  }
   if (field === "law_says") return s.text ?? missing;
   if (field === "requirement") return `${s.requirement?.title ?? NONE}${s.requirement?.chosenByAi ? ` (${body.texts.chosen_by_ai})` : ""}`;
   const value = s.row && Object.hasOwn(s.row, field) ? s.row[field] : null;
