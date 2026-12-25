@@ -580,11 +580,12 @@ function usRows(key: string, rows: Record<string, unknown>[]): Record<string, un
 // length through POST /__fake/economy?stalekey=1 and off again by any call without it.
 //   stalekey=1   the GEL per USD rate stopped arriving two weeks ago and its registry row calls that late, so its tile
 //                in the key line carries the "stale" mark — the tallest state such a tile has.
-let economyStaleKey = false;
-const STALE_KEY_SERIES = "NBGGELUSD";
-function staleKeyRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
-  if (key === "core.series") return rows.map((r) => (r.id === STALE_KEY_SERIES ? { ...r, stale_after_business_days: 2 } : r));
-  if (key === "markets.observations_latest") return rows.filter((r) => r.series_id !== STALE_KEY_SERIES || String(r.observation_date) < daysAgo(14));
+//   stalekey=long   the same for the figure with the longest title, "Georgia Real GDP, YoY" (D-132).
+let economyStaleKey: string | null = null;
+const STALE_KEY_SERIES: Record<string, string> = { "1": "NBGGELUSD", long: "GEOSTATGDPYOY" };
+function staleKeyRows(stale: string, key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
+  if (key === "core.series") return rows.map((r) => (r.id === stale ? { ...r, stale_after_business_days: 2 } : r));
+  if (key === "markets.observations_latest") return rows.filter((r) => r.series_id !== stale || String(r.observation_date) < daysAgo(14));
   return rows;
 }
 
@@ -671,7 +672,7 @@ function todayRows(key: string, rows: Record<string, unknown>[]): Record<string,
 /** The rows of a table as the signed-in account may read them. */
 function readableRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
   let out = economyLate ? lateRows(key, rows) : rows;
-  if (economyStaleKey) out = staleKeyRows(key, out);
+  if (economyStaleKey) out = staleKeyRows(economyStaleKey, key, out);
   if (economyUs) out = usRows(key, out);
   if (key === "markets.feed_items") out = [...(radarFresh ? freshRadar() : []), ...(leftOutNews ? leftOutItems() : []), ...(manyNews ? manyItems() : []), ...out, ...(radarExtra ? EXTRA_RADAR : [])];
   if (key === "markets.digests") out = digestMode === "none" ? [] : digestMode === "today" ? [todaysDigest(), ...out] : out;
@@ -806,7 +807,7 @@ const quotesOf = () =>
     };
   });
 
-const TABLES: Record<string, Record<string, unknown>[]> = {
+export const TABLES: Record<string, Record<string, unknown>[]> = {
   "core.series": [
     {
       id: DGS10.id, source_id: "fred", title: DGS10.title, short_title: DGS10.shortTitle, definition: DGS10.description,
@@ -1233,7 +1234,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (req.method === "POST" && url.pathname === "/__fake/economy") {
     economyLate = url.searchParams.get("late") === "1";
     economyUs = url.searchParams.get("us") === "1";
-    economyStaleKey = url.searchParams.get("stalekey") === "1";
+    economyStaleKey = STALE_KEY_SERIES[url.searchParams.get("stalekey") ?? ""] ?? null;
     await tellSite(url.searchParams);
     return send(req, res, 204);
   }

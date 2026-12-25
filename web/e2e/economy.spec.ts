@@ -41,15 +41,15 @@ const COUNTRIES: { name: string; path: string; old: OldPage; key: string[]; capt
   },
 ];
 
-/** Every figure of the key line whole (SPEC-0018 REQ-1802; AC-1801 "same text and value"): the value and the date are
- *  not cut, and nothing a tile holds passes its edges. Returns what is wrong, one line each. */
+/** Every figure of the key line whole (SPEC-0018 REQ-1802; AC-1801 "same text and value"): a tile's title, the value and
+ *  the date are not cut, and nothing a tile holds passes its edges. Returns what is wrong, one line each. */
 const keyLineFaults = (page: Page) =>
   page.locator('main [data-block="key"]').locator('[data-testid="tile"], [data-testid="key-figure"]').evaluateAll((tiles) => {
     const faults: string[] = [];
     for (const tile of tiles) {
       const name = tile.getAttribute("title") ?? tile.querySelector("a")?.getAttribute("title") ?? "?";
       const box = tile.getBoundingClientRect();
-      for (const id of ["tile-value", "key-value", "tile-date"]) {
+      for (const id of ["tile-title", "tile-value", "key-value", "tile-date"]) {
         for (const el of tile.querySelectorAll(`[data-testid="${id}"]`)) {
           if (!(el.textContent ?? "").trim()) faults.push(`${name}: ${id} is empty`);
           if (el.scrollWidth > el.clientWidth) faults.push(`${name}: ${id} "${el.textContent}" is cut — ${el.scrollWidth} px of text in ${el.clientWidth} px`);
@@ -272,6 +272,16 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const) {
     await inBothThemes(page, async (theme) => {
       expect(await keyLineFaults(page), `Georgia, a stale figure, ${width} px, ${theme}: the key line's figures are whole`).toEqual([]);
       await page.screenshot({ path: `${ORDER_SHOTS}/georgia-${width}-${theme}-stale.png`, clip: { x: 0, y: 0, width, height } });
+    });
+
+    // the longest title of the key line beside the mark: it takes a second line, no letter is cut (D-132)
+    await fetch(`${FAKE_URL}/__fake/economy?late=0&stalekey=long&quiet=1`, { method: "POST" });
+    await fetch(`${FAKE_URL}/__fake/today?role=owner`, { method: "POST" });
+    await open(page, georgia.path);
+    await expect(late, `${width} px: the check itself — the long title is the stale one`).toHaveAttribute("title", "Georgia Real GDP, YoY");
+    await inBothThemes(page, async (theme) => {
+      expect(await keyLineFaults(page), `Georgia, a stale figure with a long title, ${width} px, ${theme}: the key line's figures are whole`).toEqual([]);
+      await page.screenshot({ path: `${ORDER_SHOTS}/georgia-${width}-${theme}-stale-long.png`, clip: { x: 0, y: 0, width, height } });
     });
     await context.close();
   });

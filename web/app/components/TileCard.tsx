@@ -40,9 +40,9 @@ export function ChangeBadge({ change }: { change: Change }) {
 }
 
 /** `roomy`: a tile of a country page's key line (SPEC-0018 REQ-1802), which stands two to a row on a phone — about
- *  165 px each. Such a tile is at least the fixed height and grows with what it holds, and its date goes under the
- *  value when the two do not fit one row, so the value, the date, the stale mark, both changes and the 1-year line are
- *  whole at every width. Every other tile keeps the fixed height (D-039). */
+ *  165 px each. Such a tile is at least the fixed height and grows with what it holds: a long title takes a second
+ *  line (D-132), and the date goes under the value when the two do not fit one row, so the title, the value, the date,
+ *  the stale mark, both changes and the 1-year line are whole at every width. Every other tile keeps the fixed height (D-039). */
 export default function TileCard({ tile, roomy = false }: { tile: Tile; roomy?: boolean }) {
   return (
     <Link
@@ -58,8 +58,10 @@ export default function TileCard({ tile, roomy = false }: { tile: Tile; roomy?: 
         <span className="flex min-w-0 items-center gap-2">
           {tile.ticker ? <TickerLogo ticker={tile.ticker} profile={tile.logo} size={20} /> : null}
           <span
+            data-testid="tile-title"
             className={cn(
-              "truncate text-xs leading-snug font-semibold text-ink-2 group-hover:text-foreground dark:text-ink-3",
+              roomy ? "min-w-0 break-words" : "truncate",
+              "text-xs leading-snug font-semibold text-ink-2 group-hover:text-foreground dark:text-ink-3",
               keepCase(tile.title),
             )}
           >
