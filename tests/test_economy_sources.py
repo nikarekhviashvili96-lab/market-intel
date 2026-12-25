@@ -9,6 +9,7 @@ import json
 import re
 import time
 from collections.abc import Callable
+from decimal import Decimal
 from pathlib import Path
 
 import httpx
@@ -146,6 +147,10 @@ def test_garbage_is_refused(which: str, garbage: bytes) -> None:
         ("cbu", b"25.12.2026", b"2026/12/25", "no date"),
         ("nbkr", b"87,4500", b"87.4500", "decimal comma"),
         ("cbar", b"<Value>1.7</Value>", b"", "not a number"),
+        ("cbar", b"<Value>1.7</Value>", b"<Value>1E+99</Value>", "implausible"),
+        ("cpi", b'"2026-M11"', b'"0000-M11"', "another form"),
+        ("cpi", b'"2026-M11"', b'"2026-M10"', "a period appears twice"),
+        ("gdp", b'"countryiso3code":"KAZ"', b'"countryiso3code":["KAZ"]', "another country"),
     ],
 )
 def test_a_changed_answer_is_refused(which: str, old: bytes, new: bytes, why: str) -> None:
@@ -153,6 +158,44 @@ def test_a_changed_answer_is_refused(which: str, old: bytes, new: bytes, why: st
     assert old in body(name), "the case changes something"
     with pytest.raises(economy.EconomyParseError, match=why):
         parse(body(name).replace(old, new))
+
+
+def test_unemployment_outside_0_to_100_is_refused() -> None:
+    for wrong in (-0.1, 100.1):
+        page = json.loads(body("wb_unemp.json"))
+        next(rec for rec in page[1] if rec["value"] is not None)["value"] = wrong
+        with pytest.raises(economy.EconomyParseError, match="a value that is not a rate"):
+            economy.parse_world_bank(json.dumps(page).encode(), economy.UNEMPLOYMENT)
+
+
+def test_a_repeated_year_is_refused() -> None:
+    page = json.loads(body("wb_gdp.json"))
+    page[1].append(next(rec for rec in page[1] if rec["value"] is not None))
+    with pytest.raises(economy.EconomyParseError, match="a period appears twice"):
+        economy.parse_world_bank(json.dumps(page).encode(), economy.GDP_GROWTH)
+
+
+def _element(text: bytes, start: bytes) -> bytes:
+    """The first element that begins with `start`, to its own end tag or "/>"."""
+    at, name = text.index(start), start.split()[0].lstrip(b"<")
+    head = text.index(b">", at) + 1
+    return text[at:head] if text[head - 2:head] == b"/>" else text[at:text.index(b"</" + name + b">", at) + len(name) + 3]
+
+
+def test_a_repeated_series_is_refused() -> None:
+    text = body("imf_weo.xml")
+    series = _element(text, b"<Series ")
+    with pytest.raises(economy.EconomyParseError, match="a series appears twice"):
+        economy.parse_imf_weo(text.replace(series, series + series, 1))
+
+
+def test_two_latest_actual_years_are_refused() -> None:
+    text = body("imf_weo.xml")
+    group = next(g for g in re.findall(rb"<Group [^>]*>", text) if b"LATEST_ACTUAL_ANNUAL_DATA" in g and b"COUNTRY=" in g)
+    whole = _element(text, group)
+    other = re.sub(rb'LATEST_ACTUAL_ANNUAL_DATA="\d{4}"', b'LATEST_ACTUAL_ANNUAL_DATA="2020"', whole)
+    with pytest.raises(economy.EconomyParseError, match="two latest actual years"):
+        economy.parse_imf_weo(text.replace(whole, whole + other, 1))
 
 
 def test_two_dollar_entries_are_refused() -> None:
@@ -220,3 +263,72 @@ def test_a_rate_that_stopped_long_ago_is_refused() -> None:
         run = economy.Economy(client)
         with pytest.raises(economy.EconomyParseError, match="more than 30 days old"):
             run.fetch_for("NBKKZTUSD")(*run.span("NBKKZTUSD", NOW))
+
+
+# ── a rate that cannot be right, and an answer from elsewhere ───────────────────────────────────────────────────────
+BANKS = {
+    "NBKKZTUSD": ("nbk.xml", b"459.23", "nationalbank.kz"),
+    "CBUUZSUSD": ("cbu.json", b"12106.23", "cbu.uz"),
+    "NBKRKGSUSD": ("nbkr.xml", b"87,4500", "www.nbkr.kg"),
+    "CBARAZNUSD": ("cbar.xml", b">1.7<", "www.cbar.az"),
+}
+
+
+def ask_bank(sid: str, content: bytes, last: dict[str, Decimal] | None = None) -> ParsedSeries:
+    with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=content))) as client:
+        run = economy.Economy(client, last_rates=last)
+        return run.fetch_for(sid)(*run.span(sid, NOW))
+
+
+@pytest.mark.parametrize(("sid", "written"), [
+    ("NBKKZTUSD", b"45923"), ("NBKKZTUSD", b"4592.3"), ("NBKKZTUSD", b"45.923"), ("CBUUZSUSD", b"121.0623"),
+    ("CBUUZSUSD", b"1210623"), ("NBKRKGSUSD", b"8745,0000"), ("NBKRKGSUSD", b"0,8745"), ("CBARAZNUSD", b">17<"),
+    ("CBARAZNUSD", b">0.17<"),
+])
+def test_the_first_rate_is_held_against_a_fixed_range(sid: str, written: bytes) -> None:
+    name, rate, _ = BANKS[sid]
+    assert ask_bank(sid, body(name)).observations, "the recorded rate itself passes"
+    with pytest.raises(economy.EconomyParseError, match="refused: implausible rate") as refused:
+        ask_bank(sid, body(name).replace(rate, written))
+    assert written.strip(b"<>").decode() not in str(refused.value), "the log does not quote the answer"
+
+
+@pytest.mark.parametrize(("last", "passes"), [("400", True), ("354", True), ("353", False), ("656", True), ("657", False)])
+def test_a_rate_is_held_against_the_last_stored_one(last: str, passes: bool) -> None:
+    """459.23 is 29.7 % above 354 and 30.1 % above 353; 29.995 % below 656 and 30.1 % below 657."""
+    if passes:
+        assert values(ask_bank("NBKKZTUSD", body("nbk.xml"), {"NBKKZTUSD": Decimal(last)})) == {"2026-12-25": "459.23"}
+    else:
+        with pytest.raises(economy.EconomyParseError, match="refused: implausible rate"):
+            ask_bank("NBKKZTUSD", body("nbk.xml"), {"NBKKZTUSD": Decimal(last)})
+
+
+@pytest.mark.parametrize("to", ["http://nationalbank.kz/x", "https://example.org/x", "https://nationalbank.kz.example.org/x",
+                                "https://notnationalbank.kz/x", "https://nationalbank.kz:8443/x"])
+def test_a_redirect_elsewhere_is_refused_before_it_is_asked(to: str) -> None:
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        return httpx.Response(302, headers={"Location": to}) if len(asked) == 1 else httpx.Response(200, content=body("nbk.xml"))
+
+    with httpx.Client(transport=httpx.MockTransport(answer)) as client:
+        run = economy.Economy(client)
+        with pytest.raises(SourceError, match="nationalbank.kz sent the job to another address: refused"):
+            run.fetch_for("NBKKZTUSD")(*run.span("NBKKZTUSD", NOW))
+    assert len(asked) == 1
+
+
+def test_a_redirect_on_the_same_site_is_followed_and_a_circle_is_not() -> None:
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "www.nationalbank.kz":
+            return httpx.Response(200, content=body("nbk.xml"))
+        return httpx.Response(301, headers={"Location": "https://www.nationalbank.kz/rss/rates_all.xml"})
+
+    with httpx.Client(transport=httpx.MockTransport(answer)) as client:
+        run = economy.Economy(client)
+        assert values(run.fetch_for("NBKKZTUSD")(*run.span("NBKKZTUSD", NOW))) == {"2026-12-25": "459.23"}
+    circle = httpx.MockTransport(lambda r: httpx.Response(302, headers={"Location": str(r.url)}))
+    with httpx.Client(transport=circle) as client, pytest.raises(SourceError, match="too many redirects"):
+        run = economy.Economy(client)
+        run.fetch_for("NBKKZTUSD")(*run.span("NBKKZTUSD", NOW))
