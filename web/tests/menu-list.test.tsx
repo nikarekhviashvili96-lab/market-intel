@@ -359,10 +359,11 @@ describe("the shipped list", () => {
     expect(otherAliases(readFileSync(path.join(WEB, "tsconfig.json"), "utf-8"))).toEqual([]);
   });
 
-  it("Economy's tabs are the list of countries, in its order", () => {
+  it("Economy's tabs are the countries outside a group, in the list's order", () => {
     const economy = MENU.find((s) => s.name === "Economy")!;
     expect(economy.tabs.map((t) => [t.href, t.name])).toEqual(COUNTRY_TABS);
-    expect(economy.tabs.length).toBe(COUNTRIES.length);
+    expect(economy.tabs.length).toBe(COUNTRIES.filter((c) => !c.group).length);
+    expect(COUNTRIES.some((c) => c.group), "the check itself: the list has a group").toBe(true);
   });
 
   it("the News tabs and the Radar name the sources their pages read", () => {

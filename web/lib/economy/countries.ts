@@ -7,15 +7,19 @@ import type { SignalSection } from "@/app/components/SignalMark";
 import type { Region } from "@/lib/news-category";
 import type { TileDef } from "@/lib/overview";
 import type { PORTFOLIOS } from "@/lib/pension";
+import { EMERGING_MARKETS } from "./emerging-markets";
 import { GEORGIA } from "./georgia";
 import { UNITED_STATES } from "./united-states";
 
-/** A tile: a registry series (lib/overview.ts buildTile), or one of the fund tiles of lib/pension.ts. */
-export type TileSpec =
+/** A tile: a registry series (lib/overview.ts buildTile), or one of the fund tiles of lib/pension.ts. These can stand in
+ *  the key line; a forecast cannot. */
+export type KeyTileSpec =
   | ({ kind: "series" } & TileDef)
   | { kind: "fund-net-assets" }
   | { kind: "fund-portfolio-return"; portfolio: (typeof PORTFOLIOS)[number]["id"] }
   | { kind: "fund-participants" };
+/** `forecast`: one year's value of a series of forecasts, labelled as one: this calendar year's (`ahead` 0) or the next. */
+export type TileSpec = KeyTileSpec | { kind: "forecast"; base: string; ahead: 0 | 1 };
 
 /** What is drawn of a series (lib/transforms.ts, lib/pension.ts): as stored; its change on a year in %; its average
  *  per month; its change on the period before; the last point of each week; or the value in force at each month's
@@ -76,13 +80,21 @@ export type Country = {
   description: string;
   /** the lit cell of the mark beside the title */
   mark: SignalSection;
+  /** the group the country belongs to: its page is there only for a reader who sees at least three of its key figures
+   *  (lib/economy/listed.ts), and it has no tab of its own. Without it: a tab of its own, always there. */
+  group?: "emerging-markets";
+  /** a figure's period is followed by its frequency: "Nov 2026, monthly" */
+  frequency?: true;
+  /** a figure that is not stored, or that the reader may not see, is left out whole: tile, chart and credit line;
+   *  without it the place stays, with a note */
+  leaveOut?: true;
   /** the page's one read of series, window by window: the same windows as before the move, so what is kept between
    *  requests (lib/cached.ts) is shared with every other page that asks for them */
   reads: ({ ids: string[] } & ({ months: number } | { since: string }))[];
   /** The key line at the top of the page (SPEC-0018 REQ-1801, REQ-1802): an ordered list of candidates, each a tile that one of
    *  the groups below also names; the line shows the first KEY_LINE of them, and a figure drawn there is not drawn a
    *  second time in its group. `look`: full tiles, or the short row of key figures — as the page drew them before. */
-  keyFigures: { label: string; look: "tiles" | "figures"; tiles: TileSpec[] };
+  keyFigures: { label: string; look: "tiles" | "figures"; tiles: KeyTileSpec[] };
   /** The page's data, every group open on it: `indicators`, then `more`. Where the data, the news and the other blocks
    *  stand is the template's (app/economy/CountryView.tsx), the same for every country; an entry has no say in it. */
   indicators: GroupSpec[];
@@ -96,11 +108,12 @@ export type Country = {
 /** How many of an entry's key-figure candidates the key line shows (SPEC-0018 REQ-1801: "the first four"). */
 export const KEY_LINE = 4;
 
-/** In the order of the Economy tabs (SPEC-0018 REQ-1803): the menu's list (lib/menu.json) names the same. */
-export const COUNTRIES: readonly Country[] = [GEORGIA, UNITED_STATES];
+/** In the order of the Economy tabs (SPEC-0018 REQ-1803), then each group's countries in the order of its row. */
+export const COUNTRIES: readonly Country[] = [GEORGIA, UNITED_STATES, ...EMERGING_MARKETS];
 
-/** The Economy section's tabs and Today's quick links: [address, name] of every country, in the list's order. */
-export const COUNTRY_TABS: readonly (readonly [string, string])[] = COUNTRIES.map((c) => [`/economy/${c.slug}`, c.name] as const);
+/** The Economy section's tabs and Today's quick links: [address, name] of every country outside a group, in the list's
+ *  order; the menu's list (lib/menu.json) names the same. */
+export const COUNTRY_TABS: readonly (readonly [string, string])[] = COUNTRIES.filter((c) => !c.group).map((c) => [`/economy/${c.slug}`, c.name] as const);
 
 /** The entry an address names; anything that is not in the list has none. */
 export function countryOf(slug: string, countries: readonly Country[] = COUNTRIES): Country | undefined {

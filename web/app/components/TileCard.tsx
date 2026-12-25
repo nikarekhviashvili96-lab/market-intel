@@ -92,10 +92,12 @@ export default function TileCard({ tile, roomy = false }: { tile: Tile; roomy?: 
               <ChangeBadge key={c.label} change={c} />
             ))}
           </span>
-          <span className="mt-auto flex items-end gap-2 pt-1">
-            <span className="pb-0.5 text-[11px] font-medium tracking-wider text-ink-3 uppercase">1Y</span>
-            <Sparkline points={tile.spark} />
-          </span>
+          {tile.spark.length ? (
+            <span className="mt-auto flex items-end gap-2 pt-1">
+              <span className="pb-0.5 text-[11px] font-medium tracking-wider text-ink-3 uppercase">1Y</span>
+              <Sparkline points={tile.spark} />
+            </span>
+          ) : null}
         </>
       )}
     </Link>

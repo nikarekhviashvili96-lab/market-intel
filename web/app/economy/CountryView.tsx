@@ -13,7 +13,8 @@ import { ChartCard, NoData, SourcesFooter, TileGrid } from "@/app/components/Pag
 import { CardSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import TileCard from "@/app/components/TileCard";
 import { KEY_LINE, type CaptionPart, type ChartSpec, type Country, type GroupSpec, type LineSpec, type TileSpec } from "@/lib/economy/countries";
-import { formatDate, formatPeriod } from "@/lib/format";
+import { formatDate, formatPeriod, formatValue, periodOf } from "@/lib/format";
+import { headlineOf } from "@/lib/headline";
 import type { LoadedFeed } from "@/lib/load-feed";
 import type { SeriesData } from "@/lib/load-many";
 import { firstTab } from "@/lib/menu-list";
@@ -25,7 +26,7 @@ import { netAssetsTile, participantsTile, PORTFOLIOS, portfolioTile, weekly } fr
 import { difference, monthlyAverage, monthlyStep, monthsBefore, rowsByDate, yoy } from "@/lib/transforms";
 
 type Role = "owner" | "viewer";
-type Data = { series: Map<string, SeriesData>; role: Role; now: Date; today: string };
+type Data = { series: Map<string, SeriesData>; role: Role; now: Date; today: string; frequency: boolean; leaveOut: boolean };
 type Rows = ReturnType<typeof rowsByDate>;
 
 const BLOCK_HEADING = "font-serif text-2xl leading-tight font-semibold";
@@ -47,8 +48,29 @@ export function newsRegionOf(entry: Country) {
   return entry.news ? (REGIONS.find((r) => r.id === entry.news?.region) ?? null) : null;
 }
 
+/** One year's forecast: its value and "IMF forecast 2027". No change, no 1-year line and no stale mark, which are about
+ *  what was measured. */
+function forecastTile(spec: Extract<TileSpec, { kind: "forecast" }>, d: Data): Tile {
+  const base = shown(spec.base, d) ? d.series.get(spec.base) : undefined;
+  const year = String(Number(d.today.slice(0, 4)) + spec.ahead);
+  const point = base?.points.find((p) => p.date.startsWith(year));
+  const tile = { key: `${spec.base}-forecast-${spec.ahead}`, title: base?.row.short_title ?? spec.base, ticker: null, logo: {}, href: `/series/${spec.base}`, changes: [], spark: [], stale: false };
+  if (!base || !point) return { ...tile, value: null, date: null, note: "No forecast has been loaded yet" };
+  const { digits } = headlineOf(spec.base, base.row.units, base.row.unit_symbol);
+  return { ...tile, value: formatValue(point.value, base.row.unit_symbol, digits), date: `IMF forecast ${year}`, note: null };
+}
+
+/** The tile, with its series' frequency after its period where the entry asks for it. */
 function tileOf(spec: TileSpec, d: Data): Tile {
+  const tile = plainTile(spec, d);
+  const frequency = d.frequency && "base" in spec ? d.series.get(spec.base)?.row.frequency : undefined;
+  return frequency && tile.date ? { ...tile, date: `${tile.date}, ${periodOf(frequency)}` } : tile;
+}
+
+function plainTile(spec: TileSpec, d: Data): Tile {
   switch (spec.kind) {
+    case "forecast":
+      return forecastTile(spec, d);
     case "series":
       return buildTile(spec, d.series, d.role, d.now);
     case "fund-net-assets":
@@ -59,6 +81,14 @@ function tileOf(spec: TileSpec, d: Data): Tile {
       return participantsTile(d.series, d.role, d.now);
   }
 }
+
+/** Whether anything of a series can be shown to this reader: it is stored, and its source is theirs to see. */
+function shown(id: string, d: Data): boolean {
+  const s = d.series.get(id);
+  return Boolean(s && s.points.length > 0 && (d.role === "owner" || s.shareable));
+}
+
+const linesOf = (chart: ChartSpec): LineSpec[] => (chart.kind === "lines" ? chart.lines : [chart.bars, chart.line]);
 
 function drawn(line: LineSpec, d: Data): Point[] {
   const points = d.series.get(line.series)?.points ?? [];
@@ -107,7 +137,7 @@ function captionOf(parts: CaptionPart[], rows: Rows, d: Data): string {
 }
 
 function Chart({ chart, d }: { chart: ChartSpec; d: Data }) {
-  const lines = chart.kind === "lines" ? chart.lines : [chart.bars, chart.line];
+  const lines = linesOf(chart);
   const rows = rowsByDate(Object.fromEntries(lines.map((l) => [l.key, drawn(l, d)])), since(chart.from, d.today));
   const side = ({ key, name, unitSymbol, color, digits }: LineSpec & { unitSymbol: string }) => ({ key, name, unitSymbol, color, ...(digits === undefined ? {} : { digits }) });
   return (
@@ -132,8 +162,9 @@ function Chart({ chart, d }: { chart: ChartSpec; d: Data }) {
 
 /** A group of the data block. `drawnAbove`: the keys of the figures the key line shows — they are not drawn again. */
 function Group({ group, d, drawnAbove }: { group: GroupSpec; d: Data; drawnAbove: Set<string> }) {
-  const tiles = group.tiles.map((spec) => tileOf(spec, d)).filter((t) => !drawnAbove.has(t.key));
-  const charts = group.charts.map((chart) => <Chart key={chart.testId} chart={chart} d={d} />);
+  const tiles = group.tiles.map((spec) => tileOf(spec, d)).filter((t) => !drawnAbove.has(t.key) && !(d.leaveOut && t.value === null));
+  const charts = group.charts.filter((chart) => !d.leaveOut || linesOf(chart).every((l) => shown(l.series, d))).map((chart) => <Chart key={chart.testId} chart={chart} d={d} />);
+  if (tiles.length === 0 && charts.length === 0) return null;
   return (
     <div className={`flex flex-col ${GROUP_GAP[group.look]}`}>
       {tiles.length === 0 ? null : group.look === "figures" ? (
@@ -164,14 +195,14 @@ export default function CountryView({
   news: LoadedFeed | null;
   now: Date;
 }) {
-  const d: Data = { series, role, now, today: now.toISOString().slice(0, 10) };
+  const d: Data = { series, role, now, today: now.toISOString().slice(0, 10), frequency: entry.frequency === true, leaveOut: entry.leaveOut === true };
   const spec = entry.news;
   const region = newsRegionOf(entry);
   const headlines =
     spec && news?.kind === "readable"
       ? news.items.map((it) => ({ ...it, label: categorize(it.title, spec.topics) })).filter((it) => it.label !== OTHER.name).slice(0, spec.shown)
       : [];
-  const credits = [...new Set(entry.credits.series.map((id) => series.get(id)?.row.credit_line).filter(Boolean))].sort() as string[];
+  const credits = [...new Set(entry.credits.series.filter((id) => !d.leaveOut || shown(id, d)).map((id) => series.get(id)?.row.credit_line).filter(Boolean))].sort() as string[];
 
   // the key line: the first KEY_LINE candidates, each named with the group it belongs to in the data below
   const groups = [...entry.indicators, ...entry.more];
@@ -179,7 +210,7 @@ export default function CountryView({
     const tile = tileOf(spec, d);
     const home = groups.find((g) => g.tiles.some((other) => tileOf(other, d).key === tile.key));
     return { tile, group: home?.label ?? entry.keyFigures.label };
-  });
+  }).filter((k) => !d.leaveOut || k.tile.value !== null);
   const drawnAbove = new Set(keyTiles.map((k) => k.tile.key));
   // the link of the empty news line: only for a reader whose menu has the News section (SPEC-0018 REQ-1818 — nobody
   // is sent to a section hidden from them), and to the first tab they see there

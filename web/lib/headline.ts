@@ -8,10 +8,17 @@ import { digitsFor } from "./format";
 /** Series published as a one-decimal percentage. */
 export const ONE_DECIMAL_SERIES = new Set(["GEOSTATCPIYOY", "UNRATE", "GEOSTATUNEMP", "GEOSTATGDPYOY"]);
 
+/** The IMF's and the World Bank's percentages of the countries of SPEC-0018 step B (an id ends with the country's three
+ *  letters): shown to one decimal, as the other inflation, growth and unemployment figures of the site. */
+const ONE_DECIMAL_FAMILY = /^(IMFCPIYOY|WBGDPGROWTH|WBUNEMP|IMFWEOGDPF|IMFWEOCPIF)[A-Z]{3}$/;
+/** Exchange rates their central bank publishes with two decimals, not four. */
+const TWO_DECIMAL_RATES = new Set(["NBKKZTUSD", "CBUUZSUSD"]);
+
 export type ChangeUnit = "bp" | "pp" | "own";
 
 export function headlineOf(seriesId: string, units: string, unitSymbol: string): { digits: number; change: ChangeUnit } {
-  if (ONE_DECIMAL_SERIES.has(seriesId)) return { digits: 1, change: "pp" };
+  if (ONE_DECIMAL_SERIES.has(seriesId) || ONE_DECIMAL_FAMILY.test(seriesId)) return { digits: 1, change: "pp" };
   if (unitSymbol === "%") return { digits: 2, change: "bp" };
+  if (TWO_DECIMAL_RATES.has(seriesId)) return { digits: 2, change: "own" };
   return { digits: digitsFor(units), change: "own" };
 }
