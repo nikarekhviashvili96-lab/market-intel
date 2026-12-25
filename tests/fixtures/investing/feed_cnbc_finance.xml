@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?><rss xmlns:metadata="http://search.cnbc.com/rss/2.0/modules/siteContentMetadata" version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <atom:link rel="self" type="application/rss+xml" href="https://www.cnbc.com/id/10000664/device/rss/rss.html"/>
+    <language>en-us</language>
+    <ttl>60</ttl>
+    <title>Finance</title>
+    <lastBuildDate>Thu, 24 Dec 2026 18:08 GMT</lastBuildDate>
+    <pubDate>Thu, 24 Dec 2026 18:08 GMT</pubDate>
+    <link>https://www.cnbc.com/</link>
+    <description><![CDATA[Sample channel]]></description>
+    <item>
+      <link>https://www.cnbc.com/2026/12/24/sample-grocer-merger.html</link>
+      <guid isPermaLink="false">900001</guid>
+      <metadata:type>cnbcnewsstory</metadata:type>
+      <metadata:id>900001</metadata:id>
+      <metadata:sponsored>false</metadata:sponsored>
+      <title>Sample: Grocer Alpha agrees merger with rival Beta</title>
+      <description><![CDATA[Invented text that must never be stored.]]></description>
+      <pubDate>Thu, 24 Dec 2026 16:30:00 GMT</pubDate>
+    </item>
+    <item>
+      <link>https://www.cnbc.com/2026/12/24/sample-stocks.html</link>
+      <guid isPermaLink="false">900002</guid>
+      <metadata:type>cnbcnewsstory</metadata:type>
+      <metadata:id>900002</metadata:id>
+      <metadata:sponsored>false</metadata:sponsored>
+      <title>Sample: Stocks slide as yields climb</title>
+      <description><![CDATA[Invented text that must never be stored.]]></description>
+      <pubDate>Thu, 24 Dec 2026 14:30:00 GMT</pubDate>
+    </item>
+    <item>
+      <link>https://www.cnbc.com/2026/12/23/sample-lender.html</link>
+      <guid isPermaLink="false">900003</guid>
+      <metadata:type>cnbcnewsstory</metadata:type>
+      <metadata:id>900003</metadata:id>
+      <metadata:sponsored>false</metadata:sponsored>
+      <title>Sample: Lender Gamma &amp; Sons opens a new desk</title>
+      <description><![CDATA[Invented text that must never be stored.]]></description>
+      <pubDate>Wed, 23 Dec 2026 09:30:00 GMT</pubDate>
+    </item>
+    <item>
+      <link>http://www.cnbc.com/2026/12/23/sample-plain.html</link>
+      <guid isPermaLink="false">900004</guid>
+      <metadata:type>cnbcnewsstory</metadata:type>
+      <metadata:id>900004</metadata:id>
+      <metadata:sponsored>false</metadata:sponsored>
+      <title>Sample: An item whose link is not secure</title>
+      <description><![CDATA[Invented text that must never be stored.]]></description>
+      <pubDate>Wed, 23 Dec 2026 08:30:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>

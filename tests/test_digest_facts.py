@@ -4,10 +4,13 @@ No database: a stand-in connection answers the builder's own queries."""
 
 from __future__ import annotations
 
+import ast
 import datetime as dt
 import json
 import math
 import re
+import sqlite3
+from pathlib import Path
 
 from ingest import digest_facts as F
 
@@ -379,3 +382,72 @@ def test_positioning_reaches_the_facts_and_their_numbers_are_allowed() -> None:
     assert gold["net_text"] == "151,238 contracts" and gold["change_text"] == "+11,238"
     assert "SPX" not in facts["positioning"]
     assert G.number_ok(G.tokens("151,238 contracts")[0], G.allowed(facts))
+
+
+# ---- SPEC-0021 REQ-2108 / AC-2110: no headline of News → Investing's feeds reaches an AI model
+
+class NewsTable(StandIn):
+    """The builder's three headline queries run for real, on a small table with one item of every region."""
+
+    ROWS = [("investing", "news", "cnbc", "INVESTED: AI lender Alpha agrees merger"),
+            ("global", "news", "finnhub", "Fed holds"), ("ai", "news", "openai", "A new AI model"),
+            ("georgia", "news", "ocmedia", "TBILISI budget"), ("global", "radar", "bis", "Basel text")]
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.table = sqlite3.connect(":memory:")
+        self.table.execute("attach ':memory:' as markets")
+        self.table.execute("create table markets.feed_items (region, kind, source_id, title, link, publisher, category,"
+                           " published_at, as_of)")
+        for i, (region, kind, source_id, title) in enumerate(self.ROWS):
+            at = (NOW - dt.timedelta(hours=i + 1)).isoformat()
+            self.table.execute("insert into markets.feed_items values (?, ?, ?, ?, ?, 'Sample', 'News', ?, ?)",
+                               (region, kind, source_id, title, f"https://n.test/{i}", at, at))
+
+    def execute(self, sql: str, params: tuple = ()):
+        if "markets.feed_items" not in sql:
+            return super().execute(sql, params)
+        asked = tuple(p.isoformat() if isinstance(p, dt.datetime) else p for p in params)
+        rows = self.table.execute(sql.replace("%s", "?"), asked).fetchall()
+        when = re.search(r"published_at", sql.split(" from ")[0]) is not None
+        return Rows([(*r[:4], dt.datetime.fromisoformat(r[4]), *r[5:]) if when else r for r in rows])
+
+
+def test_no_investing_headline_is_in_the_text_given_to_the_model() -> None:
+    text = json.dumps(F.build(F.read_inputs(NewsTable(), NOW)), default=str)
+    assert "Fed holds" in text and "A new AI model" in text  # the table was read
+    assert "INVESTED" not in text and "TBILISI" not in text
+
+
+def _feed_queries() -> list[tuple[str, str]]:
+    """(file, text) of every string in ingest/ that reads the feed table, joined as Python joins it."""
+    found = []
+    for path in sorted((Path(__file__).resolve().parents[1] / "ingest").rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and re.search(
+                    r"\bselect\b.*\bfrom\s+markets\.feed_items", node.value, re.I | re.S):
+                found.append((path.name, node.value))
+    return found
+
+
+def _names_what_it_reads(sql: str) -> bool:
+    """The query reads the Radar alone, one source by name, or News of regions it names — never Investing's."""
+    if re.search(r"\bkind = 'radar'", sql) or re.search(r"\bsource_id = 'finnhub'", sql):
+        return True
+    region = re.search(r"\bregion (?:= '(\w+)'|in \(([^)]*)\))", sql)
+    return region is not None and "investing" not in region.group(0)
+
+
+def test_every_query_of_news_names_the_regions_it_reads() -> None:
+    queries = _feed_queries()
+    assert {name for name, _ in queries} >= {"digest_facts.py", "newsletter.py", "feeds.py", "__main__.py"}
+    assert len(queries) >= 6
+    assert [(name, sql) for name, sql in queries if not _names_what_it_reads(sql)] == []
+
+
+def test_the_check_of_the_queries_sees_a_query_without_a_region() -> None:
+    start = "select title from markets.feed_items where kind = 'news'"
+    assert not _names_what_it_reads(start)
+    assert not _names_what_it_reads(f"{start} and region = 'investing'")
+    assert not _names_what_it_reads(f"{start} and region in ('global', 'investing')")
+    assert _names_what_it_reads(f"{start} and region in ('ai', 'global')")

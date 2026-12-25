@@ -1,0 +1,359 @@
+{
+ "log": [
+  "scheduler: no dispatch logged yet",
+  "finnhub: success, items added 3",
+  "bis: success, items added 12",
+  "fsb: success, items added 4",
+  "ecb: success, items added 19",
+  "eba: success, items added 4",
+  "fed: success, items added 4",
+  "boe: failed, items added 0",
+  "boe note: www.bankofengland.co.uk answered HTTP 503",
+  "srb: success, items added 7",
+  "fdic: success, items added 33",
+  "adb: success, items added 20",
+  "eib: success, items added 14",
+  "aiib: success, items added 10",
+  "finma: success, items added 24",
+  "esrb: success, items added 45",
+  "ocmedia: success, items added 4",
+  "jamnews: success, items added 4",
+  "netgazeti: success, items added 10",
+  "forbesge: success, items added 2",
+  "openai: success, items added 20",
+  "deepmind: success, items added 20",
+  "mittr: success, items added 10",
+  "arstechnica: success, items added 20",
+  "theverge: success, items added 10",
+  "worldbank: success, items added 30",
+  "googlenews: success, items added 7",
+  "feeds only: 1 with a note (recorded as failed, not a job failure); N s"
+ ],
+ "runs": [
+  [
+   "finnhub",
+   "success",
+   3,
+   null
+  ],
+  [
+   "bis",
+   "success",
+   12,
+   null
+  ],
+  [
+   "fsb",
+   "success",
+   4,
+   null
+  ],
+  [
+   "ecb",
+   "success",
+   19,
+   null
+  ],
+  [
+   "eba",
+   "success",
+   4,
+   null
+  ],
+  [
+   "fed",
+   "success",
+   4,
+   null
+  ],
+  [
+   "boe",
+   "failed",
+   0,
+   "www.bankofengland.co.uk answered HTTP 503"
+  ],
+  [
+   "srb",
+   "success",
+   7,
+   null
+  ],
+  [
+   "fdic",
+   "success",
+   33,
+   null
+  ],
+  [
+   "adb",
+   "success",
+   20,
+   null
+  ],
+  [
+   "eib",
+   "success",
+   14,
+   null
+  ],
+  [
+   "aiib",
+   "success",
+   10,
+   null
+  ],
+  [
+   "finma",
+   "success",
+   24,
+   null
+  ],
+  [
+   "esrb",
+   "success",
+   45,
+   null
+  ],
+  [
+   "ocmedia",
+   "success",
+   4,
+   null
+  ],
+  [
+   "jamnews",
+   "success",
+   4,
+   null
+  ],
+  [
+   "netgazeti",
+   "success",
+   10,
+   null
+  ],
+  [
+   "forbesge",
+   "success",
+   2,
+   null
+  ],
+  [
+   "openai",
+   "success",
+   20,
+   null
+  ],
+  [
+   "deepmind",
+   "success",
+   20,
+   null
+  ],
+  [
+   "mittr",
+   "success",
+   10,
+   null
+  ],
+  [
+   "arstechnica",
+   "success",
+   20,
+   null
+  ],
+  [
+   "theverge",
+   "success",
+   10,
+   null
+  ],
+  [
+   "worldbank",
+   "success",
+   30,
+   null
+  ],
+  [
+   "googlenews",
+   "success",
+   7,
+   null
+  ]
+ ],
+ "rows": {
+  "finnhub": {
+   "count": 3,
+   "region": [
+    "news/global"
+   ],
+   "sha256": "88e71a29e3e420e973e5fbbecd05c6b4c6f72f9f5bd1c7da1d1c186ae1398bdb"
+  },
+  "bis": {
+   "count": 12,
+   "region": [
+    "radar/global"
+   ],
+   "sha256": "bfd2a7043393e4290f0918ddd78d6430fe1a10fc5018eacc7108be5df0e8294f"
+  },
+  "fsb": {
+   "count": 4,
+   "region": [
+    "radar/global"
+   ],
+   "sha256": "4bb8f1a62b0a4a98e5acc619304d468750567db852996e0c46b82bd36c01388d"
+  },
+  "ecb": {
+   "count": 19,
+   "region": [
+    "radar/global"
+   ],
+   "sha256": "d03ac967837dc0a9f8a51b6cf8c2752399b6f42626d70495beaa1ffdf3e95907"
+  },
+  "eba": {
+   "count": 4,
+   "region": [
+    "radar/global"
+   ],
+   "sha256": "d962b22e36811f8df3a45ba0ef873fdae283c3936ad14e12ebab469547fb7e74"
+  },
+  "fed": {
+   "count": 4,
+   "region": [
+    "radar/global"
+   ],
+   "sha256": "21159392eafed36c5c954652fb5ce0515c26b85320ebe1586df55e727a161e2e"
+  },
+  "boe": {
+   "count": 0,
+   "region": [],
+   "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "srb": {
+   "count": 7,
+   "region": [
+    "radar/global"
+   ],
+   "sha256": "e3d817ab9676e724ee07b05d0c39bc9275693f3442604d64266f646e18f30f64"
+  },
+  "fdic": {
+   "count": 33,
+   "region": [
+    "radar/global"
+   ],
+   "sha256": "1b940e7479bfad5abee3f621f4b65213cd4028add433f0394dd79ff5f8098b45"
+  },
+  "adb": {
+   "count": 20,
+   "region": [
+    "radar/global"
+   ],
+   "sha256": "489c447e4d96e65bf64b1e26e3f9f3f54cbd20bdc331074c928f2e0465cbe995"
+  },
+  "eib": {
+   "count": 14,
+   "region": [
+    "radar/global"
+   ],
+   "sha256": "8262a47084cac5331e20f3d2f466a1a8bea420723aff5523933ca9b076188d40"
+  },
+  "aiib": {
+   "count": 10,
+   "region": [
+    "radar/global"
+   ],
+   "sha256": "3cb74867d65d4f9a95a39b6bdcfcbe77256ef2c1cc6babb1e01343e9204fcec3"
+  },
+  "finma": {
+   "count": 24,
+   "region": [
+    "radar/global"
+   ],
+   "sha256": "67a0e8fd9252d8dbedfde4660924b0904befcbc7779653e285de708b5e4d396f"
+  },
+  "esrb": {
+   "count": 45,
+   "region": [
+    "radar/global"
+   ],
+   "sha256": "239f8a7357928a96cb54de8a74b3ee91eeeb78d8886c9ae8d565e27ed39ac5a3"
+  },
+  "ocmedia": {
+   "count": 4,
+   "region": [
+    "news/georgia"
+   ],
+   "sha256": "a4bc4026aaa88a8cc170fc9cb85ee975210145464f5a1d009a9539fdf47f390e"
+  },
+  "jamnews": {
+   "count": 4,
+   "region": [
+    "news/georgia"
+   ],
+   "sha256": "6ca0be4bc57f0b3e30f41a23403f9db7c6b7d17d45f873621ad74b2f5bd146f5"
+  },
+  "netgazeti": {
+   "count": 10,
+   "region": [
+    "news/georgia"
+   ],
+   "sha256": "642e630234ce56705bfec99d01e25530138b2c2f1c83923930c03bd014f3b791"
+  },
+  "forbesge": {
+   "count": 2,
+   "region": [
+    "news/georgia"
+   ],
+   "sha256": "4b8b1b31b5e6367f757ecfc66870de9489985c8e1820db7171ce12e46a00cc11"
+  },
+  "openai": {
+   "count": 20,
+   "region": [
+    "news/ai"
+   ],
+   "sha256": "0eb7eb36e63fe81b276776f102c1005ecc60b476a8e42edeaa7aae8b4779b951"
+  },
+  "deepmind": {
+   "count": 20,
+   "region": [
+    "news/ai"
+   ],
+   "sha256": "27603b9b9ef9d4f8fc309fdeb3cc3c5654a2da9743a94fe05e43543ce96084e4"
+  },
+  "mittr": {
+   "count": 10,
+   "region": [
+    "news/ai"
+   ],
+   "sha256": "34ea36e25bc6d3aac701dc6763aeac6553bb967b02b282cb34c593ff550a9f45"
+  },
+  "arstechnica": {
+   "count": 20,
+   "region": [
+    "news/ai"
+   ],
+   "sha256": "581083fb0aa89ce30636a50e85c35f82136399eaeae0e34c3b799bb28623fe7e"
+  },
+  "theverge": {
+   "count": 10,
+   "region": [
+    "news/ai"
+   ],
+   "sha256": "f02de47025ffd0baf8a6de98464d66c8287251d16ea1869442ac5ffe29b8df3c"
+  },
+  "worldbank": {
+   "count": 30,
+   "region": [
+    "radar/global"
+   ],
+   "sha256": "b69b1c5a5ab27e81de7570f9ac53bc76d713bf848eda438e2a83d2282f6ac40e"
+  },
+  "googlenews": {
+   "count": 7,
+   "region": [
+    "news/georgia"
+   ],
+   "sha256": "2d0d263a27e37a3d2a13bcee7e1068b2e79161778d84cf49830053235ac5d1ef"
+  }
+ }
+}
