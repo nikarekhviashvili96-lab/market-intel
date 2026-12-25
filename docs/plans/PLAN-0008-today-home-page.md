@@ -1,0 +1,184 @@
+---
+id: PLAN-0008
+type: plan
+title: The home page "Today" — build plan for SPEC-0023 in two pull requests
+status: draft
+created: 2026-12-23
+updated: 2026-12-25
+spec: "[[SPEC-0023-today-home-page]]"
+adrs:
+  - "[[ADR-0100-stack-and-hosting]]"
+  - "[[ADR-0101-data-and-access-model]]"
+  - "[[ADR-0104-cross-request-data-cache]]"
+  - "[[ADR-0106-closes-in-one-answer]]"
+  - "[[ADR-0108-issue-storage-one-set-of-tables-for-every-kind]]"
+---
+
+# PLAN-0008: The home page "Today"
+
+Written together with the spec on the owner's word of 2026-12-23 ("first write a short spec and a plan and leave
+both ready for my approval; do not build before I approve"). The spec is in `review`, not approved: this plan cannot
+be approved before `/approve spec 0023`, and nothing of it is built before `/approve plan 0008`.
+
+## 1. Approach
+
+Two pull requests, as the owner said. **PR 1** rebuilds the page's frame and ships blocks 1, 2, 3, 5 and 7 with the
+removals; **PR 2** adds blocks 4, 6, 8 and 9. Each passes every gate by itself and leaves a whole page on live: after
+PR 1 the page has no gap where a later block will stand, because a block that is not there is simply not drawn
+(REQ-2311).
+
+Everything is read the way today's page reads: as the signed-in user through row-level security
+([[ADR-0101-data-and-access-model]]), stored data through the role-keyed cache of
+[[ADR-0104-cross-request-data-cache]] (`web/lib/cached.ts`), closes through the one-answer function of
+[[ADR-0106-closes-in-one-answer]], the newsletter through `web/lib/issues.ts`
+([[ADR-0108-issue-storage-one-set-of-tables-for-every-kind]]). Each block streams in behind its own skeleton, as
+now. Every number is worked out in a pure function in `web/lib/` with a unit test written first; `web/app/page.tsx`
+only places the blocks. No new package, no new scheduled job, no model call, no new workflow file. No architecture
+decision is needed: nothing here is hard to reverse (see §5).
+
+**Speed is measured first.** Today is not among the pages `web/e2e/speed.spec.ts` measures now (verified
+2026-12-23), so T1 adds it and records the "before" numbers on the unchanged page before any other change.
+
+**"Market mood" has a stop.** Its test on stored history could not be run while the documents were written (no
+database access). It is the first task of PR 2 (T11) and ends with a stop for the owner's word; the block's task
+(T12) starts only after a written yes. If the owner changes a part, the spec is reopened for that part first; if
+the owner drops the block, T12 is struck with a dated line under the deviations and PR 2 ships without it.
+
+**Migrations — verified against `supabase/migrations/` on 2026-12-23.**
+
+| Migration | Needed? | Why | When |
+|---|---|---|---|
+| Register the pound's rate series `NBGGELGBP` if absent (one call of the existing `core.register_fx('GBP')`) | **Yes**, in PR 1 | No migration creates the row; it exists only if a pound-priced ticker was ever tracked, which was not checked on live. The call does nothing when the row exists. | T5 — the owner's yes when the task starts: merging applies it to the live database through the `migrate` workflow |
+| Registry rows for PCE inflation (`PCEPI`) and the Federal Reserve's target rate | **Only if the owner answers yes to the spec's Q2**, in PR 2 | Neither is stored today | T14 — the owner's yes when the task starts |
+| Anything for the mood, the chart, the movers, the calendar, the newsletter card | **No** | All read existing tables; the exchange calendar is a table in the code | — |
+| The `show_on_today` column | **Not touched** | No delete of any kind; the column stays unused | — |
+
+## 2. Steps that need the owner
+
+**The owner's word of 2026-12-25:** the recommendation for the spec's Q1, Q2 and Q3; the working assumptions
+accepted; **the approval of this plan is also the yes to its two small migrations** (the pound's series in T5, the
+two US series in T14); "Market mood" is built only after the owner has seen its test. So T4 is built (the kept
+calendar), T13 shows the cited headline's tone, T14 is built, and of the steps below only three remain.
+
+| When | What | The exact words or action |
+|---|---|---|
+| Before anything | Approve the spec, then this plan | `/approve spec 0023`, then `/approve plan 0008` |
+| Before T4 | The spec's Q1 — **answered 2026-12-25:** the kept calendar | — |
+| Before T5 | The pound migration (a one-row write to the live registry when PR 1 merges) — **yes given with the plan's approval, 2026-12-25** | — |
+| After T11 | Read the mood test's result; say build, change or drop. **T12 is not started before this word** | One sentence |
+| Before T13 | The spec's Q3 — **answered 2026-12-25:** the tone of the headline each point cites | — |
+| Before T14 | The spec's Q2 — **answered 2026-12-25:** add the two US series; the migration's yes is given with the plan's approval | — |
+| After each pull request | A look at the live page on a computer and a phone | The owner's word |
+
+A question that is not answered when its task comes up does not stop the rest: the task takes the spec's fallback
+(no open/closed word; CPI and the effective rate under their true names; no tone beside a point), a dated line goes
+under the deviations, and the build goes on.
+
+## 3. Tasks
+
+Every task writes its failing test first and commits only when the fast gates are green. One browser test run at a
+time on the machine: a task's own file with `npm --prefix web run e2e -- NAME` (the package's own script, no
+`npx`), the whole suite with `bash scripts/e2e.sh` before a pull request closes.
+
+### PR 1 — the frame, blocks 1, 2, 3, 5, 7 and the removals (branch `today-pr1`, from `main`)
+
+- [ ] T1 — **The "before" record.** Add `/` to the pages of `web/e2e/speed.spec.ts`; on the unchanged page run it three times and write the medians, the spread and the database-call count of one request to `docs/perf/` as the "before" record; confirm on `main` that `/news/global`, `/regulatory/radar` and `/regulatory/newsletter` answer (the menu of PLAN-0005 is merged), else note that links use the addresses that exist until it is (REQ-2313; AC-2320, AC-2321) — verify: the record file with three runs; `npm --prefix web run e2e -- speed` with `SPEED=1`
+- [ ] T2 — **The three design rules.** Add them to `design/DESIGN.md` with "Today only for now"; a test in `web/e2e/typography.spec.ts` that Today's body text is 15 px and its tables 14 px and that one other page is unchanged, seen failing first; the styles scoped to Today (REQ-2315; AC-2323) — verify: `npm --prefix web run e2e -- typography`
+- [ ] T3 — **The frame, the head and the removals — the first thing the owner can open.** Rewrite `web/e2e/today.spec.ts` for the new order first; then the page in the owner's order with the blocks that exist so far, without the portfolio block, the quick links, the five tiles and the "Show on Today" tick on Portfolios (the column stays); the head with the date and the three cities' times from one pure function (unit test with fixed moments on both sides of a clock change); `web/e2e/cache.spec.ts` gets a new "ready" mark for Today (REQ-2301, REQ-2302, REQ-2311; AC-2301, AC-2303, AC-2319) — verify: `npm --prefix web run test -- today`; `npm --prefix web run e2e -- today`; open `/` locally: "Today", the date, three times, the digest and the Radar below
+- [ ] T4 — **The open/closed word (only if the owner chose the calendar in Q1).** Re-read the New York and London exchanges' own calendar pages and record hours, holidays and early closes with links and the reading date in a new `docs/domain/market-hours.md`; the table and the function "open, closed or no word" with one unit case per holiday and early close, a date past the table's end and a market without a table; a unit test that fails from 1 October of the table's last year until the next year is entered (REQ-2302; AC-2304) — verify: `npm --prefix web run test -- market-hours`. If the owner chose no word, or has not answered: the task is only a unit test that no such word is on the page, and a dated line under the deviations
+- [ ] T5 — **The pound's rate series (a migration: ask the owner's yes first).** One migration that calls `core.register_fx('GBP')`; a database test that the row exists afterwards and that a second run changes nothing; the sample data gets pound rows (REQ-2303, REQ-2312) — verify: `bash scripts/test.sh` with the database tests in CI; after the merge the `migrate` run lists exactly this migration, and the next daily run's log shows the series loaded
+- [ ] T6 — **Block 2, the lari cards.** Unit tests first: the rate in force today, the change against the rate before it, the three wordings and the amounts; then the cards with the year's line in a neutral ink, the source, the date and the link; a browser test that no element inside the cards has the up or down colour in either theme, a stale sample and a currency without rows (REQ-2303; AC-2305, AC-2306, AC-2307) — verify: `npm --prefix web run test -- lari`; `npm --prefix web run e2e -- today`
+- [ ] T7 — **Block 3, the main story.** Unit tests first for "which item is the cause" (Market read, then the sections in order, then none) and for the first two whole sentences of the Market read (a third sentence, a decimal number, an abbreviation, one sentence only); the picture looked up by the item's link in the stored news and shown through the image route only when its host is allowed; browser tests for the four cases (picture; no cited item; no stored picture; host not allowed) and for "no digest yet today"; the headline is the page's largest text below the title at both widths (at least 1.2 times any other block's); a sample row with markup in a title, a link that is not `https` and a picture on a host that is not allowed (REQ-2304, REQ-2301; AC-2302, AC-2308, AC-2309, AC-2324) — verify: `npm --prefix web run test -- today`; `npm --prefix web run e2e -- today`
+- [ ] T8 — **Block 5, the movers.** Unit tests first: the biggest rise and fall from stored closes (none positive, none negative, one ticker, no ticker, a ticker with a stale close left out), and the spec's §4.4 title rule (the name; the ticker in brackets, after a dollar sign, after an exchange's name; ON, ALL and IT standing bare; the fund issuer alone); then the block, read for the owner only, with the figures compared with the Watchlist page on the same sample data; the block's text holds nothing but the ticker, name, figures, date and the stored headline (REQ-2306; AC-2313, AC-2314, AC-2324) — verify: `npm --prefix web run test -- movers`; `npm --prefix web run e2e -- today`
+- [ ] T9 — **Block 7, the chart "How the markets compare".** Unit test first for rebasing each line to 100 on the first common day; the chart through the existing lazy chart loader with 1M, 3M and 1Y read once; a browser test that a period switch makes no database call and that a fund without closes is left out and named (REQ-2308; AC-2316) — verify: `npm --prefix web run test -- compare`; `npm --prefix web run e2e -- today`; `npm --prefix web run e2e -- js-budget`
+- [ ] T10 — **PR 1 closes.** The viewer and no-role cases, the accessibility scan at 375 px and 1440 px in both themes, the database-call and outside-call counts, the "after" speed record (three runs, the same tap: the link "Full digest") beside the "before" one; screenshots of the four combinations in the pull request; the correctness and security reviews against `REVIEW.md`, at most two rounds; the full gate; merge on green; the page checked on live signed out (it still asks for a login) (REQ-2311 to REQ-2314; AC-2319, AC-2320, AC-2321, AC-2322) — verify: `bash .claude/hooks/py.sh tools/gates/gate.py`; the pull request's `gates` check; the two records in `docs/perf/`
+
+### PR 2 — blocks 4, 6, 8 and 9 (branch `today-pr2`, from `main` after PR 1)
+
+- [ ] T11 — **"Market mood": the calculation and its test on stored history — then STOP for the owner.** Unit test first, `web/tests/mood.test.ts`: a hand-worked sample of the six series with every part's x, score and the average written into the test — with a date missing in one input series, a tie in a window and a FRED value one day behind SPY's — the missing-part cases and "fewer than three parts, no number" (AC-2310); then the pure function. Then the six reports of the spec's §4.3 from stored data only, read with the owner's own login and no secret in the agent's hands: an owner-only page that is linked from nowhere, opened by the owner on the pull request's preview if the preview reads the live database (not verified — checked here), otherwise one read-only query whose text this task writes for the owner to run in Supabase's SQL editor. The result is written in plain words into `docs/perf/` with the honest reading — including "it adds nothing to the VIX alone" if that is what the numbers say. **Stop: nothing of T12 is written before the owner's yes; the owner's word goes under the deviations** (REQ-2305; AC-2310, AC-2312; M-2304) — verify: `npm --prefix web run test -- mood`; the result file; the owner's word
+- [ ] T12 — **Block 4, the mood block (only after the owner's yes to T11).** For the owner only (a viewer's page holds no trace of it). The number with its word, its date and the stale mark when that date is stale, "5 of 5 parts" or the missing ones by name, "How it is worked out" with each part's inputs, date and score, the sentence "our own yardstick, not a forecast"; a browser test with all parts and with one missing; beside the main story at 1440 px, under it at 375 px (REQ-2305, REQ-2301; AC-2311, AC-2302, AC-2319) — verify: `npm --prefix web run e2e -- today`
+- [ ] T13 — **Block 6, "From the digest".** The four points and "Watch next" word for word, compared with the Digest page in a browser test written first; the tone by the owner's answer to Q3, or none beside a point while it is open (REQ-2307; AC-2315) — verify: `npm --prefix web run e2e -- today`
+- [ ] T14 — **The two US series (only on the owner's yes to Q2; a migration).** First the facts: the series' pages on FRED re-read and their rows added to the table in `docs/domain/fred.md` with the sharing decision for each. Then one migration with the registry rows, a database test, and the daily job loading them (REQ-2309) — verify: `bash scripts/test.sh`; after the merge the `migrate` run and the next daily run's log
+- [ ] T15 — **Block 8, policy rates and inflation.** First the fact: the National Bank of Georgia's inflation target re-read from the bank's own page and recorded in `docs/domain/georgia-sources.md` with the link and the date, and the index it is defined on if a primary page names it (if none does, the record says so and the chart carries the spec's note). Browser test first for the labels, the notes and "no target line on a CPI line"; the step chart of the two rates and the two inflation charts over five years, each line named by its exact measure; with T14 done, PCE against 2 % and the target rate as steps; without it, CPI and the effective rate under their true names (REQ-2309; AC-2317) — verify: `npm --prefix web run e2e -- today`
+- [ ] T16 — **Block 9, the newsletter card and three Radar items.** Browser test first: the latest good issue's title, period and link for the owner, no card for anyone else or with no issue; the three newest Radar items with the Radar's own names and labels (REQ-2310, REQ-2311; AC-2318, AC-2319, AC-2324) — verify: `npm --prefix web run e2e -- today`
+- [ ] T17 — **PR 2 closes.** As T10: the viewer and no-role cases for the four new blocks, the accessibility scan in the four combinations, the counts, the second "after" speed record against the same "before", screenshots, the reviews, the full gate, merge on green, then the `verifier` on the whole plan (REQ-2311 to REQ-2314; AC-2319 to AC-2322) — verify: `bash .claude/hooks/py.sh tools/gates/gate.py`; the pull request's `gates` check; `verifier` returns `VERDICT: pass`
+
+### Trace
+
+| Requirement | Acceptance criteria | Tasks |
+|---|---|---|
+| REQ-2301 the page, order, removals, one main element | AC-2301, AC-2302 | T3, T7, T12 |
+| REQ-2302 the head | AC-2303, AC-2304 | T3, T4 |
+| REQ-2303 lari cards | AC-2305, AC-2306, AC-2307 | T5, T6 |
+| REQ-2304 main story | AC-2308, AC-2309 | T7 |
+| REQ-2305 Market mood | AC-2310, AC-2311, AC-2312 | T11, T12 |
+| REQ-2306 movers | AC-2313, AC-2314 | T8 |
+| REQ-2307 From the digest | AC-2315 | T13 |
+| REQ-2308 comparison chart | AC-2316 | T9 |
+| REQ-2309 rates and inflation | AC-2317 | T14, T15 |
+| REQ-2310 newsletter and Radar | AC-2318 | T16 |
+| REQ-2311 access, empty, stale | AC-2307, AC-2309, AC-2319 | T3, T6, T7, T10, T12, T16, T17 |
+| REQ-2312 no AI call, no outside call, no new source; outside text as data | AC-2320, AC-2324 | T5, T7, T8, T10, T16, T17 |
+| REQ-2313 no slower | AC-2321 | T1, T10, T17 |
+| REQ-2314 375 px, themes, accessible | AC-2322 | T10, T17 |
+| REQ-2315 design rules | AC-2323 | T2 |
+
+## 4. Gates, tests and evals
+
+- Must be green before each merge: `bash .claude/hooks/py.sh tools/gates/gate.py` (graph, json, toml, python, shell,
+  eol, secrets, instructions, tasks, budget, lint, unit, e2e) and the pull request's CI `gates`, which also runs the
+  database tests and the drill; for T5 and T14 also the `migrate` dry run. Each pull request passes them by itself.
+- Added: unit and browser tests only — `web/tests/mood.test.ts`, `web/tests/market-hours.test.ts`, new cases in
+  `web/tests/today.test.ts`, `web/e2e/today.spec.ts` (rewritten for the new page), `web/e2e/typography.spec.ts`,
+  `web/e2e/cache.spec.ts`, Today added to `web/e2e/speed.spec.ts`, and database tests for the two migrations. No new
+  gate, so no new drill case.
+- Never loosened to get green: the limit of 20 database calls for one request of `/`, the zero outside calls, the
+  page script budget of `web/e2e/js-budget.ts`, and the accessibility scan. A limit that does not hold is a question
+  to the owner, not a changed number.
+- **The speed measurement.** Before: T1, three runs on the unchanged page. After: T10 and T17, three runs each, the
+  same machine and the same settings (`SPEED=1`, the same stand-in delays as the before runs, written in the
+  record). Pass: M-2301 of the spec. A pull request that is slower does not merge; the cause is found first.
+- No level-2 eval: the page calls no model.
+
+## 5. Orchestration
+
+Code loop ([[ADR-0005-maker-checker-orchestration]]) only if `orchestration/config.toml` has `enabled = true`.
+Otherwise as in the last batches: each task in a fresh subagent with the 90-minute limit, the result checked by code,
+the `critic-correctness` and `critic-security` lenses before each merge (at most two rounds), the `verifier` at the
+end.
+
+## 6. Risks and rollback
+
+**Rollback, PR 1 and PR 2:** `git revert` of the pull request's merge commit — the page is the one before it. The
+two migrations add registry rows only; a revert of the code leaves them in place, unused and harmless, and nothing is
+deleted (a registered series the job keeps loading costs a few rows a day). The `show_on_today` column is not
+touched, so a revert of PR 1 brings the portfolio block back with the owner's flag as it was.
+
+| Risk | Mitigation | Rollback |
+|---|---|---|
+| The page is slower (a large picture, a chart, more reads) | T1's record first; the picture in a reserved box at the image route's fixed sizes; the chart through the lazy loader; series through the cache; T10 and T17 measure before merging | the pull request does not merge |
+| More than 20 database calls for one request | Blocks share reads (one role read, one digest read, one closes answer for the chart, the movers and the mood); the test's limit stays | the pull request does not merge |
+| A viewer receives owner-only data through a new block | Everything through row-level security and the role-keyed cache; AC-2319 searches the viewer's raw answer; the security review | revert of the merge commit |
+| The mood misleads | T11's stop; the page's own sentence; the block can be dropped without touching the rest | T12 struck, or a revert of its commit |
+| The hand-kept calendar is wrong or out of date | Copied from the exchanges' own pages into a domain file; no word past the table's end; the reminder test | the word is left out (one constant) |
+| The pound's rows do not load after the migration | The card is left out until they do; the daily run's log is read after the merge | none needed |
+| PR 2 waits for the owner's answers | Each question has a fallback in the spec; only T12 truly waits | none needed |
+| The menu of PLAN-0005 is not merged when T1 starts | T1 checks; links use the addresses that exist; the old ones redirect after the menu merges | none needed |
+
+## 7. What is not verified by this plan
+
+- What the live database holds: the length of each stored history, whether `NBGGELGBP` exists, how many news items
+  carry a picture, how often a stored title names a watchlist company.
+- The look on the owner's own phone; live speed behind the login (the lab measures the production build against the
+  stand-in database).
+- Whether the pull request's preview reads the live database (T11 checks before relying on it).
+
+## 8. Done when
+
+Every task is ticked or struck by a dated line under the deviations with the owner's word; every gate is green;
+`verifier` returns `VERDICT: pass`; the owner has seen both pull requests' result on live with their own eyes.
+
+## გადახრები
+
+(Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during
+execution, old lines are never removed.)
