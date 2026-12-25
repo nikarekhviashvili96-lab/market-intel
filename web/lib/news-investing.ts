@@ -33,10 +33,8 @@ const MARKET = anyOf(words.market);
 const MOVE = anyOf(words.move);
 const LEFT_OUT = anyOf([...words.left_out, ...words.lifestyle]);
 const FEEDS = new Map<string, string>(Object.entries(words.feeds));
-const topic = (name: (typeof CATEGORIES)[number]["name"]) => CATEGORIES.find((c) => c.name === name)!.rule;
-const ECONOMY = topic("Economy & policy");
-const MARKETS = topic("Markets");
-const COMPANIES = topic("Companies");
+/** The three topics of News before SPEC-0021, in their fixed order: economy and policy, markets, companies. */
+const [ECONOMY, MARKETS, COMPANIES] = CATEGORIES.map((c) => c.rule);
 
 /** Steps 1–7: the kind of story, "economy" for step 5, or null for step 8. */
 function step(title: string, specialist: boolean): InvestingKind | "economy" | null {
