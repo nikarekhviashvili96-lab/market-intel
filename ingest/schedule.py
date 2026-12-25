@@ -33,6 +33,16 @@ def already_ran(runs: list[dict[str, Any]], title: str) -> bool:
     return False
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect is refused, not followed: the library would send the job's token on to the other host."""
+
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def dispatched_runs(repo: str, workflow: str, since: dt.datetime, token: str) -> list[dict[str, Any]]:
     query = urllib.parse.urlencode({
         "event": "workflow_dispatch", "per_page": "50", "created": f">={since:%Y-%m-%dT%H:%M:%SZ}",
@@ -42,7 +52,7 @@ def dispatched_runs(repo: str, workflow: str, since: dt.datetime, token: str) ->
         headers={"Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}",
                  "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "market-intel-schedule"},
     )
-    with urllib.request.urlopen(request, timeout=20) as response:  # noqa: S310 — a fixed https host
+    with _OPENER.open(request, timeout=20) as response:  # a fixed https host; a redirect ends as a fault
         return list(json.load(response).get("workflow_runs") or [])
 
 

@@ -33,8 +33,10 @@ if [ "${#web_files[@]}" -gt 0 ]; then
     exit 2
   fi
   (cd web && ./node_modules/.bin/eslint --no-warn-ignored "${web_files[@]}") || rc=1
-  (cd web && ./node_modules/.bin/vitest related --run --passWithNoTests "${web_files[@]}" >/dev/null 2>&1) \
-    || { (cd web && ./node_modules/.bin/vitest related --run --passWithNoTests "${web_files[@]}"); rc=1; }
+  # At most two test workers (owner, 2026-12-25, D-130): with little free memory more workers time out before
+  # they start. The same tests run; only how many at a time changes.
+  (cd web && ./node_modules/.bin/vitest related --run --passWithNoTests --maxWorkers=2 "${web_files[@]}" >/dev/null 2>&1) \
+    || { (cd web && ./node_modules/.bin/vitest related --run --passWithNoTests --maxWorkers=2 "${web_files[@]}"); rc=1; }
   [ "$rc" -eq 0 ] && echo "pre-commit: web ok (${#web_files[@]} file(s), eslint, vitest related)"
 fi
 exit "$rc"
