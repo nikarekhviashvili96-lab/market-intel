@@ -43,6 +43,8 @@ export type IssueBody = {
   also: IssueItem[];
   unread: UnreadItem[];
   counts: { read: number; notRead: number; withheld: number } | null;
+  /** A generated issue only (SPEC-0022 REQ-2207): was "Skip what I already have" on, how many items it was chosen from. */
+  chosenFrom: { skip: boolean; canBeSummarised: number; leftOut: number } | null;
 };
 export type IssueRow = {
   id: number;
@@ -150,6 +152,8 @@ export function parseIssueBody(raw: unknown): IssueBody {
   const counts = isRecord(body.counts) ? body.counts : null;
   const read = counts ? count(counts.read) : null;
   const notRead = counts ? count(counts.not_read) : null;
+  const from = isRecord(body.chosen_from) ? body.chosen_from : {};
+  const [canBeSummarised, leftOut] = [count(from.can_be_summarised), count(from.left_out)];
   return {
     focus: list(body.focus).map(text).filter(present),
     inShort: list(body.in_short).map((s) => (isRecord(s) ? text(s.text) : null)).filter(present),
@@ -157,6 +161,7 @@ export function parseIssueBody(raw: unknown): IssueBody {
     also: list(body.also_worth_knowing).map(readItem).filter(present),
     unread: list(body.could_not_be_read).map(readUnread).filter(present),
     counts: read !== null && notRead !== null ? { read, notRead, withheld: (counts ? count(counts.withheld) : null) ?? 0 } : null,
+    chosenFrom: typeof from.skip === "boolean" && canBeSummarised !== null && leftOut !== null ? { skip: from.skip, canBeSummarised, leftOut } : null,
   };
 }
 

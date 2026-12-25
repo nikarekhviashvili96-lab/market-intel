@@ -201,3 +201,5 @@ measured. Names from `PLAN-0010` are that plan's words, not code.
 Every task is ticked; CI green; `verifier` → `VERDICT: pass`; the owner has seen the live pages.
 
 ## გადახრები
+
+- 2026-12-25 — page order, the owner's word: the news block stands below all the data and above the sources, its look unchanged; there is no "More data" fold. The owner's words are in the deviations of [[PLAN-0005-menu-and-page-order]].

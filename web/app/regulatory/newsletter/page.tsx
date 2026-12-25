@@ -2,8 +2,10 @@
 // regulatory kind, newest first. Owner only, decided on the server: the role is asked first (lib/role.ts, the same
 // answer every owner-only page uses), and anyone else gets "not found" before a single issue is read. Read on every
 // request under the owner's own session — never kept between requests, so an issue written a moment ago is listed.
+// Above the list stands "Generate newsletter" (SPEC-0022, PLAN-0007 T3), which asks its own route for everything it says.
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import GenerateNewsletter from "@/app/components/GenerateNewsletter";
 import IssueList from "@/app/components/issues/IssueList";
 import { PageHeader } from "@/app/components/Page";
 import { RowsSkeleton } from "@/app/components/Skeleton";
@@ -30,6 +32,7 @@ async function Issues() {
   return (
     <main className="flex flex-col gap-6">
       <PageHeader title={ISSUE_PLACES[KIND].title} />
+      <GenerateNewsletter />
       <IssueList kind={KIND} issues={issues} />
     </main>
   );

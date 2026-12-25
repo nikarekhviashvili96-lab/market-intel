@@ -25,12 +25,13 @@ EBA, FSB = (item_id("c", link) for link in READ)
 
 
 class Database:
-    """Stands in for the connection: answers the five statements and keeps what was stored."""
+    """Stands in for the connection: answers the job's statements and keeps what was stored."""
 
     def __init__(self) -> None:
         self.items = ITEMS
         self.requests: list[tuple[Any, ...]] = []
         self.stored: tuple[Any, ...] | None = None  # the row a given request id finds
+        self.earlier: list[tuple[dt.date, dt.date, dt.datetime]] = []  # good issues: period, and when asked for
         self.issues: list[dict[str, Any]] = []
         self.sources: list[tuple[Any, ...]] = []
         self.fails_on = ""
@@ -51,6 +52,11 @@ class Database:
         elif sql == newsletter.SQL_ITEMS:
             self._rows = [(i.source_id, i.publisher, i.category, i.title, i.link, i.published_at) for i in self.items
                           if params[0] <= i.published_at < params[1]]
+        elif sql == newsletter.SQL_GOOD_ISSUES:
+            self._rows = self.earlier
+        elif sql == newsletter.SQL_STORED:  # every item stored when it was published, none summarised yet
+            self._rows = [(i.source_id, i.title, i.link, i.published_at, i.published_at, False) for i in self.items
+                          if params[1] <= i.published_at < params[2]]
         elif sql == newsletter.SQL_ISSUE:
             names = ("request", "kind", "start", "end", "origin", "status", "reason", "model", "title", "body",
                      "shortlist", "usage")
@@ -201,7 +207,7 @@ def test_a_month_can_be_asked_for_once_it_has_ended(today: dt.date, accepted: bo
             newsletter.read_inputs(given, today)
 
 
-ROW = ("regulatory", "generated", TODAY - dt.timedelta(days=29), TODAY, ["Resolution"], [])
+ROW = ("regulatory", "generated", TODAY - dt.timedelta(days=29), TODAY, ["Resolution"], [], False)
 
 
 def test_a_stored_request_is_used_as_it_is(db: Database, steps: Steps, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -213,13 +219,85 @@ def test_a_stored_request_is_used_as_it_is(db: Database, steps: Steps, monkeypat
 
 
 @pytest.mark.parametrize("stored", [
-    None, ("weekly", *ROW[1:]), ("regulatory", "scheduled", *ROW[2:]), (*ROW[:5], [{"url": "https://imf.test/1"}]),
+    None, ("weekly", *ROW[1:]), ("regulatory", "scheduled", *ROW[2:]), (*ROW[:5], [{"url": "https://imf.test/1"}], False),
 ], ids=["no row", "another kind", "another origin", "links"])
 def test_a_stored_request_that_does_not_fit_stops_the_run(
         db: Database, steps: Steps, monkeypatch: pytest.MonkeyPatch, stored: tuple[Any, ...] | None) -> None:
     fixture.give_inputs(monkeypatch, request=str(uuid.UUID(int=9)))
     db.stored = stored
     assert steps.prepare() == 1 and not steps.folder.exists()
+
+
+def period(first: int, last: int, *, origin: str = "generated", skip: bool = False) -> tuple[Any, ...]:
+    """A stored request from `first` to `last`, in days before today."""
+    start, end = (TODAY - dt.timedelta(days=n) for n in (first, last))
+    return ("regulatory", origin, start, end, [], [], skip)
+
+
+@pytest.mark.parametrize("stored, says", [
+    (period(5, -1), "after today"), (period(3, 4), "after its last day"), (period(199, 0), "more than 92 days"),
+    (period(92, 0), "more than 92 days"), (period(40, 10, origin="scheduled", skip=True), "cannot skip"),
+], ids=["ends tomorrow", "ends before it starts", "200 days", "93 days", "the tick on a scheduled row"])
+def test_the_stored_request_is_checked_again(
+        db: Database, steps: Steps, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str],
+        stored: tuple[Any, ...], says: str) -> None:
+    asked = fixture.answer_the_web(monkeypatch)
+    fixture.give_inputs(monkeypatch, origin=stored[1], period="2024-02" if stored[1] == "scheduled" else "",
+                        request=str(uuid.UUID(int=9)))
+    if stored[1] == "scheduled":  # the row must fail by its tick, not by another month than the input's
+        stored = (*stored[:2], dt.date(2024, 2, 1), dt.date(2024, 2, 29), *stored[4:])
+    db.stored = stored
+    assert steps.prepare() == 1
+    assert not asked and not db.issues and not steps.folder.exists()  # nothing requested, stored or written
+    log = "".join(capfd.readouterr())
+    assert says in log and not any(str(day) in log for day in stored[2:4])  # the log is public: never a date
+
+
+def test_a_period_of_exactly_92_days_is_accepted(db: Database, steps: Steps, monkeypatch: pytest.MonkeyPatch) -> None:
+    fixture.give_inputs(monkeypatch, request=str(uuid.UUID(int=9)))
+    db.stored = period(91, 0)
+    assert steps.prepare() == 0
+
+
+def test_never_filled_with_old_items(
+        db: Database, steps: Steps, monkeypatch: pytest.MonkeyPatch, public_log: Callable[[], str]) -> None:
+    """AC-2208: 40 items, 38 of them already had. The job reads and hands over the two new ones only, stores a good
+    issue of two items, and an old item in the writer's answer is refused by the guard's own rule."""
+    old = [replace(ITEMS[0], link=f"https://www.eba.europa.eu/old-{n}", title=f"Report number {n} on capital",
+                   published_at=AT - dt.timedelta(days=10)) for n in range(38)]
+    db.items = [*old, *ITEMS[:2]]
+    db.stored = period(20, 0, skip=True)
+    db.earlier = [(TODAY - dt.timedelta(days=60), TODAY - dt.timedelta(days=5), AT - dt.timedelta(days=5))]
+    fixture.give_inputs(monkeypatch, request=str(uuid.UUID(int=9)))
+    asked = fixture.answer_the_web(monkeypatch)
+    assert steps.prepare() == 0
+    assert sorted(asked) == sorted(READ) and "old-" not in steps.files() and "Report number" not in steps.files()
+    assert steps.guard(answer()) == 0
+    body = db.issues[0]["body"]
+    assert body["chosen_from"] == {"skip": True, "can_be_summarised": 2, "left_out": 38}
+    assert sum(len(t["items"]) for t in body["topics"]) == 2 and body["could_not_be_read"] == []
+    assert [c["link"] for c in db.issues[0]["shortlist"]] and "old-" not in json.dumps(db.issues[0], default=str)
+    assert (db.issues[0]["start"], db.issues[0]["end"]) == db.stored[2:4]
+    with_old = answer()
+    with_old["items"].append({**with_old["items"][0], "item": item_id("c", old[0].link), "link": old[0].link})
+    assert steps.guard(with_old) == 1
+    assert db.issues[1]["status"] == "rejected" and "is not a read candidate" in db.issues[1]["reason"]
+    assert "2 new items that can be summarised, 38 left out" in public_log()
+
+
+def test_every_item_already_had_ends_as_an_empty_run(
+        db: Database, steps: Steps, monkeypatch: pytest.MonkeyPatch, public_log: Callable[[], str]) -> None:
+    """The count changed between the press and the run, and nothing is left: refused and red, as every empty run."""
+    db.stored = period(20, 0, skip=True)
+    db.earlier = [(TODAY - dt.timedelta(days=60), TODAY, AT + dt.timedelta(minutes=1))]
+    fixture.give_inputs(monkeypatch, request=str(uuid.UUID(int=9)))
+    asked = fixture.answer_the_web(monkeypatch)
+    assert steps.prepare() == 1
+    (issue,) = db.issues
+    assert issue["status"] == "rejected" and "no source could be read" in issue["reason"] and issue["body"] is None
+    assert not asked and not db.sources  # no request to a source, no reading record
+    assert not steps.folder.exists() and not steps.state.exists()
+    assert "0 new items that can be summarised" in public_log()
 
 
 def test_nothing_read_is_a_refused_issue_and_no_writer_file(
@@ -277,6 +355,7 @@ def test_a_good_answer_is_stored_with_every_field_by_code(
         ],
         "also_worth_knowing": [], "counts": {"read": 2, "not_read": 1, "withheld": 1},
         "always_stay": [EBA, FSB], "warnings": [],
+        "chosen_from": {"skip": False, "can_be_summarised": 3, "left_out": 0},
     }
     assert [(row[2], row[5], row[10]) for row in db.sources] == [
         *((r["link"], True, True) for r in issue["shortlist"] if r["read"]), (UNREAD, False, False),

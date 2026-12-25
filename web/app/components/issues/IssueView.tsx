@@ -10,7 +10,7 @@
 // link did not pass is shown without a link. Every link to a source opens in a new tab (lib/issue-look.ts SOURCE_LINK).
 import Link from "next/link";
 import { SourceLogo } from "@/app/components/Logo";
-import { issueFacts, issueHead, issueLogo, SOURCE_LINK, topicAnchor, topicPills, unreadCount } from "@/lib/issue-look";
+import { choiceLines, issueFacts, issueHead, issueLogo, SOURCE_LINK, topicAnchor, topicPills, unreadCount } from "@/lib/issue-look";
 import { ISSUE_PLACES, itemDate, periodText, type IssueItem, type IssueRow, type MountedKind, type UnreadItem } from "@/lib/issues";
 
 const OUTSIDE = "text-primary underline underline-offset-2";
@@ -107,6 +107,7 @@ export default function IssueView({ kind, issue }: { kind: MountedKind; issue: I
   const place = ISSUE_PLACES[kind];
   const { body } = issue;
   const head = issueHead(issue.title, periodText(issue.periodStart, issue.periodEnd));
+  const chosen = choiceLines(issue);
   const pills = topicPills(body);
   const hasLogo = [...body.topics.flatMap((t) => t.items), ...body.also].some((item) => item.institution);
   return (
@@ -127,6 +128,13 @@ export default function IssueView({ kind, issue }: { kind: MountedKind; issue: I
             <span key={fact}>· {fact}</span>
           ))}
         </p>
+        {chosen.length ? (
+          <div className="flex flex-col gap-0.5 text-xs text-muted-foreground" data-testid="issue-chosen-from">
+            {chosen.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+        ) : null}
         {body.focus.length ? (
           <p className="text-xs break-words text-muted-foreground" data-testid="issue-focus">
             Focus: {body.focus.join(", ")}

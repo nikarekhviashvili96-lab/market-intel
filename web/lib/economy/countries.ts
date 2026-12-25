@@ -1,7 +1,7 @@
 // The Economy section's countries (SPEC-0017 REQ-1703): one entry per country, and the one page
 // app/economy/[country]/page.tsx draws every country from its entry. An entry is data only — which stored series are
-// tiles and charts, which stored news is shown, what goes into "More for this country". A tile or a line names a KIND
-// (code that already exists and knows no country); adding a country means adding an entry here, not page code.
+// tiles and charts, which stored news is shown — and says nothing about the order of the page, which is the template's. A
+// tile or a line names a KIND (code that already exists and knows no country); adding a country means adding an entry here, not page code.
 // Whether this list should become a table is asked when phase 2 adds countries (intent §5), not here.
 import type { SignalSection } from "@/app/components/SignalMark";
 import type { Region } from "@/lib/news-category";
@@ -79,13 +79,14 @@ export type Country = {
   /** the page's one read of series, window by window: the same windows as before the move, so what is kept between
    *  requests (lib/cached.ts) is shared with every other page that asks for them */
   reads: ({ ids: string[] } & ({ months: number } | { since: string }))[];
-  /** The key line at the top of the page (SPEC-0018 REQ-1801): an ordered list of candidates, each a tile that one of
+  /** The key line at the top of the page (SPEC-0018 REQ-1801, REQ-1802): an ordered list of candidates, each a tile that one of
    *  the groups below also names; the line shows the first KEY_LINE of them, and a figure drawn there is not drawn a
    *  second time in its group. `look`: full tiles, or the short row of key figures — as the page drew them before. */
   keyFigures: { label: string; look: "tiles" | "figures"; tiles: TileSpec[] };
-  /** The groups below are the content of "More data", in this order: `indicators`, then `more`. */
+  /** The page's data, every group open on it: `indicators`, then `more`. Where the data, the news and the other blocks
+   *  stand is the template's (app/economy/CountryView.tsx), the same for every country; an entry has no say in it. */
   indicators: GroupSpec[];
-  /** "More for this country": left out when empty */
+  /** the groups only this country has, drawn after the others; may be empty */
   more: GroupSpec[];
   news: NewsSpec | null;
   /** whose credit lines the footer shows, and whether FRED's notice belongs under them */
