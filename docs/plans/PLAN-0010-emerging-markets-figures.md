@@ -4,7 +4,7 @@ type: plan
 title: Emerging Markets pages with figures — build plan for SPEC-0018 step B (Kazakhstan, Uzbekistan, Kyrgyzstan, Armenia, Azerbaijan)
 status: draft
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-25
 spec: "[[SPEC-0018-economy-emerging-markets]]"
 adrs:
   - "[[ADR-0100-stack-and-hosting]]"
@@ -102,8 +102,11 @@ Read on 2026-12-23 at `main` a3696a1, and at `origin/menu-a1-2` for the menu:
   limits on database reads (United States 5 cold, 1 warm; Georgia 16 cold, 1 warm).
 
 Choices made where the spec leaves the "how" open are marked **hypothesis** in their task; each is checked by that
-task's test. What the spec leaves open and the owner should decide is in §9, each with a recommendation — nothing
-there is decided by this plan.
+task's test. What the spec left open is in §9, with the owner's answers of 2026-12-25.
+
+**The newsletter of 3 January comes first** (owner, 2026-12-25). Nothing may touch `newsletter.yml`, the newsletter's
+guard, its reading or its migrations between 1 January 2027 12:00 UTC and the moment the owner has seen the automatic
+issue of 3 January. This plan changes none of them.
 
 ## 2. Steps that need the owner by hand
 
@@ -113,14 +116,19 @@ push to `main` that touches `supabase/migrations/`).
 
 | # | When | Where | What |
 |---|---|---|---|
-| H1 | before anything is built | the chat | `/approve adr 0113`, then `/approve plan 0010`, and an answer to the open questions of §9 (or "take your recommendations"). |
-| H2 | before PR 1 is merged | the chat | **A yes to the migration.** Merging PR 1 adds 7 source rows and 30 series rows to the live database. They can never be removed again (the database is append-only and the owner's rule is "no delete"); if the work is taken back they stay, unused and unseen. The pull request shows the exact rows; T2 asks before the merge. |
+| H1 | before anything is built | the chat | `/approve adr 0113`, then `/approve plan 0010`. The questions of §9 are answered (2026-12-25: the recommendations). |
+| H2 | — | — | **No separate step: the approval of this plan is the yes to the migration** (owner, 2026-12-25). Merging PR 1 adds 7 source rows and 30 series rows to the live database. They can never be removed again (the database is append-only and the owner's rule is "no delete"); if the work is taken back they stay, unused and unseen. The pull request shows the exact rows. |
 | H3 | the morning after PR 1 is merged | GitHub → Actions → the latest "ingest prices" run → its log | The last lines read "economy sources: N ok, M unreachable" and name any that failed; each new series has a line with "rows added". Nothing to click — the 22:30 UTC run does it. (To see it sooner the owner may start `ingest` by hand with part `prices`; not needed.) The agent reads the same public log and reports it. |
 | H4 | after PR 2 is merged and deployed | the live site, typed addresses | `/economy/kazakhstan` (and the four others): three figures in one line — inflation, growth, the currency per US dollar — each with its period and frequency; "No country news in the last 30 days"; a closed "More data" with the charts, unemployment and "IMF forecast" values; the sources line. No policy rate, no empty box. |
 | H5 | after PR 3 is merged and deployed | the live site, computer and phone | Economy's tabs read Georgia · United States · Emerging Markets; Emerging Markets opens Kazakhstan with a second row of the five countries; nothing scrolls sideways on the phone. |
 
 The owner's approval of this plan also covers one line in `design/DESIGN.md` "Navigation" describing the country row
 (T12), as PLAN-0005's approval covered that section for the menu.
+
+**Migrations of this plan** (all of them; the owner's approval of this plan is the yes to merge them on green):
+
+- `supabase/migrations/<build date>000100_spec0018_emerging_markets_figures.sql` (T2, rows listed in §4) — 7 rows in
+  `core.sources` and 30 in `core.series`, merged through the `migrate` workflow.
 
 Not a manual step: no viewer is invited, so what a viewer sees is proved by tests only.
 
@@ -132,10 +140,10 @@ Every task: the failing test first, then the code, one commit. `e2e -- <file>` m
 ### PR 1 — the figures are stored (branch `em-figures-ingest`)
 
 - [ ] T1 — **Each source read once, its answer kept as a test file, and the three unread things read.** The merged code of PLAN-0005 is re-read first (§1). Then one request to each of S1, S3 – S9 exactly as SPEC-0018 §3 writes the address (S4 twice: `NY.GDP.MKTP.KD.ZG` and `SL.UEM.TOTL.ZS`), from the build machine, no key; each answer is saved under `tests/fixtures/economy/` in the form §9 question 4 settles (recommended: trimmed to the five countries and, for a bank's file, to its US-dollar entry). The spec's "checked first, or left out" items are read here: **the US dollar value in the Central Bank of Azerbaijan's file** (S9) and **S4's unemployment series** — the second also **from GitHub's runner**, which the first live run of T5 shows (a runner probe before that is not added: the failure is soft and the figure is then left out, REQ-1806). Also read and written down, because [[economy-central-asia-caucasus-sources]] does not hold them: how each source is asked for a span of dates (the check used `startPeriod` for the IMF and `mrv=4` for the World Bank); which answers the job's ordinary user agent gets (the check used a generic one; the IMF's *DataMapper* refuses a browser-like agent — it is not used here); the date each bank's file carries on a weekend. Results go, dated, into [[economy-central-asia-caucasus-sources]] (a new section "Re-checked for PLAN-0010"), not into this plan. **A figure whose check fails is left out of T2's rows and the owner is told** — if S9's value cannot be read, Azerbaijan has two key figures and no page until step B2 (SPEC-0018 §8). Failing test first: `tests/test_economy_sources.py` "the recorded answers are there" — fails while a fixture is missing, then checks each holds the five countries (or the US dollar) it should. (REQ-1804; SPEC-0018 §3 "Checked first", §10) — verify: `bash scripts/test.sh`; `bash .claude/hooks/py.sh tools/context_graph.py check docs/domain/economy-central-asia-caucasus-sources.md`
-- [ ] T2 — **The registry rows — one migration, inserts only.** `supabase/migrations/<build date>000100_spec0018_emerging_markets_figures.sql` (§4 lists every row): 7 sources with the sharing SPEC-0018 §3 proposes and the owner approved with the spec, and 30 series — per country: headline inflation year on year (IMF, monthly), real GDP growth (World Bank, annual), national currency per US dollar (its national bank, daily), unemployment (World Bank, annual, "modelled ILO estimate" in its title), and two IMF forecast series (GDP growth; inflation) as [[ADR-0113-economy-sources-soft-failure-forecast-series-country-list]] decision 4 records. No table, column, role, grant or policy changes. Failing test first: `tests/db/test_emerging_markets.py` (CI, migrated database) — the 7 sources exist with exactly these flags; the 30 series exist, each with a unit, a frequency, a positive stale rule and a credit line; a viewer reads observations of the IMF, the World Bank's data and the National Bank of Kazakhstan and **no row** of the four other banks; `ingest_writer` can insert an observation for each source; the existing `worldbank` Radar source is unchanged. `web/lib/menu.json` is not touched yet. **Asks the owner before the merge (H2).** (REQ-1804, REQ-1814; AC-1805 "source, unit, frequency") — verify: CI `gates` (database tests); the `migrate` workflow's dry run on the pull request
+- [ ] T2 — **The registry rows — one migration, inserts only.** `supabase/migrations/<build date>000100_spec0018_emerging_markets_figures.sql` (§4 lists every row): 7 sources with the sharing SPEC-0018 §3 proposes and the owner approved with the spec, and 30 series — per country: headline inflation year on year (IMF, monthly), real GDP growth (World Bank, annual), national currency per US dollar (its national bank, daily), unemployment (World Bank, annual, "modelled ILO estimate" in its title), and two IMF forecast series (GDP growth; inflation) as [[ADR-0113-economy-sources-soft-failure-forecast-series-country-list]] decision 4 records. No table, column, role, grant or policy changes. Failing test first: `tests/db/test_emerging_markets.py` (CI, migrated database) — the 7 sources exist with exactly these flags; the 30 series exist, each with a unit, a frequency, a positive stale rule and a credit line; a viewer reads observations of the IMF, the World Bank's data and the National Bank of Kazakhstan and **no row** of the four other banks; `ingest_writer` can insert an observation for each source; the existing `worldbank` Radar source is unchanged. `web/lib/menu.json` is not touched yet. **Merged on green; the plan's approval is the yes (H2).** (REQ-1804, REQ-1814; AC-1805 "source, unit, frequency") — verify: CI `gates` (database tests); the `migrate` workflow's dry run on the pull request
 - [ ] T3 — **The readers: an answer becomes dated values.** New `ingest/economy.py`, pure functions first, one per shape: the IMF's `CPI` answer (SDMX-ML: the year-on-year series per country); the World Bank's JSON (one indicator, five countries, a missing year skipped); the IMF's `WEO` answer (per country and indicator the flag `LATEST_ACTUAL_ANNUAL_DATA`; **only years after the flag are returned, as forecasts; a year at or before it is dropped** — actual GDP growth comes from the World Bank, SPEC-0018 §8); the five banks' rate files — Kazakhstan's XML, Uzbekistan's JSON, Kyrgyzstan's XML in windows-1251 with a decimal comma, Armenia's SOAP answer, Azerbaijan's XML — each returning the one US-dollar rate with the date the file gives. Anything unexpected refuses the whole answer (a missing country, a value that is not a number, a rate that is not positive, two USD entries), as `ingest/ecb.py` does. Failing tests first: `tests/test_economy_sources.py`, one case per source on T1's fixtures — period, value, and that the registry row of T2 carries the matching unit and frequency; "the Kyrgyz decimal comma" and "the Armenian SOAP answer" by name; "actual or forecast" — every year after the flag is a forecast and none at or before it; one garbage case per reader. (REQ-1804, REQ-1805; AC-1805, AC-1806 unit part) — verify: `bash scripts/test.sh`
 - [ ] T4 — **The daily run fetches them; a failure is a note.** `ingest/__main__.py`: `ECONOMY_SOURCES` joins the registry query; the IMF's two requests and the World Bank's two are made once per run and each series' run is handed its part (the pattern of `_price_fetch`); each bank is one request. Requests wait at most 25 s (**hypothesis**, the probe's limit; SPEC-0018 §7 leaves it to the plan), and after one failed connection a host is not asked again in the run (`_connect_guard` covers the seven hosts). A failed economy series is a note as [[ADR-0113-economy-sources-soft-failure-forecast-series-country-list]] decisions 1–3 say; the run's last lines add "economy sources: N ok, M unreachable: …". `--backfill`, `--basis-backfill`, `--feeds-only` do not fetch them (they select price series or feeds only — unchanged). The module's opening text is brought up to date. **The banks' rates are stored from the first run forward** (**hypothesis**, pending §9 question 2): a bank's file is asked for its latest day only, one request a day, as SPEC-0018 §7 counts. Failing tests first: new `tests/test_ingest_main.py` "an economy source's failure is a note" — one source cannot connect and one answers garbage: the others' figures are stored, the two are recorded as failed runs, the output names both, the host that could not connect is asked once, exit 0; "the same failure of a FRED series still exits 1"; "a database error on an economy series exits 1"; "a second run adds no duplicate"; "no policy rate is stored" (no series of the run has "policy" in its id or title). (REQ-1807; AC-1805 "no duplicate … no policy rate", AC-1808) — verify: `bash scripts/test.sh`
-- [ ] T5 — **Show it and merge PR 1.** `critic-correctness` on T3–T4 (the parsers' refusals, the exit code), `critic-security` on T2 and T4 (what a viewer can read; nothing of an answer's body in the public log), then `verifier`; the owner's yes (H2); merge on green. The migration is applied by the `migrate` workflow; the next daily run stores the figures. **The owner can see it (H3):** the run's public log — the count line and one line per new series. The agent reads that log and records in `tasks/todo.md` which of the 30 series stored values, **which source the runner could not reach**, and whether World Bank unemployment answered from the runner (SPEC-0018 §10). A series that stored nothing is left out of PR 2's entries, and the owner is told which and why. (AC-1805, AC-1808 "what you will see") — verify: `verifier` → `VERDICT: pass`; CI `gates` green; the run's log lines quoted in the pull request of PR 2
+- [ ] T5 — **Show it and merge PR 1.** `critic-correctness` on T3–T4 (the parsers' refusals, the exit code), `critic-security` on T2 and T4 (what a viewer can read; nothing of an answer's body in the public log), then `verifier`; merge on green (the yes is the plan's approval, H2). The migration is applied by the `migrate` workflow; the next daily run stores the figures. **The owner can see it (H3):** the run's public log — the count line and one line per new series. The agent reads that log and records in `tasks/todo.md` which of the 30 series stored values, **which source the runner could not reach**, and whether World Bank unemployment answered from the runner (SPEC-0018 §10). A series that stored nothing is left out of PR 2's entries, and the owner is told which and why. (AC-1805, AC-1808 "what you will see") — verify: `verifier` → `VERDICT: pass`; CI `gates` green; the run's log lines quoted in the pull request of PR 2
 
 ### PR 2 — the five pages (branch `em-pages`, from `main` after PR 1's figures are on live)
 
@@ -240,7 +248,7 @@ Code loop ([[ADR-0005-maker-checker-orchestration]], stage I): Sonnet 5.5 writes
 **Rollback, PR 1:** `git revert` of the code stops the fetching and restores the old exit-code rule. **The migration
 cannot be taken back:** its 7 source rows, 30 series rows and every stored value stay in the live database
 (append-only, [[ADR-0101-data-and-access-model]]; the owner's "no delete"). They are harmless — no page reads them
-after the revert — but they are there for good, which is why H2 asks first.
+after the revert — but they are there for good, which is why H2 says so before the plan is approved.
 
 | Risk | Mitigation | Rollback |
 |---|---|---|
@@ -277,7 +285,18 @@ after the revert — but they are there for good, which is why H2 asks first.
 
 Every task is ticked; every gate is green; `verifier` → `VERDICT: pass`; the owner has seen the result with their own eyes.
 
-## 9. Open questions — the owner decides; none is decided by this plan
+## 9. The questions put to the owner — answered on 2026-12-25
+
+The owner's words: "Emerging Markets step B: ADR-0113 and PLAN-0010, with your recommended answers." The answers:
+
+1. Stale after: inflation 90 business days, annual figures 650, exchange rates 3.
+2. Exchange rates are stored from the first run forward; no history is fetched.
+3. The frequency word on the five new pages only; United States and Georgia are unchanged.
+4. Test copies of the banks' files keep the real shape with only the US-dollar entry of one day.
+5. A failing source is a note only for the first month on live; then the owner decides with the run logs in hand.
+6. The source and series names stand as listed in §4.
+
+The questions as they were offered:
 
 1. **When does a figure get the "stale" badge?** The spec says a figure "older than the registry's stale rule" is
    marked, but sets no number for the new sources. At the source check the IMF's monthly inflation was 1 month old

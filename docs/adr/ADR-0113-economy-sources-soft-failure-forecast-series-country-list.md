@@ -63,7 +63,8 @@ What the code does today (read on 2026-12-23, `main` at a3696a1):
 3. **What the owner is told.** No email. The page shows every figure's period and the "stale" badge; the run's log
    names what was unreachable; the failed run records stay in the database for the owner. Whether a source that has
    failed for many days in a row should turn the run red is left as an open question of the plan — the spec marks
-   "nobody is emailed" as Claude's hypothesis.
+   "nobody is emailed" as Claude's hypothesis. **Answered by the owner on 2026-12-25** (the recommendation): notes
+   only for the first month on live, then decided with the run logs in hand.
 4. **An IMF forecast is a registry series of its own.** A World Economic Outlook value for a year after its
    country's and indicator's `LATEST_ACTUAL_ANNUAL_DATA` is stored under a series whose id, title and definition say
    "IMF forecast". No series ever holds both an actual and a forecast, so no page, chart or later AI text can read a
@@ -100,7 +101,7 @@ What the code does today (read on 2026-12-23, `main` at a3696a1):
   a FRED series still exits 1" (AC-1808).
 - (+) No schema change: the migration of the plan only inserts registry rows.
 - (−) A source can disappear quietly: nobody is emailed. The log line and the badge are the only signals until the
-  owner decides the open question.
+  owner looks again after the first month on live (decision 3).
 - (−) Ten more registry rows (two forecast series per country), and a forecast for a year that later becomes actual
   stays stored under the forecast series for ever (append-only). The page shows only forecast years from the current
   year on, so it is not drawn.
