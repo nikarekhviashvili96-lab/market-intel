@@ -359,7 +359,7 @@ for (const [width, height] of [[375, 812], [1440, 900]] as const) {
     await whole("/economy/georgia");
     // the section's own tabs: one per country, the open one marked
     const tabs = page.getByRole("navigation", { name: "Economy" }).getByRole("link");
-    expect(await tabs.allInnerTexts()).toEqual(["Georgia", "United States"]); // SPEC-0018 REQ-1803
+    expect(await tabs.allInnerTexts()).toEqual(["Georgia", "United States", "Emerging Markets"]); // SPEC-0018 REQ-1803
     await expect(tabs.filter({ hasText: "Georgia" })).toHaveAttribute("aria-current", "page");
     await expect(tabs.filter({ hasText: "United States" })).not.toHaveAttribute("aria-current", "page");
     if (phone) for (const box of await tabs.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(box, "a country tab is a 44 px target").toBeGreaterThanOrEqual(44);
