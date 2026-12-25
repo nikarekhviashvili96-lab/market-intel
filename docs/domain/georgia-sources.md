@@ -217,7 +217,7 @@ user agent on 2026-12-13:
 ### May the titles be given to an AI writer?
 
 Read on 2026-12-25 for all five Georgian feeds; the one record is section 5 of
-[[economy-central-asia-caucasus-sources]] (only OC Media: yes).
+[[economy-central-asia-caucasus-sources]] (of the five, only OC Media is "yes").
 
 ## ETF prices — Tiingo checked, not used
 

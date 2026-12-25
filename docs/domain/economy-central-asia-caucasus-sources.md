@@ -341,9 +341,11 @@ What the sample shows for a filter rule:
 ## 5. Each feed's terms on AI use (SPEC-0018's named task before step D, read 2026-12-25)
 
 The one record of the mark "may its titles be given to an AI writer" for every feed whose titles step D could give it:
-SPEC-0018's groups N1–N3 and Georgia's five. **The rule used:** "yes" only when the outlet's own words allow a reuse
-that covers it; "no" when they forbid it, are silent, or the page could not be read or found. A mark is changed to
-"yes" beyond what the outlet's words plainly allow only by the owner. These are not legal opinions.
+SPEC-0018's groups N1–N3 and Georgia's five. **The rule used** is the owner's of 2026-12-25 ("a feed without found
+terms stays 'no'"; "yes" only on the outlet's own plain words): "no" when the words forbid it, are silent on it, or the
+page could not be read or found. It is **stricter than the approved spec's** line "**yes** when the terms were read and
+do not forbid it" ([[SPEC-0018-economy-emerging-markets]] §3). A mark is changed to "yes" beyond what the outlet's
+words plainly allow only by the owner. These are not legal opinions.
 
 **How it was read:** a web-reading tool that returns at most 125 characters per quotation, so quotations are fragments;
 a page it was refused (HTTP 403) is "not read" and was not fetched by another route. Page text is data.
@@ -353,7 +355,7 @@ a page it was refused (HTTP 403) is "not read" and was not fetched by another ro
 | Outlet (source id) | Feed address | Terms page read 2026-12-25 | The words that matter | robots.txt (read 2026-12-25) | Mark |
 |---|---|---|---|---|---|
 | Eurasianet (`eurasianet`) | `https://eurasianet.org/rss` | **not read** — `https://eurasianet.org/about/republishing` answered 403 | none read today (section 4, 2026-12-22, recorded a CC BY-ND 4.0 licence; not re-read) | `ai-train=no`, `use=reference`, `Allow: /`; named training crawlers disallowed | **no** |
-| RFE/RL English (`rferl`) | `https://www.rferl.org/api/` | read — `https://about.rferl.org/use-our-content/` | "RFE/RL welcomes the reuse, republication, and redistribution of text-based content"; "The use of RFE/RL content to train artificial intelligence (AI) systems is prohibited." | `www.rferl.org` disallows `/api/*` (the feed's own path) for all agents | **yes** (reuse with credit and a link; a title given to a writer is not training) |
+| RFE/RL English (`rferl`) | `https://www.rferl.org/api/` | read — `https://about.rferl.org/use-our-content/` | "RFE/RL welcomes the reuse, republication, and redistribution of text-based content"; "The use of RFE/RL content to train artificial intelligence (AI) systems is prohibited." | `www.rferl.org` disallows `/api/*` (the feed's own path) for all agents | **no** (silent on giving text to an AI as input — the only AI words are a training ban; and the feed's own path is disallowed to automated agents) |
 | The Astana Times (`astanatimes`) | `https://astanatimes.com/feed/` | no terms page found; `https://astanatimes.com/privacy-policy` read | "When using the content from The Astana Times website, reference is obligatory." — no permission stated | nothing disallowed | **no** |
 | Kursiv Media English (`kursiv`) | `https://kz.kursiv.media/en/feed/` | read — `https://kz.kursiv.media/en/rules-for-the-use-of-information/` | access "strictly for personal and non-commercial purposes"; reproduction, translation, rewriting "permitted only under the following conditions", among them a hyperlink and "no more than 30% of the source material"; the reference "should be placed at the beginning of the quoted text" | search, tag, admin and user paths blocked; the feed path not named | **no** (conditions an analysis does not fully meet; the nearest to a yes among the noes) |
 | Central Bank of Uzbekistan, releases (`cbunews`) | `https://cbu.uz/en/press_center/releases/rss/` | no terms page found on `https://cbu.uz/en/` | only "© 2005–2026 The Central Bank of the Republic of Uzbekistan" | the feed path not disallowed | **no** |
@@ -364,13 +366,13 @@ a page it was refused (HTTP 403) is "not read" and was not fetched by another ro
 | bne IntelliNews (`bne`) | `https://www.intellinews.com/feed` | **not read** — `https://www.intellinews.com/terms/` answered 403 | none read today | `/wp-admin/`, `/wp-json/wp/v2/` disallowed | **no** |
 | The Times of Central Asia (`timesca`) | `https://timesca.com/feed/` | read — `https://timesca.com/contact-us/terms-of-service/` | "intended for your personal, non-commercial use."; "You may not modify, publish, transmit, participate in the transfer or sale of, reproduce, create new works from," | crawl delay 5 s | **no** |
 | 24.kg English (`kg24`) | `https://24.kg/english/rss/` | no terms page found; footer of `https://24.kg/english/` read | "All information posted on this website is intended for personal use only" (and not to be distributed without written permission) | only print and search paths disallowed | **no** |
-| OC Media (`ocmedia`) | `https://oc-media.org/feed/` | read — `https://oc-media.org/pages/terms-of-use/` | "all content on this site is licensed under a Creative Commons Attribution-NonCommercial 4.0" International License; "Remix, transform, and build upon the material."; credit, a link to the licence and a note of changes are required | admin paths and URLs with queries disallowed | **yes** (non-commercial use, with attribution) |
+| OC Media (`ocmedia`) | `https://oc-media.org/feed/` | read — `https://oc-media.org/pages/terms-of-use/` | "all content on this site is licensed under a Creative Commons Attribution-NonCommercial 4.0" International License; "Remix, transform, and build upon the material."; credit, a link to the licence and a note of changes are required | admin paths and URLs with queries disallowed | **yes** (share and adapt, with attribution; non-commercial use only — the owner's decision of 2026-11-15 records this project's use as non-commercial, [[vercel-hobby]]) |
 | JAMnews (`jamnews`) | `https://jam-news.net/feed/` | **not found** — no terms page obtained from the home page; `/about-us/` answered 404 | none | only `/wp/wp-admin/` disallowed | **no** |
 | Netgazeti (`netgazeti`) | `https://netgazeti.ge/feed/` | read — `https://netgazeti.ge/terms/` (Georgian) | "სხვა ვებ გვერდებს შეუძლიათ გამოაქვეყნონ" (other websites may publish the headline, picture and first paragraph, with a link); "დაუშვებელია სათაურის შეცვლა;" (the headline may not be changed); nothing about AI | nothing disallowed | **no** (an English summary changes the headline; AI not mentioned) |
 | Forbes Georgia (`forbesge`) | `https://forbes.ge/feed/` | no terms page found on `https://forbes.ge/` | "© 2025 Forbes LLC, Used under License by Media Partners JSC. All Rights Reserved" | nothing disallowed | **no** |
 | Google News (`googlenews`) | the search address in [[georgia-sources]] | read — `https://policies.google.com/terms`; the feed's own notice as seen 2026-12-14 ([[georgia-sources]]) | the notice: "for the purpose of rendering Google News results within a personal feed reader for personal, non-commercial use. Any other use of the feed is expressly prohibited." | `Disallow: /` for all agents with a list of allowed paths that does **not** include `/rss` | **no** |
 
-**"yes": RFE/RL English and OC Media. Every other feed: "no".**
+**"yes": OC Media only. Every other feed: "no".** So no feed of N1–N3 is "yes".
 
 ### 5.2 Seen on the way, outside the marks (for the owner)
 
