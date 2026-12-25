@@ -362,6 +362,11 @@ execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
 - 2026-12-25 — T2: the domain fact describes the word lists but the script that held them was not kept, so the lists
   were written out again from it (among them the banks and managers named: about fifteen). The shares measured on
   2026-12-22 were not measured again on them; M-001's week is the check. Undo: edit the JSON, one entry a word.
+- 2026-12-25 — T2, the review: the approved note's staff-move words ("to exit / depart / join / leave", "is leaving",
+  "moves to") threw out real news ("Blackstone to exit hotel chain …", "Fed expected to leave rates unchanged"). They now
+  count only beside a role (chief, CEO, partner, director …) and never for rates left as they are. The price: a staff move
+  that names no role is shown. The shares of 2026-12-22 were not measured again; M-001's week is the check. Undo: put the
+  three entries back into `left_out` in `web/lib/investing-news.json`.
 - 2026-12-25 — T2: where the spec is silent, a new feed's title that step 5 sends "to Global" is shown nowhere, because
   Global holds Finnhub's headlines only (SPEC-0021 §3); and a title that Global or the AI tab already shows from
   Finnhub is not shown again under Investing from another feed ("nothing appears twice"). Undo: two conditions in
