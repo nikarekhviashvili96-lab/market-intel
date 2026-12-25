@@ -108,6 +108,18 @@ function drawn(line: LineSpec, d: Data): Point[] {
   }
 }
 
+/** How long a time the drawn periods cover, first and last included: yearly values as so many years, monthly ones as
+ *  years from a year and a half on, as months below that. */
+function spanOf(dates: string[]): string {
+  if (dates.length === 0) return "no data";
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const month = (d: string) => 12 * Number(d.slice(0, 4)) + Number(d.slice(5, 7));
+  const [first, last] = [dates[0], dates[dates.length - 1]];
+  if (dates.every((d) => d.endsWith("-01-01"))) return count(Number(last.slice(0, 4)) - Number(first.slice(0, 4)) + 1, "year");
+  const months = month(last) - month(first) + 1;
+  return months < 18 ? count(months, "month") : count(Math.round(months / 12), "year");
+}
+
 function captionOf(parts: CaptionPart[], rows: Rows, d: Data): string {
   const points = (id: string) => d.series.get(id)?.points ?? [];
   return parts
@@ -130,6 +142,11 @@ function captionOf(parts: CaptionPart[], rows: Rows, d: Data): string {
         const last = points(part.lastDate).at(-1);
         return last ? formatDate(last.date) : "no data";
       }
+      if ("firstDrawn" in part) {
+        const first = rows.find((r) => typeof r[part.firstDrawn] === "number");
+        return first ? formatDate(String(first.date)) : "no data";
+      }
+      if ("spanDrawn" in part) return spanOf(rows.filter((r) => typeof r[part.spanDrawn] === "number").map((r) => String(r.date)));
       const dates = part.newestDate.map((id) => points(id).at(-1)?.date).filter((x): x is string => Boolean(x));
       return dates.length ? formatDate(dates.sort().at(-1)!) : "no data";
     })

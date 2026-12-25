@@ -22,7 +22,8 @@ export function generateStaticParams() {
 }
 
 /** The frame first (SPEC-0016 REQ-1606). The country is in the address, known before any read; it is matched here,
- *  above every placeholder, so an address that is not in the list is answered "not found" (404) and nothing else. */
+ *  above every placeholder, so an address that is not in the list gets the site's "not found" page and nothing
+ *  else (the answer's status is 200: the frame has left by then — PLAN-0010, deviations). */
 export default async function CountryRoute({ params }: { params: Params }) {
   const entry = countryOf((await params).country);
   if (!entry) notFound();

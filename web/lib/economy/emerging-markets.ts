@@ -2,7 +2,7 @@
 // for the central bank, so one small builder makes the five entries and they cannot drift apart; the template reads an
 // entry and nothing else. The series are in the migration 20261225000400; facts and terms:
 // docs/domain/economy-central-asia-caucasus-sources.md.
-import type { ChartSpec, Country, GroupSpec, KeyTileSpec } from "./countries";
+import type { CaptionPart, ChartSpec,Country, GroupSpec, KeyTileSpec } from "./countries";
 
 type Rate = { series: string; bank: string; currency: string; digits: number };
 /** `iso`: the country's three letters in the ids of its IMF and World Bank series. `rate`: null while the central
@@ -12,8 +12,10 @@ type Source = { slug: string; name: string; iso: string; rate: Rate | null };
 const MONTHLY_YEARS = 10;
 const ANNUAL_YEARS = 12;
 const RATE_MONTHS = 14;
+/** The key of a history chart's one line. */
+const DRAWN = "value";
 
-type History = { testId: string; title: string; series: string; months: number; unitSymbol: string; digits: number; about: string };
+type History = { testId: string; title: string; series: string; months: number; unitSymbol: string; digits: number; about: CaptionPart[] };
 /** One key figure's history, alone on its chart. */
 const history = ({ testId, title, series, months, unitSymbol, digits, about }: History): ChartSpec => ({
   kind: "lines",
@@ -22,17 +24,18 @@ const history = ({ testId, title, series, months, unitSymbol, digits, about }: H
   testId,
   from: { months },
   unitSymbol,
-  caption: [{ title: series }, `. ${about} Latest: `, { latest: series }, "."],
-  lines: [{ key: "value", series, transform: "raw", name: title, color: "var(--chart-1)", digits }],
+  caption: [{ title: series }, ". ", ...about, ". Latest: ", { latest: series }, "."],
+  lines: [{ key: DRAWN, series, transform: "raw", name: title, color: "var(--chart-1)", digits }],
 });
 
 const figure = (base: string): KeyTileSpec => ({ kind: "series", base, derive: "raw" });
+const rateFigure = ({ series, digits }: Rate): KeyTileSpec => ({ kind: "series", base: series, derive: "raw", digits });
 const group = (label: string, tiles: GroupSpec["tiles"], charts: ChartSpec[]): GroupSpec => ({ label, title: label, look: "tiles", tiles, charts });
 
 function entryOf({ slug, name, iso, rate }: Source): Country {
   const [cpi, growth, jobs, growthAhead, cpiAhead] = ["IMFCPIYOY", "WBGDPGROWTH", "WBUNEMP", "IMFWEOGDPF", "IMFWEOCPIF"].map((family) => family + iso);
-  const imf = history({ testId: "inflation-history", title: "Inflation", series: cpi, months: 12 * MONTHLY_YEARS, unitSymbol: "%", digits: 1, about: `Percent change from a year earlier; ${MONTHLY_YEARS} years.` });
-  const worldBank = history({ testId: "growth-history", title: "Real GDP growth", series: growth, months: 12 * ANNUAL_YEARS, unitSymbol: "%", digits: 1, about: `Percent change from the year before; ${ANNUAL_YEARS} years.` });
+  const imf = history({ testId: "inflation-history", title: "Inflation", series: cpi, months: 12 * MONTHLY_YEARS, unitSymbol: "%", digits: 1, about: ["Percent change from a year earlier; ", { spanDrawn: DRAWN }] });
+  const worldBank = history({ testId: "growth-history", title: "Real GDP growth", series: growth, months: 12 * ANNUAL_YEARS, unitSymbol: "%", digits: 1, about: ["Percent change from the year before; ", { spanDrawn: DRAWN }] });
   return {
     slug,
     name,
@@ -51,15 +54,15 @@ function entryOf({ slug, name, iso, rate }: Source): Country {
     keyFigures: {
       label: `${name} key figures`,
       look: "tiles",
-      tiles: [figure(cpi), figure(growth), ...(rate ? [figure(rate.series)] : [])],
+      tiles: [figure(cpi), figure(growth), ...(rate ? [rateFigure(rate)] : [])],
     },
     indicators: [
       group("International Monetary Fund", [figure(cpi)], [imf]),
       group("World Bank", [figure(growth), figure(jobs)], [worldBank]),
       ...(rate
         ? [
-            group(rate.bank, [figure(rate.series)], [
-              history({ testId: "rate-history", title: `${rate.currency} per US dollar`, series: rate.series, months: RATE_MONTHS, unitSymbol: "", digits: rate.digits, about: "Official rate." }),
+            group(rate.bank, [rateFigure(rate)], [
+              history({ testId: "rate-history", title: `${rate.currency} per US dollar`, series: rate.series, months: RATE_MONTHS, unitSymbol: "", digits: rate.digits, about: ["Official rate. Since ", { firstDrawn: DRAWN }] }),
             ]),
           ]
         : []),

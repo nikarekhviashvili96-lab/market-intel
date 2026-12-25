@@ -64,6 +64,19 @@ test("every figure has its period and its frequency; a forecast says so, beside 
   }
 });
 
+test("a forecast's own page headlines this year's value, says it is a forecast and draws it as one", async ({ page }) => {
+  await logIn(page);
+  const year = new Date().getUTCFullYear();
+  await open(page, address("Kazakhstan"));
+  const tile = (await tiles(page, "main")).find((t) => t.href === "/series/IMFWEOGDPFKAZ" && t.date.includes(String(year)))!;
+  await page.goto("/series/IMFWEOGDPFKAZ");
+  await expect(page.getByTestId("latest-date")).toHaveText(`IMF forecast ${year}`, { timeout: 30_000 });
+  await expect(page.getByTestId("latest-value"), "the same value as on the country's page").toHaveText(tile.value);
+  await expect(page.getByTestId("change-1d")).toHaveCount(0);
+  await expect(page.getByText(`Every year on this chart, ${year} to ${year + 5}, is an IMF forecast.`)).toBeVisible();
+  await expect(page.getByTestId("series-chart").locator("path.recharts-area-curve")).toHaveAttribute("stroke-dasharray", "6 4");
+});
+
 test("a missing figure is left out, not shown empty; the page keeps the one order", async ({ page }) => {
   test.setTimeout(120_000);
   await logIn(page);

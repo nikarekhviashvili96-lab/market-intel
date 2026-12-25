@@ -118,6 +118,24 @@ describe("what the five ask of the template (T7)", () => {
     for (const t of tilesIn(root).filter((x) => x.textContent!.includes("IMF forecast 20"))) expect(t.textContent).not.toMatch(/1Y|vs prior/);
   });
 
+  it("a caption names the rate's first stored day and as many years as are drawn", () => {
+    const kz = countryOf("kazakhstan")!;
+    const captionIn = (root: Element, id: string) => root.querySelector(`[data-testid="${id}"]`)!.closest('[data-slot="card"]')!.textContent;
+    const series = stored(kz);
+    const years = (n: number) => Array.from({ length: n }, (_, i) => ({ date: `${2026 - n + i}-01-01`, value: 4 }));
+    series.get("WBGDPGROWTHKAZ")!.points = years(10);
+    const root = draw(kz, "owner", series);
+    expect(captionIn(root, "rate-history")).toContain("Official rate. Since Dec 17, 2026. Latest: Dec 18, 2026.");
+    expect(captionIn(root, "growth-history")).toContain("Percent change from the year before; 10 years. Latest: 2025.");
+    expect(captionIn(root, "inflation-history"), "fourteen months are stored").toContain("Percent change from a year earlier; 14 months. Latest: Nov 2026.");
+    cleanup();
+    series.get("WBGDPGROWTHKAZ")!.points = years(1);
+    series.get("IMFCPIYOYKAZ")!.points = Array.from({ length: 119 }, (_, i) => ({ date: new Date(Date.UTC(2017, i, 1)).toISOString().slice(0, 10), value: 5 }));
+    const later = draw(kz, "owner", series);
+    expect(captionIn(later, "growth-history")).toContain("; 1 year. Latest: 2025.");
+    expect(captionIn(later, "inflation-history"), "119 months, January 2017 to November 2026").toContain("; 10 years. Latest: Nov 2026.");
+  });
+
   it("the two older pages keep their text: no frequency after a period", () => {
     const geo = countryOf("georgia")!;
     const row = { id: "GEOSTATCPIYOY", source_id: "geostat", title: "x", short_title: "Georgia CPI, YoY", units: "Percent", unit_symbol: "%", frequency: "Monthly", stale_after_business_days: 9999, credit_line: "Geostat" };
