@@ -102,13 +102,13 @@ test("the owner sees five blocks, and each figure is the one on the page it link
   const more = squeeze(await page.getByTestId("today-radar-more").innerText());
   const links = await page.locator('[data-testid="today-links"] a').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
   expect(links).toEqual([
-    "/markets", "/markets/digest", "/economy/georgia", "/economy/united-states", "/news/global", "/news/ai", "/news/georgia",
+    "/markets", "/markets/digest", "/economy/georgia", "/economy/united-states", "/economy/emerging-markets", "/news/global", "/news/ai", "/news/georgia",
     "/regulatory/radar", "/regulatory/newsletter", "/portfolio", "/portfolio/portfolios", "/portfolio/analytics",
   ]);
   // the menu's five sections, each with its tabs' names (SPEC-0018 REQ-1816)
   expect(await quickLinks(page)).toEqual([
     ["Markets", "Overview", "Digest"],
-    ["Economy", "Georgia", "United States"],
+    ["Economy", "Georgia", "United States", "Emerging Markets"],
     ["News", "Global", "AI", "Georgia"],
     ["Regulatory", "Radar", "Newsletter"],
     ["Portfolio", "Watchlist", "Portfolios", "Analytics"],
@@ -196,7 +196,7 @@ test("a viewer sees no portfolio block and nothing from a non-shareable source",
   // the quick links leave the owner-only pages out
   const links = await page.locator('[data-testid="today-links"] a').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
   expect(links).toEqual(["/markets", "/economy/georgia", "/economy/united-states"]);
-  expect(await quickLinks(page)).toEqual([["Markets", "Overview"], ["Economy", "Georgia", "United States"]]);
+  expect(await quickLinks(page)).toEqual([["Markets", "Overview"], ["Economy", "Georgia", "United States", "Emerging Markets"]]);
   // and the answer itself, as it left the server, carries none of it either
   const html = await (await page.context().request.get("/")).text();
   expect(html).toContain(">Today</h1>");

@@ -10,7 +10,8 @@
 import list from "./menu.json";
 import type { SeenSection } from "./nav";
 
-export type MenuTab = { href: string; name: string; sees: "everyone" | "owner"; why: "page" | "sources"; sources: readonly string[] };
+/** `owns`: the addresses beside its own on which the tab is open too, for a tab that is several pages. */
+export type MenuTab = { href: string; name: string; owns?: readonly string[]; sees: "everyone" | "owner"; why: "page" | "sources"; sources: readonly string[] };
 export type MenuSection = { name: string; href: string; owns: readonly string[]; tabs: readonly MenuTab[] };
 
 export const MENU = list.sections as readonly MenuSection[];
@@ -23,7 +24,7 @@ export function menuOf(role: unknown, menu: readonly MenuSection[] = MENU): Seen
       name,
       href,
       owns,
-      tabs: tabs.filter((t) => role === "owner" || t.sees === "everyone").map((t) => [t.href, t.name] as const),
+      tabs: tabs.filter((t) => role === "owner" || t.sees === "everyone").map((t) => (t.owns ? ([t.href, t.name, t.owns] as const) : ([t.href, t.name] as const))),
     }))
     .filter((s) => s.tabs.length > 0);
 }

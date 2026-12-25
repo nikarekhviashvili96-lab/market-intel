@@ -8,10 +8,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import PillRow from "./PillRow";
-import { BAR_ROOM, type MenuPlace, SECTION_LOOK, currentTab, sectionAt, SEGMENT, SEGMENT_TRACK, type SeenSection, under } from "@/lib/nav";
+import { BAR_ROOM, type MenuPlace, SECTION_LOOK, currentTab, sectionAt, SEGMENT, SEGMENT_TRACK, type SeenSection, type SeenTab, under } from "@/lib/nav";
 import SignOutButton from "./SignOutButton";
 
-type Tabs = readonly (readonly [string, string])[];
+type Tabs = readonly SeenTab[];
 
 const WITHOUT_NAV = ["/login", "/auth"];
 

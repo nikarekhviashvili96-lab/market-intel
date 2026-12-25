@@ -70,6 +70,10 @@ export type NewsSpec = {
   empty: { viewer: string; owner: string };
 };
 
+/** The groups of countries that share one tab: the address's last part (/economy/<group>) and the tab's name. */
+export const GROUP_NAMES = { "emerging-markets": "Emerging Markets" } as const;
+export type CountryGroup = keyof typeof GROUP_NAMES;
+
 export type Country = {
   /** the address: /economy/<slug> */
   slug: string;
@@ -82,7 +86,7 @@ export type Country = {
   mark: SignalSection;
   /** the group the country belongs to: its page is there only for a reader who sees at least three of its key figures
    *  (lib/economy/listed.ts), and it has no tab of its own. Without it: a tab of its own, always there. */
-  group?: "emerging-markets";
+  group?: CountryGroup;
   /** a figure's period is followed by its frequency: "Nov 2026, monthly" */
   frequency?: true;
   /** a figure that is not stored, or that the reader may not see, is left out whole: tile, chart and credit line;

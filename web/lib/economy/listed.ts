@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { cachedMany } from "@/lib/cached";
 import type { SeriesData } from "@/lib/load-many";
 import { monthsBefore } from "@/lib/transforms";
-import { COUNTRIES, type Country } from "./countries";
+import { COUNTRIES, type Country, type CountryGroup } from "./countries";
 
 export const MIN_KEY_FIGURES = 3;
 
@@ -39,7 +39,7 @@ export function listedOf(entries: readonly Country[], series: Map<string, Series
 export type Listed = { kind: "no-role" } | { kind: "readable"; countries: Country[] };
 
 /** The countries of a group that the signed-in reader has. */
-export async function listedCountries(supabase: SupabaseClient, group: NonNullable<Country["group"]>, now: Date): Promise<Listed> {
+export async function listedCountries(supabase: SupabaseClient, group: CountryGroup, now: Date): Promise<Listed> {
   const entries = COUNTRIES.filter((c) => c.group === group);
   const loaded = await cachedMany(supabase, keyWindowsOf(entries, now.toISOString().slice(0, 10)));
   return loaded.kind === "no-role" ? loaded : { kind: "readable", countries: listedOf(entries, loaded.series, loaded.role) };
