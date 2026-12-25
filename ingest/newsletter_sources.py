@@ -31,9 +31,10 @@ from urllib.parse import unquote
 
 import httpx
 
+from ingest import newsletter_terms
 from ingest.feeds import USER_AGENT
 from ingest.newsletter_pdf import MAX_PAGES, PdfNotRead, pdf_text
-from ingest.newsletter_terms import NOT_SUMMARISED, covers, may_give_to_writer
+from ingest.newsletter_terms import NOT_SUMMARISED
 
 MAX_REQUESTS = 70
 READING_SECONDS = 360  # of the whole step, so that the writer's two attempts and the guard fit in the job's 25 minutes
@@ -62,6 +63,15 @@ class Story(Protocol):
     def title(self) -> str: ...
     @property
     def link(self) -> str: ...
+
+
+class WriterTerms(Protocol):
+    """Which sources may be read, and on which site: ingest.newsletter_terms unless a kind of issue brings its own."""
+
+    @property
+    def may_give_to_writer(self) -> Callable[[str], bool]: ...
+    @property
+    def covers(self) -> Callable[[str, str], bool]: ...
 
 
 C = TypeVar("C", bound=Story)
@@ -194,8 +204,9 @@ def open_client() -> httpx.Client:
 
 class _Fetcher:
     def __init__(self, client: httpx.Client, resolve: Callable[[str], list[str]], sleep: Callable[[float], None],
-                 clock: Callable[[], float]) -> None:
+                 clock: Callable[[], float], terms: WriterTerms = newsletter_terms) -> None:
         self._client, self._resolve, self._sleep, self._clock = client, resolve, sleep, clock
+        self._terms = terms
         self._last: dict[str, float] = {}  # site → when its last request ended
         self._started = clock()
         self.requests = 0
@@ -222,7 +233,7 @@ class _Fetcher:
         host = _host(url)
         if url.scheme != "https" or url.port is not None or url.userinfo or not _HOST_NAME.fullmatch(host):
             raise NotRead("not a plain https address")
-        if not covers(source_id, host):
+        if not self._terms.covers(source_id, host):
             raise NotRead("the link is on a site whose terms were not read")
         addresses = self._resolve(host)
         if not addresses:
@@ -474,7 +485,8 @@ def _is_pdf_link(address: str) -> bool:
     return _file(address).lower().endswith(".pdf")
 
 
-def choose_document(story: Story, page: Page, site_wide: frozenset[str]) -> str | None:
+def choose_document(story: Story, page: Page, site_wide: frozenset[str],
+                    terms: WriterTerms = newsletter_terms) -> str | None:
     """The one PDF linked from the page's main text whose link text and file name share the most words with the
     title, at least MIN_SHARED_WORDS, common words and the institution's name not counted. Between equals the one
     with the fewest other words ("Annex to …" loses); still equal, none — a place on the page never decides. Not
@@ -487,7 +499,8 @@ def choose_document(story: Story, page: Page, site_wide: frozenset[str]) -> str 
     addresses: dict[str, str] = {}  # file address → the address as linked
     for address, link_text in page.links:
         file = _file(address)
-        if not _is_pdf_link(address) or file in site_wide or not covers(story.source_id, _host(httpx.URL(address))):
+        if (not _is_pdf_link(address) or file in site_wide
+                or not terms.covers(story.source_id, _host(httpx.URL(address)))):
             continue
         name = _words(f"{link_text} {unquote(file.rpartition('/')[2])}")
         shared = name & title
@@ -527,8 +540,8 @@ def _reason(exc: Exception) -> str:
 class _Reader(Generic[C]):
     """One candidate on its way through the step: its stored link first, then its original document."""
 
-    def __init__(self, candidate: C) -> None:
-        self.candidate = candidate
+    def __init__(self, candidate: C, terms: WriterTerms = newsletter_terms) -> None:
+        self.candidate, self._terms = candidate, terms
         self.page: Page | None = None
         self.page_url = ""  # where the page answered
         self.document_url: str | None = None
@@ -538,7 +551,7 @@ class _Reader(Generic[C]):
 
     def read_link(self, fetcher: _Fetcher, now: Callable[[], dt.datetime]) -> None:
         """Ask for the stored link, once: a page, or the original document itself."""
-        if not may_give_to_writer(self.candidate.source_id):
+        if not self._terms.may_give_to_writer(self.candidate.source_id):
             self._reasons["page"] = NOT_SUMMARISED
             return
         kind = "document" if _is_pdf_link(self.candidate.link) else "page"  # what it is when nothing comes back
@@ -564,7 +577,7 @@ class _Reader(Generic[C]):
         """Ask for the one PDF the page links as its original document, if there is one."""
         if self.page is None:
             return
-        self.document_url = choose_document(self.candidate, self.page, site_wide)
+        self.document_url = choose_document(self.candidate, self.page, site_wide, self._terms)
         if self.document_url is None:
             return
         asked = fetcher.requests
@@ -617,14 +630,15 @@ def read_sources(candidates: Iterable[C], client: httpx.Client | None = None, *,
                  now: Callable[[], dt.datetime] = _utc_now,
                  resolve: Callable[[str], list[str]] = system_resolve,
                  sleep: Callable[[float], None] = time.sleep,
-                 clock: Callable[[], float] = time.monotonic) -> SourcesRead[C]:
+                 clock: Callable[[], float] = time.monotonic,
+                 terms: WriterTerms = newsletter_terms) -> SourcesRead[C]:
     """Read every candidate's stored link, then every original document, one after another. Never raises for a
     source's fault. A real run gives no `client`; tests give one that answers without a network."""
     if client is None:
         with open_client() as real:
-            return read_sources(candidates, real, now=now, resolve=resolve, sleep=sleep, clock=clock)
-    fetcher = _Fetcher(client, resolve, sleep, clock)
-    readers = [_Reader(c) for c in candidates]
+            return read_sources(candidates, real, now=now, resolve=resolve, sleep=sleep, clock=clock, terms=terms)
+    fetcher = _Fetcher(client, resolve, sleep, clock, terms)
+    readers = [_Reader(c, terms) for c in candidates]
     for reader in readers:
         reader.read_link(fetcher, now)
     site_wide = _site_wide(readers)
