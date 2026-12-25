@@ -45,22 +45,27 @@ def made_up(days: int = 900) -> Series:
     return out
 
 
-def scores(s: Series) -> dict[dt.date, dict[int, float]]:
-    """Every part's 0-100 score on every SPY day, straight from the text of section 4.3."""
+def measures(s: Series) -> dict[int, list[tuple[dt.date, float]]]:
+    """Each part's own days and values, before any score."""
     def over20(a: str, b: str) -> list[tuple[dt.date, float]]:
         both = sorted(s[a].keys() & s[b].keys())
         return [(d, round((s[a][d] / s[a][e] - s[b][d] / s[b][e]) * 100, 10)) for e, d in zip(both, both[20:], strict=False)]
 
     spy = sorted(s["SPY"])
-    lists = {
+    return {
         1: sorted(s["VIXCLS"].items()),
         2: [(spy[i], round(s["SPY"][spy[i]] / (math.fsum(s["SPY"][d] for d in spy[i - 124:i + 1]) / 125) - 1, 10)) for i in range(124, len(spy))],
         3: over20("SPY", "AGG"),
         4: over20("GLD", "SPY"),
         5: [(d, round(s["DGS10"][d] - s["DGS2"][d], 10)) for d in sorted(s["DGS10"].keys() & s["DGS2"].keys())],
     }
+
+
+def scores(s: Series) -> dict[dt.date, dict[int, float]]:
+    """Every part's 0-100 score on every SPY day, straight from the text of section 4.3."""
+    lists = measures(s)
     out: dict[dt.date, dict[int, float]] = {}
-    for day in spy:
+    for day in sorted(s["SPY"]):
         out[day] = {}
         for part, xs in lists.items():
             upto = [x for x in xs if x[0] <= day]
@@ -91,10 +96,14 @@ def check(rows: list[tuple[int, int, str, str]], s: Series) -> None:
     full = sum(len(by_day[d]) == 5 for d in mood)
     assert full < len(mood), "the check itself: some days lack a part"
     assert answer["Days with a number"] == f"{len(mood)} (with all 5 parts: {full}), {min(mood)} to {newest}"
-    for name, low, high in BANDS:
+    for part, xs in measures(s).items():
+        with_score = max(0, len(xs) - 251)  # a score needs 252 values, its own included
+        assert answer[f"Days, {PARTS[part - 1]}"] == f"{len(xs)} stored values from {xs[0][0]}; {with_score} with a score"
+    for name, low, high in (*BANDS, ("all days", 0, 100)):
         days = [d for d, n in mood.items() if low <= n <= high]
-        count, share = re.findall(r"[\d.]+", answer[f"Share of days, {name}"])
-        assert int(count) == len(days) and abs(float(share) - 100 * len(days) / len(mood)) < 0.051, name
+        if name != "all days":
+            count, share = re.findall(r"[\d.]+", answer[f"Share of days, {name}"])
+            assert int(count) == len(days) and abs(float(share) - 100 * len(days) / len(mood)) < 0.051, name
         for ahead in (20, 60):
             nexts = [(s["SPY"][spy[i + ahead]] / s["SPY"][d] - 1) * 100 for d in days if (i := spy.index(d)) + ahead < len(spy)]
             text = answer[f"SPY over the next {ahead} days, {name}"]
@@ -105,12 +114,30 @@ def check(rows: list[tuple[int, int, str, str]], s: Series) -> None:
                 assert abs(float(rose) - 100 * sum(n > 0 for n in nexts) / len(nexts)) <= 0.51, text
     last20 = {d: (s["SPY"][d] / s["SPY"][spy[i]] - 1) * 100 for i, d in enumerate(spy[20:])}
     dated = list(last20)
-    falls = [d for i, d in enumerate(dated) if last20[d] == min(last20[e] for e in dated[max(0, i - 20):i + 21]) and last20[d] < 0 and d in mood]
-    for nth, d in enumerate(sorted(falls, key=lambda d: last20[d])[:10], 1):
-        text = answer[f"Worst 20-day falls, number {nth}"]
-        began = spy[spy.index(d) - 20]
-        assert text.startswith(f"{began} to {d}: ") and text.endswith(f"at the start and {mood[d]} at the end"), text
-        assert f"the number was {mood.get(began, 'not there')} at the start" in text
+    for title, sign in (("Worst 20-day falls", 1), ("Best 20-day rises", -1)):
+        size = {d: sign * v for d, v in last20.items()}  # the most negative is the largest, for falls and rises alike
+        turns = [d for i, d in enumerate(dated) if size[d] == min(size[e] for e in dated[max(0, i - 20):i + 21]) and size[d] < 0 and d in mood]
+        largest = sorted(turns, key=lambda d: size[d])[:10]
+        assert largest and sum(what.startswith(title) for what in answer) == len(largest), title
+        for nth, d in enumerate(largest, 1):
+            text = answer[f"{title}, number {nth}"]
+            began = spy[spy.index(d) - 20]
+            assert text.startswith(f"{began} to {d}: ") and text.endswith(f"at the start and {mood[d]} at the end"), text
+            assert abs(float(text.split(": ")[1].split(" %")[0]) - last20[d]) < 0.051, text
+            assert f"the number was {mood.get(began, 'not there')} at the start" in text
+    with_vix = [p for d, p in by_day.items() if d in mood and 1 in p]
+    vix = [p[1] for p in with_vix]
+    average = [sum(p.values()) / len(p) for p in with_vix]
+    rest = [(sum(p.values()) - p[1]) / (len(p) - 1) for p in with_vix]
+    together, apart = re.fullmatch(r"they move together (-?[\d.]+) \(1 = always, 0 = not at all\); ([\d.]+) points apart on average",
+                                   answer["The average and the VIX part alone"]).groups()
+    assert abs(float(together) - statistics.correlation(average, vix)) < 0.0051
+    assert abs(float(apart) - statistics.fmean(abs(a - v) for a, v in zip(average, vix, strict=True))) < 0.051
+    others = answer["The other parts and the VIX part"].removeprefix("they move together ")
+    assert abs(float(others) - statistics.correlation(rest, vix)) < 0.0051
+    note = answer["Please note"]
+    assert f"about {len(mood) // 20} separate 20-day periods and {len(mood) // 60} separate 60-day" in note
+    assert {what for what in answer if what.startswith("Days")} == {"Days with a number", *(f"Days, {p}" for p in PARTS)}
 
 
 class Corr:
