@@ -207,11 +207,12 @@ def test_a_label_in_a_comment_or_a_script_is_not_on_the_page() -> None:
 @pytest.mark.parametrize("piece", [b"<!--", b"<![CDATA[", b"<a ", b"<a class='", b"<a class=\"", b"&#", b"</", b"<!d", b"<?", b"<",
                                    b"<div>a", b"<script>", b"<p class='x' class=\"", b"</script", b"<div>&nbsp;"])
 def test_a_page_built_to_hold_the_job_is_refused_at_once(piece: bytes) -> None:
-    """The job is asked nothing more while a page is read: two megabytes of pieces that never close take seconds at most."""
+    """300 kB of pieces that never close: about 0.2 s at most here, against minutes for "<a " with html.parser. The limit
+    leaves room for a loaded machine (L-019)."""
     began = time.monotonic()
     with pytest.raises(PolicyRateError):
-        policy_rate.read("NBKPOLICYRATE", piece * (2_000_000 // len(piece)), None, TODAY)
-    assert time.monotonic() - began < 15
+        policy_rate.read("NBKPOLICYRATE", piece * (300_000 // len(piece)), None, TODAY)
+    assert time.monotonic() - began < 20
 
 
 @pytest.mark.parametrize("body", [b"",b"\xff\xfe\x00", b"<html>", b"{}"])

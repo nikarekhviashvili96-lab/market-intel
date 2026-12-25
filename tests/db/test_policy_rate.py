@@ -52,6 +52,15 @@ def test_the_banks_other_rows_are_unchanged(s) -> None:
         "NBKKZTUSD": "nbk", "CBUUZSUSD": "cbu", "NBKRKGSUSD": "nbkr", "CBARAZNUSD": "cbar"}
 
 
+def test_the_job_reads_back_what_the_next_read_is_held_to(s) -> None:
+    from ingest.__main__ import SQL_LAST_POLICY_RATES
+
+    seed(s)
+    rows = s.rows(SQL_LAST_POLICY_RATES, (list(SERIES),))  # as ingest_writer
+    assert {r[0] for r in rows} == set(SERIES) and len(rows) == 5
+    assert {(r[1], int(r[2])) for r in rows} == {(dt.date(2026, 11, 4), 14)} and all(r[3].tzinfo for r in rows)
+
+
 def test_a_viewer_reads_no_value_of_them(s) -> None:
     owner, viewer = s.new_account(), s.new_account()
     s.make_owner(owner)
