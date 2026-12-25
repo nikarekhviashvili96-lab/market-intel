@@ -68,3 +68,4 @@ status: living
 | 2026-12-25 11:19 +0400 | ADR-0114 | proposed → accepted | docs/adr/ADR-0114-country-analysis-storage-and-who-reads-it.md | — |
 | 2026-12-25 11:20 +0400 | ADR-0115 | proposed → accepted | docs/adr/ADR-0115-country-analysis-workflow.md | — |
 | 2026-12-25 11:20 +0400 | PLAN-0014 | draft → approved | docs/plans/PLAN-0014-emerging-markets-analysis.md | — |
+| 2026-12-25 11:21 +0400 | SPEC-0024 | review → approved | docs/specs/SPEC-0024-economy-euro-area-uk-japan.md | — |

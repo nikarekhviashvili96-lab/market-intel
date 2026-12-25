@@ -2,7 +2,7 @@
 id: SPEC-0024
 type: spec
 title: "Economy — Euro area, United Kingdom and Japan"
-status: review
+status: approved
 created: 2026-12-25
 updated: 2026-12-25
 intent: "[[intent]]"
