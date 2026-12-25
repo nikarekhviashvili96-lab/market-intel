@@ -160,7 +160,7 @@ One task, one commit; the test is written first and seen failing. `gate` below m
 
 ### PR 2 — the source records (branch `investing-sources`, from `main` after PR 1)
 
-- [ ] T4 — **One migration, five rows.** Test first: `tests/db/test_investing_sources.py` (CI database) — the five
+- [x] T4 — **One migration, five rows.** Test first: `tests/db/test_investing_sources.py` (CI database) — the five
   ids are in `core.sources` with `shareable = false`; an item stored for one of them with region `investing` is
   read by the owner and **not** by a signed-in viewer; a viewer asking for News items directly gets 0 rows from
   Finnhub or any of the five. Then `supabase/migrations/20261225000100_spec0021_investing_sources.sql` (the next
@@ -381,6 +381,13 @@ execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
 - 2026-12-25 — T5, the review: how the **older** feeds are fetched is not changed before the owner has seen the issue of 3
   January; that they have no total time limit and are read whole before the size check is D-142. One line of the shared
   parser is changed: a file full of unclosed CDATA openings, refused before as now, took minutes to refuse.
+- 2026-12-25 — The review's second round (the feeds run; approved, five points, all taken). An error nobody expected in an
+  **older** source no longer stops the others, but the job still ends **red** after every source is stored and printed, with
+  the error's type, file and line in the log; the same in an Investing outlet is a quiet failed run. This replaces "never
+  the job's" of the first round. When the database is lost in the outlets' part, the earlier sources' lines are still
+  printed. The outlets are asked for an unpacked answer and a packed one is refused. The repair of a bare "&" is again
+  exactly as before the first round, without the minutes it took on a file of CDATA openings. T4 is ticked: #208 is merged,
+  its CI green. Undo: revert the commit.
 - 2026-12-25 — T6 stays open: its tests pass, and its last check is the first live feeds run's log after the merge.
 - 2026-12-25 — T4: the migration's number is `20261225000300`, not `20261225000100`: that number and
   `20261225000200` belong to the work on Generate and Today of the same day, and an older number that arrives after a

@@ -18,7 +18,9 @@ stored is skipped). One run record per source in `core.job_runs`.
   checked 2026-12-22 and 2026-12-25); never given to an AI model. They are asked only after every other source is
   stored, and read more strictly: `_fetch_outlet`, `read_outlet`.
 
-News and Radar never fail the daily job: a source that fails is recorded as failed and printed as a note.
+News and Radar never fail the daily job: a source that fails is recorded as failed and printed as a note. One thing does:
+an error nobody expected (a fault of this code) in a source other than Investing's. Every source is still stored and
+printed, and then the job ends red (FeedRun.fault).
 """
 
 from __future__ import annotations
@@ -28,12 +30,14 @@ import email.utils
 import re
 import threading
 import time
+import traceback
 import urllib.parse
 import uuid
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from pathlib import Path
 
 import httpx
 import psycopg
@@ -228,7 +232,7 @@ def _parse_date(text: str) -> dt.datetime | None:
     except ValueError:
         try:
             stamp = email.utils.parsedate_to_datetime(text)
-        except (TypeError, ValueError, IndexError):
+        except (TypeError, ValueError, IndexError, OverflowError):  # the last: a time zone of a million hours
             try:
                 stamp = dt.datetime.strptime(text, "%B %d, %Y")  # AIIB's "December 08, 2026" (SPEC-0013)
             except ValueError:
@@ -244,9 +248,19 @@ def _parse_date(text: str) -> dt.datetime | None:
 
 
 # D-108: a CDATA section (left as it is), or an "&" that does not begin a reference ("&amp;", "&#38;", "&#x26;",
-# "&name;"). The ECB's publications feed sent "R&D" inside a <description> from 2026-12-18 on. An unclosed section takes
-# the rest of the file with it (such a file is refused either way): one search, not one per opening.
-_BARE_AMPERSAND = re.compile(rb"<!\[CDATA\[(?:.*?\]\]>|.*)|&(?![A-Za-z_][A-Za-z0-9._-]*;|#[0-9]+;|#x[0-9A-Fa-f]+;)", re.DOTALL)
+# "&name;"). The ECB's publications feed sent "R&D" inside a <description> from 2026-12-18 on.
+_AMPERSAND = re.compile(rb"&(?![A-Za-z_][A-Za-z0-9._-]*;|#[0-9]+;|#x[0-9A-Fa-f]+;)")
+_BARE_AMPERSAND = re.compile(rb"<!\[CDATA\[.*?\]\]>|" + _AMPERSAND.pattern, re.DOTALL)
+
+
+def _repair_ampersands(data: bytes) -> bytes:
+    """Every bare "&" outside CDATA as "&amp;". After the last "]]>" no section can close, so there the openings are not
+    looked for: a file full of them would be searched to its end once per opening (minutes, for one of 5 MB)."""
+    def amp(m: re.Match[bytes]) -> bytes:
+        return b"&amp;" if m.group() == b"&" else m.group()
+
+    last = data.rfind(b"]]>") + 3 if b"]]>" in data else 0
+    return _BARE_AMPERSAND.sub(amp, data[:last]) + _AMPERSAND.sub(b"&amp;", data[last:])
 
 
 def _parse_xml(data: bytes, label: str) -> ET.Element:
@@ -261,7 +275,7 @@ def _parse_xml(data: bytes, label: str) -> ET.Element:
     try:
         return ET.fromstring(data)
     except ET.ParseError:
-        repaired = _BARE_AMPERSAND.sub(lambda m: b"&amp;" if m.group() == b"&" else m.group(), data)
+        repaired = _repair_ampersands(data)
         if repaired != data:
             try:
                 return ET.fromstring(repaired)
@@ -670,10 +684,11 @@ def _fetch_outlet(client: httpx.Client, outlet: Outlet) -> bytes:
     """An Investing outlet's feed, read in pieces: at most MAX_BYTES, at most OUTLET_SECONDS, and from its own site alone,
     every redirect on the way included."""
     url, host = outlet.url, httpx.URL(outlet.url).host
+    headers = {"User-Agent": USER_AGENT, "Accept-Encoding": "identity"}  # a packed answer can unpack to gigabytes
     end = _clock() + OUTLET_SECONDS
     try:
         for _hop in range(5):
-            with client.stream("GET", url, timeout=15, follow_redirects=False, headers={"User-Agent": USER_AGENT}) as response:
+            with client.stream("GET", url, timeout=15, follow_redirects=False, headers=headers) as response:
                 if response.next_request is not None:
                     url = str(response.next_request.url)
                     if not _on_site(url, outlet.site):
@@ -681,8 +696,10 @@ def _fetch_outlet(client: httpx.Client, outlet: Outlet) -> bytes:
                     continue
                 if response.status_code != 200:
                     raise SourceError(f"{host} answered HTTP {response.status_code}")
+                if response.headers.get("content-encoding", "identity").strip().lower() != "identity":
+                    raise SourceError(f"{host} answered with a packed body; not unpacked")
                 body = bytearray()
-                for piece in response.iter_bytes():
+                for piece in response.iter_raw():
                     body += piece
                     if len(body) > MAX_BYTES:
                         raise SourceError(f"{host}: the answer is larger than {MAX_BYTES} bytes")
@@ -715,6 +732,7 @@ class FeedRun:
     rows_added: int
     error: str | None
     dropped: int = 0  # an Investing outlet's items that read_outlet refused
+    fault: bool = False  # an unexpected error in a source other than Investing's: the job ends red, after the last line
 
     def line(self) -> str:
         """The run's line in the public log."""
@@ -760,8 +778,18 @@ def store(
         return FeedRun(source_id, "success", added, None, dropped)
     except (SourceError, FredParseError, psycopg.Error) as exc:
         error = f"database error: {type(exc).__name__}" if isinstance(exc, psycopg.Error) else str(exc)
-        _record(conn, run_id, source_id, started, now(), "failed", 0, error)
-        return FeedRun(source_id, "failed", 0, error)
+        fault = False
+    except Exception as exc:  # noqa: BLE001 — a fault of this code: the other sources are stored first, then the job is red
+        error, fault = _unexpected(exc), region != "investing"
+    _record(conn, run_id, source_id, started, now(), "failed", 0, error)
+    return FeedRun(source_id, "failed", 0, error, fault=fault)
+
+
+def _unexpected(exc: Exception) -> str:
+    """The error's type and the last line of ingest/ it passed; never its text, which could hold what an answer said."""
+    frames = [f for f in traceback.extract_tb(exc.__traceback__) if Path(f.filename).parent == Path(__file__).parent]
+    at = f" at ingest/{Path(frames[-1].filename).name}:{frames[-1].lineno}" if frames else ""
+    return f"unexpected {type(exc).__name__}{at}"
 
 
 def _record(conn: psycopg.Connection, run_id: uuid.UUID, source_id: str, started: dt.datetime, ended: dt.datetime,
@@ -832,8 +860,13 @@ def _run_investing(conn: psycopg.Connection, client: httpx.Client, now: Callable
         thread.start()
     for thread in threads:
         thread.join(max(0.0, end - time.monotonic()))
-    return [store(conn, source_id, "news", done.get(source_id, late), now, "investing", dropped.get(source_id, 0))
-            for source_id in INVESTING_FEEDS]
+    runs: list[FeedRun] = []
+    for source_id in INVESTING_FEEDS:
+        try:
+            runs.append(store(conn, source_id, "news", done.get(source_id, late), now, "investing", dropped.get(source_id, 0)))
+        except psycopg.Error as exc:  # the database is gone: the runs before these are stored, and their lines are printed
+            runs.append(FeedRun(source_id, "failed", 0, f"database error: {type(exc).__name__}; this run is not recorded"))
+    return runs
 
 
 # Titles of the Georgia news stored in the last weeks, whatever the source: an outlet's own item, or the same headline
@@ -872,15 +905,12 @@ def unique(items: list[FeedItem]) -> list[FeedItem]:
 
 
 def _settle(load: Callable[[], list[FeedItem]]) -> Callable[[], list[FeedItem]]:
-    """Run a fetch now; hand `store` a load that returns its items or raises its error, as if it ran there. Any error of
-    reading one feed (an encoding Python does not know, a parser's own fault …) is that feed's failed run, never the job's."""
+    """Run a fetch now; hand `store` a load that returns its items or raises its error, as if it ran there."""
     try:
         items = load()
     except Exception as exc:  # noqa: BLE001 — re-raised inside store, which decides what is a failed run
         # bound as a default: Python deletes `exc` when this block ends, so a plain closure raised NameError
-        known = isinstance(exc, (SourceError, FredParseError, psycopg.Error))
-
-        def fail(error: Exception = exc if known else SourceError(f"unreadable: {type(exc).__name__}")) -> list[FeedItem]:
+        def fail(error: Exception = exc) -> list[FeedItem]:
             raise error
         return fail
     return lambda: items
