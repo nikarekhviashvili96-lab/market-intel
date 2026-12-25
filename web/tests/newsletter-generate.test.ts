@@ -306,6 +306,16 @@ it("opening the form: no earlier issue, the months, and every item however many 
   expect(calls).toEqual([]);
 });
 
+it("the form asks this site's own route and no other address", () => {
+  const code = readFileSync(path.resolve(import.meta.dirname, "../app/components/GenerateNewsletter.tsx"), "utf-8").replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, "");
+  expect(code).toContain('const ROUTE = "/api/newsletter/generate";');
+  expect(code).not.toMatch(/https?:|XMLHttpRequest|sendBeacon|WebSocket/);
+  expect(code.match(/\bfetch\(/g), "one place that calls out").toHaveLength(1);
+  const asked = [...code.matchAll(/\bask(?:<\w+>)?\(([^,)]+)/g)].map((m) => m[1]).filter((a) => !a.startsWith("address"));
+  expect(asked.length).toBeGreaterThan(0);
+  expect(asked.filter((a) => a !== "ROUTE" && a !== "`${ROUTE}?${query}`")).toEqual([]);
+});
+
 it("the steps are read from the names newsletter.yml gives them", () => {
   const file = readFileSync(path.resolve(import.meta.dirname, "../../.github/workflows/newsletter.yml"), "utf-8");
   const names = [...file.slice(file.indexOf("\n  write:")).matchAll(/^ {6}- name: (.+)$/gm)].map((m) => m[1]);

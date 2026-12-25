@@ -174,4 +174,6 @@ Every task is ticked; every gate is green; `verifier` → `VERDICT: pass`; the o
 
 2026-12-25 — T3: the runs left today are read from GitHub when the Newsletter page opens, as the Digest page does (SPEC-0019 REQ-1901). Opening the form or changing a choice reads the project's own database only.
 
+2026-12-25 — T3: the form lives in `web/app/components/GenerateNewsletter.tsx`, beside the digest's Regenerate button, not in `web/app/components/issues/`. Why: `web/tests/issues.test.tsx` holds that nothing in that folder, which shows stored issues, calls any address; the form calls the site's own route. That check is unchanged, and the form has a check of its own: one call, to `/api/newsletter/generate` alone. Undo by: moving the file back and giving the older check an exception.
+
 2026-12-25 — T3: `web/lib/newsletter-new-items.ts` names the sources whose items **may** be summarised, not the forbidden ones, so a source missing from the list counts as "may not", as in the job. The test compares it with the job's table.

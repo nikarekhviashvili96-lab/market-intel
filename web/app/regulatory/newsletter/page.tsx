@@ -5,7 +5,7 @@
 // Above the list stands "Generate newsletter" (SPEC-0022, PLAN-0007 T3), which asks its own route for everything it says.
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import GenerateNewsletter from "@/app/components/issues/GenerateNewsletter";
+import GenerateNewsletter from "@/app/components/GenerateNewsletter";
 import IssueList from "@/app/components/issues/IssueList";
 import { PageHeader } from "@/app/components/Page";
 import { RowsSkeleton } from "@/app/components/Skeleton";
