@@ -36,7 +36,7 @@ describe("the figures a country's analysis is written from", () => {
     const tiles = [...c.keyFigures.tiles, ...[...c.indicators, ...c.more].flatMap((g) => g.tiles)];
     const asStored = tiles.filter((t) => t.kind === "series" && t.derive === "raw");
     const forecasts = tiles.filter((t) => t.kind === "forecast");
-    const other = tiles.filter((t) => !asStored.includes(t) && !forecasts.includes(t));
+    const other = tiles.filter((t) => t.kind !== "forecast" && !asStored.includes(t));
     expect(l.name).toBe(c.name);
     expect(l.key).toEqual(c.keyFigures.tiles.map(seriesOf));
     expect(sorted(l.figures.map((f) => f.id))).toEqual(sorted(asStored.map(seriesOf)));

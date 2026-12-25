@@ -177,6 +177,16 @@ def test_a_reporting_verb_needs_a_headline_whatever_the_label(verb: str) -> None
         assert "event without a headline" in rules(answer), kind
 
 
+@pytest.mark.parametrize("phrase", [
+    "because", "due to", "owing to", "thanks to", "as a result", "after", "following", "led to", "leading to", "leads to", "caused",
+    "causing", "driven by", "on the back of", "in response to", "prompted", "helped by", "hurt by"])
+def test_every_cause_phrase_of_the_plan_needs_a_headline(phrase: str) -> None:
+    for kind, figures in (("meaning", ()), ("figure", ("CPI",))):
+        answer = good("Kazakhstan")
+        answer["sentences"].insert(1, s(f"Prices are high {phrase} dear energy.", kind, figures))
+        assert rules(answer) == ["cause"], kind
+
+
 def test_a_negative_figure_keeps_its_sign() -> None:
     facts = copy.deepcopy(KZ)
     facts["figures"][0]["value_text"] = "−0.2%"
