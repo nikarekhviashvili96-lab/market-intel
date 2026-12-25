@@ -1,0 +1,137 @@
+{
+  "about": "What the analysis \"What is happening\" may be written from (SPEC-0018 REQ-1810, ADR-0114 decision 6). Read by the job (ingest/analysis_facts.py) and by the site; kept equal to the pages' entries by web/tests/country-analysis-figures.test.ts. figures: shown on the page as stored; forecasts: shown as \"IMF forecast\", this year and the next; notGiven: shown only as a change or an amount worked out by the page, so never given; key: the key line, for the 18-month rule.",
+  "withheldSources": ["fred", "fred-third-party"],
+  "georgiaNews": {
+    "sources": ["ocmedia", "jamnews", "netgazeti", "forbesge", "googlenews"],
+    "topics": ["Economy & finance", "Banking"],
+    "english": [
+      "\\b(?:econom(?:y|ic|ics|ies|ists?)|inflation(?:ary)?|gdp|budget(?:s|ary)?|tax(?:es|ation|payers?)?|lari|gel|exchange rate|national bank|nbg|central bank|imf|world bank|export(?:s|ed|ers?)?|import(?:s|ed|ers?)?|trad(?:e|ers?|ing)|tariffs?|investments?|investors?|crypto|bonds?|stock exchange|financ(?:e|es|ial|ing)|pensions?|pensioners?|tourism|tourists?|passengers)\\b",
+      "\\b(?:banks?|banking|tbc|lion finance|liberty bank|basisbank|credo|loans?|mortgages?|deposits?|microfinance)\\b"
+    ],
+    "georgian": [
+      "(?<!\\p{L})(?:ეკონომიკ|ინფლაცი|მშპ|ბიუჯეტ|გადასახად|ლარის|ლარი|ეროვნულ(?:ი|მა)? ბანკ|ექსპორტ|იმპორტ|ინვესტიცი|ინვესტორ|ფინანს|კრიპტო|საპენსიო|ტურიზმ|ტურისტ|ვალუტ)",
+      "(?<!\\p{L})(?:ბანკ|თიბისი|სესხ|იპოთეკ|დეპოზიტ|მიკროსაფინანსო)"
+    ]
+  },
+  "countries": {
+    "kz": {
+      "slug": "kazakhstan",
+      "name": "Kazakhstan",
+      "adjectives": ["Kazakh", "Kazakhstani"],
+      "key": ["IMFCPIYOYKAZ", "WBGDPGROWTHKAZ", "NBKKZTUSD"],
+      "figures": [
+        { "id": "IMFCPIYOYKAZ", "digits": 1 },
+        { "id": "WBGDPGROWTHKAZ", "digits": 1 },
+        { "id": "WBUNEMPKAZ", "digits": 1 },
+        { "id": "NBKKZTUSD", "digits": 2 }
+      ],
+      "forecasts": [
+        { "id": "IMFWEOGDPFKAZ", "digits": 1 },
+        { "id": "IMFWEOCPIFKAZ", "digits": 1 }
+      ],
+      "notGiven": [],
+      "news": "country"
+    },
+    "uz": {
+      "slug": "uzbekistan",
+      "name": "Uzbekistan",
+      "adjectives": ["Uzbek", "Uzbekistani"],
+      "key": ["IMFCPIYOYUZB", "WBGDPGROWTHUZB", "CBUUZSUSD"],
+      "figures": [
+        { "id": "IMFCPIYOYUZB", "digits": 1 },
+        { "id": "WBGDPGROWTHUZB", "digits": 1 },
+        { "id": "WBUNEMPUZB", "digits": 1 },
+        { "id": "CBUUZSUSD", "digits": 2 }
+      ],
+      "forecasts": [
+        { "id": "IMFWEOGDPFUZB", "digits": 1 },
+        { "id": "IMFWEOCPIFUZB", "digits": 1 }
+      ],
+      "notGiven": [],
+      "news": "country"
+    },
+    "kg": {
+      "slug": "kyrgyzstan",
+      "name": "Kyrgyzstan",
+      "adjectives": ["Kyrgyz", "Kyrgyzstani"],
+      "key": ["IMFCPIYOYKGZ", "WBGDPGROWTHKGZ", "NBKRKGSUSD"],
+      "figures": [
+        { "id": "IMFCPIYOYKGZ", "digits": 1 },
+        { "id": "WBGDPGROWTHKGZ", "digits": 1 },
+        { "id": "WBUNEMPKGZ", "digits": 1 },
+        { "id": "NBKRKGSUSD", "digits": 4 }
+      ],
+      "forecasts": [
+        { "id": "IMFWEOGDPFKGZ", "digits": 1 },
+        { "id": "IMFWEOCPIFKGZ", "digits": 1 }
+      ],
+      "notGiven": [],
+      "news": "country"
+    },
+    "am": {
+      "slug": "armenia",
+      "name": "Armenia",
+      "adjectives": ["Armenian"],
+      "key": ["IMFCPIYOYARM", "WBGDPGROWTHARM"],
+      "figures": [
+        { "id": "IMFCPIYOYARM", "digits": 1 },
+        { "id": "WBGDPGROWTHARM", "digits": 1 },
+        { "id": "WBUNEMPARM", "digits": 1 }
+      ],
+      "forecasts": [
+        { "id": "IMFWEOGDPFARM", "digits": 1 },
+        { "id": "IMFWEOCPIFARM", "digits": 1 }
+      ],
+      "notGiven": [],
+      "news": "country"
+    },
+    "az": {
+      "slug": "azerbaijan",
+      "name": "Azerbaijan",
+      "adjectives": ["Azerbaijani"],
+      "key": ["IMFCPIYOYAZE", "WBGDPGROWTHAZE", "CBARAZNUSD"],
+      "figures": [
+        { "id": "IMFCPIYOYAZE", "digits": 1 },
+        { "id": "WBGDPGROWTHAZE", "digits": 1 },
+        { "id": "WBUNEMPAZE", "digits": 1 },
+        { "id": "CBARAZNUSD", "digits": 4 }
+      ],
+      "forecasts": [
+        { "id": "IMFWEOGDPFAZE", "digits": 1 },
+        { "id": "IMFWEOCPIFAZE", "digits": 1 }
+      ],
+      "notGiven": [],
+      "news": "country"
+    },
+    "ge": {
+      "slug": "georgia",
+      "name": "Georgia",
+      "adjectives": ["Georgian"],
+      "key": ["NBGPOLICYRATE", "GEOSTATCPIYOY", "GEOSTATGDPYOY", "NBGGELUSD"],
+      "figures": [
+        { "id": "NBGPOLICYRATE", "digits": 2 },
+        { "id": "GEOSTATCPIYOY", "digits": 1 },
+        { "id": "GEOSTATGDPYOY", "digits": 1 },
+        { "id": "GEOSTATUNEMP", "digits": 1 },
+        { "id": "NBGGELUSD", "digits": 4 },
+        { "id": "NBGGELEUR", "digits": 4 }
+      ],
+      "forecasts": [],
+      "notGiven": ["PFGNAV", "PFGUNITCONS", "PFGUNITBAL", "PFGUNITDYN", "PFGPARTICIPANTS"],
+      "news": "georgia"
+    },
+    "us": {
+      "slug": "united-states",
+      "name": "United States",
+      "adjectives": ["American"],
+      "key": ["CPIAUCSL", "DFF", "UNRATE", "PAYEMS"],
+      "figures": [
+        { "id": "DFF", "digits": 2 },
+        { "id": "UNRATE", "digits": 1 }
+      ],
+      "forecasts": [],
+      "notGiven": ["CPIAUCSL", "PAYEMS"],
+      "news": "none"
+    }
+  }
+}
