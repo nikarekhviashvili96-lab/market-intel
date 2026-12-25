@@ -2,7 +2,7 @@
 id: ADR-0115
 type: adr
 title: The country analysis has its own workflow, started only by hand or by the site's Generate — one country per run, one run at a time, limits held by the run itself, no schedule, no new secret
-status: proposed
+status: accepted
 date: 2026-12-25
 deciders: owner (`/approve`); proposed by Claude
 related:
