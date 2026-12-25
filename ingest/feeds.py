@@ -17,10 +17,13 @@ stored is skipped). One run record per source in `core.job_runs`.
 - SPEC-0021: News → Investing's outlets in INVESTING_FEEDS, region 'investing' (docs/domain/investing-news-sources.md,
   checked 2026-12-22 and 2026-12-25); never given to an AI model. They are asked only after every other source is
   stored, and read more strictly: `_fetch_outlet`, `read_outlet`.
+- SPEC-0018 step C: country news for the five Emerging Markets countries, the outlets in COUNTRY_FEEDS, region 'em'
+  (docs/domain/economy-central-asia-caucasus-sources.md §4 and §6, checked 2026-12-25). Asked last of all; only items
+  whose title names one of the five are stored, with the result of the rule in ingest/country_news.py.
 
 News and Radar never fail the daily job: a source that fails is recorded as failed and printed as a note. One thing does:
-an error nobody expected (a fault of this code) in a source other than Investing's. Every source is still stored and
-printed, and then the job ends red (FeedRun.fault).
+an error nobody expected (a fault of this code) in a source other than Investing's and the country outlets'. Every source
+is still stored and printed, and then the job ends red (FeedRun.fault).
 """
 
 from __future__ import annotations
@@ -42,6 +45,7 @@ from pathlib import Path
 import httpx
 import psycopg
 
+from ingest import country_news
 from ingest.fred import FredParseError
 from ingest.job import SourceError
 
@@ -180,6 +184,23 @@ INVESTING_FEEDS: dict[str, Outlet] = {
     "hedgeweek": Outlet("Hedgeweek", "https://hedgeweek.com/feed/", "hedgeweek.com", newest=10),
     "altcredit": Outlet("Alternative Credit Investor", "https://alternativecreditinvestor.com/feed/",
                         "alternativecreditinvestor.com"),
+}
+# SPEC-0018 REQ-1808: country news for Kazakhstan, Uzbekistan, Kyrgyzstan, Armenia and Azerbaijan, region 'em'. Groups N1
+# (Eurasianet, RFE/RL: shareable), N2 and N3 (owner-only; The Times of Central Asia and 24.kg never shared). No title of an
+# N3 outlet is ever written to a log, a fixture or a file (D-106).
+COUNTRY_FEEDS: dict[str, tuple[Outlet, ...]] = {
+    "eurasianet": (Outlet("Eurasianet", "https://eurasianet.org/rss", "eurasianet.org"),),
+    "rferl": (Outlet("RFE/RL", "https://www.rferl.org/api/", "rferl.org"),),
+    "astanatimes": (Outlet("The Astana Times", "https://astanatimes.com/feed/", "astanatimes.com"),),
+    "kursiv": (Outlet("Kursiv Media", "https://kz.kursiv.media/en/feed/", "kursiv.media"),),
+    "cbunews": (Outlet("Central Bank of Uzbekistan", "https://cbu.uz/en/press_center/releases/rss/", "cbu.uz"),
+                Outlet("Central Bank of Uzbekistan", "https://cbu.uz/en/press_center/news/rss/", "cbu.uz")),
+    "azatutyun": (Outlet("Azatutyun", "https://www.azatutyun.am/api/", "azatutyun.am"),),
+    "newsam": (Outlet("News.am", "https://news.am/eng/rss/", "news.am"),),
+    "apaaz": (Outlet("APA", "https://en.apa.az/rss", "apa.az"),),
+    "bne": (Outlet("bne IntelliNews", "https://www.intellinews.com/feed", "intellinews.com"),),
+    "timesca": (Outlet("The Times of Central Asia", "https://timesca.com/feed/", "timesca.com"),),
+    "kg24": (Outlet("24.kg", "https://24.kg/english/rss/", "24.kg"),),
 }
 OUTLET_SECONDS = 60  # one outlet's whole answer, redirects included
 OUTLETS_WAIT = 75.0  # all of them together (they are asked at the same time)
@@ -365,16 +386,40 @@ def _on_site(url: str, site: str) -> bool:
         return False
 
 
-def read_outlet(data: bytes, outlet: Outlet, now: dt.datetime) -> tuple[list[FeedItem], int]:
-    """(the outlet's items, how many were dropped because their link is not on its own site or their date is more than a
-    day ahead). An outlet's feed can so never store a regulator's address, nor stand first in the list for years."""
+def _refuse_not_utf8(data: bytes, outlet: Outlet) -> None:
     encoding = _XML_ENCODING.search(data)
     if b"\0" in data or data.startswith((b"\xff\xfe", b"\xfe\xff")) or (encoding and encoding[1].lower() != b"utf-8"):
         raise FeedParseError(f"{outlet.publisher}: the feed is not UTF-8 text; refused")  # _ENTITY reads UTF-8 only
+
+
+def read_outlet(data: bytes, outlet: Outlet, now: dt.datetime) -> tuple[list[FeedItem], int]:
+    """(the outlet's items, how many were dropped because their link is not on its own site or their date is more than a
+    day ahead). An outlet's feed can so never store a regulator's address, nor stand first in the list for years."""
+    _refuse_not_utf8(data, outlet)
     found = unique(parse_feed(data, outlet.publisher, Feed("News", outlet.url, only=outlet.only)))
     items = [it for it in found if _on_site(it.link, outlet.site) and it.published_at <= now + dt.timedelta(days=1)]
     newest = sorted(items, key=lambda it: it.published_at, reverse=True)[: outlet.newest] if outlet.newest else items
     return newest, len(found) - len(items)
+
+
+_RSS2 = "{http://backend.userland.com/rss2}"  # the Central Bank of Uzbekistan writes its RSS 2.0 inside this namespace
+
+
+def _as_plain_feed(data: bytes, outlet: Outlet) -> bytes:
+    """A country outlet's feed in the form `parse_feed` reads: the namespace above taken off, and Eurasianet's date
+    "Dec 21, 2026" written as 2026-12-21. Done here, for these outlets alone: what the shared readers accept from the
+    Radar and the other feeds does not change."""
+    _refuse_not_utf8(data, outlet)
+    root = _parse_xml(data, outlet.publisher)
+    for el in root.iter():
+        if isinstance(el.tag, str):
+            el.tag = el.tag.removeprefix(_RSS2)
+        if el.tag == "pubDate":
+            try:
+                el.text = dt.datetime.strptime((el.text or "").strip(), "%b %d, %Y").date().isoformat()
+            except ValueError:
+                pass  # any other form is left to _parse_date
+    return ET.tostring(root, encoding="utf-8")
 
 
 # ── Google News: Georgia the country, not the US state (SPEC-0016 REQ-1651) ────────────────────────────────────────
@@ -667,7 +712,8 @@ def fetch_json(client: httpx.Client, url: str, params: dict[str, str]) -> object
 
 # ── fetching and storing ───────────────────────────────────────────────────────────────────────────────────────────
 def fetch_feed(client: httpx.Client, url: str) -> bytes:
-    outlet = next((o for o in INVESTING_FEEDS.values() if o.url == url), None)
+    outlets = [*INVESTING_FEEDS.values(), *(o for group in COUNTRY_FEEDS.values() for o in group)]
+    outlet = next((o for o in outlets if o.url == url), None)
     if outlet is not None:
         return _fetch_outlet(client, outlet)
     host = httpx.URL(url).host
@@ -681,8 +727,8 @@ def fetch_feed(client: httpx.Client, url: str) -> bytes:
 
 
 def _fetch_outlet(client: httpx.Client, outlet: Outlet) -> bytes:
-    """An Investing outlet's feed, read in pieces: at most MAX_BYTES, at most OUTLET_SECONDS, and from its own site alone,
-    every redirect on the way included."""
+    """An Investing or a country outlet's feed, read in pieces: at most MAX_BYTES, at most OUTLET_SECONDS, and from its
+    own site alone, every redirect on the way included."""
     url, host = outlet.url, httpx.URL(outlet.url).host
     headers = {"User-Agent": USER_AGENT, "Accept-Encoding": "identity"}  # a packed answer can unpack to gigabytes
     end = _clock() + OUTLET_SECONDS
@@ -731,8 +777,8 @@ class FeedRun:
     result: str
     rows_added: int
     error: str | None
-    dropped: int = 0  # an Investing outlet's items that read_outlet refused
-    fault: bool = False  # an unexpected error in a source other than Investing's: the job ends red, after the last line
+    dropped: int = 0  # an Investing or a country outlet's items that read_outlet refused
+    fault: bool = False  # an unexpected error in an older source (not Investing's, not a country outlet): the job ends red
 
     def line(self) -> str:
         """The run's line in the public log."""
@@ -808,7 +854,8 @@ def run_all(
     """Finnhub (when its key is set), every regulator in FEEDS, then every Georgia outlet in GEORGIA_FEEDS (SPEC-0012),
     the AI sources, the World Bank and Google News for Georgia (SPEC-0016); each source is its own run. The sources
     are fetched at the same time (threads; the database writes stay one after another). Investing's outlets (SPEC-0021)
-    are asked only when all of these are stored, so nothing they answer can cost the Radar a row."""
+    are asked only when all of these are stored, so nothing they answer can cost the Radar a row; the country outlets
+    (SPEC-0018 step C) only when Investing's are stored too."""
     jobs: list[tuple[str, str, str, Callable[[], list[FeedItem]]]] = []
     if finnhub_key:
         jobs.append(("finnhub", "news", "global", lambda: parse_finnhub(fetch_finnhub(client, finnhub_key))))
@@ -836,7 +883,8 @@ def run_all(
         if sid == GOOGLE_NEWS_ID:
             load = _without_stored_titles(conn, load, now)
         runs.append(store(conn, sid, kind, load, now, region))
-    return runs + _run_investing(conn, client, now)
+    runs += _run_investing(conn, client, now)
+    return runs + _run_country(conn, client, now)
 
 
 def _run_investing(conn: psycopg.Connection, client: httpx.Client, now: Callable[[], dt.datetime]) -> list[FeedRun]:
@@ -867,6 +915,83 @@ def _run_investing(conn: psycopg.Connection, client: httpx.Client, now: Callable
         except psycopg.Error as exc:  # the database is gone: the runs before these are stored, and their lines are printed
             runs.append(FeedRun(source_id, "failed", 0, f"database error: {type(exc).__name__}; this run is not recorded"))
     return runs
+
+
+# A statement of its own, so the one every other source is stored with stays as it was. `countries` comes as "kz,uz".
+SQL_INSERT_COUNTRY = (
+    "insert into markets.feed_items"
+    " (link, source_id, kind, region, title, publisher, category, published_at, as_of, run_id, countries, topic_pass)"
+    " select u.link, %s, 'news', 'em', u.title, u.publisher, u.category, u.published_at, %s, %s,"
+    " string_to_array(u.countries, ','), u.topic_pass"
+    " from unnest(%s::text[], %s::text[], %s::text[], %s::text[], %s::timestamptz[], %s::text[], %s::boolean[])"
+    " as u(link, title, publisher, category, published_at, countries, topic_pass)"
+    " on conflict (link) do nothing"
+)
+
+
+def _run_country(conn: psycopg.Connection, client: httpx.Client, now: Callable[[], dt.datetime]) -> list[FeedRun]:
+    """The country outlets, asked at the same time and waited for as Investing's are (OUTLETS_WAIT, daemon threads)."""
+    done: dict[str, Callable[[], list[FeedItem]]] = {}
+    dropped: dict[str, int] = {}
+
+    def ask(source_id: str, outlets: tuple[Outlet, ...]) -> None:
+        def load() -> list[FeedItem]:
+            items: list[FeedItem] = []
+            refused = 0
+            for outlet in outlets:
+                found, off_site = read_outlet(_as_plain_feed(fetch_feed(client, outlet.url), outlet), outlet, now())
+                items += found
+                refused += off_site
+            dropped[source_id] = refused
+            return unique(items)
+        done[source_id] = _settle(load)
+
+    def late() -> list[FeedItem]:
+        raise SourceError(f"the outlet did not answer in {OUTLETS_WAIT:.0f} s")
+
+    threads = [threading.Thread(target=ask, args=pair, daemon=True) for pair in COUNTRY_FEEDS.items()]
+    end = time.monotonic() + OUTLETS_WAIT
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(max(0.0, end - time.monotonic()))
+    return [_store_country(conn, i, done.get(i, late), now, dropped.get(i, 0)) for i in COUNTRY_FEEDS]
+
+
+def _store_country(conn: psycopg.Connection, source_id: str, load: Callable[[], list[FeedItem]],
+                   now: Callable[[], dt.datetime], dropped: int) -> FeedRun:
+    """One country outlet's run: the items whose title names one of the five countries (ingest/country_news.py), then its
+    run record. Whatever goes wrong, the record included, is this source's note; it never ends the run or turns it red."""
+    run_id, started = uuid.uuid4(), now()
+    try:
+        ruled = [(it, *country_news.classify(it.title, source_id)) for it in load()]
+        kept = [(it, ",".join(countries), topic) for it, countries, topic in ruled if countries]
+        added = 0
+        with conn.transaction():
+            if kept:
+                cur = conn.execute(SQL_INSERT_COUNTRY, (
+                    source_id, now(), run_id,
+                    [it.link for it, _c, _t in kept], [it.title for it, _c, _t in kept],
+                    [it.publisher for it, _c, _t in kept], [it.category for it, _c, _t in kept],
+                    [it.published_at for it, _c, _t in kept], [c for _it, c, _t in kept], [t for _it, _c, t in kept],
+                ))
+                added = max(cur.rowcount or 0, 0)
+            _record(conn, run_id, source_id, started, now(), "success", added, None)
+        return FeedRun(source_id, "success", added, None, dropped)
+    except Exception as exc:  # noqa: BLE001 — PLAN-0013 T4: any error of a country outlet is a note
+        error = _note(exc)
+    try:
+        _record(conn, run_id, source_id, started, now(), "failed", 0, error)
+    except Exception as exc:  # noqa: BLE001 — as above: no source row yet, or the database is gone
+        error = f"{_note(exc)}; this run is not recorded"
+    return FeedRun(source_id, "failed", 0, error)
+
+
+def _note(exc: Exception) -> str:
+    """What the log may say of an error: our own texts, or a type; never a title or the database's text."""
+    if isinstance(exc, (SourceError, FredParseError)):
+        return str(exc)
+    return f"database error: {type(exc).__name__}" if isinstance(exc, psycopg.Error) else _unexpected(exc)
 
 
 # Titles of the Georgia news stored in the last weeks, whatever the source: an outlet's own item, or the same headline

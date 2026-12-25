@@ -94,6 +94,8 @@ class _Db:
             fresh = [link for link in params[5] if link not in self.items]
             self.items.update({link: params[:3] for link in fresh})
             cur.rowcount = len(fresh)
+        elif sql == feeds.SQL_INSERT_COUNTRY:  # SPEC-0018 step C; what it stores: tests/test_country_news_store.py
+            cur.rowcount = len(params[3])
         else:
             assert "core.job_runs" in sql, sql
             self.runs.append((params[1], params[4], params[5], params[6]))
@@ -127,8 +129,9 @@ def test_stored_as_news_of_region_investing_and_a_second_run_adds_nothing(monkey
 
 def test_they_are_stored_after_every_source_that_was_there_before(monkeypatch: pytest.MonkeyPatch) -> None:
     order = list(_run(monkeypatch, _Db()))
-    assert order[-4:] == list(INVESTING_FEEDS)
-    assert set(FEEDS) | {"worldbank", feeds.GOOGLE_NEWS_ID} <= set(order[:-4])
+    later = list(feeds.COUNTRY_FEEDS)  # SPEC-0018 step C: the one group that comes after Investing's
+    assert order[-4 - len(later):] == [*INVESTING_FEEDS, *later]
+    assert set(FEEDS) | {"worldbank", feeds.GOOGLE_NEWS_ID} <= set(order[:-4 - len(later)])
 
 
 @pytest.mark.parametrize("down", sorted(FOUR))

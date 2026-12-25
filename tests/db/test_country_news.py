@@ -8,6 +8,8 @@ import uuid
 
 import psycopg
 
+from ingest import feeds
+
 SHARED = {"eurasianet", "rferl"}  # group N1
 OWNER_ONLY = {"astanatimes", "kursiv", "cbunews", "azatutyun", "newsam", "apaaz", "bne"}  # N2
 NEVER_SHARED = {"timesca", "kg24"}  # N3
@@ -100,3 +102,27 @@ def test_the_two_personal_use_outlets_can_never_be_made_shareable(s) -> None:
         s.refused("update core.sources set shareable = true where id = %s", (source_id,), psycopg.errors.CheckViolation)
     # the check names these two only: another outlet's flag stays the owner's to decide
     s.conn.execute("update core.sources set shareable = true where id = 'astanatimes'")
+
+
+def test_the_feeds_run_stores_country_items_and_their_rule_result(s) -> None:
+    """PLAN-0013 T4 on the real table: the job's own statement, as the job's own role."""
+    s.role("ingest_writer")
+    at = dt.datetime(2026, 12, 25, 9, tzinfo=dt.timezone.utc)
+    items = [feeds.FeedItem(title, f"https://country.test/{n}", "Kursiv Media", "News", at) for n, title in enumerate([
+        "Invented: Kazakhstan and Uzbekistan agree on a loan", "Invented: Baku hosts a concert", "Invented: Paris market opens"])]
+
+    def now() -> dt.datetime:
+        return dt.datetime.now(dt.timezone.utc)
+
+    run = feeds._store_country(s.conn, "kursiv", lambda: items, now, 0)
+    assert (run.result, run.rows_added, run.error) == ("success", 2, None)
+    assert s.rows("select link, kind, region, publisher, category, published_at, image_url, countries, topic_pass"
+                  " from markets.feed_items where link like 'https://country.test/%%' order by link", ()) == [
+        ("https://country.test/0", "news", "em", "Kursiv Media", "News", at, None, ["kz", "uz"], True),
+        ("https://country.test/1", "news", "em", "Kursiv Media", "News", at, None, ["az"], False)]
+    again = feeds._store_country(s.conn, "kursiv", lambda: items, now, 0)
+    assert (again.result, again.rows_added) == ("success", 0)
+    # a source that is not registered: a note, and the connection still works
+    unknown = feeds._store_country(s.conn, "nobody", lambda: items, now, 0)
+    assert unknown.result == "failed" and (unknown.error or "").endswith("this run is not recorded")
+    assert s.rows("select count(*) from markets.feed_items where source_id = 'nobody'") == [(0,)]
