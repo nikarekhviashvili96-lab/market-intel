@@ -1,5 +1,5 @@
 {
-  "_about": "SPEC-0021 REQ-2102, REQ-2104, REQ-2105 (docs/domain/investing-news-sources.md): the word lists that split the headlines between News → Global and News → Investing, read by lib/news-investing.ts. Each entry is a regular-expression fragment; a list is \\b(?:entries)\\b, case-insensitive. Plain keywords, no model. 'feeds' says of each source whether its whole subject is deals, banks or funds (specialist) or not (general). 'not_deal' and 'not_bank' are phrases taken out of the title before the deal words and the bank words are tried. 'lifestyle' is D-041's list, the same as _LIFESTYLE in ingest/feeds.py: tests/test_investing_lifestyle_copy.py fails when the two differ.",
+  "_about": "SPEC-0021 REQ-2102, REQ-2104, REQ-2105 (docs/domain/investing-news-sources.md): the word lists that split the headlines between News → Global and News → Investing, read by lib/news-investing.ts. Each entry is a regular-expression fragment; a list is \\b(?:entries)\\b, case-insensitive. Plain keywords, no model. 'feeds' says of each source whether its whole subject is deals, banks or funds (specialist) or not (general). 'not_deal' and 'not_bank' are phrases taken out of the title before the deal words and the bank words are tried. In 'left_out', leaving and joining count as a staff move only beside a role (chief, CEO, partner …). 'lifestyle' is D-041's list, the same as _LIFESTYLE in ingest/feeds.py: tests/test_investing_lifestyle_copy.py fails when the two differ.",
   "feeds": {
     "finnhub": "general",
     "cnbc": "general",
@@ -172,9 +172,8 @@
     "kalshi",
     "hires",
     "appoints",
-    "to (?:exit|depart|join|leave)",
-    "is leaving",
-    "moves to",
+    "(?:chief|c[efiot]o|chair(?:man|woman)?|president|director|officer|partner|head|boss|executive|founder|banker)(?: (?!says?|sees|expects?|expected|plans?)[^ ]+){0,3} (?:is leaving|moves to|to (?:exit|depart|join|leave)(?! (?:[^ ]+ ){0,4}(?:rates?|unchanged)))",
+    "(?:to join|moves to) (?:[^ ]+ ){0,5}?as (?:[^ ]+ ){0,4}?(?:chief|c[efiot]o|chair(?:man|woman)?|president|director|officer|partner|head|boss|executive|founder|banker)",
     "fellowships?"
   ],
   "lifestyle": [

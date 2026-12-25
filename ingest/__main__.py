@@ -381,7 +381,7 @@ def main(argv: list[str] | None = None) -> int:
             if not finnhub_key:
                 print("FINNHUB_API_KEY not set: News is skipped")
             for fr in feeds.run_all(conn, client, finnhub_key, now):
-                print(f"{fr.source_id}: {fr.result}, items added {fr.rows_added}")
+                print(fr.line())
                 if fr.result != "success":
                     print(f"{fr.source_id} note: {fr.error}")
                     notes.append(fr.source_id)
@@ -454,7 +454,7 @@ def feeds_only(url: str, finnhub_key: str, fresh_minutes: int = 0) -> int:
     started = now()
     with conn, httpx.Client() as client:
         for fr in feeds.run_all(conn, client, finnhub_key, now):
-            print(f"{fr.source_id}: {fr.result}, items added {fr.rows_added}")
+            print(fr.line())
             if fr.result != "success":
                 print(f"{fr.source_id} note: {fr.error}")
                 notes += 1

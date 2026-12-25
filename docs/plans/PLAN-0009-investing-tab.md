@@ -374,6 +374,22 @@ execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
   number stops there; T3's count must say so. Undo: one condition, and `NEWS_LIMIT` in the page.
 - 2026-12-25 — T8: Global's page reads Investing's feeds too, for the shared "left out" number only (Q7); its menu entry
   names Finnhub alone, whose headlines are all it shows. Undo: count per tab.
+- 2026-12-25 — The review (security and correctness, one round; both asked for changes) is answered in the lines below and
+  in the later pull requests. PR 3's part: any error of reading one feed is that source's failed run, never the job's; an
+  item whose date Python cannot place is not kept.
+- 2026-12-25 — T5, the review: **CNBC's own feed is not read** (decided for the owner). A link is one row, under the
+  source that stores it first, across runs too: a CNBC article stored here before Finnhub gives it would be missing from
+  Global, the AI tab, the Overview and the Digest. Its row in `core.sources` stays, unused. CNBC's headlines still come
+  through Finnhub. The way back: put `cnbc` into `INVESTING_FEEDS`, on the owner's word or once one link can be held by
+  two sources (D-141). The other four could meet the same only if Finnhub carried the outlet itself; not known.
+- 2026-12-25 — T5, the review: Investing's outlets are asked only after every earlier source is **stored**, 60 seconds and
+  5 MB at most each, 75 seconds at most together. An outlet's item is kept only when its link is https on the outlet's own
+  site, and a redirect is followed only there. An item dated more than a day ahead is refused, not moved to today: it
+  would stand first for years, or carry a date nobody gave; it comes in on its day if the feed still has it. The number
+  dropped is in the source's log line. This replaces `Feed.https_only`. A feed that is not UTF-8 text is refused.
+- 2026-12-25 — T5, the review: how the **older** feeds are fetched is not changed before the owner has seen the issue of 3
+  January; that they have no total time limit and are read whole before the size check is D-142. One line of the shared
+  parser is changed: a file full of unclosed CDATA openings, refused before as now, took minutes to refuse.
 - 2026-12-25 — T6 stays open: its tests pass, and its last check is the first live feeds run's log after the merge.
 - 2026-12-25 — T4: the migration's number is `20261225000300`, not `20261225000100`: that number and
   `20261225000200` belong to the work on Generate and Today of the same day, and an older number that arrives after a
@@ -388,6 +404,11 @@ execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
 - 2026-12-25 — T2: the domain fact describes the word lists but the script that held them was not kept, so the lists
   were written out again from it (among them the banks and managers named: about fifteen). The shares measured on
   2026-12-22 were not measured again on them; M-001's week is the check. Undo: edit the JSON, one entry a word.
+- 2026-12-25 — T2, the review: the approved note's staff-move words ("to exit / depart / join / leave", "is leaving",
+  "moves to") threw out real news ("Blackstone to exit hotel chain …", "Fed expected to leave rates unchanged"). They now
+  count only beside a role (chief, CEO, partner, director …) and never for rates left as they are. The price: a staff move
+  that names no role is shown. The shares of 2026-12-22 were not measured again; M-001's week is the check. Undo: put the
+  three entries back into `left_out` in `web/lib/investing-news.json`.
 - 2026-12-25 — T2: where the spec is silent, a new feed's title that step 5 sends "to Global" is shown nowhere, because
   Global holds Finnhub's headlines only (SPEC-0021 §3); and a title that Global or the AI tab already shows from
   Finnhub is not shown again under Investing from another feed ("nothing appears twice"). Undo: two conditions in
