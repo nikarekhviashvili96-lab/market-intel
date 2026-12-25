@@ -258,6 +258,7 @@ def main(argv: list[str] | None = None) -> int:
     run_began = now()
     failed: list[str] = []
     notes: list[str] = []
+    faults: list[str] = []  # feeds whose reading hit an error nobody expected: the run ends red
     with conn, httpx.Client() as client:
         registry: list[Row] = conn.execute(
             "select s.id, s.source_id, s.owner_only,"
@@ -419,10 +420,10 @@ def main(argv: list[str] | None = None) -> int:
             if not finnhub_key:
                 print("FINNHUB_API_KEY not set: News is skipped")
             for fr in feeds.run_all(conn, client, finnhub_key, now):
-                print(f"{fr.source_id}: {fr.result}, items added {fr.rows_added}")
+                print(fr.line())
                 if fr.result != "success":
                     print(f"{fr.source_id} note: {fr.error}")
-                    notes.append(fr.source_id)
+                    (faults if fr.fault else notes).append(fr.source_id)
         if not backfill and not basis_only:
             # CFTC Commitments of Traders (SPEC-0009): weekly, public; a failure is a note like a feed's
             result, added, error = cot.run(conn, client, now)
@@ -434,9 +435,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{len(series_ids)} series, {len(failed)} failed{': ' + ', '.join(failed) if failed else ''}")
     if notes:
         print(f"{len(notes)} with a note (recorded as failed, not a job failure): {', '.join(notes)}")
+    if faults:
+        print(f"JOB FAILURE: an unexpected error in {', '.join(faults)} (its note above)")
     if basis_only and pass_result != "success":
         return 1  # a backfill started by hand must show red when a ticker is left without its history: start it again
-    return 1 if failed or not series_ids else 0
+    return 1 if failed or faults or not series_ids else 0
 
 
 # when News was last stored: the job's role reads markets.feed_items, not the run log (least privilege). A fetch that
@@ -467,7 +470,8 @@ def print_dispatches(conn: psycopg.Connection) -> None:
 
 
 def feeds_only(url: str, finnhub_key: str, fresh_minutes: int = 0) -> int:
-    """News and the Radar, nothing else. A feed failure is a note, as in the daily run; only a missing database fails.
+    """News and the Radar, nothing else. A feed failure is a note, as in the daily run; only a missing database fails,
+    and an error nobody expected in a source other than Investing's (FeedRun.fault), after every line is printed.
     With `fresh_minutes`, a fetch younger than that is reused (SPEC-0008 REQ-813: a Regenerate soon after another)."""
     if not url:
         print("not set: INGEST_DATABASE_URL", file=sys.stderr)
@@ -481,7 +485,7 @@ def feeds_only(url: str, finnhub_key: str, fresh_minutes: int = 0) -> int:
     if not finnhub_key:
         print("FINNHUB_API_KEY not set: News is skipped")
     now = lambda: dt.datetime.now(dt.timezone.utc)  # noqa: E731
-    notes = 0
+    notes, faults = 0, []
     if fresh_minutes > 0:
         last = conn.execute(SQL_LAST_NEWS).fetchone()[0]
         if last is not None and now() - last < dt.timedelta(minutes=fresh_minutes):
@@ -492,13 +496,18 @@ def feeds_only(url: str, finnhub_key: str, fresh_minutes: int = 0) -> int:
     started = now()
     with conn, httpx.Client() as client:
         for fr in feeds.run_all(conn, client, finnhub_key, now):
-            print(f"{fr.source_id}: {fr.result}, items added {fr.rows_added}")
+            print(fr.line())
             if fr.result != "success":
                 print(f"{fr.source_id} note: {fr.error}")
-                notes += 1
+                if fr.fault:
+                    faults.append(fr.source_id)
+                else:
+                    notes += 1
     took = (now() - started).total_seconds()
     print(f"feeds only: {notes} with a note (recorded as failed, not a job failure); {took:.1f} s")
-    return 0
+    if faults:
+        print(f"JOB FAILURE: an unexpected error in {', '.join(faults)} (its note above)")
+    return 1 if faults else 0
 
 
 def _in_major(res: prices.PriceResult, quote_currency: str | None) -> prices.PriceResult:
