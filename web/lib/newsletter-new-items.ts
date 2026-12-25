@@ -70,7 +70,8 @@ export function itemsOf(all: readonly StoredItem[], issues: readonly Earlier[], 
 export type Said = { count: string; short: string | null; refusal: string | null };
 
 const NO_RUN = "No issue was started, and no run was used.";
-const LITTLE = 4;
+/** This many items or fewer make a short issue. */
+export const LITTLE = 4;
 
 export function say(found: Found, skip: boolean): Said {
   const can = found.items.filter((i) => SUMMARISED_SOURCES.has(i.sourceId)).length;

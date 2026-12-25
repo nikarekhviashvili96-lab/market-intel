@@ -78,6 +78,8 @@ def title(start: dt.date, end: dt.date) -> str:
     """REQ-1911: the regulatory kind's title, in the owner's words."""
     if (start, end) == _month(start.replace(day=1)):
         period = f"{MONTHS[start.month - 1]} {start.year}"
+    elif start == end:
+        period = _day(end, year=True)
     else:
         period = f"{_day(start, year=start.year != end.year)} to {_day(end, year=True)}"
     return f"International Regulatory Review — {period}"

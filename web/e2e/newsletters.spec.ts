@@ -599,6 +599,24 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
   });
 }
 
+test("the issue page says what a generated issue was chosen from, and an old or scheduled one says nothing of it", async ({ page }) => {
+  const chosen = (skip: boolean, can_be_summarised: number, left_out: number) => ({ ...BODY, chosen_from: { skip, can_be_summarised, left_out } });
+  const cases: [Record<string, unknown>, string[]][] = [
+    [{ ...range, body: chosen(true, 3, 14) }, ["Left out, because an earlier issue already had them: 14 items.", "Short issue: only 3 new items in this period."]],
+    [{ ...range, body: chosen(true, 1, 1) }, ["Left out, because an earlier issue already had it: 1 item.", "Short issue: only 1 new item in this period."]],
+    [{ ...range, body: chosen(false, 3, 0) }, ["Short issue: only 3 items in this period."]],
+    [{ ...range, body: chosen(true, 20, 0) }, []],
+    [range, []],
+    [december, []],
+  ];
+  await logIn(page);
+  for (const [issue, said] of cases) {
+    await page.goto(`${LIST}/${await store(issue)}`);
+    await expect(page.getByTestId("issue-counts")).toBeVisible();
+    await expect(page.getByTestId("issue-chosen-from").locator("p")).toHaveText(said);
+  }
+});
+
 test("the generate route answers the owner alone, and a choice with nothing new is refused at the press too", async ({ page, playwright, baseURL }) => {
   await store({ ...december, period_start: "2026-11-27", period_end: "2026-11-28", asked_at: "2026-11-28T23:00:00Z" });
   await logIn(page);
