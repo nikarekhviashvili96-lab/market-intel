@@ -198,3 +198,7 @@ Every task is ticked; every gate is green; `verifier` → `VERDICT: pass`; the o
 ## გადახრები
 
 (Deviations — added during execution; old lines are never removed.)
+
+- 2026-12-25 — **The owner's answers after the approval** (owner, 2026-12-25, with "approvals done"): the limits as proposed — yes; two reports a day — yes; scanned PDFs without text — no new install, they are listed as "could not be read"; reusing the existing GitHub start token — yes; "Prepare the exact steps for the database role's password and the two keys, one command at a time, and give them to me when the code is ready for them."
+- 2026-12-25 — **Usage credits and the search fee, answered** (owner, 2026-12-25, a later message): "Usage credits are off in my Claude account, the balance is 0 and auto-reload is off, so no run can cost money beyond my plan. This answers your question about usage credits and the search fee." The stop "no run before the owner's answer" is therefore lifted for both points; the first run still waits for the role's secret and the two keys, made by the owner in their own terminal.
+- 2026-12-25 — **A run that meets the plan's limit** (owner, same message): "If a Research run meets the plan's limit, it stops, the page tells me so in plain words, and I start it again myself later. No automatic retry." Added to the build: the run ends as refused with the reason "the plan's usage limit was reached", nothing is stored as a report, the page shows that sentence, and no code path starts a run again by itself — with a test for each.
