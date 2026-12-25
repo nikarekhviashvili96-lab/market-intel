@@ -15,7 +15,8 @@ adrs:
 
 # PLAN-0013: country news (SPEC-0018 step C)
 
-**Changes:** 2026-12-25 — one review round (needs-changes), all findings fixed, not reviewed again.
+**Changes:** 2026-12-25 — one review round (needs-changes), all findings fixed; second round (allowed: high findings,
+migrations, access): verdict ok, two medium and two low, fixed.
 
 ## 1. Approach
 
@@ -34,6 +35,9 @@ mark follows ADR-0110's pattern). No secret, key, install, AI call, workflow or 
 ## 2. Migration
 
 The owner's approval of this plan is the yes to merge it on green. No other write to the live database by an agent.
+
+**What the approval covers, your choice:** Default: store only items that name a country. The other choice: store
+every item (about 150 rows a day, estimated, never removed) — say so before approval.
 
 | File | Adds to the live database, for good |
 |---|---|
@@ -61,7 +65,9 @@ Trend, AzerNews, Kun.uz, Daryo, AKIpress and Armenpress are not read.
 
 **Newsletter of 3 January.** The newsletter imports from `ingest/feeds.py` and reads stored items. **T2 and T4 touch
 these.** PR 1 and PR 2 are merged **no later than 30 December 2026**. PR 2 counts as done only when a live feeds run
-after the merge is seen green; if it is not green, the merge is reverted at once. Whatever misses 30 December waits
+after the merge is seen green **and** in its log every Radar source that read "success" in the run before the merge reads "success" in it too
+(a green run alone proves nothing: `feeds_only` ends 0 even when every source fails); otherwise the merge is reverted
+at once. Whatever misses 30 December waits
 until the owner has seen the issue of 3 January — never between. No task touches `newsletter.yml`, the guard or the
 newsletter's own migrations.
 
@@ -94,21 +100,22 @@ written to a log, fixture or file**; all feed fixtures of this plan hold made-up
   (REQ-1808, REQ-1809; AC-1809, M-002) — verify: `"$PY" -m pytest -q tests/test_country_news_rule.py`
 - [ ] T4 — **The feeds run stores them, and cannot be broken by them.** `ingest/feeds.py`: a registry `COUNTRY_FEEDS`;
   **a separate insert statement** for these items with `countries` and `topic_pass` — the existing insert and every
-  other source's rows are unchanged. **Every item of these feeds is stored**, with an empty `countries` list when the
-  title names none of the five (REQ-1808, REQ-1809). The date form "Dec 21, 2026" (Eurasianet), if T1 confirms the
+  other source's rows are unchanged. **Only items whose title names at least one of the five countries are
+  stored** (§4; if the owner chose "store every item" before approval, all are, with an empty `countries` list).
+  The date form "Dec 21, 2026" (Eurasianet), if T1 confirms the
   parser does not read it, is applied to the country feeds only: the shared `_parse_date` behaviour for Radar and the
   other feeds does not change. The country jobs are stored **after all existing ones**, and **any** exception from one
   of them (fetch, parse, store or writing its run record) is a note naming the source and the error's type, never the
   end of the run — today `store` catches three error types only and the run record is written unguarded. Output holds
   source ids, counts and error types or existing safe texts only. Failing tests first:
-  `tests/test_country_news_store.py` — stored columns (no summary anywhere); region `em`; an unassigned item stored
-  with no country; a dead feed, an unexpected exception and a missing source row are notes and every existing source is
+  `tests/test_country_news_store.py` — stored columns (no summary anywhere); region `em`; an item naming no country
+  is not stored; a dead feed, an unexpected exception and a missing source row are notes and every existing source is
   still stored; no title in the output; the existing statement's text unchanged; `_parse_date` still refuses the new
   form for a Radar feed. The existing feed tests stay as they are. (REQ-1808, REQ-1809; AC-1810) — verify:
   `"$PY" -m pytest -q tests/test_country_news_store.py tests/test_feeds_parse.py`
 - [ ] T5 — **Show it and merge PR 2.** First check the migration is applied on live (the `migrate` run of PR 1 is
   green); one review round; CI green; merge no later than 30 December, or after the issue of 3 January is seen (§2).
-  Done only when a live feeds run after the merge is seen green. **The owner sees:** that run's log lists each of the 11
+  Done only when a live feeds run after the merge is green and every Radar source that read "success" in the run before the merge reads "success" in it too (§2); otherwise revert. **The owner sees:** that run's log lists each of the 11
   sources with "items added"; the agent records in `tasks/todo.md` which stored nothing or failed, and adds the sources
   line to it. — verify: the `migrate` run; the feeds run's log lines
 
@@ -116,10 +123,13 @@ written to a log, fixture or file**; all feed fixtures of this plan hold made-up
 
 - [ ] T6 — **Stop if step B's five entries and the page order of pull request #188 are not on `main`.** **Country news
   on the five pages.** The entry's news may name a country code; the page reads `region='em'`,
-  that code, `topic_pass`, last 30 days, newest 8, through the kept reader (by role, ADR-0104); each headline shows
+  that code, `topic_pass`, last 30 days, newest 8, through the kept reader (by role, ADR-0104), **with the country code
+  in its key** (`cachedFeed` in `web/lib/cached.ts` keys on kind, sources, limit and region only, and all five use `em`:
+  one country could be served another's list); each headline shows
   outlet and date and links out; the credit line names only the outlets shown; with none, "No country news in the last
   30 days". The page applies no rule. Failing tests first: `web/tests/economy-template.test.tsx`;
-  `web/e2e/fake-supabase.ts` gets made-up items of an N1, an N2 and an N3 source; `web/e2e/economy.spec.ts` "country
+  `web/e2e/fake-supabase.ts` gets made-up items of an N1, an N2 and an N3 source
+  for two countries, and the test opens one after the other and finds only its own; `web/e2e/economy.spec.ts` "country
   news" (owner all three, viewer N1 only, nothing of N2/N3 in the viewer's raw answer). (REQ-1808, REQ-1809; AC-1810)
   — verify: `npm --prefix web run test -- economy-template`; `cd web && npm run --silent e2e -- e2e/economy.spec.ts`
 - [ ] T7 — **Stop if step B's entries and the page order of #188 are not on `main`.** **Georgia: two topics.** Its entry says which topics its country page shows ("Economy & finance",
@@ -152,6 +162,7 @@ Each is Claude's recommendation, taken on the owner's word of 2026-12-25.
 
 | Choice | Why | Undo |
 |---|---|---|
+| Store only items that name one of the five (REQ-1808 does not require the others; REQ-1810 builds only on items stored for a country) | Rows are permanent and nothing would read the rest | remove one filter; earlier unassigned items are not recovered beyond what a feed still holds |
 | The database itself refuses to share `timesca` and `kg24` | "Never shared with a viewer" should not rest on one flag | a migration drops the check (only with the outlet's written permission) |
 | A source id of its own for the Uzbek bank's news (`cbunews`, not step B's `cbu`) | Sharing its rates later must not share its news | the id is for ever; the flags are independent |
 | The writer's mark is a set in code, empty | ADR-0110's pattern; step D fills it | step D's change |
@@ -166,8 +177,7 @@ requests, one review round each (a second only for a high finding or for access 
 | Risk | Fallback (a blocked task does not stop the rest) |
 |---|---|
 | A feed is refused to the runner or changes | Left out or a note; the others ship |
-| PR 1 or PR 2 misses 30 December, or the live run after PR 2 is not green | Waits (reverted if merged) until the owner has seen the issue of 3 January |
-| The table grows by every item of 12 feeds, roughly 150 a day (from the feeds' sizes on 2026-12-22, not measured); rows cannot be removed | Looked at with the free plan's size after the first week |
+| PR 1 or PR 2 misses 30 December, or the live run after PR 2 is not green or a Radar source no longer reads "success" | Waits (reverted if merged) until the owner has seen the issue of 3 January |
 | Step B's pages are late | PR 1 and PR 2 still ship and collect items; PR 3 waits |
 | Azatutyun's or bne's items do not parse | That source only is left out, owner told |
 | Thin pages: viewers see almost nothing, Armenia and Azerbaijan little | Stated by the spec; the empty line |

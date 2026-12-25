@@ -14,7 +14,8 @@ adrs:
 
 # PLAN-0012: the policy rate (SPEC-0018 step B2)
 
-**Changes:** 2026-12-25 — one review round (needs-changes), all findings fixed, not reviewed again.
+**Changes:** 2026-12-25 — one review round (needs-changes), all findings fixed; second round (allowed: high findings,
+migrations, access): verdict ok, two medium and two low, fixed.
 
 ## 1. Approach
 
@@ -63,8 +64,9 @@ accepted value is stored in these series, append-only.
 **Newsletter of 3 January.** No task touches `newsletter.yml`, its guard, its reading, its migrations,
 `ingest/feeds.py`, `job.py`, `fred.py` or stored news and Radar items. **But T4 edits `ingest/__main__.py`, which is
 also the entry point of the two-hourly feeds run (`python -m ingest --feeds-only`) that stores the Radar items the
-newsletter reads. So PR 1 is merged no later than 30 December 2026, with one green live feeds run seen after the merge
-(if it is not green, the merge is reverted at once), or after the owner has seen the issue of 3 January — never
+newsletter reads. So PR 1 is merged no later than 30 December 2026, with one live feeds run seen after the merge that is
+green **and** in whose log every Radar source that read "success" in the run before the merge reads "success" in it too (a green run alone proves
+nothing: `feeds_only` ends 0 even when every source fails; otherwise the merge is reverted at once), or after the owner has seen the issue of 3 January — never
 between.** PR 2 (the site) is not under this rule.
 
 ## 3. Tasks
@@ -106,8 +108,8 @@ Branch and pull request per part; each passes CI alone. Commands below: `PY="$(b
   the rate file (a failed connection covers both). Failing tests first: `tests/test_ingest_main.py` "a refused page is
   a note", "a second run adds no duplicate". (REQ-1807, REQ-1820; AC-1824) — verify:
   `"$PY" -m pytest -q tests/test_ingest_main.py tests/test_policy_rate_pages.py`. One review round (and a second only
-  for a high finding or for the migration), merge on green **within the dates of §2, and see one green live feeds run
-  after it**. **The owner sees:** the next daily run's log names each
+  for a high finding or for the migration), merge on green **within the dates of §2, and see one live feeds run after
+  it, green and with the Radar sources' lines as §2 says**. **The owner sees:** the next daily run's log names each
   bank, read or refused; the agent reads it and records it in `tasks/todo.md`.
 
 ### PR 2 — the fourth figure (`em-policy-rate-page`, after PR 1's values are on live)
@@ -121,7 +123,8 @@ Branch and pull request per part; each passes CI alone. Commands below: `PY="$(b
   newest observation date, which would call a freshly read old rate stale), and by any other `isStale` use that can
   meet these ids. The last accepted read comes from `core.last_success` through the existing kept reader
   `cachedLastSuccess(supabase, [source])`, asked only for the owner; no query on `core.job_runs`. A viewer gets no
-  tile, note, id or credit line (REQ-1806). Failing tests first: `web/tests/economy-template.test.tsx` (date and stale
+  tile or note: the viewer's raw answer for the country page and for the series page holds no policy value and no
+  policy credit line, and the test checks both (REQ-1806). Failing tests first: `web/tests/economy-template.test.tsx` (date and stale
   abilities; a row two years old is still shown); `web/e2e/fake-supabase.ts` gets demo rates and `last_success` rows;
   `web/e2e/economy.spec.ts` "the policy rate, its date and its stale mark" with AC-1825's data, on the country page
   and on its series page; `web/e2e/closes-calls.spec.ts` — the owner's cold counts of the five pages rise by at most
