@@ -355,6 +355,12 @@ execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
 - 2026-12-25 — A ticked box of T2 and later means: the task's own test files, the type check and the linter passed on
   the agent's machine. The full test script and the full gate were not run there (two builders share it); each pull
   request's CI run is that check, and it must be green before the merge.
+- 2026-12-25 — T4: the migration's number is `20261225000300`, not `20261225000100`: that number and
+  `20261225000200` belong to the work on Generate and Today of the same day, and an older number that arrives after a
+  newer one is refused. So this pull request merges after those two migrations are on `main`; should this one land
+  first, theirs would need a higher number. Undo: nothing to undo.
+- 2026-12-25 — T4: its database tests run only in CI (no local database on the agent's machine), so they were not seen
+  red first; the box is ticked when PR 2's CI run is green.
 - 2026-12-25 — T2: the plan's fallback is used for the lifestyle words. They are copied into
   `web/lib/investing-news.json` and `tests/test_investing_lifestyle_copy.py` fails when the two copies differ;
   `ingest/feeds.py` is not touched, so PR 1 is free of the newsletter's freeze and T5 stays the only change of that
