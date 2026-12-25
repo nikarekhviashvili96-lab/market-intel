@@ -87,7 +87,8 @@ outside pages are being read the only secret a later step still uses is the mode
   re-runs:** the first step of each of the three jobs stops when `github.run_attempt` is not 1 (a re-run is not a new
   entry in the run list and could reuse the sealed request).
 - **Two check modes, by hand only, until the first proof is done:** extra values of the mode word that the site's route
-  refuses to send. `probe` (fixed test topic, no search, no page reading) and `planted` (a planted text from the
+  refuses to send, each used with a saved request's id. `probe` (two fixed searches with the search cap set to 1, no
+  page reading; a temporary hand-started workflow tries to restore the dummy cache entry) and `planted` (a planted text from the
   repository is added as one more page inside the reader, every address rule still on). `store` is skipped in both, and
   both values are removed from the workflow after the plan's T6.
 
@@ -240,7 +241,11 @@ Month ceiling: 3 units × 31 = 93 units. Actions minutes: standard runners are f
 `tests/test_research_reader.py` (address and size rules on stand-ins), `tests/test_research_check.py`,
 `tests/test_research_injection.py`, `tests/test_research_workflow.py` (reads `research.yml`: secrets per job and per step,
 the tool allow-list, the pinned action, no cache in `research`, nothing uploaded unsealed, no request or report text in a
-`with:`, `env:` or output), `tests/db/test_research_access.py`. No live web in CI.
+`with:`, `env:` or output; `permissions`, the reader's empty environment, the no-re-run and debug-log stops, quiet output,
+the sealing cipher and the caps), `tests/test_research_jobs.py` (`prepare` and `store`: id and mode, the limit again,
+open, check, insert, counts-only lines), `tests/test_research_form.py`, `tests/test_research_standards.py`,
+`tests/db/test_research_access.py`, `web/tests/research-generate.test.ts` (the route, the hand modes refused) and
+`web/e2e/research.spec.ts`. No live web in CI. The cases are listed one by one in [[PLAN-0016-research]] §2a.
 
 ## Change history
 
@@ -253,3 +258,5 @@ the tool allow-list, the pinned action, no cache in `research`, nothing uploaded
 - 2026-12-25 — second round: 0 critical, 0 high, 3 medium, 1 low; inconclusive only on the two things the first run must
   prove (cache reach; account details and reachable tools). Fixed in the text: the hook takes address fields only; no
   re-runs; the two check modes described; the sealing cipher and key size named; the cache probe added.
+- 2026-12-25 — after the plan's review: the test list completed; the probe makes two searches under a cap of 1 and uses a
+  temporary workflow for the cache proof.

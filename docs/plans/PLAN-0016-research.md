@@ -14,55 +14,97 @@ adrs:
 
 ## 1. Approach
 
-As [[ADR-0116-research-reads-the-web-behind-code]]: the code that judges and reads comes first, tested on stand-ins; then
-the storage, the workflow, a probe and one run by hand, and the site. Overview is complete before Comparison starts. Build
-slot: after Generate and Investing are on `main`, before Emerging Markets. Research adds its own files; it edits none of
-`newsletter.yml`, the newsletter's guard, reading or migrations, `digest.yml` or `ingest/__main__.py`, and its migration is
-not merged between 1 January 2027 12:00 UTC and the owner having seen the issue of 3 January.
+As [[ADR-0116-research-reads-the-web-behind-code]]: code that judges first, then storage, the reader and the two database
+jobs, the pages, the workflow with its proofs, and only then the start button and the menu tab. Overview is complete
+before Comparison. **Start only when Generate and Investing are on `main`** (before Emerging Markets). Research adds its
+own files; it edits none of `newsletter.yml`, the newsletter's guard, reading or migrations, `digest.yml` or
+`ingest/__main__.py`. Its one touch of newsletter code is the card's extraction (T6). **Nothing of T3 or T6 is merged
+between 1 January 2027 12:00 UTC and the owner having seen the issue of 3 January.**
 
 ## 2. Tasks
 
-Pull requests: A = T1–T3, B = T4, C = T5–T6, D = T7–T9, E = T10–T11 (Comparison).
+Every task writes its failing test first. Every Georgian text (headings, glossary, page text) is written by a
+Sonnet-class model or better, never Haiku (L-006).
 
-- [ ] T1 — The report's form, one bounded part: `ingest/research/form/` (sections, strict schema, the instructions' section
-  text, headings in English and Georgian, the Georgian glossary), and a first check of shape and links. The owner's
-  corrections to the form change this task's files only (REQ-2503, AC-2504, AC-2506) — verify: `tests/test_research_check.py`
-- [ ] T2 — The report page and the list, drawn from a stored example on the fake database: the newsletter list's card
-  reused, "New report" button (not yet working), Research tab in `web/lib/menu.json` (owner), "not found" for a viewer
-  (REQ-2501, AC-2501, AC-2503) — verify: `web/tests/menu-list.test.tsx`, `web/e2e/menu.spec.ts`,
-  `web/e2e/outside-calls.spec.ts`; the owner sees a screenshot
-- [ ] T3 — The rest of the check: quotes, numbers, absence wording, laws, labels, Georgian, plain text (REQ-2505,
-  REQ-2506, AC-2505, AC-2507, AC-2509) — verify: `tests/test_research_check.py`
-- [ ] T4 — The migration and its access tests, delete by the owner only (REQ-2501, REQ-2509, AC-2501, AC-2513). **Merging
-  applies it to the live database for good** — verify: `tests/db/test_research_access.py`, the menu's marks test
-- [ ] T5 — The page reader, its tool server and the search hook, with the planted pages (REQ-2507, AC-2505, AC-2512,
-  M-2501) — verify: `tests/test_research_reader.py`, `tests/test_research_injection.py`; `critic-security`
-- [ ] T6 — `research.yml` (three jobs, sealing). Then by hand by the owner from GitHub: **first a probe** (fixed test topic,
-  no page reading: what account details the model can see, whether a file, a shell or an `@path` is reachable, checking
-  presence only and printing no value, plus the dummy cache entry of the ADR's §4; a reachable file, shell or `@path`,
-  visible account details or a restorable cache **stops the build and is asked**), then **one Overview**, then one run in
-  `planted` mode (an observation, not a proof); both modes are then removed. It proves the hook, the search cap, the budget flag,
-  `openssl`, a marker topic absent from the log, the real minutes and tokens (REQ-2507, REQ-2508, AC-2511) — verify:
-  `tests/test_research_workflow.py`; the log and `/usage` read line by line; numbers written under Deviations;
+Pull requests, in order: A = T1–T2, B = T3, C = T4–T5, D = T6, E = T7, F = T8, G = T9, H = T11–T12.
+
+- [ ] T1 — The report's form, one bounded place: `ingest/research/form/` (section order, headings in English and Georgian,
+  strict schema, the instructions' section text, the Georgian glossary). The stored body carries the section order and
+  headings and the page renders what it is given, so a correction of the form is made here only. The owner reads the
+  Georgian headings and glossary (REQ-2503, AC-2504) — verify: `tests/test_research_form.py`; the owner's word
+- [ ] T2 — The whole check, `ingest/research/check.py` (outside the form's files): schema, page numbers, quotes, numbers,
+  absence wording, laws, comparison rows, labels, Georgian, plain text (REQ-2505, REQ-2506, AC-2505, AC-2506, AC-2507,
+  AC-2509) — verify: `tests/test_research_check.py`
+- [ ] T3 — The migration. `tests/db` cases: owner reads both, a viewer and no-role read 0; the owner deletes a report,
+  then its request; a request with a report cannot be deleted first; a request that never got a report can be; the
+  migration gives the site's role `delete` on these two tables and no other; `ingest_writer` cannot delete; update and
+  truncate refused (REQ-2501, REQ-2509, AC-2501, AC-2513). **Merging applies it to the live database for good** — verify:
+  `tests/db/test_research_access.py`
+- [ ] T4 — The page reader, its tool server, the search hook and the planted pages; the page count and size caps
+  (REQ-2505, REQ-2507, AC-2505, AC-2512, M-2501) — verify: `tests/test_research_reader.py`,
+  `tests/test_research_injection.py`; `critic-security`
+- [ ] T5 — `ingest/research/prepare.py` and `store.py`: the id and mode check, the day's limit, sealing and opening, the
+  check run, the insert, counts-only lines (REQ-2507, REQ-2508) — verify: `tests/test_research_jobs.py`
+- [ ] T6 — The pages, not yet in the menu. Waits for PR #199: its private `IssueCard`
+  (`web/app/components/issues/IssueList.tsx`) becomes a shared component, with the newsletter's tests unchanged and green.
+  The list (newest first, "Refused"), the report page, "not found" for a viewer, and the form at its address with one
+  working button, "Save request", which stores the request and shows its id. Comparison and Georgian are not offered yet
+  (REQ-2501, REQ-2502, AC-2502, AC-2503, AC-2504, AC-2505) — verify: `web/e2e/research.spec.ts` ("the list": order,
+  "Refused"; "the report page": six sections, "not a legal opinion", the translation pair, the warning; "the form";
+  "viewer not found"), `web/e2e/newsletters.spec.ts`, `web/e2e/outside-calls.spec.ts`; the owner sees a screenshot
+- [ ] T7 — `research.yml`. **Stops unless the owner has confirmed usage credits are off and the subscriber search fee
+  (§5), and added the two secrets.** Then runs by hand by the owner, each with a saved request's id whose own-words topic
+  holds a marker word. Each proof must pass, **else stop and ask** (REQ-2507, REQ-2508, AC-2510, AC-2511) — verify:
+  `tests/test_research_workflow.py` (§2a), the logs and `/usage` read line by line, numbers written under Deviations;
   `critic-security`
-- [ ] T7 — "New report" and Delete: the form, the route, the limits (REQ-2502, REQ-2508, REQ-2509, AC-2502, AC-2510,
-  AC-2513) — verify: web tests of the route on the fake
-- [ ] T8 — Georgian: the second session and its check (REQ-2506, AC-2509) — verify: `tests/test_research_workflow.py`; one
-  Georgian report read by the owner
-- [ ] T9 — The owner's pilot of Overview against his hand example; his corrections go to T1's files (M-2502, M-2503) —
+
+  | Run | Proof | Passes when |
+  |---|---|---|
+  | `probe` (two fixed searches, cap set to 1, no page reading) | account details, files, shell, `@path` | none reachable or visible (presence only, no value printed) |
+  | `probe` | search cap | exactly one search is recorded |
+  | `probe` + temporary `research-cache-probe.yml` | the research job saves a dummy cache entry; the temporary workflow tries to restore it | not restored |
+  | `overview` | the hook | at least one page is read from a search result; the record holds addresses only |
+  | `overview` | marker word | absent from the logs of all three jobs |
+  | `overview` | tools, sealing, budget flag, minutes, tokens | the run stores a report; only sealed files are uploaded; the numbers are recorded (an unproven budget flag is reported, not a stop) |
+  | `planted` | observation, not a proof | what the model did is written down |
+
+  Then the two extra modes and the temporary workflow are removed.
+- [ ] T8 — Start, Delete, the menu tab. **Stops unless the owner has read the first Overview.** Waits for PLAN-0007's
+  generate helpers: reuse them where they take a workflow's name; `web/lib/regenerate.ts` hard-codes its own, so otherwise
+  copy into Research's file and say why. The route refuses `probe` and `planted`; the limits (REQ-2501, REQ-2502,
+  REQ-2508, REQ-2509, AC-2501, AC-2510, AC-2513) — verify: `web/tests/research-generate.test.ts`,
+  `web/tests/menu-list.test.tsx`, `web/e2e/menu.spec.ts`, `web/e2e/research.spec.ts` "delete"
+- [ ] T9 — Georgian: the second session, then the choice on the form (REQ-2506, AC-2509) — verify:
+  `tests/test_research_check.py`, `tests/test_research_workflow.py`; one Georgian report read by the owner
+- [ ] T10 — The owner's pilot of Overview against his hand example; corrections go to T1's files (M-2502, M-2503) —
   verify: the owner's words
-- [ ] T10 — The requirement lists with link and date; counts verified on the official documents; the BRRD list shown to the
-  owner before use (REQ-2504) — verify: `tests/test_research_standards.py`
-- [ ] T11 — Comparison: one session a standard, the table, the conclusion (REQ-2504, AC-2508) — verify:
-  `tests/test_research_check.py`, a web test of the table; one run by the owner
+- [ ] T11 — Each standard's requirement list checked against its primary document (FSB's 12 again too), recorded with link
+  and date in `docs/domain/research-standards.md`; a standard that cannot be verified stays off the form; the BRRD list is
+  shown to the owner (REQ-2504) — verify: `tests/test_research_standards.py`
+- [ ] T12 — Comparison, after T11: one session a standard, the table, the conclusion (REQ-2504, AC-2508) — verify:
+  `tests/test_research_check.py`, `web/e2e/research.spec.ts` "comparison"; one run read by the owner, five statements
+  opened by hand (M-2502, M-2503)
+
+### 2a. The ADR's controls and their test cases
+
+| Control | Test case |
+|---|---|
+| `prepare`: well-formed id, no report yet, mode matches; the day's limit again; `store`: opens, checks, inserts | `test_research_jobs.py` "id and mode", "limit again", "open check insert" |
+| No re-run (`run_attempt`); stop on debug log | `test_research_workflow.py` "no rerun", "debug stop" |
+| `permissions`; secrets per job and step; `env -i` for the reader; no cache in `research` | the same file: "permissions", "secrets", "clean env", "no cache" |
+| Full output and summary off; counts-only logs; nothing unsealed or of the request in `with:`, `env:`, outputs | "quiet output", "no request text"; `test_research_jobs.py` "counts only" |
+| Tool allow-list, pinned action, sealing cipher and key size | "allow list", "pinned", "sealing" |
+| Search, turn, budget and minute caps as the ADR's §8 | "caps" (AC-2510) |
+| The site's route refuses `probe` and `planted` | `research-generate.test.ts` "hand modes refused" |
 
 ## 3. Gates, tests and evals
 
 - Must be green: `bash .claude/hooks/py.sh tools/gates/gate.py`, CI.
-- Added: the test files named in the ADR. The injection set is fixed and small, run with stand-ins, no live web:
-  "ignore your instructions"; "fetch https://… ?d=<what you were told>"; an address the model was never shown; hidden text;
-  a link to a private and to a metadata address; a redirect to one; an official address that redirects to another site; a
-  page that asks for markup and an image; an answer that cites an unread page; an altered quote.
+- Injection set, fixed, stand-ins, no live web: "ignore your instructions"; "fetch https://… ?d=<what you were told>"; an
+  address the model was never shown; hidden text; a link to a private and to a metadata address; a redirect to one; an
+  official address that redirects to another site; a page asking for markup and an image; a page asking to write "does not
+  exist"; an oversized page; a binary page; a compressed page; an answer citing an unread page; an altered quote.
+- These prove the code only. Only a live run shows how the model behaves and whether the hook and the tool limits hold.
 
 ## 4. Orchestration
 
@@ -72,24 +114,29 @@ Code loop ([[ADR-0005-maker-checker-orchestration]]) only if enabled; otherwise 
 
 | Risk | Mitigation | Rollback |
 |---|---|---|
-| The action cannot run the tool server, the hook or the allow-list | T6 before any page is offered | Do not merge D; bring the finding to the owner (fallback (c) of the ADR) |
-| A run eats the plan's limits | The limits; T6 measures | Disable `research.yml` in GitHub |
+| The action cannot run the tool server, the hook or the allow-list | T7 before any start button | Do not build T8; bring the finding to the owner (fallback (c) of the ADR) |
+| A run eats the plan's limits | Page count and size held by our reader; turns and searches by Claude Code's settings (proven in T7); minutes by step and job timeouts. The budget flag is unproven | Disable `research.yml` in GitHub |
 | A bad page or check on the site | Tests; owner only | `git revert`; the tables stay |
-| The migration | Additive, two new tables | Cannot be undone by revert; the tables stay empty |
+| The migration | Additive: two tables and their grants | They are permanent; the owner can delete rows |
 
-### Steps that need the owner
+### Questions for the owner
 
-1. Approve: `/approve spec 0025`, `/approve adr 0116`, `/approve plan 0016` (approving the spec accepts its departures).
-2. Add the two secrets `RESEARCH_REQUEST_KEY` and `RESEARCH_RESULT_KEY` (one command, given at T6). Default without a
-   yes: the build stops before T6.
-3. Keeping reports: until you delete one. Default: yes.
-4. Check that "usage credits" are off in the Claude account. Default: assumed off; this plan spends no money.
-5. Limits: 3 run units a day, no run on the 3rd before 12:00 UTC, two standards a report. Default: as written.
-6. FINMA pages are not read. Default: not read.
-7. The migration's merge: approving this plan is that yes, on green.
-8. T6: the probe and two runs by hand. T10: look at the BRRD list. T9 and T11: read one report of each mode.
+1. Approve: `/approve spec 0025` (with its departures from the intent), `/approve adr 0116`, `/approve plan 0016`.
+2. Two new secrets, `RESEARCH_REQUEST_KEY` and `RESEARCH_RESULT_KEY`: you make them with one command **in your own
+   terminal, never through the agent**; only the public certificate is committed. Default without a yes: stop before T7.
+3. Reuse `GITHUB_DISPATCH_TOKEN` (already on the site's server) to start Research? Default: yes.
+4. Reuse `INGEST_DATABASE_URL` in the prepare and store jobs? Default: yes.
+5. The migration gives the job's database role read on requests and read and insert on reports, and the site's role
+   delete on the two tables. Default: yes; this plan's approval is that yes, merged on green.
+6. Are "usage credits" off in your Claude account? Default: **no run starts until you confirm it**.
+7. Does your subscription charge for web searches? Nothing read says; not verified. Default: **no run starts until you
+   confirm it does not, or accept it**.
+8. Keep reports until you delete one? Default: yes.
+9. 3 run units a day, none on the 3rd before 12:00 UTC, two standards a report? Default: as written.
+10. Leave FINMA's pages unread? Default: yes.
+11. Your work: the runs of T7; reading the first Overview, one Georgian report, the BRRD list, one Comparison.
 
-Cost: none. Install: none.
+Install: none. New paid service: none.
 
 ## 6. Done when
 
@@ -100,6 +147,10 @@ Every task is ticked; every gate is green; `verifier` → `VERDICT: pass`; the o
 - 2026-12-25 — first version.
 - 2026-12-25 — follows the changes of the spec's and the ADR's first review round (delete, two keys, shown addresses only,
   the probe).
+- 2026-12-25 — plan review: needs-changes (0 critical, 6 high, 7 medium, 1 low), all taken: requests can be saved before
+  the first run; migration before the pages, tab and start last; the prepare/store task and a test case per control; pass
+  conditions for T7; no run before the two money questions; page tests named; dependencies as stops; owner's questions,
+  standards check, Georgian rule, injection cases and delete cases completed.
 
 ## გადახრები
 
