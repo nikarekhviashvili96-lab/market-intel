@@ -1,13 +1,13 @@
 {
   "about": "SPEC-0020 REQ-2007: the Weekly guard's two word lists, read by ingest/weekly_guard.py and its tests. Each entry is a pattern matched as whole words, in any letter case. One hit gives the writer one retry; a second answer that still has one is refused. A change of either list is recorded in PLAN-0011's deviations.",
-  "money_signs": "$€£₾¥",
+  "money_signs": "$€£₾¥₹₽",
   "money": [
-    "USD", "EUR", "GBP", "GEL", "JPY", "CHF",
-    "dollars?", "euros?", "pounds?", "lari", "cents?",
+    "USD", "EUR", "GBP", "GEL", "JPY", "CHF", "CNY", "RMB", "INR", "RUB",
+    "dollars?", "euros?", "pounds?", "lari", "cents?", "yen", "yuan", "renminbi", "francs?", "rupees?", "ro?ubles?",
     "worth", "valued at", "in value",
     "(?:gained|lost) \\d[\\d.,]*(?![\\d.,]*\\s?%)"
   ],
-  "money_amount": "\\d[\\d.,]*[\\s-]?(?:thousand|million|billion|k|m|bn)",
+  "money_amount": "\\d[\\d.,]*[\\s-]?(?:thousands?|millions?|billions?|trillions?|k|m|mn|mln|mio|b|bn|bln|tn|trn)",
   "advice": [
     "buy", "sell(?!-off)", "take profits", "add to", "trim", "(?<!the )(?<!an )(?<!its )exit", "load up",
     "you should", "investors should", "we recommend", "recommend(?:s|ed)?",

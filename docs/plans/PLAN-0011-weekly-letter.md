@@ -332,6 +332,10 @@ the trial week's 22 OpenAI titles, not the four that are customer stories in ano
 …"), and it also takes out DeepMind's "How Gemini 4 is helping scientists …", which has the same form. M-003 decides.
 The owner's links are in the candidates, marked "Added by you", but the reading step refuses them until T12 gives
 them their own rule: their sites' terms are in no table.
+2026-12-25 — T4, after the independent review: the spec's starting list of money words is longer now. Added: the signs ₹
+and ₽; the codes CNY, RMB, INR, RUB; yen, yuan, renminbi, franc(s), rupee(s), rouble(s); and after a number trillion(s),
+the plurals, mn, mln, mio, b, bln, tn, trn. "Nvidia reached 5 trillion" with a title that says "$5 trillion" passed
+before. Undo: take the words out of `ingest/weekly_words.json`.
 2026-12-25 — T4: built. The word lists start as REQ-2007 gives them, with one exception made by code: a count the facts
 write themselves ("+119k" of payrolls) is no amount of money, or a letter could never tell the payrolls. Three points
 the spec leaves open: (1) a market paragraph that cites nothing may not name an outside event either (the Digest's own

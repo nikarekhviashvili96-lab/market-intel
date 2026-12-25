@@ -155,7 +155,11 @@ def test_a_broken_shape_does_not_keep_a_sentence_about_the_portfolio(change: Cha
 MONEY = ["$5", "€5", "£5", "₾5", "¥5", "USD", "EUR", "GBP", "GEL", "JPY", "CHF", "a dollar", "dollars", "euros", "pounds",
          "lari", "a cent", "cents", "worth", "valued at", "in value", "gained 105.00", "lost 105.00", "105.00 thousand",
          "105.00 million", "105.00 billion", "105.00k", "105.00m", "105.00bn",
-         "a 5-million", "EUR2.3bn", "USD5", "5USD", "NOK5bn"]  # with a hyphen, and glued to a currency's code
+         "a 5-million", "EUR2.3bn", "USD5", "5USD", "NOK5bn",  # with a hyphen, and glued to a currency's code
+         *(f"5 {size}" for size in ("thousands", "millions", "billions", "trillion", "trillions", "tn", "trn", "bln", "mln",
+                                    "mn", "mio", "b")), "5tn", "5b", "5-trillion",
+         "yen", "yuan", "renminbi", "CNY", "RMB", "a franc", "francs", "a rupee", "rupees", "INR", "₹5", "roubles", "rubles",
+         "RUB", "₽5"]
 ADVICE = ["buy", "sell", "take profits", "add to", "trim", "exit", "load up", "you should", "investors should",
           "we recommend", "recommends", "recommended", "a good time to", "now is the time"]
 
@@ -163,6 +167,14 @@ ADVICE = ["buy", "sell", "take profits", "add to", "trim", "exit", "load up", "y
 @pytest.mark.parametrize("words", MONEY)
 def test_every_entry_of_the_money_list(words: str) -> None:
     assert G.Weekly(FACTS, ()).money(f"The week in one line: {words} it was.")
+
+
+def test_a_size_word_of_the_cited_title_is_money_too() -> None:
+    title = dataclasses.replace(HEADLINE, title="Nvidia tops $5 trillion")
+    kind = G.Weekly(FACTS, (RADAR, title))
+    bad = changed(paragraph(3, "Nvidia reached 5 trillion, Reuters reported."))
+    assert G.judge([bad], READINGS, kind).verdict.rules == ["money"]
+    assert G.judge([bad, bad], READINGS, kind).decision == "refused"
 
 
 @pytest.mark.parametrize("rule, change", [
