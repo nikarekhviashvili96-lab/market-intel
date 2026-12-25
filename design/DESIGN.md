@@ -194,6 +194,15 @@ Light: no box, 1px `rule-strong` top line, label then Newsreader value then chan
 ### Benchmark mix (Analytics Overview; owner's decision, 2026-12-15)
 One stacked bar labelled "Benchmark mix". A segment's colour comes from its place in the bar, a distinct colour for each of the first five; anything after the fifth is one grey "Other" segment whose legend names its ETFs. The Risk block below it does not repeat a figure of the top row (Sharpe, Volatility, Max drawdown, VaR 95%): their details — risk-free rate, drawdown dates, VaR in dollars — sit in the top tiles.
 
+### Today only for now (owner's decision, 2026-12-25; SPEC-0023 REQ-2315)
+
+Three rules that hold for the home page Today and for no other page until the owner extends them:
+
+1. One main element per page, clearly larger than the rest: the main story's headline (30 px on a phone, 36 px on a
+   computer), below the page's title and at least 1.2 times the largest text of any other block.
+2. Key figures stand in flat cards in the light theme too: the panel colour, a 1 px rule on all four sides, no shadow.
+3. Body text is 15 px; tables stay at 14 px.
+
 ### Logo tile
 - Same tile for every company: 24–30px square, radius 6, 1px `rule` border, neutral fill (`#222222` dark, `#EEEEEB` light).
 - Real logo as `<img>` at 70% of the tile, `object-fit: contain`. In dark, `filter: saturate(0.8) brightness(0.95)`.
