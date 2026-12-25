@@ -4,7 +4,7 @@ Where each number stands: docs/domain/economy-central-asia-caucasus-sources.md, 
 
 Refused, so nothing is stored and the run says so in a note:
 - the label, the table's column or the date is not where the entry says, or a number is not in the expected form;
-- two different rates (or dates) under the one label;
+- two different rates (or dates) under the one label, or the label more than MOST_LABELS times;
 - a rate outside 0.5 % to 30 %, or more than 3 percentage points from the last accepted one - both the owner's numbers of
   2026-12-22. A central bank moves its rate by a fraction of a point or a few points at one meeting; the faults these are
   for - a lost decimal mark, the inflation or the lending rate read instead - are mostly larger. A real larger move stays
@@ -30,6 +30,9 @@ LOWEST, HIGHEST = Decimal("0.5"), Decimal("30")
 LARGEST_MOVE = Decimal("3")
 SINCE = dt.date(2015, 1, 1)
 DAYS_AHEAD = 90
+# Each of the five pages holds its label once in its own place (2026-12-25). A site may draw the same box again for a phone
+# or a banner; more than ten is not a page a bank made.
+MOST_LABELS = 10
 
 
 class PolicyRateError(FredParseError):
@@ -66,7 +69,9 @@ _CODE_ENDS = {name: re.compile(f"</{name}", re.IGNORECASE) for name in ("script"
 def _texts(body: bytes) -> list[Text]:
     """The page's visible texts in their order. Not html.parser: a page of unclosed tags holds that one for minutes in a
     single step, which no deadline can stop. Here every step moves forward and a piece that never closes ends the reading,
-    so the time grows with the page's length and nothing else."""
+    so this step's time grows with the page's length and not with its square. The finders below go through the texts
+    forward too (tests/test_policy_rate_pages.py counts their steps), and ingest/economy.py puts the whole reading under a
+    limit on the clock."""
     try:
         page = body.decode("utf-8")
     except UnicodeDecodeError:
@@ -126,6 +131,8 @@ def _labels(texts: list[Text], tag: str, css: str, label: str) -> list[int]:
     found = [at for at, t in enumerate(texts) if _is(texts, at, tag, css) and t.text == label]
     if not found:
         raise PolicyRateError("the label is not where it was on the page")
+    if len(found) > MOST_LABELS:
+        raise PolicyRateError("the label stands too many times on the page")
     return found
 
 
@@ -195,9 +202,13 @@ def _armenia(texts: list[Text]) -> Found:
 def _azerbaijan(texts: list[Text]) -> Found:
     """The date is the one of the label's own card, "Interest rates": other cards of the page have dates too."""
     out: Found = []
-    for at in _labels(texts, "span", "", "Refinancing rate"):
+    labels, card = set(_labels(texts, "span", "", "Refinancing rate")), -1
+    for at, text in enumerate(texts):  # one way forward, remembering the last card opened
+        if text.tag == "h3":
+            card = at
+        if at not in labels:
+            continue
         rate = _rate(texts[at + 1].text if _is(texts, at + 1, "strong") else "")
-        card = next((n for n in range(at, -1, -1) if texts[n].tag == "h3"), -1)
         if card < 0 or texts[card].text != "Interest rates" or not _is(texts, card + 1, "p", "card-date"):
             raise PolicyRateError("the date is not where it was on the page")
         out.append((rate, _date(texts[card + 1].text.removeprefix("From "))))

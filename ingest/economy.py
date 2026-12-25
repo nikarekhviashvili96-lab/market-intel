@@ -50,7 +50,8 @@ SOURCES = {
 }
 COUNTRIES = ("KAZ", "UZB", "KGZ", "ARM", "AZE")
 REQUEST_SECONDS = 25.0
-MAX_BYTES = 8_000_000  # the largest answer seen is about 0.3 MB
+READ_SECONDS = 10.0  # for reading one bank's web page once it is here: the real ones take less than 0.1 s
+MAX_BYTES = 8_000_000 # the largest answer seen is about 0.3 MB
 IMF_API = "https://api.imf.org/external/sdmx/2.1/data"
 WB_API = "https://api.worldbank.org/v2/country"
 NBK_RATES = "https://nationalbank.kz/rss/rates_all.xml"
@@ -342,7 +343,10 @@ class Economy:
             try:
                 if series_id in policy_rate.BANKS:
                     page = self._ask("GET", policy_rate.BANKS[series_id].url)
-                    return policy_rate.read(series_id, page, self.last_policy.get(series_id), end)
+                    try:
+                        return within(READ_SECONDS, lambda: policy_rate.read(series_id, page, self.last_policy.get(series_id), end))
+                    except DeadlinePassed:
+                        raise SourceError(f"refused: the page was not read within {READ_SECONDS:.0f} s") from None
                 if per_country is None:
                     return self._bank(series_id, start, end)
                 return self._shared(per_country.group(1), per_country.group(2), start, end)

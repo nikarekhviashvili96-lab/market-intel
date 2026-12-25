@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+import threading
+import time
 from collections.abc import Callable
 from decimal import Decimal
 from pathlib import Path
@@ -338,6 +340,33 @@ def test_a_page_that_sends_the_job_elsewhere_is_not_followed(
     code, asked = run_job(monkeypatch, db, away)
     assert code == 0 and "elsewhere.test" not in asked and "CBAPOLICYRATE" not in stored(db)
     assert "www.cba.am sent the job to another address: refused" in capsys.readouterr().out
+
+
+def test_a_page_whose_reading_does_not_end_is_a_note(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The reading has a limit of its own on the clock, beside the request's: the other banks and the run's end follow."""
+    over = threading.Event()
+
+    def endless(body: bytes) -> list:
+        if b"statistic-list" in body:
+            over.wait(60)
+        return texts(body)
+
+    texts = M.policy_rate._texts
+    monkeypatch.setattr(M.policy_rate, "_texts", endless)
+    monkeypatch.setattr(M.economy, "READ_SECONDS", 3.0)
+    db = Registry({"DGS10": "fred", **POLICY})
+    began = time.monotonic()
+    try:
+        code, _ = run_job(monkeypatch, db)
+    finally:
+        over.set()
+    assert time.monotonic() - began < 40, "not the sixty seconds the reading would take"
+    out = capsys.readouterr().out
+    assert code == 0 and set(stored(db)) == {"DGS10", *POLICY} - {"CBAPOLICYRATE"}
+    assert "Central Bank of Armenia, policy rate page: 1 of 1 series not stored: refused: the page was not read within 3 s" in out
+    assert "economy sources: 4 ok, 1 unreachable" in out
 
 
 def test_a_fault_of_our_own_in_a_page_reader_ends_red_after_everything_is_stored(

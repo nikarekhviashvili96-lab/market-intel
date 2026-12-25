@@ -206,13 +206,78 @@ def test_a_label_in_a_comment_or_a_script_is_not_on_the_page() -> None:
 
 @pytest.mark.parametrize("piece", [b"<!--", b"<![CDATA[", b"<a ", b"<a class='", b"<a class=\"", b"&#", b"</", b"<!d", b"<?", b"<",
                                    b"<div>a", b"<script>", b"<p class='x' class=\"", b"</script", b"<div>&nbsp;"])
-def test_a_page_built_to_hold_the_job_is_refused_at_once(piece: bytes) -> None:
+@pytest.mark.parametrize("bank", BANKS)
+def test_a_page_built_to_hold_the_job_is_refused_at_once(bank: str, piece: bytes) -> None:
     """300 kB of pieces that never close: about 0.2 s at most here, against minutes for "<a " with html.parser. The limit
     leaves room for a loaded machine (L-019)."""
     began = time.monotonic()
     with pytest.raises(PolicyRateError):
-        policy_rate.read("NBKPOLICYRATE", piece * (300_000 // len(piece)), None, TODAY)
+        policy_rate.read(bank, piece * (300_000 // len(piece)), None, TODAY)
     assert time.monotonic() - began < 20
+
+
+# the bank's own label with its valid number, never closed: put after a valid page, as often as one likes
+AGAIN = {
+    "NBKPOLICYRATE": '<p class="stats__number">15.75%<p class="stats__label">Base rate',
+    "CBUPOLICYRATE": '<div class="dashboard__informer_title">Policy rate<span>14%<small>from 04.11.2026',
+    "NBKRPOLICYRATE": "".join(f'<td class="informer_header_large">{name}' for name in
+                              ("Date", "Policy rate, %", "Overnight credit, %", "Overnight deposit, %"))
+                      + '<td class="stat-center">01.12.2026' + "".join(f'<td class="stat-right">{n}' for n in ("12.00", "14.00", "10.00")),
+    "CBAPOLICYRATE": '<span class="statistic-list__percent">7.25%<div class="statistic-list__title">Policy Rate',
+    "CBARPOLICYRATE": "<span>Refinancing rate<strong>6.5%",
+}
+
+
+# what stands once before the repeats: the Azerbaijani label belongs to the last card opened
+OPENS = {"CBARPOLICYRATE": '<h3 class="card-title">Interest rates</h3><p class="card-date">From 24.09.2026</p>'}
+
+
+def repeated(bank: str, times: int) -> str:
+    return page(bank).replace("</body>", "") + OPENS.get(bank, "") + AGAIN[bank] * times
+
+
+class Counted(list):
+    """The page's texts, counting how many of them a finder looks at: steps, not seconds (L-019)."""
+
+    looks = 0
+
+    def __getitem__(self, at):  # type: ignore[no-untyped-def]
+        got = super().__getitem__(at)
+        self.looks += len(got) if isinstance(at, slice) else 1
+        return got
+
+    def __iter__(self):  # type: ignore[no-untyped-def]
+        for one in super().__iter__():
+            self.looks += 1
+            yield one
+
+
+def looks_at(monkeypatch: pytest.MonkeyPatch, bank: str, times: int) -> Counted:
+    """The texts of the bank's page with its label repeated, handed to `read` in place of the page's own."""
+    texts = Counted(policy_rate._texts(repeated(bank, times).encode()))
+    monkeypatch.setattr(policy_rate, "_texts", lambda body: texts)
+    return texts
+
+
+@pytest.mark.parametrize("bank", BANKS)
+def test_a_label_repeated_without_end_is_refused(monkeypatch: pytest.MonkeyPatch, bank: str) -> None:
+    texts = looks_at(monkeypatch, bank, 3000)
+    assert "too many times" in why(bank, "")
+    assert texts.looks < 20 * len(texts)
+
+
+@pytest.mark.parametrize("bank", BANKS)
+def test_a_finders_steps_grow_with_the_page_and_not_with_its_square(monkeypatch: pytest.MonkeyPatch, bank: str) -> None:
+    """Without the limit on labels, so that the finder's own way through the page is what is measured."""
+    monkeypatch.setattr(policy_rate, "MOST_LABELS", 10**9, raising=False)
+    texts = looks_at(monkeypatch, bank, 3000)
+    assert read(bank, "") == SHOWN[bank], "three thousand times the same valid rate"
+    assert texts.looks < 20 * len(texts), f"{texts.looks} looks for {len(texts)} texts"
+
+
+@pytest.mark.parametrize("bank", BANKS)
+def test_a_box_drawn_a_few_times_is_still_read(bank: str) -> None:
+    assert read(bank, repeated(bank, 3)) == SHOWN[bank]
 
 
 @pytest.mark.parametrize("body", [b"",b"\xff\xfe\x00", b"<html>", b"{}"])
