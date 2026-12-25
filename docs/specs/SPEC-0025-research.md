@@ -2,7 +2,7 @@
 id: SPEC-0025
 type: spec
 title: Research — a report on one country and topic from the public web, as an Overview or a Comparison with standards, for the owner only
-status: approved
+status: draft
 created: 2026-12-25
 updated: 2026-12-25
 intent: "[[intent]]"
