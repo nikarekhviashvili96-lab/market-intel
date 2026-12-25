@@ -47,7 +47,7 @@ so it follows it.
 | T8 | no, but it needs T6 and T7 | only once they are merged |
 | T9, T10, T12, T16 | yes: `newsletter.yml`; M3; the reading; `newsletter.yml` | **only after the issue is seen** |
 | T11 | no, but it starts T9's jobs | only after T9 |
-| T13 – T15 | no code | after T9 |
+| T13 – T15 | no code | after T16 and T10 |
 
 **The workflow waits for the 3rd.** **Claude's recommendation, taken on the owner's word of 2026-12-25:** the rule
 would allow T9 and T10 before 1 January, but the first automatic regulatory issue has never run, so its workflow file
@@ -118,7 +118,7 @@ Nothing of this can be deleted.
 | Now | `/approve plan 0011`. No new secret, token or setting (`CLAUDE_CODE_OAUTH_TOKEN`, `INGEST_DATABASE_URL`, `GITHUB_DISPATCH_TOKEN`, the Vault entry are the ones in use; values not read) |
 | Now, one question | **May Finnhub headlines' titles and publisher names be given to the writer? Default: no** (a source mark is yours, REQ-2011). With **no**: T3 marks `finnhub` no, no headline reaches the writer, the letter never has a "secondary source" cause and more moves are told without a cause. With **yes**: one line in `ingest/weekly_terms.py` (T3, or later by pull request); up to 40 titles with publisher names go to the writer, as the Digest's writer already gets them; the publishers' terms were not read |
 | After 3 January | Say that you have seen the regulatory issue; T9, T10, T12 and T16 may start |
-| After T16 | Start the facts-only run: the same Run workflow page, kind `weekly-facts`, period `2026-12-18`. It writes one request and one hidden record on live |
+| After T16 | Start the facts-only run: the same Run workflow page, kind `weekly-facts`, period `2026-12-18`. It writes one request and one hidden record on live. It counts as a Generate start (REQ-1914): 1 of the day's 3, it starts the 30-minute pause and blocks Generate while it runs |
 | After T10 | Start the first weekly run by hand: GitHub → Actions → newsletter → Run workflow, kind `weekly`, origin `generated`, period and request empty. This writes on live |
 | Same day | Open the letter; compare its figures with Markets → Overview; open every source link |
 | After the facts-only run | Paste one read-only query (given by the agent) into Supabase's SQL Editor to read that record's facts, and send the result |
@@ -192,7 +192,7 @@ Each is **Claude's recommendation, taken on the owner's word of 2026-12-25**.
   | cron lines | the list and the count grow from 2 to 4 |
   | `concurrency:` | count 1 to 2, both `newsletter-writer`, neither cancels |
   | `permissions:` blocks | count 2 to 3 (the second `actions: read`); no `write`, no `id-token` |
-  | secrets | the same set of three names; uses of `INGEST_DATABASE_URL` 4 to 8, each named per step |
+  | secrets | the same set of three names; uses of `INGEST_DATABASE_URL` 4 to 8, and 9 when T16 adds its facts step; each named per step |
   | `github.token` | count 1 to 2, both in a slot step |
   | job names | `slot`, `write`, `weekly-slot`, `weekly` |
   | run name | starts with the backup of either kind |
@@ -201,6 +201,9 @@ Each is **Claude's recommendation, taken on the owner's word of 2026-12-25**.
   | pinned actions, no artifact upload, no REVALIDATE or `vars.`, nothing from outside in a command, the writer's tools and denied folders | unchanged in value; the writer checks also run over the weekly writers |
 
   None is loosened for the regulatory kind: its jobs' steps, rights, secrets and writer are asserted as today.
+  `test_weekly_workflow.py` also asserts, on the `weekly` job and on T16's facts path, the stop when GitHub's debug log
+  is on as the first step, and the final removal of the writer's files (today those two tests read the `write` job
+  only).
   Security review, second round. (REQ-2001, REQ-2009; AC-2010, AC-2017 file) — verify: pytest on the two new files,
   `test_newsletter_workflow.py`, `test_newsletter_schedule.py` (unedited); CI
 - [ ] T16 — **Facts only, no writer call** (PR-8b, after T9; **frozen part: yes, only after the issue is seen**): the
@@ -208,7 +211,10 @@ Each is **Claude's recommendation, taken on the owner's word of 2026-12-25**.
   skips the writer and the guard. `ingest/weekly.py facts` stores, through the job's role, one request and one record
   with `status = rejected`, reason "facts only, no writer", the facts and their hash, and every series without a value
   named; the page shows no rejected record, so only the owner can read it (SQL Editor). The public log prints counts
-  only. No migration. Failing tests first: `tests/test_weekly_run.py` "facts only" (no writer file, no model, counts
+  only. The stored kind is `weekly` and the origin `generated`; the run ends green although the record it stores is
+  `rejected`. The start counts against the shared Generate limit (REQ-1914: 1 of the day's 3, the 30-minute pause, no
+  Generate while it runs). The facts step is a new step, so `INGEST_DATABASE_URL` is used once more. No migration.
+  Failing tests first: `tests/test_weekly_run.py` "facts only" (no writer file, no model, counts
   only) and the workflow test (the writer steps are skipped). (REQ-2003; AC-2014) — verify: pytest on both; CI
 - [ ] T10 — **The Saturday entry** (PR-9, after T9 is on `main`; migration M3; **frozen part: yes, only after the issue is seen**). Failing test first: `tests/db/test_weekly_scheduler.py`. (REQ-2009; AC-2017 entry) — verify: CI `gates`, `migrate`; `test_newsletter_scheduler.py` unedited
 - [ ] T11 — **Generate at Markets → Weekly** (PR-10, after PLAN-0007 and T9; frozen part: no): the last finished week or one from the list, "partial" from the data; the shared count of 3 a day, 30 minutes apart, over both kinds. (REQ-2009; AC-2010 button) — verify: `web/tests/newsletter-generate.test.ts` extended; e2e
@@ -301,7 +307,8 @@ corrections and seen them in the next one, and M-003 and M-004 have been judged 
 
 ## Changes
 
-2026-12-25 — one review round (needs-changes, 1 critical, 4 high, 2 medium, 1 low), all fixed, not reviewed again.
+2026-12-25 — one review round (needs-changes, 1 critical, 4 high, 2 medium, 1 low), all fixed, not reviewed again;
+second round (allowed: a critical finding, and the newsletter's reading): verdict ok, one medium and three low, fixed.
 
 ## გადახრები
 
