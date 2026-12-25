@@ -41,9 +41,10 @@ untouchable around 3 January 2027.
      first test of the workflow's task; if it is not refused, the writer runs in an empty folder outside the checkout
      that holds only the prepared file.
 4. **The limits are held twice.** The site refuses before it dispatches. The job's first step reads this workflow's
-   run list with the job's own token (`actions: read`), following no redirect, and refuses — before any writer call —
-   an 11th run of a Tbilisi day, a run within 5 minutes of the previous one's end, a re-run of an old run, and any run
+   run list with the job's own token (`actions: read`), counts only runs with a lower run number than its own, and
+   refuses — before any writer call — an 11th run of a Tbilisi day, a run within 5 minutes of the previous one's end, a re-run of an old run, and any run
    when the list cannot be read. So a start by hand on GitHub is held too. One at a time is the concurrency group.
+   **Both readers of the run list, the job and the site, refuse a redirect** (none is followed), each with a test.
 5. **The site** (`web/app/api/economy/analysis/route.ts`) checks the owner, the country against the fixed list, the
    limits and the refusals of REQ-1810, then dispatches with `GITHUB_DISPATCH_TOKEN`
    ([[ADR-0102-portfolio-records-and-dispatch-token]]), as Regenerate does.
@@ -78,3 +79,5 @@ of AC-1812. One real run by the owner (AC-1815).
 ## Change history
 
 - 2026-12-25 — one review round (needs-changes: 4 high, 5 medium, 2 low), all fixed.
+- 2026-12-25 — second round (allowed: high findings, access, a migration, a guard): verdict ok, three medium and two
+  low, fixed.

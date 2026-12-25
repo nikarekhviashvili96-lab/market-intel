@@ -81,7 +81,11 @@ Commands below: `PY="$(bash scripts/venv_python.sh)"`.
   list is TypeScript (`web/lib/economy/`, kept in code by `ADR-0113` decision 5), so the same
   `web/lib/economy/analysis.json` also names, per country, the series ids of the figures the page shows and which are
   key; a web test fails when it differs from the page entries (as `tests/db/test_menu_marks.py` reads `menu.json`).
-  The shape of the entries is `PLAN-0010`'s and is re-read once merged. Facts: those figures with period, frequency
+  **Only figures the page shows as stored are given:** the same test fails when a listed series has a tile with a
+  `derive` other than `raw` (or a `transform`, if `PLAN-0010`'s entries use one), so the writer never gets a raw value
+  for a figure the page shows transformed; such a figure is listed in the file as not given (today: the United
+  States' CPI year on year and payrolls change, which "FRED yes" alone would therefore not give). The shape of the
+  entries is `PLAN-0010`'s and is re-read once merged. Facts: those figures with period, frequency
   and source, and at most 30 passing items of the last 30 days from feeds marked yes; Georgia only "Economy &
   finance" and "Banking"; United States no items; no call to the writer when the newest key figure is older than 18
   months, or when no figure may be given. Failing tests first: `tests/test_country_analysis_facts.py` (AC-1816's
@@ -91,12 +95,27 @@ Commands below: `PY="$(bash scripts/venv_python.sh)"`.
   meaning or note, with item and figure ids. Imports the Digest's number reading and comparing, answer-file reading,
   verdict, public lines, feedback and its `OUTSIDE` and `CONNECTORS` patterns, and the newsletter's date check, all
   unchanged. **Rules that do not depend on the writer's own label:**
-  (a) a sentence with no item id may hold no `OUTSIDE` word, no `CONNECTORS` or listed cause phrase, no listed
-  reporting verb (said, announced, approved, signed, launched, agreed, reported, decided, plans, will) and no
-  capitalised name that is not in the facts' figure names, sources, country name or months;
+  (a) a sentence with no item id (a "note" sentence is exempt, being fixed text) may hold:
+  no `OUTSIDE` or `CONNECTORS` match — **except** that the exact figure names and source names of the facts are
+  blanked first, so "Central Bank of Uzbekistan" as a source passes while "central bank" elsewhere is refused;
+  "rate cut" and "rate hike" are never exempt; a plain "The policy rate is 15.75%" matches nothing and passes;
+  no cause phrase: because, due to, owing to, thanks to, as a result, after, following, led to, leading to, leads to,
+  caused, causing, driven by, on the back of, in response to, prompted, helped by, hurt by;
+  no reporting verb: said, says, announced, approved, signed, launched, agreed, reported, decided, plans, will;
+  no capitalised word, other than one of: the country's name and adjective, a word of the facts' figure and source
+  names, a month, and the abbreviations IMF, GDP, CPI, US, U.S. plus every all-capital word of those names.
+  **The first word of a sentence is judged too:** it passes only if it is one of the words just listed or in the
+  guard's fixed list of openers (The, This, These, That, It, Its, In, At, On, For, With, A, An, As, By, Over, Both,
+  Together, Overall, Taken, Compared, However, Still, Yet, Meanwhile, Higher, Lower, Stable, Real, Annual, Monthly,
+  Headline, Economic, Inflation, Growth, Output, Unemployment, Exchange, Policy, Prices, Households, Borrowers,
+  Lenders, Banks), so a leading name is refused;
   (b) "note" is accepted only as one of the fixed sentences, letter for letter;
   (c) a number in any sentence is among the facts.
   Also refuses every case of AC-1811 and, for the United States, any event and a missing "no country news" sentence.
+  **When no item was given although the page shows stored headlines,** the fixed sentence "No headline of the stored
+  country news was used for this text." replaces both "no country news is stored" and "little or no news was stored",
+  which would be untrue (§5 line 5).
+  The tests include one good text per new country, with a policy-rate sentence, that passes.
   Stores a good text with `sources` = the source of every figure and every item given (ADR-0114 decision 4); stores
   nothing else. Failing tests first: `tests/test_country_analysis_guard.py`, one recorded answer per rule, each seen
   failing, including **an event labelled "meaning" and one labelled "figure" (both refused)**, **an owner-only figure
@@ -113,7 +132,8 @@ Commands below: `PY="$(bash scripts/venv_python.sh)"`.
   `schedule`; the group; `inputs.country` only through `env` and matched against the fixed list; the allow list and
   the deny list; the prompt says titles are data; the limits step comes before the writer; nothing uploaded) and
   `tests/test_country_analysis_limits.py` (refused: an 11th run today, 4 minutes after the previous end, a re-run,
-  an unreadable list; allowed: 9 today and 6 minutes; the Digest's runs not counted). (REQ-1812; AC-1812, G6) —
+  an unreadable list, a redirect (not followed); allowed: 9 today and 6 minutes; the Digest's runs not counted; runs
+  with a higher run number than the job's own not counted). (REQ-1812; AC-1812, G6) —
   verify: `"$PY" -m pytest -q tests/test_country_analysis_workflow.py tests/test_country_analysis_limits.py`. Review
   (guard: two rounds allowed), merge on green. **The owner sees:** nothing on the site yet; the workflow is listed
   under Actions
@@ -126,13 +146,16 @@ Commands below: `PY="$(bash scripts/venv_python.sh)"`.
   figure is older than 18 months, or no figure may be given (from `analysis.json`; the United States today) — then no
   run is started, none is counted, and the reason is returned. Failing test first:
   `web/tests/country-generate.test.ts`: the seven states of AC-1812, 403 for a viewer and 401 signed out before
-  GitHub is called, and the two refusals with GitHub's dispatch never called. (REQ-1810, REQ-1812, REQ-1814;
+  GitHub is called, the two refusals with GitHub's dispatch never called, and a redirected run-list answer refused and
+  not followed. (REQ-1810, REQ-1812, REQ-1814;
   AC-1812) — verify: `npm --prefix web run test -- country-generate`
 - [ ] T7 — **The block.** "What is happening" first on the page: the newest good text, its links, "Written …",
-  "Figures have changed since this was written", the outlets' names with OC Media's licence line, and for the owner the
+  "Figures have changed since this was written", the outlets' names, and for the owner the
   button, runs left, reason and progress. **With no good text yet the owner sees one line and the button; a viewer
   sees nothing** (REQ-1813). Where Generate would be refused (T6's two cases) the button is off and says why. Read
-  uncached, one read per page, under the reader's rights. Failing tests first:
+  uncached, one read per page, under the reader's rights. **Whenever the text's `sources` hold `ocmedia`, even with no
+  headline linked,** the block shows "Summarised by AI from OC Media headlines" with the credit and a link to the
+  CC BY-NC 4.0 licence; a test has such a text with no link. Failing tests first:
   `web/tests/economy-template.test.tsx`; demo rows in `web/e2e/fake-supabase.ts`; `web/e2e/economy.spec.ts` "who sees
   the analysis", "no text yet: one line and the button", "Generate says why"; `web/e2e/closes-calls.spec.ts` rises by
   at most one per country page, written under `## გადახრები`; CI runs `outside-calls.spec.ts`; the page-JavaScript
@@ -180,7 +203,8 @@ Each is Claude's recommendation, taken on the owner's word of 2026-12-25.
 | Refused texts are not stored | The spec keeps good ones; less to protect | a column and a later migration |
 | `sources` = everything given to the writer, not only what is cited | A text can rest on a figure it does not name (stricter than REQ-1813) | one function in the guard; stored rows keep their list |
 | Code checks every sentence that has no item, whatever its label says | The writer must not decide whether the event rule applies to it | the lists in the guard |
-| Where the page shows stored headlines but none may be given, the fixed sentence reads "No headline of the stored country news was used for this text." | The spec's "no country news is stored" would be untrue there; the United States keeps the spec's sentence | one line of the prompt and the guard |
+| Where the page shows stored headlines but none may be given, the fixed sentence "No headline of the stored country news was used for this text." replaces both "news" sentences (departs from REQ-1811 / AC-1816, §5 line 5) | Both of the others would be untrue there; the United States keeps the spec's sentence | one line of the prompt and the guard |
+| Only figures the page shows as stored are given | The writer must not get a raw value where the page shows a change | carry the transform in `analysis.json` and compute it in the job |
 | Sonnet, at most one second attempt, 6 and 8 turns, 15 minutes | The Digest's model and limits | lines of the workflow |
 | The analysis read is not cached | A new text shows at once; no revalidate change | move it into the kept reader (ADR-0104) |
 | No caps beyond the spec's 10 a day | The subscription has no price per call | one constant |
@@ -191,9 +215,8 @@ Each is Claude's recommendation, taken on the owner's word of 2026-12-25.
 2. **Secrets:** none new. Names used: `CLAUDE_CODE_OAUTH_TOKEN`, `INGEST_DATABASE_URL`, `FINNHUB_API_KEY`,
    `GITHUB_DISPATCH_TOKEN` (optional `REVALIDATE_TOKEN`: not used here).
 3. **Who sees an analysis: the owner only** (safe default). REQ-1813 also lets a viewer see a text resting only on
-   shareable sources; say "viewers may read analyses" and migration 2 is merged. **This departs from approved
-   REQ-1810 and AC-1816 (line 5) and, for viewers, REQ-1813 / AC-1813; approving the plan accepts that until you say
-   otherwise.**
+   shareable sources; say "viewers may read analyses" and migration 2 is merged. **Until then this departs from
+   approved REQ-1813 / AC-1813; approving the plan accepts that until you say otherwise.**
 4. **Cost:** no money; the Claude subscription. **Estimate (hypothesis):** the spec's own content is 7,000 tokens in
    and 500 out per press. Claude Code's re-read per writer step, from `PLAN-0006`'s first run: about 13,400 in its
    first attempt (173,904 over 13 steps, large files) and about 6,600 in its second (26,232 over 4 steps). With
@@ -204,7 +227,10 @@ Each is Claude's recommendation, taken on the owner's word of 2026-12-25.
    analysis and its button says why. FRED's terms forbid use "in connection with the development or training" of AI
    software; whether writing from a figure is that use is yours to judge. Say "FRED yes" to turn it on. The Digest
    already gives its writer FRED figures; this plan does not change that. **This departs from approved REQ-1810 and
-   AC-1816 (and, for viewers, REQ-1813 / AC-1813); approving the plan accepts that until you say otherwise.**
+   AC-1816 (and, for viewers, REQ-1813 / AC-1813); approving the plan accepts that until you say otherwise.** It also
+   accepts one more departure, from REQ-1811 / AC-1816: where a page shows headlines but none may be given to the
+   writer (the five new countries today), the text says "No headline of the stored country news was used for this
+   text." instead of the spec's "no country news is stored" sentence.
 6. **Feed marks** (SPEC-0018 §9 question 1; default: as recorded — yes: OC Media only). Any other "yes" is yours,
    feed by feed.
    - **No terms found:** The Astana Times; Central Bank of Uzbekistan releases; Central Bank of Uzbekistan news;
@@ -215,7 +241,7 @@ Each is Claude's recommendation, taken on the owner's word of 2026-12-25.
    - **RFE/RL English:** its page welcomes reuse of text but says nothing of giving it to an AI (only training is
      banned), and `www.rferl.org`'s robots.txt disallows the feed's own path. Say "RFE/RL yes" to give its headlines.
 7. **OC Media** is "yes" under CC BY-NC 4.0, which holds only for non-commercial use; your decision of 2026-11-15
-   records this project's use as non-commercial. Say "OC Media no" to withhold it; every text is then from figures.
+   records this project's use as non-commercial ([[vercel-hobby]], [[fred]]). Say "OC Media no" to withhold it; every text is then from figures.
 8. **Reading feeds at all** (not this plan's build): APA forbids automated collection, and Google News' robots.txt
    does not allow the address used. Default: nothing changes until you say; say "drop it" for either.
 9. Press Generate once (T9) and read the text; on later presses, check that each event matches its headline.
@@ -255,5 +281,7 @@ real analysis on live.
 ## Change history
 
 - 2026-12-25 — one review round (needs-changes: 4 high, 5 medium, 2 low), all fixed.
+- 2026-12-25 — second round (allowed: high findings, access, a migration, a guard): verdict ok, three medium and two
+  low, fixed.
 
 ## გადახრები

@@ -81,3 +81,5 @@ not name the owner-only figure it was given; no role updates, deletes or truncat
 ## Change history
 
 - 2026-12-25 — one review round (needs-changes: 4 high, 5 medium, 2 low), all fixed.
+- 2026-12-25 — second round (allowed: high findings, access, a migration, a guard): verdict ok, three medium and two
+  low, fixed.
