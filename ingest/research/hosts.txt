@@ -1,0 +1,33 @@
+# The official and international sites Research knows by name (ADR-0116 section 3, PLAN-0016 T4). FOR THE OWNER TO READ.
+#
+# host | class | body | where it comes from
+#
+# - A line covers the host and everything under it (www.fsb.org, too), by whole names: notfsb.org is another site.
+# - class: "official" (an authority or a legal database of a country or of the EU) or "international" (a body whose
+#   assessments the report may quote as such). Every other site is "Press, blog or other".
+# - body: whose site it is. When one site of a body forbids automated reading, no other site of that body is opened
+#   instead. The names are those of ingest/newsletter_terms.py where that file has the body.
+# - Without a line here, these count as official all the same: addresses that end in .gov, or in .gov and a country's two
+#   letters (gov.uz, gov.ge, gov.uk), and everything under europa.eu.
+#
+# Built only from bodies the approved documents name. Nothing was added from memory, so the list is SHORT:
+# - No national central bank, supervisory authority, deposit insurer or legal database is named there. One whose address
+#   does not end in .gov.xx (most do not) counts as "Press, blog or other" until the owner adds its line.
+# - The government endings of other countries (for example gouv.fr, go.jp, gob.mx) are not taken either.
+# - ADR-0116 also names the OECD, the FATF and the EU authorities ESMA and EIOPA; no document here holds an address of the
+#   first two, and the last two are covered by europa.eu as "official".
+
+fsb.org | international | fsb | ADR-0116 section 3; address in docs/domain/research-standards.md
+bis.org | international | bis | ADR-0116 section 3; address in docs/domain/research-standards.md
+iadi.org | international | iadi | ADR-0116 section 3; address in docs/domain/research-standards.md
+imf.org | international | imf | ADR-0116 section 3; address in PLAN-0016, the line on the grade list
+eba.europa.eu | international | eba | ADR-0116 section 3; address in ingest/newsletter_terms.py
+ecb.europa.eu | international | ecb | ADR-0116 section 3; address in ingest/newsletter_terms.py
+ebrd.com | international | ebrd | ADR-0116 section 3; address in docs/specs/evidence/2026-12-22-newsletter-probe.md
+eur-lex.europa.eu | official | eu-law | docs/domain/research-standards.md; address in ingest/research/skills/legal-analyst.md
+publications.europa.eu | official | eu-law | docs/domain/research-standards.md
+
+# Named by the documents, but NOT READ today: the terms recorded in ingest/newsletter_terms.py do not allow it.
+worldbank.org | international | worldbank | ADR-0116 section 3; address in ingest/newsletter_terms.py
+adb.org | international | adb | ADR-0116 section 3; address in ingest/newsletter_terms.py
+finma.ch | official | finma | SPEC-0025 section 1; address in ingest/newsletter_terms.py
