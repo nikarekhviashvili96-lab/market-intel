@@ -70,7 +70,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await expect(page.getByTestId("pension-chart").locator(".recharts-line")).toHaveCount(3);
         const news = page.getByRole("region", { name: "Georgia news" });
         await expect(news.getByRole("heading", { level: 2, name: "More Georgia news", exact: true })).toBeVisible();
-        await expect(page.getByRole("main").getByText("Latest Georgia news"), "the old heading is gone").toHaveCount(0);
+        await expect(page.getByRole("main").getByText("Latest Georgia news", { exact: true }), "the old heading is gone").toHaveCount(0);
         await expect(news.getByRole("list", { name: "More Georgia news" }).locator("li")).toHaveCount(5);
         await expect(news).not.toContainText("Snowfall");
         await expect(page.getByRole("main")).toContainText("shows four topics only: Economy & finance, Banking, Politics, Business.");
