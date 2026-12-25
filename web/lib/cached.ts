@@ -21,7 +21,7 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { unstable_cache } from "next/cache";
 import { loadDigests, type Digest } from "./load-digest";
-import { loadFeed, loadLastSuccess, type LoadedFeed, type SourceInfo } from "./load-feed";
+import { loadFeed, loadLastSuccess, type LoadedFeed, type SourceInfo, loadNewsItem, loadNewsSince, type Headline } from "./load-feed";
 import { fetchCompany, type YahooCompany } from "./company/fetch";
 import { loadMany, type Loaded, type SeriesData } from "./load-many";
 import {
@@ -253,6 +253,16 @@ export async function cachedFeed(supabase: SupabaseClient, kind: "news" | "radar
     },
   );
   return stored.kind === "readable" ? { ...stored, sources: new Map(stored.sources.map((s) => [s.id, s])) } : stored;
+}
+
+/** `loadNewsSince` (lib/load-feed.ts): the headlines of the last days, for the movers of the page Today. */
+export function cachedNewsSince(supabase: SupabaseClient, since: string): Promise<Headline[]> {
+  return sharedByRole(supabase, { what: "news-since", params: { since }, tags: ["kind:news"], age: "feeds" }, () => loadNewsSince(supabase, since));
+}
+
+/** `loadNewsItem` (lib/load-feed.ts): the item a digest cites; one that is not stored (null) is asked again. */
+export function cachedNewsItem(supabase: SupabaseClient, link: string): Promise<Headline | null> {
+  return sharedByRole(supabase, { what: "news-item", params: { link }, tags: ["kind:news"], age: "feeds", keep: (v) => v !== null }, () => loadNewsItem(supabase, link));
 }
 
 /** `loadSeries` (lib/load-series.ts): one series' registry row, whole history and its source's last run. Only a
