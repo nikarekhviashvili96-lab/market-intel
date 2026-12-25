@@ -4,7 +4,7 @@
 #
 # Two parts, started on time by Supabase (pg_cron + pg_net → workflow_dispatch, ADR-0103):
 #   part=feeds  — News (Global, AI, Georgia) and the Radar, every 2 hours at :05 UTC (`--feeds-only`)
-#   part=prices — prices, FRED, NBG, Geostat and the CFTC, daily at 22:30 UTC after the US close
+#   part=prices — prices, FRED, NBG, Geostat, the Pension Fund and the CFTC, daily at 22:30 UTC after the US close
 #                 (`--no-feeds`)
 #   part=all    — both, by hand
 # GitHub's own cron below is the late backup (it runs late anyway): ~40 minutes after each slot it runs the part again
