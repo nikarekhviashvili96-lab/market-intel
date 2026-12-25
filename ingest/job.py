@@ -280,12 +280,15 @@ def run(
     full: bool = False,
     kind: str | None = None,
     basis_through: dt.date | None = None,
+    span: tuple[dt.date, dt.date] | None = None,
 ) -> RunResult:
     """One run of the job on `conn` (autocommit in production; each write block is its own transaction).
     `full` (a price series only): ask for the full history instead of the recent window — the weekly full check and
     the backfill; `kind` goes to the run record. `basis_through` (a price series only; None: no limit): the last
     date whose session has closed (ingest/prices.py `settled_through`) — the price-basis row of a later date is not
-    stored in this run and is not looked at for a new dividend or split; its adjusted close is stored as always."""
+    stored in this run and is not looked at for a new dividend or split; its adjusted close is stored as always.
+    `span` (an economy series only, ingest/economy.py): the first and the last date this run asks for and may store,
+    instead of the window worked out here, which ends today — a forecast is dated in years to come."""
     run_id = uuid.uuid4()
     started = now()
     today = started.date()
@@ -302,12 +305,15 @@ def run(
         start = begin
     else:
         start = run_start(today, frequency, oldest, source_id, full_history, newest if is_price else None)
-    window = (start, today)
+    last = today
+    if span is not None:
+        start, last = span
+    window = (start, last)
     restated = False
 
     try:
         # a FRED answer, or observations a non-FRED fetcher parsed (ingest/georgia.py)
-        parsed, row_source, basis = _ask(fetch, start, today, source_id)
+        parsed, row_source, basis = _ask(fetch, start, last, source_id)
         basis = _closed_sessions(basis, basis_through)
         if (is_price and start > begin and row_source == BASIS_SOURCE and basis is not None
                 and _new_event(conn, series_id, start, today, basis)):
@@ -329,7 +335,7 @@ def run(
         )
         # ADR-0105 decision 4: the tolerance is for Yahoo's adjusted closes only; every other value keeps the exact rule
         tolerant = is_price and row_source == BASIS_SOURCE
-        answered = [o for o in parsed.observations if start <= o.date <= today]
+        answered = [o for o in parsed.observations if start <= o.date <= last]
         rows = [o for o in answered if _changed(o, latest, tolerant)]
         basis_rows, raw_changed = (
             _new_basis(conn, series_id, start, today, answered, basis, basis_through) if is_price else ([], 0))
@@ -468,9 +474,17 @@ def _new_basis(
     return rows, raw_changed
 
 
+DATABASE_ERROR = "database error:"
+
+
+def is_database_error(error: str) -> bool:
+    """Whether a failed run failed in the database — never the outside source's fault (ADR-0113 decision 1)."""
+    return error.startswith(DATABASE_ERROR)
+
+
 def _describe(exc: Exception) -> str:
     if isinstance(exc, psycopg.Error):
-        return f"database error: {type(exc).__name__}"
+        return f"{DATABASE_ERROR} {type(exc).__name__}"
     return str(exc)
 
 

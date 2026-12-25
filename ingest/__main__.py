@@ -5,7 +5,9 @@ run record per series. FRED series go through ingest/job.py's FRED fetch, the Ge
 (SPEC-0003), the ECB's euro reference rates through ingest/ecb.py (SPEC-0010: the FX fallback for a currency NBG does
 not publish), the prices through the price adapter ingest/prices.py (SPEC-0004: Yahoo Finance in one batch, FMP as
 fallback; SPEC-0010: in the ticker's own currency, minor units divided to major). Then News (Finnhub) and the Regulatory Radar (regulators' feeds) through ingest/feeds.py, and the CFTC's
-weekly Commitments of Traders through ingest/cot.py (SPEC-0009).
+weekly Commitments of Traders through ingest/cot.py (SPEC-0009). After every other series come the soft sources, whose
+failure is a note and not a red run: the Emerging Markets figures (ingest/economy.py: the IMF, the World Bank's data and
+the national banks; SPEC-0018 REQ-1807, ADR-0113) and the Pension Fund of Georgia (ingest/georgia.py PensionFund; D-133).
 
 `python -m ingest --backfill` (SPEC-0005 REQ-503; the site starts it through `workflow_dispatch` when the owner adds a
 ticker): only the tracked tickers (the owner's Watchlist and portfolios, `portfolio.tracked_symbols`) that do not yet
@@ -49,6 +51,8 @@ Environment: `FRED_API_KEY` and `INGEST_DATABASE_URL` (GitHub Secrets; never pri
 Exit 0 when every series' run says `success`, 1 when one says `failed` or the database cannot be reached, 2 when
 configuration is missing. Prices that neither Yahoo nor FMP could give, a symbol outside the FMP plan, and every News
 or Radar failure are recorded as failed runs and printed as notes, but never make the job exit 1 (owner, 2026-11-29).
+The same holds for a soft source that could not be reached or whose answer was refused — but a database error while
+storing one of its series still makes the job exit 1 (ADR-0113 decision 1).
 """
 
 from __future__ import annotations
@@ -64,7 +68,7 @@ from typing import Any
 import httpx
 import psycopg
 
-from ingest import cot, ecb, feeds, fmp, georgia, prices
+from ingest import cot, economy, ecb, feeds, fmp, georgia, prices
 from ingest.job import (
     KIND_BASIS_BACKFILL,
     KIND_FULL_CHECK,
@@ -76,6 +80,7 @@ from ingest.job import (
     fred_fetch,
     full_check_due,
     history_start,
+    is_database_error,
     last_full_pass,
     record_pass,
     run,
@@ -83,9 +88,11 @@ from ingest.job import (
 )
 
 FRED_SOURCES = ("fred", "fred-third-party")
-# "pfg", the Pension Fund of Georgia (SPEC-0012), is left out on the owner's decision of 2026-12-25 (D-096): its seven
-# series stay in the registry with their stored rows, and the job never asks its site.
 GEORGIA_SOURCES = ("nbg", "geostat")
+PENSION_FUND = "pfg"  # out and back on the owner's word of 2026-12-25 (D-096, D-133), with a soft failure
+ECONOMY_SOURCES = tuple(economy.SOURCES)
+# a failure of one of these is a note, not a reason to exit 1 (ADR-0113 decision 1): a fixed list, changed by review only
+SOFT_SOURCES = (*ECONOMY_SOURCES, PENSION_FUND)
 ECB_SOURCES = ("ecb",)  # the euro reference rates: the FX fallback for a currency NBG lacks (SPEC-0010 REQ-1013)
 PRICE_SOURCES = ("yahoo", "fmp")
 PRIVATE = "a private ticker"
@@ -144,6 +151,23 @@ def count_lines(results: list[tuple[str, RunResult]], owner_only: set[str]) -> l
     if private:
         total = count_text(sum(r.basis_added for r in private), sum(r.splits_added for r in private))
         lines.append(f"private tickers ({len(private)}): {total} in all; each one's own counts are in its run record")
+    return lines
+
+
+def soft_lines(asked: list[str], errors: dict[str, list[str]]) -> list[str]:
+    """The soft sources in the public log (ADR-0113 decision 1, D-133): one line per failed source with the kind of each
+    different error — host and error type, never an address with a query or a word of the answer — and the counts.
+    `asked`: the source of every series of the run; `errors`: the failed series' errors per source."""
+    lines = [f"{economy.SOURCES[source]}: not stored: {'; '.join(dict.fromkeys(errors[source]))}"
+             for source in ECONOMY_SOURCES if source in errors]
+    used = [source for source in ECONOMY_SOURCES if source in asked]
+    if used:
+        down = [economy.SOURCES[source] for source in used if source in errors]
+        lines.append(f"economy sources: {len(used) - len(down)} ok, {len(down)} unreachable{': ' + ', '.join(down) if down else ''}")
+    if PENSION_FUND in asked:
+        failed = errors.get(PENSION_FUND, [])
+        lines.append(f"Pension Fund of Georgia: {len(failed)} of {asked.count(PENSION_FUND)} series failed (a note, not a job"
+                     f" failure): {'; '.join(dict.fromkeys(failed))}" if failed else "Pension Fund of Georgia: ok")
     return lines
 
 
@@ -239,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
             "select s.id, s.source_id, s.owner_only,"
             " (select min(o.observation_date) from markets.observations o where o.series_id = s.id)"
             " from core.series s where s.source_id = any(%s) order by s.id",
-            (list(FRED_SOURCES + GEORGIA_SOURCES + ECB_SOURCES + PRICE_SOURCES),),
+            (list(FRED_SOURCES + GEORGIA_SOURCES + ECB_SOURCES + PRICE_SOURCES + SOFT_SOURCES),),
         ).fetchall()
         # Yahoo's quote currency per ticker: a minor unit (GBp, ZAc, ILA) is divided by 100 before storing (REQ-1012)
         quoted_in = dict(conn.execute(
@@ -251,6 +275,7 @@ def main(argv: list[str] | None = None) -> int:
         rows = select_series(registry, tracked, backfill, today)
         if basis_only:  # every price series the daily run fetches — tracked or not (ADR-0105 "the backfill")
             rows = [(sid, source) for sid, source in rows if source in PRICE_SOURCES]
+        rows.sort(key=lambda r: r[1] in SOFT_SOURCES)  # the soft sources last: a slow one holds up nothing else
         series_ids = [r[0] for r in rows]
         if backfill and not series_ids:
             print("nothing to backfill")
@@ -308,19 +333,26 @@ def main(argv: list[str] | None = None) -> int:
 
         with_basis: list[tuple[str, RunResult]] = []  # the price series that got a price basis, for the count lines
         pass_failed = 0
+        em, fund = economy.Economy(client), georgia.PensionFund(client)
+        soft_errors: dict[str, list[str]] = {}  # soft source → its failed series' errors, in the run's order
         for series_id, source_id in rows:
             is_price = source_id in PRICE_SOURCES
+            span = None
             if source_id in FRED_SOURCES:
                 fetch = fred_fetch(client, api_key, series_id)
             elif is_price:
                 fetch = _price_fetch(price_results[series_id], asked_from[series_id], full_history_of(series_id))
             elif source_id in ECB_SOURCES:
                 fetch = ecb.fetch_for(client, series_id)
+            elif source_id in ECONOMY_SOURCES:
+                fetch, span = em.fetch_for(series_id), em.span(series_id, now())
+            elif source_id == PENSION_FUND:
+                fetch = fund.fetch_for(series_id)
             else:
                 fetch = georgia.fetch_for(client, series_id)
             in_pass = full and is_price
             result = run(conn, fetch, now, series_id, series_id in tracked, in_pass, KIND_FULL_SERIES if in_pass else None,
-                         prices.settled_through(series_id, run_began) if is_price else None)
+                         prices.settled_through(series_id, run_began) if is_price else None, span)
             count, newest = conn.execute(
                 "select count(*), max(observation_date) from markets.observations_latest where series_id = %s",
                 (series_id,),
@@ -341,6 +373,10 @@ def main(argv: list[str] | None = None) -> int:
                 pass_failed += 1
             if result.result != "success":
                 error = result.error or ""
+                if source_id in SOFT_SOURCES and not is_database_error(error):
+                    soft_errors.setdefault(source_id, []).append(error)
+                    notes.append(name)
+                    continue
                 # a price error names its symbol: an owner-only one is kept to the database's run record
                 shown = error if series_id not in owner_only else error.split(":", 1)[0] + ": (details in the run record)"
                 print(f"{name} error: {shown}", file=sys.stderr)
@@ -349,6 +385,8 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     failed.append(name)
 
+        for line in soft_lines([source_id for _, source_id in rows], soft_errors):
+            print(line)
         for line in count_lines(with_basis, owner_only):
             print(line)
         changed_line = raw_changed_line(with_basis)

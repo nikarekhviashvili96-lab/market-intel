@@ -180,7 +180,8 @@ def test_every_registry_series_has_a_reader_and_none_is_a_policy_rate() -> None:
     assert len(ids) == 29 and "policy" not in sql.split("insert into core.series")[1].lower()
     with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(500))) as client:
         for sid in ids:
-            assert callable(economy.Economy(client).fetch_for(sid)), sid
+            with pytest.raises(SourceError, match="answered HTTP 500"):  # it asked its source: it has a reader
+                economy.Economy(client).fetch_for(sid)(dt.date(2016, 1, 1), dt.date(2026, 12, 25))
 
 
 # ── one run's fetcher ───────────────────────────────────────────────────────────────────────────────────────────────

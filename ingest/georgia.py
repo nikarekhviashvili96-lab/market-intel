@@ -14,7 +14,8 @@ Checked 2026-11-29 (docs/domain/georgia-sources.md). Anything unexpected refuses
 SPEC-0012 (checked 2026-12-12, same file): Geostat's annual unemployment rate and quarterly real GDP growth (XLSX, the
 link read off each category page), and the Pension Fund of Georgia — its public JSON API behind pensions.ge (total net
 assets and each portfolio's unit price, daily) and its monthly Georgian "statistical data" news items (participants,
-beneficiaries, pensions paid out), read with plain patterns. The Pension Fund's reader is not used since 2026-12-25.
+beneficiaries, pensions paid out), read with plain patterns. The job reads the fund through `PensionFund` (D-133): all
+seven series together may hold it at most PFG_SECONDS, and their failure is a note.
 """
 
 from __future__ import annotations
@@ -33,8 +34,9 @@ from decimal import Decimal, InvalidOperation
 
 import httpx
 
+from ingest.bounded import DeadlinePassed, within
 from ingest.fred import FredParseError, Observation, ParsedSeries
-from ingest.job import SourceError
+from ingest.job import LATER_RUN_DAYS_SLOW, SourceError
 
 NBG_API = "https://nbg.gov.ge/gw/api/ct"
 FX_CSV = f"{NBG_API}/monetarypolicy/currencies/export/csv"
@@ -374,7 +376,9 @@ def _workbook_fetch(client: httpx.Client, page: str, link: re.Pattern[str], what
 
 
 # ── Pension Fund of Georgia (SPEC-0012 REQ-1201, REQ-1202) ────────────────────────────────────────────────────────
-# Kept but unhooked: the owner took the Pension Fund out on 2026-12-25 (D-096), so nothing calls pfg_fetch any more.
+# The owner, 2026-12-25 (D-133): fetched again, but a failure "must cost at most a few seconds" — PensionFund below.
+PFG_SECONDS = 6.0  # for all seven series of a run together; a healthy fund took 2.7 s (2026-12-25)
+PFG_ITEMS = 4  # the monthly items a later run reads, newest first: the older months are stored
 PFG_API = "https://api7.pensions.ge/api"
 PFG_NAVS = f"{PFG_API}/v2/contributions/navs"
 PFG_PORTFOLIOS = f"{PFG_API}/v2/contributions/nav-asset-value-portfolios"
@@ -533,13 +537,14 @@ def stats_series(items: list[tuple[dt.date, FundStats | None]], key: str) -> Par
 _STATS_CACHE: dict[tuple[int, dt.date], list[tuple[dt.date, FundStats | None]]] = {}
 
 
-def _stats_items(client: httpx.Client, since: dt.date) -> list[tuple[dt.date, FundStats | None]]:
-    """The statistics items published since `since`, fetched once per run for the three series that read them."""
+def _stats_items(client: httpx.Client, since: dt.date, most: int | None = None) -> list[tuple[dt.date, FundStats | None]]:
+    """The statistics items published since `since` (the newest `most` of them), fetched once per run for the three
+    series that read them."""
     key = (id(client), since)
     if key not in _STATS_CACHE:
         listing = _json(_get(client, PFG_NEWS_LIST, {"currentPage": 1, "pageSize": 400}, PFG_HEADERS), "news list")
         items: list[tuple[dt.date, FundStats | None]] = []
-        for i, (day, slug) in enumerate(stats_candidates(listing, since)):
+        for i, (day, slug) in enumerate(stats_candidates(listing, since)[:most]):
             if i:
                 time.sleep(0.3)  # one request at a time, gently
             item = _json(_get(client, PFG_NEWS_ITEM, {"slug": slug}, PFG_HEADERS), "news item")
@@ -563,9 +568,37 @@ def pfg_fetch(client: httpx.Client, series_id: str) -> Fetch:
             portfolio = PFG_UNIT_SERIES[series_id]
             body = {"portfolioIds": [portfolio]}
             return parse_pfg_unit_prices(_json(_post(client, PFG_PORTFOLIOS, body), "portfolios"), portfolio)
-        return stats_series(_stats_items(client, start), PFG_STATS_SERIES[series_id])
+        later_run = (end - start).days <= LATER_RUN_DAYS_SLOW
+        return stats_series(_stats_items(client, start, PFG_ITEMS if later_run else None), PFG_STATS_SERIES[series_id])
 
     return fetch
+
+
+class PensionFund:
+    """The Pension Fund in one run of the job: whatever its servers do — refuse, hang, answer a byte at a time — its
+    seven series together hold the run at most PFG_SECONDS. When the time is used up the rest fail at once."""
+
+    def __init__(self, client: httpx.Client) -> None:
+        self.client, self.left = client, PFG_SECONDS
+
+    def fetch_for(self, series_id: str) -> Fetch:
+        def fetch(start: dt.date, end: dt.date) -> ParsedSeries:
+            left = self.left
+            if left <= 0:
+                raise SourceError(f"Pension Fund: skipped, its {PFG_SECONDS:g} s of this run are used up")
+            began = time.monotonic()
+            try:
+                return within(left, lambda: pfg_fetch(self.client, series_id)(start, end))
+            except (SourceError, FredParseError):
+                raise
+            except DeadlinePassed:
+                raise SourceError(f"Pension Fund: no answer within its {PFG_SECONDS:g} s of this run") from None
+            except Exception as exc:  # noqa: BLE001 — a shape nobody foresaw refuses this answer, not the whole run
+                raise SourceError(f"Pension Fund: the answer could not be read ({type(exc).__name__})") from None
+            finally:
+                self.left -= time.monotonic() - began
+
+        return fetch
 
 
 def _post(client: httpx.Client, url: str, body: dict) -> httpx.Response:

@@ -300,10 +300,10 @@ class Economy:
 
     def fetch_for(self, series_id: str) -> Fetch:
         per_country = _PER_COUNTRY.match(series_id)
-        if per_country is None and series_id not in _RATE_OFFSETS:
-            raise SourceError("this economy series has no reader")
 
         def fetch(start: dt.date, end: dt.date) -> ParsedSeries:
+            if per_country is None and series_id not in _RATE_OFFSETS:
+                raise SourceError("this economy series has no reader")  # inside the series' run: recorded, a note
             try:
                 if per_country is None:
                     return self._bank(series_id, start, end)
