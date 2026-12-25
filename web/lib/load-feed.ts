@@ -54,7 +54,7 @@ export async function loadFeed(
   // security already returns nothing to an account without a role, and the answers are thrown away then
   const [roleAnswer, itemsAnswer, sourcesAnswer, statusAnswer, successAnswer] = await Promise.all([
     askRole(supabase),
-    items.order("published_at", { ascending: false }).limit(limit),
+    items.order("published_at", { ascending: false }).order("link").limit(limit),
     askSources(supabase), // every source, once per request; this feed's own are picked below
     core.from("run_status").select("source_id, result, ended_at").in("source_id", [...sourceIds]),
     // before its migration reaches the database there is no view: no "Updated" time, nothing worse

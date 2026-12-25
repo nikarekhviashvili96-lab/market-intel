@@ -77,7 +77,7 @@ export function toggle<T>(list: readonly T[], value: T): T[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 }
 
-export type RadarItem = { source_id: string; title: string; category: string; published_at: string };
+export type RadarItem = { source_id: string; title: string; category: string; published_at: string; link?: string };
 export type Labeled<T> = T & { theme: ThemeName; type: ItemType };
 
 export function applyRadar<T extends RadarItem>(items: readonly T[], s: Omit<RadarState, "page">, asked: string, now: Date) {
@@ -98,10 +98,11 @@ export function applyRadar<T extends RadarItem>(items: readonly T[], s: Omit<Rad
     return m;
   };
   const order = new Map(RADAR_IDS.map((id, i) => [id, i]));
+  // items of the same moment stand by their address, so the Radar and Today's three newest never differ
+  const newest = (a: RadarItem, b: RadarItem) =>
+    b.published_at.localeCompare(a.published_at) || (a.link ?? "").localeCompare(b.link ?? "");
   const matching = but("none" as keyof typeof pass).sort((a, b) =>
-    s.byInstitution
-      ? (order.get(a.source_id) ?? 99) - (order.get(b.source_id) ?? 99) || b.published_at.localeCompare(a.published_at)
-      : b.published_at.localeCompare(a.published_at),
+    s.byInstitution ? (order.get(a.source_id) ?? 99) - (order.get(b.source_id) ?? 99) || newest(a, b) : newest(a, b),
   );
   const pages = pageCount(matching.length);
   const page = pageOf(asked, pages);
