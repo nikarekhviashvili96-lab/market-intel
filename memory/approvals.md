@@ -71,3 +71,4 @@ status: living
 | 2026-12-25 11:21 +0400 | SPEC-0024 | review → approved | docs/specs/SPEC-0024-economy-euro-area-uk-japan.md | — |
 | 2026-12-25 11:22 +0400 | PLAN-0015 | draft → approved | docs/plans/PLAN-0015-economy-euro-area-uk-japan.md | — |
 | 2026-12-25 11:26 +0400 | SPEC-0025 | review → approved | docs/specs/SPEC-0025-research.md | — |
+| 2026-12-25 11:27 +0400 | ADR-0116 | proposed → accepted | docs/adr/ADR-0116-research-reads-the-web-behind-code.md | — |

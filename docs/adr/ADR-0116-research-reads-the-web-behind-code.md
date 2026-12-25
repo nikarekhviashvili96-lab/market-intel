@@ -2,7 +2,7 @@
 id: ADR-0116
 type: adr
 title: Research — the provider's search, our own document reader, its own workflow that seals what it passes on, and a check by code before anything is stored
-status: proposed
+status: accepted
 date: 2026-12-25
 deciders: owner (`/approve`); proposed by Claude
 related:
