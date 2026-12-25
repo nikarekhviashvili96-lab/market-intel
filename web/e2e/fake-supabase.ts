@@ -599,11 +599,16 @@ function staleKeyRows(key: string, rows: Record<string, unknown>[]): Record<stri
 //   lari=default|full|stale   full: the euro's rate is stored too, and the dollar has a rate that applies from the day
 //        after tomorrow. stale: the dollar's rate stopped arriving two weeks ago and its registry row calls that late.
 //   nofund=1|0   the bond fund (TLT) has no stored close.
+//   latefund=1|0 the bond fund's closes stopped two weeks ago and its registry row calls that late.
+//   watch=lists|none|rise|fall   none: the owner's lists hold no ticker. rise / fall: every listed ticker's newest close
+//        is above / below the one before it.
 type Story = "plain" | "picture" | "host" | "nocause" | "unsafe";
 let story: Story = "plain";
 let moversNews: "none" | "news" | "unsafe" = "none";
 let lari: "default" | "full" | "stale" = "default";
 let noFund = false;
+let lateFund = false;
+let watch: "lists" | "none" | "rise" | "fall" = "lists";
 export const STORY_PICTURE = "https://s.yimg.com/sample/story.jpg";
 export const UNSAFE_TITLE = 'Sample <img src="x" onerror="alert(1)"><b>bold</b> headline';
 const UNSAFE_LINK = "javascript:alert(1)";
@@ -637,12 +642,26 @@ function moverItems(): Record<string, unknown>[] {
       : [item(1, 26, `Sample: older story about ${short}`), item(2, 2, `Sample: newest story about ${short}`), item(3, 100, `Sample: last week's story about ${short}`)];
   });
 }
+/** Every demo ticker's newest close set to the one before it plus this share, one step apart per ticker. */
+function oneWay(rows: Record<string, unknown>[], share: number): Record<string, unknown>[] {
+  const newest = new Map<unknown, unknown>();
+  DEMO_TICKERS.forEach(([ticker], i) => {
+    const own = rows.filter((r) => r.series_id === ticker).sort((a, b) => (String(a.observation_date) < String(b.observation_date) ? -1 : 1));
+    const [before, last] = own.slice(-2);
+    if (last) newest.set(last, { ...last, value: Number(before.value) * (1 + share * (i + 1)) });
+  });
+  return rows.map((r) => (newest.get(r) as Record<string, unknown>) ?? r);
+}
 function todayRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
   if (key === "core.series" && lari === "stale") return rows.map((r) => (r.id === "NBGGELUSD" ? { ...r, stale_after_business_days: 2 } : r));
+  if (key === "core.series" && lateFund) return rows.map((r) => (r.id === "TLT" ? { ...r, stale_after_business_days: 2 } : r));
+  if (key === "portfolio.watchlist" && watch === "none") return [];
   if (key === "markets.feed_items") return [...moverItems(), ...rows.map(storyItem)];
   if (key === "markets.digests") return rows.map(storyDigest);
   if (key !== "markets.observations_latest") return rows;
   let out = rows;
+  if (lateFund) out = out.filter((r) => r.series_id !== "TLT" || String(r.observation_date) < daysAgo(14));
+  if (watch === "rise" || watch === "fall") out = oneWay(out, watch === "rise" ? 0.01 : -0.01);
   if (noFund) out = out.filter((r) => r.series_id !== "TLT");
   if (lari === "stale") out = out.filter((r) => r.series_id !== "NBGGELUSD" || String(r.observation_date) < daysAgo(14));
   if (lari === "full") out = [...out, ...obs("NBGGELEUR", FX_OBSERVATIONS.filter((o) => o.series_id === "NBGGELUSD").map((o) => ({ date: o.observation_date, value: Math.round(o.value * 11_000) / 10_000 }))), ...obs("NBGGELUSD", [{ date: daysAgo(-2), value: 9.9999 }])];
@@ -1196,6 +1215,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (p.has("movers")) moversNews = p.get("movers") as typeof moversNews;
     if (p.has("lari")) lari = p.get("lari") as typeof lari;
     if (p.has("nofund")) noFund = p.get("nofund") === "1";
+    if (p.has("latefund")) lateFund = p.get("latefund") === "1";
+    if (p.has("watch")) watch = p.get("watch") as typeof watch;
     // the portfolio flagged "Show on Today": an id, or "none" (the state after the migration)
     if (p.has("flag")) flagForToday(p.get("flag") === "none" ? null : p.get("flag"));
     await tellSite(p);

@@ -352,7 +352,7 @@ async function CompareBlock() {
     <Block id="compare" title="How the markets compare" href="/markets" link="Overview">
       <CompareChart funds={funds.map(({ id, fund, points }) => ({ id, fund, points }))} />
       {late.map((f) => (
-        <p key={f.id} className="flex items-center gap-2 text-sm text-muted-foreground">
+        <p key={f.id} className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="compare-stale">
           <Badge variant="warn">stale</Badge>
           {f.id}: last close {formatDate(f.points.at(-1)!.date)}
         </p>
