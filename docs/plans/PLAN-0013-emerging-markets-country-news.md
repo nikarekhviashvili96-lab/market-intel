@@ -92,7 +92,7 @@ written to a log, fixture or file**; all feed fixtures of this plan hold made-up
 
 ### PR 2 — the rule and the storing (`em-news-ingest`, after PR 1; same dates)
 
-- [ ] T3 — **The rule.** New `ingest/country_news.py`, pure: title → countries and topic, word lists exactly as
+- [x] T3 — **The rule.** New `ingest/country_news.py`, pure: title → countries and topic, word lists exactly as
   REQ-1809; a central bank's own item belongs to its country and passes. It also holds the writer's mark: an empty set,
   so every feed is "no" until step D. Failing test first: `tests/test_country_news_rule.py` — AC-1809 on
   `docs/domain/economy-em-news-sample-2026-12-22.json` (at least 90 % and 70 %, none of the 230 unjudged shown, the
