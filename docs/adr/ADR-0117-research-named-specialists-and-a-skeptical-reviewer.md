@@ -71,7 +71,8 @@ Parts 13 and 14 are joined by code from all reading sessions. Which part a sessi
   each model step writes the result to a file in the runner's temporary folder.
 - The session receives it **as instructions** (its system prompt: `--append-system-prompt-file` with a fixed path in the
   workflow; whether the pinned action passes it through is **not verified** and is proven in the first run; the fallback
-  is the step's `prompt` input, through a step output with a random delimiter used in `prompt:` only). It never comes
+  is the step's `prompt` input, through a step output with a random delimiter, new each run, used in `prompt:` only; this
+  is the single exception to section 3, and a test holds the output to that one use). It never comes
   back through a reader tool, and no tool can read the skills folder. Page text still arrives only as fenced data.
 - If the file cannot be composed, the step fails and the session does not start.
 - **A report names its method.** For each session the sealed result carries the skills' names, versions and SHA-256
@@ -101,24 +102,33 @@ the body only ever instructions.
   the other id); official grade without its assessment; absence wording; press not marked; missing topic (with the
   topic's id from the list; only as a mark on a part's id). Code writes the sentence the reader sees: "The reviewer
   doubts this: …". **No free text**, so the reviewer cannot add a claim, a number or a link.
-- **Validated by code** with a strict schema and no extra properties: an unknown id, reason or field refuses the report,
-  as does a session with no answer.
+- **Validated by code** with a strict schema and no extra properties: an unknown id, reason or field, or two operations
+  on one id, refuses the report, as does a session with no answer.
+- **Nothing passes unreviewed in silence.** A statement that did not fit in the 120,000 characters handed to the
+  reviewer is marked by code "not reviewed" (a reason only code uses), shown so, and barred from the conclusions.
 - **Nothing vanishes silently.** Removed statements stand in "What was removed by the review", each with its text and
   reason. A removed row of a Comparison stays in its table as "could not be established" (every requirement still
   appears once). A missing topic is shown under its part.
-- **A limit on removing.** A planted sentence could tell the reviewer to delete the truth: if it removes more than 1 in
-  4 statements, nothing is removed, all of those become marks, and the report says so.
-- **The editor** may rest a conclusion only on statements that are neither removed nor marked; code checks the ids.
+- **A limit on removing, and a notice.** A planted sentence could tell the reviewer to delete or to doubt the truth.
+  Counted per review session, on distinct statements it was given: if it removes more than 1 in 4, nothing is removed and
+  all of those become marks; and if more than 1 in 4 are removed or marked, code writes a notice **above the
+  conclusions**: how many were doubted, and that the conclusions rest only on the rest. What the reviewer removes or
+  marks never counts toward the 1-in-10 refusal of ADR-0116 §5 (that counts only the code check's failures).
+- **The editor** is not given the removed or marked statements at all (`read_draft` holds neither their text nor their
+  quotes, only a count); a conclusion cites only ids it was given, and code checks them. Code cannot prove that the
+  editor's words come from the ids it cites.
 - One review session for an Overview; one per standard for a Comparison.
 
 **Order:** reading sessions → check by code → reviewer → check by code → editor → check by code → (Georgian pass →
-check) → seal → `store`, which applies the operations and runs the whole check again. All model sessions stay in the one
+check) → seal → `store`, which checks **every** statement first, removed ones included, then validates and applies the
+operations, then checks the result, the removed list included. All model sessions stay in the one
 `research` job; `store` still holds no model token and `research` no database key.
 
 ### 5. The official-grade rule
 
 A grade appears only as found in a named assessment, with its title, date and the edition of the standard
-([[research-standards]]); the check refuses a grade row without them. The report's own finding is one of "in place",
+([[research-standards]]). The title comes from the reader's record of the document; the date and the edition must stand
+in a part read of that document; otherwise the row is "could not be established". The report's own finding is one of "in place",
 "partly", "not in place", "could not be established" and is never called a grade or a rating.
 
 ### 6. Limits of the review, and what it adds (all estimated, nothing measured)
@@ -173,3 +183,8 @@ The cases are listed in [[PLAN-0016-research]] §2a.
 ## Change history
 
 - 2026-12-25 — first version.
+- 2026-12-25 — critic-security, one round: 0 critical, 0 high, 6 medium, 4 low, inconclusive on whether the action passes
+  the method and whether it prints answers (both proven only by the first runs). All ten taken: a notice for mass
+  marking; `store` checks before and after the operations; how removals are counted; the editor is not given doubted
+  statements; statements over the cap are marked; the grade's date and edition read from the document; the prompt
+  fallback named; and in the plan the marker proof, the limit message and the caps. Not re-reviewed.

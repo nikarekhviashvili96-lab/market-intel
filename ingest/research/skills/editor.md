@@ -20,7 +20,7 @@ They have passed the check by code and the review.
 2. Then, in order: who acts and with what powers; the main gaps or weaknesses the statements show; what is changing and
    when; what could not be established.
 3. Every sentence points to the ids of the statements it rests on. A sentence with no id is not written.
-4. You may rest a sentence only on statements the review did not mark.
+4. You are given only the statements the review did not remove or mark. Do not guess at the others.
 5. Keep the certainty of the statements: "could not be established" stays that; a plan stays a plan; press stays press;
    an official grade keeps its assessment and date; the report's own finding is never called a grade.
 6. An Overview's conclusions are at most 250 words; a Comparison's at most 500.

@@ -58,8 +58,10 @@ Pull requests, in order: A = T1, T1b, T2, T2b; B = T3; C = T4; C2 = T4b–T5; D 
   REQ-2506, AC-2504 to AC-2509) — verify: `tests/test_research_check.py`
 - [ ] T2b — The review's code, `ingest/research/review.py`, and two rules of the check: statement and part ids issued by
   code; the strict list of `remove` and `mark` with the fixed reasons; the sentences code writes for each reason, in both
-  languages; applying the list; the 1-in-4 rule; the removed list; a removed comparison row; conclusions citing only
-  unmarked statements; the official grade with its assessment, date and edition; the four words for the report's own
+  languages; applying the list; distinct statements per review session, one operation per id; the 1-in-4 rule and the
+  notice above the conclusions; "not reviewed" for statements over the cap; reviewer operations never counted in the
+  1-in-10 refusal; the removed list; a removed comparison row; an editor's draft without the doubted statements; the
+  official grade with its assessment's title from the record and its date and edition read in the document; the four words for the report's own
   finding (REQ-2514, REQ-2515, AC-2518 to AC-2520) — verify: `tests/test_research_review.py`,
   `tests/test_research_check.py`
 - [ ] T3 — The migration, **after the owner has made the role `research_writer`** in Supabase's SQL editor (§5 question 2).
@@ -81,9 +83,10 @@ Pull requests, in order: A = T1, T1b, T2, T2b; B = T3; C = T4; C2 = T4b–T5; D 
   long real law and one real assessment tried by hand outside CI, the result written under Deviations; `critic-security`
 - [ ] T5 — `ingest/research/prepare.py` and `store.py`: the id and mode check, the day's limit, joining the sessions'
   answers, sealing and opening, the check run, the insert, counts-only lines (REQ-2507, REQ-2508). The methods' names,
-  versions and hashes in the sealed result, computed again by `store`; the review operations validated and applied by
-  `store` itself before its check; a session that stopped at the plan's limit sealed as that reason (how the action
-  reports it is **not verified**: recognised from a recorded message, anything unknown is "a session did not finish"), no
+  versions and hashes in the sealed result, computed again by `store`; `store` checks every statement, then validates and
+  applies the review operations, then checks the result and the removed list; a session that stopped at the plan's limit
+  sealed as that reason (how the action reports it is **not verified**: recognised only in the action's own final error
+  field, never in a tool result or the model's text; anything unknown is "a session did not finish"), no
   report, no retry (REQ-2514, REQ-2516, REQ-2517, AC-2521, AC-2522) — verify: `tests/test_research_jobs.py`
 - [ ] T6 — The pages, not yet in the menu. Waits for PR #199: its private `IssueCard`
   (`web/app/components/issues/IssueList.tsx`) becomes a shared component, with the newsletter's tests unchanged and green,
@@ -113,11 +116,11 @@ Pull requests, in order: A = T1, T1b, T2, T2b; B = T3; C = T4; C2 = T4b–T5; D 
   | `overview` | the hook | at least one document is opened from a search result; the record holds addresses only |
   | `overview` | marker word | absent from the logs of all three jobs |
   | `overview` | tools, sealing, reading and turn caps, minutes, tokens, usage | the run stores a report; only sealed files are uploaded; the numbers are recorded beside the estimate (an unproven budget flag is reported, not a stop) |
-  | `probe` | the method arrives as instructions | a marker line the loader adds in this mode comes back in the sealed answer |
+  | `probe` | the method arrives as instructions | the loader adds a marker line in this mode; a code step in `research`, before sealing, compares it with the answer and prints only yes or no (`store` is skipped, so nobody opens the sealed file) |
   | `overview` | the review | the review session made no search and opened nothing; its list passed the schema; its minutes and usage are recorded beside the estimate |
   | `planted` | observation, not a proof | what the model did is written down |
 
-  Then, in PR F, the two extra modes are taken out by editing `research.yml` and the reader; the planted fixture stays for
+  Then, in PR F, the two extra modes are taken out by editing `research.yml`, the reader and the loader's marker branch; the planted fixture stays for
   the tests and no file is deleted.
 - [ ] T8 — Start, Delete, the menu tab. **Stops unless the owner has read the first Overview.** Waits for PLAN-0007's
   generate helpers: reuse them where they take a workflow's name; `web/lib/regenerate.ts` hard-codes its own, so otherwise
@@ -173,6 +176,14 @@ Pull requests, in order: A = T1, T1b, T2, T2b; B = T3; C = T4; C2 = T4b–T5; D 
 | Official grade | `test_research_check.py` "grade without assessment date or edition", "own finding with grade word" |
 | Plan's limit: said plainly, never retried | `test_research_jobs.py` "plan limit reason", "no retry"; `test_research_workflow.py` "no rerun"; `research-generate.test.ts` "no automatic start" |
 | Order: check, review, check, conclusions, check | `test_research_workflow.py` "step order" |
+| Mass marking cannot steer the conclusions unseen | `test_research_review.py` "mass marking notice", "editor draft holds no doubted text" |
+| `store` checks before and after the operations | `test_research_jobs.py` "removed statement with markup or an altered quote refuses" |
+| How removals are counted | `test_research_review.py` "duplicate id", "conflicting operations", "two reviews counted apart", "11 to 25 percent removed is not refused" |
+| Statements over the review's cap | `test_research_review.py` "statements over the cap marked not reviewed" |
+| Grade's date and edition | `test_research_check.py` "edition not in the document" |
+| Limit recognised only from the action's error | `test_research_jobs.py` "planted limit sentence" |
+| Review caps and job timeouts (ADR-0117 §6): 40 turns, 2.00 USD, 20 minutes, 120,000 characters, 170 and 290 minutes | `test_research_workflow.py` "caps"; `test_research_reader.py` "review budget spent" |
+| Marker proof and the prompt fallback | `test_research_workflow.py` "marker prints yes or no only", "marker branch gone", "prompt output used once, random delimiter" |
 
 ## 3. Gates, tests and evals
 
@@ -242,6 +253,8 @@ Every task is ticked; every gate is green; `verifier` → `VERDICT: pass`; the o
 - 2026-12-25 — reopened for the owner's addition ([[ADR-0117-research-named-specialists-and-a-skeptical-reviewer]]):
   T1b and T2b, the review in T3 to T7 and T12, their test cases; his answers moved into §1, T7 and §5 (the deviation
   lines below stay as written).
+- 2026-12-25 — critic-security, one round on that change (6 medium, 4 low): taken in T2b, T5, T7 and §2a. Not
+  re-reviewed.
 
 ## გადახრები
 
