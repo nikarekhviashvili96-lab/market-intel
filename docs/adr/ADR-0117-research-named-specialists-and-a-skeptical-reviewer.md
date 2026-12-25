@@ -2,7 +2,7 @@
 id: ADR-0117
 type: adr
 title: Research — every session is a named specialist with a versioned method file, and a separate reviewer that can only remove or mark a statement
-status: proposed
+status: accepted
 date: 2026-12-25
 deciders: owner (`/approve`); proposed by Claude
 related:
