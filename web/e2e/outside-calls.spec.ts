@@ -99,7 +99,8 @@ test("every page of the menu opens with no outside call, for the owner and for a
   const stored = await fetch(`${FAKE_URL}/__fake/issues`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ title: "Sample issue", period_start: "2026-12-01", period_end: "2026-12-31", body: { counts: { read: 0, not_read: 0 } } }),
+    // the list's card shows the part of the title after the dash (the period), the issue page the whole title
+    body: JSON.stringify({ title: "Sample issue — Sample period", period_start: "2026-12-01", period_end: "2026-12-31", body: { counts: { read: 0, not_read: 0 } } }),
   });
   const { id } = (await stored.json()) as { id: number };
   const newsletter = ["/regulatory/newsletter", `/regulatory/newsletter/${id}`];
@@ -112,7 +113,7 @@ test("every page of the menu opens with no outside call, for the owner and for a
         expect(outside(c), `${role} ${address}: outside calls on open`).toBe(0);
         // the page is streamed, so a viewer's "not found" arrives inside an answer that began as 200; the issue is the owner's alone
         const body = await (await page.context().request.get(address)).text();
-        expect(body.includes("Sample issue"), `${role} ${address}: the issue is in the answer`).toBe(role === "owner");
+        expect(body.includes("Sample period"), `${role} ${address}: the issue is in the answer`).toBe(role === "owner");
       }
     }
   } finally {
