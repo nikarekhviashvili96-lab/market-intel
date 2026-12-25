@@ -223,13 +223,11 @@ def _statement_rules(s: Mapping[str, Any], read: _Read, part: Mapping[str, Any])
     said = _own_words(s)
     law = s.get("law") or {}
     known = read.numbers(s["documents"])
-    if any(t.long_numbers(x) - known for x in [*said, *(v for v in law.values() if v)]):
+    in_law = [v for v in law.values() if isinstance(v, str)]
+    if any(t.long_numbers(x) - known for x in [*said, *in_law]):
         broken.append("numbers")
-    if any(map(t.says_absent, said)):
+    if any(map(t.says_absent, [*said, *in_law])):
         broken.append("absence wording")
-    strict = part["id"] in ("p9", "p10", "c2")
-    if {g for x in said for g in t.grade_words(x, strict)} - {g for _, g, _ in _official_grades(s, read)}:
-        broken.append("grade in prose")
     if part.get("press") and any(read.label(n) != "press" for n in s["documents"]):
         broken.append("not only press")
     if part.get("laws") and not law:
@@ -239,8 +237,23 @@ def _statement_rules(s: Mapping[str, Any], read: _Read, part: Mapping[str, Any])
     return broken
 
 
+def _grades_given(s: Mapping[str, Any]) -> set[tuple[int, str]]:
+    """The pair (principle, grade) of a checked row of the official grades."""
+    row = s["row"] or {}
+    number = t.principle_number(row.get("principle"))
+    return {(number, row["grade"])} if number and row.get("grade") else set()
+
+
+def _grade_in_prose(s: Mapping[str, Any], part: Mapping[str, Any]) -> bool:
+    """A grade outside the row of the official table, or another than the statement's own checked row holds. It is run
+    after the row was checked (ADR-0117 §5)."""
+    texts = [*_own_words(s), *(v for v in (s.get("law") or {}).values() if isinstance(v, str)),
+             *(v for name, v in (s["row"] or {}).items() if name not in ("name", "grade", "assessment") and v)]
+    return not t.grades_hold(texts, part["id"] in ("p9", "p10", "c2"), _grades_given(s))
+
+
 def _article_stands(written: str, s: Mapping[str, Any], read: _Read) -> bool:
-    if t.long_numbers(written) - read.numbers(s["documents"]):
+    if not t.is_article(written) or t.long_numbers(written) - read.numbers(s["documents"]):
         return False
     return any(t.article_is(written, i, j, run.headings) for q in s["quotes"] for run, i, j in read.quote_places(q))
 
@@ -248,16 +261,19 @@ def _article_stands(written: str, s: Mapping[str, Any], read: _Read) -> bool:
 def _grade_row(s: dict[str, Any], read: _Read) -> list[str]:
     """An official grade stands only with its assessment, its date and the edition of the standard (ADR-0117 §5)."""
     row = s["row"]
-    if row["grade"] is None:
-        return []
-    named = set(t.numbers(row["principle"] or ""))
-    for principle, grade, document in _official_grades(s, read):
-        if (named == {str(principle)} and t.grade_name(row["grade"]) == grade
-                and all(row[f] and t.has_year(row[f]) and read.holds(document, row[f]) for f in ("date", "edition"))):
-            row["grade"], row["assessment"] = grade, read.documents[document].title
-            return []
-    row.update(grade=None, date=None, edition=None)
-    return ["grade"]
+    number = t.principle_number(row["principle"])
+    broken = ["field principle"] if row["principle"] is not None and number is None else []
+    if row["grade"] is not None:
+        for principle, grade, document in _official_grades(s, read):
+            if (number == principle and t.grade_name(row["grade"]) == grade
+                    and all(row[f] and t.has_year(row[f]) and read.holds(document, row[f]) for f in ("date", "edition"))):
+                row["grade"], row["assessment"] = grade, read.documents[document].title
+                return []
+        broken.append("grade")
+    row.update(grade=None, date=None, edition=None)  # they belong to a grade and stand with it only
+    if number is None:
+        row["principle"] = None
+    return broken
 
 
 def _row_rules(s: dict[str, Any], read: _Read, part: Mapping[str, Any]) -> list[str]:
@@ -302,15 +318,16 @@ def _check_statement(s: dict[str, Any], read: _Read, report: Report) -> bool:
     if part.get("fields") is None and part["id"] != "c2":
         s["row"] = None
     broken = _statement_rules(s, read, part)
+    in_row = _row_rules(s, read, part) if s["row"] and not broken else []
+    if not broken and _grade_in_prose(s, part):
+        broken = ["grade in prose"]
     if broken:
         report.fail(s["id"], broken)
         if part["id"] == "c2":
             empty_row(s)
         return part["id"] == "c2"
-    if s["row"]:
-        broken = _row_rules(s, read, part)
-        if broken:
-            report.fail(s["id"], broken)
+    if in_row:
+        report.fail(s["id"], in_row)
     s["press"] = all(read.label(n) == "press" for n in s["documents"])
     if s.get("law"):
         s["law"]["warning"] = s["law"]["read"] != "original"
@@ -386,8 +403,7 @@ def check_conclusions(answer: Any, report: Report, given: Sequence[str]) -> Repo
             broken.append("numbers")
         if t.says_absent(sentence["text"]):
             broken.append("absence wording")
-        grades = {(b["row"] or {}).get("grade") for b in basis}
-        if t.grade_words(sentence["text"], strict=True) - grades:
+        if not t.grades_hold([sentence["text"]], True, {pair for b in basis for pair in _grades_given(b)}):
             broken.append("grade in prose")
         if broken:
             report.fail(f"k{n}", broken)

@@ -140,6 +140,25 @@ def headings(folded: str) -> list[tuple[int, str]]:
     return [(m.start(), _article(m["a"] or m["b"])) for m in _HEADING.finditer(folded)]
 
 
+_NAMES = (r"(?:article|art\.?|section|sec\.?|§+|статья|ст\.?|стаття|член|հոդված|მუხლი|madde|maddə|artikel|artículo|artigo|articolo"
+          r"|articolul|članak|neni)")
+_BARE_ARTICLE = re.compile(
+    rf"(?:{_NAMES}\s*)?{_ARTICLE}(?:\.?\s*\(\w{{1,4}}\))*(?:\s?-?\s?(?:бап|модда|modda|madda))?"
+    r"(?:,?\s*(?:paragraphs?|para\.?|parts?|points?|items?|часть|пункт|პუნქტი|ნაწილი)\s*\(?\w{1,3}\)?)*", re.IGNORECASE)
+_BARE_PRINCIPLE = re.compile(r"(?:(?:core\s+)?principle|b?cp|key attribute|ka)?\s*(?:no\.?\s*)?(\d{1,2})", re.IGNORECASE)
+
+
+def is_article(written: str) -> bool:
+    """An article's number, with its paragraph at most: no other word."""
+    return bool(_BARE_ARTICLE.fullmatch(flat(fold(written))))
+
+
+def principle_number(written: str | None) -> int | None:
+    """The number a principle's field holds, when it holds nothing else."""
+    bare = _BARE_PRINCIPLE.fullmatch(flat(fold(written or "")))
+    return int(bare[1]) if bare else None
+
+
 def article_is(written: str, start: int, end: int, found: list[tuple[int, str]]) -> bool:
     """The article written in a field heads the quote at [start, end): its heading stands in the quote, or is the nearest
     one before it. "15.2" and "15(2)" are paragraphs of article 15; "15-1" is another article."""
@@ -161,8 +180,12 @@ _AFTER_NUMBER = re.compile(rf"(?<![\d.,])(\d{{1,2}})[.:|\s-]{{1,3}}({_SHORTS})(?
 _PRINCIPLES = re.compile(r"\b(?:principles?|b?cps?|attributes?|kas?|принцип\w*|პრინციპ\w*)\s*((?:\d{1,2}(?!\d)(?:\s*(?:,|and|&|-|to|и|და)\s*)?)+)",
                          re.IGNORECASE)
 _LISTED = re.compile(r"(?:^|\s)(\d{1,2})\.\s+(?=[^\W\d_])")
-_RATED = re.compile(rf"\b(?:rated|graded|assessed|grades?|ratings?)\b\W*(?:(?:as|of|is|was)\b\W*)?(?:(compliant|non[-\s]*compliant|not applicable)\b|({_SHORTS})(?![\w-]))",
-                    re.IGNORECASE)
+# Somebody is said to judge: then an ordinary word like "non-compliant" is a grade
+_JUDGED = re.compile(r"\b(?:rated|graded|grades?|ratings?|assessors?|imf|international monetary fund|world bank|fsap|rosc|fsb)\b",
+                     re.IGNORECASE)
+_SHORT_WORD = re.compile(r"(?<![\w.-])(?:LC|MNC|NC|NA|N/A)(?![\w-])")
+# A lone "C" is a grade only where one is given: "received a C", "is C", "Principle 7: C"
+_LONE_C = re.compile(r"(?:\b(?:receiv\w+|got|gets?|given?|gave|is|was|as|(?:grade|rating) of|graded|rated|grade)\s+(?:an?\s+)?|:\s*)C(?![\w-]|\.\w)")
 
 
 NO_GRADE = "no official grade"  # grade words that name none: "not compliant", "partly compliant"
@@ -202,15 +225,29 @@ def grade_name(written: str) -> str | None:
 
 
 def grade_words(text: str, strict: bool) -> set[str]:
-    """The official grades a sentence uses. Outside the parts about standards (`strict`), "compliant" and
-    "non-compliant" are ordinary words unless something is said to be rated so."""
+    """The official grades a text uses, in full or in short; NO_GRADE stands for grade words that name none. Outside the
+    parts about standards (`strict`), "compliant", "non-compliant" and the short forms are ordinary words, unless the
+    text names a principle or says that somebody judged."""
     text = flat(fold(text))
     found = _full_grades(text)
-    if not strict:
-        found &= {"Largely compliant", "Materially non-compliant"}
-    for m in _RATED.finditer(text):
-        found.add(_SHORT[m[2].upper()] if m[2] else grade_name(m[1]) or "")
-    return found - {""}
+    judged = bool(_JUDGED.search(text) or _PRINCIPLES.search(text))
+    if not strict and not judged:
+        return found & {"Largely compliant", "Materially non-compliant"}
+    found |= {_SHORT[m[0].replace("/", "")] for m in _SHORT_WORD.finditer(text)}
+    if judged and _LONE_C.search(text) or any(short == "C" for _, short in _AFTER_NUMBER.findall(text)):
+        found.add(_SHORT["C"])
+    return found
+
+
+def grades_hold(texts: list[str], strict: bool, given: set[tuple[int, str]]) -> bool:
+    """Every text that uses a grade names one principle and one grade, and the pair is one of those given."""
+    for text in texts:
+        grades = grade_words(text, strict)
+        if grades:
+            principles = {int(n) for m in _PRINCIPLES.finditer(flat(fold(text))) for n in re.findall(r"\d+", m[1])}
+            if not (len(principles) == len(grades) == 1 and (*principles, *grades) in given):
+                return False
+    return True
 
 
 # ── absence ────────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -240,6 +240,31 @@ def test_a_grade_that_does_not_hold_is_not_shown(wrong: dict[str, str | None]):
     assert row["grade"] is None and "assessment" not in row and found.failed == 1
 
 
+def test_no_free_text_stands_in_the_official_table():
+    """C1: with no grade given, the model's own grade stood in the principle's cell, with a date and an edition."""
+    row, found = graded(grade=None, principle="7 - Largely compliant", date="June 2025", edition="any")
+    assert [row[f] for f in ("grade", "principle", "date", "edition")] == [None] * 4 and found.failed == 1
+    row, found = graded(grade=None)
+    assert [row[f] for f in ("grade", "principle", "date", "edition")] == [None, "7", None, None] and found.failed == 0
+    row, _ = graded(principle="7 - Largely compliant")
+    assert row["principle"] is None and row["grade"] is None
+    assert graded(principle="Principle 7")[0]["grade"] == "Materially non-compliant"
+
+
+@pytest.mark.parametrize(("article", "stands"), [
+    ("Article 15, rated largely compliant", False), ("Article 15 does not exist", False), ("compliant 15", False),
+    ("Article 15(2)", True), ("Article 15, paragraph 2", True), ("Art. 15", True), ("§ 15", True), ("15", True)])
+def test_an_article_is_a_number_and_nothing_else(article: str, stands: bool):
+    assert (field("p3", a.Q_POWER, article=article)[0]["row"]["article"] == article) is stands
+
+
+@pytest.mark.parametrize("fields", [
+    {"title": "Law on the National Bank, rated largely compliant"}, {"version": "there is no newer version"},
+    {"text_date": "graded LC"}])
+def test_the_word_rules_hold_for_a_laws_fields(fields: dict[str, str]):
+    assert report(a.answers(law(**fields))).failed == 1
+
+
 def test_grade_from_press_or_an_official_site_is_not_a_grade():
     for label in ("press", "official"):
         rec = a.record()
@@ -273,11 +298,42 @@ def test_what_only_sounds_like_the_grade_compliant(said: str):
     assert t.quoted_grade(f"Principle 7: the authority is {said}.") is None
 
 
+@pytest.mark.parametrize("text", [
+    "Principle 7 received MNC.", "The grade for Principle 7 is MNC.", "Principle 7 got a C.", "Principle 7: NC", "Principle 7 is N/A.",
+    "The IMF found Principle 7 non-compliant.", "The IMF found the supervisor non-compliant.", "Assessors rated the system compliant.",
+    "The World Bank calls the regime not compliant."])
+def test_a_grade_in_prose_is_seen_in_every_part(text: str):
+    """C2: short forms and "found Principle 7 non-compliant" went unseen."""
+    assert t.grade_words(text, strict=False) and t.grade_words(text, strict=True)
+
+
+@pytest.mark.parametrize("text", [
+    "Banks issue letters of credit (LC).", "Non-compliant banks pay a fine.", "A bank must stay compliant.", "The rule is not applicable to branches.",
+    "Tier 1 capital, class C, was raised.", "Citibank NA opened a branch.", "Annex C lists the limits."])
+def test_ordinary_words_are_no_grade(text: str):
+    assert not t.grade_words(text, strict=False)
+
+
+@pytest.mark.parametrize("text", ["Principle 7 rests on Annex C.", "Principle 7 speaks of vitamin C and Tier C capital.", "The C class of Principle 7."])
+def test_a_lone_c_counts_only_where_it_is_a_grade(text: str):
+    assert not t.grade_words(text, strict=True)
+
+
 def test_grade_in_prose_and_own_finding_with_grade_word():
     claimed = a.statement("p10", "The country is largely compliant.", 3, a.Q_FIGURE)
     assert report(a.answers(assessments=(claimed,))).failed == 1
     said = {**a.grade(), "text": "Principle 7 was graded materially non-compliant."}
     assert report(a.answers(assessments=(said,))).failed == 0
+    for text in ("Principle 8 was graded materially non-compliant.", "The country is materially non-compliant.",
+                 "Principles 7 and 8 were graded materially non-compliant.", "Principle 7 was graded largely compliant.",
+                 "Principle 7 is not materially non-compliant."):  # C3: the principle's number was not compared
+        found = report(a.answers(assessments=({**said, "text": text},)))
+        assert found.failed == 1 and not [s for s in found.statements if s["part"] == "p9"]
+    # only the statement whose own row passed may say it: not another part, not a row without its date
+    elsewhere = a.statement("p10", "Principle 7 was graded materially non-compliant.", 3, a.Q_GRADE)
+    assert report(a.answers(assessments=(elsewhere,))).failed == 1
+    undated = {**copy.deepcopy(said), "row": {**said["row"], "date": None}}
+    assert not [s for s in report(a.answers(assessments=(undated,))).statements if s["part"] == "p9"]
     assert not t.grade_words("Banks that are non-compliant pay a fine.", strict=False)
     assert t.grade_words("The system was rated LC.", strict=False) == {"Largely compliant"}
 
@@ -396,6 +452,15 @@ def test_a_conclusion_adds_no_number_no_absence_and_no_grade():
     for text in ("The Bank withdrew 34 licences.", "A law does not exist.", "The country is largely compliant."):
         assert [k["id"] for k in conclude(good, (text, ["s1"])).conclusions] == ["k1"]
         assert why_not((text, ["s1"])) == "conclusion_basis"
+
+
+def test_a_conclusion_repeats_a_grade_with_its_own_principle():
+    found = report(a.answers(a.power(), assessments=(a.grade(),)))
+    row = next(s["id"] for s in found.statements if s["part"] == "p9")
+    good = ("The Bank may withdraw a licence.", ["s1"])
+    assert len(conclude(good, ("Principle 7 was graded materially non-compliant.", [row])).conclusions) == 2
+    for text in ("Principle 8 was graded materially non-compliant.", "The country is materially non-compliant."):
+        assert len(conclude(good, (text, [row])).conclusions) == 1
 
 
 def test_conclusion_too_long():
