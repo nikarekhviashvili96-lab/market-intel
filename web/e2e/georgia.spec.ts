@@ -1,4 +1,4 @@
-// SPEC-0012 AC-1203, AC-1204 — the Georgia page's sections in order and News → Georgia, with the fake's sample
+// SPEC-0012 AC-1203, AC-1204 — the Georgia page's four sections in order and News → Georgia, with the fake's sample
 // data (e2e/fake-supabase.ts), at 375 and 1440 px, light and dark: no sideways scroll, no axe violation, and a
 // screenshot of each under test-results/screens.
 import AxeBuilder from "@axe-core/playwright";
@@ -35,37 +35,41 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await logIn(page);
 
         await page.goto("/economy/georgia");
-        // SPEC-0018 REQ-1801 (PLAN-0005 T8): the key line, the news, then "More data" — closed — with every other block
+        // the owner's order of 2026-12-25: the key line, every group and chart open, then the news
         const sections = page.locator("main section[aria-label]");
         const key = page.getByRole("region", { name: "Georgia key figures" });
         await expect(key).toBeVisible({ timeout: 30_000 });
         await expect(key.getByTestId("tile")).toHaveCount(4);
-        const more = page.locator('main details[data-block="more-data"]');
-        await expect(more).toHaveJSProperty("open", false);
-        await expect(page.getByRole("region", { name: "National Bank of Georgia" })).toBeHidden();
-        await more.locator("summary").click();
+        await expect(page.locator("main details"), "nothing is folded").toHaveCount(0);
         await expect(page.getByRole("region", { name: "National Bank of Georgia" })).toBeVisible();
         const labels = await sections.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
         expect(labels).toEqual([
           "Georgia key figures",
-          "Georgia news",
           "National Bank of Georgia",
           "Geostat",
           "Inflation and the policy rate",
+          "Pension Fund of Georgia",
+          "The three pension portfolios",
+          "Georgia news",
         ]);
         // each group keeps the figures the key line does not show: 3 − 2 and 3 − 2 (policy rate and GEL/USD; CPI and GDP)
         await expect(page.getByRole("region", { name: "National Bank of Georgia" }).getByTestId("tile")).toHaveCount(1);
         const geostat = page.getByRole("region", { name: "Geostat" });
         await expect(geostat.getByTestId("tile")).toHaveCount(1);
-        await expect(page.locator("main").getByTestId("tile"), "every figure once").toHaveCount(6);
+        await expect(page.locator("main").getByTestId("tile"), "every figure once").toHaveCount(11);
         await expect(geostat).toContainText("Georgia Unemployment");
         await expect(geostat).toContainText("2025"); // an annual figure is dated by its year
-        await expect(page.getByTestId("georgia-chart").locator(".recharts-line")).toHaveCount(2);
-        // D-096 (owner, 2026-12-25): the Pension Fund is taken out, though the sample data still stores its rows
-        await expect(page.getByRole("main"), "nothing of the Pension Fund").not.toContainText(/pension/i);
-        await expect(page.getByTestId("pension-chart")).toHaveCount(0);
-        await expect(page.locator('main a[href^="/series/PFG"]')).toHaveCount(0);
-        await expect(page.getByRole("heading", { name: "More for this country" }), "no heading over nothing").toHaveCount(0);
+        const pension = page.getByRole("region", { name: "Pension Fund of Georgia" });
+        await expect(pension.getByTestId("tile")).toHaveCount(5);
+        await expect(pension).toContainText("₾");
+        await expect(pension).toContainText("Conservative portfolio, YTD");
+        await expect(pension).toContainText("Pension participants");
+        await expect(page.getByTestId("pension-chart").locator(".recharts-line")).toHaveCount(3);
+        // "each with its date, so that I see how old it is" (owner, 2026-12-25): on every figure, whole, and on the chart
+        const dates = await pension.getByTestId("tile-date").evaluateAll((els) => els.map((e) => ({ text: e.textContent ?? "", cut: e.scrollWidth > e.clientWidth })));
+        expect(dates.map((d) => d.text)).toEqual([...Array(4).fill(expect.stringMatching(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/)), expect.stringMatching(/^[A-Z][a-z]{2} \d{4}$/)]);
+        expect(dates.filter((d) => d.cut), "no date is cut").toEqual([]);
+        await expect(page.getByRole("region", { name: "The three pension portfolios" })).toContainText(/Latest: [A-Z][a-z]{2} \d{1,2}, \d{4}\./);
         const news = page.getByRole("region", { name: "Georgia news" });
         await expect(news.getByRole("heading", { level: 2, name: "More Georgia news", exact: true })).toBeVisible();
         await expect(page.getByRole("main").getByText("Latest Georgia news", { exact: true }), "the old heading is gone").toHaveCount(0);
@@ -105,25 +109,21 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
   });
 }
 
-// D-096 (owner, 2026-12-25): "its old page addresses must not break: show the normal not found". The sample data still
-// stores the first five series, as the live database does, so it is the site that says no — not an empty registry.
-test("the Pension Fund's old addresses say not found, to the owner and to a viewer", async ({ page, context }) => {
+// The Pension Fund's pages open again (owner, 2026-12-25, changing D-096), for whoever could read them before: the
+// fund's source is shareable, so a viewer too. (The sample data stores the five series the Georgia page shows.)
+test("the Pension Fund's series pages open, to the owner and to a viewer, each with a date", async ({ page }) => {
   test.setTimeout(180_000);
   const role = (name: "owner" | "viewer") => fetch(`${FAKE_URL}/__fake/today?role=${name}`, { method: "POST" });
   await logIn(page);
   try {
     for (const who of ["owner", "viewer"] as const) {
       await role(who);
-      for (const id of ["PFGNAV", "PFGUNITCONS", "PFGUNITBAL", "PFGUNITDYN", "PFGPARTICIPANTS", "PFGBENEFICIARIES", "PFGPAIDOUT"]) {
-        const body = await (await context.request.get(`/series/${id}`)).text(); // the answer as it left the server
-        expect(body, `${who}, ${id}`).toMatch(/<meta name="robots" content="noindex"/);
-        expect(body, `${who}, ${id}: nothing of the series`).not.toMatch(/Pension Fund|pension participants|(?:Conservative|Balanced|Dynamic) portfolio/i);
+      for (const id of ["PFGNAV", "PFGUNITCONS", "PFGUNITBAL", "PFGUNITDYN", "PFGPARTICIPANTS"]) {
         await page.goto(`/series/${id}`);
-        await expect(page.getByText("could not be found"), `${who}, ${id}`).toBeVisible({ timeout: 30_000 });
-        await expect(page.getByTestId("series-chart"), `${who}, ${id}`).toHaveCount(0);
+        await expect(page.getByTestId("series-chart"), `${who}, ${id}`).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByRole("main"), `${who}, ${id}`).toContainText(/[A-Z][a-z]{2} (\d{1,2}, )?20\d\d/);
+        await expect(page.getByText("could not be found"), `${who}, ${id}`).toHaveCount(0);
       }
-      await page.goto("/series/GEOSTATCPIYOY"); // the check itself: another series of the page still opens
-      await expect(page.getByTestId("series-chart"), who).toBeVisible({ timeout: 30_000 });
     }
   } finally {
     await role("owner");

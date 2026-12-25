@@ -14,7 +14,7 @@
       "href": "/economy",
       "owns": ["/economy"],
       "tabs": [
-        { "href": "/economy/georgia", "name": "Georgia", "sees": "everyone", "why": "sources", "sources": ["nbg", "geostat", "ocmedia", "jamnews", "netgazeti", "forbesge", "googlenews"] },
+        { "href": "/economy/georgia", "name": "Georgia", "sees": "everyone", "why": "sources", "sources": ["nbg", "geostat", "pfg", "ocmedia", "jamnews", "netgazeti", "forbesge", "googlenews"] },
         { "href": "/economy/united-states", "name": "United States", "sees": "everyone", "why": "sources", "sources": ["fred"] }
       ]
     },
@@ -24,6 +24,7 @@
       "owns": ["/news"],
       "tabs": [
         { "href": "/news/global", "name": "Global", "sees": "owner", "why": "sources", "sources": ["finnhub"] },
+        { "href": "/news/investing", "name": "Investing", "sees": "owner", "why": "sources", "sources": ["semafor", "pewire", "hedgeweek", "altcredit", "finnhub"] },
         { "href": "/news/ai", "name": "AI", "sees": "owner", "why": "sources", "sources": ["openai", "deepmind", "mittr", "arstechnica", "theverge", "finnhub"] },
         { "href": "/news/georgia", "name": "Georgia", "sees": "owner", "why": "sources", "sources": ["ocmedia", "jamnews", "netgazeti", "forbesge", "googlenews"] }
       ]

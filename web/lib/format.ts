@@ -90,8 +90,12 @@ export function tickDigits(ticks: number[]): number {
   return digits;
 }
 
-/** An axis tick: [10, 15, 20], "%" → "10%", "15%", "20%"; [2.65, 2.7] → "2.65", "2.70". */
+/** An axis tick: [10, 15, 20], "%" → "10%", "15%", "20%"; [2.65, 2.7] → "2.65", "2.70". Millions and billions are
+ *  written short, all of an axis in one unit — "8.5bn", "1.7M" — or they would not fit beside the chart. */
 export function formatTick(value: number, unitSymbol: string, ticks: number[]): string {
+  const top = Math.max(...ticks.map(Math.abs));
+  const [unit, short] = top >= 1e9 ? [1e9, "bn"] : top >= 1e6 ? [1e6, "M"] : [1, ""];
+  if (unit > 1) return `${formatValue(value / unit, unitSymbol, tickDigits(ticks.map((t) => t / unit)))}${short}`;
   return formatValue(value, unitSymbol, tickDigits(ticks));
 }
 

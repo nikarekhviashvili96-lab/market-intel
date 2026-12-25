@@ -170,10 +170,16 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(fullNow.getByTestId("regenerate-steps")).toContainText("Fetching news→Writing→Checking→Done");
       await expect(fullNow.getByTestId("regenerate-steps").locator("[aria-current=step]")).toHaveText("Writing", { timeout: 15_000 });
 
+      // six judged (SPEC-0021 splits them): two on Global, one about chips on AI, and three on Investing, one of them on page 2
       await page.goto("/news/global");
       const chips = page.getByTestId("sentiment").filter({ visible: true });
-      await expect(chips).toHaveCount(5, { timeout: 20_000 }); // six judged; the sixth (headline 12) is on page 2 (SPEC-0013)
+      await expect(chips).toHaveCount(2, { timeout: 20_000 });
+      await page.goto("/news/investing");
+      await expect(chips).toHaveCount(2, { timeout: 20_000 });
       await expect(chips.first()).toHaveAttribute("aria-label", "Bullish: Lower yields support equity valuations (sample).");
+      await page.goto("/news/ai");
+      await expect(chips).toHaveCount(1, { timeout: 20_000 });
+      await page.goto("/news/investing");
       const donut = page.getByTestId("news-donut").filter({ visible: true });
       await donut.getByRole("link", { name: "Sentiment" }).click();
       await page.waitForURL(/d=sentiment/);

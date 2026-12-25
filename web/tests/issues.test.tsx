@@ -118,7 +118,7 @@ describe("the stored body", () => {
   });
 
   it("a body that is no object gives an empty issue and never throws", () => {
-    const EMPTY = { focus: [], inShort: [], topics: [], also: [], unread: [], counts: null };
+    const EMPTY = { focus: [], inShort: [], topics: [], also: [], unread: [], counts: null, chosenFrom: null };
     for (const bad of [null, undefined, "", "{}", "<script>alert(1)</script>", 0, 12, true, [], [BODY], () => BODY]) {
       expect(parseIssueBody(bad)).toEqual(EMPTY);
     }
@@ -203,6 +203,38 @@ describe("a stored row", () => {
     expect(itemDate("2026-12-01")).toBe("December 1, 2026");
     expect(itemDate("2027-01-01")).toBe("January 1, 2027");
     expect(periodText("2026-12-01", "2026-12-31")).toBe("December 1, 2026 to December 31, 2026");
+  });
+});
+
+describe("what a generated issue was chosen from (PLAN-0007 T5, SPEC-0022 REQ-2207, AC-2212)", () => {
+  const LEFT = "Left out, because an earlier issue already had them: ";
+  const generated = { origin: "generated" };
+  const lines = (chosen_from: unknown, extra: Record<string, unknown> = generated) => {
+    const { queryAllByTestId } = render(<IssueView kind="regulatory" issue={row({ ...BODY, chosen_from }, extra)} />);
+    const said = queryAllByTestId("issue-chosen-from").flatMap((el) => [...el.children].map((c) => c.textContent));
+    cleanup();
+    return said;
+  };
+
+  it.each([
+    [{ skip: true, can_be_summarised: 20, left_out: 14 }, [`${LEFT}14 items.`]],
+    [{ skip: true, can_be_summarised: 20, left_out: 1 }, ["Left out, because an earlier issue already had it: 1 item."]],
+    [{ skip: true, can_be_summarised: 3, left_out: 14 }, [`${LEFT}14 items.`, "Short issue: only 3 new items in this period."]],
+    [{ skip: true, can_be_summarised: 1, left_out: 0 }, ["Short issue: only 1 new item in this period."]],
+    [{ skip: true, can_be_summarised: 4, left_out: 0 }, ["Short issue: only 4 new items in this period."]],
+    [{ skip: true, can_be_summarised: 5, left_out: 0 }, []],
+    [{ skip: true, can_be_summarised: 20, left_out: 0 }, []],
+    [{ skip: false, can_be_summarised: 3, left_out: 0 }, ["Short issue: only 3 items in this period."]],
+    [{ skip: false, can_be_summarised: 1, left_out: 0 }, ["Short issue: only 1 item in this period."]],
+    [{ skip: false, can_be_summarised: 20, left_out: 7 }, []],
+  ])("%j", (from, said) => expect(lines(from)).toEqual(said));
+
+  it("a scheduled issue and an issue stored before say neither, and nor does a broken count", () => {
+    expect(lines({ skip: true, can_be_summarised: 3, left_out: 14 }, { origin: "scheduled" })).toEqual([]);
+    expect(lines({ skip: true, can_be_summarised: 3, left_out: 14 }, { origin: null })).toEqual([]);
+    for (const bad of [undefined, null, [], "x", {}, { skip: "true", can_be_summarised: 3, left_out: 14 }, { skip: true, can_be_summarised: "3", left_out: 14 }, { skip: true, can_be_summarised: 3, left_out: -1 }]) {
+      expect(lines(bad), JSON.stringify(bad)).toEqual([]);
+    }
   });
 });
 
@@ -301,6 +333,9 @@ describe("the code of the two pages", () => {
     join("lib", "issues.ts"),
     join("lib", "issue-look.ts"),
   ];
+  /** The Generate form stands on the list page but calls its own route, so it is held to the first two scans only; its
+   *  one address is held by newsletter-generate.test.ts. */
+  const FORM = join("app", "components", "GenerateNewsletter.tsx");
   // comments are taken out, but not the "//" of an address inside a string (it follows a colon)
   const strip = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, "");
   const code = (f: string) => strip(readFileSync(join(WEB, f), "utf8"));
@@ -322,10 +357,11 @@ describe("the code of the two pages", () => {
 
   it("never sets HTML from a string and renders no markdown", () => {
     expect(files.length).toBeGreaterThanOrEqual(5);
-    for (const f of files) expect(code(f), f).not.toMatch(HTML);
+    for (const f of [...files, FORM]) expect(code(f), f).not.toMatch(HTML);
   });
 
   it("is not in the cross-request cache, and calls no outside address", () => {
+    expect(code(FORM), FORM).not.toMatch(CACHE);
     for (const f of files) {
       expect(code(f), f).not.toMatch(CACHE);
       expect(code(f), f).not.toMatch(OUTSIDE);

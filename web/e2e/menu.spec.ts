@@ -171,12 +171,12 @@ const currentSection = (page: Page) => sections(page).locator('[aria-current="pa
 const TABS: Record<string, [string, string][]> = {
   Markets: [["/markets", "Overview"], ["/markets/digest", "Digest"]],
   Economy: [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"]],
-  News: [["/news/global", "Global"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]],
+  News: [["/news/global", "Global"], ["/news/investing", "Investing"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]],
   Regulatory: [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"]],
   Portfolio: [["/portfolio", "Watchlist"], ["/portfolio/portfolios", "Portfolios"], ["/portfolio/analytics", "Analytics"]],
 };
 /** Entries whose pages do not exist yet. */
-const NOT_YET = ["Weekly", "Investing", "Companies"];
+const NOT_YET = ["Weekly", "Companies"];
 /** A section's tab row is a navigation landmark with the section's name. */
 const tabRow = (page: Page, section: string) => page.getByRole("navigation", { name: section, exact: true });
 
@@ -327,7 +327,7 @@ const menuOnScreen = (page: Page) =>
     };
     const navs = [...document.querySelectorAll<HTMLElement>('nav[aria-label="Sections"]')].filter((n) => n.getClientRects().length > 0);
     const header = document.querySelector("body > header")!;
-    // (checkVisibility: what stands inside a closed disclosure — a country page's "More data", SPEC-0018 REQ-1801 — is
+    // (checkVisibility: what stands inside a closed disclosure is
     // not drawn and takes no room, but the browser still reports a box for it, far below the page's end)
     const shown = [...document.querySelectorAll<HTMLElement>("main *")].filter((e) => e.getClientRects().length > 0 && e.checkVisibility() && getComputedStyle(e).visibility !== "hidden" && !e.closest(".sr-only"));
     return {

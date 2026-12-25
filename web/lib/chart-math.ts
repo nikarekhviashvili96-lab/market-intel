@@ -3,8 +3,9 @@ import { digitsFor, trueMinus } from "./format";
 import { yearsBefore, type Point } from "./observations";
 
 // 0.25 / 0.5 / 1 are the owner's (D-016); 0.05 / 0.1 only for an exchange rate (owner, 2026-11-29: FX step 0.05);
-// the rest only for wider ranges (SPEC-0002: payrolls in thousands, GDP in billions)
-const STEPS = [0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000];
+// the rest only for wider ranges (SPEC-0002: payrolls in thousands, GDP in billions), 1-2-5 up to 5e14: a fund's net
+// assets are stored in single lari, and a last step too small for a range means thousands of labels and a frozen page
+const STEPS = [0.05, 0.1, 0.25, 0.5, ...Array.from({ length: 15 }, (_, e) => [1, 2, 5].map((n) => n * 10 ** e)).flat()];
 const MAX_INTERVALS = 6;
 const EPS = 1e-9;
 

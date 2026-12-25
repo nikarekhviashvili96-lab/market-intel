@@ -3,7 +3,7 @@ id: investing-news-sources
 type: domain
 title: News → Investing — candidate free outlets, their feeds, open articles, terms, and the selection rule's test
 status: living
-updated: 2026-12-22
+updated: 2026-12-25
 related:
   - "[[SPEC-0021-investing-tab]]"
   - "[[news-and-radar-sources]]"
@@ -28,6 +28,11 @@ Finnhub's general market news ([[news-and-radar-sources]]) — the only source o
 personal-finance headlines are dropped before storing (`ingest/feeds.py`, `_LIFESTYLE`, D-041). Finnhub is owner-only
 (`shareable = false`). Its stored headlines could not be read for this check (no database access, and the key is a
 secret the agent does not read), so the split of Global was **not** tested on Finnhub's own titles.
+
+Read in the code on 2026-12-25: the Digest's two queries for headlines read `kind = 'news' and region = 'global'`, and
+for AI `region in ('ai', 'global')` (`ingest/digest_facts.py`, `SQL_NEWS`, `SQL_AI_NEWS`), so an item stored with
+region `investing` is in neither. The feeds job's link check (`ingest/feeds.py`, `_link_ok`) takes `http://` and
+`https://` links alike, for every feed. A link is stored once, under the source that brought it first.
 
 ## Feeds that answered
 
@@ -103,7 +108,8 @@ Finnhub and the AI and Georgia outlets. No page read allows giving the headlines
 **The rule** (keyword rules on the title, no model). The order of the steps is stated once, in
 [[SPEC-0021-investing-tab]] REQ-2102; the lists below are the words of each step as tested, numbered as the test
 script ran them (the left-out list first — which gives the same tab for every title as applying it last, as the spec
-words it):
+words it). The lists as the site uses them are in `web/lib/investing-news.json` (2026-12-25), written out from this
+text — the test script itself was not kept, so the figures below were not measured again on that file:
 
 1. *Left out* — advice and tips ("stock picks", "best ETFs", "stocks to buy / watch", "what to buy", "how to",
    "ways to play", "here's how / where / one …", "should you buy", "I'm buying", "shopping list", "3 dividend stocks",
@@ -173,10 +179,10 @@ and a central bank meet, so this step's effect, which is on Finnhub's headlines,
 
 | Set | Titles | Rightly shown | Rightly left out | Wrong hits | Misses | Shown that are right | Wanted that are shown |
 |---|---|---|---|---|---|---|---|
-| The 6 proposed feeds (CNBC Finance, CNBC Business News, Semafor Business, Private Equity Wire, Hedgeweek, Alternative Credit Investor) | 160 | 88 | 53 | 6 | 13 | 94 % | 87 % |
-| Those 6 and the 2 that wait for the owner's yes (TechCrunch Venture, Crunchbase News) | 190 | 105 | 53 | 19 | 13 | 85 % | 89 % |
+| The 6 accepted feeds (CNBC Finance, CNBC Business News, Semafor Business, Private Equity Wire, Hedgeweek, Alternative Credit Investor) | 160 | 88 | 53 | 6 | 13 | 94 % | 87 % |
+| Those 6 and the 2 the owner said no to on 2026-12-22 (TechCrunch Venture, Crunchbase News) | 190 | 105 | 53 | 19 | 13 | 85 % | 89 % |
 
-Kinds on the 6 proposed feeds (wanted / shown / shown under the same kind): Deals & IPOs 29 / 27 / 24; Banks & funds
+Kinds on the 6 accepted feeds (wanted / shown / shown under the same kind): Deals & IPOs 29 / 27 / 24; Banks & funds
 40 / 38 / 26; Markets 16 / 13 / 4; Companies 16 / 10 / 6.
 
 Of the 15 titles the reader marked as tips or lifestyle (13 of them in CNBC's Investing feed), the rule left out 14.

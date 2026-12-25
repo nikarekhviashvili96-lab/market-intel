@@ -33,12 +33,16 @@ function one(id: string, short_title: string, frequency: string, points: { date:
   return [id, { row, shareable: true, points, lastUpdate: null } as unknown as SeriesData];
 }
 const blocks = (root: HTMLElement) => [...root.querySelectorAll("[data-block]")].map((e) => e.getAttribute("data-block"));
-/** "More data" is closed when the page is drawn (SPEC-0018 REQ-1801); the checks of what it holds open it first. */
-function openMore(root: HTMLElement) {
-  const more = root.querySelector<HTMLDetailsElement>('details[data-block="more-data"]')!;
-  expect(more.open, "More data is closed on arrival").toBe(false);
-  expect(more.querySelector("summary")?.textContent).toBe("More data");
-  more.open = true;
+/** The page's parts, top to bottom, as the template draws them — for any country (the owner's order of 2026-12-25). */
+const PARTS = ["DIVkey", "DIVdata", "DIVnews", "FOOTER", "DIVcalendar"];
+const parts = (root: HTMLElement) => [...root.children].map((e) => e.tagName + (e.getAttribute("data-block") ?? e.querySelector("[data-block]")?.getAttribute("data-block") ?? ""));
+/** Anything a block could be folded away in, or hidden by. */
+const FOLDS = 'details, summary, [hidden], [aria-hidden="true"] section, [aria-expanded], .hidden, .sr-only section';
+/** Headings that existed only for the fold: gone with it. */
+const FOLD_HEADINGS = ["More data", "More for this country"];
+function nothingFolded(root: HTMLElement, where: string) {
+  expect(root.querySelectorAll(FOLDS).length, `${where}: nothing is folded`).toBe(0);
+  for (const words of FOLD_HEADINGS) expect(root.textContent, `${where}: "${words}" is gone`).not.toContain(words);
 }
 
 /** A country that does not exist, made only of what is already stored and of kinds that already exist. */
@@ -98,16 +102,15 @@ const TEST_NEWS: LoadedFeed = {
 };
 
 describe("one template for every country", () => {
-  it("draws a third, test-only country in the new order — its own key figures, Important news, a closed More data — from its entry alone", () => {
+  it("draws a third, test-only country in the one order — key figures, all the data open, news, sources, the calendar line — from its entry alone", () => {
     const { container } = render(<CountryView entry={TESTLAND} series={TEST_SERIES} role="owner" news={TEST_NEWS} now={NOW} />);
     const hrefs = (root: Element, selector: string) => [...root.querySelectorAll(selector)].map((t) => t.getAttribute("href"));
-    // SPEC-0018 REQ-1801: the key line, the news, then "More data" with every other block inside it
-    expect(blocks(container)).toEqual(["key", "news", "more-data", "more", "calendar"]);
-    expect([...container.children].map((e) => e.tagName + (e.getAttribute("data-block") ?? "")), "the page's parts, top to bottom").toEqual(["DIVkey", "DIV", "DETAILSmore-data", "FOOTER"]);
-    expect([...container.querySelectorAll("details [data-block]")].map((e) => e.getAttribute("data-block")), "inside More data").toEqual(["more", "calendar"]);
-    openMore(container);
+    // the owner's order of 2026-12-25: the key line, every group and chart, the news, the sources, the calendar line
+    expect(blocks(container)).toEqual(["key", "data", "news", "calendar"]);
+    expect(parts(container), "the page's parts, top to bottom").toEqual(PARTS);
+    nothingFolded(container, "Testland");
     expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
-      "Important news", "Latest Testland news", "Testland rates", "Rates in Testland", "More for this country", "Testland fund", "Calendar",
+      "Testland rates", "Rates in Testland", "Testland fund", "Important news", "Latest Testland news", "Calendar",
     ]);
     // the key line: the entry's own candidates, in the entry's order, each named with the group it comes from
     const line = container.querySelector('[data-block="key"]')!;
@@ -138,8 +141,6 @@ describe("one template for every country", () => {
     expect(container.querySelector("footer")?.textContent).toContain("Sample: DGS10.");
     expect(container.querySelector("footer")?.textContent).toContain("Finnhub");
     expect(container.querySelector("footer")?.textContent).toContain("FRED");
-    // the sources stand below "More data", outside it: visible without opening it
-    expect(container.querySelector("details footer")).toBeNull();
   });
 
   it("the key line shows the first four candidates of an entry that names more, and a group left without a figure draws only its charts", () => {
@@ -154,7 +155,6 @@ describe("one template for every country", () => {
     const line = container.querySelector('[data-block="key"]')!;
     expect([...line.querySelectorAll('[data-testid="tile"]')].map((t) => t.getAttribute("href"))).toEqual(["/series/PFGPARTICIPANTS", "/series/DGS10", "/series/PFGNAV", "/series/CPIAUCSL"]);
     expect(container.querySelectorAll('[data-testid="tile"]').length, "nothing twice, and no fifth").toBe(4);
-    openMore(container);
     expect(screen.queryByRole("region", { name: "Testland rates" }), "no empty group").toBeNull();
     expect(screen.queryByRole("region", { name: "Testland fund" }), "no empty group").toBeNull();
     expect(screen.getByRole("region", { name: "Testland chart" })).toBeTruthy();
@@ -180,33 +180,57 @@ describe("one template for every country", () => {
     ]);
   });
 
-  it("draws every country of the list with the blocks in the same order, More only where the entry has one", () => {
-    const order: Record<string, (string | null)[]> = {};
+  it("draws every country of the list with the same blocks in the same order, every group and chart open", () => {
     for (const entry of COUNTRIES) {
-      const { container } = render(<CountryView entry={entry} series={new Map()} role="owner" news={entry.news ? { ...TEST_NEWS, items: [] } : null} now={NOW} />);
-      order[entry.slug] = blocks(container);
-      // the place of "What is happening" is empty: the key line is the first thing drawn, with four figures
-      expect(container.firstElementChild?.getAttribute("data-block"), entry.slug).toBe("key");
-      expect(container.firstElementChild?.querySelectorAll('[data-testid="tile"], [data-testid="key-figure"]').length, `${entry.slug}: the key line`).toBe(4);
-      // the named parts, top to bottom: the key line (when it is full tiles), the news list, then the groups and charts
-      const sections = [...container.querySelectorAll("section[aria-label]")].map((s) => s.getAttribute("aria-label"));
-      expect(sections, entry.slug).toEqual([
-        ...(entry.keyFigures.look === "tiles" ? [entry.keyFigures.label] : []),
-        ...(entry.news ? [entry.news.label] : []),
-        ...[...entry.indicators, ...entry.more].flatMap((g) => [...(g.look === "tiles" ? [g.label] : []), ...g.charts.map((c) => c.label)]),
-      ]);
-      // every group and chart is inside "More data"; the key line, the news and the sources are not
-      const inside = [...container.querySelectorAll("details section[aria-label]")].map((s) => s.getAttribute("aria-label"));
-      expect(inside.length, entry.slug).toBe(sections.length - (entry.keyFigures.look === "tiles" ? 1 : 0) - (entry.news ? 1 : 0));
-      expect(inside, entry.slug).toEqual(sections.slice(sections.length - inside.length));
-      expect(container.querySelector("details footer"), `${entry.slug}: the sources are outside More data`).toBeNull();
-      cleanup();
+      for (const role of ["owner", "viewer"] as const) {
+        const where = `${entry.slug}, ${role}`;
+        const { container } = render(<CountryView entry={entry} series={new Map()} role={role} news={entry.news ? { ...TEST_NEWS, items: [] } : null} now={NOW} />);
+        // the place of "What is happening" is empty: the key line is the first thing drawn, with four figures
+        expect(parts(container), where).toEqual(PARTS);
+        expect(blocks(container), where).toEqual(["key", "data", "news", "calendar"]);
+        nothingFolded(container, where);
+        expect(container.firstElementChild?.querySelectorAll('[data-testid="tile"], [data-testid="key-figure"]').length, `${where}: the key line`).toBe(4);
+        expect(container.lastElementChild?.textContent, `${where}: the very end`).toBe("CalendarNo calendar yet");
+        // the named parts, top to bottom: the key line (when it is full tiles), the groups and charts, then the news list
+        const drawn = [...entry.indicators, ...entry.more].flatMap((g) => [...(g.look === "tiles" ? [g.label] : []), ...g.charts.map((c) => c.label)]);
+        const labels = (root: Element) => [...root.querySelectorAll("section[aria-label]")].map((s) => s.getAttribute("aria-label"));
+        expect(labels(container), where).toEqual([...(entry.keyFigures.look === "tiles" ? [entry.keyFigures.label] : []), ...drawn, ...(entry.news ? [entry.news.label] : [])]);
+        expect(labels(container.querySelector('[data-block="data"]')!), `${where}: every group and chart is in the data block`).toEqual(drawn);
+        cleanup();
+      }
     }
-    expect(order).toEqual({ "united-states": ["key", "news", "more-data", "calendar"], georgia: ["key", "news", "more-data", "calendar"] }); // no "more" since the Pension Fund was taken out (D-096)
     // SPEC-0018 REQ-1802: Georgia's four candidates — the fifth (unemployment) is part A3 and is not in the entry
     const candidates = (slug: string) => countryOf(slug)!.keyFigures.tiles.map((t) => (t.kind === "series" ? t.base : t.kind));
     expect(candidates("georgia")).toEqual(["NBGPOLICYRATE", "GEOSTATCPIYOY", "GEOSTATGDPYOY", "NBGGELUSD"]);
     expect(candidates("united-states")).toEqual(["CPIAUCSL", "DFF", "UNRATE", "PAYEMS"]);
+  });
+
+  // The owner, 2026-12-25: one order "for every country, now and later". The order is the template's; an entry has no
+  // word in it. A new field on an entry is a decision to make here, in the open, not a way to move or fold a block.
+  it("no entry can reorder or fold the page: it has no field for it, and one that tries is drawn like every other", () => {
+    const FIELDS = ["credits", "description", "heading", "indicators", "keyFigures", "mark", "more", "name", "news", "reads", "slug"];
+    const GROUP_FIELDS = ["charts", "label", "look", "tiles", "title"];
+    for (const entry of COUNTRIES) {
+      expect(Object.keys(entry).sort(), `${entry.slug}: the fields of an entry`).toEqual(FIELDS);
+      for (const g of [...entry.indicators, ...entry.more]) expect(Object.keys(g).filter((k) => !GROUP_FIELDS.includes(k)), `${entry.slug}, ${g.label}`).toEqual([]);
+    }
+    const fold = { closed: true, folded: true, open: false, hidden: true, collapsed: true };
+    const tries = {
+      ...Object.fromEntries(Object.entries(TESTLAND).reverse()), // its fields the other way round
+      ...fold,
+      order: ["calendar", "news", "data", "key"],
+      blocks: ["news"],
+      indicators: TESTLAND.indicators.map((g) => ({ ...g, ...fold })),
+    } as unknown as Country;
+    const html = (entry: Country) => {
+      const { container } = render(<CountryView entry={entry} series={TEST_SERIES} role="owner" news={TEST_NEWS} now={NOW} />);
+      expect(parts(container)).toEqual(PARTS);
+      nothingFolded(container, "an entry that tries");
+      const out = container.innerHTML;
+      cleanup();
+      return out;
+    };
+    expect(html(tries)).toBe(html(TESTLAND));
   });
 
   it("the United States' charts keep the old page's captions and plotted series", () => {
@@ -220,7 +244,6 @@ describe("one template for every country", () => {
       monthly("UNRATE", "US Unemployment Rate"),
     ]);
     const { container } = render(<CountryView entry={us} series={series} role="owner" news={null} now={NOW} />);
-    openMore(container);
     const caption = (name: string) => screen.getByRole("region", { name }).querySelector('[data-slot="card-description"]')?.textContent;
     expect(caption("Inflation and the Fed funds rate")).toBe(
       "US CPI and US Core CPI, year-on-year %; Fed Funds Rate, monthly average. 10 years. Latest: CPI Nov 2026, Fed funds Dec 18, 2026.",
@@ -232,11 +255,8 @@ describe("one template for every country", () => {
     // PLAN-0005 T10: the empty news line and its link to News — the owner's menu has that section
     const none = screen.getByText("No country news in the last 30 days");
     expect([...none.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["News", "/news/global"]]);
-    expect(container.querySelector("details")?.contains(none), "the line is outside More data").toBe(false);
     expect(screen.queryByText(/No country news yet|Markets → News/)).toBeNull();
-    expect(screen.queryByText("More for this country")).toBeNull();
-    // the calendar line sits under "More data"
-    expect(container.querySelector("details")?.textContent).toContain("No calendar yet");
+    nothingFolded(container, "united-states");
     // a viewer, whose menu has no News: the same sentence, and no link into a section hidden from them
     cleanup();
     const viewer = render(<CountryView entry={us} series={series} role="viewer" news={null} now={NOW} />);

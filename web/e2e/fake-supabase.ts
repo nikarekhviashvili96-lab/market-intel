@@ -264,6 +264,50 @@ const SAMPLE_HEADLINES = [
   published_at: new Date(Date.UTC(2026, 10, 29, 12) - i * 47 * 60_000).toISOString(),
 }));
 
+// SPEC-0021 (News → Investing): made-up headlines. MORE_GLOBAL are Finnhub's, older than the twelve above, so that Global
+// keeps twelve after the split. SAMPLE_INVESTING are the four outlets' own: one title is Finnhub's sixth headline again,
+// a little newer (one card per title), and one has nothing a general outlet is shown for.
+const MORE_GLOBAL = [
+  "Finance ministers discuss a global minimum tax", "Tariffs on farm goods stay in place", "Storm closes roads in the north",
+  "Jobless benefits rules change in spring", "World leaders gather for a climate summit", "GDP growth steady in the third quarter",
+  "Museum reopens after a long repair",
+].map((title, i) => ({
+  link: `https://example.test/news/${101 + i}`, title, publisher: "Sample Wire", category: "top news", source_id: "finnhub", kind: "news", region: "global",
+  image_url: null, published_at: new Date(Date.UTC(2026, 10, 28, 12) - i * 47 * 60_000).toISOString(),
+}));
+const investingItem = (source_id: string, publisher: string, title: string, slug: string, published_at: string) => ({
+  link: `https://example.test/investing/${slug}`, title, publisher, category: "News", source_id, kind: "news", region: "investing", image_url: null, published_at,
+});
+const SAMPLE_INVESTING = ([
+  ["semafor", "Semafor", "Retailer Announces Acquisition of a Smaller Rival!"],
+  ["semafor", "Semafor", "Sample: Shares fall after a weak forecast"],
+  ["semafor", "Semafor", "Sample: Toolmaker files for IPO"],
+  ["semafor", "Semafor", "Sample: Parliament sets a date"],
+  ["pewire", "Private Equity Wire", "Sample: Fund Alpha closes at a record size"],
+  ["pewire", "Private Equity Wire", "Sample: Buyout of a parcel company agreed"],
+  ["hedgeweek", "Hedgeweek", "Sample: Hedge funds trim their positions"],
+  ["altcredit", "Alternative Credit Investor", "Sample: Private credit lender opens an office"],
+] as const).map(([source_id, publisher, title], i) => investingItem(source_id, publisher, title, String(i + 1), new Date(Date.UTC(2026, 10, 29, 11, 30) - i * 53 * 60_000).toISOString()));
+const INVESTING_SOURCES = [["semafor", "Semafor"], ["pewire", "Private Equity Wire"], ["hedgeweek", "Hedgeweek"],
+  ["altcredit", "Alternative Credit Investor"]].map(([id, name]) => ({ id, name, shareable: false }));
+const RUN_STATUS: Record<string, unknown>[] = [{ source_id: "fred", result: "success" }];
+// The left-out headlines of the last days, switched on for a test's own length through POST /__fake/news?leftout=1 and off
+// again with leftout=0: one per sort of REQ-2105 (three of them Finnhub's), and one nine days old, which is not counted.
+// With them one outlet's last run is a failed one. many=1: 201 older headlines more, for the 200 a tab shows.
+let leftOutNews = false;
+let manyNews = false;
+const manyItems = () => Array.from({ length: 201 }, (_, i) =>
+  investingItem("pewire", "Private Equity Wire", `Sample: Fund ${i + 1} closes`, `many-${i + 1}`, new Date(Date.UTC(2026, 10, 20) - i * 3_600_000).toISOString()));
+export const LEFT_OUT_TITLES = ["Sample: 5 dividend stocks to buy now", "Sample: What a market rally means for your portfolio", "Sample: Hedge fund Beta hires a risk chief",
+  "Sample: Private equity awards open for entry", "Sample: Millionaires share their market habits", "Sample: Best ETFs as markets fell"];
+const leftOutItems = () =>
+  LEFT_OUT_TITLES.map((title, i) => {
+    const at = new Date(Date.now() - (i === 5 ? 9 * 24 : 3 + i) * 3_600_000).toISOString();
+    return i < 3
+      ? { link: `https://example.test/news/left-${i}`, title, publisher: "Sample Wire", category: "top news", source_id: "finnhub", kind: "news", region: "global", image_url: null, published_at: at }
+      : investingItem(i === 3 ? "pewire" : "semafor", i === 3 ? "Private Equity Wire" : "Semafor", title, `left-${i}`, at);
+  });
+
 // SPEC-0008's screenshots: two made-up digests in the sectioned shape (sample text and numbers, newest first), one
 // older bulleted digest that the site leaves out, and sample judgements of six headlines.
 const tile = (id: string, name: string, value: string, change: string | null, extra: Record<string, unknown> = {}) => ({
@@ -428,6 +472,7 @@ const SAMPLE_RADAR = [
 ].map(([source_id, publisher, title, category], i) => ({
   link: `https://example.test/radar/${i + 1}`, title, publisher, category: category ?? "Press release", source_id, kind: "radar", image_url: null,
   published_at: new Date(Date.UTC(2026, 10, 28, 12) - i * 5 * 3_600_000).toISOString(),
+  as_of: new Date(Date.UTC(2026, 10, 28, 12) - i * 5 * 3_600_000).toISOString(), // stored the moment it was published
 }));
 
 // SPEC-0016 AC-1621 ("Radar with two themes on page 3"): 30 more made-up items in two themes, older than the ones
@@ -469,7 +514,6 @@ const todaysDigest = () => {
 // POST /__fake/economy?late=1 and off again with late=0 — every other check keeps the sample data as it is.
 //   late=1   the Pension Fund's net assets stopped arriving two weeks ago and its registry row calls that late (so its
 //            tile is stale), and no Georgia headline is stored (the news block's "nothing loaded" state).
-//            Since D-096 the pages leave the Pension Fund out; its sample rows stay, as in the live database.
 // The tile hidden from viewers needs no switch: the National Bank's source is not shareable (GEORGIA_SOURCES below).
 let economyLate = false;
 const LATE_SERIES = "PFGNAV";
@@ -548,7 +592,7 @@ function readableRows(key: string, rows: Record<string, unknown>[]): Record<stri
   let out = economyLate ? lateRows(key, rows) : rows;
   if (economyStaleKey) out = staleKeyRows(key, out);
   if (economyUs) out = usRows(key, out);
-  if (key === "markets.feed_items") out = [...(radarFresh ? freshRadar() : []), ...out, ...(radarExtra ? EXTRA_RADAR : [])];
+  if (key === "markets.feed_items") out = [...(radarFresh ? freshRadar() : []), ...(leftOutNews ? leftOutItems() : []), ...(manyNews ? manyItems() : []), ...out, ...(radarExtra ? EXTRA_RADAR : [])];
   if (key === "markets.digests") out = digestMode === "none" ? [] : digestMode === "today" ? [todaysDigest(), ...out] : out;
   if (fakeRole === "owner") return out;
   if (fakeRole === "none") return [];
@@ -715,23 +759,26 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
       ["adb", "Asian Development Bank"], ["eib", "European Investment Bank"], ["aiib", "Asian Infrastructure Investment Bank"]]
       .map(([id, name]) => ({ id, name, shareable: false })),
     ...AI_SOURCES,
+    ...INVESTING_SOURCES,
   ],
-  "core.run_status": [{ source_id: "fred", result: "success" }],
+  "core.run_status": RUN_STATUS,
   // SPEC-0013 "Updated … Tbilisi": the newest successful run per source (sample times)
   "core.last_success": [
     { source_id: "finnhub", ended_at: "2026-11-29T12:07:00Z" }, { source_id: "bis", ended_at: "2026-11-29T12:06:00Z" },
     { source_id: "srb", ended_at: "2026-11-29T10:06:00Z" }, { source_id: "openai", ended_at: "2026-11-29T12:05:00Z" },
     { source_id: "1tv", ended_at: "2026-11-29T12:05:00Z" }, { source_id: "yahoo", ended_at: "2026-11-28T22:34:00Z" },
-    { source_id: "fred", ended_at: "2026-11-28T22:33:00Z" },
+    { source_id: "fred", ended_at: "2026-11-28T22:33:00Z" }, { source_id: "altcredit", ended_at: "2026-11-29T12:41:00Z" },
   ],
   "markets.observations_latest": [...OBSERVATIONS, ...DEMO_OBSERVATIONS, ...ETF_OBSERVATIONS, ...DGS3MO_OBSERVATIONS, ...CPI_OBSERVATIONS, ...FX_OBSERVATIONS, ...GEORGIA_OBSERVATIONS, ...SELL_OBSERVATIONS],
   "markets.price_basis_latest": PRICE_BASIS,
-  "markets.feed_items": [...SAMPLE_HEADLINES, ...SAMPLE_RADAR, ...SAMPLE_GEORGIA, ...SAMPLE_AI],
+  "markets.feed_items": [...SAMPLE_HEADLINES, ...MORE_GLOBAL, ...SAMPLE_RADAR, ...SAMPLE_GEORGIA, ...SAMPLE_AI, ...SAMPLE_INVESTING],
   "markets.digests": SAMPLE_DIGESTS,
   "markets.news_sentiment": SAMPLE_SENTIMENT,
   // SPEC-0019 / ADR-0108: stored issues — none until a check stores one (POST /__fake/issues below); the owner's
   // alone, as row-level security answers (readableRows: nothing for a viewer or an account without a role)
   "markets.issues": [],
+  "markets.issue_requests": [],
+  "markets.issue_sources": [],
   "markets.quotes_latest": quotesOf(),
   // SPEC-0006: General holds the seven demo tickers, a second sample list holds two of them
   "portfolio.watchlists": [
@@ -909,7 +956,7 @@ function resetTables() {
   TABLES["core.series"] = [...PRISTINE.series];
   TABLES["portfolio.watchlist"] = [...PRISTINE.watchlist];
   TABLES["portfolio.sales"] = [...PRISTINE.sales];
-  TABLES["markets.issues"] = [];
+  for (const table of ["issues", "issue_requests", "issue_sources"]) TABLES[`markets.${table}`] = [];
   issueSeq = 0;
 }
 // PLAN-0006 T11: the id the fake gives the next stored issue, as the table's identity column does
@@ -1087,6 +1134,13 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     await tellSite(p);
     return send(req, res, 204);
   }
+  if (req.method === "POST" && url.pathname === "/__fake/news") {
+    leftOutNews = url.searchParams.get("leftout") === "1";
+    manyNews = url.searchParams.get("many") === "1";
+    TABLES["core.run_status"] = leftOutNews ? [...RUN_STATUS, { source_id: "hedgeweek", result: "failed", ended_at: "2026-11-29T12:00:00Z" }] : RUN_STATUS;
+    await tellSite(url.searchParams);
+    return send(req, res, 204);
+  }
   if (req.method === "POST" && url.pathname === "/__fake/economy") {
     economyLate = url.searchParams.get("late") === "1";
     economyUs = url.searchParams.get("us") === "1";
@@ -1178,7 +1232,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (req.method === "POST" && url.pathname === "/__fake/issues") {
     const row = await readBody(req);
     const id = ++issueSeq;
-    TABLES["markets.issues"].push({ kind: "regulatory", status: "ok", origin: "scheduled", created_at: new Date().toISOString(), ...row, id });
+    // its request, asked for (`asked_at`) when the check says so, else the moment the issue was written
+    const request = `00000000-0000-4000-8000-0000000005${String(id).padStart(2, "0")}`;
+    const stored = { kind: "regulatory", status: "ok", origin: "scheduled", created_at: new Date().toISOString(), ...row, request_id: request, id };
+    TABLES["markets.issues"].push(stored);
+    TABLES["markets.issue_requests"].push({ id: request, kind: stored.kind, created_at: row.asked_at ?? stored.created_at, created_by: null });
     return send(req, res, 200, { id });
   }
   if (req.method === "POST" && url.pathname === "/__fake/refuse-lot-edit") {

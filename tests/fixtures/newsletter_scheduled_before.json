@@ -1,0 +1,418 @@
+{
+ "ended": [
+  0,
+  0
+ ],
+ "asked": [
+  "https://www.bis.org/umbrella",
+  "https://www.eba.europa.eu/quillback",
+  "https://www.fsb.org/tarnished"
+ ],
+ "statements": [
+  [
+   "insert into markets.issue_requests (kind, origin, period_start, period_end) values (%s, %s, %s, %s) returning id",
+   [
+    "regulatory",
+    "scheduled",
+    "2024-02-01",
+    "2024-02-29"
+   ]
+  ],
+  [
+   "select source_id, publisher, category, title, link, published_at from markets.feed_items where kind = 'radar' and published_at >= %s and published_at < %s order by published_at, link",
+   [
+    "2024-02-01T00:00:00+00:00",
+    "2024-03-01T00:00:00+00:00"
+   ]
+  ],
+  [
+   "insert into markets.issues (request_id, kind, period_start, period_end, origin, status, reason, model, title, body, shortlist, usage) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) returning id",
+   [
+    "00000000-0000-0000-0000-000000000007",
+    "regulatory",
+    "2024-02-01",
+    "2024-02-29",
+    "scheduled",
+    "ok",
+    null,
+    "claude-sonnet-test",
+    "International Regulatory Review — February 2024",
+    "{\"focus\": [], \"in_short\": [{\"item\": \"c706a8b96\", \"text\": \"A buffer of 14.35% is now law.\"}, {\"item\": \"c451b9b55\", \"text\": \"Payouts were quick.\"}], \"topics\": [{\"topic\": 1, \"name\": \"Recovery, Resolution and Deposit Insurance\", \"items\": [{\"id\": \"c451b9b55\", \"institution\": \"FSB\", \"date\": \"2024-02-06\", \"title\": \"Report on Tarnished deposit insurance payouts\", \"link\": \"https://www.fsb.org/tarnished\", \"mark\": null, \"star\": false, \"summary\": \"Payouts took 9 days. No scheme ran dry.\", \"why_it_matters\": \"Speed keeps trust.\", \"rests_on\": \"page\"}]}, {\"topic\": 2, \"name\": \"Banking Supervision and Capital\", \"items\": [{\"id\": \"c706a8b96\", \"institution\": \"EBA\", \"date\": \"2024-02-05\", \"title\": \"Final guidelines on the Quillback resolution buffer\", \"link\": \"https://www.eba.europa.eu/quillback\", \"mark\": null, \"star\": true, \"summary\": \"The buffer is 14.35% of capital. It binds at once.\", \"why_it_matters\": \"Banks need more capital.\", \"rests_on\": \"page\"}]}], \"also_worth_knowing\": [], \"could_not_be_read\": [{\"institution\": \"FINMA\", \"date\": \"2024-02-08\", \"title\": \"Guidance on Velveteen resolution planning\", \"link\": \"https://www.finma.ch/velveteen\", \"words\": \"Not summarised: the source's terms do not allow it\"}, {\"institution\": \"FINMA\", \"date\": \"2024-02-29\", \"title\": \"Report on Birch liquidity\", \"link\": \"https://www.finma.ch/last\", \"words\": \"Not summarised: the source's terms do not allow it\"}, {\"institution\": \"FINMA\", \"date\": \"2024-02-01\", \"title\": \"Guidance on Amber capital\", \"link\": \"https://www.finma.ch/first\", \"words\": \"Not summarised: the source's terms do not allow it\"}, {\"institution\": \"BIS\", \"date\": \"2024-02-07\", \"title\": \"Principles for Umbrella capital supervision\", \"link\": \"https://www.bis.org/umbrella\", \"words\": \"Source could not be read, so it is not summarised\"}], \"counts\": {\"read\": 2, \"not_read\": 1, \"withheld\": 3}, \"always_stay\": [\"c706a8b96\", \"c451b9b55\"], \"warnings\": []}",
+    "[{\"source_id\": \"eba\", \"publisher\": \"EBA\", \"category\": \"report\", \"title\": \"Final guidelines on the Quillback resolution buffer\", \"link\": \"https://www.eba.europa.eu/quillback\", \"links\": [\"https://www.eba.europa.eu/quillback\"], \"published_at\": \"2024-02-05T08:00:00+00:00\", \"points\": 9, \"focus\": \"Resolution\", \"topic\": 1, \"left_out\": null, \"read\": true}, {\"source_id\": \"fsb\", \"publisher\": \"FSB\", \"category\": \"report\", \"title\": \"Report on Tarnished deposit insurance payouts\", \"link\": \"https://www.fsb.org/tarnished\", \"links\": [\"https://www.fsb.org/tarnished\"], \"published_at\": \"2024-02-06T08:00:00+00:00\", \"points\": 7, \"focus\": \"Deposit insurance\", \"topic\": 1, \"left_out\": null, \"read\": true}, {\"source_id\": \"bis\", \"publisher\": \"BIS\", \"category\": \"report\", \"title\": \"Principles for Umbrella capital supervision\", \"link\": \"https://www.bis.org/umbrella\", \"links\": [\"https://www.bis.org/umbrella\"], \"published_at\": \"2024-02-07T08:00:00+00:00\", \"points\": 5, \"focus\": \"Capital and Basel\", \"topic\": 2, \"left_out\": null, \"read\": false}]",
+    "{\"radar_items\": 7, \"requests\": 3, \"pages\": 2, \"documents\": 0, \"characters\": 1230, \"retry\": false, \"writer\": [{\"steps\": 9, \"input\": 1200, \"output\": 340}]}"
+   ]
+  ],
+  [
+   "insert into markets.issue_sources (issue_id, position, item_link, url, source, was_read, reason, read_at, length, fingerprint, used) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+   [
+    1,
+    1,
+    "https://www.eba.europa.eu/quillback",
+    "https://www.eba.europa.eu/quillback",
+    "page",
+    true,
+    null,
+    null,
+    614,
+    "ca6d3ae6e09a93afee286d0d14e7da76acc5da01b3fa0c5e7688916b5936c568",
+    true
+   ]
+  ],
+  [
+   "insert into markets.issue_sources (issue_id, position, item_link, url, source, was_read, reason, read_at, length, fingerprint, used) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+   [
+    1,
+    2,
+    "https://www.fsb.org/tarnished",
+    "https://www.fsb.org/tarnished",
+    "page",
+    true,
+    null,
+    null,
+    616,
+    "13c10170b05e48c9a8aa64e45989505d542200fc10438fbd559241f7270a742d",
+    true
+   ]
+  ],
+  [
+   "insert into markets.issue_sources (issue_id, position, item_link, url, source, was_read, reason, read_at, length, fingerprint, used) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+   [
+    1,
+    3,
+    "https://www.bis.org/umbrella",
+    "https://www.bis.org/umbrella",
+    "page",
+    false,
+    "the page has 37 characters of text, fewer than 400",
+    null,
+    null,
+    null,
+    false
+   ]
+  ],
+  [
+   "insert into markets.issue_sources (issue_id, position, item_link, url, source, was_read, reason, read_at, length, fingerprint, used) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+   [
+    1,
+    4,
+    "https://www.finma.ch/velveteen",
+    "https://www.finma.ch/velveteen",
+    "page",
+    false,
+    "Not summarised: the source's terms do not allow it",
+    null,
+    null,
+    null,
+    false
+   ]
+  ],
+  [
+   "insert into markets.issue_sources (issue_id, position, item_link, url, source, was_read, reason, read_at, length, fingerprint, used) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+   [
+    1,
+    5,
+    "https://www.finma.ch/last",
+    "https://www.finma.ch/last",
+    "page",
+    false,
+    "Not summarised: the source's terms do not allow it",
+    null,
+    null,
+    null,
+    false
+   ]
+  ],
+  [
+   "insert into markets.issue_sources (issue_id, position, item_link, url, source, was_read, reason, read_at, length, fingerprint, used) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+   [
+    1,
+    6,
+    "https://www.finma.ch/first",
+    "https://www.finma.ch/first",
+    "page",
+    false,
+    "Not summarised: the source's terms do not allow it",
+    null,
+    null,
+    null,
+    false
+   ]
+  ]
+ ],
+ "writer_files": {
+  "index.json": "{\n \"period\": \"February 1, 2024 to February 29, 2024\",\n \"topics\": {\n  \"1\": \"Recovery, Resolution and Deposit Insurance\",\n  \"2\": \"Banking Supervision and Capital\",\n  \"3\": \"Financial Stability\",\n  \"4\": \"Fintech, AI and Cyber\"\n },\n \"focus\": [],\n \"files\": [\n  \"sources-1.json\"\n ],\n \"items\": [\n  {\n   \"item\": \"c706a8b96\",\n   \"institution\": \"EBA\",\n   \"date\": \"February 5, 2024\",\n   \"title\": \"Final guidelines on the Quillback resolution buffer\",\n   \"topic_by_title\": 1,\n   \"left_out_kind\": null,\n   \"rests_on_can_be\": [\n    \"page\"\n   ],\n   \"links\": [\n    \"https://www.eba.europa.eu/quillback\"\n   ],\n   \"text_in\": \"sources-1.json\"\n  },\n  {\n   \"item\": \"c451b9b55\",\n   \"institution\": \"FSB\",\n   \"date\": \"February 6, 2024\",\n   \"title\": \"Report on Tarnished deposit insurance payouts\",\n   \"topic_by_title\": 1,\n   \"left_out_kind\": null,\n   \"rests_on_can_be\": [\n    \"page\"\n   ],\n   \"links\": [\n    \"https://www.fsb.org/tarnished\"\n   ],\n   \"text_in\": \"sources-1.json\"\n  }\n ]\n}",
+  "sources-1.json": "[\n {\n  \"item\": \"c706a8b96\",\n  \"page\": [\n   \"Marlowe banks must hold 14.35 per cent of capital from now on. The authority explained at length how firms should prepare, and why it had chosen this way. The authority explained at length how firms should prepare, and why it had chosen this way. The authority explained at length how firms should prepare, and why it had chosen this way. The authority explained at length how firms should prepare, and why it had chosen this way. The authority explained at length how firms should prepare, and why it had chosen this way. The authority explained at length how firms should prepare, and why it had chosen this way.\"\n  ]\n },\n {\n  \"item\": \"c451b9b55\",\n  \"page\": [\n   \"Seven Osprey schemes paid depositors within 9 days of a failure. The authority explained at length how firms should prepare, and why it had chosen this way. The authority explained at length how firms should prepare, and why it had chosen this way. The authority explained at length how firms should prepare, and why it had chosen this way. The authority explained at length how firms should prepare, and why it had chosen this way. The authority explained at length how firms should prepare, and why it had chosen this way. The authority explained at length how firms should prepare, and why it had chosen this way.\"\n  ]\n }\n]"
+ },
+ "period": [
+  "2024-02-01",
+  "2024-02-29"
+ ],
+ "radar_items": 7,
+ "selection": {
+  "candidates": [
+   {
+    "source_id": "eba",
+    "publisher": "EBA",
+    "category": "report",
+    "title": "Final guidelines on the Quillback resolution buffer",
+    "link": "https://www.eba.europa.eu/quillback",
+    "links": [
+     "https://www.eba.europa.eu/quillback"
+    ],
+    "published_at": "2024-02-05T08:00:00+00:00",
+    "points": 9,
+    "focus": "Resolution",
+    "topic": 1,
+    "left_out": null
+   },
+   {
+    "source_id": "fsb",
+    "publisher": "FSB",
+    "category": "report",
+    "title": "Report on Tarnished deposit insurance payouts",
+    "link": "https://www.fsb.org/tarnished",
+    "links": [
+     "https://www.fsb.org/tarnished"
+    ],
+    "published_at": "2024-02-06T08:00:00+00:00",
+    "points": 7,
+    "focus": "Deposit insurance",
+    "topic": 1,
+    "left_out": null
+   },
+   {
+    "source_id": "bis",
+    "publisher": "BIS",
+    "category": "report",
+    "title": "Principles for Umbrella capital supervision",
+    "link": "https://www.bis.org/umbrella",
+    "links": [
+     "https://www.bis.org/umbrella"
+    ],
+    "published_at": "2024-02-07T08:00:00+00:00",
+    "points": 5,
+    "focus": "Capital and Basel",
+    "topic": 2,
+    "left_out": null
+   }
+  ],
+  "withheld": [
+   {
+    "source_id": "finma",
+    "publisher": "FINMA",
+    "category": "report",
+    "title": "Guidance on Velveteen resolution planning",
+    "link": "https://www.finma.ch/velveteen",
+    "links": [
+     "https://www.finma.ch/velveteen"
+    ],
+    "published_at": "2024-02-08T08:00:00+00:00",
+    "points": 7,
+    "focus": "Resolution",
+    "topic": 1,
+    "left_out": null
+   },
+   {
+    "source_id": "finma",
+    "publisher": "FINMA",
+    "category": "report",
+    "title": "Report on Birch liquidity",
+    "link": "https://www.finma.ch/last",
+    "links": [
+     "https://www.finma.ch/last"
+    ],
+    "published_at": "2024-02-29T23:59:59+00:00",
+    "points": 6,
+    "focus": "Liquidity",
+    "topic": 2,
+    "left_out": null
+   },
+   {
+    "source_id": "finma",
+    "publisher": "FINMA",
+    "category": "report",
+    "title": "Guidance on Amber capital",
+    "link": "https://www.finma.ch/first",
+    "links": [
+     "https://www.finma.ch/first"
+    ],
+    "published_at": "2024-02-01T00:00:00+00:00",
+    "points": 6,
+    "focus": "Capital and Basel",
+    "topic": 2,
+    "left_out": null
+   }
+  ]
+ },
+ "issues": [
+  {
+   "request": "00000000-0000-0000-0000-000000000007",
+   "kind": "regulatory",
+   "start": "2024-02-01",
+   "end": "2024-02-29",
+   "origin": "scheduled",
+   "status": "ok",
+   "reason": null,
+   "model": "claude-sonnet-test",
+   "title": "International Regulatory Review — February 2024",
+   "body": {
+    "focus": [],
+    "in_short": [
+     {
+      "item": "c706a8b96",
+      "text": "A buffer of 14.35% is now law."
+     },
+     {
+      "item": "c451b9b55",
+      "text": "Payouts were quick."
+     }
+    ],
+    "topics": [
+     {
+      "topic": 1,
+      "name": "Recovery, Resolution and Deposit Insurance",
+      "items": [
+       {
+        "id": "c451b9b55",
+        "institution": "FSB",
+        "date": "2024-02-06",
+        "title": "Report on Tarnished deposit insurance payouts",
+        "link": "https://www.fsb.org/tarnished",
+        "mark": null,
+        "star": false,
+        "summary": "Payouts took 9 days. No scheme ran dry.",
+        "why_it_matters": "Speed keeps trust.",
+        "rests_on": "page"
+       }
+      ]
+     },
+     {
+      "topic": 2,
+      "name": "Banking Supervision and Capital",
+      "items": [
+       {
+        "id": "c706a8b96",
+        "institution": "EBA",
+        "date": "2024-02-05",
+        "title": "Final guidelines on the Quillback resolution buffer",
+        "link": "https://www.eba.europa.eu/quillback",
+        "mark": null,
+        "star": true,
+        "summary": "The buffer is 14.35% of capital. It binds at once.",
+        "why_it_matters": "Banks need more capital.",
+        "rests_on": "page"
+       }
+      ]
+     }
+    ],
+    "also_worth_knowing": [],
+    "could_not_be_read": [
+     {
+      "institution": "FINMA",
+      "date": "2024-02-08",
+      "title": "Guidance on Velveteen resolution planning",
+      "link": "https://www.finma.ch/velveteen",
+      "words": "Not summarised: the source's terms do not allow it"
+     },
+     {
+      "institution": "FINMA",
+      "date": "2024-02-29",
+      "title": "Report on Birch liquidity",
+      "link": "https://www.finma.ch/last",
+      "words": "Not summarised: the source's terms do not allow it"
+     },
+     {
+      "institution": "FINMA",
+      "date": "2024-02-01",
+      "title": "Guidance on Amber capital",
+      "link": "https://www.finma.ch/first",
+      "words": "Not summarised: the source's terms do not allow it"
+     },
+     {
+      "institution": "BIS",
+      "date": "2024-02-07",
+      "title": "Principles for Umbrella capital supervision",
+      "link": "https://www.bis.org/umbrella",
+      "words": "Source could not be read, so it is not summarised"
+     }
+    ],
+    "counts": {
+     "read": 2,
+     "not_read": 1,
+     "withheld": 3
+    },
+    "always_stay": [
+     "c706a8b96",
+     "c451b9b55"
+    ],
+    "warnings": []
+   },
+   "shortlist": [
+    {
+     "source_id": "eba",
+     "publisher": "EBA",
+     "category": "report",
+     "title": "Final guidelines on the Quillback resolution buffer",
+     "link": "https://www.eba.europa.eu/quillback",
+     "links": [
+      "https://www.eba.europa.eu/quillback"
+     ],
+     "published_at": "2024-02-05T08:00:00+00:00",
+     "points": 9,
+     "focus": "Resolution",
+     "topic": 1,
+     "left_out": null,
+     "read": true
+    },
+    {
+     "source_id": "fsb",
+     "publisher": "FSB",
+     "category": "report",
+     "title": "Report on Tarnished deposit insurance payouts",
+     "link": "https://www.fsb.org/tarnished",
+     "links": [
+      "https://www.fsb.org/tarnished"
+     ],
+     "published_at": "2024-02-06T08:00:00+00:00",
+     "points": 7,
+     "focus": "Deposit insurance",
+     "topic": 1,
+     "left_out": null,
+     "read": true
+    },
+    {
+     "source_id": "bis",
+     "publisher": "BIS",
+     "category": "report",
+     "title": "Principles for Umbrella capital supervision",
+     "link": "https://www.bis.org/umbrella",
+     "links": [
+      "https://www.bis.org/umbrella"
+     ],
+     "published_at": "2024-02-07T08:00:00+00:00",
+     "points": 5,
+     "focus": "Capital and Basel",
+     "topic": 2,
+     "left_out": null,
+     "read": false
+    }
+   ],
+   "usage": {
+    "radar_items": 7,
+    "requests": 3,
+    "pages": 2,
+    "documents": 0,
+    "characters": 1230,
+    "retry": false,
+    "writer": [
+     {
+      "steps": 9,
+      "input": 1200,
+      "output": 340
+     }
+    ]
+   }
+  }
+ ],
+ "log": "newsletter: 7 Radar items in the period, 3 on the shortlist, 3 withheld by their source's terms\nnewsletter: 2 read, 1 not read; radar items 7, requests 3, pages 2, documents 0, characters 1230\nnewsletter: 1 text files for the writer\nwriter, attempt 1: steps 9, input 1200, output 340\nissue stored as a draft: 2 items under 2 topics, 0 also worth knowing, 4 listed as not read\n"
+}
