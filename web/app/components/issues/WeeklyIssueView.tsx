@@ -4,7 +4,9 @@
 // Everything stored is a text node, and every source opens in a new tab, as on the regulatory issue's page (IssueView.tsx).
 //
 // Print (A4, one or two pages): the site's header, menu and buttons are hidden, and globals.css gives the light tokens to
-// a page that holds `data-letter`, whatever theme the screen has.
+// a page that holds `data-letter`, whatever theme the screen has. The sizes below keep the longest letter the guard lets
+// through on two pages with room to spare, in a wider font too: a source runs on after its text, and "Could not be read"
+// stands in two columns.
 import Link from "next/link";
 import PrintButton from "@/app/portfolio/analytics/factsheet/PrintButton";
 import { Badge } from "@/components/ui/badge";
@@ -14,12 +16,26 @@ import { weeklyMinutes, type SourceLine, type WeeklyItem, type WeeklyRow } from 
 
 const PRINT_CSS = `
 @media print {
-  @page { size: A4; margin: 14mm; }
+  @page { size: A4; margin: 12mm; }
   body > header, nav, footer { display: none !important; }
   body { background: var(--bg) !important; }
-  [data-letter] { zoom: 0.8; max-width: none !important; gap: 16px !important; }
+  [data-letter] { max-width: none !important; gap: 10px !important; }
   [data-letter] article, [data-letter] li { break-inside: avoid; }
   [data-letter] h2, [data-letter] h3 { break-after: avoid; }
+  [data-letter] section { gap: 6px; }
+  [data-letter] > header { gap: 1px; }
+  [data-letter] h1 { font-size: 18pt; }
+  [data-letter] h2 { font-size: 11pt; }
+  [data-letter] h2.section-title { font-size: 13pt; padding-top: 4px; border-top-width: 2px; }
+  [data-letter] h3, [data-letter] [data-testid="weekly-week"] { font-size: 11pt; }
+  [data-letter] p, [data-letter] li { line-height: 1.35; }
+  [data-letter] section p { font-size: 9.6pt; }
+  [data-letter] li, [data-letter] [data-testid="issue-facts"], [data-letter] [data-testid="weekly-source"] { font-size: 8pt; }
+  [data-letter] [data-testid="weekly-paragraph"], [data-letter] [data-testid="weekly-ai-item"] { display: block; font-size: 9.6pt; line-height: 1.35; }
+  [data-letter] p:has(+ [data-testid="weekly-source"]), [data-letter] [data-testid="weekly-source"] { display: inline; }
+  [data-letter] [data-testid="weekly-source"] { margin-left: 6px; }
+  [data-letter] [data-testid="weekly-unread"] ul { display: block; columns: 2; column-gap: 20px; }
+  [data-letter] [data-testid="weekly-unread"] li { margin-bottom: 3px; }
 }`;
 
 const QUIET = "text-xs text-muted-foreground";
