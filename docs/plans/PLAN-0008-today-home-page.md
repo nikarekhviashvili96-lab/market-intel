@@ -4,7 +4,7 @@ type: plan
 title: The home page "Today" — build plan for SPEC-0023 in two pull requests
 status: draft
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-25
 spec: "[[SPEC-0023-today-home-page]]"
 adrs:
   - "[[ADR-0100-stack-and-hosting]]"
@@ -55,14 +55,19 @@ the owner drops the block, T12 is struck with a dated line under the deviations 
 
 ## 2. Steps that need the owner
 
+**The owner's word of 2026-12-25:** the recommendation for the spec's Q1, Q2 and Q3; the working assumptions
+accepted; **the approval of this plan is also the yes to its two small migrations** (the pound's series in T5, the
+two US series in T14); "Market mood" is built only after the owner has seen its test. So T4 is built (the kept
+calendar), T13 shows the cited headline's tone, T14 is built, and of the steps below only three remain.
+
 | When | What | The exact words or action |
 |---|---|---|
 | Before anything | Approve the spec, then this plan | `/approve spec 0023`, then `/approve plan 0008` |
-| Before T4 | The spec's Q1: the open/closed word from a kept calendar, or no word | One sentence |
-| Before T5 | Yes to the pound migration (a one-row write to the live registry when PR 1 merges) | "Yes" |
-| After T11 | Read the mood test's result; say build, change or drop | One sentence |
-| Before T13 | The spec's Q3: which news tone stands beside the digest points | One sentence |
-| Before T14 | The spec's Q2: add the two US series (a migration), or show what is stored under its true name | One sentence; "Yes" covers the migration |
+| Before T4 | The spec's Q1 — **answered 2026-12-25:** the kept calendar | — |
+| Before T5 | The pound migration (a one-row write to the live registry when PR 1 merges) — **yes given with the plan's approval, 2026-12-25** | — |
+| After T11 | Read the mood test's result; say build, change or drop. **T12 is not started before this word** | One sentence |
+| Before T13 | The spec's Q3 — **answered 2026-12-25:** the tone of the headline each point cites | — |
+| Before T14 | The spec's Q2 — **answered 2026-12-25:** add the two US series; the migration's yes is given with the plan's approval | — |
 | After each pull request | A look at the live page on a computer and a phone | The owner's word |
 
 A question that is not answered when its task comes up does not stop the rest: the task takes the spec's fallback

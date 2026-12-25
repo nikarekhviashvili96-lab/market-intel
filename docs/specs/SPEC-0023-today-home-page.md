@@ -4,7 +4,7 @@ type: spec
 title: The home page "Today" — nine blocks from stored data, with one main story, the lari cards and "Market mood"
 status: review
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-25
 intent: "[[intent]]"
 adrs:
   - "[[ADR-0101-data-and-access-model]]"
@@ -339,6 +339,11 @@ the digest and the newsletter are judged by their own specs' guards.
 
 ## 9. Open questions
 
+**Answered by the owner on 2026-12-25: the recommendation for all three.** Q1 — the open/closed word for New York
+and London from a kept calendar, the time only for Tbilisi. Q2 — the two US series are added from FRED (the owner's
+approval of [[PLAN-0008-today-home-page]] is the yes to that migration). Q3 — beside each point, the stored tone of
+the headline it cites. The questions are kept below as the record of what was offered.
+
 - **Q1 — "open" or "closed" beside the three times: a kept calendar, or no word?** The owner allowed both.
   Recommendation: show the word for New York and London from a small table kept in the repository, copied once a
   year from each exchange's own published calendar (holidays and early closes, §4.7) and recorded with its source
@@ -363,7 +368,8 @@ the digest and the newsletter are judged by their own specs' guards.
 
 These are points the owner's message does not settle. The spec check allows three questions in §9, so these are
 asked together in the pull request's text and in the report; an answer replaces the line here before approval, or
-arrives later as a dated line in the plan.
+arrives later as a dated line in the plan. **The owner accepted all fifteen on 2026-12-25**, and added one rule:
+"Market mood" is built only after the owner has seen its test (the plan's stop after T11).
 
 | No. | Assumption | Why this one |
 |---|---|---|
@@ -385,6 +391,8 @@ arrives later as a dated line in the plan.
 
 ## Change history
 
+- 2026-12-25 — the owner's answers recorded: the recommendation for Q1, Q2 and Q3 (§9), the working assumptions
+  accepted (§10), "Market mood" built only after the owner has seen its test. No requirement changed.
 - 2026-12-23 — first version, from the owner's fourth message of 2026-12-23 (task D-128). The mood yardstick is
   defined but not tested: no stored history could be read in this session.
 - 2026-12-23 — one round of the spec reviewer (verdict: needs changes; 6 high and 6 medium findings), all twelve
