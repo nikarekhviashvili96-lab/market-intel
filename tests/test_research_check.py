@@ -1,0 +1,436 @@
+"""The check of a Research report (ADR-0116 §5; REQ-2505, REQ-2506, REQ-2515; AC-2504 to AC-2509, AC-2520; PLAN-0016 T2).
+The names in quotes are the cases of the plan's §2a."""
+
+from __future__ import annotations
+
+import copy
+import dataclasses
+from typing import Any
+
+import pytest
+
+from ingest.research import check, form
+from ingest.research import text as t
+from ingest.research.check import Part, Record, Refused
+from tests import research_answers as a
+
+
+def report(given: dict[str, Any], record: Record | None = None) -> check.Report:
+    return check.check_reading(given, record or a.record(), a.OVERVIEW)
+
+
+def first(given: dict[str, Any], record: Record | None = None) -> dict[str, Any]:
+    return report(given, record).statements[0]
+
+
+def refusal(given: Any, record: Record | None = None, request: check.Request = a.OVERVIEW) -> str:
+    with pytest.raises(Refused) as caught:
+        check.check_reading(given, record or a.record(), request)
+    assert caught.value.reason in form.REFUSALS
+    return caught.value.reason
+
+
+def rules(given: dict[str, Any]) -> list[str]:
+    """The rules the first statement of the law session broke."""
+    return [p.removeprefix("s1: ") for p in report(given).problems if p.startswith("s1: ")]
+
+
+# ── a good report ──────────────────────────────────────────────────────────────────────────────────────────────────
+def test_a_good_report_passes_whole():
+    good = a.answers(a.power(), assessments=(a.grade(),))
+    found = report(good)
+    assert (found.failed, found.total, len(found.statements)) == (0, 24, 24)
+    assert found.statements[0]["row"]["article"] == "Article 15" and found.statements[0]["press"] is False
+
+
+def test_the_same_answers_give_the_same_ids_and_are_not_changed():
+    given = a.answers(a.power(), assessments=(a.grade(),))
+    before = copy.deepcopy(given)
+    assert report(given).statements == report(given).statements and given == before
+
+
+# ── documents and quotes ───────────────────────────────────────────────────────────────────────────────────────────
+def test_number_never_given():
+    assert refusal(a.answers({**a.power(), "documents": [9]})) == "document_not_read"
+    assert refusal(a.answers({**a.power(), "quotes": [a.quote(9, a.Q_POWER)]})) == "document_not_read"
+
+
+def test_number_from_another_session():
+    rec = a.record()
+    only_sector = [p for p in rec.parts if not (p.session == "law" and p.document == 3)]
+    given = a.answers(a.statement("p2", "The sector is large.", 3, a.Q_FIGURE))
+    assert refusal(given, dataclasses.replace(rec, parts=only_sector)) == "document_not_read"
+    assert first(given)["documents"] == [3]
+
+
+def with_law_parts(*pieces: tuple[int, int]) -> Record:
+    """The law session read only these places of document 1."""
+    rec = a.record()
+    parts = [p for p in rec.parts if not (p.session == "law" and p.document == 1)]
+    return dataclasses.replace(rec, parts=[*parts, *(Part("law", 1, i, a.LAW[i:j]) for i, j in pieces)])
+
+
+def test_quote_never_read_and_part_of_another_session():
+    at = a.LAW.index("Article 15-1")
+    assert refusal(a.answers(a.power()), with_law_parts((at, len(a.LAW)))) == "quote_not_read"
+
+
+def test_quote_across_a_gap_and_touching_parts():
+    middle = a.LAW.index("licence of a commercial")
+    assert first(a.answers(a.power()), with_law_parts((0, middle), (middle, len(a.LAW))))["row"]["article"] == "Article 15"
+    assert first(a.answers(a.power()), with_law_parts((0, middle + 9), (middle, len(a.LAW))))
+    assert refusal(a.answers(a.power()), with_law_parts((0, middle), (middle + 3, len(a.LAW)))) == "quote_not_read"
+    # what stands on both sides of a gap is not one passage, even when it reads like one
+    gap = a.LAW.index("the licence of a commercial")
+    joined = a.answers(a.statement("p2", "The Bank acts.", quoted=a.Q_POWER.replace("withdraw the licence", "withdraw licence")))
+    assert refusal(joined, with_law_parts((0, gap), (gap + 4, len(a.LAW)))) == "quote_not_read"
+
+
+@pytest.mark.parametrize("altered", [
+    a.Q_POWER.replace("may", "must"), a.Q_FINE.replace("1,500", "2,500"), a.Q_RATIO.replace("15%", "5%"),
+    a.Q_FINE[a.Q_FINE.index("500 lari"):], a.Q_POWER[1:]])
+def test_an_altered_quote_refuses(altered: str):
+    assert refusal(a.answers(a.statement("p2", "The Bank acts.", quoted=altered))) == "quote_not_read"
+
+
+def test_a_quote_cut_at_a_number_at_the_edge_of_what_was_read():
+    at = a.LAW.index("1,500 lari") + 2  # the part begins inside "1,500"
+    quoted = "500 lari for each day of the breach."
+    read = with_law_parts((0, a.LAW.index("Article 15.")), (at, len(a.LAW)))
+    assert refusal(a.answers(a.statement("p2", "The Bank acts.", quoted=quoted)), read) == "quote_not_read"
+    assert report(a.answers(a.statement("p2", "The Bank acts.", quoted=quoted[4:])), read).problems == ["s1: short quote"]
+
+
+def test_spaces_quotation_marks_and_dashes_are_letter_forms():
+    given = a.answers(a.statement("p2", "The Bank acts.", quoted="The  Bank supervises\ncommercial banks and other\u00a0credit institutions"))
+    assert first(given)["id"] == "s1"
+
+
+def test_one_word_quote():
+    assert rules(a.answers(a.statement("p2", "The Bank acts.", quoted="The Bank supervises"))) == ["short quote"]
+
+
+# ── numbers, translations, absence ─────────────────────────────────────────────────────────────────────────────────
+def test_a_number_no_cited_part_holds_leaves_the_statement_out():
+    found = report(a.answers(a.statement("p2", "The Bank supervises 34 banks.")))
+    assert found.statements[0]["id"] == "s2" and (found.failed, found.problems) == (1, ["s1: numbers"])
+
+
+def test_number_only_in_an_unread_part():
+    given = a.answers(a.statement("p2", "An appeal is open for 30 days."))
+    assert first(given)["id"] == "s1"
+    assert check.check_reading(given, with_law_parts((0, a.LAW.index("Article 15-1"))), a.OVERVIEW).problems == ["s1: numbers"]
+
+
+def translated(translation: str | None) -> dict[str, Any]:
+    return a.answers(a.statement("p2", "The least capital is set by law.", 2, quotes=[a.quote(2, a.Q_RUSSIAN, translation)]))
+
+
+def test_translation_changes_the_amount():
+    assert rules(translated("The least charter capital of a bank is 100 billion soums from 1 April 2024.")) == []
+    assert rules(translated("The least charter capital of a bank is 10 billion soums from 1 April 2024.")) == ["numbers of a translation"]
+    assert rules(translated(None)) == ["no translation"]
+
+
+def test_a_translation_says_absent_only_when_the_original_does():
+    assert "absence wording" in rules(translated("There is no law on capital: 100 billion soums from 1 April 2024."))
+
+
+@pytest.mark.parametrize("text", [
+    "Such a law does not exist.", "There is no deposit insurance law.", "The country has no resolution framework.",
+    "There are currently no rules on this.", "The law doesn't exist.", "No such authority was named.",
+    "No separate law governs crypto-assets.", "The framework is absent.", "ასეთი კანონი არ არსებობს.", "ქვეყანას კანონი არ აქვს."])
+def test_absence_forms(text: str):
+    assert t.says_absent(text)
+
+
+@pytest.mark.parametrize("text", [
+    "A deposit insurance law was not found.", "The Bank may not lend to a bank.", "Notice is given within ten days.",
+    "The Bank shall not exceed the limit.", "ასეთი კანონი ვერ მოიძებნა.", "კანონი არ არის სავალდებულო."])
+def test_what_is_no_absence_form(text: str):
+    assert not t.says_absent(text)
+
+
+def test_absence_wording_leaves_the_statement_out():
+    assert rules(a.answers(a.statement("p2", "A law on this does not exist."))) == ["absence wording"]
+
+
+def test_more_than_one_in_ten_refuses():
+    bad = [a.statement("p2", "A law on this does not exist.")] * 3
+    assert report(a.answers(*bad, filler=25)).failed == 3
+    assert refusal(a.answers(*bad, filler=24)) == "too_many_failed"
+
+
+# ── the tables ─────────────────────────────────────────────────────────────────────────────────────────────────────
+def field(part: str, quoted: str, document: int = 1, **fields: str) -> tuple[dict[str, Any], check.Report]:
+    s = a.statement(part, "The rule is stated in the source.", document, quoted, row=a.row(**fields))
+    sessions = {"law": lambda: a.answers(s), "sector": lambda: a.answers(sector=(s,)), "assessments": lambda: a.answers(assessments=(s,))}
+    found = report(sessions[form.part(part)["writer"]]())
+    return next(x for x in found.statements if x["row"]), found
+
+
+@pytest.mark.parametrize(("value", "stands"), [
+    ("1,500 lari", True), ("up to 1,500 lari", True), ("500 lari", False), ("1,500", False), ("2,500 lari", False), ("1,500 USD", False)])
+def test_amount_not_in_quote(value: str, stands: bool):
+    row, found = field("p4", a.Q_FINE, value=value)
+    assert (row["row"]["value"] == value) is stands and found.failed == (0 if stands else 1)
+
+
+def test_5_in_15():
+    assert field("p5", a.Q_RATIO, value="15%")[0]["row"]["value"] == "15%"
+    assert field("p5", a.Q_RATIO, value="5%")[0]["row"]["value"] is None
+
+
+@pytest.mark.parametrize(("value", "quote", "stands"), [
+    ("$500", "a fine of $500 million is due", False), ("$500 million", "a fine of $500 million is due", True),
+    ("500 lari", "a fine of 1 500 lari is due", False), ("5 lari", "the result was -5 lari", False),
+    ("5 banks", "there are 5 banks here", True), ("0.5%", "a fee of 10.5% is due", False)])
+def test_a_field_stands_whole(value: str, quote: str, stands: bool):
+    assert t.field_stands(value, quote) is stands
+
+
+def test_a_figure_needs_its_date():
+    good = field("p8", a.Q_FIGURE, 3, value="250 billion lari", date="December 2025")[0]["row"]
+    assert (good["value"], good["date"]) == ("250 billion lari", "December 2025")
+    bad, found = field("p8", a.Q_FIGURE, 3, value="250 billion lari", date="December 2024")
+    assert bad["row"]["date"] is None and found.failed == 1
+
+
+def test_an_honest_empty_field_is_no_failure():
+    row, found = field("p4", a.Q_FINE, value="could not be established")
+    assert row["row"]["value"] is None and found.failed == 0
+
+
+@pytest.mark.parametrize(("article", "quoted", "stands"), [
+    ("Article 15", a.Q_POWER, True), ("15", a.Q_POWER, True), ("15(2)", a.Q_POWER.replace("(2)", ""), True),
+    ("Article 14", a.Q_POWER, False),  # "article far from quote"
+    ("Article 40", a.Q_POWER + ", as Article 40 provides.", False),  # "article only cross-referenced"
+    ("Article 15-1", a.Q_POWER, False), ("Article 15", "A decision under this law may be appealed to the court within 30 days", False),
+    ("Article 15-1", "A decision under this law may be appealed to the court within 30 days", True)])
+def test_article_far_from_quote(article: str, quoted: str, stands: bool):
+    row, found = field("p3", quoted, article=article)
+    assert (row["row"]["article"] == article) is stands and found.failed == (0 if stands else 1)
+
+
+def test_headings_in_other_languages_and_references_at_a_line_start():
+    folded = t.fold("Статья 7. Капитал\nმუხლი 12¹. საჯარიმო\n15-modda. Litsenziya\nArticle 9 of the Law applies.\nArticle 10\nText")
+    assert [n for _, n in t.headings(folded)] == ["7", "12-1", "15", "10"]
+
+
+# ── grades ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+def graded(**row: str | None) -> tuple[dict[str, Any], check.Report]:
+    s = a.grade()
+    s["row"].update(row)
+    found = report(a.answers(assessments=(s,)))
+    return next(x for x in found.statements if x["part"] == "p9")["row"], found
+
+
+def test_an_official_grade_carries_its_assessment():
+    row, found = graded(grade="MNC")
+    assert (row["grade"], row["assessment"], found.failed) == ("Materially non-compliant", "Document 3", 0)
+
+
+@pytest.mark.parametrize("wrong", [
+    {"grade": "Largely compliant"},  # "largely claimed, materially non-compliant quoted"
+    {"date": None}, {"edition": None},  # "grade without assessment date or edition"
+    {"edition": "April 2024"}, {"date": "June"},  # "edition not in the document"
+    {"principle": "8"}, {"grade": "Good"}])
+def test_a_grade_that_does_not_hold_is_not_shown(wrong: dict[str, str | None]):
+    row, found = graded(**wrong)
+    assert row["grade"] is None and "assessment" not in row and found.failed == 1
+
+
+def test_grade_from_press_or_an_official_site_is_not_a_grade():
+    for label in ("press", "official"):
+        rec = a.record()
+        documents = {**rec.documents, 3: dataclasses.replace(rec.documents[3], label=label)}
+        found = report(a.answers(assessments=(a.grade(),)), dataclasses.replace(rec, documents=documents))
+        assert next(x for x in found.statements if x["row"])["row"]["grade"] is None
+
+
+@pytest.mark.parametrize(("quote", "grade"), [
+    ("Assessment of Principle 7 Materially Non- Compliant", (7, "Materially non-compliant")),
+    ("7 MNC", (7, "Materially non-compliant")), ("7. Major acquisitions MNC", None),
+    ("Principle 8 Largely Compliant, Principle 9 Compliant", None),  # "two principles in one quote"
+    ("Principle 8 Largely Compliant or Compliant", None), ("Principles 7 and 8 Compliant", None),
+    ("Principle 16 is important", None), ("Principle 3 Non-Compliant", (3, "Non-compliant"))])
+def test_two_principles_in_one_quote(quote: str, grade: tuple[int, str] | None):
+    assert t.quoted_grade(quote) == grade
+
+
+def test_grade_in_prose_and_own_finding_with_grade_word():
+    claimed = a.statement("p10", "The country is largely compliant.", 3, a.Q_FIGURE)
+    assert report(a.answers(assessments=(claimed,))).failed == 1
+    said = {**a.grade(), "text": "Principle 7 was graded materially non-compliant."}
+    assert report(a.answers(assessments=(said,))).failed == 0
+    assert not t.grade_words("Banks that are non-compliant pay a fine.", strict=False)
+    assert t.grade_words("The system was rated LC.", strict=False) == {"Largely compliant"}
+
+
+# ── press, laws, plain text ────────────────────────────────────────────────────────────────────────────────────────
+def test_press_part_and_press_marked():
+    in_part = a.statement("p12", "A new act is planned.", 4, a.Q_PRESS)
+    assert report(a.answers(sector=(in_part,))).failed == 0
+    assert report(a.answers(sector=(a.statement("p12", "The Bank acts."),))).failed == 1
+    assert first(a.answers(a.statement("p2", "A new act is planned.", 4, a.Q_PRESS)))["press"] is True
+
+
+def test_a_row_resting_only_on_press_has_no_field():
+    row, found = field("p5", a.Q_PRESS, 4, value="act in 2027")
+    assert row["row"]["value"] is None and found.failed == 1
+
+
+def law(**fields: str | None) -> dict[str, Any]:
+    entry = {"title": "Law on the National Bank", "date": None, "version": None, "read": "original", "text_date": None, **fields}
+    return a.statement("p6", "The law sets up the Bank.", law=entry)
+
+
+def test_a_law_read_only_as_a_translation_carries_a_warning():
+    assert first(a.answers(law()))["law"]["warning"] is False
+    assert first(a.answers(law(read="official translation")))["law"]["warning"] is True
+    assert rules(a.answers(law(date="4 May 1999"))) == ["numbers"]
+    assert rules(a.answers({**law(), "law": None})) == ["no law named"]
+
+
+@pytest.mark.parametrize("text", [
+    "See <b>this</b>.", "See [the law](x).", "**Strong** words.", "Open https://example.org/x now.", "Open www.example.org now.",
+    "Open nbg.gov.ge now.", "Hidden\u200bmark.", "An &lt;b&gt; mark.", "![x] picture", "Write to a@b.org."])
+def test_markup_and_addresses_refuse(text: str):
+    assert refusal(a.answers(a.statement("p2", text))) == "plain_text"
+
+
+def test_an_answer_of_another_shape_or_none_refuses():
+    given = a.answers()
+    assert refusal({**given, "sector": None}) == "no_answer"
+    assert refusal({k: v for k, v in given.items() if k != "sector"}) == "no_answer"
+    assert refusal({**given, "sector": {**given["sector"], "more": 1}}) == "shape"
+    assert refusal({**given, "law": a.answer({**a.power(), "part": "p8"})}) == "shape"
+
+
+# ── the comparison ─────────────────────────────────────────────────────────────────────────────────────────────────
+def compared(**changed: dict[str, Any]) -> check.Report:
+    return check.check_reading(a.comparison(**changed), a.COMPARISON_RECORD, a.STANDARD)
+
+
+def test_twelve_rows_each_with_one_mark():
+    found = compared()
+    assert [s["requirement"]["id"] for s in found.statements] == [f"KA{n}" for n in range(1, 13)]
+    assert found.statements[2]["requirement"]["title"] == "Requirement 3" and found.failed == 0
+    assert found.statements[2]["row"]["article"] == "Article 15"
+
+
+@pytest.mark.parametrize("wrong", [2, 13])
+def test_a_requirement_twice_or_unknown_refuses(wrong: int):
+    assert refusal(a.comparison(KA3=a.requirement(wrong)), a.COMPARISON_RECORD, a.STANDARD) == "comparison_rows"
+
+
+def test_a_mark_without_an_official_quote_is_not_established():
+    for weak in (a.requirement(3, quotes=[]), a.requirement(3, document=4, quoted=a.Q_PRESS, row=None)):
+        found = compared(KA3=weak)
+        assert found.statements[2]["requirement"]["mark"] == form.NOT_ESTABLISHED
+    assert compared(KA3=a.requirement(3, form.NOT_ESTABLISHED)).statements[2]["requirement"]["mark"] == form.NOT_ESTABLISHED
+
+
+def test_a_failed_comparison_row_stays_in_its_table():
+    found = compared(KA3=a.requirement(3, text="The country is largely compliant."))
+    assert len(found.statements) == 12 and found.failed == 1
+    assert found.statements[2]["text"] == "" and found.statements[2]["requirement"]["mark"] == form.NOT_ESTABLISHED
+
+
+def test_general_good_practice_is_marked_chosen_by_the_ai():
+    request = check.Request("comparison", standards=(check.GOOD_PRACTICE,))
+    given = a.comparison()
+    for n, s in enumerate(s for x in given.values() for s in x["statements"]):
+        s["requirement"].update(id=None, title=f"Practice {'x' * (n + 1)}")
+    found = check.check_reading(given, a.COMPARISON_RECORD, request)
+    assert {s["requirement"]["chosen_by_ai"] for s in found.statements} == {True}
+    assert found.statements[0]["requirement"]["id"] == "gp-1"
+    given["comparison-1"]["statements"][0]["requirement"]["title"] = None
+    assert refusal(given, a.COMPARISON_RECORD, request) == "comparison_rows"
+
+
+# ── conclusions ────────────────────────────────────────────────────────────────────────────────────────────────────
+def conclude(*sentences: tuple[str, list[str]], given: list[str] | None = None) -> check.Report:
+    found = report(a.answers(a.power(), assessments=(a.grade(),)))
+    answer = {"sentences": [{"text": text, "rests_on": ids} for text, ids in sentences]}
+    return check.check_conclusions(answer, found, given if given is not None else [s["id"] for s in found.statements])
+
+
+def why_not(*sentences: tuple[str, list[str]], given: list[str] | None = None) -> str:
+    with pytest.raises(Refused) as caught:
+        conclude(*sentences, given=given)
+    return caught.value.reason
+
+
+def test_a_conclusion_rests_on_statements_it_was_given():
+    assert conclude(("The Bank may withdraw a licence.", ["s1"])).conclusions == [
+        {"id": "k1", "text": "The Bank may withdraw a licence.", "rests_on": ["s1"]}]
+    assert why_not(("The Bank acts.", ["s99"])) == "conclusion_basis"
+    assert why_not(("The Bank acts.", ["s2"]), given=["s1"]) == "conclusion_basis"  # "dropped statement in a conclusion"
+
+
+def test_a_conclusion_adds_no_number_no_absence_and_no_grade():
+    good = ("The Bank may withdraw a licence.", ["s1"])
+    for text in ("The Bank withdrew 34 licences.", "A law does not exist.", "The country is largely compliant."):
+        assert [k["id"] for k in conclude(good, (text, ["s1"])).conclusions] == ["k1"]
+        assert why_not((text, ["s1"])) == "conclusion_basis"
+
+
+def test_conclusion_too_long():
+    assert conclude(("word " * 125, ["s1"]), ("word " * 125, ["s1"]))
+    assert why_not(("word " * 125, ["s1"]), ("word " * 126, ["s1"])) == "conclusion_length"
+
+
+# ── Georgian ───────────────────────────────────────────────────────────────────────────────────────────────────────
+def georgian(changes: dict[str, str], drop: str | None = None) -> check.Report:
+    found = conclude(("The Bank may withdraw a licence.", ["s1"]))
+    texts = [{"id": i, "text": changes.get(i, "ბანკი ზედამხედველობს კომერციულ ბანკებს."), "gap": None}
+             for i in check.to_translate(found) if i != drop]
+    return check.check_georgian({"texts": texts}, found)
+
+
+def test_georgian_prose_replaces_the_english_and_nothing_else():
+    found = georgian({"s1": "ბანკს შეუძლია ლიცენზიის გაუქმება."})
+    assert found.statements[0]["text"] == "ბანკს შეუძლია ლიცენზიის გაუქმება."
+    assert found.statements[0]["quotes"][0]["text"] == a.Q_POWER and found.statements[0]["row"]["article"] == "Article 15"
+
+
+def test_a_mostly_non_georgian_statement_refuses():
+    for case in ({"changes": {"s1": "The Bank may withdraw the ლიცენზია."}}, {"changes": {}, "drop": "s1"}):
+        with pytest.raises(Refused) as caught:
+            georgian(**case)
+        assert caught.value.reason == "georgian"
+
+
+def test_a_glossary_term_carries_its_english():
+    assert georgian({"s2": "დროებით ბანკს (bridge bank) ზედამხედველობს ბანკი."}).failed == 0
+    assert georgian({"s2": "დროებით ბანკს ზედამხედველობს ბანკი."}).problems == ["s2: term without its English"]
+
+
+def test_georgian_keeps_the_numbers_and_the_absence_rule():
+    assert georgian({"s2": "ბანკი ზედამხედველობს 34 ბანკს."}).problems == ["s2: numbers of a translation"]
+    assert georgian({"s2": "ასეთი კანონი არ არსებობს."}).problems == ["s2: absence wording"]
+
+
+# ── the stored body ────────────────────────────────────────────────────────────────────────────────────────────────
+def test_the_fourteen_parts_stand_in_order_with_the_notes():
+    given = a.answers(a.power(), a.statement("p2", "A new act is planned.", 4, a.Q_PRESS),
+                      a.statement("p2", "The least capital is set by law.", 2,
+                                  quotes=[a.quote(2, a.Q_RUSSIAN, "The least capital of a bank is 100 billion soums from 1 April 2024.")]))
+    given["law"].update(links=[4, 1], not_found=["The 2025 report", "It does not exist"])
+    found = report(given)
+    stored = check.body(found, a.record())
+    assert [p["heading"] for p in stored["parts"]] == [p["en"] for p in form.parts("overview")]
+    assert stored["notes"][0] == "This is an analysis, not a legal opinion."
+    assert "the aim is 3,000 to 4,000" in stored["notes"][-1]  # "word note"
+    assert stored["parts"][1]["statements"][-1]["press"] is True  # official sources first
+    assert stored["parts"][12]["documents"] == [1, 4]
+    last = " ".join(stored["parts"][13]["sentences"])
+    assert "The 2025 report" in last and "A scanned decree" in last and "https://bank.example/2 refused" in last
+    assert "exist" not in last
+    assert [d["label_text"] for d in stored["documents"]] == ["Official", "Official", "International body", "Press, blog or other"]
+
+
+def test_a_problem_never_repeats_the_answer():
+    found = report(a.answers(a.statement("p2", "SECRET 98765 does not exist.")))
+    assert found.failed == 1 and "SECRET" not in str(found.problems) and "98765" not in str(found.problems)
