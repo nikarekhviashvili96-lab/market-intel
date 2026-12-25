@@ -301,6 +301,9 @@ describe("the code of the two pages", () => {
     join("lib", "issues.ts"),
     join("lib", "issue-look.ts"),
   ];
+  /** The Generate form stands on the list page but calls its own route, so it is held to the first two scans only; its
+   *  one address is held by newsletter-generate.test.ts. */
+  const FORM = join("app", "components", "GenerateNewsletter.tsx");
   // comments are taken out, but not the "//" of an address inside a string (it follows a colon)
   const strip = (text: string) => text.replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, "");
   const code = (f: string) => strip(readFileSync(join(WEB, f), "utf8"));
@@ -322,10 +325,11 @@ describe("the code of the two pages", () => {
 
   it("never sets HTML from a string and renders no markdown", () => {
     expect(files.length).toBeGreaterThanOrEqual(5);
-    for (const f of files) expect(code(f), f).not.toMatch(HTML);
+    for (const f of [...files, FORM]) expect(code(f), f).not.toMatch(HTML);
   });
 
   it("is not in the cross-request cache, and calls no outside address", () => {
+    expect(code(FORM), FORM).not.toMatch(CACHE);
     for (const f of files) {
       expect(code(f), f).not.toMatch(CACHE);
       expect(code(f), f).not.toMatch(OUTSIDE);
