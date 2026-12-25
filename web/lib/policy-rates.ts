@@ -35,11 +35,15 @@ function steps(points: readonly Point[], from: string): Point[] {
   return all.filter((p, i) => i === 0 || i === all.length - 1 || p.value !== all[i - 1].value);
 }
 
-export function policyRates(series: ReadonlyMap<string, SeriesData>, now: Date): { charts: RateChart[]; credits: string[] } {
+/** What a viewer sees of this block: Georgia's inflation, as on /economy/georgia (REQ-2311(a)). Row-level security alone
+ *  would also show the two series of the shared FRED source. */
+const FOR_A_VIEWER: ReadonlySet<string> = new Set(["GEOSTATCPIYOY"]);
+
+export function policyRates(series: ReadonlyMap<string, SeriesData>, now: Date, role: "owner" | "viewer"): { charts: RateChart[]; credits: string[] } {
   const from = monthsBefore(now.toISOString().slice(0, 10), MONTHS_SHOWN);
   const today = easternDate(now);
   const used: SeriesData[] = [];
-  const has = (id: string) => (series.get(id)?.points.length ? series.get(id)! : null);
+  const has = (id: string) => ((role === "owner" || FOR_A_VIEWER.has(id)) && series.get(id)?.points.length ? series.get(id)! : null);
   const latest = (s: SeriesData, name: string, points: readonly Point[], digits: number) => {
     used.push(s);
     const { date, value } = points.at(-1)!;

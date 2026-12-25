@@ -428,7 +428,7 @@ async function CompareBlock() {
 async function RatesBlock() {
   const loaded = await storedSeries();
   if (loaded.kind === "no-role") return null;
-  const { charts, credits } = policyRates(loaded.series, new Date());
+  const { charts, credits } = policyRates(loaded.series, new Date(), loaded.role);
   if (!charts.length) return null;
   const card = ({ id, title, lines, rows, latest, note }: RateChart) => (
     <div key={id} className={`${CARD} gap-3 ${id === "rates" ? "lg:col-span-2" : ""}`} data-chart-of={id}>

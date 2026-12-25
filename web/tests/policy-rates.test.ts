@@ -34,7 +34,7 @@ describe("policy rates and inflation", () => {
   });
 
   it("the rates: steps, five years, opening with the rate then in force; unchanged days are left out", () => {
-    const rates = chart(policyRates(stored(RATE_IDS), NOW), "rates")!;
+    const rates = chart(policyRates(stored(RATE_IDS), NOW, "owner"), "rates")!;
     expect(names(rates)).toEqual(["Georgia: National Bank's policy rate", "United States: federal funds target rate, upper limit"]);
     expect(rates.lines.every((l) => l.step)).toBe(true);
     const of = (k: string) => rates.rows.filter((r) => r[k] !== null).map((r) => [r.date, r[k]]);
@@ -45,12 +45,12 @@ describe("policy rates and inflation", () => {
   });
 
   it("without the target rate the effective rate stands under its own name", () => {
-    const rates = chart(policyRates(stored(RATE_IDS.filter((id) => id !== "DFEDTARU")), NOW), "rates");
+    const rates = chart(policyRates(stored(RATE_IDS.filter((id) => id !== "DFEDTARU")), NOW, "owner"), "rates");
     expect(names(rates)).toEqual(["Georgia: National Bank's policy rate", "United States: effective federal funds rate"]);
   });
 
   it("the United States: PCE against the 2 % goal", () => {
-    const us = chart(policyRates(stored(RATE_IDS), NOW), "us")!;
+    const us = chart(policyRates(stored(RATE_IDS), NOW, "owner"), "us")!;
     expect(names(us)).toEqual(["PCE price index, year on year", "Federal Reserve's goal, 2 %"]);
     expect(us.latest).toMatchObject([{ value: "3.0%", date: "2026-11-01" }]);
     expect(us.rows.every((r) => r.goal === 2)).toBe(true);
@@ -59,7 +59,7 @@ describe("policy rates and inflation", () => {
   });
 
   it("only CPI stored: it is called CPI, no target line is drawn, and the note says why", () => {
-    const us = chart(policyRates(stored(RATE_IDS.filter((id) => id !== "PCEPI")), NOW), "us")!;
+    const us = chart(policyRates(stored(RATE_IDS.filter((id) => id !== "PCEPI")), NOW, "owner"), "us")!;
     expect(names(us)).toEqual(["Consumer prices, all items (CPI), year on year"]);
     expect(us.latest[0].value).toBe("4.0%");
     expect(us.rows.some((r) => "goal" in r)).toBe(false);
@@ -67,22 +67,30 @@ describe("policy rates and inflation", () => {
   });
 
   it("Georgia: consumer prices against the bank's 3 % target", () => {
-    const georgia = chart(policyRates(stored(RATE_IDS), NOW), "georgia")!;
+    const georgia = chart(policyRates(stored(RATE_IDS), NOW, "owner"), "georgia")!;
     expect(names(georgia)).toEqual(["Consumer prices (CPI), year on year", "NBG's inflation target, 3 %"]);
     expect(georgia.rows.every((r) => r.goal === 3)).toBe(true);
     expect(georgia.latest[0]).toMatchObject({ value: "7.2%", date: "2026-11-01" });
   });
 
   it("only what is stored is drawn, with only its own credit; nothing stored, no chart", () => {
-    const one = policyRates(stored(["GEOSTATCPIYOY"]), NOW);
+    const one = policyRates(stored(["GEOSTATCPIYOY"]), NOW, "owner");
     expect(one.charts.map((c) => c.id)).toEqual(["georgia"]);
     expect(one.credits).toEqual(["credit GEOSTATCPIYOY"]);
-    expect(policyRates(new Map(), NOW).charts).toEqual([]);
+    expect(policyRates(new Map(), NOW, "owner").charts).toEqual([]);
     // an index one month long has no change on a year before
-    expect(policyRates(new Map([["PCEPI", { ...stored(["PCEPI"]).get("PCEPI")!, points: STORED.PCEPI.slice(-1) }]]), NOW).charts).toEqual([]);
+    expect(policyRates(new Map([["PCEPI", { ...stored(["PCEPI"]).get("PCEPI")!, points: STORED.PCEPI.slice(-1) }]]), NOW, "owner").charts).toEqual([]);
+  });
+
+  it("a viewer gets Georgia's inflation only, whatever is stored: no rate, no United States, no credit of theirs", () => {
+    const view = policyRates(stored(RATE_IDS), NOW, "viewer");
+    expect(view.charts.map((c) => c.id)).toEqual(["georgia"]);
+    expect(view.credits).toEqual(["credit GEOSTATCPIYOY"]);
+    // the two series of the shared FRED source alone: nothing at all
+    expect(policyRates(stored(["DFF", "CPIAUCSL"]), NOW, "viewer")).toEqual({ charts: [], credits: [] });
   });
 
   it("a series whose newest value is older than its rule is marked", () => {
-    expect(chart(policyRates(stored(RATE_IDS, 3), NOW), "rates")!.latest.map((l) => l.stale)).toEqual([true, false]);
+    expect(chart(policyRates(stored(RATE_IDS, 3), NOW, "owner"), "rates")!.latest.map((l) => l.stale)).toEqual([true, false]);
   });
 });

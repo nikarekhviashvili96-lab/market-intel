@@ -12,7 +12,7 @@ import { FAKE_URL, SELL_PORTFOLIO, SELL_PORTFOLIO_NAME, STORY_PICTURE, TEST_EMAI
 type Switches = {
   role?: "owner" | "viewer" | "none"; digest?: "sample" | "none" | "today"; radar?: 0 | 1; flag?: string;
   story?: "plain" | "picture" | "host" | "nocause" | "unsafe"; movers?: "none" | "news" | "unsafe"; lari?: "default" | "full" | "stale"; nofund?: 0 | 1; latefund?: 0 | 1;
-  watch?: "lists" | "none" | "rise" | "fall"; rates?: "none" | "pce" | "cpi"; quiet?: 1;
+  watch?: "lists" | "none" | "rise" | "fall"; rates?: "none" | "pce" | "cpi" | "all"; quiet?: 1;
 };
 const fake = (s: Switches) => fetch(`${FAKE_URL}/__fake/today?${new URLSearchParams(Object.entries(s).map(([k, v]) => [k, String(v)]))}`, { method: "POST" });
 const DEMO = "00000000-0000-4000-8000-0000000000d1";
@@ -508,6 +508,28 @@ test("a viewer sees no block of the owner's and nothing from a source that is no
   await openToday(page);
   expect(await order(page)).toEqual(["rates"]);
   await expect(page.locator("[data-chart-of]")).toHaveCount(1);
+});
+
+// Two of the block's four US series come from the shared FRED source, so row-level security alone would show them.
+test("with every rate series stored a viewer still sees Georgia's inflation only; the owner sees all three charts", async ({ page }) => {
+  await fake({ ...FULL, role: "viewer", rates: "all" });
+  await logIn(page);
+  await openToday(page);
+  expect(await order(page)).toEqual(["rates"]);
+  await expect(page.locator("[data-chart-of]")).toHaveCount(1);
+  await expect(page.locator('[data-chart-of="georgia"]')).toContainText("Consumer prices (CPI), year on year");
+  const answer = await (await page.context().request.get("/")).text();
+  expect(answer).toContain("Consumer prices (CPI), year on year");
+  const rest = answer.replaceAll("Consumer prices (CPI), year on year", ""); // Georgia's own line, the one "CPI" there
+  for (const word of ["federal funds", "CPI", "PCE", "Federal Reserve", "United States:", "in the United States", "DFF", "Sample: fred", "Bureau of Labor"]) expect(rest, word).not.toContain(word);
+
+  await fake({ role: "owner", quiet: 1 });
+  await openToday(page);
+  const charts = page.locator("[data-chart-of]");
+  await expect(charts).toHaveCount(3);
+  await expect(charts.nth(0)).toContainText("United States: federal funds target rate, upper limit"); // not the effective rate
+  await expect(page.locator('[data-chart-of="us"]')).toContainText("PCE price index, year on year"); // not the CPI
+  await expect(page.locator('[data-chart-of="us"]')).not.toContainText("CPI");
 });
 
 test("an account without a role sees the no-access sentence and no block", async ({ page }) => {
