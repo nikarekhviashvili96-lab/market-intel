@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { shapeOf, STATE_NAMES, type PageRecord, type StateName } from "@/e2e/economy-record";
+import { items, missing, REMOVED_SINCE, shapeOf, STATE_NAMES, withoutRemoved, type PageRecord, type StateName } from "@/e2e/economy-record";
 import { GEORGIA_CATEGORIES } from "@/lib/news-category";
 import { regionOf } from "@/lib/news-regions";
 import { FRED_API_NOTICE, FRED_TERMS_URL } from "@/lib/registry";
@@ -112,4 +112,42 @@ describe("the record of the old pages holds every block of PLAN-0004 §1", () =>
       expect(r.credits).not.toContain(shapeOf(FRED_API_NOTICE));
     });
   }
+});
+
+// D-096, the owner's decision of 2026-12-25: the Pension Fund is taken out. The record stays as it was written; the
+// comparison expects exactly the listed things to be gone from Georgia's page (e2e/economy-record.ts REMOVED_SINCE).
+describe("what the owner took out of the record's Georgia page", () => {
+  const PFG = ["PFGNAV", "PFGUNITCONS", "PFGUNITBAL", "PFGUNITDYN", "PFGPARTICIPANTS"];
+
+  for (const state of STATE_NAMES) {
+    it(`${state}: the Pension Fund's five figures, chart, heading, credit line, links and words — and nothing else`, () => {
+      const old = BEFORE[state]["/markets/georgia"];
+      const now = withoutRemoved(old);
+      expect(JSON.stringify(now), "nothing of it is expected on the page any more").not.toMatch(/pension|PFG|portfolio/i);
+      const { figures, charts } = old;
+      expect(now.figures).toEqual(figures.slice(0, 6));
+      expect(now.charts).toEqual(charts.slice(0, 1));
+      expect(now.lists).toEqual(old.lists);
+      expect(now.header).toEqual({ title: "Georgia", description: old.header.description.replace(", the Pension Fund of Georgia and the latest", " and the latest") });
+      expect(missing(old.credits, now.credits)).toEqual(["Sample: Pension Fund of Georgia."]);
+      expect(missing(old.seriesLinks, now.seriesLinks).sort()).toEqual(series(PFG).sort());
+      expect(missing(old.links, now.links).sort()).toEqual(series(PFG).sort());
+      // the texts: the old ones stand in the page's order, so the fund's are one run of them (its heading to the
+      // chart's last name) and its credit line; the description has its new words
+      const from = old.texts.indexOf("Pension Fund of Georgia");
+      const to = old.texts.indexOf("Dynamic");
+      const rest = [...old.texts.slice(0, from), ...old.texts.slice(to + 1)].filter((t) => t !== "Sample: Pension Fund of Georgia.").map((t) => (t === old.header.description ? now.header.description : t));
+      expect([...now.texts].sort()).toEqual(rest.sort());
+      // nothing is expected that the record does not hold, but the three lines that changed with the removal
+      expect(missing(items(now), items(old)).map((i) => i.split(":")[0]).sort()).toEqual(["charts in order", "description", "figures in order", "text"]);
+    });
+  }
+
+  it("fails on a record that does not hold a listed thing: the list can never hide a loss", () => {
+    const old = BEFORE.owner["/markets/georgia"];
+    expect(REMOVED_SINCE.figures.map((f) => f.href)).toEqual(series(PFG));
+    expect(() => withoutRemoved({ ...old, figures: old.figures.slice(0, 10) })).toThrow(/Pension participants/);
+    expect(() => withoutRemoved({ ...old, credits: [] })).toThrow(/Sample: Pension Fund of Georgia/);
+    expect(() => withoutRemoved(withoutRemoved(old))).toThrow(/not in the record/);
+  });
 });

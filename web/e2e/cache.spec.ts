@@ -44,10 +44,10 @@ const PAGES = [
   { name: "Company", path: "/company/BGEO.L", ready: "body", root: "body" },
 ] as const;
 /** Texts that stand only inside a country page's "More data", for every reader: the calendar line, and on Georgia the
- *  Pension Fund's tiles and the one Geostat tile the key line does not show (the fake's sample data). */
+ *  one Geostat tile the key line does not show (the fake's sample data). */
 const INSIDE_MORE_DATA: Record<string, string[]> = {
   "US Economy": ["No calendar yet"],
-  Georgia: ["No calendar yet", "Pension participants", "Georgia Unemployment"],
+  Georgia: ["No calendar yet", "Georgia Unemployment"],
 };
 /** Counted, not read in the browser: the printable factsheet of the same portfolio. */
 const FACTSHEET = { name: "Factsheet", path: `/portfolio/analytics/factsheet?p=${DEMO}`, ready: "main" } as const;

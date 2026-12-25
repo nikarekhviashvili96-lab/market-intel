@@ -27,7 +27,8 @@ export type PageRecord = {
 };
 
 /** The four states of the record: who reads, and whether it is a late day (the fake's `/__fake/economy?late=1`: a
- *  stale Pension Fund tile and no stored Georgia headline). A viewer always meets the tiles hidden from viewers. */
+ *  stale Pension Fund tile — gone from the page since D-096, see REMOVED_SINCE — and no stored Georgia headline). A
+ *  viewer always meets the tiles hidden from viewers. */
 export const STATES = {
   owner: { role: "owner", late: false },
   viewer: { role: "viewer", late: false },
@@ -239,11 +240,11 @@ export function keyFirst(r: PageRecord, key: string[]): PageRecord {
 /** The only things a new page may hold that the old page did not (SPEC-0017 REQ-1704, REQ-1705; SPEC-0018 AC-1801):
  *  the "More data" line, the block headings, the two plain lines, and the one link of the empty news line — which
  *  reads "No country news in the last 30 days" and leads to News since PLAN-0005 T10 (it was "No country news yet",
- *  "Markets → News"): the one text AC-1801 names as changed. A viewer's page has the sentence without the link. */
+ *  "Markets → News"): the one text AC-1801 names as changed. A viewer's page has the sentence without the link.
+ *  "More for this country" is not among them since D-096: no country has anything under it, so the heading must not stand. */
 export const ALLOWED_NEW = [
   "text: Important news",
   "text: More data",
-  "text: More for this country",
   "text: Calendar",
   "text: No calendar yet",
   "text: No country news in the last # days", // as the comparison reads it: a number is "#" (shapeOf)
@@ -264,4 +265,74 @@ export function withTodaysAddresses<T>(value: T): T {
   if (Array.isArray(value)) return value.map((v) => withTodaysAddresses(v)) as T;
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, withTodaysAddresses(v)])) as T;
   return value;
+}
+
+/** What the owner took out of Georgia's page on 2026-12-25 (D-096: "take the Pension Fund out completely"): the group
+ *  with its heading, five figures and one chart, its credit line, its series' links and its words in the description —
+ *  written out as the record has them (shapes: shapeOf). `texts`: what a figure's tile holds, piece by piece, beside
+ *  its label. Nothing else may be missing from the page, and none of this may be on it. */
+const PORTFOLIO_TILE = ["#%", "Mon #, #", "#M", "#%", "", "p.a.", "#%", "", "#Y"];
+export const REMOVED_SINCE = {
+  page: "/markets/georgia" as OldPage,
+  group: "Pension Fund of Georgia",
+  figures: [
+    { label: "Pension Fund net assets", href: "/series/PFGNAV", texts: ["₾#bn", "Mon #, #", "#M", "#%", "", "#Y", "#%", "", "#Y"] },
+    { label: "Conservative portfolio, YTD", href: "/series/PFGUNITCONS", texts: PORTFOLIO_TILE },
+    { label: "Balanced portfolio, YTD", href: "/series/PFGUNITBAL", texts: PORTFOLIO_TILE },
+    { label: "Dynamic portfolio, YTD", href: "/series/PFGUNITDYN", texts: PORTFOLIO_TILE },
+    { label: "Pension participants", href: "/series/PFGPARTICIPANTS", texts: ["#M", "Mon #", "#M", "#K", "", "#Y", "#K", "", "#Y"] },
+  ],
+  chart: {
+    label: "The three pension portfolios",
+    title: "Unit price of each pension portfolio",
+    caption:
+      "Lari per unit, each portfolio starting at # (Conservative on Mon #, #; Balanced and Dynamic on Mon #, #); weekly, as the fund publishes it. Returns on the tiles are worked out here from these prices, so they can differ slightly from the fund's own monthly figures. Latest: Mon #, #.",
+    series: ["Conservative", "Balanced", "Dynamic"],
+    empty: null,
+  } satisfies Chart,
+  credit: "Sample: Pension Fund of Georgia.",
+  description: { old: ", the Pension Fund of Georgia and the latest Georgia news.", now: " and the latest Georgia news." },
+};
+
+/** `all` without each of `gone`, once. Throws when one of them is not there: the list names only what the record holds. */
+function without<T>(all: T[], gone: T[], what: string): T[] {
+  const rest = [...all];
+  for (const g of gone) {
+    const at = rest.findIndex((x) => JSON.stringify(x) === JSON.stringify(g));
+    if (at < 0) throw new Error(`REMOVED_SINCE names a ${what} that is not in the record: ${JSON.stringify(g)}`);
+    rest.splice(at, 1);
+  }
+  return rest;
+}
+
+/** The record of the page REMOVED_SINCE names as it is expected today: without exactly the things listed there. */
+export function withoutRemoved(r: PageRecord): PageRecord {
+  const { group, figures, chart, credit, description } = REMOVED_SINCE;
+  const gone = figures.map(({ label, href }) => {
+    const f = r.figures.find((x) => x.group === group && x.label === label && x.href === href);
+    if (!f) throw new Error(`REMOVED_SINCE names a figure that is not in the record: ${label}`);
+    return f;
+  });
+  const words = r.header.description.replace(description.old, description.now);
+  const hrefs = figures.map((f) => f.href);
+  const texts = [
+    r.header.description,
+    group,
+    // (the record's late day has one of these figures stale: its mark goes with its tile)
+    ...figures.flatMap((f, i) => [f.label, ...(gone[i].stale ? ["stale"] : []), ...f.texts]),
+    chart.title,
+    chart.caption,
+    ...chart.series,
+    credit,
+  ];
+  return {
+    ...r,
+    header: { ...r.header, description: words },
+    figures: without(r.figures, gone, "figure"),
+    charts: without(r.charts, [chart], "chart"),
+    credits: without(r.credits, [credit], "credit line"),
+    seriesLinks: without(r.seriesLinks, hrefs, "series link"),
+    links: without(r.links, hrefs, "link"),
+    texts: [...without(r.texts, texts, "text"), words],
+  };
 }
