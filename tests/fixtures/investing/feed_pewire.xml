@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Private Equity Wire News</title>
+    <atom:link href="https://privateequitywire.com/feed" rel="self" type="application/rss+xml" />
+    <link>https://privateequitywire.com/news</link>
+    <description>Sample channel</description>
+    <language>en-us</language>
+    <lastBuildDate>Thu, 24 Dec 2026 15:02:00 +0000</lastBuildDate>
+      <item>
+        <title>Sample: Private Equity Wire story 1</title>
+        <link>https://privateequitywire.com/news/sample-1</link>
+        <guid isPermaLink="true">https://privateequitywire.com/news/sample-1</guid>
+        <pubDate>Mon, 21 Dec 2026 08:30:00 +0000</pubDate>
+        <description><![CDATA[Invented text that must never be stored.]]></description>
+      </item>
+      <item>
+        <title>Sample: Private Equity Wire story 2</title>
+        <link>https://privateequitywire.com/news/sample-2</link>
+        <guid isPermaLink="true">https://privateequitywire.com/news/sample-2</guid>
+        <pubDate>Mon, 21 Dec 2026 11:30:00 +0000</pubDate>
+        <description><![CDATA[Invented text that must never be stored.]]></description>
+      </item>
+      <item>
+        <title>Sample: Private Equity Wire story 3</title>
+        <link>https://privateequitywire.com/news/sample-3</link>
+        <guid isPermaLink="true">https://privateequitywire.com/news/sample-3</guid>
+        <pubDate>Mon, 21 Dec 2026 14:30:00 +0000</pubDate>
+        <description><![CDATA[Invented text that must never be stored.]]></description>
+      </item>
+      <item>
+        <title>Sample: Private Equity Wire story 4</title>
+        <link>https://privateequitywire.com/news/sample-4</link>
+        <guid isPermaLink="true">https://privateequitywire.com/news/sample-4</guid>
+        <pubDate>Mon, 21 Dec 2026 17:30:00 +0000</pubDate>
+        <description><![CDATA[Invented text that must never be stored.]]></description>
+      </item>
+      <item>
+        <title>Sample: Private Equity Wire story 5</title>
+        <link>https://privateequitywire.com/news/sample-5</link>
+        <guid isPermaLink="true">https://privateequitywire.com/news/sample-5</guid>
+        <pubDate>Tue, 22 Dec 2026 08:30:00 +0000</pubDate>
+        <description><![CDATA[Invented text that must never be stored.]]></description>
+      </item>
+      <item>
+        <title>Sample: Private Equity Wire story 6</title>
+        <link>https://privateequitywire.com/news/sample-6</link>
+        <guid isPermaLink="true">https://privateequitywire.com/news/sample-6</guid>
+        <pubDate>Tue, 22 Dec 2026 11:30:00 +0000</pubDate>
+        <description><![CDATA[Invented text that must never be stored.]]></description>
+      </item>
+      <item>
+        <title>Sample: Private Equity Wire story 7</title>
+        <link>https://privateequitywire.com/news/sample-7</link>
+        <guid isPermaLink="true">https://privateequitywire.com/news/sample-7</guid>
+        <pubDate>Tue, 22 Dec 2026 14:30:00 +0000</pubDate>
+        <description><![CDATA[Invented text that must never be stored.]]></description>
+      </item>
+      <item>
+        <title>Sample: Private Equity Wire story 8</title>
+        <link>https://privateequitywire.com/news/sample-8</link>
+        <guid isPermaLink="true">https://privateequitywire.com/news/sample-8</guid>
+        <pubDate>Tue, 22 Dec 2026 17:30:00 +0000</pubDate>
+        <description><![CDATA[Invented text that must never be stored.]]></description>
+      </item>
+      <item>
+        <title>Sample: Private Equity Wire story 9</title>
+        <link>https://privateequitywire.com/news/sample-9</link>
+        <guid isPermaLink="true">https://privateequitywire.com/news/sample-9</guid>
+        <pubDate>Wed, 23 Dec 2026 08:30:00 +0000</pubDate>
+        <description><![CDATA[Invented text that must never be stored.]]></description>
+      </item>
+      <item>
+        <title>Sample: Private Equity Wire story 10</title>
+        <link>https://privateequitywire.com/news/sample-10</link>
+        <guid isPermaLink="true">https://privateequitywire.com/news/sample-10</guid>
+        <pubDate>Wed, 23 Dec 2026 11:30:00 +0000</pubDate>
+        <description><![CDATA[Invented text that must never be stored.]]></description>
+      </item>
+      <item>
+        <title>Sample: Private Equity Wire story 11</title>
+        <link>https://privateequitywire.com/news/sample-11</link>
+        <guid isPermaLink="true">https://privateequitywire.com/news/sample-11</guid>
+        <pubDate>Wed, 23 Dec 2026 14:30:00 +0000</pubDate>
+        <description><![CDATA[Invented text that must never be stored.]]></description>
+      </item>
+      <item>
+        <title>Sample: Private Equity Wire story 12</title>
+        <link>https://privateequitywire.com/news/sample-12</link>
+        <guid isPermaLink="true">https://privateequitywire.com/news/sample-12</guid>
+        <pubDate>Wed, 23 Dec 2026 17:30:00 +0000</pubDate>
+        <description><![CDATA[Invented text that must never be stored.]]></description>
+      </item>
+      <item>
+        <title>Sample: Private Equity Wire story 13</title>
+        <link>https://privateequitywire.com/news/sample-13</link>
+        <guid isPermaLink="true">https://privateequitywire.com/news/sample-13</guid>
+        <pubDate>Thu, 24 Dec 2026 08:30:00 +0000</pubDate>
+        <description><![CDATA[Invented text that must never be stored.]]></description>
+      </item>
+  </channel>
+</rss>

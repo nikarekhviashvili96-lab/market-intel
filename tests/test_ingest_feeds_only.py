@@ -3,7 +3,6 @@ series fetched — so a Regenerate rebuilds the digest from the latest headlines
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 
 import pytest
 
@@ -35,8 +34,8 @@ def test_feeds_only_runs_the_feeds_and_no_series(monkeypatch: pytest.MonkeyPatch
 
     def run_all(c: object, client: object, key: str, now: object):
         calls.append(key)
-        return [SimpleNamespace(source_id="finnhub", result="success", rows_added=3, error=None),
-                SimpleNamespace(source_id="bis", result="failed", rows_added=0, error="timeout")]
+        return [M.feeds.FeedRun(source_id="finnhub", result="success", rows_added=3, error=None),
+                M.feeds.FeedRun(source_id="bis", result="failed", rows_added=0, error="timeout")]
 
     monkeypatch.setattr(M.feeds, "run_all", run_all)
     monkeypatch.setattr(M.prices, "fetch_prices", lambda *a, **k: pytest.fail("prices must not be fetched"))

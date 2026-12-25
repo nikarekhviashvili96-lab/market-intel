@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"
+	xmlns:content="http://purl.org/rss/1.0/modules/content/"
+	xmlns:dc="http://purl.org/dc/elements/1.1/"
+	xmlns:atom="http://www.w3.org/2005/Atom"
+	xmlns:sy="http://purl.org/rss/1.0/modules/syndication/"
+	>
+
+<channel>
+	<title>Alternative Credit Investor</title>
+	<atom:link href="https://alternativecreditinvestor.com/feed/" rel="self" type="application/rss+xml" />
+	<link>https://alternativecreditinvestor.com/</link>
+	<description></description>
+	<lastBuildDate>Thu, 24 Dec 2026 10:06:57 +0000</lastBuildDate>
+	<language>en-GB</language>
+	<sy:updatePeriod>
+	hourly	</sy:updatePeriod>
+	<item>
+		<title>Sample: Eta leads financing for Theta&#8217;s deal</title>
+		<link>https://alternativecreditinvestor.com/2026/12/24/sample-eta/</link>
+
+		<dc:creator><![CDATA[Sample Author]]></dc:creator>
+		<pubDate>Thu, 24 Dec 2026 10:30:00 +0000</pubDate>
+				<category><![CDATA[News]]></category>
+		<category><![CDATA[Top 3]]></category>
+		<guid isPermaLink="false">https://alternativecreditinvestor.com/?p=2410</guid>
+
+					<description><![CDATA[<p>Invented text that must never be stored.</p>]]></description>
+			</item>
+	<item>
+		<title>Sample: Direct lending steady</title>
+		<link>https://alternativecreditinvestor.com/2026/12/23/sample-lending/</link>
+
+		<dc:creator><![CDATA[Sample Author]]></dc:creator>
+		<pubDate>Wed, 23 Dec 2026 10:30:00 +0000</pubDate>
+				<category><![CDATA[News]]></category>
+		<category><![CDATA[Top 3]]></category>
+		<guid isPermaLink="false">https://alternativecreditinvestor.com/?p=2310</guid>
+
+					<description><![CDATA[<p>Invented text that must never be stored.</p>]]></description>
+			</item>
+	<item>
+		<title>Sample: Iota closes credit fund</title>
+		<link>https://alternativecreditinvestor.com/2026/12/22/sample-iota/</link>
+
+		<dc:creator><![CDATA[Sample Author]]></dc:creator>
+		<pubDate>Tue, 22 Dec 2026 09:30:00 +0000</pubDate>
+				<category><![CDATA[News]]></category>
+		<category><![CDATA[Top 3]]></category>
+		<guid isPermaLink="false">https://alternativecreditinvestor.com/?p=229</guid>
+
+					<description><![CDATA[<p>Invented text that must never be stored.</p>]]></description>
+			</item>
+	</channel>
+</rss>

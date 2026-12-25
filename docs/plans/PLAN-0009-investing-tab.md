@@ -2,7 +2,7 @@
 id: PLAN-0009
 type: plan
 title: News → Investing — build plan for SPEC-0021 (the rule first, then the six feeds, then the tab)
-status: approved
+status: in-progress
 created: 2026-12-23
 updated: 2026-12-25
 spec: "[[SPEC-0021-investing-tab]]"
@@ -125,12 +125,12 @@ One task, one commit; the test is written first and seen failing. `gate` below m
 
 ### PR 1 — the rule (branch `investing-rule`, from `main`)
 
-- [ ] T1 — **Correct the domain fact** [[investing-news-sources]] (D-114): its two places that say TechCrunch
+- [x] T1 — **Correct the domain fact** [[investing-news-sources]] (D-114): its two places that say TechCrunch
   Venture and Crunchbase News "wait for the owner's yes" say instead that the owner said no on 2026-12-22, and "the
   6 proposed feeds" become "the 6 accepted feeds"; add the dated facts this plan read in the code (the Digest's two
   queries; `_link_ok`). No code. (REQ-2103) — verify:
   `bash .claude/hooks/py.sh tools/context_graph.py check docs/domain/investing-news-sources.md`
-- [ ] T2 — **The word lists and the rule.** Test first: `web/tests/news-investing.test.ts` holds one table of
+- [x] T2 — **The word lists and the rule.** Test first: `web/tests/news-investing.test.ts` holds one table of
   **invented** titles — at least two for each of the eight steps of REQ-2102, run for Finnhub, for a general feed
   and for a specialist feed; a market move that names a central bank (→ Investing, Markets); a central-bank title
   with no move word (→ Global); "central bank", "World Bank", "Bank of England" and "trade deal" (not bank or deal
@@ -160,7 +160,7 @@ One task, one commit; the test is written first and seen failing. `gate` below m
 
 ### PR 2 — the source records (branch `investing-sources`, from `main` after PR 1)
 
-- [ ] T4 — **One migration, five rows.** Test first: `tests/db/test_investing_sources.py` (CI database) — the five
+- [x] T4 — **One migration, five rows.** Test first: `tests/db/test_investing_sources.py` (CI database) — the five
   ids are in `core.sources` with `shareable = false`; an item stored for one of them with region `investing` is
   read by the owner and **not** by a signed-in viewer; a viewer asking for News items directly gets 0 rows from
   Finnhub or any of the five. Then `supabase/migrations/20261225000100_spec0021_investing_sources.sql` (the next
@@ -176,7 +176,7 @@ One task, one commit; the test is written first and seen failing. `gate` below m
 
 ### PR 3 — the six feeds (branch `investing-feeds`, from `main` after PR 2's `migrate` run is green)
 
-- [ ] T5 — **The feed list and one parser test per feed.** First the saved answers: each of the six feeds is
+- [x] T5 — **The feed list and one parser test per feed.** First the saved answers: each of the six feeds is
   fetched once from the agent's machine (as on 2026-12-22), and a copy with the **real structure and invented titles
   and links** is saved as `tests/fixtures/investing/feed_<name>.xml`; the real answer stays in the session's working
   folder. Test first: `tests/test_investing_feeds_parse.py` — each fixture parses to items with the five facts
@@ -348,3 +348,66 @@ owner's week (H5: M-001 at least 80 % in all and per feed, M-002 at most 2 in 10
 
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during
 execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
+
+- 2026-12-25 — Branches: PR 1 is `investing-plan-0009`; PRs 2, 3 and 4 are `investing-sources`, `investing-feeds` and
+  `investing-tab`, each made from the one before and not from `main` after a merge, so that all four can be built in
+  one sitting. They merge in this order only. Undo: nothing to undo.
+- 2026-12-25 — A ticked box of T2 and later means: the task's own test files, the type check and the linter passed on
+  the agent's machine. The full test script and the full gate were not run there (two builders share it); each pull
+  request's CI run is that check, and it must be green before the merge.
+- 2026-12-25 — T5: Investing's feeds are stored after every other source of the run (last, not one more entry of the
+  loop), so that nothing about them can stop the Radar's rows from being stored; one order check in
+  `tests/test_google_news_store.py` was reworded for it. `tests/test_feeds_run_unchanged.py` compares the rows and log
+  lines of every earlier source with a record made before `ingest/feeds.py` was changed. Undo: move one line.
+- 2026-12-25 — T5: "https links only" is a mark of the new feeds alone (`Feed.https_only`); the other sources' link
+  check is as it was. Undo: remove the mark.
+- 2026-12-25 — T5, a risk the plan's table does not name: one link is stored once, under the source that brings it
+  first. When CNBC's own feed brings an article before Finnhub does, Finnhub's row for the same link is never stored, so
+  that headline does not reach Global, the AI tab or the Digest. Inside one run Finnhub is stored first, so this can
+  happen only between runs; how often is not known (no database access). Undo: remove `cnbc` from `INVESTING_FEEDS`.
+- 2026-12-25 — The review (security and correctness, one round; both asked for changes) is answered in the lines below and
+  in the later pull requests. PR 3's part: any error of reading one feed is that source's failed run, never the job's; an
+  item whose date Python cannot place is not kept.
+- 2026-12-25 — T5, the review: **CNBC's own feed is not read** (decided for the owner). A link is one row, under the
+  source that stores it first, across runs too: a CNBC article stored here before Finnhub gives it would be missing from
+  Global, the AI tab, the Overview and the Digest. Its row in `core.sources` stays, unused. CNBC's headlines still come
+  through Finnhub. The way back: put `cnbc` into `INVESTING_FEEDS`, on the owner's word or once one link can be held by
+  two sources (D-141). The other four could meet the same only if Finnhub carried the outlet itself; not known.
+- 2026-12-25 — T5, the review: Investing's outlets are asked only after every earlier source is **stored**, 60 seconds and
+  5 MB at most each, 75 seconds at most together. An outlet's item is kept only when its link is https on the outlet's own
+  site, and a redirect is followed only there. An item dated more than a day ahead is refused, not moved to today: it
+  would stand first for years, or carry a date nobody gave; it comes in on its day if the feed still has it. The number
+  dropped is in the source's log line. This replaces `Feed.https_only`. A feed that is not UTF-8 text is refused.
+- 2026-12-25 — T5, the review: how the **older** feeds are fetched is not changed before the owner has seen the issue of 3
+  January; that they have no total time limit and are read whole before the size check is D-142. One line of the shared
+  parser is changed: a file full of unclosed CDATA openings, refused before as now, took minutes to refuse.
+- 2026-12-25 — The review's second round (the feeds run; approved, five points, all taken). An error nobody expected in an
+  **older** source no longer stops the others, but the job still ends **red** after every source is stored and printed, with
+  the error's type, file and line in the log; the same in an Investing outlet is a quiet failed run. This replaces "never
+  the job's" of the first round. When the database is lost in the outlets' part, the earlier sources' lines are still
+  printed. The outlets are asked for an unpacked answer and a packed one is refused. The repair of a bare "&" is again
+  exactly as before the first round, without the minutes it took on a file of CDATA openings. T4 is ticked: #208 is merged,
+  its CI green. Undo: revert the commit.
+- 2026-12-25 — T6 stays open: its tests pass, and its last check is the first live feeds run's log after the merge.
+- 2026-12-25 — T4: the migration's number is `20261225000300`, not `20261225000100`: that number and
+  `20261225000200` belong to the work on Generate and Today of the same day, and an older number that arrives after a
+  newer one is refused. So this pull request merges after those two migrations are on `main`; should this one land
+  first, theirs would need a higher number. Undo: nothing to undo.
+- 2026-12-25 — T4: its database tests run only in CI (no local database on the agent's machine), so they were not seen
+  red first; the box is ticked when PR 2's CI run is green.
+- 2026-12-25 — T2: the plan's fallback is used for the lifestyle words. They are copied into
+  `web/lib/investing-news.json` and `tests/test_investing_lifestyle_copy.py` fails when the two copies differ;
+  `ingest/feeds.py` is not touched, so PR 1 is free of the newsletter's freeze and T5 stays the only change of that
+  file. Undo: let `feeds.py` build `_LIFESTYLE` from the JSON and remove the test.
+- 2026-12-25 — T2: the domain fact describes the word lists but the script that held them was not kept, so the lists
+  were written out again from it (among them the banks and managers named: about fifteen). The shares measured on
+  2026-12-22 were not measured again on them; M-001's week is the check. Undo: edit the JSON, one entry a word.
+- 2026-12-25 — T2, the review: the approved note's staff-move words ("to exit / depart / join / leave", "is leaving",
+  "moves to") threw out real news ("Blackstone to exit hotel chain …", "Fed expected to leave rates unchanged"). They now
+  count only beside a role (chief, CEO, partner, director …) and never for rates left as they are. The price: a staff move
+  that names no role is shown. The shares of 2026-12-22 were not measured again; M-001's week is the check. Undo: put the
+  three entries back into `left_out` in `web/lib/investing-news.json`.
+- 2026-12-25 — T2: where the spec is silent, a new feed's title that step 5 sends "to Global" is shown nowhere, because
+  Global holds Finnhub's headlines only (SPEC-0021 §3); and a title that Global or the AI tab already shows from
+  Finnhub is not shown again under Investing from another feed ("nothing appears twice"). Undo: two conditions in
+  `web/lib/news-investing.ts`.

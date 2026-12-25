@@ -95,7 +95,8 @@ def test_stored_as_georgia_news_with_each_publisher_and_not_the_outlets_own_head
                      "region": "georgia", "title": JAMNEWS_OWN, "publisher": "JAMnews",
                      "published_at": NOW - dt.timedelta(days=1)})
     runs = feeds.run_all(db, httpx.Client(), "", lambda: NOW)  # type: ignore[arg-type]
-    assert runs[-1].source_id == "googlenews"  # after every outlet
+    order = [r.source_id for r in runs]
+    assert order[-1 - len(feeds.INVESTING_FEEDS)] == "googlenews"  # after every outlet; only Investing's come later (SPEC-0021)
     assert (_google(runs).result, _google(runs).rows_added) == ("success", 6)  # 7 kept by the rules, 1 already stored
     mine = [r for r in db.items if r["source_id"] == "googlenews"]
     assert {(r["kind"], r["region"]) for r in mine} == {("news", "georgia")}
