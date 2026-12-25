@@ -382,9 +382,10 @@ export async function cachedIps(supabase: SupabaseClient, portfolioId: string): 
   return { ...stored, ranges: new Map(stored.ranges) };
 }
 
-/** `loadWatchedSymbols` (lib/wm/load-batch2.ts): every ticker on the owner's lists. */
+/** `loadWatchedSymbols` (lib/wm/load-batch2.ts): every ticker on the owner's lists. The loader answers a failed read
+ *  with the empty list, so an empty one is never kept: it is asked again, one small read per request. */
 export function cachedWatchedSymbols(supabase: SupabaseClient): Promise<string[]> {
-  return ownerOnly(supabase, { what: "watched-symbols", params: null, tags: ["portfolio"], age: "portfolio" }, () => loadWatchedSymbols(supabase));
+  return ownerOnly(supabase, { what: "watched-symbols", params: null, tags: ["portfolio"], age: "portfolio", keep: (v) => v.length > 0 }, () => loadWatchedSymbols(supabase));
 }
 
 /** `loadCpi` (lib/wm/load-batch2.ts): monthly US CPI — market data, shared by role. */
