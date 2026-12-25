@@ -1,0 +1,382 @@
+"""The Emerging Markets figures of the daily job (SPEC-0018 REQ-1804, REQ-1805, REQ-1807; ADR-0113; PLAN-0010 T3, T4):
+Kazakhstan, Uzbekistan, Kyrgyzstan, Armenia and Azerbaijan, from the IMF, the World Bank's data and the national banks.
+Addresses, shapes and terms: docs/domain/economy-central-asia-caucasus-sources.md (re-checked 2026-12-25).
+
+Readers — pure functions, an answer's bytes in, dated values out. Anything unexpected refuses the whole answer: a missing
+country, a value that is not a number, a rate that is not positive, two US-dollar entries. Their messages never quote the
+answer (the job's log is public).
+- IMF `CPI` (SDMX-ML): the series "YOY_PCH_PA_PT" per country, by month.
+- IMF `WEO` (SDMX-ML): only years AFTER the country's and indicator's LATEST_ACTUAL_ANNUAL_DATA, as forecasts; a year at
+  or before it is dropped (actual growth comes from the World Bank).
+- World Bank (JSON): one indicator, a year without a value is skipped.
+- Four banks: the one US-dollar rate with the date the file gives. The Central Bank of Armenia has no reader: its answer
+  could not be recorded (PLAN-0010, deviations), and its series is not in the registry.
+
+`Economy` is one run's fetcher: the IMF's and the World Bank's answers are asked for once and handed to each series; a
+request holds the job at most 25 s in all, and a host that could not be connected to is not asked again.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import re
+import xml.etree.ElementTree as ET
+from collections.abc import Callable
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from typing import Any
+
+import httpx
+
+from ingest.bounded import DeadlinePassed, within
+from ingest.fred import FredParseError, Observation, ParsedSeries
+from ingest.georgia import _connect_guard, _note_connect_failure
+from ingest.job import SourceError, history_start
+
+# registry source id → the name the public log uses
+SOURCES = {
+    "imf": "International Monetary Fund",
+    "wbdata": "World Bank data",
+    "nbk": "National Bank of Kazakhstan",
+    "cbu": "Central Bank of Uzbekistan",
+    "nbkr": "National Bank of the Kyrgyz Republic",
+    "cbar": "Central Bank of Azerbaijan",
+}
+COUNTRIES = ("KAZ", "UZB", "KGZ", "ARM", "AZE")
+REQUEST_SECONDS = 25.0
+MAX_BYTES = 8_000_000  # the largest answer seen is about 0.3 MB
+IMF_API = "https://api.imf.org/external/sdmx/2.1/data"
+WB_API = "https://api.worldbank.org/v2/country"
+NBK_RATES = "https://nationalbank.kz/rss/rates_all.xml"
+CBU_RATES = "https://cbu.uz/en/arkhiv-kursov-valyut/json/USD"
+NBKR_RATES = "https://www.nbkr.kg/XML/daily.xml"
+CBAR_RATES = "https://www.cbar.az/currencies"
+GDP_GROWTH, UNEMPLOYMENT = "NY.GDP.MKTP.KD.ZG", "SL.UEM.TOTL.ZS"
+
+_ISO = "|".join(COUNTRIES)
+_PER_COUNTRY = re.compile(rf"^(IMFCPIYOY|IMFWEOGDPF|IMFWEOCPIF|WBGDPGROWTH|WBUNEMP)({_ISO})$")
+# a bank's series → how far its country's clock is ahead of UTC: its rate is dated by the day it applies to there, and at
+# the daily run's 22:30 UTC that day is already the next one
+_RATE_OFFSETS = {"NBKKZTUSD": 5, "CBUUZSUSD": 5, "NBKRKGSUSD": 6, "CBARAZNUSD": 4}
+_RATE_DAYS = 30
+_WEO_INDICATOR = {"IMFWEOGDPF": "NGDP_RPCH", "IMFWEOCPIF": "PCPIPCH"}
+
+Fetch = Callable[[dt.date, dt.date], ParsedSeries]
+
+
+class EconomyParseError(FredParseError):
+    """The answer is not what the source publishes; nothing from it may be stored."""
+
+
+# ── readers ───────────────────────────────────────────────────────────────────────────────────────────────────────
+def _number(text: object, what: str) -> Decimal:
+    try:
+        value = Decimal(str(text).strip())
+    except InvalidOperation:
+        raise EconomyParseError(f"{what}: a value that is not a number") from None
+    if not value.is_finite():
+        raise EconomyParseError(f"{what}: a value that is not a number")
+    return value
+
+
+def _tidy(value: Decimal) -> Decimal:
+    """Six decimals, without trailing zeros: the World Bank's 7.09999999999999 is its 7.1."""
+    return Decimal(format(value.quantize(Decimal("0.000001")).normalize(), "f"))
+
+
+def _percent(text: object, what: str) -> Decimal:
+    value = _number(text, what)
+    if not Decimal(-100) <= value <= Decimal(1000):
+        raise EconomyParseError(f"{what}: a value that is not a plausible percentage")
+    return _tidy(value)
+
+
+def _series(rows: dict[dt.date, Decimal], what: str) -> ParsedSeries:
+    if not rows:
+        raise EconomyParseError(f"{what}: no values")
+    return ParsedSeries(tuple(Observation(day, rows[day]) for day in sorted(rows)), ())
+
+
+def _add(rows: dict[dt.date, Decimal], day: dt.date, value: Decimal, what: str) -> None:
+    if day in rows:
+        raise EconomyParseError(f"{what}: a period appears twice")
+    rows[day] = value
+
+
+def _xml(body: bytes, what: str) -> ET.Element:
+    try:
+        return ET.fromstring(body)
+    except (ET.ParseError, LookupError, ValueError):
+        raise EconomyParseError(f"{what}: the answer is not XML") from None
+
+
+def _json(body: bytes, what: str) -> Any:
+    try:
+        return json.loads(body.decode("utf-8-sig"), parse_float=Decimal)
+    except ValueError:
+        raise EconomyParseError(f"{what}: the answer is not JSON") from None
+
+
+def _sdmx(root: ET.Element, wanted: Callable[[dict[str, str]], Any], period: Callable[[str], dt.date | None],
+          what: str) -> dict[Any, dict[dt.date, Decimal]]:
+    """The series of an SDMX-ML answer that `wanted` gives a key; an observation without a value is SDMX's missing one."""
+    out: dict[Any, dict[dt.date, Decimal]] = {}
+    for series in root.iter("Series"):
+        key = wanted(series.attrib)
+        if key is None:
+            continue
+        if key in out:
+            raise EconomyParseError(f"{what}: a series appears twice")
+        rows = out[key] = {}
+        for obs in series.iter("Obs"):
+            day = period(obs.get("TIME_PERIOD", ""))
+            if day is None:
+                raise EconomyParseError(f"{what}: a period in another form")
+            value = obs.get("OBS_VALUE")
+            if value is None or value.strip() in ("", "NaN"):
+                continue
+            _add(rows, day, _percent(value, what), what)
+    return out
+
+
+def _month(text: str) -> dt.date | None:
+    found = re.fullmatch(r"(\d{4})-M(0[1-9]|1[0-2])", text)
+    return dt.date(int(found.group(1)), int(found.group(2)), 1) if found else None
+
+
+def _year(text: str) -> dt.date | None:
+    return dt.date(int(text), 1, 1) if re.fullmatch(r"(19|20)\d\d", text) else None
+
+
+def parse_imf_cpi(body: bytes) -> dict[str, ParsedSeries]:
+    """The IMF's `CPI` answer → headline inflation on a year, in percent, per country, dated the first of the month."""
+    what = "IMF CPI"
+
+    def wanted(a: dict[str, str]) -> str | None:
+        keys = ("INDEX_TYPE", "COICOP_1999", "TYPE_OF_TRANSFORMATION", "FREQUENCY")
+        return a.get("COUNTRY") if tuple(a.get(k) for k in keys) == ("CPI", "_T", "YOY_PCH_PA_PT", "M") else None
+
+    found = _sdmx(_xml(body, what), wanted, _month, what)
+    return {iso: _series(found.get(iso, {}), f"{what} {iso}") for iso in COUNTRIES}
+
+
+def parse_imf_weo(body: bytes) -> dict[tuple[str, str], ParsedSeries]:
+    """The IMF's `WEO` answer → the forecasts per (indicator, country): only years after LATEST_ACTUAL_ANNUAL_DATA."""
+    what = "IMF WEO"
+    root = _xml(body, what)
+    actual: dict[tuple[str, str], int] = {}
+    for group in root.iter("Group"):
+        if "LATEST_ACTUAL_ANNUAL_DATA" in group.attrib and "COUNTRY" in group.attrib:
+            day = _year(group.attrib["LATEST_ACTUAL_ANNUAL_DATA"])
+            if day is None:
+                raise EconomyParseError(f"{what}: the latest actual year is not a year")
+            key = (group.get("INDICATOR", ""), group.attrib["COUNTRY"])
+            if actual.setdefault(key, day.year) != day.year:
+                raise EconomyParseError(f"{what}: two latest actual years for one series")
+
+    def wanted(a: dict[str, str]) -> tuple[str, str] | None:
+        return (a.get("INDICATOR", ""), a.get("COUNTRY", "")) if a.get("FREQUENCY") == "A" else None
+
+    found = _sdmx(root, wanted, _year, what)
+    out: dict[tuple[str, str], ParsedSeries] = {}
+    for indicator in _WEO_INDICATOR.values():
+        for iso in COUNTRIES:
+            key = (indicator, iso)
+            if key not in actual:
+                raise EconomyParseError(f"{what} {indicator} {iso}: the answer does not say which years are actual")
+            after = {day: value for day, value in found.get(key, {}).items() if day.year > actual[key]}
+            out[key] = _series(after, f"{what} {indicator} {iso}")
+    return out
+
+
+def parse_world_bank(body: bytes, code: str) -> dict[str, ParsedSeries]:
+    """The World Bank's answer for one indicator → percent per country, dated 1 January of the year."""
+    what = f"World Bank {code}"
+    payload = _json(body, what)
+    if not (isinstance(payload, list) and len(payload) == 2 and isinstance(payload[0], dict) and isinstance(payload[1], list)):
+        raise EconomyParseError(f"{what}: the answer is not a page of values")
+    if payload[0].get("pages") != 1:
+        raise EconomyParseError(f"{what}: the answer has more than one page")
+    found: dict[str, dict[dt.date, Decimal]] = {iso: {} for iso in COUNTRIES}
+    for rec in payload[1]:
+        if not isinstance(rec, dict) or not isinstance(rec.get("indicator"), dict) or rec["indicator"].get("id") != code:
+            raise EconomyParseError(f"{what}: a row of another indicator")
+        iso, day = rec.get("countryiso3code"), _year(str(rec.get("date")))
+        if iso not in found or day is None:
+            raise EconomyParseError(f"{what}: a row of another country or without a year")
+        if rec.get("value") is None:
+            continue
+        value = _percent(rec["value"], what)
+        if code == UNEMPLOYMENT and not Decimal(0) <= value <= Decimal(100):
+            raise EconomyParseError(f"{what}: a value that is not a rate")
+        _add(found[iso], day, value, what)
+    return {iso: _series(rows, f"{what} {iso}") for iso, rows in found.items()}
+
+
+def _rate(day: object, per: object, value: object, what: str) -> ParsedSeries:
+    """One US-dollar rate: DD.MM.YYYY, the number of dollars it is for, the amount."""
+    try:
+        date = dt.datetime.strptime(str(day).strip(), "%d.%m.%Y").date()
+    except ValueError:
+        raise EconomyParseError(f"{what}: no date in the form DD.MM.YYYY") from None
+    dollars, amount = _number(per, what), _number(value, what)
+    if dollars <= 0 or amount <= 0:
+        raise EconomyParseError(f"{what}: a rate that is not positive")
+    return _series({date: _tidy(amount / dollars)}, what)
+
+
+def _one(entries: list[Any], what: str) -> Any:
+    if len(entries) != 1:
+        raise EconomyParseError(f"{what}: {len(entries)} US-dollar entries instead of one")
+    return entries[0]
+
+
+def parse_nbk(body: bytes) -> ParsedSeries:
+    """National Bank of Kazakhstan, `rates_all.xml` → tenge per US dollar."""
+    what = "National Bank of Kazakhstan"
+    items = [i for i in _xml(body, what).iter("item") if (i.findtext("title") or "").strip() == "USD"]
+    usd = _one(items, what)
+    return _rate(usd.findtext("pubDate"), usd.findtext("quant"), usd.findtext("description"), what)
+
+
+def parse_cbu(body: bytes) -> ParsedSeries:
+    """Central Bank of Uzbekistan, JSON → soum per US dollar."""
+    what = "Central Bank of Uzbekistan"
+    payload = _json(body, what)
+    if not isinstance(payload, list):
+        raise EconomyParseError(f"{what}: the answer is not a list")
+    usd = _one([r for r in payload if isinstance(r, dict) and r.get("Ccy") == "USD"], what)
+    return _rate(usd.get("Date"), usd.get("Nominal"), usd.get("Rate"), what)
+
+
+def parse_nbkr(body: bytes) -> ParsedSeries:
+    """National Bank of the Kyrgyz Republic, `daily.xml` (windows-1251, a decimal comma) → som per US dollar."""
+    what = "National Bank of the Kyrgyz Republic"
+    root = _xml(body, what)
+    usd = _one([c for c in root.iter("Currency") if c.get("ISOCode") == "USD"], what)
+    value = (usd.findtext("Value") or "").strip()
+    if not re.fullmatch(r"\d+(,\d+)?", value):
+        raise EconomyParseError(f"{what}: a rate not written with a decimal comma")
+    return _rate(root.get("Date"), usd.findtext("Nominal"), value.replace(",", "."), what)
+
+
+def parse_cbar(body: bytes) -> ParsedSeries:
+    """Central Bank of Azerbaijan, dated XML → manat per US dollar."""
+    what = "Central Bank of Azerbaijan"
+    root = _xml(body, what)
+    usd = _one([v for v in root.iter("Valute") if v.get("Code") == "USD"], what)
+    return _rate(root.get("Date"), usd.findtext("Nominal"), usd.findtext("Value"), what)
+
+
+# ── one run's fetcher ─────────────────────────────────────────────────────────────────────────────────────────────
+@dataclass(frozen=True)
+class _Kept:
+    """An answer already asked for in this run, or why it failed."""
+
+    value: Any = None
+    error: Exception | None = None
+
+
+class Economy:
+    """The economy sources of one run of the job."""
+
+    def __init__(self, client: httpx.Client, seconds: float = REQUEST_SECONDS) -> None:
+        self.client, self.seconds = client, seconds
+        self._kept: dict[str, _Kept] = {}
+
+    @staticmethod
+    def span(series_id: str, now: dt.datetime) -> tuple[dt.date, dt.date]:
+        """The dates a run may store. A rate: up to today where the bank is. A forecast: years still to come. The IMF's
+        and the World Bank's figures: the whole history each time — one answer holds it, and a yearly value is dated
+        1 January, which a window of the last 400 days would miss when it is published late."""
+        if series_id in _RATE_OFFSETS:
+            local = (now + dt.timedelta(hours=_RATE_OFFSETS[series_id])).date()
+            return local - dt.timedelta(days=_RATE_DAYS), local
+        start = history_start(now.date(), "Monthly")
+        if series_id.startswith("IMFWEO"):
+            return start, dt.date(now.year + 10, 12, 31)
+        return start, now.date()
+
+    def fetch_for(self, series_id: str) -> Fetch:
+        per_country = _PER_COUNTRY.match(series_id)
+        if per_country is None and series_id not in _RATE_OFFSETS:
+            raise SourceError("this economy series has no reader")
+
+        def fetch(start: dt.date, end: dt.date) -> ParsedSeries:
+            try:
+                if per_country is None:
+                    return self._bank(series_id, start, end)
+                return self._shared(per_country.group(1), per_country.group(2), start, end)
+            except (SourceError, FredParseError):
+                raise
+            except Exception as exc:  # noqa: BLE001 — a shape nobody foresaw refuses this answer, not the whole run
+                raise EconomyParseError(f"the answer could not be read ({type(exc).__name__})") from None
+
+        return fetch
+
+    def _shared(self, kind: str, iso: str, start: dt.date, end: dt.date) -> ParsedSeries:
+        five = "+".join(COUNTRIES)
+        if kind == "IMFCPIYOY":
+            url = f"{IMF_API}/CPI/{five}.CPI._T..M"
+            return self._once("cpi", lambda: parse_imf_cpi(self._ask("GET", url, {"startPeriod": f"{start:%Y-%m}"})))[iso]
+        if kind in _WEO_INDICATOR:
+            url = f"{IMF_API}/WEO/{five}.{'+'.join(_WEO_INDICATOR.values())}.A"
+            # the flag can lag a few years behind; the years at or before it are dropped anyway
+            since = {"startPeriod": str(end.year - 15)}
+            return self._once("weo", lambda: parse_imf_weo(self._ask("GET", url, since)))[(_WEO_INDICATOR[kind], iso)]
+        code = GDP_GROWTH if kind == "WBGDPGROWTH" else UNEMPLOYMENT
+        url = f"{WB_API}/{';'.join(COUNTRIES)}/indicator/{code}"
+        params = {"format": "json", "per_page": "1000", "date": f"{start.year}:{end.year}"}
+        return self._once(code, lambda: parse_world_bank(self._ask("GET", url, params), code))[iso]
+
+    def _bank(self, series_id: str, start: dt.date, end: dt.date) -> ParsedSeries:
+        if series_id == "NBKKZTUSD":
+            got = parse_nbk(self._ask("GET", NBK_RATES))
+        elif series_id == "CBUUZSUSD":
+            got = parse_cbu(self._ask("GET", f"{CBU_RATES}/{end:%Y-%m-%d}/"))
+        elif series_id == "NBKRKGSUSD":
+            got = parse_nbkr(self._ask("GET", NBKR_RATES))
+        else:
+            got = parse_cbar(self._ask("GET", f"{CBAR_RATES}/{end:%d.%m.%Y}.xml"))
+        if got.observations[-1].date < start:
+            raise EconomyParseError(f"the newest rate is more than {_RATE_DAYS} days old")
+        return got
+
+    def _once(self, key: str, load: Callable[[], Any]) -> Any:
+        if key not in self._kept:
+            try:
+                self._kept[key] = _Kept(value=load())
+            except Exception as exc:  # noqa: BLE001 — kept and raised again for each series of the answer
+                self._kept[key] = _Kept(error=exc)
+        kept = self._kept[key]
+        if kept.error is not None:
+            raise kept.error
+        return kept.value
+
+    def _ask(self, method: str, url: str, params: dict[str, str] | None = None) -> bytes:
+        """One request, at most `seconds` in all; its body when the answer is HTTP 200."""
+        domain = _connect_guard(self.client, url)
+        host = httpx.URL(url).host
+
+        def request() -> tuple[int, bytes]:
+            with self.client.stream(method, url, params=params, timeout=self.seconds, follow_redirects=True) as answer:
+                body = bytearray()
+                for chunk in answer.iter_bytes():
+                    body += chunk
+                    if len(body) > MAX_BYTES:
+                        raise SourceError(f"{host} answered with more than {MAX_BYTES} bytes")
+                return answer.status_code, bytes(body)
+
+        try:
+            status, body = within(self.seconds, request)
+        except httpx.HTTPError as exc:
+            _note_connect_failure(self.client, domain, exc)
+            raise SourceError(f"request to {host} failed: {type(exc).__name__}") from None
+        except DeadlinePassed as exc:
+            # nobody can say whether it ever connected: treated as a host that could not be reached
+            _note_connect_failure(self.client, domain, httpx.ConnectTimeout(str(exc)))
+            raise SourceError(f"request to {host} failed: {exc}") from None
+        if status != 200:
+            raise SourceError(f"{host} answered HTTP {status}")
+        return body

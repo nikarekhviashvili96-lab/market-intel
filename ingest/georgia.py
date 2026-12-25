@@ -68,17 +68,20 @@ class GeorgiaParseError(FredParseError):
     """The answer is not what the source publishes; nothing from it may be stored."""
 
 
-FAIL_FAST_DOMAIN = "pensions.ge"  # the Pension Fund's hosts share one server (D-096)
+# the hosts not asked again in a run once a connection to one has failed: the Pension Fund's (they share one server,
+# D-096) and those of the economy sources (ingest/economy.py; ADR-0113 decision 2)
+FAIL_FAST_DOMAINS = ("pensions.ge", "api.imf.org", "api.worldbank.org", "nationalbank.kz", "cbu.uz", "nbkr.kg", "cbar.az")
 
 
 def _connect_guard(client: httpx.Client, url: str) -> str:
-    """After one request to the Pension Fund's servers has failed to CONNECT in this run (one 60 s wait), the other
-    requests to it fail at once instead of waiting 60 s each. They are still recorded as failed."""
+    """After one request to one of FAIL_FAST_DOMAINS has failed to CONNECT in this run, the other requests to it fail
+    at once instead of waiting again. They are still recorded as failed."""
     host = httpx.URL(url).host
-    if host == FAIL_FAST_DOMAIN or host.endswith("." + FAIL_FAST_DOMAIN):
-        if FAIL_FAST_DOMAIN in getattr(client, "_connect_failed", set()):
-            raise SourceError(f"request to {host} failed: skipped, an earlier request to {FAIL_FAST_DOMAIN} could not connect")
-        return FAIL_FAST_DOMAIN
+    for domain in FAIL_FAST_DOMAINS:
+        if host == domain or host.endswith("." + domain):
+            if domain in getattr(client, "_connect_failed", set()):
+                raise SourceError(f"request to {host} failed: skipped, an earlier request to {domain} could not connect")
+            return domain
     return ""
 
 
