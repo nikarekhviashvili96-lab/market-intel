@@ -4,7 +4,7 @@ type: plan
 title: News → Investing — build plan for SPEC-0021 (the rule first, then the six feeds, then the tab)
 status: draft
 created: 2026-12-23
-updated: 2026-12-23
+updated: 2026-12-25
 spec: "[[SPEC-0021-investing-tab]]"
 adrs:
   - "[[ADR-0100-stack-and-hosting]]"
@@ -24,8 +24,8 @@ related:
 itself, and nothing changes on screen until the last one:
 
 - **PR 1 — the rule** (branch `investing-rule`, T1–T3). The word lists in one file, the rule that sends a title to
-  Global, Investing, the AI tab or "left out", and its table test. No page reads it yet. Then the count the spec asks
-  for before anything is shown: how the rule splits the Finnhub headlines already stored.
+  Global, Investing, the AI tab or "left out", and its table test. No page reads it yet. The count of how the rule
+  splits the Finnhub headlines is taken after the tab is live (T3; owner, 2026-12-25).
 - **PR 2 — the source records** (branch `investing-sources`, T4). One migration that registers the five outlets,
   owner-only. It is its own pull request because it must be on the live database **before** the job reads the feeds
   (see "Why the migration goes first" below).
@@ -93,19 +93,30 @@ does the run record that should say "failed" (both point at `core.sources`) — 
 green, and only then PR 3 is merged.
 
 Choices this plan makes where the spec leaves the "how" open are marked **hypothesis** in the task that makes them;
-each is checked by that task's test and can be changed without changing what the owner sees. What the owner has to
-decide is in §8, each with a recommendation; the plan is written with the recommended answer.
+each is checked by that task's test and can be changed without changing what the owner sees. The questions that were put
+to the owner, and the answers of 2026-12-25, are in §8.
+
+**The newsletter of 3 January comes first** (owner, 2026-12-25). Nothing may touch `newsletter.yml`, the newsletter's
+guard, its reading or its migrations between 1 January 2027 12:00 UTC and the moment the owner has seen the automatic
+issue of 3 January. This plan changes none of them. The newsletter's reading does import from `ingest/feeds.py` and
+reads what that job stores, so no pull request of this plan that changes that file (T2's lifestyle list, T5) is merged
+inside that window.
 
 ## 2. Steps that need the owner by hand
 
 | # | When | Where, exactly | What |
 |---|---|---|---|
-| H1 | after T2, before PR 4 | Supabase dashboard → the project of this site → **SQL Editor** → "New query" | Paste `select title, published_at from markets.feed_items where source_id = 'finnhub' order by published_at desc limit 2000;`, press **Run**, press **Export → CSV** and save the file **outside** the project folder (for example on the Desktop); tell the agent its path. It only reads; it shows no secret. Why: the spec's first risk — the split of Global was never tried on Finnhub's own titles, and the agent has no access to the live database. The agent runs the rule on the file and reports **counts only**; no real headline enters the repository (T3, Q1). |
-| H2 | after PR 2 is merged | GitHub → Actions → `migrate` | Nothing to click: the workflow starts by itself on the merge. The agent reads its result; the owner is told if it is not green. Merging PR 2 is the yes to this one write to the live database: five new rows in the list of sources, nothing changed or removed. |
+| H1 | — | — | **Skipped (owner, 2026-12-25): no CSV export.** The plan's fallback is used: the counts are read after the tab is live (T3, H4). |
+| H2 | after PR 2 is merged | GitHub → Actions → `migrate` | Nothing to click: the workflow starts by itself on the merge. The agent reads its result; the owner is told if it is not green. The one write to the live database is the migration named below: five new rows in the list of sources, nothing changed or removed. |
 | H3 | a day after PR 3 is merged | nothing to do | The agent reports from the job's public log which of the five outlets stored items and which failed. Nothing is visible on the site yet. |
-| H4 | after PR 4 is merged and deployed | the live site, on a computer and on a phone | News reads **Global · Investing · AI · Georgia**. Investing shows headlines newest first, four chips with counts (Deals & IPOs, Banks & funds, Markets, Company news), the pager, "Updated … Tbilisi", and under the list "N left out as advice, events or notices in the last 7 days". Global shows only Economy & policy and Other, and the same kind of line. No headline is in both. An old bookmark `/markets/news?c=Markets` opens Global with all its headlines. |
+| H4 | after PR 4 is merged and deployed | the live site, on a computer and on a phone | News reads **Global · Investing · AI · Georgia**. Investing shows headlines newest first, four chips with counts (Deals & IPOs, Banks & funds, Markets, Company news), the pager, "Updated … Tbilisi", and under the list "N left out as advice, events or notices in the last 7 days". Global shows only Economy & policy and Other, and the same kind of line. No headline is in both. An old bookmark `/markets/news?c=Markets` opens Global with all its headlines. Also send the agent the numbers on the chips of Global and of Investing (the fallback for H1, T3). |
 | H5 | the week after H4 | the live site, then a message to the agent | M-001 and M-002: read Investing (and Global) for one week and send the agent the headlines that are wrong — in the wrong tab, under the wrong chip, advice that slipped through, or a link that asks for a subscription. A plain list in a message is enough (Q8). The agent turns each into an invented-title test case and counts the shares per feed. |
 | H6 | when M-001 and M-002 are met | Claude Code | `/approve live 0009` |
+
+**Migrations of this plan** (all of them; the owner's approval of this plan is the yes to merge them on green):
+
+- `supabase/migrations/20261225000100_spec0021_investing_sources.sql` (T4; if `main` holds a later number on the build
+  day, the next free number with the same name) — five rows in `core.sources`, merged through the `migrate` workflow.
 
 ## 3. Tasks
 
@@ -137,17 +148,15 @@ One task, one commit; the test is written first and seen failing. `gate` below m
   test compares the two copies. Nothing on screen changes: no page imports the module yet. (REQ-2102, REQ-2104,
   REQ-2105, REQ-2106; AC-2102, AC-2103, AC-2105, AC-2106, AC-2111 unit parts; M-003, M-004) — verify:
   `bash scripts/test.sh`, then gate
-- [ ] T3 — **The count on stored titles, before anything is shown** (the spec's §8, second risk). After H1 the
-  agent runs the rule of T2 on the owner's exported file with a small script kept in the session's working folder
-  (not in the repository) and writes into this plan's deviations and into [[investing-news-sources]] **counts
-  only**: how many titles, how many days they cover, how many go to Global (per topic), to Investing (per kind), to
-  the AI tab, left out; and how many days the newest 600 cover. **The owner sees:** those counts in a message, with
-  one plain sentence on whether Global is left thin. If Global keeps under a third of its headlines, or "Other" is
-  its largest group, the agent stops before PR 4 and asks (the spec's proposal has a second choice: only today's
-  Markets and Companies topics and the market-move step move). The file is not copied into the project and is not
-  quoted. If the owner prefers not to export (Q1), this task is recorded as not done and the same counts are read
-  from the chips after H4. (REQ-2102; M-001's ground) — verify: the counts are in the two documents; `git status`
-  shows no new file outside them
+- [ ] T3 — **The count of the split, read after the tab is live** (the spec's §8, second risk; the owner skipped the
+  CSV export on 2026-12-25). **It does not hold up PR 2, 3 or 4.** After H4 the counts are read from the chips of
+  Global and Investing and written, **counts only**, into this plan's deviations and into
+  [[investing-news-sources]], with the date of the oldest headline the pager reaches (how many days the newest 600
+  Finnhub items cover). **The owner sees:** those counts with one plain sentence on whether Global is left thin. If
+  Global is left with under a third of the headlines it had, as far as the chips and the "left out" line show, or
+  "Other" is its largest group, the agent says so and asks (the spec's proposal has a second choice: only today's
+  Markets and Companies topics and the market-move step move; reverting PR 4 brings back today's Global). No real
+  headline enters the repository. (REQ-2102; M-001's ground) — verify: the counts are in the two documents
 
 ### PR 2 — the source records (branch `investing-sources`, from `main` after PR 1)
 
@@ -161,7 +170,7 @@ One task, one commit; the test is written first and seen failing. `gate` below m
   a `sharing_basis` that says "owner-only; title and link only; never given to an AI model (SPEC-0021 §4.1, owner
   2026-12-22)", and the date. No table, column, rule or grant changes. **This is the plan's one step that
   `git revert` does not undo on live:** merging it runs the `migrate` workflow, which adds the rows to the live
-  database; the owner's approval of this plan and the merge are the yes (H2). (REQ-2103, REQ-2107; AC-2104 source
+  database; the owner's approval of this plan is the yes to merge it on green (H2). (REQ-2103, REQ-2107; AC-2104 source
   part, AC-2107) — verify: gate; in CI the database tests are run, not skipped; after the merge the `migrate` run is
   green
 
@@ -201,8 +210,8 @@ One task, one commit; the test is written first and seen failing. `gate` below m
   one card per link and per title. Chips are 44 px high on a phone as the other tabs' are; the four kinds take the
   four colours Georgia's four topics already use (`design/DESIGN.md`, "Allocation"), each named in the legend.
   **Hypothesis:** Global, Investing and the AI tab all read the same 600 newest Finnhub items — the very read the AI
-  tab makes today, so the three tabs share one kept answer and the split cannot disagree between them; T3's count
-  says whether 600 is enough. The right-hand column shows "Headlines by outlet" (Q2) and the donut by kind; sentiment
+  tab makes today, so the three tabs share one kept answer and the split cannot disagree between them; T3's count,
+  after the tab is live, says whether 600 is enough. The right-hand column shows "Headlines by outlet" (Q2) and the donut by kind; sentiment
   as on the other tabs (Q3). (REQ-2101, REQ-2102, REQ-2106; AC-2101, AC-2106) — verify: `bash scripts/e2e.sh` (one
   browser run at a time), then gate; the screenshots `news-investing-*` under `web/test-results/screens`
 - [ ] T8 — **Global after the split, and the AI tab alone for AI.** Tests first: in the same e2e file, Global's
@@ -275,7 +284,7 @@ Code loop ([[ADR-0005-maker-checker-orchestration]], stage I): only if `orchestr
 
 | Risk | Mitigation | Rollback |
 |---|---|---|
-| The rule leaves Global thin, or "Other" becomes its largest group (never tried on Finnhub's titles) | T3 counts before anything is shown; a stop-and-ask threshold is written in T3 | Nothing to undo before PR 4; after it, `git revert` of PR 4 brings back today's Global |
+| The rule leaves Global thin, or "Other" becomes its largest group (never tried on Finnhub's titles) | T3 counts after the tab is live; an ask-the-owner threshold is written in T3 | `git revert` of PR 4 brings back today's Global |
 | #176 is not merged, or its menu changes before PR 4 | PR 4 starts only after #176 is on `main`; its files are read again on that day | PRs 1–3 are independent of the menu |
 | The feeds job meets an unregistered source and stops | The migration is its own pull request, seen green on live before PR 3 is merged | `git revert` of PR 3 removes the feeds from the list; the five rows stay and harm nothing |
 | The five source rows on live cannot be taken back by `git revert` | They are additive and read by nothing until PR 3 | They stay; a later migration could mark them, never needed for safety |
@@ -283,7 +292,7 @@ Code loop ([[ADR-0005-maker-checker-orchestration]], stage I): only if `orchestr
 | Private Equity Wire and Hedgeweek crowd the list (about 50 items a week each) | A cap per run from the start (Q4) | Change one number |
 | The lifestyle list moved into the shared file changes what Finnhub's job drops | The existing lifestyle test and the two-language check (T2) | Keep the Python list as it is and copy the words (T2's fallback) |
 | An item is stored already under another region (one link, one row): a Finnhub item whose link a CNBC feed also gives stays Finnhub's | The rule judges Finnhub's item by its title, so it can still reach Investing | none needed |
-| The "left out" line counts only what the page read | T3 reports how many days 600 Finnhub headlines cover; under 7, the read is bounded by date instead (a change inside T7) | — |
+| The "left out" line counts only what the page read | T3 reports, after the tab is live, how many days 600 Finnhub headlines cover; under 7, the read is bounded by date instead (a small follow-up change to T7's read) | — |
 | Keyword rules misjudge, most on Markets and Company news (SPEC-0021 §6) | H5: the owner's wrong items become test cases | Rule changes are one file and its table |
 | An outlet objects, or stops answering GitHub's runners | Owner-only, title and link, a few requests a day; a failed feed is recorded and the rest go on | Remove one entry of `INVESTING_FEEDS`; stored items stay, shown or not by the region's source list |
 | `docs/plans/README.md` is edited by several open plan branches (PLAN-0007, 0008, 0010) | One row each | Resolve by keeping every row |
@@ -291,13 +300,27 @@ Code loop ([[ADR-0005-maker-checker-orchestration]], stage I): only if `orchestr
 **Whole-plan rollback:** revert PR 4 (the site is as today), then PR 3 (the job reads no new feed). Stored items
 and the five source rows stay; nothing stored is ever changed or removed by this plan.
 
-**What cannot be verified without the owner:** the split on real Finnhub titles (H1); that the `migrate` run
+**What cannot be verified without the owner:** the split on real Finnhub titles (seen only after the tab is live); that the `migrate` run
 reached live (its result is public, the database is not); the tab on a real phone (H4); whether the headlines suit
 the owner and open without a subscription (H5, M-001, M-002).
 
-## 8. Open questions for the owner
+## 8. The questions put to the owner — answered on 2026-12-25
 
-The plan is written with the recommended answer to each; a different answer changes only the task named.
+The owner's words: "PLAN-0009 as written, with your recommended answers. Skip my CSV export (Q1): use the plan's
+fallback, the counts after the tab is live." The answers:
+
+- Q1 — **No export**; the counts are read after the tab is live (T3).
+- Q2 — "Headlines by outlet" in the right-hand column.
+- Q3 — Sentiment chip and donut exactly as on the other tabs.
+- Q4 — 10 newest per run each for Private Equity Wire and Hedgeweek.
+- Q5 — The Overview's "Latest headlines" stay as they are.
+- Q6 — The outlet's home page as the terms address, with "terms not found on 2026-12-22; owner-only by the owner's
+  decision of that day".
+- Q7 — The same one "left out" number under both lists.
+- Q8 — Wrong headlines are sent as a plain list in a message.
+- Q9 — PR 4 waits for the menu (#176).
+
+The questions as they were offered:
 
 | # | Question | Recommendation and why |
 |---|---|---|
