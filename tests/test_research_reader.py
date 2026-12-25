@@ -779,7 +779,8 @@ def test_no_text_layer(folder: Path, answer: httpx.Response) -> None:
     web = Web(folder, {"bank.gov.uz/law": answer})
     assert web.open(LAW) == web.open(LAW) == {"not_read": reader.WHY["unreadable"]}
     assert web.asked == ["bank.gov.uz/law"]
-    assert "document" not in web.reader().read(1, 0, 100)
+    for session in ("law", "review"):
+        assert web.reader(session).read(1, 0, 100)["not_read"] == reader.WHY["number"]
     record = reader.checked(folder)
     assert (record.documents, record.unreadable) == ({}, (LAW,))  # named in the report by its address
 
@@ -942,6 +943,10 @@ def test_find_folds_case_and_letter_forms(folder: Path, text: str, wanted: str) 
         assert re.search(r"\[(\d+)\]", told(reading.find(1, wanted)))[1] == "11"  # places are those of the text itself
 
 
+def test_a_match_that_begins_inside_a_joined_letter_leads_to_that_letter(folder: Path) -> None:
+    assert told(opened(folder, page("<p>a ﬁne</p>")).find(1, "ine")).startswith("1. [2]\n")
+
+
 @pytest.mark.parametrize("pattern", ["(a+)+$", ".*", "[a-z]+", "a|b", "^a","(?:a?){50}a{50}", "\\d+"])
 def test_hostile_pattern(folder: Path, pattern: str) -> None:
     """A regular expression is searched for as plain text."""
@@ -1074,6 +1079,7 @@ def test_at_most_50_links_a_call_and_12000_characters_with_them(folder: Path) ->
     reading = opened(folder, page("".join(f'<a href="https://a.test/{n}/{"x" * 150}">{n} word</a> ' for n in range(200))))
     answer = reading.read(1, 0, 12_000)
     assert len(told(answer)) + len(told(answer, "links")) <= 12_000
+    assert len(told(answer, "links")) <= 4_000  # most of a call is text
     seen = re.findall(r"^\d+\. (\d+) word", told(answer, "links"), re.MULTILINE)
     assert len(seen) <= 50 and answer["next_link"] == len(seen) + 1
     more = reading.read(1, 0, 12_000, answer["next_link"])
