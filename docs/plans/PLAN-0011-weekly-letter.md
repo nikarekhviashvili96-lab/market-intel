@@ -312,6 +312,11 @@ second round (allowed: a critical finding, and the newsletter's reading): verdic
 
 ## გადახრები
 
+2026-12-25 — T7, after the independent review: `portfolio.weekly_returns.user_id` is no foreign key any more. No row of
+the table can be deleted, so the key would have stopped the owner's account from ever being removed; `markets.issues`
+leaves it out for the same reason, and ADR-0107 asks only for the column. The rows of a removed account stay (an id, two
+percentages, a time); erasing them needs a migration.
+
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
 
 2026-12-25 — T1: built; its box is ticked when CI's database tests and the migration's dry run have run. A further
