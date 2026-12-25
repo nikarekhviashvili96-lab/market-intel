@@ -79,6 +79,19 @@ export const RADAR_SHOWN = 3;
 /** How many are read: a few more, should the Radar's own rules leave one out. */
 export const RADAR_READ = 12;
 
+/** The calendar day before a "YYYY-MM-DD" day. */
+export function dayBefore(day: string): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+}
+
+/** The items published today or yesterday, Tbilisi time, in the order given (the Radar's: newest first). No page uses
+ *  it since the block shows the newest items whatever their day; kept with its tests (PLAN-0008, deviations). */
+export function publishedLately<T extends { published_at: string }>(items: readonly T[], now: Date): T[] {
+  const today = tbilisiDay(now);
+  const days = new Set([today, dayBefore(today)]);
+  return items.filter((it) => days.has(tbilisiDay(it.published_at)));
+}
+
 // ---------------------------------------------------------------- portfolio
 
 /**

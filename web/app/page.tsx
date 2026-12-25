@@ -115,8 +115,9 @@ const newestDigest = cache(async () => (await loadDigests(await createClient(), 
 /** The stored series of the lari cards, the comparison chart and the rate charts, asked once per request: the first two
  *  over the Overview's own window for its daily series, the rates over their five years. */
 const storedSeries = cache(async () => {
+  const supabase = await createClient();
   const now = new Date();
-  return loadManyInOneAnswer(await createClient(), [
+  return loadManyInOneAnswer(supabase, [
     { ids: [...LARI_CARDS.map((c) => c.id), ...COMPARE_FUNDS.map((f) => f.id)], since: daysBefore(now, DAILY_WINDOW_DAYS) },
     { ids: [...RATE_IDS], since: ratesSince(now) },
   ]);
@@ -183,9 +184,9 @@ function Block({
 // ---------------------------------------------------------------- block 2: the lari
 
 async function LariBlock() {
-  const now = new Date();
   const loaded = await storedSeries();
   if (loaded.kind === "no-role") return null;
+  const now = new Date();
   const today = tbilisiDay(now);
   const cards = LARI_CARDS.flatMap(({ id, name }) => {
     const series = loaded.series.get(id);
@@ -394,9 +395,9 @@ async function PointsBlock() {
 // ---------------------------------------------------------------- block 7: how the markets compare
 
 async function CompareBlock() {
-  const now = new Date();
   const loaded = await storedSeries();
   if (loaded.kind === "no-role") return null;
+  const now = new Date();
   const funds = COMPARE_FUNDS.map(({ id }) => {
     const series = loaded.series.get(id);
     return { id, fund: series?.row.title ?? id, row: series?.row ?? null, points: series?.points ?? [] };

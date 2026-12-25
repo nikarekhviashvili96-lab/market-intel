@@ -22,6 +22,7 @@ import { COMPARE_FUNDS } from "@/lib/compare";
 import type { SeriesRow } from "@/lib/series-data";
 import {
   cityTimes,
+  dayBefore,
   digestHeadline,
   digestPoints,
   MARKET_IDS,
@@ -29,6 +30,7 @@ import {
   MARKETS_GROUP,
   marketTiles,
   needOlderCloses,
+  publishedLately,
   RECENT_CLOSES_DAYS,
   tbilisiDay,
   tbilisiLongDate,
@@ -41,6 +43,8 @@ describe("the day in Tbilisi (UTC+4)", () => {
     expect(tbilisiDay("2026-12-13T19:59:59Z")).toBe("2026-12-13");
     expect(tbilisiDay("2026-12-13T20:00:00Z")).toBe("2026-12-14");
     expect(tbilisiDay(new Date("2026-12-31T21:00:00Z"))).toBe("2027-01-01");
+    expect(dayBefore("2026-03-01")).toBe("2026-02-28");
+    expect(dayBefore("2027-01-01")).toBe("2026-12-31");
     expect(tbilisiLongDate(new Date("2026-12-13T20:30:00Z"))).toBe("Monday, December 14");
   });
 });
@@ -56,6 +60,31 @@ describe("the time in the three cities (SPEC-0023 AC-2303)", () => {
     expect(at("2027-03-28T01:00:00Z")).toEqual(["Tbilisi 05:00", "London 02:00", "New York 21:00"]);
   });
   it("midnight reads 00:00", () => expect(at("2027-01-12T20:00:00Z")[0]).toBe("Tbilisi 00:00"));
+});
+
+describe("the Radar's items of today and yesterday", () => {
+  const at = (iso: string) => ({ published_at: iso, title: iso });
+  it("just after midnight in Tbilisi keeps the two Tbilisi days, not the last 48 hours and not the UTC days", () => {
+    const now = new Date("2026-12-13T20:30:00Z"); // 00:30 on Dec 14 in Tbilisi
+    const items = [
+      at("2026-12-13T21:00:00Z"), // 01:00 on Dec 14, ahead of the clock: still today
+      at("2026-12-13T20:10:00Z"), // 00:10 on Dec 14: today
+      at("2026-12-13T19:50:00Z"), // 23:50 on Dec 13: yesterday
+      at("2026-12-12T20:00:00Z"), // 00:00 on Dec 13: yesterday's first minute
+      at("2026-12-12T19:59:59Z"), // 23:59:59 on Dec 12: the day before — out, though 24.5 hours old
+      at("2026-12-11T12:00:00Z"),
+      at("2026-12-14T20:00:00Z"), // Dec 15 in Tbilisi: tomorrow — out
+    ];
+    expect(publishedLately(items, now).map((i) => i.published_at)).toEqual([
+      "2026-12-13T21:00:00Z", "2026-12-13T20:10:00Z", "2026-12-13T19:50:00Z", "2026-12-12T20:00:00Z",
+    ]);
+  });
+  it("just before midnight keeps almost 48 hours, in the order given", () => {
+    const now = new Date("2026-12-13T19:59:00Z"); // 23:59 on Dec 13
+    const items = [at("2026-12-13T19:00:00Z"), at("2026-12-11T20:00:00Z"), at("2026-12-11T19:59:00Z")];
+    expect(publishedLately(items, now)).toEqual(items.slice(0, 2));
+    expect(publishedLately([], now)).toEqual([]);
+  });
 });
 
 const digest = (createdAt: string): Digest =>

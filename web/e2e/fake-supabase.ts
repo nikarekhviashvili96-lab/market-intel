@@ -672,7 +672,11 @@ function oneWay(rows: Record<string, unknown>[], share: number): Record<string, 
   return rows.map((r) => (newest.get(r) as Record<string, unknown>) ?? r);
 }
 function todayRows(key: string, stored: Record<string, unknown>[]): Record<string, unknown>[] {
-  const rows = key === "core.series" ? [...stored, ...ratesSeries()] : key === "markets.observations_latest" ? [...stored, ...ratesObservations()] : stored;
+  const own = new Set(ratesSeries().map((r) => r.id)); // the switch's rows stand in for the samples' own of the same series
+  const rows =
+    key === "core.series" ? [...stored.filter((r) => !own.has(r.id)), ...ratesSeries()]
+    : key === "markets.observations_latest" ? [...stored.filter((r) => !own.has(r.series_id)), ...ratesObservations()]
+    : stored;
   if (key === "core.series" && lari === "stale") return rows.map((r) => (r.id === "NBGGELUSD" ? { ...r, stale_after_business_days: 2 } : r));
   if (key === "core.series" && lateFund) return rows.map((r) => (r.id === "TLT" ? { ...r, stale_after_business_days: 2 } : r));
   if (key === "portfolio.watchlist" && watch === "none") return [];
@@ -1496,6 +1500,9 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const stored = table ? TABLES[`${schema}.${table}`] : undefined;
   const all = stored ? readableRows(`${schema}.${table}`, stored) : undefined;
   const rows = all ? filtered(all, url.searchParams) : undefined;
+  // the samples stand in the order the site asks for; the issues a check stores are put in it here, or a read of only
+  // the newest one would get the first one stored
+  if (rows && table === "issues" && url.searchParams.get("order") === "created_at.desc") rows.sort((a, b) => Date.parse(String(b.created_at)) - Date.parse(String(a.created_at)));
   if (req.method === "GET" && rows) {
     if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
     const offset = Number(url.searchParams.get("offset") ?? 0);

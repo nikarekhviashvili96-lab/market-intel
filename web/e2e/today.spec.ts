@@ -377,6 +377,7 @@ test("a fund whose closes stopped is marked stale with its last date; the others
 // ---------------------------------------------------------------- block 8, policy rates and inflation
 
 test("policy rates and inflation: every line named by its exact measure, the targets beside the measure they are set on", async ({ page }) => {
+  test.setTimeout(120_000); // the page is opened in three states
   await fake({ ...FULL });
   await logIn(page);
   await openToday(page);
