@@ -11,7 +11,7 @@ export function storyCause(digest: Digest): { title: string; link: string } | nu
 }
 
 // Words whose full stop never ends a sentence …
-const NEVER_ENDS = /^(?:vs|e\.g|i\.e|cf|mr|mrs|ms|dr|st|no|approx|est|gov|sen|rep|gen)\.$/i;
+const NEVER_ENDS = /^(?:vs|e\.g|i\.e|cf|mr|mrs|ms|dr|st|no|approx|est|gov|sen|rep|gen|prof|jr|sr|bros|cos)\.$/i;
 // … and those whose full stop may or may not: "in the U.S. Stocks rose" is two sentences, "the U.S. Senate" is one.
 const MAY_END = /^(?:(?:[a-z]\.){1,}|inc\.|corp\.|co\.|ltd\.|etc\.|jan\.|feb\.|mar\.|apr\.|jun\.|jul\.|aug\.|sept?\.|oct\.|nov\.|dec\.)$/i;
 const COUNTRY = /^(?:U\.S|U\.K|E\.U|U\.N)\.$/;
