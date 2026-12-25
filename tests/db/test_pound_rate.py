@@ -7,7 +7,7 @@ from pathlib import Path
 
 import psycopg
 
-UP = Path(__file__).resolve().parents[2] / "supabase" / "migrations" / "20261225000200_spec0023_pound_rate.sql"
+UP = Path(__file__).resolve().parents[2] / "supabase" / "migrations" / "20261225000500_spec0023_pound_rate.sql"
 ROW = "select * from core.series where id = 'NBGGELGBP'"
 
 
