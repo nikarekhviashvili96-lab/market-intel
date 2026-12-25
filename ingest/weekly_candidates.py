@@ -17,6 +17,7 @@ from typing import Any
 from ingest import newsletter_terms, weekly_terms
 from ingest.ai_news import is_ai_headline
 from ingest.digest_facts import item_id
+from ingest.newsletter_sources import clean_text
 from ingest.weekly_facts import Week, day_text
 
 RADAR_TITLES = 20
@@ -57,15 +58,20 @@ class Cause:
 
 @dataclass(frozen=True)
 class Post:
-    """An own post of a company, or a link of the owner's: what the reading step takes (newsletter_sources.Story)."""
+    """An own post of a company, or a link of the owner's: what the reading step and the guard take
+    (newsletter_sources.Story, newsletter_guard.StoredItem)."""
 
-    id: str
+    id: str  # as newsletter_guard.sources_by_id makes it
     source_id: str
     publisher: str
     title: str
     link: str
     published_at: dt.datetime | None  # None for the owner's link
     added_by_you: bool = False
+
+    @property
+    def links(self) -> tuple[str, ...]:
+        return (self.link,)
 
 
 @dataclass(frozen=True)
@@ -122,18 +128,18 @@ def _per_company(items: Iterable[Item]) -> list[Post]:
     for i in items:
         count[i.source_id] += 1
         if count[i.source_id] <= POSTS_PER_COMPANY:
-            out.append(Post(item_id("p", i.link), i.source_id, i.publisher, i.title, i.link, i.published_at))
+            out.append(Post(item_id("c", i.link), i.source_id, i.publisher, i.title, i.link, i.published_at))
     return out
 
 
 def _added(mine: OwnerLink) -> Post:
-    return Post(item_id("p", mine.link), "owner", ADDED_BY_YOU, mine.title or mine.link, mine.link, None, True)
+    return Post(item_id("c", mine.link), "owner", ADDED_BY_YOU, mine.title or mine.link, mine.link, None, True)
 
 
 def causes_for_writer(causes: Iterable[Cause]) -> list[dict[str, str]]:
     """What the writer is given of the causes: no address, and the publisher's text only as a title."""
     return [{"id": c.id, "kind": "primary source" if c.kind == "radar" else "secondary source",
-             "publisher": c.publisher, "title": c.title, "date": day_text(c.published_at.astimezone(dt.UTC).date())}
+             "publisher": clean_text(c.publisher), "title": clean_text(c.title), "date": day_text(c.published_at.astimezone(dt.UTC).date())}
             for c in causes]
 
 

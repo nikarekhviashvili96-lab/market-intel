@@ -1,0 +1,16 @@
+{
+  "about": "SPEC-0020 REQ-2007: the Weekly guard's two word lists, read by ingest/weekly_guard.py and its tests. Each entry is a pattern matched as whole words, in any letter case. One hit gives the writer one retry; a second answer that still has one is refused. A change of either list is recorded in PLAN-0011's deviations.",
+  "money_signs": "$€£₾¥",
+  "money": [
+    "USD", "EUR", "GBP", "GEL", "JPY", "CHF",
+    "dollars?", "euros?", "pounds?", "lari", "cents?",
+    "worth", "valued at", "in value",
+    "(?:gained|lost) \\d[\\d.,]*(?![\\d.,]*\\s?%)",
+    "\\d[\\d.,]*\\s?(?:thousand|million|billion|k|m|bn)"
+  ],
+  "advice": [
+    "buy", "sell(?!-off)", "take profits", "add to", "trim", "(?<!the )(?<!an )(?<!its )exit", "load up",
+    "you should", "investors should", "we recommend", "recommend(?:s|ed)?",
+    "a good time to", "now is the time"
+  ]
+}

@@ -170,7 +170,7 @@ Each is **Claude's recommendation, taken on the owner's word of 2026-12-25**.
   links as a parameter. Security review, second round (the reading of the newsletter). (REQ-2005, REQ-2006, REQ-2011
   marks; AC-2008; AC-2017 caps, the headline cap tested with the mark turned on) — verify:
   `pytest tests/test_weekly_ai.py tests/test_newsletter_sources.py tests/test_newsletter_pdf.py tests/test_newsletter_terms.py tests/test_newsletter_run.py`, the last four unedited
-- [ ] T4 — **The Weekly's guard** (PR-3; frozen part: no; after T3): `ingest/weekly_guard.py` on `newsletter_guard` as a kind plug-in, `ingest/weekly_words.json`, `ingest/weekly_render.py` (source lines). Its own wrapper gives the two word lists one retry then refusal, and refuses a second answer without "What is practical". Security review. (REQ-2005, REQ-2007, REQ-2002 limits; AC-2005, AC-2006, AC-2016, AC-2018 lines; M-001, M-002) — verify: `pytest tests/test_weekly_guard.py tests/test_weekly_render.py tests/test_newsletter_guard.py`
+- [x] T4 — **The Weekly's guard** (PR-3; frozen part: no; after T3): `ingest/weekly_guard.py` on `newsletter_guard` as a kind plug-in, `ingest/weekly_words.json`, `ingest/weekly_render.py` (source lines). Its own wrapper gives the two word lists one retry then refusal, and refuses a second answer without "What is practical". Security review. (REQ-2005, REQ-2007, REQ-2002 limits; AC-2005, AC-2006, AC-2016, AC-2018 lines; M-001, M-002) — verify: `pytest tests/test_weekly_guard.py tests/test_weekly_render.py tests/test_newsletter_guard.py`
 - [ ] T5 — **The run: prepare, guard, store** (PR-4; frozen part: no; after T3): `ingest/weekly.py`, `ingest/weekly_prompt.md`, `ingest/weekly_schema.json`; title and week by code; facts and their hash stored; "no material" stored as refused; counts only in the log; nothing of the portfolio read. (REQ-2001, REQ-2002, REQ-2008; AC-2007, AC-2013) — verify: `pytest tests/test_weekly_run.py`; `tests/db/test_weekly_store.py` in CI
 - [ ] T6 — **Markets → Weekly: tab, list, page, print** (PR-5; frozen part: no): `web/app/markets/weekly/` and `[id]/`, `WeeklyIssueView.tsx`, `ISSUE_PLACES.weekly`, the owner-only tab; "No weekly letter yet"; a print stylesheet and "Save as PDF" (reused from PLAN-0006 T19 if that exists by then). The tab's tests change as listed in §1. (REQ-2001, REQ-2002; AC-2001, AC-2009, AC-2018; AC-2007 short issue) — verify: `web/e2e/newsletters.spec.ts` new cases "two kinds, two places", "who sees what", "the weekly issue page", "a short weekly issue", "print layout" (CI); pictures at 375 and 1440, light and dark
 - [ ] T7 — **The table of weekly returns** (PR-6; migration M2; **frozen part: yes**, before 1 January 12:00 UTC or after the issue is seen). Failing test first: `tests/db/test_weekly_returns_access.py` (every role; no update or delete; no column beyond the five). Security review. (REQ-2004; AC-2004) — verify: CI `gates`, `migrate` dry run shows one new migration
@@ -324,5 +324,12 @@ the trial week's 22 OpenAI titles, not the four that are customer stories in ano
 …"), and it also takes out DeepMind's "How Gemini 4 is helping scientists …", which has the same form. M-003 decides.
 The owner's links are in the candidates, marked "Added by you", but the reading step refuses them until T12 gives
 them their own rule: their sites' terms are in no table.
+2026-12-25 — T4: built. The word lists start as REQ-2007 gives them, with one exception made by code: a count the facts
+write themselves ("+119k" of payrolls) is no amount of money, or a letter could never tell the payrolls. Three points
+the spec leaves open: (1) a market paragraph that cites nothing may not name an outside event either (the Digest's own
+list: "Fed", "tariffs", "election" …), as the Digest's guard has it; (2) an empty part for which there is material gets
+one retry and is then refused; (3) when the writer writes about the portfolio, the refused record keeps the fixed
+reason only, not the answer, so that nothing it invented is stored. The guard uses some inner functions of
+`newsletter_guard.py` and `newsletter_regulatory.py`, which are not edited; after 3 January they can get public names.
 
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
