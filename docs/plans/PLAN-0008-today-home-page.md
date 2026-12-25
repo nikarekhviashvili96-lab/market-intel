@@ -244,3 +244,5 @@ execution, old lines are never removed.)
 - 2026-12-25 — PR 2, the review: one round: security OK 1 medium 1 low, correctness 1 high 2 medium — fixed. The test of
   the mood query now checks every line of the answer except its wording; how the owner runs and reads it:
   `docs/perf/market-mood-test.md`.
+- 2026-12-25 — T17, speed: not settled, T17 stays open. Six runs were tried and two are valid (processor under 25 %
+  before and after); three are needed. No limit and no test was changed. Record: `docs/perf/2026-12-25-today-pr2.md`.
