@@ -2,7 +2,7 @@
 id: PLAN-0011
 type: plan
 title: Weekly letter — build plan for SPEC-0020 (Markets → Weekly, the kind "weekly" in the newsletter's system)
-status: approved
+status: in-progress
 created: 2026-12-25
 updated: 2026-12-25
 spec: "[[SPEC-0020-weekly-letter]]"
@@ -313,3 +313,11 @@ second round (allowed: a critical finding, and the newsletter's reading): verdic
 ## გადახრები
 
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
+
+2026-12-25 — T1: built; its box is ticked when CI's database tests and the migration's dry run have run. A further
+existing test had to change (§1 asks for a line): `tests/test_feeds_run_unchanged.py`, the record of what the feeds
+job stores and prints. The three new sources are left out of the comparison, as Investing's are; the record itself is
+not touched, so every source from before is still held to the same rows and the same log lines.
+2026-12-25 — T1: the tests of the three feeds use their answers as fetched on 2026-12-25. The Google and Mistral
+addresses of the spec both send on to a new address on the same site; the job follows that.
+2026-12-25 — T1: the Digest knows an NVIDIA item by its stored publisher, so none of the Digest's queries changed.

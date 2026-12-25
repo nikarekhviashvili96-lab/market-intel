@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ingest import cot
-from ingest.ai_news import is_ai_headline
+from ingest.ai_news import on_ai_tab
 
 # The Overview's series (web/lib/overview.ts) plus the lari: id → how its level and moves are written.
 #   pct  — a price: level "123.45", moves in % ("+1.23%")
@@ -514,7 +514,7 @@ def read_inputs(conn: Any, now: dt.datetime) -> Inputs:
     ai_news = [
         dict(zip(cols, row))
         for *row, _, region in conn.execute(SQL_AI_NEWS, (now - dt.timedelta(days=AI_LOOKBACK_DAYS),)).fetchall()
-        if region == "ai" or is_ai_headline(row[1])
+        if on_ai_tab(row[1], row[2], region)
     ]
     return Inputs(now.date(), since, names, history, released, news, radar, previous, cot_rows, ai_news)
 

@@ -139,6 +139,11 @@ _FLAGSHIP = re.compile(
 AI_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
     "openai": ("OpenAI", (Feed("News", "https://openai.com/news/rss.xml", newest=20),)),  # the feed holds every post
     "deepmind": ("Google DeepMind", (Feed("News", "https://deepmind.google/blog/rss.xml", newest=20),)),
+    # SPEC-0020 REQ-2011 (owner, 2026-12-22): three more companies' own posts. NVIDIA's feed is its whole blog: the site
+    # and the Digest show only its items that pass the AI keyword rule (web/lib/ai-news.ts onAiTab, ingest/ai_news.py)
+    "googleai": ("Google", (Feed("News", "https://blog.google/technology/ai/rss/", newest=20),)),
+    "mistral": ("Mistral", (Feed("News", "https://mistral.ai/rss.xml", newest=20),)),  # the feed holds every post
+    "nvidia": ("NVIDIA", (Feed("News", "https://blogs.nvidia.com/feed/", newest=20),)),
     "mittr": ("MIT Technology Review", (
         Feed("News", "https://www.technologyreview.com/topic/artificial-intelligence/feed"),)),
     "arstechnica": ("Ars Technica", (Feed("News", "https://arstechnica.com/ai/feed/"),)),

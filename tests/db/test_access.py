@@ -185,6 +185,7 @@ def test_viewer_reads_registry_status_and_shareable_rows_only(s) -> None:
         "googlenews",  # SPEC-0016 REQ-1651 (the registry row is readable; its items are owner-only)
         "finma", "esrb",  # owner, 2026-12-22 (Radar)
         "cnbc", "semafor", "pewire", "hedgeweek", "altcredit",  # SPEC-0021 (names only; their headlines are owner-only)
+        "googleai", "mistral", "nvidia",  # SPEC-0020 REQ-2011 (names only; their posts are owner-only)
     }
     assert {"DGS10", "DGS2", "CPIAUCSL", "VIXCLS", "CLOSED1"} <= {r[0] for r in s.rows("select id from core.series")}
     assert {r[0] for r in s.rows("select distinct series_id from markets.observations")} == {"DGS10"}

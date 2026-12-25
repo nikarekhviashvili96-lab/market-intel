@@ -158,6 +158,8 @@ test("each headline is in one News tab only, and one card stands for one title (
   expect(inInvesting).toContain("Retailer announces acquisition of a smaller rival");
   // a general outlet's headline that fits no kind is shown nowhere
   expect(all).not.toContain(plain("Sample: Parliament sets a date"));
+  // NVIDIA's feed is its whole blog: a post that fails the AI rule is shown nowhere (SPEC-0020 AC-2015)
+  expect(all).not.toContain(plain("Sample: Ten new games to stream this week"));
 });
 
 test("Global holds two topics; an old bookmark with a topic that left it opens all its headlines (SPEC-0021 AC-2111)", async ({ page }) => {

@@ -121,6 +121,30 @@ def test_the_verge_ai_section_atom() -> None:
     assert items[0].published_at == dt.datetime(2026, 12, 11, 23, 13, 5, tzinfo=dt.timezone.utc)
 
 
+# SPEC-0020 REQ-2011 (PLAN-0011 T1): three more companies' own posts, their answers as fetched 2026-12-25
+def test_google_ai_blog() -> None:
+    items = _parse(AI_FEEDS, "googleai", "ai/feed_googleai.xml")
+    assert len(items) == 20
+    assert items[0].title == "70 of our most helpful tips and prompts of 2026"
+    assert all(it.publisher == "Google" and it.link.startswith("https://blog.google/") for it in items)
+
+
+def test_mistral_newest_twenty_of_its_whole_archive() -> None:
+    items = _parse(AI_FEEDS, "mistral", "ai/feed_mistral.xml")
+    assert len(items) == 20  # 101 in the feed
+    assert items[0].title == "Mistral Discovery: Frontier AI in the hands of scientists"
+    assert items[0].published_at == dt.datetime(2026, 12, 22, 12, 0, 42, tzinfo=dt.timezone.utc)
+    assert all(it.publisher == "Mistral" and it.link.startswith("https://mistral.ai/") for it in items)
+
+
+def test_nvidia_blog() -> None:
+    items = _parse(AI_FEEDS, "nvidia", "ai/feed_nvidia.xml")
+    assert len(items) == 18
+    assert items[1].title == "What Should Companies Invest in When AI Models Keep Getting Better?"
+    assert all(it.publisher == "NVIDIA" and it.link.startswith("https://blogs.nvidia.com/") for it in items)
+    assert all(feed.newest == 20 for source in ("googleai", "mistral", "nvidia") for feed in AI_FEEDS[source][1])
+
+
 def test_exclude_pattern_is_case_insensitive() -> None:
     rss = (b'<rss version="2.0"><channel>'
            b'<item><title>Call for Tenders: IT services</title><link>https://example.org/a</link>'

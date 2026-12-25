@@ -5,6 +5,7 @@ requires a judgement for each and never accepts one as a cause, and the market p
 from __future__ import annotations
 
 import copy
+import datetime as dt
 
 from ingest import digest_facts as F
 from ingest import digest_guard as G
@@ -37,6 +38,34 @@ def test_facts_list_ai_headlines_apart_and_without_the_market_ones() -> None:
     assert facts["ai_headlines"][0]["id"].startswith("a")
     links = F.links_by_id(market, F.ai_only(inputs(ai_news=ai)))
     assert links[facts["ai_headlines"][0]["id"]] == "https://lab.test/1"
+
+
+class _Rows:
+    """A database whose one non-empty answer is News → AI's items."""
+
+    def __init__(self, ai: list[tuple]) -> None:
+        self.ai, self.rows = ai, []
+
+    def execute(self, sql: str, _params: tuple = ()) -> "_Rows":
+        self.rows = self.ai if sql == F.SQL_AI_NEWS else []
+        return self
+
+    def fetchall(self) -> list[tuple]:
+        return self.rows
+
+    def fetchone(self) -> tuple:
+        return (None,)
+
+
+def test_nvidias_posts_pass_the_rule_before_the_digest_reads_them() -> None:
+    """SPEC-0020 REQ-2011 (PLAN-0011 T1): NVIDIA's feed is its whole blog. The other sources' posts are read as before."""
+    now = dt.datetime(2026, 12, 18, 3, tzinfo=dt.timezone.utc)
+    rows = [(f"https://ai.test/{n}", title, publisher, "News", now, region) for n, (title, publisher, region) in enumerate([
+        ("Ten new games to stream", "NVIDIA", "ai"), ("Open AI models for robots", "NVIDIA", "ai"),
+        ("Hello from the team", "Mistral", "ai"), ("A lab post", "OpenAI", "ai"),
+        ("Fed holds rates", "Wire", "global"), ("Chip stocks slide", "Wire", "global")])]
+    read = F.read_inputs(_Rows(rows), now).ai_news
+    assert [n["title"] for n in read] == ["Open AI models for robots", "Hello from the team", "A lab post", "Chip stocks slide"]
 
 
 def test_guard_requires_a_judgement_for_each_ai_headline() -> None:

@@ -10,6 +10,12 @@ export function isAiHeadline(title: string): boolean {
   return AI_RULE.test(title);
 }
 
+/** Whether an AI source's own item is shown on the AI tab. NVIDIA's feed is its whole blog, not only AI, so its items
+ *  pass the rule too (SPEC-0020 REQ-2011); the digest's copy is ingest/ai_news.py on_ai_tab. */
+export function onAiTab(item: { source_id: string; title: string }): boolean {
+  return item.source_id !== "nvidia" || isAiHeadline(item.title);
+}
+
 // The AI tab's topics, tried in order, the first match wins; a headline that matches none is "Other". Policy comes first
 // so a lawsuit against a lab is policy, not a lab story; finance before stocks so "banks deploy AI" is AI in finance.
 // Colours: the dataviz reference palette's first four slots (globals.css --viz-1…4), validated in both themes as

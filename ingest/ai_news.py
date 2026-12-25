@@ -22,3 +22,9 @@ AI_RULE = _rule()
 def is_ai_headline(title: str) -> bool:
     """True when a headline is about AI by the shared keyword rule."""
     return AI_RULE.search(title) is not None
+
+
+def on_ai_tab(title: str, publisher: str, region: str) -> bool:
+    """Whether News → AI shows a stored headline: an AI source's item, and any other headline by the rule. NVIDIA's feed
+    is its whole blog, so its items pass the rule too (SPEC-0020 REQ-2011). The site's copy: web/lib/ai-news.ts onAiTab."""
+    return (region == "ai" and publisher != "NVIDIA") or is_ai_headline(title)
