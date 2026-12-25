@@ -2,7 +2,7 @@
 id: PLAN-0014
 type: plan
 title: The analysis What is happening, with Generate — build plan for SPEC-0018 step D
-status: draft
+status: approved
 created: 2026-12-25
 updated: 2026-12-25
 spec: "[[SPEC-0018-economy-emerging-markets]]"
