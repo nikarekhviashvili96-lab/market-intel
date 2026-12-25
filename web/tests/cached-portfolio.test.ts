@@ -60,6 +60,30 @@ beforeEach(() => {
   asked.length = 0;
 });
 
+describe("the tickers on the owner's lists (the movers of Today)", () => {
+  /** The owner's client whose reads of portfolio.watchlist answer these, one after another. */
+  function lists(answers: { data: { symbol: string }[] | null; error: { message: string } | null }[]) {
+    const asked: string[] = [];
+    const base = client("owner") as unknown as { schema: () => object };
+    const from = (table: string) => ({ select: async () => (asked.push(table), answers[asked.length - 1]) });
+    return { supabase: { ...base, schema: () => ({ ...base.schema(), from }) } as never, asked };
+  }
+  const ok = (...symbols: string[]) => ({ data: symbols.map((symbol) => ({ symbol })), error: null });
+
+  it("a failed read (the loader's empty list) is not kept: the next request asks again and gets the tickers, which are kept", async () => {
+    const { supabase, asked: tables } = lists([{ data: null, error: { message: "timeout" } }, ok("MSFT", "VOO")]);
+    expect(await cachedWatchedSymbols(supabase)).toEqual([]);
+    expect(await cachedWatchedSymbols(supabase)).toEqual(["MSFT", "VOO"]);
+    expect(await cachedWatchedSymbols(supabase)).toEqual(["MSFT", "VOO"]);
+    expect(tables).toEqual(["watchlist", "watchlist"]);
+  });
+  it("an honestly empty list costs one small read per request, and a ticker added later is there at once", async () => {
+    const { supabase, asked: tables } = lists([ok(), ok(), ok("MSFT")]);
+    for (const want of [[], [], ["MSFT"]]) expect(await cachedWatchedSymbols(supabase)).toEqual(want);
+    expect(tables).toHaveLength(3);
+  });
+});
+
 describe("the owner's portfolio records behind the cache", () => {
   it("the owner's second request reads nothing, and gets the loader's own shape back (a Map of instruments)", async () => {
     const first = client("owner");
