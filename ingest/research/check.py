@@ -55,6 +55,9 @@ class Part:
     document: int
     start: int
     text: str
+    # the reader saw that the edge falls between two words (text.whole_at); else the token at the edge is not trusted
+    whole_start: bool = False
+    whole_end: bool = False
 
 
 @dataclass(frozen=True)
@@ -107,17 +110,13 @@ class Report:
 class _Run:
     """Parts of one document that touch or overlap, as one text."""
 
-    def __init__(self, raw: str, start: int, length: int) -> None:
-        self.folded = t.fold(raw)
+    def __init__(self, raw: str, whole_start: bool, whole_end: bool) -> None:
+        self.folded = t.fold(t.without_cut_tokens(raw, whole_start, whole_end))
         self.flat = t.flat(self.folded)
         self.headings = t.headings(self.folded)
-        # a number at an edge may go on in text that was not read
-        self._cut_start = start > 0 and raw[:1].isdigit()
-        self._cut_end = start + len(raw) < length and raw[-1:].isdigit()
 
     def places(self, quote: str) -> list[tuple[int, int]]:
-        return [(i, j) for i, j in t.places(quote, self.flat)
-                if not (i == 0 and self._cut_start or j == len(self.flat) and self._cut_end)]
+        return list(t.places(quote, self.flat))
 
 
 class _Read:
@@ -125,23 +124,28 @@ class _Read:
 
     def __init__(self, record: Record, session: str) -> None:
         self.documents = record.documents
-        pieces: dict[int, list[tuple[int, str]]] = {}
+        pieces: dict[int, list[Part]] = {}
         for part in record.parts:
             if part.session == session and part.text:
-                pieces.setdefault(part.document, []).append((part.start, part.text))
+                pieces.setdefault(part.document, []).append(part)
         self.runs = {n: self._joined(found, record.documents[n].length) for n, found in pieces.items() if n in record.documents}
         self._numbers = {n: {x for run in runs for x in t.long_numbers(run.folded)} for n, runs in self.runs.items()}
 
     @staticmethod
-    def _joined(pieces: list[tuple[int, str]], length: int) -> list[_Run]:
-        joined: list[tuple[int, str]] = []
-        for start, text in sorted(pieces):
-            if joined and start <= joined[-1][0] + len(joined[-1][1]):
-                first, before = joined[-1]
-                joined[-1] = (first, before + text[max(0, first + len(before) - start):])
+    def _joined(pieces: list[Part], length: int) -> list[_Run]:
+        joined: list[tuple[int, str, bool, bool]] = []  # start, text, and whether each edge is whole
+        for part in sorted(pieces, key=lambda p: p.start):
+            end = part.start + len(part.text)
+            whole_end = part.whole_end or end >= length
+            if joined and part.start <= joined[-1][0] + len(joined[-1][1]):
+                first, text, whole_start, before = joined[-1]
+                reached = first + len(text)
+                joined[-1] = (first, text + part.text[max(0, reached - part.start):],
+                              whole_start or part.start == first and part.whole_start,
+                              whole_end if end > reached else before or end == reached and whole_end)
             else:
-                joined.append((start, text))
-        return [_Run(text, start, length) for start, text in joined]
+                joined.append((part.start, part.text, part.whole_start or part.start == 0, whole_end))
+        return [_Run(text, whole_start, whole_end) for _, text, whole_start, whole_end in joined]
 
     def label(self, document: int) -> str:
         return self.documents[document].label
@@ -252,10 +256,15 @@ def _grade_in_prose(s: Mapping[str, Any], part: Mapping[str, Any]) -> bool:
     return not t.grades_hold(texts, part["id"] in ("p9", "p10", "c2"), _grades_given(s))
 
 
+def _not_press(s: Mapping[str, Any], read: _Read) -> list[Mapping[str, Any]]:
+    """The quotes a row's field or a comparison's mark may rest on."""
+    return [q for q in s["quotes"] if read.label(q["document"]) != "press"]
+
+
 def _article_stands(written: str, s: Mapping[str, Any], read: _Read) -> bool:
     if not t.is_article(written) or t.long_numbers(written) - read.numbers(s["documents"]):
         return False
-    return any(t.article_is(written, i, j, run.headings) for q in s["quotes"] for run, i, j in read.quote_places(q))
+    return any(t.article_is(written, i, j, run.headings) for q in _not_press(s, read) for run, i, j in read.quote_places(q))
 
 
 def _grade_row(s: dict[str, Any], read: _Read) -> list[str]:
@@ -285,7 +294,7 @@ def _row_rules(s: dict[str, Any], read: _Read, part: Mapping[str, Any]) -> list[
     kept = {"name", *part.get("fields", ()), *_OPTIONAL.get(part["id"], ())}
     row.update({name: None for name in row if name not in kept})
     filled = [name for name in row if name != "name" and row[name] is not None]
-    if part["id"] != "c2" and filled and all(read.label(n) == "press" for n in s["documents"]):
+    if part["id"] != "c2" and filled and s["quotes"] and not _not_press(s, read):
         row.update(dict.fromkeys(filled))
         return ["row rests on press"]
     if "grade" in kept:
@@ -296,7 +305,7 @@ def _row_rules(s: dict[str, Any], read: _Read, part: Mapping[str, Any]) -> list[
             holds = _article_stands(row[name], s, read)
         else:
             holds = (t.has_unit(row[name]) if name == "value" else t.has_year(row[name])) and any(
-                t.field_stands(row[name], q["text"]) for q in s["quotes"])
+                t.field_stands(row[name], q["text"]) for q in _not_press(s, read))
         if not holds:
             row[name] = None
             broken.append(f"field {name}")
@@ -328,10 +337,11 @@ def _check_statement(s: dict[str, Any], read: _Read, report: Report) -> bool:
         return part["id"] == "c2"
     if in_row:
         report.fail(s["id"], in_row)
-    s["press"] = all(read.label(n) == "press" for n in s["documents"])
+    # by what it quotes; a statement without a quote, by the documents it names
+    s["press"] = not _not_press(s, read) if s["quotes"] else all(read.label(n) == "press" for n in s["documents"])
     if s.get("law"):
         s["law"]["warning"] = s["law"]["read"] != "original"
-    if part["id"] == "c2" and not any(read.label(q["document"]) != "press" for q in s["quotes"]):
+    if part["id"] == "c2" and not _not_press(s, read):
         s["requirement"]["mark"] = form.NOT_ESTABLISHED  # a mark rests on an official or international quote
     return True
 

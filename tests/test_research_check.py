@@ -101,6 +101,52 @@ def test_a_quote_cut_at_a_number_at_the_edge_of_what_was_read():
     assert report(a.answers(a.statement("p2", "The Bank acts.", quoted=quoted[4:])), read).problems == ["s1: short quote"]
 
 
+FINE = "Banks pay a fine of up to 1,500 lari for each day; the court may raise it to 1 500 000 lari in a year at most."
+
+
+def run_of(start: int, end: int, whole: bool = False) -> check._Run:
+    """What is left of a piece of FINE that was read from `start` to `end`."""
+    edges = {"whole_start": t.whole_at(FINE, start), "whole_end": t.whole_at(FINE, end)} if whole else {}
+    rec = Record({1: check.Document(1, "https://law.example/1", "Law", "official", len(FINE))}, [Part("law", 1, start, FINE[start:end], **edges)])
+    return check._Read(rec, "law").runs[1][0]
+
+
+@pytest.mark.parametrize(("start", "gone", "kept"), [
+    (FINE.index("1,500") + 1, "500 lari", "for each day"), (FINE.index("1,500") + 2, "500", "lari for each day"),
+    (FINE.index("1 500 000") + 1, "500 000 lari", "in a year"), (FINE.index("1 500 000") + 2, "500", "lari in a year"),
+    (FINE.index("anks"), "anks", "pay a fine")])
+def test_a_token_cut_at_the_start_is_not_read(start: int, gone: str, kept: str):
+    """C7: a piece that begins inside "1,500" does not hold "500 lari"."""
+    run = run_of(start, len(FINE))
+    assert not run.places(gone) and run.places(kept)
+    assert not {"500", "500000"} & t.long_numbers(run.folded)
+
+
+@pytest.mark.parametrize(("end", "gone", "kept"), [
+    (FINE.index("1,500") + 1, "up to 1", "a fine of up to"), (FINE.index("1,500") + 4, "up to 1,50", "a fine of up to"),
+    (FINE.index("1 500 000") + 5, "raise it to 1 500", "may raise it to"), (FINE.index("1 500 000") + 6, "to 1 500", "may raise it to"),
+    (FINE.index("court") + 3, "the cou", "for each day; the")])
+def test_a_token_cut_at_the_end_is_not_read(end: int, gone: str, kept: str):
+    run = run_of(0, end)
+    assert not run.places(gone) and run.places(kept)
+
+
+def test_an_edge_between_words_loses_nothing_when_the_reader_says_so():
+    start, end = FINE.index("the court"), FINE.index(" in a year")
+    assert run_of(start, end, whole=True).flat == "the court may raise it to 1 500 000 lari"
+    assert run_of(start, end).flat == "court may raise it to 1 500 000"
+    assert not t.whole_at(FINE, FINE.index("500 lari")) and not t.whole_at(FINE, FINE.index("500 000"))
+    assert not t.whole_at(FINE, FINE.index("ourt")) and t.whole_at(FINE, 0) and t.whole_at(FINE, len(FINE))
+
+
+def test_a_field_does_not_stand_in_a_cut_number():
+    at = a.LAW.index("1,500 lari") + 1
+    read = with_law_parts((0, a.LAW.index("Article 15.")), (at, len(a.LAW)))
+    s = a.statement("p4", "A fine is due.", quoted="500 lari for each day of the breach. The capital adequacy ratio", row=a.row(value="500 lari"))
+    assert refusal(a.answers(s), read) == "quote_not_read"
+    assert check.check_reading(a.answers(a.statement("p2", "The fine is 500 lari.")), read, a.OVERVIEW).problems == ["s1: numbers"]
+
+
 def test_spaces_quotation_marks_and_dashes_are_letter_forms():
     given = a.answers(a.statement("p2", "The Bank acts.", quoted="The  Bank supervises\ncommercial banks and other\u00a0credit institutions"))
     assert first(given)["id"] == "s1"
@@ -393,6 +439,19 @@ def test_press_part_and_press_marked():
 def test_a_row_resting_only_on_press_has_no_field():
     row, found = field("p5", a.Q_PRESS, 4, value="act in 2027")
     assert row["row"]["value"] is None and found.failed == 1
+
+
+def test_a_row_is_judged_by_what_it_quotes():
+    """C8: naming an official document beside a press quote kept the figure and showed no press mark."""
+    s = a.statement("p5", "An act is planned.", 4, a.Q_PRESS, documents=[1, 4], row=a.row(value="act in 2027"))
+    found = report(a.answers(sector=(s,)))
+    row = next(x for x in found.statements if x["row"])
+    assert row["row"]["value"] is None and row["press"] is True and found.failed == 1
+    # an official quote beside it does not lend its weight to a figure that only the press quote holds
+    both = {**copy.deepcopy(s), "quotes": [a.quote(1, a.Q_LAW), a.quote(4, a.Q_PRESS)]}
+    found = report(a.answers(sector=(both,)))
+    row = next(x for x in found.statements if x["row"])
+    assert row["row"]["value"] is None and row["press"] is False and found.failed == 1
 
 
 def law(**fields: str | None) -> dict[str, Any]:

@@ -60,6 +60,32 @@ _SCALE = re.compile(r"\s?(?:%|‰|thousand|million|billion|trillion|mln|mio|mn|b
                     r"|მილიონ|მილიარდ|milyon|milyard|million|milliard)", re.IGNORECASE)
 
 
+def whole_at(text: str, i: int) -> bool:
+    """A document's text may be cut at `i` without cutting a word or a number: for the reader, to say so of a part."""
+    if i <= 0 or i >= len(text):
+        return True
+    if not (text[i - 1].isspace() or text[i].isspace()):
+        return False
+    return not (re.search(r"\d\s?$", text[max(0, i - 3):i]) and re.match(r"\s?\d{3}(?!\d)", text[i:i + 5]))
+
+
+def without_cut_tokens(raw: str, whole_start: bool, whole_end: bool) -> str:
+    """What was read for certain: the first and the last token go where they may be a piece of a longer one, with the
+    groups of digits that may belong to them ("1 500 000")."""
+    if not whole_start:
+        token = re.match(r"\S*", raw)[0]
+        raw = raw[len(token):]
+        if not token or token[-1].isdigit():
+            raw = re.sub(r"^(?:\s\d{3}(?!\d))+", "", raw)
+    if not whole_end:
+        kept = raw.rstrip() if raw[-1:].isspace() else re.sub(r"\S+$", "", raw[-200:])
+        token = "" if raw[-1:].isspace() else raw[-200:][len(kept):]
+        raw = raw[:len(raw) - len(token)]
+        if not token or token[0].isdigit():
+            raw = raw[:-40] + re.sub(r"(?<!\d)\d{1,3}(?:\s\d{3})*\s*$", "", raw[-40:])
+    return raw
+
+
 def field_stands(value: str, quote: str) -> bool:
     """A field as written, whole: "5%" does not stand in "15%", nor "$500" in "$500 million" or "500 lari" in "-500 lari"."""
     piece, text = flat(fold(value)), flat(fold(quote))
