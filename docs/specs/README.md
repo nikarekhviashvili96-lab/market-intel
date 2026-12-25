@@ -29,3 +29,4 @@ title: სპეციფიკაციები — ინდექსი დ�
 | [[SPEC-0019-regulatory-newsletter]] | Regulatory Newsletter — a monthly issue written from the Radar's sources, a Generate button, shown at Regulatory → Newsletter | draft |
 | [[SPEC-0020-weekly-letter]] | Weekly letter — a second kind of issue in the newsletter system, shown at Markets → Weekly (market figures from the database, the portfolio as two percentages, AI from the companies' own posts) | draft |
 | [[SPEC-0021-investing-tab]] | News → Investing — deals, banks and funds, markets and large companies from free outlets, moved out of Global | draft |
+| [[SPEC-0024-economy-euro-area-uk-japan]] | Economy — Euro area, United Kingdom and Japan on the one country template (the owner's pages) | review |

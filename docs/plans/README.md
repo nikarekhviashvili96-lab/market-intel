@@ -20,3 +20,4 @@ title: ფუნქციების გეგმები — ინდექ�
 | [[PLAN-0004-economy-hub-phase-1]] | Economy hub, phase 1 — build plan for SPEC-0017 (one Economy section, one country template, no new data) | [[SPEC-0017-economy-hub-phase-1]] | draft |
 | [[PLAN-0005-menu-and-page-order]] | The new menu, then the new country page order — build plan for SPEC-0018 step A, parts A1 and A2 | [[SPEC-0018-economy-emerging-markets]] | draft |
 | [[PLAN-0006-regulatory-newsletter]] | Regulatory Newsletter — build plan for SPEC-0019 (a real issue by hand on live by 30 December 2026, the first automatic issue on 3 January 2027) | [[SPEC-0019-regulatory-newsletter]] | draft |
+| [[PLAN-0015-economy-euro-area-uk-japan]] | Economy — Euro area, United Kingdom and Japan: three country pages, 18 registry rows, two small readers | [[SPEC-0024-economy-euro-area-uk-japan]] | draft |
