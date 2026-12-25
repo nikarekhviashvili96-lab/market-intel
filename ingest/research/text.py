@@ -253,15 +253,21 @@ def grades_hold(texts: list[str], strict: bool, given: set[tuple[int, str]]) -> 
 # ── absence ────────────────────────────────────────────────────────────────────────────────────────────────────────
 _THINGS = (r"(?:laws?|legislation|regulations?|rules?|acts?|frameworks?|regimes?|schemes?|systems?|authorit(?:y|ies)|provisions?"
            r"|requirements?|powers?|funds?|procedures?|mechanisms?|sanctions?|limits?|guidance|standards?)")
+# "არ აქვს უფლება" ("may not") and "არ აქვს აქტივები" ("holds no assets") are no such thing
+_THINGS_KA = (r"(?:კანონ|წეს|აქტ(?!ივ)|სისტემ|ორგანო|მოთხოვნ|უფლებამოსილებ|ჩარჩო|რეჟიმ|ფონდ|სქემ|დაზღვევ|რეგულირებ|რეგულაცი|ნორმ"
+              r"|მექანიზმ|სანქცი|ლიმიტ|სტანდარტ)")
+_HAS_KA = r"(?:აქვს|აქვთ|ჰქონდა|ჰქონდათ|ჰქონია|ექნება|ექნებათ)"
 _ABSENT = re.compile(
     r"\b(?:do|does|did)(?:\s+not|n't)\s+(?:\w+\s+)?exist|\b(?:no\s+longer|never)\s+exist|\bnon-?existent\b|\bnonexistence\b"
     r"|\bthere(?:\s+(?:is|are|was|were|has\s+been|have\s+been|exists?)|'s)\s+(?:currently\s+|still\s+|also\s+)?(?:no|not\s+an?y?|none|nothing)\b"
     r"|\bthere\s+(?:isn't|aren't|wasn't|weren't)\b|\bno\s+such\b"
-    rf"|\b(?:has|have|had)\s+no\s+(?:[\w-]+\s+){{0,4}}?{_THINGS}\b|\bwithout\s+any\s+(?:[\w-]+\s+){{0,3}}?{_THINGS}\b"
+    r"|\b(?:has|have|had)\s+no\b(?!\s+(?:longer|later|effects?|bearing|impact|influence)\b)"
+    r"|\b(?:do|does|did)(?:\s+not|n't)\s+(?:\w+\s+)?have\b(?!\s+to\b)|\bno\s+(?:[\w-]+\s+){1,6}?exist(?:s|ed)?\b"
+    rf"|\black\s+(?:an?|any|the)\b|\bwithout\s+any\s+(?:[\w-]+\s+){{0,3}}?{_THINGS}\b"
     rf"|\bno\s+(?:[\w-]+\s+){{0,4}}?{_THINGS}\s+(?:[\w-]+\s+){{0,3}}?(?:exists?|governs?|regulates?|covers?|is\s+in\s+(?:place|force))\b"
     r"|\b(?:lacks|lacked|lacking)\b|\b(?:is|are)\s+(?:entirely\s+|completely\s+)?absent\b"
     r"|(?:არ|აღარ)\s+(?:\w+\s+)?არსებ\w*|არარსებ\w*|(?:არ|აღარ)\s+გააჩნია\w*|არანაირი\s+\w+\s+არ\b"
-    r"|(?:კანონ|წეს|აქტ|სისტემ|ორგანო|მოთხოვნ|უფლებამოსილებ)\w*\s+(?:საერთოდ\s+)?არ\s+(?:აქვს|აქვთ)\b",
+    rf"|\b{_THINGS_KA}\w*\s+(?:საერთოდ\s+)?(?:არ|აღარ)\s+{_HAS_KA}\b|\b(?:არ|აღარ)\s+{_HAS_KA}\s+(?:\w+\s+){{0,5}}?{_THINGS_KA}\w*",
     re.IGNORECASE)
 # How a text in another language says it itself; only then may its translation say so too
 _ORIGINAL_ABSENT = re.compile(
@@ -279,7 +285,8 @@ def original_says_absent(text: str) -> bool:
 
 
 # ── languages, markup ──────────────────────────────────────────────────────────────────────────────────────────────
-_ENGLISH = re.compile(r"\b(?:the|of|and|to|in|by|for|is|are|shall|with|that|or|on|an|as|be|may|its|from)\b", re.IGNORECASE)
+# Only words that other languages in Latin letters do not share ("in", "an", "on", "or", "are" are such)
+_ENGLISH = re.compile(r"\b(?:the|and|shall|with|that|which|from|its|must|been|this|these|have|other|under|their)\b", re.IGNORECASE)
 
 
 def mostly_georgian(text: str) -> bool:
@@ -294,18 +301,22 @@ def stem_rule(stem: str) -> re.Pattern[str]:
 
 
 def is_english(text: str, stated: str | None) -> bool:
-    """A quote in English: Latin letters, and either English words or a document that states the language."""
+    """A quote in English: Latin letters, and the document states English, or states nothing and the quote has English words."""
     letters = [c for c in text if c.isalpha()]
     if 10 * sum(c.isascii() for c in letters) < 9 * len(letters):
         return False
-    return len(_ENGLISH.findall(text)) >= 2 or (stated or "").lower().startswith("en")
+    return stated.strip().lower().startswith("en") if stated else len(_ENGLISH.findall(text)) >= 2
 
 
 _MARKUP = re.compile(r"<[/!?]?[a-z]|&(?:#\w+|[a-z]+);|\]\s*\(|!\[|\*\*|__|`|^\s{0,3}#{1,6}\s|^\s*\|.*\|\s*$",
                      re.IGNORECASE | re.MULTILINE)
 _ADDRESS = re.compile(r"\b(?:https?|ftp|file|javascript|vbscript|mailto|data):\S|//|\bwww\.|\S@\S"
-                      r"|\b(?:[a-z0-9-]+\.)+(?:com|org|net|int|gov|edu|info|io|eu|ge|uz|ru|kz|az|kg|tj|ua|uk|de|fr|ch)\b",
+                      r"|\b(?:[a-z0-9-]+\.)+(?:com|org|net|int|gov|gouv|edu|info|biz|bank)\b|\w\.(?:рф|бел|укр|қаз|срб|გე|հայ)\b",
                       re.IGNORECASE)
+# A country's ending: a name of two letters or more, a full stop and two letters in the same case. "U.S.", "i.e.", "S.A.",
+# "law.In" and "art.iv" are none
+_COUNTRY_HOST = re.compile(r"(?<!\w)(?:[\w-]+\.)*(?:(?=[\w-]*[A-Za-z]{2})[\w-]+\.(?!(?:ii|iv|vi|ix|xi|xv|xx)\b)[a-z]{2}"
+                           r"|(?=[\w-]*[A-Z]{2})[A-Z\d-]+\.(?!(?:II|IV|VI|IX|XI|XV|XX)\b)[A-Z]{2})(?![\w-])")
 
 
 def is_plain(text: str) -> bool:
@@ -313,4 +324,4 @@ def is_plain(text: str) -> bool:
     if any(unicodedata.category(c) in ("Cc", "Cf", "Co", "Cs") and c not in "\n\t" for c in text):
         return False
     shown = unicodedata.normalize("NFKC", text)
-    return not _MARKUP.search(shown) and not _ADDRESS.search(shown)
+    return not (_MARKUP.search(shown) or _ADDRESS.search(shown) or _COUNTRY_HOST.search(shown))

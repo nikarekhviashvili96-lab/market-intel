@@ -145,6 +145,50 @@ def test_absence_forms(text: str):
 
 
 @pytest.mark.parametrize("text", [
+    "The country does not have a deposit insurance law.", "Banks do not have any such framework.", "It didn't have a resolution regime.",
+    "No deposit insurance exists in Armenia.", "No bridge bank has ever existed.", "There is no deposit insurance.",
+    "The country has no deposit insurance.", "Banks lack a recovery plan.", "The law lacks sanctions.",
+    "ქვეყანას არ აქვს დაზღვევის კანონი.", "ქვეყანას არ აქვს დეპოზიტების დაზღვევის სისტემა.", "ქვეყანას კანონი არ გააჩნია.",
+    "არ არსებობს ასეთი წესი.", "ქვეყანას არ ჰქონდა რეზოლუციის ჩარჩო."])
+def test_more_absence_forms(text: str):
+    """C5: these passed."""
+    assert t.says_absent(text)
+
+
+@pytest.mark.parametrize("text", [
+    "The Bank does not have to approve it.", "The change has no effect on deposits.", "The lack of capital is a ground for withdrawal.",
+    "A bank no longer pays the fee.", "ბანკს არ აქვს უფლება, გასცეს სესხი.", "ბანკს არ აქვს აქტივები უცხოეთში."])
+def test_more_of_what_is_no_absence_form(text: str):
+    assert not t.says_absent(text)
+
+
+@pytest.mark.parametrize(("text", "stated", "english"), [
+    ("Die Aufsicht kann in diesem Fall an die Bank eine Anordnung richten", "de", False),
+    ("Die Aufsicht kann in diesem Fall an die Bank eine Anordnung richten", None, False),
+    ("The bank and the authority may agree on this", "de", False),  # what the document states comes first
+    ("The bank and the authority may agree on this", "en-GB", True), ("The bank and the authority may agree on this", None, True),
+    ("Capital adequacy 12.5% 14.1% 15.0%", "en", True), ("Capital adequacy 12.5% 14.1% 15.0%", None, False)])
+def test_what_counts_as_english(text: str, stated: str | None, english: bool):
+    """C6: "in" and "an" are German words too."""
+    assert t.is_english(text, stated) is english
+
+
+@pytest.mark.parametrize("text", [
+    "Open cba.am now.", "Open bddk.gov.tr now.", "See Cba.am.", "See WWW.NBG.GOV.GE", "Open lex.uz/docs", "See bank-x.co.uk.", "See банк.рф now."])
+def test_every_dotted_host_is_an_address(text: str):
+    """C9: a list of endings missed most countries."""
+    assert not t.is_plain(text)
+
+
+@pytest.mark.parametrize("text", [
+    "The U.S. rule applies, i.e. the act.", "E.g. banks, see No. 5 and Art. 7.", "A rate of 3.5 or 1.250,50.", "Banco X S.A. and Y N.V. agreed.",
+    "Paragraph 15.a and 3.bis apply.", "It ended at 5 p.m. on Monday.", "The breach.The bank pays.", "Under the law.In 2024 it changed.",
+    "Law no.5 and art.15 apply.", "Dr.Smith vs.the bank", "Dated 25.dec.2024"])
+def test_a_full_stop_makes_no_address(text: str):
+    assert t.is_plain(text)
+
+
+@pytest.mark.parametrize("text", [
     "A deposit insurance law was not found.", "The Bank may not lend to a bank.", "Notice is given within ten days.",
     "The Bank shall not exceed the limit.", "ასეთი კანონი ვერ მოიძებნა.", "კანონი არ არის სავალდებულო."])
 def test_what_is_no_absence_form(text: str):
