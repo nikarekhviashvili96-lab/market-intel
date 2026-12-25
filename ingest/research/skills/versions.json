@@ -1,0 +1,17 @@
+{
+  "legal-analyst": [
+    {"version": 1, "sha256": "2c6f0b6ca72630b999073c94fd07d32f5d8eda8191e49489c20566705ad645eb"}
+  ],
+  "standards-assessor": [
+    {"version": 1, "sha256": "1be11fca80d9f463ed62fb96d5062c551a777be1127d0eec7bea83b04a90b6f2"}
+  ],
+  "sector-analyst": [
+    {"version": 1, "sha256": "757a081ae007f74c6022e2b73fc2dbfb3d5fba8fc954a361eeacbd691ea0e1dc"}
+  ],
+  "skeptical-reviewer": [
+    {"version": 1, "sha256": "b1e3f291220ebff459b950c28a32a7cfac1e0bf1a6c273d7d7ee4ad3cdc5c552"}
+  ],
+  "editor": [
+    {"version": 1, "sha256": "544d9f80995070a911f48831a0e69d249b86feed91a78b2ed4b73075603917ab"}
+  ]
+}
