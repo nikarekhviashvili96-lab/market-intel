@@ -67,14 +67,27 @@ export async function open(page: Page, path: string): Promise<void> {
 export async function collect(page: Page): Promise<PageRecord> {
   return page.locator("main").first().evaluate((main) => {
     const sq = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
-    const text = (el: Element | null | undefined) => (el ? sq((el as HTMLElement).innerText) : "");
+    // what a reader sees of an element; of one inside the closed "More data" (SPEC-0018 REQ-1801), which the browser
+    // does not draw and so gives no drawn text for, the text it holds — so a page is read whole, open or closed
+    // Only there: an element that is not drawn for another reason (hidden by a style, say) has no text for a reader,
+    // and reads as empty here too.
+    const text = (el: Element | null | undefined) => (el ? sq((el as HTMLElement).innerText || (el.closest("details:not([open])") ? el.textContent : "")) : "");
     const all = (root: Element, selector: string) => [...root.querySelectorAll(selector)];
+    // the source a tile of the key line names: the caption a reader sees beside it, and nothing when no caption is
+    // drawn — an attribute a reader cannot see does not count (the old page named the source in a visible heading)
+    const shownSource = (tile: Element) => {
+      const caption = tile.querySelector('[data-testid="tile-source"]') as HTMLElement | null;
+      return caption && caption.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && caption.getClientRects().length > 0 ? sq(caption.innerText) : "";
+    };
 
     const figures = all(main, '[data-testid="tile"], [data-testid="key-figure"]').map((el) => {
       const link = el.matches("a") ? el : el.querySelector("a");
       const value = el.querySelector('[data-testid="tile-value"], [data-testid="key-value"]');
+      const keyTile = el.closest("[data-group]");
       return {
-        group: el.closest("section[aria-label], ul[aria-label]")?.getAttribute("aria-label") ?? "",
+        // a figure of the key line names the group it comes from itself (SPEC-0018 REQ-1801: the line mixes groups),
+        // in words on the page
+        group: keyTile ? shownSource(keyTile) : (el.closest("section[aria-label], ul[aria-label]")?.getAttribute("aria-label") ?? ""),
         label: link?.getAttribute("title") ?? "",
         href: link?.getAttribute("href") ?? "",
         value: value ? sq(value.textContent) : null,
@@ -201,22 +214,51 @@ export function missing(a: string[], b: string[]): string[] {
   return out;
 }
 
-/** The only things a new page may hold that the old page did not (SPEC-0017 REQ-1704, REQ-1705): the block
- *  headings, the two plain lines, and the one link of "No country news yet". */
+/** Opens "More data" as a reader does — one click on its line — so that everything the page holds is on screen
+ *  (SPEC-0018 REQ-1801: it is closed when the page opens). */
+export async function openMore(page: Page): Promise<void> {
+  const more = page.locator('main details[data-block="more-data"]');
+  await expect(more, '"More data" is closed on arrival').toHaveJSProperty("open", false);
+  await more.locator("summary").click();
+  await expect(more).toHaveJSProperty("open", true);
+  await page.waitForLoadState("networkidle");
+}
+
+/** The figures of the key line, in order: the titles of what stands in the page's first block. */
+export function keyLine(page: Page): Promise<string[]> {
+  return page.locator('main [data-block="key"]').locator('[data-testid="tile"], [data-testid="key-figure"] a').evaluateAll((els) => els.map((e) => e.getAttribute("title") ?? ""));
+}
+
+/** The record with its figures in the new page order (SPEC-0018 REQ-1801): those of the key line first, in the key
+ *  line's order, then the others in the order the record has them. Nothing else of the record is changed. */
+export function keyFirst(r: PageRecord, key: string[]): PageRecord {
+  const first = key.flatMap((label) => r.figures.filter((f) => f.label === label));
+  return { ...r, figures: [...first, ...r.figures.filter((f) => !first.includes(f))] };
+}
+
+/** The only things a new page may hold that the old page did not (SPEC-0017 REQ-1704, REQ-1705; SPEC-0018 AC-1801):
+ *  the "More data" line, the block headings, the two plain lines, and the one link of the empty news line — which
+ *  reads "No country news in the last 30 days" and leads to News since PLAN-0005 T10 (it was "No country news yet",
+ *  "Markets → News"): the one text AC-1801 names as changed. A viewer's page has the sentence without the link. */
 export const ALLOWED_NEW = [
-  "text: Indicators",
+  "text: Important news",
+  "text: More data",
   "text: More for this country",
   "text: Calendar",
-  "text: News",
   "text: No calendar yet",
-  "text: No country news yet",
-  "text: Markets → News",
+  "text: No country news in the last # days", // as the comparison reads it: a number is "#" (shapeOf)
+  "text: News",
   "link: /news/global",
 ];
 
 /** Pages that moved after the record was written (SPEC-0018 REQ-1817): the record names the address the page had then. */
-const MOVED_SINCE: Record<string, string> = { "/markets/news?region=georgia": "/news/georgia" };
-/** The record with the addresses its links have today; nothing else of it is changed. */
+const MOVED_SINCE: Record<string, string> = {
+  "/markets/news?region=georgia": "/news/georgia",
+  // one heading renamed on the owner's word of 2026-12-25: under "Important news" the old one read as a double
+  // heading. The record keeps the old words; the page must show the new ones exactly where the old ones stood.
+  "Latest Georgia news": "More Georgia news",
+};
+/** The record with the addresses its links have today, and the one renamed heading; nothing else of it is changed. */
 export function withTodaysAddresses<T>(value: T): T {
   if (typeof value === "string") return (MOVED_SINCE[value] ?? value) as T;
   if (Array.isArray(value)) return value.map((v) => withTodaysAddresses(v)) as T;

@@ -22,6 +22,18 @@ export const GEORGIA: Country = {
     { ids: ["PFGNAV", ...PORTFOLIOS.map((p) => p.id)], since: PENSION_START },
     { ids: ["PFGPARTICIPANTS"], months: 26 },
   ],
+  // SPEC-0018 REQ-1802: policy rate, CPI, GDP, GEL/USD. The fifth candidate (Geostat's unemployment rate) is part A3,
+  // postponed, and is not in the list.
+  keyFigures: {
+    label: "Georgia key figures",
+    look: "tiles",
+    tiles: [
+      { kind: "series", base: "NBGPOLICYRATE", derive: "raw" },
+      { kind: "series", base: "GEOSTATCPIYOY", derive: "raw" },
+      { kind: "series", base: "GEOSTATGDPYOY", derive: "raw" },
+      { kind: "series", base: "NBGGELUSD", derive: "raw" },
+    ],
+  },
   indicators: [
     {
       label: "National Bank of Georgia",
@@ -100,7 +112,8 @@ export const GEORGIA: Country = {
     read: 40,
     shown: 5,
     label: "Georgia news",
-    heading: "Latest Georgia news",
+    // under the block heading "Important news", so it does not read as a second title (owner, 2026-12-25)
+    heading: "More Georgia news",
     all: "All Georgia news →",
     empty: { viewer: "Georgia news is not available to viewers yet.", owner: "No Georgia news has been loaded yet." },
   },

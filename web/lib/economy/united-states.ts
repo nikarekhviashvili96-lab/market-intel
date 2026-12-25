@@ -5,6 +5,7 @@ import { US_KEY_TILES } from "@/lib/overview";
 import type { Country } from "./countries";
 
 const IDS = ["CPIAUCSL", "CPILFESL", "DFF", "PAYEMS", "UNRATE"];
+const KEY = US_KEY_TILES.map((def) => ({ kind: "series" as const, ...def }));
 
 export const UNITED_STATES: Country = {
   slug: "united-states",
@@ -13,11 +14,14 @@ export const UNITED_STATES: Country = {
   description: "Inflation against the policy rate, and the labour market.",
   mark: "us-economy",
   reads: [{ ids: IDS, months: 12 * 11 + 1 }],
+  // SPEC-0018 REQ-1802: the four it showed before — CPI year on year, Fed funds rate, unemployment rate, payrolls
+  // monthly change
+  keyFigures: { label: "US Economy key figures", look: "figures", tiles: KEY },
   indicators: [
     {
       label: "US Economy key figures",
       look: "figures",
-      tiles: US_KEY_TILES.map((def) => ({ kind: "series" as const, ...def })),
+      tiles: KEY,
       charts: [
         {
           kind: "lines",
