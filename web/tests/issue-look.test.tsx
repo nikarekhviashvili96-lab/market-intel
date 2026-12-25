@@ -288,6 +288,8 @@ describe("the list page: one small card an issue", () => {
     const [card] = cards([row({}, { origin: "by hand" })]);
     expect(card.textContent).toBe("DraftDecember 20260 stories · 1 min read");
     expect(card.querySelectorAll("p:empty, span:empty")).toHaveLength(0);
+    // the last line stays at the card's bottom also without a point, so all cards look alike
+    expect(card.querySelector('[data-testid="issue-card-facts"]')!.className).toMatch(/\bmt-auto\b/);
   });
 
   it("a stored title without the name's dash: the stored dates are the title; without dates the title itself", () => {

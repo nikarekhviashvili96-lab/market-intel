@@ -33,7 +33,7 @@ function IssueCard({ issue, kind }: { issue: IssueRow; kind: MountedKind }) {
             {point}
           </p>
         ) : null}
-        <p className={cn("text-xs text-muted-foreground", point && "mt-auto")} data-testid="issue-card-facts">
+        <p className="mt-auto text-xs text-muted-foreground" data-testid="issue-card-facts">
           {issueSize(issue.body).join(" · ")}
         </p>
       </Card>
