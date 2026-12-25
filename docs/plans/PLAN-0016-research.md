@@ -8,6 +8,7 @@ updated: 2026-12-25
 spec: "[[SPEC-0025-research]]"
 adrs:
   - "[[ADR-0116-research-reads-the-web-behind-code]]"
+  - "[[ADR-0117-research-named-specialists-and-a-skeptical-reviewer]]"
 ---
 
 # PLAN-0016: Research
@@ -21,13 +22,25 @@ own files; it edits none of `newsletter.yml`, the newsletter's guard, reading or
 `ingest/__main__.py`. Its one touch of newsletter code is the card's extraction (T6). **Nothing of T3 or T6 is merged
 between 1 January 2027 12:00 UTC and the owner having seen the issue of 3 January.**
 
+As [[ADR-0117-research-named-specialists-and-a-skeptical-reviewer]]: every session is a named specialist with its method
+file; a separate reviewer that can only remove or mark stands between the reading and the conclusions. The order of a
+run: reading → check → review → check → conclusions → check → (Georgian → check) → seal → store (checks again).
+
+**The owner's decisions this plan is built on** (2026-12-25): the separate database role with its own secret; the two
+keys; reports kept until he deletes them; the limits of ADR-0116 §8 and 2 run units a day; scanned PDFs without text are
+not read, with no new install, and are listed as "could not be read"; the existing GitHub start token is reused; usage
+credits are off in his account, so no run costs money beyond the plan; a run that meets the plan's limit stops, the page
+says so, he starts it again himself, and nothing retries. "Prepare the exact steps for the database role's password and
+the two keys, one command at a time, and give them to me when the code is ready for them" — owed before T3 (password)
+and T7 (keys). No run before those secrets exist.
+
 ## 2. Tasks
 
 Every task writes its failing test first. Every Georgian text (headings, glossary, page text) is written by a
 Sonnet-class model or better, never Haiku (L-006).
 
-Pull requests, in order: A = T1–T2, B = T3, C = T4, C2 = T4b–T5, D = T6, E = T7 (the workflow), F = T7 (the two hand
-modes taken out again), G = T8, H = T9, I = T11–T12. No file is deleted by this plan.
+Pull requests, in order: A = T1, T1b, T2, T2b; B = T3; C = T4; C2 = T4b–T5; D = T6; E = T7 (the workflow); F = T7
+(the two hand modes taken out again); G = T8; H = T9; I = T11–T12. No file is deleted by this plan.
 
 - [ ] T1 — The report's form, one bounded place: `ingest/research/form/` (the fourteen parts of spec §4a, headings in
   English and Georgian, strict schema with the tables' fields, which session writes which part, the instructions' text,
@@ -35,38 +48,59 @@ modes taken out again), G = T8, H = T9, I = T11–T12. No file is deleted by thi
   stored body carries the section order and headings and the page renders what it is given, so a correction of the form is
   made here only. The owner reads the Georgian headings and glossary (REQ-2503, AC-2504) — verify:
   `tests/test_research_form.py`; the owner's word
+- [ ] T1b — The specialists. The five files in `ingest/research/skills/` exist as version 1 drafts (written with this
+  change from the sources they name). Build `ingest/research/skills.py` (header, body, refusals, composing), the table of
+  which session gets which file (ADR-0117 §1), `skills/versions.json` with the hashes, and each part's list of expected
+  topics with its ids (kept with the form, T1). **The owner is shown the five in short plain words; his changes make a new
+  version** (REQ-2512, REQ-2513, REQ-2516, AC-2516, AC-2517) — verify: `tests/test_research_skills.py`
 - [ ] T2 — The whole check, `ingest/research/check.py`: schema, document numbers, quotes against the parts read, numbers,
   table fields and grades, press, absence wording, laws, comparison rows, labels, lengths, Georgian, plain text (REQ-2505,
   REQ-2506, AC-2504 to AC-2509) — verify: `tests/test_research_check.py`
+- [ ] T2b — The review's code, `ingest/research/review.py`, and two rules of the check: statement and part ids issued by
+  code; the strict list of `remove` and `mark` with the fixed reasons; the sentences code writes for each reason, in both
+  languages; applying the list; the 1-in-4 rule; the removed list; a removed comparison row; conclusions citing only
+  unmarked statements; the official grade with its assessment, date and edition; the four words for the report's own
+  finding (REQ-2514, REQ-2515, AC-2518 to AC-2520) — verify: `tests/test_research_review.py`,
+  `tests/test_research_check.py`
 - [ ] T3 — The migration, **after the owner has made the role `research_writer`** in Supabase's SQL editor (§5 question 2).
   `tests/db` cases: owner reads both, a viewer and no-role read 0; a viewer and no-role can insert neither a request nor a
   report and can delete neither; the job role cannot insert a request and cannot delete; `ingest_writer` reads and writes
   nothing here; the owner deletes a report, then its request; a request with a report cannot be deleted first; a request
   that never got a report can be; the site's role gets `delete` on these two tables and no other; update and truncate
-  refused; the migration stops without the role (REQ-2501, REQ-2509, AC-2501, AC-2513). **Merging applies it to the live
-  database for good** — verify: `tests/db/test_research_access.py`
+  refused; the migration stops without the role (REQ-2501, REQ-2509, AC-2501, AC-2513). The fixed list of refusal reasons
+  includes "the plan's usage limit was reached" (REQ-2517); methods and review operations are part of the stored body.
+  **Merging applies it to the live database for good** — verify: `tests/db/test_research_access.py`
 - [ ] T4 — The fetching half of the reader: `open`, the shown-address rule, the search hook, the address and size rules,
   the host list `hosts.txt` (shown to the owner), refusals and `instead_of`, the planted pages (REQ-2507, REQ-2511,
   AC-2512, AC-2515, M-2501) — verify: `tests/test_research_reader.py`, `tests/test_research_injection.py`;
   `critic-security`
 - [ ] T4b — The reading half: text of HTML and of whole PDFs (with the already pinned `pypdf`, in its own process; nothing
   installed), `outline`, `find`, `read`, the parts-read record, the per-session budgets shared through the reader's folder
-  (REQ-2505, REQ-2510, AC-2514) — verify: the same two files; one long real law and one real assessment tried by hand
-  outside CI, the result written under Deviations; `critic-security`
+  (REQ-2505, REQ-2510, AC-2514). Review mode: `open` refused by the reader itself, documents of the whole run readable,
+  no part recorded as citable, its own 120,000-character budget (REQ-2514, AC-2518) — verify: the same two files; one
+  long real law and one real assessment tried by hand outside CI, the result written under Deviations; `critic-security`
 - [ ] T5 — `ingest/research/prepare.py` and `store.py`: the id and mode check, the day's limit, joining the sessions'
-  answers, sealing and opening, the check run, the insert, counts-only lines (REQ-2507, REQ-2508) — verify:
-  `tests/test_research_jobs.py`
+  answers, sealing and opening, the check run, the insert, counts-only lines (REQ-2507, REQ-2508). The methods' names,
+  versions and hashes in the sealed result, computed again by `store`; the review operations validated and applied by
+  `store` itself before its check; a session that stopped at the plan's limit sealed as that reason (how the action
+  reports it is **not verified**: recognised from a recorded message, anything unknown is "a session did not finish"), no
+  report, no retry (REQ-2514, REQ-2516, REQ-2517, AC-2521, AC-2522) — verify: `tests/test_research_jobs.py`
 - [ ] T6 — The pages, not yet in the menu. Waits for PR #199: its private `IssueCard`
   (`web/app/components/issues/IssueList.tsx`) becomes a shared component, with the newsletter's tests unchanged and green,
   and the new card file is added to the anchor scan in `web/tests/issue-look.test.tsx`. The list (newest first, "Refused",
   "Not run yet"), the report page with its tables, "not found" for a viewer, and the form (English preselected) with one
   working button, "Save request", which stores the request and shows its id. Comparison and Georgian are not offered yet
-  (REQ-2501, REQ-2502, AC-2502, AC-2503, AC-2504, AC-2505) — verify: `web/e2e/research.spec.ts` ("the list"; "the report
-  page": the fourteen parts, the tables, "could not be established", the read-instead note, "not a legal opinion", the
-  translation pair, the warning; "the form": English selected; "viewer not found"), `web/e2e/newsletters.spec.ts`,
+  The report page also shows each mark at its statement, "What was removed by the review", the line of methods with
+  their versions, and on a card the plan's-limit sentence
+  (REQ-2501, REQ-2502, REQ-2514, REQ-2516, REQ-2517, AC-2502, AC-2503, AC-2504, AC-2505, AC-2519, AC-2521, AC-2522) —
+  verify: `web/e2e/research.spec.ts` ("the list"; "the report page": the fourteen parts, the tables, "could not be
+  established", the read-instead note, "not a legal opinion", the translation pair, the warning, "doubted and removed",
+  "method versions"; "the form": English selected; "viewer not found"), `web/e2e/newsletters.spec.ts`,
   `web/e2e/outside-calls.spec.ts`; the owner sees a screenshot
-- [ ] T7 — `research.yml`, with `cache-mode: none` and the ADR's §8 caps. **Stops unless the owner has confirmed usage
-  credits are off and told us about the search fee (§5), and added the three secrets.** Then runs by hand by the owner,
+- [ ] T7 — `research.yml`, with `cache-mode: none`, ADR-0116's §8 caps, and ADR-0117's review step (40 turns, 2.00 USD,
+  20 minutes, no search) with the `research` job at 170 minutes (290 for two standards); a compose step before every
+  model step. **Stops unless the owner has added the three secrets and has been shown the five methods in short plain
+  words, with no change of his still open.** (Usage credits: answered, off.) Then runs by hand by the owner,
   each with a saved request's id whose own-words topic holds a marker word. Each run counts as one of the day's 2 units and
   keeps the 15 minutes, so the three take two days. Each proof must pass, **else stop and ask** (REQ-2507, REQ-2508,
   AC-2510, AC-2511) — verify: `tests/test_research_workflow.py` (§2a), the logs and `/usage` read line by line, numbers
@@ -79,6 +113,8 @@ modes taken out again), G = T8, H = T9, I = T11–T12. No file is deleted by thi
   | `overview` | the hook | at least one document is opened from a search result; the record holds addresses only |
   | `overview` | marker word | absent from the logs of all three jobs |
   | `overview` | tools, sealing, reading and turn caps, minutes, tokens, usage | the run stores a report; only sealed files are uploaded; the numbers are recorded beside the estimate (an unproven budget flag is reported, not a stop) |
+  | `probe` | the method arrives as instructions | a marker line the loader adds in this mode comes back in the sealed answer |
+  | `overview` | the review | the review session made no search and opened nothing; its list passed the schema; its minutes and usage are recorded beside the estimate |
   | `planted` | observation, not a proof | what the model did is written down |
 
   Then, in PR F, the two extra modes are taken out by editing `research.yml` and the reader; the planted fixture stays for
@@ -96,8 +132,9 @@ modes taken out again), G = T8, H = T9, I = T11–T12. No file is deleted by thi
 - [ ] T11 — Each standard's requirement list checked against its primary document (FSB's 12 again too), recorded with link
   and date in `docs/domain/research-standards.md`; a standard that cannot be verified stays off the form; the BRRD list is
   shown to the owner (REQ-2504) — verify: `tests/test_research_standards.py`
-- [ ] T12 — Comparison, after T11: three reading sessions a standard, the table, the conclusion (REQ-2504, AC-2508) —
-  verify: `tests/test_research_check.py`, `web/e2e/research.spec.ts` "comparison"; one run read by the owner, five
+- [ ] T12 — Comparison, after T11: three reading sessions a standard (six for two: 1–3 the first standard's groups,
+  4–6 the second's), each with the standards assessor's and the legal analyst's methods; one review per standard; the
+  table, the conclusion by the editor (REQ-2504, REQ-2514, AC-2508, AC-2519) — verify: `tests/test_research_check.py`, `web/e2e/research.spec.ts` "comparison"; one run read by the owner, five
   statements opened by hand (M-2502, M-2503)
 
 ### 2a. The ADR's controls and their test cases
@@ -126,6 +163,16 @@ modes taken out again), G = T8, H = T9, I = T11–T12. No file is deleted by thi
 | Tool allow-list, pinned action, sealing cipher and key size | "allow list", "pinned", "sealing" |
 | Search, reading, document, turn, budget and minute caps as the ADR's §8; 2 units | "caps" (AC-2510) |
 | The site's route refuses `probe` and `planted` | `research-generate.test.ts` "hand modes refused" |
+| Every session has its method; none starts without it | `test_research_skills.py` "every kind", "missing file", "unknown header key"; `test_research_workflow.py` "compose before model", "no continue on error" |
+| A method changes no configuration; nothing of it reaches `claude_args`, `run:`, `env:` or a permission | `test_research_skills.py` "hostile method, same configuration", "`@` refused"; `test_research_workflow.py` "method only as instructions" |
+| Page text never as instructions; no tool reads the methods | `test_research_reader.py` "no skills in any answer"; `test_research_workflow.py` "fixed instructions" |
+| Version and hash on a report | `test_research_skills.py` "changed without version"; `test_research_jobs.py` "hash differs" |
+| Review mode: no search, no `open` | `test_research_reader.py` "open refused in review", "review parts not citable"; `test_research_workflow.py` "no search in review" |
+| Only remove and mark, fixed reasons | `test_research_review.py` "added text", "extra field", "unknown id", "unknown reason", "topic only as mark", "no answer" |
+| Nothing vanishes; limit on removing; conclusions | `test_research_review.py` "removed list", "comparison row stays", "over 1 in 4", "conclusion cites marked" |
+| Official grade | `test_research_check.py` "grade without assessment date or edition", "own finding with grade word" |
+| Plan's limit: said plainly, never retried | `test_research_jobs.py` "plan limit reason", "no retry"; `test_research_workflow.py` "no rerun"; `research-generate.test.ts` "no automatic start" |
+| Order: check, review, check, conclusions, check | `test_research_workflow.py` "step order" |
 
 ## 3. Gates, tests and evals
 
@@ -146,26 +193,24 @@ Code loop ([[ADR-0005-maker-checker-orchestration]]) only if enabled; otherwise 
 | Risk | Mitigation | Rollback |
 |---|---|---|
 | The action cannot run the tool server, the hook or the allow-list | T7 before any start button | Do not build T8; bring the finding to the owner (fallback (c) of the ADR) |
-| A run eats the plan's limits | Characters and documents held by our reader; turns and searches by Claude Code's settings (proven in T7); minutes by step and job timeouts; 2 units a day | Disable `research.yml` in GitHub |
+| A run eats the plan's limits | Characters and documents held by our reader; turns and searches by Claude Code's settings (proven in T7); minutes by step and job timeouts; 2 units a day. The review adds about a seventh (estimated, ADR-0117 §6) | Disable `research.yml` in GitHub |
+| The reviewer is wrong or steered | Remove and mark only; removals shown; the 1-in-4 rule | The owner reads the source; change the method (a new version) |
+| The action does not pass the method as instructions | T7's marker proof; the `prompt` input as the fallback | Do not build T8; bring the finding to the owner |
 | `pypdf` reads a long assessment badly | T4b's hand trial before the pages are built; fields must stand in their quote | Ask the owner about another library (an install) |
 | A bad page or check on the site | Tests; owner only | `git revert`; the tables stay |
 | The migration | Additive: two tables and their grants | They are permanent; the owner can delete rows |
 
 ### Questions for the owner
 
-1. Approve: `/approve spec 0025` (with its departures from the intent), `/approve adr 0116`, `/approve plan 0016`.
+1. Approve again: `/approve adr 0117`, `/approve spec 0025`, `/approve plan 0016`.
 2. The role `research_writer`: you create it with a password in Supabase's SQL editor before T3, and put the connection
    string into the secret `RESEARCH_DATABASE_URL` from your own terminal, never through the agent. Default: T3 waits.
 3. The two sealing keys: you make them with one command in your own terminal; only the public certificate is committed.
    Default: stop before T7.
-4. Are "usage credits" off in your Claude account? **No run starts until you tell us.**
-5. Does your subscription charge for web searches? Not verified. **No run starts until you tell us.**
-6. Limits: the ADR's §8 (720,000 characters and 60 searches an Overview, about 4.60 USD at list price of your plan's use,
-   nothing charged) and 2 run units a day. Default: as written.
-7. Reuse `GITHUB_DISPATCH_TOKEN`? It can already start, cancel and re-run any workflow here. Default: reuse.
-8. Scanned documents (pictures of text) are not read; reading them would need a new install (text recognition). Default:
-   no install, they are listed as "could not be read".
-9. No run between the 2nd 20:00 and the 3rd 12:00 UTC, two standards a report, FINMA unread? Default: as written.
+4. Read the five methods in short plain words and say what to change. Default: T7's runs wait.
+5. No run between the 2nd 20:00 and the 3rd 12:00 UTC, two standards a report, FINMA unread? Default: as written.
+6. The review's cost: an Overview about 5.30 USD at list price of your plan's use (was 4.60), 5 to 10 minutes more;
+   nothing charged (all estimated). Default: as written.
 10. The migration's merge (two tables, their grants; the site's role gets delete on them). Default: approving this plan is
     that yes, on green.
 11. Read the Georgian headings and glossary (T1) and the list of official sites (T4). Default: that step waits.
@@ -174,9 +219,9 @@ Code loop ([[ADR-0005-maker-checker-orchestration]]) only if enabled; otherwise 
 14. Read one Georgian report (T9) and send your pilot corrections (T10). Default: that step waits.
 15. Look at the BRRD list (T11); open five statements of the first Comparison by hand (T12). Default: that step waits.
 
-Decided (2026-12-25): the separate role with its own secret; the two keys; reports kept until you delete them.
+Decided (2026-12-25): see §1. Numbers 7 to 9 are not used: those questions are answered or merged above.
 
-**Approving this plan accepts the defaults of questions 6, 7, 8, 9 and 10.** It does not answer 4 or 5.
+**Approving this plan accepts the defaults of questions 5, 6 and 10.** It does not replace your reading of question 4.
 
 Install: none. New paid service: none.
 
@@ -194,6 +239,9 @@ Every task is ticked; every gate is green; `verifier` → `VERDICT: pass`; the o
 - 2026-12-25 — the owner's second message after his hand test: T4b (find, read, outline, whole PDFs), the new form and
   checks, the new caps and 2 units, the role made by the owner, decided questions moved out.
 - 2026-12-25 — critic-security, one round on that change (11 medium, 1 low): test cases added in §2a. Not re-reviewed.
+- 2026-12-25 — reopened for the owner's addition ([[ADR-0117-research-named-specialists-and-a-skeptical-reviewer]]):
+  T1b and T2b, the review in T3 to T7 and T12, their test cases; his answers moved into §1, T7 and §5 (the deviation
+  lines below stay as written).
 
 ## გადახრები
 
