@@ -80,12 +80,14 @@ def parse_data_csv(text: str, series_id: str) -> ParsedSeries:
         header, records = reader.fieldnames or (), list(reader)
     except csv.Error:
         raise GeorgiaParseError(f"{what}: the answer is not CSV") from None
-    if not {"KEY", "TIME_PERIOD", "OBS_VALUE"} <= set(header):
-        raise GeorgiaParseError(f"{what}: the CSV header lacks KEY, TIME_PERIOD or OBS_VALUE")
+    if not {"KEY", "TIME_PERIOD", "OBS_VALUE", "UNIT", "UNIT_MULT"} <= set(header):
+        raise GeorgiaParseError(f"{what}: the CSV header lacks KEY, TIME_PERIOD, OBS_VALUE, UNIT or UNIT_MULT")
     rows: list[Observation] = []
     for rec in records:
         if rec["KEY"] != key:
             raise GeorgiaParseError(f"{what}: a row of another series")
+        if (rec["UNIT"], rec["UNIT_MULT"]) != ("PC", "0"):  # percent, as it stands: the registry row's unit
+            raise GeorgiaParseError(f"{what}: a row in another unit")
         month = _MONTH.fullmatch(rec["TIME_PERIOD"] or "")
         if month is None:
             raise GeorgiaParseError(f"{what}: a period that is not a month")

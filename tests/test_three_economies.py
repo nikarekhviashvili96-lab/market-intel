@@ -60,7 +60,12 @@ def test_a_month_without_a_value_is_skipped_never_stored_as_zero() -> None:
     ("2026-10,6.6,", "2026-13,6.6,"),
     ("2026-10,6.6,", "2026-09,6.6,"),  # a month twice, with another value
     ("OBS_VALUE", "VALUE"),
-], ids=["another area", "not a number", "NaN", "negative", "over 100", "a quarter", "month 13", "a month twice", "no value column"])
+    (",PC,0", ",PURE_NUMB,0"),
+    (",PC,0", ",PC,3"),
+    (",PC,0", ",,"),
+    (",UNIT,UNIT_MULT", ",X,Y"),
+], ids=["another area", "not a number", "NaN", "negative", "over 100", "a quarter", "month 13", "a month twice", "no value column",
+        "another unit", "thousands", "no unit", "no unit columns"])
 def test_a_changed_ecb_answer_is_refused(old: str, new: str) -> None:
     assert old in ECB_CSV, "the case changes something"
     with pytest.raises(GeorgiaParseError) as refused:
