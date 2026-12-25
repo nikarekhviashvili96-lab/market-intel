@@ -27,7 +27,7 @@ import {
   cachedWatchedSymbols as loadWatchedSymbols,
 } from "@/lib/cached";
 import { companyHref } from "@/lib/company/format";
-import { COMPARE_FUNDS } from "@/lib/compare";
+import { COMPARE_FUNDS } from "@/lib/compare-funds";
 import { formatDate, timeAgo, trueMinus } from "@/lib/format";
 import { localMoney } from "@/lib/fx";
 import { LARI_CARDS, lariCard } from "@/lib/lari";
@@ -339,9 +339,9 @@ async function CompareBlock() {
   // the Overview's own window for its daily series
   const loaded = await loadMany(supabase, [{ ids: COMPARE_FUNDS.map((f) => f.id), since: daysBefore(now, DAILY_WINDOW_DAYS) }]);
   if (loaded.kind === "no-role") return null;
-  const funds = COMPARE_FUNDS.map(({ id }) => {
+  const funds = COMPARE_FUNDS.map(({ id, word }) => {
     const series = loaded.series.get(id);
-    return { id, fund: series?.row.title ?? id, row: series?.row ?? null, points: series?.points ?? [] };
+    return { id, word, fund: series?.row.title ?? id, row: series?.row ?? null, points: series?.points ?? [] };
   });
   // nothing stored, or nothing this reader may read: no block, and no empty frame
   if (!funds.some((f) => f.points.length)) return null;
@@ -350,7 +350,7 @@ async function CompareBlock() {
   const newest = funds.map((f) => f.points.at(-1)?.date ?? "").reduce((a, b) => (b > a ? b : a));
   return (
     <Block id="compare" title="How the markets compare" href="/markets" link="Overview">
-      <CompareChart funds={funds.map(({ id, fund, points }) => ({ id, fund, points }))} />
+      <CompareChart funds={funds.map(({ id, word, fund, points }) => ({ id, word, fund, points }))} />
       {late.map((f) => (
         <p key={f.id} className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="compare-stale">
           <Badge variant="warn">stale</Badge>

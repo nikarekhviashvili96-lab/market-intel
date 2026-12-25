@@ -1,18 +1,20 @@
 // Georgia's entry (SPEC-0017 REQ-1704): what the Georgia tab of Markets showed before the move (SPEC-0012 REQ-1208), in the owner's order of
 // 2026-12-12 — the National Bank of Georgia's tiles, Geostat's tiles with inflation against the policy rate, the
 // Pension Fund of Georgia's tiles and its three portfolios' unit prices, and the five
-// newest Georgia headlines of the four topics with the link to News → Georgia.
-import { GEORGIA_TOPICS_NOTE } from "@/lib/news-category";
+// newest Georgia headlines of two topics (SPEC-0018 REQ-1809: the owner, 2026-12-22, "Georgia's page news: Economy &
+// finance and Banking only"; News → Georgia keeps all four) with the link to News → Georgia.
+import type { CategoryName } from "@/lib/news-category";
 import { PORTFOLIOS } from "@/lib/pension";
 import type { Country } from "./countries";
 
+const TOPICS: readonly CategoryName[] = ["Economy & finance", "Banking"];
 const PENSION_START = "2019-01-01"; // the fund's first published day is 2019-01-07: the whole history
 
 export const GEORGIA: Country = {
   slug: "georgia",
   name: "Georgia",
   heading: "Georgia",
-  description: `The National Bank of Georgia's rates, Geostat's economy figures, the Pension Fund of Georgia and the latest Georgia news. The news here ${GEORGIA_TOPICS_NOTE.replace("Shows", "shows")}`,
+  description: `The National Bank of Georgia's rates, Geostat's economy figures, the Pension Fund of Georgia and the latest Georgia news. The news here shows two topics only: ${TOPICS.join(", ")}.`,
   mark: "georgia",
   reads: [
     // the policy rate from well before the chart starts, so its first month carries the rate then in force
@@ -107,15 +109,15 @@ export const GEORGIA: Country = {
   news: {
     region: "georgia",
     topics: "georgia",
-    // the page shows four topics only (owner, 2026-12-20), so some of the newest are left out after the read — for
-    // the owner and a viewer alike
-    read: 40,
+    only: TOPICS,
+    // most of the newest are of other topics and are left out after the read — for the owner and a viewer alike — so
+    // many more are read than shown: as many as News → Georgia reads, which is then the same kept answer
+    read: 200,
     shown: 5,
     label: "Georgia news",
     // under the block heading "Important news", so it does not read as a second title (owner, 2026-12-25)
     heading: "More Georgia news",
     all: "All Georgia news →",
-    empty: { viewer: "Georgia news is not available to viewers yet.", owner: "No Georgia news has been loaded yet." },
   },
   credits: {
     series: ["NBGPOLICYRATE", "NBGGELUSD", "NBGGELEUR", "GEOSTATCPIYOY", "GEOSTATUNEMP", "GEOSTATGDPYOY", "PFGNAV", "PFGPARTICIPANTS"],

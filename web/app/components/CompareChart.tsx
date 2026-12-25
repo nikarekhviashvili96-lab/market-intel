@@ -4,24 +4,25 @@
 // switch is worked out here (lib/compare.ts), so it reads nothing. A line is told apart by its dash pattern, its name
 // in the legend and its row in the table under the chart — never by colour alone.
 import { useState } from "react";
-import { compareLines, COMPARE_FUNDS, PERIODS, type Period } from "@/lib/compare";
+import { compareLines, PERIODS, type Period } from "@/lib/compare";
 import { formatDate } from "@/lib/format";
 import type { Point } from "@/lib/observations";
 import { cn } from "@/lib/utils";
 import { LinesChart } from "./lazy-charts";
 
-const LOOK: Record<string, { color: string; dash?: string }> = {
-  SPY: { color: "var(--chart-1)" },
-  GLD: { color: "var(--chart-2)", dash: "8 4" },
-  TLT: { color: "var(--chart-3)", dash: "3 3" },
-  BNO: { color: "var(--chart-4)", dash: "10 3 2 3" },
-};
+/** A line's look, by its fund's place in the page's list. */
+const LOOKS: { color: string; dash?: string }[] = [
+  { color: "var(--chart-1)" },
+  { color: "var(--chart-2)", dash: "8 4" },
+  { color: "var(--chart-3)", dash: "3 3" },
+  { color: "var(--chart-4)", dash: "10 3 2 3" },
+];
 
-/** `fund`: the registry's own name of the fund. */
-export default function CompareChart({ funds }: { funds: { id: string; fund: string; points: Point[] }[] }) {
+/** `word`: what the line is called; `fund`: the registry's own name of the fund. A fund without closes is in the list too. */
+export default function CompareChart({ funds }: { funds: { id: string; word: string; fund: string; points: Point[] }[] }) {
   const [period, setPeriod] = useState<Period>("3M");
   const { rows, start, last, missing } = compareLines(funds, period);
-  const word = (id: string) => COMPARE_FUNDS.find((f) => f.id === id)?.word ?? id;
+  const word = (id: string) => funds.find((f) => f.id === id)?.word ?? id;
   const drawn = funds.filter((f) => !missing.includes(f.id));
   return (
     <div className="flex flex-col gap-3">
@@ -43,7 +44,7 @@ export default function CompareChart({ funds }: { funds: { id: string; fund: str
           <p className="text-ink-2" data-testid="compare-start">
             Every line starts at 100 on {formatDate(start)}.
           </p>
-          <LinesChart data={rows} xKey="date" xFormat="date" unitSymbol="" digits={1} lines={drawn.map((f) => ({ key: f.id, name: word(f.id), ...LOOK[f.id] }))} />
+          <LinesChart data={rows} xKey="date" xFormat="date" unitSymbol="" digits={1} lines={drawn.map((f) => ({ key: f.id, name: f.word, ...LOOKS[funds.indexOf(f)] }))} />
           <table className="w-full">
             <thead>
               <tr className="border-b text-left text-muted-foreground">

@@ -1,6 +1,7 @@
 // SPEC-0023 AC-2316 — "How the markets compare": every line reads 100 on the first day all of them have a close.
 import { describe, expect, it } from "vitest";
-import { compareLines, COMPARE_FUNDS, PERIODS } from "@/lib/compare";
+import { compareLines, PERIODS } from "@/lib/compare";
+import { COMPARE_FUNDS } from "@/lib/compare-funds";
 
 const f = (id: string, points: [string, number][]) => ({ id, points: points.map(([date, value]) => ({ date, value })) });
 

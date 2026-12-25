@@ -81,7 +81,6 @@ const TESTLAND: Country = {
   more: [{ label: "Testland fund", title: "Testland fund", look: "tiles", tiles: [{ kind: "fund-net-assets" }, { kind: "fund-participants" }], charts: [] }],
   news: {
     region: "global", topics: "global", read: 10, shown: 2, label: "Testland news", heading: "Latest Testland news", all: "All Testland news →",
-    empty: { viewer: "Testland news is not available to viewers yet.", owner: "No Testland news has been loaded yet." },
   },
   credits: { series: ["DGS10", "PFGNAV"], fred: true },
 };
@@ -160,20 +159,21 @@ describe("one template for every country", () => {
     expect(screen.getByRole("region", { name: "Testland chart" })).toBeTruthy();
   });
 
-  it("says so when the test-only country has no news to show: the viewer's and the owner's sentence", () => {
-    const view = (role: "owner" | "viewer") => render(<CountryView entry={TESTLAND} series={TEST_SERIES} role={role} news={{ ...TEST_NEWS, items: [] }} now={NOW} />);
-    view("owner");
-    expect(screen.getByText("No Testland news has been loaded yet.")).toBeTruthy();
-    cleanup();
-    view("viewer");
-    expect(screen.getByText("Testland news is not available to viewers yet.")).toBeTruthy();
+  it("says so when the test-only country has no news to show: one sentence, the same for the owner and a viewer", () => {
+    for (const role of ["owner", "viewer"] as const) {
+      render(<CountryView entry={TESTLAND} series={TEST_SERIES} role={role} news={{ ...TEST_NEWS, items: [] }} now={NOW} />);
+      const news = within(screen.getByRole("region", { name: "Testland news" }));
+      expect(news.getByText("No country news in the last 30 days"), role).toBeTruthy(); // SPEC-0018 REQ-1809, step C
+      expect(news.getByRole("link", { name: "All Testland news →" }), role).toBeTruthy();
+      cleanup();
+    }
   });
 
   it("the list finds a country by its address, and nothing for an address that is not in it", () => {
     expect(countryOf("testland", [...COUNTRIES, TESTLAND])).toBe(TESTLAND);
     expect(countryOf("testland")).toBeUndefined();
     expect(countryOf("france")).toBeUndefined();
-    expect(COUNTRIES.map((c) => c.slug)).toEqual(["georgia", "united-states"]); // SPEC-0018 REQ-1803
+    expect(COUNTRIES.map((c) => c.slug)).toEqual(["georgia", "united-states", "kazakhstan", "uzbekistan", "kyrgyzstan", "armenia", "azerbaijan"]); // SPEC-0018 REQ-1803
     expect(windowsOf(TESTLAND, "2026-12-21")).toEqual([
       { ids: ["DGS10", "CPIAUCSL"], since: "2024-12-21" },
       { ids: ["PFGNAV", "PFGPARTICIPANTS"], since: "2019-01-01" },
@@ -184,15 +184,21 @@ describe("one template for every country", () => {
     for (const entry of COUNTRIES) {
       for (const role of ["owner", "viewer"] as const) {
         const where = `${entry.slug}, ${role}`;
-        const { container } = render(<CountryView entry={entry} series={new Map()} role={role} news={entry.news ? { ...TEST_NEWS, items: [] } : null} now={NOW} />);
-        // the place of "What is happening" is empty: the key line is the first thing drawn, with four figures
+        // an entry that leaves out what is not stored (step B) is drawn with everything stored; the others keep a
+        // missing figure's place, so nothing need be stored for them
+        const series = entry.leaveOut ? new Map(entry.reads.flatMap((r) => r.ids).map((id) => one(id, id, "Annual", [{ date: "2025-01-01", value: 1 }, { date: "2026-01-01", value: 2 }, { date: "2027-01-01", value: 3 }]))) : new Map();
+        const { container } = render(<CountryView entry={entry} series={series} role={role} news={entry.news ? { ...TEST_NEWS, items: [] } : null} now={NOW} />);
+        // the place of "What is happening" is empty: the key line is the first thing drawn, with its figures
         expect(parts(container), where).toEqual(PARTS);
         expect(blocks(container), where).toEqual(["key", "data", "news", "calendar"]);
         nothingFolded(container, where);
-        expect(container.firstElementChild?.querySelectorAll('[data-testid="tile"], [data-testid="key-figure"]').length, `${where}: the key line`).toBe(4);
+        expect(container.firstElementChild?.querySelectorAll('[data-testid="tile"], [data-testid="key-figure"]').length, `${where}: the key line`).toBe(entry.keyFigures.tiles.length);
+        if (!entry.group) expect(entry.keyFigures.tiles.length, `${where}: four figures`).toBe(4);
         expect(container.lastElementChild?.textContent, `${where}: the very end`).toBe("CalendarNo calendar yet");
+        // a group whose every figure stands in the key line has no heading of its own left, only its charts
+        const above = new Set(entry.keyFigures.tiles.map((t) => JSON.stringify(t)));
         // the named parts, top to bottom: the key line (when it is full tiles), the groups and charts, then the news list
-        const drawn = [...entry.indicators, ...entry.more].flatMap((g) => [...(g.look === "tiles" ? [g.label] : []), ...g.charts.map((c) => c.label)]);
+        const drawn = [...entry.indicators, ...entry.more].flatMap((g) => [...(g.look === "tiles" && g.tiles.some((t) => !above.has(JSON.stringify(t))) ? [g.label] : []), ...g.charts.map((c) => c.label)]);
         const labels = (root: Element) => [...root.querySelectorAll("section[aria-label]")].map((s) => s.getAttribute("aria-label"));
         expect(labels(container), where).toEqual([...(entry.keyFigures.look === "tiles" ? [entry.keyFigures.label] : []), ...drawn, ...(entry.news ? [entry.news.label] : [])]);
         expect(labels(container.querySelector('[data-block="data"]')!), `${where}: every group and chart is in the data block`).toEqual(drawn);
@@ -209,9 +215,12 @@ describe("one template for every country", () => {
   // word in it. A new field on an entry is a decision to make here, in the open, not a way to move or fold a block.
   it("no entry can reorder or fold the page: it has no field for it, and one that tries is drawn like every other", () => {
     const FIELDS = ["credits", "description", "heading", "indicators", "keyFigures", "mark", "more", "name", "news", "reads", "slug"];
+    // PLAN-0010 T6-T7: the group a country belongs to, and two choices about a figure's text and presence. None of
+    // them moves or folds a block.
+    const CHOICES = ["frequency", "group", "leaveOut"];
     const GROUP_FIELDS = ["charts", "label", "look", "tiles", "title"];
     for (const entry of COUNTRIES) {
-      expect(Object.keys(entry).sort(), `${entry.slug}: the fields of an entry`).toEqual(FIELDS);
+      expect(Object.keys(entry).sort(), `${entry.slug}: the fields of an entry`).toEqual([...FIELDS, ...(entry.group ? CHOICES : [])].sort());
       for (const g of [...entry.indicators, ...entry.more]) expect(Object.keys(g).filter((k) => !GROUP_FIELDS.includes(k)), `${entry.slug}, ${g.label}`).toEqual([]);
     }
     const fold = { closed: true, folded: true, open: false, hidden: true, collapsed: true };
@@ -268,8 +277,8 @@ describe("one template for every country", () => {
   it("a search finds no country's name in the template's files", () => {
     const files = ["app/economy/[country]/page.tsx", "app/economy/CountryView.tsx"];
     const names = [...new Set(COUNTRIES.flatMap((c) => [c.slug, c.name, c.heading]))];
-    expect(names.length).toBeGreaterThanOrEqual(4);
-    const others = [/\bU\.?S\.?A?\b/, /\bAmerica/i, /\bGeorgian?\b/i, /\bTbilisi\b/i, /\blari\b/i, /\bdollar/i, /\bGeostat\b/i, /\bNBG\b/i];
+    expect(names.length).toBeGreaterThanOrEqual(8);
+    const others = [/\bU\.?S\.?A?\b/, /\bAmerica/i, /\bGeorgian?\b/i, /\bTbilisi\b/i, /\blari\b/i, /\bdollar/i, /\bGeostat\b/i, /\bNBG\b/i, /\bKazakh/i, /\bUzbek/i, /\bKyrgyz/i, /\bArmenia/i, /\bAzerbaijan/i];
     for (const file of files) {
       const text = readFileSync(path.resolve(__dirname, "..", file), "utf-8");
       expect(text.length, file).toBeGreaterThan(500);
