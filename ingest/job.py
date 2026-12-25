@@ -38,10 +38,12 @@ SPEC-0002 REQ-103; ADR-0101.
 from __future__ import annotations
 
 import datetime as dt
+import traceback
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -480,6 +482,23 @@ DATABASE_ERROR = "database error:"
 def is_database_error(error: str) -> bool:
     """Whether a failed run failed in the database — never the outside source's fault (ADR-0113 decision 1)."""
     return error.startswith(DATABASE_ERROR)
+
+
+READER_ERROR = "reader error:"
+
+
+def reader_error(exc: Exception) -> SourceError:
+    """An exception nobody foresaw in a reader, as the failure of its series: its type and the last line of ingest/ it
+    passed, never its text, which could hold what an answer said. It is this code's fault, not the source's: the job
+    ends red once everything else is stored (the rule of ingest/feeds.py for the feeds)."""
+    here = Path(__file__).parent
+    frames = [f for f in traceback.extract_tb(exc.__traceback__) if Path(f.filename).parent == here]
+    at = f" at ingest/{Path(frames[-1].filename).name}:{frames[-1].lineno}" if frames else ""
+    return SourceError(f"{READER_ERROR} {type(exc).__name__}{at}")
+
+
+def is_reader_error(error: str) -> bool:
+    return error.startswith(READER_ERROR)
 
 
 def _describe(exc: Exception) -> str:

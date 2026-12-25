@@ -4,7 +4,8 @@ Addresses, shapes and terms: docs/domain/economy-central-asia-caucasus-sources.m
 
 Readers — pure functions, an answer's bytes in, dated values out. Anything unexpected refuses the whole answer: a missing
 country, a value that is not a number, a rate that is not positive, two US-dollar entries. Their messages never quote the
-answer (the job's log is public).
+answer (the job's log is public). An exception that is none of these is a fault of this code: the series is not stored
+and the job ends red (ingest/job.py reader_error).
 - IMF `CPI` (SDMX-ML): the series "YOY_PCH_PA_PT" per country, by month.
 - IMF `WEO` (SDMX-ML): only years AFTER the country's and indicator's LATEST_ACTUAL_ANNUAL_DATA, as forecasts; a year at
   or before it is dropped (actual growth comes from the World Bank).
@@ -13,7 +14,8 @@ answer (the job's log is public).
   could not be recorded (PLAN-0010, deviations), and its series is not in the registry.
 
 `Economy` is one run's fetcher: the IMF's and the World Bank's answers are asked for once and handed to each series; a
-request holds the job at most 25 s in all, and a host that could not be connected to is not asked again.
+request holds the job at most 25 s in all, and a host that could not be connected to is not asked again. It also refuses
+a bank's rate that cannot be right (_plausible) and an answer from another site than the one written here (_ask).
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ import httpx
 from ingest.bounded import DeadlinePassed, within
 from ingest.fred import FredParseError, Observation, ParsedSeries
 from ingest.georgia import _connect_guard, _note_connect_failure
-from ingest.job import SourceError, history_start
+from ingest.job import SourceError, history_start, reader_error
 
 # registry source id → the name the public log uses
 SOURCES = {
@@ -60,6 +62,15 @@ _PER_COUNTRY = re.compile(rf"^(IMFCPIYOY|IMFWEOGDPF|IMFWEOCPIF|WBGDPGROWTH|WBUNE
 # the daily run's 22:30 UTC that day is already the next one
 _RATE_OFFSETS = {"NBKKZTUSD": 5, "CBUUZSUSD": 5, "NBKRKGSUSD": 6, "CBARAZNUSD": 4}
 _RATE_DAYS = 30
+# A rate may differ from the last stored one by at most this share. An official rate moves by a few percent on a hard day,
+# and the fault this is for, a misplaced decimal mark, is a factor of ten; 30 % lies far from both. A real step beyond it
+# is refused every day, by name in the log, until a person has looked and raised the limit here.
+_RATE_STEP = Decimal("0.3")
+# Nothing stored yet: the rates recorded on 2026-12-25 (docs/domain/economy-central-asia-caucasus-sources.md); a first
+# rate must lie less than ten times away from its own.
+_RATE_SEEN = {"NBKKZTUSD": Decimal("459.23"), "CBUUZSUSD": Decimal("12106.23"), "NBKRKGSUSD": Decimal("87.45"),
+              "CBARAZNUSD": Decimal("1.7")}
+_REDIRECTS = 5
 _WEO_INDICATOR = {"IMFWEOGDPF": "NGDP_RPCH", "IMFWEOCPIF": "PCPIPCH"}
 
 Fetch = Callable[[dt.date, dt.date], ParsedSeries]
@@ -114,7 +125,7 @@ def _xml(body: bytes, what: str) -> ET.Element:
 def _json(body: bytes, what: str) -> Any:
     try:
         return json.loads(body.decode("utf-8-sig"), parse_float=Decimal)
-    except ValueError:
+    except (ValueError, RecursionError):
         raise EconomyParseError(f"{what}: the answer is not JSON") from None
 
 
@@ -141,7 +152,7 @@ def _sdmx(root: ET.Element, wanted: Callable[[dict[str, str]], Any], period: Cal
 
 
 def _month(text: str) -> dt.date | None:
-    found = re.fullmatch(r"(\d{4})-M(0[1-9]|1[0-2])", text)
+    found = re.fullmatch(r"((?:19|20)\d\d)-M(0[1-9]|1[0-2])", text)
     return dt.date(int(found.group(1)), int(found.group(2)), 1) if found else None
 
 
@@ -203,7 +214,7 @@ def parse_world_bank(body: bytes, code: str) -> dict[str, ParsedSeries]:
         if not isinstance(rec, dict) or not isinstance(rec.get("indicator"), dict) or rec["indicator"].get("id") != code:
             raise EconomyParseError(f"{what}: a row of another indicator")
         iso, day = rec.get("countryiso3code"), _year(str(rec.get("date")))
-        if iso not in found or day is None:
+        if not isinstance(iso, str) or iso not in found or day is None:
             raise EconomyParseError(f"{what}: a row of another country or without a year")
         if rec.get("value") is None:
             continue
@@ -223,7 +234,10 @@ def _rate(day: object, per: object, value: object, what: str) -> ParsedSeries:
     dollars, amount = _number(per, what), _number(value, what)
     if dollars <= 0 or amount <= 0:
         raise EconomyParseError(f"{what}: a rate that is not positive")
-    return _series({date: _tidy(amount / dollars)}, what)
+    try:
+        return _series({date: _tidy(amount / dollars)}, what)
+    except ArithmeticError:  # beyond what a decimal here holds
+        raise EconomyParseError(f"{what}: refused: implausible rate (out of all bounds)") from None
 
 
 def _one(entries: list[Any], what: str) -> Any:
@@ -269,6 +283,17 @@ def parse_cbar(body: bytes) -> ParsedSeries:
     return _rate(root.get("Date"), usd.findtext("Nominal"), usd.findtext("Value"), what)
 
 
+def _plausible(series_id: str, rate: Decimal, last: Decimal | None) -> None:
+    """Refuses a rate that cannot be right: too far from the last stored one or, with none stored, from the recorded one."""
+    if last is not None:
+        fits, why = abs(rate - last) <= last * _RATE_STEP, f"more than {_RATE_STEP:.0%} from the last stored one"
+    else:
+        seen = _RATE_SEEN[series_id]
+        fits, why = seen / 10 < rate < seen * 10, "outside the range for a first value"
+    if not fits:
+        raise EconomyParseError(f"refused: implausible rate ({why})")
+
+
 # ── one run's fetcher ─────────────────────────────────────────────────────────────────────────────────────────────
 @dataclass(frozen=True)
 class _Kept:
@@ -281,8 +306,10 @@ class _Kept:
 class Economy:
     """The economy sources of one run of the job."""
 
-    def __init__(self, client: httpx.Client, seconds: float = REQUEST_SECONDS) -> None:
-        self.client, self.seconds = client, seconds
+    def __init__(self, client: httpx.Client, seconds: float = REQUEST_SECONDS,
+                 last_rates: dict[str, Decimal] | None = None) -> None:
+        """`last_rates`: the last stored value of each bank's series that has one."""
+        self.client, self.seconds, self.last_rates = client, seconds, last_rates or {}
         self._kept: dict[str, _Kept] = {}
 
     @staticmethod
@@ -310,8 +337,8 @@ class Economy:
                 return self._shared(per_country.group(1), per_country.group(2), start, end)
             except (SourceError, FredParseError):
                 raise
-            except Exception as exc:  # noqa: BLE001 — a shape nobody foresaw refuses this answer, not the whole run
-                raise EconomyParseError(f"the answer could not be read ({type(exc).__name__})") from None
+            except Exception as exc:  # noqa: BLE001 — a fault of this code: the others are stored first, then the job is red
+                raise reader_error(exc) from None
 
         return fetch
 
@@ -341,6 +368,7 @@ class Economy:
             got = parse_cbar(self._ask("GET", f"{CBAR_RATES}/{end:%d.%m.%Y}.xml"))
         if got.observations[-1].date < start:
             raise EconomyParseError(f"the newest rate is more than {_RATE_DAYS} days old")
+        _plausible(series_id, got.observations[-1].value, self.last_rates.get(series_id))
         return got
 
     def _once(self, key: str, load: Callable[[], Any]) -> Any:
@@ -355,18 +383,31 @@ class Economy:
         return kept.value
 
     def _ask(self, method: str, url: str, params: dict[str, str] | None = None) -> bytes:
-        """One request, at most `seconds` in all; its body when the answer is HTTP 200."""
+        """One request, at most `seconds` in all; its body when the answer is HTTP 200. A redirect is followed only to
+        https on the same site (nationalbank.kz and its subdomains): any other address is refused before it is asked."""
         domain = _connect_guard(self.client, url)
         host = httpx.URL(url).host
+        site = ".".join(host.split(".")[-2:])  # every host written in this file is a name under a two-part domain
 
         def request() -> tuple[int, bytes]:
-            with self.client.stream(method, url, params=params, timeout=self.seconds, follow_redirects=True) as answer:
-                body = bytearray()
-                for chunk in answer.iter_bytes():
-                    body += chunk
-                    if len(body) > MAX_BYTES:
-                        raise SourceError(f"{host} answered with more than {MAX_BYTES} bytes")
-                return answer.status_code, bytes(body)
+            ask = self.client.build_request(method, url, params=params, timeout=self.seconds)
+            for _ in range(_REDIRECTS + 1):
+                answer = self.client.send(ask, stream=True, follow_redirects=False)
+                try:
+                    if answer.next_request is None:
+                        body = bytearray()
+                        for chunk in answer.iter_bytes():
+                            body += chunk
+                            if len(body) > MAX_BYTES:
+                                raise SourceError(f"{host} answered with more than {MAX_BYTES} bytes")
+                        return answer.status_code, bytes(body)
+                    ask = answer.next_request
+                finally:
+                    answer.close()
+                to = ask.url
+                if to.scheme != "https" or to.port is not None or not f".{to.host}".endswith(f".{site}"):
+                    raise SourceError(f"{host} sent the job to another address: refused")
+            raise SourceError(f"{host}: too many redirects")
 
         try:
             status, body = within(self.seconds, request)

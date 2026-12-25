@@ -110,7 +110,7 @@ def _number(text: object, what: str) -> Decimal:
     try:
         value = Decimal(str(text).strip())
     except InvalidOperation:
-        raise GeorgiaParseError(f"{what}: not a number: {str(text)[:20]!r}") from None
+        raise GeorgiaParseError(f"{what}: not a number") from None  # never the text itself: the log is public
     if not value.is_finite():
         raise GeorgiaParseError(f"{what}: not a number")
     return value
@@ -398,7 +398,7 @@ def _tbilisi_day(text: object, what: str) -> dt.date:
     try:
         return dt.datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone(TBILISI).date()
     except ValueError:
-        raise GeorgiaParseError(f"{what}: invalid date {text[:30]!r}") from None
+        raise GeorgiaParseError(f"{what}: an entry with an invalid date") from None
 
 
 def parse_pfg_navs(payload: object) -> ParsedSeries:
@@ -414,7 +414,7 @@ def parse_pfg_navs(payload: object) -> ParsedSeries:
         day = _tbilisi_day(rec.get("date"), what)
         value = _number(rec.get("nav"), f"{what} on {day}")
         if value < 0:
-            raise GeorgiaParseError(f"{what}: {value} on {day} is negative")
+            raise GeorgiaParseError(f"{what}: a negative value on {day}")
         if value > 0:
             rows.append(Observation(day, _plain(value.quantize(Decimal("0.01")))))
     return _series(rows, what)
@@ -435,7 +435,7 @@ def parse_pfg_unit_prices(payload: object, portfolio_id: int) -> ParsedSeries:
         day = _tbilisi_day(rec.get("navDate"), what)
         price = _number(rec.get("closingUnitPrice"), f"{what} on {day}")
         if not Decimal(0) < price < Decimal(10000):
-            raise GeorgiaParseError(f"{what}: {price} on {day} is not a unit price")
+            raise GeorgiaParseError(f"{what}: a value on {day} that is not a plausible price")
         rows.append(Observation(day, _plain(price)))
     return _series(rows, what)
 
@@ -492,11 +492,11 @@ def parse_pfg_stats_item(payload: object, published: dt.date) -> FundStats | Non
         else:  # "209 079 350.37", "201,645,743.53": spaces and commas group thousands
             paid_out = _number(re.sub(r"[ ,]", "", number), what)
     if not Decimal(100_000) <= participants <= Decimal(10_000_000):
-        raise GeorgiaParseError(f"{what}: {participants} participants is not plausible")
+        raise GeorgiaParseError(f"{what}: the number of participants is not plausible")
     if beneficiaries is not None and not Decimal(0) < beneficiaries < participants:
-        raise GeorgiaParseError(f"{what}: {beneficiaries} beneficiaries is not plausible")
+        raise GeorgiaParseError(f"{what}: the number of beneficiaries is not plausible")
     if paid_out is not None and not Decimal(0) < paid_out < Decimal(100_000_000_000):
-        raise GeorgiaParseError(f"{what}: {paid_out} GEL paid out is not plausible")
+        raise GeorgiaParseError(f"{what}: the sum paid out is not plausible")
     return FundStats(month, participants, beneficiaries, _plain(paid_out.quantize(Decimal("0.01"))) if paid_out else None)
 
 
@@ -512,7 +512,7 @@ def stats_candidates(payload: object, since: dt.date) -> list[tuple[dt.date, str
         try:
             day = dt.date.fromisoformat(rec["date"][:10])
         except ValueError:
-            raise GeorgiaParseError(f"{what}: invalid date {rec['date'][:20]!r}") from None
+            raise GeorgiaParseError(f"{what}: an entry with an invalid date") from None
         about = f"{rec['slug']} {rec.get('title') or ''}"
         if day >= since and re.search(r"statist|სტატისტიკ", about, re.I):
             out.append((day, rec["slug"]))

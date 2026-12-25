@@ -143,6 +143,28 @@ def test_a_changed_answer_is_a_note_too(monkeypatch: pytest.MonkeyPatch, capsys:
     assert_noted(code, db, capsys.readouterr().out)
 
 
+def test_no_word_of_the_answer_is_in_the_log(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """The run's log is public: a refusal says which field was wrong, never what stood in it (security review, S5)."""
+    word = "QUOTEDWORD"
+
+    def answers(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if "nav-asset-value-portfolios" in path:
+            asked = json.loads(request.content)["portfolioIds"][0]
+            row = {"navDate": "2026-12-01T00:00:00Z", "closingUnitPrice": word if asked % 2 else "987654321"}
+            return httpx.Response(200, json=[{"portfolioId": asked, "netAssetValue": [row]}])
+        if "navs" in path:
+            return httpx.Response(200, json=[{"date": word, "nav": "1"}])
+        return httpx.Response(200, json={"result": [{"slug": "statistics", "date": word}]})
+
+    code, _, db = run_job(monkeypatch, {"DGS10": "fred"}, fund=answers)
+    said = capsys.readouterr()
+    assert_noted(code, db, said.out)
+    assert "unit price" in said.out and "net assets" in said.out and "news list" in said.out, "which field is named"
+    text = said.out + said.err + " ".join(str(r) for r in db.runs)
+    assert word not in text and word[:8] not in text and "987654321" not in text
+
+
 def test_a_fund_that_answers_is_stored(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     """Its daily figures from the recorded answers; the news list fails here, and only those three series with it."""
 
