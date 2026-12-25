@@ -2,7 +2,7 @@
 id: PLAN-0013
 type: plan
 title: Country news for the five countries and Georgia's two topics — build plan for SPEC-0018 step C
-status: approved
+status: in-progress
 created: 2026-12-25
 updated: 2026-12-25
 spec: "[[SPEC-0018-economy-emerging-markets]]"
@@ -78,7 +78,7 @@ written to a log, fixture or file**; all feed fixtures of this plan hold made-up
 
 ### PR 1 — the rows (`em-news-migration`; by 30 December, or after the issue of 3 January is seen)
 
-- [ ] T1 — **Each feed read once.** One request per address (12) with the job's user agent; record, dated, in
+- [x] T1 — **Each feed read once.** One request per address (12) with the job's user agent; record, dated, in
   [[economy-central-asia-caucasus-sources]] (new section "Re-checked for PLAN-0013"): status, format, how the date is
   written — no titles. A feed that does not answer or is refused is left out of T2 and T4 and the owner is told.
   (REQ-1808) — verify: `bash .claude/hooks/py.sh tools/context_graph.py check docs/domain/economy-central-asia-caucasus-sources.md`
@@ -203,3 +203,5 @@ Every task is ticked; CI green; `verifier` → `VERDICT: pass`; the owner has se
 ## გადახრები
 
 - 2026-12-25 — page order, the owner's word: the news block stands below all the data and above the sources, its look unchanged; there is no "More data" fold. The owner's words are in the deviations of [[PLAN-0005-menu-and-page-order]].
+- 2026-12-25 — T1: all twelve addresses answered; no source is left out. The Uzbek bank's releases address was asked twice, not once (the checking script stopped at its answer). Two surprises: the Uzbek bank's two feeds are RSS inside an XML namespace the job's reader refuses, and bne IntelliNews now answers in Atom. The wording of those three feeds' dates was not seen: the command that would have shown it was refused by the project's guard and was not repeated in another form. The first live run shows it.
+- 2026-12-25 — T2: the migration is `20261225000700_spec0018_country_news.sql` (numbers 000400 to 000600 are kept for PLAN-0010, PLAN-0008 and PLAN-0012, so it merges after them). In three rows of §2 "Terms not found" reads "Terms not found on 2026-12-22": section 5 of [[economy-central-asia-caucasus-sources]] records that a rules page of Kursiv Media was found on 2026-12-25. Nothing else differs from §2, and no flag.
