@@ -140,6 +140,50 @@ test("who sees what: a viewer's answer at any of the five addresses holds no val
   await expect(page.locator('main [data-testid="tile"]')).toHaveCount(0);
 });
 
+// ---- PLAN-0010 T10–T11 (REQ-1803; AC-1804, AC-1826): the tab, the country row, the two temporary redirects ----
+
+const GROUP = "/economy/emerging-markets";
+const tabRow = (page: Page) => page.getByRole("navigation", { name: "Economy", exact: true });
+const countryRow = (page: Page) => page.getByRole("navigation", { name: "Emerging Markets", exact: true });
+
+test("the country row: the owner's countries in order, the open one marked; the tab is open on each; the addresses lead there for now", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await logIn(page);
+  for (const [from, to] of [["/economy", "/economy/georgia"], [GROUP, "/economy/kazakhstan"]] as const) {
+    const answer = await context.request.get(from, { maxRedirects: 0 });
+    expect(answer.status(), `${from}: a temporary redirect`).toBe(307);
+    expect(new URL(answer.headers().location, page.url()).pathname, from).toBe(to);
+  }
+  // a click on the tab, as a reader does it
+  await open(page, "/economy/georgia");
+  await expect(countryRow(page), "a country outside the group has no country row").toHaveCount(0);
+  await tabRow(page).getByRole("link", { name: "Emerging Markets", exact: true }).click();
+  await page.waitForURL((u) => u.pathname === "/economy/kazakhstan");
+  for (const name of WITH_PAGE) {
+    await open(page, address(name));
+    expect(await countryRow(page).getByRole("link").allInnerTexts(), `${name}: the row, without Armenia`).toEqual(WITH_PAGE);
+    expect(await countryRow(page).locator('[aria-current="page"]').allInnerTexts(), name).toEqual([name]);
+    expect(await tabRow(page).getByRole("link").allInnerTexts(), name).toEqual(["Georgia", "United States", "Emerging Markets"]);
+    expect(await tabRow(page).locator('[aria-current="page"]').allInnerTexts(), `${name}: the tab is open`).toEqual(["Emerging Markets"]);
+  }
+  await countryRow(page).getByRole("link", { name: "Uzbekistan", exact: true }).click();
+  await page.waitForURL((u) => u.pathname === "/economy/uzbekistan");
+  await expect(page.getByRole("heading", { level: 1, name: "Uzbekistan", exact: true })).toBeVisible();
+});
+
+test("one country, no row: a viewer whose only country is Kazakhstan lands there and reads its name in the title; with none, not found", async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await post("/__fake/today?role=viewer");
+  await logIn(page);
+  await page.goto(GROUP);
+  await page.waitForURL((u) => u.pathname === "/economy/kazakhstan");
+  await expect(page.getByRole("heading", { level: 1, name: "Kazakhstan", exact: true })).toBeVisible();
+  await expect(countryRow(page)).toHaveCount(0);
+  expect(await tabRow(page).locator('[aria-current="page"]').allInnerTexts()).toEqual(["Emerging Markets"]);
+  await post("/__fake/economy?emerging=0");
+  expect((await context.request.get(GROUP, { maxRedirects: 0 })).status(), "nothing stored: no country for anyone").toBe(404);
+});
+
 for (const [width, height] of [[375, 812], [1440, 900]] as const) {
   test(`the page at ${width} px: every figure whole, no sideways scroll, in both themes`, async ({ browser }) => {
     test.setTimeout(180_000);
@@ -149,6 +193,14 @@ for (const [width, height] of [[375, 812], [1440, 900]] as const) {
     await logIn(page);
     for (const name of WITH_PAGE) {
       await open(page, address(name));
+      const row = await countryRow(page).getByRole("link").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+      expect(row.length, `${name}: the country row`).toBe(WITH_PAGE.length);
+      if (phone) for (const tall of row) expect(tall, `${name}: a country is a 44 px target`).toBeGreaterThanOrEqual(44);
+      const inView = await countryRow(page).locator('[aria-current="page"]').evaluate((e) => {
+        const r = e.getBoundingClientRect();
+        return r.left >= 0 && r.right <= document.documentElement.clientWidth + 0.5;
+      });
+      expect(inView, `${name}: the open country is whole on screen`).toBe(true);
       const tops = await page.locator('main [data-block="key"] [data-testid="tile"]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
       expect(new Set(tops).size, `${name}: rows of the key line`).toBeLessThanOrEqual(phone ? 2 : 1);
       for (const theme of ["light", "dark"] as const) {

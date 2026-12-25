@@ -5,10 +5,11 @@
 // never by address).
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { SectionTabs } from "@/app/components/AppNav";
 import { NoAccessBody, PageHeader } from "@/app/components/Page";
 import { TilesSkeleton } from "@/app/components/Skeleton";
 import { cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
-import { COUNTRIES, countryOf, type Country } from "@/lib/economy/countries";
+import { COUNTRIES, countryOf, GROUP_NAMES, type Country, type CountryGroup } from "@/lib/economy/countries";
 import { listedCountries } from "@/lib/economy/listed";
 import { createClient } from "@/lib/supabase/server";
 import CountryView, { CountrySkeleton, newsRegionOf, windowsOf } from "../CountryView";
@@ -44,11 +45,18 @@ function Waiting() {
 
 /** A country of a group is a page only for a reader who sees at least three of its key figures (SPEC-0018 REQ-1803,
  *  REQ-1806); for anyone else the address is "not found". So that is asked before the frame, which names the country. */
-async function GroupCountry({ entry, group }: { entry: Country; group: NonNullable<Country["group"]> }) {
+async function GroupCountry({ entry, group }: { entry: Country; group: CountryGroup }) {
   const supabase = await createClient(); // request time first (connection()), then the clock
   const listed = await listedCountries(supabase, group, new Date());
   if (listed.kind === "readable" && !listed.countries.includes(entry)) notFound();
-  return <CountryPage entry={entry} />;
+  // the row of the reader's countries under the section's tabs; one country needs none (REQ-1803)
+  const row = listed.kind === "readable" && listed.countries.length > 1 ? listed.countries : [];
+  return (
+    <>
+      {row.length ? <SectionTabs label={GROUP_NAMES[group]} tabs={row.map((c) => [`/economy/${c.slug}`, c.name])} /> : null}
+      <CountryPage entry={entry} />
+    </>
+  );
 }
 
 function CountryPage({ entry }: { entry: Country }) {
