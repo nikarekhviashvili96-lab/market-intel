@@ -79,8 +79,14 @@ outside pages are being read the only secret a later step still uses is the mode
   no session has to hold more text than the first design did: Overview, three reading sessions (law and powers;
   requirements, figures, practice, plans, press; international assessments) and a short one that writes the conclusions
   from their drafts (`read_draft` only); Comparison, three a standard (its requirements in three groups) and the
-  conclusion. The sessions run one after another and share the reader's folder (documents, numbers, parts read). Code
-  joins the answers; a session that ends without one refuses the report.
+  conclusion. The sessions run one after another and share the reader's folder (documents and their numbers). Code sets
+  a session id on every `open` and part read; a session's statements are checked **only against its own parts**, and a
+  number it never read is refused. After each session a code step takes the answer from the action's execution file (as
+  `newsletter.yml` does; no step uses the action's answer output) into the reader's folder; whether the action itself
+  prints it anywhere is **not verified**, the first run reads the logs for it. Before the conclusions, code runs the check
+  of section 5 on the drafts and passes on only what survived; each conclusion names the statement numbers it rests on
+  and cites nothing else. Every `read_draft` answer is fenced as data. A session that ends without an answer refuses the
+  report.
 - **Two new secrets for sealing** (the owner's yes, 2026-12-25), made by one command he runs: a random 32-byte request key
   and an RSA key pair. Sealing uses `openssl` (`enc -aes-256-cbc -pbkdf2` with `-pass env:` for the request;
   `cms -encrypt -aes-256-cbc` with a certificate of an RSA key of at least 3072 bits for the result; the workflow test
@@ -123,12 +129,16 @@ outside pages are being read the only secret a later step still uses is the mode
   checked anew. The record keeps the address asked and the address that answered; **the label, the link and the "no" list
   use the address that answered**.
 - Only HTML, plain text and PDF; no compressed answers; `robots.txt` honoured; 60 seconds a download; HTML and text at
-  most 10 MB, a PDF at most 30 MB, all downloads of a run at most 300 MB.
+  most 10 MB, a PDF at most 30 MB.
+- **Per session:** at most 40 outgoing requests (failures, redirects and `robots.txt` counted), 2 seconds between requests
+  to one site, 100 MB of downloads and 12 minutes of fetching and parsing together; then `open` answers "limit reached"
+  and the session can still finish.
 - An address over 500 characters, a query part over 200, or one holding `@` is refused. A host on the newsletter's "no"
   list (terms forbid AI use; read, not edited) is refused.
 - **A document is fetched once** and its text is kept whole only in the reader's folder on the research job's machine, for
   that run: at most 3,000,000 characters a document (more is cut, and the reader says so); a PDF at most 1,500 pages and
-  120 seconds of text extraction. A PDF without a text layer, encrypted, too large or unreadable is answered and recorded
+  120 seconds of text extraction (HTML: 30 seconds). Parsing **and the outline** are made once, at `open`, inside the
+  limited child process, our heading patterns being linear and applied to lines cut to 300 characters. A PDF without a text layer, encrypted, too large or unreadable is answered and recorded
   as "could not be read", never guessed (no reading of scanned pictures).
 - `open` returns a **document number** given by the reader, the title (cut to 200 characters), the length and the kind —
   no text.
@@ -146,20 +156,25 @@ refused.
   length; a negative number is refused.
 
 Everything handed over — text, titles, headings, links — has hidden and control characters removed and stands between
-markers with a random word per run, after the sentence that it is data and never an instruction. Every character of
-document text handed over counts against the session's reading budget and is recorded as **a part read** (document, from,
-to). Each answer says how much budget is left; at zero, reading calls return only that.
+markers with a random word per run, after the sentence that it is data and never an instruction. **Every character a tool
+returns** — text, links, titles, headings — counts against the call's 12,000 and the session's reading budget; at most 50
+links a call, more by a start number. Document text handed over is recorded as **a part read** (document, from, to). Each
+answer says how much budget is left; at zero, reading calls return only that.
 
-**An official site that refuses.** A refusal is a status 401, 403, 404, 410, 429, 451 or 5xx, a time-out, or a bot-check
-page; the reader records the address and the status. The model may then search and call `open(address,
-instead_of=refusal)`. The note "read instead of …" is kept only if the new host is **official or international**: the
-classes kept in code — government and EU host endings; a reviewed list in `ingest/research/hosts.txt` of central banks,
-supervisory and deposit-insurance authorities and national legal databases; and the international bodies (IMF, World
-Bank, FSB, BIS and its committees, IADI, EBA and the other EU supervisory authorities, ECB, EBRD, ADB, OECD, FATF). The
-statement links the address really read. No browser disguise, no retry tricks. A refusal by `robots.txt` or the "no" list
-is **not** worked around through another address of the same body (another body's publication, such as the national legal
-database, is a different body). A press or blog copy keeps its "Press, blog or other" mark and never carries the note.
-That the two texts are the same is the model's claim; code does not verify it, and the report says so.
+**An official site that refuses.** A refusal is a status 401, 403, 429, 451 or 5xx, a time-out, or a bot-check page; 404
+and 410 are recorded and shown as "not found at", not as refused. The reader records the address and the status. The model
+may then search and call `open(address, instead_of=refusal)`. The note is kept only if the refusal number is one the
+reader gave and **both** the refused host and the host that finally answered, after redirects, are official or
+international. The classes kept in code, matched on whole host labels: government host endings and `europa.eu` (never
+`.eu` alone); a reviewed list in `ingest/research/hosts.txt` of central banks, supervisory and deposit-insurance
+authorities and national legal databases; and the international bodies (IMF, World Bank, FSB, BIS and its committees,
+IADI, EBA and the other EU supervisory authorities, ECB, EBRD, ADB, OECD, FATF). The statement links the address really
+read. No browser disguise, no retry tricks. **Refusals by terms or robots:** each entry of the host list and the "no" list
+carries a body name; every host of a body on the "no" list is refused, and after a `robots.txt` refusal the reader opens
+no other host of the same body in that run, with or without `instead_of` (another body's publication, such as the national
+legal database, is a different body). For a host that is on no list, code cannot tell whose it is. A press or blog copy
+keeps its mark and never carries the note. That the two texts are the same is the model's claim; code does not verify it,
+and the report says so.
 
 The newsletter's fetcher (`ingest/newsletter_sources.py`) already has most of the address rules. The reader **copies** them
 with their tests instead of importing: its rules differ (any public site) and a change for Research must not reach the
@@ -183,19 +198,24 @@ turns out to be reachable.
 
 1. The answer matches the strict schema. The model names documents by number, never by address; the site builds every link
    from the record.
-2. Every statement and table row cites at least one document number **with at least one part read**.
-3. Every quoted passage is found word for word (spaces and letter forms normalised) in the **parts read** of that document
-   (touching parts joined), not in the whole document, and has a translation when its language differs from the report's.
+2. Every statement and table row cites at least one document number **with a part read by the same session**.
+3. Every quoted passage is at least 40 characters, is found word for word (spaces and letter forms normalised) in those
+   **parts read** of that document (touching parts joined), not in the whole document, and has a translation when its
+   language differs from the report's. The translation's numbers equal the quote's (digits and separators normalised) and
+   it passes the absence-wording rule unless the original says so itself.
 4. Every number of two or more digits in a statement appears in the parts read of a cited document. A sentence with an
    absence form ("does not exist", "there is no law", „არ არსებობს“ and the listed others) outside a quoted passage is
    never shown. A failing statement is left out and counted; more than 1 in 10 left out refuses the report.
 5. **Table rows** (powers, sanctions, requirements, figures, grades) carry a quoted passage, and code, not the two-digit
-   rule, checks the field: an amount, number, figure or date is given **as written** and must stand in the quote (single
-   digits included); an article number must stand in the quote or in the 3,000 characters read before it; a grade is one
-   of a fixed list ("Compliant", "Largely compliant", "Materially non-compliant", "Non-compliant", "Not applicable" and
-   their usual short forms — the list **not verified**, taken from a real assessment in the plan's T1), matched as whole
-   words with the longest first, in a quote from an international body's document that also holds the principle's number.
-   A field that fails, or a row resting only on press, becomes "could not be established" and counts as a failed statement.
+   rule, checks the field: an amount, number, figure or date is given **as written**, with its unit, and must stand in the
+   quote as whole number tokens (single digits included; "5%" is not found in "15%"); an article number must stand in the
+   quote or be the **nearest article heading** before it in the parts read, a cross-reference does not count; a grade is
+   one of a fixed list ("Compliant", "Largely compliant", "Materially non-compliant", "Non-compliant", "Not applicable"
+   and their usual short forms — the list **not verified**, taken from a real assessment in the plan's T1), matched as
+   whole words with the longest first, in a quote from an international body's document that holds **exactly one principle
+   number and one grade** (a short form only directly after that number). The same grade rule applies to a grade written
+   in prose. A field that fails, or a row resting only on press, becomes "could not be established" and counts as a failed
+   statement.
 6. In the press part every cited document is "Press, blog or other"; elsewhere a statement resting only on press is shown
    with that mark.
 7. Each law has date, version and which text was read (original, official or unofficial translation) with that text's date;
@@ -341,6 +361,10 @@ quiet output, the sealing cipher and the caps), `tests/test_research_jobs.py`, `
   prose only; only shown addresses are read; machine-made keys; `prepare` re-checks the id and the limit.
 - 2026-12-25 — second round: 0 critical, 0 high, 3 medium, 1 low; inconclusive only on the two things the first run must
   prove. Fixed in the text: the hook takes address fields only; no re-runs; the check modes; the cipher and key size.
+- 2026-12-25 — critic-security, one round on the reader, sessions and limits changes: 0 critical, 0 high, 11 medium,
+  1 low, inconclusive on where the action puts its answer. All taken: look-alike hosts; the refusal note; bodies on the
+  lists; per-session records; drafts checked before the conclusions; quote, field, grade and translation rules; every
+  returned character counted; request, download and time caps per session; limited outline. Not re-reviewed.
 - 2026-12-25 — after the plan's two reviews: test list completed; `cache-mode: none`; a separate database role.
 - 2026-12-25 — the owner's second message after his hand test: `open`, `outline`, `find`, `read`; several reading sessions
   and new limits; another official address; the new table checks; the role, keys and keeping of reports decided.

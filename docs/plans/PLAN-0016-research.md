@@ -113,7 +113,10 @@ modes taken out again), G = T8, H = T9, I = T11–T12. No file is deleted by thi
 | Quotes against parts read only | `test_research_check.py` "quote never read", "quote across a gap", "number only in an unread part" |
 | Table fields and grades | "amount not in quote", "article far from quote", "largely claimed, materially non-compliant quoted", "grade from press" |
 | Press part and marks; lengths | "press part", "press marked", "conclusion too long", "word note" |
-| Another official address | `test_research_reader.py` "instead of official", "instead of blog gets no note", "no list same body" |
+| Another official address | `test_research_reader.py` "instead of official", "instead of blog gets no note", "look-alike host" (`x.eu`, `notgov.uz`, `gov.uz.example.com`), "planted 404", "redirect to blog", "no list same body", "robots same body" |
+| Sessions kept apart; drafts | "number from another session", "part of another session", "dropped statement in a conclusion", "draft carrying an instruction" |
+| Quotes, fields, translations | "one-word quote", "5 in 15", "article only cross-referenced", "two principles in one quote", "grade in prose", "translation changes the amount" |
+| Per-session caps | "refused opens count", "site pause", "download share", "fetch time", "link flood", "slow heading line", "slow HTML" |
 | `prepare`: id, report, mode, limit; `store`: opens, checks, inserts; a session without an answer | `test_research_jobs.py` "id and mode", "limit again", "open check insert", "missing part refuses" |
 | No re-run; stop on debug log | `test_research_workflow.py` "no rerun", "debug stop" |
 | `permissions`; secrets per job and step; `env -i`; `cache-mode: none`; reader's folder never uploaded | "permissions", "secrets", "clean env", "no cache", "no document upload" |
@@ -190,6 +193,7 @@ Every task is ticked; every gate is green; `verifier` → `VERDICT: pass`; the o
   6 low — fixed; not re-reviewed.
 - 2026-12-25 — the owner's second message after his hand test: T4b (find, read, outline, whole PDFs), the new form and
   checks, the new caps and 2 units, the role made by the owner, decided questions moved out.
+- 2026-12-25 — critic-security, one round on that change (11 medium, 1 low): test cases added in §2a. Not re-reviewed.
 
 ## გადახრები
 

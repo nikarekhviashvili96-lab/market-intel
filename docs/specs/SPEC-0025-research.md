@@ -207,3 +207,4 @@ kept until he deletes them.
   limit follows the ADR; the recommended third secret.
 - 2026-12-25 — the owner's second message after his hand test: English preselected; three times the reading; find and read
   inside documents (REQ-2510); another official address (REQ-2511); the Overview's new parts; his three yeses; 2 run units.
+- 2026-12-25 — critic-security, one round on that change: fixed in the ADR and the plan; the requirements here stand.
