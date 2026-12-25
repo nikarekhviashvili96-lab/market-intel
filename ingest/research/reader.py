@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import logging
 import os
 import secrets
 import time
@@ -28,6 +29,9 @@ import httpx
 
 from ingest.research import check, extract, fetch, form, hosts, kept, robots
 from ingest.research.shown import Shown
+
+for _library in ("httpx", "httpcore"):  # at INFO they write every address into the log, and the run's log is public
+    logging.getLogger(_library).setLevel(logging.WARNING)
 
 RECORD = "record.json"
 READING_BUDGET = 240_000  # characters of documents handed to one reading session

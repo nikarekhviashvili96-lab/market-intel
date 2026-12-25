@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import sys
 import threading
 import time
 import zlib
@@ -729,6 +730,41 @@ def test_what_a_page_hides_is_not_read(hidden: str) -> None:
     assert apart(f"<p>Seen.</p>{hidden}<p>Also seen.</p>")["text"] == "Seen.\nAlso seen."
 
 
+@pytest.mark.parametrize("hidden", [
+    "<div hidden></b>SECRET</div>", "<div hidden></p>SECRET</div>", "<div hidden></x></span></li>SECRET</div>", "<div hidden/>SECRET</div>",
+    '<div style="display:none"/>SECRET</div>', "<p>x<div hidden></p>SECRET</div>", "<b>x<div hidden></b>SECRET</div>", "<i>x<div hidden><p></i>SECRET</div></i>",
+    "<span hidden><div></span>SECRET</div></span>", "<form>x<div hidden></form>SECRET</div>", "<p><b hidden>x<div>SECRET</b></div>",
+    "<div>x<b hidden></div>SECRET</b>", "<div><iframe></div>SECRET</iframe></div>", "<div><noscript></div>SECRET</noscript></div>",
+    "<div><template></div>SECRET</template></div>", "<div hidden><table><td></div>SECRET</table></div>", "<ul><li><div hidden><ul></li>SECRET</ul></div></ul>",
+    "<title>a</title><title>SECRET</title>", "<div><select></div>SECRET</select></div>", "<script/>SECRET</script>",
+    # found by comparing with a browser's parser on random pages
+    "<div hidden></ div>SECRET</div>", "<script></ script>SECRET</script>", "<!-- SECRET --!>", "<!-- x --!><!--SECRET-->",
+    "<p><b hidden>x</p><p>SECRET</b></p>", "<p><i hidden>x<i>y</p>SECRET</i>SECRET</i>", "<ul><li><b hidden>x<li>SECRET</b></ul>",
+    "<table><tr><td><div hidden></p></li></span>SECRET</div></table>", "<table><tr><td><div hidden>SECRET<tr><td></table>",
+    "<object><table><tr><td></object>SECRET</table></object>", "<select><textarea></select>SECRET</textarea></select>",
+    "<svg><title><p hidden></title>SECRET</svg></p></title></svg>", "<svg><div hidden/></svg>SECRET</div>",
+    "<form hidden><div></form>SECRET</div>", "<div hidden></body></html>SECRET</div>", "<div hidden><tr>SECRET</div>"])
+def test_a_stray_or_missing_end_does_not_uncover_what_is_hidden(hidden: str) -> None:
+    """The review of 2026-12-25: a browser keeps all of these hidden. What follows the closed block is seen."""
+    text = apart(f"<p>Seen.</p>{hidden}<p>Also seen.</p>")["text"]
+    assert "SECRET" not in text and text.startswith("Seen.\n") and text.endswith("\nAlso seen.")
+
+
+@pytest.mark.parametrize("page_text", [
+    "<div hidden><p>x</p></div><p>Seen</p>", "<div hidden><b>x</div><p>Seen</p>", "<b hidden>x</b><p>Seen</p>", "<svg/><p>Seen</p>",
+    "<div><span hidden>x</div><p>Seen</p>", "<table><tr><td hidden>x<td>Seen</table>", "<table><tr hidden><td>x<tr><td>Seen</table>",
+    "<h2 hidden>x<h3>Seen</h3>", "<a hidden>x<a>Seen</a>", "<b hidden>x<div>y</b>Seen</div>", "<dl><dt hidden>x<dd>Seen</dl>"])
+def test_what_follows_something_hidden_is_seen(page_text: str) -> None:
+    assert apart(page_text)["text"] == "Seen"
+
+
+@pytest.mark.parametrize(("first_line", "seen"), [
+    ("", "Seen"), ("<!DOCTYPE html>", "x\nSeen"), ('<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">', "Seen"),
+    ('<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">', "x\nSeen")])
+def test_a_table_ends_a_paragraph_only_in_a_page_by_the_standard(first_line: str, seen: str) -> None:
+    assert apart(f"{first_line}<p hidden>y<table><tr><td>x</table></p>Seen")["text"] == seen
+
+
 @pytest.mark.parametrize("shown_text", [
     "<p hidden>x<p>Seen", "<ul><li hidden>x<li>Seen</ul>", "<div><p hidden>x</div>Seen", '<p style="font-size:0.9em">Seen</p>',
     '<p style="opacity:0.5">Seen</p>', '<p style="font-size:10px">Seen</p>', '<br hidden>Seen'])
@@ -813,8 +849,8 @@ def test_the_process_of_its_own(monkeypatch: pytest.MonkeyPatch) -> None:
     """The real thing once: the text comes back, nothing of our environment goes in."""
     monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "x")
     given = {}
-    run = subprocess.run
-    monkeypatch.setattr(extract.subprocess, "run", lambda *a, **k: given.update(k) or run(*a, **k))
+    start = subprocess.Popen
+    monkeypatch.setattr(extract.subprocess, "Popen", lambda *a, **k: given.update(k) or start(*a, **k))
     assert extract.extract(pdf_file([["Article 1"]]), "pdf", None, 60)["text"] == "Article 1"
     assert extract.extract("<p>Закон".encode("windows-1251"), "html", "windows-1251", 60)["text"] == "Закон"
     assert set(given["env"]) <= {"SYSTEMROOT", "PATH", "LD_LIBRARY_PATH"}
@@ -830,6 +866,39 @@ def test_slow_pdf_and_slow_html(kind: str) -> None:
         extract.extract(data, kind, None, 0.3)
     assert time.monotonic() - started < 20
     assert (extract.PDF_SECONDS, extract.HTML_SECONDS) == (120, 30)
+
+
+def test_no_other_program_is_started_for_a_pdf(monkeypatch: pytest.MonkeyPatch) -> None:
+    """pypdf hands a /JBIG2Decode stream to `jbig2dec` where that is installed; it is switched off here."""
+    from pypdf import apply_configuration, filters
+
+    started: list[object] = []
+    monkeypatch.setattr(filters.subprocess, "run", lambda *a, **_: started.append(a))
+    named = pdf_file([b"x" * 50, ["Article 1"]]).replace(b"/FlateDecode", b"/JBIG2Decode")  # as long, so that every place stays
+    assert b"/JBIG2Decode" in named
+    with apply_configuration(jbig2dec_binary="/usr/bin/jbig2dec"):
+        found = extract.take_apart(named, "pdf", None)
+    assert started == []
+    assert (found["text"], found["empty_pages"]) == ("Article 1", 1)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no process groups to kill; the process itself is")
+def test_what_the_process_started_ends_with_it(tmp_path: Path) -> None:
+    left = tmp_path / "left"
+    child = f"import time; time.sleep(3); open({str(left)!r}, 'w').close()"
+    program = f"import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', {child!r}]); time.sleep(60)"
+    with pytest.raises(subprocess.TimeoutExpired):
+        extract._run([sys.executable, "-c", program], b"", {}, 1.5)
+    time.sleep(4)
+    assert not left.exists()
+
+
+def test_the_web_library_writes_no_address_into_a_log() -> None:
+    """At INFO httpx names every address it asks, and the run's log is public."""
+    import logging
+
+    for name in ("httpx", "httpcore"):
+        assert logging.getLogger(name).level == logging.WARNING
 
 
 def test_a_packed_page_that_unpacks_to_a_flood_is_not_read() -> None:
