@@ -4,8 +4,6 @@
 //            from the old pages before the move) is on the new page — in all four states of the record;
 //   AC-1704 "nothing added": the new page holds no figure, chart, headline, credit line, link or text that is not in
 //            the record, except the block headings and the two plain lines with their one link;
-//            (what the owner took out since — the Pension Fund, 2026-12-25 — is listed in e2e/economy-record.ts
-//            REMOVED_SINCE: those things are not looked for, and must not be on the page;)
 //   AC-1706 "an empty block says so";  AC-1702 (part): a country that is not in the list is "not found".
 //   AC-1701, AC-1708: the header's four sections and the links into the section;  AC-1702: the old addresses;
 //   AC-1707 "who sees what" (the cache's own both-orders check over every page is e2e/cache.spec.ts).
@@ -17,32 +15,29 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { ALLOWED_NEW, collect, enter, items, keyFirst, keyLine, leave, missing, open, openMore, REMOVED_SINCE, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName, withoutRemoved, withTodaysAddresses } from "./economy-record";
+import { ALLOWED_NEW, collect, enter, GONE_WITH_THE_FOLD, items, keyFirst, keyLine, leave, missing, open, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName, withTodaysAddresses } from "./economy-record";
 import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
-const RECORD = withTodaysAddresses((JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
+const BEFORE = withTodaysAddresses((JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
   states: Record<StateName, Record<OldPage, PageRecord>>;
 }).states);
-/** The record as it is expected today: without exactly what the owner took out of one page (REMOVED_SINCE). */
-const BEFORE = Object.fromEntries(
-  STATE_NAMES.map((state) => [state, { ...RECORD[state], [REMOVED_SINCE.page]: withoutRemoved(RECORD[state][REMOVED_SINCE.page]) }]),
-) as Record<StateName, Record<OldPage, PageRecord>>;
 
 /** Each country page, the key of the old page's record (the address it had before the move), its blocks in order
- *  (SPEC-0018 REQ-1801: the key line, the news, "More data" and what is inside it), and its key line (REQ-1802);
- *  whether it has a news list of its own, and how many charts stand inside "More data". */
-const COUNTRIES: { name: string; path: string; old: OldPage; blocks: string[]; key: string[]; captions: boolean; news: boolean; charts: number }[] = [
+ *  (the owner's order of 2026-12-25, which replaces SPEC-0018 REQ-1801's: the same for every country, so written once),
+ *  its key line (REQ-1802), and whether it has a news list of its own. */
+const BLOCKS = ["key", "data", "news", "calendar"];
+const COUNTRIES: { name: string; path: string; old: OldPage; key: string[]; captions: boolean; news: boolean }[] = [
   {
-    name: "United States", path: "/economy/united-states", old: "/markets/us-economy", blocks: ["key", "news", "more-data", "calendar"],
+    name: "United States", path: "/economy/united-states", old: "/markets/us-economy",
     key: ["CPIAUCSL", "DFF", "UNRATE", "PAYEMS"], // the sample data's registry holds no US series: a tile is titled by its id
     captions: false, // its key figures are one group, as on the old page, which named no source above them
-    news: false, charts: 2,
+    news: false,
   },
   {
-    name: "Georgia", path: "/economy/georgia", old: "/markets/georgia", blocks: ["key", "news", "more-data", "calendar"],
+    name: "Georgia", path: "/economy/georgia", old: "/markets/georgia",
     key: ["Georgia Policy Rate", "Georgia CPI, YoY", "Georgia Real GDP, YoY", "GEL per USD"],
     captions: true, // its key line mixes two sources' tiles: each names its own, as the old page's headings did
-    news: true, charts: 1, // the second one was the Pension Fund's
+    news: true,
   },
 ];
 
@@ -86,7 +81,7 @@ for (const country of COUNTRIES) {
     // SPEC-0018 AC-1801 (PLAN-0005 T8). The record is compared whole, item by item; the one thing read differently is
     // the ORDER of the figures, which is the change itself: the figures of the key line come first (keyFirst), and
     // which figures those are is checked here against REQ-1802, for the owner and for a viewer alike.
-    test(`nothing lost in the new order: ${country.name}, with "More data" opened, shows everything the old page showed, in every state of the record`, async ({ page }) => {
+    test(`nothing lost in the new order: ${country.name} shows, with nothing to open, everything the old page showed, in every state of the record`, async ({ page }) => {
       test.setTimeout(300_000);
       await logIn(page);
       for (const state of STATE_NAMES) {
@@ -94,35 +89,29 @@ for (const country of COUNTRIES) {
         await open(page, country.path);
         expect(new URL(page.url()).pathname, "the new address is a page of its own, not a redirect").toBe(country.path);
         expect(await keyLine(page), `${state}: the key line`).toEqual(country.key);
-        await openMore(page);
+        await expect(page.locator("main details"), `${state}: nothing is folded`).toHaveCount(0);
         const now = await collect(page);
         const before = keyFirst(BEFORE[state][country.old], country.key);
         expect(before.figures.length, `${state}: the reordered record holds every figure once`).toBe(BEFORE[state][country.old].figures.length);
         expect(before.figures.length + before.charts.length, "the record is not empty").toBeGreaterThan(3);
-        const held = items(shape(now));
-        expect(missing(items(before), held), `${state}: in the record, not on ${country.path}`).toEqual([]);
-        // what the owner took out is not there: no item that only the removed things had, and not the fund's name
-        const removed = items(RECORD[state][country.old]).filter((i) => !items(BEFORE[state][country.old]).includes(i));
-        if (country.old === REMOVED_SINCE.page) expect(removed.length, "the check itself: there are removed items to look for").toBeGreaterThan(20);
-        else expect(removed, `nothing was taken out of ${country.path}`).toEqual([]);
-        expect(removed.filter((i) => held.includes(i)), `${state}: taken out, but still on ${country.path}`).toEqual([]);
-        expect(JSON.stringify(now), `${state}: the Pension Fund on ${country.path}`).not.toMatch(/pension|PFG/i);
+        expect(missing(items(before), items(shape(now))), `${state}: in the record, not on ${country.path}`).toEqual([]);
       }
     });
 
-    test(`nothing added in the new order: ${country.name} shows nothing the old page did not, but the "More data" line, the block headings and the two plain lines`, async ({ page }) => {
+    test(`nothing added in the new order: ${country.name} shows nothing the old page did not, but the block headings and the two plain lines`, async ({ page }) => {
       test.setTimeout(300_000);
       await logIn(page);
       for (const state of STATE_NAMES) {
         await enter(state);
         await open(page, country.path);
-        await openMore(page);
+        await expect(page.locator("main details"), `${state}: nothing is folded`).toHaveCount(0);
         const now = await collect(page);
         // a key line of full tiles names each tile's source in a caption (PLAN-0005, 2026-12-24): exactly one such
         // text per tile of the line, the name the record has for that figure's group — and no other new text
         const captions = country.captions ? country.key.map((label) => `text: ${BEFORE[state][country.old].figures.find((f) => f.label === label)?.group}`) : [];
         const extra = (than: PageRecord, have: PageRecord) => missing(missing(items(have), items(than)), [...ALLOWED_NEW, ...captions]);
         expect(extra(keyFirst(BEFORE[state][country.old], country.key), shape(now)), `${state}: on ${country.path}, not in the record`).toEqual([]);
+        for (const words of GONE_WITH_THE_FOLD) expect(now.texts, `${state}: "${words}" went with the fold`).not.toContain(words);
         expect(missing(captions, items(shape(now))), `${state}: each tile of the key line names its source in words`).toEqual([]);
       }
     });
@@ -131,8 +120,8 @@ for (const country of COUNTRIES) {
 
 // PLAN-0005 T10 (SPEC-0018 REQ-1801, REQ-1809 "in step A"; AC-1801): the news block is headed "Important news"; a
 // page with no country news says "No country news in the last 30 days", with a link to News only for a reader whose
-// menu has News; "No calendar yet" sits under "More data".
-test("an empty block says so: no country news in the last 30 days with its link to News, no calendar yet under More data, no More area, no intro", async ({ page, context }) => {
+// menu has News; "No calendar yet" is the last thing on the page (the owner, 2026-12-25).
+test("an empty block says so: no country news in the last 30 days with its link to News, no calendar yet at the very end, nothing folded, no intro", async ({ page, context }) => {
   test.setTimeout(180_000);
   await logIn(page);
   for (const country of COUNTRIES) {
@@ -141,20 +130,16 @@ test("an empty block says so: no country news in the last 30 days with its link 
     await expect(main.getByRole("heading", { level: 2, name: "Important news", exact: true }), country.name).toBeVisible();
     await expect(main.getByText("No country news yet"), `${country.name}: the old line is gone`).toHaveCount(0);
     await expect(main.getByText("Markets → News"), `${country.name}: the old link is gone`).toHaveCount(0);
-    // the calendar line is inside "More data": in the page, not on screen until it is opened
-    const calendar = main.locator('details[data-block="more-data"]').getByText("No calendar yet", { exact: true });
+    const calendar = main.getByText("No calendar yet", { exact: true });
     await expect(calendar, country.name).toHaveCount(1);
-    await expect(calendar, `${country.name}: under the closed "More data"`).toBeHidden();
+    await expect(calendar, `${country.name}: on the page without opening anything`).toBeVisible();
     // the blocks in the template's order; nothing stands between the page's header and the key line (the place of
     // "What is happening", SPEC-0018 REQ-1801)
-    expect(await main.locator("[data-block]").evaluateAll((els) => els.map((e) => e.getAttribute("data-block"))), country.name).toEqual(country.blocks);
+    expect(await main.locator("[data-block]").evaluateAll((els) => els.map((e) => e.getAttribute("data-block"))), country.name).toEqual(BLOCKS);
     expect(await main.locator(":scope > *").evaluateAll((els) => els.slice(0, 2).map((e) => e.tagName + (e.getAttribute("data-block") ?? ""))), `${country.name}: no intro`).toEqual(["HEADER", "DIVkey"]);
-    await openMore(page); // the scan below then reads the whole page
-    await expect(main.getByText("No calendar yet", { exact: true })).toHaveCount(1);
-    await expect(calendar).toBeVisible();
-    const more = main.getByRole("heading", { name: "More for this country" });
+    await expect(main.locator("details"), `${country.name}: nothing is folded`).toHaveCount(0);
+    for (const words of GONE_WITH_THE_FOLD) await expect(main.getByText(words, { exact: true }), `${country.name}: "${words}" went with the fold`).toHaveCount(0);
     const none = main.getByText("No country news in the last 30 days");
-    await expect(more, `${country.name} has nothing for "More for this country"`).toHaveCount(0);
     if (country.news) {
       await expect(none, `${country.name} has a news list`).toHaveCount(0);
       // its block is unchanged in content: the five headlines and the link to all of them, at its new address
@@ -163,8 +148,7 @@ test("an empty block says so: no country news in the last 30 days with its link 
       await expect(list.getByRole("link", { name: "All Georgia news →" })).toHaveAttribute("href", "/news/georgia");
     } else {
       await expect(none).toHaveCount(1);
-      await expect(none, "the line is outside More data").toBeVisible();
-      await expect(main.locator("details").getByText("No country news in the last 30 days")).toHaveCount(0);
+      await expect(none).toBeVisible();
       await expect(none.getByRole("link")).toHaveCount(1);
       await expect(none.getByRole("link")).toHaveText("News");
       await expect(none.getByRole("link")).toHaveAttribute("href", "/news/global");
@@ -189,26 +173,12 @@ test("an empty block says so: no country news in the last 30 days with its link 
   expect(answer.match(/"\/news(?=[/"\\?])/g) ?? [], "a viewer's answer names no News address").toEqual([]);
 });
 
-// ---- PLAN-0005 T9: one order, and a closed "More data" whose opening loads nothing (SPEC-0018 AC-1802 without its
-// A3 clause; REQ-1801, REQ-1802) ----
+// ---- One order for every country (SPEC-0018 AC-1802 without its A3 clause; REQ-1802), in the owner's order of
+// 2026-12-25: "First the key figures, then all the data, then the news, then the sources", and the calendar line "to the
+// very end" ----
 
-/** Pictures of the two pages for the eye (PLAN-0005 T11): written by the check below as it goes. */
-const ORDER_SHOTS = path.resolve(__dirname, "../.tmp/page-order");
-
-/** Waits until the page has asked the site for nothing for a full second (at most 15 s — then the check fails). */
-async function quiet(page: Page) {
-  let last = Date.now();
-  const seen = () => {
-    last = Date.now();
-  };
-  page.on("request", seen);
-  const started = Date.now();
-  while (Date.now() - last < 1000) {
-    expect(Date.now() - started, "the page goes quiet within 15 s").toBeLessThan(15_000);
-    await page.waitForTimeout(200);
-  }
-  page.off("request", seen);
-}
+/** Pictures of the two pages for the eye: written by the check below as it goes. */
+const ORDER_SHOTS = path.resolve(__dirname, "../.tmp/economy-order");
 
 /** Runs `look` with the page in the light and then the dark theme, and puts the page's own theme back. */
 async function inBothThemes(page: Page, look: (theme: "light" | "dark") => Promise<void>) {
@@ -227,7 +197,7 @@ async function inBothThemes(page: Page, look: (theme: "light" | "dark") => Promi
 }
 
 for (const [width, height] of [[1440, 900], [375, 812]] as const) {
-  test(`one order for every country at ${width} px: key figures, Important news, More data — closed, and opening it loads nothing`, async ({ browser }) => {
+  test(`one order for every country at ${width} px: key figures, all the data open, Important news, the sources, the calendar line`, async ({ browser }) => {
     test.setTimeout(300_000);
     const phone = width < 640;
     const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
@@ -242,11 +212,11 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const) {
         await open(page, country.path);
         const main = page.getByRole("main");
 
-        // the blocks, top to bottom: the key line, the news, "More data", and below it the sources
-        const parts = await main.locator(':scope > [data-block="key"], :scope > div > [data-block="news"], :scope > [data-block="more-data"], :scope > footer').evaluateAll((els) =>
+        // the blocks, top to bottom: the key line, the data, the news, the sources, the calendar line
+        const parts = await main.locator(':scope > [data-block="key"], :scope > [data-block="data"], :scope > div > [data-block="news"], :scope > footer, :scope > div > [data-block="calendar"]').evaluateAll((els) =>
           els.map((e) => ({ what: e.getAttribute("data-block") ?? e.tagName, top: e.getBoundingClientRect().top, shown: (e as HTMLElement).checkVisibility() })),
         );
-        expect(parts.map((p) => p.what), `${where}: the blocks in order`).toEqual(["key", "news", "more-data", "FOOTER"]);
+        expect(parts.map((p) => p.what), `${where}: the blocks in order`).toEqual(["key", "data", "news", "FOOTER", "calendar"]);
         expect(parts.every((p) => p.shown), `${where}: each is on the page without opening anything — ${JSON.stringify(parts)}`).toBe(true);
         expect([...parts].sort((a, b) => a.top - b.top).map((p) => p.what), `${where}: and stand in that order on screen`).toEqual(parts.map((p) => p.what));
         await expect(main.getByRole("heading", { level: 2, name: "Important news", exact: true }), where).toBeVisible();
@@ -261,67 +231,32 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const) {
         // every figure of the line whole, in both themes (the dark tile has a box, so less room): no value or date cut
         await inBothThemes(page, async (theme) => {
           expect(await keyLineFaults(page), `${where}, ${theme}: the key line's figures are whole`).toEqual([]);
-          if (role === "owner") await page.screenshot({ path: `${ORDER_SHOTS}/${country.path.split("/").pop()}-${width}-${theme}-closed.png`, fullPage: true });
         });
 
-        // "More data": the browser's own disclosure, closed on arrival, its content in the page but not on screen
-        const more = main.locator('details[data-block="more-data"]');
-        const line = more.locator("summary");
-        await expect(more, `${where}: closed on arrival`).toHaveJSProperty("open", false);
-        await expect(line).toHaveText("More data");
-        const inside = more.locator("section[aria-label]");
-        expect(await inside.count(), `${where}: the groups and charts are already in the page`).toBeGreaterThanOrEqual(2);
-        await expect(inside.first(), `${where}: and not on screen`).toBeHidden();
-        if (phone) expect((await line.boundingBox())?.height ?? 0, `${where}: the line is a 44 px target`).toBeGreaterThanOrEqual(44);
-        await expect(main.locator("footer"), `${where}: the sources are visible without opening it`).toBeVisible();
-
-        // opening it — by keyboard, as the browser's own control allows — asks the site for nothing. A link that
-        // comes on screen may be fetched ahead by the framework (a prefetch, as on every page): that is not the page
-        // loading its own content, and it is the only kind of request left out.
-        const asked: string[] = [];
-        // And only of a figure's own chart page (/series/…), the one kind of link "More data" holds: a prefetch of
-        // any other address is counted.
-        const note = (r: { url(): string; headers(): Record<string, string> }) => {
-          const h = r.headers();
-          const prefetch = Boolean(h["next-router-prefetch"] || h["next-router-segment-prefetch"]);
-          if (!(prefetch && new URL(r.url()).pathname.startsWith("/series/"))) asked.push(r.url());
-        };
-        // The keyboard reaches the line first, and the browser scrolls it into view: on a long page that brings the
-        // page's last links (the account's, below the sources) on screen, and the framework fetches them ahead — the
-        // scroll's doing, not the opening's (CI's red run of ea18850: one such request). So the line is focused, the
-        // site is left to go quiet, and only then does the count start: it covers the opening itself.
-        await line.focus();
-        await quiet(page);
-        const scrolled = await page.evaluate(() => window.scrollY);
-        page.on("request", note);
-        await page.keyboard.press("Enter");
-        await expect(more, `${where}: opened with the keyboard`).toHaveJSProperty("open", true);
-        await expect(inside.first()).toBeVisible();
-        await page.waitForTimeout(1500);
-        page.off("request", note);
-        expect(await page.evaluate(() => window.scrollY), `${where}: opening it does not move the page`).toBe(scrolled);
-        // (the addresses stand in the message, so a red run names them in its first line)
-        expect(asked, `${where}: opening "More data" asked for ${JSON.stringify(asked.map((u) => new URL(u).pathname))}`).toEqual([]);
-
-        // each chart inside draws its line at the chart's own width, not at the zero width it had while closed
-        const charts = await more.locator('[data-slot="card-content"] [data-testid]').evaluateAll((els) =>
+        // every group and every chart is open, and each chart draws its line at its own width
+        await expect(main.locator("details"), `${where}: nothing is folded`).toHaveCount(0);
+        const data = main.locator('[data-block="data"]');
+        for (const part of await data.locator("section[aria-label]").all()) await expect(part, `${where}: ${await part.getAttribute("aria-label")}`).toBeVisible();
+        const drawn = data.locator('[data-slot="card-content"] [data-testid]');
+        await expect(drawn, `${where}: charts on the page`).toHaveCount(2);
+        for (const chart of await drawn.all()) await expect(chart.locator(".recharts-line path").first(), where).toBeAttached();
+        const charts = await drawn.evaluateAll((els) =>
           els.map((e) => ({
             chart: e.getAttribute("data-testid"),
             width: Math.round(e.getBoundingClientRect().width),
             lines: [...e.querySelectorAll(".recharts-line path")].map((p) => Math.round(p.getBoundingClientRect().width)),
           })),
         );
-        expect(charts.length, `${where}: charts inside "More data"`).toBe(country.charts);
         for (const c of charts) {
-          expect(c.lines.length, `${where}: ${c.chart} has a drawn line — ${JSON.stringify(c)}`).toBeGreaterThan(0);
           expect(c.width, `${where}: ${c.chart} has its room — ${JSON.stringify(c)}`).toBeGreaterThan(250);
-          expect(Math.max(...c.lines), `${where}: ${c.chart}'s line is drawn wide, not at zero width — ${JSON.stringify(c)}`).toBeGreaterThan(100);
+          expect(Math.max(...c.lines), `${where}: ${c.chart}'s line is drawn wide — ${JSON.stringify(c)}`).toBeGreaterThan(100);
         }
 
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-        expect(overflow, `${where}: no sideways scroll, "More data" open`).toBeLessThanOrEqual(0);
+        expect(overflow, `${where}: no sideways scroll`).toBeLessThanOrEqual(0);
         if (role === "owner") {
-          await inBothThemes(page, (theme) => page.screenshot({ path: `${ORDER_SHOTS}/${country.path.split("/").pop()}-${width}-${theme}-open.png`, fullPage: true }).then(() => {}));
+          await page.waitForTimeout(1500); // the charts' lines have finished drawing themselves
+          await inBothThemes(page, (theme) => page.screenshot({ path: `${ORDER_SHOTS}/${country.path.split("/").pop()}-${width}-${theme}.png`, fullPage: true }).then(() => {}));
         }
       }
     }
@@ -354,7 +289,7 @@ test("a country that is not in the list is not found, and nothing is read for it
   // status is 200 and the page itself says "not found" and asks not to be indexed — as an unknown /series/<id> does
   expect(body).toContain("could not be found");
   expect(body).toMatch(/<meta name="robots" content="noindex"/);
-  for (const word of ["Important news", "More data", "No calendar yet", "No country news in the last 30 days"]) expect(body, `not an empty template: ${word}`).not.toContain(word);
+  for (const word of ["Important news", "No calendar yet", "No country news in the last 30 days"]) expect(body, `not an empty template: ${word}`).not.toContain(word);
   // the session is checked as on every page, and the header asks the reader's role once for its menu (SPEC-0018
   // REQ-1818); no table and no data function is asked for anything
   expect(Object.entries(counts.detail).filter(([shape]) => /^(core|markets|portfolio)\./.test(shape))).toEqual([["core.rpc/app_role", 1]]);

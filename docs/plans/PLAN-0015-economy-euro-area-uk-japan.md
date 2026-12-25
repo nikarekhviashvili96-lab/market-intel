@@ -209,3 +209,5 @@ series of the migration table has a stored value on live.
 ## გადახრები
 
 (Deviations — added during execution; old lines are never removed.)
+
+- 2026-12-25 — page order, the owner's word: there is no "More data" fold; what this plan puts under "More data" stands open in the page's data, between the key figures and the news. The owner's words are in the deviations of [[PLAN-0005-menu-and-page-order]].

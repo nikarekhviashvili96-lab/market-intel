@@ -194,3 +194,5 @@ in pull request #188, not yet on `main`.
 Every task is ticked; CI green; `verifier` → `VERDICT: pass`; the owner has seen the live page.
 
 ## გადახრები
+
+- 2026-12-25 — page order, the owner's word: there is no "More data" fold; the policy rate's history chart stands open in the page's data, above the news. The owner's words are in the deviations of [[PLAN-0005-menu-and-page-order]].
