@@ -2,7 +2,7 @@
 id: PLAN-0012
 type: plan
 title: The policy rate from the five central banks' own pages — build plan for SPEC-0018 step B2
-status: draft
+status: approved
 created: 2026-12-25
 updated: 2026-12-25
 spec: "[[SPEC-0018-economy-emerging-markets]]"
