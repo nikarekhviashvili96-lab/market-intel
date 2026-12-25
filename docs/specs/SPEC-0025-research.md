@@ -98,7 +98,7 @@ The owner only.
 | REQ-2506 | In a Georgian report the headings and prose are Georgian and each technical term also stands in English in brackets. Georgian is written by a Sonnet-class model or better, never Haiku. | G13 | must |
 | REQ-2507 | A check by code reads every answer before it is stored; a refused answer is not a report: a card shows one plain reason and the run counts. Page text is never obeyed and never shown as markup. The researching run has no database key, no tool but search and page reading, and nothing of the owner's but the form's fields. | G9 | must |
 | REQ-2508 | One report stays within the limits of the ADR's §8 (searches, pages, tokens, time). At most 3 run units a Tbilisi day (Overview 1, Comparison 2), 15 minutes apart, one at a time, none before 12:00 UTC on the 3rd. Opening a Research page starts nothing and calls no outside service. | G3 | must |
-| REQ-2509 | The owner can delete a report of his, with its request, after confirming; nothing is deleted by itself. | G9 | must |
+| REQ-2509 | The owner can delete a report of his, with its request, and a saved request that never got a report (the list shows it as "Not run yet"), after confirming; nothing is deleted by itself. | G9 | must |
 
 ### 4a. The report's form (the one part the owner's hand test may correct)
 
@@ -126,7 +126,7 @@ It changes without touching the security design; a correction edits this list an
 | AC-2510 | Given 3 units today, a run going, under 15 minutes since the last, or the 3rd before 12:00 UTC / Then nothing starts and the button says why; the search, page, size, turn and time caps are set as the ADR says | You press twice and see the refusal | web tests, workflow test |
 | AC-2511 | Given `research.yml` / When the test reads it / Then the research job has no database secret, its tools are only search and our page reader, no request or report text is in a step input, output or log setting | Nobody can see it — a test proves it | tests/test_research_workflow.py |
 | AC-2512 | Given the planted pages / When run through the reader and the check with stand-ins / Then no forbidden request is made, and no markup, uncited statement or altered quote is stored | Not visible on screen — a test proves it | tests/test_research_injection.py |
-| AC-2513 | Given a report / When the owner deletes it and confirms / Then its row and its request are gone; a viewer and the run cannot delete | You delete a test report | tests/db, web test |
+| AC-2513 | Given a report, or a request with none / When the owner deletes it and confirms / Then the rows are gone; a viewer and the run cannot insert or delete | You delete a test report | tests/db, web test |
 
 ## 6. Success measures and evals
 
@@ -139,7 +139,8 @@ It changes without touching the security design; a correction edits this list an
 ## 7. Non-functional requirements
 
 - Money: none. The model runs on the owner's subscription and uses the plan's limits.
-- Time: an Overview within 30 minutes, a Comparison within 60.
+- Time: an Overview stops after 50 minutes at the latest, a Comparison after 80
+  ([[ADR-0116-research-reads-the-web-behind-code]] §8).
 - What the check cannot prove, said on the report page: that a linked page supports the sentence, that a translation is
   right, that the search found everything, that a term outside the glossary carries its English. A planted sentence on a
   page can be quoted word for word and pass; the label of the source and your click are the defence.
@@ -156,8 +157,9 @@ It changes without touching the security design; a correction edits this list an
 ## 9. Open questions
 
 - Two new repository secrets (machine-made keys, one command), because run files of a public repository can be downloaded
-  by anyone signed in to GitHub: one opens the request, one opens the result. Recommendation: add them. Without your yes
-  Research is not built past the point where it would first run.
+  by anyone signed in to GitHub: one opens the request, one opens the result. Recommendation: add them, and a third for a
+  database role of Research's own (ADR §6). Without your yes Research is not built past the point where it would first
+  run.
 - Keeping reports: they stay until you delete one (Delete button, REQ-2509). Recommendation: yes. Or name a period after
   which they are removed.
 
@@ -168,3 +170,6 @@ It changes without touching the security design; a correction edits this list an
   request (REQ-2509); the second secret named as a departure and the one-machine fallback dropped; a token ceiling; the
   workflow criterion (AC-2511); absence wording never outside a quote; every technical term, with the checked part said;
   the missing criteria; additions listed; G13's extension named.
+- 2026-12-25 — second round (allowed: high findings on secrets, access, a migration): needs-changes, 1 high, 3 medium,
+  6 low (the plan's review) — fixed; not re-reviewed. Here: a saved request can be deleted (REQ-2509, AC-2513); the time
+  limit follows the ADR; the recommended third secret.

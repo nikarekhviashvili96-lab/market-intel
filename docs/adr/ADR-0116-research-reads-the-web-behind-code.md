@@ -32,6 +32,13 @@ newsletter) reads files that code prepared and has no web tool. Read on 2026-12-
 - This repository is public. Run files (artifacts) can be downloaded by anyone with read access
   (<https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts>), logs are public, and a
   step's inputs are printed in them.
+- Caches, read 2026-12-25. "Workflow runs can restore caches created in either the current branch or the default branch
+  (usually main)" and "Workflow runs cannot restore caches created for child branches or sibling branches"; a
+  `workflow_dispatch` run on `main` may write caches there
+  (<https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching>). `newsletter.yml` restores a
+  `.venv` cache in jobs that hold the database key. The workflow key `cache-mode` limits this: "Access is enforced with
+  scoped cache tokens, so a job cannot restore or save caches beyond the mode it is granted", with the value `none`
+  meaning neither (<https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax>).
 
 ## Decision
 
@@ -59,9 +66,9 @@ newsletter's deny list), and `ingest/__main__.py` is not changed.
 
 | Job | Secrets it holds | What leaves it |
 |---|---|---|
-| `prepare` | `INGEST_DATABASE_URL`, `RESEARCH_REQUEST_KEY` (seals) | the form's fields, sealed |
+| `prepare` | `RESEARCH_DATABASE_URL` (section 6), `RESEARCH_REQUEST_KEY` (seals) | the form's fields, sealed |
 | `research` | `CLAUDE_CODE_OAUTH_TOKEN` (model step); `RESEARCH_REQUEST_KEY` (first step only, before any outside page) | one JSON file (the answer in a strict schema, the reader's page log with page text, the search records), sealed with a **public** certificate kept in the repository |
-| `store` | `INGEST_DATABASE_URL`, `RESEARCH_RESULT_KEY` (the private half) | a row in the database |
+| `store` | `RESEARCH_DATABASE_URL`, `RESEARCH_RESULT_KEY` (the private half) | a row in the database |
 
 So: no database key on the machine that reads the web, no model token on the machine that writes the database, and while
 outside pages are being read the only secret a later step still uses is the model's.
@@ -76,21 +83,27 @@ outside pages are being read the only secret a later step still uses is the mode
   public text; the model gets the form through `read_request` and, for the Georgian pass, the draft through `read_draft`.
   Full output and the step summary are off; the job stops when GitHub's debug log is on (as `newsletter.yml` does); logs
   show counts only.
-- **Permissions:** `contents: read`; `prepare` also `actions: read` (to count the day's runs). No write anywhere.
-- `research` restores and saves **no cache** and installs from the pinned requirements. The reader starts with an empty
-  environment (`env -i` plus PATH), so it holds no key. It does not run as another user: a flaw that lets a page run code
-  in the reader could, on a GitHub runner, reach the model token and the request key. It could not reach the database
-  directly; whether it could plant a cache that another workflow later restores is **not excluded** and is the largest
-  remaining risk.
+- **Permissions:** `research` has `permissions: {}`; `store` `contents: read`; `prepare` `contents: read` and
+  `actions: read` (to count the day's runs). No write anywhere.
+- **No cache, enforced by GitHub:** `cache-mode: none` at the top of `research.yml`, and no job overrides it, so no job
+  of this workflow can read or write a cache, with or without a cache step — a broken research job cannot plant one for
+  the newsletter or the daily job. Dependencies are installed from the pinned requirements each time. A dedicated branch
+  for the research run (its caches are not restorable from `main`) would also do this; it was not taken, because the
+  branch would have to be kept equal to `main` by hand.
+- The reader starts with an empty environment (`env -i` plus PATH), so it holds no key. It does not run as another user:
+  a flaw that lets a page run code in the reader could, on a GitHub runner, reach the model token and the request key. It
+  could not reach the database. What limits this first: the model has no shell, file or code tool, so it takes a flaw in
+  our reader or in the runner's own software, triggered by a page.
 - `prepare` accepts only a well-formed id (read through `env:`) of a request that has no report yet, whose mode matches,
   and re-applies the day's limit from the run list, so a start from GitHub's page is bounded like the site's. **No
   re-runs:** the first step of each of the three jobs stops when `github.run_attempt` is not 1 (a re-run is not a new
   entry in the run list and could reuse the sealed request).
 - **Two check modes, by hand only, until the first proof is done:** extra values of the mode word that the site's route
   refuses to send, each used with a saved request's id. `probe` (two fixed searches with the search cap set to 1, no
-  page reading; a temporary hand-started workflow tries to restore the dummy cache entry) and `planted` (a planted text from the
-  repository is added as one more page inside the reader, every address rule still on). `store` is skipped in both, and
-  both values are removed from the workflow after the plan's T6.
+  page reading) and `planted` (a planted text from the repository is added as one more page inside the reader, every
+  address rule still on). `store` is skipped in both. Each counts as one unit of the day's 3 and keeps the 15 minutes,
+  like an Overview. After the plan's T7 both values are taken out by editing `research.yml` and the reader; no file is
+  deleted.
 
 ### 3. What the reader enforces (code, tested)
 
@@ -124,9 +137,7 @@ request for an address it was shown. Whatever a page says, the worst outcomes ar
 real link (including a planted sentence quoted word for word), and information leaking slowly through the choice among
 shown links or through a search query. The run holds nothing private to leak; whether Claude Code puts account details
 into the model's context is **not verified**. It is probed first, with a fixed test topic and no page reading; if it does,
-the build stops and asks. The same if a file, a shell or an `@path` turns out to be reachable. The first run also tries,
-with a harmless dummy entry, whether the research job can write a cache that another workflow restores; if it can, the
-owner is asked before anything else is built.
+the build stops and asks. The same if a file, a shell or an `@path` turns out to be reachable.
 
 ### 5. The check before storing (`ingest/research/check.py`, run by `store`)
 
@@ -163,12 +174,19 @@ quote.
 - The same way as the newsletter's Generate ([[SPEC-0022-newsletter-generate-period-and-skip]]): an owner-only route
   checks `core.app_role()`, reads this workflow's run list without following redirects (D-131), applies the limits,
   stores the request under the owner's session and dispatches. A second press while a run waits or runs is refused.
-- **Reused:** `CLAUDE_CODE_OAUTH_TOKEN`, `INGEST_DATABASE_URL`, `GITHUB_DISPATCH_TOKEN` (its scope already covers this
-  repository's workflows). **New:** `RESEARCH_REQUEST_KEY`, `RESEARCH_RESULT_KEY`. No wider token.
+- **Reused:** `CLAUDE_CODE_OAUTH_TOKEN` and `GITHUB_DISPATCH_TOKEN`. The latter already has Actions read and write on
+  this repository ([[ADR-0102-portfolio-records-and-dispatch-token]]): it can start, cancel and re-run any workflow here.
+  Research needs no wider scope. The narrower option is no start button on the site: the owner starts runs from GitHub.
+- **The job's database role.** `ingest_writer` is one role shared by every workflow that holds `INGEST_DATABASE_URL`
+  (ingest, digest, newsletter, migrate, the pooler probe): with grants to it, each of them could read the owner's research
+  topics and reports and insert a report that skipped the check. Recommended instead: a role `research_writer` that holds
+  these grants only, with its own secret `RESEARCH_DATABASE_URL`, its password set by the owner. The owner decides before
+  the migration is written; the rest of this ADR names the recommended form.
+- **New:** `RESEARCH_REQUEST_KEY`, `RESEARCH_RESULT_KEY`, `RESEARCH_DATABASE_URL`. No wider token.
 - **One migration** (`…_spec0025_research.sql`): `markets.research_requests` (the form's fields) and
   `markets.research_reports` (request, status, reason, model, body, pages: address, title, time, label, language — **no
   page text**; searches). Row rules on; the owner reads both, inserts requests and may delete his own report and request;
-  `ingest_writer` reads requests, reads and inserts reports and cannot delete; no viewer rule; `core.refuse_change()`
+  `research_writer` reads requests, reads and inserts reports and cannot delete; no viewer rule; `core.refuse_change()`
   refuses update and truncate. Nothing is deleted by itself.
 
 ### 7. Standards for Comparison
@@ -187,24 +205,29 @@ are short, translations are labelled "unofficial translation by AI".
 
 ### 8. Limits and what one report uses
 
-| | Overview | Comparison, per standard (at most 2) |
+| Per model session | Overview | Comparison, per standard (at most 2) | Georgian pass (one, Georgian reports only) |
+|---|---|---|---|
+| Search calls | 12 | 12 | 0 |
+| Page reads (12,000 characters each) | 20 | 25 | 0 |
+| Model turns | 60 | 70 | 15 |
+| Token ceiling (`--max-budget-usd`, at list price) | 2.00 | 3.00 | 1.00 |
+| Step timeout | 25 min | 25 min | 10 min |
+
+| Per report | Overview | Comparison |
 |---|---|---|
-| Search calls | 12 | 12 |
-| Page reads (12,000 characters each) | 20 | 25 |
-| Model turns | 60 | 70 |
-| Token ceiling (`--max-budget-usd`, at list price) | 2.00 | 3.00 |
-| Model time, step timeout | 25 min | 25 min |
-| Job timeouts | prepare 5, research 30, store 5 | research 55 |
+| Job timeouts: prepare / research / store | 5 / 40 / 5 min | 5 / 70 / 5 min |
+| Longest possible model time, two standards and Georgian | 35 min | 60 min |
 | Run units a day (limit 3) | 1 | 2 |
 
-Whether the budget flag stops a subscription run is **not verified**; the first run proves it, and without it the bound is
-turns × pages × page size (at most 240,000 characters of page text an Overview).
+Whether the budget flag stops a subscription run is **not verified**; the first run proves it. Without it the bounds are
+the turns, the page count and size (at most 240,000 characters of page text an Overview) and the timeouts.
 
 **One Overview, estimated, not measured:** 20 pages × about 3,000 tokens (Latin script) = 60k, plus search results and
 instructions = about 80k tokens of context; about 35 turns at 45k on average = about 1.6M tokens read, 1.5M of them from
 cache; 20k written. At the list price of Sonnet 5 in `tools/model_prices.toml` (2 / 10 / 0.20 cache read / 1.25× cache
-write): 0.20 + 0.30 + 0.20 = **about 0.70 USD equivalent**; other scripts and Georgian can double the tokens. A Comparison:
-about 1.20 USD equivalent a standard. **Money charged: none** — it counts against the subscription's usage limits, like the
+write): 0.20 + 0.30 + 0.20 = **about 0.70 USD equivalent** in English; the Georgian pass adds about 0.35, and sources in
+other scripts can double the page tokens. A Comparison: about 1.20 USD equivalent a standard (2.40 for two, about 2.90 in
+Georgian). **Money charged: none** — it counts against the subscription's usage limits, like the
 newsletter. No page read states a separate search fee for subscribers (**not verified**); if "usage credits" are switched on
 in the account, use beyond the plan is billed, so the owner keeps them off.
 
@@ -240,9 +263,10 @@ Month ceiling: 3 units × 31 = 93 units. Actions minutes: standard runners are f
 
 `tests/test_research_reader.py` (address and size rules on stand-ins), `tests/test_research_check.py`,
 `tests/test_research_injection.py`, `tests/test_research_workflow.py` (reads `research.yml`: secrets per job and per step,
-the tool allow-list, the pinned action, no cache in `research`, nothing uploaded unsealed, no request or report text in a
-`with:`, `env:` or output; `permissions`, the reader's empty environment, the no-re-run and debug-log stops, quiet output,
-the sealing cipher and the caps), `tests/test_research_jobs.py` (`prepare` and `store`: id and mode, the limit again,
+the tool allow-list, the pinned action, `cache-mode: none` with no override and no cache step, nothing uploaded unsealed,
+run files kept 1 day, concurrency `research`, no schedule trigger, no request or report text in a `with:`, `env:` or
+output; `permissions`, the reader's empty environment, the no-re-run and debug-log stops, quiet output, the sealing cipher
+and the caps), `tests/test_research_jobs.py` (`prepare` and `store`: id and mode, the limit again,
 open, check, insert, counts-only lines), `tests/test_research_form.py`, `tests/test_research_standards.py`,
 `tests/db/test_research_access.py`, `web/tests/research-generate.test.ts` (the route, the hand modes refused) and
 `web/e2e/research.spec.ts`. No live web in CI. The cases are listed one by one in [[PLAN-0016-research]] §2a.
@@ -260,3 +284,7 @@ open, check, insert, counts-only lines), `tests/test_research_form.py`, `tests/t
   re-runs; the two check modes described; the sealing cipher and key size named; the cache probe added.
 - 2026-12-25 — after the plan's review: the test list completed; the probe makes two searches under a cap of 1 and uses a
   temporary workflow for the cache proof.
+- 2026-12-25 — second round (allowed: high findings on secrets, access, a migration): needs-changes, 1 high, 3 medium,
+  6 low — fixed; not re-reviewed. The cache question is decided from GitHub's documentation (`cache-mode: none`), the
+  cache probe and temporary workflow are dropped; a separate database role is recommended; the Georgian pass has its own
+  caps and the job timeouts cover the sum.
