@@ -2,7 +2,7 @@
 id: ADR-0114
 type: adr
 title: The country analysis is stored in two append-only tables of its own — the text apart from the facts given to the writer; who reads the text is decided by the database from the sources of everything the writer was given
-status: proposed
+status: accepted
 date: 2026-12-25
 deciders: owner (`/approve`); proposed by Claude
 related:

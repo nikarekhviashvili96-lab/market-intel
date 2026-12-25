@@ -65,3 +65,4 @@ status: living
 | 2026-12-25 11:18 +0400 | PLAN-0011 | draft → approved | docs/plans/PLAN-0011-weekly-letter.md | — |
 | 2026-12-25 11:19 +0400 | PLAN-0012 | draft → approved | docs/plans/PLAN-0012-emerging-markets-policy-rate.md | — |
 | 2026-12-25 11:19 +0400 | PLAN-0013 | draft → approved | docs/plans/PLAN-0013-emerging-markets-country-news.md | — |
+| 2026-12-25 11:19 +0400 | ADR-0114 | proposed → accepted | docs/adr/ADR-0114-country-analysis-storage-and-who-reads-it.md | — |
