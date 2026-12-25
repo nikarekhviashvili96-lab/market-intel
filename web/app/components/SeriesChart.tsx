@@ -19,6 +19,8 @@ type Props = {
   /** The registry frequency: the tooltip names a monthly value "Oct 2026", a daily one "Nov 27, 2026". */
   frequency?: string;
   digits?: number;
+  /** Every point is an IMF forecast: the line is dashed and the tooltip says "IMF forecast 2027". */
+  forecast?: boolean;
 };
 
 // A touch screen (coarse pointer): Recharts opens its tooltip on hover or on a touch drag, never on a single tap, so
@@ -41,6 +43,7 @@ export default function SeriesChart({
   minStep = 0.25,
   frequency = "Daily",
   digits = 2,
+  forecast = false,
 }: Props) {
   const coarse = useSyncExternalStore(subscribePointer, () => pointerQuery()?.matches ?? false, () => false);
   const values = points.map((p) => p.value);
@@ -97,7 +100,7 @@ export default function SeriesChart({
                 active={active}
                 payload={payload}
                 label={at}
-                labelFormatter={(l) => formatPeriod(new Date(Number(l)).toISOString().slice(0, 10), frequency)}
+                labelFormatter={(l) => (forecast ? "IMF forecast " : "") + formatPeriod(new Date(Number(l)).toISOString().slice(0, 10), frequency)}
                 valueFormatter={(v) => formatValue(v, unitSymbol, digits)}
               />
             )}
@@ -108,6 +111,7 @@ export default function SeriesChart({
             name={label}
             stroke="var(--color-value)"
             strokeWidth={2}
+            strokeDasharray={forecast ? "6 4" : undefined}
             fill="url(#series-fill)"
             baseValue={ticks[0]}
             dot={false}

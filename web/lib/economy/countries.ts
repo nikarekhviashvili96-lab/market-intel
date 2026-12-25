@@ -38,8 +38,17 @@ export type LineSpec = {
 };
 
 /** A caption is plain text and facts read from the data: a series' registry title; the period of its newest value;
- *  the newest month a line of this chart draws; the date of its newest value; the newest date among several series. */
-export type CaptionPart = string | { title: string } | { latest: string } | { plotted: string } | { lastDate: string } | { newestDate: readonly string[] };
+ *  the newest month a line of this chart draws; the date of its newest value; the newest date among several series; the
+ *  date of the first value a line of this chart draws; how long a time the line covers ("10 years", "7 months"). */
+export type CaptionPart =
+  | string
+  | { title: string }
+  | { latest: string }
+  | { plotted: string }
+  | { lastDate: string }
+  | { newestDate: readonly string[] }
+  | { firstDrawn: string }
+  | { spanDrawn: string };
 
 export type ChartSpec = {
   /** the chart's name for a screen reader, and for the browser checks */
