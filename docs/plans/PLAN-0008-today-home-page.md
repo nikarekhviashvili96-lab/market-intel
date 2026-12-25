@@ -200,3 +200,5 @@ execution, old lines are never removed.)
 - 2026-12-25 — T8, T9: the closes are read through the site's cached series read (`cachedMany`), the Overview's own,
   not through the closes function named in §1: it gives the registry's stale limit in the same answer. One request
   makes 16 database calls with nothing cached, against 18 before. Undo: `MoversBlock` and `CompareBlock`.
+- 2026-12-25 — PR 1, the review: one round: security OK 1 low, correctness OK 4 medium — fixed. Page tests were added for
+  no ticker on any list, a missing rise or fall card and a stale fund under the chart (AC-2313, REQ-2311c).

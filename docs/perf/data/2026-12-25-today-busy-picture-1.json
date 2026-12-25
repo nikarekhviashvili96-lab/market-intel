@@ -1,0 +1,123 @@
+{
+ "label": "today-after-picture-1",
+ "at": "2026-12-25T09:02:39.492Z",
+ "latencyMs": 40,
+ "yahooMs": 300,
+ "rows": [
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Login",
+   "path": "/login",
+   "first": {
+    "ttfbMs": 158,
+    "lcpMs": 1044,
+    "readyMs": 2830
+   },
+   "warm": {
+    "ttfbMs": 152,
+    "lcpMs": 392,
+    "readyMs": 724
+   },
+   "inpMs": 40,
+   "tap": "Log in button",
+   "jsKb": 151,
+   "request": {
+    "rest": 0,
+    "auth": 0,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {}
+   },
+   "firstOpenOutside": null
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Today",
+   "path": "/",
+   "first": {
+    "ttfbMs": 152,
+    "lcpMs": 676,
+    "readyMs": 1108
+   },
+   "warm": {
+    "ttfbMs": 154,
+    "lcpMs": 824,
+    "readyMs": 1431
+   },
+   "inpMs": 112,
+   "tap": "link Full digest",
+   "jsKb": 309,
+   "request": {
+    "rest": 1,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Login",
+   "path": "/login",
+   "first": {
+    "ttfbMs": 14,
+    "lcpMs": 152,
+    "readyMs": 358
+   },
+   "warm": {
+    "ttfbMs": 14,
+    "lcpMs": 64,
+    "readyMs": 114
+   },
+   "inpMs": 16,
+   "tap": "Log in button",
+   "jsKb": 151,
+   "request": {
+    "rest": 0,
+    "auth": 0,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {}
+   },
+   "firstOpenOutside": null
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Today",
+   "path": "/",
+   "first": {
+    "ttfbMs": 59,
+    "lcpMs": 420,
+    "readyMs": 481
+   },
+   "warm": {
+    "ttfbMs": 58,
+    "lcpMs": 428,
+    "readyMs": 490
+   },
+   "inpMs": 16,
+   "tap": "link Full digest",
+   "jsKb": 392.7,
+   "request": {
+    "rest": 1,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1
+    }
+   },
+   "firstOpenOutside": 0
+  }
+ ],
+ "actions": []
+}
