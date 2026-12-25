@@ -202,7 +202,8 @@ def test_more_absence_forms(text: str):
 
 
 @pytest.mark.parametrize("text", [
-    "The Bank does not have to approve it.", "The change has no effect on deposits.", "The lack of capital is a ground for withdrawal.",
+    "Branches do not have the right to take deposits.", "A branch has no right to lend.",  # an ordinary prohibition
+    "The Bank does not have to approve it.","The change has no effect on deposits.", "The lack of capital is a ground for withdrawal.",
     "A bank no longer pays the fee.", "ბანკს არ აქვს უფლება, გასცეს სესხი.", "ბანკს არ აქვს აქტივები უცხოეთში."])
 def test_more_of_what_is_no_absence_form(text: str):
     assert not t.says_absent(text)
@@ -229,7 +230,7 @@ def test_every_dotted_host_is_an_address(text: str):
 @pytest.mark.parametrize("text", [
     "The U.S. rule applies, i.e. the act.", "E.g. banks, see No. 5 and Art. 7.", "A rate of 3.5 or 1.250,50.", "Banco X S.A. and Y N.V. agreed.",
     "Paragraph 15.a and 3.bis apply.", "It ended at 5 p.m. on Monday.", "The breach.The bank pays.", "Under the law.In 2024 it changed.",
-    "Law no.5 and art.15 apply.", "Dr.Smith vs.the bank", "Dated 25.dec.2024"])
+    "Law no.5 and art.15 apply.", "See Art.no 5 of the law.", "Dr.Smith vs.the bank", "Dated 25.dec.2024"])
 def test_a_full_stop_makes_no_address(text: str):
     assert t.is_plain(text)
 
@@ -658,6 +659,92 @@ def test_the_fourteen_parts_stand_in_order_with_the_notes():
     assert "The 2025 report" in last and "A scanned decree" in last and "https://bank.example/2 refused" in last
     assert "exist" not in last
     assert [d["label_text"] for d in stored["documents"]] == ["Official", "Official", "International body", "Press, blog or other"]
+
+
+# ── cases the review of pull request 232 asked for (C13) ──────────────────────────────────────────────────────────
+def test_a_comparisons_conclusion_has_at_most_500_words():
+    found = compared()
+    ids = [s["id"] for s in found.statements]
+
+    def conclusion(words: int) -> check.Report:
+        texts = ["word " * 100] * (words // 100) + (["word " * (words % 100)] if words % 100 else [])
+        return check.check_conclusions({"sentences": [{"text": x, "rests_on": ["s1"]} for x in texts]}, found, ids)
+
+    assert len(conclusion(500).conclusions) == 5
+    with pytest.raises(Refused) as caught:
+        conclusion(501)
+    assert caught.value.reason == "conclusion_length"
+
+
+def test_a_georgian_body_has_the_forms_georgian_headings():
+    request = check.Request("overview", "ka")
+    stored = check.body(check.check_reading(a.answers(a.power()), a.record(), request), a.record())
+    assert [p["heading"] for p in stored["parts"]] == [p["ka"] for p in form.parts("overview")]
+    assert stored["notes"][0] == form.TEXTS["not_an_opinion"]["ka"]
+    assert stored["parts"][2]["columns"] == [form.COLUMNS["name"]["ka"], form.COLUMNS["article"]["ka"]]
+
+
+def test_the_note_on_length_stands_outside_3000_to_4000_words_only():
+    def notes(words: int) -> list[str]:
+        found = report(a.answers())
+        found.conclusions = [{"id": "k1", "text": "word " * (words - check._word_count(found)), "rests_on": ["s1"]}]
+        return [n for n in check.body(found, a.record())["notes"] if "the aim is" in n]
+
+    assert [len(notes(n)) for n in (2_999, 3_000, 4_000, 4_001)] == [1, 0, 0, 1]
+    assert "4001 words" in notes(4_001)[0]
+
+
+def test_a_translation_keeps_the_month():
+    dated = "Указ вступает в силу 25.04.2024 и действует до 31.12.2025 во всех банках."
+    documents = {**a.record().documents, 5: check.Document(5, "https://law.example/5", "Decree", "official", len(dated), "ru")}
+    rec = Record(documents, [*a.record().parts, Part("law", 5, 0, dated)])
+
+    def broken(translation: str) -> list[str]:
+        s = a.statement("p2", "The decree is in force.", 5, quotes=[a.quote(5, dated, translation)])
+        return check.check_reading(a.answers(s), rec, a.OVERVIEW).problems
+
+    assert broken("The decree enters into force on 25 April 2024 and holds until 31 December 2025 in all banks.") == []
+    assert broken("The decree enters into force on 25 May 2024 and holds until 31 December 2025 in all banks.") == [
+        "s1: numbers of a translation"]
+
+
+def test_a_table_part_needs_a_row_and_prose_stands_only_beside_the_grades():
+    assert rules(a.answers({**a.power(), "row": None})) == ["no row"]
+    after = a.statement("p9", "The sector grew after the assessment.", 3, a.Q_FIGURE)
+    assert report(a.answers(assessments=(after,))).failed == 0
+
+
+def test_a_link_to_a_document_the_session_did_not_read_refuses():
+    given = a.answers()
+    given["law"]["links"] = [3]
+    rec = a.record()
+    unread = dataclasses.replace(rec, parts=[p for p in rec.parts if not (p.session == "law" and p.document == 3)])
+    assert report(given).links == [3] and refusal(given, unread) == "document_not_read"
+
+
+def test_the_georgian_pass_returns_a_gap_exactly_where_one_was():
+    s = a.requirement(3)
+    s["requirement"]["gap"] = "No term is set for the decision."
+    found = compared(KA3=s)
+    found = check.check_conclusions({"sentences": [{"text": "The Bank acts.", "rests_on": ["s1"]}]}, found, ["s1"])
+
+    def translate(gaps: dict[str, str]) -> check.Report:
+        return check.check_georgian({"texts": [{"id": i, "text": "ბანკი მოქმედებს კანონით.", "gap": gaps.get(i)}
+                                               for i in check.to_translate(found)]}, found)
+
+    assert translate({"s3": "ვადა დადგენილი არ არის."}).statements[2]["requirement"]["gap"] == "ვადა დადგენილი არ არის."
+    for gaps in ({}, {"s3": "ვადა დადგენილი არ არის.", "s4": "ვადა დადგენილი არ არის."}):
+        with pytest.raises(Refused) as caught:
+            translate(gaps)
+        assert caught.value.reason == "georgian"
+
+
+def test_a_conclusion_falls_with_its_georgian_statement():
+    found = conclude(("The Bank may withdraw a licence.", ["s1"]), ("The Bank supervises banks.", ["s2"]))
+    texts = [{"id": i, "text": "ბანკი ზედამხედველობს 34 ბანკს." if i == "s2" else "ბანკი მოქმედებს კანონით.", "gap": None}
+             for i in check.to_translate(found)]
+    after = check.check_georgian({"texts": texts}, found)
+    assert [k["id"] for k in after.conclusions] == ["k1"] and "s2" not in [s["id"] for s in after.statements]
 
 
 def test_a_problem_never_repeats_the_answer():

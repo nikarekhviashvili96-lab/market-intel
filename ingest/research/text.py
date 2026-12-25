@@ -287,8 +287,8 @@ _ABSENT = re.compile(
     r"\b(?:do|does|did)(?:\s+not|n't)\s+(?:\w+\s+)?exist|\b(?:no\s+longer|never)\s+exist|\bnon-?existent\b|\bnonexistence\b"
     r"|\bthere(?:\s+(?:is|are|was|were|has\s+been|have\s+been|exists?)|'s)\s+(?:currently\s+|still\s+|also\s+)?(?:no|not\s+an?y?|none|nothing)\b"
     r"|\bthere\s+(?:isn't|aren't|wasn't|weren't)\b|\bno\s+such\b"
-    r"|\b(?:has|have|had)\s+no\b(?!\s+(?:longer|later|effects?|bearing|impact|influence)\b)"
-    r"|\b(?:do|does|did)(?:\s+not|n't)\s+(?:\w+\s+)?have\b(?!\s+to\b)|\bno\s+(?:[\w-]+\s+){1,6}?exist(?:s|ed)?\b"
+    r"|\b(?:has|have|had)\s+no\b(?!\s+(?:longer|later|effects?|bearing|impact|influence|rights?)\b)"
+    r"|\b(?:do|does|did)(?:\s+not|n't)\s+(?:\w+\s+)?have\b(?!\s+(?:to|(?:the|a|any)\s+rights?)\b)|\bno\s+(?:[\w-]+\s+){1,6}?exist(?:s|ed)?\b"
     rf"|\black\s+(?:an?|any|the)\b|\bwithout\s+any\s+(?:[\w-]+\s+){{0,3}}?{_THINGS}\b"
     rf"|\bno\s+(?:[\w-]+\s+){{0,4}}?{_THINGS}\s+(?:[\w-]+\s+){{0,3}}?(?:exists?|governs?|regulates?|covers?|is\s+in\s+(?:place|force))\b"
     r"|\b(?:lacks|lacked|lacking)\b|\b(?:is|are)\s+(?:entirely\s+|completely\s+)?absent\b"
@@ -337,11 +337,11 @@ def is_english(text: str, stated: str | None) -> bool:
 _MARKUP = re.compile(r"<[/!?]?[a-z]|&(?:#\w+|[a-z]+);|\]\s*\(|!\[|\*\*|__|`|^\s{0,3}#{1,6}\s|^\s*\|.*\|\s*$",
                      re.IGNORECASE | re.MULTILINE)
 _ADDRESS = re.compile(r"\b(?:https?|ftp|file|javascript|vbscript|mailto|data):\S|//|\bwww\.|\S@\S"
-                      r"|\b(?:[a-z0-9-]+\.)+(?:com|org|net|int|gov|gouv|edu|info|biz|bank)\b|\w\.(?:рф|бел|укр|қаз|срб|გე|հայ)\b",
+                      r"|[a-z0-9-]\.(?:com|org|net|int|gov|gouv|edu|info|biz|bank)\b|\w\.(?:рф|бел|укр|қаз|срб|გე|հայ)\b",
                       re.IGNORECASE)
 # A country's ending: a name of two letters or more, a full stop and two letters in the same case. "U.S.", "i.e.", "S.A.",
 # "law.In" and "art.iv" are none
-_COUNTRY_HOST = re.compile(r"(?<!\w)(?:[\w-]+\.)*(?:(?=[\w-]*[A-Za-z]{2})[\w-]+\.(?!(?:ii|iv|vi|ix|xi|xv|xx)\b)[a-z]{2}"
+_COUNTRY_HOST = re.compile(r"(?<![\w-])(?:(?=[\w-]*[A-Za-z]{2})[\w-]+\.(?!(?:ii|iv|vi|ix|xi|xv|xx)\b|no\s*\d)[a-z]{2}"
                            r"|(?=[\w-]*[A-Z]{2})[A-Z\d-]+\.(?!(?:II|IV|VI|IX|XI|XV|XX)\b)[A-Z]{2})(?![\w-])")
 
 

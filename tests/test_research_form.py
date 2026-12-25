@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import copy
 import re
+from pathlib import Path
 
 import pytest
 
@@ -71,7 +72,12 @@ def test_the_grades_name_the_real_assessment_they_were_read_in():
     assert [g["name"] for g in form.GRADES["grades"]] == [
         "Compliant", "Largely compliant", "Materially non-compliant", "Non-compliant", "Not applicable"]
     assert [g["short"] for g in form.GRADES["grades"]] == ["C", "LC", "MNC", "NC", "NA"]
-    assert form.GRADES["source"]["link"].startswith("https://www.imf.org/") and form.GRADES["source"]["read"]
+    # one fact in one place: the report, its date and what of it was read stand in the domain document
+    source = form.GRADES["source"]
+    recorded = (Path(__file__).parents[1] / source["recorded_in"]).read_text(encoding="utf-8")
+    assert source["link"].startswith("https://www.imf.org/")
+    row = next(line for line in recorded.splitlines() if source["link"] in line)
+    assert "18/233" in row and "June 2018" in row and "in part" in row and '"NA"' in row
 
 
 @pytest.mark.parametrize("session", READING)
