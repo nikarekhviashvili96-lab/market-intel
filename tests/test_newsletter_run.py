@@ -285,6 +285,21 @@ def test_never_filled_with_old_items(
     assert "2 new items that can be summarised, 38 left out" in public_log()
 
 
+def test_every_item_already_had_ends_as_an_empty_run(
+        db: Database, steps: Steps, monkeypatch: pytest.MonkeyPatch, public_log: Callable[[], str]) -> None:
+    """The count changed between the press and the run, and nothing is left: refused and red, as every empty run."""
+    db.stored = period(20, 0, skip=True)
+    db.earlier = [(TODAY - dt.timedelta(days=60), TODAY, AT + dt.timedelta(minutes=1))]
+    fixture.give_inputs(monkeypatch, request=str(uuid.UUID(int=9)))
+    asked = fixture.answer_the_web(monkeypatch)
+    assert steps.prepare() == 1
+    (issue,) = db.issues
+    assert issue["status"] == "rejected" and "no source could be read" in issue["reason"] and issue["body"] is None
+    assert not asked and not db.sources  # no request to a source, no reading record
+    assert not steps.folder.exists() and not steps.state.exists()
+    assert "0 new items that can be summarised" in public_log()
+
+
 def test_nothing_read_is_a_refused_issue_and_no_writer_file(
         db: Database, steps: Steps, monkeypatch: pytest.MonkeyPatch, public_log: Callable[[], str]) -> None:
     fixture.answer_the_web(monkeypatch, dict.fromkeys(TITLES, "short"))
