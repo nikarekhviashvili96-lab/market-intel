@@ -6,8 +6,10 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { NoAccessBody, PageHeader } from "@/app/components/Page";
+import { TilesSkeleton } from "@/app/components/Skeleton";
 import { cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
 import { COUNTRIES, countryOf, type Country } from "@/lib/economy/countries";
+import { listedCountries } from "@/lib/economy/listed";
 import { createClient } from "@/lib/supabase/server";
 import CountryView, { CountrySkeleton, newsRegionOf, windowsOf } from "../CountryView";
 
@@ -23,6 +25,33 @@ export function generateStaticParams() {
 export default async function CountryRoute({ params }: { params: Params }) {
   const entry = countryOf((await params).country);
   if (!entry) notFound();
+  if (!entry.group) return <CountryPage entry={entry} />;
+  return (
+    <Suspense fallback={<Waiting />}>
+      <GroupCountry entry={entry} group={entry.group} />
+    </Suspense>
+  );
+}
+
+/** Before it is known whether the reader has the page: grey shapes that say nothing about it. */
+function Waiting() {
+  return (
+    <main className="flex flex-col gap-8">
+      <TilesSkeleton count={3} />
+    </main>
+  );
+}
+
+/** A country of a group is a page only for a reader who sees at least three of its key figures (SPEC-0018 REQ-1803,
+ *  REQ-1806); for anyone else the address is "not found". So that is asked before the frame, which names the country. */
+async function GroupCountry({ entry, group }: { entry: Country; group: NonNullable<Country["group"]> }) {
+  const supabase = await createClient(); // request time first (connection()), then the clock
+  const listed = await listedCountries(supabase, group, new Date());
+  if (listed.kind === "readable" && !listed.countries.includes(entry)) notFound();
+  return <CountryPage entry={entry} />;
+}
+
+function CountryPage({ entry }: { entry: Country }) {
   return (
     <main className="flex flex-col gap-8">
       <PageHeader section={entry.mark} title={entry.heading} description={entry.description} />

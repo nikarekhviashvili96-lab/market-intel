@@ -1,0 +1,179 @@
+// SPEC-0018 step B / PLAN-0010 T7–T8: the pages of the group "emerging-markets" (Kazakhstan, Uzbekistan, Kyrgyzstan,
+// Armenia, Azerbaijan), with made-up numbers switched on for this file's checks (/__fake/economy?emerging=1).
+//   "every figure has its period" (REQ-1805, AC-1806);  "a missing figure is left out" (REQ-1806, AC-1807);
+//   "an entry only when it has a page" (REQ-1803, AC-1804, its page part);  "who sees what" (REQ-1814, AC-1807).
+// The sample data gives a viewer Kazakhstan alone: the other three banks are not shareable. Armenia has two key figures.
+import path from "node:path";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { leave, open } from "./economy-record";
+import { EMERGING_OWNER_ONLY, FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+
+const address = (name: string) => `/economy/${name.toLowerCase()}`;
+const WITH_PAGE = ["Kazakhstan", "Uzbekistan", "Kyrgyzstan", "Azerbaijan"];
+const FIVE = [...WITH_PAGE, "Armenia"];
+const SHOTS = path.resolve(__dirname, "../../docs/screens/em-figures");
+
+const post = (p: string) => fetch(`${FAKE_URL}${p}`, { method: "POST" });
+async function logIn(page: Page) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(TEST_EMAIL);
+  await page.getByLabel("Password").fill(TEST_PASSWORD);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+}
+const NOT_FOUND = "could not be found";
+const tiles = (page: Page, where: string) =>
+  page.locator(`${where} [data-testid="tile"]`).evaluateAll((els) =>
+    els.map((e) => ({
+      title: e.getAttribute("title") ?? "",
+      href: e.getAttribute("href") ?? "",
+      value: e.querySelector('[data-testid="tile-value"]')?.textContent ?? "",
+      date: e.querySelector('[data-testid="tile-date"]')?.textContent ?? "",
+    })),
+  );
+
+test.beforeEach(async () => {
+  await post("/__fake/today?role=owner&quiet=1");
+  await post("/__fake/economy?emerging=1");
+});
+test.afterEach(leave);
+
+test("every figure has its period and its frequency; a forecast says so, beside its value, and is no key figure and on no chart", async ({ page }) => {
+  test.setTimeout(180_000);
+  await logIn(page);
+  const year = new Date().getUTCFullYear();
+  for (const name of WITH_PAGE) {
+    await open(page, address(name));
+    await expect(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
+    const key = await tiles(page, 'main [data-block="key"]');
+    expect(key.map((t) => t.href.replace("/series/", "").replace(/[A-Z]{3}$/, "")).slice(0, 2), name).toEqual(["IMFCPIYOY", "WBGDPGROWTH"]);
+    expect(key.length, `${name}: the key line`).toBe(3);
+    const all = await tiles(page, "main");
+    expect(all.length, `${name}: three key figures, unemployment, two forecasts for two years`).toBe(8);
+    for (const t of all) {
+      expect(t.value, `${name}, ${t.title}`).toMatch(/\d/);
+      expect(t.date, `${name}, ${t.title}`).toMatch(/^([A-Z][a-z]{2} \d{4}, monthly|\d{4}, annual|[A-Z][a-z]{2} \d{1,2}, \d{4}, daily|IMF forecast \d{4}, annual)$/);
+    }
+    const ahead = all.filter((t) => t.href.includes("IMFWEO"));
+    expect(ahead.map((t) => t.date), `${name}: this year's and the next`).toEqual([year, year + 1, year, year + 1].map((y) => `IMF forecast ${y}, annual`));
+    expect(key.filter((t) => t.href.includes("IMFWEO") || t.date.includes("forecast"))).toEqual([]);
+    const charts = await page.locator('main [data-block="data"] [data-slot="card-content"] [data-testid]').evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
+    expect(charts, name).toEqual(["inflation-history", "growth-history", "rate-history"]);
+    for (const id of charts) await expect(page.getByTestId(id!).locator(".recharts-line path").first(), `${name}: ${id} draws its line`).toBeAttached();
+  }
+});
+
+test("a missing figure is left out, not shown empty; the page keeps the one order", async ({ page }) => {
+  test.setTimeout(120_000);
+  await logIn(page);
+  for (const name of WITH_PAGE) {
+    await open(page, address(name));
+    const main = page.locator("main");
+    for (const words of ["Not in the registry", "No data", "not available to viewers", "No forecast has been loaded"]) await expect(main.getByText(words), `${name}: ${words}`).toHaveCount(0);
+    const parts = await main.locator("[data-block], footer").evaluateAll((els) => els.map((e) => e.getAttribute("data-block") ?? e.tagName));
+    expect(parts, name).toEqual(["key", "data", "news", "FOOTER", "calendar"]);
+    await expect(main.locator("details"), `${name}: nothing is folded`).toHaveCount(0);
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(axe.violations.map((v) => `${name}: ${v.id} — ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  }
+});
+
+test("an entry only when it has a page: three key figures or not found, for the owner and for a viewer", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await logIn(page);
+  const found = async (name: string) => {
+    const response = await context.request.get(address(name));
+    const body = await response.text();
+    await page.goto(address(name));
+    const missing = page.locator("main, body").getByText(NOT_FOUND);
+    const heading = page.getByRole("heading", { level: 1, name, exact: true });
+    await expect(missing.or(heading).first()).toBeVisible({ timeout: 30_000 });
+    // (the words "could not be found" travel in every page's data, unseen: what is on screen and the mark decide)
+    const there = await heading.isVisible();
+    expect(/<meta name="robots" content="noindex"/.test(body), `${name}: only an address that is not found asks not to be indexed`).toBe(!there);
+    // as every page of the site that is not there: the frame has left before the page is known, so the status is 200
+    expect(response.status(), name).toBe(200);
+    if (!there) for (const word of ["Important news", "key figures", "IMF forecast"]) expect(body, `${name}, not found: ${word}`).not.toContain(word);
+    return there;
+  };
+  const pages = async () => {
+    const out: string[] = [];
+    for (const name of FIVE) if (await found(name)) out.push(name);
+    return out;
+  };
+  expect(await pages(), "the owner: Armenia has two key figures").toEqual(WITH_PAGE);
+  expect(await found("France")).toBe(false);
+  await post("/__fake/today?role=viewer&quiet=1");
+  expect(await pages(), "a viewer: only a country whose three figures are theirs to see").toEqual(["Kazakhstan"]);
+  await open(page, address("Kazakhstan"));
+  expect((await tiles(page, 'main [data-block="key"]')).length, "a page a viewer can open has three key figures").toBe(3);
+  // nothing loaded yet (the live site before the first run): no page for anyone, and no error
+  await post("/__fake/today?role=owner&quiet=1");
+  await post("/__fake/economy?emerging=0");
+  expect(await pages(), "before the first figures").toEqual([]);
+});
+
+test("who sees what: a viewer's answer at any of the five addresses holds no value, id or credit line of a source that is not shareable", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await logIn(page);
+  const answer = async (name: string) => (await (await context.request.get(address(name))).text()).replace(/\\/g, "");
+  // the owner first: what there is to leak, and what the viewer's request meets kept from the owner's
+  const secrets: string[] = [];
+  for (const { country, id, credit } of EMERGING_OWNER_ONLY) {
+    await open(page, address(country));
+    const rate = (await tiles(page, 'main [data-block="key"]')).find((t) => t.href === `/series/${id}`)!;
+    secrets.push(rate.value, id, credit, credit.replace("Sample: ", ""));
+    const body = await answer(country);
+    for (const s of secrets.slice(-4)) expect(body, `the check itself: the owner's answer holds ${s}`).toContain(s);
+  }
+  expect(secrets.length).toBe(12);
+  await post("/__fake/today?role=viewer&quiet=1");
+  for (const name of FIVE) {
+    const body = await answer(name);
+    for (const s of secrets) expect(body, `a viewer's ${name} holds ${s}`).not.toContain(s);
+  }
+  // an account without a role: no figure
+  await post("/__fake/today?role=none&quiet=1");
+  await page.goto(address("Kazakhstan"));
+  await expect(page.getByText("Your account does not have access yet. Please ask the site owner.")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('main [data-testid="tile"]')).toHaveCount(0);
+});
+
+for (const [width, height] of [[375, 812], [1440, 900]] as const) {
+  test(`the page at ${width} px: every figure whole, no sideways scroll, in both themes`, async ({ browser }) => {
+    test.setTimeout(180_000);
+    const phone = width < 640;
+    const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });
+    const page = await context.newPage();
+    await logIn(page);
+    for (const name of WITH_PAGE) {
+      await open(page, address(name));
+      const tops = await page.locator('main [data-block="key"] [data-testid="tile"]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+      expect(new Set(tops).size, `${name}: rows of the key line`).toBeLessThanOrEqual(phone ? 2 : 1);
+      for (const theme of ["light", "dark"] as const) {
+        await page.evaluate((t) => {
+          document.documentElement.dataset.theme = t;
+        }, theme);
+        await page.waitForTimeout(500);
+        const cut = await page.locator('main [data-testid="tile-value"], main [data-testid="tile-date"]').evaluateAll((els) => {
+          const out: string[] = [];
+          for (const e of els) {
+            const tile = e.closest('[data-testid="tile"]')!.getBoundingClientRect();
+            const r = e.getBoundingClientRect();
+            if (e.scrollWidth > e.clientWidth || r.right > tile.right + 0.5 || r.bottom > tile.bottom + 0.5) out.push(`${e.textContent} (${Math.round(r.width)} px in ${Math.round(tile.width)} px)`);
+          }
+          return out;
+        });
+        expect(cut, `${name}, ${width} px, ${theme}: cut off`).toEqual([]);
+        const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(sideways, `${name}, ${width} px, ${theme}: sideways scroll`).toBeLessThanOrEqual(0);
+        if (name === "Kazakhstan" && process.env.EM_SHOTS) {
+          await page.waitForTimeout(1500); // the charts' lines have finished drawing themselves
+          await page.screenshot({ path: `${SHOTS}/kazakhstan-${width}-${theme}.png`, fullPage: true });
+        }
+      }
+    }
+    await context.close();
+  });
+}

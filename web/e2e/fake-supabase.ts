@@ -543,9 +543,59 @@ function staleKeyRows(key: string, rows: Record<string, unknown>[]): Record<stri
   return rows;
 }
 
+// SPEC-0018 step B / PLAN-0010 T7–T8: the five countries of the group "emerging-markets", switched on for a test's own
+// length through POST /__fake/economy?emerging=1 and off again by any call without it.
+//   emerging=1   six sources and their 29 series, as the migration 20261225000400 registers them, with made-up numbers.
+//                Three banks are not shareable (Uzbekistan's, the Kyrgyz Republic's, Azerbaijan's), so a viewer has
+//                Kazakhstan alone; Armenia has no exchange rate, so two key figures and no page for anyone.
+// Without the switch none of the series is in the registry, which is the live site before the first run.
+let economyEmerging = false;
+type EmergingRate = { id: string; source: string; bank: string; short: string; units: string; last: number };
+const EMERGING: { iso: string; name: string; rate: EmergingRate | null }[] = [
+  { iso: "KAZ", name: "Kazakhstan", rate: { id: "NBKKZTUSD", source: "nbk", bank: "National Bank of Kazakhstan", short: "KZT per USD", units: "Kazakhstani tenge per US dollar", last: 543.21 } },
+  { iso: "UZB", name: "Uzbekistan", rate: { id: "CBUUZSUSD", source: "cbu", bank: "Central Bank of Uzbekistan", short: "UZS per USD", units: "Uzbek soum per US dollar", last: 12345.67 } },
+  { iso: "KGZ", name: "Kyrgyzstan", rate: { id: "NBKRKGSUSD", source: "nbkr", bank: "National Bank of the Kyrgyz Republic", short: "KGS per USD", units: "Kyrgyz som per US dollar", last: 98.7654 } },
+  { iso: "ARM", name: "Armenia", rate: null },
+  { iso: "AZE", name: "Azerbaijan", rate: { id: "CBARAZNUSD", source: "cbar", bank: "Central Bank of Azerbaijan", short: "AZN per USD", units: "Azerbaijani manat per US dollar", last: 1.7654 } },
+];
+export const EMERGING_OWNER_ONLY = EMERGING.flatMap((c) => (c.rate && c.rate.source !== "nbk" ? [{ country: c.name, id: c.rate.id, credit: `Sample: ${c.rate.bank}` }] : []));
+const emergingSources = () => [
+  { id: "imf", name: "International Monetary Fund", shareable: true }, { id: "wbdata", name: "The World Bank - Open Data", shareable: true },
+  ...EMERGING.flatMap((c) => (c.rate ? [{ id: c.rate.source, name: c.rate.bank, shareable: c.rate.source === "nbk" }] : [])),
+];
+const emergingSeries = () =>
+  EMERGING.flatMap(({ iso, name, rate }) => [
+    GEO_ROW(`IMFCPIYOY${iso}`, "imf", `${name} CPI, YoY`, "Percent change from a year earlier", "%", "Monthly", "Sample: IMF prices"),
+    GEO_ROW(`WBGDPGROWTH${iso}`, "wbdata", `${name} Real GDP growth`, "Percent change from a year earlier", "%", "Annual", "Sample: World Bank"),
+    GEO_ROW(`WBUNEMP${iso}`, "wbdata", `${name} Unemployment, modelled ILO estimate`, "Percent", "%", "Annual", "Sample: World Bank"),
+    GEO_ROW(`IMFWEOGDPF${iso}`, "imf", `${name} Real GDP growth, IMF forecast`, "Percent change from a year earlier", "%", "Annual", "Sample: IMF outlook"),
+    GEO_ROW(`IMFWEOCPIF${iso}`, "imf", `${name} Inflation, IMF forecast`, "Percent change from a year earlier", "%", "Annual", "Sample: IMF outlook"),
+    ...(rate ? [GEO_ROW(rate.id, rate.source, rate.short, rate.units, "", "Daily", `Sample: ${rate.bank}`)] : []),
+  ]);
+const emergingObservations = () => {
+  const year = new Date().getUTCFullYear();
+  const yearly = (from: number, to: number, value: (i: number) => number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => ({ date: `${from + i}-01-01`, value: Math.round(value(i) * 100) / 100 }));
+  return EMERGING.flatMap(({ iso, rate }, c) => [
+    ...obs(`IMFCPIYOY${iso}`, monthsFrom(monthsBack(100), 100, (i) => 7 + c + 3 * Math.sin(i / 11))),
+    ...obs(`WBGDPGROWTH${iso}`, yearly(year - 11, year - 1, (i) => 4 + c / 2 + 2 * Math.cos(i))),
+    ...obs(`WBUNEMP${iso}`, yearly(year - 11, year - 1, (i) => 5 + c - i / 10)),
+    ...obs(`IMFWEOGDPF${iso}`, yearly(year, year + 5, (i) => 4.2 + c / 2 + i / 10)),
+    ...obs(`IMFWEOCPIF${iso}`, yearly(year, year + 5, (i) => 8.4 + c / 2 - i / 10)),
+    ...(rate ? obs(rate.id, Array.from({ length: 300 }, (_, i) => ({ date: daysAgo(300 - i), value: Math.round(rate.last * (1 - (299 - i) / 5000) * 10000) / 10000 }))) : []),
+  ]);
+};
+function emergingRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
+  if (key === "core.sources") return [...rows, ...emergingSources()];
+  if (key === "core.series") return [...rows, ...emergingSeries()];
+  if (key === "markets.observations_latest") return [...rows, ...emergingObservations()];
+  return rows;
+}
+
 /** The rows of a table as the signed-in account may read them. */
 function readableRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
   let out = economyLate ? lateRows(key, rows) : rows;
+  if (economyEmerging) out = emergingRows(key, out);
   if (economyStaleKey) out = staleKeyRows(key, out);
   if (economyUs) out = usRows(key, out);
   if (key === "markets.feed_items") out = [...(radarFresh ? freshRadar() : []), ...out, ...(radarExtra ? EXTRA_RADAR : [])];
@@ -553,10 +603,11 @@ function readableRows(key: string, rows: Record<string, unknown>[]): Record<stri
   if (fakeRole === "owner") return out;
   if (fakeRole === "none") return [];
   if (key.startsWith("core.")) return out;
-  const shareable = new Set(TABLES["core.sources"].filter((s) => s.shareable).map((s) => String(s.id)));
+  const also = (table: string) => (economyEmerging ? emergingRows(table, TABLES[table]) : TABLES[table]);
+  const shareable = new Set(also("core.sources").filter((s) => s.shareable).map((s) => String(s.id)));
   if (key === "markets.feed_items") return out.filter((r) => shareable.has(String(r.source_id)));
   if (key === "markets.observations_latest") {
-    const registry = economyUs ? usRows("core.series", TABLES["core.series"]) : TABLES["core.series"];
+    const registry = economyUs ? usRows("core.series", also("core.series")) : also("core.series");
     const sourceOf = new Map(registry.map((s) => [String(s.id), String(s.source_id)]));
     return out.filter((r) => shareable.has(sourceOf.get(String(r.series_id)) ?? ""));
   }
@@ -1093,6 +1144,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     economyLate = url.searchParams.get("late") === "1";
     economyUs = url.searchParams.get("us") === "1";
     economyStaleKey = url.searchParams.get("stalekey") === "1";
+    economyEmerging = url.searchParams.get("emerging") === "1";
     await tellSite(url.searchParams);
     return send(req, res, 204);
   }
