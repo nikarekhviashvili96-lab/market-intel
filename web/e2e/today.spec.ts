@@ -195,7 +195,7 @@ test("a viewer sees no portfolio block and nothing from a non-shareable source",
   for (const word of ["Sample", "Demo portfolio", "Day change", "$", "%"]) expect(body, word).not.toContain(word);
   // the quick links leave the owner-only pages out
   const links = await page.locator('[data-testid="today-links"] a').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
-  expect(links).toEqual(["/markets", "/economy/georgia", "/economy/united-states"]);
+  expect(links).toEqual(["/markets", "/economy/georgia", "/economy/united-states", "/economy/emerging-markets"]);
   expect(await quickLinks(page)).toEqual([["Markets", "Overview"], ["Economy", "Georgia", "United States", "Emerging Markets"]]);
   // and the answer itself, as it left the server, carries none of it either
   const html = await (await page.context().request.get("/")).text();
