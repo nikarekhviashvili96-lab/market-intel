@@ -326,6 +326,7 @@ export async function renamePortfolio(_prev: ActionState, form: FormData): Promi
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
+ * No page calls this since 2026-12-25 (SPEC-0023 §10 A9: the tick is gone, the column stays); kept with its tests.
  * "Show on Today" (owner, 2026-12-20 — PLAN-0003 T24): flags the portfolio `id` as the one whose day change the
  * Today page shows (`on` = "1"), or clears the flag. The database's own function moves the flag in one step, so the
  * account never has two flagged, and refuses a portfolio that is not the caller's (migration

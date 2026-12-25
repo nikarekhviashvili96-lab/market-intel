@@ -18,8 +18,10 @@ import { summarise } from "@/lib/portfolio-math";
 import { toUsdPortfolio } from "@/lib/multi-currency";
 import { soldSummary, usdSummary } from "@/lib/portfolio-summary";
 import { loadDayChange } from "@/lib/load-today";
+import { COMPARE_FUNDS } from "@/lib/compare";
 import type { SeriesRow } from "@/lib/series-data";
 import {
+  cityTimes,
   dayBefore,
   DIGEST_POINTS,
   digestHeadline,
@@ -46,6 +48,19 @@ describe("the day in Tbilisi (UTC+4)", () => {
     expect(dayBefore("2027-01-01")).toBe("2026-12-31");
     expect(tbilisiLongDate(new Date("2026-12-13T20:30:00Z"))).toBe("Monday, December 14");
   });
+});
+
+describe("the time in the three cities (SPEC-0023 AC-2303)", () => {
+  const at = (iso: string) => cityTimes(new Date(iso)).map((c) => `${c.city} ${c.time}`);
+  it("on both sides of the clock changes: London and New York move, on different days; Tbilisi never does", () => {
+    expect(at("2027-01-12T12:00:00Z")).toEqual(["Tbilisi 16:00", "London 12:00", "New York 07:00"]);
+    // 14 March 2027, 07:00 UTC: New York goes to summer time; London two weeks later
+    expect(at("2027-03-14T06:59:00Z")).toEqual(["Tbilisi 10:59", "London 06:59", "New York 01:59"]);
+    expect(at("2027-03-14T07:00:00Z")).toEqual(["Tbilisi 11:00", "London 07:00", "New York 03:00"]);
+    expect(at("2027-03-28T00:59:00Z")).toEqual(["Tbilisi 04:59", "London 00:59", "New York 20:59"]);
+    expect(at("2027-03-28T01:00:00Z")).toEqual(["Tbilisi 05:00", "London 02:00", "New York 21:00"]);
+  });
+  it("midnight reads 00:00", () => expect(at("2027-01-12T20:00:00Z")[0]).toBe("Tbilisi 00:00"));
 });
 
 describe("the Radar's items of today and yesterday", () => {
@@ -317,16 +332,21 @@ describe("Today's numbers come from the same functions as the pages it links to 
   const loader = read("lib/load-today.ts");
   const helpers = read("lib/today.ts");
 
-  it("markets: the Overview and Today both take their tiles from tileGroups, read over the same window", () => {
+  it("markets: the Overview and Today read the same funds over the same window, and Today has no tiles of its own", () => {
     const overview = read("app/markets/page.tsx");
     for (const page of [overview, today]) {
-      expect(imported(page, "@/lib/overview")).toEqual(expect.arrayContaining(["tileGroups", "DAILY_WINDOW_DAYS", "daysBefore"]));
-      expect(page).toMatch(/tileGroups\(loaded\.series, loaded\.role, now/);
+      expect(imported(page, "@/lib/overview")).toEqual(expect.arrayContaining(["DAILY_WINDOW_DAYS", "daysBefore"]));
       expect(page).toMatch(/since: daysBefore\(now, DAILY_WINDOW_DAYS\)/);
     }
+    expect(imported(overview, "@/lib/overview")).toContain("tileGroups");
+    expect(overview).toMatch(/tileGroups\(loaded\.series, loaded\.role, now/);
+    // SPEC-0023 REQ-2301: the five tiles are gone from Today; its chart shows funds the Overview has
+    expect(today).not.toMatch(/tileGroups|marketTiles|KeyFigures/);
+    const onOverview = TILE_GROUPS.flatMap((g) => g.tiles.map((t) => JSON.stringify(t)));
+    for (const { id } of COMPARE_FUNDS) expect(onOverview.some((t) => t.includes(`"${id}"`)), id).toBe(true);
   });
 
-  it("portfolio: the Portfolios page and Today both sum with soldSummary, after the same loaders and the same windows", () => {
+  it("portfolio: the Portfolios page and the day-change loader (unused since SPEC-0023) both sum with soldSummary, after the same loaders and the same windows", () => {
     // PLAN-0003 T24: the one call is soldSummary — usdSummary, FIFO in US dollars, sellView — so a portfolio with
     // sales, a split or a lot without a price basis has the same day change on both pages
     const portfolios = read("app/portfolio/portfolios/page.tsx");
@@ -346,10 +366,8 @@ describe("Today's numbers come from the same functions as the pages it links to 
     // neither page sums with anything else on the way
     for (const source of [portfolios, loader]) expect(source).not.toMatch(/sellView\(|usdSummary\(|fifoInUsd\(/);
     expect(summary).toMatch(/return \{ usd, summary, sold, \.\.\.sellView\(sold, summary\) \}/);
-    expect(imported(today, "@/lib/load-today")).toContain("loadDayChange");
-    // shown with the Portfolios page's own formats
-    expect(today).toMatch(/signedMoney\(totals\.dayChange\)/);
-    expect(today).toMatch(/signedPct\(totals\.dayChangePct\)/);
+    // SPEC-0023 REQ-2301: the portfolio block is gone from Today
+    expect(today).not.toMatch(/load-today|loadDayChange|loadPortfolios|dayChange/);
     expect(portfolios).toMatch(/signedMoney\(totals\.dayChange\)/);
     expect(portfolios).toMatch(/signedPct\(totals\.dayChangePct\)/);
   });
@@ -364,9 +382,11 @@ describe("Today's numbers come from the same functions as the pages it links to 
   });
 
   it("Today computes nothing itself: no module that does arithmetic on values is imported, and none is written", () => {
+    // "fx" stands for its rate arithmetic; the page takes only its one format, localMoney, which the Watchlist uses too
+    expect(imported(today, "@/lib/fx")).toEqual(["localMoney"]);
     const calculators = ["transforms", "portfolio-math", "multi-currency", "chart-math", "fx", "observations"];
     for (const source of [today, helpers, loader]) {
-      const values = [...source.matchAll(/import\s+(type\s+)?\{[^}]*\}\s+from\s+"([^"]+)"/g)].filter((m) => !m[1]).map((m) => m[2]);
+      const values = [...source.matchAll(/import\s+(type\s+)?\{[^}]*\}\s+from\s+"([^"]+)"/g)].filter((m) => !m[1] && !(source === today && m[2] === "@/lib/fx")).map((m) => m[2]);
       for (const c of calculators) expect(values.filter((v) => v.endsWith(`/${c}`))).toEqual([]);
       expect(source).not.toMatch(/Math\.|toFixed|Number\(|parseFloat/);
     }
