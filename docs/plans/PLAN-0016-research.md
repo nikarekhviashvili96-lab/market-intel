@@ -39,8 +39,9 @@ Pull requests: A = T1–T3, B = T4, C = T5–T6, D = T7–T9, E = T10–T11 (Com
   M-2501) — verify: `tests/test_research_reader.py`, `tests/test_research_injection.py`; `critic-security`
 - [ ] T6 — `research.yml` (three jobs, sealing). Then by hand by the owner from GitHub: **first a probe** (fixed test topic,
   no page reading: what account details the model can see, whether a file, a shell or an `@path` is reachable, checking
-  presence only and printing no value), then **one Overview**, then one run with the planted page switched on (a
-  hand-start-only switch; recorded as an observation, not a proof). It proves the hook, the search cap, the budget flag,
+  presence only and printing no value, plus the dummy cache entry of the ADR's §4; a reachable file, shell or `@path`,
+  visible account details or a restorable cache **stops the build and is asked**), then **one Overview**, then one run in
+  `planted` mode (an observation, not a proof); both modes are then removed. It proves the hook, the search cap, the budget flag,
   `openssl`, a marker topic absent from the log, the real minutes and tokens (REQ-2507, REQ-2508, AC-2511) — verify:
   `tests/test_research_workflow.py`; the log and `/usage` read line by line; numbers written under Deviations;
   `critic-security`

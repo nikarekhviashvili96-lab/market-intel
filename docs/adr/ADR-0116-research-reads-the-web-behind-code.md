@@ -83,14 +83,21 @@ outside pages are being read the only secret a later step still uses is the mode
   directly; whether it could plant a cache that another workflow later restores is **not excluded** and is the largest
   remaining risk.
 - `prepare` accepts only a well-formed id (read through `env:`) of a request that has no report yet, whose mode matches,
-  and re-applies the day's limit from the run list, so a start or a re-run from GitHub's page is bounded like the site's.
+  and re-applies the day's limit from the run list, so a start from GitHub's page is bounded like the site's. **No
+  re-runs:** the first step of each of the three jobs stops when `github.run_attempt` is not 1 (a re-run is not a new
+  entry in the run list and could reuse the sealed request).
+- **Two check modes, by hand only, until the first proof is done:** extra values of the mode word that the site's route
+  refuses to send. `probe` (fixed test topic, no search, no page reading) and `planted` (a planted text from the
+  repository is added as one more page inside the reader, every address rule still on). `store` is skipped in both, and
+  both values are removed from the workflow after the plan's T6.
 
 ### 3. What the reader enforces (code, tested)
 
 - GET only; `https` only; default port; a host name, never a bare address; no user name in the address.
 - **Only an address the run has been shown:** a result of this run's searches (recorded by a hook on WebSearch into a file
   the reader reads), a link found on a page already read, or the front page of a listed official or international host.
-  An address the model composes itself is refused. If the hook proves unworkable in the first run, the build stops and
+  An address the model composes itself is refused. The hook takes **only the address field of each structured result
+  entry** — never the query, a title or free text — and records nothing on a shape it does not know. If the hook proves unworkable in the first run, the build stops and
   the owner is asked.
 - Every address a name resolves to must be public (no private, loopback, link-local, metadata, multicast or mapped
   address); the connection goes to the checked address. Redirects: at most 5, each checked anew. The page log keeps the
@@ -241,3 +248,6 @@ the tool allow-list, the pinned action, no cache in `research`, nothing uploaded
   environment and no cache in `research`; labels use the answering address; the Georgian session is fenced and returns
   prose only; only shown addresses are read; machine-made keys; `prepare` re-checks the id and the limit. The planted-page
   claim is narrowed to what code proves. The two unresolved points are probes in the plan's first run.
+- 2026-12-25 — second round: 0 critical, 0 high, 3 medium, 1 low; inconclusive only on the two things the first run must
+  prove (cache reach; account details and reachable tools). Fixed in the text: the hook takes address fields only; no
+  re-runs; the two check modes described; the sealing cipher and key size named; the cache probe added.
