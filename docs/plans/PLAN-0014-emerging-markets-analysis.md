@@ -77,7 +77,7 @@ Commands below: `PY="$(bash scripts/venv_python.sh)"`.
   and a mark; a feed without one is no"; step C's "every mark is no" assertion is changed here and the pull request
   says so. (REQ-1808, REQ-1810; AC-1816 marks) — verify:
   `"$PY" -m pytest -q tests/test_country_analysis_facts.py tests/test_country_news_rule.py`
-- [ ] T3 — **The facts.** New `ingest/analysis_facts.py`. **How Python reads the page's figure list:** the page's
+- [x] T3 — **The facts.** ✓ 2026-12-26 · b386a9e New `ingest/analysis_facts.py`. **How Python reads the page's figure list:** the page's
   list is TypeScript (`web/lib/economy/`, kept in code by `ADR-0113` decision 5), so the same
   `web/lib/economy/analysis.json` also names, per country, the series ids of the figures the page shows and which are
   key; a web test fails when it differs from the page entries (as `tests/db/test_menu_marks.py` reads `menu.json`).
@@ -140,7 +140,7 @@ Commands below: `PY="$(bash scripts/venv_python.sh)"`.
 
 ### PR 3 — the button and the block (`em-analysis-page`, after PR 2)
 
-- [ ] T6 — **Generate.** `web/app/api/economy/analysis/route.ts`, `web/lib/country-generate.ts` (its own limits: 10 a
+- [x] T6 — **Generate.** ✓ 2026-12-26 · 5e424ab `web/app/api/economy/analysis/route.ts`, `web/lib/country-generate.ts` (its own limits: 10 a
   Tbilisi day, one at a time, 5 minutes after the previous run ended); the country matched against the fixed list
   before anything is sent. **Before dispatch the server computes the job's two refusals** (REQ-1810): the newest key
   figure is older than 18 months, or no figure may be given (from `analysis.json`; the United States today) — then no
@@ -286,4 +286,5 @@ real analysis on live.
 
 ## გადახრები
 
+- 2026-12-26 — built on one branch, `em-analysis` (draft pull request #241, on top of `em-news-pages`), not in the three pull requests of §3; no migration, no workflow and no model call, by the owner's order for the night. **Done:** T3 and T6. **Partly:** T2 — the mark and the record's test are there, but the mark stands in `ingest/analysis_facts.py`: `ingest/country_news.py` is on `main` and not on this branch, and its own `WRITER_MAY_READ` is still empty, so once `main` is in this branch the two lists become one and `tests/test_country_news_rule.py` changes with it. T4 — the guard and its tests are there; its two inserts have never met a real table (T1). T5 — the limits, the prompt and the answer's shape are there with tests; the workflow, `tests/test_country_analysis_workflow.py` and the probe of what the writer can read are not. **Not started:** T1, T7 to T10. **Decided while building:** (a) beyond the plan, the guard refuses a movement ("fell", "is rising") in a sentence with no headline, because the writer is given one value of each figure; (b) the shorter text of REQ-1810 has at least 60 words; (c) for a country whose text would be refused, the site's answer is the reason alone and GitHub is not asked, so no "runs left" comes with it; (d) two presses in the same second can both pass the site's check; the second run is then refused by the job's own limits and still counts towards the day's 10; (e) the steps of `country-analysis.yml` must carry the names of `digest.yml`'s steps, because the progress is read with the Digest's code (`phaseOf`, `web/lib/regenerate.ts`) — T5's workflow test is to hold this; (f) the prompt's test is a file of its own, `tests/test_country_analysis_prompt.py`.
 - 2026-12-25 — page order, the owner's word: this plan's block "What is happening" is the top slot of the page, above the key figures ("When "What is happening" is built later, it stays at the top"); below it come the key figures, all the data open, the news, the sources and the calendar line. The slot is marked in `web/app/economy/CountryView.tsx`. The owner's words are in the deviations of [[PLAN-0005-menu-and-page-order]].
