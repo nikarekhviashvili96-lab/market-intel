@@ -28,7 +28,7 @@ import uuid
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -38,9 +38,11 @@ from ingest.newsletter_regulatory import Regulatory
 from ingest.newsletter_select import Candidate, Selection, select
 from ingest.newsletter_sources import Reading, SourceRecord, SourcesRead, read_sources
 from ingest.newsletter_terms import NOT_SUMMARISED, may_give_to_writer
-from ingest.newsletter_topics import STANDARD_TOPICS, RadarItem
+from ingest.newsletter_topics import STANDARD_TOPICS, RadarItem, title_key, unique_items
 
 LAST_DAYS = 30  # the period of a start without one: today (UTC) and the 29 days before it
+MAX_DAYS = 92  # the longest period the site may ask for (SPEC-0022 REQ-2201)
+COPY_DAYS = 30  # how far before the period the original of a copy may lie (SPEC-0022 REQ-2203)
 MAX_LISTED = 5  # under "Could not be read"
 PER_FILE = 3  # candidates in one of the writer's text files
 MAX_FILES = 11  # 33 candidates: 24, 4 of left-out kinds and 5 links of the owner (SPEC-0019 §7)
@@ -102,6 +104,7 @@ class Request:
     start: dt.date
     end: dt.date
     focus: tuple[str, ...] = ()
+    skip: bool = False  # "Skip what I already have" (SPEC-0022): only on a request the owner stored from the site
 
 
 def read_inputs(env: Mapping[str, str], today: dt.date) -> Inputs:
@@ -132,7 +135,10 @@ def read_inputs(env: Mapping[str, str], today: dt.date) -> Inputs:
     return Inputs(kind, origin, month, id_)
 
 
-SQL_REQUEST = "select kind, origin, period_start, period_end, focus, links from markets.issue_requests where id = %s"
+SQL_REQUEST = (
+    "select kind, origin, period_start, period_end, focus, links, skip_covered from markets.issue_requests"
+    " where id = %s"
+)
 SQL_NEW_REQUEST = (
     "insert into markets.issue_requests (kind, origin, period_start, period_end) values (%s, %s, %s, %s) returning id"
 )
@@ -148,12 +154,20 @@ def open_request(conn: Any, inputs: Inputs, today: dt.date) -> Request:
     row = conn.execute(SQL_REQUEST, (inputs.request,)).fetchone()
     if row is None:
         raise Stop("there is no stored request with the given id")
-    kind, origin, start, end, focus, links = row
+    kind, origin, start, end, focus, links, skip = row
     if (kind, origin) != (inputs.kind, inputs.origin) or inputs.period not in (None, (start, end)):
         raise Stop("the stored request does not agree with the inputs")
+    if start > end:
+        raise Stop("the first day of the stored request is after its last day")
+    if end > today:
+        raise Stop("the last day of the stored request is after today")
+    if (end - start).days >= MAX_DAYS:
+        raise Stop(f"the stored request holds more than {MAX_DAYS} days")
+    if skip and origin != "generated":
+        raise Stop("a scheduled request cannot skip what an earlier issue had")
     if links:
         raise Stop("the request holds links of the owner, which this version cannot read yet")
-    return Request(str(inputs.request), kind, origin, start, end, tuple(focus))
+    return Request(str(inputs.request), kind, origin, start, end, tuple(focus), skip)
 
 
 SQL_ITEMS = (
@@ -162,12 +176,59 @@ SQL_ITEMS = (
 )
 
 
+def _midnight(day: dt.date) -> dt.datetime:
+    return dt.datetime.combine(day, dt.time(tzinfo=dt.UTC))
+
+
 def load_items(conn: Any, request: Request) -> list[RadarItem]:
     """The Radar items published in the period, by their date in UTC."""
-    midnight = dt.time(tzinfo=dt.UTC)
-    first = dt.datetime.combine(request.start, midnight)
-    after = dt.datetime.combine(request.end + dt.timedelta(days=1), midnight)
-    return [RadarItem(*row) for row in conn.execute(SQL_ITEMS, (first, after)).fetchall()]
+    between = (_midnight(request.start), _midnight(request.end + dt.timedelta(days=1)))
+    return [RadarItem(*row) for row in conn.execute(SQL_ITEMS, between).fetchall()]
+
+
+# ── "Skip what I already have" (SPEC-0022 REQ-2203) ────────────────────────────────────────────────────────────────
+# The site counts by the same rule (web/lib/newsletter-new-items.ts); one fixture holds both to it.
+SQL_GOOD_ISSUES = (
+    "select i.period_start, i.period_end, r.created_at from markets.issues i"
+    " join markets.issue_requests r on r.id = i.request_id where i.kind = %s and i.status = 'ok'"
+)
+SQL_STORED = (
+    "select f.source_id, f.title, f.link, f.published_at, f.as_of, exists (select from markets.issue_sources s"
+    " join markets.issues i on i.id = s.issue_id where s.item_link = f.link and s.used and i.kind = %s"
+    " and i.status = 'ok') from markets.feed_items f"
+    " where f.kind = 'radar' and f.published_at >= %s and f.published_at < %s"
+)
+
+
+def _utc_day(at: dt.datetime) -> dt.date:
+    return at.astimezone(dt.UTC).date()
+
+
+def leave_out(conn: Any, request: Request, items: list[RadarItem]) -> tuple[list[RadarItem], int]:
+    """The items no earlier good issue had, and how many were left out; it only ever removes. An issue had an item when
+    its period holds the item's day and the item was stored before the issue was asked for, whatever it did with it. A
+    later copy of a title that an issue summarised goes too. Without the tick, and for a scheduled run whatever its row
+    says, nothing is read and every item stays."""
+    if not request.skip or request.origin != "generated":
+        return items, 0
+    issues = conn.execute(SQL_GOOD_ISSUES, (request.kind,)).fetchall()
+    between = (_midnight(request.start - dt.timedelta(days=COPY_DAYS)), _midnight(request.end + dt.timedelta(days=1)))
+    stored_at: dict[str, dt.datetime] = {}
+    summarised: dict[tuple[str, str], dt.date] = {}  # an institution's title → the first day it was summarised from
+    for source, title_, link, published, stored, used in conn.execute(SQL_STORED, (request.kind, *between)).fetchall():
+        stored_at[link] = stored
+        if used:
+            key, day = (source, title_key(title_)), _utc_day(published)
+            summarised[key] = min(day, summarised.get(key, day))
+
+    def had(item: RadarItem) -> bool:
+        day, stored = _utc_day(item.published_at), stored_at.get(item.link)
+        if stored and any(start <= day <= end and stored < asked for start, end, asked in issues):
+            return True
+        return summarised.get((item.source_id, title_key(item.title)), day) < day
+
+    new = [item for item in items if not had(item)]
+    return unique_items(new), len(items) - len(new)
 
 
 # ── what the guard step needs of the first step ────────────────────────────────────────────────────────────────────
@@ -177,6 +238,8 @@ class Run:
     items: int = 0  # Radar items of the period
     selection: Selection = Selection((), ())
     sources: SourcesRead[Candidate] = SourcesRead((), (), 0)
+    summarisable: int = 0  # the items the shortlist was made from whose source may be summarised
+    left_out: int = 0  # already had by an earlier issue
 
 
 def save_state(path: Path, run: Run) -> None:
@@ -189,7 +252,8 @@ def load_state(path: Path) -> Run:
     dates = {name: dt.date.fromisoformat(request[name]) for name in ("start", "end")}
     return Run(Request(**{**request, **dates, "focus": tuple(request["focus"])}), state["items"],
                Selection(*(tuple(map(_candidate, state["selection"][n])) for n in ("candidates", "withheld"))),
-               SourcesRead(*(tuple(map(_reading, sources[n])) for n in ("read", "not_read")), sources["requests"]))
+               SourcesRead(*(tuple(map(_reading, sources[n])) for n in ("read", "not_read")), sources["requests"]),
+               state["summarisable"], state["left_out"])
 
 
 def _candidate(row: Json) -> Candidate:
@@ -270,6 +334,9 @@ def assemble(answer: Json, run: Run, warnings: Iterable[str] = ()) -> Json:
 
     topics = [{"topic": n, "name": name, "items": [item(i) for i in answer["items"] if i["topic"] == n]}
               for n, name in sorted(STANDARD_TOPICS.items())]
+    # what a generated issue was chosen from (SPEC-0022 REQ-2207); a scheduled one carries nothing of it
+    chosen_from = {"chosen_from": {"skip": run.request.skip, "can_be_summarised": run.summarisable,
+                                   "left_out": run.left_out}} if run.request.origin == "generated" else {}
     return {
         "focus": list(run.request.focus),
         "in_short": [{"item": s["item"], "text": s["text"]} for s in answer["in_short"]],
@@ -280,6 +347,7 @@ def assemble(answer: Json, run: Run, warnings: Iterable[str] = ()) -> Json:
                    "withheld": len(run.selection.withheld)},
         "always_stay": list(answer["always_stay"]),
         "warnings": list(warnings),
+        **chosen_from,
     }
 
 
@@ -381,10 +449,14 @@ def prepare(folder: Path, state: Path) -> int:
             run = Run(open_request(conn, inputs, today))
         with _connect() as conn:
             items = load_items(conn, run.request)
-        run = Run(run.request, len(items), select(items, may_give_to_writer, run.request.focus))
+            chosen_from, left_out = leave_out(conn, run.request, items)
+        run = Run(run.request, len(items), select(chosen_from, may_give_to_writer, run.request.focus),
+                  summarisable=sum(may_give_to_writer(i.source_id) for i in chosen_from), left_out=left_out)
         print(f"newsletter: {len(items)} Radar items in the period, {len(run.selection.candidates)} on the shortlist,"
               f" {len(run.selection.withheld)} withheld by their source's terms")
-        run = Run(run.request, run.items, run.selection, read_sources(run.selection.candidates))
+        if run.request.skip:
+            print(f"newsletter: {run.summarisable} new items that can be summarised, {left_out} left out")
+        run = replace(run, sources=read_sources(run.selection.candidates))
         print(f"newsletter: {len(run.sources.read)} read, {len(run.sources.not_read)} not read;"
               f" {_counts(reading_use(run))}")
         if not run.sources.read:

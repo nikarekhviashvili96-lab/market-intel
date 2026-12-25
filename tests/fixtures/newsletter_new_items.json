@@ -1,0 +1,278 @@
+{
+ "about": "SPEC-0022 AC-2204: hand-made rows, no real title. Read by tests/test_newsletter_skip.py (the job) and web/tests/newsletter-new-items.test.ts (the site): both must name the same new items for the same period.",
+ "issues": [
+  {
+   "id": 1,
+   "kind": "regulatory",
+   "status": "ok",
+   "origin": "generated",
+   "start": "2027-01-01",
+   "end": "2027-01-10",
+   "asked_at": "2027-01-10T10:00:00+00:00"
+  },
+  {
+   "id": 2,
+   "kind": "regulatory",
+   "status": "ok",
+   "origin": "scheduled",
+   "start": "2026-12-01",
+   "end": "2026-12-31",
+   "asked_at": "2027-01-03T04:30:00+00:00"
+  },
+  {
+   "id": 3,
+   "kind": "regulatory",
+   "status": "ok",
+   "origin": "generated",
+   "start": "2026-11-01",
+   "end": "2026-11-30",
+   "asked_at": "2026-12-01T09:00:00+00:00"
+  },
+  {
+   "id": 4,
+   "kind": "weekly",
+   "status": "ok",
+   "origin": "generated",
+   "start": "2027-01-11",
+   "end": "2027-01-12",
+   "asked_at": "2027-01-15T09:00:00+00:00"
+  },
+  {
+   "id": 5,
+   "kind": "regulatory",
+   "status": "rejected",
+   "origin": "generated",
+   "start": "2027-01-11",
+   "end": "2027-01-12",
+   "asked_at": "2027-01-15T09:00:00+00:00"
+  }
+ ],
+ "summarised": [
+  {
+   "issue": 1,
+   "link": "https://www.eba.europa.eu/new-items/a-summarised"
+  },
+  {
+   "issue": 2,
+   "link": "https://www.eba.europa.eu/new-items/f-original"
+  },
+  {
+   "issue": 3,
+   "link": "https://www.eba.europa.eu/new-items/g-original"
+  },
+  {
+   "issue": 4,
+   "link": "https://www.eba.europa.eu/new-items/e-original"
+  },
+  {
+   "issue": 5,
+   "link": "https://www.eba.europa.eu/new-items/e-original"
+  }
+ ],
+ "items": [
+  {
+   "source_id": "eba",
+   "title": "Sample guidelines on liquidity buffers",
+   "link": "https://www.eba.europa.eu/new-items/a-summarised",
+   "published_at": "2027-01-04T08:00:00+00:00",
+   "stored_at": "2027-01-04T08:00:00+00:00"
+  },
+  {
+   "source_id": "eba",
+   "title": "Sample report on deposit cover",
+   "link": "https://www.eba.europa.eu/new-items/a-not-read",
+   "published_at": "2027-01-05T08:00:00+00:00",
+   "stored_at": "2027-01-05T08:00:00+00:00"
+  },
+  {
+   "source_id": "fsb",
+   "title": "Sample note on payment outages",
+   "link": "https://www.eba.europa.eu/new-items/a-withheld",
+   "published_at": "2027-01-06T08:00:00+00:00",
+   "stored_at": "2027-01-06T08:00:00+00:00"
+  },
+  {
+   "source_id": "bis",
+   "title": "Sample paper on token settlement",
+   "link": "https://www.eba.europa.eu/new-items/a-passed-over",
+   "published_at": "2027-01-07T08:00:00+00:00",
+   "stored_at": "2027-01-10T09:59:59+00:00"
+  },
+  {
+   "source_id": "fsb",
+   "title": "Sample statement on stress testing",
+   "link": "https://www.eba.europa.eu/new-items/e-original",
+   "published_at": "2027-01-04T09:00:00+00:00",
+   "stored_at": "2027-01-04T09:00:00+00:00"
+  },
+  {
+   "source_id": "fsb",
+   "title": "Sample report on resolution funding",
+   "link": "https://www.eba.europa.eu/new-items/b-afternoon",
+   "published_at": "2027-01-10T16:00:00+00:00",
+   "stored_at": "2027-01-10T16:00:00+00:00"
+  },
+  {
+   "source_id": "ecb",
+   "title": "Sample opinion on recovery plans",
+   "link": "https://www.eba.europa.eu/new-items/c-stored-late",
+   "published_at": "2027-01-05T08:00:00+00:00",
+   "stored_at": "2027-01-12T06:00:00+00:00"
+  },
+  {
+   "source_id": "eba",
+   "title": "SAMPLE guidelines on liquidity buffers.",
+   "link": "https://www.eba.europa.eu/new-items/d-copy",
+   "published_at": "2027-01-12T08:00:00+00:00",
+   "stored_at": "2027-01-12T08:00:00+00:00"
+  },
+  {
+   "source_id": "fsb",
+   "title": "Sample statement on stress testing",
+   "link": "https://www.eba.europa.eu/new-items/e-copy-of-passed-over",
+   "published_at": "2027-01-12T09:00:00+00:00",
+   "stored_at": "2027-01-12T09:00:00+00:00"
+  },
+  {
+   "source_id": "ecb",
+   "title": "Sample monthly supervision letter",
+   "link": "https://www.eba.europa.eu/new-items/f-original",
+   "published_at": "2026-12-20T08:00:00+00:00",
+   "stored_at": "2026-12-20T08:00:00+00:00"
+  },
+  {
+   "source_id": "ecb",
+   "title": "Sample monthly supervision letter",
+   "link": "https://www.eba.europa.eu/new-items/f-copy",
+   "published_at": "2027-01-13T08:00:00+00:00",
+   "stored_at": "2027-01-13T08:00:00+00:00"
+  },
+  {
+   "source_id": "bis",
+   "title": "Sample quarterly banking statistics",
+   "link": "https://www.eba.europa.eu/new-items/g-original",
+   "published_at": "2026-11-25T08:00:00+00:00",
+   "stored_at": "2026-11-25T08:00:00+00:00"
+  },
+  {
+   "source_id": "bis",
+   "title": "Sample quarterly banking statistics",
+   "link": "https://www.eba.europa.eu/new-items/g-copy",
+   "published_at": "2027-01-13T09:00:00+00:00",
+   "stored_at": "2027-01-13T09:00:00+00:00"
+  },
+  {
+   "source_id": "fed",
+   "title": "Sample rule on capital surcharges",
+   "link": "https://www.eba.europa.eu/new-items/h-first",
+   "published_at": "2027-01-11T10:00:00+00:00",
+   "stored_at": "2027-01-11T10:00:00+00:00"
+  },
+  {
+   "source_id": "fed",
+   "title": "Sample rule on capital surcharges",
+   "link": "https://www.eba.europa.eu/new-items/h-again",
+   "published_at": "2027-01-12T10:00:00+00:00",
+   "stored_at": "2027-01-12T10:00:00+00:00"
+  },
+  {
+   "source_id": "esrb",
+   "title": "Sample warning on property lending",
+   "link": "https://www.eba.europa.eu/new-items/i-second-before",
+   "published_at": "2027-01-10T23:59:59+00:00",
+   "stored_at": "2027-01-10T23:59:59+00:00"
+  },
+  {
+   "source_id": "esrb",
+   "title": "Sample advice on fund leverage",
+   "link": "https://www.eba.europa.eu/new-items/i-first-second",
+   "published_at": "2027-01-11T00:00:00+00:00",
+   "stored_at": "2027-01-11T00:00:00+00:00"
+  },
+  {
+   "source_id": "esrb",
+   "title": "Sample review of cyber drills",
+   "link": "https://www.eba.europa.eu/new-items/i-last-second",
+   "published_at": "2027-01-14T23:59:59+00:00",
+   "stored_at": "2027-01-14T23:59:59+00:00"
+  },
+  {
+   "source_id": "esrb",
+   "title": "Sample minutes of the board",
+   "link": "https://www.eba.europa.eu/new-items/i-second-after",
+   "published_at": "2027-01-15T00:00:00+00:00",
+   "stored_at": "2027-01-15T00:00:00+00:00"
+  },
+  {
+   "source_id": "eba",
+   "title": "Sample opinion on own funds",
+   "link": "https://www.eba.europa.eu/new-items/j-december",
+   "published_at": "2026-12-20T09:00:00+00:00",
+   "stored_at": "2026-12-21T09:00:00+00:00"
+  },
+  {
+   "source_id": "eba",
+   "title": "Sample answer on large exposures",
+   "link": "https://www.eba.europa.eu/new-items/j-december-late",
+   "published_at": "2026-12-20T10:00:00+00:00",
+   "stored_at": "2027-01-04T10:00:00+00:00"
+  },
+  {
+   "source_id": "fsb",
+   "title": "Sample guidelines on liquidity buffers",
+   "link": "https://www.eba.europa.eu/new-items/k-other-institution",
+   "published_at": "2027-01-13T10:00:00+00:00",
+   "stored_at": "2027-01-13T10:00:00+00:00"
+  }
+ ],
+ "periods": [
+  {
+   "start": "2027-01-11",
+   "end": "2027-01-14",
+   "items": 9,
+   "left_out": 2,
+   "new": [
+    "https://www.eba.europa.eu/new-items/e-copy-of-passed-over",
+    "https://www.eba.europa.eu/new-items/g-copy",
+    "https://www.eba.europa.eu/new-items/h-first",
+    "https://www.eba.europa.eu/new-items/i-first-second",
+    "https://www.eba.europa.eu/new-items/i-last-second",
+    "https://www.eba.europa.eu/new-items/k-other-institution"
+   ]
+  },
+  {
+   "start": "2027-01-01",
+   "end": "2027-01-14",
+   "items": 17,
+   "left_out": 7,
+   "new": [
+    "https://www.eba.europa.eu/new-items/b-afternoon",
+    "https://www.eba.europa.eu/new-items/c-stored-late",
+    "https://www.eba.europa.eu/new-items/e-copy-of-passed-over",
+    "https://www.eba.europa.eu/new-items/g-copy",
+    "https://www.eba.europa.eu/new-items/h-first",
+    "https://www.eba.europa.eu/new-items/i-first-second",
+    "https://www.eba.europa.eu/new-items/i-last-second",
+    "https://www.eba.europa.eu/new-items/i-second-before",
+    "https://www.eba.europa.eu/new-items/k-other-institution"
+   ]
+  },
+  {
+   "start": "2026-12-01",
+   "end": "2027-01-14",
+   "items": 20,
+   "left_out": 10,
+   "new": [
+    "https://www.eba.europa.eu/new-items/b-afternoon",
+    "https://www.eba.europa.eu/new-items/c-stored-late",
+    "https://www.eba.europa.eu/new-items/e-copy-of-passed-over",
+    "https://www.eba.europa.eu/new-items/h-first",
+    "https://www.eba.europa.eu/new-items/i-first-second",
+    "https://www.eba.europa.eu/new-items/i-last-second",
+    "https://www.eba.europa.eu/new-items/i-second-before",
+    "https://www.eba.europa.eu/new-items/j-december-late",
+    "https://www.eba.europa.eu/new-items/k-other-institution"
+   ]
+  }
+ ]
+}
