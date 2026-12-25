@@ -14,7 +14,7 @@
       "href": "/economy",
       "owns": ["/economy"],
       "tabs": [
-        { "href": "/economy/georgia", "name": "Georgia", "sees": "everyone", "why": "sources", "sources": ["nbg", "geostat", "ocmedia", "jamnews", "netgazeti", "forbesge", "googlenews"] },
+        { "href": "/economy/georgia", "name": "Georgia", "sees": "everyone", "why": "sources", "sources": ["nbg", "geostat", "pfg", "ocmedia", "jamnews", "netgazeti", "forbesge", "googlenews"] },
         { "href": "/economy/united-states", "name": "United States", "sees": "everyone", "why": "sources", "sources": ["fred"] }
       ]
     },

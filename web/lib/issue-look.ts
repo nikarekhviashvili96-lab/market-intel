@@ -4,6 +4,7 @@
 // values lib/issues.ts already checked.
 import { sourceInitials, sourceLogoPath } from "./logos";
 import { INSTITUTIONS } from "./radar-institutions";
+import { LITTLE } from "./newsletter-new-items";
 import type { IssueBody, IssueItem, IssueRow } from "./issues";
 
 /** Every link to a source opens in a new tab and tells the other site nothing of this one (point 8). */
@@ -55,6 +56,18 @@ export function issueSize(body: IssueBody): string[] {
 /** The quiet line after "Draft" on the issue page: how the issue was started, the stories, the minutes to read. */
 export function issueFacts(issue: IssueRow, scheduled: string): string[] {
   return [issueStarted(issue, scheduled), ...issueSize(issue.body)].filter((f): f is string => f !== null);
+}
+
+/** What a generated issue says of its choice of items (SPEC-0022 REQ-2207): what "Skip what I already have" left out,
+ *  and that few items were there to choose from. A scheduled issue, and one stored without the counts, says neither. */
+export function choiceLines(issue: IssueRow): string[] {
+  const from = issue.body.chosenFrom;
+  if (!from || issue.origin !== "generated") return [];
+  const { skip, canBeSummarised: n, leftOut } = from;
+  return [
+    skip && leftOut > 0 ? `Left out, because an earlier issue already had ${leftOut === 1 ? "it" : "them"}: ${plural(leftOut, "item", "items")}.` : null,
+    n >= 1 && n <= LITTLE ? `Short issue: only ${skip ? plural(n, "new item", "new items") : plural(n, "item", "items")} in this period.` : null,
+  ].filter((line) => line !== null);
 }
 
 /** Where a topic's part stands on the page: the address its pill jumps to. */

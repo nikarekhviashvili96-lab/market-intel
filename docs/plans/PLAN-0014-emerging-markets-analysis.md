@@ -285,3 +285,5 @@ real analysis on live.
   low, fixed.
 
 ## გადახრები
+
+- 2026-12-25 — page order, the owner's word: this plan's block "What is happening" is the top slot of the page, above the key figures ("When "What is happening" is built later, it stays at the top"); below it come the key figures, all the data open, the news, the sources and the calendar line. The slot is marked in `web/app/economy/CountryView.tsx`. The owner's words are in the deviations of [[PLAN-0005-menu-and-page-order]].

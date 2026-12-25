@@ -1,9 +1,10 @@
 // The country template (SPEC-0017 REQ-1703): one page shape for every country of lib/economy/countries.ts, drawn from
-// the country's entry alone. The blocks come in one order (SPEC-0018 REQ-1801): the key figures in one line, "Important
-// news", then a closed "More data" that holds every other block — the entry's groups with their charts, More for this
-// country (left out when the entry has none) and the calendar line — and below it, always visible, the sources. A
-// block with nothing stored says so in one plain line (REQ-1705). This file knows tile kinds, line transforms and
-// caption parts, which are code; it names no country — a country is data.
+// the country's entry alone. The blocks come in one order, the owner's of 2026-12-25 (it replaces the order of SPEC-0018
+// REQ-1801): the place of "What is happening", the key figures in one line, all the data — every group of figures and
+// every chart, open on the page — the news, the sources, and last the calendar line. The order is written here and only
+// here: an entry can neither move a block nor fold one. A block with nothing stored says so in one plain line
+// (REQ-1705). This file knows tile kinds, line transforms and caption parts, which are code; it names no country — a
+// country is data.
 import Link from "next/link";
 import FeedCards from "@/app/components/FeedCards";
 import KeyFigures from "@/app/components/KeyFigures";
@@ -129,7 +130,7 @@ function Chart({ chart, d }: { chart: ChartSpec; d: Data }) {
   );
 }
 
-/** A group under "More data". `drawnAbove`: the keys of the figures the key line shows — they are not drawn again. */
+/** A group of the data block. `drawnAbove`: the keys of the figures the key line shows — they are not drawn again. */
 function Group({ group, d, drawnAbove }: { group: GroupSpec; d: Data; drawnAbove: Set<string> }) {
   const tiles = group.tiles.map((spec) => tileOf(spec, d)).filter((t) => !drawnAbove.has(t.key));
   const charts = group.charts.map((chart) => <Chart key={chart.testId} chart={chart} d={d} />);
@@ -172,7 +173,7 @@ export default function CountryView({
       : [];
   const credits = [...new Set(entry.credits.series.map((id) => series.get(id)?.row.credit_line).filter(Boolean))].sort() as string[];
 
-  // the key line: the first KEY_LINE candidates, each named with the group it belongs to under "More data"
+  // the key line: the first KEY_LINE candidates, each named with the group it belongs to in the data below
   const groups = [...entry.indicators, ...entry.more];
   const keyTiles = entry.keyFigures.tiles.slice(0, KEY_LINE).map((spec) => {
     const tile = tileOf(spec, d);
@@ -186,7 +187,7 @@ export default function CountryView({
 
   return (
     <>
-      {/* the place of "What is happening" (SPEC-0018 REQ-1801, from step D): nothing is shown here yet */}
+      {/* the place of "What is happening" (SPEC-0018 step D): the top of the page; nothing is shown here yet */}
 
       <div data-block="key">
         {entry.keyFigures.look === "figures" ? (
@@ -195,7 +196,7 @@ export default function CountryView({
           <section aria-label={entry.keyFigures.label} className={KEY_COLUMNS}>
             {keyTiles.map((k) => (
               <div key={k.tile.key} data-group={k.group} className="flex min-w-0 flex-col gap-1.5">
-                {/* the figure's source, by name, for the reader: in "More data" its group's heading says it */}
+                {/* the figure's source, by name, for the reader: in the data below its group's heading says it */}
                 <p data-testid="tile-source" className="text-xs text-ink-3">
                   {k.group}
                 </p>
@@ -204,6 +205,12 @@ export default function CountryView({
             ))}
           </section>
         )}
+      </div>
+
+      <div data-block="data" className="flex flex-col gap-8">
+        {groups.map((g) => (
+          <Group key={g.label} group={g} d={d} drawnAbove={drawnAbove} />
+        ))}
       </div>
 
       <div className="flex flex-col gap-3">
@@ -242,48 +249,38 @@ export default function CountryView({
         )}
       </div>
 
-      {/* every other block of the page: closed when the page opens, its content already in the page (REQ-1801) */}
-      <details data-block="more-data">
-        {/* the browser's own disclosure: its mark, the keyboard and no script; 44 px high for a finger */}
-        <summary className={`${BLOCK_HEADING} min-h-11 cursor-pointer py-2`}>More data</summary>
-        <div className="flex flex-col gap-8 pt-6">
-          {entry.indicators.map((g) => (
-            <Group key={g.label} group={g} d={d} drawnAbove={drawnAbove} />
-          ))}
-
-          {entry.more.length ? (
-            <>
-              <h2 data-block="more" className={BLOCK_HEADING}>
-                More for this country
-              </h2>
-              {entry.more.map((g) => (
-                <Group key={g.label} group={g} d={d} drawnAbove={drawnAbove} />
-              ))}
-            </>
-          ) : null}
-
-          <div className="flex flex-col gap-3">
-            <h2 data-block="calendar" className={BLOCK_HEADING}>
-              Calendar
-            </h2>
-            <p className={PLAIN_LINE}>No calendar yet</p>
-          </div>
-        </div>
-      </details>
-
       <SourcesFooter credits={headlines.length && region ? [...credits, region.credit] : credits} fred={entry.credits.fred} />
+
+      {/* the very end of the page, below the sources (the owner, 2026-12-25) */}
+      <div className="flex flex-col gap-3">
+        <h2 data-block="calendar" className={BLOCK_HEADING}>
+          Calendar
+        </h2>
+        <p className={PLAIN_LINE}>No calendar yet</p>
+      </div>
     </>
   );
 }
 
 /** Grey placeholders of about the page's shape, from the entry, until its data arrives (SPEC-0016 REQ-1606): the key
- *  line, the news and the one closed line of "More data" — the page's new order (SPEC-0018 REQ-1801). */
+ *  line, each group's other figures and its charts, the news — in the page's order. */
 export function CountrySkeleton({ entry }: { entry: Country }) {
+  const above = entry.keyFigures.tiles.slice(0, KEY_LINE).map((t) => JSON.stringify(t));
   return (
     <>
-      <TilesSkeleton count={Math.min(KEY_LINE, entry.keyFigures.tiles.length)} label={entry.keyFigures.label} />
+      <TilesSkeleton count={above.length} label={entry.keyFigures.label} />
+      {[...entry.indicators, ...entry.more].map((g) => {
+        const rest = g.tiles.filter((t) => !above.includes(JSON.stringify(t))).length;
+        return (
+          <div key={g.label} className="flex flex-col gap-4">
+            {rest ? <TilesSkeleton count={rest} label={g.label} /> : null}
+            {g.charts.map((c) => (
+              <CardSkeleton key={c.testId} label={c.label} />
+            ))}
+          </div>
+        );
+      })}
       <RowsSkeleton rows={entry.news ? entry.news.shown : 1} label="news" />
-      <CardSkeleton label="more data" className="h-11" />
     </>
   );
 }

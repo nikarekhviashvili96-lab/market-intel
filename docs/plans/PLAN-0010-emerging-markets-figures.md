@@ -341,3 +341,6 @@ The questions as they were offered:
 ## გადახრები
 
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
+
+- 2026-12-25 — page order, the owner's word: key figures, all the data open, news, sources, the calendar line last; there is no "More data" fold. Wherever this plan says "More data", read "the data, open on the page"; the owner's words are in the deviations of [[PLAN-0005-menu-and-page-order]].
+- 2026-12-25 — added to this plan by the owner (D-133): the Pension Fund's daily fetch returns together with the soft failure of [[ADR-0113-economy-sources-soft-failure-forecast-series-country-list]], on the owner's four conditions: "a failure of this one source must not turn the run red, must not send an email, and must cost at most a few seconds. It must still be written in the run's log." And: "A failure of any other source still turns the run red." Until then its page shows the stored rows with their dates, and `pfg` stays out of `GEORGIA_SOURCES`.

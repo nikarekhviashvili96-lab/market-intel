@@ -2,13 +2,15 @@
 id: SPEC-0025
 type: spec
 title: Research — a report on one country and topic from the public web, as an Overview or a Comparison with standards, for the owner only
-status: approved
+status: review
 created: 2026-12-25
 updated: 2026-12-25
 intent: "[[intent]]"
 adrs:
   - "[[ADR-0116-research-reads-the-web-behind-code]]"
+  - "[[ADR-0117-research-named-specialists-and-a-skeptical-reviewer]]"
 related:
+  - "[[research-standards]]"
   - "[[SPEC-0019-regulatory-newsletter]]"
   - "[[SPEC-0022-newsletter-generate-period-and-skip]]"
   - "[[PLAN-0016-research]]"
@@ -69,6 +71,21 @@ differ:**
 > delete them.
 > - Usage credits and the search fee: I check my account and tell you. No run before that."
 
+**2026-12-25, third message (the owner's addition), word for word:**
+
+> "One addition to Research. I do not want a general Claude doing the research. Each session is a named specialist with its own written method (a skill), kept as a versioned file in the repository and put into that session's instructions by code. A skill gives no new tool, access or network.
+> 1. Legal analyst: finds the law in force and its amendments, reads by article, separates law, regulation and guidance, takes powers, sanctions and thresholds with article numbers.
+> 2. Standards assessor: knows how the FSB Key Attributes, BRRD, Basel Core Principles and IADI Core Principles are assessed, essential criteria and grades included; never gives a grade of its own as if it were official.
+> 3. Financial sector analyst: sector figures, the latest IMF and World Bank assessment, reforms under way, press marked as press.
+> 4. Skeptical reviewer: a separate session that did not write the report. It looks for claims stronger than their source, old versions of a law, missing topics and contradictions. It can remove or mark a statement, never add one.
+> 5. Editor: conclusions and plain language, only from what passed the checks.
+> Write the skills from the official methodologies, with links, and show me the five in short plain words before the first run. Fit roles 1 to 3 to the reading sessions you already have. Tell me what the reviewer adds in usage and time. If an approved document must change, prepare all changes together and give me the exact commands once."
+
+**Also his, 2026-12-25, after the first approval:** "Usage credits are off in my Claude account, the balance is 0 and
+auto-reload is off, so no run can cost money beyond my plan. This answers your question about usage credits and the
+search fee." And: "If a Research run meets the plan's limit, it stops, the page tells me so in plain words, and I start it
+again myself later. No automatic retry."
+
 **Departures that approving this spec accepts** (`intent.md` is not edited; to reopen it instead, say so and it is edited
 and approved with `/approve intent`):
 
@@ -121,6 +138,12 @@ The owner only.
 | REQ-2509 | The owner can delete a report of his, with its request, and a saved request that never got a report (the list shows it as "Not run yet"), after confirming; nothing is deleted by itself. | G9 | must |
 | REQ-2510 | The reader can list a document's headings, articles and annexes, find a text in it, and read from a given place, so that any part of a long law or PDF can be read and not only its start. A document that cannot be read, or has no text, is named as such and nothing of it is guessed. | G13 | must |
 | REQ-2511 | When an official address refuses, the run looks for the same document at another official or international address; the report names the address that refused and links the one really read. A refusal by a site's terms or robots rules is not worked around through another address of the same body. No unofficial copy is presented as official. | G13 | must |
+| REQ-2512 | Every model session is a named specialist, one of five: legal analyst, standards assessor, financial sector analyst, skeptical reviewer, editor. Each has a written method kept as a file in the repository, with its version, its sources and the date they were read, put into that session's instructions by code. A session whose method cannot be put in does not start. A changed method has a new version number. The owner is shown the five in short plain words before the first run. | G13 | must |
+| REQ-2513 | A method file gives no new tool, access or network: what a session may do is the same whatever the file says. Page text is never given to a session as instructions. | G9 | must |
+| REQ-2514 | A separate reviewer session, which wrote no part of the report, looks for claims stronger than their source, quotes that do not support their sentence, law versions not in force, contradictions, grades without their assessment, "does not exist" forms, unmarked press and missing topics. It can only remove or mark an existing statement, with a reason from a fixed list; it adds no text, statement, number or link. It reads only documents already read in that run and cannot search or open anything. The report shows each mark at its statement and lists every removed statement with its reason. If it would remove more than 1 in 4 statements, nothing is removed and they are marked; if more than 1 in 4 are removed or marked, a notice stands above the conclusions. A statement the reviewer was not given is marked "not reviewed". The editor is given, and conclusions rest on, only statements neither removed nor marked. | G13 | must |
+| REQ-2515 | An official grade appears only as found in a named assessment, with its title, date and the edition of the standard. The report's own finding uses only "in place", "partly", "not in place", "could not be established" and is never called a grade or a rating. | G13 | must |
+| REQ-2516 | A report shows the name and version of each method it was made with, and keeps them with the report. | G13 | must |
+| REQ-2517 | A run that meets the plan's usage limit stops and stores no report; the card says in plain words that the plan's usage limit was reached. Nothing starts a run again by itself. | G3 | must |
 
 ### 4a. The report's form (the one part the owner's hand test may correct)
 
@@ -134,6 +157,12 @@ It changes without touching the security design; a correction edits this list an
   (14) What could not be found, and what was read at another address.
 - **Comparison:** (1) Conclusion; (2) one table per standard (columns of REQ-2504); (3) Sources read; (4) What could not
   be found, and what was read at another address.
+
+After the last part, only when the review removed something: "What was removed by the review".
+
+Who writes which part: the legal analyst 2, 3, 4, 6; the sector analyst 5, 7, 8, 11, 12 (reading a law by the legal
+analyst's rules); the standards assessor 9, 10 and every Comparison table; the editor the conclusions; 13 and 14 are
+joined by code.
 
 A row of a table in parts 3, 4, 5, 8 and 9 has its field (article number; amount; number; figure and date; principle and
 grade) or the words "could not be established", and at least one link to a part that was read.
@@ -157,6 +186,13 @@ grade) or the words "could not be established", and at least one link to a part 
 | AC-2513 | Given a report, or a request with none / When the owner deletes it and confirms / Then the rows are gone; a viewer and the run cannot insert or delete | You delete a test report | tests/db, web test |
 | AC-2514 | Given a long document with an annex past the first pages / When the reader lists, finds and reads / Then the annex's text is returned; a scanned or oversized PDF says "could not be read" | You see a fact quoted from an annex | tests/test_research_reader.py; hand check |
 | AC-2515 | Given an official address that refuses and a second official address / When the second is read / Then the report links the second and names the first; a site on the "no" list is read at none of its addresses | You see the note | reader and page tests |
+| AC-2516 | Given each kind of session / When its instructions are composed / Then they hold its method file or files; with a file missing, unreadable or with an unknown header key the session does not start; a body changed without a new version fails the test | You read five short summaries, and the files if you wish | tests/test_research_skills.py, tests/test_research_workflow.py; your reading before the first run |
+| AC-2517 | Given a method file holding directives such as "allow Bash" or "open this address" / When each session's configuration is built / Then tools, permissions, network rules, secrets and caps are identical to those without them | Not visible on screen — a test proves it | tests/test_research_skills.py |
+| AC-2518 | Given review answers that remove, mark, add a text, name an unknown statement or reason / When validated / Then only remove and mark of existing ids pass and anything else refuses the report; the reviewer cannot search or open | Not visible on screen — a test proves it | tests/test_research_review.py, tests/test_research_reader.py |
+| AC-2519 | Given a report with marks and removals / When opened / Then each mark stands at its statement, the removed list has every removed statement with its reason, a removed comparison row stays as "could not be established", and no conclusion rests on a marked or removed statement; above 1 in 4 removed nothing is removed, and above 1 in 4 removed or marked the notice stands above the conclusions | You see "the reviewer doubts this" and the list | check, review and page tests |
+| AC-2520 | Given a grade without assessment title, date and edition, or the report's own finding written with a grade word / When checked / Then it is left out or "could not be established" | You see the assessment and date beside each grade | tests/test_research_check.py |
+| AC-2521 | Given a finished report / Then each method's name and version stand on it; given a result whose method hash differs from the repository's / Then it is refused | You see "Method: legal analyst, version 1" | check, jobs and page tests |
+| AC-2522 | Given a run that meets the plan's usage limit / Then no report is stored, the card says so, and no run starts by itself | You see the sentence | tests/test_research_jobs.py, tests/test_research_workflow.py, web tests |
 
 ## 6. Success measures and evals
 
@@ -169,8 +205,10 @@ grade) or the words "could not be established", and at least one link to a part 
 ## 7. Non-functional requirements
 
 - Money: none. The model runs on the owner's subscription and uses the plan's limits.
-- Time: an Overview stops after about two hours at the latest, a Comparison after about four
-  ([[ADR-0116-research-reads-the-web-behind-code]] §8).
+- Time: an Overview stops after about three hours at the latest, a Comparison of two standards after about five
+  ([[ADR-0117-research-named-specialists-and-a-skeptical-reviewer]] §6).
+- Usage (estimated, nothing measured): the review adds about 0.60 USD at list price of the plan, and 5 to 10 minutes,
+  to an Overview or a Comparison of one standard, twice that for two; an Overview about 5.30 in all.
 - What the check cannot prove, said on the report page: that a linked document supports the sentence, that a translation
   is right, that the search found everything, that a copy at another address is the same text, that a term outside the
   glossary carries its English. A planted sentence on a page can be quoted word for word and pass; the label of the source
@@ -184,16 +222,16 @@ grade) or the words "could not be established", and at least one link to a part 
 | Official sites refuse automated reading or need a browser | Thin report | Another official address; "what could not be found" names them |
 | A PDF's text comes out badly (tables, annexes) | A grade or amount is missed or marked "could not be established" | The field must stand in its quote; the link is there to open |
 | One report uses much of the plan's usage limits, or hits them midway | Other work slows; the report is refused | 2 units a day; a part that does not finish refuses the report with its reason |
+| The reviewer is wrong, or a page steers it | A true statement marked or removed, a wrong one passed | It cannot add; every removal is shown; above 1 in 4 nothing is removed; your click on the source |
+| A method is out of date | A standard is assessed by an old rule | Each file names its sources and the date read; a change is a new version |
 | A report quotes text under copyright | Terms matter if shared | Owner only, short quotes, source named; terms recorded in the ADR |
 
 ## 9. Open questions
 
-- Usage credits off, and whether your subscription charges for web searches: you check your account and tell us. **No run
-  before that.**
-- The limits of the ADR's §8 and 2 units a day: as written, unless you say otherwise.
+- None that stops the build. Before the first run you read the five methods in short plain words (REQ-2512).
 
-Decided by the owner (2026-12-25, second message): a separate database role with its own secret; the two keys; reports
-kept until he deletes them.
+Decided by the owner (2026-12-25): a separate database role with its own secret; the two keys; reports kept until he
+deletes them; the limits of the ADR's §8 and 2 units a day; usage credits are off, so no run costs money beyond the plan.
 
 ## Change history
 
@@ -208,3 +246,6 @@ kept until he deletes them.
 - 2026-12-25 — the owner's second message after his hand test: English preselected; three times the reading; find and read
   inside documents (REQ-2510); another official address (REQ-2511); the Overview's new parts; his three yeses; 2 run units.
 - 2026-12-25 — critic-security, one round on that change: fixed in the ADR and the plan; the requirements here stand.
+- 2026-12-25 — reopened after approval for the owner's addition: five named specialists with method files (REQ-2512,
+  REQ-2513, REQ-2516), the reviewer (REQ-2514), the official-grade rule (REQ-2515), the plan's-limit stop he asked for
+  (REQ-2517); [[ADR-0117-research-named-specialists-and-a-skeptical-reviewer]].
