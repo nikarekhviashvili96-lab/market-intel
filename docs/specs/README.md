@@ -32,3 +32,4 @@ title: სპეციფიკაციები — ინდექსი დ�
 | [[SPEC-0023-today-home-page]] | The home page "Today" — nine blocks from stored data: the date and three cities' times, the lari cards, one main story, "Market mood", the watchlist's movers, the digest's points, the comparison chart, rates and inflation, the newsletter and the Radar | review |
 | [[SPEC-0022-newsletter-generate-period-and-skip]] | Generate newsletter — three period choices ("Since my last issue", "From - to", one past month) and the tick box "Skip what I already have"; amends SPEC-0019 REQ-1904 without reopening it | review |
 | [[SPEC-0024-economy-euro-area-uk-japan]] | Economy — Euro area, United Kingdom and Japan on the one country template (the owner's pages) | review |
+| [[SPEC-0025-research]] | Research — a report on one country and topic from the public web (Overview or Comparison with standards), owner only, at Regulatory → Research | review |
