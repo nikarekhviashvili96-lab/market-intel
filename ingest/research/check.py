@@ -24,6 +24,8 @@ from ingest.research import text as t
 
 GOOD_PRACTICE = "good-practice"  # the "standard" without a stored list: the model chooses the requirements
 _RANK = {"official": 0, "international": 1, "press": 2}
+# the fixed sentences the page puts at a statement or under the title; every other sentence is written into the body whole
+PAGE_TEXTS = ("none_stated", "not_original", "ai_translation", "press_only", "chosen_by_ai", "method")
 _OPTIONAL = {"p4": ("article",), "p5": ("article",), "c2": ("article",)}
 
 
@@ -542,7 +544,7 @@ def body(report: Report, record: Record) -> dict[str, Any]:
         entry: dict[str, Any] = {"id": p["id"], "heading": p[language]}
         if p["id"] == "c2":  # one table for each standard
             parts += [{"id": "c2", "standard": x, "heading": f"{p[language]}: {form.STANDARDS[x][language]}",
-                       "columns": [form.COLUMNS[c][language] for c in form.COMPARISON_COLUMNS],
+                       "columns": [form.COLUMNS[c][language] for c in form.COMPARISON_COLUMNS], "fields": list(form.COMPARISON_COLUMNS),
                        "statements": [s for s in report.statements if s["standard"] == x]} for x in report.request.standards]
             continue
         if p["writer"] == "conclusions":
@@ -556,7 +558,8 @@ def body(report: Report, record: Record) -> dict[str, Any]:
                 *(_sentence("read_instead", language, refused=documents[n].refused, read=documents[n].address)
                   for n in sorted(used) if documents[n].refused)]
         else:
-            entry["columns"] = [form.COLUMNS[f][language] for f in ("name", *p["fields"])] if p.get("fields") else []
+            entry["fields"] = ["name", *p["fields"]] if p.get("fields") else []  # what each column holds, for the page
+            entry["columns"] = [form.COLUMNS[f][language] for f in entry["fields"]]
             entry["statements"] = [s for s in report.statements if s["part"] == p["id"]]
             # official and international sources first
             entry["statements"].sort(key=lambda s: min(_RANK[documents[n].label] for n in s["documents"]))
@@ -573,6 +576,7 @@ def body(report: Report, record: Record) -> dict[str, Any]:
     return {
         "mode": mode, "language": language, "standards": list(report.request.standards), "parts": parts, "notes": notes,
         "marks": {mark: text[language] for mark, text in form.MARKS.items()},
+        "texts": {name: form.TEXTS[name][language] for name in PAGE_TEXTS},
         "notice": _sentence("many_doubted", language, **report.notice) if report.notice else None,
         "removed": {"heading": form.TEXTS["removed_heading"][language], "statements": report.removed} if report.removed else None,
         "documents": [{"number": n, "address": d.address, "title": d.title, "label": d.label,
