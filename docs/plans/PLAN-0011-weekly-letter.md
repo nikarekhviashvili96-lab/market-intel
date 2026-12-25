@@ -336,6 +336,13 @@ them their own rule: their sites' terms are in no table.
 and ₽; the codes CNY, RMB, INR, RUB; yen, yuan, renminbi, franc(s), rupee(s), rouble(s); and after a number trillion(s),
 the plurals, mn, mln, mio, b, bln, tn, trn. "Nvidia reached 5 trillion" with a title that says "$5 trillion" passed
 before. Undo: take the words out of `ingest/weekly_words.json`.
+2026-12-25 — T4, after the independent review: a figure of the market part is now taken only from the facts' value texts,
+not from their dates and names; a series' name stands with its digits only as a name ("S&P 500", "the 10-year yield", not
+"a 10-year low"); "points" is right only for the VIX's move, or as the cited title says it. The newest stored day, not
+the week's Friday, is the known date (on a holiday nothing closed on the Friday).
+2026-12-25 — T4: the week's first and last day may be written together after the word "week" ("in the week of December 12
+to 18"); neither is a known date by itself. Chosen over only forbidding it in the instructions, because a wrong date
+refuses the letter at once, without a second try, and the writer is given the range.
 2026-12-25 — T4: built. The word lists start as REQ-2007 gives them, with one exception made by code: a count the facts
 write themselves ("+119k" of payrolls) is no amount of money, or a letter could never tell the payrolls. Three points
 the spec leaves open: (1) a market paragraph that cites nothing may not name an outside event either (the Digest's own

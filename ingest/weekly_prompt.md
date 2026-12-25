@@ -12,9 +12,11 @@ What to read:
 - Each paragraph is an object with `text` and `cause_id`. One or two figures a paragraph; not every figure is needed.
   Tell what moved, what turned during the week and how the parts fit together.
 - Figures: copy a `_text` or `text` of `facts` exactly, with its digits, its unit and its sign. `abs_text` is the same
-  move without its sign, for "fell 2.93%". Never round, add, convert, compare by calculation or count yourself. A date
-  is a `date_text` of the facts.
-- Name a fund as its `name` does. It is a fund, not the index, gold or oil itself.
+  move without its sign, for "fell 2.93%". Never round, add, convert, compare by calculation or count yourself. Only the
+  VIX moves in "points". A date is a `date_text` of the facts; no year without its month. The first and the last day of
+  `week` stand only together and after the word "week": "in the week of December 5 to 11".
+- Name a fund as its `name` does. It is a fund, not the index, gold or oil itself. A digit of a name stands only in that
+  name: "S&P 500", "the 10-year yield", never "a 10-year low".
 - A cause: a paragraph may say why something moved only when `cause_id` is the `id` of one of the `causes`, or the `cite`
   of one of the releases, and that source supports it. One source a paragraph. Each cause has a `kind`, a `publisher`,
   a `title` and a `date`; you know it by its title only, so say no more than the title says, and use no figure that is

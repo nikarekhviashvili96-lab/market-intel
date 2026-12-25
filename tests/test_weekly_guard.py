@@ -85,6 +85,76 @@ def test_a_hard_fault_refuses_at_once(rule: str, change: Change) -> None:
     assert found.decision == "refused" and rule in found.verdict.rules and rule in (found.reason or "")
 
 
+@pytest.mark.parametrize("text", [
+    "The VIX rose 18 points.",  # the 18 of December 18
+    "S&P 500 (SPY) rose 12% in the week.",  # the 12 of the month
+    "S&P 500 (SPY) moved by 2026 in the week.",
+    "S&P 500 (SPY) rose by 500 in the week.",  # the 500 of its own name
+    "S&P 500 (SPY) stood at S&P 500% on Friday.",
+    "The 2-year yield rose by 2 in the week.",
+    "Bonds had a 2-year low.",  # the 2 of a yield's name, and a claim nobody checked
+    "The 10-year yield rose 11 points.",  # 11 bp
+    "The 10-year yield rose 4.31 points.",  # a level
+    "S&P 500 (SPY) rose 3.13 points.",  # 3.13%
+    "The VIX fell 1.21 points.",
+])
+def test_a_figure_comes_from_a_value_and_keeps_its_unit(text: str) -> None:
+    found = judge(changed(paragraph(0, text)))
+    assert (found.decision, found.verdict.rules) == ("refused", ["numbers"])
+
+
+@pytest.mark.parametrize("text", [
+    "The VIX fell 1.20 points to 17.00.", "The VIX had a 1.20-point fall.",
+    "The S&P 500 fund rose 3.13%, the best of the six.", "US 10-Year Treasury Yield: 4.31%.",
+    "The 2-year and 10-year yields rose.", "The 10-year Treasury yield rose 11 bp.", "The 10-year rose 11 bp to 4.31%.",
+    "The 2- and 10-year yields rose.", "The US 2s10s Spread (10Y − 2Y) widened to 72 bp.",
+    "S&P 500 (SPY) ended the week at 727.39 on December 18, 2026.",
+])
+def test_names_and_points_that_are_right(text: str) -> None:
+    assert judge(changed(paragraph(0, text))).verdict.problems == []
+
+
+def test_points_and_names_of_a_cited_title() -> None:
+    title = dataclasses.replace(HEADLINE, title="Dow slides 700 points while the S&P 500 holds up better than the chip makers of Asia")
+    kind = G.Weekly(FACTS, (RADAR, title))
+
+    def rules(text: str) -> list[str]:
+        return G.judge([changed(paragraph(3, text))], READINGS, kind).verdict.rules
+
+    assert rules("The Dow slid 700 points, Reuters reported.") == []
+    assert rules("The Dow slid 500 points, Reuters reported.") == ["numbers"]
+    # a name taken out of the figures still counts as copied words
+    assert rules("The S&P 500 holds up better than the chip makers of Asia, Reuters reported.") == ["copied words"]
+
+
+@pytest.mark.parametrize("text, rules", [
+    ("In the week of December 12 to 18 the market rose.", []),
+    ("In the week from December 12 through December 18, 2026, the market rose.", []),
+    ("The week (December 12 – 18, 2026) was calm.", []),
+    ("The market rose on December 12.", ["dates"]),  # a Saturday: no day of the prices
+    ("The market rose from December 12 to 18.", ["dates"]),  # no word of the week
+    ("In the week of December 12 to 19 the market rose.", ["dates"]),
+    ("In the week of December 13 to 18 the market rose.", ["dates"]),
+    ("In the week of December 12 to 18, 2025, the market rose.", ["numbers"]),
+    ("In the week of December 12 to 18% it rose.", ["dates", "numbers"]),
+])
+def test_the_weeks_own_range_is_a_date_only_with_the_word_week(text: str, rules: list[str]) -> None:
+    assert judge(changed(paragraph(0, text))).verdict.rules == rules
+
+
+def test_the_range_of_a_week_over_two_months() -> None:
+    friday = dt.date(2027, 1, 1)
+    closes = [(friday - dt.timedelta(days=8), 100.0), (friday - dt.timedelta(days=1), 101.0)]
+    facts = weekly_facts.build(inputs(week=weekly_facts.Week(friday), history={s: closes for s in weekly_facts.FUNDS}))
+
+    def rules(text: str) -> list[str]:
+        return judge({**answer(), "market": [{"text": text, "cause_id": None}]}, facts=facts).verdict.rules
+
+    assert rules("In the week of December 26, 2026 to January 1, 2027 the market rose.") == []
+    assert rules("In the week of December 26 to January 1 the market rose.") == []
+    assert "dates" in rules("In the week of December 26 to 31 the market rose.")
+
+
 @pytest.mark.parametrize("friday", [dt.date(2026, 12, 25), dt.date(2027, 1, 1), dt.date(2027, 3, 26)])
 def test_a_holiday_friday_is_no_date_of_the_prices(friday: dt.date) -> None:
     """Christmas, New Year's Day and Good Friday: the last close is the Thursday's, and only that day is known."""

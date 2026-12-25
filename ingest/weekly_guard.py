@@ -20,9 +20,11 @@ from pathlib import Path
 from typing import Any, Literal, TypedDict
 
 from ingest import newsletter_guard, weekly_terms
+from ingest.digest_facts import SERIES
 from ingest.digest_guard import CONNECTORS, DOUBLE_SIGN, JARGON, OUTSIDE
-from ingest.newsletter_guard import (FORMAT_RULES, MAX_LIST, IssueVerdict, Judgement, Written, WrittenItem, _check_text,
-                                     _same_units, _shown, _Source, _to_keep, one_line, public_lines, write_feedback)
+from ingest.newsletter_guard import (FORMAT_RULES, MAX_LIST, NUMBER, IssueVerdict, Judgement, Written, WrittenItem, _blank,
+                                     _check_text, _dates, _same_units, _shown, _Source, _to_keep, one_line, public_lines,
+                                     tokens, write_feedback)
 from ingest.newsletter_regulatory import _fits, _is_short, _sentences_in
 from ingest.newsletter_sources import Reading
 from ingest.weekly_candidates import Cause, Post
@@ -93,13 +95,71 @@ class _Given:
     published_at: dt.datetime
 
 
-def _texts(value: Any) -> list[str]:
-    """The facts' texts for the writer; ids are no figures."""
+# The fields of the facts that hold a figure, and those that hold a day: the 18 of "December 18" is no figure.
+_VALUES = frozenset({"text", "abs_text", "level_text", "value_text", "previous_text", "change_text"})
+_DAYS = frozenset({"date", "date_text", "period", "lowest_since_text", "highest_since_text"})
+
+
+def _texts(value: Any, fields: frozenset[str], name: str = "") -> list[str]:
+    """The facts' texts that stand in one of the fields."""
     if isinstance(value, dict):
-        return [t for key, v in value.items() if key not in ("id", "cite", "week_text") for t in _texts(v)]
+        return [t for key, v in value.items() for t in _texts(v, fields, key)]
     if isinstance(value, list):
-        return [t for v in value for t in _texts(v)]
-    return [value] if isinstance(value, str) else []
+        return [t for v in value for t in _texts(v, fields, name)]
+    return [value] if isinstance(value, str) and name in fields else []
+
+
+# What may not follow a name or a day: there its last digits would be a figure of their own ("S&P 500%")
+_NO_UNIT = r"(?![\w%]|[.,]\d|\s?(?:%|bps?\b))"
+_AFTER_A_MATURITY = (r"(?=\s(?:(?:US|government)\s)?(?:Treasur(?:y|ies)|yields?|notes?|bonds?|rates?|spread|both|rose|fell"
+                     r"|gained|lost|added|climbed|slipped|moved|ended|closed|finished|stood|was|is)\b)")
+
+
+def _names(facts: Mapping[str, Any]) -> re.Pattern[str]:
+    """The names of the week's series that hold a digit: whole, or without their brackets ("S&P 500 (SPY)", "S&P 500");
+    of a yield also its maturity beside a word of its kind ("the 10-year yield"), of the spread also "2s10s"."""
+    names = [_shown(s["name"]) for s in (*facts["series"], *facts["releases"])]
+    whole = {form for name in names for form in (name, re.sub(r"\s*\([^()]*\)$", "", name)) if re.search(r"\d", form)}
+    whole |= {pair for name in names for pair in re.findall(r"\b\d+s\d+s\b", name)}
+    spelled = [re.sub(r"\\?[ −-]", "[ −–-]", re.escape(form)) for form in sorted(whole, key=len, reverse=True)]
+    rules = [rf"(?<![\w.,]){_either(spelled)}{_NO_UNIT}"] if spelled else []
+    if years := {re.escape(y) for name in names for y in re.findall(r"(\d+\+?)[ -]Year", name, re.IGNORECASE)}:
+        one = _either(sorted(years))
+        rules.append(rf"(?<![\w.,+-])(?:{one}(?:[ -]year|-)(?:,? (?:and|or|to) |, ))*{one}[ -]year{_AFTER_A_MATURITY}")
+    return re.compile("|".join(rules) or r"(?!)", re.IGNORECASE)
+
+
+def _range(friday: dt.date) -> re.Pattern[str]:
+    """The week's own days, said as the week: "the week of December 12 to 18". Neither day is known by itself."""
+    first = friday - dt.timedelta(days=6)
+    month = "" if first.month != friday.month else "?"
+    return re.compile(
+        rf"\bweek\s(?:(?:of|from|between)\s)?\(?{first:%B} {first.day}(?:,? {first.year})?"
+        rf"\s?(?:to|through|until|and|[–—-])\s?(?:{friday:%B} ){month}{friday.day}(?:,? {friday.year})?{_NO_UNIT}"
+        rf"(?!{_POINTS.pattern})", re.IGNORECASE)
+
+
+_POINTS = re.compile(r"[\s-]?(?:(?:full|whole|index|volatility)\s)?points?\b", re.IGNORECASE)
+
+
+def _in_points(text: str) -> list[str]:
+    """The digits of every figure that counts points; "percentage points" and "basis points" are other units."""
+    text = _same_units(_shown(text))
+    text = _blank(text, (m.span() for m, _ in _dates(text)))
+    return [tokens(m[0])[0].digits for m in NUMBER.finditer(text) if _POINTS.match(text, m.end())]
+
+
+class _Week(_Source):
+    """What one paragraph may say. The title's own names are no figures either."""
+
+    def __init__(self, day: _Given, values: str, days: str, title: str, names: re.Pattern[str], written: str) -> None:
+        super().__init__(Reading(day, (), values, names.sub("name", _shown(title))))  # type: ignore[arg-type,type-var]
+        as_said = _Source(Reading(day, (), days, title))  # type: ignore[arg-type,type-var]
+        self._days = as_said._days
+        self._copies = as_said.copied(_same_units(_shown(written)))  # of the text as written: a name counts as its words
+
+    def copied(self, text: str) -> bool:
+        return self._copies
 
 
 def _strings(value: Any) -> list[str]:
@@ -119,9 +179,14 @@ class Weekly:
         # the day of the newest stored value, not the week's Friday: on a holiday nothing closed on it. Without a series
         # there is no market part to check.
         newest = max((s["date"] for s in facts["series"]), default=facts["week"])
-        self._last_day = dt.datetime.combine(dt.date.fromisoformat(newest), dt.time(), dt.UTC)
-        self._facts = "\n".join(_texts([facts["series"], facts["releases"]]))
-        self._counts = re.findall(r"\d[\d.,]*k\b", self._facts)  # "+119k" of payrolls is a figure of the facts, no money
+        self._last_day = _Given(dt.datetime.combine(dt.date.fromisoformat(newest), dt.time(), dt.UTC))
+        given = [facts["series"], facts["releases"]]
+        # with a sign between them that joins nothing: "2026-12-11" next to "December 15" would be read as more days
+        self._values, self._days = (" ; ".join(_texts(given, fields)) for fields in (_VALUES, _DAYS))
+        self._names, self._range = _names(facts), _range(dt.date.fromisoformat(facts["week"]))
+        # the one move that is told in points
+        self._points = {t.digits for s in facts["series"] if SERIES.get(s["id"]) == "pts" for t in tokens(s["week"]["text"])}
+        self._counts = re.findall(r"\d[\d.,]*k\b", self._values)  # "+119k" of payrolls is a figure of the facts, no money
         self._causes = {c.id: c for c in causes}
         self._releases = {r["cite"] for r in facts["releases"]}
 
@@ -204,8 +269,12 @@ class Weekly:
                 v.fail("cause", f"{where}: cites a headline and does not name its publisher")
             if "." in cause.publisher:  # "Investing.com" is a name here, no address
                 text = text.replace(cause.publisher, "the publisher")
-        given = _Source(Reading(_Given(self._last_day), (), self._facts, cause.title if cause else ""))  # type: ignore[arg-type,type-var]
-        _check_text(v, where, text, given)
+        title = cause.title if cause else ""
+        plain = self._range.sub("week", self._names.sub("name", _shown(text)))
+        _check_text(v, where, plain, _Week(self._last_day, self._values, self._days, title, self._names, text))
+        for digits in _in_points(plain):
+            if digits not in self._points and digits not in _in_points(title):
+                v.fail("numbers", f"{where}: {digits} points is no figure in points of the facts or of the cited title")
         if found := self.money(text):
             v.fail("money", f"{where}: {found!r} — no amount of money in the market part")
         self._style(v, where, text)
