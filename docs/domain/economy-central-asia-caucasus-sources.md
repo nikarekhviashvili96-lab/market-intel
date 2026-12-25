@@ -332,11 +332,42 @@ What the sample shows for a filter rule:
 - **Terms not found**: the central banks of Uzbekistan, Kyrgyzstan, Armenia and Azerbaijan; Azerbaijan's statistics
   committee; The Astana Times; Kursiv Media; Azatutyun. bne IntelliNews' terms page was read but nothing on headline
   reuse was found. No terms page was read in full; the wording quoted is what a search of the page text returned.
-- **The US dollar value in the Central Bank of Azerbaijan's file** (the entry is there; the number was not read).
+- The US dollar value in the Central Bank of Azerbaijan's file: not read on 2026-12-22, **read on 2026-12-25**
+  ("Re-checked for PLAN-0010" above).
+- **The Central Bank of Armenia's answer in full**: on 2026-12-25 the host did not accept a connection from the build
+  machine, three times; its exact XML shape is not recorded here.
 - **Runner reachability** is one run (50985048359); the addresses listed at the end of section 3 were not in it.
 - Core inflation and the 10-year yield: dropped from the check by the owner's decision; only what section 2.2 notes
   was seen.
 - No key was needed by any address here; none of the sources was registered with.
+
+## Re-checked for PLAN-0010 (2026-12-25, 10:13–10:16 UTC)
+
+Asked from the build machine with the daily job's own HTTP client and its ordinary user agent (`python-httpx/…`), no
+key, one request per address below. The answers are the test files in `tests/fixtures/economy/` (a bank's file cut to
+its US-dollar entry). What a GitHub runner gets is known only after the first daily run.
+
+| Source | Answer | How a span of dates is asked | Newest value seen |
+|---|---|---|---|
+| IMF `CPI` | 200 in 1.1 s | `startPeriod=2026-01`; periods read "2026-M11" | `YOY_PCH_PA_PT`: Kazakhstan 2026-M11 9.237875 · Kyrgyzstan 2026-M06 10.977246 |
+| IMF `WEO` | 200 in 0.6 s | `startPeriod=2023`; to 2031 | the actual flag as in 2.1: `NGDP_RPCH` 2024 for Kazakhstan and Azerbaijan, 2025 for the others |
+| World Bank `NY.GDP.MKTP.KD.ZG` | 200 in 0.5 s | `date=2015:2026&per_page=1000` | 2025, all five |
+| World Bank `SL.UEM.TOTL.ZS` | 200 in 0.4 s — **the series answers**; not yet asked from a runner | the same | 2025, all five: Armenia 12.871, Azerbaijan 5.457, Kazakhstan 4.771, Kyrgyzstan 3.526, Uzbekistan 4.622 |
+| National Bank of Kazakhstan `rates_all.xml` | 200 in 0.8 s | the latest day only; `get_rates.cfm?fdate=DD.MM.YYYY` by date | 25.12.2026, 459.23 per 1 |
+| Central Bank of Uzbekistan, dated JSON | 200 in 0.7 s | the date in the path | 25.12.2026, 12106.23 per 1 |
+| National Bank of the Kyrgyz Republic `daily.xml` | 200 in 0.7 s | none | **Date 26.12.2026** (the next day), 87,4500 per 1 |
+| Central Bank of Armenia, SOAP | **no connection, three times** (21–22 s each) | — | **not read: no recorded answer exists** |
+| Central Bank of Azerbaijan, dated XML | 200 in 1.0 s | the date in the path | 25.12.2026, **USD 1.7 per 1 — the value is read** |
+
+- **A rate's date is the day it applies to**, and the Kyrgyz file already carries the next day's by the afternoon. The
+  daily run starts at 22:30 UTC, when it is already the next day in all five countries (UTC+4 to UTC+6).
+- **Weekends**, asked for Sunday 20 December 2026: Kazakhstan's dated address answers with the Sunday's own date
+  (463.02, change 0.00); Uzbekistan's answers with 19.12.2026; Azerbaijan's with 18.12.2026 (Friday). Asked for the next
+  day (26 December), Uzbekistan's and Azerbaijan's answer with their newest, 25.12.2026. The Kyrgyz and Armenian files
+  take no date in the address used, so their weekend date was not seen.
+
+**The Pension Fund of Georgia** ([[georgia-sources]]), asked the same day from the same machine: all seven series
+answered in 2.7 s together (four monthly news items read), newest 2026-12-25.
 
 ## 5. Each feed's terms on AI use (SPEC-0018's named task before step D, read 2026-12-25)
 
