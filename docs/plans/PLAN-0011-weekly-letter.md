@@ -343,5 +343,8 @@ wording is searched in the text without accents; a sentence about the portfolio 
 source stands before "What is practical", because AC-2009 wants every item to end with that line. "Could not be read" is
 an open list, not the regulatory page's closed box, because a closed box would be missing from the print. Until T8 the
 page has no portfolio section. The new browser cases carry the plan's names after "the letter".
+2026-12-25 — T7 (built on its own branch, pull request 227; its box is ticked when CI has run the access tests): a week
+is saved from the day after its Friday, not on the Friday, whose closes may not be stored yet. No row can be deleted
+(ADR-0107), so an account with a saved week cannot be deleted without a migration that drops the table first.
 
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
