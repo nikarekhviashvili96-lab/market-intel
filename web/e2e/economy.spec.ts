@@ -402,13 +402,9 @@ test("the links lead to Economy: Markets has two tabs, Overview and Digest; the 
     await landed(address, title);
   }
 
-  // Today's quick links: the countries under Economy, in the menu's order (SPEC-0018 REQ-1816)
-  await open(page, "/");
-  const quick = page.getByTestId("today-links");
-  const hrefs = await quick.locator("a").evaluateAll((els) => els.map((e) => e.getAttribute("href")));
-  expect(hrefs.slice(0, 4)).toEqual(["/markets", "/markets/digest", "/economy/georgia", "/economy/united-states"]);
-  expect(await quick.locator("span").evaluateAll((els) => els.map((e) => e.textContent))).toEqual(SECTION_NAMES);
-  await quick.getByRole("link", { name: "United States", exact: true }).click();
+  // Today has no quick links any more (SPEC-0023 REQ-2301): the menu's own tab leads on
+  await open(page, "/economy/georgia");
+  await page.getByRole("navigation", { name: "Economy" }).getByRole("link", { name: "United States", exact: true }).click();
   await landed("/economy/united-states", "US Economy");
 
   // one click on the other country's tab

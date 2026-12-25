@@ -440,6 +440,17 @@ table {
 }
 
 /*
+ * The page Today only, for now (SPEC-0023 REQ-2315; DESIGN.md, "Today only for now"): body text 15 px, tables
+ * 14 px. Every other page keeps --text-base.
+ */
+.today-page {
+  font-size: 15px;
+}
+.today-page table {
+  font-size: 14px;
+}
+
+/*
  * Section titles (DESIGN.md section 3, "Section title (h2)"; SPEC-0016 REQ-1616). Light: Newsreader 24/600 under a 3 px
  * strong top rule. Dark (owner's decision, 2026-12-15): Schibsted Grotesk at the same 24/600, in the amber accent, with
  * no rule above it.

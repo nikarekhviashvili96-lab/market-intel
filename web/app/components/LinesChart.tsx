@@ -12,7 +12,8 @@ import { useMaxTimeTicks } from "@/lib/use-narrow";
 
 // `step`: a rate that holds until the next decision is drawn as steps, never as a slope between them
 // `faded`: a reference line drawn thinner and paler (SPEC-0007: SPY behind the portfolio and its benchmark)
-export type LineDef = { key: string; name: string; color: string; dashed?: boolean; step?: boolean; digits?: number; faded?: boolean };
+// `dash`: a dash pattern of its own, where several lines must be told apart without colour (Today's comparison chart)
+export type LineDef = { key: string; name: string; color: string; dashed?: boolean; dash?: string; step?: boolean; digits?: number; faded?: boolean };
 type Row = Record<string, string | number | null>;
 type Props = {
   data: Row[];
@@ -37,7 +38,7 @@ export default function LinesChart({ data, xKey, lines, unitSymbol, xFormat = "c
   const time = timeTicksOf(isDate ? data.map((r) => String(r[xKey])) : [], maxTicks);
   const rows = isDate ? data.map((r) => ({ ...r, __t: toTime(String(r[xKey])) })) : data;
   const config: ChartConfig = Object.fromEntries(
-    lines.map((l) => [l.key, { label: l.name, color: l.color, dashed: l.dashed }]),
+    lines.map((l) => [l.key, { label: l.name, color: l.color, dashed: l.dashed, dash: l.dash }]),
   );
   return (
     <div className="flex flex-col gap-3" data-testid={testId}>
@@ -93,7 +94,7 @@ export default function LinesChart({ data, xKey, lines, unitSymbol, xFormat = "c
               stroke={`var(--color-${l.key})`}
               strokeWidth={l.faded ? 1.5 : 2}
               strokeOpacity={l.faded ? 0.45 : 1}
-              strokeDasharray={l.dashed ? "4 3" : undefined}
+              strokeDasharray={l.dash ?? (l.dashed ? "4 3" : undefined)}
               dot={xFormat === "category" ? { r: 3, strokeWidth: 0, fill: `var(--color-${l.key})` } : false}
               activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--card)" }}
               connectNulls

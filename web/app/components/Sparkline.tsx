@@ -21,22 +21,25 @@ export function sparkPath(points: Point[], width: number, height: number): strin
     .join(" ");
 }
 
-export default function Sparkline({ points }: { points: Point[] }) {
+/** `neutral`: the line alone, without the coloured dot — a rate whose rise is neither good nor bad (the lari cards). */
+export default function Sparkline({ points, neutral = false }: { points: Point[]; neutral?: boolean }) {
   const d = sparkPath(points, 100, 28);
   if (!d) return null;
   const end = d.slice(d.lastIndexOf("L") + 1).split(",").map(Number);
   const up = points[points.length - 1].value >= points[0].value;
   return (
     <span className="relative block h-9 w-full">
-      <svg viewBox="-1 -2 102 32" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true" data-points={points.length} data-trend={up ? "up" : "down"}>
+      <svg viewBox="-1 -2 102 32" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden="true" data-points={points.length} data-trend={neutral ? undefined : up ? "up" : "down"}>
         <path d={d} fill="none" stroke="var(--ink-2)" strokeWidth={1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
       </svg>
-      <span
-        aria-hidden="true"
-        data-testid="spark-dot"
-        className="absolute size-[6px] -translate-x-1/2 -translate-y-1/2 rounded-full ring-[1.5px] ring-[var(--spark-surface,var(--panel))]"
-        style={{ left: `${(((end[0] + 1) / 102) * 100).toFixed(2)}%`, top: `${(((end[1] + 2) / 32) * 100).toFixed(2)}%`, background: up ? "var(--up)" : "var(--down)" }}
-      />
+      {neutral ? null : (
+        <span
+          aria-hidden="true"
+          data-testid="spark-dot"
+          className="absolute size-[6px] -translate-x-1/2 -translate-y-1/2 rounded-full ring-[1.5px] ring-[var(--spark-surface,var(--panel))]"
+          style={{ left: `${(((end[0] + 1) / 102) * 100).toFixed(2)}%`, top: `${(((end[1] + 2) / 32) * 100).toFixed(2)}%`, background: up ? "var(--up)" : "var(--down)" }}
+        />
+      )}
     </span>
   );
 }

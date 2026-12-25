@@ -1,0 +1,123 @@
+{
+ "label": "today-after-3",
+ "at": "2026-12-25T08:01:10.630Z",
+ "latencyMs": 40,
+ "yahooMs": 300,
+ "rows": [
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Login",
+   "path": "/login",
+   "first": {
+    "ttfbMs": 154,
+    "lcpMs": 1116,
+    "readyMs": 2722
+   },
+   "warm": {
+    "ttfbMs": 152,
+    "lcpMs": 288,
+    "readyMs": 426
+   },
+   "inpMs": 48,
+   "tap": "Log in button",
+   "jsKb": 151,
+   "request": {
+    "rest": 0,
+    "auth": 0,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {}
+   },
+   "firstOpenOutside": null
+  },
+  {
+   "profile": "phone-4g-cpu4x",
+   "page": "Today",
+   "path": "/",
+   "first": {
+    "ttfbMs": 151,
+    "lcpMs": 660,
+    "readyMs": 686
+   },
+   "warm": {
+    "ttfbMs": 151,
+    "lcpMs": 612,
+    "readyMs": 697
+   },
+   "inpMs": 24,
+   "tap": "link Full digest",
+   "jsKb": 309,
+   "request": {
+    "rest": 1,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1
+    }
+   },
+   "firstOpenOutside": 0
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Login",
+   "path": "/login",
+   "first": {
+    "ttfbMs": 4,
+    "lcpMs": 56,
+    "readyMs": 111
+   },
+   "warm": {
+    "ttfbMs": 5,
+    "lcpMs": 28,
+    "readyMs": 49
+   },
+   "inpMs": 16,
+   "tap": "Log in button",
+   "jsKb": 151,
+   "request": {
+    "rest": 0,
+    "auth": 0,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {}
+   },
+   "firstOpenOutside": null
+  },
+  {
+   "profile": "desktop-1440",
+   "page": "Today",
+   "path": "/",
+   "first": {
+    "ttfbMs": 60,
+    "lcpMs": 408,
+    "readyMs": 467
+   },
+   "warm": {
+    "ttfbMs": 56,
+    "lcpMs": 396,
+    "readyMs": 482
+   },
+   "inpMs": 16,
+   "tap": "link Full digest",
+   "jsKb": 392.7,
+   "request": {
+    "rest": 1,
+    "auth": 1,
+    "yahoo": 0,
+    "nbg": 0,
+    "french": 0,
+    "detail": {
+     "GET /auth/v1/user": 1,
+     "core.rpc/app_role": 1
+    }
+   },
+   "firstOpenOutside": 0
+  }
+ ],
+ "actions": []
+}

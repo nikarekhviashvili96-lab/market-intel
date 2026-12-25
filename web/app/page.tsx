@@ -1,52 +1,55 @@
-// Today, / (SPEC-0016 REQ-1631): the home page and where login lands. Five blocks, each built from the same stored data
-// and the same functions as the page it links to — no number of its own and no new source: the latest digest's top
-// three points (lib/load-digest.ts), the portfolio's day change (lib/load-today.ts → lib/portfolio-summary.ts), five
-// markets from the Overview's tiles (lib/overview.ts), the Radar's items of today and yesterday, Tbilisi time
-// (lib/radar-query.ts), and quick links to every section the reader sees (lib/menu-list.ts). Read per request as the logged-in user through
-// row-level security, so a reader sees in a block only what the linked page would show them: a viewer gets no
-// portfolio block and nothing from a non-shareable source, and a block with nothing readable is left out. Each block
-// streams in on its own behind a skeleton (REQ-1606) and says so when it is empty or out of date. No outside call.
+// Today, / (SPEC-0023; before it SPEC-0016 REQ-1631): the home page and where login lands. In the owner's order: the
+// head with three cities' times, the three lari cards, the main story, the watchlist's movers, the chart "How the
+// markets compare" and the Radar — "Market mood", "From the digest", policy rates and the newsletter card come with
+// PLAN-0008's second pull request. Read per request as the logged-in user through row-level security, so a reader
+// sees in a block only what the page it links to would show them, and a block with nothing readable is left out: a
+// viewer gets nothing of the digest, the watchlist or a source that is not shared. Each block streams in on its own
+// behind a skeleton (SPEC-0016 REQ-1606). No outside call and no model call.
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import CompareChart from "@/app/components/CompareChart";
 import { DigestDates } from "@/app/components/DigestCard";
 import FeedCards from "@/app/components/FeedCards";
-import KeyFigures from "@/app/components/KeyFigures";
 import { NoAccessBody, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
-import { Bone, CardSkeleton, PillsSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
+import { Bone, CardSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
+import Sparkline from "@/app/components/Sparkline";
+import StoryPicture from "@/app/components/StoryPicture";
 import Updated from "@/app/components/Updated";
 import { Badge } from "@/components/ui/badge";
-import { formatDate } from "@/lib/format";
-import { cachedDigests as loadDigests, cachedFeed as loadFeed, cachedLastSuccess as loadLastSuccess, cachedMany as loadMany } from "@/lib/cached";
+import { easternDate, isStale } from "@/lib/business-days";
+import {
+  cachedDigests as loadDigests,
+  cachedFeed as loadFeed,
+  cachedMany as loadMany,
+  cachedNewsItem as loadNewsItem,
+  cachedNewsSince as loadNewsSince,
+  cachedWatchedSymbols as loadWatchedSymbols,
+} from "@/lib/cached";
+import { companyHref } from "@/lib/company/format";
+import { COMPARE_FUNDS } from "@/lib/compare";
+import { formatDate, timeAgo, trueMinus } from "@/lib/format";
+import { localMoney } from "@/lib/fx";
+import { LARI_CARDS, lariCard } from "@/lib/lari";
 import { latestSuccess } from "@/lib/load-feed";
-import { loadDayChange } from "@/lib/load-today";
-import { signOf, signedMoney, signedPct } from "@/lib/money-format";
-import { menuOf } from "@/lib/menu-list";
-import { DAILY_WINDOW_DAYS, daysBefore, tileGroups } from "@/lib/overview";
+import { isAllowedImage } from "@/lib/logos";
+import { firstTwoSentences, storyCause, wholeHttps } from "@/lib/main-story";
+import { marketWord } from "@/lib/market-hours";
+import { signedPct, signOf } from "@/lib/money-format";
+import { biggestMoves, HEADLINE_DAYS, headlineFor, type Mover } from "@/lib/movers";
+import { DAILY_WINDOW_DAYS, daysBefore } from "@/lib/overview";
 import { institution, RADAR_IDS } from "@/lib/radar-institutions";
 import { applyRadar, parseRadar } from "@/lib/radar-query";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
-import {
-  digestHeadline,
-  digestPoints,
-  MARKET_IDS,
-  MARKETS_GROUP,
-  marketTiles,
-  publishedLately,
-  RADAR_READ,
-  RADAR_SHOWN,
-  tbilisiLongDate,
-  writtenToday,
-} from "@/lib/today";
-import { cn } from "@/lib/utils";
+import { cityTimes, digestHeadline, publishedLately, RADAR_READ, RADAR_SHOWN, tbilisiDay, tbilisiLongDate, writtenToday } from "@/lib/today";
 
-const TOP_ROW = "flex flex-col gap-8 lg:flex-row lg:items-start";
-const PORTFOLIO_COLUMN = "lg:w-72 lg:shrink-0";
+/** A flat card in both themes (DESIGN.md, "Today only for now"). */
+const CARD = "flex min-w-0 flex-col gap-1 rounded-panel border bg-card p-4";
 
 export default function Today() {
   return (
-    <main className="flex flex-col gap-8">
+    <main className="today-page flex flex-col gap-8">
       {/* the frame first (REQ-1606): the title is in the first bytes; the day needs the clock, so it follows at once */}
       <div className="flex flex-col gap-1">
         <PageHeader title="Today" />
@@ -57,22 +60,23 @@ export default function Today() {
       <Suspense fallback={null}>
         <NoRole />
       </Suspense>
-      <div className={TOP_ROW} data-testid="today-top">
-        <Suspense fallback={<CardSkeleton label="digest" className="h-64" />}>
-          <DigestBlock />
-        </Suspense>
-        <Suspense fallback={<CardSkeleton label="portfolio" className={cn("h-28", PORTFOLIO_COLUMN)} />}>
-          <PortfolioBlock />
-        </Suspense>
-      </div>
-      <Suspense fallback={<TilesSkeleton count={5} label="markets" />}>
-        <MarketsBlock />
+      <Suspense fallback={<TilesSkeleton count={3} label="exchange rates" />}>
+        <LariBlock />
+      </Suspense>
+      <Suspense fallback={<CardSkeleton label="main story" className="h-64" />}>
+        <StoryBlock />
+      </Suspense>
+      <Suspense fallback={<TilesSkeleton count={2} label="movers" />}>
+        <MoversBlock />
+      </Suspense>
+      <Suspense fallback={<CardSkeleton label="chart" className="h-96" />}>
+        <CompareBlock />
       </Suspense>
       <Suspense fallback={<RowsSkeleton rows={4} label="radar" />}>
         <RadarBlock />
       </Suspense>
-      <Suspense fallback={<PillsSkeleton count={9} label="quick links" />}>
-        <QuickLinks />
+      <Suspense fallback={null}>
+        <Footer />
       </Suspense>
     </main>
   );
@@ -91,9 +95,23 @@ async function TodayDate() {
   await connection(); // the clock is request-time work
   const now = new Date();
   return (
-    <p className="font-serif text-[19px] text-ink-2" data-testid="today-date">
-      <time dateTime={now.toISOString()}>{tbilisiLongDate(now)}</time> · Tbilisi time
-    </p>
+    <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-6">
+      <p className="font-serif text-[19px] text-ink-2" data-testid="today-date">
+        <time dateTime={now.toISOString()}>{tbilisiLongDate(now)}</time> · Tbilisi time
+      </p>
+      {/* the moment the page was made: the times do not tick. "open" and "closed" only from the kept calendar */}
+      <ul aria-label="Time now" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground" data-testid="today-times">
+        {cityTimes(now).map(({ city, time }) => {
+          const word = marketWord(city, now);
+          return (
+            <li key={city} className="tabular-nums">
+              {city} {time}
+              {word ? ` ${word}` : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -107,32 +125,83 @@ function Block({
   title,
   href,
   link,
-  className,
   children,
 }: {
   id: string;
   title: string;
-  href: string;
-  link: string;
-  className?: string;
+  /** The page the block is a part of; the lari cards link each to its own rate. */
+  href?: string;
+  link?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section aria-label={title} data-testid={`today-${id}`} className={cn("flex min-w-0 flex-col gap-3", className)}>
+    <section aria-label={title} data-testid={`today-${id}`} className="flex min-w-0 flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="section-title min-w-0 flex-1">{title}</h2>
-        <Link href={href} data-testid={`today-${id}-link`} className="inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-primary underline-offset-2 hover:underline">
-          {link} →
-        </Link>
+        {href ? (
+          <Link href={href} data-testid={`today-${id}-link`} className="inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-primary underline-offset-2 hover:underline">
+            {link} →
+          </Link>
+        ) : null}
       </div>
       {children}
     </section>
   );
 }
 
-// ---------------------------------------------------------------- 1. the digest
+// ---------------------------------------------------------------- block 2: the lari
 
-async function DigestBlock() {
+async function LariBlock() {
+  const supabase = await createClient();
+  const now = new Date();
+  const loaded = await loadMany(supabase, [{ ids: LARI_CARDS.map((c) => c.id), since: daysBefore(now, DAILY_WINDOW_DAYS) }]);
+  if (loaded.kind === "no-role") return null;
+  const today = tbilisiDay(now);
+  const cards = LARI_CARDS.flatMap(({ id, name }) => {
+    const series = loaded.series.get(id);
+    const card = series ? lariCard(series.points, today) : null;
+    return series && card ? [{ id, name, row: series.row, ...card }] : [];
+  });
+  if (!cards.length) return null;
+  return (
+    <Block id="lari" title="The lari">
+      <ul className="grid gap-3 sm:grid-cols-3">
+        {cards.map((c) => (
+          <li key={c.id} className={CARD} data-testid="lari-card">
+            <h3 className="text-sm font-semibold text-ink-2">
+              <Link href={`/series/${c.id}`} className="inline-flex min-h-11 items-center decoration-primary/60 underline-offset-2 hover:underline sm:min-h-0">
+                {c.name}
+              </Link>
+            </h3>
+            <p className="flex items-baseline gap-1.5">
+              <span className="font-serif text-2xl leading-tight font-semibold tabular-nums" data-testid="lari-rate">{c.rate}</span>
+              <span className="text-sm text-muted-foreground">lari</span>
+            </p>
+            {c.change ? (
+              <p className="tabular-nums" data-testid="lari-change">
+                {c.change.words}
+                {c.change.amount ? ` ${c.change.amount} (${c.change.pct})` : null}
+              </p>
+            ) : null}
+            {/* no coloured dot: a dearer dollar is neither good nor bad news here */}
+            <Sparkline points={c.line} neutral />
+            <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+              <span>
+                Applies from <time dateTime={c.date}>{formatDate(c.date)}</time>
+              </span>
+              {isStale(c.date, easternDate(now), c.row.stale_after_business_days) ? <Badge variant="warn">stale</Badge> : null}
+            </p>
+            <p className="text-xs text-muted-foreground">{c.row.credit_line}</p>
+          </li>
+        ))}
+      </ul>
+    </Block>
+  );
+}
+
+// ---------------------------------------------------------------- block 3: the main story
+
+async function StoryBlock() {
   const supabase = await createClient();
   const now = new Date();
   // as the Overview reads its card: the newest good digest, nothing when it cannot be read
@@ -140,116 +209,162 @@ async function DigestBlock() {
   const digest = digests[0] ?? null;
   // the Digest is the owner's: for anyone else there is nothing to read, and the block is left out
   if (role === null || (!digest && role !== "owner")) return null;
+  if (!digest) {
+    return (
+      <Block id="story" title="Main story" href="/markets/digest" link="Full digest">
+        <NoData>No digest yet today.</NoData>
+      </Block>
+    );
+  }
+  const cause = storyCause(digest);
+  // the picture stands with the stored news item; a story without one is a headline alone, never a stand-in
+  const cited = cause ? await loadNewsItem(supabase, cause.link).catch(() => null) : null;
+  const picture = cited?.image_url && isAllowedImage(cited.image_url) ? cited : null;
   return (
-    <Block id="digest" title="Digest" href="/markets/digest" link="Full digest" className="flex-1">
-      {digest ? (
-        <div className="flex flex-col gap-3">
+    <Block id="story" title="Main story" href="/markets/digest" link="Full digest">
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <div className="flex min-w-0 flex-1 flex-col gap-3">
           {writtenToday(digest, now) ? null : (
-            <p className="flex flex-wrap items-center gap-2 text-sm text-ink-2" data-testid="today-digest-stale">
+            <p className="flex flex-wrap items-center gap-2 text-ink-2" data-testid="today-story-stale">
               <Badge variant="warn">No digest yet today</Badge>
               The latest one is shown.
             </p>
           )}
-          <h3 className="font-serif text-xl leading-snug font-semibold text-balance sm:text-2xl" data-testid="today-digest-headline">
+          <h3 className="font-serif text-[30px] leading-tight font-semibold text-balance lg:text-[36px]" data-testid="today-story-headline">
             {digestHeadline(digest)}
           </h3>
-          <DigestDates digest={digest} />
-          <ol className="flex flex-col divide-y border-y" data-testid="today-digest-points">
-            {digestPoints(digest).map((p) => (
-              <li key={p.key} className="flex flex-col gap-1 py-3 sm:flex-row sm:gap-4">
-                <span className="shrink-0 text-xs font-semibold tracking-wider text-muted-foreground uppercase sm:w-28 sm:pt-0.5">{p.title}</span>
-                <span className="text-sm leading-relaxed text-foreground/85">{p.text}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-      ) : (
-        <NoData>No digest yet today.</NoData>
-      )}
-    </Block>
-  );
-}
-
-// ---------------------------------------------------------------- 2. the portfolio's day change
-
-async function PortfolioBlock() {
-  const supabase = await createClient();
-  const now = new Date();
-  const data = await loadDayChange(supabase, now);
-  // owner only (a viewer or an account without a role reads nothing of it); nor before the schema is switched on
-  // nor when the owner has flagged no portfolio "Show on Today" (owner, 2026-12-20 — PLAN-0003 T24): the block is
-  // left out and the Digest beside it takes the full width
-  if (data.kind !== "ok") return null;
-  const { selected, summary, totals } = data;
-  const priced = summary.holdings.some((h) => h.marketValue !== null);
-  const sign = signOf(totals.dayChange);
-  return (
-    <Block id="portfolio" title="Portfolio" href={`/portfolio/portfolios?p=${selected.id}`} link="Portfolios" className={PORTFOLIO_COLUMN}>
-      {!data.lots ? (
-        <NoData>No holdings yet in {selected.name}.</NoData>
-      ) : !priced ? (
-        <NoData>Prices for {selected.name} have not been loaded yet.</NoData>
-      ) : (
-        <div className="flex min-w-0 flex-col gap-0.5 border-t border-t-[var(--rule-strong)] pt-2 dark:rounded-panel dark:border dark:bg-card dark:p-3">
-          <span className="text-xs font-semibold text-ink-2 dark:text-ink-3">Day change</span>
-          <span
-            data-testid="today-day-change"
-            className={cn(
-              "font-serif text-[34px] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums",
-              sign === 1 ? "text-[var(--up)]" : sign === -1 ? "text-[var(--down-text)]" : "",
-            )}
-          >
-            {signedMoney(totals.dayChange)}
-          </span>
-          <span className="text-xs text-ink-2 tabular-nums" data-testid="today-day-change-pct">
-            {signedPct(totals.dayChangePct)}
-          </span>
-          <span className="mt-1 text-xs text-ink-3">
-            {selected.name}
-            {data.latestDate ? <> · close of {formatDate(data.latestDate)}</> : null}
-          </span>
-          {summary.unpriced.length ? (
-            <span className="text-xs text-ink-3">
-              Not in the total until their prices{data.noRate.length ? " or exchange rates" : ""} arrive: {summary.unpriced.join(", ")}.
-            </span>
+          {digest.body.market_read ? (
+            <p className="max-w-3xl leading-relaxed" data-testid="today-story-text">
+              {trueMinus(firstTwoSentences(digest.body.market_read.text))}
+            </p>
           ) : null}
+          <DigestDates digest={digest} />
         </div>
-      )}
+        {picture ? (
+          <StoryPicture src={picture.image_url!}>
+            <OtherSite link={picture.link}>{picture.title}</OtherSite> · {picture.publisher}
+          </StoryPicture>
+        ) : null}
+      </div>
     </Block>
   );
 }
 
-// ---------------------------------------------------------------- 3. five markets
+/** A title from another site: plain text always, a link only when its stored address is a whole https one (AC-2324). */
+function OtherSite({ link, children }: { link: string; children: React.ReactNode }) {
+  const href = wholeHttps(link);
+  if (!href) return <span className="font-medium text-foreground">{children}</span>;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className="font-medium text-foreground decoration-primary/60 underline-offset-2 hover:underline">
+      {children}
+    </a>
+  );
+}
 
-async function MarketsBlock() {
+// ---------------------------------------------------------------- block 5: the watchlist's movers
+
+/** Enough days for a ticker's last two closes; one without a close in them is stale and takes no part anyway. */
+const MOVERS_WINDOW_DAYS = 45;
+
+async function MoversBlock() {
+  // the watchlists are the owner's: for anyone else nothing is read at all
+  if ((await readRole()) !== "owner") return null;
   const supabase = await createClient();
   const now = new Date();
-  const [loaded, pricesAt] = await Promise.all([
-    // the Overview's own window for its daily series, so a tile's changes are the Overview's
-    loadMany(supabase, [{ ids: MARKET_IDS, since: daysBefore(now, DAILY_WINDOW_DAYS) }]),
-    loadLastSuccess(supabase, ["yahoo", "fred"]).catch(() => null),
-  ]);
+  const symbols = await loadWatchedSymbols(supabase);
+  if (!symbols.length) return null;
+  const loaded = await loadMany(supabase, [{ ids: symbols, since: daysBefore(now, MOVERS_WINDOW_DAYS) }]);
   if (loaded.kind === "no-role") return null;
-  const tiles = marketTiles(tileGroups(loaded.series, loaded.role, now, [MARKETS_GROUP]));
-  const readable = tiles.some((t) => t.value !== null);
-  // nothing a viewer may read (every market's source is owner-only): the block is left out
-  if (!readable && loaded.role !== "owner") return null;
+  const { up, down } = biggestMoves(
+    [...loaded.series.values()].map(({ row, points }) => ({
+      symbol: row.id,
+      name: row.title,
+      fundFamily: row.fund_family ?? null,
+      staleAfter: row.stale_after_business_days,
+      currency: row.currency ?? "USD",
+      isIndex: row.instrument_type === "INDEX",
+      points,
+    })),
+    now,
+  );
+  if (!up && !down) return null;
+  const news = await loadNewsSince(supabase, daysBefore(now, HEADLINE_DAYS)).catch(() => []);
+  const card = (side: "up" | "down", m: Mover | null) => {
+    if (!m) return null;
+    const headline = headlineFor(m, news, now);
+    return (
+      <li className={CARD} data-testid={`mover-${side}`} data-symbol={m.symbol}>
+        <h3 className="text-sm font-semibold text-ink-2">{side === "up" ? "Biggest rise" : "Biggest fall"}</h3>
+        <p className="flex flex-wrap items-baseline gap-x-2">
+          <Link href={companyHref(m.symbol)} className="inline-flex min-h-11 items-center text-lg font-semibold decoration-primary/60 underline-offset-2 hover:underline sm:min-h-0">
+            {m.symbol}
+          </Link>
+          <span className="min-w-0 text-sm text-muted-foreground" data-testid="mover-name">{m.name}</span>
+        </p>
+        <p className="flex flex-wrap items-center gap-2 tabular-nums">
+          <Badge variant={signOf(m.pct) === 1 ? "up" : "down"} className="text-sm" data-testid="mover-pct">{signedPct(m.pct)}</Badge>
+          <span data-testid="mover-close">
+            {m.isIndex ? m.close.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : localMoney(m.close, m.currency ?? "USD")}
+          </span>
+        </p>
+        <p className="text-xs text-muted-foreground">
+          Close of <time dateTime={m.date}>{formatDate(m.date)}</time>
+        </p>
+        {headline ? (
+          <p className="mt-1 border-t pt-2" data-testid="mover-headline">
+            <OtherSite link={headline.link}>{headline.title}</OtherSite>
+            <span className="block text-xs text-muted-foreground">
+              {headline.publisher} · <time dateTime={headline.published_at} title={formatDate(headline.published_at.slice(0, 10))}>{timeAgo(headline.published_at, now)}</time>
+            </span>
+          </p>
+        ) : null}
+      </li>
+    );
+  };
   return (
-    <Block id="markets" title="Markets" href="/markets" link="Overview">
-      {readable ? (
-        <>
-          {/* dark on a phone: one column — the boxed tile in the mono face is too narrow for "+$1.23 (+0.45%)" */}
-          <KeyFigures label="Five markets" tiles={tiles} columns="grid-cols-2 dark:max-sm:grid-cols-1 sm:grid-cols-3 lg:grid-cols-5" stale />
-          <Updated at={pricesAt} what="Prices updated" />
-        </>
-      ) : (
-        <NoData>No market prices have been loaded yet.</NoData>
-      )}
+    <Block id="movers" title="Your watchlist's movers" href="/portfolio" link="Watchlist">
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {card("up", up)}
+        {card("down", down)}
+      </ul>
     </Block>
   );
 }
 
-// ---------------------------------------------------------------- 4. the Radar, today and yesterday
+// ---------------------------------------------------------------- block 7: how the markets compare
+
+async function CompareBlock() {
+  const supabase = await createClient();
+  const now = new Date();
+  // the Overview's own window for its daily series
+  const loaded = await loadMany(supabase, [{ ids: COMPARE_FUNDS.map((f) => f.id), since: daysBefore(now, DAILY_WINDOW_DAYS) }]);
+  if (loaded.kind === "no-role") return null;
+  const funds = COMPARE_FUNDS.map(({ id }) => {
+    const series = loaded.series.get(id);
+    return { id, fund: series?.row.title ?? id, row: series?.row ?? null, points: series?.points ?? [] };
+  });
+  // nothing stored, or nothing this reader may read: no block, and no empty frame
+  if (!funds.some((f) => f.points.length)) return null;
+  const late = funds.filter((f) => f.row && f.points.length && isStale(f.points.at(-1)!.date, easternDate(now), f.row.stale_after_business_days));
+  const credits = [...new Set(funds.flatMap((f) => (f.row && f.points.length ? [f.row.credit_line] : [])))];
+  const newest = funds.map((f) => f.points.at(-1)?.date ?? "").reduce((a, b) => (b > a ? b : a));
+  return (
+    <Block id="compare" title="How the markets compare" href="/markets" link="Overview">
+      <CompareChart funds={funds.map(({ id, fund, points }) => ({ id, fund, points }))} />
+      {late.map((f) => (
+        <p key={f.id} className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="compare-stale">
+          <Badge variant="warn">stale</Badge>
+          {f.id}: last close {formatDate(f.points.at(-1)!.date)}
+        </p>
+      ))}
+      <p className="text-xs text-muted-foreground">
+        Closes to {formatDate(newest)}. {credits.join(" · ")}
+      </p>
+    </Block>
+  );
+}
+
+// ---------------------------------------------------------------- the Radar, today and yesterday
 
 async function RadarBlock() {
   const supabase = await createClient();
@@ -283,35 +398,13 @@ async function RadarBlock() {
   );
 }
 
-// ---------------------------------------------------------------- 5. quick links
+// ---------------------------------------------------------------- the page's last part
 
-const PILL =
-  "inline-flex min-h-11 items-center rounded-full border bg-card px-3.5 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground";
-
-/** The sections and tabs of the reader's own menu (SPEC-0018 REQ-1816), the same list as the header's. */
-async function QuickLinks() {
-  const menu = menuOf(await readRole());
-  if (menu.length === 0) return null;
+async function Footer() {
+  if ((await readRole()) === null) return null;
   return (
-    <>
-      <nav aria-label="Quick links" data-testid="today-links" className="flex flex-col gap-3">
-        <h2 className="section-title">Quick links</h2>
-        {menu.map((s) => (
-          <div key={s.href} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-            <span className="shrink-0 text-xs font-semibold tracking-wider text-muted-foreground uppercase sm:w-24">{s.name}</span>
-            <ul className="flex flex-wrap gap-2">
-              {s.tabs.map(([href, label]) => (
-                <li key={href}>
-                  <Link href={href} className={PILL}>
-                    {label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </nav>
+    <div data-testid="today-footer">
       <SourcesFooter credits={["Every figure on this page is the one on the page it links to, where its source is named"]} fred={false} />
-    </>
+    </div>
   );
 }
