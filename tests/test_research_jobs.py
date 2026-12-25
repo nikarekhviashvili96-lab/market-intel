@@ -22,14 +22,15 @@ ID = "0b9f3a52-6c1d-4f7e-9a55-2f1f5a0c7d11"
 NOW = dt.datetime(2026, 12, 25, 15, 0, tzinfo=dt.UTC)  # 19:00 in Tbilisi
 KEY = "k" * 44
 OVERVIEW = {"mode": "overview", "language": "en", "country": "Georgia", "topic": None, "own_topic": "SECRET words of the owner", "standards": []}
-needs_openssl = pytest.mark.skipif(shutil.which("openssl") is None, reason="no openssl on this machine")
+ASKED = {"id": ID, **OVERVIEW}
+needs_openssl =pytest.mark.skipif(shutil.which("openssl") is None, reason="no openssl on this machine")
 
 
 class Connection:
     """Answers the two questions of the jobs and keeps what is inserted."""
 
-    def __init__(self, request: dict[str, Any] | None = None, has_report: bool = False, single: int = 0) -> None:
-        self.request, self.has_report, self.single = request, has_report, single
+    def __init__(self, request: dict[str, Any] | None = None, has_report: bool = False, fault: Exception | None = None) -> None:
+        self.request, self.has_report, self.fault = request, has_report, fault
         self.rows: list[tuple[Any, ...]] = []
 
     def execute(self, sql: str, values: tuple[Any, ...]) -> Any:
@@ -38,8 +39,10 @@ class Connection:
             assert values == (ID,)
             found = (*(self.request[name] for name in prepare.FIELDS), self.has_report) if self.request else None
         elif sql == prepare.SQL_SINGLE:
-            found = (self.single,)
+            found = ([],)
         elif sql == store.SQL_INSERT:
+            if self.fault:
+                raise self.fault
             self.rows.append(values)
         else:
             raise AssertionError(sql)
@@ -49,7 +52,7 @@ class Connection:
 def run(title: str = "research overview", hours_ago: float = 2, number: int = 5, **more: Any) -> dict[str, Any]:
     at = NOW - dt.timedelta(hours=hours_ago)
     return {"id": number, "run_number": number, "event": "workflow_dispatch", "display_title": title, "status": "completed",
-            "created_at": f"{at:%Y-%m-%dT%H:%M:%SZ}", **more}
+            "created_at": f"{at:%Y-%m-%dT%H:%M:%SZ}", "updated_at": f"{at + dt.timedelta(minutes=40):%Y-%m-%dT%H:%M:%SZ}", **more}
 
 
 # ── prepare: id, mode, limit ───────────────────────────────────────────────────────────────────────────────────────
@@ -81,8 +84,15 @@ def test_a_standard_without_its_checked_list_does_not_start():
     ([], 1, 0, True), ([run()], 1, 0, True), ([run(), run(number=4, hours_ago=3)], 1, 0, False),  # "limit again"
     ([run()], 2, 0, False), ([], 2, 0, True),
     ([run("research comparison")], 1, 0, False),  # may have had two standards
-    ([run("research comparison")], 1, 1, True),  # the stored report says it had one
-    ([run("research overview")], 1, 1, True), ([run(), run(number=4, hours_ago=3)], 1, 2, False),  # an overview is one unit at least
+    ([run("research comparison")], 1, [1.5], True),  # the stored report says it had one
+    ([run("research overview")], 1, [1.5], True), ([run(), run(number=4, hours_ago=3)], 1, [1.5, 2.5], False),  # an overview is one unit at least
+    # started 23:30 yesterday and stored after midnight: it says nothing of today's Comparison
+    ([run("research comparison", 19.5, 3), run("research comparison", 10, 4)], 1, [18.9], False),
+    ([run("research comparison", 19.5, 3), run("research comparison", 10, 4)], 1, [18.9, 9.5], True),
+    # today's Comparison waited while yesterday's ended: the report is of the earlier one
+    ([run("research comparison", 19.4, 3), run("research comparison", 18.85, 4)], 1, [18.8], False),
+    ([run("research comparison", 10, 4)], 1, [18.9], False),  # stored before today's Comparison started
+    ([run("research comparison", 19.5, 3, updated_at="soon"), run("research comparison", 10, 4)], 1, [9.5], False),
     ([run("research probe"), run("research planted", 3, 4)], 1, 0, False), ([run("something else")], 1, 0, False),
     ([run(hours_ago=20), run(hours_ago=21, number=4)], 1, 0, True),  # yesterday in Tbilisi
     ([run(hours_ago=18.9), run(hours_ago=18.95, number=4)], 1, 0, False),  # after midnight in Tbilisi, still yesterday in UTC
@@ -94,7 +104,9 @@ def test_a_standard_without_its_checked_list_does_not_start():
     ([run(conclusion="failure"), run(conclusion="cancelled", number=4)], 1, 0, False),  # a failed run counts
     ([run(created_at="soon")], 1, 0, False), (["x"], 1, 0, False),  # what cannot be read stops
 ])
-def test_the_days_limit(runs: list[Any], units: int, single: int, may: bool):
+def test_the_days_limit(runs: list[Any], units: int, single: Any, may: bool):
+    """`single`: how many hours ago each report with one standard was stored."""
+    single = [NOW - dt.timedelta(hours=h) for h in single or ()]
     if may:
         prepare.hold_the_limits(runs, units, single, NOW, own_number=10)
     else:
@@ -106,10 +118,26 @@ def test_the_days_limit(runs: list[Any], units: int, single: int, may: bool):
 def test_no_run_around_the_third(day: int, hour: int, may: bool):
     now = dt.datetime(2027, 1, day, hour, 30 if hour == 11 else 0, tzinfo=dt.UTC)
     if may:
-        prepare.hold_the_limits([], 1, 0, now, own_number=10)
+        prepare.hold_the_limits([], 1, [], now, own_number=10)
     else:
         with pytest.raises(prepare.Stop):
-            prepare.hold_the_limits([], 1, 0, now, own_number=10)
+            prepare.hold_the_limits([], 1, [], now, own_number=10)
+
+
+@pytest.mark.parametrize(("answer", "may"), [
+    ({"total_count": 1, "workflow_runs": [run()]}, True), ({"total_count": 101, "workflow_runs": [run()] * 100}, False),
+    ({"workflow_runs": [run()]}, False), ({"total_count": "1", "workflow_runs": [run()]}, False), ({"total_count": 0, "workflow_runs": None}, False)])
+def test_a_list_of_runs_that_is_not_whole_stops(monkeypatch: pytest.MonkeyPatch, answer: dict[str, Any], may: bool):
+    import io
+
+    asked: list[str] = []
+    monkeypatch.setattr(prepare.OPENER, "open", lambda request, timeout: asked.append(request.full_url) or io.BytesIO(json.dumps(answer).encode()))
+    if may:
+        assert prepare.other_runs("a/b", NOW, "t") == [run()]
+        assert "event=workflow_dispatch" in asked[0]  # anyone can add runs of another event
+    else:
+        with pytest.raises((prepare.Stop, LookupError)):
+            prepare.other_runs("a/b", NOW, "t")
 
 
 def test_no_redirects():
@@ -119,7 +147,7 @@ def test_no_redirects():
 
 def environment(monkeypatch: pytest.MonkeyPatch, **more: str) -> None:
     for name, value in {"RESEARCH_MODE": "overview", "RESEARCH_REQUEST_ID": ID, "RESEARCH_REQUEST_KEY": KEY, "GH_TOKEN": "t", "GITHUB_RUN_ATTEMPT": "1",
-                        "GITHUB_REPOSITORY": "a/b", "GITHUB_RUN_NUMBER": "10", "RESEARCH_DATABASE_URL": "postgres://nowhere", **more}.items():
+                        "GITHUB_REPOSITORY": "a/b", "GITHUB_RUN_NUMBER": "10", "GITHUB_RUN_ID": "77", "RESEARCH_DATABASE_URL": "postgres://nowhere", **more}.items():
         monkeypatch.setenv(name, value)
 
 
@@ -216,7 +244,7 @@ def result_of(operations: list[Any] | None = None, **changed: Any) -> dict[str, 
                   "refused": None, "opened_at": "2026-12-25T15:00:00+00:00"}
                  for n, d in record.documents.items() for address in [{1: "https://bank.gov.uz/1", 2: "https://lex.gov.uz/2", 3: "https://www.imf.org/3"}.get(n, d.address)]]
     request = {"id": ID, **OVERVIEW}
-    return {"reason": None, "answers": answers_of(request, operations), "model": "claude-sonnet", "methods": joined.methods(request),
+    return {"request": ID, "run": "77", "reason": None, "answers": answers_of(request, operations), "model": "claude-sonnet", "methods": joined.methods(request),
             "documents": documents, "parts": [[p.session, p.document, p.start, p.text] for p in record.parts], "unreadable": [], **changed}
 
 
@@ -240,27 +268,40 @@ def test_joining_takes_every_session_or_gives_a_reason(tmp_path: Path):
     web.open("https://bank.gov.uz/law")
     web.reader().read(1, 0, 100)
     keep(tmp_path, OVERVIEW)
-    whole = joined.join(tmp_path, OVERVIEW)
+    whole = joined.join(tmp_path, ASKED, "77")
+    assert (whole["request"], whole["run"]) == (ID, "77")
+    # nothing more of the reader's record: no robots rules, no addresses that failed, no hashes of a site's file
+    assert set(whole) == {"request", "run", "reason", "answers", "model", "methods", "documents", "parts", "unreadable"}
     assert whole["reason"] is None and set(whole["answers"]) == set(joined.sessions(OVERVIEW))
     assert whole["parts"] == [["law", 1, 0, "Article 5. The Bank."]] and whole["documents"][0]["title"] == "Law"
     assert whole["model"] == "claude-sonnet"
     assert whole["methods"][0] == {"session": "law", "name": "legal-analyst", "version": skills.load("legal-analyst").version, "sha256": skills.load("legal-analyst").sha256}
 
     joined.keep_answer(tmp_path, "sector", {"answer": None, "model": None, "limit": False})
-    assert joined.join(tmp_path, OVERVIEW) == {"reason": "no_answer"}
+    assert joined.join(tmp_path, ASKED, "77") == {"request": ID, "run": "77", "reason": "no_answer"}
     joined.keep_answer(tmp_path, "review", {"answer": None, "model": None, "limit": True})
-    assert joined.join(tmp_path, OVERVIEW) == {"reason": "plan_limit"}  # it is why the others did not finish
+    assert joined.join(tmp_path, ASKED, "77") == {"request": ID, "run": "77", "reason": "plan_limit"}  # it is why the others did not finish
     with pytest.raises(ValueError):
         joined.keep_answer(tmp_path, "../law", {})
 
 
 def test_a_session_that_never_ran_has_no_answer(tmp_path: Path):
-    assert joined.join(tmp_path, OVERVIEW) == {"reason": "no_answer"}
+    assert joined.join(tmp_path, ASKED, "77")["reason"] == "no_answer"
 
 
 # ── store: opens, checks, inserts ──────────────────────────────────────────────────────────────────────────────────
 def judged(result: Any, **request: Any) -> store.Row:
-    return store.judge(result, {"id": ID, **OVERVIEW, **request})
+    return store.judge(result, {**ASKED, **request}, "77")
+
+
+@pytest.mark.parametrize("swapped", [{"request": ID.replace("0b", "1b")}, {"request": None}, {"run": "78"}, {"run": 77}])
+@pytest.mark.parametrize("reason", [None, "no_answer", "plan_limit"])
+def test_the_result_of_another_request_or_run_is_not_taken(swapped: dict[str, Any], reason: str | None):
+    given = result_of() if reason is None else {"request": ID, "run": "77", "reason": reason}
+    assert judged(given).reason == reason
+    assert judged({**given, **swapped}).reason == "check_fault"
+    for name in swapped:
+        assert judged({k: v for k, v in given.items() if k != name}).reason == "check_fault"
 
 
 def test_a_good_result_becomes_a_report():
@@ -335,7 +376,7 @@ def test_a_result_of_another_shape_is_a_fault_not_a_report(broken: Any):
 
 @pytest.mark.parametrize("reason", ["plan_limit", "no_answer"])
 def test_a_reason_of_the_run_is_stored_as_it_is(reason: str):
-    row = judged({"reason": reason})
+    row = judged({"request": ID, "run": "77", "reason": reason})
     assert (row.status, row.reason, row.body, row.model) == ("refused", reason, None, None)
 
 
@@ -393,6 +434,25 @@ def test_store_writes_nothing_for_a_request_that_has_its_report(tmp_path: Path, 
     monkeypatch.setattr(prepare, "connect", lambda: _with(conn))
     assert store.main([str(tmp_path / "nothing")]) == 1
     assert conn.rows == [] and capsys.readouterr().out.startswith("research: stopped: ")
+
+
+@pytest.mark.parametrize("mode", ["probe", "planted"])
+def test_store_takes_no_hand_mode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], mode: str):
+    environment(monkeypatch, RESEARCH_RESULT_KEY="x", RESEARCH_MODE=mode)
+    conn = Connection(OVERVIEW)
+    monkeypatch.setattr(prepare, "connect", lambda: _with(conn))
+    assert store.main([str(tmp_path / "nothing")]) == 1
+    assert conn.rows == [] and capsys.readouterr().out == "research: stopped: a run by hand for a check stores nothing\n"
+
+
+def test_two_stores_at_once_keep_one_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
+    """The table holds one report a request (`unique` in T3's migration)."""
+    import psycopg
+
+    environment(monkeypatch, RESEARCH_RESULT_KEY="x")
+    monkeypatch.setattr(prepare, "connect", lambda: _with(Connection(OVERVIEW, fault=psycopg.errors.UniqueViolation("SECRET"))))
+    assert store.main([str(tmp_path / "nothing")]) == 1
+    assert capsys.readouterr().out == "research: stopped: a report is already stored\n"
 
 
 @needs_openssl

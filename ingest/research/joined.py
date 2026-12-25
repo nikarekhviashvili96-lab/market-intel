@@ -76,19 +76,23 @@ def keep_answer(folder: Path, session: str, found: Mapping[str, Any]) -> None:
 
 
 # ── the result ─────────────────────────────────────────────────────────────────────────────────────────────────────
-def join(folder: Path, request: Mapping[str, Any]) -> dict[str, Any]:
-    """The run's one result: every session's answer, what was read, the methods; or only the reason why there is none."""
+def join(folder: Path, request: Mapping[str, Any], run: str) -> dict[str, Any]:
+    """The run's one result: every session's answer, what was read, the methods; or only the reason why there is none.
+    It names its request and its run (GITHUB_RUN_ID), so that `store` can refuse the result of another. Of the reader's
+    record only what the check needs goes in: not the sites' robots rules, nor the addresses that were asked."""
+    whose = {"request": request["id"], "run": run}
     kept = {}
     for session in sessions(request):
         file = folder / f"answer-{session}.json"
         if file.exists():
             kept[session] = json.loads(file.read_text(encoding="utf-8"))
     if any(k["limit"] for k in kept.values()):
-        return {"reason": "plan_limit"}
+        return {**whose, "reason": "plan_limit"}
     if any(session not in kept or kept[session]["answer"] is None for session in sessions(request)):
-        return {"reason": "no_answer"}
+        return {**whose, "reason": "no_answer"}
     record, opened = reader.checked(folder), {d["number"]: d["opened_at"] for d in reader.Record(folder).documents}
     return {
+        **whose,
         "reason": None,
         "answers": {session: k["answer"] for session, k in kept.items()},
         "model": ", ".join(sorted({k["model"] for k in kept.values() if k["model"]})),

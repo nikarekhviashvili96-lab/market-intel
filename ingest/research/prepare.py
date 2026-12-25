@@ -40,11 +40,14 @@ SQL_REQUEST = (
     " exists (select 1 from markets.research_reports p where p.request_id = r.id)"
     " from markets.research_requests r where r.id = %s"
 )
-# Today's reports of a Comparison with one standard: their runs used one unit, not two
+# When today's reports of a Comparison with one standard were stored: their runs used one unit, not two
 SQL_SINGLE = (
-    "select count(*) from markets.research_reports p join markets.research_requests r on r.id = p.request_id"
+    "select coalesce(array_agg(p.created_at), '{}') from markets.research_reports p"
+    " join markets.research_requests r on r.id = p.request_id"
     " where p.created_at >= %s and cardinality(r.standards) = 1"
 )
+_ONE_UNIT = ("research overview", "research probe", "research planted")
+_CLOCKS = dt.timedelta(minutes=5)  # GitHub's clock and the database's may differ by so much
 
 
 class Stop(Exception):
@@ -114,15 +117,18 @@ OPENER = urllib.request.build_opener(_NoRedirect)
 def other_runs(repository: str, since: dt.datetime, token: str) -> list[Any]:
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository) or ".." in repository:
         raise Stop("the repository's name is not a name")
-    query = urllib.parse.urlencode({"per_page": "100", "created": f">={since:%Y-%m-%dT%H:%M:%SZ}"})
+    query = urllib.parse.urlencode({"event": "workflow_dispatch", "per_page": "100", "created": f">={since:%Y-%m-%dT%H:%M:%SZ}"})
     asked = urllib.request.Request(
         f"https://api.github.com/repos/{repository}/actions/workflows/research.yml/runs?{query}",
         headers={"Accept": "application/vnd.github+json", "Authorization": f"Bearer {token}", "X-GitHub-Api-Version": "2022-11-28",
                  "User-Agent": "market-intel-research"})
     with OPENER.open(asked, timeout=20) as answer:
-        found = json.loads(answer.read(_LONGEST_LIST))["workflow_runs"]
-    if not isinstance(found, list):
+        whole = json.loads(answer.read(_LONGEST_LIST))
+    found, count = whole["workflow_runs"], whole["total_count"]
+    if not isinstance(found, list) or type(count) is not int:
         raise Stop("the list of runs has another shape")
+    if count > len(found):
+        raise Stop("the list of runs is not whole")
     return found
 
 
@@ -131,15 +137,18 @@ def is_quiet(at: dt.datetime) -> bool:
     return (2, 20) <= (at.day, at.hour) < (3, 12)
 
 
-def hold_the_limits(runs: Sequence[Any], units: int, single: int, at: dt.datetime, own_number: int) -> None:
+def hold_the_limits(runs: Sequence[Any], units: int, single: Sequence[dt.datetime], at: dt.datetime, own_number: int) -> None:
     """Stops unless this start, worth `units`, fits: one run at a time, 15 minutes apart, 2 units a Tbilisi day.
 
     Every earlier start of the day counts, a failed one too. The list names only the mode, so a Comparison counts as two
-    units unless one of the `single` reports stored today shows that it had one standard; a name we do not know counts
-    as two. Only starts before this one count: of two at the same minute the later one stops."""
+    units unless a report shows that it had one standard (`single`: when each such report of today was stored); a name we
+    do not know counts as two. A report that a run started before today may have stored, over midnight, says nothing of
+    today's runs. Only starts before this one count: of two at the same minute the later one stops."""
     if is_quiet(at):
         raise Stop("no Research run starts between the 2nd 20:00 and the 3rd 12:00 UTC")
-    today, used, comparisons = at.astimezone(TBILISI).date(), units, 0
+    today, used = at.astimezone(TBILISI).date(), units
+    comparisons: list[dt.datetime] = []  # today's starts
+    earlier: list[tuple[dt.datetime, dt.datetime]] = []  # start and end of those before today that may be Comparisons
     for run in runs:
         try:
             if run["event"] != "workflow_dispatch" or run["run_number"] >= own_number:
@@ -149,13 +158,18 @@ def hold_the_limits(runs: Sequence[Any], units: int, single: int, at: dt.datetim
                 raise Stop("another Research run is going on")
             if at - started < APART:
                 raise Stop("the last Research run started less than 15 minutes ago")
+            name = run["display_title"]
             if started.astimezone(TBILISI).date() == today:
-                name = run["display_title"]
-                used += 1 if name in ("research overview", "research probe", "research planted") else 2
-                comparisons += name == "research comparison"
+                used += 1 if name in _ONE_UNIT else 2
+                if name == "research comparison":
+                    comparisons.append(started)
+            elif name not in _ONE_UNIT:
+                earlier.append((started - _CLOCKS, dt.datetime.fromisoformat(run["updated_at"]) + _CLOCKS))
         except (LookupError, TypeError, ValueError):
             raise Stop("the list of runs has another shape") from None
-    if used - min(single, comparisons) > UNITS_A_DAY:
+    todays = [stored for stored in single if any(started <= stored for started in comparisons)
+              and not any(started <= stored <= ended for started, ended in earlier)]
+    if used - min(len(todays), len(comparisons)) > UNITS_A_DAY:
         raise Stop("the day's limit of 2 Research units is reached")
 
 
@@ -170,7 +184,7 @@ def _prepared(env: Mapping[str, str]) -> bytes:
     runs = other_runs(env["GITHUB_REPOSITORY"], at - LOOK_BACK, env.get("GH_TOKEN", ""))
     with connect() as conn:
         request = read_request(conn, env.get("RESEARCH_REQUEST_ID", ""), env.get("RESEARCH_MODE", ""))
-        single = int(conn.execute(SQL_SINGLE, (day_start(at),)).fetchone()[0])
+        single = conn.execute(SQL_SINGLE, (day_start(at),)).fetchone()[0]
     hold_the_limits(runs, max(1, len(request["standards"])), single, at, int(env["GITHUB_RUN_NUMBER"]))
     return sealed.seal_request(json.dumps(request, ensure_ascii=False).encode(), env.get("RESEARCH_REQUEST_KEY", ""))
 

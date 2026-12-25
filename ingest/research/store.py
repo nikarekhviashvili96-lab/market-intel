@@ -30,6 +30,7 @@ SQL_INSERT = (
     "insert into markets.research_reports (request_id, status, reason, model, body, documents)"
     " values (%s, %s, %s, %s, %s, %s)"
 )
+_UNIQUE_VIOLATION = "23505"
 
 
 @dataclass(frozen=True)
@@ -117,9 +118,11 @@ def _report(result: Mapping[str, Any], request: Mapping[str, Any]) -> Row:
     return Row("ok", None, model, body, documents, counts)
 
 
-def judge(result: Any, request: Mapping[str, Any]) -> Row:
+def judge(result: Any, request: Mapping[str, Any], run: str) -> Row:
     """The row to store. A fault of the check itself is a refusal too: nothing is accepted unchecked."""
     try:
+        if (result["request"], result["run"]) != (request["id"], run):
+            raise ValueError("the result of another request or run")
         if result["reason"] is not None:
             if result["reason"] not in ("plan_limit", "no_answer"):
                 raise ValueError("no reason of a run")
@@ -132,8 +135,6 @@ def judge(result: Any, request: Mapping[str, Any]) -> Row:
 
 
 def _opened(file: Path, key: str) -> Any:
-    if not file.exists():
-        return {"reason": "no_answer"}  # the run broke off before it could seal anything
     try:
         if file.stat().st_size > MAX_RESULT:
             return None
@@ -143,14 +144,25 @@ def _opened(file: Path, key: str) -> Any:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    [file] = sys.argv[1:] if argv is None else argv
+    [name] = sys.argv[1:] if argv is None else argv
+    file, mode = Path(name), os.environ.get("RESEARCH_MODE", "")
     try:
+        if mode in ("probe", "planted"):
+            raise prepare.Stop("a run by hand for a check stores nothing")
         with prepare.connect() as conn:
-            request = prepare.read_request(conn, os.environ.get("RESEARCH_REQUEST_ID", ""), os.environ.get("RESEARCH_MODE", ""))
-            row = judge(_opened(Path(file), os.environ.get("RESEARCH_RESULT_KEY", "")), request)
-            conn.execute(SQL_INSERT, (request["id"], row.status, row.reason, row.model,
-                                      None if row.body is None else json.dumps(row.body, ensure_ascii=False),
-                                      json.dumps(row.documents, ensure_ascii=False)))
+            request = prepare.read_request(conn, os.environ.get("RESEARCH_REQUEST_ID", ""), mode)
+            if file.exists():
+                row = judge(_opened(file, os.environ.get("RESEARCH_RESULT_KEY", "")), request, os.environ["GITHUB_RUN_ID"])
+            else:
+                row = Row("refused", "no_answer")  # the run broke off before it could seal anything
+            try:
+                conn.execute(SQL_INSERT, (request["id"], row.status, row.reason, row.model,
+                                          None if row.body is None else json.dumps(row.body, ensure_ascii=False),
+                                          json.dumps(row.documents, ensure_ascii=False)))
+            except Exception as exc:
+                if getattr(exc, "sqlstate", None) == _UNIQUE_VIOLATION:  # another `store` was faster; one report a request
+                    raise prepare.Stop("a report is already stored") from None
+                raise
     except Exception as exc:  # noqa: BLE001 — nothing is stored; see `why` for what may be said
         print(f"research: stopped: {prepare.why(exc)}")
         return 1
