@@ -66,7 +66,8 @@ reading of "protect above everything"; undo: merge sooner on the owner's word.
 - [ ] T4 — Record one answer of each request as a fixture; failing tests first; the ECB unemployment reader in
   `ingest/ecb.py` (its own series id shape, so the exchange-rate reader is unchanged), GBR and JPN added to the IMF
   CPI request, the routing in `ingest/__main__.py`, **and in the same pull request** the migration of the 3 rows —
-  a row without its reader would break the daily run; `tests/db` for the job (REQ-2402, REQ-2407; AC-2403) — verify:
+  a row without its reader would break the daily run; `tests/db` for the job, with a second-run and a revised-value case; the existing newsletter and Radar tests pass
+  unchanged (REQ-2402, REQ-2407; AC-2403, AC-2408) — verify:
   the reader and job test files; CI "gates"; after the merge a live feeds run green with the Radar lines "success",
   then the daily run's log shows the three series with rows.
 
@@ -137,7 +138,7 @@ Code loop ([[ADR-0005-maker-checker-orchestration]], stage I): only if `orchestr
 | Criterion | Tasks |
 |---|---|
 | AC-2401, AC-2402, AC-2404 | T2 |
-| AC-2403 | T4 |
+| AC-2403, AC-2408 | T4 |
 | AC-2405 | T1, T2, T3 |
 | AC-2406, AC-2407 | T3 |
 

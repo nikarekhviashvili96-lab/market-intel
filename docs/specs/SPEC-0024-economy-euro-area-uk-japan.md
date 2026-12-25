@@ -92,6 +92,7 @@ series". "Owner" = the source's row is not shareable. A FRED series tagged "copy
 | AC-2405 | Given a viewer and a signed-out visitor, When each asks for the three addresses, Then the visitor gets the login page, the viewer gets "not found" and no tab, and the database gives the viewer no row of a source that is not shareable. | Not visible to you unless you sign in as a viewer. | e2e `economy.spec.ts`, `menu.spec.ts`; `tests/db` |
 | AC-2406 | Given the owner's menu at 1440 px and 375 px, When Economy is open, Then the tabs read in the order of REQ-2406 and nothing is cut off. | You see the new tabs on your phone and computer. | unit `menu-list.test.tsx`; e2e `menu.spec.ts` |
 | AC-2407 | Given the three pages, When opened, Then no outside address is called and no page code names a country. | Not visible on screen — a test proves it. | e2e `outside-calls.spec.ts`; the existing template test |
+| AC-2408 | Given the same recorded answers read twice and then one value revised, When the daily run reads them, Then the second run adds no row and the revision adds a new row with a new `as_of`, keeping the old one; after the change the existing newsletter and Radar feed tests pass unchanged, and the first live feeds run shows the Radar sources as "success". | Not visible on screen — a test and the run's log prove it. | `tests/db` job test; the existing newsletter tests; the live feeds run's log |
 
 ## 6. Success measures and evals
 
