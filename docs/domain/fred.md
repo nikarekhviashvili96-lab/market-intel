@@ -126,7 +126,8 @@ Checked 2026-12-25 on each series' FRED page (`https://fred.stlouisfed.org/serie
 summarises long notes, so notes are not quoted in full here. "Copyrighted" = the page's tag "Copyrighted: Citation
 Required" or a copyright line in the notes, with "Data in this graph are copyrighted. Please review the copyright
 information in the series notes before sharing." That sentence also stands on the H.10 pages, whose tag is
-"Public Domain: Citation Requested" (the same conflict as DGS10, above).
+"Public Domain: Citation Requested" (the same conflict as DGS10, above). The owner's decision of 2026-11-15 covers
+DGS10 only, so the three H.10 series are owner-only by default until the owner says otherwise.
 
 | id | Title (short) | Units | Frequency | Last observation | Copyright note | Sharing (proposed) |
 |---|---|---|---|---|---|---|
@@ -134,16 +135,16 @@ information in the series notes before sharing." That sentence also stands on th
 | 00XEFDEZCCM086NEST | HICP excl. energy, food, alcohol, tobacco, euro area | Index 2025=100, NSA | Monthly | Nov 2026 | copyrighted, European Union | owner-only |
 | ECBDFR | ECB Deposit Facility Rate | Percent, NSA | Daily, 7-day | 2026-12-23 | "Copyright, 2021, European Central Bank. Reprinted with permission." | owner-only |
 | CLVMNACSCAB1GQEA | Real GDP, euro area (to EA20-2023) | Millions of Chained 2010 Euros, SA | Quarterly | Q3 2026 | copyrighted, Eurostat | owner-only |
-| DEXUSEU | US dollars to one euro | NSA | Daily (H.10) | 2026-12-18 | public domain tag | `fred`, shareable |
+| DEXUSEU | US dollars to one euro | NSA | Daily (H.10) | 2026-12-18 | public domain tag | owner-only (default) |
 | IUDSOIA | SONIA | Percent, NSA | Daily | 2026-12-22 | copyrighted, Bank of England | owner-only |
 | LRHUTTTTGBM156S | Unemployment rate 15+, UK | Percent, SA | Monthly | Aug 2026 | copyrighted, OECD | owner-only |
 | NGDPRSAXDCGBQ | Real GDP, UK | Millions of domestic currency, SA | Quarterly | Q3 2026 | copyrighted, IMF | owner-only |
-| DEXUSUK | US dollars to one pound | NSA | Daily (H.10) | 2026-12-18 | public domain tag | `fred`, shareable |
+| DEXUSUK | US dollars to one pound | NSA | Daily (H.10) | 2026-12-18 | public domain tag | owner-only (default) |
 | IRLTLT01GBM156N | 10-year government bond yield, UK | Percent, NSA | Monthly | Nov 2026 | copyrighted, OECD | owner-only |
 | IRSTCI01JPM156N | Call money / interbank rate, Japan | Percent, NSA | Monthly | Nov 2026 | copyrighted, OECD | owner-only |
 | LRHUTTTTJPM156S | Unemployment rate 15+, Japan | Percent, SA | Monthly | Oct 2026 | copyrighted, OECD | owner-only |
 | JPNRGDPEXP | Real GDP, Japan | Billions of Chained 2015 Yen, SA | Quarterly | Q3 2026 | "Copyright, 2016, Cabinet Office of Japan." | owner-only |
-| DEXJPUS | Yen to one US dollar | NSA | Daily (H.10) | 2026-12-18 | public domain tag | `fred`, shareable |
+| DEXJPUS | Yen to one US dollar | NSA | Daily (H.10) | 2026-12-18 | public domain tag | owner-only (default) |
 | IRLTLT01JPM156N | 10-year government bond yield, Japan | Percent, NSA | Monthly | Nov 2026 | copyrighted, OECD | owner-only |
 
 The IMF's copy of the UK's GDP is owner-only because the FRED page says "copyrighted", although the IMF's own terms
@@ -162,7 +163,8 @@ FPCPITOTLZGGBR (World Bank, annual, newest 2025) is current but annual, and is n
   2026-10. Terms: ESCB statistics may be reused free of charge if "the source is quoted" and they are not changed;
   third-party data needs the originator's permission
   (<https://www.ecb.europa.eu/stats/ecb_statistics/governance_and_quality_framework/html/usage_policy.en.html>).
-  The project's `ecb` row is not shareable, and stays so.
+  The series is planned on its own source row `ecbdata`, owner-only (the project's `ecb` row is the Radar's feed and is
+  left as it is).
 - **UK and Japan inflation, IMF `CPI` dataflow.**
   `https://api.imf.org/external/sdmx/2.1/data/CPI/GBR+JPN.CPI._T.YOY_PCH_PA_PT.M` answered with both series, newest
   2026-M11. Terms: [[economy-central-asia-caucasus-sources]] §2.1.

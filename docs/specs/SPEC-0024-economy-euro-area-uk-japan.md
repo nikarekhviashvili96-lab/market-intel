@@ -46,7 +46,7 @@ euro-area unemployment rate (checked 2026-12-25, [[fred]]), so §9 question 1 as
 | REQ-2402 | **Key figures.** For each page, in this order: inflation (year on year), interest rate, unemployment rate, real GDP growth (year on year); the fifth candidate, the currency against the US dollar, sits under "More data". The series are those of §4.1. The interest rate is labelled as what it is: the ECB deposit facility rate; SONIA, the sterling overnight rate (not Bank Rate); Japan's call money rate (not the Bank of Japan's target). | G1, G2 | must |
 | REQ-2403 | **More data.** Per page: the currency against the US dollar; the 10-year government yield (United Kingdom, Japan); core inflation (euro area); and one chart, inflation against the interest rate, over up to 10 years. | G2 | must |
 | REQ-2404 | **Existing rules, by reference.** The stale mark, one source credit line per source with FRED's notice where FRED is used, no outside call at page open, and the period shown with each figure follow SPEC-0017 REQ-1703 and REQ-1707 and SPEC-0018 REQ-1805 and REQ-1806. A series whose newest value is too old when it is added is not added. | G4, G6 | must |
-| REQ-2405 | **Who sees what.** A figure's source decides, as ADR-0101 says (§4.1, last column). With today's marks a viewer would see at most two figures on any of the three pages, under the three-figure rule of SPEC-0018 REQ-1803, so the three tabs and pages are **the owner's only**: a viewer sees no tab, and a typed address answers "not found". No viewer receives a row of a source that is not shareable. | G9 | must |
+| REQ-2405 | **Who sees what.** A figure's source decides, as ADR-0101 says (§4.1, last column). With today's marks a viewer would see at most one figure on any of the three pages, under the three-figure rule of SPEC-0018 REQ-1803, so the three tabs and pages are **the owner's only**: a viewer sees no tab, and a typed address answers "not found". No viewer receives a row of a source that is not shareable. | G9 | must |
 | REQ-2406 | **Tabs.** Economy's tabs read Georgia, United States, Emerging Markets, Euro area, United Kingdom, Japan (each only once its page exists). At 375 px nothing is cut off and the page does not scroll sideways. | G8 | must |
 | REQ-2407 | **Stored like every series.** Fetched by the daily run, append-only with `as_of`; one source failing does not stop the others, and the newsletter's feeds, guard and reading are unchanged. | G3, G4 | must |
 
@@ -60,24 +60,24 @@ series". "Owner" = the source's row is not shareable. A FRED series tagged "copy
 | Euro area | inflation | `CP0000EZCCM086NEST`, change on a year (`fred-third-party`) | Nov 2026 | owner |
 | Euro area | core inflation | `00XEFDEZCCM086NEST`, change on a year (`fred-third-party`) | Nov 2026 | owner |
 | Euro area | interest rate | `ECBDFR` (`fred-third-party`) | 23 Dec 2026 | owner |
-| Euro area | unemployment | ECB Data Portal `LFSI.M.U2.S.UNEHRT.TOTAL0.15_74.T` (`ecb`) | Oct 2026 | owner |
+| Euro area | unemployment | ECB Data Portal `LFSI.M.U2.S.UNEHRT.TOTAL0.15_74.T` (`ecbdata`, a new row) | Oct 2026 | owner |
 | Euro area | GDP growth | `CLVMNACSCAB1GQEA`, change on a year (`fred-third-party`) | Q3 2026 | owner |
-| Euro area | USD per euro | `DEXUSEU` (`fred`) | 18 Dec 2026 | owner and viewer data |
+| Euro area | USD per euro | `DEXUSEU` (`fred-third-party`) | 18 Dec 2026 | owner |
 | United Kingdom | inflation | IMF `CPI`, GBR, year on year (`imf`) | Nov 2026 | owner and viewer data |
 | United Kingdom | interest rate (SONIA) | `IUDSOIA` (`fred-third-party`) | 22 Dec 2026 | owner |
 | United Kingdom | unemployment | `LRHUTTTTGBM156S` (`fred-third-party`) | Aug 2026 | owner |
 | United Kingdom | GDP growth | `NGDPRSAXDCGBQ`, change on a year (`fred-third-party`) | Q3 2026 | owner |
-| United Kingdom | USD per pound | `DEXUSUK` (`fred`) | 18 Dec 2026 | owner and viewer data |
+| United Kingdom | USD per pound | `DEXUSUK` (`fred-third-party`) | 18 Dec 2026 | owner |
 | United Kingdom | 10-year yield | `IRLTLT01GBM156N` (`fred-third-party`) | Nov 2026 | owner |
 | Japan | inflation | IMF `CPI`, JPN, year on year (`imf`) | Nov 2026 | owner and viewer data |
 | Japan | interest rate (call money) | `IRSTCI01JPM156N` (`fred-third-party`) | Nov 2026 | owner |
 | Japan | unemployment | `LRHUTTTTJPM156S` (`fred-third-party`) | Oct 2026 | owner |
 | Japan | GDP growth | `JPNRGDPEXP`, change on a year (`fred-third-party`) | Q3 2026 | owner |
-| Japan | yen per USD | `DEXJPUS` (`fred`) | 18 Dec 2026 | owner and viewer data |
+| Japan | yen per USD | `DEXJPUS` (`fred-third-party`) | 18 Dec 2026 | owner |
 | Japan | 10-year yield | `IRLTLT01JPM156N` (`fred-third-party`) | Nov 2026 | owner |
 
 "Owner and viewer data" means the database would let a viewer read the rows; the pages themselves stay the owner's
-(REQ-2405). Left out as too old: `GBRCPIALLMINMEI` and `CPALTT01GBM659N` (March 2025), `GBRCPALTT01IXNBM`
+(REQ-2405). The three exchange rates are owner-only by default: no recorded owner decision covers them. Left out as too old: `GBRCPIALLMINMEI` and `CPALTT01GBM659N` (March 2025), `GBRCPALTT01IXNBM`
 (November 2023), `JPNCPIALLMINMEI`, `CPALTT01JPM659N`, `JPNCPIALLQINMEI` (mid 2021), `BOERUKM` (January 2017),
 `IRSTCB01JPM156N` (December 2023), `LRHUTTTTEZM156S` (January 2023), `IRLTLT01EZM156N` (January 2026).
 
@@ -117,23 +117,27 @@ the existing `e2e` budgets.
 | The stale thresholds are estimates from the publishing rhythm (**hypothesis**, plan §4) | A false or a late "stale" mark | One registry value per series |
 | Depends on the step B work of SPEC-0018 (PLAN-0010): the IMF reader and source row, "a missing figure is left out" | UK and Japan inflation and the key line wait for it | Built after it, as the owner ordered; the FRED rows do not wait |
 | Working assumption (Claude's recommendation, taken on the owner's word of 2026-12-25): euro-area figures use the changing-composition series, not the existing 19-country HICP row; why: it follows the euro area as it was at each date; undo: change the series id in one entry | The Euro area page and the Markets Overview's "Euro Area HICP" (19 countries) can differ slightly | Named on the page by the registry title |
-| Working assumption (same): the three pages are the owner's only (REQ-2405); why: a viewer would see one or two figures; undo: share rows and change the tab's mark | A viewer sees nothing of them | — |
+| Working assumption (same): the three pages are the owner's only (REQ-2405); why: a viewer would see at most one figure; undo: share rows and change the tab's mark | A viewer sees nothing of them | — |
 | Working assumption (same): the tabs stand after Emerging Markets; why: intent §1's order; undo: reorder one list | — | — |
 
 ## 9. Open questions
 
 - **1. May two figures come from outside FRED?** Recommendation (Claude's recommendation, taken on the owner's word
   of 2026-12-25): yes — UK and Japan inflation from the IMF's data service (terms allow publishing with attribution;
-  the reader is built for Emerging Markets), euro-area unemployment from the ECB's data portal (already a source
-  here; stays owner-only). Why: otherwise three pages lack one of four key figures. Undo: remove the three rows from
+  the reader is built for Emerging Markets), euro-area unemployment from the ECB's data portal (the ECB is already a
+  source here; the figure gets its own owner-only row `ecbdata`). Why: otherwise three pages lack one of four key figures. Undo: remove the three rows from
   the entries. Approving this spec is the yes.
 - **2. UK and Japan have no current policy rate on FRED.** Recommendation (same mark): show the market overnight rate,
   labelled as such, and read no central-bank page. Why: honest and no new source. Undo: a later spec reads the two
   banks' own pages.
 - **3. May a viewer see the copyrighted FRED series?** Recommendation (same mark): no — they stay owner-only, as VIX
   and the euro-area HICP do (**owner**, 2026-11-29, D-026). Why: the pages say "review the copyright information
-  before sharing". Undo: one `shareable` value per row, the owner's decision alone.
+  before sharing". Undo: the `shareable` flag is per source row, so sharing some of these needs a row of their own; the owner's decision
+  alone.
 
 ## Change history
 
 - 2026-12-25 — first version.
+- 2026-12-25 — after the plan's review round: the three H.10 exchange rates are owner-only by default (no recorded
+  owner decision covers them); euro-area unemployment has its own source row `ecbdata`, so the Radar's ECB status is
+  untouched.
