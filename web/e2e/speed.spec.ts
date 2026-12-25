@@ -57,7 +57,7 @@ const PAGES = ONLY ? ALL_PAGES.filter((p) => ONLY.includes(p.name)) : ALL_PAGES;
 /** SPEED_STORY=picture: a digest written today whose cited item has a picture (SPEC-0023 §8, a day with a picture). */
 const PICTURE_DAY = process.env.SPEED_STORY === "picture";
 
-/** A made-up 384 × 216 picture of about 30 KB (grey noise in eight shades, so it does not shrink further), the size the
+/** A made-up 384 × 216 picture of about 36 KB (grey noise in eight shades, so it does not shrink further), the size the
  *  image route sends for the main story. */
 function picture(): Buffer {
   const chunk = (type: string, data: Buffer) => {
@@ -70,7 +70,7 @@ function picture(): Buffer {
   };
   const head = Buffer.from([0, 0, 1, 128, 0, 0, 0, 216, 8, 0, 0, 0, 0]);
   let seed = 7;
-  const rows = Buffer.concat(Array.from({ length: 216 }, () => Buffer.from([0, ...Array.from({ length: 384 }, () => ((seed = (seed * 1103515245 + 12345) % 2147483648) >>> 16) % 8 * 32)])));
+  const rows = Buffer.concat(Array.from({ length: 216 }, () => Buffer.from([0, ...Array.from({ length: 384 }, () => (((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 16) % 8) * 32)])));
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
 }
 
