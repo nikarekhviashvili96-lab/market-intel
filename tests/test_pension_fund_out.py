@@ -123,15 +123,15 @@ def test_a_fund_that_hangs_costs_the_total_deadline_and_no_more(
 
 
 def test_slow_failures_share_one_deadline(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    monkeypatch.setattr(M.georgia, "PFG_SECONDS", 0.5)
+    monkeypatch.setattr(M.georgia, "PFG_SECONDS", 5.0)  # two seconds to spare for the second request's start (L-019)
 
     def slow(request: httpx.Request) -> httpx.Response:
-        time.sleep(0.3)
+        time.sleep(3)
         return httpx.Response(500)
 
     code, asked, db = run_job(monkeypatch, {"DGS10": "fred"}, fund=slow)
     assert_noted(code, db, capsys.readouterr().out)
-    assert len([host for host in asked if "pensions.ge" in host]) == 2, "0.3 s each: the third is not asked"
+    assert len([host for host in asked if "pensions.ge" in host]) == 2, "3 s each: the third is not asked"
 
 
 def test_the_real_deadline_is_a_few_seconds() -> None:

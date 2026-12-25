@@ -7,7 +7,8 @@ not publish), the prices through the price adapter ingest/prices.py (SPEC-0004: 
 fallback; SPEC-0010: in the ticker's own currency, minor units divided to major). Then News (Finnhub) and the Regulatory Radar (regulators' feeds) through ingest/feeds.py, and the CFTC's
 weekly Commitments of Traders through ingest/cot.py (SPEC-0009). After every other series come the soft sources, whose
 failure is a note and not a red run: the Emerging Markets figures (ingest/economy.py: the IMF, the World Bank's data and
-the national banks; SPEC-0018 REQ-1807, ADR-0113) and the Pension Fund of Georgia (ingest/georgia.py PensionFund; D-133).
+the national banks, and the policy rate on the five banks' own pages, ingest/policy_rate.py; SPEC-0018 REQ-1807, REQ-1820,
+ADR-0113) and the Pension Fund of Georgia (ingest/georgia.py PensionFund; D-133).
 
 `python -m ingest --backfill` (SPEC-0005 REQ-503; the site starts it through `workflow_dispatch` when the owner adds a
 ticker): only the tracked tickers (the owner's Watchlist and portfolios, `portfolio.tracked_symbols`) that do not yet
@@ -53,7 +54,7 @@ configuration is missing. Prices that neither Yahoo nor FMP could give, a symbol
 or Radar failure are recorded as failed runs and printed as notes, but never make the job exit 1 (owner, 2026-11-29).
 The same holds for a soft source that could not be reached or whose answer was refused — but a database error while
 storing one of its series still makes the job exit 1 (ADR-0113 decision 1), and so does an error nobody expected in a
-reader of ingest/economy.py: everything else is stored and printed first.
+reader of ingest/economy.py or ingest/policy_rate.py: everything else is stored and printed first.
 """
 
 from __future__ import annotations
@@ -69,7 +70,7 @@ from typing import Any
 import httpx
 import psycopg
 
-from ingest import cot, economy, ecb, feeds, fmp, georgia, prices
+from ingest import cot, economy, ecb, feeds, fmp, georgia, policy_rate, prices
 from ingest.job import (
     KIND_BASIS_BACKFILL,
     KIND_FULL_CHECK,
@@ -287,7 +288,8 @@ def main(argv: list[str] | None = None) -> int:
         rows = select_series(registry, tracked, backfill, today)
         if basis_only:  # every price series the daily run fetches — tracked or not (ADR-0105 "the backfill")
             rows = [(sid, source) for sid, source in rows if source in PRICE_SOURCES]
-        rows.sort(key=lambda r: r[1] in SOFT_SOURCES)  # the soft sources last: a slow one holds up nothing else
+        # the soft sources last: a slow one holds up nothing else; a bank's page after its rate file, for they share a host
+        rows.sort(key=lambda r: (r[1] in SOFT_SOURCES, r[1] in policy_rate.SOURCES))
         series_ids = [r[0] for r in rows]
         if backfill and not series_ids:
             print("nothing to backfill")
@@ -345,9 +347,12 @@ def main(argv: list[str] | None = None) -> int:
 
         with_basis: list[tuple[str, RunResult]] = []  # the price series that got a price basis, for the count lines
         pass_failed = 0
-        rates = [sid for sid, source in rows if source in ECONOMY_SOURCES]
+        rates = [sid for sid, source in rows if source in ECONOMY_SOURCES and source not in policy_rate.SOURCES]
         last_rates = dict(conn.execute(SQL_LAST_RATES, (rates,)).fetchall()) if rates else {}
-        em, fund = economy.Economy(client, last_rates=last_rates), georgia.PensionFund(client)
+        pages = [sid for sid, source in rows if source in policy_rate.SOURCES]
+        last_policy = {sid: policy_rate.Stored(*newest) for sid, *newest in
+                       conn.execute(SQL_LAST_POLICY_RATES, (pages,)).fetchall()} if pages else {}
+        em, fund = economy.Economy(client, last_rates=last_rates, last_policy=last_policy), georgia.PensionFund(client)
         soft_errors: dict[str, list[str]] = {}  # soft source → its failed series' errors, in the run's order
         for series_id, source_id in rows:
             is_price = source_id in PRICE_SOURCES
@@ -466,6 +471,10 @@ SQL_LAST_NEWS = "select max(as_of) from markets.feed_items where source_id = 'fi
 # the last stored value of each series: a bank's new rate is held against it (ingest/economy.py _plausible)
 SQL_LAST_RATES = ("select distinct on (series_id) series_id, value from markets.observations_latest"
                   " where series_id = any(%s) order by series_id, observation_date desc")
+# the newest stored row of each policy rate: the next read is held against it (ingest/policy_rate.py read)
+SQL_LAST_POLICY_RATES = ("select distinct on (series_id) series_id, observation_date, value, as_of"
+                         " from markets.observations_latest"
+                         " where series_id = any(%s) order by series_id, observation_date desc")
 
 
 SQL_RECENT_DISPATCHES = "select at, workflow, part, outcome from scheduler.recent_dispatches(6)"

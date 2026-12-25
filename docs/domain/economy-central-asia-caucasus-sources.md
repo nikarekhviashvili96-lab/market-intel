@@ -369,6 +369,30 @@ its US-dollar entry). What a GitHub runner gets is known only after the first da
 **The Pension Fund of Georgia** ([[georgia-sources]]), asked the same day from the same machine: all seven series
 answered in 2.7 s together (four monthly news items read), newest 2026-12-25.
 
+## Re-checked for PLAN-0012 (2026-12-25, 13:05 UTC): the five policy-rate pages
+
+One request per address from the build machine, through the daily job's own request code and its ordinary user agent
+(`python-httpx/0.28.1`), no key. No page needs scripts: label and number are in the answer itself. Trimmed copies:
+`tests/fixtures/policy_rate/`. What a GitHub runner gets is known only after the first daily run.
+
+| Bank | `robots.txt` | Page | Shown on 2026-12-25 | Where the number is |
+|---|---|---|---|---|
+| Kazakhstan, `https://nationalbank.kz/en` | 200; the home page is not among the forbidden addresses | 200, 0.7 MB | "15.75%" "Base rate" | `p.stats__number` before `p.stats__label`; "Base rate" also stands as a news item's topic and in headlines with other numbers |
+| Uzbekistan, `https://cbu.uz/en/` | 200; the home page is not forbidden (only internal folders and addresses with technical parameters) | 200, 0.4 MB | "Policy rate" "14%" "from 04.11.2026" | `div.dashboard__informer_title`, then `span` and `small`; "Policy rate" also stands in two menus |
+| Kyrgyzstan, `https://www.nbkr.kg/index1.jsp?item=123&lang=ENG` | **404: none published** | 200, 60 kB | newest row 01.12.2026: 12.00 | a table of 8 rows, 27.01.2026 to 01.12.2026, newest first; rows repeat an unchanged rate under a new date |
+| Armenia, `https://www.cba.am/en/` | **none published**: the address answers 200 with the bank's home page in Armenian, not with rules | 200, 63 kB | "7.25%" "Policy Rate" | `span.statistic-list__percent` before `div.statistic-list__title` |
+| Azerbaijan, `https://www.cbar.az/home?language=en` | **404: none published** | 200, 135 kB | "Interest rates", "From 24.09.2026", "Refinancing rate" "6.5%" | the card "Interest rates": its date, then the label and the number |
+
+- No wording that forbids automated reading was found on these five pages (searched for "robot", "automat", "scrap",
+  "crawl", "copyright", "rights reserved"): only the notices "All Rights Reserved" (Armenia, Azerbaijan) and "©" (Uzbekistan).
+  Terms pages were not searched again: section 2.4 stands.
+- **The reader run once on each full page as fetched** (`ingest/policy_rate.py`, 2026-12-25; the full pages are not in
+  the repository): Kazakhstan 15.75, no date on the page; Uzbekistan 14 from 2026-11-04; Kyrgyzstan 12.00 from
+  2026-12-01; Armenia 7.25, no date on the page; Azerbaijan 6.5 from 2026-09-24. All five are read; none is left out.
+- **Armenia's web page answers** although its exchange-rate address (`api.cba.am`) did not on the same day.
+- The Kyrgyz page also names a file "for automatic loading" with its policy and overnight rates,
+  `http://www.nbkr.kg/XML/weeklyRates.xml`: **not requested**; the spec names the page.
+
 ## 5. Each feed's terms on AI use (SPEC-0018's named task before step D, read 2026-12-25)
 
 The one record of the mark "may its titles be given to an AI writer" for every feed whose titles step D could give it:

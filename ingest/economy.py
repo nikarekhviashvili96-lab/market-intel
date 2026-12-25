@@ -12,6 +12,7 @@ and the job ends red (ingest/job.py reader_error).
 - World Bank (JSON): one indicator, a year without a value is skipped.
 - Four banks: the one US-dollar rate with the date the file gives. The Central Bank of Armenia has no reader: its answer
   could not be recorded (PLAN-0010, deviations), and its series is not in the registry.
+- The policy rate on the five banks' own web pages: ingest/policy_rate.py (REQ-1820; PLAN-0012), asked for here.
 
 `Economy` is one run's fetcher: the IMF's and the World Bank's answers are asked for once and handed to each series; a
 request holds the job at most 25 s in all, and a host that could not be connected to is not asked again. It also refuses
@@ -31,6 +32,7 @@ from typing import Any
 
 import httpx
 
+from ingest import policy_rate
 from ingest.bounded import DeadlinePassed, within
 from ingest.fred import FredParseError, Observation, ParsedSeries
 from ingest.georgia import _connect_guard, _note_connect_failure
@@ -44,10 +46,12 @@ SOURCES = {
     "cbu": "Central Bank of Uzbekistan",
     "nbkr": "National Bank of the Kyrgyz Republic",
     "cbar": "Central Bank of Azerbaijan",
+    **policy_rate.SOURCES,  # each bank's own page with its policy rate is a source beside the bank's rate file
 }
 COUNTRIES = ("KAZ", "UZB", "KGZ", "ARM", "AZE")
 REQUEST_SECONDS = 25.0
-MAX_BYTES = 8_000_000  # the largest answer seen is about 0.3 MB
+READ_SECONDS = 10.0  # for reading one bank's web page once it is here: the real ones take less than 0.1 s
+MAX_BYTES = 8_000_000 # the largest answer seen is about 0.3 MB
 IMF_API = "https://api.imf.org/external/sdmx/2.1/data"
 WB_API = "https://api.worldbank.org/v2/country"
 NBK_RATES = "https://nationalbank.kz/rss/rates_all.xml"
@@ -307,9 +311,12 @@ class Economy:
     """The economy sources of one run of the job."""
 
     def __init__(self, client: httpx.Client, seconds: float = REQUEST_SECONDS,
-                 last_rates: dict[str, Decimal] | None = None) -> None:
-        """`last_rates`: the last stored value of each bank's series that has one."""
+                 last_rates: dict[str, Decimal] | None = None,
+                 last_policy: dict[str, policy_rate.Stored] | None = None) -> None:
+        """`last_rates`: the last stored value of each bank's series that has one; `last_policy`: the newest stored row
+        of each policy rate that has one."""
         self.client, self.seconds, self.last_rates = client, seconds, last_rates or {}
+        self.last_policy = last_policy or {}
         self._kept: dict[str, _Kept] = {}
 
     @staticmethod
@@ -317,6 +324,8 @@ class Economy:
         """The dates a run may store. A rate: up to today where the bank is. A forecast: years still to come. The IMF's
         and the World Bank's figures: the whole history each time — one answer holds it, and a yearly value is dated
         1 January, which a window of the last 400 days would miss when it is published late."""
+        if series_id in policy_rate.BANKS:
+            return policy_rate.span(series_id, now)
         if series_id in _RATE_OFFSETS:
             local = (now + dt.timedelta(hours=_RATE_OFFSETS[series_id])).date()
             return local - dt.timedelta(days=_RATE_DAYS), local
@@ -329,9 +338,15 @@ class Economy:
         per_country = _PER_COUNTRY.match(series_id)
 
         def fetch(start: dt.date, end: dt.date) -> ParsedSeries:
-            if per_country is None and series_id not in _RATE_OFFSETS:
+            if per_country is None and series_id not in _RATE_OFFSETS and series_id not in policy_rate.BANKS:
                 raise SourceError("this economy series has no reader")  # inside the series' run: recorded, a note
             try:
+                if series_id in policy_rate.BANKS:
+                    page = self._ask("GET", policy_rate.BANKS[series_id].url)
+                    try:
+                        return within(READ_SECONDS, lambda: policy_rate.read(series_id, page, self.last_policy.get(series_id), end))
+                    except DeadlinePassed:
+                        raise SourceError(f"refused: the page was not read within {READ_SECONDS:.0f} s") from None
                 if per_country is None:
                     return self._bank(series_id, start, end)
                 return self._shared(per_country.group(1), per_country.group(2), start, end)
