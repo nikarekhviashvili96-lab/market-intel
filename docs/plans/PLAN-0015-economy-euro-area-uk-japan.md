@@ -2,7 +2,7 @@
 id: PLAN-0015
 type: plan
 title: "Economy — Euro area, United Kingdom and Japan"
-status: draft
+status: approved
 created: 2026-12-25
 updated: 2026-12-25
 spec: "[[SPEC-0024-economy-euro-area-uk-japan]]"
