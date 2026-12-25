@@ -2,7 +2,7 @@
 id: PLAN-0016
 type: plan
 title: Research — build plan for SPEC-0025 (Overview first, then Comparison; after Generate and Investing, before Emerging Markets)
-status: draft
+status: approved
 created: 2026-12-25
 updated: 2026-12-25
 spec: "[[SPEC-0025-research]]"

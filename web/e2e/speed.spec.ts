@@ -18,6 +18,7 @@
 //
 //   SPEED=1 SPEED_LABEL=before FAKE_LATENCY_MS=40 FAKE_YAHOO_MS=300 npx playwright test speed
 import { writeFileSync } from "node:fs";
+import { crc32, deflateSync } from "node:zlib";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
@@ -30,7 +31,9 @@ type PageDef = { name: string; path: string; ready: string; tap?: Tap };
 const tab = (href: string): Tap => ({ what: `tab ${href}`, selector: `nav a[href="${href}"]` });
 
 /** `ready`: a selector that is on screen only once the page's data has arrived. */
-const PAGES: PageDef[] = [
+const ALL_PAGES: PageDef[] = [
+  // the home page (SPEC-0023 AC-2321): the same two marks before and after its rebuild — the Radar block and the link "Full digest"
+  { name: "Today", path: "/", ready: '[data-testid="today-radar"]', tap: { what: "link Full digest", selector: 'main a:has-text("Full digest")' } },
   { name: "Overview", path: "/markets", ready: '[data-testid="tile"]', tap: tab("/news/global") },
   { name: "US Economy", path: "/economy/united-states", ready: '[data-testid="key-figure"]', tap: tab("/economy/georgia") },
   { name: "Georgia", path: "/economy/georgia", ready: '[data-testid="tile"]', tap: tab("/economy/united-states") },
@@ -47,6 +50,48 @@ const PAGES: PageDef[] = [
     tap: { what: "print button", selector: 'button:has-text("Print")', before: (page) => page.evaluate(() => { window.print = () => undefined; }) },
   },
 ];
+/** SPEED_PAGES=Today,Overview measures only those pages, by name; without it, every page. */
+const ONLY = process.env.SPEED_PAGES?.split(",");
+const PAGES = ONLY ? ALL_PAGES.filter((p) => ONLY.includes(p.name)) : ALL_PAGES;
+
+/** SPEED_STORY=picture: a digest written today whose cited item has a picture (SPEC-0023 §8, a day with a picture). */
+const PICTURE_DAY = process.env.SPEED_STORY === "picture";
+
+/** A made-up 384 × 216 picture of about 36 KB (grey noise in eight shades, so it does not shrink further), the size the
+ *  image route sends for the main story. */
+function picture(): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length, 0);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), body.length + 4);
+    return out;
+  };
+  const head = Buffer.from([0, 0, 1, 128, 0, 0, 0, 216, 8, 0, 0, 0, 0]);
+  let seed = 7;
+  const rows = Buffer.concat(Array.from({ length: 216 }, () => Buffer.from([0, ...Array.from({ length: 384 }, () => (((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) >>> 16) % 8) * 32)])));
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
+}
+
+/** Nothing leaves the machine: the image route's answer is stood in for, after the time the phone's network would need
+ *  for it (one round trip and the bytes). The browser's own cache stays on (Playwright's page.route would turn it off). */
+async function servePicture(context: BrowserContext, page: Page, phone: boolean) {
+  const body = picture();
+  const wait = phone ? 150 + (body.length / ((1.6 * 1024 * 1024) / 8)) * 1000 : 0;
+  const cdp = await context.newCDPSession(page);
+  cdp.on("Fetch.requestPaused", (e) => {
+    setTimeout(() => {
+      void cdp.send("Fetch.fulfillRequest", {
+        requestId: e.requestId, responseCode: 200,
+        responseHeaders: [{ name: "Content-Type", value: "image/png" }, { name: "Cache-Control", value: "public, max-age=14400" }],
+        body: body.toString("base64"),
+      }).catch(() => {}); // the page was left before its picture came
+    }, wait);
+  });
+  await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*/_next/image*" }] });
+  console.log(`picture day: ${body.length} bytes, sent after ${Math.round(wait)} ms`);
+}
 
 type Counts = { rest: number; auth: number; yahoo: number; nbg: number; french: number; detail?: Record<string, number> };
 type Visit = { ttfbMs: number; lcpMs: number; readyMs: number | null };
@@ -180,6 +225,10 @@ for (const profile of ["phone-4g-cpu4x", "desktop-1440"] as const) {
     await context.addInitScript(observe);
     const page = await context.newPage();
     if (phone) await throttle(context, page);
+    if (PICTURE_DAY) {
+      await fetch(`${FAKE_URL}/__fake/today?digest=today&story=picture`, { method: "POST" });
+      await servePicture(context, page, phone);
+    }
 
     // the login page, before any session
     const loginDef = { path: "/login", ready: 'button:has-text("Log in")' };
@@ -201,6 +250,10 @@ for (const profile of ["phone-4g-cpu4x", "desktop-1440"] as const) {
       const firstOpen = await counts();
       const warm = await visit(page, def);
       const js = await jsKb(page);
+      // the check itself: on a picture day the picture was drawn, or its time would not be in the number
+      if (PICTURE_DAY && def.path === "/") {
+        expect(await page.locator('[data-testid="today-story-picture"] img').evaluate((i) => (i as HTMLImageElement).naturalWidth), "the picture was drawn").toBeGreaterThan(0);
+      }
       const inp = def.tap ? await tapInp(page, phone, def.tap) : null;
       // one plain request for the page's HTML, read to its end: what one request costs, without prefetches
       await page.goto("about:blank");
@@ -215,12 +268,15 @@ for (const profile of ["phone-4g-cpu4x", "desktop-1440"] as const) {
       });
     }
 
+    if (!ONLY) {
     // two server-action buttons on the Watchlist: Add (a new ticker's row shows) and Remove (the row goes)
     await page.goto("/portfolio", { waitUntil: "load" });
     await expect(page.getByTestId("watchlist")).toBeVisible({ timeout: 30_000 });
     await page.locator("#watch-ticker").fill("AAPL");
     actions.push(await action(page, phone, profile, "Watchlist: Add AAPL", 'button:text-is("Add")', '[data-testid="watchlist"] tbody tr:has-text("AAPL")'));
     actions.push(await action(page, phone, profile, "Watchlist: Remove JNJ", 'button[aria-label="Remove JNJ"]', '[data-testid="watchlist"] tbody tr:has-text("JNJ")', "detached"));
+    }
+    if (PICTURE_DAY) await fetch(`${FAKE_URL}/__fake/today?digest=sample&story=plain`, { method: "POST" });
     await fetch(`${FAKE_URL}/__fake/reset`, { method: "POST" });
 
     await context.close();

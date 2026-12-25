@@ -7,7 +7,7 @@ import * as React from "react";
 import { ResponsiveContainer } from "recharts";
 import { cn } from "@/lib/utils";
 
-export type ChartConfig = Record<string, { label: string; color: string; dashed?: boolean }>;
+export type ChartConfig = Record<string, { label: string; color: string; dashed?: boolean; dash?: string }>;
 
 const ChartContext = React.createContext<ChartConfig | null>(null);
 
@@ -103,7 +103,7 @@ function ChartLegendContent({ config, keys, className }: { config: ChartConfig; 
               y2="4"
               stroke={config[key].color}
               strokeWidth="2.5"
-              strokeDasharray={config[key].dashed ? "4 3" : undefined}
+              strokeDasharray={config[key].dash ?? (config[key].dashed ? "4 3" : undefined)}
             />
           </svg>
           {config[key].label}

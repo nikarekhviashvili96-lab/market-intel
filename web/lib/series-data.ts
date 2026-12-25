@@ -22,6 +22,9 @@ export type SeriesRow = {
   /** A ticker's logo profile (lib/logos.ts logoProfileOf); absent for an economic series. */
   website?: string | null;
   fund_family?: string | null;
+  /** A ticker's own currency and kind ("INDEX" is shown in points); absent for an economic series. */
+  currency?: string | null;
+  instrument_type?: string | null;
 };
 
 export type AppRole = "owner" | "viewer" | null;

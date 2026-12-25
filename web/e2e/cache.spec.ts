@@ -28,7 +28,7 @@ const be = (role: Role) => post(`/__fake/today?role=${role}&quiet=1`);
 const flush = () => post("/__fake/reset");
 
 const PAGES = [
-  { name: "Today", path: "/", ready: '[data-testid="today-links"]' },
+  { name: "Today", path: "/", ready: '[data-testid="today-footer"]' },
   { name: "Overview", path: "/markets", ready: 'section[aria-label="Latest headlines"]' },
   { name: "US Economy", path: "/economy/united-states", ready: 'section[aria-label="Payrolls and unemployment"]' },
   { name: "Georgia", path: "/economy/georgia", ready: '[data-testid="tile"]' },
@@ -78,7 +78,11 @@ async function readAll(page: Page, only?: ReadonlySet<string>): Promise<Record<s
     await expect(page.getByTestId("skeleton")).toHaveCount(0, { timeout: 30_000 });
     // a chart draws its axis a moment after its card shows: the text is read once it has stopped changing
     await page.waitForLoadState("networkidle");
-    const read = async () => squeeze(await page.locator("root" in p ? p.root : "main").first().innerText());
+    const read = async () => {
+      const drawn = squeeze(await page.locator("root" in p ? p.root : "main").first().innerText());
+      // Today's three city times are the moment's own (SPEC-0023 REQ-2302): two reads minutes apart differ in nothing else
+      return p.name === "Today" ? drawn.replace(/(Tbilisi|London|New York) \d{2}:\d{2}/g, "$1 --:--") : drawn;
+    };
     let text = await read();
     for (let same = 0, tries = 0; same < 3 && tries < 40; tries++) {
       await page.waitForTimeout(300);
@@ -102,8 +106,8 @@ async function ownerOnlyTexts(page: Page): Promise<string[]> {
   await expect(page.getByTestId("radar-count")).toBeVisible({ timeout: 30_000 });
   const radar = await page.locator('main a[href^="https://example.test/radar/"]').allInnerTexts();
   await page.goto("/");
-  await expect(page.getByTestId("today-digest-headline")).toBeVisible({ timeout: 30_000 });
-  const digest = await page.getByTestId("today-digest-headline").innerText();
+  await expect(page.getByTestId("today-story-headline")).toBeVisible({ timeout: 30_000 });
+  const digest = await page.getByTestId("today-story-headline").innerText();
   const texts = [...headlines, ...radar, digest, ...PORTFOLIO_NAMES].map(squeeze).filter((t) => t.length > 12);
   expect(headlines.length, "the owner sees headlines on the Overview").toBeGreaterThan(0);
   expect(radar.length, "the owner sees Radar items").toBeGreaterThan(0);
@@ -146,9 +150,9 @@ test("a viewer never gets an owner's cached data — owner first, then viewer; a
   expectNothingOfTheOwner(viewerAfterOwner, ownerOnly);
   for (const p of PAGES) expect(viewerAfterOwner[p.name], `${p.name}: viewer after owner`).toBe(viewerTruth[p.name]);
   await page.goto("/");
-  await expect(page.getByTestId("today-links")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("today-footer")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("today-portfolio")).toHaveCount(0);
-  await expect(page.getByTestId("today-digest")).toHaveCount(0);
+  await expect(page.getByTestId("today-story")).toHaveCount(0);
 
   // ---- order 2: viewer first, then owner ----
   await flush();

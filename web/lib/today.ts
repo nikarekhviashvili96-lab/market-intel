@@ -25,6 +25,18 @@ export function tbilisiLongDate(now: Date): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: TBILISI, weekday: "long", month: "long", day: "numeric" }).format(now);
 }
 
+// ---------------------------------------------------------------- the head
+
+const CITIES = [["Tbilisi", TBILISI], ["London", "Europe/London"], ["New York", "America/New_York"]] as const;
+
+/** The time in the three cities at one moment, "18:42" (SPEC-0023 REQ-2302). */
+export function cityTimes(now: Date): { city: string; time: string }[] {
+  return CITIES.map(([city, timeZone]) => ({
+    city,
+    time: new Intl.DateTimeFormat("en-US", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now),
+  }));
+}
+
 // ---------------------------------------------------------------- digest
 
 export const DIGEST_POINTS = 3;
