@@ -177,6 +177,9 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await page.goto("/news/investing");
       await expect(chips).toHaveCount(2, { timeout: 20_000 });
       await expect(chips.first()).toHaveAttribute("aria-label", "Bullish: Lower yields support equity valuations (sample).");
+      await page.goto("/news/ai");
+      await expect(chips).toHaveCount(1, { timeout: 20_000 });
+      await page.goto("/news/investing");
       const donut = page.getByTestId("news-donut").filter({ visible: true });
       await donut.getByRole("link", { name: "Sentiment" }).click();
       await page.waitForURL(/d=sentiment/);

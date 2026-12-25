@@ -374,6 +374,14 @@ execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
   number stops there; T3's count must say so. Undo: one condition, and `NEWS_LIMIT` in the page.
 - 2026-12-25 — T8: Global's page reads Investing's feeds too, for the shared "left out" number only (Q7); its menu entry
   names Finnhub alone, whose headlines are all it shows. Undo: count per tab.
+- 2026-12-25 — T10, the review: with an empty list, News → Investing names no outlet: no credit line, no outlets card and no
+  "Last update failed for: …" (a viewer who typed the address could read the outlets' names there). Undo: one condition in
+  the page.
+- 2026-12-25 — T3, added by the review: the outlets' own week can pass the 200 newest items the page reads of them (by the
+  spec's figures about 186 a week with CNBC's two feeds, about 148 with the four that are read), so the "left out" number can miss the oldest days of a busy week.
+  The count says how many days those 200 reach.
+- 2026-12-25 — For the owner, how REQ-2106 works as it is worded: of two equal titles the **older** stays, so a headline an
+  outlet uses again every day ("Markets wrap") shows its first copy and hides the newer ones.
 - 2026-12-25 — The review (security and correctness, one round; both asked for changes) is answered in the lines below and
   in the later pull requests. PR 3's part: any error of reading one feed is that source's failed run, never the job's; an
   item whose date Python cannot place is not kept.

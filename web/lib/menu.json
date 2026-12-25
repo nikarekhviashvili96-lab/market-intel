@@ -24,7 +24,7 @@
       "owns": ["/news"],
       "tabs": [
         { "href": "/news/global", "name": "Global", "sees": "owner", "why": "sources", "sources": ["finnhub"] },
-        { "href": "/news/investing", "name": "Investing", "sees": "owner", "why": "sources", "sources": ["cnbc", "semafor", "pewire", "hedgeweek", "altcredit", "finnhub"] },
+        { "href": "/news/investing", "name": "Investing", "sees": "owner", "why": "sources", "sources": ["semafor", "pewire", "hedgeweek", "altcredit", "finnhub"] },
         { "href": "/news/ai", "name": "AI", "sees": "owner", "why": "sources", "sources": ["openai", "deepmind", "mittr", "arstechnica", "theverge", "finnhub"] },
         { "href": "/news/georgia", "name": "Georgia", "sees": "owner", "why": "sources", "sources": ["ocmedia", "jamnews", "netgazeti", "forbesge", "googlenews"] }
       ]

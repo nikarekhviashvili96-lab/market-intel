@@ -24,11 +24,11 @@ export const REGIONS: readonly RegionDef[] = [
     label: "Investing",
     // ingest/feeds.py INVESTING_FEEDS (docs/domain/investing-news-sources.md), plus Finnhub's headlines that the rule
     // sends here (lib/news-investing.ts; SPEC-0021 REQ-2102)
-    sources: ["cnbc", "semafor", "pewire", "hedgeweek", "altcredit"],
+    sources: ["semafor", "pewire", "hedgeweek", "altcredit"],
     description:
       "Deals and IPOs, banks and funds, markets and why they move, and large companies, newest first. Headlines open on the publisher's site.",
     credit:
-      "Sources: CNBC, Semafor, Private Equity Wire, Hedgeweek and Alternative Credit Investor (RSS), and Finnhub's headlines on markets and companies; each headline belongs to its publisher",
+      "Sources: Semafor, Private Equity Wire, Hedgeweek and Alternative Credit Investor (RSS), and Finnhub's headlines on markets and companies; each headline belongs to its publisher",
   },
   {
     id: "ai",

@@ -101,7 +101,8 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         const investing = page.getByRole("list", { name: "Investing news" });
         await expect(investing.locator("> li")).toHaveCount(10, { timeout: 30_000 });
         await expect(page.getByRole("navigation", { name: "Pages" })).toContainText("1–10 of 12");
-        await expect(page.getByTestId("updated")).toContainText("Tbilisi");
+        await expect(page.getByTestId("updated"), "an outlet's own run, later than Finnhub's").toContainText("Nov 29, 16:41 Tbilisi");
+        await expect(page.getByTestId("left-out")).toHaveText("0 left out as advice, events or notices in the last 7 days");
         const kinds = page.getByRole("navigation", { name: "Category" }).getByRole("link");
         expect(await kinds.allInnerTexts().then((all) => all.map((t) => t.replace(/\s+/g, " ").trim()))).toEqual(
           ["All 12", "Deals & IPOs 3", "Banks & funds 3", "Markets 5", "Company news 1"].map((t) => expect.stringMatching(new RegExp(`^${t.replace(/ (\d+)$/, " ?$1")}$`))),
@@ -171,7 +172,7 @@ test("Global holds two topics; an old bookmark with a topic that left it opens a
 });
 
 test.describe("switched samples", () => {
-  const leftOut = (on: 0 | 1) => fetch(`${FAKE_URL}/__fake/news?leftout=${on}`, { method: "POST" });
+  const leftOut = (on: 0 | 1, many: 0 | 1 = 0) => fetch(`${FAKE_URL}/__fake/news?leftout=${on}&many=${many}`, { method: "POST" });
   const be = (role: "owner" | "viewer") => fetch(`${FAKE_URL}/__fake/today?role=${role}`, { method: "POST" });
   test.afterEach(async () => {
     await leftOut(0);
@@ -189,9 +190,21 @@ test.describe("switched samples", () => {
       // six are stored; the sixth is nine days old
       await expect(page.getByTestId("left-out"), address).toHaveText("5 left out as advice, events or notices in the last 7 days");
     }
+    await expect(page.getByTestId("news-outlets")).toContainText("Last update failed for: Hedgeweek.");
     await page.goto("/news/ai");
     await expect(page.getByRole("list", { name: "AI news" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("left-out")).toHaveCount(0);
+  });
+
+  test("a tab shows its newest 200, and the chips count those (PLAN-0009)", async ({ page }) => {
+    await leftOut(0, 1);
+    await logIn(page);
+    await page.goto("/news/investing?page=20");
+    await expect(page.getByRole("navigation", { name: "Pages" })).toContainText("191–200 of 200", { timeout: 30_000 });
+    const chips = await page.getByRole("navigation", { name: "Category" }).getByRole("link").allInnerTexts();
+    const [all, ...kinds] = chips.map((t) => Number(/(\d+)\s*$/.exec(t)![1]));
+    expect(all).toBe(200);
+    expect(kinds.reduce((a, b) => a + b, 0)).toBe(200);
   });
 
   test("a viewer who opens Global or Investing by its address gets the empty line and nothing else (SPEC-0021 AC-2108)", async ({ page }) => {
@@ -203,11 +216,13 @@ test.describe("switched samples", () => {
       const answer = await page.context().request.get(address);
       const html = await answer.text();
       expect(html, `${address}: no headline in the raw answer`).not.toMatch(/example\.test\/(?:news|investing)\//);
-      for (const t of ["Sample: Toolmaker files for IPO", "Retailer announces acquisition", ...LEFT_OUT_TITLES]) expect(html, `${address}: ${t}`).not.toContain(t);
+      for (const t of ["Sample: Toolmaker files for IPO", "Retailer announces acquisition", ...LEFT_OUT_TITLES,
+        "Semafor", "Private Equity Wire", "Hedgeweek", "Alternative Credit Investor"]) expect(html, `${address}: ${t}`).not.toContain(t);
       await page.goto(address);
       await expect(page.getByText("No news has been loaded yet."), address).toBeVisible({ timeout: 30_000 });
       await expect(page.getByRole("navigation", { name: "Category" }), address).toHaveCount(0);
       await expect(page.getByTestId("news-donut"), address).toHaveCount(0);
+      await expect(page.getByTestId("news-outlets"), address).toHaveCount(0);
       await expect(page.getByTestId("left-out"), address).toHaveCount(0);
       await expect(page.locator('nav a[href^="/news"]'), `${address}: the menu shows no News tab`).toHaveCount(0);
     }

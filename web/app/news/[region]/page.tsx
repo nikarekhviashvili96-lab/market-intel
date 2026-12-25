@@ -109,6 +109,9 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
   const items = chosen ? all.filter((it) => it.label === chosen) : all;
   const pages = pageCount(items.length);
   const page = pageOf(askedPage, pages);
+  // Investing's outlets are named to a reader who gets their headlines only: with an empty list (a viewer who types the
+  // address) neither their card, nor its "last update failed" line, nor the credit line is in the page
+  const unnamed = region.id === "investing" && !all.length;
   const priceCredits =
     prices?.kind === "readable"
       ? [...new Set([...prices.series.values()].filter((s) => s.points.length).map((s) => s.row.credit_line))].sort()
@@ -149,7 +152,7 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
         <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
           {global ? (
             <Snapshot series={prices?.kind === "readable" ? prices.series : new Map()} />
-          ) : (
+          ) : unnamed ? null : (
             <Outlets items={loaded.items.map((it) => it.publisher)} sources={[...loaded.sources.values()]} />
           )}
           {slices.length ? (
@@ -180,7 +183,7 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
           ) : null}
         </aside>
       </div>
-      <SourcesFooter credits={[region.credit, ...priceCredits]} fred={false} />
+      <SourcesFooter credits={unnamed ? [] : [region.credit, ...priceCredits]} fred={false} />
     </>
   );
 }
