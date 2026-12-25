@@ -4,6 +4,8 @@
 //            from the old pages before the move) is on the new page — in all four states of the record;
 //   AC-1704 "nothing added": the new page holds no figure, chart, headline, credit line, link or text that is not in
 //            the record, except the block headings and the two plain lines with their one link;
+//            (what the owner took out since — the Pension Fund, 2026-12-25 — is listed in e2e/economy-record.ts
+//            REMOVED_SINCE: those things are not looked for, and must not be on the page;)
 //   AC-1706 "an empty block says so";  AC-1702 (part): a country that is not in the list is "not found".
 //   AC-1701, AC-1708: the header's four sections and the links into the section;  AC-1702: the old addresses;
 //   AC-1707 "who sees what" (the cache's own both-orders check over every page is e2e/cache.spec.ts).
@@ -15,25 +17,32 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { ALLOWED_NEW, collect, enter, items, keyFirst, keyLine, leave, missing, open, openMore, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName, withTodaysAddresses } from "./economy-record";
+import { ALLOWED_NEW, collect, enter, items, keyFirst, keyLine, leave, missing, open, openMore, REMOVED_SINCE, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName, withoutRemoved, withTodaysAddresses } from "./economy-record";
 import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
-const BEFORE = withTodaysAddresses((JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
+const RECORD = withTodaysAddresses((JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
   states: Record<StateName, Record<OldPage, PageRecord>>;
 }).states);
+/** The record as it is expected today: without exactly what the owner took out of one page (REMOVED_SINCE). */
+const BEFORE = Object.fromEntries(
+  STATE_NAMES.map((state) => [state, { ...RECORD[state], [REMOVED_SINCE.page]: withoutRemoved(RECORD[state][REMOVED_SINCE.page]) }]),
+) as Record<StateName, Record<OldPage, PageRecord>>;
 
 /** Each country page, the key of the old page's record (the address it had before the move), its blocks in order
- *  (SPEC-0018 REQ-1801: the key line, the news, "More data" and what is inside it), and its key line (REQ-1802). */
-const COUNTRIES: { name: string; path: string; old: OldPage; blocks: string[]; key: string[]; captions: boolean }[] = [
+ *  (SPEC-0018 REQ-1801: the key line, the news, "More data" and what is inside it), and its key line (REQ-1802);
+ *  whether it has a news list of its own, and how many charts stand inside "More data". */
+const COUNTRIES: { name: string; path: string; old: OldPage; blocks: string[]; key: string[]; captions: boolean; news: boolean; charts: number }[] = [
   {
     name: "United States", path: "/economy/united-states", old: "/markets/us-economy", blocks: ["key", "news", "more-data", "calendar"],
     key: ["CPIAUCSL", "DFF", "UNRATE", "PAYEMS"], // the sample data's registry holds no US series: a tile is titled by its id
     captions: false, // its key figures are one group, as on the old page, which named no source above them
+    news: false, charts: 2,
   },
   {
-    name: "Georgia", path: "/economy/georgia", old: "/markets/georgia", blocks: ["key", "news", "more-data", "more", "calendar"],
+    name: "Georgia", path: "/economy/georgia", old: "/markets/georgia", blocks: ["key", "news", "more-data", "calendar"],
     key: ["Georgia Policy Rate", "Georgia CPI, YoY", "Georgia Real GDP, YoY", "GEL per USD"],
     captions: true, // its key line mixes two sources' tiles: each names its own, as the old page's headings did
+    news: true, charts: 1, // the second one was the Pension Fund's
   },
 ];
 
@@ -90,7 +99,14 @@ for (const country of COUNTRIES) {
         const before = keyFirst(BEFORE[state][country.old], country.key);
         expect(before.figures.length, `${state}: the reordered record holds every figure once`).toBe(BEFORE[state][country.old].figures.length);
         expect(before.figures.length + before.charts.length, "the record is not empty").toBeGreaterThan(3);
-        expect(missing(items(before), items(shape(now))), `${state}: in the record, not on ${country.path}`).toEqual([]);
+        const held = items(shape(now));
+        expect(missing(items(before), held), `${state}: in the record, not on ${country.path}`).toEqual([]);
+        // what the owner took out is not there: no item that only the removed things had, and not the fund's name
+        const removed = items(RECORD[state][country.old]).filter((i) => !items(BEFORE[state][country.old]).includes(i));
+        if (country.old === REMOVED_SINCE.page) expect(removed.length, "the check itself: there are removed items to look for").toBeGreaterThan(20);
+        else expect(removed, `nothing was taken out of ${country.path}`).toEqual([]);
+        expect(removed.filter((i) => held.includes(i)), `${state}: taken out, but still on ${country.path}`).toEqual([]);
+        expect(JSON.stringify(now), `${state}: the Pension Fund on ${country.path}`).not.toMatch(/pension|PFG/i);
       }
     });
 
@@ -138,15 +154,14 @@ test("an empty block says so: no country news in the last 30 days with its link 
     await expect(calendar).toBeVisible();
     const more = main.getByRole("heading", { name: "More for this country" });
     const none = main.getByText("No country news in the last 30 days");
-    if (country.blocks.includes("more")) {
-      await expect(more).toHaveCount(1);
+    await expect(more, `${country.name} has nothing for "More for this country"`).toHaveCount(0);
+    if (country.news) {
       await expect(none, `${country.name} has a news list`).toHaveCount(0);
       // its block is unchanged in content: the five headlines and the link to all of them, at its new address
       const list = main.getByRole("region", { name: "Georgia news" });
       await expect(list.getByRole("listitem")).toHaveCount(5);
       await expect(list.getByRole("link", { name: "All Georgia news →" })).toHaveAttribute("href", "/news/georgia");
     } else {
-      await expect(more, `${country.name} has nothing for "More for this country"`).toHaveCount(0);
       await expect(none).toHaveCount(1);
       await expect(none, "the line is outside More data").toBeVisible();
       await expect(main.locator("details").getByText("No country news in the last 30 days")).toHaveCount(0);
@@ -163,7 +178,7 @@ test("an empty block says so: no country news in the last 30 days with its link 
   // a viewer, whose menu has no News section (SPEC-0018 REQ-1818): the same sentence, and no link into it — on the
   // page and in the answer as it left the server (afterEach puts the owner back)
   await fetch(`${FAKE_URL}/__fake/today?role=viewer`, { method: "POST" });
-  const empty = COUNTRIES.find((c) => !c.blocks.includes("more"))!;
+  const empty = COUNTRIES.find((c) => !c.news)!;
   await open(page, empty.path);
   const line = page.getByRole("main").getByText("No country news in the last 30 days");
   await expect(line, "a viewer reads the sentence").toBeVisible();
@@ -296,7 +311,7 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const) {
             lines: [...e.querySelectorAll(".recharts-line path")].map((p) => Math.round(p.getBoundingClientRect().width)),
           })),
         );
-        expect(charts.length, `${where}: charts inside "More data"`).toBe(2);
+        expect(charts.length, `${where}: charts inside "More data"`).toBe(country.charts);
         for (const c of charts) {
           expect(c.lines.length, `${where}: ${c.chart} has a drawn line — ${JSON.stringify(c)}`).toBeGreaterThan(0);
           expect(c.width, `${where}: ${c.chart} has its room — ${JSON.stringify(c)}`).toBeGreaterThan(250);

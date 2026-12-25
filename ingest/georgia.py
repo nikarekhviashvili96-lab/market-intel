@@ -14,7 +14,7 @@ Checked 2026-11-29 (docs/domain/georgia-sources.md). Anything unexpected refuses
 SPEC-0012 (checked 2026-12-12, same file): Geostat's annual unemployment rate and quarterly real GDP growth (XLSX, the
 link read off each category page), and the Pension Fund of Georgia — its public JSON API behind pensions.ge (total net
 assets and each portfolio's unit price, daily) and its monthly Georgian "statistical data" news items (participants,
-beneficiaries, pensions paid out), read with plain patterns.
+beneficiaries, pensions paid out), read with plain patterns. The Pension Fund's reader is not used since 2026-12-25.
 """
 
 from __future__ import annotations
@@ -371,6 +371,7 @@ def _workbook_fetch(client: httpx.Client, page: str, link: re.Pattern[str], what
 
 
 # ── Pension Fund of Georgia (SPEC-0012 REQ-1201, REQ-1202) ────────────────────────────────────────────────────────
+# Kept but unhooked: the owner took the Pension Fund out on 2026-12-25 (D-096), so nothing calls pfg_fetch any more.
 PFG_API = "https://api7.pensions.ge/api"
 PFG_NAVS = f"{PFG_API}/v2/contributions/navs"
 PFG_PORTFOLIOS = f"{PFG_API}/v2/contributions/nav-asset-value-portfolios"
@@ -587,6 +588,4 @@ def fetch_for(client: httpx.Client, series_id: str) -> Fetch:
         return _workbook_fetch(client, GEOSTAT_LABOUR_PAGE, _LABOUR_LINK, "Geostat unemployment", parse_unemployment_xlsx)
     if series_id == GDP_SERIES:
         return _workbook_fetch(client, GEOSTAT_GDP_PAGE, _GDP_LINK, "Geostat GDP growth", parse_gdp_growth_xlsx)
-    if series_id == PFG_NAV_SERIES or series_id in PFG_UNIT_SERIES or series_id in PFG_STATS_SERIES:
-        return pfg_fetch(client, series_id)
     raise KeyError(series_id)

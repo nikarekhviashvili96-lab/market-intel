@@ -202,7 +202,7 @@ describe("one template for every country", () => {
       expect(container.querySelector("details footer"), `${entry.slug}: the sources are outside More data`).toBeNull();
       cleanup();
     }
-    expect(order).toEqual({ "united-states": ["key", "news", "more-data", "calendar"], georgia: ["key", "news", "more-data", "more", "calendar"] });
+    expect(order).toEqual({ "united-states": ["key", "news", "more-data", "calendar"], georgia: ["key", "news", "more-data", "calendar"] }); // no "more" since the Pension Fund was taken out (D-096)
     // SPEC-0018 REQ-1802: Georgia's four candidates — the fifth (unemployment) is part A3 and is not in the entry
     const candidates = (slug: string) => countryOf(slug)!.keyFigures.tiles.map((t) => (t.kind === "series" ? t.base : t.kind));
     expect(candidates("georgia")).toEqual(["NBGPOLICYRATE", "GEOSTATCPIYOY", "GEOSTATGDPYOY", "NBGGELUSD"]);

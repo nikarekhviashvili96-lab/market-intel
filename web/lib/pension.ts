@@ -3,6 +3,7 @@
 // fund's monthly statistics state them, and each portfolio's return worked out from its published daily unit price
 // (the fund's own monthly return figures are published only in prose, and may differ by a few tenths of a point —
 // docs/domain/georgia-sources.md). Missing data shows "—" (the tile's note), never a guess.
+// Kept but unhooked: no country's entry uses these tiles since the owner took the Pension Fund out on 2026-12-25 (D-096).
 import { isStale, easternDate } from "./business-days";
 import { formatDate, formatPeriod, formatValue } from "./format";
 import type { SeriesData } from "./load-many";

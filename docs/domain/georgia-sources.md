@@ -3,7 +3,7 @@ id: georgia-sources
 type: domain
 title: Georgia data sources — NBG, Geostat, the Pension Fund of Georgia, Georgia news feeds; and the ETF price source check
 status: living
-updated: 2026-12-14
+updated: 2026-12-25
 related:
   - "[[SPEC-0003-georgia-and-etfs]]"
   - "[[SPEC-0012-georgia-section]]"
@@ -91,6 +91,9 @@ fact that has changed hands since.
   off the category pages. Terms: Geostat's, above.
 
 ## Pension Fund of Georgia (checked 2026-12-12, SPEC-0012)
+
+**2026-12-25, the owner's decision (D-096):** these series are no longer fetched or shown; the stored rows and the
+registry entries stay in the database, unused. The facts below are the record of the source as it was checked.
 
 pensions.ge is a JavaScript app; opened headless (Playwright), its pages call two public JSON hosts, no key or login:
 

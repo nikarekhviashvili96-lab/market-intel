@@ -469,6 +469,7 @@ const todaysDigest = () => {
 // POST /__fake/economy?late=1 and off again with late=0 — every other check keeps the sample data as it is.
 //   late=1   the Pension Fund's net assets stopped arriving two weeks ago and its registry row calls that late (so its
 //            tile is stale), and no Georgia headline is stored (the news block's "nothing loaded" state).
+//            Since D-096 the pages leave the Pension Fund out; its sample rows stay, as in the live database.
 // The tile hidden from viewers needs no switch: the National Bank's source is not shareable (GEORGIA_SOURCES below).
 let economyLate = false;
 const LATE_SERIES = "PFGNAV";
