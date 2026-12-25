@@ -2,7 +2,7 @@
 id: PLAN-0007
 type: plan
 title: Generate newsletter on the site — build plan for SPEC-0022 (three period choices, "Skip what I already have") and for the parts of SPEC-0019 REQ-1904 and REQ-1914 that stay; it replaces PLAN-0006's task T15
-status: draft
+status: approved
 created: 2026-12-23
 updated: 2026-12-25
 spec: "[[SPEC-0022-newsletter-generate-period-and-skip]]"

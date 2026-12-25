@@ -58,3 +58,4 @@ status: living
 | 2026-12-25 11:16 +0400 | PLAN-0008 | draft → approved | docs/plans/PLAN-0008-today-home-page.md | — |
 | 2026-12-25 11:16 +0400 | SPEC-0022 | review → approved | docs/specs/SPEC-0022-newsletter-generate-period-and-skip.md | — |
 | 2026-12-25 11:16 +0400 | ADR-0111 | proposed → accepted | docs/adr/ADR-0111-skip-tick-box-is-a-column-of-the-request-row.md | — |
+| 2026-12-25 11:17 +0400 | PLAN-0007 | draft → approved | docs/plans/PLAN-0007-newsletter-generate.md | — |
