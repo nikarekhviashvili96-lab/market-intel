@@ -4,14 +4,17 @@ one change of a good answer at a time."""
 from __future__ import annotations
 
 import dataclasses
+import datetime as dt
 import json
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 
+from ingest import weekly_facts
 from ingest import weekly_guard as G
 from tests import weekly_run as week
+from tests.test_weekly_facts import inputs
 from tests.weekly_run import FACTS, HEADLINE, MISTRAL, RADAR, READINGS, answer
 
 Change = Callable[[dict[str, Any]], Any]
@@ -80,6 +83,21 @@ def test_other_good_answers(change: Change) -> None:
 def test_a_hard_fault_refuses_at_once(rule: str, change: Change) -> None:
     found = judge(changed(change))
     assert found.decision == "refused" and rule in found.verdict.rules and rule in (found.reason or "")
+
+
+@pytest.mark.parametrize("friday", [dt.date(2026, 12, 25), dt.date(2027, 1, 1), dt.date(2027, 3, 26)])
+def test_a_holiday_friday_is_no_date_of_the_prices(friday: dt.date) -> None:
+    """Christmas, New Year's Day and Good Friday: the last close is the Thursday's, and only that day is known."""
+    thursday = friday - dt.timedelta(days=1)
+    closes = [(friday - dt.timedelta(days=8), 100.0), (thursday, 101.0)]
+    facts = weekly_facts.build(inputs(week=weekly_facts.Week(friday), history={s: closes for s in weekly_facts.FUNDS}))
+
+    def ended_on(day: dt.date) -> G.Judgement:
+        text = f"S&P 500 (SPY) ended the week at 101.00 on {weekly_facts.day_text(day)}."
+        return judge({**answer(), "market": [{"text": text, "cause_id": None}]}, facts=facts)
+
+    assert ended_on(thursday).verdict.problems == []
+    assert (ended_on(friday).decision, ended_on(friday).verdict.rules) == ("refused", ["dates"])
 
 
 @pytest.mark.parametrize("words", ["because", "due to", "driven by", "thanks to", "amid", "on fears", "as investors",

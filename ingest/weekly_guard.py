@@ -116,7 +116,10 @@ class Weekly:
 
     def __init__(self, facts: Mapping[str, Any], causes: Iterable[Cause]) -> None:
         self._has_market = bool(facts["series"])
-        self._friday = dt.datetime.combine(dt.date.fromisoformat(facts["week"]), dt.time(), dt.UTC)
+        # the day of the newest stored value, not the week's Friday: on a holiday nothing closed on it. Without a series
+        # there is no market part to check.
+        newest = max((s["date"] for s in facts["series"]), default=facts["week"])
+        self._last_day = dt.datetime.combine(dt.date.fromisoformat(newest), dt.time(), dt.UTC)
         self._facts = "\n".join(_texts([facts["series"], facts["releases"]]))
         self._counts = re.findall(r"\d[\d.,]*k\b", self._facts)  # "+119k" of payrolls is a figure of the facts, no money
         self._causes = {c.id: c for c in causes}
@@ -201,7 +204,7 @@ class Weekly:
                 v.fail("cause", f"{where}: cites a headline and does not name its publisher")
             if "." in cause.publisher:  # "Investing.com" is a name here, no address
                 text = text.replace(cause.publisher, "the publisher")
-        given = _Source(Reading(_Given(self._friday), (), self._facts, cause.title if cause else ""))  # type: ignore[arg-type,type-var]
+        given = _Source(Reading(_Given(self._last_day), (), self._facts, cause.title if cause else ""))  # type: ignore[arg-type,type-var]
         _check_text(v, where, text, given)
         if found := self.money(text):
             v.fail("money", f"{where}: {found!r} — no amount of money in the market part")
