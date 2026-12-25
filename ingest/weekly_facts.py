@@ -19,6 +19,11 @@ RATES = ("VIXCLS", "DGS2", "DGS10", "DGS30")
 READ_SERIES = [*FUNDS, *RATES, *MACRO]
 HISTORY_DAYS = 800  # as the Digest reads: "lowest close since" looks back this far, and CPI needs a year-ago value
 SINCE_MIN_DAYS = 30  # "lowest close since" is said only of a date at least this long before the week
+# The Fridays on which New York is closed (docs/domain/market-hours.md, read 2026-12-25; its table ends with 2028). After
+# it, a holiday's week is held for unfinished: the run stops and says so, and no wrong letter is written.
+CLOSED_FRIDAYS = frozenset(map(dt.date.fromisoformat, (
+    "2026-04-03", "2026-06-19", "2026-07-03", "2026-12-25", "2027-01-01", "2027-03-26", "2027-06-18", "2027-12-24",
+    "2028-04-14")))
 
 # The fixed texts of "Not in this issue"; {name} is a public series' name from the registry.
 NO_VALUE = "{name}: no value is stored for the week's last trading day."
@@ -70,7 +75,8 @@ class Week:
 
 
 def last_finished_week(now: dt.datetime) -> Week:
-    """The newest week whose Friday is over (UTC): its closes are stored from 22:30 UTC that evening."""
+    """The newest week whose Friday is over (UTC): its closes are stored from 22:30 UTC that evening. Whether they are is
+    asked of the stored prices (closes_are_stored)."""
     day = now.astimezone(dt.UTC).date() - dt.timedelta(days=1)
     return Week(day - dt.timedelta(days=(day.weekday() - 4) % 7))
 
@@ -130,6 +136,15 @@ def _last_trading_day(history: dict[str, list[Point]], after: dt.date | None, un
     """The newest day on which any of the funds closed, after one date and up to another."""
     return max((d for sid in FUNDS for d, _ in history.get(sid, []) if d <= until and (after is None or d > after)),
                default=None)
+
+
+def closes_are_stored(inp: Inputs) -> bool:
+    """REQ-2003: a week is finished once its Friday's closes are stored — on a holiday Friday, the Thursday's. False when
+    the week has closes of the funds and none is of that day; a week with no close at all is a thin one (REQ-2008)."""
+    week = inp.week
+    newest = _last_trading_day(inp.history, week.friday_before, week.friday)
+    last_open = week.friday - dt.timedelta(days=1 if week.friday in CLOSED_FRIDAYS else 0)
+    return newest is None or newest >= last_open
 
 
 def build(inp: Inputs) -> dict[str, Any]:
@@ -209,8 +224,10 @@ SQL_REGISTRY = ("select s.id, s.short_title, o.name, s.source_url from core.seri
 SQL_MACRO = ("select distinct on (series_id, observation_date) series_id, observation_date, value"
              " from markets.observations where series_id = any(%s) and observation_date >= %s and as_of < %s"
              " order by series_id, observation_date, as_of desc")
+# A figure is released when it is first stored; the week is asked of that day, or a restatement would count as a release
 SQL_RELEASED = ("select series_id, observation_date, min(as_of) from markets.observations"
-                " where series_id = any(%s) and as_of >= %s and as_of < %s group by series_id, observation_date")
+                " where series_id = any(%s) group by series_id, observation_date"
+                " having min(as_of) >= %s and min(as_of) < %s")
 
 
 def read_inputs(conn: Any, week: Week) -> Inputs:

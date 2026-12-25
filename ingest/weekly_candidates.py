@@ -81,6 +81,7 @@ _NAMED = re.compile(rf"(?:How\s+{_NO_NAME}(?P<how>[A-Z0-9]\w*)|At\s+{_NO_NAME}(?
 _SOME_BUSINESS = re.compile(
     r"How\s+(?:teams?\b|an?\s+(?:[\w-]+\s+){0,3}(?:agency|bank|business|company|firm|hospital|retailer|school|startup|team)\b)",
     re.IGNORECASE)
+_SMALL_WORDS = frozenset("a an and as at but by for from in into of on or over s t the to vs with".split())
 
 
 def is_customer_story(title: str, publisher: str) -> bool:
@@ -88,7 +89,14 @@ def is_customer_story(title: str, publisher: str) -> bool:
     if _SOME_BUSINESS.match(title):
         return True
     named = _NAMED.match(title)
-    return named is not None and (named["how"] or named["at"]).lower() not in publisher.lower().split()
+    if named is None or named["how"] and _is_title_case(title):
+        return False
+    return (named["how"] or named["at"]).lower() not in publisher.lower().split()
+
+
+def _is_title_case(title: str) -> bool:
+    """Every word is capitalised but the small ones, so a capital letter does not mark a name."""
+    return _SMALL_WORDS.issuperset(w for w in re.findall(r"[^\W\d_]+", title) if w[0].islower())
 
 
 # ── the choice ─────────────────────────────────────────────────────────────────────────────────────────────────────
