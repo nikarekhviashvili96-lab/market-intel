@@ -2,7 +2,7 @@
 id: PLAN-0011
 type: plan
 title: Weekly letter — build plan for SPEC-0020 (Markets → Weekly, the kind "weekly" in the newsletter's system)
-status: approved
+status: in-progress
 created: 2026-12-25
 updated: 2026-12-25
 spec: "[[SPEC-0020-weekly-letter]]"
@@ -159,7 +159,7 @@ Each is **Claude's recommendation, taken on the owner's word of 2026-12-25**.
   same filter in `ingest/digest_facts.py`, `docs/domain/ai-news-sources.md`. (REQ-2011; AC-2015) — verify: pytest on the
   feed test and `tests/test_digest_facts.py` (unedited); `web/tests/menu-list.test.tsx` (its case that the menu names
   the regions' sources, unedited); CI `gates`, `migrate`; after the next feeds run the owner sees the three on News → AI
-- [ ] T2 — **The week's facts by code** (PR-2; frozen part: no): `ingest/weekly_facts.py`, the Digest's formatters imported, fixed list of public series, fixed reason texts, the synthetic fixture week. (REQ-2003, REQ-2008; AC-2002, AC-2007 facts, AC-2013 facts) — verify: `pytest tests/test_weekly_facts.py`
+- [x] T2 — **The week's facts by code** (PR-2; frozen part: no): `ingest/weekly_facts.py`, the Digest's formatters imported, fixed list of public series, fixed reason texts, the synthetic fixture week. (REQ-2003, REQ-2008; AC-2002, AC-2007 facts, AC-2013 facts) — verify: `pytest tests/test_weekly_facts.py`
 - [ ] T3 — **Candidates, and the reading step's terms parameter** (PR-2b; **frozen part: yes**,
   `ingest/newsletter_sources.py`: before 1 January 12:00 UTC or after the issue is seen). Failing tests first:
   `tests/test_weekly_ai.py`, among them "the reading step asks the terms it is given" (without the parameter an AI
@@ -311,5 +311,12 @@ corrections and seen them in the next one, and M-003 and M-004 have been judged 
 second round (allowed: a critical finding, and the newsletter's reading): verdict ok, one medium and three low, fixed.
 
 ## გადახრები
+
+2026-12-25 — T2: built (`ingest/weekly_facts.py`); 19 tests, seen failing first. Three points the spec leaves open, each
+one line to change. (1) "Lowest (highest) close since" is said only when the earlier date is at least 30 days before the
+week; "since last Tuesday" would say nothing. (2) A series is also left out, and named, when it has no value for the
+last trading day of the week before: an older close would make the move longer than a week. (3) The monthly figures
+are read as they were known when the week ended (`markets.observations` by its storing time, as the Digest's own
+question for releases), so that a letter for a past week holds no figure published later.
 
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
