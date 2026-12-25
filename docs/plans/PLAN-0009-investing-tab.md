@@ -130,7 +130,7 @@ One task, one commit; the test is written first and seen failing. `gate` below m
   6 proposed feeds" become "the 6 accepted feeds"; add the dated facts this plan read in the code (the Digest's two
   queries; `_link_ok`). No code. (REQ-2103) — verify:
   `bash .claude/hooks/py.sh tools/context_graph.py check docs/domain/investing-news-sources.md`
-- [ ] T2 — **The word lists and the rule.** Test first: `web/tests/news-investing.test.ts` holds one table of
+- [x] T2 — **The word lists and the rule.** Test first: `web/tests/news-investing.test.ts` holds one table of
   **invented** titles — at least two for each of the eight steps of REQ-2102, run for Finnhub, for a general feed
   and for a specialist feed; a market move that names a central bank (→ Investing, Markets); a central-bank title
   with no move word (→ Global); "central bank", "World Bank", "Bank of England" and "trade deal" (not bank or deal
@@ -352,6 +352,9 @@ execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
 - 2026-12-25 — Branches: PR 1 is `investing-plan-0009`; PRs 2, 3 and 4 are `investing-sources`, `investing-feeds` and
   `investing-tab`, each made from the one before and not from `main` after a merge, so that all four can be built in
   one sitting. They merge in this order only. Undo: nothing to undo.
+- 2026-12-25 — A ticked box of T2 and later means: the task's own test files, the type check and the linter passed on
+  the agent's machine. The full test script and the full gate were not run there (two builders share it); each pull
+  request's CI run is that check, and it must be green before the merge.
 - 2026-12-25 — T2: the plan's fallback is used for the lifestyle words. They are copied into
   `web/lib/investing-news.json` and `tests/test_investing_lifestyle_copy.py` fails when the two copies differ;
   `ingest/feeds.py` is not touched, so PR 1 is free of the newsletter's freeze and T5 stays the only change of that
