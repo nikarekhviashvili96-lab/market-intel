@@ -263,10 +263,10 @@ test.describe("the menu at 1440 px", () => {
       expect(await sectionNames(page), `a viewer on ${address}`).toEqual(["Markets", "Economy"]);
       await expect(tabRow(page, "Markets"), `a viewer on ${address}: Markets has one tab, no row`).toHaveCount(0);
     }
-    // the home page's quick links list the same
+    // the home page has no list of links of its own any more (SPEC-0023 REQ-2301)
     await settled(page, "/");
-    const quick = await page.getByTestId("today-links").locator("a").evaluateAll((els) => els.map((e) => [e.getAttribute("href"), e.textContent]));
-    expect(quick, "a viewer's quick links").toEqual([["/markets", "Overview"], ["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"]]);
+    await expect(page.getByTestId("today-footer")).toBeVisible();
+    await expect(page.locator('nav[aria-label="Quick links"], [data-testid="today-links"]')).toHaveCount(0);
     await settled(page, "/economy/georgia");
     expect(await tabRow(page, "Economy").getByRole("link").allInnerTexts(), "Economy's tabs are everyone's").toEqual(["Georgia", "United States"]);
     // a viewer who types a hidden tab's address gets the page as before, and no row that names its neighbours
@@ -440,9 +440,6 @@ test.describe("the menu at 375 px", () => {
       await expect(tabRow(page, "Markets"), `a viewer on ${address}: Markets has one tab, no row`).toHaveCount(0);
       await endIsClear(page, `a viewer on ${address}`);
     }
-    await settled(page, "/");
-    const quick = await page.getByTestId("today-links").locator("span").allInnerTexts();
-    expect(quick.map((t) => t.toLowerCase()), "a viewer's quick links").toEqual(["markets", "economy"]);
     await be("none");
     await settled(page, "/markets");
     await expect(page.locator('nav[aria-label="Sections"]'), "no role, no menu").toHaveCount(0);

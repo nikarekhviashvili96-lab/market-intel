@@ -1,14 +1,13 @@
 "use client";
 
 // Choose, create, rename and delete portfolios (SPEC-0005 REQ-505). Deleting asks once more and names what goes with it.
-// "Show on Today" (PLAN-0003 T24) flags the open portfolio as the one whose day change the Today page shows.
+// The tick "Show on Today" is gone with the block it fed (SPEC-0023 §10 A9); the column and its action stay.
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
-import { createPortfolio, deletePortfolio, renamePortfolio, setTodayPortfolio, type ActionState } from "../actions";
+import { createPortfolio, deletePortfolio, renamePortfolio, type ActionState } from "../actions";
 import PendingButton from "@/app/components/PendingButton";
 import { ActionMessage, buttonClass, inputClass } from "../ui";
 import { useBusyStart } from "@/lib/busy";
-import { useScriptReady } from "@/lib/script-ready";
 import type { Portfolio } from "@/lib/load-portfolio";
 
 type Mode = "idle" | "create" | "rename" | "delete";
@@ -23,8 +22,6 @@ export default function PortfolioBar({ portfolios, selected, lotCount }: { portf
     if (r?.ok) setMode("idle");
     return r;
   }, null);
-  const [flagged, flag, flagging] = useActionState<ActionState, FormData>(setTodayPortfolio, null);
-  const ready = useScriptReady();
 
   return (
     <div className="flex flex-col gap-3">
@@ -63,25 +60,6 @@ export default function PortfolioBar({ portfolios, selected, lotCount }: { portf
             </>
           ) : null}
         </div>
-        {selected ? (
-          // "Show on Today" (owner, 2026-12-20 — PLAN-0003 T24): flags this portfolio, or clears the flag; at most one
-          // portfolio of the account is flagged, so flagging this one takes the flag from the other
-          <form action={flag} className="flex flex-col gap-1">
-            <input type="hidden" name="id" value={selected.id} />
-            <input type="hidden" name="on" value={selected.showOnToday ? "0" : "1"} />
-            <button
-              type="submit"
-              aria-pressed={selected.showOnToday}
-              disabled={flagging || !ready}
-              data-testid="today-flag"
-              title={selected.showOnToday ? "The Today page shows this portfolio's day change. Press to show no portfolio there." : "Show this portfolio's day change on the Today page (one portfolio at a time)."}
-              className={`${buttonClass("outline")} aria-pressed:bg-accent aria-pressed:text-accent-on`}
-            >
-              {selected.showOnToday ? "Shown on Today" : "Show on Today"}
-            </button>
-            {flagged && !flagged.ok ? <ActionMessage state={flagged} /> : null}
-          </form>
-        ) : null}
       </div>
 
       {mode === "create" ? (

@@ -30,7 +30,9 @@ type PageDef = { name: string; path: string; ready: string; tap?: Tap };
 const tab = (href: string): Tap => ({ what: `tab ${href}`, selector: `nav a[href="${href}"]` });
 
 /** `ready`: a selector that is on screen only once the page's data has arrived. */
-const PAGES: PageDef[] = [
+const ALL_PAGES: PageDef[] = [
+  // the home page (SPEC-0023 AC-2321): the same two marks before and after its rebuild — the Radar block and the link "Full digest"
+  { name: "Today", path: "/", ready: '[data-testid="today-radar"]', tap: { what: "link Full digest", selector: 'main a:has-text("Full digest")' } },
   { name: "Overview", path: "/markets", ready: '[data-testid="tile"]', tap: tab("/news/global") },
   { name: "US Economy", path: "/economy/united-states", ready: '[data-testid="key-figure"]', tap: tab("/economy/georgia") },
   { name: "Georgia", path: "/economy/georgia", ready: '[data-testid="tile"]', tap: tab("/economy/united-states") },
@@ -47,6 +49,9 @@ const PAGES: PageDef[] = [
     tap: { what: "print button", selector: 'button:has-text("Print")', before: (page) => page.evaluate(() => { window.print = () => undefined; }) },
   },
 ];
+/** SPEED_PAGES=Today,Overview measures only those pages, by name; without it, every page. */
+const ONLY = process.env.SPEED_PAGES?.split(",");
+const PAGES = ONLY ? ALL_PAGES.filter((p) => ONLY.includes(p.name)) : ALL_PAGES;
 
 type Counts = { rest: number; auth: number; yahoo: number; nbg: number; french: number; detail?: Record<string, number> };
 type Visit = { ttfbMs: number; lcpMs: number; readyMs: number | null };
@@ -215,12 +220,14 @@ for (const profile of ["phone-4g-cpu4x", "desktop-1440"] as const) {
       });
     }
 
+    if (!ONLY) {
     // two server-action buttons on the Watchlist: Add (a new ticker's row shows) and Remove (the row goes)
     await page.goto("/portfolio", { waitUntil: "load" });
     await expect(page.getByTestId("watchlist")).toBeVisible({ timeout: 30_000 });
     await page.locator("#watch-ticker").fill("AAPL");
     actions.push(await action(page, phone, profile, "Watchlist: Add AAPL", 'button:text-is("Add")', '[data-testid="watchlist"] tbody tr:has-text("AAPL")'));
     actions.push(await action(page, phone, profile, "Watchlist: Remove JNJ", 'button[aria-label="Remove JNJ"]', '[data-testid="watchlist"] tbody tr:has-text("JNJ")', "detached"));
+    }
     await fetch(`${FAKE_URL}/__fake/reset`, { method: "POST" });
 
     await context.close();

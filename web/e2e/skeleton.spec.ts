@@ -8,7 +8,7 @@ const SLOW_MS = 1200;
 
 /** [path, the title that must show at once, a selector that shows only once the data has arrived] */
 const PAGES: [string, string, string][] = [
-  ["/", "Today", '[data-testid="today-links"]'], // the home page's last block (REQ-1631)
+  ["/", "Today", '[data-testid="today-footer"]'], // the home page's last part (SPEC-0023)
   ["/markets", "Overview", '[data-testid="tile"]'],
   ["/economy/united-states", "US Economy", '[data-testid="key-figure"]'], // its charts are inside the closed "More data" (SPEC-0018 REQ-1801)
   ["/economy/georgia", "Georgia", '[data-testid="tile"]'],
