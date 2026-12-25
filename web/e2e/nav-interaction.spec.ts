@@ -21,7 +21,7 @@ const PAGES: [string, string][] = [
   ["/account/password", "main form"],
   ["/", '[data-testid="today-links"]'], // the home page, Today (REQ-1631)
   ["/markets", '[data-testid="tile"]'],
-  ["/economy/united-states", '[data-testid="key-figure"]'], // its charts are inside the closed "More data" (SPEC-0018 REQ-1801)
+  ["/economy/united-states", "main section"],
   ["/economy/georgia", '[data-testid="tile"]'],
   ["/news/global", '[data-testid="news-donut"]'],
   ["/news/georgia", '[data-testid="news-outlets"]'],

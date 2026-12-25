@@ -1,6 +1,7 @@
 // D-016 (owner, 2026-11-20; T8): y-axis ticks in round steps, and the 1D and 1Y change in basis points.
 import { describe, expect, it } from "vitest";
 import { changesInBp, formatBp, minStepFor, roundTicks } from "@/lib/chart-math";
+import { formatTick } from "@/lib/format";
 import type { Point } from "@/lib/observations";
 
 describe("round y-axis ticks", () => {
@@ -26,6 +27,12 @@ describe("round y-axis ticks", () => {
   });
   it("still give two ticks for a flat line", () => {
     expect(roundTicks(4.5, 4.5)).toEqual([4.5, 4.75]);
+  });
+  // a fund's net assets in lari: a step that stopped at 50,000 gave tens of thousands of labels, and the browser froze
+  it("stay few for millions and billions, on round steps", () => {
+    expect(roundTicks(8.31e9, 10.36e9)).toEqual([8e9, 8.5e9, 9e9, 9.5e9, 10e9, 10.5e9]);
+    expect(roundTicks(1_689_000, 1_797_000)).toEqual([1_680_000, 1_700_000, 1_720_000, 1_740_000, 1_760_000, 1_780_000, 1_800_000]);
+    for (const hi of [3e5, 7e6, 2.1e8, 4e11, 9e13]) expect(roundTicks(0, hi).length, String(hi)).toBeLessThanOrEqual(7);
   });
 });
 
@@ -70,5 +77,15 @@ describe("y-axis step per series (owner, 2026-11-29)", () => {
     const t = roundTicks(2.5, 3.4, 0.05);
     expect(t[1] - t[0]).toBeCloseTo(0.25);
     expect(t.length - 1).toBeLessThanOrEqual(6);
+  });
+});
+
+describe("axis labels of large values", () => {
+  it("are written short, so that they fit beside the chart", () => {
+    const billions = roundTicks(8.31e9, 10.36e9);
+    expect(billions.map((t) => formatTick(t, "", billions))).toEqual(["8.0bn", "8.5bn", "9.0bn", "9.5bn", "10.0bn", "10.5bn"]);
+    const millions = [1_600_000, 1_700_000, 1_800_000];
+    expect(millions.map((t) => formatTick(t, "", millions))).toEqual(["1.6M", "1.7M", "1.8M"]);
+    expect(formatTick(200_000, "", [0, 200_000]), "below a million: as before").toBe("200,000");
   });
 });
