@@ -280,22 +280,15 @@ describe("the list on the page", () => {
     expect(queryByTestId("issues-list")).toBeNull();
   });
 
-  it("each issue: title as the link to its own address, period, how it was started, Draft, focus", () => {
-    const issues = [row(BODY), row({}, { id: 8, origin: "generated", title: "<b>Second</b>" })];
+  it("each issue is a link to its own address, and stored markup in it is text", () => {
+    const X = "<b>Second</b>";
+    const issues = [row(BODY), row({ in_short: [{ text: `point ${X}` }] }, { id: 8, origin: "generated", title: X, period_start: null })];
     const { getByTestId, container } = render(<IssueList kind="regulatory" issues={issues} />);
-    // PLAN-0006 T20: the newest issue is the large one, the older ones are rows
-    const rows = [getByTestId("issue-newest"), ...getByTestId("issues-older").querySelectorAll("li")];
-    expect(rows).toHaveLength(2);
-    expect(rows[0].querySelector("a")!.getAttribute("href")).toBe("/regulatory/newsletter/7");
-    expect(rows[0].textContent).toContain("International Regulatory Review");
-    expect(rows[0].textContent).toContain("December 2026");
-    expect(rows[0].textContent).toContain("December 1, 2026 to December 31, 2026");
-    expect(rows[0].textContent).toContain("Monthly");
-    expect(rows[0].textContent).toContain("Draft");
-    expect(rows[0].textContent).toContain("Capital");
-    expect(rows[1].querySelector("a")!.getAttribute("href")).toBe("/regulatory/newsletter/8");
-    expect(rows[1].textContent).toContain("Generated");
-    expect(rows[1].textContent).toContain("<b>Second</b>");
+    const cards = [...getByTestId("issues-list").querySelectorAll("li")];
+    expect(cards.map((c) => c.querySelector("a")!.getAttribute("href"))).toEqual(["/regulatory/newsletter/7", "/regulatory/newsletter/8"]);
+    expect(cards[0].textContent).toContain("December 2026");
+    expect(cards[1].querySelector("h2")!.textContent).toBe(X);
+    expect(cards[1].textContent).toContain(`point ${X}`);
     expect(container.querySelector("b")).toBeNull();
   });
 });

@@ -11,6 +11,8 @@
 //                        item, "From the press release", at 375 and 1440 px with no sideways scroll.
 //   "appears at once"    the list is opened, an issue is stored without telling the site, the list is opened again
 //                        and the issue is there — the pages are not in the cross-request cache.
+//   "the list page"      (the owner's words of 2026-12-25) every issue one small card of one size in a grid, the whole card one
+//                        link, by mouse and by keyboard.
 //   "stored markup"      a stored body full of markup and script addresses is shown as text and runs nothing.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -139,18 +141,14 @@ test("who sees what: the owner — the tab, the list and the issue; a viewer and
   await expect(tab).toHaveAttribute("href", LIST);
   await tab.click();
   await page.waitForURL((u) => u.pathname === LIST);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Newsletter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(NAME);
   await expect(tabs(page).locator('[aria-current="page"]')).toHaveText(["Newsletter"]);
-  const row = page.getByTestId("issue-newest");
-  await expect(row).toHaveCount(1);
-  await expect(row.getByRole("heading", { level: 2 })).toHaveText(NAME);
-  await expect(row).toContainText("December 2026");
-  await expect(row).toContainText("Draft");
-  await expect(row).toContainText("Monthly");
-  await expect(row).toContainText("December 1, 2026 to December 31, 2026");
-  await expect(row).toContainText("Focus: Capital, Crypto-assets");
-  await expect(row.getByRole("link", { name: "Read the issue" })).toHaveAttribute("href", ISSUE);
-  await row.getByRole("link", { name: "Read the issue" }).click();
+  const card = page.getByTestId("issue-card");
+  await expect(card).toHaveCount(1);
+  await expect(card).toHaveAttribute("href", ISSUE);
+  await expect(card.getByRole("heading", { level: 2 })).toHaveText("December 2026");
+  await expect(card).toHaveText("MonthlyDraftDecember 2026Sample line one of In short.5 stories · 1 min read");
+  await card.click();
   await page.waitForURL((u) => u.pathname === ISSUE);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(NAME);
   await expect(page.getByTestId("issue-period")).toHaveText("December 2026");
@@ -221,8 +219,7 @@ test("an address that is no issue is not found for the owner too, and never reac
   }
   // … and neither is listed: the list holds the one good regulatory issue
   await page.goto(LIST);
-  await expect(page.getByTestId("issue-newest")).toHaveCount(1);
-  await expect(page.getByTestId("issues-older")).toHaveCount(0);
+  await expect(page.getByTestId("issue-card")).toHaveCount(1);
   await expect(page.getByTestId("issues-list")).not.toContainText("Refused sample");
   await expect(page.getByTestId("issues-list")).not.toContainText("Weekly sample");
 });
@@ -410,47 +407,44 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await page.waitForURL((u) => u.pathname === LIST);
     });
 
-    // point 7 — the list page: the newest issue large, with its In short; older issues below as compact rows
-    test(`the list page at ${width} px: the newest issue large with its In short, the older ones as compact rows — light and dark`, async ({ page }) => {
+    // the owner's words of 2026-12-25, in place of point 7 (the newest large, the older ones as rows)
+    test(`the list page at ${width} px: every issue one small card of one size in a grid, the whole card one link, by mouse and by keyboard — light and dark`, async ({ page }) => {
       test.setTimeout(120_000);
-      const oldest = await store({ ...range, title: `${NAME} — October 2026`, period_start: "2026-10-01", period_end: "2026-10-31", origin: "scheduled", created_at: "2026-11-03T04:50:00Z" });
-      const older = await store(range);
-      const newest = await store(december); // written last, so it is the newest
+      const LONG = "Sample first point that is much longer than two lines of a small card can hold, so that the card has to cut it: the authority published its final guidelines, the consultation closed, and the new rules apply to every bank from July 2027 onwards without a transition period.";
+      const fourth = await store({ ...range, title: `${NAME} — September 2026`, period_start: "2026-09-01", period_end: "2026-09-30", origin: "scheduled", created_at: "2026-10-03T04:50:00Z", body: { ...BODY, in_short: [] } });
+      const third = await store({ ...range, title: `${NAME} — October 2026`, period_start: "2026-10-01", period_end: "2026-10-31", origin: "scheduled", created_at: "2026-11-03T04:50:00Z", body: { ...BODY, in_short: [{ item: "c1", text: LONG }] } });
+      const second = await store(range);
+      const newest = await store(december);
       await logIn(page);
       await page.goto(LIST);
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Newsletter");
-      await expect(tabs(page).getByRole("link")).toHaveText(["Radar", "Newsletter"]);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText([NAME]);
+      await expect(page.locator("main").getByText(NAME), "the name once, on no card").toHaveCount(1);
+      for (const gone of ["each issue as it was written", "Read the issue", "Earlier issues", "written", "Sample line two of In short."]) await expect(page.locator("main"), gone).not.toContainText(gone);
       await expect(tabs(page).locator('[aria-current="page"]')).toHaveText(["Newsletter"]);
 
-      const large = page.getByTestId("issue-newest");
-      await expect(large).toHaveCount(1);
-      await expect(large.getByRole("heading", { level: 2 })).toHaveText(NAME);
-      await expect(large).toContainText("December 2026");
-      await expect(large).toContainText("Draft · Monthly · 5 stories · 1 min read");
-      await expect(page.getByTestId("issue-newest-in-short").getByRole("listitem")).toHaveText(["Sample line one of In short.", "Sample line two of In short."]);
-      await expect(large.getByRole("link", { name: NAME })).toHaveAttribute("href", `${LIST}/${newest}`);
+      // newest first; what each card says
+      const cards = page.getByTestId("issue-card");
+      await expect(cards).toHaveText([
+        "MonthlyDraftDecember 2026Sample line one of In short.5 stories · 1 min read",
+        "GeneratedDraftNovember 22 to December 21, 2026Sample line one of In short.5 stories · 1 min read",
+        `MonthlyDraftOctober 2026${LONG}5 stories · 1 min read`,
+        "MonthlyDraftSeptember 20265 stories · 1 min read",
+      ]);
+      expect(await cards.evaluateAll((as) => as.map((a) => [a.tagName, a.getAttribute("href"), a.getAttribute("target"), a.querySelectorAll("a, button").length]))).toEqual([newest, second, third, fourth].map((id) => ["A", `${LIST}/${id}`, null, 0]));
+      await expect(page.getByRole("link", { name: "Monthly Draft December 2026 Sample line one of In short. 5 stories · 1 min read", exact: true }), "the card's text is the link's name, once").toHaveCount(1);
 
-      const rows = page.getByTestId("issues-older").getByRole("listitem");
-      await expect(rows).toHaveCount(2);
-      await expect(rows.nth(0)).toContainText(RANGE);
-      await expect(rows.nth(0)).toContainText("Generated");
-      await expect(rows.nth(1)).toContainText(`${NAME} — October 2026`);
-      await expect(rows.nth(0).getByRole("link")).toHaveAttribute("href", `${LIST}/${older}`);
-      await expect(rows.nth(1).getByRole("link")).toHaveAttribute("href", `${LIST}/${oldest}`);
-      await expect(page.getByTestId("issues-older")).not.toContainText("Sample line one of In short.");
+      // one size, one column on a phone and three on a wide screen; the long point is cut at two lines
       const look = await page.evaluate(() => {
-        const box = (el: Element) => el.getBoundingClientRect();
-        const size = (el: Element) => parseFloat(getComputedStyle(el).fontSize);
-        const large = document.querySelector('[data-testid="issue-newest"]')!;
-        const rows = [...document.querySelectorAll('[data-testid="issues-older"] li')];
-        return { large: box(large).height, rows: rows.map((r) => box(r).height), above: box(large).bottom <= box(rows[0]).top, title: size(large.querySelector("h2")!), row: size(rows[0].querySelector("span")!) };
+        const round = (n: number) => Math.round(n);
+        const boxes = [...document.querySelectorAll('[data-testid="issue-card"]')].map((el) => el.getBoundingClientRect());
+        const points = [...document.querySelectorAll('[data-testid="issue-card-point"]')].map((el) => ({ lines: el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight), cut: el.scrollHeight > el.clientHeight }));
+        return { sizes: boxes.map((b) => `${round(b.width)}x${round(b.height)}`), lefts: new Set(boxes.map((b) => round(b.left))).size, tallest: Math.max(...boxes.map((b) => b.height)), points };
       });
-      expect(look.above, "the newest first, the older ones below").toBe(true);
-      expect(look.title, "the newest issue's name is larger than a row's").toBeGreaterThan(look.row * 1.5);
-      for (const h of look.rows) {
-        expect(h, "a row is compact").toBeLessThan(look.large / 2);
-        expect(h, "… and still a target of 44 px").toBeGreaterThanOrEqual(44);
-      }
+      expect(new Set(look.sizes).size, `all cards one size: ${look.sizes.join(", ")}`).toBe(1);
+      expect(look.lefts, "cards beside each other").toBe(mobile ? 1 : 3);
+      expect(look.tallest, "a card is small").toBeLessThan(240);
+      for (const p of look.points) expect(p.lines, "at most two lines").toBeLessThanOrEqual(2.05);
+      expect(look.points[2].cut, "the long point is cut").toBe(true);
 
       for (const scheme of ["light", "dark"] as const) {
         await setTheme(page, scheme);
@@ -460,9 +454,33 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       }
       await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
 
-      await rows.nth(0).getByRole("link").click();
-      await page.waitForURL((u) => u.pathname === `${LIST}/${older}`);
+      // by keyboard: the next stop after the section's tabs is the first card, with the site's focus ring; Enter opens it
+      await tabs(page).getByRole("link", { name: "Newsletter" }).focus();
+      await page.keyboard.press("Tab");
+      await expect(cards.nth(0)).toBeFocused();
+      const ring = await cards.nth(0).evaluate((el) => {
+        const s = getComputedStyle(el);
+        const probe = document.createElement("span");
+        probe.style.color = "var(--ring)";
+        document.body.append(probe);
+        const token = getComputedStyle(probe).color;
+        probe.remove();
+        return { visible: el.matches(":focus-visible"), outline: `${s.outlineStyle} ${s.outlineWidth}`, token: s.outlineColor === token };
+      });
+      expect(ring, "the site's focus ring").toEqual({ visible: true, outline: "solid 2px", token: true });
+      await page.keyboard.press("Tab");
+      await expect(cards.nth(1), "one stop a card").toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Enter");
+      await page.waitForURL((u) => u.pathname === `${LIST}/${newest}`);
+      await expect(page.getByTestId("issue-period")).toHaveText("December 2026");
+
+      // by mouse, on the card's quiet last line: the whole card is the link
+      await page.goto(LIST);
+      await cards.nth(1).getByTestId("issue-card-facts").click();
+      await page.waitForURL((u) => u.pathname === `${LIST}/${second}`);
       await expect(page.getByTestId("issue-period")).toHaveText("November 22 to December 21, 2026");
+      expect(page.context().pages(), "the same tab").toHaveLength(1);
     });
   });
 }
@@ -526,8 +544,8 @@ test("a new issue appears at once: the list is read on every request, nothing of
 
   const id = await store(december); // the job's insert: the site is not told
   await page.goto(LIST);
-  await expect(page.getByTestId("issue-newest")).toHaveCount(1);
-  await expect(page.getByTestId("issue-newest")).toContainText("December 2026");
+  await expect(page.getByTestId("issue-card")).toHaveCount(1);
+  await expect(page.getByTestId("issue-card")).toContainText("December 2026");
   await page.goto(`${LIST}/${id}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(NAME);
   await expect(page.getByTestId("issue-period")).toHaveText("December 2026");
@@ -545,9 +563,7 @@ test("a new issue appears at once: the list is read on every request, nothing of
     expect(body).toContain("International Regulatory Review");
   }
   await page.goto(LIST);
-  await expect(page.getByTestId("issue-newest")).toContainText("November 22 to December 21, 2026");
-  await expect(page.getByTestId("issues-older").getByRole("listitem")).toHaveCount(1);
-  await expect(page.getByTestId("issues-older")).toContainText(DECEMBER);
+  await expect(page.getByTestId("issue-card").getByRole("heading", { level: 2 })).toHaveText(["November 22 to December 21, 2026", "December 2026"]);
 });
 
 test("stored markup and script addresses are shown as text: nothing of them runs, no stored address but https becomes a link", async ({ page }) => {
@@ -580,9 +596,12 @@ test("stored markup and script addresses are shown as text: nothing of them runs
   page.on("dialog", (d) => { dialogs.push(d.message()); void d.dismiss(); });
   await logIn(page);
 
-  // the list shows the hostile title as text
+  // the list shows the hostile point as text; a body that is no object leaves a card without a point
   await page.goto(LIST);
-  await expect(page.getByTestId("issue-newest")).toContainText(`Hostile ${X}`);
+  await expect(page.getByTestId("issue-card")).toHaveCount(2);
+  await expect(page.getByTestId("issue-card").nth(0)).toContainText(`short ${X}`);
+  await expect(page.getByTestId("issue-card").nth(1).getByTestId("issue-card-point")).toHaveCount(0);
+  await expect(page.getByTestId("issues-list").locator("img, script, svg, iframe")).toHaveCount(0);
 
   await page.goto(`${LIST}/${id}`);
   const issue = page.getByTestId("issue");

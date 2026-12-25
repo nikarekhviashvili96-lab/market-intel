@@ -13,9 +13,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type IssueKind = "regulatory" | "weekly";
 
-/** Where a kind is listed and how its page names things. The weekly kind is mounted by SPEC-0020. */
+/** Where a kind is listed and how its page names things (`title`: the list page's). The weekly kind is mounted by SPEC-0020. */
 export const ISSUE_PLACES = {
-  regulatory: { path: "/regulatory/newsletter", title: "Newsletter", empty: "No newsletter yet", scheduled: "Monthly" },
+  regulatory: { path: "/regulatory/newsletter", title: "International Regulatory Review", empty: "No newsletter yet", scheduled: "Monthly" },
 } as const satisfies Partial<Record<IssueKind, { path: string; title: string; empty: string; scheduled: string }>>;
 export type MountedKind = keyof typeof ISSUE_PLACES;
 
@@ -230,11 +230,3 @@ export function periodText(start: string | null, end: string | null): string | n
 
 /** An item's date: "December 3, 2026". */
 export const itemDate = (iso: string) => day(iso);
-
-/** "December 23, 2026, 16:40 Tbilisi" — when the issue was written. */
-export function writtenText(iso: string): string {
-  const at = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Tbilisi", month: "long", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).format(new Date(iso));
-  return `${at} Tbilisi`;
-}

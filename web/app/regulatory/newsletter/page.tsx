@@ -29,7 +29,7 @@ async function Issues() {
   const issues = await loadIssues(supabase, KIND);
   return (
     <main className="flex flex-col gap-6">
-      <PageHeader title={ISSUE_PLACES[KIND].title} description="The regulatory newsletter: each issue as it was written. Every issue is a draft until you have read it." />
+      <PageHeader title={ISSUE_PLACES[KIND].title} />
       <IssueList kind={KIND} issues={issues} />
     </main>
   );

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import IssueList from "@/app/components/issues/IssueList";
 import IssueView from "@/app/components/issues/IssueView";
 import { issueFacts, issueHead, issueLogo, minutesToRead, SOURCE_LINK, storiesOf, topicPills, unreadCount, WORDS_A_MINUTE } from "@/lib/issue-look";
-import { parseIssueBody, parseIssueRow, type IssueRow } from "@/lib/issues";
+import { ISSUE_PLACES, parseIssueBody, parseIssueRow, type IssueRow } from "@/lib/issues";
 import { domainLogoUrl, sourceLogoPath } from "@/lib/logos";
 import { INSTITUTIONS } from "@/lib/radar-institutions";
 import { currentTab, SECTION_LOOK, SEGMENT } from "@/lib/nav";
@@ -246,31 +246,58 @@ describe("the logo of a story's institution (point 9)", () => {
   });
 });
 
-describe("the list page (point 7)", () => {
-  it("the newest issue large with its In short; the older ones as compact rows without it", () => {
-    const issues = [row(BODY), row(BODY, { id: 6, origin: "generated", title: "International Regulatory Review — November 2026" }), row({}, { id: 5, title: "A plain title" })];
-    const { getByTestId } = render(<IssueList kind="regulatory" issues={issues} />);
-    const newest = getByTestId("issue-newest");
-    expect(newest.querySelector("h2")!.textContent).toBe("International Regulatory Review");
-    expect(newest.querySelector("h2 a")!.getAttribute("href")).toBe("/regulatory/newsletter/7");
-    expect(newest.textContent).toContain("December 2026");
-    expect(newest.textContent).toMatch(/Draft · Monthly · 5 stories · 1 min read · written December 23, 2026,? (at )?16:40 Tbilisi/);
-    expect(newest.textContent).toContain("December 1, 2026 to December 31, 2026");
-    expect([...getByTestId("issue-newest-in-short").querySelectorAll("li")].map((li) => li.textContent)).toEqual(["Line one.", "Line two."]);
-    expect(getByTestId("issue-newest-open").getAttribute("href")).toBe("/regulatory/newsletter/7");
-    const rows = [...getByTestId("issues-older").querySelectorAll("li")];
-    expect(rows.map((r) => r.querySelector("a")!.getAttribute("href"))).toEqual(["/regulatory/newsletter/6", "/regulatory/newsletter/5"]);
-    expect(rows[0].textContent).toContain("International Regulatory Review — November 2026");
-    expect(rows[0].textContent).toContain("Generated");
-    expect(rows[1].textContent).toContain("A plain title");
-    for (const r of rows) expect(r.textContent, "no In short in a compact row").not.toContain("Line one.");
-    expect(newest.className).toMatch(/\bborder\b/);
+// The owner's words of 2026-12-25, in place of point 7: every issue one small card in a grid, the whole card one link.
+describe("the list page: one small card an issue", () => {
+  const cards = (issues: IssueRow[]) => [...render(<IssueList kind="regulatory" issues={issues} />).getByTestId("issues-list").querySelectorAll("li")];
+
+  it("a card: how it was started, the period as its title once, the first point alone, the stories and the minutes, Draft", () => {
+    const [card] = cards([row(BODY)]);
+    expect([...card.querySelectorAll("h1, h2, h3")].map((h) => `${h.tagName} ${h.textContent}`)).toEqual(["H2 December 2026"]);
+    expect(card.querySelector('[data-testid="issue-card-kind"]')!.textContent).toBe("Monthly");
+    expect(card.querySelector('[data-testid="issue-card-draft"]')!.textContent).toBe("Draft");
+    expect(card.querySelector('[data-testid="issue-card-point"]')!.textContent).toBe("Line one.");
+    expect(card.querySelector('[data-testid="issue-card-point"]')!.className).toMatch(/\bline-clamp-2\b/);
+    expect(card.querySelector('[data-testid="issue-card-facts"]')!.textContent).toBe("5 stories · 1 min read");
+    // nothing else is written on it: no second point, no name, no dates, no written time, no "Read the issue"
+    expect(card.textContent).toBe("MonthlyDraftDecember 2026Line one.5 stories · 1 min read");
   });
 
-  it("one issue: no \"Earlier issues\" part", () => {
-    const { queryByTestId, getByTestId } = render(<IssueList kind="regulatory" issues={[row(BODY)]} />);
-    expect(getByTestId("issue-newest")).toBeTruthy();
-    expect(queryByTestId("issues-older")).toBeNull();
+  it("the whole card is one link of the site, in the same tab, named by its own text once", () => {
+    const [card] = cards([row(BODY)]);
+    expect(card.children).toHaveLength(1);
+    const links = card.querySelectorAll("a, button, [tabindex]");
+    expect(links).toHaveLength(1);
+    expect(card.firstElementChild).toBe(links[0]);
+    expect(links[0].getAttribute("href")).toBe("/regulatory/newsletter/7");
+    expect(links[0].hasAttribute("target")).toBe(false);
+    // no label beside the text: a second name would hide what is written on the card, or say it twice (WCAG 2.5.3)
+    expect(links[0].getAttributeNames().filter((a) => a.startsWith("aria-") || a === "title")).toEqual([]);
+  });
+
+  it("every issue is the same card, in the order given; two or three beside each other, one on a phone, all rows as high", () => {
+    const list = cards([row(BODY), row(BODY, { id: 6, origin: "generated", title: "International Regulatory Review — November 2026" }), row(BODY, { id: 5 })]);
+    expect(list.map((c) => c.querySelector("a")!.getAttribute("href"))).toEqual(["/regulatory/newsletter/7", "/regulatory/newsletter/6", "/regulatory/newsletter/5"]);
+    expect(list[1].querySelector('[data-testid="issue-card-kind"]')!.textContent).toBe("Generated");
+    expect(new Set(list.map((c) => c.querySelector("a")!.className)).size, "no card is another kind of card").toBe(1);
+    const grid = list[0].parentElement!.className.split(" ");
+    expect(grid).toEqual(expect.arrayContaining(["grid", "grid-cols-1", "md:grid-cols-2", "lg:grid-cols-3", "auto-rows-fr"]));
+    expect(grid.filter((c) => /grid-cols-[4-9]/.test(c))).toEqual([]);
+  });
+
+  it("what is not stored is left out: no point, no way it was started — no empty paragraph and no placeholder word", () => {
+    const [card] = cards([row({}, { origin: "by hand" })]);
+    expect(card.textContent).toBe("DraftDecember 20260 stories · 1 min read");
+    expect(card.querySelectorAll("p:empty, span:empty")).toHaveLength(0);
+  });
+
+  it("a stored title without the name's dash: the stored dates are the title; without dates the title itself", () => {
+    expect(cards([row(BODY, { title: "A plain title" })])[0].querySelector("h2")!.textContent).toBe("December 1, 2026 to December 31, 2026");
+    cleanup();
+    expect(cards([row(BODY, { title: "A plain title", period_start: null })])[0].querySelector("h2")!.textContent).toBe("A plain title");
+  });
+
+  it("the page's title is the newsletter's name", () => {
+    expect(ISSUE_PLACES.regulatory.title).toBe("International Regulatory Review");
   });
 });
 
