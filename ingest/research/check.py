@@ -163,11 +163,13 @@ class _Read:
 
 # ── one answer's shape ─────────────────────────────────────────────────────────────────────────────────────────────
 def _strings(value: Any) -> Iterator[str]:
+    """Every string of an answer but those inside its statements' quotes."""
     if isinstance(value, str):
         yield value
     elif isinstance(value, Mapping):
-        for entry in value.values():
-            yield from _strings(entry)
+        for name, entry in value.items():
+            if name != "quotes":
+                yield from _strings(entry)
     elif isinstance(value, list):
         for entry in value:
             yield from _strings(entry)
@@ -180,7 +182,10 @@ def shaped(session: str, answer: Any) -> dict[str, Any]:
     problems = form.shape_problems(answer, form.schema(session))
     if problems:
         raise Refused("shape", f"{session}: {'; '.join(problems[:5])}")
-    if not all(map(t.is_plain, _strings(answer))):
+    quotes = [q for s in answer.get("statements", ()) for q in s["quotes"]]
+    # a bare "bank.ge" inside a quoted passage costs its statement only (_quote_rules); a translation adds none of its own
+    if not (all(map(t.is_plain, _strings(answer))) and all(map(t.is_harmless, _strings(quotes)))
+            and not any(q["translation"] and t.names_a_host(q["translation"]) and not t.names_a_host(q["text"]) for q in quotes)):
         raise Refused("plain_text", session)
     return answer
 
@@ -200,6 +205,8 @@ def _quote_rules(s: Mapping[str, Any], read: _Read) -> list[str]:
             raise Refused("quote_not_read", s["id"])
         if len(t.flat(t.fold(quote["text"]))) < form.MIN_QUOTE:
             broken.append("short quote")
+        if t.names_a_host(quote["text"]):
+            broken.append("web address in a quote")
         translation = quote["translation"]
         if translation is None:
             if not t.is_english(quote["text"], read.documents[quote["document"]].language):
@@ -221,6 +228,12 @@ def _official_grades(s: Mapping[str, Any], read: _Read) -> list[tuple[int, str, 
     return [(*grade, document) for grade, document in found if grade]
 
 
+def _claims_absence(text: str, statements: Sequence[Mapping[str, Any]]) -> bool:
+    """The text says that something does not exist, and no quote of the statements says the same."""
+    return t.says_absent(text) and not t.absence_is_quoted(
+        text, [(q["text"], q["translation"]) for s in statements for q in s["quotes"]])
+
+
 def _statement_rules(s: Mapping[str, Any], read: _Read, part: Mapping[str, Any]) -> list[str]:
     """The rules by which a whole statement fails."""
     broken = _quote_rules(s, read)
@@ -230,7 +243,7 @@ def _statement_rules(s: Mapping[str, Any], read: _Read, part: Mapping[str, Any])
     in_law = [v for v in law.values() if isinstance(v, str)]
     if any(t.long_numbers(x) - known for x in [*said, *in_law]):
         broken.append("numbers")
-    if any(map(t.says_absent, [*said, *in_law])):
+    if any(_claims_absence(x, [s]) for x in [*said, *in_law]):
         broken.append("absence wording")
     if part.get("press") and any(read.label(n) != "press" for n in s["documents"]):
         broken.append("not only press")
@@ -304,8 +317,9 @@ def _row_rules(s: dict[str, Any], read: _Read, part: Mapping[str, Any]) -> list[
         if name == "article":
             holds = _article_stands(row[name], s, read)
         else:
+            # at the quote's place in the text read: the word after the quote may be "million"
             holds = (t.has_unit(row[name]) if name == "value" else t.has_year(row[name])) and any(
-                t.field_stands(row[name], q["text"]) for q in _not_press(s, read))
+                all(t.field_stands_at(row[name], run.flat, i, j) for run, i, j in read.quote_places(q)) for q in _not_press(s, read))
         if not holds:
             row[name] = None
             broken.append(f"field {name}")
@@ -383,7 +397,11 @@ def check_reading(answers: Mapping[str, Any], record: Record, request: Request) 
         if any(n not in read[session].runs for n in answer["links"]):
             raise Refused("document_not_read", f"links of {session}")
         report.links += [n for n in answer["links"] if n not in report.links]
-        report.not_found += [x for x in answer["not_found"] if x not in report.not_found and not t.says_absent(x)]
+        for x in answer["not_found"]:  # printed in the report too, so it may hold no claim and no grade
+            if t.says_absent(x) or t.grade_words(x, strict=True):
+                report.fail(f"not found of {session}", ["absence wording" if t.says_absent(x) else "grade in prose"])
+            elif x not in report.not_found:
+                report.not_found.append(x)
     report.hold_the_limit()
     return report
 
@@ -415,7 +433,7 @@ def check_conclusions(answer: Any, report: Report, given: Sequence[str]) -> Repo
         broken = []
         if t.long_numbers(sentence["text"]) - t.long_numbers("\n".join(map(_all_said, basis))):
             broken.append("numbers")
-        if t.says_absent(sentence["text"]):
+        if _claims_absence(sentence["text"], basis):
             broken.append("absence wording")
         if not t.grades_hold([sentence["text"]], True, {pair for b in basis for pair in _grades_given(b)}):
             broken.append("grade in prose")
@@ -471,7 +489,7 @@ def check_georgian(answer: Any, report: Report) -> Report:
                 raise Refused("georgian", f"{i}: a grade the first answer did not hold")
             if set(t.numbers(before)) != set(t.numbers(after)):
                 broken.append("numbers of a translation")
-            if t.says_absent(after):
+            if t.says_absent(after) and not t.says_absent(before):  # what the English says was checked against its quote
                 broken.append("absence wording")
             if not _terms_in_brackets(after):
                 broken.append("term without its English")

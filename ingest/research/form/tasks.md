@@ -15,7 +15,8 @@ How to fill the answer, in English whatever the report's language:
 
 - `statements`: one fact in each. `part` is the id of the part it belongs to. `text` is one or two sentences in your own
   words, plain text without markup or web addresses. `documents` are the numbers of the documents it rests on, only
-  documents in which you read a part yourself.
+  documents in which you read a part yourself. State what the law provides in the law's own terms, and never state that a
+  law, a system or an institution does not exist unless the passage you quote says so itself.
 - `quotes`: passages copied letter for letter from what `read` or `find` gave you, at least 40 characters each, cut only
   between whole words and never inside a number, and without a web address in them. If the passage is not in English,
   `translation` is your translation with every figure kept as a figure; otherwise `translation` is null.

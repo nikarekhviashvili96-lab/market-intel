@@ -193,7 +193,11 @@ def test_absence_forms(text: str):
 @pytest.mark.parametrize("text", [
     "The country does not have a deposit insurance law.", "Banks do not have any such framework.", "It didn't have a resolution regime.",
     "No deposit insurance exists in Armenia.", "No bridge bank has ever existed.", "There is no deposit insurance.",
-    "The country has no deposit insurance.", "Banks lack a recovery plan.", "The law lacks sanctions.",
+    "The country has no deposit insurance.", "The country lacks a resolution regime.", "Armenia has no resolution or insolvency framework.",
+    "The country has no supervisory authority.", "The market works without any law.",
+    "There is not yet a deposit insurance law in Armenia.", "There is at present no deposit insurance law.",  # F6
+    "ქვეყანას არ აქვს დეპოზიტების დაზღვევის (deposit insurance) სისტემა.", "ქვეყანას ფონდი (fund) არ აქვს.",
+    "There has never been a deposit insurance law.", "There is, for now, no such fund.", "There are in Armenia no rules on this.",
     "ქვეყანას არ აქვს დაზღვევის კანონი.", "ქვეყანას არ აქვს დეპოზიტების დაზღვევის სისტემა.", "ქვეყანას კანონი არ გააჩნია.",
     "არ არსებობს ასეთი წესი.", "ქვეყანას არ ჰქონდა რეზოლუციის ჩარჩო."])
 def test_more_absence_forms(text: str):
@@ -203,7 +207,14 @@ def test_more_absence_forms(text: str):
 
 @pytest.mark.parametrize("text", [
     "Branches do not have the right to take deposits.", "A branch has no right to lend.",  # an ordinary prohibition
-    "The Bank does not have to approve it.","The change has no effect on deposits.", "The lack of capital is a ground for withdrawal.",
+    # F3: what a law provides, or a condition it sets, is no claim that something does not exist
+    "The supervisor has no power to remove a director.", "A person who does not have a licence may not take deposits.",
+    "A director must have no criminal record.", "The Bank may act when a bank lacks capital.", "Banks lack a recovery plan.",
+    "The supervisor has no authority to remove a director.", "A bank that does not have a licence under the law pays a fine.",
+    "A person who does not have the funds to pay is insolvent.", "A bank does not have an insurance licence.",
+    "There is a rule that no bank may lend to itself.", "There is not only a fine but also a ban.", "There are banks with no branch.",
+    "ბანკს არ აქვს უფლებამოსილება, გაათავისუფლოს დირექტორი.", "პირს არ აქვს კანონით გათვალისწინებული ლიცენზია.",
+    "The Bank does not have to approve it.", "The change has no effect on deposits.", "The lack of capital is a ground for withdrawal.",
     "A bank no longer pays the fee.", "ბანკს არ აქვს უფლება, გასცეს სესხი.", "ბანკს არ აქვს აქტივები უცხოეთში."])
 def test_more_of_what_is_no_absence_form(text: str):
     assert not t.says_absent(text)
@@ -212,7 +223,14 @@ def test_more_of_what_is_no_absence_form(text: str):
 @pytest.mark.parametrize(("text", "stated", "english"), [
     ("Die Aufsicht kann in diesem Fall an die Bank eine Anordnung richten", "de", False),
     ("Die Aufsicht kann in diesem Fall an die Bank eine Anordnung richten", None, False),
-    ("The bank and the authority may agree on this", "de", False),  # what the document states comes first
+    # F5: clear words of the text come before what the page states; the page decides only where the words do not
+    ("Die Aufsicht kann in diesem Fall an die Bank eine Anordnung richten", "en", False),
+    ("Banken müssen jederzeit ausreichende Eigenmittel sowie Liquidität halten", "en", False),
+    ("La Banque peut retirer la licence dans les cas prévus par la loi", "en", False),
+    ("La Banca puede retirar la licencia de los bancos en los casos previstos", "en", False),
+    ("The bank and the authority may agree on this", "de", True), ("The bank and the authority may agree on this", "ka", True),
+    ("Банк вправе отозвать лицензию", "en", False), ("ბანკს შეუძლია ლიცენზიის გაუქმება", "en", False),
+    ("Capital adequacy 12.5% 14.1% 15.0%", "de", False), ("The Bank may withdraw a licence when a breach is proved", "de", True),
     ("The bank and the authority may agree on this", "en-GB", True), ("The bank and the authority may agree on this", None, True),
     ("Capital adequacy 12.5% 14.1% 15.0%", "en", True), ("Capital adequacy 12.5% 14.1% 15.0%", None, False)])
 def test_what_counts_as_english(text: str, stated: str | None, english: bool):
@@ -221,6 +239,7 @@ def test_what_counts_as_english(text: str, stated: str | None, english: bool):
 
 
 @pytest.mark.parametrize("text", [
+    "Open evil.xyz now", "See kun.news/2026", "See Cba.AM.", "See kun.news today.", "See lawbook.example/a.",  # F9
     "Open cba.am now.", "Open bddk.gov.tr now.", "See Cba.am.", "See WWW.NBG.GOV.GE", "Open lex.uz/docs", "See bank-x.co.uk.", "See банк.рф now."])
 def test_every_dotted_host_is_an_address(text: str):
     """C9: a list of endings missed most countries."""
@@ -230,6 +249,7 @@ def test_every_dotted_host_is_an_address(text: str):
 @pytest.mark.parametrize("text", [
     "The U.S. rule applies, i.e. the act.", "E.g. banks, see No. 5 and Art. 7.", "A rate of 3.5 or 1.250,50.", "Banco X S.A. and Y N.V. agreed.",
     "Paragraph 15.a and 3.bis apply.", "It ended at 5 p.m. on Monday.", "The breach.The bank pays.", "Under the law.In 2024 it changed.",
+    "Reg.no. 12345 of the bank.", "Org.nr 556036-0793 of the bank.", "It holds a licence.Bank means a company.", "S.A./N.V. and and/or",  # F7
     "Law no.5 and art.15 apply.", "See Art.no 5 of the law.", "Dr.Smith vs.the bank", "Dated 25.dec.2024"])
 def test_a_full_stop_makes_no_address(text: str):
     assert t.is_plain(text)
@@ -308,6 +328,117 @@ def test_headings_in_other_languages_and_references_at_a_line_start():
     assert [n for _, n in t.headings(folded)] == ["7", "12-1", "15", "10"]
 
 
+@pytest.mark.parametrize(("lines", "found"), [
+    ("Article 10\n(1) The Bank may act.", ["10"]), ("§ 10\n(1) The Bank may act.", ["10"]), ("Article 10\nIn the event of a breach", ["10"]),
+    ("Article 15-1\n(1) An appeal is open.", ["15-1"]), ("Article 15a\n(1) An appeal is open.", ["15a"]), ("Article 15a. Appeals", ["15a"]),
+    ("Article 15.\n1. The Bank acts.", ["15"]), ("მუხლი 12¹\n1. ბანკი", ["12-1"]),
+    # references, also when the line ends inside one
+    ("as said in\nArticle 10\nof this Law and in", []), ("Article 10 (1) of the Law", []), ("Article 15-1, 16 and 17 apply", []),
+    ("Article 15a of the Law", [])])
+def test_a_heading_stands_alone_on_its_line(lines: str, found: list[str]):
+    """F1: the text on the next line hid the heading, and "Article 15-1" was read as 15."""
+    assert [n for _, n in t.headings(t.fold(lines))] == found
+
+
+def test_the_article_whose_text_begins_on_the_next_line():
+    law = "Article 9. Tasks\nThe Bank supervises banks.\nArticle 10\n(1) The Bank may withdraw the licence of a bank that breaches this law.\n"
+    documents = {**a.record().documents, 5: check.Document(5, "https://law.example/5", "Law", "official", len(law), "en")}
+    rec = Record(documents, [*a.record().parts, Part("law", 5, 0, law)])
+    for article, stands in (("Article 10", True), ("Article 9", False)):
+        s = a.statement("p3", "The Bank may withdraw a licence.", 5, "The Bank may withdraw the licence of a bank that breaches this law.",
+                        row=a.row(article=article))
+        assert (report(a.answers(s), rec).statements[0]["row"]["article"] == article) is stands
+
+
+def own_text(text: str, language: str, statement: str, translation: str | None = None, **more: Any) -> check.Report:
+    """One statement that quotes the whole of one document of its own."""
+    documents = {**a.record().documents, 5: check.Document(5, "https://law.example/5", "Law", "official", len(text), language)}
+    s = a.statement("p2", statement, 5, quotes=[a.quote(5, text, translation)], **more)
+    return check.check_reading(a.answers(s), Record(documents, [*a.record().parts, Part("law", 5, 0, text)]), a.OVERVIEW)
+
+
+@pytest.mark.parametrize(("text", "language", "translation"), [
+    ("Die Aufsicht hat keine Befugnis, ein Mitglied des Vorstands abzuberufen.", "de", "The supervisor has no power to remove a member of the board."),
+    ("Банк не имеет полномочий отстранять директора банка от должности.", "ru", "The Bank has no power to remove a director of a bank."),
+    ("Das Land hat kein System der Einlagensicherung für Banken.", "de", "The country has no system of deposit insurance for banks."),
+    ("Страна не имеет системы страхования вкладов в банках.", "ru", "The country has no system of deposit insurance in banks."),
+    ("Le pays n'a pas de système de garantie des dépôts bancaires.", "fr", "The country does not have a system of bank deposit insurance."),
+    ("El país no tiene un sistema de seguro de depósitos bancarios.", "es", "The country does not have a system of bank deposit insurance."),
+    ("Il paese non ha un sistema di garanzia dei depositi bancari.", "it", "The country does not have a system of bank deposit insurance."),
+    ("Statul nu are un sistem de garantare a depozitelor bancare.", "ro", "The state does not have a system of bank deposit insurance."),
+    ("ქვეყანას არ აქვს დეპოზიტების დაზღვევის სისტემა ბანკებისთვის.", "ka", "The country has no deposit insurance system for banks.")])
+def test_a_translation_may_say_what_the_original_says(text: str, language: str, translation: str):
+    """F2: the originals' forms were fewer than the English ones. The statement may say it too: it is what the source says."""
+    assert own_text(text, language, translation, translation).problems == []
+
+
+@pytest.mark.parametrize("said", [
+    "The supervisor has no power to remove a director of a commercial bank.", "A person who does not have a licence may not take deposits.",
+    "A director of a commercial bank must have no criminal record.", "The Bank may act when a commercial bank lacks capital."])
+def test_what_a_law_provides_passes_with_its_quote(said: str):
+    assert own_text(said, "en", said).problems == []
+
+
+def test_an_absence_needs_a_quote_that_says_the_same():
+    claim = "The country does not have a deposit insurance law."
+    assert own_text("The country does not have a deposit insurance law today.", "en", claim).problems == []
+    assert rules(a.answers(a.statement("p2", claim))) == ["absence wording"]
+    # nor is a translation that says more than its original
+    assert not t.absence_is_quoted(claim, [("Das Land regelt die Einlagensicherung.", "The country has no deposit insurance law.")])
+    # a quote that denies something else is no ground for it
+    assert own_text("There is no fee for an appeal against a decision of the Bank.", "en", claim).problems == ["s1: absence wording"]
+    german = "Die Aufsicht hat keine Befugnis, ein Mitglied des Vorstands abzuberufen."
+    assert own_text(german, "de", claim, "The supervisor has no power to remove a member of the board.").problems == ["s1: absence wording"]
+
+
+def test_what_a_quote_denied_may_be_repeated_in_the_conclusions_and_in_georgian():
+    said = "The country has no deposit insurance system for the clients of banks."
+    found = own_text(said, "en", said)
+    given = [s["id"] for s in found.statements]
+    concluded = check.check_conclusions({"sentences": [{"text": said, "rests_on": ["s1"]}, {"text": said, "rests_on": ["s2"]}]}, found, given)
+    assert [k["id"] for k in concluded.conclusions] == ["k1"]
+    texts = [{"id": i, "text": "ქვეყანას არ აქვს დეპოზიტების დაზღვევის (deposit insurance) სისტემა." if i in ("s1", "k1") else "ბანკი მოქმედებს.", "gap": None}
+             for i in check.to_translate(concluded)]
+    after = check.check_georgian({"texts": texts}, concluded)
+    assert "ქვეყანას" in after.statements[0]["text"] and not [p for p in after.problems if p.startswith("s1")]
+
+
+# ── a web address inside a quote (F7) ──────────────────────────────────────────────────────────────────────────────
+def test_a_host_in_a_quote_costs_its_statement_only():
+    quoted = "The list of banks stands at nbg.gov.ge and is renewed every month."
+    assert own_text(quoted, "en", "The list is public.").problems == ["s1: web address in a quote"]
+    with pytest.raises(Refused) as caught:  # the model's own words
+        own_text("The list of banks is public and is renewed every month.", "en", "The list stands at nbg.gov.ge.")
+    assert caught.value.reason == "plain_text"
+    for worse in ("The list of banks stands at https://nbg.gov.ge and is renewed.", "The list of banks stands at www.nbg.ge and is renewed.",
+                  "The <b>list</b> of banks is public and is renewed every month."):
+        with pytest.raises(Refused) as caught:
+            own_text(worse, "en", "The list is public.")
+        assert caught.value.reason == "plain_text"
+    german = "Die Liste der Banken wird jeden Monat erneuert und ist öffentlich."
+    with pytest.raises(Refused) as caught:  # a translation brings in no address of its own
+        own_text(german, "de", "The list is public.", "The list of banks at evil.xyz is renewed every month and is public.")
+    assert caught.value.reason == "plain_text"
+
+
+def test_a_quote_with_a_number_of_a_register_stands():
+    assert own_text("The bank (Reg.no. 12345) holds a licence.Bank means a company.", "en", "The bank holds a licence.").problems == []
+
+
+# ── a field at its quote's place (F10) ─────────────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize(("source", "stop", "value", "stands"), [
+    ("For each breach of this article a fine of $500 million is due.", "$500", "$500", False),
+    ("For each breach of this article a fine of $500 is due at once.", "$500", "$500", True),
+    ("For each breach of this article the bank pays a rate of USD 15 per cent.", "USD 15", "USD 15", False),
+    ("For each breach of this article a fine of $500 million is due.", "million", "$500 million", True)])
+def test_a_field_is_read_with_the_words_after_its_quote(source: str, stop: str, value: str, stands: bool):
+    quoted = source[:source.index(stop) + len(stop)]
+    documents = {**a.record().documents, 5: check.Document(5, "https://law.example/5", "Law", "official", len(source), "en")}
+    s = a.statement("p4", "A breach is punished with a fine.", 5, quoted, row=a.row(value=value))
+    found = report(a.answers(s), Record(documents, [*a.record().parts, Part("law", 5, 0, source)]))
+    assert (found.statements[0]["row"]["value"] == value) is stands and found.failed == (0 if stands else 1)
+
+
 # ── grades ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 def graded(**row: str | None) -> tuple[dict[str, Any], check.Report]:
     s = a.grade()
@@ -384,9 +515,21 @@ def test_a_negated_grade_is_no_grade(before: str, name: str):
 
 @pytest.mark.parametrize("said", [
     "partly compliant", "partially compliant", "nearly compliant", "less than compliant", "compliant with the essential criteria",
-    "not compliant with the essential criteria", "neither compliant nor sound"])
+    "not compliant with the essential criteria", "neither compliant nor sound",
+    # F4: a negation farther back in the clause, and a weakened "non-compliant"
+    "said to have not been found to be compliant", "not, in the view of the assessors, compliant", "no longer compliant", "far from compliant",
+    "largely non-compliant", "partly non-compliant", "largely (or partly) non-compliant", "almost entirely non-compliant",
+    "materially compliant", "almost largely compliant"])
 def test_what_only_sounds_like_the_grade_compliant(said: str):
     assert t.quoted_grade(f"Principle 7: the authority is {said}.") is None
+
+
+@pytest.mark.parametrize(("quote", "grade"), [
+    ("Principle 7: the authority has not been found to be compliant", None), ("Principle 7 is largely (or partly) non-compliant", None),
+    ("Principle 7 is materially non-compliant", "Materially non-compliant"), ("Principle 7 is non-compliant", "Non-compliant"),
+    ("The rules did not change. Principle 7 is compliant", "Compliant"), ("Principle 7 was not met in 2008 but is now compliant", "Compliant")])
+def test_a_negation_reaches_through_its_clause_and_no_farther(quote: str, grade: str | None):
+    assert t.quoted_grade(quote) == (grade and (7, grade))
 
 
 @pytest.mark.parametrize("text", [
@@ -453,6 +596,23 @@ def test_a_row_is_judged_by_what_it_quotes():
     found = report(a.answers(sector=(both,)))
     row = next(x for x in found.statements if x["row"])
     assert row["row"]["value"] is None and row["press"] is False and found.failed == 1
+
+
+def test_a_principle_resting_only_on_press_does_not_stand_in_the_official_table():
+    s = a.statement("p9", "A new act is planned.", 4, a.Q_PRESS, row=a.row(principle="7"))
+    found = report(a.answers(assessments=(s,)))
+    row = next(x for x in found.statements if x["row"])["row"]
+    assert row["principle"] is None and (found.failed, found.problems) == (1, ["s22: row rests on press"])
+
+
+def test_a_not_found_entry_holds_no_grade_and_no_claim():
+    """F8: these lines are printed too."""
+    given = a.answers()
+    given["assessments"]["not_found"] = ["the 2025 report", "the reason why Principle 8 was graded Largely compliant", "a law, which does not exist"]
+    found = report(given)
+    assert found.not_found == ["the 2025 report"] and found.failed == 2
+    given["assessments"]["not_found"] = ["the list at evil.xyz"]
+    assert refusal(given) == "plain_text"
 
 
 def law(**fields: str | None) -> dict[str, Any]:
