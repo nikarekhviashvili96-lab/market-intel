@@ -1,0 +1,96 @@
+{
+  "parts": {
+    "overview": [
+      {"id": "p1", "writer": "conclusions", "en": "Conclusions", "ka": "დასკვნები"},
+      {"id": "p2", "writer": "law", "en": "Who the authority is", "ka": "ვინ არის უფლებამოსილი ორგანო"},
+      {"id": "p3", "writer": "law", "fields": ["article"], "en": "Powers by article number", "ka": "უფლებამოსილებები მუხლების მიხედვით"},
+      {"id": "p4", "writer": "law", "fields": ["value"], "en": "Sanctions with amounts", "ka": "სანქციები და მათი ოდენობა"},
+      {"id": "p5", "writer": "sector", "fields": ["value"], "en": "Main requirements in force, with their numbers", "ka": "მოქმედი ძირითადი მოთხოვნები და მათი რიცხვითი მნიშვნელობები"},
+      {"id": "p6", "writer": "law", "laws": true, "en": "Main laws and rules, with date, version and link", "ka": "ძირითადი კანონები და წესები: თარიღი, რედაქცია და ბმული"},
+      {"id": "p7", "writer": "sector", "en": "How it works in practice and the latest changes", "ka": "როგორ მუშაობს პრაქტიკაში და რა შეიცვალა ბოლო დროს"},
+      {"id": "p8", "writer": "sector", "fields": ["value", "date"], "en": "Key figures of the sector, with dates", "ka": "სექტორის ძირითადი მაჩვენებლები თარიღებით"},
+      {"id": "p9", "writer": "assessments", "fields": ["principle", "grade", "date", "edition"], "prose": true, "en": "Grades of the latest IMF and World Bank assessment by principle, and what changed after it", "ka": "საერთაშორისო სავალუტო ფონდისა და მსოფლიო ბანკის ბოლო შეფასება პრინციპების მიხედვით და რა შეიცვალა მას შემდეგ"},
+      {"id": "p10", "writer": "assessments", "en": "What the IMF, the World Bank and the FSB say", "ka": "რას ამბობენ საერთაშორისო სავალუტო ფონდი, მსოფლიო ბანკი და ფინანსური სტაბილურობის საბჭო"},
+      {"id": "p11", "writer": "sector", "en": "What is planned and when", "ka": "რა იგეგმება და როდის"},
+      {"id": "p12", "writer": "sector", "press": true, "en": "Known only from the press", "ka": "რა არის ცნობილი მხოლოდ პრესიდან"},
+      {"id": "p13", "writer": "code", "en": "Useful links", "ka": "სასარგებლო ბმულები"},
+      {"id": "p14", "writer": "code", "en": "What could not be found, and what was read at another address", "ka": "რა ვერ მოიძებნა და რა წავიკითხეთ სხვა მისამართზე"}
+    ],
+    "comparison": [
+      {"id": "c1", "writer": "conclusions", "en": "Conclusion", "ka": "დასკვნა"},
+      {"id": "c2", "writer": "comparison", "en": "Comparison with the standard, requirement by requirement", "ka": "სტანდარტთან შედარება მოთხოვნების მიხედვით"},
+      {"id": "c3", "writer": "code", "en": "Sources read", "ka": "წაკითხული წყაროები"},
+      {"id": "c4", "writer": "code", "en": "What could not be found, and what was read at another address", "ka": "რა ვერ მოიძებნა და რა წავიკითხეთ სხვა მისამართზე"}
+    ]
+  },
+  "columns": {
+    "name": {"en": "What", "ka": "რა"},
+    "article": {"en": "Article", "ka": "მუხლი"},
+    "value": {"en": "Amount or number", "ka": "ოდენობა ან რიცხვი"},
+    "date": {"en": "Date", "ka": "თარიღი"},
+    "principle": {"en": "Principle", "ka": "პრინციპი"},
+    "grade": {"en": "Official grade", "ka": "ოფიციალური შეფასება"},
+    "edition": {"en": "Edition of the standard", "ka": "სტანდარტის რედაქცია"},
+    "requirement": {"en": "Requirement", "ka": "მოთხოვნა"},
+    "law_says": {"en": "What the law says", "ka": "რას ამბობს კანონი"},
+    "mark": {"en": "Finding", "ka": "შედეგი"},
+    "gap": {"en": "Gap", "ka": "რა აკლია"},
+    "source": {"en": "Source", "ka": "წყარო"}
+  },
+  "marks": {
+    "in place": {"en": "in place", "ka": "დანერგილია"},
+    "partly": {"en": "partly", "ka": "ნაწილობრივ"},
+    "not in place": {"en": "not in place", "ka": "დანერგილი არ არის"},
+    "could not be established": {"en": "could not be established", "ka": "ვერ დადგინდა"}
+  },
+  "labels": {
+    "official": {"en": "Official", "ka": "ოფიციალური წყარო"},
+    "international": {"en": "International body", "ka": "საერთაშორისო ორგანიზაცია"},
+    "press": {"en": "Press, blog or other", "ka": "პრესა, ბლოგი ან სხვა"}
+  },
+  "texts": {
+    "not_an_opinion": {"en": "This is an analysis, not a legal opinion.", "ka": "ეს არის ანალიზი და არა იურიდიული დასკვნა."},
+    "none_stated": {"en": "none stated", "ka": "მითითებული არ არის"},
+    "not_found": {"en": "Not found in this run: {what}", "ka": "ამ ძიებისას ვერ მოიძებნა: {what}"},
+    "not_original": {"en": "The original text of this law was not read, only a translation; an article may have changed since.", "ka": "ამ კანონის დედანი არ წაგვიკითხავს, წავიკითხეთ მხოლოდ თარგმანი; შესაძლოა, მუხლი მას შემდეგ შეიცვალა."},
+    "ai_translation": {"en": "Unofficial translation by AI", "ka": "ხელოვნური ინტელექტის არაოფიციალური თარგმანი"},
+    "press_only": {"en": "Rests only on the press", "ka": "ეყრდნობა მხოლოდ პრესას"},
+    "chosen_by_ai": {"en": "chosen by the AI", "ka": "შერჩეულია ხელოვნური ინტელექტის მიერ"},
+    "read_instead": {"en": "{refused} refused; the text was read at {read}. Whether the two texts are the same was not checked.", "ka": "მისამართმა {refused} წვდომაზე უარი თქვა; ტექსტი წავიკითხეთ აქ: {read}. არ შემოწმებულა, ემთხვევა თუ არა ეს ორი ტექსტი ერთმანეთს."},
+    "could_not_be_read": {"en": "Could not be read: {what}", "ka": "ვერ წავიკითხეთ: {what}"},
+    "left_out": {"en": "Statements left out or corrected by the check: {count}.", "ka": "შემოწმებისას ამოღებული ან შესწორებული დებულებების რაოდენობა: {count}."},
+    "length": {"en": "The report has {count} words; the aim is 3,000 to 4,000.", "ka": "ანგარიშში სიტყვების რაოდენობაა {count}; მიზანია 3000-დან 4000-მდე."},
+    "reviewer_doubts": {"en": "The reviewer doubts this: {reason}.", "ka": "შემმოწმებელს ეს საეჭვოდ მიაჩნია: {reason}."},
+    "missing_topic": {"en": "The reviewer found nothing here on: {topic}.", "ka": "შემმოწმებელმა აქ ვერაფერი ნახა ამ თემაზე: {topic}."},
+    "many_doubted": {"en": "The reviewer doubted {doubted} of {given} statements. The conclusions rest only on the rest.", "ka": "შემმოწმებელმა {given} დებულებიდან საეჭვოდ მიიჩნია {doubted}. დასკვნები მხოლოდ დანარჩენს ეყრდნობა."},
+    "removed_heading": {"en": "What was removed by the review", "ka": "რა ამოიღო შემმოწმებელმა"},
+    "method": {"en": "Method: {name}, version {version}", "ka": "მეთოდი: {name}, ვერსია {version}"}
+  },
+  "review_reasons": {
+    "claim_stronger_than_source": {"en": "it says more than its source", "ka": "ნათქვამია იმაზე მეტი, ვიდრე წყაროშია"},
+    "quote_does_not_support": {"en": "the quoted passage does not support it", "ka": "ციტატა ამას არ ადასტურებს"},
+    "law_version_not_in_force": {"en": "it may rest on a version of the law that is not in force", "ka": "შესაძლოა, ეყრდნობოდეს კანონის რედაქციას, რომელიც ძალაში არ არის"},
+    "contradicts": {"en": "another statement of the report says otherwise ({other})", "ka": "ანგარიშის სხვა დებულება სხვას ამბობს ({other})"},
+    "official_grade_without_assessment": {"en": "a grade stands without its assessment, date and edition", "ka": "შეფასებას არ ახლავს დოკუმენტის დასახელება, თარიღი და სტანდარტის რედაქცია"},
+    "absence_wording": {"en": "it says that something does not exist, where it was only not found", "ka": "ნათქვამია, რომ რაღაც არ არსებობს, თუმცა ის მხოლოდ ვერ მოიძებნა"},
+    "press_not_marked": {"en": "it rests on the press without saying so", "ka": "ეყრდნობა პრესას, მაგრამ ეს მითითებული არ არის"},
+    "missing_topic": {"en": "an expected topic is missing", "ka": "აკლია მოსალოდნელი თემა"},
+    "not_reviewed": {"en": "it was not reviewed, because the report was too long for one review", "ka": "არ შემოწმებულა, რადგან ანგარიში ერთი შემოწმებისთვის ზედმეტად გრძელი იყო"}
+  },
+  "refusals": {
+    "no_answer": {"en": "A part of the run ended without an answer.", "ka": "კვლევის ერთი ნაწილი პასუხის გარეშე დასრულდა."},
+    "shape": {"en": "An answer did not have the agreed form.", "ka": "პასუხს შეთანხმებული ფორმა არ ჰქონდა."},
+    "plain_text": {"en": "An answer held markup, a web address or hidden characters.", "ka": "პასუხში იყო ფორმატირების კოდი, ვებმისამართი ან უხილავი სიმბოლოები."},
+    "document_not_read": {"en": "A statement named a document that was not read for it.", "ka": "დებულება მიუთითებდა დოკუმენტზე, რომელიც მისთვის არ წაკითხულა."},
+    "quote_not_read": {"en": "A quotation does not stand in what was read.", "ka": "ციტატა წაკითხულ ტექსტში არ არის."},
+    "too_many_failed": {"en": "More than 1 in 10 statements failed the check.", "ka": "შემოწმება ვერ გაიარა ყოველი ათი დებულებიდან ერთზე მეტმა."},
+    "conclusion_length": {"en": "The conclusions are too long.", "ka": "დასკვნები ზედმეტად გრძელია."},
+    "conclusion_basis": {"en": "The conclusions do not rest on statements that passed.", "ka": "დასკვნები არ ეყრდნობა იმ დებულებებს, რომლებმაც შემოწმება გაიარა."},
+    "comparison_rows": {"en": "The comparison does not have each requirement exactly once.", "ka": "შედარებაში ყოველი მოთხოვნა ზუსტად ერთხელ არ წერია."},
+    "georgian": {"en": "The Georgian text is not complete or not mostly Georgian.", "ka": "ქართული ტექსტი არასრულია ან უმეტესად ქართული არ არის."},
+    "review_answer": {"en": "The reviewer's answer held something it may not hold.", "ka": "შემმოწმებლის პასუხში იყო ის, რაც დაშვებული არ არის."},
+    "method_differs": {"en": "The method used is not the one kept in the repository.", "ka": "გამოყენებული მეთოდი არ ემთხვევა რეპოზიტორიაში შენახულს."},
+    "plan_limit": {"en": "The plan's usage limit was reached. Start the report again yourself later.", "ka": "გეგმის გამოყენების ლიმიტი ამოიწურა. მოგვიანებით ანგარიში თავად გაუშვით ხელახლა."},
+    "check_fault": {"en": "The check itself failed, so nothing was accepted.", "ka": "თავად შემოწმება შეფერხდა, ამიტომ არაფერი მიღებულა."}
+  }
+}

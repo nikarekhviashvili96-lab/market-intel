@@ -1,0 +1,14 @@
+{
+  "source": {
+    "title": "IMF Country Report No. 18/233, Euro Area Policies: Financial Sector Assessment Program, Detailed Assessment of Observance, Basel Core Principles for Effective Banking Supervision (completed in June 2018)",
+    "link": "https://www.imf.org/-/media/files/publications/cr/2018/cr18233.pdf",
+    "read": "2026-12-25, PDF pages 18 (the five rating categories, paragraph 51), 84 (\"Assessment of Principle 7 Materially Non-Compliant\") and 323 to 330 (the summary table, short form MNC); not the whole report. The short form of \"not applicable\" was not seen there and is the usual one of the IADI handbook (docs/domain/research-standards.md)."
+  },
+  "grades": [
+    {"name": "Compliant", "short": "C", "written": "compliant"},
+    {"name": "Largely compliant", "short": "LC", "written": "largely[-\\s]+compliant"},
+    {"name": "Materially non-compliant", "short": "MNC", "written": "materially[-\\s]+non[-\\s]*compliant"},
+    {"name": "Non-compliant", "short": "NC", "written": "non[-\\s]*compliant"},
+    {"name": "Not applicable", "short": "NA", "written": "(?:not|non)[-\\s]+applicable"}
+  ]
+}
