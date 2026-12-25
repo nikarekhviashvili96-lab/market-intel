@@ -2,7 +2,7 @@
 id: SPEC-0022
 type: spec
 title: Generate newsletter — three period choices ("Since my last issue", "From - to", one past month) and the tick box "Skip what I already have"
-status: review
+status: approved
 created: 2026-12-23
 updated: 2026-12-25
 intent: "[[intent]]"

@@ -56,3 +56,4 @@ status: living
 | 2026-12-23 08:57 +0400 | PLAN-0006 | draft → approved | docs/plans/PLAN-0006-regulatory-newsletter.md | — |
 | 2026-12-25 11:15 +0400 | SPEC-0023 | review → approved | docs/specs/SPEC-0023-today-home-page.md | — |
 | 2026-12-25 11:16 +0400 | PLAN-0008 | draft → approved | docs/plans/PLAN-0008-today-home-page.md | — |
+| 2026-12-25 11:16 +0400 | SPEC-0022 | review → approved | docs/specs/SPEC-0022-newsletter-generate-period-and-skip.md | — |
