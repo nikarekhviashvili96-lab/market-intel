@@ -2,7 +2,7 @@
 id: ADR-0113
 type: adr
 title: Emerging Markets figures — a source's failure is a note and not a red run, IMF forecasts are registry series of their own, and the country list stays in the code
-status: proposed
+status: accepted
 date: 2026-12-23
 deciders: owner (`/approve`); proposed by Claude Fable 5.2
 related:
