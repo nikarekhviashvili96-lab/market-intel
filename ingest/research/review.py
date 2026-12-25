@@ -50,7 +50,7 @@ def _operations(answer: Any, scope: str, given: Sequence[str], parts: Mapping[st
     problems = form.shape_problems(answer, form.schema("review"))
     if problems:
         raise Refused("review_answer", "; ".join(problems[:5]))
-    seen: set[tuple[str, str | None]] = set()
+    seen: set[str] = set()
     for n, op in enumerate(answer["operations"]):
         if op["reason"] == "missing_topic":
             if op["op"] != "mark" or op["other"] is not None or op["topic"] not in parts.get(op["id"], ()):
@@ -61,10 +61,9 @@ def _operations(answer: Any, scope: str, given: Sequence[str], parts: Mapping[st
             raise Refused("review_answer", f"operation {n}: other")
         elif op["other"] is not None and (op["other"] not in given or op["other"] == op["id"]):
             raise Refused("review_answer", f"operation {n}: other")
-        # one operation a statement; a part may miss several topics, each named once
-        if (op["id"], op["topic"]) in seen:
+        if op["id"] in seen:
             raise Refused("review_answer", f"operation {n}: twice")
-        seen.add((op["id"], op["topic"]))
+        seen.add(op["id"])
     return answer["operations"]
 
 

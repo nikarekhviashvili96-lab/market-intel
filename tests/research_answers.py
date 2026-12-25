@@ -86,7 +86,7 @@ def answers(*law: dict[str, Any], sector: tuple[dict[str, Any], ...] = (), asses
 
 
 OVERVIEW = Request("overview")
-STANDARD = Request("comparison", standards=("ka",), requirements={"ka": [{"id": f"KA{n}", "title": f"Requirement {n}"} for n in range(1, 13)]})
+STANDARD = Request("comparison", standards=("fsb-key-attributes",), requirements={"fsb-key-attributes": [{"id": f"KA{n}", "title": f"Requirement {n}"} for n in range(1, 13)]})
 
 
 def requirement(number: int, mark: str = "in place", document: int = 1, quoted: str = Q_POWER, **more: Any) -> dict[str, Any]:

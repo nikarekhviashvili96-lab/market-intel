@@ -518,6 +518,25 @@ def test_a_failed_comparison_row_stays_in_its_table():
     assert found.statements[2]["text"] == "" and found.statements[2]["requirement"]["mark"] == form.NOT_ESTABLISHED
 
 
+def test_a_comparison_has_one_table_for_each_standard_with_its_columns():
+    """C12: the stored table had no headings, and two standards would have shared one."""
+    sessions = tuple(f"comparison-{n}" for n in range(1, 7))
+    rows = a.STANDARD.requirements["fsb-key-attributes"]
+    request = check.Request("comparison", "ka", ("fsb-key-attributes", "basel-core-principles"),
+                            {"fsb-key-attributes": rows, "basel-core-principles": rows})
+    once = a.comparison()
+    given = {s: copy.deepcopy(once[f"comparison-{n % 3 + 1}"]) for n, s in enumerate(sessions)}
+    rec = a.record(sessions)
+    stored = check.body(check.check_reading(given, rec, request), rec)
+    assert [p["id"] for p in stored["parts"]] == ["c1", "c2", "c2", "c3", "c4"]
+    first, second = stored["parts"][1:3]
+    assert (first["standard"], second["standard"]) == request.standards
+    assert first["heading"].endswith(form.STANDARDS["fsb-key-attributes"]["ka"]) and first["heading"] != second["heading"]
+    assert [s["id"] for s in first["statements"]] == [f"s{n}" for n in range(1, 13)] and len(second["statements"]) == 12
+    assert first["columns"] == [form.COLUMNS[c]["ka"] for c in ("requirement", "law_says", "article", "mark", "gap", "source")]
+    assert stored["marks"]["partly"] == form.MARKS["partly"]["ka"]
+
+
 def test_general_good_practice_is_marked_chosen_by_the_ai():
     request = check.Request("comparison", standards=(check.GOOD_PRACTICE,))
     given = a.comparison()
@@ -600,6 +619,26 @@ def test_a_glossary_term_carries_its_english():
 def test_georgian_keeps_the_numbers_and_the_absence_rule():
     assert georgian({"s2": "ბანკი ზედამხედველობს 34 ბანკს."}).problems == ["s2: numbers of a translation"]
     assert georgian({"s2": "ასეთი კანონი არ არსებობს."}).problems == ["s2: absence wording"]
+
+
+def refused_georgian(found: check.Report, changes: dict[str, str]) -> str:
+    texts = [{"id": i, "text": changes.get(i, "ბანკი ზედამხედველობს კომერციულ ბანკებს."), "gap": None} for i in check.to_translate(found)]
+    with pytest.raises(Refused) as caught:
+        check.check_georgian({"texts": texts}, found)
+    return caught.value.reason
+
+
+def test_the_georgian_pass_adds_no_grade():
+    """C10: a grade the English statement did not hold came in with the Georgian text."""
+    found = conclude(("The Bank may withdraw a licence.", ["s1"]))
+    assert refused_georgian(found, {"s2": "ქვეყანა შეფასდა როგორც largely compliant."}) == "georgian"
+    assert refused_georgian(found, {"k1": "პრინციპმა 7 მიიღო MNC."}) == "georgian"
+
+
+def test_a_georgian_conclusion_is_counted_again():
+    found = conclude(("The Bank may withdraw a licence.", ["s1"]))
+    assert refused_georgian(found, {"k1": "სიტყვა " * 251}) == "conclusion_length"
+    assert georgian({"k1": "სიტყვა " * 250}).conclusions
 
 
 # ── the stored body ────────────────────────────────────────────────────────────────────────────────────────────────

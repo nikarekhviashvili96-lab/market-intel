@@ -41,7 +41,7 @@ def test_who_writes_which_part_is_the_specs():
 
 
 def test_every_text_a_reader_sees_stands_in_both_languages():
-    texts = [*form.parts("overview"), *form.parts("comparison"), *form.TEXTS.values(), *form.REVIEW_REASONS.values(),
+    texts = [*form.STANDARDS.values(), *form.parts("overview"), *form.parts("comparison"), *form.TEXTS.values(), *form.REVIEW_REASONS.values(),
              *form.REFUSALS.values(), *form.COLUMNS.values(), *form.MARKS.values(), *form.LABELS.values()]
     for text in texts:
         assert text["en"].strip() and not GEORGIAN.search(text["en"]), text

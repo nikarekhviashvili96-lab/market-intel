@@ -396,11 +396,15 @@ def _all_said(s: Mapping[str, Any]) -> str:
     return "\n".join([*_own_words(s), *fields, *translations])
 
 
+def _hold_the_length(sentences: Sequence[str], request: Request) -> None:
+    if sum(map(t.words, sentences)) > form.CONCLUSION_WORDS[request.mode]:
+        raise Refused("conclusion_length")
+
+
 def check_conclusions(answer: Any, report: Report, given: Sequence[str]) -> Report:
     """The editor's sentences. `given` are the ids of the statements the editor was given: neither removed nor marked."""
     sentences = shaped("conclusions", answer)["sentences"]
-    if sum(t.words(s["text"]) for s in sentences) > form.CONCLUSION_WORDS[report.request.mode]:
-        raise Refused("conclusion_length")
+    _hold_the_length([s["text"] for s in sentences], report.request)
     known = {s["id"]: s for s in report.statements if s["id"] in given}
     report = copy.deepcopy(report)
     for n, sentence in enumerate(sentences, 1):
@@ -451,6 +455,7 @@ def check_georgian(answer: Any, report: Report) -> Report:
         raise Refused("georgian", "not every text, or one too many")
     report = copy.deepcopy(report)
     by_id = {x["id"]: x for x in texts}
+    _hold_the_length([by_id[k["id"]]["text"] for k in report.conclusions], report.request)
     fallen = set()
     for i, english in wanted.items():
         new = by_id[i]
@@ -462,6 +467,8 @@ def check_georgian(answer: Any, report: Report) -> Report:
                 continue
             if not t.mostly_georgian(after):
                 raise Refused("georgian", f"{i}: not mostly Georgian")
+            if t.grade_words(after, strict=True) - t.grade_words(before, strict=True):
+                raise Refused("georgian", f"{i}: a grade the first answer did not hold")
             if set(t.numbers(before)) != set(t.numbers(after)):
                 broken.append("numbers of a translation")
             if t.says_absent(after):
@@ -515,6 +522,11 @@ def body(report: Report, record: Record) -> dict[str, Any]:
     parts = []
     for p in form.parts(mode):
         entry: dict[str, Any] = {"id": p["id"], "heading": p[language]}
+        if p["id"] == "c2":  # one table for each standard
+            parts += [{"id": "c2", "standard": x, "heading": f"{p[language]}: {form.STANDARDS[x][language]}",
+                       "columns": [form.COLUMNS[c][language] for c in form.COMPARISON_COLUMNS],
+                       "statements": [s for s in report.statements if s["standard"] == x]} for x in report.request.standards]
+            continue
         if p["writer"] == "conclusions":
             entry["sentences"] = report.conclusions
         elif p["id"] in ("p13", "c3"):
@@ -528,8 +540,8 @@ def body(report: Report, record: Record) -> dict[str, Any]:
         else:
             entry["columns"] = [form.COLUMNS[f][language] for f in ("name", *p["fields"])] if p.get("fields") else []
             entry["statements"] = [s for s in report.statements if s["part"] == p["id"]]
-            if mode == "overview":  # official and international sources first
-                entry["statements"].sort(key=lambda s: min(_RANK[documents[n].label] for n in s["documents"]))
+            # official and international sources first
+            entry["statements"].sort(key=lambda s: min(_RANK[documents[n].label] for n in s["documents"]))
             topics = {topic["id"]: topic[language] for topic in form.TOPICS.get(p["id"], ())}
             entry["missing"] = [_sentence("missing_topic", language, topic=topics[m["topic"]])
                                 for m in report.missing if m["part"] == p["id"]]
@@ -542,6 +554,7 @@ def body(report: Report, record: Record) -> dict[str, Any]:
         notes.append(_sentence("length", language, count=count))
     return {
         "mode": mode, "language": language, "standards": list(report.request.standards), "parts": parts, "notes": notes,
+        "marks": {mark: text[language] for mark, text in form.MARKS.items()},
         "notice": _sentence("many_doubted", language, **report.notice) if report.notice else None,
         "removed": {"heading": form.TEXTS["removed_heading"][language], "statements": report.removed} if report.removed else None,
         "documents": [{"number": n, "address": d.address, "title": d.title, "label": d.label,

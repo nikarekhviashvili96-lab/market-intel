@@ -63,8 +63,9 @@ def test_duplicate_id_and_conflicting_operations():
     assert refusal({"overview": {"operations": [op("mark", "s1"), op("remove", "s1")]}}) == "review_answer"
     twice = op("mark", "p2", "missing_topic", topic="authority")
     assert refusal({"overview": {"operations": [twice, twice]}}) == "review_answer"
+    # ADR-0117 §4 as written: one operation an id, a part's too (several missing topics of one part: D-161)
     both = [op("mark", "p2", "missing_topic", topic=x) for x in ("authority", "governance")]
-    assert [m["topic"] for m in reviewed(*both).missing] == ["authority", "governance"]
+    assert refusal({"overview": {"operations": both}}) == "review_answer"
 
 
 # ── what it does ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -120,8 +121,8 @@ def test_mass_marking_notice():
 
 
 def test_missing_topics_are_no_doubted_statements():
-    topics = [op("mark", part, "missing_topic", topic=x["id"]) for part in ("p2", "p3", "p4") for x in form.TOPICS[part]]
-    assert len(topics) > 6 and reviewed(*topics).notice is None
+    topics = [op("mark", part, "missing_topic", topic=topics[0]["id"]) for part, topics in form.TOPICS.items()]
+    assert len(topics) > 6 and reviewed(*topics).notice is None and len(reviewed(*topics).missing) == len(topics)
 
 
 def test_11_to_25_percent_removed_is_not_refused():
@@ -169,7 +170,7 @@ def test_the_reviewer_gets_the_expected_topics_of_each_part():
 # ── the comparison ─────────────────────────────────────────────────────────────────────────────────────────────────
 def test_comparison_row_stays():
     report = check.check_reading(a.comparison(), a.COMPARISON_RECORD, a.STANDARD)
-    found = review.apply({"ka": {"operations": [op("remove", "s3")]}}, report)
+    found = review.apply({"fsb-key-attributes": {"operations": [op("remove", "s3")]}}, report)
     assert len(found.statements) == 12
     row = found.statements[2]
     assert (row["text"], row["requirement"]["mark"], row["requirement"]["id"]) == ("", form.NOT_ESTABLISHED, "KA3")
@@ -179,7 +180,7 @@ def test_comparison_row_stays():
 
 def test_two_reviews_counted_apart():
     request = check.Request("comparison", standards=("ka", "kb"), requirements={
-        "ka": a.STANDARD.requirements["ka"], "kb": a.STANDARD.requirements["ka"]})
+        x: a.STANDARD.requirements["fsb-key-attributes"] for x in ("ka", "kb")})
     sessions = [f"comparison-{n}" for n in range(1, 7)]
     first = a.comparison()
     answers = {s: copy.deepcopy(first[f"comparison-{n % 3 + 1}"]) for n, s in enumerate(sessions)}

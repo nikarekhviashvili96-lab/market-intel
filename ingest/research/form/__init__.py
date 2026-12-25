@@ -19,6 +19,7 @@ def _read(name: str) -> Any:
 
 
 _FORM = _read("form.json")
+STANDARDS: dict[str, dict[str, str]] = _FORM["standards"]
 COLUMNS: dict[str, dict[str, str]] = _FORM["columns"]
 MARKS: dict[str, dict[str, str]] = _FORM["marks"]
 LABELS: dict[str, dict[str, str]] = _FORM["labels"]
@@ -36,6 +37,7 @@ REPORT_WORDS = (3_000, 4_000)  # an Overview outside it gets a note
 
 OVERVIEW_READING = ("law", "sector", "assessments")
 COMPARISON_READING = tuple(f"comparison-{n}" for n in range(1, 7))  # 1–3 the first standard's groups, 4–6 the second's
+COMPARISON_COLUMNS = ("requirement", "law_says", "article", "mark", "gap", "source")
 _OTHER = ("review", "conclusions", "georgian")
 _ROW_FIELDS = ("article", "value", "date", "principle", "grade", "edition")
 

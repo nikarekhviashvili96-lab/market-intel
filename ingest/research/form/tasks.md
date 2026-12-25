@@ -66,7 +66,8 @@ each one's name in `requirement.title`; otherwise `title` is null. Use none of t
 `read_draft` gives you the statements with their ids, quotes and documents, and each part's id with its expected
 topics. Answer with `operations` only. `op` is "remove" or "mark"; `id` is a statement's id, or a part's id for a missing
 topic; `reason` is one code of the list; `other` is the other statement's id for "contradicts", otherwise null; `topic`
-is the topic's id for "missing_topic", otherwise null. At most one operation for a statement.
+is the topic's id for "missing_topic", otherwise null. At most one operation for an id: if a part misses several topics,
+name the most important one.
 
 ## conclusions
 

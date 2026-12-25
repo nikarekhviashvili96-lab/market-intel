@@ -23,6 +23,13 @@
       {"id": "c4", "writer": "code", "en": "What could not be found, and what was read at another address", "ka": "რა ვერ მოიძებნა და რა წავიკითხეთ სხვა მისამართზე"}
     ]
   },
+  "standards": {
+    "fsb-key-attributes": {"en": "FSB Key Attributes", "ka": "ფინანსური სტაბილურობის საბჭოს ძირითადი ატრიბუტები (FSB Key Attributes)"},
+    "brrd": {"en": "BRRD", "ka": "ევროკავშირის დირექტივა ბანკების აღდგენისა და რეზოლუციის შესახებ (BRRD)"},
+    "basel-core-principles": {"en": "Basel Core Principles", "ka": "ბაზელის ძირითადი პრინციპები (Basel Core Principles)"},
+    "iadi-core-principles": {"en": "IADI Core Principles", "ka": "დეპოზიტების დამზღვევთა საერთაშორისო ასოციაციის ძირითადი პრინციპები (IADI Core Principles)"},
+    "good-practice": {"en": "General good practice", "ka": "ზოგადი კარგი პრაქტიკა"}
+  },
   "columns": {
     "name": {"en": "What", "ka": "რა"},
     "article": {"en": "Article", "ka": "მუხლი"},
