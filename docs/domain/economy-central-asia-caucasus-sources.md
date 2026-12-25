@@ -446,3 +446,6 @@ declaration, unpacked.**
   Uzbek bank's two feeds need that one namespace taken off before they are read.
 - **Not verified:** the wording of the dates of `cbunews` and `bne`, and whether a GitHub runner gets the same answers
   today; the first live feeds run shows both.
+- **Left out by the owner's decision of 2026-12-25: APA, RFE/RL English and Azatutyun.** They were not yet read by the
+  job, and they are not read in any other way (section 5.2 says what their rules and robots.txt hold). Their rows in
+  the tables above stay as the record of the check.

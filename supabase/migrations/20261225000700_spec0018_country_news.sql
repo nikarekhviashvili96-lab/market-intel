@@ -1,7 +1,7 @@
 -- SPEC-0018 step C, REQ-1808, REQ-1814 (PLAN-0013 T2) — country news for Kazakhstan, Uzbekistan, Kyrgyzstan, Armenia
--- and Azerbaijan. Eleven source rows, two columns, one check. The headlines go into markets.feed_items as News with
--- region 'em' through the existing grants and policies (ADR-0101): a viewer reads those of the two shareable outlets
--- only. No new table, role, grant or policy; no existing row is changed or removed.
+-- and Azerbaijan. Eight source rows, two columns, one check. The headlines go into markets.feed_items as News with
+-- region 'em' through the existing grants and policies (ADR-0101): a viewer reads those of the one shareable outlet
+-- only. APA, RFE/RL and Azatutyun are left out by the owner's decision of 2026-12-25. No new table, role, grant or policy; no existing row is changed or removed.
 -- Feeds and terms: docs/domain/economy-central-asia-caucasus-sources.md (§4.1–4.2 of 2026-12-22, §6 of 2026-12-25).
 --
 -- It must be on the live database before the job reads the feeds: a run record points at its source row.
@@ -13,27 +13,18 @@ insert into core.sources (id, name, terms_url, shareable, sharing_basis, sharing
   ('eurasianet', 'Eurasianet', 'https://eurasianet.org/about/republishing', true,
    'CC BY-ND 4.0: reuse with credit and a link; only title, link, outlet, category and date are stored',
    date '2026-12-22'),
-  ('rferl', 'RFE/RL', 'https://about.rferl.org/use-our-content/', true,
-   'Reuse of text welcomed with credit and a link; sale and AI training prohibited; only title, link, outlet, category and date are stored',
-   date '2026-12-22'),
-  -- N2: terms not found, or they ask for attribution only — owner only until recorded
+  -- N2: terms not found, or they allow no sharing as they stand — owner only until recorded
   ('astanatimes', 'The Astana Times', 'https://astanatimes.com/', false,
    'Terms not found on 2026-12-22: owner only; only title, link, outlet, category and date are stored',
    date '2026-12-22'),
-  ('kursiv', 'Kursiv Media', 'https://kz.kursiv.media/en/', false,
-   'Terms not found on 2026-12-22: owner only; only title, link, outlet, category and date are stored',
+  ('kursiv', 'Kursiv Media', 'https://kz.kursiv.media/en/rules-for-the-use-of-information/', false,
+   'Access "strictly for personal and non-commercial purposes" (rules read 2026-12-25): owner only; only title, link, outlet, category and date are stored',
    date '2026-12-22'),
   ('cbunews', 'Central Bank of Uzbekistan (news)', 'https://cbu.uz/en/', false,
    'Terms not found on 2026-12-22: owner only; only title, link, outlet, category and date are stored',
    date '2026-12-22'),
-  ('azatutyun', 'Azatutyun', 'https://www.azatutyun.am/', false,
-   'Terms not verified for this site: owner only; only title, link, outlet, category and date are stored',
-   date '2026-12-22'),
   ('newsam', 'News.am', 'https://news.am/eng/', false,
    'Not to be republished "without proper attribution": owner only until recorded; only title, link, outlet, category and date are stored',
-   date '2026-12-22'),
-  ('apaaz', 'APA', 'https://en.apa.az/', false,
-   'Asks for a link: owner only until recorded; only title, link, outlet, category and date are stored',
    date '2026-12-22'),
   ('bne', 'bne IntelliNews', 'https://www.intellinews.com/terms/', false,
    'Nothing found on headline reuse: owner only; only title, link, outlet, category and date are stored',
