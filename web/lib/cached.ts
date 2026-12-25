@@ -23,7 +23,7 @@ import { unstable_cache } from "next/cache";
 import { loadDigests, type Digest } from "./load-digest";
 import { loadFeed, loadLastSuccess, type LoadedFeed, type SourceInfo, loadNewsItem, loadNewsSince, type Headline } from "./load-feed";
 import { fetchCompany, type YahooCompany } from "./company/fetch";
-import { loadMany, type Loaded, type SeriesData } from "./load-many";
+import { loadMany, loadManyInOneAnswer, type Loaded, type SeriesData } from "./load-many";
 import {
   gate, loadAnalyticsInputs, loadInstruments, loadPortfolios, loadUsdRates, loadWatchlist,
   type AnalyticsInputs, type Instrument, type Portfolio, type PortfoliosData, type WatchlistData,
@@ -228,12 +228,21 @@ export async function ownerOnly<T>(supabase: SupabaseClient, entry: Entry<T>, re
 type StoredMany = { kind: "no-role" } | { kind: "readable"; role: CacheRole; series: SeriesData[] };
 
 /** `loadMany` (lib/load-many.ts): the registry rows and observations of several series. `since` is a calendar day. */
-export async function cachedMany(supabase: SupabaseClient, windows: { ids: string[]; since: string }[]): Promise<Loaded> {
+export function cachedMany(supabase: SupabaseClient, windows: { ids: string[]; since: string }[]): Promise<Loaded> {
+  return keptMany(supabase, "many", windows, loadMany);
+}
+
+/** `loadManyInOneAnswer` (lib/load-many.ts): the same, one database answer per window. */
+export function cachedManyInOneAnswer(supabase: SupabaseClient, windows: { ids: string[]; since: string }[]): Promise<Loaded> {
+  return keptMany(supabase, "many-in-one", windows, loadManyInOneAnswer);
+}
+
+async function keptMany(supabase: SupabaseClient, what: string, windows: { ids: string[]; since: string }[], read: typeof loadMany): Promise<Loaded> {
   const stored = await sharedByRole<StoredMany>(
     supabase,
-    { what: "many", params: windows, tags: ["series"], age: "prices", keep: (v) => v.kind === "readable" },
+    { what, params: windows, tags: ["series"], age: "prices", keep: (v) => v.kind === "readable" },
     async () => {
-      const loaded = await loadMany(supabase, windows);
+      const loaded = await read(supabase, windows);
       return loaded.kind === "readable" ? { kind: "readable", role: loaded.role, series: [...loaded.series.values()] } : loaded;
     },
   );

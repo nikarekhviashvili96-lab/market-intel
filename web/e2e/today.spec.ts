@@ -12,13 +12,13 @@ import { FAKE_URL, SELL_PORTFOLIO, SELL_PORTFOLIO_NAME, STORY_PICTURE, TEST_EMAI
 type Switches = {
   role?: "owner" | "viewer" | "none"; digest?: "sample" | "none" | "today"; radar?: 0 | 1; flag?: string;
   story?: "plain" | "picture" | "host" | "nocause" | "unsafe"; movers?: "none" | "news" | "unsafe"; lari?: "default" | "full" | "stale"; nofund?: 0 | 1; latefund?: 0 | 1;
-  watch?: "lists" | "none" | "rise" | "fall"; quiet?: 1;
+  watch?: "lists" | "none" | "rise" | "fall"; rates?: "none" | "pce" | "cpi"; quiet?: 1;
 };
 const fake = (s: Switches) => fetch(`${FAKE_URL}/__fake/today?${new URLSearchParams(Object.entries(s).map(([k, v]) => [k, String(v)]))}`, { method: "POST" });
 const DEMO = "00000000-0000-4000-8000-0000000000d1";
 /** A day with something in every block. */
-const FULL: Switches = { digest: "today", radar: 1, story: "picture", movers: "news", lari: "full" };
-const BLOCKS = ["lari", "story", "movers", "points", "compare", "radar"];
+const FULL: Switches = { digest: "today", radar: 1, story: "picture", movers: "news", lari: "full", rates: "pce" };
+const BLOCKS = ["lari", "story", "movers", "points", "compare", "rates", "radar"];
 const GONE = ["portfolio", "markets", "links", "digest", "day-change"];
 
 test.beforeEach(async ({ page }) => {
@@ -28,7 +28,7 @@ test.beforeEach(async ({ page }) => {
   );
 });
 test.afterEach(async () => {
-  await fake({ role: "owner", digest: "sample", radar: 0, flag: "none", story: "plain", movers: "none", lari: "default", nofund: 0, latefund: 0, watch: "lists" });
+  await fake({ role: "owner", digest: "sample", radar: 0, flag: "none", story: "plain", movers: "none", lari: "default", nofund: 0, latefund: 0, watch: "lists", rates: "none" });
 });
 
 async function logIn(page: Page) {
@@ -97,7 +97,7 @@ test("the owner sees the blocks in the owner's order, and nothing of the old pag
   for (const id of GONE) await expect(page.getByTestId(`today-${id}`), id).toHaveCount(0);
   const html = await (await page.context().request.get("/")).text();
   for (const word of ["Demo portfolio", SELL_PORTFOLIO_NAME, "Day change", "Quick links", "key-figure"]) expect(html, word).not.toContain(word);
-  for (const [id, href] of [["story", "/markets/digest"], ["movers", "/portfolio"], ["points", "/markets/digest"], ["compare", "/markets"], ["radar", "/regulatory/radar"]]) {
+  for (const [id, href] of [["story", "/markets/digest"], ["movers", "/portfolio"], ["points", "/markets/digest"], ["compare", "/markets"], ["rates", "/economy/georgia"], ["radar", "/regulatory/radar"]]) {
     await expect(page.getByTestId(`today-${id}-link`), id).toHaveAttribute("href", href);
   }
 });
@@ -374,6 +374,51 @@ test("a fund whose closes stopped is marked stale with its last date; the others
   await expect(marks).toHaveCount(0);
 });
 
+// ---------------------------------------------------------------- block 8, policy rates and inflation
+
+test("policy rates and inflation: every line named by its exact measure, the targets beside the measure they are set on", async ({ page }) => {
+  await fake({ ...FULL });
+  await logIn(page);
+  await openToday(page);
+  const block = page.getByTestId("today-rates");
+  const chart = (id: string) => block.locator(`[data-chart-of="${id}"]`);
+  await expect(block.locator(".recharts-line")).toHaveCount(6, { timeout: 20_000 });
+  await expect(chart("rates")).toContainText("Georgia: National Bank's policy rate");
+  await expect(chart("rates")).toContainText("United States: federal funds target rate, upper limit");
+  // drawn as steps: flat and upright pieces only, no slope between two decisions
+  const paths = await chart("rates").locator("path.recharts-line-curve").evaluateAll((els) => els.map((e) => e.getAttribute("d") ?? ""));
+  expect(paths).toHaveLength(2);
+  for (const d of paths) {
+    const xy = [...d.matchAll(/[ML]\s*([\d.]+)[ ,]([\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    expect(xy.length, d).toBeGreaterThan(2);
+    for (let i = 1; i < xy.length; i++) expect(Math.min(Math.abs(xy[i][0] - xy[i - 1][0]), Math.abs(xy[i][1] - xy[i - 1][1])), d).toBeLessThan(0.01);
+  }
+  await expect(chart("georgia")).toContainText("Consumer prices (CPI), year on year");
+  await expect(chart("georgia")).toContainText("NBG's inflation target, 3 %");
+  await expect(chart("us")).toContainText("PCE price index, year on year");
+  await expect(chart("us")).toContainText("Federal Reserve's goal, 2 %");
+  await expect(chart("us").getByTestId("rates-latest")).toContainText("3.0%");
+  await expect(chart("us")).not.toContainText("CPI");
+  await expect(chart("rates").getByTestId("rates-latest").first()).toContainText("8.00%, Oct 21, 2026"); // the sample's last decision
+  await expect(block).toContainText("Sample: National Bank of Georgia");
+
+  // only the CPI is stored: it is called CPI, no goal is drawn against it, and the note says why
+  await fake({ rates: "cpi" });
+  await openToday(page);
+  await expect(block.locator(".recharts-line")).toHaveCount(5, { timeout: 20_000 });
+  await expect(chart("rates")).toContainText("United States: effective federal funds rate");
+  await expect(chart("us")).toContainText("Consumer prices, all items (CPI), year on year");
+  await expect(chart("us").locator(".recharts-line")).toHaveCount(1);
+  await expect(chart("us")).not.toContainText("goal, 2 %");
+  await expect(chart("us").getByTestId("rates-note")).toHaveText("The Federal Reserve's 2 % goal is set on another measure, the PCE price index, so it is not drawn here.");
+
+  // nothing of the United States stored: Georgia's lines stand alone
+  await fake({ rates: "none" });
+  await openToday(page);
+  await expect(chart("us")).toHaveCount(0);
+  await expect(chart("georgia")).toBeVisible();
+});
+
 // ---------------------------------------------------------------- the Radar (its three newest items: PLAN-0008 T16)
 
 test("the Radar block holds the Radar page's items of today and yesterday, Tbilisi time", async ({ page }) => {
@@ -401,11 +446,17 @@ test("a viewer sees no block of the owner's and nothing from a source that is no
   await logIn(page);
   await openToday(page);
   // the digest and the watchlist are the owner's; the National Bank, Yahoo, Finnhub and the Radar's sources are not shared
-  expect(await order(page)).toEqual([]);
+  // Geostat is: its inflation, which a viewer reads on the Georgia page too, is the one line of the one block left
+  expect(await order(page)).toEqual(["rates"]);
+  await expect(page.locator("[data-chart-of]")).toHaveCount(1);
+  await expect(page.locator('[data-chart-of="georgia"]')).toContainText("Consumer prices (CPI), year on year");
   await expect(page.getByRole("button", { name: "Sign out" })).toHaveCount(1);
-  const html = await (await page.context().request.get("/")).text();
-  expect(html).toContain(">Today</h1>");
+  const answer = await (await page.context().request.get("/")).text();
+  expect(answer).toContain(">Today</h1>");
+  expect(answer).toContain("Sample: Geostat");
+  const html = answer.replaceAll("Sample: Geostat", ""); // the one sample credit a viewer may read
   const HIDDEN = [
+    "policy rate", "federal funds", "PCE", "NBGPOLICYRATE", "DFEDTARU", "fred-third-party",
     "Sample", "NBGGEL", "National Bank of Georgia", "lari-card", "US dollar", "MSFT", "BGEO", "VOO", "mover-", "TLT", "BNO", "Yahoo",
     "How the markets compare", "Demo portfolio", "Full digest", "Market mood", "Market read", "From the digest", "Watch next", "digest-point",
   ];
@@ -423,7 +474,8 @@ test("a viewer sees no block of the owner's and nothing from a source that is no
   // and the other way round
   await fake({ role: "viewer", quiet: 1 });
   await openToday(page);
-  expect(await order(page)).toEqual([]);
+  expect(await order(page)).toEqual(["rates"]);
+  await expect(page.locator("[data-chart-of]")).toHaveCount(1);
 });
 
 test("an account without a role sees the no-access sentence and no block", async ({ page }) => {

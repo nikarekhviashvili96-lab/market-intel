@@ -11,6 +11,7 @@ import { cache, Suspense } from "react";
 import CompareChart from "@/app/components/CompareChart";
 import { AiNote, DigestDates, WatchNext } from "@/app/components/DigestCard";
 import FeedCards from "@/app/components/FeedCards";
+import { LinesChart } from "@/app/components/lazy-charts";
 import { NoAccessBody, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
 import { Bone, CardSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import SentimentChip from "@/app/components/SentimentChip";
@@ -23,6 +24,7 @@ import {
   cachedDigests as loadDigests,
   cachedFeed as loadFeed,
   cachedMany as loadMany,
+  cachedManyInOneAnswer as loadManyInOneAnswer,
   cachedNewsItem as loadNewsItem,
   cachedNewsSince as loadNewsSince,
   cachedWatchedSymbols as loadWatchedSymbols,
@@ -40,6 +42,7 @@ import { marketWord } from "@/lib/market-hours";
 import { signedPct, signOf } from "@/lib/money-format";
 import { biggestMoves, HEADLINE_DAYS, headlineFor, type Mover } from "@/lib/movers";
 import { DAILY_WINDOW_DAYS, daysBefore } from "@/lib/overview";
+import { policyRates, RATE_IDS, ratesSince, type RateChart } from "@/lib/policy-rates";
 import { institution, RADAR_IDS } from "@/lib/radar-institutions";
 import { applyRadar, parseRadar } from "@/lib/radar-query";
 import { roleAnswer } from "@/lib/role";
@@ -77,6 +80,9 @@ export default function Today() {
       <Suspense fallback={<CardSkeleton label="chart" className="h-96" />}>
         <CompareBlock />
       </Suspense>
+      <Suspense fallback={<CardSkeleton label="inflation" className="h-96" />}>
+        <RatesBlock />
+      </Suspense>
       <Suspense fallback={<RowsSkeleton rows={4} label="radar" />}>
         <RadarBlock />
       </Suspense>
@@ -99,6 +105,16 @@ async function readRole(): Promise<Role> {
 /** The newest good digest, asked once per request by the two blocks that show a part of it; null when there is none to
  *  this reader or it cannot be read, as the Overview reads its card. */
 const newestDigest = cache(async () => (await loadDigests(await createClient(), 1).catch(() => []))[0] ?? null);
+
+/** The stored series of the lari cards, the comparison chart and the rate charts, asked once per request: the first two
+ *  over the Overview's own window for its daily series, the rates over their five years. */
+const storedSeries = cache(async () => {
+  const now = new Date();
+  return loadManyInOneAnswer(await createClient(), [
+    { ids: [...LARI_CARDS.map((c) => c.id), ...COMPARE_FUNDS.map((f) => f.id)], since: daysBefore(now, DAILY_WINDOW_DAYS) },
+    { ids: [...RATE_IDS], since: ratesSince(now) },
+  ]);
+});
 
 async function TodayDate() {
   await connection(); // the clock is request-time work
@@ -161,9 +177,8 @@ function Block({
 // ---------------------------------------------------------------- block 2: the lari
 
 async function LariBlock() {
-  const supabase = await createClient();
   const now = new Date();
-  const loaded = await loadMany(supabase, [{ ids: LARI_CARDS.map((c) => c.id), since: daysBefore(now, DAILY_WINDOW_DAYS) }]);
+  const loaded = await storedSeries();
   if (loaded.kind === "no-role") return null;
   const today = tbilisiDay(now);
   const cards = LARI_CARDS.flatMap(({ id, name }) => {
@@ -373,10 +388,8 @@ async function PointsBlock() {
 // ---------------------------------------------------------------- block 7: how the markets compare
 
 async function CompareBlock() {
-  const supabase = await createClient();
   const now = new Date();
-  // the Overview's own window for its daily series
-  const loaded = await loadMany(supabase, [{ ids: COMPARE_FUNDS.map((f) => f.id), since: daysBefore(now, DAILY_WINDOW_DAYS) }]);
+  const loaded = await storedSeries();
   if (loaded.kind === "no-role") return null;
   const funds = COMPARE_FUNDS.map(({ id }) => {
     const series = loaded.series.get(id);
@@ -399,6 +412,36 @@ async function CompareBlock() {
       <p className="text-xs text-muted-foreground">
         Closes to {formatDate(newest)}. {credits.join(" · ")}
       </p>
+    </Block>
+  );
+}
+
+// ---------------------------------------------------------------- block 8: policy rates and inflation
+
+async function RatesBlock() {
+  const loaded = await storedSeries();
+  if (loaded.kind === "no-role") return null;
+  const { charts, credits } = policyRates(loaded.series, new Date());
+  if (!charts.length) return null;
+  const card = ({ id, title, lines, rows, latest, note }: RateChart) => (
+    <div key={id} className={`${CARD} gap-3 ${id === "rates" ? "lg:col-span-2" : ""}`} data-chart-of={id}>
+      <h3 className="text-sm font-semibold text-ink-2">{title}</h3>
+      <LinesChart data={rows} xKey="date" xFormat="date" lines={lines} unitSymbol="%" />
+      <ul className="flex flex-col gap-1 text-sm text-muted-foreground tabular-nums">
+        {latest.map((l) => (
+          <li key={l.name} data-testid="rates-latest">
+            {l.name}: <span className="font-medium text-foreground">{l.value}</span>, <time dateTime={l.date}>{formatDate(l.date)}</time>{" "}
+            {l.stale ? <Badge variant="warn">stale</Badge> : null}
+          </li>
+        ))}
+      </ul>
+      {note ? <p className="text-sm text-muted-foreground" data-testid="rates-note">{note}</p> : null}
+    </div>
+  );
+  return (
+    <Block id="rates" title="Policy rates and inflation" href="/economy/georgia" link="Economy">
+      <div className="grid gap-3 lg:grid-cols-2">{charts.map(card)}</div>
+      <p className="text-xs text-muted-foreground">Five years. {credits.join(" · ")}</p>
     </Block>
   );
 }
