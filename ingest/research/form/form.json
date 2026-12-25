@@ -61,6 +61,7 @@
     "left_out": {"en": "Statements left out or corrected by the check: {count}.", "ka": "შემოწმებისას ამოღებული ან შესწორებული დებულებების რაოდენობა: {count}."},
     "length": {"en": "The report has {count} words; the aim is 3,000 to 4,000.", "ka": "ანგარიშში სიტყვების რაოდენობაა {count}; მიზანია 3000-დან 4000-მდე."},
     "reviewer_doubts": {"en": "The reviewer doubts this: {reason}.", "ka": "შემმოწმებელს ეს საეჭვოდ მიაჩნია: {reason}."},
+    "not_reviewed": {"en": "Not reviewed: the report was too long for one review.", "ka": "არ შემოწმებულა: ანგარიში ერთი შემოწმებისთვის ზედმეტად გრძელი იყო."},
     "missing_topic": {"en": "The reviewer found nothing here on: {topic}.", "ka": "შემმოწმებელმა აქ ვერაფერი ნახა ამ თემაზე: {topic}."},
     "many_doubted": {"en": "The reviewer doubted {doubted} of {given} statements. The conclusions rest only on the rest.", "ka": "შემმოწმებელმა {given} დებულებიდან საეჭვოდ მიიჩნია {doubted}. დასკვნები მხოლოდ დანარჩენს ეყრდნობა."},
     "removed_heading": {"en": "What was removed by the review", "ka": "რა ამოიღო შემმოწმებელმა"},
