@@ -2,6 +2,7 @@
 // each with its title, link, source, category and date; plus each source's name and last run, for the notes under
 // the list. A viewer gets no rows for a non-shareable source (every source here is owner-only today, D-026).
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { readAllRows } from "./paged";
 import { lastSuccessAnswer, roleAnswer as askRole, sourcesAnswer as askSources } from "./role";
 import type { AppRole } from "./series-data";
 
@@ -84,6 +85,34 @@ export async function loadFeed(
     });
   }
   return { kind: "readable", role, items: itemsAnswer.data as FeedItem[], sources };
+}
+
+/** A stored News headline as the page Today uses it (SPEC-0023): under a mover, and beside the main story. */
+export type Headline = Pick<FeedItem, "link" | "title" | "publisher" | "published_at" | "image_url">;
+const HEADLINE = "link, title, publisher, published_at, image_url";
+
+/** Every stored News headline since `since` (a calendar day), newest first. */
+export function loadNewsSince(supabase: SupabaseClient, since: string): Promise<Headline[]> {
+  return readAllRows<Headline>(
+    (from, to, counted) =>
+      supabase
+        .schema("markets")
+        .from("feed_items")
+        .select(HEADLINE, counted ? { count: "exact" } : undefined)
+        .eq("kind", "news")
+        .gte("published_at", since)
+        .order("published_at", { ascending: false })
+        .order("link")
+        .range(from, to),
+    "the headlines",
+  );
+}
+
+/** The stored News item with this address (the one a digest cites), or null. */
+export async function loadNewsItem(supabase: SupabaseClient, link: string): Promise<Headline | null> {
+  const answer = await supabase.schema("markets").from("feed_items").select(HEADLINE).eq("kind", "news").eq("link", link).limit(1);
+  if (answer.error) fail("the cited headline", answer.error);
+  return (answer.data as Headline[])[0] ?? null;
 }
 
 /** The newest successful run among some sources (SPEC-0013 REQ-1323), or null. */
