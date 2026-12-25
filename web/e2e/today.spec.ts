@@ -203,8 +203,22 @@ test("text from other sites stays text: markup is shown as written, a link that 
   let dialogs = 0;
   page.on("dialog", (d) => ((dialogs += 1), void d.dismiss()));
   await fake({ ...FULL, story: "unsafe", movers: "unsafe" });
+  const issue = { title: `${UNSAFE_TITLE} review`, period_start: "2026-11-01", period_end: "2026-11-30", body: { counts: { read: 0, not_read: 0 } } };
+  await fetch(`${FAKE_URL}/__fake/issues`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(issue) });
   await logIn(page);
   await openToday(page);
+  await fetch(`${FAKE_URL}/__fake/reset?quiet=1`, { method: "POST" }); // the page is read: the issue goes again
+  const newsletter = page.getByTestId("today-newsletter");
+  await expect(newsletter.getByRole("link", { name: `${UNSAFE_TITLE} review` })).toHaveCount(1);
+  await expect(newsletter.locator("b, img")).toHaveCount(0);
+  // the Radar's two newest have a plain http and a javascript: address: titles only; the third is whole https, a link
+  const radar = page.locator('[data-testid="today-radar"] ul > li');
+  await expect(radar).toHaveCount(3);
+  for (const i of [0, 1]) {
+    await expect(radar.nth(i)).toContainText(UNSAFE_TITLE);
+    await expect(radar.nth(i).locator("a, b, img[src=x]")).toHaveCount(0);
+  }
+  await expect(radar.nth(2).getByRole("link")).toHaveAttribute("href", /^https:\/\//);
   const credit = page.getByTestId("today-story-credit");
   await expect(credit).toContainText(UNSAFE_TITLE);
   await expect(credit.locator("a, b, img")).toHaveCount(0);

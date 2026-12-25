@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { formatDate, timeAgo } from "@/lib/format";
 import type { Judgement } from "@/lib/load-digest";
 import type { FeedItem } from "@/lib/load-feed";
+import { wholeHttps } from "@/lib/main-story";
 import { publisherDomain } from "@/lib/radar-institutions";
 import type { ThemeName } from "@/lib/radar-theme";
 import { cn } from "@/lib/utils";
@@ -31,14 +32,19 @@ export default function FeedCards({ items, now, label, pictures }: { items: Card
               <SourceLogo name={it.publisher} domain={publisherDomain(it.publisher)} size={36} className="mt-0.5" />
             )}
             <span className="flex min-w-0 flex-col gap-1.5">
-              <a
-                href={it.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="line-clamp-3 text-[15px] leading-snug font-medium text-foreground decoration-primary/60 underline-offset-2 hover:underline"
-              >
-                {it.title}
-              </a>
+              {/* a stored address that is not whole https is no link: the title stands as text */}
+              {wholeHttps(it.link) ? (
+                <a
+                  href={it.link}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="line-clamp-3 text-[15px] leading-snug font-medium text-foreground decoration-primary/60 underline-offset-2 hover:underline"
+                >
+                  {it.title}
+                </a>
+              ) : (
+                <span className="line-clamp-3 text-[15px] leading-snug font-medium text-foreground">{it.title}</span>
+              )}
               <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5 font-medium text-foreground/80">
                   {pictures ? <SourceLogo name={it.publisher} domain={publisherDomain(it.publisher)} size={16} /> : null}
