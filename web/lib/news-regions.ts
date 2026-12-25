@@ -1,5 +1,5 @@
 // The News page's regions (SPEC-0012 REQ-1207): which stored News a region shows, the toggle's label, the page's
-// description and the credit line. One entry per region, in the toggle's order: Global | AI | Georgia (SPEC-0013).
+// description and the credit line. One entry per region, in the toggle's order: Global | Investing | AI | Georgia (SPEC-0021).
 import { GEORGIA_TOPICS_NOTE, type Region } from "./news-category";
 
 export type RegionDef = {
@@ -16,8 +16,19 @@ export const REGIONS: readonly RegionDef[] = [
     id: "global",
     label: "Global",
     sources: ["finnhub"],
-    description: "General market news, newest first. Headlines open on the publisher's site.",
+    description: "The world economy, central banks, trade and geopolitics, newest first. Headlines open on the publisher's site.",
     credit: "Source: Finnhub (finnhub.io); each headline belongs to its publisher",
+  },
+  {
+    id: "investing",
+    label: "Investing",
+    // ingest/feeds.py INVESTING_FEEDS (docs/domain/investing-news-sources.md), plus Finnhub's headlines that the rule
+    // sends here (lib/news-investing.ts; SPEC-0021 REQ-2102)
+    sources: ["semafor", "pewire", "hedgeweek", "altcredit"],
+    description:
+      "Deals and IPOs, banks and funds, markets and why they move, and large companies, newest first. Headlines open on the publisher's site.",
+    credit:
+      "Sources: Semafor, Private Equity Wire, Hedgeweek and Alternative Credit Investor (RSS), and Finnhub's headlines on markets and companies; each headline belongs to its publisher",
   },
   {
     id: "ai",
