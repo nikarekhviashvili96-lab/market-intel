@@ -2,7 +2,7 @@
 id: PLAN-0009
 type: plan
 title: News → Investing — build plan for SPEC-0021 (the rule first, then the six feeds, then the tab)
-status: approved
+status: in-progress
 created: 2026-12-23
 updated: 2026-12-25
 spec: "[[SPEC-0021-investing-tab]]"
@@ -125,12 +125,12 @@ One task, one commit; the test is written first and seen failing. `gate` below m
 
 ### PR 1 — the rule (branch `investing-rule`, from `main`)
 
-- [ ] T1 — **Correct the domain fact** [[investing-news-sources]] (D-114): its two places that say TechCrunch
+- [x] T1 — **Correct the domain fact** [[investing-news-sources]] (D-114): its two places that say TechCrunch
   Venture and Crunchbase News "wait for the owner's yes" say instead that the owner said no on 2026-12-22, and "the
   6 proposed feeds" become "the 6 accepted feeds"; add the dated facts this plan read in the code (the Digest's two
   queries; `_link_ok`). No code. (REQ-2103) — verify:
   `bash .claude/hooks/py.sh tools/context_graph.py check docs/domain/investing-news-sources.md`
-- [ ] T2 — **The word lists and the rule.** Test first: `web/tests/news-investing.test.ts` holds one table of
+- [x] T2 — **The word lists and the rule.** Test first: `web/tests/news-investing.test.ts` holds one table of
   **invented** titles — at least two for each of the eight steps of REQ-2102, run for Finnhub, for a general feed
   and for a specialist feed; a market move that names a central bank (→ Investing, Markets); a central-bank title
   with no move word (→ Global); "central bank", "World Bank", "Bank of England" and "trade deal" (not bank or deal
@@ -348,3 +348,26 @@ owner's week (H5: M-001 at least 80 % in all and per feed, M-002 at most 2 in 10
 
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during
 execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
+
+- 2026-12-25 — Branches: PR 1 is `investing-plan-0009`; PRs 2, 3 and 4 are `investing-sources`, `investing-feeds` and
+  `investing-tab`, each made from the one before and not from `main` after a merge, so that all four can be built in
+  one sitting. They merge in this order only. Undo: nothing to undo.
+- 2026-12-25 — A ticked box of T2 and later means: the task's own test files, the type check and the linter passed on
+  the agent's machine. The full test script and the full gate were not run there (two builders share it); each pull
+  request's CI run is that check, and it must be green before the merge.
+- 2026-12-25 — T2: the plan's fallback is used for the lifestyle words. They are copied into
+  `web/lib/investing-news.json` and `tests/test_investing_lifestyle_copy.py` fails when the two copies differ;
+  `ingest/feeds.py` is not touched, so PR 1 is free of the newsletter's freeze and T5 stays the only change of that
+  file. Undo: let `feeds.py` build `_LIFESTYLE` from the JSON and remove the test.
+- 2026-12-25 — T2: the domain fact describes the word lists but the script that held them was not kept, so the lists
+  were written out again from it (among them the banks and managers named: about fifteen). The shares measured on
+  2026-12-22 were not measured again on them; M-001's week is the check. Undo: edit the JSON, one entry a word.
+- 2026-12-25 — T2, the review: the approved note's staff-move words ("to exit / depart / join / leave", "is leaving",
+  "moves to") threw out real news ("Blackstone to exit hotel chain …", "Fed expected to leave rates unchanged"). They now
+  count only beside a role (chief, CEO, partner, director …) and never for rates left as they are. The price: a staff move
+  that names no role is shown. The shares of 2026-12-22 were not measured again; M-001's week is the check. Undo: put the
+  three entries back into `left_out` in `web/lib/investing-news.json`.
+- 2026-12-25 — T2: where the spec is silent, a new feed's title that step 5 sends "to Global" is shown nowhere, because
+  Global holds Finnhub's headlines only (SPEC-0021 §3); and a title that Global or the AI tab already shows from
+  Finnhub is not shown again under Investing from another feed ("nothing appears twice"). Undo: two conditions in
+  `web/lib/news-investing.ts`.
