@@ -4,6 +4,10 @@
 `https://data-api.ecb.europa.eu/service/data/EXR/D.<X>.EUR.SP00.A?startPeriod=…&endPeriod=…&format=csvdata` — CSV with
 `CURRENCY`, `TIME_PERIOD` (the day the rate is published for) and `OBS_VALUE` (units of X per one euro). Registry ids
 `ECBEUR<X>`; `ECBEURUSD` is the leg to US dollars. Anything unexpected refuses the whole answer, as for NBG.
+
+And the ECB Data Portal's statistics (SPEC-0024 REQ-2402; PLAN-0015 T4; docs/domain/fred.md, "The two figures from outside
+FRED", checked 2026-12-25), on a registry source of their own, `ecbdata`: `ECBUNEMPEA`, euro-area unemployment, monthly, in
+percent — the same CSV with `KEY`, `TIME_PERIOD` (YYYY-MM, stored as the first of the month) and `OBS_VALUE`.
 """
 
 from __future__ import annotations
@@ -19,9 +23,14 @@ import httpx
 
 from ingest.fred import Observation, ParsedSeries
 from ingest.georgia import GeorgiaParseError, _get, _number, _plain, _series
+from ingest.job import SourceError
 
 ECB_API = "https://data-api.ecb.europa.eu/service/data/EXR"
 SERIES_ID = re.compile(r"^ECBEUR([A-Z]{3})$")
+# registry id on source `ecbdata` → the Data Portal's dataflow and series key; each one is a rate in percent, by month
+DATA_API = "https://data-api.ecb.europa.eu/service/data"
+DATA_SERIES = {"ECBUNEMPEA": ("LFSI", "M.U2.S.UNEHRT.TOTAL0.15_74.T")}
+_MONTH = re.compile(r"((?:19|20)\d\d)-(0[1-9]|1[0-2])")
 
 Fetch = Callable[[dt.date, dt.date], ParsedSeries]
 
@@ -58,5 +67,51 @@ def fetch_for(client: httpx.Client, series_id: str) -> Fetch:
     def fetch(start: dt.date, end: dt.date) -> ParsedSeries:
         params = {"startPeriod": start.isoformat(), "endPeriod": end.isoformat(), "format": "csvdata"}
         return parse_csv(_get(client, f"{ECB_API}/D.{code}.EUR.SP00.A", params).content.decode("utf-8-sig"), code)
+
+    return fetch
+
+
+def parse_data_csv(text: str, series_id: str) -> ParsedSeries:
+    """The Data Portal's CSV for one monthly series → percent, dated the first of the month."""
+    what = f"ECB {series_id}"
+    key = ".".join(DATA_SERIES[series_id])
+    try:
+        reader = csv.DictReader(io.StringIO(text))
+        header, records = reader.fieldnames or (), list(reader)
+    except csv.Error:
+        raise GeorgiaParseError(f"{what}: the answer is not CSV") from None
+    if not {"KEY", "TIME_PERIOD", "OBS_VALUE"} <= set(header):
+        raise GeorgiaParseError(f"{what}: the CSV header lacks KEY, TIME_PERIOD or OBS_VALUE")
+    rows: list[Observation] = []
+    for rec in records:
+        if rec["KEY"] != key:
+            raise GeorgiaParseError(f"{what}: a row of another series")
+        month = _MONTH.fullmatch(rec["TIME_PERIOD"] or "")
+        if month is None:
+            raise GeorgiaParseError(f"{what}: a period that is not a month")
+        if not (rec["OBS_VALUE"] or "").strip():
+            continue  # a month without a value
+        value = _number(rec["OBS_VALUE"], what)
+        if not 0 <= value <= 100:
+            raise GeorgiaParseError(f"{what}: a value that is not a rate")
+        rows.append(Observation(dt.date(int(month.group(1)), int(month.group(2)), 1), _plain(value)))
+    return _series(rows, what)
+
+
+def fetch_data(client: httpx.Client, series_id: str) -> Fetch:
+    """A series of the Data Portal. An id without a reader fails when it is fetched — inside its own run, recorded —
+    and not here, where the error would stop the whole job."""
+
+    def fetch(start: dt.date, end: dt.date) -> ParsedSeries:
+        if series_id not in DATA_SERIES:
+            raise SourceError("this ECB Data Portal series has no reader")
+        flow, key = DATA_SERIES[series_id]
+        params = {"startPeriod": f"{start:%Y-%m}", "endPeriod": f"{end:%Y-%m}", "format": "csvdata"}
+        body = _get(client, f"{DATA_API}/{flow}/{key}", params).content
+        try:
+            text = body.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise GeorgiaParseError(f"ECB {series_id}: the answer is not UTF-8 text") from None
+        return parse_data_csv(text, series_id)
 
     return fetch

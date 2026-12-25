@@ -3,7 +3,7 @@
 Runs every series in the registry of the FRED, NBG, Geostat and price sources (`core.series`), one after another; one
 run record per series. FRED series go through ingest/job.py's FRED fetch, the Georgia ones through ingest/georgia.py
 (SPEC-0003), the ECB's euro reference rates through ingest/ecb.py (SPEC-0010: the FX fallback for a currency NBG does
-not publish), the prices through the price adapter ingest/prices.py (SPEC-0004: Yahoo Finance in one batch, FMP as
+not publish) and its euro-area unemployment rate too (SPEC-0024), the prices through the price adapter ingest/prices.py (SPEC-0004: Yahoo Finance in one batch, FMP as
 fallback; SPEC-0010: in the ticker's own currency, minor units divided to major). Then News (Finnhub) and the Regulatory Radar (regulators' feeds) through ingest/feeds.py, and the CFTC's
 weekly Commitments of Traders through ingest/cot.py (SPEC-0009). After every other series come the soft sources, whose
 failure is a note and not a red run: the Emerging Markets figures (ingest/economy.py: the IMF, the World Bank's data and
@@ -98,6 +98,7 @@ ECONOMY_SOURCES = tuple(economy.SOURCES)
 # a failure of one of these is a note, not a reason to exit 1 (ADR-0113 decision 1): a fixed list, changed by review only
 SOFT_SOURCES = (*ECONOMY_SOURCES, PENSION_FUND)
 ECB_SOURCES = ("ecb",)  # the euro reference rates: the FX fallback for a currency NBG lacks (SPEC-0010 REQ-1013)
+ECB_DATA_SOURCES = ("ecbdata",)  # the ECB Data Portal's statistics (SPEC-0024): apart from the Radar's `ecb` status
 PRICE_SOURCES = ("yahoo", "fmp")
 PRIVATE = "a private ticker"
 
@@ -276,7 +277,7 @@ def main(argv: list[str] | None = None) -> int:
             "select s.id, s.source_id, s.owner_only,"
             " (select min(o.observation_date) from markets.observations o where o.series_id = s.id)"
             " from core.series s where s.source_id = any(%s) order by s.id",
-            (list(FRED_SOURCES + GEORGIA_SOURCES + ECB_SOURCES + PRICE_SOURCES + SOFT_SOURCES),),
+            (list(FRED_SOURCES + GEORGIA_SOURCES + ECB_SOURCES + ECB_DATA_SOURCES + PRICE_SOURCES + SOFT_SOURCES),),
         ).fetchall()
         # Yahoo's quote currency per ticker: a minor unit (GBp, ZAc, ILA) is divided by 100 before storing (REQ-1012)
         quoted_in = dict(conn.execute(
@@ -288,8 +289,9 @@ def main(argv: list[str] | None = None) -> int:
         rows = select_series(registry, tracked, backfill, today)
         if basis_only:  # every price series the daily run fetches — tracked or not (ADR-0105 "the backfill")
             rows = [(sid, source) for sid, source in rows if source in PRICE_SOURCES]
-        # the soft sources last: a slow one holds up nothing else; a bank's page after its rate file, for they share a host
-        rows.sort(key=lambda r: (r[1] in SOFT_SOURCES, r[1] in policy_rate.SOURCES))
+        # the soft sources last: a slow one holds up nothing else; a bank's page after its rate file, for they share a
+        # host; the IMF's second inflation request after its other two, for the same reason
+        rows.sort(key=lambda r: (r[1] in SOFT_SOURCES, r[1] in policy_rate.SOURCES, economy.Economy.asked_last(r[0])))
         series_ids = [r[0] for r in rows]
         if backfill and not series_ids:
             print("nothing to backfill")
@@ -363,6 +365,8 @@ def main(argv: list[str] | None = None) -> int:
                 fetch = _price_fetch(price_results[series_id], asked_from[series_id], full_history_of(series_id))
             elif source_id in ECB_SOURCES:
                 fetch = ecb.fetch_for(client, series_id)
+            elif source_id in ECB_DATA_SOURCES:
+                fetch = ecb.fetch_data(client, series_id)
             elif source_id in ECONOMY_SOURCES:
                 fetch, span = em.fetch_for(series_id), em.span(series_id, now())
             elif source_id == PENSION_FUND:
