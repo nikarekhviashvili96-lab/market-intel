@@ -51,6 +51,38 @@ def test_the_items_of_a_month_are_the_radars_from_its_first_second_to_its_last(j
     assert [i.link.rpartition("/")[2] for i in newsletter.load_items(job.conn, request)] == ["first", "last"]
 
 
+def test_the_skip_reads_the_earlier_issues_and_what_they_summarised(job) -> None:
+    """SPEC-0022 REQ-2203 on the real tables: a good issue of the kind had the items stored before it was asked for; a
+    copy of a title it summarised goes too; a refused issue and one of the other kind count for nothing."""
+    job.admin()
+    run = job.rows("select run_id from core.job_runs limit 1")[0][0]
+    for name, title, at, stored in (
+            ("had", "A had title", "2025-11-05", "2025-11-05"), ("late", "A late title", "2025-11-06", "2025-11-20"),
+            ("copy", "a HAD title.", "2025-11-18", "2025-11-18"), ("new", "A new title", "2025-11-19", "2025-11-19")):
+        job.conn.execute(
+            "insert into markets.feed_items (link, source_id, kind, title, publisher, category, published_at, as_of,"
+            " run_id) values (%s, 'eba', 'radar', %s, 'EBA', 'report', %s, %s, %s)",
+            (f"https://www.eba.europa.eu/{name}", title, f"{at} 12:00+00", f"{stored} 12:00+00", run))
+    for kind, status, start, end in (("regulatory", "ok", "2025-11-01", "2025-11-10"),
+                                     ("regulatory", "rejected", "2025-11-01", "2025-11-30"),
+                                     ("weekly", "ok", "2025-11-01", "2025-11-30")):
+        row = job.rows("insert into markets.issue_requests (kind, period_start, period_end, origin, created_at)"
+                       " values (%s, %s, %s, 'generated', '2025-11-10 10:00+00') returning id", (kind, start, end))[0][0]
+        issue = job.rows(
+            "insert into markets.issues (request_id, kind, period_start, period_end, origin, status, reason, model,"
+            " title, body) values (%s, %s, %s, %s, 'generated', %s, %s, 'm', 'T', '{}') returning id",
+            (row, kind, start, end, status, None if status == "ok" else "a reason"))[0][0]
+        link = "https://www.eba.europa.eu/" + ("had" if status == "ok" and kind == "regulatory" else "new")
+        job.conn.execute(
+            "insert into markets.issue_sources (issue_id, position, item_link, url, source, was_read, read_at, length,"
+            " fingerprint, used) values (%s, 1, %s, %s, 'page', true, now(), 9, %s, true)", (issue, link, link, "0" * 64))
+    job.role("ingest_writer")
+    request = newsletter.Request("", "regulatory", "generated", dt.date(2025, 11, 1), dt.date(2025, 11, 30), skip=True)
+    items = newsletter.load_items(job.conn, request)
+    new, left_out = newsletter.leave_out(job.conn, request, items)
+    assert ([i.link.rpartition("/")[2] for i in new], left_out) == (["late", "new"], 2)
+
+
 def prepare(tmp: Path) -> int:
     return newsletter.main(["prepare", str(tmp / "writer"), str(tmp / "state.json")])
 

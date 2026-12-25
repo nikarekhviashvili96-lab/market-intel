@@ -37,3 +37,8 @@ def test_a_leap_february_is_whole_with_its_29th_day_only() -> None:
     assert title(DAY(2028, 2, 1), DAY(2028, 2, 29)) == "International Regulatory Review — February 2028"
     assert title(DAY(2028, 2, 1), DAY(2028, 2, 28)) == (
         "International Regulatory Review — February 1 to February 28, 2028")
+
+
+def test_one_day() -> None:
+    assert title(DAY(2027, 1, 14), DAY(2027, 1, 14)) == "International Regulatory Review — January 14, 2027"
+    assert title(DAY(2027, 1, 1), DAY(2027, 1, 1)) == "International Regulatory Review — January 1, 2027"
