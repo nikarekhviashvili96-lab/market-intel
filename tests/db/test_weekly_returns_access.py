@@ -34,6 +34,14 @@ def test_the_table_has_the_five_columns_and_no_other(s) -> None:
         ("benchmark_pct", "numeric", "NO"), ("computed_at", "timestamp with time zone", "NO")]
 
 
+def test_an_account_with_a_saved_week_can_be_deleted(s, owner: uuid.UUID) -> None:
+    """REVIEW.md: personal data goes on request. The row has no link to the account, so it cannot hold it back."""
+    s.admin()
+    s.conn.execute("delete from auth.users where id = %s", (owner,))
+    assert s.rows("select 1 from auth.users where id = %s", (owner,)) == []
+    assert s.rows(f"select user_id from {TABLE}") == [(owner,)]  # noqa: S608 — what stays: two percentages and an id
+
+
 def test_the_owner_saves_and_reads_their_own_row(s, owner: uuid.UUID) -> None:
     assert s.rows(f"select user_id, week, portfolio_pct::float, benchmark_pct::float, computed_at = now() from {TABLE}") == [  # noqa: S608
         (owner, dt.date(2025, 12, 19), 1.23, -0.45, True)]

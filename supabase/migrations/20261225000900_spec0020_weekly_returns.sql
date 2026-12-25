@@ -3,11 +3,11 @@
 -- computed. No portfolio, ticker, weight, quantity, price or amount. The site writes it in the owner's own session; the
 -- job, the AI's role, viewers and visitors have no grant. The first row of a week stays: nobody updates or deletes one.
 -- Nothing that exists is changed. The live site does not use the table yet (PLAN-0011 T8).
--- Because no row can be deleted, an account with a saved week cannot be deleted either: a request to erase it needs a
--- migration that drops this table first.
+-- The account's id is not a foreign key: no row can be deleted, so a key would stop an account from ever being removed.
+-- The rows of a removed account stay (an id, two percentages, a time); erasing them too needs a migration.
 
 create table portfolio.weekly_returns (
-  user_id uuid not null default auth.uid() references auth.users (id),
+  user_id uuid not null default auth.uid(),
   -- the week's Friday
   week date not null check (extract(isodow from week) = 5),
   -- percent; "< Infinity" also refuses NaN, which PostgreSQL sorts above it
