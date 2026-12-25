@@ -4,7 +4,7 @@ type: plan
 title: The home page "Today" — build plan for SPEC-0023 in two pull requests
 status: in-progress
 created: 2026-12-23
-updated: 2026-12-25
+updated: 2026-12-26
 spec: "[[SPEC-0023-today-home-page]]"
 adrs:
   - "[[ADR-0100-stack-and-hosting]]"
@@ -246,3 +246,6 @@ execution, old lines are never removed.)
   `docs/perf/market-mood-test.md`.
 - 2026-12-25 — T17, speed: not settled, T17 stays open. Six runs were tried and two are valid (processor under 25 %
   before and after); three are needed. No limit and no test was changed. Record: `docs/perf/2026-12-25-today-pr2.md`.
+- 2026-12-26 — T17, speed: a third valid run was taken and the page **does not pass**. Two of ten medians are over: the
+  phone's first byte (152 ms, limit 151) and the phone's warm largest paint (1,140 ms, limit 828). The cause is not
+  established. No limit and no test was changed; T17 stays open for the owner's decision. Same record.
