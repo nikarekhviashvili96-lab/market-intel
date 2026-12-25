@@ -43,8 +43,8 @@ const SERVER_ONLY = ["lib/menu-list.ts", "lib/menu.json", "lib/redirects.ts", "l
 type Parsed = {
   /** "use client", "use server" and the like: the strings the file opens with. */
   directives: string[];
-  /** Every path written as a plain string: `import … from`, `export … from`, a bare `import`, `import()` and
-   *  `require()`. Type-only imports count too. */
+  /** Every path written as a plain string: `import … from`, `export … from`, a bare `import`, `import()`,
+   *  `require()` (`module.require()` too) and a worker's `new URL(…, import.meta.url)`. Type-only imports count too. */
   asked: string[];
   /** `import()` and `require()` of a path made while running: it cannot be followed. */
   madeUp: string[];
@@ -52,6 +52,8 @@ type Parsed = {
 };
 
 const PARSED = new WeakMap<CodeFile, Parsed>();
+
+const isRequire = (called: ts.Expression) => (ts.isIdentifier(called) ? called.text : ts.isPropertyAccessExpression(called) ? called.name.text : "") === "require";
 
 function parsed(file: CodeFile): Parsed {
   const known = PARSED.get(file);
@@ -73,7 +75,11 @@ function parsed(file: CodeFile): Parsed {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) ask(node.moduleSpecifier);
     else if (ts.isExternalModuleReference(node)) ask(node.expression);
     else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) ask(node.argument.literal);
-    else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === "require"))) {
+    else if (ts.isNewExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === "URL" && node.arguments?.[1]?.getText(source) === "import.meta.url") {
+      const to = node.arguments[0];
+      // relative to the file, with or without "./"; an address with a scheme is not the site's file
+      if (ts.isStringLiteralLike(to) && !/^[a-z][a-z0-9+.-]*:/i.test(to.text)) result.asked.push(/^[./]/.test(to.text) ? to.text : `./${to.text}`);
+    } else if (ts.isCallExpression(node) && (node.expression.kind === ts.SyntaxKind.ImportKeyword || isRequire(node.expression))) {
       const to = node.arguments[0];
       if (to && ts.isStringLiteralLike(to)) ask(to);
       else result.madeUp.push(node.getText(source));
@@ -84,21 +90,28 @@ function parsed(file: CodeFile): Parsed {
   return result;
 }
 
-const isBrowser = (file: CodeFile) => parsed(file).directives.includes("use client");
+/** What Next sends to the browser with no directive. */
+const BROWSER_BY_NAME = /^(src\/)?(instrumentation-client\.[cm]?[jt]sx?$|pages\/)/;
+
+const isBrowser = (file: CodeFile) => parsed(file).directives.includes("use client") || (BROWSER_BY_NAME.test(file.name) && isScript(file.name));
 
 /** The site's own files a file imports, and the imports of its own that lead to no file. `@/` is the site's root, a
- *  folder stands for its `index`. A style sheet holds no code and is the one kind not looked up. */
+ *  folder stands for its `index`. A style sheet holds no code: it is the one kind that may lead to no file of code. */
 function importsOf(code: Code, file: CodeFile): { found: string[]; lost: string[] } {
   const all = new Set(code.map((f) => f.name));
   const found: string[] = [];
   const lost: string[] = [];
   for (const to of parsed(file).asked) {
-    if (!/^(@\/|\.)/.test(to) || to.endsWith(".css")) continue; // a package, or a style sheet
+    if (/^[#/]/.test(to)) {
+      lost.push(to); // another way of naming the site's own file, which the search does not know
+      continue;
+    }
+    if (!/^(@\/|\.)/.test(to)) continue; // a package
     const joined = to.startsWith("@/") ? path.posix.normalize(to.slice(2)) : path.posix.join(path.posix.dirname(file.name), to);
     const base = joined.replace(/^\/+|\/+$/g, "");
     const hits = [base, ...ENDS.map((end) => base + end), ...ENDS.map((end) => path.posix.join(base, `index${end}`))].filter((name) => all.has(name));
     if (hits.length > 0) found.push(...hits);
-    else lost.push(to);
+    else if (!to.endsWith(".css")) lost.push(to);
   }
   return { found, lost };
 }
@@ -121,7 +134,7 @@ function reached(code: Code, from: string): Map<string, string[]> {
   return ways;
 }
 
-/** Each way from a browser file ("use client") to a file that must stay on the server. */
+/** Each way from a browser file ("use client", or one Next sends by its name) to a file that must stay on the server. */
 function waysToTheList(code: Code): string[] {
   return code.filter(isBrowser).flatMap((f) => {
     const ways = reached(code, f.name);
@@ -140,6 +153,18 @@ function notFollowed(code: Code): string[] {
     ...importsOf(code, f).lost.map((to) => `${f.name}: import of ${to} leads to no file`),
     ...(inBrowser.has(f.name) ? parsed(f).madeUp.map((call) => `${f.name}: ${call} has no plain path`) : []),
   ]);
+}
+
+/** What in the site's settings would give its own files another name than `@/`, which the search does not know. */
+function otherAliases(text: string): string[] {
+  const config = ts.parseConfigFileTextToJson("tsconfig.json", text).config as { extends?: unknown; compilerOptions?: { baseUrl?: unknown; paths?: Record<string, string[]> } };
+  const { baseUrl, paths = {} } = config.compilerOptions ?? {};
+  return [
+    ...(config.extends === undefined ? [] : ["extends"]),
+    ...(baseUrl === undefined ? [] : ["baseUrl"]),
+    ...Object.keys(paths).filter((name) => name !== "@/*").map((name) => `paths: ${name}`),
+    ...(paths["@/*"] && JSON.stringify(paths["@/*"]) !== '["./*"]' ? ["paths: @/* is not the site's root"] : []),
+  ];
 }
 
 const names = (menu: readonly { name: string }[]) => menu.map((s) => s.name);
@@ -293,6 +318,45 @@ describe("the shipped list", () => {
       { name: "scripts/run.mjs", text: `export const b = (n) => import(n);\nimport "./gone";` },
     ];
     expect(notFollowed(code)).toEqual(["scripts/run.mjs: import of ./gone leads to no file"]);
+  });
+
+  it.each(["ts", "tsx"])("the search follows an import ending in .css that is a .%s file of code", (end) => {
+    const code = [button(`"use client";\nimport "./x.css";`), { name: `app/x.css.${end}`, text: `import "@/lib/menu-list";` }, list];
+    expect(waysToTheList(code)).toEqual([`app/Button.tsx → app/x.css.${end} → lib/menu-list.ts`]);
+  });
+
+  it.each([
+    ["module.require()", `export const b = module.require("./menu-list");`],
+    ["a worker's file", `export const b = () => new Worker(new URL("./menu-list", import.meta.url));`],
+    ["a worker's file named with no dot", `export const b = new URL("menu-list.ts", import.meta.url);`],
+  ])("the search finds the list behind %s", (_how, text) => {
+    expect(waysToTheList([button(), { name: "lib/b.ts", text }, list])).toEqual(["app/Button.tsx → lib/b.ts → lib/menu-list.ts"]);
+  });
+
+  it("an address of another site is no import", () => {
+    const text = `export const a = new URL("https://example.org/a", import.meta.url);\nexport const b = (base: string) => new URL("./gone", base);`;
+    expect(notFollowed([button(), { name: "lib/b.ts", text }, list])).toEqual([]);
+  });
+
+  it.each(["instrumentation-client.ts", "src/instrumentation-client.js", "pages/index.tsx", "src/pages/a/b.ts"])("%s goes to the browser with no \"use client\"", (name) => {
+    expect(waysToTheList([{ name, text: `import "@/lib/menu-list";` }, list])).toEqual([`${name} → lib/menu-list.ts`]);
+  });
+
+  it.each([
+    ["a package's own alias", "#menu"],
+    ["a path from the root", "/lib/menu-list"],
+  ])("the search fails on %s", (_how, to) => {
+    expect(notFollowed([button(), { name: "lib/b.ts", text: `import "${to}";` }, list])).toEqual([`lib/b.ts: import of ${to} leads to no file`]);
+  });
+
+  it("`@/` is the only other name the site's settings give a file", () => {
+    const config = (options: object, more: object = {}) => JSON.stringify({ compilerOptions: options, ...more });
+    expect(otherAliases(config({ paths: { "@/*": ["./*"] } }))).toEqual([]);
+    expect(otherAliases(config({ paths: { "@/*": ["./*"], "~/*": ["./lib/*"] } }))).toEqual(["paths: ~/*"]);
+    expect(otherAliases(config({ paths: { "@/*": ["./lib/*"] } }))).toEqual(["paths: @/* is not the site's root"]);
+    expect(otherAliases(config({ baseUrl: "." }))).toEqual(["baseUrl"]);
+    expect(otherAliases(config({}, { extends: "./base.json" }))).toEqual(["extends"]);
+    expect(otherAliases(readFileSync(path.join(WEB, "tsconfig.json"), "utf-8"))).toEqual([]);
   });
 
   it("Economy's tabs are the list of countries, in its order", () => {
