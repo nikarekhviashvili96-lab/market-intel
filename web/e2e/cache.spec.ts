@@ -78,7 +78,11 @@ async function readAll(page: Page, only?: ReadonlySet<string>): Promise<Record<s
     await expect(page.getByTestId("skeleton")).toHaveCount(0, { timeout: 30_000 });
     // a chart draws its axis a moment after its card shows: the text is read once it has stopped changing
     await page.waitForLoadState("networkidle");
-    const read = async () => squeeze(await page.locator("root" in p ? p.root : "main").first().innerText());
+    const read = async () => {
+      const drawn = squeeze(await page.locator("root" in p ? p.root : "main").first().innerText());
+      // Today's three city times are the moment's own (SPEC-0023 REQ-2302): two reads minutes apart differ in nothing else
+      return p.name === "Today" ? drawn.replace(/(Tbilisi|London|New York) \d{2}:\d{2}/g, "$1 --:--") : drawn;
+    };
     let text = await read();
     for (let same = 0, tries = 0; same < 3 && tries < 40; tries++) {
       await page.waitForTimeout(300);
