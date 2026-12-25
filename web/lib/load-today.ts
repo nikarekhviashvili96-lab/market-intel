@@ -1,3 +1,5 @@
+// NOT USED SINCE 2026-12-25 (SPEC-0023 REQ-2301): the owner took the portfolio block off the home page; kept, with its
+// tests, because nothing is deleted without the owner's word.
 // The home page's portfolio block (SPEC-0016 REQ-1631; owner, 2026-12-20 — PLAN-0003 T24): the day change of the
 // portfolio the owner flagged "Show on Today", read as the logged-in user through row-level security with the
 // Portfolios page's own loaders and summed by its own function (lib/portfolio-summary.ts soldSummary), so the figure

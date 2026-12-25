@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import path from "node:path";
+import { shortName } from "../lib/company/parse";
 import { majorUnits } from "../lib/fx";
 import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
@@ -542,6 +543,67 @@ function staleKeyRows(key: string, rows: Record<string, unknown>[]): Record<stri
   return rows;
 }
 
+// SPEC-0023 (the home page, Today): more switches of POST /__fake/today, each for a test's own length and put back
+// by the test (e2e/today.spec.ts afterEach).
+//   story=plain|picture|host|nocause|unsafe   the newest digest's cited item. plain: the samples as they are (an item
+//        without a picture). picture: the Market read cites headline 12, which has a picture on an allowed host, while
+//        a section cites headline 4. host: the same with the picture on a host that is not allowed. nocause: nothing is
+//        cited. unsafe: headline 12's title holds markup and its link is a javascript: address; the picture is allowed.
+//   movers=none|news|unsafe   none: no headline names a watchlist company. news: each demo company is named by three
+//        stored headlines — two hours, one day and four days ago. unsafe: by one with markup and a javascript: link.
+//   lari=default|full|stale   full: the euro's rate is stored too, and the dollar has a rate that applies from the day
+//        after tomorrow. stale: the dollar's rate stopped arriving two weeks ago and its registry row calls that late.
+//   nofund=1|0   the bond fund (TLT) has no stored close.
+type Story = "plain" | "picture" | "host" | "nocause" | "unsafe";
+let story: Story = "plain";
+let moversNews: "none" | "news" | "unsafe" = "none";
+let lari: "default" | "full" | "stale" = "default";
+let noFund = false;
+export const STORY_PICTURE = "https://s.yimg.com/sample/story.jpg";
+export const UNSAFE_TITLE = 'Sample <img src="x" onerror="alert(1)"><b>bold</b> headline';
+const UNSAFE_LINK = "javascript:alert(1)";
+const STORY_LINK = "https://example.test/news/12";
+type Cited = { cause_id: string | null };
+function storyDigest(row: Record<string, unknown>): Record<string, unknown> {
+  const body = row.body as { sections?: Record<string, Cited>; market_read?: Cited | null; engine?: { causes: Record<string, { title: string; link: string }> } };
+  if (story === "plain" || !body.sections || !body.engine) return row;
+  if (story === "nocause") {
+    const sections = Object.fromEntries(Object.entries(body.sections).map(([k, v]) => [k, { ...v, cause_id: null }]));
+    return { ...row, body: { ...body, sections, market_read: body.market_read ? { ...body.market_read, cause_id: null } : null } };
+  }
+  const causes = story === "unsafe" ? { ...body.engine.causes, n0000second: { title: UNSAFE_TITLE, link: UNSAFE_LINK } } : body.engine.causes;
+  return { ...row, body: { ...body, market_read: body.market_read ? { ...body.market_read, cause_id: "n0000second" } : null, engine: { ...body.engine, causes } } };
+}
+function storyItem(row: Record<string, unknown>): Record<string, unknown> {
+  if (row.link !== STORY_LINK || story === "plain" || story === "nocause") return row;
+  if (story === "host") return { ...row, image_url: "https://pictures.example.test/story.jpg" };
+  return story === "unsafe" ? { ...row, image_url: STORY_PICTURE, title: UNSAFE_TITLE, link: UNSAFE_LINK } : { ...row, image_url: STORY_PICTURE };
+}
+function moverItems(): Record<string, unknown>[] {
+  if (moversNews === "none") return [];
+  const at = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+  return DEMO_TICKERS.flatMap(([ticker, name]) => {
+    const item = (n: number, hours: number, title: string, link = `https://example.test/movers/${ticker}-${n}`) => ({
+      link, title, publisher: "Sample Wire", category: "company", source_id: "finnhub", kind: "news", region: "global", image_url: null, published_at: at(hours),
+    });
+    const short = shortName(name);
+    return moversNews === "unsafe"
+      ? [item(1, 2, `${UNSAFE_TITLE} about ${short}`, `javascript:alert("${ticker}")`)]
+      : [item(1, 26, `Sample: older story about ${short}`), item(2, 2, `Sample: newest story about ${short}`), item(3, 100, `Sample: last week's story about ${short}`)];
+  });
+}
+function todayRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
+  if (key === "core.series" && lari === "stale") return rows.map((r) => (r.id === "NBGGELUSD" ? { ...r, stale_after_business_days: 2 } : r));
+  if (key === "markets.feed_items") return [...moverItems(), ...rows.map(storyItem)];
+  if (key === "markets.digests") return rows.map(storyDigest);
+  if (key !== "markets.observations_latest") return rows;
+  let out = rows;
+  if (noFund) out = out.filter((r) => r.series_id !== "TLT");
+  if (lari === "stale") out = out.filter((r) => r.series_id !== "NBGGELUSD" || String(r.observation_date) < daysAgo(14));
+  if (lari === "full") out = [...out, ...obs("NBGGELEUR", FX_OBSERVATIONS.filter((o) => o.series_id === "NBGGELUSD").map((o) => ({ date: o.observation_date, value: Math.round(o.value * 11_000) / 10_000 }))), ...obs("NBGGELUSD", [{ date: daysAgo(-2), value: 9.9999 }])];
+  return out;
+}
+
 /** The rows of a table as the signed-in account may read them. */
 function readableRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
   let out = economyLate ? lateRows(key, rows) : rows;
@@ -549,6 +611,7 @@ function readableRows(key: string, rows: Record<string, unknown>[]): Record<stri
   if (economyUs) out = usRows(key, out);
   if (key === "markets.feed_items") out = [...(radarFresh ? freshRadar() : []), ...out, ...(radarExtra ? EXTRA_RADAR : [])];
   if (key === "markets.digests") out = digestMode === "none" ? [] : digestMode === "today" ? [todaysDigest(), ...out] : out;
+  out = todayRows(key, out);
   if (fakeRole === "owner") return out;
   if (fakeRole === "none") return [];
   if (key.startsWith("core.")) return out;
@@ -696,7 +759,7 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
     ...Object.entries(SELL_SERIES).map(([id, s]) => ({
       id, source_id: "yahoo", title: s.name, currency: "USD", exchange: "NYSEArca", instrument_type: "EQUITY", website: null, fund_family: null,
     })),
-    { id: "NBGGELGBP", source_id: "nbg", title: "NBGGELGBP (sample data)" },
+    GEO_ROW("NBGGELGBP", "nbg", "GEL per GBP", "Georgian lari per GBP", "", "Daily", "Sample: National Bank of Georgia"),
     ...GEORGIA_ROWS, // SPEC-0012 (NBGGELUSD among them)
     ...DEMO_ETFS.map(([id]) => ({
       id, source_id: "yahoo", title: `${id} (sample data)`, short_title: id, units: "US dollars", unit_symbol: "",
@@ -1081,6 +1144,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (role === "owner" || role === "viewer" || role === "none") fakeRole = role;
     if (digest === "sample" || digest === "none" || digest === "today") digestMode = digest;
     if (p.has("radar")) radarFresh = p.get("radar") === "1";
+    if (p.has("story")) story = p.get("story") as Story;
+    if (p.has("movers")) moversNews = p.get("movers") as typeof moversNews;
+    if (p.has("lari")) lari = p.get("lari") as typeof lari;
+    if (p.has("nofund")) noFund = p.get("nofund") === "1";
     // the portfolio flagged "Show on Today": an id, or "none" (the state after the migration)
     if (p.has("flag")) flagForToday(p.get("flag") === "none" ? null : p.get("flag"));
     await tellSite(p);
