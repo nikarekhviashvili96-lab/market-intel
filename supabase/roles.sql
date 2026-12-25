@@ -5,4 +5,5 @@
 -- --include-roles.
 create role ingest_writer nologin;
 create role ai_reader nologin;
-grant ingest_writer, ai_reader to postgres;
+create role research_writer nologin;  -- the owner's too on the live project, for Research (PLAN-0016 T3)
+grant ingest_writer, ai_reader, research_writer to postgres;

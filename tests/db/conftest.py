@@ -25,9 +25,9 @@ import psycopg  # noqa: E402  (imported after the skip on purpose)
 
 @pytest.fixture(scope="session", autouse=True)
 def _role_membership() -> None:
-    """The test login (postgres) must be able to SET ROLE to the two project roles (supabase/roles.sql grants it)."""
+    """The test login (postgres) must be able to SET ROLE to the project's roles (supabase/roles.sql grants it)."""
     with psycopg.connect(URL, autocommit=True) as conn:
-        for role in ("ai_reader", "ingest_writer"):
+        for role in ("ai_reader", "ingest_writer", "research_writer"):
             member = conn.execute(
                 "select pg_has_role(current_user, %s, 'SET')", (role,)
             ).fetchone()[0]
