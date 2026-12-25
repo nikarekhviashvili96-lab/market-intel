@@ -100,7 +100,7 @@ time on the machine: a task's own file with `npm --prefix web run e2e -- NAME` (
 - [x] T13 — **Block 6, "From the digest".** The four points and "Watch next" word for word, compared with the Digest page in a browser test written first; the tone by the owner's answer to Q3, or none beside a point while it is open (REQ-2307; AC-2315) — verify: `npm --prefix web run e2e -- today`
 - [ ] T14 — **The two US series (only on the owner's yes to Q2; a migration).** First the facts: the series' pages on FRED re-read and their rows added to the table in `docs/domain/fred.md` with the sharing decision for each. Then one migration with the registry rows, a database test, and the daily job loading them (REQ-2309) — verify: `bash scripts/test.sh`; after the merge the `migrate` run and the next daily run's log
 - [x] T15 — **Block 8, policy rates and inflation.** First the fact: the National Bank of Georgia's inflation target re-read from the bank's own page and recorded in `docs/domain/georgia-sources.md` with the link and the date, and the index it is defined on if a primary page names it (if none does, the record says so and the chart carries the spec's note). Browser test first for the labels, the notes and "no target line on a CPI line"; the step chart of the two rates and the two inflation charts over five years, each line named by its exact measure; with T14 done, PCE against 2 % and the target rate as steps; without it, CPI and the effective rate under their true names (REQ-2309; AC-2317) — verify: `npm --prefix web run e2e -- today`
-- [x] T16 — **Block 9, the newsletter card and three Radar items.** Browser test first: the latest good issue's title, period and link for the owner, no card for anyone else or with no issue; the three newest Radar items with the Radar's own names and labels (REQ-2310, REQ-2311; AC-2318, AC-2319, AC-2324) — verify: `npm --prefix web run e2e -- today`
+- [ ] T16 — **Block 9, the newsletter card and three Radar items.** Browser test first: the latest good issue's title, period and link for the owner, no card for anyone else or with no issue; the three newest Radar items with the Radar's own names and labels (REQ-2310, REQ-2311; AC-2318, AC-2319, AC-2324) — verify: `npm --prefix web run e2e -- today`
 - [ ] T17 — **PR 2 closes.** As T10: the viewer and no-role cases for the four new blocks, the accessibility scan in the four combinations, the counts, the second "after" speed record against the same "before", screenshots, the reviews, the full gate, merge on green, then the `verifier` on the whole plan (REQ-2311 to REQ-2314; AC-2319 to AC-2322) — verify: `bash .claude/hooks/py.sh tools/gates/gate.py`; the pull request's `gates` check; `verifier` returns `VERDICT: pass`
 
 ### Trace
@@ -230,3 +230,17 @@ execution, old lines are never removed.)
 - 2026-12-25 — T16: the Radar shows its three newest items whatever their day (§10 A10 of the specification), so the
   browser test of "today and yesterday" became one of the three newest. `publishedLately` is used by no page now and
   stays with its tests. The newsletter card has no skeleton: its label would name the owner's page to others.
+- 2026-12-25 — T15, correction after the review of PR 2: the line above saying that a viewer sees one line of this
+  block was wrong. The effective rate (`DFF`) and the US CPI (`CPIAUCSL`) sit on the shared source `fred`, so a viewer
+  would have got three charts. Decided for the owner (he is away; the safer option): on Today a viewer sees only
+  Georgia's inflation in this block, and the bank's rate and the US lines are drawn for the owner alone, by a role
+  check in code beside the database's own rules. No sharing mark changes. Undo: `FOR_A_VIEWER` in
+  `web/lib/policy-rates.ts` with the viewer test's expectation.
+- 2026-12-25 — T16, after the review: a Radar title whose stored address is not whole https is plain text (AC-2324). The
+  card is shared, so the same holds on the Radar page, the News pages and a country page's news. T16 is unticked until
+  this is green in CI. Items published at the same moment now stand by their address, on Today and on the Radar alike.
+- 2026-12-25 — T13, after the review: the specification gives no words for a block 6 whose digest is not from today, so
+  it uses the main story's own: "No digest yet today. The latest one is shown." with the digest's date (AC-2309).
+- 2026-12-25 — PR 2, the review: one round: security OK 1 medium 1 low, correctness 1 high 2 medium — fixed. The test of
+  the mood query now checks every line of the answer except its wording; how the owner runs and reads it:
+  `docs/perf/market-mood-test.md`.
