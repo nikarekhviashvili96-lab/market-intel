@@ -2,7 +2,7 @@
 id: PLAN-0009
 type: plan
 title: News → Investing — build plan for SPEC-0021 (the rule first, then the six feeds, then the tab)
-status: draft
+status: approved
 created: 2026-12-23
 updated: 2026-12-25
 spec: "[[SPEC-0021-investing-tab]]"
