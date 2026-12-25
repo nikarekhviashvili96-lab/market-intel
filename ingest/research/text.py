@@ -165,12 +165,20 @@ _RATED = re.compile(rf"\b(?:rated|graded|assessed|grades?|ratings?)\b\W*(?:(?:as
                     re.IGNORECASE)
 
 
+NO_GRADE = "no official grade"  # grade words that name none: "not compliant", "partly compliant"
+_NEGATED = re.compile(r"(?:\b(?:not|never|neither|nor|cannot|hardly|barely|\w+n't)(?:\s+[\w-]+){0,3}\s+|\bnon[-\s]*)$", re.IGNORECASE)
+_WEAKENED = re.compile(r"\b(?:partly|partially|nearly|almost|broadly|mostly|generally|substantially|fully|more|less|less\s+than)\s+$",
+                       re.IGNORECASE)
+
+
 def _full_grades(text: str) -> set[str]:
     found = set()
     for name, rule in _GRADES:  # the longest first, each taken away before the next is looked for
-        text, count = rule.subn(" ; ", text)
-        if count:
-            found.add(name)
+        for m in rule.finditer(text):
+            before = text[max(0, m.start() - 60):m.start()]
+            loose = name == "Compliant" and (_WEAKENED.search(before) or re.match(r"\s+with\b", text[m.end():m.end() + 8]))
+            found.add(NO_GRADE if loose or _NEGATED.search(before) else name)
+        text = rule.sub(" ; ", text)
     return found
 
 
@@ -182,7 +190,7 @@ def quoted_grade(quote: str) -> tuple[int, str] | None:
     named = {int(n) for m in _PRINCIPLES.finditer(text) for n in re.findall(r"\d+", m[1])}
     named |= {int(n) for n in _LISTED.findall(text)} | {int(n) for n, _ in short}
     grades = _full_grades(text) | {_SHORT[s] for _, s in short}
-    return (named.pop(), grades.pop()) if len(named) == len(grades) == 1 else None
+    return (named.pop(), grades.pop()) if len(named) == len(grades) == 1 and NO_GRADE not in grades else None
 
 
 def grade_name(written: str) -> str | None:

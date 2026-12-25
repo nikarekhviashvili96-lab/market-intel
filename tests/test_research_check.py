@@ -258,6 +258,21 @@ def test_two_principles_in_one_quote(quote: str, grade: tuple[int, str] | None):
     assert t.quoted_grade(quote) == grade
 
 
+@pytest.mark.parametrize("before", ["not", "not fully", "not yet", "never", "isn't", "partly not", "hardly", "cannot be called"])
+@pytest.mark.parametrize("name", ["compliant", "largely compliant", "materially non-compliant", "non-compliant", "not applicable"])
+def test_a_negated_grade_is_no_grade(before: str, name: str):
+    """C4: "not compliant" was read as "Compliant"."""
+    assert t.quoted_grade(f"Principle 7: the authority is {name}.") is not None
+    assert t.quoted_grade(f"Principle 7: the authority is {before} {name}.") is None
+
+
+@pytest.mark.parametrize("said", [
+    "partly compliant", "partially compliant", "nearly compliant", "less than compliant", "compliant with the essential criteria",
+    "not compliant with the essential criteria", "neither compliant nor sound"])
+def test_what_only_sounds_like_the_grade_compliant(said: str):
+    assert t.quoted_grade(f"Principle 7: the authority is {said}.") is None
+
+
 def test_grade_in_prose_and_own_finding_with_grade_word():
     claimed = a.statement("p10", "The country is largely compliant.", 3, a.Q_FIGURE)
     assert report(a.answers(assessments=(claimed,))).failed == 1
