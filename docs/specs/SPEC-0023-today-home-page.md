@@ -2,7 +2,7 @@
 id: SPEC-0023
 type: spec
 title: The home page "Today" — nine blocks from stored data, with one main story, the lari cards and "Market mood"
-status: review
+status: approved
 created: 2026-12-23
 updated: 2026-12-25
 intent: "[[intent]]"
