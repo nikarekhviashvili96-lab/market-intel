@@ -40,13 +40,14 @@ ABOUT_THE_PORTFOLIO = "the writer wrote about the portfolio"  # the whole stored
 _LISTS = json.loads(Path(__file__).with_name("weekly_words.json").read_text(encoding="utf-8"))
 
 
-def _words_rule(entries: Iterable[str], signs: str = "") -> re.Pattern[str]:
-    words = rf"(?<!\w)(?:{'|'.join(entries)})(?!\w)"
-    return re.compile(f"[{re.escape(signs)}]|{words}" if signs else words, re.IGNORECASE)
+def _either(entries: Iterable[str]) -> str:
+    return f"(?:{'|'.join(entries)})"
 
 
-_MONEY = _words_rule(_LISTS["money"], _LISTS["money_signs"])
-_ADVICE = _words_rule(_LISTS["advice"])
+# A currency's code can be glued to its figure ("EUR2.3bn"), so only a letter beside a money word makes it another word.
+_MONEY = re.compile(rf"[{re.escape(_LISTS['money_signs'])}]|(?<![^\W\d_]){_either(_LISTS['money'])}(?![^\W\d_])"
+                    rf"|{_LISTS['money_amount']}(?!\w)", re.IGNORECASE)
+_ADVICE = re.compile(rf"(?<!\w){_either(_LISTS['advice'])}(?!\w)", re.IGNORECASE)
 _PORTFOLIO = re.compile(r"\b(?:your\s+(?:\w+\s+){0,2}(?:portfolio|holdings?|benchmark)|the\s+portfolio)\b", re.IGNORECASE)
 
 
@@ -101,6 +102,15 @@ def _texts(value: Any) -> list[str]:
     return [value] if isinstance(value, str) else []
 
 
+def _strings(value: Any) -> list[str]:
+    """Every text of an answer, whatever its shape."""
+    if isinstance(value, dict):
+        return [t for v in value.values() for t in _strings(v)]
+    if isinstance(value, list):
+        return [t for v in value for t in _strings(v)]
+    return [value] if isinstance(value, str) else []
+
+
 class Weekly:
     """The plug-in for ingest.newsletter_guard.check: one week's facts and the causes the writer was given."""
 
@@ -114,6 +124,11 @@ class Weekly:
 
     # ── the shape ──
     def parse(self, v: IssueVerdict, answer: Any) -> WeeklyIssue | None:
+        # first of all, and in any shape: nothing else is checked then, so that nothing of it is quoted or kept
+        outside_ai = {k: t for k, t in answer.items() if k != "ai"} if isinstance(answer, dict) else answer
+        if any(_PORTFOLIO.search(_shown(t)) for t in _strings(outside_ai)):
+            v.fail("portfolio", ABOUT_THE_PORTFOLIO)
+            return None
         if not _fits(v, "the answer", answer, Answer):
             return None
         for name in Answer.__annotations__:
@@ -128,9 +143,6 @@ class Weekly:
                     v.fail("shape", f"paragraph {n}: cause_id must be an id or null")
         items = [self._item(v, f"item {n}", value) for n, value in enumerate(answer["ai"], 1)]
         if v.rejects:
-            return None
-        if any(_PORTFOLIO.search(_shown(p["text"])) for p in answer["market"]):
-            v.fail("portfolio", ABOUT_THE_PORTFOLIO)  # nothing else is checked, so that nothing of it is quoted
             return None
         return WeeklyIssue(items=tuple(i for i in items if i), in_short=(), market=tuple(answer["market"]),
                            ai=tuple(answer["ai"]))
@@ -180,7 +192,7 @@ class Weekly:
         text, cited = p["text"], p["cause_id"]
         cause = self._causes.get(cited) if cited else None
         if cited is None:
-            if m := CONNECTORS.search(text) or OUTSIDE.search(text):
+            if m := CONNECTORS.search(_shown(text)) or OUTSIDE.search(_shown(text)):
                 v.fail("cause", f"{where}: explains a move ({m[0]!r}) without citing a source")
         elif cause is None and cited not in self._releases:
             v.fail("cause", f"{where}: {cited!r} is no source of the week")

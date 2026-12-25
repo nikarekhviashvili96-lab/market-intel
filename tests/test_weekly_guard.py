@@ -83,7 +83,7 @@ def test_a_hard_fault_refuses_at_once(rule: str, change: Change) -> None:
 
 
 @pytest.mark.parametrize("words", ["because", "due to", "driven by", "thanks to", "amid", "on fears", "as investors",
-                                   "weighed on", "sparked", "in response to", "lifted by", "on the back of"])
+                                   "weighed on", "sparked", "in response to", "lifted by", "on the back of", "becáuse"])
 def test_causal_wording_needs_a_cited_source(words: str) -> None:
     text = f"S&P 500 (SPY) rose 3.13% {words} news."
     assert judge(changed(paragraph(0, text))).verdict.rules == ["cause"]
@@ -123,10 +123,21 @@ def test_refused_record_names_no_holding(words: str) -> None:
     assert not [h for h in ("NVDA", "VWRA", "7.77", "912") if h in stored]
 
 
-# ── the two word lists: one retry, then refused ────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("change", [
+    lambda a: a["market"][0].update(extra="x"), lambda a: a["market"][0].pop("cause_id"), lambda a: a.pop("ai"),
+    lambda a: a.update(note="Your portfolio has NVDA"), lambda a: a.update(market=["Your\nportfolio has NVDA"]),
+])
+def test_a_broken_shape_does_not_keep_a_sentence_about_the_portfolio(change: Change) -> None:
+    found = judge(changed(lambda a: (a["market"][0].update(text="Your portfolio gained 7.77% with NVDA."), change(a))))
+    assert (found.decision, found.answer, found.reason) == (
+        "refused", None, "portfolio: the writer wrote about the portfolio")
+
+
+# ── the two word lists: one retry, then refused────────────────────────────────────────────────────────────────────
 MONEY = ["$5", "€5", "£5", "₾5", "¥5", "USD", "EUR", "GBP", "GEL", "JPY", "CHF", "a dollar", "dollars", "euros", "pounds",
          "lari", "a cent", "cents", "worth", "valued at", "in value", "gained 105.00", "lost 105.00", "105.00 thousand",
-         "105.00 million", "105.00 billion", "105.00k", "105.00m", "105.00bn"]
+         "105.00 million", "105.00 billion", "105.00k", "105.00m", "105.00bn",
+         "a 5-million", "EUR2.3bn", "USD5", "5USD", "NOK5bn"]  # with a hyphen, and glued to a currency's code
 ADVICE = ["buy", "sell", "take profits", "add to", "trim", "exit", "load up", "you should", "investors should",
           "we recommend", "recommends", "recommended", "a good time to", "now is the time"]
 

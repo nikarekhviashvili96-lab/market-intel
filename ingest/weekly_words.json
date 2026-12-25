@@ -5,9 +5,9 @@
     "USD", "EUR", "GBP", "GEL", "JPY", "CHF",
     "dollars?", "euros?", "pounds?", "lari", "cents?",
     "worth", "valued at", "in value",
-    "(?:gained|lost) \\d[\\d.,]*(?![\\d.,]*\\s?%)",
-    "\\d[\\d.,]*\\s?(?:thousand|million|billion|k|m|bn)"
+    "(?:gained|lost) \\d[\\d.,]*(?![\\d.,]*\\s?%)"
   ],
+  "money_amount": "\\d[\\d.,]*[\\s-]?(?:thousand|million|billion|k|m|bn)",
   "advice": [
     "buy", "sell(?!-off)", "take profits", "add to", "trim", "(?<!the )(?<!an )(?<!its )exit", "load up",
     "you should", "investors should", "we recommend", "recommend(?:s|ed)?",

@@ -335,5 +335,8 @@ reason only, not the answer, so that nothing it invented is stored. The guard us
 two commands ran only in tests. `ingest/weekly.py` repeats about 60 lines of `ingest/newsletter.py` (the retry, the
 refusal), because that file may not be edited now; the two can share them after 3 January. A request with the owner's
 links is refused with a fixed sentence until T12.
+2026-12-25 — T4 and T5, the security review: 2 high and 2 medium findings, all four fixed, each with a test that failed
+first. The money list now also stops "a 5-million fine" and a currency's code glued to its figure ("EUR2.3bn"); causal
+wording is searched in the text without accents; a sentence about the portfolio is never kept, whatever else is wrong.
 
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
