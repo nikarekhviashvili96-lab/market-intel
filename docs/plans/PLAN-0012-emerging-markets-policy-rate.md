@@ -89,7 +89,7 @@ Branch and pull request per part; each passes CI alone. Commands below: `PY="$(b
   rows unchanged. **One existing assertion changes:** the exact set of source ids a viewer reads in
   `tests/db/test_access.py` gains the five ids — additions only. (They are owner only and still belong there: every
   role reads registry rows, as the set's `googlenews` shows; what a viewer may not read is their observations.) (REQ-1820, REQ-1814) — verify: CI `gates`; the `migrate` dry run on the pull request
-- [ ] T3 — **The reader.** New `ingest/policy_rate.py`: one entry per bank (address, label, date rule, starting value
+- [x] T3 — **The reader.** New `ingest/policy_rate.py`: one entry per bank (address, label, date rule, starting value
   15.75 / 14 / 12.00 / 7.25 / 6.5 dated 2026-12-22) and a pure function page → (rate, date). Refused: label, column or
   number not found; two different values under the label; a value outside 0.5–30; more than 3 points from the
   reference. **Reference:** the newest stored value, or the entry's starting value when nothing is stored or the entry's

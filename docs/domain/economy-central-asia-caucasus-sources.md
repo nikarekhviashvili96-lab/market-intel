@@ -386,6 +386,9 @@ One request per address from the build machine, through the daily job's own requ
 - No wording that forbids automated reading was found on these five pages (searched for "robot", "automat", "scrap",
   "crawl", "copyright", "rights reserved"): only the notices "All Rights Reserved" (Armenia, Azerbaijan) and "©" (Uzbekistan).
   Terms pages were not searched again: section 2.4 stands.
+- **The reader run once on each full page as fetched** (`ingest/policy_rate.py`, 2026-12-25; the full pages are not in
+  the repository): Kazakhstan 15.75, no date on the page; Uzbekistan 14 from 2026-11-04; Kyrgyzstan 12.00 from
+  2026-12-01; Armenia 7.25, no date on the page; Azerbaijan 6.5 from 2026-09-24. All five are read; none is left out.
 - **Armenia's web page answers** although its exchange-rate address (`api.cba.am`) did not on the same day.
 - The Kyrgyz page also names a file "for automatic loading" with its policy and overnight rates,
   `http://www.nbkr.kg/XML/weeklyRates.xml`: **not requested**; the spec names the page.
