@@ -32,7 +32,7 @@ const tab = (href: string): Tap => ({ what: `tab ${href}`, selector: `nav a[href
 /** `ready`: a selector that is on screen only once the page's data has arrived. */
 const PAGES: PageDef[] = [
   { name: "Overview", path: "/markets", ready: '[data-testid="tile"]', tap: tab("/news/global") },
-  { name: "US Economy", path: "/economy/united-states", ready: 'section[aria-label="Payrolls and unemployment"]', tap: tab("/economy/georgia") },
+  { name: "US Economy", path: "/economy/united-states", ready: '[data-testid="key-figure"]', tap: tab("/economy/georgia") },
   { name: "Georgia", path: "/economy/georgia", ready: '[data-testid="tile"]', tap: tab("/economy/united-states") },
   { name: "News", path: "/news/global", ready: '[data-testid="news-donut"]', tap: { what: "region tab", selector: 'nav[aria-label="News"] a >> nth=1' } },
   { name: "Radar", path: "/regulatory/radar", ready: '[data-testid="radar-count"]', tap: { what: "theme filter", selector: 'nav[aria-label="Themes"] a >> nth=1' } },

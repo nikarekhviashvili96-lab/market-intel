@@ -280,14 +280,20 @@ test.describe("the menu at 1440 px", () => {
       expect(html, `${address}: the menu is in the answer`).toContain(">Economy<");
       expect(hiddenIn(html), `${address}: the raw answer names nothing hidden`).toEqual([]);
     }
-    // a country page has a news block of its own — headed "News", with one link to that news — for every reader until
-    // PLAN-0005 T10; the menu adds nothing to it
-    for (const address of ["/economy/georgia", "/economy/united-states"]) {
+    // a country page has a news block of its own, headed "Important news" (PLAN-0005 T8, T10). A page with a news list
+    // keeps that list's one link to all of its news for every reader — it is an item of the "before" record, which a
+    // viewer's page keeps whole until part A3 (SPEC-0018 REQ-1802); a page without one says so in a sentence, and its
+    // link to News is drawn only for a reader whose menu has News. The menu adds nothing to either.
+    for (const [address, links] of [["/economy/georgia", 1], ["/economy/united-states", 0]] as const) {
       const html = await (await api.get(address)).text();
       expect(html, `${address}: the tab row is in the answer`).toContain(">United States<");
-      const itsOwn = ['"/news', ">News", '"News'];
-      expect(hiddenIn(html).filter((found) => !itsOwn.includes(found)), `${address}: the raw answer names nothing else hidden`).toEqual([]);
-      expect(html.match(/<a [^>]*href="\/news\/[^"]*"/g), `${address}: one link to its own news`).toHaveLength(1);
+      // every News address in the answer, whole (in the HTML or in the data React reads from it): only the page's own
+      // news list's, exactly — no other address of News, and nothing else hidden
+      const newsAddresses = [...new Set((html.match(/"\/news(?=[/"\\?])[^"\\]*/g) ?? []).map((found) => found.slice(1)))];
+      expect(newsAddresses, `${address}: the News addresses in the raw answer`).toEqual(links ? ["/news/georgia"] : []);
+      expect(hiddenIn(html).filter((found) => found !== '"/news'), `${address}: the raw answer names nothing else hidden`).toEqual([]);
+      const hrefs = (html.match(/<a [^>]*href="\/news[^"]*"/g) ?? []).map((a) => /href="([^"]*)"/.exec(a)?.[1]);
+      expect(hrefs, `${address}: links to its own news`).toEqual(links ? ["/news/georgia"] : []);
     }
     // nor do the scripts a viewer's page loads carry a hidden section
     await settled(page, "/markets");
@@ -321,7 +327,9 @@ const menuOnScreen = (page: Page) =>
     };
     const navs = [...document.querySelectorAll<HTMLElement>('nav[aria-label="Sections"]')].filter((n) => n.getClientRects().length > 0);
     const header = document.querySelector("body > header")!;
-    const shown = [...document.querySelectorAll<HTMLElement>("main *")].filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden" && !e.closest(".sr-only"));
+    // (checkVisibility: what stands inside a closed disclosure — a country page's "More data", SPEC-0018 REQ-1801 — is
+    // not drawn and takes no room, but the browser still reports a box for it, far below the page's end)
+    const shown = [...document.querySelectorAll<HTMLElement>("main *")].filter((e) => e.getClientRects().length > 0 && e.checkVisibility() && getComputedStyle(e).visibility !== "hidden" && !e.closest(".sr-only"));
     return {
       width: document.documentElement.clientWidth,
       height: window.innerHeight,

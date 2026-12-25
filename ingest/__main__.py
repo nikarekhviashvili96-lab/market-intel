@@ -13,7 +13,7 @@ have their 10 years, and their quote fields — no FRED, NBG, Geostat, News or R
 `python -m ingest --feeds-only` (SPEC-0008 REQ-810, the digest's Regenerate; SPEC-0013: the feeds run every 2 hours):
 News (Global, AI, Georgia) and the Regulatory Radar only — no prices, FRED, NBG or Geostat, so the digest is rebuilt
 from the latest headlines while prices stay at the last close. `python -m ingest --no-feeds` (SPEC-0013: once a day
-after the US close): prices, FRED, NBG, Geostat, the Pension Fund and the CFTC — everything but the feeds.
+after the US close): prices, FRED, NBG, Geostat and the CFTC — everything but the feeds.
 `python -m ingest --basis-backfill` (SPEC-0015 REQ-1514 a, ADR-0105 "the backfill"; PLAN-0003 T11; started by hand
 with the workflow's `basis_backfill` input, no ticker is sent): one full-history download per price series the daily
 run fetches — tracked or not, each over the dates the job keeps for it — from Yahoo alone; one transaction and one run
@@ -83,7 +83,9 @@ from ingest.job import (
 )
 
 FRED_SOURCES = ("fred", "fred-third-party")
-GEORGIA_SOURCES = ("nbg", "geostat", "pfg")  # pfg: the Pension Fund of Georgia (SPEC-0012)
+# "pfg", the Pension Fund of Georgia (SPEC-0012), is left out on the owner's decision of 2026-12-25 (D-096): its seven
+# series stay in the registry with their stored rows, and the job never asks its site.
+GEORGIA_SOURCES = ("nbg", "geostat")
 ECB_SOURCES = ("ecb",)  # the euro reference rates: the FX fallback for a currency NBG lacks (SPEC-0010 REQ-1013)
 PRICE_SOURCES = ("yahoo", "fmp")
 PRIVATE = "a private ticker"

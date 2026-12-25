@@ -30,7 +30,7 @@ const flush = () => post("/__fake/reset");
 const PAGES = [
   { name: "Today", path: "/", ready: '[data-testid="today-links"]' },
   { name: "Overview", path: "/markets", ready: 'section[aria-label="Latest headlines"]' },
-  { name: "US Economy", path: "/economy/united-states", ready: 'section[aria-label="Payrolls and unemployment"]' },
+  { name: "US Economy", path: "/economy/united-states", ready: '[data-testid="key-figure"]' }, // its charts are inside the closed "More data" (SPEC-0018 REQ-1801)
   { name: "Georgia", path: "/economy/georgia", ready: '[data-testid="tile"]' },
   { name: "News", path: "/news/global", ready: '[data-testid="news-donut"], [data-testid="no-data"], main p' },
   { name: "Radar", path: "/regulatory/radar", ready: '[data-testid="radar-count"], main p' },
@@ -43,6 +43,12 @@ const PAGES = [
   { name: "Analytics", path: `/portfolio/analytics?p=${DEMO}`, ready: '[data-testid="as-of"], main p' },
   { name: "Company", path: "/company/BGEO.L", ready: "body", root: "body" },
 ] as const;
+/** Texts that stand only inside a country page's "More data", for every reader: the calendar line, and on Georgia the
+ *  one Geostat tile the key line does not show (the fake's sample data). */
+const INSIDE_MORE_DATA: Record<string, string[]> = {
+  "US Economy": ["No calendar yet"],
+  Georgia: ["No calendar yet", "Georgia Unemployment"],
+};
 /** Counted, not read in the browser: the printable factsheet of the same portfolio. */
 const FACTSHEET = { name: "Factsheet", path: `/portfolio/analytics/factsheet?p=${DEMO}`, ready: "main" } as const;
 /** The pages part two put behind the cache: for the owner a warm request makes fewer data calls than a cold one. */
@@ -72,13 +78,21 @@ async function readAll(page: Page, only?: ReadonlySet<string>): Promise<Record<s
     await expect(page.getByTestId("skeleton")).toHaveCount(0, { timeout: 30_000 });
     // a chart draws its axis a moment after its card shows: the text is read once it has stopped changing
     await page.waitForLoadState("networkidle");
-    let text = squeeze(await page.locator("root" in p ? p.root : "main").first().innerText());
+    // a country page keeps most of its blocks inside the closed "More data" (SPEC-0018 REQ-1801), and the browser gives
+    // no drawn text for what is closed: it is opened before every read, so the whole page is compared, as before
+    const read = async () => {
+      await page.locator('main details[data-block="more-data"]').evaluateAll((els) => els.forEach((e) => ((e as HTMLDetailsElement).open = true)));
+      return squeeze(await page.locator("root" in p ? p.root : "main").first().innerText());
+    };
+    let text = await read();
     for (let same = 0, tries = 0; same < 3 && tries < 40; tries++) {
       await page.waitForTimeout(300);
-      const next = squeeze(await page.locator("root" in p ? p.root : "main").first().innerText());
+      const next = await read();
       same = next === text ? same + 1 : 0;
       text = next;
     }
+    // the check itself: what stands only inside "More data" was read — it can never silently read less again
+    for (const inside of INSIDE_MORE_DATA[p.name] ?? []) expect(text, `${p.name}: the text read holds "${inside}", which stands inside "More data"`).toContain(inside);
     out[p.name] = text;
   }
   return out;

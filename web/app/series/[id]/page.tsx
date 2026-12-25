@@ -7,6 +7,7 @@ import NotShared from "@/app/components/NotShared";
 import SeriesView from "@/app/components/SeriesView";
 import { Bone, CardSkeleton } from "@/app/components/Skeleton";
 import { cachedSeries as loadSeries } from "@/lib/cached";
+import { isRetired } from "@/lib/retired-series";
 import { pageState, staleBadge, toEntry } from "@/lib/series-data";
 import { createClient } from "@/lib/supabase/server";
 
@@ -43,7 +44,7 @@ async function Framed({ params }: { params: Params }) {
 
 async function SeriesPage({ params }: { params: Params }) {
   const { id } = await params;
-  if (!/^[A-Z0-9]{1,40}$/.test(id)) notFound();
+  if (!/^[A-Z0-9]{1,40}$/.test(id) || isRetired(id)) notFound();
   const supabase = await createClient();
   const loaded = await loadSeries(supabase, id);
   if (loaded.kind === "not-found") notFound();

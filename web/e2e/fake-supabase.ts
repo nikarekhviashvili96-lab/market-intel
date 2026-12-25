@@ -469,6 +469,7 @@ const todaysDigest = () => {
 // POST /__fake/economy?late=1 and off again with late=0 — every other check keeps the sample data as it is.
 //   late=1   the Pension Fund's net assets stopped arriving two weeks ago and its registry row calls that late (so its
 //            tile is stale), and no Georgia headline is stored (the news block's "nothing loaded" state).
+//            Since D-096 the pages leave the Pension Fund out; its sample rows stay, as in the live database.
 // The tile hidden from viewers needs no switch: the National Bank's source is not shareable (GEORGIA_SOURCES below).
 let economyLate = false;
 const LATE_SERIES = "PFGNAV";
@@ -530,9 +531,22 @@ function usRows(key: string, rows: Record<string, unknown>[]): Record<string, un
   return rows;
 }
 
+// PLAN-0005 T9 (the key line on a phone): a figure of Georgia's key line that is late, switched on for a test's own
+// length through POST /__fake/economy?stalekey=1 and off again by any call without it.
+//   stalekey=1   the GEL per USD rate stopped arriving two weeks ago and its registry row calls that late, so its tile
+//                in the key line carries the "stale" mark — the tallest state such a tile has.
+let economyStaleKey = false;
+const STALE_KEY_SERIES = "NBGGELUSD";
+function staleKeyRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
+  if (key === "core.series") return rows.map((r) => (r.id === STALE_KEY_SERIES ? { ...r, stale_after_business_days: 2 } : r));
+  if (key === "markets.observations_latest") return rows.filter((r) => r.series_id !== STALE_KEY_SERIES || String(r.observation_date) < daysAgo(14));
+  return rows;
+}
+
 /** The rows of a table as the signed-in account may read them. */
 function readableRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
   let out = economyLate ? lateRows(key, rows) : rows;
+  if (economyStaleKey) out = staleKeyRows(key, out);
   if (economyUs) out = usRows(key, out);
   if (key === "markets.feed_items") out = [...(radarFresh ? freshRadar() : []), ...out, ...(radarExtra ? EXTRA_RADAR : [])];
   if (key === "markets.digests") out = digestMode === "none" ? [] : digestMode === "today" ? [todaysDigest(), ...out] : out;
@@ -1076,6 +1090,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (req.method === "POST" && url.pathname === "/__fake/economy") {
     economyLate = url.searchParams.get("late") === "1";
     economyUs = url.searchParams.get("us") === "1";
+    economyStaleKey = url.searchParams.get("stalekey") === "1";
     await tellSite(url.searchParams);
     return send(req, res, 204);
   }
