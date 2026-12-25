@@ -8,7 +8,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { issueHead, issueSize, issueStarted } from "@/lib/issue-look";
 import { ISSUE_PLACES, periodText, type IssueRow, type MountedKind } from "@/lib/issues";
-import { cn } from "@/lib/utils";
 
 function IssueCard({ issue, kind }: { issue: IssueRow; kind: MountedKind }) {
   const place = ISSUE_PLACES[kind];
