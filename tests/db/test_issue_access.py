@@ -186,6 +186,53 @@ def test_unknown_kinds_origins_and_a_period_that_ends_before_it_starts_are_refus
     )
 
 
+# ---------------------------------------------------------------- the tick "Skip what I already have" (SPEC-0022, ADR-0111)
+
+TICKED = (
+    "insert into markets.issue_requests (kind, period_start, period_end, origin, created_by, skip_covered)"
+    " values ('regulatory', '2027-01-03', '2027-01-14', %s, %s, %s) returning id, skip_covered"
+)
+
+
+def test_the_tick_only_on_the_owners_generated_request(s) -> None:
+    owner = become(s, "owner")
+    for tick in (True, False):
+        assert s.rows(TICKED, ("generated", owner, tick))[0][1] is tick
+    s.refused(TICKED, ("generated", uuid.uuid4(), True))  # not their own
+    s.refused(TICKED, ("scheduled", owner, True))
+    s.role("ingest_writer")
+    wrong = psycopg.errors.CheckViolation
+    s.refused(TICKED, ("scheduled", None, True), error=wrong)
+    s.refused(TICKED, ("generated", None, True), error=wrong)  # a start by hand from GitHub's page
+    s.admin()  # the check holds for the tables' owner too, whom no policy stops
+    s.refused(TICKED, ("scheduled", owner, True), error=wrong)
+    s.refused(TICKED, ("generated", None, True), error=wrong)
+
+
+def test_a_request_stored_without_the_tick_reads_false_and_the_column_takes_no_empty_value(s) -> None:
+    rid, _ = seed(s)  # the statement of before the column: it does not name it
+    s.role("ingest_writer")
+    scheduled = s.rows(REQUEST, request("scheduled"))[0][0]
+    assert dict(s.rows("select id, skip_covered from markets.issue_requests")) == {rid: False, scheduled: False}
+    owner = become(s, "owner")
+    s.refused(TICKED, ("generated", owner, None), error=psycopg.errors.NotNullViolation)
+
+
+@pytest.mark.parametrize("who", ["viewer", "no role", "anon"])
+def test_the_tick_is_the_owners_alone_and_nobody_changes_it(s, who: str) -> None:
+    owner = become(s, "owner")
+    s.rows(TICKED, ("generated", owner, True))
+    s.refused("update markets.issue_requests set skip_covered = false")
+    s.refused("delete from markets.issue_requests")
+    uid = become(s, who)
+    if who == "anon":
+        s.refused("select skip_covered from markets.issue_requests")
+    else:
+        assert s.rows("select skip_covered from markets.issue_requests") == []
+    s.refused(TICKED, ("generated", uid, True))
+    s.refused("update markets.issue_requests set skip_covered = false")
+
+
 # ---------------------------------------------------------------- issues and reading records
 
 

@@ -2,7 +2,7 @@
 id: PLAN-0007
 type: plan
 title: Generate newsletter on the site — build plan for SPEC-0022 (three period choices, "Skip what I already have") and for the parts of SPEC-0019 REQ-1904 and REQ-1914 that stay; it replaces PLAN-0006's task T15
-status: approved
+status: in-progress
 created: 2026-12-23
 updated: 2026-12-25
 spec: "[[SPEC-0022-newsletter-generate-period-and-skip]]"
@@ -159,3 +159,5 @@ Every task is ticked; every gate is green; `verifier` → `VERDICT: pass`; the o
 ## გადახრები
 
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
+
+2026-12-25 — T4 (the quiet ending of a run that finds nothing new, PR-D) is **not built; it waits for a look by the orchestrating session**. Why: as written it changes `.github/workflows/newsletter.yml` (the steps that are skipped on a new output), and the builder's order was to stop at any task that does. What it means until then: when the count changes between the owner's press and the run, and nothing that can be summarised is left, the run ends as every empty run does today — stored as refused, the run red, GitHub's email sent. Nothing is lost, only the ending is loud. T5 does not depend on it and is built.
