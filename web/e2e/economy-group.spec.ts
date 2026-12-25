@@ -197,6 +197,28 @@ test("one country, no row: a viewer whose only country is Kazakhstan lands there
   expect((await context.request.get(GROUP, { maxRedirects: 0 })).status(), "nothing stored: no country for anyone").toBe(404);
 });
 
+test("on a phone the Emerging Markets tab is in view when a country's page is opened by its address", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await logIn(page);
+  await open(page, address("Kazakhstan"));
+  const tab = tabRow(page).getByRole("link", { name: "Emerging Markets", exact: true });
+  await expect(tab).toHaveAttribute("aria-current", "page");
+  // the row scrolls on this screen (the check itself: without that the tab is in view whatever the code does), and
+  // nobody has touched it: the whole tab lies inside the part of the row that shows
+  await expect
+    .poll(() =>
+      tab.evaluate((e) => {
+        let row = e.parentElement!;
+        while (row.scrollWidth <= row.clientWidth + 1 && row !== document.body) row = row.parentElement!;
+        const [t, r] = [e.getBoundingClientRect(), row.getBoundingClientRect()];
+        return { scrolls: row !== document.body, inView: t.left >= r.left - 0.5 && t.right <= Math.min(r.right, innerWidth) + 0.5 };
+      }),
+    )
+    .toEqual({ scrolls: true, inView: true });
+  await context.close();
+});
+
 for (const [width, height] of [[375, 812], [1440, 900]] as const) {
   test(`the page at ${width} px: every figure whole, no sideways scroll, in both themes`, async ({ browser }) => {
     test.setTimeout(180_000);
