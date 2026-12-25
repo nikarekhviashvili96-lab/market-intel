@@ -57,6 +57,9 @@ export function institution(id: string): Institution | undefined {
 const AI_DOMAINS: Record<string, string> = {
   OpenAI: "openai.com",
   "Google DeepMind": "deepmind.google",
+  Google: "blog.google",
+  Mistral: "mistral.ai",
+  NVIDIA: "nvidia.com",
   "MIT Technology Review": "technologyreview.com",
   "Ars Technica": "arstechnica.com",
   "The Verge": "theverge.com",

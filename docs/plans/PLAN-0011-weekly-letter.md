@@ -2,7 +2,7 @@
 id: PLAN-0011
 type: plan
 title: Weekly letter — build plan for SPEC-0020 (Markets → Weekly, the kind "weekly" in the newsletter's system)
-status: approved
+status: in-progress
 created: 2026-12-25
 updated: 2026-12-25
 spec: "[[SPEC-0020-weekly-letter]]"
@@ -313,3 +313,25 @@ second round (allowed: a critical finding, and the newsletter's reading): verdic
 ## გადახრები
 
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
+
+2026-12-25 — T1: built; its box is ticked when CI's database tests and the migration's dry run have run. A further
+existing test had to change (§1 asks for a line): `tests/test_feeds_run_unchanged.py`, the record of what the feeds
+job stores and prints. The three new sources are left out of the comparison, as Investing's are; the record itself is
+not touched, so every source from before is still held to the same rows and the same log lines.
+2026-12-25 — T1: the tests of the three feeds use their answers as fetched on 2026-12-25. The Google and Mistral
+addresses of the spec both send on to a new address on the same site; the job follows that.
+2026-12-25 — T1, after the independent review: the three feeds are read as outlets (`AI_OUTLETS` in `ingest/feeds.py`),
+not beside the older AI sources: asked after every other source is stored, from their own site alone at every redirect,
+unpacked, with a size and a time limit; any failure is a note and the run ends green. Their rows are the same News rows
+of region `ai`. This adds at most 75 seconds to a feeds run, after everything else is stored.
+2026-12-25 — T1: the exclusion list of the recording test `tests/test_feeds_run_unchanged.py` gained three ids
+(`googleai`, `mistral`, `nvidia`): the record was made before these sources existed, so they are in neither of its
+parts, as the country outlets are. The record itself is not touched and no source it holds is left out. The order lists
+in `test_investing_feeds_parse.py`, `test_investing_feeds_hostile.py`, `test_google_news_store.py` and
+`test_country_news_store.py` name the new last group.
+2026-12-25 — T1: the Digest's own rule for its AI headlines is as it was. A first version kept NVIDIA's posts that fail
+the AI keyword rule from the Digest; the specification does not ask for that (REQ-2011: "its items pass the stored AI
+keyword rule before they are candidates", the Weekly's; §5: "SPEC-0008 — nothing changes"), so it was taken back. What
+changes for the Digest is its input: posts of the three companies are now among the AI headlines it scores. On the feeds
+saved on 2026-12-25 that is up to 20 of Google's, 20 of Mistral's and 18 of NVIDIA's, less by its own day limit; all 18
+of NVIDIA's pass the keyword rule (their titles name NVIDIA), so with or without the filter the rows are the same.

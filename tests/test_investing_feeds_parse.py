@@ -129,7 +129,7 @@ def test_stored_as_news_of_region_investing_and_a_second_run_adds_nothing(monkey
 
 def test_they_are_stored_after_every_source_that_was_there_before(monkeypatch: pytest.MonkeyPatch) -> None:
     order = list(_run(monkeypatch, _Db()))
-    later = list(feeds.COUNTRY_FEEDS)  # SPEC-0018 step C: the one group that comes after Investing's
+    later = [*feeds.COUNTRY_FEEDS, *feeds.AI_OUTLETS]  # SPEC-0018 step C, SPEC-0020: the groups after Investing's
     assert order[-4 - len(later):] == [*INVESTING_FEEDS, *later]
     assert set(FEEDS) | {"worldbank", feeds.GOOGLE_NEWS_ID} <= set(order[:-4 - len(later)])
 
