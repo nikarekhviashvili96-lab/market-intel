@@ -365,6 +365,22 @@ execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
   first. When CNBC's own feed brings an article before Finnhub does, Finnhub's row for the same link is never stored, so
   that headline does not reach Global, the AI tab or the Digest. Inside one run Finnhub is stored first, so this can
   happen only between runs; how often is not known (no database access). Undo: remove `cnbc` from `INVESTING_FEEDS`.
+- 2026-12-25 — The review (security and correctness, one round; both asked for changes) is answered in the lines below and
+  in the later pull requests. PR 3's part: any error of reading one feed is that source's failed run, never the job's; an
+  item whose date Python cannot place is not kept.
+- 2026-12-25 — T5, the review: **CNBC's own feed is not read** (decided for the owner). A link is one row, under the
+  source that stores it first, across runs too: a CNBC article stored here before Finnhub gives it would be missing from
+  Global, the AI tab, the Overview and the Digest. Its row in `core.sources` stays, unused. CNBC's headlines still come
+  through Finnhub. The way back: put `cnbc` into `INVESTING_FEEDS`, on the owner's word or once one link can be held by
+  two sources (D-141). The other four could meet the same only if Finnhub carried the outlet itself; not known.
+- 2026-12-25 — T5, the review: Investing's outlets are asked only after every earlier source is **stored**, 60 seconds and
+  5 MB at most each, 75 seconds at most together. An outlet's item is kept only when its link is https on the outlet's own
+  site, and a redirect is followed only there. An item dated more than a day ahead is refused, not moved to today: it
+  would stand first for years, or carry a date nobody gave; it comes in on its day if the feed still has it. The number
+  dropped is in the source's log line. This replaces `Feed.https_only`. A feed that is not UTF-8 text is refused.
+- 2026-12-25 — T5, the review: how the **older** feeds are fetched is not changed before the owner has seen the issue of 3
+  January; that they have no total time limit and are read whole before the size check is D-142. One line of the shared
+  parser is changed: a file full of unclosed CDATA openings, refused before as now, took minutes to refuse.
 - 2026-12-25 — T6 stays open: its tests pass, and its last check is the first live feeds run's log after the merge.
 - 2026-12-25 — T4: the migration's number is `20261225000300`, not `20261225000100`: that number and
   `20261225000200` belong to the work on Generate and Today of the same day, and an older number that arrives after a

@@ -1,5 +1,5 @@
-"""SPEC-0021 REQ-2103, REQ-2106, REQ-2108; AC-2104, AC-2106 (link part), AC-2110 — PLAN-0009 T5, T6: the six feeds of
-News → Investing. The samples (tests/fixtures/investing/) keep the real structure of each feed as fetched on 2026-12-25,
+"""SPEC-0021 REQ-2103, REQ-2106, REQ-2108; AC-2104, AC-2106 (link part), AC-2110 — PLAN-0009 T5, T6: the feeds of News →
+Investing (CNBC's two wait: PLAN-0009, deviations). What a slow, huge or hostile answer does: tests/test_investing_feeds_hostile.py. The samples (tests/fixtures/investing/) keep the real structure of each feed as fetched on 2026-12-25,
 with invented titles and links: no real headline is in the repository."""
 
 from __future__ import annotations
@@ -12,15 +12,13 @@ import httpx
 import pytest
 
 from ingest import feeds
-from ingest.feeds import FEEDS, INVESTING_FEEDS, FeedItem, parse_feed, unique
+from ingest.feeds import FEEDS, INVESTING_FEEDS, FeedItem, read_outlet
 from ingest.job import SourceError
 
 FIX = Path(__file__).parent / "fixtures" / "investing"
 NOW = dt.datetime(2026, 12, 25, 6, tzinfo=dt.timezone.utc)
-# SPEC-0021 §4.1, rows 1–6, the owner's "yes" of 2026-12-22 → the saved sample
-SIX = {
-    "https://www.cnbc.com/id/10000664/device/rss/rss.html": "feed_cnbc_finance.xml",
-    "https://www.cnbc.com/id/10001147/device/rss/rss.html": "feed_cnbc_business.xml",
+# SPEC-0021 §4.1, rows 3–6, the owner's "yes" of 2026-12-22 → the saved sample. Rows 1 and 2, CNBC's, are not read.
+FOUR = {
     "https://www.semafor.com/rss.xml": "feed_semafor.xml",
     "https://privateequitywire.com/feed/": "feed_pewire.xml",
     "https://hedgeweek.com/feed/": "feed_hedgeweek.xml",
@@ -29,41 +27,16 @@ SIX = {
 
 
 def _items(source_id: str) -> list[FeedItem]:
-    publisher, list_ = INVESTING_FEEDS[source_id]
-    return unique([it for f in list_ for it in parse_feed((FIX / SIX[f.url]).read_bytes(), publisher, f)])
+    outlet = INVESTING_FEEDS[source_id]
+    return read_outlet((FIX / FOUR[outlet.url]).read_bytes(), outlet, NOW)[0]
 
 
-def test_the_list_holds_the_six_accepted_feeds_and_no_other() -> None:
-    urls = [f.url for _publisher, list_ in INVESTING_FEEDS.values() for f in list_]
-    assert sorted(urls) == sorted(SIX)
-    assert not any(word in url for url in urls for word in ("techcrunch", "crunchbase"))
-    assert list(INVESTING_FEEDS) == ["cnbc", "semafor", "pewire", "hedgeweek", "altcredit"]
-    # a left-out headline stays stored and is counted by the site, so the job drops none by its title (REQ-2105)
-    assert not any(f.lifestyle or f.exclude for _publisher, list_ in INVESTING_FEEDS.values() for f in list_)
-
-
-def test_only_these_feeds_ask_for_secure_links() -> None:
-    assert all(f.https_only for _publisher, list_ in INVESTING_FEEDS.values() for f in list_)
-    others = [*FEEDS.values(), *feeds.GEORGIA_FEEDS.values(), *feeds.AI_FEEDS.values()]
-    assert not any(f.https_only for _publisher, list_ in others for f in list_)
-
-
-def test_cnbc_two_feeds_one_outlet_one_item_per_link() -> None:
-    items = _items("cnbc")
-    assert [it.title for it in items] == [
-        "Sample: Grocer Alpha agrees merger with rival Beta",  # offered by both feeds
-        "Sample: Stocks slide as yields climb",
-        "Sample: Lender Gamma & Sons opens a new desk",
-        "Sample: Carmaker Delta plans a new factory",
-        "Sample: Retailer Epsilon warns on quarterly profit",
-    ]
-    assert {it.publisher for it in items} == {"CNBC"}
-    assert items[0].published_at == dt.datetime(2026, 12, 24, 16, 30, tzinfo=dt.timezone.utc)
-
-
-def test_a_link_that_is_not_https_is_not_kept() -> None:
-    assert b"http://www.cnbc.com/" in (FIX / "feed_cnbc_finance.xml").read_bytes()
-    assert all(it.link.startswith("https://") for source_id in INVESTING_FEEDS for it in _items(source_id))
+def test_the_list_holds_four_accepted_feeds_and_no_other() -> None:
+    assert {i: o.url for i, o in INVESTING_FEEDS.items()} == dict(
+        zip(("semafor", "pewire", "hedgeweek", "altcredit"), FOUR, strict=True))
+    # one link is one row, under the source that stores it first: a CNBC article read here before Finnhub gives it would
+    # never reach Global, the AI tab, the Overview or the Digest
+    assert "cnbc" not in INVESTING_FEEDS
 
 
 def test_semafor_keeps_its_business_items_only() -> None:
@@ -129,9 +102,9 @@ class _Db:
 
 def _run(monkeypatch: pytest.MonkeyPatch, db: _Db, down: str = "") -> dict[str, feeds.FeedRun]:
     def fetch_feed(client: httpx.Client, url: str) -> bytes:
-        if url not in SIX or url == down:
+        if url not in FOUR or url == down:
             raise SourceError(f"{httpx.URL(url).host} answered HTTP 503")
-        return (FIX / SIX[url]).read_bytes()
+        return (FIX / FOUR[url]).read_bytes()
 
     def fetch_json(*a: object) -> object:
         raise SourceError("down")
@@ -144,7 +117,7 @@ def _run(monkeypatch: pytest.MonkeyPatch, db: _Db, down: str = "") -> dict[str, 
 def test_stored_as_news_of_region_investing_and_a_second_run_adds_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     db = _Db()
     first = _run(monkeypatch, db)
-    counts = {"cnbc": 5, "semafor": 2, "pewire": 10, "hedgeweek": 10, "altcredit": 3}
+    counts = {"semafor": 2, "pewire": 10, "hedgeweek": 10, "altcredit": 3}
     assert {i: (first[i].result, first[i].rows_added) for i in INVESTING_FEEDS} == {i: ("success", n) for i, n in counts.items()}
     assert {row[1:] for row in db.items.values()} == {("news", "investing")}
     assert {i: sum(row[0] == i for row in db.items.values()) for i in counts} == counts
@@ -154,15 +127,15 @@ def test_stored_as_news_of_region_investing_and_a_second_run_adds_nothing(monkey
 
 def test_they_are_stored_after_every_source_that_was_there_before(monkeypatch: pytest.MonkeyPatch) -> None:
     order = list(_run(monkeypatch, _Db()))
-    assert order[-5:] == list(INVESTING_FEEDS)
-    assert set(FEEDS) | {"worldbank", feeds.GOOGLE_NEWS_ID} <= set(order[:-5])
+    assert order[-4:] == list(INVESTING_FEEDS)
+    assert set(FEEDS) | {"worldbank", feeds.GOOGLE_NEWS_ID} <= set(order[:-4])
 
 
-@pytest.mark.parametrize("down", sorted(SIX))
+@pytest.mark.parametrize("down", sorted(FOUR))
 def test_one_failed_feed_stops_no_other(monkeypatch: pytest.MonkeyPatch, down: str) -> None:  # REQ-2108, AC-2110
     db = _Db()
     runs = _run(monkeypatch, db, down)
-    mine = next(i for i, (_p, list_) in INVESTING_FEEDS.items() if down in [f.url for f in list_])
+    mine = next(i for i, outlet in INVESTING_FEEDS.items() if down == outlet.url)
     assert runs[mine].result == "failed" and "HTTP 503" in (runs[mine].error or "")
     assert (mine, "failed", 0, runs[mine].error) in db.runs
     for other in set(INVESTING_FEEDS) - {mine}:

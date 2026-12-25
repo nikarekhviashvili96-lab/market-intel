@@ -14,8 +14,9 @@ stored is skipped). One run record per source in `core.job_runs`.
   (parse_worldbank); and the AI sources in AI_FEEDS, stored with region 'ai' (docs/domain/radar-sources.md,
   docs/domain/ai-news-sources.md, checked 2026-12-12). IMF, IADI, EBRD, Anthropic and Meta AI have no feed a script
   can read and are not listed.
-- SPEC-0021: News → Investing's five outlets in INVESTING_FEEDS, stored with region 'investing' after every other source
-  (docs/domain/investing-news-sources.md, checked 2026-12-22 and 2026-12-25); never given to an AI model.
+- SPEC-0021: News → Investing's outlets in INVESTING_FEEDS, region 'investing' (docs/domain/investing-news-sources.md,
+  checked 2026-12-22 and 2026-12-25); never given to an AI model. They are asked only after every other source is
+  stored, and read more strictly: `_fetch_outlet`, `read_outlet`.
 
 News and Radar never fail the daily job: a source that fails is recorded as failed and printed as a note.
 """
@@ -25,6 +26,9 @@ from __future__ import annotations
 import datetime as dt
 import email.utils
 import re
+import threading
+import time
+import urllib.parse
 import uuid
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Iterable
@@ -53,7 +57,6 @@ class Feed:
     lifestyle: bool = False  # drop lifestyle headlines (D-041), as for Finnhub's news
     newest: int | None = None  # keep only this many of the newest items, so one busy outlet cannot fill the list
     exclude: str | None = None  # drop items whose title matches this pattern (a feed that mixes in jobs or tenders)
-    https_only: bool = False  # drop items whose link is not https (SPEC-0021)
 
 
 # A vacancy, a tender or a procurement notice is not regulatory news (SPEC-0013: the SRB's feed mixes them in).
@@ -152,21 +155,31 @@ GEORGIA_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
                                          lifestyle=True),)),
 }
 
-# SPEC-0021 REQ-2103: News → Investing. The six feeds the owner said yes to on 2026-12-22 (§4.1 rows 1–6), one source per
-# outlet, owner-only, title and link only. No headline is dropped here by its title: the site decides what it shows
+
+@dataclass(frozen=True)
+class Outlet:
+    publisher: str
+    url: str
+    site: str  # its own site: the feed is read from it, and an item is kept only when its link is on it
+    only: str | None = None  # as in Feed
+    newest: int | None = None  # as in Feed
+
+
+# SPEC-0021 REQ-2103: News → Investing. Feeds the owner said yes to on 2026-12-22 (§4.1), one source per outlet,
+# owner-only, title and link only. No headline is dropped here by its title: the site decides what it shows
 # (web/lib/news-investing.ts). Private Equity Wire's and Hedgeweek's feeds hold 100 items each: their ten newest a run.
-INVESTING_FEEDS: dict[str, tuple[str, tuple[Feed, ...]]] = {
-    "cnbc": ("CNBC", (
-        Feed("News", "https://www.cnbc.com/id/10000664/device/rss/rss.html", https_only=True),  # Finance
-        Feed("News", "https://www.cnbc.com/id/10001147/device/rss/rss.html", https_only=True),  # Business News
-    )),
-    "semafor": ("Semafor", (Feed("News", "https://www.semafor.com/rss.xml", only="Business", https_only=True),)),
-    "pewire": ("Private Equity Wire", (
-        Feed("News", "https://privateequitywire.com/feed/", newest=10, https_only=True),)),
-    "hedgeweek": ("Hedgeweek", (Feed("News", "https://hedgeweek.com/feed/", newest=10, https_only=True),)),
-    "altcredit": ("Alternative Credit Investor", (
-        Feed("News", "https://alternativecreditinvestor.com/feed/", https_only=True),)),
+# CNBC's two feeds are not read: a link is one row, under the source that stores it first, so a CNBC article stored here
+# would never be Finnhub's, and would be missing from Global, the AI tab, the Overview and the Digest (PLAN-0009, deviations).
+INVESTING_FEEDS: dict[str, Outlet] = {
+    "semafor": Outlet("Semafor", "https://www.semafor.com/rss.xml", "semafor.com", only="Business"),
+    "pewire": Outlet("Private Equity Wire", "https://privateequitywire.com/feed/", "privateequitywire.com", newest=10),
+    "hedgeweek": Outlet("Hedgeweek", "https://hedgeweek.com/feed/", "hedgeweek.com", newest=10),
+    "altcredit": Outlet("Alternative Credit Investor", "https://alternativecreditinvestor.com/feed/",
+                        "alternativecreditinvestor.com"),
 }
+OUTLET_SECONDS = 60  # one outlet's whole answer, redirects included
+OUTLETS_WAIT = 75.0  # all of them together (they are asked at the same time)
+_clock = time.monotonic
 
 # SPEC-0016 REQ-1651: Georgia news from Google News' RSS search — English, the last two days, never the bare word
 # "Georgia" (the US state fills such a search). The publisher of each item is the feed's own <source>. The query still
@@ -224,12 +237,16 @@ def _parse_date(text: str) -> dt.datetime | None:
         return None
     if stamp.tzinfo is None:
         stamp = stamp.replace(tzinfo=dt.timezone.utc)
-    return stamp.astimezone(dt.timezone.utc)
+    try:
+        return stamp.astimezone(dt.timezone.utc)
+    except OverflowError:  # the last day of year 9999, west of Greenwich: no usable date
+        return None
 
 
 # D-108: a CDATA section (left as it is), or an "&" that does not begin a reference ("&amp;", "&#38;", "&#x26;",
-# "&name;"). The ECB's publications feed sent "R&D" inside a <description> from 2026-12-18 on.
-_BARE_AMPERSAND = re.compile(rb"<!\[CDATA\[.*?\]\]>|&(?![A-Za-z_][A-Za-z0-9._-]*;|#[0-9]+;|#x[0-9A-Fa-f]+;)", re.DOTALL)
+# "&name;"). The ECB's publications feed sent "R&D" inside a <description> from 2026-12-18 on. An unclosed section takes
+# the rest of the file with it (such a file is refused either way): one search, not one per opening.
+_BARE_AMPERSAND = re.compile(rb"<!\[CDATA\[(?:.*?\]\]>|.*)|&(?![A-Za-z_][A-Za-z0-9._-]*;|#[0-9]+;|#x[0-9A-Fa-f]+;)", re.DOTALL)
 
 
 def _parse_xml(data: bytes, label: str) -> ET.Element:
@@ -305,8 +322,6 @@ def parse_feed(data: bytes, publisher: str, feed: Feed) -> list[FeedItem]:
             continue  # SPEC-0012: a regional outlet's item about another country
         if any(s.lower() in have for s in feed.skip):
             continue  # sponsored or partner content
-        if feed.https_only and not link.startswith("https://"):
-            continue
         if feed.lifestyle and is_lifestyle(title):
             continue  # D-041's filter, the same for Georgia news (SPEC-0012 REQ-1206)
         if feed.exclude and re.search(feed.exclude, title, re.IGNORECASE):
@@ -318,6 +333,34 @@ def parse_feed(data: bytes, publisher: str, feed: Feed) -> list[FeedItem]:
     if feed.newest is not None:
         items = sorted(items, key=lambda it: it.published_at, reverse=True)[: feed.newest]
     return items
+
+
+# ── News → Investing's outlets (SPEC-0021): their own site, in plain UTF-8, dated by now ─────────────────────────────
+_XML_ENCODING = re.compile(rb"^\s*<\?xml[^>]*?encoding\s*=\s*[\"']([^\"'>]*)", re.I)
+
+
+def _on_site(url: str, site: str) -> bool:
+    """An https address on `site` or a subdomain of it, with no user name and no port of its own."""
+    try:
+        parts = urllib.parse.urlsplit(url)
+        host = (parts.hostname or "").lower()
+        # a host of plain letters only: a browser ends the host at a backslash, urllib does not
+        return (parts.scheme == "https" and parts.netloc.lower() == host and re.fullmatch(r"[a-z0-9.-]+", host) is not None
+                and (host == site or host.endswith("." + site)))
+    except ValueError:
+        return False
+
+
+def read_outlet(data: bytes, outlet: Outlet, now: dt.datetime) -> tuple[list[FeedItem], int]:
+    """(the outlet's items, how many were dropped because their link is not on its own site or their date is more than a
+    day ahead). An outlet's feed can so never store a regulator's address, nor stand first in the list for years."""
+    encoding = _XML_ENCODING.search(data)
+    if b"\0" in data or data.startswith((b"\xff\xfe", b"\xfe\xff")) or (encoding and encoding[1].lower() != b"utf-8"):
+        raise FeedParseError(f"{outlet.publisher}: the feed is not UTF-8 text; refused")  # _ENTITY reads UTF-8 only
+    found = unique(parse_feed(data, outlet.publisher, Feed("News", outlet.url, only=outlet.only)))
+    items = [it for it in found if _on_site(it.link, outlet.site) and it.published_at <= now + dt.timedelta(days=1)]
+    newest = sorted(items, key=lambda it: it.published_at, reverse=True)[: outlet.newest] if outlet.newest else items
+    return newest, len(found) - len(items)
 
 
 # ── Google News: Georgia the country, not the US state (SPEC-0016 REQ-1651) ────────────────────────────────────────
@@ -610,6 +653,9 @@ def fetch_json(client: httpx.Client, url: str, params: dict[str, str]) -> object
 
 # ── fetching and storing ───────────────────────────────────────────────────────────────────────────────────────────
 def fetch_feed(client: httpx.Client, url: str) -> bytes:
+    outlet = next((o for o in INVESTING_FEEDS.values() if o.url == url), None)
+    if outlet is not None:
+        return _fetch_outlet(client, outlet)
     host = httpx.URL(url).host
     try:
         response = client.get(url, timeout=30, follow_redirects=True, headers={"User-Agent": USER_AGENT})
@@ -618,6 +664,34 @@ def fetch_feed(client: httpx.Client, url: str) -> bytes:
     if response.status_code != 200:
         raise SourceError(f"{host} answered HTTP {response.status_code}")
     return response.content
+
+
+def _fetch_outlet(client: httpx.Client, outlet: Outlet) -> bytes:
+    """An Investing outlet's feed, read in pieces: at most MAX_BYTES, at most OUTLET_SECONDS, and from its own site alone,
+    every redirect on the way included."""
+    url, host = outlet.url, httpx.URL(outlet.url).host
+    end = _clock() + OUTLET_SECONDS
+    try:
+        for _hop in range(5):
+            with client.stream("GET", url, timeout=15, follow_redirects=False, headers={"User-Agent": USER_AGENT}) as response:
+                if response.next_request is not None:
+                    url = str(response.next_request.url)
+                    if not _on_site(url, outlet.site):
+                        raise SourceError(f"{host} redirects to another site; not followed")
+                    continue
+                if response.status_code != 200:
+                    raise SourceError(f"{host} answered HTTP {response.status_code}")
+                body = bytearray()
+                for piece in response.iter_bytes():
+                    body += piece
+                    if len(body) > MAX_BYTES:
+                        raise SourceError(f"{host}: the answer is larger than {MAX_BYTES} bytes")
+                    if _clock() > end:
+                        raise SourceError(f"{host} gave no whole answer in {OUTLET_SECONDS} s")
+                return bytes(body)
+        raise SourceError(f"{host}: too many redirects")
+    except httpx.HTTPError as exc:
+        raise SourceError(f"request to {host} failed: {type(exc).__name__}") from None
 
 
 def fetch_finnhub(client: httpx.Client, token: str) -> object:
@@ -640,6 +714,12 @@ class FeedRun:
     result: str
     rows_added: int
     error: str | None
+    dropped: int = 0  # an Investing outlet's items that read_outlet refused
+
+    def line(self) -> str:
+        """The run's line in the public log."""
+        dropped = f", dropped {self.dropped} (not on its own site, or dated ahead)" if self.dropped else ""
+        return f"{self.source_id}: {self.result}, items added {self.rows_added}{dropped}"
 
 
 SQL_INSERT = (
@@ -659,6 +739,7 @@ def store(
     load: Callable[[], list[FeedItem]],
     now: Callable[[], dt.datetime],
     region: str = "global",
+    dropped: int = 0,
 ) -> FeedRun:
     """One source's run: load its items, insert those whose link is new, write one run record. `region` (SPEC-0012):
     "global" for Finnhub and the Radar, "georgia" for the Georgia outlets, "investing" for Investing's (SPEC-0021)."""
@@ -676,7 +757,7 @@ def store(
             ))
             added = max(cur.rowcount or 0, 0)
             _record(conn, run_id, source_id, started, now(), "success", added, None)
-        return FeedRun(source_id, "success", added, None)
+        return FeedRun(source_id, "success", added, None, dropped)
     except (SourceError, FredParseError, psycopg.Error) as exc:
         error = f"database error: {type(exc).__name__}" if isinstance(exc, psycopg.Error) else str(exc)
         _record(conn, run_id, source_id, started, now(), "failed", 0, error)
@@ -697,14 +778,14 @@ def run_all(
     conn: psycopg.Connection, client: httpx.Client, finnhub_key: str, now: Callable[[], dt.datetime]
 ) -> list[FeedRun]:
     """Finnhub (when its key is set), every regulator in FEEDS, then every Georgia outlet in GEORGIA_FEEDS (SPEC-0012),
-    the AI sources, the World Bank and Google News for Georgia (SPEC-0016), and last Investing's outlets (SPEC-0021);
-    each source is its own run. The sources are fetched at the same time (threads; the database writes stay one after
-    another)."""
+    the AI sources, the World Bank and Google News for Georgia (SPEC-0016); each source is its own run. The sources
+    are fetched at the same time (threads; the database writes stay one after another). Investing's outlets (SPEC-0021)
+    are asked only when all of these are stored, so nothing they answer can cost the Radar a row."""
     jobs: list[tuple[str, str, str, Callable[[], list[FeedItem]]]] = []
     if finnhub_key:
         jobs.append(("finnhub", "news", "global", lambda: parse_finnhub(fetch_finnhub(client, finnhub_key))))
-
-    def add(kind: str, region: str, registry: dict[str, tuple[str, tuple[Feed, ...]]]) -> None:
+    for kind, region, registry in (("radar", "global", FEEDS), ("news", "georgia", GEORGIA_FEEDS),
+                                   ("news", "ai", AI_FEEDS)):
         for source_id, (publisher, feeds) in registry.items():
             def load(publisher: str = publisher, feeds: tuple[Feed, ...] = feeds) -> list[FeedItem]:
                 items: list[FeedItem] = []
@@ -713,18 +794,12 @@ def run_all(
                 return unique(items)
 
             jobs.append((source_id, kind, region, load))
-
-    add("radar", "global", FEEDS)
-    add("news", "georgia", GEORGIA_FEEDS)
-    add("news", "ai", AI_FEEDS)
     jobs.append(("worldbank", "radar", "global",
                  lambda: parse_worldbank(fetch_json(client, WORLD_BANK_URL, WORLD_BANK_PARAMS))))
     # SPEC-0016 REQ-1651: Google News for Georgia, after the outlets — their items of this run are stored first, so a
     # headline an outlet's own feed gave is not stored again from Google News
     jobs.append((GOOGLE_NEWS_ID, "news", "georgia",
                  lambda: parse_google_news(fetch_feed(client, GOOGLE_NEWS_GEORGIA_URL)).items))
-    # SPEC-0021: after every source that was here before, so nothing about these can stop the Radar or change its rows
-    add("news", "investing", INVESTING_FEEDS)
     with ThreadPoolExecutor(max_workers=8) as pool:
         fetched = [(sid, kind, region, pool.submit(_settle, load)) for sid, kind, region, load in jobs]
     runs: list[FeedRun] = []
@@ -733,7 +808,32 @@ def run_all(
         if sid == GOOGLE_NEWS_ID:
             load = _without_stored_titles(conn, load, now)
         runs.append(store(conn, sid, kind, load, now, region))
-    return runs
+    return runs + _run_investing(conn, client, now)
+
+
+def _run_investing(conn: psycopg.Connection, client: httpx.Client, now: Callable[[], dt.datetime]) -> list[FeedRun]:
+    """Investing's outlets, asked at the same time and waited for OUTLETS_WAIT seconds at most. The threads are daemons: one
+    that is still waiting then (a server that never begins its answer) is left behind and does not hold the job."""
+    done: dict[str, Callable[[], list[FeedItem]]] = {}
+    dropped: dict[str, int] = {}
+
+    def ask(source_id: str, outlet: Outlet) -> None:
+        def load() -> list[FeedItem]:
+            items, dropped[source_id] = read_outlet(fetch_feed(client, outlet.url), outlet, now())
+            return items
+        done[source_id] = _settle(load)
+
+    def late() -> list[FeedItem]:
+        raise SourceError(f"the outlet did not answer in {OUTLETS_WAIT:.0f} s")
+
+    threads = [threading.Thread(target=ask, args=pair, daemon=True) for pair in INVESTING_FEEDS.items()]
+    end = time.monotonic() + OUTLETS_WAIT
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(max(0.0, end - time.monotonic()))
+    return [store(conn, source_id, "news", done.get(source_id, late), now, "investing", dropped.get(source_id, 0))
+            for source_id in INVESTING_FEEDS]
 
 
 # Titles of the Georgia news stored in the last weeks, whatever the source: an outlet's own item, or the same headline
@@ -772,12 +872,15 @@ def unique(items: list[FeedItem]) -> list[FeedItem]:
 
 
 def _settle(load: Callable[[], list[FeedItem]]) -> Callable[[], list[FeedItem]]:
-    """Run a fetch now; hand `store` a load that returns its items or raises its error, as if it ran there."""
+    """Run a fetch now; hand `store` a load that returns its items or raises its error, as if it ran there. Any error of
+    reading one feed (an encoding Python does not know, a parser's own fault …) is that feed's failed run, never the job's."""
     try:
         items = load()
     except Exception as exc:  # noqa: BLE001 — re-raised inside store, which decides what is a failed run
         # bound as a default: Python deletes `exc` when this block ends, so a plain closure raised NameError
-        def fail(error: Exception = exc) -> list[FeedItem]:
+        known = isinstance(exc, (SourceError, FredParseError, psycopg.Error))
+
+        def fail(error: Exception = exc if known else SourceError(f"unreadable: {type(exc).__name__}")) -> list[FeedItem]:
             raise error
         return fail
     return lambda: items
