@@ -6,11 +6,13 @@
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { marketWord } from "../lib/market-hours";
 import { FAKE_URL, SELL_PORTFOLIO, SELL_PORTFOLIO_NAME, STORY_PICTURE, TEST_EMAIL, TEST_PASSWORD, UNSAFE_TITLE } from "./fake-supabase";
 
 type Switches = {
   role?: "owner" | "viewer" | "none"; digest?: "sample" | "none" | "today"; radar?: 0 | 1; flag?: string;
-  story?: "plain" | "picture" | "host" | "nocause" | "unsafe"; movers?: "none" | "news" | "unsafe"; lari?: "default" | "full" | "stale"; nofund?: 0 | 1;
+  story?: "plain" | "picture" | "host" | "nocause" | "unsafe"; movers?: "none" | "news" | "unsafe"; lari?: "default" | "full" | "stale"; nofund?: 0 | 1; latefund?: 0 | 1;
+  watch?: "lists" | "none" | "rise" | "fall"; quiet?: 1;
 };
 const fake = (s: Switches) => fetch(`${FAKE_URL}/__fake/today?${new URLSearchParams(Object.entries(s).map(([k, v]) => [k, String(v)]))}`, { method: "POST" });
 const DEMO = "00000000-0000-4000-8000-0000000000d1";
@@ -26,7 +28,7 @@ test.beforeEach(async ({ page }) => {
   );
 });
 test.afterEach(async () => {
-  await fake({ role: "owner", digest: "sample", radar: 0, flag: "none", story: "plain", movers: "none", lari: "default", nofund: 0 });
+  await fake({ role: "owner", digest: "sample", radar: 0, flag: "none", story: "plain", movers: "none", lari: "default", nofund: 0, latefund: 0, watch: "lists" });
 });
 
 async function logIn(page: Page) {
@@ -70,7 +72,10 @@ test("login lands on Today, and / answers with the page itself — no redirect t
   const cities = await texts(page.locator('[data-testid="today-times"] > li'));
   expect(cities).toHaveLength(3);
   for (const [i, [name, zone]] of ([["Tbilisi", "Asia/Tbilisi"], ["London", "Europe/London"], ["New York", "America/New_York"]] as const).entries()) {
-    expect(cities[i]).toMatch(new RegExp(`^${name} ${inZone(zone, stamp)}( (open|closed))?$`));
+    // the word is the calendar's for that very moment (its own cases: tests/market-hours.test.ts), and it is there
+    const word = marketWord(name, new Date(stamp));
+    if (name !== "Tbilisi") expect(word, `${name}: the calendar covers today`).toMatch(/^(open|closed)$/);
+    expect(cities[i]).toBe([name, inZone(zone, stamp), ...(word ? [word] : [])].join(" "));
   }
   expect(cities[0], "no word for Tbilisi: no trading calendar is known").not.toMatch(/open|closed/);
   // the mark in the header leads back here from any page
@@ -276,6 +281,22 @@ test("a mover without a stored headline shows none, and says nothing about it", 
   await expect(page.getByTestId("mover-headline")).toHaveCount(0);
 });
 
+test("with no ticker on any list there is no movers block; with no faller, or no riser, only the other card", async ({ page }) => {
+  await fake({ watch: "none" });
+  await logIn(page);
+  await openToday(page);
+  expect(await order(page)).toEqual(BLOCKS.filter((b) => b !== "movers"));
+  for (const [watch, there, gone, sign] of [["rise", "up", "down", "+"], ["fall", "down", "up", "−"]] as const) {
+    await fake({ watch });
+    await openToday(page);
+    expect(await order(page)).toEqual(BLOCKS);
+    await expect(page.getByTestId(`mover-${there}`)).toHaveCount(1);
+    expect(squeeze(await page.getByTestId(`mover-${there}`).getByTestId("mover-pct").innerText()).startsWith(sign)).toBe(true);
+    await expect(page.getByTestId(`mover-${gone}`), `${watch}: no card for the other side`).toHaveCount(0);
+    await expect(page.locator('[data-testid="today-movers"] li')).toHaveCount(1);
+  }
+});
+
 // ---------------------------------------------------------------- block 7, the chart
 
 test("the comparison chart: three periods from one read, every line named with its fund", async ({ page }) => {
@@ -313,6 +334,21 @@ test("a fund without closes is left out of the chart and named under it", async 
   const block = page.getByTestId("today-compare");
   await expect(block.locator(".recharts-line")).toHaveCount(3, { timeout: 20_000 });
   await expect(block.getByTestId("compare-missing")).toHaveText(/^Left out, no closes stored for this period: Bonds \(TLT/);
+});
+
+test("a fund whose closes stopped is marked stale with its last date; the others are not", async ({ page }) => {
+  await fake({ latefund: 1 });
+  await logIn(page);
+  await openToday(page);
+  const marks = page.getByTestId("compare-stale");
+  await expect(marks).toHaveCount(1);
+  await expect(marks).toHaveText(/^stale\s*TLT: last close [A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+  const shown = new Date(`${/close (.+)$/.exec(squeeze(await marks.innerText()))![1]} UTC`).toISOString().slice(0, 10);
+  expect(shown < new Date(Date.now() - 14 * 86_400_000).toISOString().slice(0, 10)).toBe(true);
+  await fake({ latefund: 0 });
+  await openToday(page);
+  await expect(page.getByTestId("today-compare")).toBeVisible();
+  await expect(marks).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------- the Radar (its three newest items: PLAN-0008 T16)
@@ -354,14 +390,15 @@ test("a viewer sees no block of the owner's and nothing from a source that is no
   // PLAN-0006 T20: the owner's Newsletter tab is not in a viewer's Today — neither its address nor its name, in any letter case
   expect(html.toLowerCase(), "a viewer's Today names no newsletter").not.toContain("newsletter");
 
-  // the same account as the owner, right after: the blocks are back (nothing was kept from the viewer's request)
-  await fake({ role: "owner" });
+  // the same account as the owner, right after: the blocks are back. `quiet`: the site is not told to drop what it
+  // keeps, so what the viewer's request left in the cache is still there — only the role in the key keeps them apart
+  await fake({ role: "owner", quiet: 1 });
   await openToday(page);
   expect(await order(page)).toEqual(BLOCKS);
   const mine = await (await page.context().request.get("/")).text();
   for (const word of ["NBGGELUSD", "lari-card", "mover-", "Full digest"]) expect(mine, `the check itself: the owner's answer holds ${word}`).toContain(word);
   // and the other way round
-  await fake({ role: "viewer" });
+  await fake({ role: "viewer", quiet: 1 });
   await openToday(page);
   expect(await order(page)).toEqual([]);
 });
