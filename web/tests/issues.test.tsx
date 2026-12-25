@@ -330,6 +330,9 @@ describe("the code of the two pages", () => {
     ...readdirSync(join(WEB, "app", "components", "issues")).map((n) => join("app", "components", "issues", n)),
     join("app", "regulatory", "newsletter", "page.tsx"),
     join("app", "regulatory", "newsletter", "[id]", "page.tsx"),
+    join("app", "markets", "weekly", "page.tsx"),
+    join("app", "markets", "weekly", "[id]", "page.tsx"),
+    join("lib", "weekly-issue.ts"),
     join("lib", "issues.ts"),
     join("lib", "issue-look.ts"),
   ];

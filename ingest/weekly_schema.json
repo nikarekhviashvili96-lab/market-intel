@@ -1,0 +1,37 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["market", "ai"],
+ "properties": {
+  "market": {
+   "type": "array",
+   "maxItems": 10,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["text", "cause_id"],
+    "properties": {
+     "text": {"type": "string"},
+     "cause_id": {"type": ["string", "null"]}
+    }
+   }
+  },
+  "ai": {
+   "type": "array",
+   "maxItems": 4,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["item", "opening", "text", "rests_on", "link", "what_is_practical"],
+    "properties": {
+     "item": {"type": "string"},
+     "opening": {"type": "string"},
+     "text": {"type": "string"},
+     "rests_on": {"type": "string", "enum": ["page", "document"]},
+     "link": {"type": "string"},
+     "what_is_practical": {"type": "string"}
+    }
+   }
+  }
+ }
+}

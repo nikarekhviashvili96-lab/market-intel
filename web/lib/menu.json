@@ -6,7 +6,8 @@
       "owns": ["/markets", "/series"],
       "tabs": [
         { "href": "/markets", "name": "Overview", "sees": "everyone", "why": "sources", "sources": ["fred", "fred-third-party", "yahoo", "fmp", "nbg", "geostat", "finnhub"] },
-        { "href": "/markets/digest", "name": "Digest", "sees": "owner", "why": "page", "sources": [] }
+        { "href": "/markets/digest", "name": "Digest", "sees": "owner", "why": "page", "sources": [] },
+        { "href": "/markets/weekly", "name": "Weekly", "sees": "owner", "why": "page", "sources": [] }
       ]
     },
     {

@@ -509,13 +509,13 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
 }
 
 /*
- * The factsheet on paper (REQ-1616): printing is always the light theme on white, whatever the screen shows. These are
- * DESIGN.md's light tokens, restated for print on a page that holds a factsheet, so a dark token (light-grey text,
- * dark panels) never reaches the printer.
+ * The factsheet (REQ-1616) and the Weekly letter (SPEC-0020) on paper: printing is always the light theme on white,
+ * whatever the screen shows. These are DESIGN.md's light tokens, restated for print on a page that holds one of the two,
+ * so a dark token (light-grey text, dark panels) never reaches the printer.
  */
 @media print {
-  :root:has([data-factsheet]),
-  :root[data-theme="dark"]:has([data-factsheet]) {
+  :root:has([data-factsheet], [data-letter]),
+  :root[data-theme="dark"]:has([data-factsheet], [data-letter]) {
     --bg: #ffffff;
     --panel: #ffffff;
     --bar: #ffffff;

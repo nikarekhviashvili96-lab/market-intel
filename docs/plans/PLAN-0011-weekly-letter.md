@@ -159,8 +159,8 @@ Each is **Claude's recommendation, taken on the owner's word of 2026-12-25**.
   same filter in `ingest/digest_facts.py`, `docs/domain/ai-news-sources.md`. (REQ-2011; AC-2015) — verify: pytest on the
   feed test and `tests/test_digest_facts.py` (unedited); `web/tests/menu-list.test.tsx` (its case that the menu names
   the regions' sources, unedited); CI `gates`, `migrate`; after the next feeds run the owner sees the three on News → AI
-- [ ] T2 — **The week's facts by code** (PR-2; frozen part: no): `ingest/weekly_facts.py`, the Digest's formatters imported, fixed list of public series, fixed reason texts, the synthetic fixture week. (REQ-2003, REQ-2008; AC-2002, AC-2007 facts, AC-2013 facts) — verify: `pytest tests/test_weekly_facts.py`
-- [ ] T3 — **Candidates, and the reading step's terms parameter** (PR-2b; **frozen part: yes**,
+- [x] T2 — **The week's facts by code** (PR-2; frozen part: no): `ingest/weekly_facts.py`, the Digest's formatters imported, fixed list of public series, fixed reason texts, the synthetic fixture week. (REQ-2003, REQ-2008; AC-2002, AC-2007 facts, AC-2013 facts) — verify: `pytest tests/test_weekly_facts.py`
+- [x] T3 — **Candidates, and the reading step's terms parameter** (PR-2b; **frozen part: yes**,
   `ingest/newsletter_sources.py`: before 1 January 12:00 UTC or after the issue is seen). Failing tests first:
   `tests/test_weekly_ai.py`, among them "the reading step asks the terms it is given" (without the parameter an AI
   source is refused; with `weekly_terms` it is read, and only on its own site). Then the parameter, default
@@ -170,9 +170,9 @@ Each is **Claude's recommendation, taken on the owner's word of 2026-12-25**.
   links as a parameter. Security review, second round (the reading of the newsletter). (REQ-2005, REQ-2006, REQ-2011
   marks; AC-2008; AC-2017 caps, the headline cap tested with the mark turned on) — verify:
   `pytest tests/test_weekly_ai.py tests/test_newsletter_sources.py tests/test_newsletter_pdf.py tests/test_newsletter_terms.py tests/test_newsletter_run.py`, the last four unedited
-- [ ] T4 — **The Weekly's guard** (PR-3; frozen part: no; after T3): `ingest/weekly_guard.py` on `newsletter_guard` as a kind plug-in, `ingest/weekly_words.json`, `ingest/weekly_render.py` (source lines). Its own wrapper gives the two word lists one retry then refusal, and refuses a second answer without "What is practical". Security review. (REQ-2005, REQ-2007, REQ-2002 limits; AC-2005, AC-2006, AC-2016, AC-2018 lines; M-001, M-002) — verify: `pytest tests/test_weekly_guard.py tests/test_weekly_render.py tests/test_newsletter_guard.py`
+- [x] T4 — **The Weekly's guard** (PR-3; frozen part: no; after T3): `ingest/weekly_guard.py` on `newsletter_guard` as a kind plug-in, `ingest/weekly_words.json`, `ingest/weekly_render.py` (source lines). Its own wrapper gives the two word lists one retry then refusal, and refuses a second answer without "What is practical". Security review. (REQ-2005, REQ-2007, REQ-2002 limits; AC-2005, AC-2006, AC-2016, AC-2018 lines; M-001, M-002) — verify: `pytest tests/test_weekly_guard.py tests/test_weekly_render.py tests/test_newsletter_guard.py`
 - [ ] T5 — **The run: prepare, guard, store** (PR-4; frozen part: no; after T3): `ingest/weekly.py`, `ingest/weekly_prompt.md`, `ingest/weekly_schema.json`; title and week by code; facts and their hash stored; "no material" stored as refused; counts only in the log; nothing of the portfolio read. (REQ-2001, REQ-2002, REQ-2008; AC-2007, AC-2013) — verify: `pytest tests/test_weekly_run.py`; `tests/db/test_weekly_store.py` in CI
-- [ ] T6 — **Markets → Weekly: tab, list, page, print** (PR-5; frozen part: no): `web/app/markets/weekly/` and `[id]/`, `WeeklyIssueView.tsx`, `ISSUE_PLACES.weekly`, the owner-only tab; "No weekly letter yet"; a print stylesheet and "Save as PDF" (reused from PLAN-0006 T19 if that exists by then). The tab's tests change as listed in §1. (REQ-2001, REQ-2002; AC-2001, AC-2009, AC-2018; AC-2007 short issue) — verify: `web/e2e/newsletters.spec.ts` new cases "two kinds, two places", "who sees what", "the weekly issue page", "a short weekly issue", "print layout" (CI); pictures at 375 and 1440, light and dark
+- [x] T6 — **Markets → Weekly: tab, list, page, print** (PR-5; frozen part: no): `web/app/markets/weekly/` and `[id]/`, `WeeklyIssueView.tsx`, `ISSUE_PLACES.weekly`, the owner-only tab; "No weekly letter yet"; a print stylesheet and "Save as PDF" (reused from PLAN-0006 T19 if that exists by then). The tab's tests change as listed in §1. (REQ-2001, REQ-2002; AC-2001, AC-2009, AC-2018; AC-2007 short issue) — verify: `web/e2e/newsletters.spec.ts` new cases "two kinds, two places", "who sees what", "the weekly issue page", "a short weekly issue", "print layout" (CI); pictures at 375 and 1440, light and dark
 - [ ] T7 — **The table of weekly returns** (PR-6; migration M2; **frozen part: yes**, before 1 January 12:00 UTC or after the issue is seen). Failing test first: `tests/db/test_weekly_returns_access.py` (every role; no update or delete; no column beyond the five). Security review. (REQ-2004; AC-2004) — verify: CI `gates`, `migrate` dry run shows one new migration
 - [ ] T8 — **The portfolio sentence** (PR-7, after T6 and T7; frozen part: no): `web/lib/weekly-portfolio.ts` with the pages' own return functions; the portfolio is read only through `ownerOnly()` (`web/lib/cached.ts`; REVIEW.md's invariant, ADR-0104); saved under the owner's session, shown on the page and in print; the two fixed lines. Security review. (REQ-2004; AC-2003, AC-2013 page) — verify: `web/tests/weekly-portfolio.test.ts`; e2e "the portfolio line"
 
@@ -316,6 +316,82 @@ second round (allowed: a critical finding, and the newsletter's reading): verdic
 the table can be deleted, so the key would have stopped the owner's account from ever being removed; `markets.issues`
 leaves it out for the same reason, and ADR-0107 asks only for the column. The rows of a removed account stay (an id, two
 percentages, a time); erasing them needs a migration.
+2026-12-25 — T2: built (`ingest/weekly_facts.py`); 19 tests, seen failing first. Three points the spec leaves open, each
+one line to change. (1) "Lowest (highest) close since" is said only when the earlier date is at least 30 days before the
+week; "since last Tuesday" would say nothing. (2) A series is also left out, and named, when it has no value for the
+last trading day of the week before: an older close would make the move longer than a week. (3) The monthly figures
+are read as they were known when the week ended (`markets.observations` by its storing time, as the Digest's own
+question for releases), so that a letter for a past week holds no figure published later.
+2026-12-25 — T2, after the independent review: a monthly figure is told in the week it was first stored; one restated
+later in the month was told again as released. And `closes_are_stored` says whether the week's last trading day is in
+the stored closes (REQ-2003): false when the funds have closes of the week and none of its Friday; on the Fridays New
+York is closed (`docs/domain/market-hours.md`, up to 2028) the Thursday's count. A week without any close stays the thin
+week of AC-2007. T5's run must ask it and stop with a fixed reason; that part is not built yet.
+2026-12-25 — T3, after the independent review: "How <a name> …" is not a customer story when the title has every word
+capitalised ("How Robots Learn to Walk"): there a capital marks no name. A customer story written in that style now
+passes. No title of the saved feeds and of the trial week changes (1 720 titles of five companies).
+2026-12-25 — T3: built. `finnhub` is marked yes on the owner's answer in §2 (titles and publisher names only; no page of
+a headline is ever asked). The customer-story rule is the title's form alone, as the spec has it: it takes out six of
+the trial week's 22 OpenAI titles, not the four that are customer stories in another form ("PerfectTed is making AI
+…"), and it also takes out DeepMind's "How Gemini 4 is helping scientists …", which has the same form. M-003 decides.
+The owner's links are in the candidates, marked "Added by you", but the reading step refuses them until T12 gives
+them their own rule: their sites' terms are in no table.
+2026-12-25 — T4, after the independent review: the spec's starting list of money words is longer now. Added: the signs ₹
+and ₽; the codes CNY, RMB, INR, RUB; yen, yuan, renminbi, franc(s), rupee(s), rouble(s); and after a number trillion(s),
+the plurals, mn, mln, mio, b, bln, tn, trn. "Nvidia reached 5 trillion" with a title that says "$5 trillion" passed
+before. Undo: take the words out of `ingest/weekly_words.json`.
+2026-12-25 — T4, after the independent review: a figure of the market part is now taken only from the facts' value texts,
+not from their dates and names; a series' name stands with its digits only as a name ("S&P 500", "the 10-year yield", not
+"a 10-year low"); "points" is right only for the VIX's move, or as the cited title says it. The newest stored day, not
+the week's Friday, is the known date (on a holiday nothing closed on the Friday).
+2026-12-25 — T4: the week's first and last day may be written together after the word "week" ("in the week of December 12
+to 18"); neither is a known date by itself. Chosen over only forbidding it in the instructions, because a wrong date
+refuses the letter at once, without a second try, and the writer is given the range.
+2026-12-25 — T4: in an AI item a product's name with a dot ("llama.cpp", "Node.js") is no web address when it stands in
+that item's own post, outside an address, and its ending is one of a fixed few that no web address has. Endings that are
+both (".py", ".ai", ".zip") are still refused.
+2026-12-25 — T4: the portfolio rule now covers the AI items too ("never kept, whatever else is wrong"); REQ-2007 names
+Part one only, so this is stricter than the spec. Price: a company's "the portfolio of models" refuses the letter at
+once; the writer is told to avoid the word. Undo: leave the `ai` part out of that check in `ingest/weekly_guard.py`.
+2026-12-25 — T4, for the owner, not changed. (1) A figure without its sign passes with the wrong direction ("SPY fell
+3.13%" when it rose), as in the Digest's guard. (2) "The 10-year yield gained 11 bp" is refused as money after one retry:
+REQ-2007 excepts only "%" after "gained" or "lost". Proposed: except bp and points there too; it needs the owner's word,
+because it changes the spec's rule.
+2026-12-25 — T5: two runs for one week store two letters. "Once per week" is T9's (`ingest/weekly_schedule.py`), as
+planned; nothing in T5 checks it.
+2026-12-25 — T5: the run now asks `closes_are_stored` and stops before it reads a post when the closes of the week's last
+trading day are missing: a refused record with a fixed reason, exit 1, no writer. The later starts of the same Saturday
+(T9's backups) can then write the letter.
+2026-12-25 — T4: built. The word lists start as REQ-2007 gives them, with one exception made by code: a count the facts
+write themselves ("+119k" of payrolls) is no amount of money, or a letter could never tell the payrolls. Three points
+the spec leaves open: (1) a market paragraph that cites nothing may not name an outside event either (the Digest's own
+list: "Fed", "tariffs", "election" …), as the Digest's guard has it; (2) an empty part for which there is material gets
+one retry and is then refused; (3) when the writer writes about the portfolio, the refused record keeps the fixed
+reason only, not the answer, so that nothing it invented is stored. The guard uses some inner functions of
+`newsletter_guard.py` and `newsletter_regulatory.py`, which are not edited; after 3 January they can get public names.
+2026-12-25 — T5: built; its box is ticked when CI has run `tests/db/test_weekly_store.py`. No letter was written: the
+two commands ran only in tests. `ingest/weekly.py` repeats about 60 lines of `ingest/newsletter.py` (the retry, the
+refusal), because that file may not be edited now; the two can share them after 3 January. A request with the owner's
+links is refused with a fixed sentence until T12.
+2026-12-25 — T4 and T5, the security review: 2 high and 2 medium findings, all four fixed, each with a test that failed
+first. The money list now also stops "a 5-million fine" and a currency's code glued to its figure ("EUR2.3bn"); causal
+wording is searched in the text without accents; a sentence about the portfolio is never kept, whatever else is wrong.
+2026-12-25 — T4, second review: a span of time written with a digit ("a 10-year high", "in 10 years") is refused in the
+market part unless it is a series' own name or stands in the cited title; it passed before in a week with a 10 bp move.
+2026-12-25 — T4, second review: a maturity is now also read as a name before "US government" and before jumped, dropped,
+declined, eased and edged. Only the past forms: "10-year drops" could be a claim about ten years.
+2026-12-25 — T2, second review: `docs/domain/market-hours.md` is not on this branch; it came to main with PLAN-0008
+(#222), so no second copy is written here. The closed Fridays in `ingest/weekly_facts.py` were compared with the New York
+Stock Exchange's own page (nyse.com/markets/hours-calendars, read 2026-12-25 through a page-to-text tool) and with that
+file: the same nine days for 2026–2028. The code is unchanged.
+2026-12-25 — T6: Today's quick links were removed on main (PLAN-0008), so `today.spec.ts` and the quick-link lines of
+`economy.spec.ts` are not edited, as §1 says. "Print / Save as PDF" is the factsheet's button, reused. An AI item's
+source stands before "What is practical", because AC-2009 wants every item to end with that line. "Could not be read" is
+an open list, not the regulatory page's closed box, because a closed box would be missing from the print. Until T8 the
+page has no portfolio section. The new browser cases carry the plan's names after "the letter".
+2026-12-25 — T7 (built on its own branch, pull request 227): a week is saved from the day after its Friday, not on the
+Friday, whose closes may not be stored yet. (What this note first said about deleting an account was put right by the
+review: see the T7 line on the foreign key.)
 
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
 
