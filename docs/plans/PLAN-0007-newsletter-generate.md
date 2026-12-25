@@ -167,3 +167,11 @@ Every task is ticked; every gate is green; `verifier` → `VERDICT: pass`; the o
 2026-12-25 — T2: a stored request of origin "scheduled" that carries the tick is refused (AC-2209), and the skip itself also ignores the tick for a scheduled run (AC-2205). The spec asks for both; the first is what a run shows, the second is the net under it.
 
 2026-12-25 — T2: two new items of one institution and one title are one in the list and in the count while the tick is on (AC-2204 h); with the tick off the count is the plain number of the period's items (REQ-2205). The site does the same.
+
+2026-12-25 — T3, the limits: the 30-minute pause runs from the last **generated** run, not from a scheduled one. Why: REQ-1914 says a scheduled run does not count against the daily limit and leaves the pause open. While any run is going or waiting, a scheduled one included, nothing can be started. Undo by: `allowance` in `web/lib/newsletter-generate.ts`.
+
+2026-12-25 — T3, a double press: GitHub lists a run some seconds after it was started, so two quick presses could both find the list empty. After storing its request the server looks for another request of the owner stored in the 60 seconds before it, and stands down if there is one. The second row stays stored and unused (the table is append-only). The cost: after a start that GitHub refused, the owner waits a minute before trying again. Undo by: `storeRequest` in the same file.
+
+2026-12-25 — T3: the runs left today are read from GitHub when the Newsletter page opens, as the Digest page does (SPEC-0019 REQ-1901). Opening the form or changing a choice reads the project's own database only.
+
+2026-12-25 — T3: `web/lib/newsletter-new-items.ts` names the sources whose items **may** be summarised, not the forbidden ones, so a source missing from the list counts as "may not", as in the job. The test compares it with the job's table.

@@ -428,6 +428,7 @@ const SAMPLE_RADAR = [
 ].map(([source_id, publisher, title, category], i) => ({
   link: `https://example.test/radar/${i + 1}`, title, publisher, category: category ?? "Press release", source_id, kind: "radar", image_url: null,
   published_at: new Date(Date.UTC(2026, 10, 28, 12) - i * 5 * 3_600_000).toISOString(),
+  as_of: new Date(Date.UTC(2026, 10, 28, 12) - i * 5 * 3_600_000).toISOString(), // stored the moment it was published
 }));
 
 // SPEC-0016 AC-1621 ("Radar with two themes on page 3"): 30 more made-up items in two themes, older than the ones
@@ -732,6 +733,8 @@ const TABLES: Record<string, Record<string, unknown>[]> = {
   // SPEC-0019 / ADR-0108: stored issues — none until a check stores one (POST /__fake/issues below); the owner's
   // alone, as row-level security answers (readableRows: nothing for a viewer or an account without a role)
   "markets.issues": [],
+  "markets.issue_requests": [],
+  "markets.issue_sources": [],
   "markets.quotes_latest": quotesOf(),
   // SPEC-0006: General holds the seven demo tickers, a second sample list holds two of them
   "portfolio.watchlists": [
@@ -909,7 +912,7 @@ function resetTables() {
   TABLES["core.series"] = [...PRISTINE.series];
   TABLES["portfolio.watchlist"] = [...PRISTINE.watchlist];
   TABLES["portfolio.sales"] = [...PRISTINE.sales];
-  TABLES["markets.issues"] = [];
+  for (const table of ["issues", "issue_requests", "issue_sources"]) TABLES[`markets.${table}`] = [];
   issueSeq = 0;
 }
 // PLAN-0006 T11: the id the fake gives the next stored issue, as the table's identity column does
@@ -1178,7 +1181,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (req.method === "POST" && url.pathname === "/__fake/issues") {
     const row = await readBody(req);
     const id = ++issueSeq;
-    TABLES["markets.issues"].push({ kind: "regulatory", status: "ok", origin: "scheduled", created_at: new Date().toISOString(), ...row, id });
+    // its request, asked for (`asked_at`) when the check says so, else the moment the issue was written
+    const request = `00000000-0000-4000-8000-0000000005${String(id).padStart(2, "0")}`;
+    const stored = { kind: "regulatory", status: "ok", origin: "scheduled", created_at: new Date().toISOString(), ...row, request_id: request, id };
+    TABLES["markets.issues"].push(stored);
+    TABLES["markets.issue_requests"].push({ id: request, kind: stored.kind, created_at: row.asked_at ?? stored.created_at, created_by: null });
     return send(req, res, 200, { id });
   }
   if (req.method === "POST" && url.pathname === "/__fake/refuse-lot-edit") {

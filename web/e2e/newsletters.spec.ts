@@ -13,6 +13,8 @@
 //                        and the issue is there — the pages are not in the cross-request cache.
 //   "the list page"      (the owner's words of 2026-12-25) every issue one small card of one size in a grid, the whole card one
 //                        link, by mouse and by keyboard.
+//   "the generate form"  (PLAN-0007 T3, SPEC-0022) the three choices, the tick, the period in words, the counts, "nothing
+//                        new", a start and its steps; GitHub is never asked: this file answers for the run list itself.
 //   "stored markup"      a stored body full of markup and script addresses is shown as text and runs nothing.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -96,6 +98,20 @@ async function logIn(page: Page) {
   await page.getByLabel("Password").fill(TEST_PASSWORD);
   await page.getByRole("button", { name: "Log in" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+}
+
+const GENERATE = "/api/newsletter/generate";
+const RUNS = { remaining: 2, reason: "ok", nextAt: null, latest: null, phase: null };
+/** The run list and a start are answered here — the test site has no GitHub token and asks GitHub nothing; what a
+ *  choice holds is the site's own answer. Returns the presses, and lets the check change the run list's answer. */
+async function answerRuns(page: Page) {
+  const github = { state: RUNS as Record<string, unknown>, presses: [] as unknown[] };
+  await page.route((url) => url.pathname === GENERATE && !url.searchParams.has("choice"), (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: github.state });
+    github.presses.push(route.request().postDataJSON());
+    return route.fulfill({ status: 202, json: { ...RUNS, remaining: 1 } });
+  });
+  return github;
 }
 
 async function noSidewaysScroll(page: Page) {
@@ -415,6 +431,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       const third = await store({ ...range, title: `${NAME} — October 2026`, period_start: "2026-10-01", period_end: "2026-10-31", origin: "scheduled", created_at: "2026-11-03T04:50:00Z", body: { ...BODY, in_short: [{ item: "c1", text: LONG }] } });
       const second = await store(range);
       const newest = await store(december);
+      await answerRuns(page);
       await logIn(page);
       await page.goto(LIST);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText([NAME]);
@@ -454,8 +471,11 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       }
       await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
 
-      // by keyboard: the next stop after the section's tabs is the first card, with the site's focus ring; Enter opens it
+      // by keyboard: after the section's tabs comes "Generate newsletter", then the first card, with the site's focus
+      // ring; Enter opens it
       await tabs(page).getByRole("link", { name: "Newsletter" }).focus();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: "Generate newsletter" })).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(cards.nth(0)).toBeFocused();
       const ring = await cards.nth(0).evaluate((el) => {
@@ -484,6 +504,123 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
     });
   });
 }
+
+for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`the generate form, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
+
+    test(`the generate form at ${width} px: three choices, the tick, the counts, nothing new, a start — light and dark`, async ({ page }) => {
+      test.setTimeout(120_000);
+      // the sample Radar: 21 items from 24 to 28 November, 10 of them from sources that may not be summarised; this issue
+      // had the 8 of the last two days. And 11 fresh ones of the last 80 hours, which no issue had.
+      await store({ ...december, title: "Sample issue", period_start: "2026-11-27", period_end: "2026-11-28", asked_at: "2026-11-28T23:00:00Z" });
+      await post("/__fake/today?role=owner&radar=1&quiet=1");
+      try {
+        const github = await answerRuns(page);
+        const asked: string[] = [];
+        page.on("request", (r) => asked.push(r.url()));
+        await logIn(page);
+        await page.goto(LIST);
+        await expect(page.getByTestId("generate-left")).toHaveText("2 runs left today, both kinds");
+        await expect(page.getByTestId("generate-form")).toHaveCount(0);
+        await page.getByRole("button", { name: "Generate newsletter" }).click();
+        const form = page.getByTestId("generate-form");
+        const press = form.getByRole("button", { name: "Generate" });
+
+        // AC-2201: the three choices in their order, the first chosen, the box ticked, no "Last 30 days"
+        await expect(form.getByRole("radio")).toHaveCount(3);
+        expect(await form.getByRole("radio").evaluateAll((els) => els.map((e) => [e.closest("label")!.textContent, (e as HTMLInputElement).checked]))).toEqual([["Since my last issue", true], ["From - to", false], ["One past month", false]]);
+        const tick = form.getByRole("checkbox", { name: "Skip what I already have" });
+        await expect(tick).toBeChecked();
+        await expect(form).not.toContainText("Last 30 days");
+        const choice = page.getByTestId("generate-choice");
+        await expect(page.getByTestId("generate-count")).toHaveText("11 new items");
+        const day = (at: number) => new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" }).format(at);
+        await expect(page.getByTestId("generate-period")).toContainText(`From ${day(Date.now() - 80 * 3_600_000)}`);
+        await expect(press).toBeEnabled();
+
+        // "From - to", the tick on and off
+        await form.getByRole("radio", { name: "From - to" }).check();
+        await form.getByLabel("First day").fill("2026-11-24");
+        await form.getByLabel("Last day").fill("2026-11-28");
+        await expect(page.getByTestId("generate-period")).toHaveText("From November 24 to November 28, 2026");
+        await expect(page.getByTestId("generate-count")).toHaveText("4 new items · 8 left out (an earlier issue already had them) · 9 more are title and link only (their source's terms do not allow a summary)");
+        await expect(choice).toContainText("Only 4 new items in this period. The issue will be short.");
+        if (mobile) for (const target of [form.getByLabel("First day"), form.getByLabel("Last day"), form.locator("label", { hasText: "Skip what" }), form.locator("label", { hasText: "Since my last" }), press]) {
+          expect((await target.boundingBox())!.height, "a target of 44 px on a phone").toBeGreaterThanOrEqual(44);
+        }
+        for (const scheme of ["light", "dark"] as const) {
+          await setTheme(page, scheme);
+          await scan(page, `the form, ${scheme}, ${width} px`);
+          await noSidewaysScroll(page);
+          await page.screenshot({ path: `test-results/screens/newsletter-generate-${scheme}-${width}.png`, fullPage: true });
+        }
+        await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+        await tick.uncheck();
+        await expect(page.getByTestId("generate-count")).toHaveText("11 items in this period · 10 more are title and link only (their source's terms do not allow a summary)");
+        await tick.check();
+
+        // nothing new: the sentence, and no way to press
+        await form.getByLabel("First day").fill("2026-11-27");
+        await expect(choice).toContainText("Nothing new: an earlier issue already had every Radar item of this period. No issue was started, and no run was used.");
+        await expect(press).toBeDisabled();
+        // a fault in the dates is said in plain words
+        await form.getByLabel("First day").fill("2026-11-29");
+        await expect(choice).toHaveText("The first date cannot be later than the second.");
+        await expect(press).toBeDisabled();
+
+        // one past month, marked partial
+        await form.getByRole("radio", { name: "One past month" }).check();
+        await form.getByRole("combobox", { name: "Month" }).selectOption({ label: "November 2026 (partial)" });
+        await expect(page.getByTestId("generate-period")).toHaveText("From November 1 to November 30, 2026");
+        await expect(page.getByTestId("generate-count")).toContainText("4 new items");
+        expect(github.presses, "looking starts nothing").toEqual([]);
+        const site = new URL(page.url()).origin;
+        expect(asked.filter((url) => /^https?:/.test(url) && !url.startsWith(site) && !url.startsWith(FAKE_URL)), "no address outside the site").toEqual([]);
+
+        // a start: the choice is sent, the form gives way to the steps
+        github.state = { ...RUNS, remaining: 1, reason: "running", latest: { id: 1, status: "in_progress", conclusion: null, url: "https://github.com/x/actions/runs/1", createdAt: new Date().toISOString() }, phase: "writing" };
+        await press.click();
+        await expect(form).toHaveCount(0);
+        expect(github.presses).toEqual([{ choice: "month", month: "2026-11", skip: true }]);
+        const steps = page.getByTestId("generate-steps");
+        await expect(steps).toContainText("Reading sources");
+        await expect(steps.locator('[aria-current="step"]')).toHaveText("Writing", { timeout: 15_000 });
+        github.state = { ...RUNS, remaining: 1, reason: "cooldown", nextAt: "2026-12-25T12:30:00Z", latest: { ...(github.state.latest as object), status: "completed", conclusion: "success" } };
+        await expect(page.getByTestId("generate")).toContainText("Done — the new issue is in the list", { timeout: 15_000 });
+        await expect(page.getByTestId("generate-left")).toHaveText("1 run left today, both kinds · next at 16:30");
+        await page.getByRole("button", { name: "Generate newsletter" }).click();
+        await expect(page.getByTestId("generate-count")).toBeVisible();
+        await expect(page.getByTestId("generate-form").getByRole("button", { name: "Generate" }), "inside the pause nothing can be pressed").toBeDisabled();
+      } finally {
+        await post("/__fake/today?role=owner&radar=0&quiet=1");
+      }
+    });
+  });
+}
+
+test("the generate route answers the owner alone, and a choice with nothing new is refused at the press too", async ({ page, playwright, baseURL }) => {
+  await store({ ...december, period_start: "2026-11-27", period_end: "2026-11-28", asked_at: "2026-11-28T23:00:00Z" });
+  await logIn(page);
+  const ask = page.context().request;
+  const body = { choice: "range", from: "2026-11-27", to: "2026-11-28", skip: true };
+  for (const role of ["viewer", "none"] as const) {
+    await be(role);
+    await post("/__fake/counts");
+    const status = role === "viewer" ? 403 : 401;
+    expect((await ask.get(`${GENERATE}?choice=since&skip=1`)).status(), role).toBe(status);
+    expect((await ask.post(GENERATE, { data: body })).status(), role).toBe(status);
+    const counts = (await (await fetch(`${FAKE_URL}/__fake/counts`)).json()) as { detail: Record<string, number> };
+    expect(Object.keys(counts.detail).filter((shape) => shape.includes("markets.")), `${role}: nothing was read or stored`).toEqual([]);
+  }
+  await be("owner");
+  const refused = await ask.post(GENERATE, { data: body });
+  expect([refused.status(), (await refused.json()).error]).toEqual([409, "Nothing new: an earlier issue already had every Radar item of this period. No issue was started, and no run was used."]);
+  const signedOut = await playwright.request.newContext({ baseURL });
+  const answer = await signedOut.post(GENERATE, { data: body, maxRedirects: 0 });
+  expect([307, 401], "signed out").toContain(answer.status());
+  await signedOut.dispose();
+});
 
 // PLAN-0005 T6, PLAN-0006 T20: the two pages stand in the Regulatory section (lib/menu.json "owns": /regulatory) — the
 // header marks Regulatory as the current section, on a phone the bar at the bottom shows, and the section's row of tabs
