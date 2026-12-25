@@ -2,7 +2,7 @@
 id: PLAN-0008
 type: plan
 title: The home page "Today" — build plan for SPEC-0023 in two pull requests
-status: draft
+status: approved
 created: 2026-12-23
 updated: 2026-12-25
 spec: "[[SPEC-0023-today-home-page]]"
