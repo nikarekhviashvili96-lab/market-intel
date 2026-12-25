@@ -112,7 +112,8 @@ export const GEORGIA: Country = {
     read: 40,
     shown: 5,
     label: "Georgia news",
-    heading: "Latest Georgia news",
+    // under the block heading "Important news", so it does not read as a second title (owner, 2026-12-25)
+    heading: "More Georgia news",
     all: "All Georgia news →",
     empty: { viewer: "Georgia news is not available to viewers yet.", owner: "No Georgia news has been loaded yet." },
   },

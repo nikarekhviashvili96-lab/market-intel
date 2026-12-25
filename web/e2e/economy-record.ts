@@ -252,8 +252,13 @@ export const ALLOWED_NEW = [
 ];
 
 /** Pages that moved after the record was written (SPEC-0018 REQ-1817): the record names the address the page had then. */
-const MOVED_SINCE: Record<string, string> = { "/markets/news?region=georgia": "/news/georgia" };
-/** The record with the addresses its links have today; nothing else of it is changed. */
+const MOVED_SINCE: Record<string, string> = {
+  "/markets/news?region=georgia": "/news/georgia",
+  // one heading renamed on the owner's word of 2026-12-25: under "Important news" the old one read as a double
+  // heading. The record keeps the old words; the page must show the new ones exactly where the old ones stood.
+  "Latest Georgia news": "More Georgia news",
+};
+/** The record with the addresses its links have today, and the one renamed heading; nothing else of it is changed. */
 export function withTodaysAddresses<T>(value: T): T {
   if (typeof value === "string") return (MOVED_SINCE[value] ?? value) as T;
   if (Array.isArray(value)) return value.map((v) => withTodaysAddresses(v)) as T;
