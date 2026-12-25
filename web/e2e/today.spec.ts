@@ -102,14 +102,14 @@ test("the owner sees five blocks, and each figure is the one on the page it link
   const more = squeeze(await page.getByTestId("today-radar-more").innerText());
   const links = await page.locator('[data-testid="today-links"] a').evaluateAll((els) => els.map((e) => e.getAttribute("href")));
   expect(links).toEqual([
-    "/markets", "/markets/digest", "/economy/georgia", "/economy/united-states", "/news/global", "/news/ai", "/news/georgia",
+    "/markets", "/markets/digest", "/economy/georgia", "/economy/united-states", "/news/global", "/news/investing", "/news/ai", "/news/georgia",
     "/regulatory/radar", "/regulatory/newsletter", "/portfolio", "/portfolio/portfolios", "/portfolio/analytics",
   ]);
   // the menu's five sections, each with its tabs' names (SPEC-0018 REQ-1816)
   expect(await quickLinks(page)).toEqual([
     ["Markets", "Overview", "Digest"],
     ["Economy", "Georgia", "United States"],
-    ["News", "Global", "AI", "Georgia"],
+    ["News", "Global", "Investing", "AI", "Georgia"],
     ["Regulatory", "Radar", "Newsletter"],
     ["Portfolio", "Watchlist", "Portfolios", "Analytics"],
   ]);
