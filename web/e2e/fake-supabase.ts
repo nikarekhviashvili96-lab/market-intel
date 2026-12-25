@@ -732,12 +732,13 @@ const SAMPLE_AI = [
   ["Sample: Hyperscalers raise data centre spending again", "The Verge", "theverge"],
   ["Sample: A lab opens its model weights", "The Verge", "theverge"],
   ["Sample: How people use AI assistants at work", "MIT Technology Review", "mittr"],
+  ["Sample: Ten new games to stream this week", "NVIDIA", "nvidia"], // fails the AI rule: on no tab (SPEC-0020 REQ-2011)
 ].map(([title, publisher, source_id], i) => ({
   link: `https://example.test/ai/${i + 1}`, title, publisher, category: "News", source_id, kind: "news", region: "ai",
   image_url: null, published_at: new Date(Date.UTC(2026, 10, 29, 11) - i * 61 * 60_000).toISOString(),
 }));
 const AI_SOURCES = [["openai", "OpenAI"], ["deepmind", "Google DeepMind"], ["mittr", "MIT Technology Review"],
-  ["arstechnica", "Ars Technica"], ["theverge", "The Verge"]].map(([id, name]) => ({ id, name, shareable: false }));
+  ["arstechnica", "Ars Technica"], ["theverge", "The Verge"], ["nvidia", "NVIDIA"]].map(([id, name]) => ({ id, name, shareable: false }));
 
 // SPEC-0012's screenshots: the Georgia page and News → Georgia with made-up figures and headlines (sample data, never
 // the real NBG, Geostat or Pension Fund numbers or real articles).
