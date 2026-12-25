@@ -2,7 +2,7 @@
 id: PLAN-0013
 type: plan
 title: Country news for the five countries and Georgia's two topics — build plan for SPEC-0018 step C
-status: draft
+status: approved
 created: 2026-12-25
 updated: 2026-12-25
 spec: "[[SPEC-0018-economy-emerging-markets]]"
