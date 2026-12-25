@@ -67,8 +67,8 @@ So: no database key on the machine that reads the web, no model token on the mac
 outside pages are being read the only secret a later step still uses is the model's.
 
 - **Two new secrets**, both made by one command the owner runs: a random 32-byte request key and an RSA key pair. Sealing
-  uses `openssl` (`enc -aes-256-cbc -pbkdf2` with `-pass env:` for the request; `cms` with the certificate for the
-  result). It gives secrecy only, not proof of origin; run files are kept 1 day, but a copy made in that day can be kept,
+  uses `openssl` (`enc -aes-256-cbc -pbkdf2` with `-pass env:` for the request; `cms -encrypt -aes-256-cbc` with a certificate of an
+  RSA key of at least 3072 bits for the result; the workflow test asserts both). It gives secrecy only, not proof of origin; run files are kept 1 day, but a copy made in that day can be kept,
   which is why the keys are machine-made and never chosen passwords. **Without the owner's yes to the secrets, Research is
   not built past this point**; there is no one-machine fallback, because a broken research step could then reach the
   database key.
@@ -123,7 +123,9 @@ request for an address it was shown. Whatever a page says, the worst outcomes ar
 real link (including a planted sentence quoted word for word), and information leaking slowly through the choice among
 shown links or through a search query. The run holds nothing private to leak; whether Claude Code puts account details
 into the model's context is **not verified**. It is probed first, with a fixed test topic and no page reading; if it does,
-the build stops and asks.
+the build stops and asks. The same if a file, a shell or an `@path` turns out to be reachable. The first run also tries,
+with a harmless dummy entry, whether the research job can write a cache that another workflow restores; if it can, the
+owner is asked before anything else is built.
 
 ### 5. The check before storing (`ingest/research/check.py`, run by `store`)
 
