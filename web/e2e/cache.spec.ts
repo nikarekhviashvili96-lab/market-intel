@@ -82,7 +82,9 @@ async function readAll(page: Page, only?: ReadonlySet<string>): Promise<Record<s
     // no drawn text for what is closed: it is opened before every read, so the whole page is compared, as before
     const read = async () => {
       await page.locator('main details[data-block="more-data"]').evaluateAll((els) => els.forEach((e) => ((e as HTMLDetailsElement).open = true)));
-      return squeeze(await page.locator("root" in p ? p.root : "main").first().innerText());
+      const drawn = squeeze(await page.locator("root" in p ? p.root : "main").first().innerText());
+      // Today's three city times are the moment's own (SPEC-0023 REQ-2302): two reads minutes apart differ in nothing else
+      return p.name === "Today" ? drawn.replace(/(Tbilisi|London|New York) \d{2}:\d{2}/g, "$1 --:--") : drawn;
     };
     let text = await read();
     for (let same = 0, tries = 0; same < 3 && tries < 40; tries++) {
