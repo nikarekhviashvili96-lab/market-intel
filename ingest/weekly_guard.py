@@ -111,8 +111,10 @@ def _texts(value: Any, fields: frozenset[str], name: str = "") -> list[str]:
 
 # What may not follow a name or a day: there its last digits would be a figure of their own ("S&P 500%")
 _NO_UNIT = r"(?![\w%]|[.,]\d|\s?(?:%|bps?\b))"
-_AFTER_A_MATURITY = (r"(?=\s(?:(?:US|government)\s)?(?:Treasur(?:y|ies)|yields?|notes?|bonds?|rates?|spread|both|rose|fell"
-                     r"|gained|lost|added|climbed|slipped|moved|ended|closed|finished|stood|was|is)\b)")
+# Of the verbs only the past forms: "10-year drops" can be a claim about ten years
+_AFTER_A_MATURITY = (r"(?=\s(?:(?:US|government)\s){0,2}(?:Treasur(?:y|ies)|yields?|notes?|bonds?|rates?|spread|both|rose|fell"
+                     r"|gained|lost|added|climbed|slipped|jumped|dropped|declined|eased|edged|moved|ended|closed|finished"
+                     r"|stood|was|is)\b)")
 
 
 def _names(facts: Mapping[str, Any]) -> re.Pattern[str]:
@@ -147,6 +149,16 @@ def _in_points(text: str) -> list[str]:
     text = _same_units(_shown(text))
     text = _blank(text, (m.span() for m, _ in _dates(text)))
     return [tokens(m[0])[0].digits for m in NUMBER.finditer(text) if _POINTS.match(text, m.end())]
+
+
+_SPAN = re.compile(r"(?<![\w.,])(\d[\d.,]*)[\s–—-](year|month|week|day)s?\b", re.IGNORECASE)
+
+
+def _spans(text: str) -> list[tuple[str, str]]:
+    """Every span of time with a digit ("10-year", "2 days"), in a text whose series' names are taken out."""
+    text = _shown(text)
+    text = _blank(text, (m.span() for m, _ in _dates(text)))
+    return [(m[1], m[2].lower()) for m in _SPAN.finditer(text)]
 
 
 class _Week(_Source):
@@ -274,6 +286,11 @@ class Weekly:
         for digits in _in_points(plain):
             if digits not in self._points and digits not in _in_points(title):
                 v.fail("numbers", f"{where}: {digits} points is no figure in points of the facts or of the cited title")
+        # by itself, for the 10 of "a 10-year high" may be the 10 of a move of 10 bp
+        of_the_title = _spans(self._names.sub("name", _shown(title)))
+        for span in _spans(plain):
+            if span not in of_the_title:
+                v.fail("numbers", f"{where}: '{span[0]}-{span[1]}' is no series' name and not in the cited title")
         if found := self.money(text):
             v.fail("money", f"{where}: {found!r} — no amount of money in the market part")
         self._style(v, where, text)

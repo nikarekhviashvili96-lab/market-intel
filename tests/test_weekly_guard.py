@@ -14,7 +14,7 @@ import pytest
 from ingest import weekly_facts
 from ingest import weekly_guard as G
 from tests import weekly_run as week
-from tests.test_weekly_facts import inputs
+from tests.test_weekly_facts import closes, history, inputs
 from tests.weekly_run import FACTS, HEADLINE, MISTRAL, RADAR, READINGS, answer
 
 Change = Callable[[dict[str, Any]], Any]
@@ -112,6 +112,55 @@ def test_a_figure_comes_from_a_value_and_keeps_its_unit(text: str) -> None:
 ])
 def test_names_and_points_that_are_right(text: str) -> None:
     assert judge(changed(paragraph(0, text))).verdict.problems == []
+
+
+# a week in which 2 bp and 10 bp are figures of the facts
+TEN_BP = weekly_facts.build(inputs(history=history(DGS2=closes(3.60, 3.60, 3.60, 3.60, 3.60, 3.62),
+                                                   DGS10=closes(4.20, 4.20, 4.20, 4.20, 4.20, 4.30))))
+NO_TEN = weekly_facts.build(inputs())  # +11 bp, and no 10 in any value
+
+
+def alone(text: str, facts: Any, *causes: Any) -> G.Judgement:
+    """The verdict on a market part of one paragraph, which cites the last of the causes."""
+    written = {**answer(), "market": [{"text": text, "cause_id": causes[-1].id if causes else None}]}
+    return G.judge([written], READINGS, G.Weekly(facts, causes))
+
+
+@pytest.mark.parametrize("text", [
+    "The S&P 500 fund closed at a 10-year high.", "The S&P 500 fund closed at its highest in 10 years.",
+    "Bonds had a 2-year low.", "The VIX fell for a 2-month low.", "The VIX fell to a 10-week low.", "The VIX fell 2 days in a row.",
+    "The 10-year yield rose 10 bp to a 2-year high.",
+])
+def test_a_span_of_time_is_no_figure_of_the_week(text: str) -> None:
+    found = alone(text, TEN_BP)
+    assert (found.decision, found.verdict.rules) == ("refused", ["numbers"])
+
+
+@pytest.mark.parametrize("text", [
+    "The 10-year yield rose 10 bp to 4.30%.", "The 2-year Treasury yield rose 2 bp.", "The 2-year and 10-year yields rose.",
+    "The 10-year rose 10 bp.",
+])
+def test_a_maturity_is_no_span_of_time(text: str) -> None:
+    assert alone(text, TEN_BP).verdict.problems == []
+
+
+def test_a_span_of_time_of_the_cited_title() -> None:
+    title = dataclasses.replace(HEADLINE, title="Gold hits a 10-year high as the 2-year yield slips")
+
+    def rules(text: str) -> list[str]:
+        return alone(text, TEN_BP, title).verdict.rules
+
+    assert rules("Gold reached a 10-year high, Reuters reported.") == []
+    assert rules("Gold reached a 10-week high, Reuters reported.") == ["numbers"]
+    assert rules("Gold reached a 2-year high, Reuters reported.") == ["numbers"]  # in the title it is a yield's name
+
+
+@pytest.mark.parametrize("text", [
+    "The yield on 10-year US government bonds rose 11 bp.", "The yield on 10-year government bonds rose 11 bp.",
+    *(f"The 10-year {verb} 11 bp." for verb in ("jumped", "dropped", "declined", "eased", "edged up")),
+])
+def test_a_maturity_before_its_kind_or_its_verb(text: str) -> None:
+    assert alone(text, NO_TEN).verdict.problems == []
 
 
 def test_points_and_names_of_a_cited_title() -> None:

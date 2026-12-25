@@ -372,5 +372,13 @@ links is refused with a fixed sentence until T12.
 2026-12-25 — T4 and T5, the security review: 2 high and 2 medium findings, all four fixed, each with a test that failed
 first. The money list now also stops "a 5-million fine" and a currency's code glued to its figure ("EUR2.3bn"); causal
 wording is searched in the text without accents; a sentence about the portfolio is never kept, whatever else is wrong.
+2026-12-25 — T4, second review: a span of time written with a digit ("a 10-year high", "in 10 years") is refused in the
+market part unless it is a series' own name or stands in the cited title; it passed before in a week with a 10 bp move.
+2026-12-25 — T4, second review: a maturity is now also read as a name before "US government" and before jumped, dropped,
+declined, eased and edged. Only the past forms: "10-year drops" could be a claim about ten years.
+2026-12-25 — T2, second review: `docs/domain/market-hours.md` is not on this branch; it came to main with PLAN-0008
+(#222), so no second copy is written here. The closed Fridays in `ingest/weekly_facts.py` were compared with the New York
+Stock Exchange's own page (nyse.com/markets/hours-calendars, read 2026-12-25 through a page-to-text tool) and with that
+file: the same nine days for 2026–2028. The code is unchanged.
 
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
