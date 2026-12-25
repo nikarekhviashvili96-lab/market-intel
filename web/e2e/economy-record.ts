@@ -248,6 +248,40 @@ const MOVED_SINCE: Record<string, string> = {
   // heading. The record keeps the old words; the page must show the new ones exactly where the old ones stood.
   "Latest Georgia news": "More Georgia news",
 };
+/** Georgia's page since step C (PLAN-0013 T7; AC-1810): its news shows two of the four topics, so of the record's five
+ *  headlines the two of the other topics are gone and the next two of the stored ones (SAMPLE_GEORGIA of the fake: the
+ *  sixth and the eighth, by hand here) stand after the rest; the description says two topics; and the empty line is the
+ *  one every country has. The record itself is not edited, and nothing else of it is changed here. */
+const TOPICS_SHOWN = ["Economy & finance", "Banking"];
+const NEXT_HEADLINES: Headline[] = [
+  { title: "Sample: ინფლაცია ნოემბერში შემცირდა", href: "https://example.test/georgia/6", publisher: "Netgazeti", topic: "Economy & finance", published: "" },
+  { title: "Sample: Tbilisi hosts a regional investment forum", href: "https://example.test/georgia/8", publisher: "Sample Agency", topic: "Economy & finance", published: "" },
+];
+const REWORDED: Record<string, string> = {
+  "Georgia news is not available to viewers yet.": "No country news in the last # days",
+  "No Georgia news has been loaded yet.": "No country news in the last # days",
+};
+const reworded = (s: string) => REWORDED[s] ?? s.replace("shows four topics only: Economy & finance, Banking, Politics, Business.", "shows two topics only: Economy & finance, Banking.");
+/** The pieces of text one headline puts on the page: the outlet's initials, the title, the outlet, the topic, the date. */
+const INITIALS: Record<string, string> = { Netgazeti: "NE", "Forbes Georgia": "FG", "Sample Agency": "SA" };
+const textsOf = (h: Headline) => [INITIALS[h.publisher], h.title, h.publisher, h.topic, "Mon #, #"];
+export function withTwoTopics(r: PageRecord): PageRecord {
+  const all = r.lists.flatMap((l) => l.headlines);
+  const gone = all.filter((h) => !TOPICS_SHOWN.includes(h.topic));
+  const come = all.length ? NEXT_HEADLINES : [];
+  return undated({
+    ...r,
+    header: { ...r.header, description: reworded(r.header.description) },
+    lists: r.lists.map((l) => ({ ...l, empty: l.empty && reworded(l.empty), headlines: [...l.headlines.filter((h) => !gone.includes(h)), ...come] })),
+    links: [...missing(r.links, gone.map((h) => h.href)), ...come.map((h) => h.href)],
+    texts: [...missing(r.texts, gone.flatMap(textsOf)).map(reworded), ...come.flatMap(textsOf)],
+  });
+}
+/** Without the headlines' stored moments: the sample headlines move with the calendar since the page has a window. */
+export function undated(r: PageRecord): PageRecord {
+  return { ...r, lists: r.lists.map((l) => ({ ...l, headlines: l.headlines.map((h) => ({ ...h, published: "" })) })) };
+}
+
 /** The record with the addresses its links have today, and the one renamed heading; nothing else of it is changed. */
 export function withTodaysAddresses<T>(value: T): T {
   if (typeof value === "string") return (MOVED_SINCE[value] ?? value) as T;

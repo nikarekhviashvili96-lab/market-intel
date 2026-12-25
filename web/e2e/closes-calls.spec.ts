@@ -26,10 +26,11 @@ const PAGES: { name: string; path: string; portfolio?: true; limit?: { cold: num
   { name: "Georgia", path: "/economy/georgia", limit: { cold: 16, warm: 1 } },
   // PLAN-0010 T12: the group's countries, their figures switched on below; the counts measured on 2026-12-25. The first
   // one opened also reads which countries the reader has; the others find that kept. Armenia has no page (two figures).
-  { name: "Kazakhstan", path: "/economy/kazakhstan", limit: { cold: 14, warm: 1 } },
-  { name: "Uzbekistan", path: "/economy/uzbekistan", limit: { cold: 7, warm: 1 } },
-  { name: "Kyrgyzstan", path: "/economy/kyrgyzstan", limit: { cold: 7, warm: 1 } },
-  { name: "Azerbaijan", path: "/economy/azerbaijan", limit: { cold: 7, warm: 1 } },
+  // PLAN-0013 T8: one more on a cold start, the country's news.
+  { name: "Kazakhstan", path: "/economy/kazakhstan", limit: { cold: 15, warm: 1 } },
+  { name: "Uzbekistan", path: "/economy/uzbekistan", limit: { cold: 8, warm: 1 } },
+  { name: "Kyrgyzstan", path: "/economy/kyrgyzstan", limit: { cold: 8, warm: 1 } },
+  { name: "Azerbaijan", path: "/economy/azerbaijan", limit: { cold: 8, warm: 1 } },
   { name: "News", path: "/news/global" },
   { name: "Radar", path: "/regulatory/radar" },
   { name: "Digest", path: "/markets/digest" },

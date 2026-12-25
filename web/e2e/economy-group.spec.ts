@@ -7,7 +7,7 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { leave, open } from "./economy-record";
-import { EMERGING_OWNER_ONLY, FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { EMERGING_NEWS, EMERGING_NOT_SHOWN, EMERGING_OUTLET_NAMES, EMERGING_OWNER_ONLY, FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const address = (name: string) => `/economy/${name.toLowerCase()}`;
 const WITH_PAGE = ["Kazakhstan", "Uzbekistan", "Kyrgyzstan", "Azerbaijan"];
@@ -151,6 +151,65 @@ test("who sees what: a viewer's answer at any of the five addresses holds no val
   await page.goto(address("Kazakhstan"));
   await expect(page.getByText("Your account does not have access yet. Please ask the site owner.")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('main [data-testid="tile"]')).toHaveCount(0);
+});
+
+// ---- PLAN-0013 T6 (REQ-1808, REQ-1809; AC-1810) ----
+
+test("country news: the owner reads the newest eight of three outlets, a viewer the shareable outlet's alone, each country only its own; with none, the one line", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await logIn(page);
+  const EMPTY = "No country news in the last 30 days";
+  const block = (name: string) => page.getByRole("region", { name: `${name} news`, exact: true });
+  const shown = (name: string) =>
+    block(name).getByRole("listitem").evaluateAll((els) =>
+      els.map((li) => ({ title: li.querySelector("a")?.textContent, href: li.querySelector("a")?.getAttribute("href"), target: li.querySelector("a")?.getAttribute("target"), date: li.querySelector("time")?.textContent, text: li.textContent ?? "" })),
+    );
+  const answer = async (name: string) => (await context.request.get(address(name))).text();
+  const all = Object.values(EMERGING_NEWS).flat();
+  const { n1, n2, n3 } = EMERGING_OUTLET_NAMES;
+
+  // the owner, one country after the other: each finds its own, newest first, and nothing of the other's
+  for (const [name, news] of Object.entries(EMERGING_NEWS)) {
+    await open(page, address(name));
+    const list = await shown(name);
+    expect(list.map((it) => it.title), name).toEqual(news.slice(0, 8).map(([title]) => title));
+    list.forEach((it, i) => {
+      expect(it.href, it.title!).toMatch(/^https:\/\/example\.test\/em\/sample-/);
+      expect(it.target, `${it.title}: opens the outlet's page beside this one`).toBe("_blank");
+      expect(it.text, `${it.title}: its outlet`).toContain(EMERGING_OUTLET_NAMES[news[i][1]]);
+      expect(it.date, `${it.title}: its date`).toMatch(/^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+    });
+    await expect(page.locator("main footer"), "the outlets shown are credited").toContainText(`News: ${n1}, ${n2}, ${n3}; each headline belongs to its publisher.`);
+    const body = await answer(name);
+    expect(body, "the check itself: the answer holds the headlines").toContain(news[0][0]);
+    for (const [title] of all.filter((it) => !news.includes(it))) expect(body, `${name} holds the other country's "${title}"`).not.toContain(title);
+    for (const title of EMERGING_NOT_SHOWN) expect(body, `${name} holds "${title}"`).not.toContain(title);
+  }
+  for (const name of ["Kyrgyzstan", "Azerbaijan"]) {
+    await open(page, address(name));
+    await expect(block(name).getByText(EMPTY)).toBeVisible();
+    await expect(block(name).getByRole("link")).toHaveText("News");
+    await expect(page.locator("main footer")).not.toContainText("each headline belongs to its publisher");
+  }
+
+  // a viewer, whose request meets what the owner's left kept: the shareable outlet's one headline, and in the raw
+  // answer at any of the five addresses no title, link or name of the other two outlets
+  await post("/__fake/today?role=viewer&quiet=1");
+  await open(page, address("Kazakhstan"));
+  expect((await shown("Kazakhstan")).map((it) => it.title)).toEqual([EMERGING_NEWS.Kazakhstan[0][0]]);
+  await expect(page.locator("main footer")).toContainText(`News: ${n1}; each headline belongs to its publisher.`);
+  const hidden = all.filter(([, outlet]) => outlet !== "n1").map(([title]) => title);
+  expect(hidden.length).toBe(11);
+  for (const name of FIVE) {
+    const body = await answer(name);
+    for (const words of [...hidden, n2, n3, "kursiv", "timesca"]) expect(body, `a viewer's ${name} holds "${words}"`).not.toContain(words);
+  }
+
+  // and in the other order: the viewer first, then the owner
+  await post("/__fake/reset");
+  expect(await answer("Kazakhstan")).not.toContain(hidden[0]);
+  await post("/__fake/today?role=owner&quiet=1");
+  expect(await answer("Kazakhstan"), "the owner gets the owner's list after a viewer filled the viewer's").toContain(hidden[0]);
 });
 
 // ---- PLAN-0010 T10–T11 (REQ-1803; AC-1804, AC-1826): the tab, the country row, the two temporary redirects ----

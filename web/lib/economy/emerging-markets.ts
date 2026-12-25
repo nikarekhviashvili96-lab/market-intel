@@ -2,12 +2,13 @@
 // for the central bank, so one small builder makes the five entries and they cannot drift apart; the template reads an
 // entry and nothing else. The series are in the migration 20261225000400; facts and terms:
 // docs/domain/economy-central-asia-caucasus-sources.md.
-import type { CaptionPart, ChartSpec,Country, GroupSpec, KeyTileSpec } from "./countries";
+import type { CaptionPart, ChartSpec, Country, CountryCode, GroupSpec, KeyTileSpec } from "./countries";
 
 type Rate = { series: string; bank: string; currency: string; digits: number };
-/** `iso`: the country's three letters in the ids of its IMF and World Bank series. `rate`: null while the central
- *  bank's rate is not stored — the page then has two key figures, and is not listed (lib/economy/listed.ts). */
-type Source = { slug: string; name: string; iso: string; rate: Rate | null };
+/** `iso`: the country's three letters in the ids of its IMF and World Bank series. `code`: its two letters on the stored
+ *  headlines. `rate`: null while the central bank's rate is not stored — the page then has two key figures, and is not
+ *  listed (lib/economy/listed.ts). */
+type Source = { slug: string; name: string; iso: string; code: CountryCode; rate: Rate | null };
 
 const MONTHLY_YEARS = 10;
 const ANNUAL_YEARS = 12;
@@ -32,7 +33,7 @@ const figure = (base: string): KeyTileSpec => ({ kind: "series", base, derive: "
 const rateFigure = ({ series, digits }: Rate): KeyTileSpec => ({ kind: "series", base: series, derive: "raw", digits });
 const group = (label: string, tiles: GroupSpec["tiles"], charts: ChartSpec[]): GroupSpec => ({ label, title: label, look: "tiles", tiles, charts });
 
-function entryOf({ slug, name, iso, rate }: Source): Country {
+function entryOf({ slug, name, iso, code, rate }: Source): Country {
   const [cpi, growth, jobs, growthAhead, cpiAhead] = ["IMFCPIYOY", "WBGDPGROWTH", "WBUNEMP", "IMFWEOGDPF", "IMFWEOCPIF"].map((family) => family + iso);
   const imf = history({ testId: "inflation-history", title: "Inflation", series: cpi, months: 12 * MONTHLY_YEARS, unitSymbol: "%", digits: 1, about: ["Percent change from a year earlier; ", { spanDrawn: DRAWN }] });
   const worldBank = history({ testId: "growth-history", title: "Real GDP growth", series: growth, months: 12 * ANNUAL_YEARS, unitSymbol: "%", digits: 1, about: ["Percent change from the year before; ", { spanDrawn: DRAWN }] });
@@ -68,17 +69,17 @@ function entryOf({ slug, name, iso, rate }: Source): Country {
         : []),
     ],
     more: [group("IMF forecasts", [growthAhead, cpiAhead].flatMap((base) => ([0, 1] as const).map((ahead) => ({ kind: "forecast" as const, base, ahead }))), [])],
-    news: null,
+    news: { country: code, shown: 8, label: `${name} news` }, // SPEC-0018 REQ-1809: the newest 8
     credits: { series: [cpi, growth, jobs, growthAhead, cpiAhead, ...(rate ? [rate.series] : [])], fred: false },
   };
 }
 
 const SOURCES: Source[] = [
-  { slug: "kazakhstan", name: "Kazakhstan", iso: "KAZ", rate: { series: "NBKKZTUSD", bank: "National Bank of Kazakhstan", currency: "Tenge", digits: 2 } },
-  { slug: "uzbekistan", name: "Uzbekistan", iso: "UZB", rate: { series: "CBUUZSUSD", bank: "Central Bank of Uzbekistan", currency: "Soum", digits: 2 } },
-  { slug: "kyrgyzstan", name: "Kyrgyzstan", iso: "KGZ", rate: { series: "NBKRKGSUSD", bank: "National Bank of the Kyrgyz Republic", currency: "Som", digits: 4 } },
-  { slug: "armenia", name: "Armenia", iso: "ARM", rate: null }, // the Central Bank of Armenia could not be read (D-144)
-  { slug: "azerbaijan", name: "Azerbaijan", iso: "AZE", rate: { series: "CBARAZNUSD", bank: "Central Bank of Azerbaijan", currency: "Manat", digits: 4 } },
+  { slug: "kazakhstan", name: "Kazakhstan", iso: "KAZ", code: "kz", rate: { series: "NBKKZTUSD", bank: "National Bank of Kazakhstan", currency: "Tenge", digits: 2 } },
+  { slug: "uzbekistan", name: "Uzbekistan", iso: "UZB", code: "uz", rate: { series: "CBUUZSUSD", bank: "Central Bank of Uzbekistan", currency: "Soum", digits: 2 } },
+  { slug: "kyrgyzstan", name: "Kyrgyzstan", iso: "KGZ", code: "kg", rate: { series: "NBKRKGSUSD", bank: "National Bank of the Kyrgyz Republic", currency: "Som", digits: 4 } },
+  { slug: "armenia", name: "Armenia", iso: "ARM", code: "am", rate: null }, // the Central Bank of Armenia could not be read (D-144)
+  { slug: "azerbaijan", name: "Azerbaijan", iso: "AZE", code: "az", rate: { series: "CBARAZNUSD", bank: "Central Bank of Azerbaijan", currency: "Manat", digits: 4 } },
 ];
 
 /** In the order of the country row (SPEC-0018 REQ-1803). */

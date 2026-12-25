@@ -4,7 +4,7 @@
 // tile or a line names a KIND (code that already exists and knows no country); adding a country means adding an entry here, not page code.
 // Whether this list should become a table is asked when phase 2 adds countries (intent §5), not here.
 import type { SignalSection } from "@/app/components/SignalMark";
-import type { Region } from "@/lib/news-category";
+import type { CategoryName, Region } from "@/lib/news-category";
 import type { TileDef } from "@/lib/overview";
 import type { PORTFOLIOS } from "@/lib/pension";
 import { EMERGING_MARKETS } from "./emerging-markets";
@@ -66,18 +66,16 @@ export type ChartSpec = {
 /** A group of tiles with its charts. `look`: full tiles under a heading, or the short row of key figures. */
 export type GroupSpec = { label: string; title?: string; look: "tiles" | "figures"; tiles: TileSpec[]; charts: ChartSpec[] };
 
-/** The stored news a country shows: a region of lib/news-regions.ts (its sources and credit line), how many of the
- *  newest are read and shown, and the existing topic filter (lib/news-category.ts) applied after the read. */
-export type NewsSpec = {
-  region: Region;
-  topics: Region;
-  read: number;
-  shown: number;
-  label: string;
-  heading: string;
-  all: string;
-  empty: { viewer: string; owner: string };
-};
+/** The countries the feeds run assigns headlines to (ingest/country_news.py; the check of markets.feed_items). */
+export type CountryCode = "kz" | "uz" | "kg" | "am" | "az";
+
+/** The stored news a country shows, of the last 30 days (SPEC-0018 REQ-1809), `shown` at most; `label` names the block.
+ *  Either a region of lib/news-regions.ts (its sources and credit line): how many of the newest are read, and the
+ *  existing topic filter (lib/news-category.ts) applied after the read, `only` some of its topics where the entry says
+ *  so. Or the headlines the feeds run stored for one `country` (lib/load-country-news.ts), with no filter here. */
+export type NewsSpec =
+  | { region: Region; topics: Region; only?: readonly CategoryName[]; read: number; shown: number; label: string; heading: string; all: string }
+  | { country: CountryCode; shown: number; label: string };
 
 /** The groups of countries that share one tab: the address's last part (/economy/<group>) and the tab's name. */
 export const GROUP_NAMES = { "emerging-markets": "Emerging Markets" } as const;

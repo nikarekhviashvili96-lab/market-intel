@@ -78,7 +78,6 @@ describe("five entries on the one template (T6)", () => {
       expect(new Set(tiles.map((t) => JSON.stringify(t))).size, `${c.slug}: no figure twice`).toBe(tiles.length);
       expect([...new Set([...tiles.map(seriesOf), ...linesOf(c).flat()])].sort(), `${c.slug}: what is drawn is what is read`).toEqual([...read].sort());
       expect([...c.credits.series].sort(), `${c.slug}: the credits of its own series`).toEqual([...read].sort());
-      expect(c.news).toBeNull();
       // the spec's order: inflation, GDP growth, the currency per US dollar
       const key = c.keyFigures.tiles.map(seriesOf);
       expect(key.slice(0, 2).map((id) => id.slice(0, -3)), c.slug).toEqual(["IMFCPIYOY", "WBGDPGROWTH"]);

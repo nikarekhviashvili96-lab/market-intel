@@ -15,12 +15,14 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { ALLOWED_NEW, collect, enter, GONE_WITH_THE_FOLD, items, keyFirst, keyLine, leave, missing, open, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName, withTodaysAddresses } from "./economy-record";
+import { ALLOWED_NEW, collect, enter, GONE_WITH_THE_FOLD, items, keyFirst, keyLine, leave, missing, open, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName, undated, withTodaysAddresses, withTwoTopics } from "./economy-record";
 import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
-const BEFORE = withTodaysAddresses((JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
+const RECORD = withTodaysAddresses((JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
   states: Record<StateName, Record<OldPage, PageRecord>>;
 }).states);
+// Georgia's news shows two topics since PLAN-0013 T7 (AC-1810): the one block of the record that is read differently
+const BEFORE = Object.fromEntries(STATE_NAMES.map((s) => [s, { ...RECORD[s], "/markets/georgia": withTwoTopics(RECORD[s]["/markets/georgia"]) }])) as typeof RECORD;
 
 /** Each country page, the key of the old page's record (the address it had before the move), its blocks in order
  *  (the owner's order of 2026-12-25, which replaces SPEC-0018 REQ-1801's: the same for every country, so written once),
@@ -90,7 +92,9 @@ for (const country of COUNTRIES) {
         expect(new URL(page.url()).pathname, "the new address is a page of its own, not a redirect").toBe(country.path);
         expect(await keyLine(page), `${state}: the key line`).toEqual(country.key);
         await expect(page.locator("main details"), `${state}: nothing is folded`).toHaveCount(0);
-        const now = await collect(page);
+        const read = await collect(page);
+        for (const h of read.lists.flatMap((l) => l.headlines)) expect(Date.now() - Date.parse(h.published), `${state}: "${h.title}" is of the last 30 days`).toBeLessThan(30 * 86_400_000);
+        const now = undated(read);
         const before = keyFirst(BEFORE[state][country.old], country.key);
         expect(before.figures.length, `${state}: the reordered record holds every figure once`).toBe(BEFORE[state][country.old].figures.length);
         expect(before.figures.length + before.charts.length, "the record is not empty").toBeGreaterThan(3);
@@ -105,7 +109,7 @@ for (const country of COUNTRIES) {
         await enter(state);
         await open(page, country.path);
         await expect(page.locator("main details"), `${state}: nothing is folded`).toHaveCount(0);
-        const now = await collect(page);
+        const now = undated(await collect(page));
         // a key line of full tiles names each tile's source in a caption (PLAN-0005, 2026-12-24): exactly one such
         // text per tile of the line, the name the record has for that figure's group — and no other new text
         const captions = country.captions ? country.key.map((label) => `text: ${BEFORE[state][country.old].figures.find((f) => f.label === label)?.group}`) : [];

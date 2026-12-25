@@ -74,8 +74,10 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await expect(news.getByRole("heading", { level: 2, name: "More Georgia news", exact: true })).toBeVisible();
         await expect(page.getByRole("main").getByText("Latest Georgia news", { exact: true }), "the old heading is gone").toHaveCount(0);
         await expect(news.getByRole("list", { name: "More Georgia news" }).locator("li")).toHaveCount(5);
-        await expect(news).not.toContainText("Snowfall");
-        await expect(page.getByRole("main")).toContainText("shows four topics only: Economy & finance, Banking, Politics, Business.");
+        // the country page shows two of the four topics (SPEC-0018 REQ-1809, step C); News → Georgia below keeps all four
+        for (const words of ["Snowfall", "Politics", "Business", "Kutaisi"]) await expect(news).not.toContainText(words);
+        await expect(news).toContainText("Banking");
+        await expect(page.getByRole("main")).toContainText("shows two topics only: Economy & finance, Banking.");
         await checks(page, `georgia ${scheme} ${width}`);
         await page.screenshot({ path: `${SCREENS}/georgia-${scheme}-${width}.png`, fullPage: true });
 

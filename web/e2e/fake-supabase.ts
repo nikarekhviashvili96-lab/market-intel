@@ -589,7 +589,7 @@ function staleKeyRows(key: string, rows: Record<string, unknown>[]): Record<stri
 
 // SPEC-0018 step B / PLAN-0010 T7–T8: the five countries of the group "emerging-markets", switched on for a test's own
 // length through POST /__fake/economy?emerging=1 and off again by any call without it.
-//   emerging=1   six sources and their 29 series, as the migration 20261225000400 registers them, with made-up numbers.
+//   emerging=1   country news of three outlets (EMERGING_NEWS below), and six sources and their 29 series, as the migration 20261225000400 registers them, with made-up numbers.
 //                Three banks are not shareable (Uzbekistan's, the Kyrgyz Republic's, Azerbaijan's), so a viewer has
 //                Kazakhstan alone; Armenia has no exchange rate, so two key figures and no page for anyone.
 // Without the switch none of the series is in the registry, which is the live site before the first run.
@@ -603,7 +603,34 @@ const EMERGING: { iso: string; name: string; rate: EmergingRate | null }[] = [
   { iso: "AZE", name: "Azerbaijan", rate: { id: "CBARAZNUSD", source: "cbar", bank: "Central Bank of Azerbaijan", short: "AZN per USD", units: "Azerbaijani manat per US dollar", last: 1.7654 } },
 ];
 export const EMERGING_OWNER_ONLY = EMERGING.flatMap((c) => (c.rate && c.rate.source !== "nbk" ? [{ country: c.name, id: c.rate.id, credit: `Sample: ${c.rate.bank}` }] : []));
+// PLAN-0013 T6: country news (region "em"), made-up headlines of an outlet of each of SPEC-0018's groups — N1 (shareable),
+// N2 and N3 (the owner's alone) — for two countries, with the stored result of the feeds run's rule. Kazakhstan has ten that
+// pass, so its page leaves out the two oldest; one is 31 days old and one failed the topic rule. The other three have none.
+const EMERGING_OUTLETS = { n1: ["eurasianet", "Eurasianet"], n2: ["kursiv", "Kursiv Media"], n3: ["timesca", "The Times of Central Asia"] } as const;
+const emergingItem = (outlet: keyof typeof EMERGING_OUTLETS, country: string, title: string, days: number, topic_pass = true) => ({
+  link: `https://example.test/em/${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, title, publisher: EMERGING_OUTLETS[outlet][1], category: "News",
+  source_id: EMERGING_OUTLETS[outlet][0], kind: "news", region: "em", image_url: null, countries: [country], topic_pass,
+  published_at: new Date(Date.now() - days * 86_400_000 - 3_600_000).toISOString(),
+});
+/** The headlines that pass for a country, newest first: [title, its outlet's group]. */
+export const EMERGING_NEWS: Record<"Kazakhstan" | "Uzbekistan", [string, keyof typeof EMERGING_OUTLETS][]> = {
+  Kazakhstan: [
+    ["Sample: Kazakh inflation slows in the shared outlet", "n1"], ["Sample: Almaty bank opens in the second outlet", "n2"], ["Sample: Tenge steadies in the personal outlet", "n3"],
+    ...Array.from({ length: 7 }, (_, i): [string, "n2"] => [`Sample: Astana budget story number ${i + 1}`, "n2"]),
+  ],
+  Uzbekistan: [["Sample: Uzbek exports rise in the shared outlet", "n1"], ["Sample: Tashkent bonds sold in the second outlet", "n2"], ["Sample: Samarkand loan agreed in the personal outlet", "n3"]],
+};
+export const EMERGING_OUTLET_NAMES = { n1: EMERGING_OUTLETS.n1[1], n2: EMERGING_OUTLETS.n2[1], n3: EMERGING_OUTLETS.n3[1] };
+/** Stored for Kazakhstan and never on its page: too old, or of no topic the rule passes. */
+export const EMERGING_NOT_SHOWN = ["Sample: Kazakh tax story of last month", "Sample: Astana opera opens its season"];
+const emergingNews = () => [
+  ...EMERGING_NEWS.Kazakhstan.map(([title, outlet], i) => emergingItem(outlet, "kz", title, 8 + i)),
+  ...EMERGING_NEWS.Uzbekistan.map(([title, outlet], i) => emergingItem(outlet, "uz", title, 8 + i)),
+  emergingItem("n1", "kz", EMERGING_NOT_SHOWN[0], 31),
+  emergingItem("n1", "kz", EMERGING_NOT_SHOWN[1], 7, false),
+];
 const emergingSources = () => [
+  ...Object.entries(EMERGING_OUTLETS).map(([group, [id, name]]) => ({ id, name, shareable: group === "n1" })),
   { id: "imf", name: "International Monetary Fund", shareable: true }, { id: "wbdata", name: "The World Bank - Open Data", shareable: true },
   ...EMERGING.flatMap((c) => (c.rate ? [{ id: c.rate.source, name: c.rate.bank, shareable: c.rate.source === "nbk" }] : [])),
 ];
@@ -633,6 +660,7 @@ function emergingRows(key: string, rows: Record<string, unknown>[]): Record<stri
   if (key === "core.sources") return [...rows, ...emergingSources()];
   if (key === "core.series") return [...rows, ...emergingSeries()];
   if (key === "markets.observations_latest") return [...rows, ...emergingObservations()];
+  if (key === "markets.feed_items") return [...rows, ...emergingNews()];
   return rows;
 }
 
@@ -739,7 +767,9 @@ const SAMPLE_GEORGIA = [
   ["Sample: Tbilisi hosts a regional investment forum", "Sample Agency", "googlenews"],
 ].map(([title, publisher, source_id], i) => ({
   link: `https://example.test/georgia/${i + 1}`, title, publisher, category: "News", source_id, kind: "news", region: "georgia",
-  image_url: null, published_at: new Date(Date.UTC(2026, 10, 29, 10) - i * 83 * 60_000).toISOString(),
+  // nine days old on whatever day the checks run: inside the 30 days a country's page looks back (SPEC-0018 REQ-1809),
+  // and old enough to be dated by its day and not as "2h ago"
+  image_url: null, published_at: new Date(Date.now() - 9 * 86_400_000 - i * 83 * 60_000).toISOString(),
 }));
 const GEORGIA_SOURCES = [
   { id: "nbg", name: "National Bank of Georgia", shareable: false }, { id: "geostat", name: "Geostat", shareable: true },
@@ -1068,7 +1098,7 @@ function orFiltered(rows: Record<string, unknown>[], spec: string): Record<strin
   return rows.filter((r) => wanted.get(String(r.series_id))?.has(String(r.observation_date)));
 }
 
-/** PostgREST's eq., neq., in.(…) and gte. filters and the one `or` above, the only ones the site sends; a column a
+/** PostgREST's eq., neq., in.(…), gte. and cs.{…} (an array holds these values) filters and the one `or` above, the only ones the site sends; a column a
  *  row lacks never filters it. */
 function filtered(rows: Record<string, unknown>[], params: URLSearchParams): Record<string, unknown>[] {
   let out = rows;
@@ -1089,6 +1119,7 @@ function filtered(rows: Record<string, unknown>[], params: URLSearchParams): Rec
       if (op === "neq") return String(v) !== arg;
       if (among) return among.has(String(v));
       if (op === "gte") return String(v) >= arg;
+      if (op === "cs") return Array.isArray(v) && arg.replace(/^\{|\}$/g, "").split(",").every((x) => v.includes(x));
       return true;
     };
     out = out.filter((r) => keep(r[column]));

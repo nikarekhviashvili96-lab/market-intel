@@ -81,7 +81,6 @@ const TESTLAND: Country = {
   more: [{ label: "Testland fund", title: "Testland fund", look: "tiles", tiles: [{ kind: "fund-net-assets" }, { kind: "fund-participants" }], charts: [] }],
   news: {
     region: "global", topics: "global", read: 10, shown: 2, label: "Testland news", heading: "Latest Testland news", all: "All Testland news →",
-    empty: { viewer: "Testland news is not available to viewers yet.", owner: "No Testland news has been loaded yet." },
   },
   credits: { series: ["DGS10", "PFGNAV"], fred: true },
 };
@@ -160,13 +159,14 @@ describe("one template for every country", () => {
     expect(screen.getByRole("region", { name: "Testland chart" })).toBeTruthy();
   });
 
-  it("says so when the test-only country has no news to show: the viewer's and the owner's sentence", () => {
-    const view = (role: "owner" | "viewer") => render(<CountryView entry={TESTLAND} series={TEST_SERIES} role={role} news={{ ...TEST_NEWS, items: [] }} now={NOW} />);
-    view("owner");
-    expect(screen.getByText("No Testland news has been loaded yet.")).toBeTruthy();
-    cleanup();
-    view("viewer");
-    expect(screen.getByText("Testland news is not available to viewers yet.")).toBeTruthy();
+  it("says so when the test-only country has no news to show: one sentence, the same for the owner and a viewer", () => {
+    for (const role of ["owner", "viewer"] as const) {
+      render(<CountryView entry={TESTLAND} series={TEST_SERIES} role={role} news={{ ...TEST_NEWS, items: [] }} now={NOW} />);
+      const news = within(screen.getByRole("region", { name: "Testland news" }));
+      expect(news.getByText("No country news in the last 30 days"), role).toBeTruthy(); // SPEC-0018 REQ-1809, step C
+      expect(news.getByRole("link", { name: "All Testland news →" }), role).toBeTruthy();
+      cleanup();
+    }
   });
 
   it("the list finds a country by its address, and nothing for an address that is not in it", () => {

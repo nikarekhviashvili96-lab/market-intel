@@ -8,11 +8,11 @@ import { Suspense } from "react";
 import { SectionTabs } from "@/app/components/AppNav";
 import { NoAccessBody, PageHeader } from "@/app/components/Page";
 import { TilesSkeleton } from "@/app/components/Skeleton";
-import { cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
+import { cachedCountryNews, cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
 import { COUNTRIES, countryOf, GROUP_NAMES, type Country, type CountryGroup } from "@/lib/economy/countries";
 import { listedCountries } from "@/lib/economy/listed";
 import { createClient } from "@/lib/supabase/server";
-import CountryView, { CountrySkeleton, newsRegionOf, windowsOf } from "../CountryView";
+import CountryView, { CountrySkeleton, newsRegionOf, windowsOf, type StoredNews } from "../CountryView";
 
 type Params = Promise<{ country: string }>;
 
@@ -71,14 +71,18 @@ function CountryPage({ entry }: { entry: Country }) {
   );
 }
 
+/** The entry's one read of stored news: a region's, or one country's; null when it shows none. */
+async function newsOf(entry: Country, supabase: Awaited<ReturnType<typeof createClient>>, now: Date): Promise<StoredNews | null> {
+  if (!entry.news) return null;
+  if ("country" in entry.news) return { kind: "readable", items: await cachedCountryNews(supabase, entry.news.country, now, entry.news.shown) };
+  const region = newsRegionOf(entry);
+  return region && loadFeed(supabase, "news", region.sources, entry.news.read, region.id);
+}
+
 async function Blocks({ entry }: { entry: Country }) {
   const supabase = await createClient(); // request time first (connection()), then the clock
   const now = new Date();
-  const region = newsRegionOf(entry);
-  const [loaded, news] = await Promise.all([
-    loadMany(supabase, windowsOf(entry, now.toISOString().slice(0, 10))),
-    entry.news && region ? loadFeed(supabase, "news", region.sources, entry.news.read, region.id) : null,
-  ]);
+  const [loaded, news] = await Promise.all([loadMany(supabase, windowsOf(entry, now.toISOString().slice(0, 10))), newsOf(entry, supabase, now)]);
   if (loaded.kind === "no-role") return <NoAccessBody />;
   return <CountryView entry={entry} series={loaded.series} role={loaded.role} news={news} now={now} />;
 }

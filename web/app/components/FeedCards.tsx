@@ -16,6 +16,7 @@ import type { ThemeName } from "@/lib/radar-theme";
 import { cn } from "@/lib/utils";
 
 /** `sentiment`: the AI digest's judgement of a News headline (SPEC-0008), when there is one. */
+/** `label`: the topic beside the outlet; an empty one draws none (country news has no stored topic). */
 /** `theme`: a Radar item's theme (SPEC-0013), shown as its coloured tag in place of the plain label badge. */
 export type CardItem = FeedItem & { label: string; sentiment?: Judgement; theme?: ThemeName };
 
@@ -46,11 +47,11 @@ export default function FeedCards({ items, now, label, pictures }: { items: Card
                 </span>
                 {it.theme ? (
                   <ThemeTag theme={it.theme} />
-                ) : (
+                ) : it.label ? (
                   <Badge variant="secondary" className="font-normal">
                     {it.label}
                   </Badge>
-                )}
+                ) : null}
                 {it.sentiment ? <SentimentChip judgement={it.sentiment} /> : null}
                 <time dateTime={it.published_at} title={formatDate(it.published_at.slice(0, 10))}>
                   {timeAgo(it.published_at, now)}
