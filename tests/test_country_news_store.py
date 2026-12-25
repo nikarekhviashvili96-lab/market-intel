@@ -1,4 +1,4 @@
-"""SPEC-0018 REQ-1808, REQ-1809; AC-1810 (stored columns) — PLAN-0013 T4: the feeds run reads the eleven country outlets
+"""SPEC-0018 REQ-1808, REQ-1809; AC-1810 (stored columns) — PLAN-0013 T4: the feeds run reads the eight country outlets
 after every other source, stores what names one of the five countries, and nothing one of them does can end the run or
 cost another source a row. No network: httpx answers from a stand-in. Every title is invented; the shapes of the feeds
 are those seen on 2026-12-25 (docs/domain/economy-central-asia-caucasus-sources.md §6)."""
@@ -20,7 +20,7 @@ from ingest.feeds import COUNTRY_FEEDS, Feed, _parse_date, parse_feed
 from tests.test_investing_feeds_hostile import _feed, _ok
 from tests.test_investing_feeds_parse import NOW, _Cursor, _Db
 
-IDS = ["eurasianet", "rferl", "astanatimes", "kursiv", "cbunews", "azatutyun", "newsam", "apaaz", "bne", "timesca", "kg24"]
+IDS = ["eurasianet", "astanatimes", "kursiv", "cbunews", "newsam", "bne", "timesca", "kg24"]
 OLDER = [*feeds.FEEDS, *feeds.GEORGIA_FEEDS, *feeds.AI_FEEDS, "worldbank", feeds.GOOGLE_NEWS_ID, *feeds.INVESTING_FEEDS]
 TITLE = "Invented: Kazakhstan's central bank holds its base rate"
 COLUMNS = ("link", "title", "publisher", "category", "published_at", "countries", "topic_pass")
@@ -78,13 +78,10 @@ def _by_id(runs: list[feeds.FeedRun]) -> dict[str, feeds.FeedRun]:
 def test_the_registry_is_the_specs_list() -> None:
     assert {i: [o.url for o in outlets] for i, outlets in COUNTRY_FEEDS.items()} == {
         "eurasianet": ["https://eurasianet.org/rss"],
-        "rferl": ["https://www.rferl.org/api/"],
         "astanatimes": ["https://astanatimes.com/feed/"],
         "kursiv": ["https://kz.kursiv.media/en/feed/"],
         "cbunews": ["https://cbu.uz/en/press_center/releases/rss/", "https://cbu.uz/en/press_center/news/rss/"],
-        "azatutyun": ["https://www.azatutyun.am/api/"],
         "newsam": ["https://news.am/eng/rss/"],
-        "apaaz": ["https://en.apa.az/rss"],
         "bne": ["https://www.intellinews.com/feed"],
         "timesca": ["https://timesca.com/feed/"],
         "kg24": ["https://24.kg/english/rss/"],
@@ -93,7 +90,8 @@ def test_the_registry_is_the_specs_list() -> None:
         for outlet in outlets:
             assert feeds._on_site(outlet.url, outlet.site), outlet.url
     everything = {f.url for registry in (feeds.FEEDS, feeds.GEORGIA_FEEDS, feeds.AI_FEEDS) for _p, fs in registry.values() for f in fs}
-    left_out = ("trend.az", "azernews", "kun.uz", "daryo", "akipress", "armenpress")
+    left_out = ("trend.az", "azernews", "kun.uz", "daryo", "akipress", "armenpress",
+                "apa.az", "rferl", "azatutyun")  # the last three: the owner, 2026-12-25
     assert not any(name in url for name in left_out for url in everything | {o.url for os in COUNTRY_FEEDS.values() for o in os})
 
 
@@ -233,24 +231,24 @@ def _older_are_stored(db: _Db) -> None:
 
 def test_a_dead_feed_is_a_note(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     db = Db()
-    log = _log(monkeypatch, capsys, db, {_url("rferl"): lambda: httpx.Response(503)})
-    assert "rferl: failed, items added 0" in log and "rferl note: www.rferl.org answered HTTP 503" in log
-    assert ("rferl", "failed", 0, "www.rferl.org answered HTTP 503") in db.runs
+    log = _log(monkeypatch, capsys, db, {_url("bne"): lambda: httpx.Response(503)})
+    assert "bne: failed, items added 0" in log and "bne note: www.intellinews.com answered HTTP 503" in log
+    assert ("bne", "failed", 0, "www.intellinews.com answered HTTP 503") in db.runs
     assert "kg24: success, items added 1" in log
     _older_are_stored(db)
 
 
 def test_an_unexpected_error_is_a_note_with_its_type_and_no_fault(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     def classify(title: str, source_id: str) -> tuple[tuple[str, ...], bool]:
-        if source_id == "apaaz":
+        if source_id == "newsam":
             raise RuntimeError(f"cannot read {title}")
         return ("kz",), True
 
     monkeypatch.setattr(feeds.country_news, "classify", classify)
     db = Db()
     log = _log(monkeypatch, capsys, db)
-    note = next(line for line in log if line.startswith("apaaz note: "))
-    assert note.startswith("apaaz note: unexpected RuntimeError at ingest/feeds.py:")
+    note = next(line for line in log if line.startswith("newsam note: "))
+    assert note.startswith("newsam note: unexpected RuntimeError at ingest/feeds.py:")
     assert "timesca: success, items added 1" in log
     _older_are_stored(db)
 
@@ -265,7 +263,7 @@ def test_a_missing_source_row_is_a_note(monkeypatch: pytest.MonkeyPatch, capsys:
     _older_are_stored(db)
 
 
-def test_no_run_record_at_all_is_eleven_notes(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+def test_no_run_record_at_all_is_eight_notes(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     db = Db(no_records=True)
     log = _log(monkeypatch, capsys, db)
     assert [line.split(":")[0] for line in log if line.endswith(": failed, items added 0") and line.split(":")[0] in IDS] == IDS
@@ -296,11 +294,11 @@ def test_an_answer_that_never_begins_does_not_hold_the_run(monkeypatch: pytest.M
 
     db, started = Db(), time.monotonic()
     try:
-        runs = _by_id(_run(db, {_url("azatutyun"): stuck}))
+        runs = _by_id(_run(db, {_url("newsam"): stuck}))
     finally:
         release.set()
     assert time.monotonic() - started < 15
-    assert (runs["azatutyun"].result, "did not answer" in (runs["azatutyun"].error or "")) == ("failed", True)
+    assert (runs["newsam"].result, "did not answer" in (runs["newsam"].error or "")) == ("failed", True)
     _older_are_stored(db)
 
 

@@ -179,14 +179,15 @@ def test_viewer_reads_registry_status_and_shareable_rows_only(s) -> None:
         "fred", "fred-third-party", "closed", "nbg", "geostat", "fmp",
         "yahoo", "finnhub", "bis", "fsb", "ecb", "eba", "fed", "boe",  # SPEC-0004
         "cftc",  # SPEC-0009
+        "imf", "wbdata", "nbk", "cbu", "nbkr", "cbar",  # SPEC-0018 step B (cbu, nbkr, cbar: names only, values owner-only)
         "pfg", "1tv", "ocmedia", "jamnews", "netgazeti", "forbesge",  # SPEC-0012
         "srb", "fdic", "worldbank", "adb", "eib", "aiib",  # SPEC-0013 Radar
         "openai", "deepmind", "mittr", "arstechnica", "theverge",  # SPEC-0013 News → AI
         "googlenews",  # SPEC-0016 REQ-1651 (the registry row is readable; its items are owner-only)
         "finma", "esrb",  # owner, 2026-12-22 (Radar)
         "cnbc", "semafor", "pewire", "hedgeweek", "altcredit",  # SPEC-0021 (names only; their headlines are owner-only)
-        "eurasianet", "rferl",  # SPEC-0018 step C (shareable), then the owner-only outlets' names
-        "astanatimes", "kursiv", "cbunews", "azatutyun", "newsam", "apaaz", "bne", "timesca", "kg24",
+        "eurasianet",  # SPEC-0018 step C (shareable), then the owner-only outlets' names
+        "astanatimes", "kursiv", "cbunews", "newsam", "bne", "timesca", "kg24",
     }
     assert {"DGS10", "DGS2", "CPIAUCSL", "VIXCLS", "CLOSED1"} <= {r[0] for r in s.rows("select id from core.series")}
     assert {r[0] for r in s.rows("select distinct series_id from markets.observations")} == {"DGS10"}

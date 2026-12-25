@@ -98,6 +98,11 @@ registry entries stay in the database, unused. The facts below are the record of
 **2026-12-25, later the same day, the owner changed that decision (D-133):** the series are shown again on the Georgia
 page and at their own addresses, from the stored rows, each with its date; they are still not fetched.
 
+**2026-12-25, with PLAN-0010 T4:** the daily job asks the fund again. All seven series together may hold the run at most
+6 seconds, and their failure is a note, not a red run. A later run reads the four newest monthly items only. Asked once
+from the build machine that day, all seven answered in 2.7 s; from GitHub's runner the fund's servers have not accepted a
+connection since 2026-12-18.
+
 pensions.ge is a JavaScript app; opened headless (Playwright), its pages call two public JSON hosts, no key or login:
 
 - `GET https://api7.pensions.ge/api/v2/contributions/navs` — a list, newest first, of `{date, nav}`: the fund's total

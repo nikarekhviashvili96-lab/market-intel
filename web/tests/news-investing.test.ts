@@ -2,7 +2,9 @@
 // sends a headline to Global, Investing, the AI tab, "left out" or nowhere. Every title below is invented. The table
 // proves the order of the steps, not that the words suit real news (that is the owner's week, M-001).
 import { describe, expect, it } from "vitest";
-import { countLeftOut, KINDS, oneCardPerTitle, placeOf, splitNews, titleKey, type Place } from "@/lib/news-investing";
+import { KINDS } from "@/lib/news-category";
+import { countLeftOut, oneCardPerTitle, placeOf, splitNews, titleKey, type Place } from "@/lib/news-investing";
+import { seesTab } from "@/lib/menu-list";
 
 const deals: Place = { tab: "investing", kind: "Deals & IPOs" };
 const banks: Place = { tab: "investing", kind: "Banks & funds" };
@@ -91,6 +93,12 @@ describe("the rule", () => {
   it("the four kinds, in the owner's order", () => {
     expect(KINDS.map((k) => k.name)).toEqual(["Deals & IPOs", "Banks & funds", "Markets", "Company news"]);
     expect(new Set(KINDS.map((k) => k.color)).size).toBe(4);
+  });
+});
+
+describe("who sees the tabs (AC-2109)", () => {
+  it.each(["/news/global", "/news/investing"])("%s is empty for a viewer and an account without a role, not for the owner", (address) => {
+    expect(["owner", "viewer", null].map((role) => seesTab(address, role))).toEqual([true, false, false]);
   });
 });
 

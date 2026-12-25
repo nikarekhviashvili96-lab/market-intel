@@ -1,4 +1,4 @@
-"""SPEC-0018 REQ-1808, REQ-1814; AC-1810 (CI database) — PLAN-0013 T2: the eleven outlets of the country news, what the
+"""SPEC-0018 REQ-1808, REQ-1814; AC-1810 (CI database) — PLAN-0013 T2: the eight outlets of the country news, what the
 two new columns of markets.feed_items take, and who reads the items. Every title is invented."""
 
 from __future__ import annotations
@@ -10,8 +10,8 @@ import psycopg
 
 from ingest import feeds
 
-SHARED = {"eurasianet", "rferl"}  # group N1
-OWNER_ONLY = {"astanatimes", "kursiv", "cbunews", "azatutyun", "newsam", "apaaz", "bne"}  # N2
+SHARED = {"eurasianet"}  # group N1
+OWNER_ONLY = {"astanatimes", "kursiv", "cbunews", "newsam", "bne"}  # N2
 NEVER_SHARED = {"timesca", "kg24"}  # N3
 ALL = sorted(SHARED | OWNER_ONLY | NEVER_SHARED)
 OURS = "select source_id from markets.feed_items where link like 'https://country.test/%%' order by source_id"
@@ -37,7 +37,7 @@ def _store_one_each(s) -> None:
         s.conn.execute(INSERT, (f"https://country.test/{source_id}", source_id, _run(s, source_id), ["kz", "uz"], True))
 
 
-def test_the_eleven_sources_and_their_flags(s) -> None:
+def test_the_eight_sources_and_their_flags(s) -> None:
     s.admin()
     rows = {r[0]: r[1:] for r in s.rows(
         "select id, shareable, terms_url, sharing_basis, sharing_decided from core.sources where id = any(%s)", (ALL,))}
@@ -52,6 +52,8 @@ def test_the_eleven_sources_and_their_flags(s) -> None:
 def test_the_outlets_left_out_are_not_registered(s) -> None:
     s.admin()
     assert s.rows("select id from core.sources where name ~* 'trend|azernews|kun\\.uz|daryo|akipress|armenpress'") == []
+    # the owner, 2026-12-25: "leave out APA, RFE/RL and Azatutyun"
+    assert s.rows("select id from core.sources where name ~* '^apa$|rfe|azatutyun' or terms_url ~* 'apa\\.az|rferl|azatutyun'") == []
 
 
 def test_the_columns_take_the_five_country_codes_only(s) -> None:

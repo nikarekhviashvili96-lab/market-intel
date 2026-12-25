@@ -186,18 +186,16 @@ INVESTING_FEEDS: dict[str, Outlet] = {
                         "alternativecreditinvestor.com"),
 }
 # SPEC-0018 REQ-1808: country news for Kazakhstan, Uzbekistan, Kyrgyzstan, Armenia and Azerbaijan, region 'em'. Groups N1
-# (Eurasianet, RFE/RL: shareable), N2 and N3 (owner-only; The Times of Central Asia and 24.kg never shared). No title of an
-# N3 outlet is ever written to a log, a fixture or a file (D-106).
+# (Eurasianet: shareable), N2 and N3 (owner-only; The Times of Central Asia and 24.kg never shared). No title of an N3
+# outlet is ever written to a log, a fixture or a file (D-106). APA, RFE/RL and Azatutyun are left out by the owner's
+# decision of 2026-12-25 and are not to be read in any other way.
 COUNTRY_FEEDS: dict[str, tuple[Outlet, ...]] = {
     "eurasianet": (Outlet("Eurasianet", "https://eurasianet.org/rss", "eurasianet.org"),),
-    "rferl": (Outlet("RFE/RL", "https://www.rferl.org/api/", "rferl.org"),),
     "astanatimes": (Outlet("The Astana Times", "https://astanatimes.com/feed/", "astanatimes.com"),),
     "kursiv": (Outlet("Kursiv Media", "https://kz.kursiv.media/en/feed/", "kursiv.media"),),
     "cbunews": (Outlet("Central Bank of Uzbekistan", "https://cbu.uz/en/press_center/releases/rss/", "cbu.uz"),
                 Outlet("Central Bank of Uzbekistan", "https://cbu.uz/en/press_center/news/rss/", "cbu.uz")),
-    "azatutyun": (Outlet("Azatutyun", "https://www.azatutyun.am/api/", "azatutyun.am"),),
     "newsam": (Outlet("News.am", "https://news.am/eng/rss/", "news.am"),),
-    "apaaz": (Outlet("APA", "https://en.apa.az/rss", "apa.az"),),
     "bne": (Outlet("bne IntelliNews", "https://www.intellinews.com/feed", "intellinews.com"),),
     "timesca": (Outlet("The Times of Central Asia", "https://timesca.com/feed/", "timesca.com"),),
     "kg24": (Outlet("24.kg", "https://24.kg/english/rss/", "24.kg"),),
