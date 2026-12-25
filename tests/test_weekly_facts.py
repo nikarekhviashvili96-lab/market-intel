@@ -69,6 +69,35 @@ def test_the_last_finished_week(now: dt.datetime, friday: dt.date) -> None:
     assert W.last_finished_week(now) == W.Week(friday)
 
 
+def _until(last: dt.date, friday: dt.date) -> W.Inputs:
+    """A week in which every fund closed on each weekday up to one day."""
+    days = [friday - dt.timedelta(days=n) for n in range(4, -1, -1)]
+    points = [(friday - dt.timedelta(days=7), 100.0), *((d, 101.0) for d in days if d <= last)]
+    return inputs(week=W.Week(friday), history={sid: points for sid in W.FUNDS})
+
+
+def test_a_week_whose_friday_closes_are_not_stored_is_not_finished() -> None:
+    """REQ-2003: finished once that Friday's closes are stored, whatever the clock says."""
+    assert W.closes_are_stored(_until(FRIDAY, FRIDAY))
+    assert not W.closes_are_stored(_until(dt.date(2026, 12, 17), FRIDAY))
+    one = _until(dt.date(2026, 12, 17), FRIDAY)
+    one.history["SPY"] = [*one.history["SPY"], (FRIDAY, 102.0)]
+    assert W.closes_are_stored(one)  # the market was open and its day is there; the others are named as missing
+
+
+@pytest.mark.parametrize("friday", [dt.date(2026, 12, 25), dt.date(2027, 1, 1), dt.date(2027, 3, 26)])
+def test_a_holiday_friday_needs_the_last_trading_days_closes(friday: dt.date) -> None:
+    thursday = friday - dt.timedelta(days=1)
+    assert W.closes_are_stored(_until(thursday, friday))
+    assert not W.closes_are_stored(_until(thursday - dt.timedelta(days=1), friday))
+    assert by_id(W.build(_until(thursday, friday)), "SPY")["date"] == thursday.isoformat()
+
+
+def test_a_week_without_any_close_is_a_thin_week_and_not_an_unfinished_one() -> None:
+    assert W.closes_are_stored(inputs(history={}))  # AC-2007: the letter is then written from the posts alone
+    assert W.closes_are_stored(inputs(history={sid: [(BEFORE, 100.0)] for sid in W.FUNDS}))
+
+
 # ---------------------------------------------------------------- the figures (AC-2002)
 
 def test_a_funds_week_its_low_and_the_move_from_it() -> None:

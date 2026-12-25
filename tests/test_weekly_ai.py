@@ -100,6 +100,8 @@ def test_the_newest_of_one_company_are_kept(every_company: None) -> None:
     ("How Google keeps your data safe", False),  # the company itself
     ("At last, a smaller model", False),
     ("Is insurance the answer?", False),
+    ("How Agentic AI Is Reshaping Factories", False),  # with every word capitalised a capital marks no name
+    ("How Robots Learn to Walk", False),
 ])
 def test_the_customer_story_rule(title: str, customer: bool) -> None:
     assert W.is_customer_story(title, "Google") is customer

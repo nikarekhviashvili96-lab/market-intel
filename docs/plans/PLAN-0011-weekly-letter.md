@@ -318,6 +318,14 @@ week; "since last Tuesday" would say nothing. (2) A series is also left out, and
 last trading day of the week before: an older close would make the move longer than a week. (3) The monthly figures
 are read as they were known when the week ended (`markets.observations` by its storing time, as the Digest's own
 question for releases), so that a letter for a past week holds no figure published later.
+2026-12-25 — T2, after the independent review: a monthly figure is told in the week it was first stored; one restated
+later in the month was told again as released. And `closes_are_stored` says whether the week's last trading day is in
+the stored closes (REQ-2003): false when the funds have closes of the week and none of its Friday; on the Fridays New
+York is closed (`docs/domain/market-hours.md`, up to 2028) the Thursday's count. A week without any close stays the thin
+week of AC-2007. T5's run must ask it and stop with a fixed reason; that part is not built yet.
+2026-12-25 — T3, after the independent review: "How <a name> …" is not a customer story when the title has every word
+capitalised ("How Robots Learn to Walk"): there a capital marks no name. A customer story written in that style now
+passes. No title of the saved feeds and of the trial week changes (1 720 titles of five companies).
 2026-12-25 — T3: built. `finnhub` is marked yes on the owner's answer in §2 (titles and publisher names only; no page of
 a headline is ever asked). The customer-story rule is the title's form alone, as the spec has it: it takes out six of
 the trial week's 22 OpenAI titles, not the four that are customer stories in another form ("PerfectTed is making AI
