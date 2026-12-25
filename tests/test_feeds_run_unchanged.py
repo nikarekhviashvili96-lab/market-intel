@@ -25,6 +25,8 @@ FIX = Path(__file__).parent / "fixtures"
 BEFORE = FIX / "investing" / "feeds_run_before.json"
 SAVED_ON = dt.datetime(2026, 12, 12, 12, tzinfo=dt.timezone.utc)
 INVESTING = ("cnbc", "semafor", "pewire", "hedgeweek", "altcredit")
+# PLAN-0013's country news feeds, later than both records: in neither part
+COUNTRY = ("eurasianet", "rferl", "astanatimes", "kursiv", "cbunews", "azatutyun", "newsam", "apaaz", "bne", "timesca", "kg24")
 
 # a feed's address → its saved answer; any other address answers with a small made-up feed of its own
 SAVED = {
@@ -130,7 +132,7 @@ def record(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) 
 
     def part(mine: bool) -> dict:
         def kept(source_id: str) -> bool:
-            return (source_id in INVESTING) == mine
+            return (source_id in INVESTING) == mine and source_id not in COUNTRY
         sources = list(dict.fromkeys(r[0] for r in db.runs if kept(r[0])))
         rows = {s: [r for r in db.items.values() if r[0] == s] for s in sources}
         return {
