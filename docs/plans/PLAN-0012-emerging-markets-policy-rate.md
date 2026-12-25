@@ -2,7 +2,7 @@
 id: PLAN-0012
 type: plan
 title: The policy rate from the five central banks' own pages — build plan for SPEC-0018 step B2
-status: approved
+status: in-progress
 created: 2026-12-25
 updated: 2026-12-25
 spec: "[[SPEC-0018-economy-emerging-markets]]"
@@ -75,7 +75,7 @@ Branch and pull request per part; each passes CI alone. Commands below: `PY="$(b
 
 ### PR 1 — read and store (`em-policy-rate-ingest`)
 
-- [ ] T1 — **Stop if `ingest/economy.py` (step B) is not on `main`**: then nothing of this plan is started and the
+- [x] T1 — **Stop if `ingest/economy.py` (step B) is not on `main`**: then nothing of this plan is started and the
   owner is told. **Each site's rules and page, read once.** For the five hosts: `robots.txt` and any automated-use wording;
   then one request per page P1–P5 with the job's user agent. Record, dated, in
   [[economy-central-asia-caucasus-sources]] (new section "Re-checked for PLAN-0012"): what is allowed, the status,
