@@ -374,6 +374,10 @@ execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
   number stops there; T3's count must say so. Undo: one condition, and `NEWS_LIMIT` in the page.
 - 2026-12-25 — T8: Global's page reads Investing's feeds too, for the shared "left out" number only (Q7); its menu entry
   names Finnhub alone, whose headlines are all it shows. Undo: count per tab.
+- 2026-12-25 — T8: the phone check "a row wider than the screen scrolls inside itself" (`web/e2e/nav-look.spec.ts`) read
+  Global's topic chips. Global has three chips after the split and they fit a phone (297 px in a window of 343), so the
+  check now reads Investing's five chips (553 px), the same row component. Nothing it asks for is loosened, and the look
+  of the rows is unchanged. Undo: one address in the check.
 - 2026-12-25 — T10, the review: with an empty list, News → Investing names no outlet: no credit line, no outlets card and no
   "Last update failed for: …" (a viewer who typed the address could read the outlets' names there). Undo: one condition in
   the page.
