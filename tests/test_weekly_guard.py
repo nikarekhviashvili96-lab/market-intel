@@ -221,6 +221,44 @@ def test_a_broken_shape_does_not_keep_a_sentence_about_the_portfolio(change: Cha
         "refused", None, "portfolio: the writer wrote about the portfolio")
 
 
+@pytest.mark.parametrize("change", [
+    item(opening="Your portfolio gained 7.77% with NVDA."), item(text="It suits your own portfolio with NVDA."),
+    item(1, what_is_practical="Check the portfolio for NVDA."), lambda a: a["ai"][0].update(extra="Your holdings: NVDA"),
+])
+def test_an_ai_item_may_not_speak_of_the_portfolio_either(change: Change) -> None:
+    found = judge(changed(change))
+    assert (found.decision, found.answer, found.reason) == (
+        "refused", None, "portfolio: the writer wrote about the portfolio")
+
+
+# ── a product's name with a dot in it ──────────────────────────────────────────────────────────────────────────────
+DOTTED = (week.TEXTS[MISTRAL.link] + " It runs with llama.cpp and Node.js on any laptop that a person may have at home today."
+          " Its site is mistral.ai, its archive evil.zip and its script https://mistral.test/run.js here.")
+
+
+@pytest.mark.parametrize("text, rules", [
+    ("It runs with llama.cpp and Node.js.", []),
+    ("It runs with (Llama.cpp), which is free.", []),
+    ("It runs with whisper.cpp.", ["address in a sentence"]),  # not in its post
+    ("Its site is mistral.ai today.", ["address in a sentence"]),  # in its post, and a web ending
+    ("Its archive is evil.zip today.", ["address in a sentence"]),
+    ("Its script is run.js today.", ["address in a sentence"]),  # there only as part of an address
+    ("Its script is https://mistral.test/run.js here.", ["address in a sentence"]),
+    ("Its site is mistral.llama.cpp today.", ["address in a sentence"]),
+    ("Now it runs with llama.cpp and Node.js on any laptop that a person may have.", ["copied words"]),
+])
+def test_a_dotted_product_name_of_the_post_is_no_address(text: str, rules: list[str]) -> None:
+    readings = {**READINGS, MISTRAL.id: week.reading(MISTRAL, DOTTED)}
+    assert judge(changed(item(text=text)), readings=readings).verdict.rules == rules
+    assert "address in a sentence" in judge(changed(item(1, text="It runs with llama.cpp.")), readings=readings).verdict.rules
+
+
+def test_a_dotted_name_changes_nothing_in_the_kept_answer() -> None:
+    readings = {**READINGS, MISTRAL.id: week.reading(MISTRAL, DOTTED)}
+    good = changed(item(text="It runs with llama.cpp."))
+    assert judge(good, readings=readings).answer["ai"][0]["text"] == "It runs with llama.cpp."
+
+
 # ── the two word lists: one retry, then refused────────────────────────────────────────────────────────────────────
 MONEY = ["$5", "€5", "£5", "₾5", "¥5", "USD", "EUR", "GBP", "GEL", "JPY", "CHF", "a dollar", "dollars", "euros", "pounds",
          "lari", "a cent", "cents", "worth", "valued at", "in value", "gained 105.00", "lost 105.00", "105.00 thousand",

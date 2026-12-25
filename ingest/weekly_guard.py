@@ -15,7 +15,7 @@ import datetime as dt
 import json
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
@@ -193,8 +193,7 @@ class Weekly:
     # ── the shape ──
     def parse(self, v: IssueVerdict, answer: Any) -> WeeklyIssue | None:
         # first of all, and in any shape: nothing else is checked then, so that nothing of it is quoted or kept
-        outside_ai = {k: t for k, t in answer.items() if k != "ai"} if isinstance(answer, dict) else answer
-        if any(_PORTFOLIO.search(_shown(t)) for t in _strings(outside_ai)):
+        if any(_PORTFOLIO.search(_shown(t)) for t in _strings(answer)):
             v.fail("portfolio", ABOUT_THE_PORTFOLIO)
             return None
         if not _fits(v, "the answer", answer, Answer):
@@ -313,11 +312,36 @@ def _may_be_an_item(post: Post) -> bool:
     return post.added_by_you or post.source_id in weekly_terms.COMPANIES and weekly_terms.may_give_to_writer(post.source_id)
 
 
+# A product's name with a dot in it, alone and no part of an address. Its last part is one of a fixed few that are
+# endings of files and no endings of web addresses; ".ai", ".py" or ".zip" are both, so they stay addresses.
+_DOTTED = re.compile(r"(?<![\w./:@\\-])([A-Za-z][\w-]*)\.(js|ts|jl|cpp|hpp|json|yaml|toml|csv|ipynb|onnx|gguf|ggml)"
+                     r"(?![\w/:@\\-]|\.\w)", re.IGNORECASE)
+
+
+def _without_dots(answer: Any, sources: Mapping[str, Reading[Post]]) -> tuple[Any, Mapping[str, Reading[Post]]]:
+    """A copy for the shared rules, which take "llama.cpp" for a web address: in an AI item and in its own post, a dotted
+    name of that post is written with a hyphen. The answer that is kept is the writer's."""
+    names = {id_: {m[0].lower() for t in (r.page_text, r.document_text) for m in _DOTTED.finditer(t or "")}
+             for id_, r in sources.items()}
+
+    def plain(text: Any, id_: Any) -> Any:
+        if not isinstance(text, str) or not isinstance(id_, str):
+            return text
+        return _DOTTED.sub(lambda m: f"{m[1]}-{m[2]}" if m[0].lower() in names.get(id_, ()) else m[0], text)
+
+    if isinstance(answer, dict) and isinstance(answer.get("ai"), list):
+        answer = {**answer, "ai": [
+            {k: plain(t, i.get("item")) if k in ("opening", "text", "what_is_practical") else t for k, t in i.items()}
+            if isinstance(i, dict) else i for i in answer["ai"]]}
+    return answer, {id_: replace(r, page_text=plain(r.page_text, id_), document_text=plain(r.document_text, id_))
+                    for id_, r in sources.items()}
+
+
 # ── one run ────────────────────────────────────────────────────────────────────────────────────────────────────────
 def _checked(answer: Any, sources: Mapping[str, Reading[Post]], kind: Weekly) -> WeeklyVerdict:
     """The verdict in the Weekly's groups; a fault of the guard itself is a refusal, for then nothing was checked."""
     try:
-        shared = newsletter_guard.check(answer, sources, kind)
+        shared = newsletter_guard.check(*_without_dots(answer, sources), kind)
     except Exception as exc:  # noqa: BLE001 — its message could hold a word of a source, so only its kind is kept
         shared = IssueVerdict()
         shared.fail("guard fault", type(exc).__name__)

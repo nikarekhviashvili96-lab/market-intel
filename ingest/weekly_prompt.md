@@ -44,6 +44,8 @@ Fewer when fewer deserve it. Leave it empty when `parts` has no "ai". For each:
 Rules for every text; a program checks each one and refuses the letter:
 - No advice to buy or sell. These words are refused wherever they stand: "buy", "sell", "trim", "exit", "add to", "take
   profits", "you should", "investors should", "recommend".
+- Never "your portfolio", "your holdings", "your benchmark" or "the portfolio", in either part: a company has a "range of
+  models", not a "portfolio".
 - About 600 words for the whole letter when both parts are there, at most 750 words; a short week makes a short letter.
 - Your own words: never more than 11 words in a row from a source.
 - No sign after a direction word: "fell 2.93%", never "fell -2.93%". No "z-score", "sigma" or "standard deviation".

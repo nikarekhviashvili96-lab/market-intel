@@ -343,6 +343,18 @@ the week's Friday, is the known date (on a holiday nothing closed on the Friday)
 2026-12-25 — T4: the week's first and last day may be written together after the word "week" ("in the week of December 12
 to 18"); neither is a known date by itself. Chosen over only forbidding it in the instructions, because a wrong date
 refuses the letter at once, without a second try, and the writer is given the range.
+2026-12-25 — T4: in an AI item a product's name with a dot ("llama.cpp", "Node.js") is no web address when it stands in
+that item's own post, outside an address, and its ending is one of a fixed few that no web address has. Endings that are
+both (".py", ".ai", ".zip") are still refused.
+2026-12-25 — T4: the portfolio rule now covers the AI items too ("never kept, whatever else is wrong"); REQ-2007 names
+Part one only, so this is stricter than the spec. Price: a company's "the portfolio of models" refuses the letter at
+once; the writer is told to avoid the word. Undo: leave the `ai` part out of that check in `ingest/weekly_guard.py`.
+2026-12-25 — T4, for the owner, not changed. (1) A figure without its sign passes with the wrong direction ("SPY fell
+3.13%" when it rose), as in the Digest's guard. (2) "The 10-year yield gained 11 bp" is refused as money after one retry:
+REQ-2007 excepts only "%" after "gained" or "lost". Proposed: except bp and points there too; it needs the owner's word,
+because it changes the spec's rule.
+2026-12-25 — T5: two runs for one week store two letters. "Once per week" is T9's (`ingest/weekly_schedule.py`), as
+planned; nothing in T5 checks it.
 2026-12-25 — T4: built. The word lists start as REQ-2007 gives them, with one exception made by code: a count the facts
 write themselves ("+119k" of payrolls) is no amount of money, or a letter could never tell the payrolls. Three points
 the spec leaves open: (1) a market paragraph that cites nothing may not name an outside event either (the Digest's own
