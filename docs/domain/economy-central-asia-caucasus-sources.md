@@ -419,3 +419,33 @@ a page it was refused (HTTP 403) is "not read" and was not fetched by another ro
   large language models (LLMs)" without permission.
 - **Not read:** the World Bank's data terms page (403), and the AI wording of Geostat, the National Bank of Georgia,
   the Pension Fund and the five national banks.
+
+## 6. Re-checked for PLAN-0013 (2026-12-25, 11:41 UTC)
+
+The twelve feed addresses of SPEC-0018's groups N1–N3, asked from the owner's computer (not from a GitHub runner) with
+the job's own user agent (`market-intel/1.0 (personal dashboard; RSS reader)`). One request per address, except the
+Central Bank of Uzbekistan's releases: asked twice, because the checking script stopped at its answer the first time. No title was printed or saved. **All twelve answered HTTP 200, with no redirect, in UTF-8, with no entity
+declaration, unpacked.**
+
+| Source id | Format | Items | Date as written | Does the job's date reader take it? | Link of every item |
+|---|---|---|---|---|---|
+| `eurasianet` | RSS 2.0 | 10 | `Dec 22, 2026` (no time) | **no — 0 of 10** | https, own site |
+| `rferl` | RSS 2.0 | 20 | `Fri, 25 Dec 2026 03:47:05 +0100` | yes, 20 of 20 | https, own site |
+| `astanatimes` | RSS 2.0 | 10 | `Fri, 25 Dec 2026 10:26:48 +0000` | yes, 10 of 10 | https, own site |
+| `kursiv` | RSS 2.0 | 100 | `Fri, 25 Dec 2026 11:04:28 +0000` | yes, 100 of 100 | https, own site |
+| `cbunews`, releases | **RSS 2.0 inside the XML namespace `http://backend.userland.com/rss2`** | 18 | a `pubDate` in every item; its wording not seen | not checked | not checked today; 16 of 16 on `https://cbu.uz` on 2026-12-22 |
+| `cbunews`, news | the same namespace | 5 | the same | not checked | not checked today; 4 of 4 on `https://cbu.uz` on 2026-12-22 |
+| `azatutyun` | RSS 2.0 | 20 | `Fri, 25 Dec 2026 15:13:58 +0400` | yes, 20 of 20 | https, own site |
+| `newsam` | RSS 2.0 | 100 | `Fri, 25 Dec 2026 15:00:00 +0400` | yes, 100 of 100 | https, own site |
+| `apaaz` | RSS 2.0 | 50 | `Fri, 25 Dec 2026 15:22:00 +0400` | yes, 50 of 50 | https, own site |
+| `bne` | **Atom** (section 4.1 recorded RSS 2.0 on 2026-12-22) | 12 | a `published` in every item; its wording not seen | not checked | not checked today; 37 of 37 on `https://www.intellinews.com` on 2026-12-22 |
+| `timesca` | RSS 2.0 | 10 | `Fri, 25 Dec 2026 11:15:53 +0000` | yes, 10 of 10 | https, own site |
+| `kg24` | RSS 2.0 | 50 | `Fri, 25 Dec 2026 17:05:04 +0600` | yes, 50 of 50 | https, own site |
+
+- **The job's feed reader refuses a document whose root is `rss` inside a namespace** ("not an RSS or Atom feed"), so the
+  Uzbek bank's two feeds need that one namespace taken off before they are read.
+- **Not verified:** the wording of the dates of `cbunews` and `bne`, and whether a GitHub runner gets the same answers
+  today; the first live feeds run shows both.
+- **Left out by the owner's decision of 2026-12-25: APA, RFE/RL English and Azatutyun.** They were not yet read by the
+  job, and they are not read in any other way (section 5.2 says what their rules and robots.txt hold). Their rows in
+  the tables above stay as the record of the check.
