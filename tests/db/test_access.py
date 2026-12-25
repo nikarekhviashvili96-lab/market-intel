@@ -179,6 +179,7 @@ def test_viewer_reads_registry_status_and_shareable_rows_only(s) -> None:
         "fred", "fred-third-party", "closed", "nbg", "geostat", "fmp",
         "yahoo", "finnhub", "bis", "fsb", "ecb", "eba", "fed", "boe",  # SPEC-0004
         "cftc",  # SPEC-0009
+        "imf", "wbdata", "nbk", "cbu", "nbkr", "cbar",  # SPEC-0018 step B (cbu, nbkr, cbar: names only, values owner-only)
         "pfg", "1tv", "ocmedia", "jamnews", "netgazeti", "forbesge",  # SPEC-0012
         "srb", "fdic", "worldbank", "adb", "eib", "aiib",  # SPEC-0013 Radar
         "openai", "deepmind", "mittr", "arstechnica", "theverge",  # SPEC-0013 News → AI
