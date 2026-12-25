@@ -34,6 +34,13 @@ describe("the first two whole sentences", () => {
     expect(firstTwoSentences("The yield fell to 4.25% on the day. Brent lost 2.9%. Gold rose.")).toBe("The yield fell to 4.25% on the day. Brent lost 2.9%."));
   it("nor one inside an abbreviation", () =>
     expect(firstTwoSentences("U.S. Treasury yields fell vs. Bunds. The U.S. economy grew. Oil slipped.")).toBe("U.S. Treasury yields fell vs. Bunds. The U.S. economy grew."));
+  it.each([
+    ["Stocks rose. Warner Bros. Discovery jumped 8%. Gold fell.", "Stocks rose. Warner Bros. Discovery jumped 8%."],
+    ["Stocks rose. Prof. Shiller called the rally stretched. Gold fell.", "Stocks rose. Prof. Shiller called the rally stretched."],
+    ["Markets shut for Martin Luther King Jr. Day on Monday. Bonds were flat. Gold fell.", "Markets shut for Martin Luther King Jr. Day on Monday. Bonds were flat."],
+    ["Stocks rose. Harry Winston Sr. Partners sold shares. Gold fell.", "Stocks rose. Harry Winston Sr. Partners sold shares."],
+    ["Stocks rose. Smith Cos. Holdings fell 3%. Gold fell.", "Stocks rose. Smith Cos. Holdings fell 3%."],
+  ])("nor one that shortens a word of a name: %s", (text, two) => expect(firstTwoSentences(text)).toBe(two));
   it("a sentence that starts with a number or a quotation mark is a sentence", () =>
     expect(firstTwoSentences("Breadth was weak. 7 of 13 rose. “Calm” is the word.")).toBe("Breadth was weak. 7 of 13 rose."));
   it("one sentence, or two, stand as they are", () => {
