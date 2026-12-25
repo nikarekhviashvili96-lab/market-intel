@@ -2,7 +2,7 @@
 id: PLAN-0010
 type: plan
 title: Emerging Markets pages with figures — build plan for SPEC-0018 step B (Kazakhstan, Uzbekistan, Kyrgyzstan, Armenia, Azerbaijan)
-status: approved
+status: in-progress
 created: 2026-12-23
 updated: 2026-12-25
 spec: "[[SPEC-0018-economy-emerging-markets]]"
@@ -344,3 +344,5 @@ The questions as they were offered:
 
 - 2026-12-25 — page order, the owner's word: key figures, all the data open, news, sources, the calendar line last; there is no "More data" fold. Wherever this plan says "More data", read "the data, open on the page"; the owner's words are in the deviations of [[PLAN-0005-menu-and-page-order]].
 - 2026-12-25 — added to this plan by the owner (D-133): the Pension Fund's daily fetch returns together with the soft failure of [[ADR-0113-economy-sources-soft-failure-forecast-series-country-list]], on the owner's four conditions: "a failure of this one source must not turn the run red, must not send an email, and must cost at most a few seconds. It must still be written in the run's log." And: "A failure of any other source still turns the run red." Until then its page shows the stored rows with their dates, and `pfg` stays out of `GEORGIA_SOURCES`.
+- 2026-12-25 — T1: the Central Bank of Armenia did not accept a connection from the build machine (three tries, 21–22 s each), so there is no recorded answer to build a reader on. By this plan's own rule ("a figure whose check fails is left out of T2's rows and the owner is told") the dram's rate is left out: 6 sources and 29 series instead of 7 and 30. Armenia then has two key figures and no page until the rate is added by a later migration.
+- 2026-12-25 — T1: the verify command of T1, T3 and T4 is the whole unit suite; the builder ran the task's own test files, and the whole suite runs in the pull request's CI. A box is ticked only after that is green.
