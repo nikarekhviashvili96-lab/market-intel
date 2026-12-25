@@ -106,7 +106,12 @@ task's test. What the spec left open is in §9, with the owner's answers of 2026
 
 **The newsletter of 3 January comes first** (owner, 2026-12-25). Nothing may touch `newsletter.yml`, the newsletter's
 guard, its reading or its migrations between 1 January 2027 12:00 UTC and the moment the owner has seen the automatic
-issue of 3 January. This plan changes none of them.
+issue of 3 January. This plan changes none of them. **One file needs care all the same:** T4 edits
+`ingest/__main__.py`, which is also the entry point of the two-hourly feeds run (`python -m ingest --feeds-only`)
+that stores the Radar items the newsletter reads — a fault at its start would stop those items. So the pull request
+that holds T4 is merged no later than 30 December 2026 and counts as done only when a live feeds run after the merge
+is seen green (reverted at once if it is not), or it waits until the owner has seen the issue of 3 January — never
+between (found by the review of PLAN-0012, 2026-12-25).
 
 ## 2. Steps that need the owner by hand
 
