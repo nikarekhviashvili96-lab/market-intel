@@ -69,11 +69,26 @@ for (const width of [375, 1440]) {
       await logIn(page);
 
       // Today: a heading and a body paragraph
-      await open(page, "/", '[data-testid="today-links"]');
+      await open(page, "/", '[data-testid="today-footer"]');
       await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+      await expect(page.getByTestId("skeleton")).toHaveCount(0, { timeout: 30_000 }); // every block has arrived
       const heading = await styleOf(page, "h1");
-      const body = await styleOf(page, '[data-testid="today-links"]');
+      const body = await styleOf(page, '[data-testid="today-footer"]');
       const bodyOfPage = await styleOf(page, "body");
+      // SPEC-0023 AC-2323, "Today only for now": Today's body text is 15 px and its tables 14 px …
+      expect((await styleOf(page, "main")).size, "Today's body text").toBe("15px");
+      expect((await styleOf(page, "main table td")).size, "Today's table text").toBe("14px");
+      // … its key figures stand in flat cards in the light theme too: a border on all four sides, no shadow …
+      const card = await page.getByTestId("lari-card").first().evaluate((e) => {
+        const s = getComputedStyle(e);
+        return { borders: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth], shadow: s.boxShadow };
+      });
+      expect(card).toEqual({ borders: ["1px", "1px", "1px", "1px"], shadow: "none" });
+      // … and another page keeps its 14 px and, in light, its tiles without a box
+      await open(page, "/economy/georgia", '[data-testid="tile"]');
+      expect((await styleOf(page, "main")).size, "Georgia's body text, unchanged").toBe("14px");
+      const tileSide = await page.getByTestId("tile").first().evaluate((e) => getComputedStyle(e).borderLeftWidth);
+      expect(tileSide, "Georgia's tiles, unchanged").toBe(scheme === "light" ? "0px" : "1px");
       // Portfolios: a number cell of the holdings table and a card figure
       await open(page, PORTFOLIOS, '[data-testid="summary"]');
       await expect(page.locator("table tbody td.text-right").first()).toBeVisible({ timeout: 30_000 });
@@ -103,7 +118,7 @@ for (const width of [375, 1440]) {
 
       // no capitals and no added letter-spacing anywhere in dark; never a hyphen for a minus sign in either theme
       const HYPHEN_MINUS = /-\$|-\d+(\.\d+)?%/;
-      for (const [path, ready] of [["/", '[data-testid="today-links"]'], [PORTFOLIOS, '[data-testid="summary"]'], [ANALYTICS, '[data-testid="kpi-strip"]'], ["/markets", "main h1"]] as const) {
+      for (const [path, ready] of [["/", '[data-testid="today-footer"]'], [PORTFOLIOS, '[data-testid="summary"]'], [ANALYTICS, '[data-testid="kpi-strip"]'], ["/markets", "main h1"]] as const) {
         await open(page, path, ready);
         if (scheme === "dark") expect(await shoutingIn(page), `${path}: capitals or spaced text in dark`).toEqual([]);
         if (path !== "/markets") {
