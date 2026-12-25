@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="windows-1251" ?>
+<CurrencyRates Name="Daily Exchange Rates" Date="26.12.2026">
+<Currency ISOCode="USD">
+<Nominal>1</Nominal>
+<Value>87,4500</Value>
+</Currency>
+</CurrencyRates>

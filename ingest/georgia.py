@@ -14,7 +14,8 @@ Checked 2026-11-29 (docs/domain/georgia-sources.md). Anything unexpected refuses
 SPEC-0012 (checked 2026-12-12, same file): Geostat's annual unemployment rate and quarterly real GDP growth (XLSX, the
 link read off each category page), and the Pension Fund of Georgia — its public JSON API behind pensions.ge (total net
 assets and each portfolio's unit price, daily) and its monthly Georgian "statistical data" news items (participants,
-beneficiaries, pensions paid out), read with plain patterns. The Pension Fund's reader is not used since 2026-12-25.
+beneficiaries, pensions paid out), read with plain patterns. The job reads the fund through `PensionFund` (D-133): all
+seven series together may hold it at most PFG_SECONDS, and their failure is a note.
 """
 
 from __future__ import annotations
@@ -33,8 +34,9 @@ from decimal import Decimal, InvalidOperation
 
 import httpx
 
+from ingest.bounded import DeadlinePassed, within
 from ingest.fred import FredParseError, Observation, ParsedSeries
-from ingest.job import SourceError
+from ingest.job import LATER_RUN_DAYS_SLOW, SourceError
 
 NBG_API = "https://nbg.gov.ge/gw/api/ct"
 FX_CSV = f"{NBG_API}/monetarypolicy/currencies/export/csv"
@@ -68,17 +70,20 @@ class GeorgiaParseError(FredParseError):
     """The answer is not what the source publishes; nothing from it may be stored."""
 
 
-FAIL_FAST_DOMAIN = "pensions.ge"  # the Pension Fund's hosts share one server (D-096)
+# the hosts not asked again in a run once a connection to one has failed: the Pension Fund's (they share one server,
+# D-096) and those of the economy sources (ingest/economy.py; ADR-0113 decision 2)
+FAIL_FAST_DOMAINS = ("pensions.ge", "api.imf.org", "api.worldbank.org", "nationalbank.kz", "cbu.uz", "nbkr.kg", "cbar.az")
 
 
 def _connect_guard(client: httpx.Client, url: str) -> str:
-    """After one request to the Pension Fund's servers has failed to CONNECT in this run (one 60 s wait), the other
-    requests to it fail at once instead of waiting 60 s each. They are still recorded as failed."""
+    """After one request to one of FAIL_FAST_DOMAINS has failed to CONNECT in this run, the other requests to it fail
+    at once instead of waiting again. They are still recorded as failed."""
     host = httpx.URL(url).host
-    if host == FAIL_FAST_DOMAIN or host.endswith("." + FAIL_FAST_DOMAIN):
-        if FAIL_FAST_DOMAIN in getattr(client, "_connect_failed", set()):
-            raise SourceError(f"request to {host} failed: skipped, an earlier request to {FAIL_FAST_DOMAIN} could not connect")
-        return FAIL_FAST_DOMAIN
+    for domain in FAIL_FAST_DOMAINS:
+        if host == domain or host.endswith("." + domain):
+            if domain in getattr(client, "_connect_failed", set()):
+                raise SourceError(f"request to {host} failed: skipped, an earlier request to {domain} could not connect")
+            return domain
     return ""
 
 
@@ -105,7 +110,7 @@ def _number(text: object, what: str) -> Decimal:
     try:
         value = Decimal(str(text).strip())
     except InvalidOperation:
-        raise GeorgiaParseError(f"{what}: not a number: {str(text)[:20]!r}") from None
+        raise GeorgiaParseError(f"{what}: not a number") from None  # never the text itself: the log is public
     if not value.is_finite():
         raise GeorgiaParseError(f"{what}: not a number")
     return value
@@ -371,7 +376,9 @@ def _workbook_fetch(client: httpx.Client, page: str, link: re.Pattern[str], what
 
 
 # ── Pension Fund of Georgia (SPEC-0012 REQ-1201, REQ-1202) ────────────────────────────────────────────────────────
-# Kept but unhooked: the owner took the Pension Fund out on 2026-12-25 (D-096), so nothing calls pfg_fetch any more.
+# The owner, 2026-12-25 (D-133): fetched again, but a failure "must cost at most a few seconds" — PensionFund below.
+PFG_SECONDS = 6.0  # for all seven series of a run together; a healthy fund took 2.7 s (2026-12-25)
+PFG_ITEMS = 4  # the monthly items a later run reads, newest first: the older months are stored
 PFG_API = "https://api7.pensions.ge/api"
 PFG_NAVS = f"{PFG_API}/v2/contributions/navs"
 PFG_PORTFOLIOS = f"{PFG_API}/v2/contributions/nav-asset-value-portfolios"
@@ -391,7 +398,7 @@ def _tbilisi_day(text: object, what: str) -> dt.date:
     try:
         return dt.datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone(TBILISI).date()
     except ValueError:
-        raise GeorgiaParseError(f"{what}: invalid date {text[:30]!r}") from None
+        raise GeorgiaParseError(f"{what}: an entry with an invalid date") from None
 
 
 def parse_pfg_navs(payload: object) -> ParsedSeries:
@@ -407,7 +414,7 @@ def parse_pfg_navs(payload: object) -> ParsedSeries:
         day = _tbilisi_day(rec.get("date"), what)
         value = _number(rec.get("nav"), f"{what} on {day}")
         if value < 0:
-            raise GeorgiaParseError(f"{what}: {value} on {day} is negative")
+            raise GeorgiaParseError(f"{what}: a negative value on {day}")
         if value > 0:
             rows.append(Observation(day, _plain(value.quantize(Decimal("0.01")))))
     return _series(rows, what)
@@ -428,7 +435,7 @@ def parse_pfg_unit_prices(payload: object, portfolio_id: int) -> ParsedSeries:
         day = _tbilisi_day(rec.get("navDate"), what)
         price = _number(rec.get("closingUnitPrice"), f"{what} on {day}")
         if not Decimal(0) < price < Decimal(10000):
-            raise GeorgiaParseError(f"{what}: {price} on {day} is not a unit price")
+            raise GeorgiaParseError(f"{what}: a value on {day} that is not a plausible price")
         rows.append(Observation(day, _plain(price)))
     return _series(rows, what)
 
@@ -485,11 +492,11 @@ def parse_pfg_stats_item(payload: object, published: dt.date) -> FundStats | Non
         else:  # "209 079 350.37", "201,645,743.53": spaces and commas group thousands
             paid_out = _number(re.sub(r"[ ,]", "", number), what)
     if not Decimal(100_000) <= participants <= Decimal(10_000_000):
-        raise GeorgiaParseError(f"{what}: {participants} participants is not plausible")
+        raise GeorgiaParseError(f"{what}: the number of participants is not plausible")
     if beneficiaries is not None and not Decimal(0) < beneficiaries < participants:
-        raise GeorgiaParseError(f"{what}: {beneficiaries} beneficiaries is not plausible")
+        raise GeorgiaParseError(f"{what}: the number of beneficiaries is not plausible")
     if paid_out is not None and not Decimal(0) < paid_out < Decimal(100_000_000_000):
-        raise GeorgiaParseError(f"{what}: {paid_out} GEL paid out is not plausible")
+        raise GeorgiaParseError(f"{what}: the sum paid out is not plausible")
     return FundStats(month, participants, beneficiaries, _plain(paid_out.quantize(Decimal("0.01"))) if paid_out else None)
 
 
@@ -505,7 +512,7 @@ def stats_candidates(payload: object, since: dt.date) -> list[tuple[dt.date, str
         try:
             day = dt.date.fromisoformat(rec["date"][:10])
         except ValueError:
-            raise GeorgiaParseError(f"{what}: invalid date {rec['date'][:20]!r}") from None
+            raise GeorgiaParseError(f"{what}: an entry with an invalid date") from None
         about = f"{rec['slug']} {rec.get('title') or ''}"
         if day >= since and re.search(r"statist|სტატისტიკ", about, re.I):
             out.append((day, rec["slug"]))
@@ -530,13 +537,14 @@ def stats_series(items: list[tuple[dt.date, FundStats | None]], key: str) -> Par
 _STATS_CACHE: dict[tuple[int, dt.date], list[tuple[dt.date, FundStats | None]]] = {}
 
 
-def _stats_items(client: httpx.Client, since: dt.date) -> list[tuple[dt.date, FundStats | None]]:
-    """The statistics items published since `since`, fetched once per run for the three series that read them."""
+def _stats_items(client: httpx.Client, since: dt.date, most: int | None = None) -> list[tuple[dt.date, FundStats | None]]:
+    """The statistics items published since `since` (the newest `most` of them), fetched once per run for the three
+    series that read them."""
     key = (id(client), since)
     if key not in _STATS_CACHE:
         listing = _json(_get(client, PFG_NEWS_LIST, {"currentPage": 1, "pageSize": 400}, PFG_HEADERS), "news list")
         items: list[tuple[dt.date, FundStats | None]] = []
-        for i, (day, slug) in enumerate(stats_candidates(listing, since)):
+        for i, (day, slug) in enumerate(stats_candidates(listing, since)[:most]):
             if i:
                 time.sleep(0.3)  # one request at a time, gently
             item = _json(_get(client, PFG_NEWS_ITEM, {"slug": slug}, PFG_HEADERS), "news item")
@@ -560,9 +568,37 @@ def pfg_fetch(client: httpx.Client, series_id: str) -> Fetch:
             portfolio = PFG_UNIT_SERIES[series_id]
             body = {"portfolioIds": [portfolio]}
             return parse_pfg_unit_prices(_json(_post(client, PFG_PORTFOLIOS, body), "portfolios"), portfolio)
-        return stats_series(_stats_items(client, start), PFG_STATS_SERIES[series_id])
+        later_run = (end - start).days <= LATER_RUN_DAYS_SLOW
+        return stats_series(_stats_items(client, start, PFG_ITEMS if later_run else None), PFG_STATS_SERIES[series_id])
 
     return fetch
+
+
+class PensionFund:
+    """The Pension Fund in one run of the job: whatever its servers do — refuse, hang, answer a byte at a time — its
+    seven series together hold the run at most PFG_SECONDS. When the time is used up the rest fail at once."""
+
+    def __init__(self, client: httpx.Client) -> None:
+        self.client, self.left = client, PFG_SECONDS
+
+    def fetch_for(self, series_id: str) -> Fetch:
+        def fetch(start: dt.date, end: dt.date) -> ParsedSeries:
+            left = self.left
+            if left <= 0:
+                raise SourceError(f"Pension Fund: skipped, its {PFG_SECONDS:g} s of this run are used up")
+            began = time.monotonic()
+            try:
+                return within(left, lambda: pfg_fetch(self.client, series_id)(start, end))
+            except (SourceError, FredParseError):
+                raise
+            except DeadlinePassed:
+                raise SourceError(f"Pension Fund: no answer within its {PFG_SECONDS:g} s of this run") from None
+            except Exception as exc:  # noqa: BLE001 — a shape nobody foresaw refuses this answer, not the whole run
+                raise SourceError(f"Pension Fund: the answer could not be read ({type(exc).__name__})") from None
+            finally:
+                self.left -= time.monotonic() - began
+
+        return fetch
 
 
 def _post(client: httpx.Client, url: str, body: dict) -> httpx.Response:

@@ -141,8 +141,9 @@ for (const scheme of ["light", "dark"] as const) {
     }
 
     // a row wider than a phone scrolls inside itself and the page stays where it is. Until SPEC-0017 this was the
-    // Markets row; with four tabs it fits a phone (REQ-1706), so the check reads the News topics' row, the same PillRow
-    await open(page, "/news/global", '[data-testid="news-donut"]');
+    // Markets row; with four tabs it fits a phone (REQ-1706), so the check reads a News topics' row, the same PillRow.
+    // Global's own fits too since SPEC-0021 (three chips, 297 px of 343), so it is Investing's: five chips, 553 px
+    await open(page, "/news/investing", '[data-testid="news-donut"]');
     const list = page.locator('nav[aria-label="Category"] ul');
     const before = await list.evaluate((e) => ({ scroll: e.scrollWidth, client: e.clientWidth }));
     expect(before.scroll, "the News topics' row is wider than its window").toBeGreaterThan(before.client);

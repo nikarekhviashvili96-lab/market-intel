@@ -146,7 +146,7 @@ test.describe("Charts carry a text label per series (REQ-1618)", () => {
 
   test("donuts name every slice; line charts name every line", async ({ page }) => {
     await logIn(page);
-    for (const url of ["/news/global", "/news/georgia", "/news/ai"]) {
+    for (const url of ["/news/global", "/news/investing", "/news/georgia", "/news/ai"]) {
       await page.goto(url);
       const donut = page.getByTestId("news-donut").filter({ visible: true });
       await expect(donut).toBeVisible({ timeout: 30_000 });

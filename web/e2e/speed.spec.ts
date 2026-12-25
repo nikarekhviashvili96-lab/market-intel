@@ -34,7 +34,7 @@ const PAGES: PageDef[] = [
   { name: "Overview", path: "/markets", ready: '[data-testid="tile"]', tap: tab("/news/global") },
   { name: "US Economy", path: "/economy/united-states", ready: '[data-testid="key-figure"]', tap: tab("/economy/georgia") },
   { name: "Georgia", path: "/economy/georgia", ready: '[data-testid="tile"]', tap: tab("/economy/united-states") },
-  { name: "News", path: "/news/global", ready: '[data-testid="news-donut"]', tap: { what: "region tab", selector: 'nav[aria-label="News"] a >> nth=1' } },
+  { name: "News", path: "/news/global", ready: '[data-testid="news-donut"]', tap: { what: "region tab", selector: 'nav[aria-label="News"] a[href="/news/ai"]' } },
   { name: "Radar", path: "/regulatory/radar", ready: '[data-testid="radar-count"]', tap: { what: "theme filter", selector: 'nav[aria-label="Themes"] a >> nth=1' } },
   { name: "Digest", path: "/markets/digest", ready: '[data-testid="digest-full"]', tap: { what: "archive day", selector: '[data-testid="digest-archive"] a >> nth=1' } },
   { name: "Company (MSFT)", path: "/company/MSFT", ready: '[data-testid="company-header"]', tap: { what: "chart range", selector: '[data-testid="range-1Y"]' } },
