@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 const ROUTE = "/api/newsletter/generate";
 const POLL_MS = 5_000;
 const TYPING_MS = 250;
+/** Asked a little after the moment the server named, so that its clock has passed it too. */
+const AFTER_MS = 5_000;
 const STEPS: { key: Phase | "done"; label: string }[] = [
   { key: "reading", label: "Reading sources" },
   { key: "writing", label: "Writing" },
@@ -206,7 +208,17 @@ export default function GenerateNewsletter() {
   const [now, setNow] = useState(() => Date.now());
   const startedAt = useRef(0);
 
-  // the runs left today; a run already going when the page opens is shown as running
+  const running = view.kind === "running";
+  const nextAt = state?.error === undefined ? (state?.nextAt ?? null) : null;
+
+  // the runs left today, asked when the page opens and once more when the next run may start; a run already going is
+  // shown as running
+  const [due, setDue] = useState(0);
+  useEffect(() => {
+    if (nextAt === null || running) return;
+    const timer = setTimeout(() => setDue((n) => n + 1), Math.max(0, Date.parse(nextAt) - Date.now()) + AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [nextAt, running]);
   useEffect(() => {
     let live = true;
     void ask<GenerateState>(ROUTE).then(({ body }) => {
@@ -219,7 +231,7 @@ export default function GenerateNewsletter() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [due]);
 
   useEffect(() => {
     if (view.kind !== "running") return;
@@ -250,7 +262,6 @@ export default function GenerateNewsletter() {
     setView({ kind: "running", since: startedAt.current, url: null, phase: "starting" });
   }
 
-  const running = view.kind === "running";
   return (
     <section aria-label="Generate newsletter" className="flex flex-col gap-3" data-testid="generate">
       {running ? <Running since={view.since} url={view.url} phase={view.phase} now={now} /> : null}

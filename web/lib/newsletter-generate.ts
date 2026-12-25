@@ -181,9 +181,17 @@ export async function readChoice(supabase: SupabaseClient, asked: object, now: D
 
 // ── the start ──────────────────────────────────────────────────────────────────────────────────────────────────────
 /** Stores the owner's request under the owner's own session: the database's rule decides whether it may be stored.
- *  Null when another press stored one moments before — GitHub's list may not show that run yet. */
+ *  Null when another press stored one moments before — GitHub's list may not show that run yet. Asked before the row is
+ *  stored, so that a press that stands down leaves no row to hold the next one, and again after it, for a press made at
+ *  the same moment. */
 export async function storeRequest(supabase: SupabaseClient, owner: string, choice: Choice): Promise<string | null> {
   const requests = () => supabase.schema("markets").from("issue_requests");
+  const storedSince = async (from: number) => {
+    const near = await requests().select("id, created_at").eq("created_by", owner).gte("created_at", new Date(from).toISOString());
+    if (near.error) throw new Error("the requests could not be read");
+    return near.data as { id: string; created_at: string }[];
+  };
+  if ((await storedSince(Date.now() - PRESS_MS)).length) return null;
   const stored = await requests()
     .insert({ kind: KIND, origin: "generated", period_start: choice.start, period_end: choice.end, skip_covered: choice.skip, created_by: owner })
     .select("id, created_at")
@@ -191,13 +199,11 @@ export async function storeRequest(supabase: SupabaseClient, owner: string, choi
   const row = stored.data as { id: string; created_at: string } | null;
   if (stored.error || !row || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(row.id)) throw new Error("the request could not be stored");
   const mine = Date.parse(row.created_at);
-  const near = await requests().select("id, created_at").eq("created_by", owner).gte("created_at", new Date(mine - PRESS_MS).toISOString());
-  if (near.error) throw new Error("the requests could not be read");
   const before = (r: { id: string; created_at: string }) => {
     const theirs = Date.parse(r.created_at);
     return theirs < mine || (theirs === mine && r.id < row.id);
   };
-  return (near.data as { id: string; created_at: string }[]).some(before) ? null : row.id;
+  return (await storedSince(mine - PRESS_MS)).some(before) ? null : row.id;
 }
 
 /** Starts the workflow with its four inputs: the kind, the fixed origin, an empty period and the request's id. */

@@ -171,6 +171,18 @@ describe("a start", () => {
     expect(starts()).toHaveLength(1);
   });
 
+  it("after GitHub refused a start, an early press stands down and stores nothing, so it does not start the minute again", async () => {
+    const at = async (seconds: number) => {
+      vi.setSystemTime(new Date(NOW.getTime() + seconds * 1000));
+      return (await press(range("2027-01-01", "2027-01-14"))).status;
+    };
+    github([], 422);
+    expect([await at(0), requests().length]).toEqual([502, 1]);
+    github([]);
+    expect([await at(50), requests().length, starts().length]).toEqual([429, 1, 1]);
+    expect([await at(100), requests().length, starts().length]).toEqual([202, 2, 2]);
+  });
+
   it("says so when GitHub refuses, when it cannot be reached and when the token is not set", async () => {
     github([], 422);
     expect((await press(range("2027-01-01", "2027-01-14"))).status).toBe(502);
@@ -298,6 +310,14 @@ describe("the tick off (AC-2213)", () => {
   });
 });
 
+it("names the older items however long ago: the read goes back to the earliest issue, not to 91 days (AC-2202, state C)", async () => {
+  issue("2026-08-01", "2026-08-10", "2026-08-11T04:30:00+00:00");
+  tables["feed_items"].push(...items("2026-08-15", 1));
+  const seen = await json(await look("?choice=since&skip=1"));
+  expect(seen.words).toBe("From January 5 to January 14, 2027");
+  expect(seen.notes).toEqual(["1 older item, from August 15, 2026, is in no issue and is not in this one. Use 'From - to' for it."]);
+});
+
 it("opening the form: no earlier issue, the months, and every item however many (paged)", async () => {
   tables["feed_items"] = [...items("2026-12-20", 1200), ...items("2026-11-20", 1)];
   const seen = await json(await look("?choice=since&skip=1"));
@@ -309,9 +329,12 @@ it("opening the form: no earlier issue, the months, and every item however many 
 it("the form asks this site's own route and no other address", () => {
   const code = readFileSync(path.resolve(import.meta.dirname, "../app/components/GenerateNewsletter.tsx"), "utf-8").replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, "");
   expect(code).toContain('const ROUTE = "/api/newsletter/generate";');
-  expect(code).not.toMatch(/https?:|XMLHttpRequest|sendBeacon|WebSocket/);
-  expect(code.match(/\bfetch\(/g), "one place that calls out").toHaveLength(1);
-  const asked = [...code.matchAll(/\bask(?:<\w+>)?\(([^,)]+)/g)].map((m) => m[1]).filter((a) => !a.startsWith("address"));
+  expect(code).not.toMatch(/https?:|["'`]\/\/|XMLHttpRequest|sendBeacon|WebSocket|EventSource/);
+  // one place calls out, with the address `ask` was given, whatever name `fetch` might be passed on under
+  expect(code.match(/\bfetch\b/g)).toHaveLength(1);
+  expect(code).toContain("fetch(address, {");
+  expect(code.match(/\baddress\b/g), "the address is what `ask` was given: named and used, never changed").toHaveLength(2);
+  const asked = [...code.replace("function ask<T>(address: string", "").matchAll(/\bask\b(?:<\w+>)?\(?([^,)]*)/g)].map((m) => m[1]);
   expect(asked.length).toBeGreaterThan(0);
   expect(asked.filter((a) => a !== "ROUTE" && a !== "`${ROUTE}?${query}`")).toEqual([]);
 });
