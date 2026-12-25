@@ -27,3 +27,4 @@ title: ფუნქციების გეგმები — ინდექ�
 | [[PLAN-0011-weekly-letter]] | Weekly letter — build plan for SPEC-0020 (Markets → Weekly; three additive migrations; the workflow's part only after the issue of 3 January) | [[SPEC-0020-weekly-letter]] | draft |
 | [[PLAN-0012-emerging-markets-policy-rate]] | The policy rate from the five central banks' own pages — build plan for SPEC-0018 step B2 | [[SPEC-0018-economy-emerging-markets]] | draft |
 | [[PLAN-0013-emerging-markets-country-news]] | Country news for the five countries and Georgia's two topics — build plan for SPEC-0018 step C | [[SPEC-0018-economy-emerging-markets]] | draft |
+| [[PLAN-0014-emerging-markets-analysis]] | "What is happening" with Generate — build plan for SPEC-0018 step D | [[SPEC-0018-economy-emerging-markets]] | draft |
