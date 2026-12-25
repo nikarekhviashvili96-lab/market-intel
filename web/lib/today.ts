@@ -39,14 +39,19 @@ export function cityTimes(now: Date): { city: string; time: string }[] {
 
 // ---------------------------------------------------------------- digest
 
-export const DIGEST_POINTS = 3;
-export type DigestPoint = { key: SectionKey; title: string; text: string };
+/** `cites`: the link of the headline the point names as its cause, or null. */
+export type DigestPoint = { section: SectionKey; title: string; text: string; cites: string | null };
 
-/** The digest's top three points: its first three sections in the digest's own order (Equities, Rates & FX,
- *  Commodities), each with the short text the Overview's digest card shows — as that card shows it, a hyphen before a
- *  number as the minus sign (DESIGN.md "Figures"). */
+/** The digest's four short points (SPEC-0023 REQ-2307), in the digest's own order, each with the short text the
+ *  Overview's digest card shows — as that card shows it, a hyphen before a number as the minus sign (DESIGN.md
+ *  "Figures"). */
 export function digestPoints(digest: Digest): DigestPoint[] {
-  return SECTION_KEYS.slice(0, DIGEST_POINTS).map((key) => ({ key, title: SECTION_TITLE[key], text: trueMinus(digest.body.sections[key].text) }));
+  const { sections, engine } = digest.body;
+  return SECTION_KEYS.map((section) => {
+    const { text, cause_id } = sections[section];
+    const cites = cause_id && Object.hasOwn(engine.causes ?? {}, cause_id) ? engine.causes[cause_id].link : null;
+    return { section, title: SECTION_TITLE[section], text: trueMinus(text), cites };
+  });
 }
 
 /** The digest's headline as the Overview's digest card shows it: the stored words, the minus sign for a hyphen sign. */

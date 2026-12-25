@@ -18,7 +18,7 @@ const fake = (s: Switches) => fetch(`${FAKE_URL}/__fake/today?${new URLSearchPar
 const DEMO = "00000000-0000-4000-8000-0000000000d1";
 /** A day with something in every block. */
 const FULL: Switches = { digest: "today", radar: 1, story: "picture", movers: "news", lari: "full" };
-const BLOCKS = ["lari", "story", "movers", "compare", "radar"];
+const BLOCKS = ["lari", "story", "movers", "points", "compare", "radar"];
 const GONE = ["portfolio", "markets", "links", "digest", "day-change"];
 
 test.beforeEach(async ({ page }) => {
@@ -97,7 +97,7 @@ test("the owner sees the blocks in the owner's order, and nothing of the old pag
   for (const id of GONE) await expect(page.getByTestId(`today-${id}`), id).toHaveCount(0);
   const html = await (await page.context().request.get("/")).text();
   for (const word of ["Demo portfolio", SELL_PORTFOLIO_NAME, "Day change", "Quick links", "key-figure"]) expect(html, word).not.toContain(word);
-  for (const [id, href] of [["story", "/markets/digest"], ["movers", "/portfolio"], ["compare", "/markets"], ["radar", "/regulatory/radar"]]) {
+  for (const [id, href] of [["story", "/markets/digest"], ["movers", "/portfolio"], ["points", "/markets/digest"], ["compare", "/markets"], ["radar", "/regulatory/radar"]]) {
     await expect(page.getByTestId(`today-${id}-link`), id).toHaveAttribute("href", href);
   }
 });
@@ -232,7 +232,30 @@ test("with no digest today the block says so: the latest one with its date, or n
   await expect(page.getByTestId("today-story-headline")).toHaveCount(0);
   await expect(page.getByTestId("today-story-link")).toHaveAttribute("href", "/markets/digest");
   // the other blocks are not held back by it
-  expect(await order(page)).toEqual(BLOCKS);
+  expect(await order(page)).toEqual(BLOCKS.filter((b) => b !== "points"));
+});
+
+// ---------------------------------------------------------------- block 6, from the digest
+
+test("from the digest: its four short points in its own words and order, the cited headline's tone, and Watch next", async ({ page }) => {
+  await fake({ ...FULL });
+  await logIn(page);
+  await openToday(page);
+  const points = page.getByTestId("digest-point");
+  expect(await points.locator("h3").allInnerTexts()).toEqual(["Equities", "Rates & FX", "Commodities", "Macro"]);
+  const words = await texts(points.locator("p"));
+  // a tone only where the point cites a stored headline the digest judged: headline 4, under Commodities
+  await expect(page.getByTestId("today-points").getByTestId("sentiment")).toHaveCount(1);
+  await expect(points.nth(2).getByTestId("sentiment")).toHaveAccessibleName("Bearish: Rising inventories point to weaker oil demand (sample).");
+  const next = squeeze(await page.getByTestId("today-points").getByTestId("watch-next").locator("p").innerText());
+  expect(next).toBe("Sample text: Friday's payrolls report and whether the 10-year holds near 4.12%.");
+  // word for word the short texts of the same digest's card on the Overview, and Watch next of the Digest page
+  await page.goto("/markets");
+  const card = page.getByTestId("digest-section");
+  await expect(card).toHaveCount(4, { timeout: 20_000 });
+  for (const [i, text] of words.entries()) await expect(card.nth(i).locator(":scope > p")).toHaveText(text);
+  await page.goto("/markets/digest");
+  await expect(page.getByTestId("watch-next").locator("p").first()).toHaveText(next);
 });
 
 // ---------------------------------------------------------------- block 5, the watchlist's movers
@@ -384,7 +407,7 @@ test("a viewer sees no block of the owner's and nothing from a source that is no
   expect(html).toContain(">Today</h1>");
   const HIDDEN = [
     "Sample", "NBGGEL", "National Bank of Georgia", "lari-card", "US dollar", "MSFT", "BGEO", "VOO", "mover-", "TLT", "BNO", "Yahoo",
-    "How the markets compare", "Demo portfolio", "Full digest", "Market mood", "Market read",
+    "How the markets compare", "Demo portfolio", "Full digest", "Market mood", "Market read", "From the digest", "Watch next", "digest-point",
   ];
   for (const word of HIDDEN) expect(html, word).not.toContain(word);
   // PLAN-0006 T20: the owner's Newsletter tab is not in a viewer's Today — neither its address nor its name, in any letter case

@@ -7,12 +7,13 @@
 // behind a skeleton (SPEC-0016 REQ-1606). No outside call and no model call.
 import Link from "next/link";
 import { connection } from "next/server";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import CompareChart from "@/app/components/CompareChart";
-import { DigestDates } from "@/app/components/DigestCard";
+import { AiNote, DigestDates, WatchNext } from "@/app/components/DigestCard";
 import FeedCards from "@/app/components/FeedCards";
 import { NoAccessBody, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
 import { Bone, CardSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
+import SentimentChip from "@/app/components/SentimentChip";
 import Sparkline from "@/app/components/Sparkline";
 import StoryPicture from "@/app/components/StoryPicture";
 import Updated from "@/app/components/Updated";
@@ -31,6 +32,7 @@ import { COMPARE_FUNDS } from "@/lib/compare";
 import { formatDate, timeAgo, trueMinus } from "@/lib/format";
 import { localMoney } from "@/lib/fx";
 import { LARI_CARDS, lariCard } from "@/lib/lari";
+import { loadSentiment } from "@/lib/load-digest";
 import { latestSuccess } from "@/lib/load-feed";
 import { isAllowedImage } from "@/lib/logos";
 import { firstTwoSentences, storyCause, wholeHttps } from "@/lib/main-story";
@@ -42,7 +44,7 @@ import { institution, RADAR_IDS } from "@/lib/radar-institutions";
 import { applyRadar, parseRadar } from "@/lib/radar-query";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
-import { cityTimes, digestHeadline, publishedLately, RADAR_READ, RADAR_SHOWN, tbilisiDay, tbilisiLongDate, writtenToday } from "@/lib/today";
+import { cityTimes, digestHeadline, digestPoints, publishedLately, RADAR_READ, RADAR_SHOWN, tbilisiDay, tbilisiLongDate, writtenToday } from "@/lib/today";
 
 /** A flat card in both themes (DESIGN.md, "Today only for now"). */
 const CARD = "flex min-w-0 flex-col gap-1 rounded-panel border bg-card p-4";
@@ -69,6 +71,9 @@ export default function Today() {
       <Suspense fallback={<TilesSkeleton count={2} label="movers" />}>
         <MoversBlock />
       </Suspense>
+      <Suspense fallback={<CardSkeleton label="short points" className="h-64" />}>
+        <PointsBlock />
+      </Suspense>
       <Suspense fallback={<CardSkeleton label="chart" className="h-96" />}>
         <CompareBlock />
       </Suspense>
@@ -90,6 +95,10 @@ async function readRole(): Promise<Role> {
   if (answer.error) throw new Error(`could not read the role: ${answer.error.message}`);
   return answer.data === "owner" || answer.data === "viewer" ? answer.data : null;
 }
+
+/** The newest good digest, asked once per request by the two blocks that show a part of it; null when there is none to
+ *  this reader or it cannot be read, as the Overview reads its card. */
+const newestDigest = cache(async () => (await loadDigests(await createClient(), 1).catch(() => []))[0] ?? null);
 
 async function TodayDate() {
   await connection(); // the clock is request-time work
@@ -204,9 +213,7 @@ async function LariBlock() {
 async function StoryBlock() {
   const supabase = await createClient();
   const now = new Date();
-  // as the Overview reads its card: the newest good digest, nothing when it cannot be read
-  const [role, digests] = await Promise.all([readRole(), loadDigests(supabase, 1).catch(() => [])]);
-  const digest = digests[0] ?? null;
+  const [role, digest] = await Promise.all([readRole(), newestDigest()]);
   // the Digest is the owner's: for anyone else there is nothing to read, and the block is left out
   if (role === null || (!digest && role !== "owner")) return null;
   if (!digest) {
@@ -327,6 +334,38 @@ async function MoversBlock() {
         {card("up", up)}
         {card("down", down)}
       </ul>
+    </Block>
+  );
+}
+
+// ---------------------------------------------------------------- block 6: from the digest
+
+async function PointsBlock() {
+  const digest = await newestDigest();
+  // none to read: the main story above says so to the owner, and this block is left out
+  if (!digest) return null;
+  const points = digestPoints(digest);
+  // the tone is the stored judgement of the headline a point cites; a point that cites none has none
+  const cited = points.flatMap((p) => (p.cites ? [p.cites] : []));
+  const tones = await loadSentiment(await createClient(), cited).catch(() => new Map());
+  return (
+    <Block id="points" title="From the digest" href="/markets/digest" link="Full digest">
+      <ul className="grid gap-3 sm:grid-cols-2">
+        {points.map((p) => {
+          const tone = p.cites ? tones.get(p.cites) : undefined;
+          return (
+            <li key={p.section} className={CARD} data-testid="digest-point">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <h3 className="text-sm font-semibold text-ink-2">{p.title}</h3>
+                {tone ? <SentimentChip judgement={tone} /> : null}
+              </div>
+              <p className="leading-relaxed">{p.text}</p>
+            </li>
+          );
+        })}
+      </ul>
+      {digest.body.watch_next ? <WatchNext text={digest.body.watch_next} /> : null}
+      <AiNote />
     </Block>
   );
 }
