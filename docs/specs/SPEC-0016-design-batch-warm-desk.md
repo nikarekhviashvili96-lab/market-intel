@@ -2,7 +2,7 @@
 id: SPEC-0016
 type: spec
 title: Design batch — speed, the Warm Desk look, the Signal brand, a Home page, and navigation that works with Back
-status: review
+status: approved
 created: 2026-12-13
 updated: 2026-12-26
 intent: "[[intent]]"
