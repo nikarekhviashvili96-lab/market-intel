@@ -104,7 +104,7 @@ describe("the three entries", () => {
     // on 5 January the newest stored month may still be November: its year-ago value is 14 months and 4 days back
     for (const [slug, id] of [["united-kingdom", "IRLTLT01GBM156N"], ["japan", "IRLTLT01JPM156N"]] as const) {
       const read = countryOf(slug)!.reads.find((r) => r.ids.includes(id))!;
-      expect(read.months).toBeGreaterThanOrEqual(24);
+      expect("months" in read ? read.months : 0).toBeGreaterThanOrEqual(24);
     }
   });
 });
