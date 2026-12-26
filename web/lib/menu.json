@@ -16,7 +16,8 @@
       "owns": ["/economy"],
       "tabs": [
         { "href": "/economy/georgia", "name": "Georgia", "sees": "everyone", "why": "sources", "sources": ["nbg", "geostat", "pfg", "ocmedia", "jamnews", "netgazeti", "forbesge", "googlenews"] },
-        { "href": "/economy/united-states", "name": "United States", "sees": "everyone", "why": "sources", "sources": ["fred"] }
+        { "href": "/economy/united-states", "name": "United States", "sees": "everyone", "why": "sources", "sources": ["fred"] },
+        { "href": "/economy/emerging-markets", "name": "Emerging Markets", "owns": ["/economy/kazakhstan", "/economy/uzbekistan", "/economy/kyrgyzstan", "/economy/armenia", "/economy/azerbaijan"], "sees": "everyone", "why": "sources", "sources": ["imf", "wbdata", "nbk", "cbu", "nbkr", "cbar", "eurasianet", "astanatimes", "kursiv", "cbunews", "newsam", "bne", "timesca", "kg24"] }
       ]
     },
     {

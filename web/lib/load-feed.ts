@@ -91,7 +91,8 @@ export async function loadFeed(
 export type Headline = Pick<FeedItem, "link" | "title" | "publisher" | "published_at" | "image_url">;
 const HEADLINE = "link, title, publisher, published_at, image_url";
 
-/** Every stored News headline since `since` (a calendar day), newest first. */
+/** Every stored News headline since `since` (a calendar day), newest first, but the Emerging Markets country news (region
+ *  "em", PLAN-0013): it is read on the country pages, not under a mover of the page Today (D-171). */
 export function loadNewsSince(supabase: SupabaseClient, since: string): Promise<Headline[]> {
   return readAllRows<Headline>(
     (from, to, counted) =>
@@ -100,6 +101,7 @@ export function loadNewsSince(supabase: SupabaseClient, since: string): Promise<
         .from("feed_items")
         .select(HEADLINE, counted ? { count: "exact" } : undefined)
         .eq("kind", "news")
+        .neq("region", "em")
         .gte("published_at", since)
         .order("published_at", { ascending: false })
         .order("link")

@@ -5,11 +5,14 @@
 // never by address).
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { SectionTabs } from "@/app/components/AppNav";
 import { NoAccessBody, PageHeader } from "@/app/components/Page";
-import { cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
-import { COUNTRIES, countryOf, type Country } from "@/lib/economy/countries";
+import { TilesSkeleton } from "@/app/components/Skeleton";
+import { cachedCountryNews, cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
+import { COUNTRIES, countryOf, GROUP_NAMES, type Country, type CountryGroup } from "@/lib/economy/countries";
+import { listedCountries } from "@/lib/economy/listed";
 import { createClient } from "@/lib/supabase/server";
-import CountryView, { CountrySkeleton, newsRegionOf, windowsOf } from "../CountryView";
+import CountryView, { CountrySkeleton, newsRegionOf, windowsOf, type StoredNews } from "../CountryView";
 
 type Params = Promise<{ country: string }>;
 
@@ -19,10 +22,45 @@ export function generateStaticParams() {
 }
 
 /** The frame first (SPEC-0016 REQ-1606). The country is in the address, known before any read; it is matched here,
- *  above every placeholder, so an address that is not in the list is answered "not found" (404) and nothing else. */
+ *  above every placeholder, so an address that is not in the list gets the site's "not found" page and nothing
+ *  else (the answer's status is 200: the frame has left by then — PLAN-0010, deviations). */
 export default async function CountryRoute({ params }: { params: Params }) {
   const entry = countryOf((await params).country);
   if (!entry) notFound();
+  if (!entry.group) return <CountryPage entry={entry} />;
+  return (
+    <Suspense fallback={<Waiting />}>
+      <GroupCountry entry={entry} group={entry.group} />
+    </Suspense>
+  );
+}
+
+/** Before it is known whether the reader has the page: grey shapes that say nothing about it. */
+function Waiting() {
+  return (
+    <main className="flex flex-col gap-8">
+      <TilesSkeleton count={3} />
+    </main>
+  );
+}
+
+/** A country of a group is a page only for a reader who sees at least three of its key figures (SPEC-0018 REQ-1803,
+ *  REQ-1806); for anyone else the address is "not found". So that is asked before the frame, which names the country. */
+async function GroupCountry({ entry, group }: { entry: Country; group: CountryGroup }) {
+  const supabase = await createClient(); // request time first (connection()), then the clock
+  const listed = await listedCountries(supabase, group, new Date());
+  if (listed.kind === "readable" && !listed.countries.includes(entry)) notFound();
+  // the row of the reader's countries under the section's tabs; one country needs none (REQ-1803)
+  const row = listed.kind === "readable" && listed.countries.length > 1 ? listed.countries : [];
+  return (
+    <>
+      {row.length ? <SectionTabs label={GROUP_NAMES[group]} tabs={row.map((c) => [`/economy/${c.slug}`, c.name])} /> : null}
+      <CountryPage entry={entry} />
+    </>
+  );
+}
+
+function CountryPage({ entry }: { entry: Country }) {
   return (
     <main className="flex flex-col gap-8">
       <PageHeader section={entry.mark} title={entry.heading} description={entry.description} />
@@ -33,14 +71,18 @@ export default async function CountryRoute({ params }: { params: Params }) {
   );
 }
 
+/** The entry's one read of stored news: a region's, or one country's; null when it shows none. */
+async function newsOf(entry: Country, supabase: Awaited<ReturnType<typeof createClient>>, now: Date): Promise<StoredNews | null> {
+  if (!entry.news) return null;
+  if ("country" in entry.news) return { kind: "readable", items: await cachedCountryNews(supabase, entry.news.country, now, entry.news.shown) };
+  const region = newsRegionOf(entry);
+  return region && loadFeed(supabase, "news", region.sources, entry.news.read, region.id);
+}
+
 async function Blocks({ entry }: { entry: Country }) {
   const supabase = await createClient(); // request time first (connection()), then the clock
   const now = new Date();
-  const region = newsRegionOf(entry);
-  const [loaded, news] = await Promise.all([
-    loadMany(supabase, windowsOf(entry, now.toISOString().slice(0, 10))),
-    entry.news && region ? loadFeed(supabase, "news", region.sources, entry.news.read, region.id) : null,
-  ]);
+  const [loaded, news] = await Promise.all([loadMany(supabase, windowsOf(entry, now.toISOString().slice(0, 10))), newsOf(entry, supabase, now)]);
   if (loaded.kind === "no-role") return <NoAccessBody />;
   return <CountryView entry={entry} series={loaded.series} role={loaded.role} news={news} now={now} />;
 }

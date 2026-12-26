@@ -4,13 +4,18 @@
 // (tests/db/test_menu_marks.py).
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { cleanup, render } from "@testing-library/react";
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
-import { COUNTRIES, COUNTRY_TABS } from "@/lib/economy/countries";
+import { describe, expect, it, vi } from "vitest";
+import { SectionTabList } from "@/app/components/AppNav";
+import { COUNTRIES, COUNTRY_TABS, GROUP_NAMES } from "@/lib/economy/countries";
 import { firstTab, MENU, menuOf, seesTab, SHARED_MENU, type MenuSection } from "@/lib/menu-list";
-import { sectionAt, tabRow } from "@/lib/nav";
+import { currentTab, sectionAt, tabRow } from "@/lib/nav";
 import { REGIONS } from "@/lib/news-regions";
 import { RADAR_IDS } from "@/lib/radar-institutions";
+
+// the row's neighbours in AppNav.tsx ask the app's router, which a unit test has not
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({}) }));
 
 const WEB = path.resolve(__dirname, "..");
 
@@ -175,7 +180,7 @@ describe("the shipped list", () => {
     expect(names(MENU)).toEqual(["Markets", "Economy", "News", "Regulatory", "Portfolio"]);
     expect(menuOf("owner").map((s) => [s.name, s.href, s.tabs])).toEqual([
       ["Markets", "/markets", [["/markets", "Overview"], ["/markets/digest", "Digest"], ["/markets/weekly", "Weekly"]]],
-      ["Economy", "/economy", [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"]]],
+      ["Economy", "/economy", [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"], ["/economy/emerging-markets", "Emerging Markets", ["/economy/kazakhstan", "/economy/uzbekistan", "/economy/kyrgyzstan", "/economy/armenia", "/economy/azerbaijan"]]]],
       ["News", "/news", [["/news/global", "Global"], ["/news/investing", "Investing"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]]],
       ["Regulatory", "/regulatory", [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"]]],
       ["Portfolio", "/portfolio", [["/portfolio", "Watchlist"], ["/portfolio/portfolios", "Portfolios"], ["/portfolio/analytics", "Analytics"]]],
@@ -359,10 +364,26 @@ describe("the shipped list", () => {
     expect(otherAliases(readFileSync(path.join(WEB, "tsconfig.json"), "utf-8"))).toEqual([]);
   });
 
-  it("Economy's tabs are the list of countries, in its order", () => {
+  it("Economy's tabs are every country outside a group, in the list's order, then one tab per group that owns its countries' addresses", () => {
     const economy = MENU.find((s) => s.name === "Economy")!;
-    expect(economy.tabs.map((t) => [t.href, t.name])).toEqual(COUNTRY_TABS);
-    expect(economy.tabs.length).toBe(COUNTRIES.length);
+    const groups = [...new Set(COUNTRIES.flatMap((c) => c.group ?? []))];
+    expect(groups, "the check itself: the list has a group").toEqual(["emerging-markets"]);
+    expect(economy.tabs.map((t) => [t.href, t.name])).toEqual([...COUNTRY_TABS, ...groups.map((g) => [`/economy/${g}`, GROUP_NAMES[g]])]);
+    expect(economy.tabs.map((t) => t.owns ?? [])).toEqual([
+      ...COUNTRY_TABS.map(() => []),
+      ...groups.map((g) => COUNTRIES.filter((c) => c.group === g).map((c) => `/economy/${c.slug}`)),
+    ]);
+  });
+
+  it("a tab with addresses of its own is open on each of them and on no other; one without keeps the old rule", () => {
+    const tabs = [["/testland/one", "One"], ["/testland/many", "Many", ["/testland/a", "/testland/b"]]] as const;
+    for (const at of ["/testland/many", "/testland/a", "/testland/b", "/testland/b/7"]) expect(currentTab(at, tabs), at).toBe("/testland/many");
+    expect(currentTab("/testland/one", tabs)).toBe("/testland/one");
+    for (const at of ["/testland/c", "/testland/ab", "/testland", null]) expect(currentTab(at, tabs), String(at)).toBeNull();
+    // the row marks it with no other drawing code: the link leads to the tab's own address
+    render(<SectionTabList path="/testland/a" label="Testland" tabs={tabs} />);
+    expect([...document.querySelectorAll('nav[aria-label="Testland"] a')].map((a) => [a.getAttribute("href"), a.getAttribute("aria-current")])).toEqual([["/testland/one", null], ["/testland/many", "page"]]);
+    cleanup();
   });
 
   it("the News tabs and the Radar name the sources their pages read", () => {
@@ -452,7 +473,7 @@ describe("the current section of an address", () => {
 
 describe("who sees what of the menu", () => {
   it("a viewer sees Markets and Economy; a section with no visible tab is dropped; no role sees nothing", () => {
-    expect(tabsOf(menuOf("viewer"))).toEqual({ Markets: ["Overview"], Economy: ["Georgia", "United States"] });
+    expect(tabsOf(menuOf("viewer"))).toEqual({ Markets: ["Overview"], Economy: ["Georgia", "United States", "Emerging Markets"] });
     expect(menuOf(null)).toEqual([]);
     expect(menuOf(undefined)).toEqual([]);
     expect(menuOf("someone"), "an unknown role is no role").toEqual([]);
@@ -463,7 +484,7 @@ describe("who sees what of the menu", () => {
   });
 
   it("before the role is known: only what both roles see", () => {
-    expect(tabsOf([...SHARED_MENU])).toEqual({ Markets: ["Overview"], Economy: ["Georgia", "United States"] });
+    expect(tabsOf([...SHARED_MENU])).toEqual({ Markets: ["Overview"], Economy: ["Georgia", "United States", "Emerging Markets"] });
     const owner = menuOf("owner").flatMap((s) => s.tabs.map(([href]) => href));
     const viewer = menuOf("viewer").flatMap((s) => s.tabs.map(([href]) => href));
     for (const [href] of SHARED_MENU.flatMap((s) => s.tabs)) expect([owner.includes(href), viewer.includes(href)], href).toEqual([true, true]);
@@ -485,7 +506,7 @@ describe("who sees what of the menu", () => {
     expect(row("owner", "Regulatory")).toEqual(["Radar", "Newsletter"]);
     expect(row("viewer", "Markets")).toEqual([]);
     expect(row("owner", "Markets")).toEqual(["Overview", "Digest", "Weekly"]);
-    expect(row("viewer", "Economy")).toEqual(["Georgia", "United States"]);
+    expect(row("viewer", "Economy")).toEqual(["Georgia", "United States", "Emerging Markets"]);
   });
 
   it("a copy with News → Georgia shared gives a viewer Markets, Economy and News with Georgia only", () => {

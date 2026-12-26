@@ -15,12 +15,14 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { ALLOWED_NEW, collect, enter, GONE_WITH_THE_FOLD, items, keyFirst, keyLine, leave, missing, open, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName, withTodaysAddresses } from "./economy-record";
+import { ALLOWED_NEW, collect, enter, GONE_WITH_THE_FOLD, items, keyFirst, keyLine, leave, missing, onRecordsClock, open, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName, withTodaysAddresses, withTwoTopics } from "./economy-record";
 import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
-const BEFORE = withTodaysAddresses((JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
+const RECORD = withTodaysAddresses((JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
   states: Record<StateName, Record<OldPage, PageRecord>>;
 }).states);
+// Georgia's news shows two topics since PLAN-0013 T7 (AC-1810): the one block of the record that is read differently
+const BEFORE = Object.fromEntries(STATE_NAMES.map((s) => [s, { ...RECORD[s], "/markets/georgia": withTwoTopics(RECORD[s]["/markets/georgia"]) }])) as typeof RECORD;
 
 /** Each country page, the key of the old page's record (the address it had before the move), its blocks in order
  *  (the owner's order of 2026-12-25, which replaces SPEC-0018 REQ-1801's: the same for every country, so written once),
@@ -41,15 +43,15 @@ const COUNTRIES: { name: string; path: string; old: OldPage; key: string[]; capt
   },
 ];
 
-/** Every figure of the key line whole (SPEC-0018 REQ-1802; AC-1801 "same text and value"): the value and the date are
- *  not cut, and nothing a tile holds passes its edges. Returns what is wrong, one line each. */
+/** Every figure of the key line whole (SPEC-0018 REQ-1802; AC-1801 "same text and value"): a tile's title, the value and
+ *  the date are not cut, and nothing a tile holds passes its edges. Returns what is wrong, one line each. */
 const keyLineFaults = (page: Page) =>
   page.locator('main [data-block="key"]').locator('[data-testid="tile"], [data-testid="key-figure"]').evaluateAll((tiles) => {
     const faults: string[] = [];
     for (const tile of tiles) {
       const name = tile.getAttribute("title") ?? tile.querySelector("a")?.getAttribute("title") ?? "?";
       const box = tile.getBoundingClientRect();
-      for (const id of ["tile-value", "key-value", "tile-date"]) {
+      for (const id of ["tile-title", "tile-value", "key-value", "tile-date"]) {
         for (const el of tile.querySelectorAll(`[data-testid="${id}"]`)) {
           if (!(el.textContent ?? "").trim()) faults.push(`${name}: ${id} is empty`);
           if (el.scrollWidth > el.clientWidth) faults.push(`${name}: ${id} "${el.textContent}" is cut — ${el.scrollWidth} px of text in ${el.clientWidth} px`);
@@ -90,7 +92,9 @@ for (const country of COUNTRIES) {
         expect(new URL(page.url()).pathname, "the new address is a page of its own, not a redirect").toBe(country.path);
         expect(await keyLine(page), `${state}: the key line`).toEqual(country.key);
         await expect(page.locator("main details"), `${state}: nothing is folded`).toHaveCount(0);
-        const now = await collect(page);
+        const read = await collect(page);
+        for (const h of read.lists.flatMap((l) => l.headlines)) expect(Date.now() - Date.parse(h.published), `${state}: "${h.title}" is of the last 30 days`).toBeLessThan(30 * 86_400_000);
+        const now = onRecordsClock(read, BEFORE[state][country.old]);
         const before = keyFirst(BEFORE[state][country.old], country.key);
         expect(before.figures.length, `${state}: the reordered record holds every figure once`).toBe(BEFORE[state][country.old].figures.length);
         expect(before.figures.length + before.charts.length, "the record is not empty").toBeGreaterThan(3);
@@ -105,7 +109,7 @@ for (const country of COUNTRIES) {
         await enter(state);
         await open(page, country.path);
         await expect(page.locator("main details"), `${state}: nothing is folded`).toHaveCount(0);
-        const now = await collect(page);
+        const now = onRecordsClock(await collect(page), BEFORE[state][country.old]);
         // a key line of full tiles names each tile's source in a caption (PLAN-0005, 2026-12-24): exactly one such
         // text per tile of the line, the name the record has for that figure's group — and no other new text
         const captions = country.captions ? country.key.map((label) => `text: ${BEFORE[state][country.old].figures.find((f) => f.label === label)?.group}`) : [];
@@ -273,6 +277,16 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const) {
       expect(await keyLineFaults(page), `Georgia, a stale figure, ${width} px, ${theme}: the key line's figures are whole`).toEqual([]);
       await page.screenshot({ path: `${ORDER_SHOTS}/georgia-${width}-${theme}-stale.png`, clip: { x: 0, y: 0, width, height } });
     });
+
+    // the longest title of the key line beside the mark: it takes a second line, no letter is cut (D-132)
+    await fetch(`${FAKE_URL}/__fake/economy?late=0&stalekey=long&quiet=1`, { method: "POST" });
+    await fetch(`${FAKE_URL}/__fake/today?role=owner`, { method: "POST" });
+    await open(page, georgia.path);
+    await expect(late, `${width} px: the check itself — the long title is the stale one`).toHaveAttribute("title", "Georgia Real GDP, YoY");
+    await inBothThemes(page, async (theme) => {
+      expect(await keyLineFaults(page), `Georgia, a stale figure with a long title, ${width} px, ${theme}: the key line's figures are whole`).toEqual([]);
+      await page.screenshot({ path: `${ORDER_SHOTS}/georgia-${width}-${theme}-stale-long.png`, clip: { x: 0, y: 0, width, height } });
+    });
     await context.close();
   });
 }
@@ -359,7 +373,7 @@ for (const [width, height] of [[375, 812], [1440, 900]] as const) {
     await whole("/economy/georgia");
     // the section's own tabs: one per country, the open one marked
     const tabs = page.getByRole("navigation", { name: "Economy" }).getByRole("link");
-    expect(await tabs.allInnerTexts()).toEqual(["Georgia", "United States"]); // SPEC-0018 REQ-1803
+    expect(await tabs.allInnerTexts()).toEqual(["Georgia", "United States", "Emerging Markets"]); // SPEC-0018 REQ-1803
     await expect(tabs.filter({ hasText: "Georgia" })).toHaveAttribute("aria-current", "page");
     await expect(tabs.filter({ hasText: "United States" })).not.toHaveAttribute("aria-current", "page");
     if (phone) for (const box of await tabs.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(box, "a country tab is a 44 px target").toBeGreaterThanOrEqual(44);

@@ -7,6 +7,7 @@ import NotShared from "@/app/components/NotShared";
 import SeriesView from "@/app/components/SeriesView";
 import { Bone, CardSkeleton } from "@/app/components/Skeleton";
 import { cachedSeries as loadSeries } from "@/lib/cached";
+import { isForecast, rateDigitsOf } from "@/lib/economy/digits";
 import { isRetired } from "@/lib/retired-series";
 import { pageState, staleBadge, toEntry } from "@/lib/series-data";
 import { createClient } from "@/lib/supabase/server";
@@ -102,6 +103,8 @@ async function SeriesPage({ params }: { params: Params }) {
         points={loaded.points}
         retrievedOn={(loaded.lastUpdate ?? latest.date).slice(0, 10)}
         stale={stale}
+        digits={rateDigitsOf(entry.id)}
+        forecastYear={isForecast(entry.id) ? now.getUTCFullYear() : undefined}
       />
       <AccountLinks />
     </main>

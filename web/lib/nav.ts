@@ -2,13 +2,16 @@
 // menu itself is one list, lib/menu.json, read on the server by lib/menu-list.ts; this module must not import it (the list
 // would go to every visitor's browser, the hidden entries too).
 
-/** A section as one reader sees it: its visible tabs as [address, name], without marks or sources (lib/menu-list.ts menuOf). */
-export type SeenSection = { name: string; href: string; owns: readonly string[]; tabs: readonly (readonly [string, string])[] };
+/** A tab as one reader sees it: its address, its name, and the other addresses on which it is open, if it has any. */
+export type SeenTab = readonly [href: string, name: string, owns?: readonly string[]];
+
+/** A section as one reader sees it: its visible tabs, without marks or sources (lib/menu-list.ts menuOf). */
+export type SeenSection = { name: string; href: string; owns: readonly string[]; tabs: readonly SeenTab[] };
 
 /** Whether an address is a prefix's own or lies below it. */
 export const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
-/** The section an address belongs to; the home page belongs to none. */
+/** The section an address belongs to, the first of the menu that owns it; the home page belongs to none. */
 export function sectionAt<T extends { owns: readonly string[] }>(path: string, menu: readonly T[]): T | null {
   return menu.find((s) => s.owns.some((p) => under(path, p))) ?? null;
 }
@@ -20,10 +23,13 @@ export function tabRow(section: SeenSection): SeenSection["tabs"] {
 
 /** The tab of a row that is open at an address: the tab whose address it is; else — a page below a tab, as one issue is
  *  below Regulatory → Newsletter — the tab with the longest address the page lies under. A tab whose address other tabs
- *  lie under (Markets → Overview is /markets itself) is open at its own address only. */
+ *  lie under (Markets → Overview is /markets itself) is open at its own address only. A tab that is several pages
+ *  names them (`owns`) and is open on each. */
 export function currentTab(path: string | null, tabs: SeenSection["tabs"]): string | null {
   if (path === null) return null;
   if (tabs.some(([href]) => href === path)) return path;
+  const owner = tabs.find(([, , owns]) => owns?.some((address) => under(path, address)));
+  if (owner) return owner[0];
   const below = tabs
     .map(([href]) => href)
     .filter((href) => under(path, href) && !tabs.some(([other]) => other !== href && under(other, href)));
