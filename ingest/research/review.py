@@ -38,8 +38,9 @@ def material(report: Report, scope: str) -> dict[str, Any]:
         if size + length <= MAX_GIVEN:
             given.append(entry)
             size += length
-    parts = [{"id": p["id"], "heading": p["en"], "topics": [{"id": x["id"], "topic": x["en"]} for x in form.TOPICS[p["id"]]]}
-             for p in form.parts(report.request.mode) if p["id"] in form.TOPICS]
+    topics = form.topics(report.request.topic)  # the subject's own list where it has one
+    parts = [{"id": p["id"], "heading": p["en"], "topics": [{"id": x["id"], "topic": x["en"]} for x in topics[p["id"]]]}
+             for p in form.parts(report.request.mode) if p["id"] in topics]
     return {"statements": given, "parts": parts}
 
 
