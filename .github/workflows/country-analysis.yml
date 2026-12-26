@@ -1,0 +1,157 @@
+# The analysis "What is happening" of one country page (SPEC-0018 REQ-1810 to REQ-1812, ADR-0115, PLAN-0014 T5).
+# Started only by hand or by the site's Generate (the owner's button → workflow_dispatch with the dispatch token of
+# ADR-0102). Never on a timer, never called by another workflow, no entry in Supabase's scheduler.
+# One country per run, one run at a time (the group below). The limits are held by the run itself, in its first own
+# step (ingest/analysis_limits.py): 10 runs a Tbilisi day over all countries, 5 minutes after the previous one ended,
+# no re-run, and no run when the run list cannot be read — so a start by hand is held too.
+# Then: the feeds, if older than 30 minutes → the facts from the stored figures and headlines
+# (ingest/analysis_facts.py) → Claude writes the words through claude-code-action with the owner's subscription token
+# (no API key); its one tool is reading facts.json → the guard (ingest/analysis_guard.py) checks every number, date and
+# event and stores a good text, or stores nothing and fails the run. Format problems get one second attempt.
+# The repository and its logs are public: full output and the step summary stay off, no file is uploaded, and the log
+# shows counts and rule names only. What the guard keeps for itself (links, stored values, sources) lies outside the
+# folder the writer stands in. The step names begin as digest.yml's do: the site reads the progress by them
+# (web/lib/regenerate.ts). The country reaches a script only through `env`, and each script matches it against the
+# fixed list before using it. No new secret.
+name: country-analysis
+run-name: country analysis ${{ inputs.country }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      country:
+        description: the country page the text is for
+        required: true
+        type: choice
+        options:
+          - kz
+          - uz
+          - kg
+          - am
+          - az
+          - ge
+          - us
+
+permissions:
+  contents: read
+
+jobs:
+  analysis:
+    concurrency:
+      group: country-analysis
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        id: python
+        with:
+          python-version: "3.12"
+      - name: Restore the cached .venv
+        id: venv
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('ingest/requirements.txt') }}
+      - name: The project's .venv from the pinned ingest/requirements.txt
+        if: steps.venv.outputs.cache-hit != 'true'
+        run: bash scripts/setup_venv.sh
+      # Before anything is fetched, read from the database or given to the writer. A refusal fails the run here.
+      - name: The limits (10 runs a Tbilisi day, 5 minutes after the previous one, no re-run)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COUNTRY: ${{ inputs.country }}
+        run: |
+          case "$COUNTRY" in kz|uz|kg|am|az|ge|us) ;; *) echo "limits: the country is not one of the fixed list"; exit 2 ;; esac
+          "$(bash scripts/venv_python.sh)" -m ingest.analysis_limits "$COUNTRY"
+      - name: News and the Radar only (prices stay at the last close)
+        env:
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest --feeds-only --fresh-minutes 30'
+      # Stops the run before the writer when no figure may be given, or the newest key figure is older than 18 months.
+      - name: Facts from the database (counts only in the log)
+        id: facts
+        env:
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          COUNTRY: ${{ inputs.country }}
+        run: |
+          case "$COUNTRY" in kz|uz|kg|am|az|ge|us) ;; *) echo "facts: the country is not one of the fixed list"; exit 2 ;; esac
+          "$(bash scripts/venv_python.sh)" -m ingest.analysis_facts "$COUNTRY" facts.json "$RUNNER_TEMP/keep.json"
+      - name: The writer's instructions and answer shape
+        id: prompt
+        run: |
+          {
+            echo "schema=$(python -c 'import json; print(json.dumps(json.load(open("ingest/analysis_schema.json")), separators=(",", ":")))')"
+            echo "text<<PROMPT_END"
+            cat ingest/analysis_prompt.md
+            echo "PROMPT_END"
+          } >> "$GITHUB_OUTPUT"
+      # The same action, flags and deny list as digest.yml's writer; the allow list names the one prepared file.
+      # NOT VERIFIED until the probe of PLAN-0014 T5 has run: that in default permission mode a read of any other file
+      # of the checkout is refused (ADR-0115 decision 3).
+      - name: Claude writes the text from facts.json
+        id: writer
+        continue-on-error: true  # no answer → the guard stores nothing and fails the run
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          prompt: ${{ steps.prompt.outputs.text }}
+          claude_args: >-
+            --model sonnet
+            --max-turns 6
+            --permission-mode default
+            --allowedTools "Read(./facts.json)"
+            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Task,TodoWrite"
+            --json-schema '${{ steps.prompt.outputs.schema }}'
+      - name: Check the first answer (format problems alone → a second attempt with the list)
+        id: check
+        if: ${{ !cancelled() && steps.facts.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.analysis_guard facts.json "$RUNNER_TEMP/keep.json" "${EXECUTION_FILE:-missing}" --feedback feedback.json'
+      - name: Claude's second attempt, with the list of problems
+        id: retry
+        if: ${{ !cancelled() && steps.check.outputs.retry == 'true' }}
+        continue-on-error: true
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          prompt: |
+            ${{ steps.prompt.outputs.text }}
+
+            Second attempt: your first answer broke the rules listed in ./feedback.json (`problems`; your first answer
+            is `first_answer`). Read both files, fix every listed problem, keep what was right, and answer again in
+            full with the structured output only.
+          claude_args: >-
+            --model sonnet
+            --max-turns 8
+            --permission-mode default
+            --allowedTools "Read(./facts.json),Read(./feedback.json)"
+            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Task,TodoWrite"
+            --json-schema '${{ steps.prompt.outputs.schema }}'
+      - name: Guard every number, date and event, then store the text (or store nothing and fail)
+        if: ${{ !cancelled() && steps.facts.outcome == 'success' }}
+        env:
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
+          RETRY_FILE: ${{ steps.retry.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.analysis_guard facts.json "$RUNNER_TEMP/keep.json" "${EXECUTION_FILE:-missing}" ${RETRY_FILE:+"$RETRY_FILE"}'
+      - name: Remove the facts and Claude's output from the runner
+        if: always()
+        env:
+          EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
+          RETRY_FILE: ${{ steps.retry.outputs.execution_file }}
+        run: rm -f facts.json feedback.json "$RUNNER_TEMP/keep.json" ${EXECUTION_FILE:+"$EXECUTION_FILE"} ${RETRY_FILE:+"$RETRY_FILE"}
