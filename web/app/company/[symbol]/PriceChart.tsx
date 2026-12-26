@@ -84,7 +84,7 @@ export default function PriceChart({ chart, timeZone, isIndex }: { chart: ChartD
                 )}
               >
                 <span>{x.key}</span>
-                <span className={cn("tabular-nums", sign === 1 && "text-[var(--up)]", sign === -1 && "text-[var(--down-text)]")}>{signedPctOf(rr)}</span>
+                <span className={cn("tabular-nums", !isIndex && sign === 1 && "text-[var(--up)]", !isIndex && sign === -1 && "text-[var(--down-text)]")}>{signedPctOf(rr)}</span>
               </button>
             );
           })}
