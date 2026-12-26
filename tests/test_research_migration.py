@@ -10,7 +10,7 @@ import pytest
 from ingest.research import form
 
 ROOT = Path(__file__).resolve().parents[1]
-FILE = ROOT / "supabase" / "migrations" / "20261226001800_spec0025_research.sql"
+FILE = ROOT / "supabase" / "migrations" / "20261226002100_spec0025_research.sql"
 SQL = FILE.read_text(encoding="utf-8")
 REQUESTS, REPORTS = "markets.research_requests", "markets.research_reports"
 JOB = "ingest_writer"

@@ -17,7 +17,7 @@ import pytest
 
 from ingest.research import check, prepare, store
 
-MIGRATION = Path(__file__).resolve().parents[2] / "supabase" / "migrations" / "20261226001800_spec0025_research.sql"
+MIGRATION = Path(__file__).resolve().parents[2] / "supabase" / "migrations" / "20261226002100_spec0025_research.sql"
 REQUESTS, REPORTS = "markets.research_requests", "markets.research_reports"
 REQUEST = (
     f"insert into {REQUESTS} (created_by, mode, language, country, topic, own_topic, standards)"
