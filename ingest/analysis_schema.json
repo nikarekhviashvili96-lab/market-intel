@@ -1,0 +1,23 @@
+{
+ "type": "object",
+ "additionalProperties": false,
+ "required": ["sentences"],
+ "properties": {
+  "sentences": {
+   "type": "array",
+   "minItems": 1,
+   "maxItems": 30,
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["text", "kind", "item_ids", "figure_ids"],
+    "properties": {
+     "text": { "type": "string" },
+     "kind": { "enum": ["figure", "event", "meaning", "note"] },
+     "item_ids": { "type": "array", "items": { "type": "string" } },
+     "figure_ids": { "type": "array", "items": { "type": "string" } }
+    }
+   }
+  }
+ }
+}

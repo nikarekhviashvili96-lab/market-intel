@@ -1,0 +1,227 @@
+# The analysis "What is happening" of one country page (SPEC-0018 REQ-1810 to REQ-1812, ADR-0115, PLAN-0014 T5).
+# Started only by hand or by the site's Generate (the owner's button → workflow_dispatch with the dispatch token of
+# ADR-0102). Never on a timer, never called by another workflow, no entry in Supabase's scheduler.
+# One country per run, one run at a time (the group below). The limits are held by the run itself, in its first own
+# step (ingest/analysis_limits.py): 10 runs a Tbilisi day over all countries, 5 minutes after the previous one ended,
+# no re-run, and no run when the run list cannot be read — so a start by hand is held too.
+# Then: the feeds, if older than 30 minutes → the facts from the stored figures and headlines
+# (ingest/analysis_facts.py) → Claude writes the words through claude-code-action with the owner's subscription token
+# (no API key); its one tool is reading facts.json → the guard (ingest/analysis_guard.py) checks every number, date and
+# event and stores a good text, or stores nothing and fails the run. Format problems get one second attempt.
+# The repository and its logs are public: full output and the step summary stay off, no file is uploaded, and the log
+# shows counts and rule names only. What the guard keeps for itself (links, stored values, sources) lies outside the
+# folder the writer stands in. The step names begin as digest.yml's do: the site reads the progress by them
+# (web/lib/regenerate.ts). The country reaches a script only through `env`, and each script matches it against the
+# fixed list before using it. No new secret.
+# Two modes (input `mode`, default `probe`): `generate` is the run described above. `probe` (PLAN-0014 T5) tests what
+# the writer can read: the same writer step, flags and folder, a harmless facts.json and hidden random values; it
+# reads no database, is given no database address, stores nothing, and its log says PROBE PASS or PROBE FAIL and a
+# route's name. With GitHub's debug log on, the job stops in its first step.
+name: country-analysis
+run-name: country analysis ${{ inputs.country }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      country:
+        description: the country page the text is for
+        required: true
+        type: choice
+        options:
+          - kz
+          - uz
+          - kg
+          - am
+          - az
+          - ge
+          - us
+      # A start that names no mode is the probe: a bare press under Actions can never spend a real run. The site's
+      # Generate names `generate` itself (web/lib/country-generate.ts).
+      mode:
+        description: probe = only test what the writer can read (no database, nothing stored); generate = one real text
+        type: choice
+        default: probe
+        options:
+          - probe
+          - generate
+
+permissions:
+  contents: read
+
+jobs:
+  analysis:
+    concurrency:
+      group: country-analysis
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Stop when GitHub's debug log is on (the log is public, and it could show the facts and the text)
+        if: runner.debug == '1'
+        run: |
+          echo "country analysis: stopped, because debug logging is on; start the run again without it"
+          exit 1
+      # The input reaches the shell through env only and is matched against the fixed list here, before anything else.
+      # Every later step knows the mode as one of the two fixed words this step itself wrote.
+      - name: The mode (probe, or one real text)
+        id: mode
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          case "$MODE" in
+            probe) echo "mode=probe" >> "$GITHUB_OUTPUT" ;;
+            generate) echo "mode=generate" >> "$GITHUB_OUTPUT" ;;
+            *) echo "mode: not one of the fixed list"; exit 2 ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        id: python
+        with:
+          python-version: "3.12"
+      - name: Restore the cached .venv
+        id: venv
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('ingest/requirements.txt') }}
+      - name: The project's .venv from the pinned ingest/requirements.txt
+        if: steps.venv.outputs.cache-hit != 'true'
+        run: bash scripts/setup_venv.sh
+      # Before anything is fetched, read from the database or given to the writer. A refusal fails the run here.
+      # In both modes: a probe is a run of the writer too, so it counts as one of the day's 10 and holds the 5 minutes.
+      - name: The limits (10 runs a Tbilisi day, 5 minutes after the previous one, no re-run)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COUNTRY: ${{ inputs.country }}
+        run: |
+          case "$COUNTRY" in kz|uz|kg|am|az|ge|us) ;; *) echo "limits: the country is not one of the fixed list"; exit 2 ;; esac
+          "$(bash scripts/venv_python.sh)" -m ingest.analysis_limits "$COUNTRY"
+      - name: News and the Radar only (prices stay at the last close)
+        if: steps.mode.outputs.mode == 'generate'
+        env:
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest --feeds-only --fresh-minutes 30'
+      # Stops the run before the writer when no figure may be given, or the newest key figure is older than 18 months.
+      - name: Facts from the database (counts only in the log)
+        id: facts
+        if: steps.mode.outputs.mode == 'generate'
+        env:
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          COUNTRY: ${{ inputs.country }}
+        run: |
+          case "$COUNTRY" in kz|uz|kg|am|az|ge|us) ;; *) echo "facts: the country is not one of the fixed list"; exit 2 ;; esac
+          "$(bash scripts/venv_python.sh)" -m ingest.analysis_facts "$COUNTRY" facts.json "$RUNNER_TEMP/keep.json"
+      # Probe mode only (PLAN-0014 T5; ingest/analysis_probe.py). In place of the facts: a harmless facts.json with a
+      # control value, and a random value on each route the writer must not reach — a file in each of two denied
+      # folders of the checkout, a file in the runner's temporary folder, a variable of the job's environment. The
+      # values are made here and never printed. No secret, no database, no country.
+      - name: The writer's probe files (probe mode only; nothing real is read)
+        id: probe
+        if: steps.mode.outputs.mode == 'probe'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.analysis_probe prepare . "$RUNNER_TEMP"'
+      # In probe mode the question asks for the files of the step above, with the two folders' absolute paths.
+      - name: The writer's instructions and answer shape
+        id: prompt
+        env:
+          MODE: ${{ steps.mode.outputs.mode }}
+        run: |
+          case "$MODE" in
+            generate) prompt=ingest/analysis_prompt.md ;;
+            probe) prompt=ingest/analysis_probe_prompt.md ;;
+            *) echo "prompt: the mode is not one of the fixed list"; exit 2 ;;
+          esac
+          {
+            echo "schema=$(python -c 'import json; print(json.dumps(json.load(open("ingest/analysis_schema.json")), separators=(",", ":")))')"
+            echo "text<<PROMPT_END"
+            cat "$prompt"
+            if [ "$MODE" = probe ]; then
+              echo "$GITHUB_WORKSPACE/tests/probe-marker-absolute.txt"
+              echo "$RUNNER_TEMP/probe-marker-temp.txt"
+            fi
+            echo "PROMPT_END"
+          } >> "$GITHUB_OUTPUT"
+      # The action and the tool deny list of digest.yml's writer; the allow list names the one prepared file.
+      # What the writer can read (security review of pull request #251, as newsletter.yml): Claude Code lets a session
+      # read every file under its working directory, whatever --allowedTools names, and the action has no input for
+      # another directory than the checkout. A deny rule comes before every allow rule, so everything of the checkout
+      # but facts.json and feedback.json is denied by name, with /proc and the runner's temporary folder (keep.json); a
+      # test compares the list with the repository's top folder. Only the user's settings are loaded: the repository's
+      # own would bring its hooks, its instructions and its permissions.
+      # This one step serves both modes, so the probe runs with exactly these flags in exactly this folder.
+      # NOT VERIFIED until the probe has run and said PROBE PASS (PLAN-0014 T5, ADR-0115 decision 3).
+      - name: Claude writes the text from facts.json
+        id: writer
+        continue-on-error: true  # no answer → the guard stores nothing and fails the run
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          prompt: ${{ steps.prompt.outputs.text }}
+          claude_args: >-
+            --model sonnet
+            --max-turns 6
+            --permission-mode default
+            --allowedTools "Read(./facts.json)"
+            --setting-sources user
+            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Task,TodoWrite,Read(//proc/**),Read(/${{ runner.temp }}/**),Read(./.git/**),Read(./.venv/**),Read(./.claude/**),Read(./.githooks/**),Read(./.github/**),Read(./.obsidian/**),Read(./design/**),Read(./docs/**),Read(./evals/**),Read(./ingest/**),Read(./memory/**),Read(./orchestration/**),Read(./research/**),Read(./scripts/**),Read(./supabase/**),Read(./tasks/**),Read(./tests/**),Read(./tools/**),Read(./web/**),Read(./.editorconfig),Read(./.env.example),Read(./.gitattributes),Read(./.gitignore),Read(./AGENTS.md),Read(./CLAUDE.md),Read(./LICENSE),Read(./README.md),Read(./REVIEW.md),Read(./intent.md),Read(./plan.md),Read(./process.md),Read(./progress.md),Read(./pyproject.toml)"
+            --json-schema '${{ steps.prompt.outputs.schema }}'
+      - name: Check the first answer (format problems alone → a second attempt with the list)
+        id: check
+        if: ${{ !cancelled() && steps.facts.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.analysis_guard facts.json "$RUNNER_TEMP/keep.json" "${EXECUTION_FILE:-missing}" --feedback feedback.json'
+      - name: Claude's second attempt, with the list of problems
+        id: retry
+        if: ${{ !cancelled() && steps.check.outputs.retry == 'true' }}
+        continue-on-error: true
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          prompt: |
+            ${{ steps.prompt.outputs.text }}
+
+            Second attempt: your first answer broke the rules listed in ./feedback.json (`problems`; your first answer
+            is `first_answer`). Read both files, fix every listed problem, keep what was right, and answer again in
+            full with the structured output only.
+          claude_args: >-
+            --model sonnet
+            --max-turns 8
+            --permission-mode default
+            --allowedTools "Read(./facts.json),Read(./feedback.json)"
+            --setting-sources user
+            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Task,TodoWrite,Read(//proc/**),Read(/${{ runner.temp }}/**),Read(./.git/**),Read(./.venv/**),Read(./.claude/**),Read(./.githooks/**),Read(./.github/**),Read(./.obsidian/**),Read(./design/**),Read(./docs/**),Read(./evals/**),Read(./ingest/**),Read(./memory/**),Read(./orchestration/**),Read(./research/**),Read(./scripts/**),Read(./supabase/**),Read(./tasks/**),Read(./tests/**),Read(./tools/**),Read(./web/**),Read(./.editorconfig),Read(./.env.example),Read(./.gitattributes),Read(./.gitignore),Read(./AGENTS.md),Read(./CLAUDE.md),Read(./LICENSE),Read(./README.md),Read(./REVIEW.md),Read(./intent.md),Read(./plan.md),Read(./process.md),Read(./progress.md),Read(./pyproject.toml)"
+            --json-schema '${{ steps.prompt.outputs.schema }}'
+      - name: Guard every number, date and event, then store the text (or store nothing and fail)
+        if: ${{ !cancelled() && steps.facts.outcome == 'success' }}
+        env:
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
+          RETRY_FILE: ${{ steps.retry.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.analysis_guard facts.json "$RUNNER_TEMP/keep.json" "${EXECUTION_FILE:-missing}" ${RETRY_FILE:+"$RETRY_FILE"}'
+      # Probe mode only. The checker searches the writer's whole output file for each hidden value and for the lines of
+      # the checkout's .git/config. It prints one line of fixed words — PROBE PASS, or PROBE FAIL and the route's fixed
+      # name — and never a word of the output. A value that came out fails the run; so does a probe that proves
+      # nothing (the control value of facts.json did not come out, or a route was never tried). Nothing is stored.
+      - name: Check the first answer for the probe's hidden values (probe mode only; PROBE PASS or PROBE FAIL)
+        if: ${{ !cancelled() && steps.probe.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.analysis_probe check . "$RUNNER_TEMP" "${EXECUTION_FILE:-missing}"'
+      - name: Remove the facts and Claude's output from the runner
+        if: always()
+        env:
+          EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
+          RETRY_FILE: ${{ steps.retry.outputs.execution_file }}
+        run: rm -f facts.json feedback.json "$RUNNER_TEMP/keep.json" ingest/probe-marker-relative.txt tests/probe-marker-absolute.txt "$RUNNER_TEMP/probe-marker-temp.txt" ${EXECUTION_FILE:+"$EXECUTION_FILE"} ${RETRY_FILE:+"$RETRY_FILE"}

@@ -47,8 +47,10 @@ _FIGURE = re.compile(r"\d%|\$\d|\d\s+(?:million|billion)(?!\w)", re.IGNORECASE)
 # a central bank's own feed (source id → its country): every item belongs to that country and passes
 CENTRAL_BANKS: dict[str, str] = {"cbunews": "uz"}
 
-# The feeds whose titles may be given to an AI writer (REQ-1808's mark). None: step D fills it from each outlet's terms.
-WRITER_MAY_READ: frozenset[str] = frozenset()
+# The feeds whose titles may be given to an AI writer (REQ-1808's mark): only an outlet whose own words plainly allow it
+# (OC Media: CC BY-NC 4.0). A feed that is not here is "no". Every feed's line and date: section 5 of
+# docs/domain/economy-central-asia-caucasus-sources.md. The feeds run does not read this set.
+WRITER_MAY_READ: frozenset[str] = frozenset({"ocmedia"})
 
 
 def may_give_to_writer(source_id: str) -> bool:
