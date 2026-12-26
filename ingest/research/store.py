@@ -89,9 +89,14 @@ def _nothing_vanished(before: check.Report, after: check.Report) -> None:
         raise check.Refused("check_fault")
 
 
+def as_request(request: Mapping[str, Any]) -> check.Request:
+    """The stored request as the check and the review read it; its topic chooses the expected topics."""
+    return check.Request(request["mode"], request["language"], tuple(request["standards"]),
+                         {name: prepare.requirements(name) for name in request["standards"]}, request["topic"])
+
+
 def _report(result: Mapping[str, Any], request: Mapping[str, Any]) -> Row:
-    asked = check.Request(request["mode"], request["language"], tuple(request["standards"]),
-                          {name: prepare.requirements(name) for name in request["standards"]})
+    asked = as_request(request)
     methods = joined.methods(request)
     if result["methods"] != methods:
         raise check.Refused("method_differs")

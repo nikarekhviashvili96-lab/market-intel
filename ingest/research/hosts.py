@@ -1,7 +1,9 @@
 """Whose site a host is (ADR-0116 §3): its label on a report, its body, and whether its terms forbid our reading.
 
 The list is `hosts.txt`, for the owner to read and change. Names are compared by whole labels: "notgov.uz" and
-"gov.uz.example.com" are nobody's official site.
+"gov.uz.example.com" are nobody's official site. A site without a line is only not labelled official: it is opened
+like any other. Never opened are the sites on a "no" list alone: the newsletter's (`ingest/newsletter_terms.py`) and
+Research's own, the lines of class "forbidden".
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ingest.newsletter_terms import TERMS
+from ingest.research import fetch
 
 LIST = Path(__file__).with_name("hosts.txt")
 
@@ -33,13 +36,54 @@ class Host:
     body: str
 
 
-def _read() -> dict[str, Host]:
-    lines = (line for line in LIST.read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith("#"))
-    rows = ([x.strip() for x in line.split("|")] for line in lines)
-    return {host: Host(label, body) for host, label, body, _ in rows}
+CLASSES = ("official", "international", "forbidden")
+
+# Endings that many owners share, as far as this list can meet them (the review's list of 2026-12-26, not a copy of the
+# public suffix list): a line for one of them would label or close the sites of many bodies at once. `gov.` and a
+# country's two letters is such an ending too; it is official by the rule in `label`, never by a line. A single label
+# is no host name at all.
+SUFFIXES = frozenset("""
+    org.uk co.uk gov.uk ac.uk or.jp go.jp co.jp ne.jp com.kz org.kz gov.kz zan.kz co.uz gov.uz com.az gov.az
+    org.am gov.ge org.ge gov.kg org.kg
+""".split())
 
 
-HOSTS = _read()
+def _is_ending(host: str) -> bool:
+    first, _, rest = host.partition(".")
+    return host in SUFFIXES or first == "gov" and rest in COUNTRIES
+
+
+def parse(text: str) -> tuple[dict[str, Host], frozenset[str]]:
+    """The list's labelled hosts, and the hosts of class "forbidden". A line written wrongly stops the program."""
+    listed: dict[str, Host] = {}
+    never: set[str] = set()
+    for number, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        fields = [x.strip() for x in line.split("|")]
+        if len(fields) != 4 or not all(fields):
+            raise ValueError(f"hosts.txt, line {number}: a line has four fields, none empty: host | class | body | source")
+        host, kind, body, _ = fields
+        if len(host) > 253 or not fetch.HOST_NAME.fullmatch(host):
+            raise ValueError(f"hosts.txt, line {number}: not a plain host name of two or more labels")
+        if host.startswith("www."):
+            raise ValueError(f"hosts.txt, line {number}: write the host without www.")
+        if _is_ending(host):
+            raise ValueError(f"hosts.txt, line {number}: an ending that many owners share, not one body's site")
+        if kind not in CLASSES:
+            raise ValueError(f"hosts.txt, line {number}: the class is one of {', '.join(CLASSES)}")
+        if host in listed or host in never:
+            raise ValueError(f"hosts.txt, line {number}: the host stands twice")
+        if kind == "forbidden":
+            never.add(host)
+        else:
+            listed[host] = Host(kind, body)
+    return listed, frozenset(never)
+
+
+# NEVER: Research's own "no" entries, the lines of class "forbidden". Such a host has no label and no body: it is
+# "press" if it is ever named, and it is not opened.
+HOSTS, NEVER = parse(LIST.read_text(encoding="utf-8"))
 _FORBIDDEN_BODIES = {body for body, terms in TERMS.items() if not terms.allowed}
 _FORBIDDEN_HOSTS = {host for body in _FORBIDDEN_BODIES for host in TERMS[body].hosts}
 
@@ -70,8 +114,9 @@ def body(host: str) -> str | None:
 
 
 def is_forbidden(host: str) -> bool:
-    """The body's recorded terms do not allow giving its text to an AI."""
-    return body(host) in _FORBIDDEN_BODIES or any(name in _FORBIDDEN_HOSTS for name in _and_above(host))
+    """The site is never opened: the body's recorded terms do not allow giving its text to an AI (the newsletter's
+    file), or the site's own terms forbid such reading (the lines of class "forbidden" in `hosts.txt`)."""
+    return body(host) in _FORBIDDEN_BODIES or any(name in _FORBIDDEN_HOSTS or name in NEVER for name in _and_above(host))
 
 
 def is_listed_site(host: str) -> bool:
