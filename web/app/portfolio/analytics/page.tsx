@@ -70,7 +70,7 @@ export default function Analytics({ searchParams }: Props) {
   );
 }
 
-const EMPTY = "rounded-panel border border-dashed px-4 py-10 text-center text-sm text-muted-foreground";
+const EMPTY = "rounded-panel bg-soft px-4 py-10 text-center text-sm text-ink-2";
 // what the description under the title said, now a small sentence in the page's last line (the order of 2026-12-26)
 const NOTE = "Risk and return of a portfolio against a blended benchmark, in US dollars, from stored closes adjusted for dividends and splits.";
 

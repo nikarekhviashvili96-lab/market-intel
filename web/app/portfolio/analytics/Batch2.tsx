@@ -61,7 +61,7 @@ export type Ctx = {
 const US_FACTOR_CLASSES = new Set<string>(["us_equity", "us_ig_bonds", "us_high_yield", "cash"]);
 
 const labelOf = (key: string) => (isAssetClass(key) ? classInfo(key).label : key);
-const EMPTY = "rounded-panel border border-dashed px-4 py-10 text-center text-sm text-muted-foreground";
+const EMPTY = "rounded-panel bg-soft px-4 py-10 text-center text-sm text-ink-2";
 
 /**
  * The class weights (fractions) the attribution is measured against: the owner's complete targets, else the stated policy

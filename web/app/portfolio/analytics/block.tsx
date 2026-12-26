@@ -30,5 +30,5 @@ export async function tabBlock(tab: unknown, p: unknown, w: unknown, b: unknown)
 
 /** A block the page started reading beside its own data, shown when it is there (the tab's area holds a skeleton until then). */
 export async function StartedBlock({ block }: { block: Promise<React.ReactNode> }) {
-  return (await block) ?? <p className="rounded-panel border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">Nothing to show here.</p>;
+  return (await block) ?? <p className="rounded-panel bg-soft px-4 py-10 text-center text-sm text-ink-2">Nothing to show here.</p>;
 }

@@ -171,13 +171,13 @@ async function PortfoliosPage({ searchParams }: Props) {
               ) : null}
             </>
           ) : (
-            <p className="rounded-panel border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
+            <p className="rounded-panel bg-soft px-4 py-10 text-center text-sm text-ink-2">
               No holdings yet — add a lot above.
             </p>
           )}
         </>
       ) : (
-        <p className="rounded-panel border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
+        <p className="rounded-panel bg-soft px-4 py-10 text-center text-sm text-ink-2">
           No portfolios yet — create one above.
         </p>
       )}

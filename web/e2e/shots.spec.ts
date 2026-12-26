@@ -75,6 +75,8 @@ for (const width of [375, 1440]) {
           await page.goto(path, { waitUntil: "load" });
           await page.waitForLoadState("networkidle");
           await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+          // the sentence that was the page's description still reaches a viewer, under the "owner only" message
+          if (path.startsWith("/portfolio")) await expect(page.getByTestId("page-note"), `viewer ${name}`).toBeVisible();
           await page.screenshot({ path: `test-results/shots/${LABEL}/viewer-${name}-${theme}-${width}.png`, fullPage: true });
           const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           if (over > 1) sideways.push(`viewer ${name} (+${over}px)`);
