@@ -2,7 +2,7 @@
 id: ADR-0118
 type: adr
 title: Research — no separate database role (the prepare and store jobs use the ingest role with three narrow rights), and the two sealing keys are made by one reviewed script, not by the owner's hand
-status: proposed
+status: accepted
 date: 2026-12-26
 deciders: owner (`/approve`); proposed by Claude
 related:
