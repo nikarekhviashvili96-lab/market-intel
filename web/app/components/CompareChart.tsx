@@ -11,12 +11,13 @@ import { cn } from "@/lib/utils";
 import { LinesChart } from "./lazy-charts";
 
 /** A line's look, by its fund's place in the page's list: the three chart lines of the owner's order of 2026-12-26, and
- *  for the fourth an allocation colour (SPEC-0023 section 10a, "The comparison chart's four lines"). */
+ *  for the fourth a token of the chart's own (SPEC-0023 section 10a, "The comparison chart's four lines"): the
+ *  allocation's teal in light, a lighter teal in dark so that the line reaches 3:1 on the card. */
 const LOOKS: { color: string; dash?: string }[] = [
   { color: "var(--line-a)" },
   { color: "var(--line-b)", dash: "8 4" },
   { color: "var(--line-c)", dash: "3 3" },
-  { color: "var(--cat-5)", dash: "10 3 2 3" },
+  { color: "var(--line-d)", dash: "10 3 2 3" },
 ];
 
 /** `word`: what the line is called; `fund`: the registry's own name of the fund. A fund without closes is in the list too. */

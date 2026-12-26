@@ -37,9 +37,11 @@ function steps(points: readonly Point[], from: string): Point[] {
 
 /** What a viewer sees of this block: Georgia's inflation, as on /economy/georgia (REQ-2311(a)). Row-level security alone
  *  would also show the two series of the shared FRED source. */
+/** FRED's two sources in the registry: "fred" (shared) and "fred-third-party" (not shared). */
+const FRED_SOURCE = /^fred(-|$)/;
 const FOR_A_VIEWER: ReadonlySet<string> = new Set(["GEOSTATCPIYOY"]);
 
-export function policyRates(series: ReadonlyMap<string, SeriesData>, now: Date, role: "owner" | "viewer"): { charts: RateChart[]; credits: string[] } {
+export function policyRates(series: ReadonlyMap<string, SeriesData>, now: Date, role: "owner" | "viewer"): { charts: RateChart[]; credits: string[]; fred: boolean } {
   const from = monthsBefore(now.toISOString().slice(0, 10), MONTHS_SHOWN);
   const today = easternDate(now);
   const used: SeriesData[] = [];
@@ -94,5 +96,6 @@ export function policyRates(series: ReadonlyMap<string, SeriesData>, now: Date, 
     inflation("us", "Inflation in the United States", usCpi, yoy(usCpi?.points ?? []), "Consumer prices, all items (CPI), year on year", null,
       "The Federal Reserve's 2 % goal is set on another measure, the PCE price index, so it is not drawn here.");
   }
-  return { charts, credits: [...new Set(used.map((s) => s.row.credit_line))] };
+  // `fred`: a series of one of FRED's two sources is drawn, so the page owes FRED's notice and terms (docs/domain/fred.md)
+  return { charts, credits: [...new Set(used.map((s) => s.row.credit_line))], fred: used.some((s) => FRED_SOURCE.test(s.row.source_id ?? "")) };
 }

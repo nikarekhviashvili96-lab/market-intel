@@ -51,11 +51,12 @@ import { signedPct, signOf } from "@/lib/money-format";
 import { biggestMoves, HEADLINE_DAYS, headlineFor, type Mover } from "@/lib/movers";
 import { DAILY_WINDOW_DAYS, daysBefore } from "@/lib/overview";
 import { policyRates, RATE_IDS, ratesSince, type RateChart } from "@/lib/policy-rates";
+import { FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE } from "@/lib/registry";
 import { institution, publisherDomain, RADAR_IDS } from "@/lib/radar-institutions";
 import { applyRadar, parseRadar } from "@/lib/radar-query";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
-import { cityTimes, digestHeadline, digestPoints, RADAR_READ, RADAR_SHOWN, tbilisiDay, tbilisiLongDate, writtenToday } from "@/lib/today";
+import { cityTimes, digestHeadline, digestPoints, RADAR_READ, RADAR_SHOWN, tbilisiDay, tbilisiLongDate, todayCredits, writtenToday } from "@/lib/today";
 
 /** A row of two cards on a computer, two thirds and one third; one column on a phone. A card whose neighbour is left
  *  out takes the whole row, and a row with no card at all takes no room. */
@@ -193,10 +194,41 @@ function Block({ id, title, href, link, className, children }: { id: string; tit
 
 // ---------------------------------------------------------------- row 1: the main story
 
+/** The stored news item the newest digest's main story cites, when it has a picture on an allowed host; null when the
+ *  story cites none, the item has no such picture, or it cannot be read. Asked once per request by the picture and by
+ *  the page's line of sources. */
+const storyPicture = cache(async () => {
+  const digest = await newestDigest();
+  const cause = digest ? storyCause(digest) : null;
+  if (!cause) return null;
+  const cited = await loadNewsItem(await createClient(), cause.link).catch(() => null);
+  return cited?.image_url && isAllowedImage(cited.image_url) ? cited : null;
+});
+
+/** The story's picture arrives by itself (review C3 of pull request 2): the headline and the text never wait for it. */
+async function Picture() {
+  const picture = await storyPicture();
+  if (!picture) return null;
+  return (
+    <StoryPicture src={picture.image_url!}>
+      <OtherSite link={picture.link}>{picture.title}</OtherSite> · {picture.publisher}
+    </StoryPicture>
+  );
+}
+
+/** While the picture's item is read: a box of the picture's own size and place, so nothing moves when it arrives. */
+function PictureWaiting() {
+  return (
+    <div className="flex w-full max-w-96 shrink-0 flex-col gap-2 sm:w-64 xl:w-72" data-testid="today-story-picture-waiting">
+      <Bone className="aspect-video w-full rounded-panel" />
+      <Bone className="h-4 w-2/3" />
+    </div>
+  );
+}
+
 async function StoryBlock() {
-  const supabase = await createClient();
-  const now = new Date();
   const [role, digest] = await Promise.all([readRole(), newestDigest()]);
+  const now = new Date(); // after the request's own reads: the clock is request-time work
   // the Digest is the owner's: for anyone else there is nothing to read, and the block is left out
   if (role === null || (!digest && role !== "owner")) return null;
   if (!digest) {
@@ -206,10 +238,6 @@ async function StoryBlock() {
       </Block>
     );
   }
-  const cause = storyCause(digest);
-  // the picture stands with the stored news item; a story without one is a headline alone, never a stand-in
-  const cited = cause ? await loadNewsItem(supabase, cause.link).catch(() => null) : null;
-  const picture = cited?.image_url && isAllowedImage(cited.image_url) ? cited : null;
   return (
     <Block id="story" title="Main story" href="/markets/digest" link="Full digest" className={TWO_THIRDS}>
       <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
@@ -226,10 +254,12 @@ async function StoryBlock() {
           ) : null}
           <DigestDates digest={digest} />
         </div>
-        {picture ? (
-          <StoryPicture src={picture.image_url!}>
-            <OtherSite link={picture.link}>{picture.title}</OtherSite> · {picture.publisher}
-          </StoryPicture>
+        {/* the picture stands with the stored news item; a story without one is a headline alone, never a stand-in:
+            a story that cites nothing asks for nothing and has no waiting box either */}
+        {storyCause(digest) ? (
+          <Suspense fallback={<PictureWaiting />}>
+            <Picture />
+          </Suspense>
         ) : null}
       </div>
     </Block>
@@ -340,14 +370,30 @@ const watchlistMovers = cache(async () => {
   return { up, down, credits, now };
 });
 
-async function MoversBlock() {
-  const movers = await watchlistMovers();
+/** The stored headlines of the last days, for the movers: their window depends on the clock alone, so they are read
+ *  beside the movers, not after them (review C4 of pull request 2). The watchlist is the owner's: for anyone else
+ *  nothing is read. */
+const moversNews = cache(async () => {
+  if ((await readRole()) !== "owner") return [];
+  return loadNewsSince(await createClient(), daysBefore(new Date(), HEADLINE_DAYS)).catch(() => []);
+});
+
+/** The two movers with the stored headline that names each, or null; asked once per request by the block and by the
+ *  page's line of sources. */
+const moversWithNews = cache(async () => {
+  const [movers, news] = await Promise.all([watchlistMovers(), moversNews()]);
   if (!movers) return null;
   const { up, down, now } = movers;
-  const news = await loadNewsSince(await createClient(), daysBefore(now, HEADLINE_DAYS)).catch(() => []);
+  return { ...movers, headlines: { up: up ? headlineFor(up, news, now) : null, down: down ? headlineFor(down, news, now) : null } };
+});
+
+async function MoversBlock() {
+  const movers = await moversWithNews();
+  if (!movers) return null;
+  const { up, down, now, headlines } = movers;
   const row = (side: "up" | "down", m: Mover | null) => {
     if (!m) return null;
-    const headline = headlineFor(m, news, now);
+    const headline = headlines[side];
     return (
       <li className="flex min-w-0 flex-col gap-1" data-testid={`mover-${side}`} data-symbol={m.symbol}>
         <h3 className="type-meta text-ink-2">{side === "up" ? "Biggest rise" : "Biggest fall"}</h3>
@@ -581,8 +627,9 @@ async function NewsletterBlock() {
 async function Footer() {
   const role = await readRole();
   if (role === null) return null;
-  const [loaded, funds, movers] = await Promise.all([storedSeries(), compareFunds(), watchlistMovers()]);
+  const [loaded, funds, movers, picture] = await Promise.all([storedSeries(), compareFunds(), moversWithNews(), storyPicture()]);
   const credits: string[] = [];
+  let fred = false;
   if (loaded.kind !== "no-role") {
     const today = tbilisiDay(new Date());
     for (const { id } of LARI_CARDS) {
@@ -590,15 +637,29 @@ async function Footer() {
       if (series && lariCard(series.points, today)) credits.push(series.row.credit_line);
     }
     for (const f of funds ?? []) if (f.row && f.points.length) credits.push(f.row.credit_line);
-    credits.push(...policyRates(loaded.series, new Date(), loaded.role).credits);
+    const rates = policyRates(loaded.series, new Date(), loaded.role);
+    credits.push(...rates.credits);
+    fred = rates.fred;
   }
   credits.push(...(movers?.credits ?? []));
-  const named = [...new Set(credits.filter(Boolean))];
+  // a stored headline under a mover, or the main story's picture with its title: the headlines' source is named too
+  const named = todayCredits(credits, Boolean(picture || movers?.headlines.up || movers?.headlines.down));
   return (
     <footer className="type-meta flex flex-col gap-2 text-ink-3 sm:flex-row sm:items-center sm:justify-between" data-testid="today-footer">
-      <p className="min-w-0" data-testid="today-sources">
-        {named.length ? named.join(" · ") : "Each block names its source on the page it links to."}
-      </p>
+      <div className="flex min-w-0 flex-col gap-1">
+        <p data-testid="today-sources">{named.length ? named.join(" · ") : "Each block names its source on the page it links to."}</p>
+        {/* a series of FRED's is drawn for this reader: its API notice, the acceptance sentence and the Terms of Use, as
+            on every other page with FRED data (docs/domain/fred.md; review C1 of pull request 2) */}
+        {fred ? (
+          <p data-testid="today-fred">
+            {FRED_API_NOTICE} {TERMS_ACCEPTANCE}{" "}
+            <a href={FRED_TERMS_URL} rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-primary underline underline-offset-2 sm:min-h-0">
+              FRED Terms of Use
+            </a>
+            .
+          </p>
+        ) : null}
+      </div>
       {/* the account's links stood in the old footer too: change the password, sign out */}
       <AccountLinks />
     </footer>

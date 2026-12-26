@@ -52,6 +52,8 @@ Each line: the owner's value -> the value used, where, and the measured ratio. T
 
 Pull request 1 (the tokens, 2026-12-26): no correction was needed. Every text pair the order creates was measured with the WCAG formula (`web/tests/design-tokens.test.ts` repeats the measurement on every run): ink, ink2, ink3, accent, up and down on page, card and soft fill, the accent's text on the accent, up and down on their own fills, in both themes. The lowest are light ink3 on soft fill, 4.64:1, and light ink3 on page, 4.77:1.
 
+Pull request 2 (Today, 2026-12-26, its review's point C6): the comparison chart's fourth line was the allocation colour #287070, which is 2.93:1 on the dark card #1B1D20, under the 3:1 a chart line needs. The allocation colour itself is not changed ("Allocation colours stay"): the chart has a token of its own, `--line-d`, #287070 in light (5.77:1 on the white card) and the lighter #2F8080 in dark (3.64:1 on the dark card). `web/tests/design-tokens.test.ts` repeats the measurement for the chart's four lines on every run.
+
 ## Shades the order does not name, derived from its colours
 
 The order names no hover or pressed shade of the light accent and no transparent tint of it; the old ones were made from the old accent #3B5C87. They are remade from the order's accent #2B5A9E in the same way, so that a pressed button and a selected chip are not left in the old blue:

@@ -12,7 +12,7 @@ export default function StoryPicture({ src, children }: { src: string; children:
   return (
     <figure className="flex w-full max-w-96 shrink-0 flex-col gap-2 sm:w-64 xl:w-72" data-testid="today-story-picture">
       <span className="relative block aspect-video w-full overflow-hidden rounded-panel border bg-muted">
-        <Image src={src} alt="" fill sizes="384px" loading="eager" className="object-cover" onError={() => setFailed(true)} />
+        <Image src={src} alt="" fill sizes="384px" loading="eager" fetchPriority="high" className="object-cover" onError={() => setFailed(true)} />
       </span>
       <figcaption className="text-xs text-muted-foreground" data-testid="today-story-credit">
         {children}

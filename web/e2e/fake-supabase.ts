@@ -606,8 +606,12 @@ function staleKeyRows(stale: string, key: string, rows: Record<string, unknown>[
 //   rates=none|pce|cpi|all   all: both of the next two, so every series the block can read is stored. The two US lines of "Policy rates and inflation" (Georgia's are always stored). pce: the
 //        Federal Reserve's target rate (4.75, then 4.25 for the last hundred days) and the PCE index, 3 % a year, both
 //        from the FRED source that is not shared. cpi: only the effective rate (4.12) and the CPI, 4 % a year, both shared.
+//   storyread=ok|slow|fail   the read of the one news item the main story cites (the picture's read): slow answers
+//        after eight seconds, fail answers with an error; every other read is as it was.
 type Story = "plain" | "picture" | "host" | "nocause" | "unsafe";
 let story: Story = "plain";
+let storyRead: "ok" | "slow" | "fail" = "ok";
+const STORY_READ_SLOW_MS = 8_000;
 let moversNews: "none" | "news" | "unsafe" = "none";
 let lari: "default" | "full" | "stale" = "default";
 let noFund = false;
@@ -1329,6 +1333,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (digest === "sample" || digest === "none" || digest === "today") digestMode = digest;
     if (p.has("radar")) radarFresh = p.get("radar") === "1";
     if (p.has("story")) story = p.get("story") as Story;
+    if (p.has("storyread")) storyRead = p.get("storyread") as typeof storyRead;
     if (p.has("movers")) moversNews = p.get("movers") as typeof moversNews;
     if (p.has("lari")) lari = p.get("lari") as typeof lari;
     if (p.has("nofund")) noFund = p.get("nofund") === "1";
@@ -1366,6 +1371,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const latency = latencyOverride ?? Number(process.env.FAKE_LATENCY_MS ?? 0);
   if (latency > 0) await new Promise((r) => setTimeout(r, latency));
   if (req.method === "OPTIONS") return send(req, res, 204);
+  // storyread: only the read of one news item by its link (lib/load-feed.ts loadNewsItem)
+  if (storyRead !== "ok" && req.method === "GET" && url.pathname === "/rest/v1/feed_items" && url.searchParams.get("link")?.startsWith("eq.")) {
+    if (storyRead === "fail") return send(req, res, 500, { message: "sample failure of the cited item's read", code: "XX000" });
+    await new Promise((r) => setTimeout(r, STORY_READ_SLOW_MS));
+  }
 
   // the outside answers of the add flow, each with its own wait: FAKE_YAHOO_MS and FAKE_NBG_MS, stand-ins for the
   // round trips (measured from here 2026-12-11: Yahoo 0.23–0.41 s, NBG 0.03–0.05 s)

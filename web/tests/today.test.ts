@@ -34,9 +34,11 @@ import {
   RECENT_CLOSES_DAYS,
   tbilisiDay,
   tbilisiLongDate,
+  todayCredits,
   todayPortfolio,
   writtenToday,
 } from "@/lib/today";
+import { HEADLINES_CREDIT } from "@/lib/registry";
 
 describe("the day in Tbilisi (UTC+4)", () => {
   it("turns at 20:00 UTC", () => {
@@ -60,6 +62,20 @@ describe("the time in the three cities (SPEC-0023 AC-2303)", () => {
     expect(at("2027-03-28T01:00:00Z")).toEqual(["Tbilisi 05:00", "London 02:00", "New York 21:00"]);
   });
   it("midnight reads 00:00", () => expect(at("2027-01-12T20:00:00Z")[0]).toBe("Tbilisi 00:00"));
+});
+
+// review C2 of pull request 2: the line of sources names Finnhub when a stored headline or its picture is shown
+describe("the page's line of sources", () => {
+  it("names each source once, in the order given, and no empty one", () => {
+    expect(todayCredits(["a", "", "b", "a"], false)).toEqual(["a", "b"]);
+    expect(todayCredits([], false)).toEqual([]);
+  });
+  it("names the headlines' source last when a stored headline or a story picture is shown, and never otherwise", () => {
+    expect(todayCredits(["a"], true)).toEqual(["a", HEADLINES_CREDIT]);
+    expect(todayCredits([], true)).toEqual([HEADLINES_CREDIT]);
+    expect(todayCredits(["a"], false)).not.toContain(HEADLINES_CREDIT);
+    expect(HEADLINES_CREDIT).toContain("Finnhub");
+  });
 });
 
 describe("the Radar's items of today and yesterday", () => {

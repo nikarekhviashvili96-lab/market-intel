@@ -12,7 +12,7 @@ import { FAKE_URL, SELL_PORTFOLIO, SELL_PORTFOLIO_NAME, STORY_PICTURE, TEST_EMAI
 
 type Switches = {
   role?: "owner" | "viewer" | "none"; digest?: "sample" | "none" | "today"; radar?: 0 | 1; flag?: string;
-  story?: "plain" | "picture" | "host" | "nocause" | "unsafe"; movers?: "none" | "news" | "unsafe"; lari?: "default" | "full" | "stale"; nofund?: 0 | 1; latefund?: 0 | 1;
+  story?: "plain" | "picture" | "host" | "nocause" | "unsafe"; storyread?: "ok" | "slow" | "fail"; movers?: "none" | "news" | "unsafe"; lari?: "default" | "full" | "stale"; nofund?: 0 | 1; latefund?: 0 | 1;
   watch?: "lists" | "none" | "rise" | "fall"; rates?: "none" | "pce" | "cpi" | "all"; quiet?: 1;
 };
 const fake = (s: Switches) => fetch(`${FAKE_URL}/__fake/today?${new URLSearchParams(Object.entries(s).map(([k, v]) => [k, String(v)]))}`, { method: "POST" });
@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
   );
 });
 test.afterEach(async () => {
-  await fake({ role: "owner", digest: "sample", radar: 0, flag: "none", story: "plain", movers: "none", lari: "default", nofund: 0, latefund: 0, watch: "lists", rates: "none" });
+  await fake({ role: "owner", digest: "sample", radar: 0, flag: "none", story: "plain", storyread: "ok", movers: "none", lari: "default", nofund: 0, latefund: 0, watch: "lists", rates: "none" });
 });
 
 async function logIn(page: Page) {
@@ -103,6 +103,49 @@ test("the owner sees the blocks in the owner's order, and nothing of the old pag
   for (const [id, href] of [["story", "/markets/digest"], ["movers", "/portfolio"], ["points", "/markets/digest"], ["compare", "/markets"], ["rates", "/economy/georgia"], ["radar", "/regulatory/radar"]]) {
     await expect(page.getByTestId(`today-${id}-link`), id).toHaveAttribute("href", href);
   }
+  // review C1: the US lines come from a FRED source, so the page carries FRED's notice, the acceptance sentence and
+  // the link to its Terms of Use (docs/domain/fred.md), in the page's last part
+  const footer = page.getByTestId("today-footer");
+  await expect(page.locator('[data-chart-of="us"]')).toBeVisible();
+  await expect(footer).toContainText("This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.");
+  await expect(footer).toContainText("By using this site you accept the FRED Terms of Use.");
+  await expect(footer.getByRole("link", { name: "FRED Terms of Use" })).toHaveAttribute("href", "https://fred.stlouisfed.org/docs/api/terms_of_use.html");
+  // review C2: a stored headline stands under a mover and the story has its picture, so the headlines' source is named
+  await expect(page.getByTestId("mover-headline").first()).toBeVisible();
+  await expect(page.getByTestId("today-sources")).toContainText("Headlines: Finnhub (finnhub.io); each headline belongs to its publisher");
+});
+
+test("the line of sources names Finnhub and FRED only for what is on the page", async ({ page }) => {
+  // no stored headline under a mover, no story picture, no US series: neither credit
+  await fake({ digest: "today", radar: 1, story: "plain", movers: "none", rates: "none" });
+  await logIn(page);
+  await openToday(page);
+  const footer = page.getByTestId("today-footer");
+  await expect(page.getByTestId("today-movers")).toBeVisible();
+  await expect(page.getByTestId("mover-headline")).toHaveCount(0);
+  await expect(page.getByTestId("today-story-picture")).toHaveCount(0);
+  await expect(page.locator('[data-chart-of="us"]')).toHaveCount(0);
+  await expect(footer).toContainText("Sample: National Bank of Georgia"); // the check itself: the line is there
+  await expect(footer).not.toContainText("Finnhub");
+  await expect(footer).not.toContainText("FRED");
+  // the story's picture alone brings the headlines' credit
+  await fake({ story: "picture" });
+  await openToday(page);
+  await expect(page.getByTestId("today-story-picture")).toBeVisible();
+  await expect(page.getByTestId("mover-headline")).toHaveCount(0);
+  await expect(footer).toContainText("Headlines: Finnhub");
+  // a mover's headline alone brings it too
+  await fake({ story: "plain", movers: "news" });
+  await openToday(page);
+  await expect(page.getByTestId("today-story-picture")).toHaveCount(0);
+  await expect(page.getByTestId("mover-headline").first()).toBeVisible();
+  await expect(footer).toContainText("Headlines: Finnhub");
+  await expect(footer).not.toContainText("FRED");
+  // the shared FRED source's series (the effective rate, the CPI) bring FRED's notice
+  await fake({ rates: "cpi" });
+  await openToday(page);
+  await expect(page.locator('[data-chart-of="us"]')).toBeVisible();
+  await expect(page.getByTestId("today-fred")).toContainText("This product uses the FRED® API");
 });
 
 // ---------------------------------------------------------------- block 2, the lari cards
@@ -189,6 +232,41 @@ test("the main story: the digest's headline, two sentences, the cited item's pic
   await story.getByRole("link", { name: "Full digest" }).click();
   await page.waitForURL((u) => u.pathname === "/markets/digest");
   await expect(page.locator('[data-testid="digest-full"] h2').first()).toHaveText(headline);
+});
+
+// review C3: the headline and the text do not wait for the read only the picture needs
+test("the main story's headline and text are on the page while the picture's read is still under way, and nothing moves when it arrives", async ({ page }) => {
+  test.setTimeout(120_000);
+  await fake({ ...FULL });
+  await logIn(page);
+  await openToday(page);
+  await fake({ storyread: "slow" }); // after login: the read below is not answered from what the first page left
+  await page.goto("/");
+  const headline = page.getByTestId("today-story-headline");
+  const waiting = page.getByTestId("today-story-picture-waiting");
+  await expect(headline).toBeVisible({ timeout: 6_000 }); // the picture's read takes eight seconds
+  await expect(page.getByTestId("today-story-text")).toBeVisible();
+  await expect(waiting, "a box stands where the picture will").toBeVisible();
+  await expect(page.getByTestId("today-story-picture")).toHaveCount(0);
+  const before = { headline: await headline.boundingBox(), box: await waiting.locator("> :first-child").boundingBox() };
+  const picture = page.getByTestId("today-story-picture");
+  await expect(picture).toBeVisible({ timeout: 20_000 });
+  await expect(waiting).toHaveCount(0);
+  const after = { headline: await headline.boundingBox(), box: await picture.locator("> :first-child").boundingBox() };
+  for (const part of ["headline", "box"] as const) {
+    for (const side of ["x", "y", "width", "height"] as const) expect(Math.abs(after[part]![side] - before[part]![side]), `${part} ${side}: ${before[part]![side]} then ${after[part]![side]}`).toBeLessThanOrEqual(1);
+  }
+});
+
+test("when the picture's read fails the main story stands with its headline and text, and no picture", async ({ page }) => {
+  await fake({ ...FULL, storyread: "fail" });
+  await logIn(page);
+  await openToday(page);
+  await expect(page.getByTestId("today-story-headline")).toContainText("written today");
+  await expect(page.getByTestId("today-story-text")).toBeVisible();
+  await expect(page.getByTestId("today-story").locator("img, [data-testid=today-story-picture], [data-testid=today-story-picture-waiting], [data-testid=today-story-credit]")).toHaveCount(0);
+  const html = await (await page.context().request.get("/")).text();
+  expect(html).toContain('data-testid="today-story-headline"');
 });
 
 for (const [story, why] of [["nocause", "no cited item"], ["plain", "an item without a stored picture"], ["host", "a picture on a host that is not allowed"]] as const) {
@@ -511,7 +589,7 @@ test("a viewer sees no block of the owner's and nothing from a source that is no
   expect(answer).toContain("Sample: Geostat");
   const html = answer.replaceAll("Sample: Geostat", ""); // the one sample credit a viewer may read
   const HIDDEN = [
-    "policy rate", "federal funds", "PCE", "NBGPOLICYRATE", "DFEDTARU", "fred-third-party",
+    "policy rate", "federal funds", "PCE", "NBGPOLICYRATE", "DFEDTARU", "fred-third-party", "FRED", "St. Louis", "Finnhub",
     "Sample", "NBGGEL", "National Bank of Georgia", "lari-card", "US dollar", "MSFT", "BGEO", "VOO", "mover-", "TLT", "BNO", "Yahoo",
     "How the markets compare", "Demo portfolio", "Full digest", "Market mood", "Market read", "From the digest", "Watch next", "digest-point",
   ];
@@ -614,6 +692,10 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       const shots = "../docs/screens/new-look-2";
       if (process.env.TODAY_SHOTS) mkdirSync(shots, { recursive: true });
       await fake(FULL);
+      // review C5: one stored issue, so the eighth card (the newsletter) is in every check below
+      await fetch(`${FAKE_URL}/__fake/issues`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ title: "Sample Review — November 2026", period_start: "2026-11-01", period_end: "2026-11-30", created_at: "2026-12-01T06:00:00Z", body: { in_short: ["Sample line."], also_worth_knowing: [], counts: { read: 1, not_read: 0 } } }) });
+      const ALL = [...BLOCKS, "newsletter"];
+      try {
       await logIn(page);
       for (const scheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme: scheme });
@@ -637,7 +719,8 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         expect(await page.getByTestId("today-footer").evaluate((e) => getComputedStyle(e).fontSize), "meta text").toBe("12px");
         // the rows (AC-2301, AC-2302)
         const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
-        const [story, lari, movers, compare, radar, points, rates] = await Promise.all(BLOCKS.map((id) => box(`today-${id}`)));
+        expect(await order(page)).toEqual(ALL);
+        const [story, lari, movers, compare, radar, points, rates, newsletter] = await Promise.all(ALL.map((id) => box(`today-${id}`)));
         const frame = (await page.locator("main").boundingBox())!;
         const near = (a: number, b: number, what: string) => expect(Math.abs(a - b), `${what}: ${a} against ${b}`).toBeLessThanOrEqual(6);
         if (width === 1440) {
@@ -663,13 +746,15 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
           expect(items[1].x).toBeGreaterThan(items[0].x + 200);
           expect(points.y).toBeGreaterThan(radar.y);
           expect(rates.y).toBeGreaterThan(points.y);
+          expect(newsletter.y).toBeGreaterThan(rates.y);
+          near(newsletter.width, frame.width, "the newsletter card takes the whole width");
         } else {
           // a phone: one column in the same order
-          const boxes = [story, lari, movers, compare, radar, points, rates];
+          const boxes = [story, lari, movers, compare, radar, points, rates, newsletter];
           for (const [i, b] of boxes.entries()) {
-            near(b.x, frame.x, `${BLOCKS[i]} starts at the column's edge`);
-            near(b.width, frame.width, `${BLOCKS[i]} takes the column's width`);
-            if (i) expect(b.y, `${BLOCKS[i]} under ${BLOCKS[i - 1]}`).toBeGreaterThanOrEqual(boxes[i - 1].y + boxes[i - 1].height);
+            near(b.x, frame.x, `${ALL[i]} starts at the column's edge`);
+            near(b.width, frame.width, `${ALL[i]} takes the column's width`);
+            if (i) expect(b.y, `${ALL[i]} under ${ALL[i - 1]}`).toBeGreaterThanOrEqual(boxes[i - 1].y + boxes[i - 1].height);
           }
           // targets of at least 44 px to the finger (AC-2322), by the measure of e2e/nav-interaction.spec.ts: the control's
           // box or a larger absolutely placed ::before / ::after of its own; a text link inside a sentence is excepted
@@ -700,7 +785,8 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
             return { id: e.getAttribute("data-testid"), borders: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth].join(" "), radius: s.borderTopLeftRadius, shadow, pad: parseFloat(s.paddingTop) };
           }),
         );
-        expect(cards.length).toBe(BLOCKS.length);
+        expect(cards.length).toBe(ALL.length);
+        expect(cards.map((c) => c.id)).toContain("today-newsletter");
         for (const c of cards) {
           expect({ id: c.id, borders: c.borders, radius: c.radius, shadow: c.shadow }).toEqual({ id: c.id, borders: "1px 1px 1px 1px", radius: "14px", shadow: "none" });
           expect(c.pad, `${c.id}: padding`).toBeGreaterThanOrEqual(20);
@@ -708,6 +794,26 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         }
         near(points.y - (radar.y + radar.height), 16, "16 px between cards");
         near(rates.y - (points.y + points.height), 16, "16 px between cards");
+        near(newsletter.y - (rates.y + rates.height), 16, "16 px between cards");
+        // the order: the lari "as three rows (name, change in words, small line, rate)" — the four parts of every
+        // row, in that order in the markup and on the screen
+        const rows = await page.getByTestId("lari-card").evaluateAll((els) =>
+          els.map((li) => {
+            const parts = [li.querySelector("h3"), li.querySelector('[data-testid="lari-change"]'), li.querySelector("svg"), li.querySelector('[data-testid="lari-rate"]')];
+            if (parts.some((p) => !p)) return { missing: true, inMarkup: false, name: null, change: null, line: null, rate: null };
+            const [name, change, line, rate] = parts.map((p) => p!.getBoundingClientRect()).map((r) => ({ x: r.x, y: r.y, right: r.right, bottom: r.bottom }));
+            const inMarkup = parts.every((p, i) => i === 0 || Boolean(parts[i - 1]!.compareDocumentPosition(p!) & Node.DOCUMENT_POSITION_FOLLOWING));
+            return { missing: false, inMarkup, name, change, line, rate };
+          }),
+        );
+        expect(rows.length).toBe(3);
+        for (const [i, r] of rows.entries()) {
+          expect(r.missing, `lari row ${i + 1} has its four parts`).toBe(false);
+          expect(r.inMarkup, `lari row ${i + 1}: name, change, small line, rate in the markup`).toBe(true);
+          expect(r.change!.y, `lari row ${i + 1}: the change in words under the name`).toBeGreaterThanOrEqual(r.name!.bottom - 1);
+          expect(r.line!.x, `lari row ${i + 1}: the small line after the name and the change`).toBeGreaterThanOrEqual(Math.max(r.name!.x, r.change!.x) + 1);
+          expect(r.rate!.x, `lari row ${i + 1}: the rate after the small line`).toBeGreaterThanOrEqual(r.line!.right - 1);
+        }
         if (width === 1440) near(lari.x - (story.x + story.width), 16, "16 px between the cards of a row");
         // the colour of a change: none on the lari rows and on rates and inflation; green or red on the movers
         const colours = await page.locator("main").evaluate((main) => {
@@ -717,17 +823,21 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
           probe.remove();
           const hits = (id: string) =>
             [...main.querySelectorAll(`[data-testid="${id}"] *`)].flatMap((e) => { const s = getComputedStyle(e); return [s.color, s.backgroundColor, s.fill, s.stroke].filter((c) => signs.includes(c)).map((c) => `${e.tagName} ${c}`); });
-          return { lari: hits("today-lari"), rates: hits("today-rates"), movers: hits("today-movers").length, seen: main.querySelectorAll('[data-testid="today-rates"] *').length };
+          return { lari: hits("today-lari"), rates: hits("today-rates"), newsletter: hits("today-newsletter"), movers: hits("today-movers").length, seen: main.querySelectorAll('[data-testid="today-rates"] *').length };
         });
         expect(colours.seen).toBeGreaterThan(40);
         expect(colours.lari, `${scheme}: the lari rows`).toEqual([]);
         expect(colours.rates, `${scheme}: policy rates and inflation`).toEqual([]);
+        expect(colours.newsletter, `${scheme}: the newsletter card`).toEqual([]);
         expect(colours.movers, `${scheme}: the movers keep their green or red`).toBeGreaterThan(0);
         // the sources: one small line, the page's last part
         expect(await page.locator("main > :last-child").getAttribute("data-testid")).toBe("today-footer");
         const scan = await new AxeBuilder({ page }).include("main").analyze();
         expect(scan.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), scheme).toEqual([]);
         if (process.env.TODAY_SHOTS) await page.screenshot({ path: `${shots}/today-${width}-${scheme}.png`, fullPage: true });
+      }
+      } finally {
+        await fetch(`${FAKE_URL}/__fake/reset`, { method: "POST" });
       }
     });
   });

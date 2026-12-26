@@ -19,9 +19,11 @@ const STORED: Record<string, { date: string; value: number }[]> = {
   PCEPI: months("2020-11-01", 73, (i) => 100 * 1.03 ** (i / 12)), // 3 % a year
   CPIAUCSL: months("2020-11-01", 73, (i) => 200 * 1.04 ** (i / 12)), // 4 % a year
 };
+// the sources as the registry names them (supabase/migrations: the two FRED sources, the shared one and the third-party one)
+const SOURCE: Record<string, string> = { NBGPOLICYRATE: "nbg", GEOSTATCPIYOY: "geostat", DFEDTARU: "fred-third-party", PCEPI: "fred-third-party", DFF: "fred", CPIAUCSL: "fred" };
 function stored(ids: readonly string[], stale = 9999): Map<string, SeriesData> {
   return new Map(ids.map((id) => [id, {
-    row: { id, credit_line: `credit ${id}`, stale_after_business_days: stale } as unknown as SeriesRow, shareable: true, points: STORED[id], lastUpdate: null,
+    row: { id, credit_line: `credit ${id}`, stale_after_business_days: stale, source_id: SOURCE[id] } as unknown as SeriesRow, shareable: true, points: STORED[id], lastUpdate: null,
   }]));
 }
 const names = (chart: { lines: { name: string }[] } | null | undefined) => chart?.lines.map((l) => l.name);
@@ -87,7 +89,19 @@ describe("policy rates and inflation", () => {
     expect(view.charts.map((c) => c.id)).toEqual(["georgia"]);
     expect(view.credits).toEqual(["credit GEOSTATCPIYOY"]);
     // the two series of the shared FRED source alone: nothing at all
-    expect(policyRates(stored(["DFF", "CPIAUCSL"]), NOW, "viewer")).toEqual({ charts: [], credits: [] });
+    expect(policyRates(stored(["DFF", "CPIAUCSL"]), NOW, "viewer")).toEqual({ charts: [], credits: [], fred: false });
+  });
+
+  // review C1 of pull request 2 (docs/domain/fred.md: the API notice is a must wherever FRED data is shown)
+  it("says whether a series of a FRED source is drawn for this reader: the notice is owed then, and only then", () => {
+    expect(policyRates(stored(RATE_IDS), NOW, "owner").fred).toBe(true);
+    expect(policyRates(stored(["GEOSTATCPIYOY", "DFF"]), NOW, "owner").fred).toBe(true); // the shared source
+    expect(policyRates(stored(["GEOSTATCPIYOY", "PCEPI"]), NOW, "owner").fred).toBe(true); // the third-party one
+    expect(policyRates(stored(["NBGPOLICYRATE", "GEOSTATCPIYOY"]), NOW, "owner").fred).toBe(false);
+    // a viewer is shown none of it, whatever is stored
+    expect(policyRates(stored(RATE_IDS), NOW, "viewer").fred).toBe(false);
+    // nothing of FRED's stored: nothing owed
+    expect(policyRates(new Map(), NOW, "owner").fred).toBe(false);
   });
 
   it("a series whose newest value is older than its rule is marked", () => {

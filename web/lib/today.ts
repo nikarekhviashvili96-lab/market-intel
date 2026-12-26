@@ -3,6 +3,7 @@
 // lib/portfolio-summary.ts usdSummary, the stored digest, lib/radar-query.ts applyRadar); these helpers only choose
 // and order. Tested in web/tests/today.test.ts.
 import { trueMinus } from "./format";
+import { HEADLINES_CREDIT } from "./registry";
 import { SECTION_KEYS, SECTION_TITLE, type Digest, type SectionKey } from "./load-digest";
 import type { Instrument } from "./load-portfolio";
 import { TILE_GROUPS, type Tile, type TileDef } from "./overview";
@@ -110,4 +111,10 @@ export const RECENT_CLOSES_DAYS = 45;
  *  their closes are read over the Portfolios page's full window instead, so the day change is the page's own. */
 export function needOlderCloses(symbols: readonly string[], instruments: ReadonlyMap<string, Pick<Instrument, "points">>): string[] {
   return symbols.filter((s) => (instruments.get(s)?.points.length ?? 0) < 2);
+}
+
+/** Today's line of sources: each credit once, in the order given, and the headlines' source last when a stored
+ *  headline or a story's picture is on this reader's page (the Overview's footer names it under the same condition). */
+export function todayCredits(credits: readonly string[], headlineShown: boolean): string[] {
+  return [...new Set([...credits, ...(headlineShown ? [HEADLINES_CREDIT] : [])].filter(Boolean))];
 }
