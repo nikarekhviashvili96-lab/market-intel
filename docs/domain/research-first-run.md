@@ -1,15 +1,19 @@
 ---
-id: GUIDE-research-first-run
-type: guide
+id: research-first-run
+type: domain
 title: Research — the probe and the first Overview, step by step for the owner
+status: living
 updated: 2026-12-27
-code: [ingest]
+related:
+  - "[[PLAN-0016-research]]"
+  - "[[SPEC-0025-research]]"
 ---
 
 # Research: the probe and the first Overview
 
 For the owner. It belongs to [[PLAN-0016-research]] task T7 and says, in order, what to press. Nothing here starts by
-itself. The workflow is `.github/workflows/research.yml`; its design is
+itself. Source of every step: the workflow file and the plan's deviations of 2026-12-26 and 2026-12-27, as they stood
+on 2026-12-27; it stands in `docs/domain/` because `docs/guides/` holds only the guides of project types. The workflow is `.github/workflows/research.yml`; its design is
 [[ADR-0116-research-reads-the-web-behind-code]], [[ADR-0117-research-named-specialists-and-a-skeptical-reviewer]] and
 [[ADR-0118-research-uses-the-ingest-role-and-machine-made-keys]].
 

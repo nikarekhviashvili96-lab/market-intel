@@ -490,8 +490,9 @@ def test_the_probe_of_the_reviews_tools(tmp_path: Path, monkeypatch: pytest.Monk
 
 def test_the_probe_prints_fixed_words_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
-    monkeypatch.delenv("INGEST_DATABASE_URL", raising=False)
-    monkeypatch.delenv("RESEARCH_RESULT_KEY", raising=False)
+    for name in list(os.environ):  # the machine that runs the tests may hold such a name itself (CI: TEST_DATABASE_URL)
+        if shown.is_forbidden(name):
+            monkeypatch.delenv(name)
     files = [tmp_path / "outside.txt", tmp_path / "inside.txt"]
     assert session.main(["probe-start", str(tmp_path), str(tmp_path / "probe.md"), *map(str, files)]) == 0
     words = json.loads((tmp_path / session.PROBE_FILE).read_text(encoding="utf-8"))
