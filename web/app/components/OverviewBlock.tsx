@@ -6,6 +6,7 @@
 // tells assistive technology the state once it is running. "Full page →" stays visible when the block is closed.
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
+import { CARD } from "./CardBlock";
 
 type BlockId = "us" | "georgia";
 const CHANGED = "ov-changed";
@@ -35,9 +36,10 @@ export default function OverviewBlock({ id, title, href, children }: { id: Block
   };
   const bodyId = `ov-body-${id}`;
   return (
-    <section data-ov-block={id} aria-label={title} className="flex flex-col gap-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="section-title min-w-0 flex-1">
+    // a card of the owner's order of 2026-12-26: the title 16/600 with its fold button, the link at its right
+    <section data-ov-block={id} aria-label={title} className={`${CARD} flex flex-col gap-3`}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="type-card-title min-w-0 flex-1">
           <button
             type="button"
             onClick={toggle}
@@ -51,7 +53,7 @@ export default function OverviewBlock({ id, title, href, children }: { id: Block
             {title}
           </button>
         </h2>
-        <Link href={href} className="inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-primary underline-offset-2 hover:underline">
+        <Link href={href} className="type-meta inline-flex min-h-11 shrink-0 items-center font-medium text-primary underline-offset-2 hover:underline">
           Full page →
         </Link>
       </div>

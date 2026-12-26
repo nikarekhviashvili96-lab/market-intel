@@ -6,10 +6,13 @@ import { Suspense } from "react";
 import DigestCard from "@/app/components/DigestCard";
 import { LinesChart } from "@/app/components/lazy-charts";
 import Link from "next/link";
-import { ChartCard, NoAccessBody, NoData, PageHeader, SourcesFooter, TILE_COLUMNS, TileGrid } from "@/app/components/Page";
+import { CARD, CARD_GRID, CARD_ROWS, CardBlock } from "@/app/components/CardBlock";
+import { NoAccessBody, NoData } from "@/app/components/Page";
+import { PageTitle } from "@/app/components/PageTitle";
+import { SignalMark } from "@/app/components/SignalMark";
 import { CardSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
+import SourcesLine from "@/app/components/SourcesLine";
 import TileCard from "@/app/components/TileCard";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatDate, timeAgo } from "@/lib/format";
 import { cachedDigests as loadDigests, cachedFeed as loadFeed, cachedLastSuccess as loadLastSuccess, cachedMany as loadMany } from "@/lib/cached";
 import Updated from "@/app/components/Updated";
@@ -25,18 +28,19 @@ import OverviewBlock from "@/app/components/OverviewBlock";
 
 export default function Overview() {
   return (
-    <main className="flex flex-col gap-8">
-      {/* the frame first (SPEC-0016 REQ-1606): the title is in the first bytes, the data blocks stream in */}
-      <PageHeader section="overview" title="Overview" description="US rates and markets at a glance, with the latest inflation and labour figures." />
+    <main className="flex flex-col gap-[var(--card-gap)]">
+      {/* the frame first (SPEC-0016 REQ-1606): the title is in the first bytes, the data blocks stream in. No
+          description under the title (the owner's order of 2026-12-26); every block below names what it shows. */}
+      <PageTitle title="Overview" mark={<SignalMark size={28} section="overview" label="Overview" className="shrink-0" />} />
       <Suspense
         fallback={
           <>
             <TilesSkeleton count={6} label="markets" />
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-              <div className="min-w-0 lg:col-span-3">
+            <div className={ROW}>
+              <div className={WIDE}>
                 <CardSkeleton label="yield curve" />
               </div>
-              <div className="min-w-0 lg:col-span-2">
+              <div className="min-w-0">
                 <CardSkeleton label="headlines" />
               </div>
             </div>
@@ -76,22 +80,26 @@ async function OverviewPage() {
   const headlines = feed?.kind === "readable" ? feed.items : [];
   return (
     <>
-      <div className="-mt-6">
+      <div className="-mt-2">
         <Updated at={pricesAt} what="Prices updated" />
       </div>
       {digests[0] ? <DigestCard digest={digests[0]} title="Today's digest" archiveLink owner={loaded.role === "owner"} /> : null}
       {top ? (
-        <TileGrid label={top.title === "Markets" ? "Latest figures" : top.title} title={top.title}>
-          {top.tiles.map((t) => (
-            <TileCard key={t.key} tile={t} />
-          ))}
-        </TileGrid>
+        <section aria-label={top.title === "Markets" ? "Latest figures" : top.title} className="flex flex-col gap-3">
+          <h2 className="type-card-title">{top.title}</h2>
+          <div className={TILES}>
+            {top.tiles.map((t) => (
+              <TileCard key={t.key} tile={t} />
+            ))}
+          </div>
+        </section>
       ) : null}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-        <div className="min-w-0 lg:col-span-3">
+      {/* the curve two thirds, the headlines one third; one column on a phone */}
+      <div className={ROW}>
+        <div className={WIDE}>
           <Curve series={loaded.series} />
         </div>
-        <div className="min-w-0 lg:col-span-2">
+        <div className="min-w-0">
           <Headlines items={headlines} now={now} all={seesTab(ALL_NEWS, loaded.role) ? ALL_NEWS : null} />
         </div>
       </div>
@@ -102,12 +110,10 @@ async function OverviewPage() {
         <KeyFigures label="Georgia key figures" tiles={GEORGIA_KEY_TILES.map((def) => buildTile(def, loaded.series, loaded.role, now))} />
       </OverviewBlock>
       {rest.length ? (
-        <div className={TILE_COLUMNS}>
+        <div className={TILES}>
           {rest.map((g) => (
             <section key={g.title} aria-label={g.title} className="contents">
-              <h2 className="section-title col-span-full">
-                {g.title}
-              </h2>
+              <h2 className="type-card-title col-span-full [&:not(:first-child)]:mt-2">{g.title}</h2>
               {g.tiles.map((t) => (
                 <TileCard key={t.key} tile={t} />
               ))}
@@ -115,58 +121,56 @@ async function OverviewPage() {
           ))}
         </div>
       ) : null}
-      <SourcesFooter
-        credits={headlines.length ? [...credits, HEADLINES_CREDIT] : credits}
-        fred
-      />
+      <SourcesLine credits={headlines.length ? [...credits, HEADLINES_CREDIT] : credits} fred />
     </>
   );
 }
 
 const ALL_NEWS = "/news/global";
+/** A row of cards: three columns on a computer, one on a phone, 16 px between the cards. */
+const ROW = `${CARD_GRID} lg:grid-cols-3`;
+const WIDE = "min-w-0 lg:col-span-2";
+/** The tiles: one column on a phone, two from 768 px, three from 1024, four from 1280 (D-039, owner 2026-12-08). */
+const TILES = `${CARD_GRID} grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4`;
 
 /** The latest eight headlines beside the curve (D-039), each opening on the publisher's site. `all`: the link to the News
  *  page, for a reader whose menu has it (SPEC-0018 REQ-1818: nothing of a hidden entry is in a viewer's page). */
 function Headlines({ items, now, all }: { items: FeedItem[]; now: Date; all: string | null }) {
   return (
-    <section aria-label="Latest headlines" className="h-full">
-      <Card className="h-full gap-3">
-        <CardHeader className="flex flex-row items-baseline justify-between gap-2">
-          <CardTitle>
-            <h2 className="section-title">Latest headlines</h2>
-          </CardTitle>
-          {all ? (
-            <Link href={all} className="inline-flex min-h-11 items-center text-xs text-primary underline-offset-2 hover:underline">
-              All news
-            </Link>
-          ) : null}
-        </CardHeader>
-        <CardContent>
-          {items.length ? (
-            <ul className="flex flex-col divide-y">
-              {items.map((it) => (
-                <li key={it.link} className="flex flex-col gap-0.5 py-2 first:pt-0 last:pb-0 lg:py-1.5">
-                  <a
-                    href={it.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={it.title}
-                    className="line-clamp-2 text-sm leading-snug font-medium lg:line-clamp-1 decoration-primary/60 underline-offset-2 hover:underline"
-                  >
-                    {it.title}
-                  </a>
-                  <span className="text-xs text-muted-foreground">
-                    {it.publisher} · <time dateTime={it.published_at}>{timeAgo(it.published_at, now)}</time>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <NoData>No headlines have been loaded yet.</NoData>
-          )}
-        </CardContent>
-      </Card>
-    </section>
+    <CardBlock
+      title="Latest headlines"
+      className="h-full"
+      action={
+        all ? (
+          <Link href={all} className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline">
+            All news
+          </Link>
+        ) : undefined
+      }
+    >
+      {items.length ? (
+        <ul className={`${CARD_ROWS} [&>*]:py-2`}>
+          {items.map((it) => (
+            <li key={it.link} className="flex flex-col gap-0.5">
+              <a
+                href={it.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={it.title}
+                className="type-body line-clamp-2 font-medium decoration-primary/60 underline-offset-2 hover:underline"
+              >
+                {it.title}
+              </a>
+              <span className="type-meta text-ink-3">
+                {it.publisher} · <time dateTime={it.published_at}>{timeAgo(it.published_at, now)}</time>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <NoData>No headlines have been loaded yet.</NoData>
+      )}
+    </CardBlock>
   );
 }
 
@@ -186,26 +190,33 @@ function Curve({ series }: { series: Map<string, SeriesData> }) {
   const lines = dates
     ? [
         // legend in this order: latest → about a month ago → about a year ago
-        { key: "latest", name: `Latest (${formatDate(dates.latest)})`, color: "var(--ink)" },
+        // the order's three chart lines, in their order; the oldest is dashed too, so no line is told apart by colour alone
+        { key: "latest", name: `Latest (${formatDate(dates.latest)})`, color: "var(--line-a)" },
         ...(dates.monthAgo
-          ? [{ key: "monthAgo", name: `1M ago (${formatDate(dates.monthAgo)})`, color: "var(--line-2)" }]
+          ? [{ key: "monthAgo", name: `1M ago (${formatDate(dates.monthAgo)})`, color: "var(--line-b)" }]
           : []),
         ...(dates.yearAgo
-          ? [{ key: "yearAgo", name: `1Y ago (${formatDate(dates.yearAgo)})`, color: "var(--ink-3)", dashed: true }]
+          ? [{ key: "yearAgo", name: `1Y ago (${formatDate(dates.yearAgo)})`, color: "var(--line-c)", dashed: true }]
           : []),
       ]
     : [];
   return (
-    <ChartCard
-      label="US Treasury yield curve"
-      title="US Treasury yield curve"
-      caption="Constant-maturity yields from 1 month to 30 years, %: the latest day against about a month and a year earlier."
-    >
-      {dates ? (
-        <LinesChart data={data} xKey="tenor" lines={lines} unitSymbol="%" testId="yield-curve" />
-      ) : (
-        <NoData>The yield curve has no data for every tenor yet.</NoData>
-      )}
-    </ChartCard>
+    <section aria-label="US Treasury yield curve" data-slot="card" className={`${CARD} flex h-full flex-col gap-3`}>
+      <div className="flex flex-col gap-1">
+        <h2 className="type-card-title">US Treasury yield curve</h2>
+        <p data-slot="card-description" className="type-meta text-ink-3">
+          Constant-maturity yields from 1 month to 30 years, %: the latest day against about a month and a year earlier.
+        </p>
+      </div>
+      {/* on a computer the chart takes the height its row has (the taller headlines stand beside it), so the card is
+          not half empty: "No large empty areas" — as the country pages' main chart does */}
+      <div data-slot="card-content" className="min-w-0 lg:flex lg:flex-1 lg:flex-col lg:[&>div]:flex-1 lg:[&_[data-slot=chart]]:h-auto lg:[&_[data-slot=chart]]:min-h-72 lg:[&_[data-slot=chart]]:flex-1">
+        {dates ? (
+          <LinesChart data={data} xKey="tenor" lines={lines} unitSymbol="%" testId="yield-curve" />
+        ) : (
+          <NoData>The yield curve has no data for every tenor yet.</NoData>
+        )}
+      </div>
+    </section>
   );
 }
