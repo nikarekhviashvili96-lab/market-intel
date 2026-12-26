@@ -3,7 +3,7 @@
 Runs every series in the registry of the FRED, NBG, Geostat and price sources (`core.series`), one after another; one
 run record per series. FRED series go through ingest/job.py's FRED fetch, the Georgia ones through ingest/georgia.py
 (SPEC-0003), the ECB's euro reference rates through ingest/ecb.py (SPEC-0010: the FX fallback for a currency NBG does
-not publish), the prices through the price adapter ingest/prices.py (SPEC-0004: Yahoo Finance in one batch, FMP as
+not publish) and its euro-area unemployment rate too (SPEC-0024), the prices through the price adapter ingest/prices.py (SPEC-0004: Yahoo Finance in one batch, FMP as
 fallback; SPEC-0010: in the ticker's own currency, minor units divided to major). Then News (Finnhub) and the Regulatory Radar (regulators' feeds) through ingest/feeds.py, and the CFTC's
 weekly Commitments of Traders through ingest/cot.py (SPEC-0009). After every other series come the soft sources, whose
 failure is a note and not a red run: the Emerging Markets figures (ingest/economy.py: the IMF, the World Bank's data and
@@ -95,8 +95,10 @@ FRED_SOURCES = ("fred", "fred-third-party")
 GEORGIA_SOURCES = ("nbg", "geostat")
 PENSION_FUND = "pfg"  # out and back on the owner's word of 2026-12-25 (D-096, D-133), with a soft failure
 ECONOMY_SOURCES = tuple(economy.SOURCES)
-# a failure of one of these is a note, not a reason to exit 1 (ADR-0113 decision 1): a fixed list, changed by review only
-SOFT_SOURCES = (*ECONOMY_SOURCES, PENSION_FUND)
+ECB_DATA = "ecbdata"  # the ECB Data Portal's statistics (SPEC-0024): apart from the Radar's `ecb` status
+# a failure of one of these is a note, not a reason to exit 1 (ADR-0113 decision 1): a fixed list, changed by review only.
+# `ecbdata` joined on the owner's word of 2026-12-26 (PLAN-0015, deviations); the euro reference rates (`ecb`) did not.
+SOFT_SOURCES = (*ECONOMY_SOURCES, PENSION_FUND, ECB_DATA)
 ECB_SOURCES = ("ecb",)  # the euro reference rates: the FX fallback for a currency NBG lacks (SPEC-0010 REQ-1013)
 PRICE_SOURCES = ("yahoo", "fmp")
 PRIVATE = "a private ticker"
@@ -180,6 +182,10 @@ def soft_lines(asked: list[str], errors: dict[str, list[str]]) -> list[str]:
         failed = errors.get(PENSION_FUND, [])
         lines.append(f"Pension Fund of Georgia: {len(failed)} of {asked.count(PENSION_FUND)} series failed (a note, not a job"
                      f" failure): {'; '.join(dict.fromkeys(failed))}" if failed else "Pension Fund of Georgia: ok")
+    if ECB_DATA in asked:
+        failed = errors.get(ECB_DATA, [])
+        lines.append(f"ECB Data Portal: {len(failed)} of {asked.count(ECB_DATA)} series failed (a note, not a job"
+                     f" failure): {'; '.join(dict.fromkeys(failed))}" if failed else "ECB Data Portal: ok")
     return lines
 
 
@@ -288,8 +294,9 @@ def main(argv: list[str] | None = None) -> int:
         rows = select_series(registry, tracked, backfill, today)
         if basis_only:  # every price series the daily run fetches — tracked or not (ADR-0105 "the backfill")
             rows = [(sid, source) for sid, source in rows if source in PRICE_SOURCES]
-        # the soft sources last: a slow one holds up nothing else; a bank's page after its rate file, for they share a host
-        rows.sort(key=lambda r: (r[1] in SOFT_SOURCES, r[1] in policy_rate.SOURCES))
+        # the soft sources last: a slow one holds up nothing else; a bank's page after its rate file, for they share a
+        # host; the IMF's second inflation request after its other two, for the same reason
+        rows.sort(key=lambda r: (r[1] in SOFT_SOURCES, r[1] in policy_rate.SOURCES, economy.Economy.asked_last(r[0])))
         series_ids = [r[0] for r in rows]
         if backfill and not series_ids:
             print("nothing to backfill")
@@ -353,6 +360,7 @@ def main(argv: list[str] | None = None) -> int:
         last_policy = {sid: policy_rate.Stored(*newest) for sid, *newest in
                        conn.execute(SQL_LAST_POLICY_RATES, (pages,)).fetchall()} if pages else {}
         em, fund = economy.Economy(client, last_rates=last_rates, last_policy=last_policy), georgia.PensionFund(client)
+        portal = ecb.DataPortal(client)
         soft_errors: dict[str, list[str]] = {}  # soft source → its failed series' errors, in the run's order
         for series_id, source_id in rows:
             is_price = source_id in PRICE_SOURCES
@@ -363,6 +371,8 @@ def main(argv: list[str] | None = None) -> int:
                 fetch = _price_fetch(price_results[series_id], asked_from[series_id], full_history_of(series_id))
             elif source_id in ECB_SOURCES:
                 fetch = ecb.fetch_for(client, series_id)
+            elif source_id == ECB_DATA:
+                fetch = portal.fetch_for(series_id)
             elif source_id in ECONOMY_SOURCES:
                 fetch, span = em.fetch_for(series_id), em.span(series_id, now())
             elif source_id == PENSION_FUND:
@@ -392,7 +402,9 @@ def main(argv: list[str] | None = None) -> int:
                 pass_failed += 1
             if result.result != "success":
                 error = result.error or ""
-                if source_id in SOFT_SOURCES and not is_database_error(error):
+                # a reader's own fault is named per economy source; any other soft source's would be a plain failure
+                ours = is_reader_error(error) and source_id not in economy.SOURCES
+                if source_id in SOFT_SOURCES and not is_database_error(error) and not ours:
                     soft_errors.setdefault(source_id, []).append(error)
                     if not is_reader_error(error):
                         notes.append(name)

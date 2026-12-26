@@ -6,7 +6,10 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { SectionTabs } from "@/app/components/AppNav";
-import { NoAccessBody, PageHeader } from "@/app/components/Page";
+import { TabRow } from "@/app/components/Menu";
+import { NoAccessBody } from "@/app/components/Page";
+import { PageTitle } from "@/app/components/PageTitle";
+import { SignalMark } from "@/app/components/SignalMark";
 import { TilesSkeleton } from "@/app/components/Skeleton";
 import { cachedCountryNews, cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
 import { COUNTRIES, countryOf, GROUP_NAMES, type Country, type CountryGroup } from "@/lib/economy/countries";
@@ -54,16 +57,19 @@ async function GroupCountry({ entry, group }: { entry: Country; group: CountryGr
   const row = listed.kind === "readable" && listed.countries.length > 1 ? listed.countries : [];
   return (
     <>
-      {row.length ? <SectionTabs label={GROUP_NAMES[group]} tabs={row.map((c) => [`/economy/${c.slug}`, c.name])} /> : null}
-      <CountryPage entry={entry} />
+      <CountryPage entry={entry} second={row.length ? <SectionTabs label={GROUP_NAMES[group]} tabs={row.map((c) => [`/economy/${c.slug}`, c.name])} /> : null} />
     </>
   );
 }
 
-function CountryPage({ entry }: { entry: Country }) {
+/** The page's head (the owner's order of 2026-12-26): the title with the section's countries "in one row to the right
+ *  of the page title" — on a phone the row follows the title — and no description under it. `second`: a group's own
+ *  row of countries, which "keeps its second row", under the head. */
+function CountryPage({ entry, second = null }: { entry: Country; second?: React.ReactNode }) {
   return (
-    <main className="flex flex-col gap-8">
-      <PageHeader section={entry.mark} title={entry.heading} description={entry.description} />
+    <main className="flex flex-col gap-[var(--card-gap)]">
+      <PageTitle title={entry.heading} mark={<SignalMark size={28} section={entry.mark} label={entry.heading} className="shrink-0" />} right={<TabRow section="/economy" />} />
+      {second}
       <Suspense fallback={<CountrySkeleton entry={entry} />}>
         <Blocks entry={entry} />
       </Suspense>

@@ -75,6 +75,7 @@ class Request:
     language: str = "en"
     standards: tuple[str, ...] = ()
     requirements: Mapping[str, Sequence[Mapping[str, str]]] = field(default_factory=dict)  # standard → its {id, title}
+    topic: str | None = None  # the subject as the form stores it ("resolution"); None for a topic in the owner's words
 
     def sessions(self) -> tuple[str, ...]:
         if self.mode == "overview":
@@ -563,7 +564,7 @@ def body(report: Report, record: Record) -> dict[str, Any]:
             entry["statements"] = [s for s in report.statements if s["part"] == p["id"]]
             # official and international sources first
             entry["statements"].sort(key=lambda s: min(_RANK[documents[n].label] for n in s["documents"]))
-            topics = {topic["id"]: topic[language] for topic in form.TOPICS.get(p["id"], ())}
+            topics = {topic["id"]: topic[language] for topic in form.topics(report.request.topic).get(p["id"], ())}
             entry["missing"] = [_sentence("missing_topic", language, topic=topics[m["topic"]])
                                 for m in report.missing if m["part"] == p["id"]]
         parts.append(entry)

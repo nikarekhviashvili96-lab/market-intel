@@ -106,6 +106,15 @@ export type Country = {
    *  the groups below also names; the line shows the first KEY_LINE of them, and a figure drawn there is not drawn a
    *  second time in its group. `look`: full tiles, or the short row of key figures — as the page drew them before. */
   keyFigures: { label: string; look: "tiles" | "figures"; tiles: KeyTileSpec[] };
+  /** The chart that stands two thirds wide in the page's second row (the owner's order of 2026-12-26: "Row 2: the main
+   *  chart two thirds"): the `testId` of one of the charts the groups below name (SPEC-0018 §9a "The main chart": the
+   *  entry names it). */
+  mainChart: string;
+  /** The card beside the main chart: "exchange rates in one card one third". Each is an exchange rate by being listed
+   *  here — it shows four decimals unless it says otherwise, whatever the words of its unit — and is not drawn a second
+   *  time in its group. A rate that is not in the page's data is left out. Without the field (a country whose exchange
+   *  rate is a key figure, or that has none) the next cards of its data stand there (SPEC-0018 §9a). */
+  exchangeRates?: { label: string; tiles: (KeyTileSpec & { kind: "series" })[] };
   /** The page's data, every group open on it: `indicators`, then `more`. Where the data, the news and the other blocks
    *  stand is the template's (app/economy/CountryView.tsx), the same for every country; an entry has no say in it. */
   indicators: GroupSpec[];

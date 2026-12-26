@@ -4,9 +4,11 @@
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
 /*
- * Warm Desk tokens (SPEC-0016 REQ-1611): design/DESIGN.md sections 2 and 7 are the only source of colour here.
- * Correction from the design brief: light --ink-3 (and --cat-other) is #6E6E73, because the listed #737378 is 4.36:1
- * on the page and text needs 4.5:1.
+ * The tokens (SPEC-0016 REQ-1611). Since 2026-12-26 the owner's order in design/OWNER-ORDER-2026-12-26.md is the source
+ * of every colour it names (page, card, line, soft fill, ink, ink2, ink3, accent and its text, up and down with their
+ * fills, the three chart lines) and of the shades derived from them, listed at its end; what it does not name keeps
+ * the value of design/DESIGN.md sections 2 and 7. The allocation colours stay, with their "Other" grey #6E6E73 (the
+ * design brief's correction of #737378). tests/design-tokens.test.ts holds every value and measures the contrast.
  *
  * Legacy shadcn names (--background, --card, ...) used by the existing components are kept and re-pointed at the
  * Warm Desk token they stand for, so the whole site changes at once:
@@ -23,25 +25,35 @@
  */
 :root,
 [data-theme="light"] {
-  --bg: #f6f6f4;
-  --panel: #fbfbfa;
-  --hover: #eeeeeb;
-  --rule: #dcdcd8;
-  --rule-strong: #1f1f22;
-  --ink: #1f1f22;
-  --ink-2: #55555a;
-  --ink-3: #6e6e73;
-  --accent: #3b5c87;
-  --accent-hover: #32507a;
-  --accent-press: #2a4466;
+  --bg: #f4f5f7; /* page */
+  --panel: #ffffff; /* card */
+  --hover: #f0f2f5; /* soft fill */
+  --soft: var(--hover);
+  --rule: #e3e6eb; /* line */
+  --rule-strong: var(--rule); /* "No thick black section lines anywhere": the strong rule is the line */
+  --ink: #15181e;
+  --ink-2: #525966;
+  --ink-3: #666d7a;
+  --accent: #2b5a9e;
+  --accent-hover: #244d88;
+  --accent-press: #1e4072;
   --on-accent: #ffffff;
   --link: var(--accent);
-  --line-2: #3b5c87;
-  --bar-fill: #3b5c87;
-  --band: rgba(59, 92, 135, 0.08);
-  --up: #1b683e;
-  --down: #cb6854;
-  --down-text: #9c4438;
+  /* the order's three chart lines, in its order */
+  --line-a: #2b5a9e;
+  --line-b: #c08a3e;
+  --line-c: #8a93a3;
+  /* the comparison chart's fourth line: the allocation's teal here, a lighter teal in dark (3:1 on the card) */
+  --line-d: #287070;
+  --line-2: #2b5a9e;
+  --bar-fill: #2b5a9e;
+  --band: rgba(43, 90, 158, 0.08);
+  /* a change in the price of something one can own: the text colour and the fill it may stand on */
+  --up: #1a6b40;
+  --up-fill: #e5f3eb;
+  --down: #a23d2f;
+  --down-fill: #faeae7;
+  --down-text: #a23d2f;
   --ctl: #ffffff;
   --ctl-border: #8f8f8a;
   --ctl-hover: #f1f1ee;
@@ -50,13 +62,13 @@
   --ctl-disabled: #f1f1ee;
   --ctl-border-disabled: #d6d6d2;
   --ink-disabled: #a3a3a0;
-  --tint: rgba(59, 92, 135, 0.10);
-  --tint-border: rgba(59, 92, 135, 0.40);
-  --halo: rgba(59, 92, 135, 0.20);
-  --seg-track: #eaeae6;
+  --tint: rgba(43, 90, 158, 0.10);
+  --tint-border: rgba(43, 90, 158, 0.40);
+  --halo: rgba(43, 90, 158, 0.20);
+  --seg-track: #f0f2f5;
   --seg-on: #ffffff; /* the raised, selected segment of a section's tabs */
   --seg-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
-  --logo-tile: #eeeeeb;
+  --logo-tile: #f0f2f5;
   --bar: var(--panel); /* DESIGN.md has a header strip in dark only; light panels keep their surface */
   --zebra: transparent; /* light tables have no zebra rows */
   --cat-1: #426d91;
@@ -68,18 +80,25 @@
   --btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); /* light buttons only */
   --ctl-h: 40px;
   --ctl-h-sm: 34px;
-  /* The page frame (DESIGN.md section 4): the one place the page width is set; app/layout.tsx reads it. */
-  --page-max: 1240px;
-  --page-pad: 48px;
+  /* The page frame ("Page width 1200, side padding 40, 16 on a phone", both themes): the one place the page width is
+     set; app/layout.tsx reads it. */
+  --page-max: 1200px;
+  --page-pad: 40px;
+  /* The card ("radius 14, padding 20-22 px, no shadow. Gap between cards 16 px"): 20 px on a phone, 22 px from 640 px.
+     The radius is --radius-panel below. */
+  --card-pad: 20px;
+  --card-pad-wide: 22px;
+  --card-gap: 16px;
   /* A phone's menu bar at the bottom (SPEC-0018 REQ-1816; lib/nav.ts): its height — 56 px and its top line — and the
      phone's own area below it (the home indicator). The one place the inset is read: a test sets it to 34 px. */
   --menu-bar-h: 57px;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --radius-pill: 999px;
 
-  /* Typography per theme (DESIGN.md section 3): light = Schibsted body, Newsreader headings; dark = Schibsted for both (mono only for numbers in tables). */
+  /* One typeface (the owner's order of 2026-12-26): Schibsted Grotesk for text, headings and figures in both themes;
+     Red Hat Mono only for the numbers inside dark tables. */
   --font-body: var(--stack-sans);
-  --font-heading: var(--stack-serif);
+  --font-heading: var(--stack-sans);
   --text-base: 14px;
   --heading-case: none;
   --heading-tracking: -0.015em;
@@ -134,27 +153,33 @@
 }
 
 [data-theme="dark"] {
-  --bg: #131313;
-  --panel: #1a1a1a;
-  --bar: #242424;
+  --bg: #121315;
+  --panel: #1b1d20;
+  --bar: #222529;
   --zebra: #161616;
-  --hover: #222222;
-  --rule: #313131;
-  --rule-strong: #313131;
-  --ink: #e6e6e6;
-  --ink-2: #ababab;
-  --ink-3: #878787;
+  --hover: #222529;
+  --rule: #2e3136;
+  --rule-strong: var(--rule);
+  --ink: #ecedef;
+  --ink-2: #b0b4bb;
+  --ink-3: #8f949d;
   --accent: #e0ac79;
   --accent-hover: #eac096;
   --accent-press: #cc9764;
   --on-accent: #141414;
   --link: #abc0d7;
-  --line-2: #7fa3c2;
-  --bar-fill: #6f8fbe;
+  --line-a: #8fb4dc;
+  --line-b: #e0ac79;
+  --line-c: #8a93a3;
+  --line-d: #2f8080;
+  --line-2: #8fb4dc;
+  --bar-fill: #8fb4dc;
   --band: transparent;
-  --up: #5fad7e;
-  --down: #b95a4f;
-  --down-text: #d28378;
+  --up: #74c695;
+  --up-fill: #1d3327;
+  --down: #e59a8d;
+  --down-fill: #3a2320;
+  --down-text: #e59a8d;
   --ctl: #262626;
   --ctl-border: #686868;
   --ctl-hover: #303030;
@@ -166,10 +191,10 @@
   --tint: rgba(224, 172, 121, 0.14);
   --tint-border: rgba(224, 172, 121, 0.50);
   --halo: rgba(224, 172, 121, 0.30);
-  --seg-track: #242424;
+  --seg-track: #222529;
   --seg-on: #3a3a3a;
   --seg-shadow: none;
-  --logo-tile: #222222;
+  --logo-tile: #222529;
   --cat-1: #5f8bb1;
   --cat-2: #ab9b61;
   --cat-3: #516389;
@@ -179,11 +204,10 @@
   --btn-shadow: none;
   --ctl-h: 36px;
   --ctl-h-sm: 30px;
-  --page-max: 1440px;
-  --page-pad: 20px;
 
   /* Owner's decision, 2026-12-15: dark text, headings and large figures are Schibsted Grotesk at the light theme's
-     sizes, in sentence case with no added letter-spacing. Red Hat Mono is only for the numbers inside tables. */
+     sizes, in sentence case with no added letter-spacing. Red Hat Mono is only for the numbers inside tables. The page
+     frame is the light theme's ("both themes, same layout", 2026-12-26), so it is not set here. */
   --font-body: var(--stack-sans);
   --font-heading: var(--stack-sans);
   --text-base: 14px;
@@ -195,13 +219,12 @@
 /* Font stacks: the next/font variables come from layout.tsx. The Georgian faces follow each stack (REQ-1612). */
 :root {
   --stack-sans: var(--nf-schibsted), var(--nf-noto-sans-georgian), "Helvetica Neue", Arial, sans-serif;
-  --stack-serif: var(--nf-newsreader), var(--nf-noto-serif-georgian), Georgia, serif;
   --stack-mono: var(--nf-red-hat-mono), var(--nf-noto-sans-georgian), ui-monospace, monospace;
 }
 
 @theme {
   --radius-ctl: 9px;
-  --radius-panel: 10px;
+  --radius-panel: 14px; /* the card's radius (the owner's order of 2026-12-26) */
   --radius-tile: 6px;
 }
 
@@ -218,8 +241,14 @@
   --color-accent-hover: var(--accent-hover);
   --color-accent-press: var(--accent-press);
   --color-accent-on: var(--on-accent);
+  --color-soft: var(--soft);
   --color-up: var(--up);
+  --color-up-fill: var(--up-fill);
   --color-down: var(--down);
+  --color-down-fill: var(--down-fill);
+  --color-line-a: var(--line-a);
+  --color-line-b: var(--line-b);
+  --color-line-c: var(--line-c);
   --color-down-text: var(--down-text);
   --color-ctl: var(--ctl);
   --color-ctl-border: var(--ctl-border);
@@ -255,7 +284,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  /* font-sans = the theme's body font, font-serif = the theme's heading font (Schibsted in dark) */
+  /* font-sans = the body font; font-serif = the heading font, which is the same Schibsted Grotesk in both themes
+     since 2026-12-26 — the name stays only so that a class written before then cannot fall back to a browser's serif */
   --font-sans: var(--font-body);
   --font-serif: var(--font-heading);
   --font-mono: var(--stack-mono);
@@ -279,8 +309,8 @@
     /* no page-wide tabular figures: in Schibsted Grotesk they also widen ":" "," "." in running text; only tables
        get them, from the table rule below (DESIGN.md section 7) */
   }
-  /* Headings follow the theme: Newsreader in light, Schibsted Grotesk in dark; neither theme sets them in capitals
-     through these variables (owner's decision, 2026-12-15). */
+  /* Headings are Schibsted Grotesk in both themes (2026-12-26); neither theme sets them in capitals through these
+     variables (owner's decision, 2026-12-15). */
   h1,
   h2,
   h3 {
@@ -451,21 +481,50 @@ table {
 }
 
 /*
- * Section titles (DESIGN.md section 3, "Section title (h2)"; SPEC-0016 REQ-1616). Light: Newsreader 24/600 under a 3 px
- * strong top rule. Dark (owner's decision, 2026-12-15): Schibsted Grotesk at the same 24/600, in the amber accent, with
- * no rule above it.
+ * Section titles of the pages not rebuilt yet: 24/600 with no rule above them in either theme ("No thick black section
+ * lines anywhere", the owner's order of 2026-12-26); in dark still in the amber accent (owner's decision, 2026-12-15)
+ * until each page gets its cards.
  */
 .section-title {
   font-size: 24px;
   line-height: 1.2;
   font-weight: 600;
-  padding-top: 8px;
-  border-top: 3px solid var(--rule-strong);
 }
 [data-theme="dark"] .section-title {
   color: var(--accent);
-  padding-top: 0;
-  border-top: 0;
+}
+
+/*
+ * The type scale of the owner's order of 2026-12-26, as utilities (so "sm:type-…" works): "Page title 28/700, card
+ * title 16/600, big figure 30/600, body 14, meta 12. Headline of Today's main story 34/700."
+ */
+@utility type-page-title {
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+@utility type-card-title {
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 600;
+}
+@utility type-figure {
+  font-size: 30px;
+  line-height: 1.15;
+  font-weight: 600;
+}
+@utility type-body {
+  font-size: 14px;
+  line-height: 1.5;
+}
+@utility type-meta {
+  font-size: 12px;
+  line-height: 1.4;
+}
+@utility type-headline {
+  font-size: 34px;
+  line-height: 1.15;
+  font-weight: 700;
 }
 
 /*
@@ -520,21 +579,28 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
     --panel: #ffffff;
     --bar: #ffffff;
     --zebra: transparent;
-    --hover: #eeeeeb;
-    --rule: #dcdcd8;
-    --rule-strong: #1f1f22;
-    --ink: #1f1f22;
-    --ink-2: #55555a;
-    --ink-3: #6e6e73;
-    --accent: #3b5c87;
-    --link: #3b5c87;
+    --hover: #f0f2f5;
+    --rule: #e3e6eb;
+    --rule-strong: var(--rule);
+    --ink: #15181e;
+    --ink-2: #525966;
+    --ink-3: #666d7a;
+    --accent: #2b5a9e;
+    --link: #2b5a9e;
     --on-accent: #ffffff;
-    --up: #1b683e;
-    --down: #cb6854;
-    --down-text: #9c4438;
+    --line-a: #2b5a9e;
+    --line-b: #c08a3e;
+    --line-c: #8a93a3;
+    --line-2: #2b5a9e;
+    --bar-fill: #2b5a9e;
+    --up: #1a6b40;
+    --up-fill: #e5f3eb;
+    --down: #a23d2f;
+    --down-fill: #faeae7;
+    --down-text: #a23d2f;
     --ctl: #ffffff;
     --ctl-border: #8f8f8a;
-    --logo-tile: #eeeeeb;
+    --logo-tile: #f0f2f5;
     --cat-1: #426d91;
     --cat-2: #c1b176;
     --cat-3: #415277;
@@ -542,7 +608,7 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
     --cat-5: #287070;
     --cat-other: #6e6e73;
     --font-body: var(--stack-sans);
-    --font-heading: var(--stack-serif);
+    --font-heading: var(--stack-sans);
     --text-base: 14px;
     --heading-case: none;
     --heading-tracking: -0.015em;

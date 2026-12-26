@@ -1,7 +1,7 @@
 """The form of a Research report, the one place a correction of it is made (SPEC-0025 §4a, PLAN-0016 T1).
 
 `form.json` holds the parts, headings and fixed sentences in both languages, `topics.json` what each part is expected to
-cover, `glossary.json` the technical terms, `grades.json` the official grades with the assessment they were read in, and
+cover (a general list, and under "subjects" a subject's own list for the parts it names), `glossary.json` the technical terms, `grades.json` the official grades with the assessment they were read in, and
 `tasks.md` the fixed task text of every session. This module reads them and builds each session's answer schema.
 """
 
@@ -28,7 +28,55 @@ REVIEW_REASONS: dict[str, dict[str, str]] = _FORM["review_reasons"]
 REFUSALS: dict[str, dict[str, str]] = _FORM["refusals"]
 GLOSSARY: list[dict[str, str]] = _read("glossary.json")
 GRADES: dict[str, Any] = _read("grades.json")
-TOPICS: dict[str, list[dict[str, str]]] = _read("topics.json")
+# What the form stores as a request's topic (web/lib/research-request.ts; a test holds the two lists together).
+SUBJECTS = ("resolution", "supervision", "deposit-insurance", "emergency-liquidity", "crypto", "payments", "aml")
+Topics = dict[str, list[dict[str, str]]]  # a part's id → its expected topics
+
+
+def _topic_list(found: Any, where: str) -> None:
+    """A part's topics as they must be written: at least one, each an id and its text in both languages, no id twice."""
+    if not isinstance(found, list) or not found:
+        raise ValueError(f"topics.json: {where}: not a list of at least one topic")
+    for n, topic in enumerate(found):
+        if not isinstance(topic, dict) or set(topic) != {"id", "en", "ka"}:
+            raise ValueError(f"topics.json: {where}[{n}]: not exactly id, en and ka")
+        if not all(isinstance(text, str) and text.strip() for text in topic.values()):
+            raise ValueError(f"topics.json: {where}[{n}]: an empty text")
+    if len({topic["id"] for topic in found}) != len(found):
+        raise ValueError(f"topics.json: {where}: one id twice")
+
+
+def read_topics(found: Any) -> tuple[Topics, dict[str, Topics]]:
+    """The general list and each subject's own, or a ValueError that names the place. Nothing wrong is passed over: a
+    subject the form does not offer, a part no reading session writes and an empty list all stop the program."""
+    if not isinstance(found, dict):
+        raise ValueError("topics.json: not an object")
+    general = {part: topics for part, topics in found.items() if part != "subjects"}
+    subjects = found.get("subjects", {})
+    written = sorted(p["id"] for p in _FORM["parts"]["overview"] if p["writer"] in OVERVIEW_READING)
+    if sorted(general) != written:
+        raise ValueError(f"topics.json: the general list must name exactly the parts {', '.join(written)}")
+    for part, topics in general.items():
+        _topic_list(topics, part)
+    if not isinstance(subjects, dict):
+        raise ValueError("topics.json: subjects: not an object")
+    for subject, own in subjects.items():
+        if subject not in SUBJECTS:
+            raise ValueError(f"topics.json: subjects.{subject}: not a topic of the form")
+        if not isinstance(own, dict) or not own:
+            raise ValueError(f"topics.json: subjects.{subject}: names no part")
+        for part, topics in own.items():
+            if part not in general:
+                raise ValueError(f"topics.json: subjects.{subject}.{part}: not a part with expected topics")
+            _topic_list(topics, f"subjects.{subject}.{part}")
+    return general, subjects
+
+
+def topics(subject: str | None) -> Topics:
+    """What each part of a report on this subject is expected to cover: the subject's own list for the parts it names,
+    the general list for the rest and for every subject without a list (a topic in the owner's own words, too)."""
+    return {**TOPICS, **_SUBJECT_TOPICS.get(subject or "", {})}
+
 
 NOT_ESTABLISHED = "could not be established"
 MIN_QUOTE = 40  # characters of a quoted passage
@@ -40,6 +88,9 @@ COMPARISON_READING = tuple(f"comparison-{n}" for n in range(1, 7))  # 1–3 the 
 COMPARISON_COLUMNS = ("requirement", "law_says", "article", "mark", "gap", "source")
 _OTHER = ("review", "conclusions", "georgian")
 _ROW_FIELDS = ("article", "value", "date", "principle", "grade", "edition")
+
+# TOPICS is the general list; a subject's own list stands under "subjects" in the same file and is read with `topics`.
+TOPICS, _SUBJECT_TOPICS = read_topics(_read("topics.json"))
 
 
 def parts(mode: str) -> list[dict[str, Any]]:

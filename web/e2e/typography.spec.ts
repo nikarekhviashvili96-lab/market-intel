@@ -57,7 +57,9 @@ const shoutingIn = (page: Page) =>
 
 // What main showed in the light theme before this change (globals.css: body = Schibsted Grotesk 14 px, headings =
 // Newsreader, no mono anywhere in light; a small label such as "What the market thinks" is in capitals in light).
-const LIGHT = { heading: "Newsreader", body: "Schibsted Grotesk", bodySize: "14px", tableNumber: "Schibsted Grotesk", figure: "Newsreader" };
+// The owner's order of 2026-12-26 (design/OWNER-ORDER-2026-12-26.md): "One typeface: Schibsted Grotesk for everything.
+// Newsreader goes out of the site and is no longer loaded." So the light theme's headings and large figures are Schibsted too.
+const LIGHT = { heading: "Schibsted Grotesk", body: "Schibsted Grotesk", bodySize: "14px", tableNumber: "Schibsted Grotesk", figure: "Schibsted Grotesk" };
 
 for (const width of [375, 1440]) {
   for (const scheme of ["light", "dark"] as const) {
@@ -75,20 +77,24 @@ for (const width of [375, 1440]) {
       const heading = await styleOf(page, "h1");
       const body = await styleOf(page, '[data-testid="today-footer"]');
       const bodyOfPage = await styleOf(page, "body");
-      // SPEC-0023 AC-2323, "Today only for now": Today's body text is 15 px and its tables 14 px …
-      expect((await styleOf(page, "main")).size, "Today's body text").toBe("15px");
+      // SPEC-0023 AC-2323 as replaced by the owner's order of 2026-12-26 ("body 14, meta 12" on Today as everywhere):
+      // Today's body text is 14 px like every page's, and its tables 14 px …
+      expect((await styleOf(page, "main")).size, "Today's body text").toBe("14px");
       expect((await styleOf(page, "main table td")).size, "Today's table text").toBe("14px");
-      // … its key figures stand in flat cards in the light theme too: a border on all four sides, no shadow …
-      const card = await page.getByTestId("lari-card").first().evaluate((e) => {
+      // … its blocks are cards in both themes: a border on all four sides, no shadow …
+      const card = await page.getByTestId("today-lari").first().evaluate((e) => {
         const s = getComputedStyle(e);
-        return { borders: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth], shadow: s.boxShadow };
+        // "no shadow": none at all, or only layers that draw nothing (the shared card's reset: transparent, zero size)
+        const drawsNothing = s.boxShadow.split(/,(?![^(]*\))/).every((layer) => /^\s*rgba\(0, 0, 0, 0\) 0px 0px 0px 0px\s*$/.test(layer));
+        return { borders: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth], shadow: s.boxShadow === "none" || drawsNothing ? "none" : s.boxShadow };
       });
       expect(card).toEqual({ borders: ["1px", "1px", "1px", "1px"], shadow: "none" });
-      // … and another page keeps its 14 px and, in light, its tiles without a box
+      // … and another page keeps its 14 px; its key figures are cards with a hairline in both themes (the owner's
+      // order of 2026-12-26: "Row 1: four key figures side by side" as cards — before it a light tile had no box)
       await open(page, "/economy/georgia", '[data-testid="tile"]');
       expect((await styleOf(page, "main")).size, "Georgia's body text, unchanged").toBe("14px");
       const tileSide = await page.getByTestId("tile").first().evaluate((e) => getComputedStyle(e).borderLeftWidth);
-      expect(tileSide, "Georgia's tiles, unchanged").toBe(scheme === "light" ? "0px" : "1px");
+      expect(tileSide, "Georgia's key figures: cards with a hairline").toBe("1px");
       // Portfolios: a number cell of the holdings table and a card figure
       await open(page, PORTFOLIOS, '[data-testid="summary"]');
       await expect(page.locator("table tbody td.text-right").first()).toBeVisible({ timeout: 30_000 });

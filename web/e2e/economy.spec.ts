@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { ALLOWED_NEW, collect, enter, GONE_WITH_THE_FOLD, items, keyFirst, keyLine, leave, missing, onRecordsClock, open, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName, withTodaysAddresses, withTwoTopics } from "./economy-record";
+import { ADDED_RATE, ALLOWED_NEW, collect, enter, GONE_WITH_THE_FOLD, inTheNewTemplate, items, keyFirst, keyLine, leave, missing, NEW_CARD_HEADINGS, onRecordsClock, open, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName, withoutAddedRate, withTodaysAddresses, withTwoTopics } from "./economy-record";
 import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const RECORD = withTodaysAddresses((JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
@@ -28,25 +28,43 @@ const BEFORE = Object.fromEntries(STATE_NAMES.map((s) => [s, { ...RECORD[s], "/m
  *  (the owner's order of 2026-12-25, which replaces SPEC-0018 REQ-1801's: the same for every country, so written once),
  *  its key line (REQ-1802), and whether it has a news list of its own. */
 const BLOCKS = ["key", "data", "news", "calendar"];
-const COUNTRIES: { name: string; path: string; old: OldPage; key: string[]; captions: boolean; news: boolean }[] = [
+const COUNTRIES: { name: string; path: string; old: OldPage; key: string[]; rates: boolean; news: boolean }[] = [
   {
     name: "United States", path: "/economy/united-states", old: "/markets/us-economy",
     key: ["CPIAUCSL", "DFF", "UNRATE", "PAYEMS"], // the sample data's registry holds no US series: a tile is titled by its id
-    captions: false, // its key figures are one group, as on the old page, which named no source above them
+    rates: false, // no exchange-rate card: the next card of its data stands beside the main chart (SPEC-0018 §9a)
     news: false,
   },
   {
     name: "Georgia", path: "/economy/georgia", old: "/markets/georgia",
-    key: ["Georgia Policy Rate", "Georgia CPI, YoY", "Georgia Real GDP, YoY", "GEL per USD"],
-    captions: true, // its key line mixes two sources' tiles: each names its own, as the old page's headings did
+    // the owner's order of 2026-12-26: "Georgia: policy rate, inflation, real GDP growth, unemployment"
+    key: ["Georgia Policy Rate", "Georgia CPI, YoY", "Georgia Real GDP, YoY", "Georgia Unemployment"],
+    rates: true, // "exchange rates in one card one third (Georgia: dollar, euro, pound)": the pound is the one addition
     news: true,
   },
 ];
 
+/** The pieces of text the added rate's row puts on the page, as the record's shapes; none when it is not drawn. */
+const addedRateTexts = (page: Page) =>
+  page.locator(`main [data-testid="tile"][href="${ADDED_RATE}"]`).evaluateAll((rows) =>
+    rows.flatMap((row) =>
+      [row, ...row.querySelectorAll("*")]
+        .filter((el) => !el.closest("svg") && (el as HTMLElement).checkVisibility())
+        .map((el) => [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join("").replace(/\s+/g, " ").trim())
+        .filter(Boolean),
+    ),
+  );
+
+/** The page as read, on the record's clock, without the one added figure — whose presence is checked on its own. */
+async function readForRecord(page: Page, record: PageRecord): Promise<PageRecord> {
+  const texts = shape(await addedRateTexts(page));
+  return withoutAddedRate(shape(onRecordsClock(await collect(page), record)), texts);
+}
+
 /** Every figure of the key line whole (SPEC-0018 REQ-1802; AC-1801 "same text and value"): a tile's title, the value and
  *  the date are not cut, and nothing a tile holds passes its edges. Returns what is wrong, one line each. */
-const keyLineFaults = (page: Page) =>
-  page.locator('main [data-block="key"]').locator('[data-testid="tile"], [data-testid="key-figure"]').evaluateAll((tiles) => {
+const keyLineFaults = (page: Page, where = 'main [data-block="key"]') =>
+  page.locator(where).locator('[data-testid="tile"], [data-testid="key-figure"]').evaluateAll((tiles) => {
     const faults: string[] = [];
     for (const tile of tiles) {
       const name = tile.getAttribute("title") ?? tile.querySelector("a")?.getAttribute("title") ?? "?";
@@ -94,11 +112,30 @@ for (const country of COUNTRIES) {
         await expect(page.locator("main details"), `${state}: nothing is folded`).toHaveCount(0);
         const read = await collect(page);
         for (const h of read.lists.flatMap((l) => l.headlines)) expect(Date.now() - Date.parse(h.published), `${state}: "${h.title}" is of the last 30 days`).toBeLessThan(30 * 86_400_000);
-        const now = onRecordsClock(read, BEFORE[state][country.old]);
-        const before = keyFirst(BEFORE[state][country.old], country.key);
+        // The owner's order of 2026-12-26: "Nothing the pages show today may be lost: every figure, chart, date,
+        // "stale" mark, link to the series page and source stays." The record is compared whole; the only differences
+        // read into it are the two of inTheNewTemplate (the description line; a source's heading moved to the sources'
+        // line), and the one added figure is taken off the page before the comparison (SPEC-0018 AC-1801).
+        const now = await readForRecord(page, BEFORE[state][country.old]);
+        const before = inTheNewTemplate(keyFirst(BEFORE[state][country.old], country.key), now);
         expect(before.figures.length, `${state}: the reordered record holds every figure once`).toBe(BEFORE[state][country.old].figures.length);
         expect(before.figures.length + before.charts.length, "the record is not empty").toBeGreaterThan(3);
-        expect(missing(items(before), items(shape(now))), `${state}: in the record, not on ${country.path}`).toEqual([]);
+        expect(missing(items(before), items(now)), `${state}: in the record, not on ${country.path}`).toEqual([]);
+        // every source the record names beside a figure is still named in words on the page
+        for (const group of new Set(BEFORE[state][country.old].figures.map((f) => f.group))) {
+          if (BEFORE[state][country.old].texts.includes(group)) expect(read.texts.join(" | "), `${state}: the source "${group}" is still named on the page`).toContain(group);
+        }
+        // "A figure appears once on a page."
+        const hrefs = read.figures.map((f) => f.href);
+        expect(hrefs.filter((h, i) => hrefs.indexOf(h) !== i), `${state}: figures drawn twice`).toEqual([]);
+        // the one addition: the pound's rate, in the exchange-rate card — for a viewer a tile without a value, as the
+        // dollar's and the euro's are (SPEC-0018 REQ-1819)
+        const added = read.figures.filter((f) => f.href === ADDED_RATE);
+        expect(added.length, `${state}: the added rate`).toBe(country.rates ? 1 : 0);
+        if (country.rates && state.startsWith("viewer")) {
+          expect(added[0].value, `${state}: the added rate has no value for a viewer`).toBeNull();
+          expect(added[0].text, `${state}: the added rate`).toContain("This data is not available to viewers yet");
+        }
       }
     });
 
@@ -109,14 +146,15 @@ for (const country of COUNTRIES) {
         await enter(state);
         await open(page, country.path);
         await expect(page.locator("main details"), `${state}: nothing is folded`).toHaveCount(0);
-        const now = onRecordsClock(await collect(page), BEFORE[state][country.old]);
-        // a key line of full tiles names each tile's source in a caption (PLAN-0005, 2026-12-24): exactly one such
-        // text per tile of the line, the name the record has for that figure's group — and no other new text
-        const captions = country.captions ? country.key.map((label) => `text: ${BEFORE[state][country.old].figures.find((f) => f.label === label)?.group}`) : [];
-        const extra = (than: PageRecord, have: PageRecord) => missing(missing(items(have), items(than)), [...ALLOWED_NEW, ...captions]);
-        expect(extra(keyFirst(BEFORE[state][country.old], country.key), shape(now)), `${state}: on ${country.path}, not in the record`).toEqual([]);
+        const now = await readForRecord(page, BEFORE[state][country.old]);
+        // Beyond the block headings and the plain lines, a page with an exchange-rate card may show that card's
+        // heading (SPEC-0018 AC-1801, 3) — and nothing else: the captions that named a key figure's source beside it
+        // are gone ("sources go in one small line at the end of the page"), and the added rate is checked in "nothing lost".
+        const allowed = [...ALLOWED_NEW, ...(country.rates ? NEW_CARD_HEADINGS : [])];
+        const extra = (than: PageRecord, have: PageRecord) => missing(missing(items(have), items(than)), allowed);
+        expect(extra(inTheNewTemplate(keyFirst(BEFORE[state][country.old], country.key), now), now), `${state}: on ${country.path}, not in the record`).toEqual([]);
         for (const words of GONE_WITH_THE_FOLD) expect(now.texts, `${state}: "${words}" went with the fold`).not.toContain(words);
-        expect(missing(captions, items(shape(now))), `${state}: each tile of the key line names its source in words`).toEqual([]);
+        await expect(page.locator('main [data-testid="tile-source"]'), `${state}: no source caption beside a figure`).toHaveCount(0);
       }
     });
   });
@@ -217,10 +255,12 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const) {
         const main = page.getByRole("main");
 
         // the blocks, top to bottom: the key line, the data, the news, the sources, the calendar line
+        // the owner's order of 2026-12-26: "then news, then sources" — the calendar line stands after the news, so that
+        // the sources end the page (SPEC-0018 REQ-1801)
         const parts = await main.locator(':scope > [data-block="key"], :scope > [data-block="data"], :scope > div > [data-block="news"], :scope > footer, :scope > div > [data-block="calendar"]').evaluateAll((els) =>
           els.map((e) => ({ what: e.getAttribute("data-block") ?? e.tagName, top: e.getBoundingClientRect().top, shown: (e as HTMLElement).checkVisibility() })),
         );
-        expect(parts.map((p) => p.what), `${where}: the blocks in order`).toEqual(["key", "data", "news", "FOOTER", "calendar"]);
+        expect(parts.map((p) => p.what), `${where}: the blocks in order`).toEqual(["key", "data", "news", "calendar", "FOOTER"]);
         expect(parts.every((p) => p.shown), `${where}: each is on the page without opening anything — ${JSON.stringify(parts)}`).toBe(true);
         expect([...parts].sort((a, b) => a.top - b.top).map((p) => p.what), `${where}: and stand in that order on screen`).toEqual(parts.map((p) => p.what));
         await expect(main.getByRole("heading", { level: 2, name: "Important news", exact: true }), where).toBeVisible();
@@ -229,8 +269,8 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const) {
         const figures = await main.locator('[data-block="key"]').locator('[data-testid="tile"], [data-testid="key-figure"]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
         expect([3, 4], `${where}: figures in the key line — ${figures.length}`).toContain(figures.length);
         expect(new Set(figures).size, `${where}: rows of the key line — ${JSON.stringify(figures)}`).toBeLessThanOrEqual(phone ? 2 : 1);
-        // Georgia: exactly policy rate, CPI, GDP, GEL/USD — for the owner, and until part A3 for a viewer too, who
-        // keeps the two National Bank tiles with their note (PLAN-0005 T8, hypothesis 2)
+        // Georgia: exactly policy rate, inflation, real GDP growth, unemployment (the owner's order of 2026-12-26) —
+        // for the owner, and until part A3 for a viewer too, who keeps the policy rate's tile with its note
         if (country.name === "Georgia") expect(await keyLine(page), `${where}: the key line`).toEqual(country.key);
         // every figure of the line whole, in both themes (the dark tile has a box, so less room): no value or date cut
         await inBothThemes(page, async (theme) => {
@@ -270,10 +310,15 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const) {
     await fetch(`${FAKE_URL}/__fake/today?role=owner`, { method: "POST" });
     const georgia = COUNTRIES.find((c) => c.name === "Georgia")!;
     await open(page, georgia.path);
+    // (that figure, the dollar's rate, stands in the exchange-rate card since the owner's order of 2026-12-26 — "exchange
+    // rates in one card one third" — so the same checks read it there; the key line's own stale figure follows below)
+    const RATES = 'main section[aria-label="Exchange rates"]';
+    const lateRate = page.locator(`${RATES} [data-testid="tile"]`).filter({ hasText: "stale" });
+    await expect(lateRate, `${width} px: the check itself — a figure of the exchange-rate card is stale`).toHaveCount(1);
+    await expect(lateRate.locator("svg"), `${width} px: the stale figure keeps its 1-year line`).toBeVisible();
     const late = page.locator('main [data-block="key"] [data-testid="tile"]').filter({ hasText: "stale" });
-    await expect(late, `${width} px: the check itself — a figure of the key line is stale`).toHaveCount(1);
-    await expect(late.locator("svg"), `${width} px: the stale figure keeps its 1-year line`).toBeVisible();
     await inBothThemes(page, async (theme) => {
+      expect(await keyLineFaults(page, RATES), `Georgia, a stale figure, ${width} px, ${theme}: the exchange-rate card's figures are whole`).toEqual([]);
       expect(await keyLineFaults(page), `Georgia, a stale figure, ${width} px, ${theme}: the key line's figures are whole`).toEqual([]);
       await page.screenshot({ path: `${ORDER_SHOTS}/georgia-${width}-${theme}-stale.png`, clip: { x: 0, y: 0, width, height } });
     });
@@ -312,7 +357,8 @@ test("a country that is not in the list is not found, and nothing is read for it
 // ---- PLAN-0004 T4: the header's sections and the links into the Economy section (AC-1701, AC-1708), with the five
 // sections of SPEC-0018 REQ-1815 (PLAN-0005 T4a) ----
 
-const SECTION_NAMES = ["Markets", "Economy", "News", "Regulatory", "Portfolio"];
+// the owner's order of 2026-12-26 (design/OWNER-ORDER-2026-12-26.md): "Order: News, Markets, Economy, Regulatory, Portfolio"
+const SECTION_NAMES = ["News", "Markets", "Economy", "Regulatory", "Portfolio"];
 const HEADER_SHOTS = path.resolve(__dirname, "../.tmp/evening/hub");
 
 /** The section links on screen: while an answer streams in, the reader's menu waits hidden beside the shared part. */
@@ -339,7 +385,7 @@ const headerBoxes = (page: Page) =>
   });
 
 for (const [width, height] of [[375, 812], [1440, 900]] as const) {
-  test(`five sections: Markets, Economy, News, Regulatory, Portfolio at ${width} px, each whole, the right one current`, async ({ browser }) => {
+  test(`five sections: News, Markets, Economy, Regulatory, Portfolio at ${width} px, each whole, the right one current`, async ({ browser }) => {
     test.setTimeout(180_000);
     const phone = width < 640;
     const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });

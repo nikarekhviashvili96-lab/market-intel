@@ -71,11 +71,19 @@ export async function collect(page: Page): Promise<PageRecord> {
     // 2026-12-25), so an element that is not drawn has no text for a reader, and reads as empty here too.
     const text = (el: Element | null | undefined) => (el ? sq((el as HTMLElement).innerText) : "");
     const all = (root: Element, selector: string) => [...root.querySelectorAll(selector)];
-    // the source a tile of the key line names: the caption a reader sees beside it, and nothing when no caption is
-    // drawn — an attribute a reader cannot see does not count (the old page named the source in a visible heading)
+    // the section's row of countries is the menu's, not the page's: it stood above <main> when the record was written
+    // and stands in the page title's row since the owner's order of 2026-12-26 ("Economy's countries stand in one row
+    // to the right of the page title"). It is read by the menu's own checks, and is no part of this record.
+    const inMenu = (el: Element) => el.closest("header nav") !== null;
+    // The source a figure of the key line or of the exchange-rate card names. Until 2026-12-26 it was the caption a
+    // reader saw beside the tile (an attribute a reader cannot see did not count). Since the owner's order of 2026-12-26 ("sources go in one small line at the end of the page") no caption stands
+    // beside such a figure: the group is read from the figure's own mark, and it counts only when a reader can still
+    // read that name on the page — in the sources' line, or as a heading — or when, as in the record, the group was
+    // never named in words (a group without a visible heading, named only as a part of the page).
     const shownSource = (tile: Element) => {
-      const caption = tile.querySelector('[data-testid="tile-source"]') as HTMLElement | null;
-      return caption && caption.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) && caption.getClientRects().length > 0 ? sq(caption.innerText) : "";
+      const group = tile.getAttribute("data-group") ?? "";
+      const readable = sq((main as HTMLElement).innerText).includes(group) || main.querySelector(`section[aria-label="${CSS.escape(group)}"]`) !== null;
+      return group && readable ? group : "";
     };
 
     const figures = all(main, '[data-testid="tile"], [data-testid="key-figure"]').map((el) => {
@@ -133,7 +141,7 @@ export async function collect(page: Page): Promise<PageRecord> {
     // directly, joined, so it does not matter how the page's code cut a sentence into parts
     const texts: string[] = [];
     for (const el of [main, ...all(main, "*")]) {
-      if (el.closest("svg") || !(el as HTMLElement).checkVisibility()) continue;
+      if (el.closest("svg") || inMenu(el) || !(el as HTMLElement).checkVisibility()) continue;
       const own = sq([...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join(""));
       if (own) texts.push(own);
     }
@@ -145,7 +153,7 @@ export async function collect(page: Page): Promise<PageRecord> {
       lists,
       credits: all(main, "footer p").map(text),
       seriesLinks: [...new Set(all(main, 'a[href^="/series/"]').map((a) => a.getAttribute("href") ?? ""))].sort(),
-      links: all(main, "a[href]").map((a) => a.getAttribute("href") ?? "").sort(),
+      links: all(main, "a[href]").filter((a) => !inMenu(a)).map((a) => a.getAttribute("href") ?? "").sort(),
       texts,
     };
   });
@@ -236,6 +244,52 @@ export const ALLOWED_NEW = [
   "text: News",
   "link: /news/global",
 ];
+
+// ---- The owner's order of 2026-12-26, COUNTRY PAGES: "Nothing the pages show today may be lost: every figure, chart,
+// date, "stale" mark, link to the series page and source stays." The record is still compared whole, item by item; the
+// functions below are the ONLY differences allowed, each one named by SPEC-0018 AC-1801 as reopened or by a sentence of
+// the order, and each as narrow as it can be made. The record itself is not edited. ----
+
+/** The one figure the order adds: "exchange rates in one card one third (Georgia: dollar, euro, pound)" (AC-1801, 5). */
+export const ADDED_RATE = "/series/NBGGELGBP";
+
+/** What a new page may hold beyond ALLOWED_NEW: the heading of the exchange-rate card (AC-1801, 3). */
+export const NEW_CARD_HEADINGS = ["text: Exchange rates"];
+
+/** The page as read, without the added rate: its figure, its two links and the pieces of text of its row (`rateTexts`:
+ *  read from that row on the page, as shapes). Whether the rate is there, and whose it is, is checked on its own. */
+export function withoutAddedRate(now: PageRecord, rateTexts: string[]): PageRecord {
+  return {
+    ...now,
+    figures: now.figures.filter((f) => f.href !== ADDED_RATE),
+    seriesLinks: now.seriesLinks.filter((h) => h !== ADDED_RATE),
+    links: missing(now.links, [ADDED_RATE]),
+    texts: missing(now.texts, rateTexts),
+  };
+}
+
+/** The record as the new template shows it. Two differences, and no other:
+ *  (a) "No long description under a page title": the description line is gone.
+ *  (b) "sources go in one small line at the end of the page": a heading that only named the source of a group
+ *      ("Geostat") is gone where that group has no card left — its figures stand in the key line or the exchange-rate
+ *      card — AND ONLY IF a credit line on the page still names that source; where none does, the heading stays in the
+ *      record and is reported as lost.
+ *  Every figure with its group, value, changes, date and "stale" mark, every link, chart, caption, headline and credit
+ *  line of the record is compared as before. */
+export function inTheNewTemplate(record: PageRecord, now: PageRecord): PageRecord {
+  const groups = [...new Set(record.figures.map((f) => f.group))];
+  const headingsGone = groups.filter((g) => record.texts.includes(g) && !now.texts.includes(g) && now.credits.some((c) => c.includes(g)));
+  // the one fact the description alone held — which topics the page's news shows — must still be on the page: as the
+  // small line under the news heading (review of the template, C5), so the record expects that line in its place
+  const topics = /topics only/.test(record.header.description) ? [topicsLine()] : [];
+  return {
+    ...record,
+    header: { ...record.header, description: "" },
+    texts: [...missing(record.texts, [record.header.description, ...headingsGone]), ...topics],
+  };
+}
+/** "Economy & finance and Banking only": the line under the news heading of a page that shows some topics only. */
+export const topicsLine = (): string => `${TOPICS_SHOWN.join(" and ")} only`;
 
 /** Headings that existed only for the fold, which the owner had taken away on 2026-12-25. The old page had neither:
  *  the record names no such text, and no country page may show one. */

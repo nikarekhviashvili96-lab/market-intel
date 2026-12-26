@@ -41,24 +41,32 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await expect(key).toBeVisible({ timeout: 30_000 });
         await expect(key.getByTestId("tile")).toHaveCount(4);
         await expect(page.locator("main details"), "nothing is folded").toHaveCount(0);
-        await expect(page.getByRole("region", { name: "National Bank of Georgia" })).toBeVisible();
+        // the owner's order of 2026-12-26, COUNTRY PAGES: "Row 1: four key figures ... Georgia: policy rate, inflation,
+        // real GDP growth, unemployment. Row 2: the main chart two thirds, exchange rates in one card one third
+        // (Georgia: dollar, euro, pound) ... Georgia: the Pension Fund's figures one third and its unit-price chart
+        // two thirds, then the news."
+        const rates = page.getByRole("region", { name: "Exchange rates" });
+        await expect(rates).toBeVisible();
         const labels = await sections.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
         expect(labels).toEqual([
           "Georgia key figures",
-          "National Bank of Georgia",
-          "Geostat",
           "Inflation and the policy rate",
+          "Exchange rates",
           "Pension Fund of Georgia",
           "The three pension portfolios",
           "Georgia news",
         ]);
-        // each group keeps the figures the key line does not show: 3 − 2 and 3 − 2 (policy rate and GEL/USD; CPI and GDP)
-        await expect(page.getByRole("region", { name: "National Bank of Georgia" }).getByTestId("tile")).toHaveCount(1);
-        const geostat = page.getByRole("region", { name: "Geostat" });
-        await expect(geostat.getByTestId("tile")).toHaveCount(1);
-        await expect(page.locator("main").getByTestId("tile"), "every figure once").toHaveCount(11);
-        await expect(geostat).toContainText("Georgia Unemployment");
-        await expect(geostat).toContainText("2025"); // an annual figure is dated by its year
+        // the three rates stand in their card and nowhere else; the National Bank's and Geostat's other figures are
+        // all in the key line, so neither group has a card of its own left ("A figure appears once on a page")
+        expect(await rates.getByTestId("tile").evaluateAll((els) => els.map((e) => e.getAttribute("title")))).toEqual(["GEL per USD", "GEL per EUR", "GEL per GBP"]);
+        expect(await key.getByTestId("tile").evaluateAll((els) => els.map((e) => e.getAttribute("title")))).toEqual(["Georgia Policy Rate", "Georgia CPI, YoY", "Georgia Real GDP, YoY", "Georgia Unemployment"]);
+        await expect(page.locator("main").getByTestId("tile"), "every figure once: the eleven of before and the pound").toHaveCount(12);
+        const unemployment = key.getByTestId("tile").filter({ hasText: "Georgia Unemployment" });
+        await expect(unemployment).toHaveCount(1);
+        await expect(unemployment).toContainText("2025"); // an annual figure is dated by its year
+        // the sources the two groups' headings named are named in the sources' line at the end of the page
+        await expect(page.locator("main footer")).toContainText("National Bank of Georgia");
+        await expect(page.locator("main footer")).toContainText("Geostat");
         const pension = page.getByRole("region", { name: "Pension Fund of Georgia" });
         await expect(pension.getByTestId("tile")).toHaveCount(5);
         await expect(pension).toContainText("₾");
@@ -77,7 +85,10 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         // the country page shows two of the four topics (SPEC-0018 REQ-1809, step C); News → Georgia below keeps all four
         for (const words of ["Snowfall", "Politics", "Business", "Kutaisi"]) await expect(news).not.toContainText(words);
         await expect(news).toContainText("Banking");
-        await expect(page.getByRole("main")).toContainText("shows two topics only: Economy & finance, Banking.");
+        // "No long description under a page title": the line that said "shows two topics only" went with it
+        await expect(page.locator("main header p")).toHaveCount(0);
+        // … and the one fact only it held stands under the news heading: which topics the list shows
+        await expect(news.getByTestId("news-topics")).toHaveText("Economy & finance and Banking only");
         await checks(page, `georgia ${scheme} ${width}`);
         await page.screenshot({ path: `${SCREENS}/georgia-${scheme}-${width}.png`, fullPage: true });
 

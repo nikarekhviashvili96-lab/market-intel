@@ -21,7 +21,7 @@ export default function AppNav({ sections, place }: { sections: readonly SeenSec
   return <NavList sections={sections} path={path} place={place} />;
 }
 
-export const HOME_MARK = "flex min-h-14 min-w-11 shrink-0 items-center justify-center gap-2 font-serif text-lg font-semibold tracking-tight";
+export const HOME_MARK = "flex min-h-14 min-w-11 shrink-0 items-center justify-center gap-2 font-sans text-lg font-semibold tracking-tight";
 
 /** The header's mark and name as the link to the home page, Today (SPEC-0016 REQ-1631). On the login and
  *  password-setting pages it is no link: nobody is signed in there, and a link would fetch "/" ahead and keep the

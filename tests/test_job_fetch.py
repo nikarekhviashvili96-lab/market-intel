@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import datetime as dt
+import socket
 
 import httpx
 import pytest
 
+from ingest import job
 from ingest.fred import FredParseError, parse_observations
 from ingest.job import SourceError, fred_fetch, history_start, later_run_days, months_back, run_start, years_back
 
@@ -45,6 +47,26 @@ def test_source_failures_never_hold_the_key(handler) -> None:
     with pytest.raises(SourceError) as info:
         fetch_with(handler)(*DAY)
     assert KEY not in str(info.value)
+
+
+def test_a_server_that_accepts_and_never_answers_is_waited_for_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A real socket: it takes connections and says nothing. The first series waits, the next fail at once."""
+    with socket.create_server(("127.0.0.1", 0)) as silent, httpx.Client(trust_env=False) as client:
+        monkeypatch.setattr(job, "FRED_URL", f"http://127.0.0.1:{silent.getsockname()[1]}/")
+        monkeypatch.setattr(job, "FRED_SECONDS", 1.0)
+        for series_id in ("DGS10", "DGS2", "VIXCLS"):
+            with pytest.raises(SourceError, match="FRED request failed: ReadTimeout") as info:
+                fred_fetch(client, KEY, series_id)(*DAY)
+            assert KEY not in str(info.value)
+        silent.setblocking(False)
+        connections = 0  # counted, not timed: a loaded machine cannot change it
+        while True:
+            try:
+                silent.accept()[0].close()
+            except BlockingIOError:
+                break
+            connections += 1
+    assert connections == 1, "one series asked and waited, the other two did not ask"
 
 
 def test_error_body_is_refused_without_the_key() -> None:

@@ -603,13 +603,42 @@ function staleKeyRows(stale: string, key: string, rows: Record<string, unknown>[
 //   latefund=1|0 the bond fund's closes stopped two weeks ago and its registry row calls that late.
 //   watch=lists|none|rise|fall   none: the owner's lists hold no ticker. rise / fall: every listed ticker's newest close
 //        is above / below the one before it.
+//   rates=none|pce|cpi|all   all: both of the next two, so every series the block can read is stored. The two US lines of "Policy rates and inflation" (Georgia's are always stored). pce: the
+//        Federal Reserve's target rate (4.75, then 4.25 for the last hundred days) and the PCE index, 3 % a year, both
+//        from the FRED source that is not shared. cpi: only the effective rate (4.12) and the CPI, 4 % a year, both shared.
+//   storyread=ok|slow|fail   the read of the one news item the main story cites (the picture's read): slow answers
+//        after eight seconds, fail answers with an error; every other read is as it was.
 type Story = "plain" | "picture" | "host" | "nocause" | "unsafe";
 let story: Story = "plain";
+let storyRead: "ok" | "slow" | "fail" = "ok";
+const STORY_READ_SLOW_MS = 8_000;
 let moversNews: "none" | "news" | "unsafe" = "none";
 let lari: "default" | "full" | "stale" = "default";
 let noFund = false;
 let lateFund = false;
 let watch: "lists" | "none" | "rise" | "fall" = "lists";
+let rates: "none" | "pce" | "cpi" | "all" = "none";
+const RATES_ROW = (id: string, source_id: string, units: string, frequency: string) => ({ ...US_ROW(id, id, units, "", frequency), source_id, credit_line: `Sample: ${source_id}` });
+function ratesSeries(): Record<string, unknown>[] {
+  const pce = [RATES_ROW("PCEPI", "fred-third-party", "Index 2017=100", "Monthly"), RATES_ROW("DFEDTARU", "fred-third-party", "Percent", "Daily")];
+  const cpi = [RATES_ROW("CPIAUCSL", "fred", "Index 1982-1984=100", "Monthly"), RATES_ROW("DFF", "fred", "Percent", "Daily")];
+  return { none: [], pce, cpi, all: [...pce, ...cpi] }[rates];
+}
+function ratesObservations(): Record<string, unknown>[] {
+  if (rates === "none") return [];
+  const yearly = (growth: number) => monthsFrom(monthsBack(75), 75, (i) => 100 * growth ** (i / 12));
+  const daily = (value: (ago: number) => number) => Array.from({ length: 2200 }, (_, i) => ({ date: daysAgo(2200 - i), value: value(2200 - i) }));
+  const pce = [...usObs("PCEPI", yearly(1.03)), ...usObs("DFEDTARU", daily((ago) => (ago > 100 ? 4.75 : 4.25)))];
+  const cpi = [...usObs("CPIAUCSL", yearly(1.04)), ...usObs("DFF", daily(() => 4.12))];
+  return { pce, cpi, all: [...pce, ...cpi] }[rates];
+}
+/** story=unsafe: the Radar's two newest items carry markup in the title, one with a plain http address, one with a
+ *  javascript: one. */
+const unsafeRadar = () =>
+  ["http://example.test/radar/plain", "javascript:alert(2)"].map((link, i) => ({
+    link, title: UNSAFE_TITLE, publisher: "BIS", category: "Press release", source_id: "bis", kind: "radar", image_url: null,
+    published_at: new Date(Date.now() - (i + 1) * 60_000).toISOString(),
+  }));
 export const STORY_PICTURE = "https://s.yimg.com/sample/story.jpg";
 export const UNSAFE_TITLE = 'Sample <img src="x" onerror="alert(1)"><b>bold</b> headline';
 const UNSAFE_LINK = "javascript:alert(1)";
@@ -653,11 +682,16 @@ function oneWay(rows: Record<string, unknown>[], share: number): Record<string, 
   });
   return rows.map((r) => (newest.get(r) as Record<string, unknown>) ?? r);
 }
-function todayRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
+function todayRows(key: string, stored: Record<string, unknown>[]): Record<string, unknown>[] {
+  const own = new Set(ratesSeries().map((r) => r.id)); // the switch's rows stand in for the samples' own of the same series
+  const rows =
+    key === "core.series" ? [...stored.filter((r) => !own.has(r.id)), ...ratesSeries()]
+    : key === "markets.observations_latest" ? [...stored.filter((r) => !own.has(r.series_id)), ...ratesObservations()]
+    : stored;
   if (key === "core.series" && lari === "stale") return rows.map((r) => (r.id === "NBGGELUSD" ? { ...r, stale_after_business_days: 2 } : r));
   if (key === "core.series" && lateFund) return rows.map((r) => (r.id === "TLT" ? { ...r, stale_after_business_days: 2 } : r));
   if (key === "portfolio.watchlist" && watch === "none") return [];
-  if (key === "markets.feed_items") return [...moverItems(), ...rows.map(storyItem)];
+  if (key === "markets.feed_items") return [...(story === "unsafe" ? unsafeRadar() : []), ...moverItems(), ...rows.map(storyItem)];
   if (key === "markets.digests") return rows.map(storyDigest);
   if (key !== "markets.observations_latest") return rows;
   let out = rows;
@@ -762,7 +796,7 @@ function readableRows(key: string, rows: Record<string, unknown>[]): Record<stri
   const shareable = new Set(also("core.sources").filter((s) => s.shareable).map((s) => String(s.id)));
   if (key === "markets.feed_items") return out.filter((r) => shareable.has(String(r.source_id)));
   if (key === "markets.observations_latest") {
-    const registry = economyUs ? usRows("core.series", also("core.series")) : also("core.series");
+    const registry = [...(economyUs ? usRows("core.series", also("core.series")) : also("core.series")), ...ratesSeries()];
     const sourceOf = new Map(registry.map((s) => [String(s.id), String(s.source_id)]));
     return out.filter((r) => shareable.has(sourceOf.get(String(r.series_id)) ?? ""));
   }
@@ -866,7 +900,10 @@ const GEORGIA_SOURCES = [
  *  must hold nothing of (e2e/economy-numbers.spec.ts). Read from the sample rows above, so a source that stops being
  *  shareable is covered without a change to the check. */
 const HIDDEN_SOURCES = new Set(GEORGIA_SOURCES.filter((s) => !s.shareable).map((s) => s.id));
-const HIDDEN_ROWS = GEORGIA_ROWS.filter((r) => HIDDEN_SOURCES.has(r.source_id));
+// the pound's rate (the exchange-rate card, 2026-12-26) is a row of its own, outside the recorded twelve: it is hidden
+// from a viewer like the dollar's and the euro's, so the raw-answer check covers it too
+const POUND_ROW = GEO_ROW("NBGGELGBP", "nbg", "GEL per GBP", "Georgian lari per GBP", "", "Daily", "Sample: National Bank of Georgia");
+const HIDDEN_ROWS = [...GEORGIA_ROWS, POUND_ROW].filter((r) => HIDDEN_SOURCES.has(r.source_id));
 export const NOT_SHAREABLE_GEORGIA = {
   ids: HIDDEN_ROWS.map((r) => r.id),
   credits: [...new Set(HIDDEN_ROWS.map((r) => r.credit_line))],
@@ -906,7 +943,7 @@ export const TABLES: Record<string, Record<string, unknown>[]> = {
     ...Object.entries(SELL_SERIES).map(([id, s]) => ({
       id, source_id: "yahoo", title: s.name, currency: "USD", exchange: "NYSEArca", instrument_type: "EQUITY", website: null, fund_family: null,
     })),
-    GEO_ROW("NBGGELGBP", "nbg", "GEL per GBP", "Georgian lari per GBP", "", "Daily", "Sample: National Bank of Georgia"),
+    POUND_ROW,
     ...GEORGIA_ROWS, // SPEC-0012 (NBGGELUSD among them)
     ...DEMO_ETFS.map(([id]) => ({
       id, source_id: "yahoo", title: `${id} (sample data)`, short_title: id, units: "US dollars", unit_symbol: "",
@@ -1309,11 +1346,13 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (digest === "sample" || digest === "none" || digest === "today") digestMode = digest;
     if (p.has("radar")) radarFresh = p.get("radar") === "1";
     if (p.has("story")) story = p.get("story") as Story;
+    if (p.has("storyread")) storyRead = p.get("storyread") as typeof storyRead;
     if (p.has("movers")) moversNews = p.get("movers") as typeof moversNews;
     if (p.has("lari")) lari = p.get("lari") as typeof lari;
     if (p.has("nofund")) noFund = p.get("nofund") === "1";
     if (p.has("latefund")) lateFund = p.get("latefund") === "1";
     if (p.has("watch")) watch = p.get("watch") as typeof watch;
+    if (p.has("rates")) rates = p.get("rates") as typeof rates;
     // the portfolio flagged "Show on Today": an id, or "none" (the state after the migration)
     if (p.has("flag")) flagForToday(p.get("flag") === "none" ? null : p.get("flag"));
     await tellSite(p);
@@ -1345,6 +1384,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const latency = latencyOverride ?? Number(process.env.FAKE_LATENCY_MS ?? 0);
   if (latency > 0) await new Promise((r) => setTimeout(r, latency));
   if (req.method === "OPTIONS") return send(req, res, 204);
+  // storyread: only the read of one news item by its link (lib/load-feed.ts loadNewsItem)
+  if (storyRead !== "ok" && req.method === "GET" && url.pathname === "/rest/v1/feed_items" && url.searchParams.get("link")?.startsWith("eq.")) {
+    if (storyRead === "fail") return send(req, res, 500, { message: "sample failure of the cited item's read", code: "XX000" });
+    await new Promise((r) => setTimeout(r, STORY_READ_SLOW_MS));
+  }
 
   // the outside answers of the add flow, each with its own wait: FAKE_YAHOO_MS and FAKE_NBG_MS, stand-ins for the
   // round trips (measured from here 2026-12-11: Yahoo 0.23–0.41 s, NBG 0.03–0.05 s)
@@ -1601,6 +1645,9 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const stored = table ? TABLES[`${schema}.${table}`] : undefined;
   const all = stored ? readableRows(`${schema}.${table}`, stored) : undefined;
   const rows = all ? filtered(all, url.searchParams) : undefined;
+  // the samples stand in the order the site asks for; the issues a check stores are put in it here, or a read of only
+  // the newest one would get the first one stored
+  if (rows && table === "issues" && url.searchParams.get("order") === "created_at.desc") rows.sort((a, b) => Date.parse(String(b.created_at)) - Date.parse(String(a.created_at)));
   if (req.method === "GET" && rows) {
     if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
     const offset = Number(url.searchParams.get("offset") ?? 0);
