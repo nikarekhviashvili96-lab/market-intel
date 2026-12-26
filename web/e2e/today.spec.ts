@@ -237,11 +237,17 @@ test("the main story: the digest's headline, two sentences, the cited item's pic
 // review C3: the headline and the text do not wait for the read only the picture needs
 test("the main story's headline and text are on the page while the picture's read is still under way, and nothing moves when it arrives", async ({ page }) => {
   test.setTimeout(120_000);
-  await fake({ ...FULL });
+  // first the read fails, so the site keeps no answer for the cited item (a failed read is not kept, and the site may
+  // serve a kept one once more while it reads afresh); then it turns slow without the site being told (`quiet`), so
+  // the read of the page below is a real one that takes eight seconds
+  await fake({ ...FULL, storyread: "fail" });
   await logIn(page);
-  await openToday(page);
-  await fake({ storyread: "slow" }); // after login: the read below is not answered from what the first page left
-  await page.goto("/");
+  await expect(async () => {
+    await openToday(page);
+    await expect(page.getByTestId("today-story-picture")).toHaveCount(0, { timeout: 1_000 });
+  }).toPass({ timeout: 40_000 });
+  await fake({ storyread: "slow", quiet: 1 });
+  await page.goto("/", { waitUntil: "commit" }); // not the whole answer: its last part comes only with the picture
   const headline = page.getByTestId("today-story-headline");
   const waiting = page.getByTestId("today-story-picture-waiting");
   await expect(headline).toBeVisible({ timeout: 6_000 }); // the picture's read takes eight seconds
