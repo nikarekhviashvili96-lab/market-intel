@@ -25,7 +25,12 @@ async function logIn(page: Page) {
 
 /** `key`: how many key figures the owner has. `rates`: the titles of the exchange-rate card's rows, or null without
  *  one (SPEC-0018 §9a: the next cards of the country's data then stand beside the main chart). */
-const PAGES: { name: string; path: string; key: number; main: string; rates: string[] | null; beside: string[] }[] = [
+const THREE_BESIDE = ["Exchange rates", "Inflation and interest rates"];
+const PAGES: { name: string; path: string; key: number; main: string; rates: string[] | null; digits?: number; beside: string[] }[] = [
+  // SPEC-0024 (PLAN-0015 T2): one exchange rate each, with the rest of the data under it; the yen has two decimals
+  { name: "euro-area", path: "/economy/euro-area", key: 4, main: "Inflation and the interest rate", rates: ["USD per EUR"], beside: THREE_BESIDE },
+  { name: "united-kingdom", path: "/economy/united-kingdom", key: 4, main: "Inflation and the interest rate", rates: ["USD per GBP"], beside: THREE_BESIDE },
+  { name: "japan", path: "/economy/japan", key: 4, main: "Inflation and the interest rate", rates: ["JPY per USD"], digits: 2, beside: THREE_BESIDE },
   { name: "georgia", path: "/economy/georgia", key: 4, main: "Inflation and the policy rate", rates: ["GEL per USD", "GEL per EUR", "GEL per GBP"], beside: ["Exchange rates"] },
   { name: "united-states", path: "/economy/united-states", key: 4, main: "Inflation and the Fed funds rate", rates: null, beside: ["Payrolls and unemployment"] },
   { name: "kazakhstan", path: "/economy/kazakhstan", key: 3, main: "Inflation, history", rates: null, beside: ["World Bank", "IMF forecasts"] },
@@ -33,7 +38,7 @@ const PAGES: { name: string; path: string; key: number; main: string; rates: str
 
 test.beforeEach(async () => {
   await post("/__fake/today?role=owner&quiet=1");
-  await post("/__fake/economy?late=0&us=1&emerging=1&quiet=1");
+  await post("/__fake/economy?late=0&us=1&emerging=1&three=1&quiet=1");
 });
 test.afterEach(leave);
 
@@ -85,8 +90,9 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const) {
         expect(await card.locator('[data-testid="tile"]').evaluateAll((els) => els.map((e) => e.getAttribute("title"))), `${where}: the exchange rates in one card`).toEqual(p.rates);
         // (the sample data stores no euro rate: that row says so, as the old tile did)
         const values = await card.locator('[data-testid="tile-value"]').allTextContents();
-        expect(values.length, `${where}: the stored rates`).toBeGreaterThanOrEqual(2);
-        for (const value of values) expect(value, `${where}: four decimals`).toMatch(/^\d+\.\d{4}$/);
+        expect(values.length, `${where}: the stored rates`).toBeGreaterThanOrEqual(Math.min(2, p.rates.length));
+        // four decimals, or the entry's own number of them
+        for (const value of values) expect(value, `${where}: ${p.digits ?? 4} decimals`).toMatch(new RegExp(`^\\d+\\.\\d{${p.digits ?? 4}}$`));
       } else {
         await expect(page.getByRole("main").getByRole("region", { name: "Exchange rates" }), `${where}: no exchange-rate card`).toHaveCount(0);
       }
@@ -197,7 +203,8 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const) {
         });
         expect(out, `${where}, ${theme}: text outside its card`).toEqual([]);
 
-        if (process.env.LOOK_SHOTS) {
+        // LOOK_ONLY=a,b: only those pages' pictures are written again
+        if (process.env.LOOK_SHOTS && (!process.env.LOOK_ONLY || process.env.LOOK_ONLY.split(",").includes(p.name))) {
           await page.waitForTimeout(1500); // the charts' lines have finished drawing themselves
           await page.screenshot({ path: `${SHOTS}/${p.name}-${width}-${theme}.png`, fullPage: true });
         }
@@ -226,12 +233,12 @@ test("the countries stand in the title's row at 1440 px, to its right; a group's
     const context = await browser.newContext({ viewport: { width, height }, isMobile: width < 640, hasTouch: width < 640 });
     const page = await context.newPage();
     await logIn(page);
-    for (const address of ["/economy/georgia", "/economy/kazakhstan"]) {
+    for (const address of ["/economy/georgia", "/economy/kazakhstan", "/economy/japan"]) {
       const where = `${address}, ${width} px`;
       await open(page, address);
       const row = page.getByRole("main").getByRole("navigation", { name: "Economy", exact: true });
       await expect(row, where).toBeVisible();
-      expect(await row.getByRole("link").allTextContents(), `${where}: a country without a page is not shown`).toEqual(["Georgia", "United States", "Emerging Markets"]);
+      expect(await row.getByRole("link").allTextContents(), `${where}: a country without a page is not shown`).toEqual(["Georgia", "United States", "Euro area", "United Kingdom", "Japan", "Emerging Markets"]);
       await expect(page.getByRole("main").locator("header p"), `${where}: no description under the title`).toHaveCount(0);
       const title = (await page.getByRole("main").getByRole("heading", { level: 1 }).boundingBox())!;
       const tabs = (await row.boundingBox())!;
