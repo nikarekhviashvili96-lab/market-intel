@@ -10,10 +10,11 @@
 # - Without a line here, these count as official all the same: addresses that end in .gov, or in .gov and a country's two
 #   letters (gov.uz, gov.ge, gov.uk), and everything under europa.eu.
 #
-# Built only from bodies the approved documents name. Nothing was added from memory, so the list is SHORT:
-# - No national central bank, supervisory authority, deposit insurer or legal database is named there. One whose address
-#   does not end in .gov.xx (most do not) counts as "Press, blog or other" until the owner adds its line.
-# - The government endings of other countries (for example gouv.fr, go.jp, gob.mx) are not taken either.
+# The first block is built only from bodies the approved documents name. Nothing was added from memory:
+# - A national central bank, supervisory authority, deposit insurer, parliament or legal database whose address does not
+#   end in .gov.xx counts as "Press, blog or other" unless it has a line in the block "National sites" below.
+# - The government endings of other countries (for example gouv.fr, go.jp, gob.mx) are not taken as a rule; a Japanese
+#   site is official only by its own line.
 # - ADR-0116 also names the OECD, the FATF and the EU authorities ESMA and EIOPA; no document here holds an address of the
 #   first two, and the last two are covered by europa.eu as "official".
 
@@ -31,3 +32,29 @@ publications.europa.eu | official | eu-law | docs/domain/research-standards.md
 worldbank.org | international | worldbank | ADR-0116 section 3; address in ingest/newsletter_terms.py
 adb.org | international | adb | ADR-0116 section 3; address in ingest/newsletter_terms.py
 finma.ch | official | finma | SPEC-0025 section 1; address in ingest/newsletter_terms.py
+
+# National sites (the owner's order of 2026-12-26; FOR THE OWNER TO READ BEFORE THE FIRST RUN, D-213). Each address was
+# taken on 2026-12-26 from a link on an official page, never from memory; the page, the site's robots.txt and its terms
+# stand in docs/domain/research-official-hosts.md, with the sites looked at and LEFT OUT (the FCA, the FSCS, the UK
+# Parliament, the National Bank of Kazakhstan, Japan's deposit insurer and law translations, Azerbaijan's deposit
+# insurer) and what could not be verified (the parliaments of Georgia and Kazakhstan, Armenia's and Japan's legal
+# databases). Sites that end in .gov or .gov.xx need no line: nbg.gov.ge, matsne.gov.ge, gov.kz, parliament.gov.uz,
+# meclis.gov.az, legislation.gov.uk, federalreserve.gov and every other United States site.
+diagency.ge | official | ge-deposit-insurance-agency | docs/domain/research-official-hosts.md; seen on IADI's list of members
+kdif.kz | official | kz-deposit-insurance-fund | docs/domain/research-official-hosts.md; seen on IADI's list of members
+adilet.zan.kz | official | kz-law | docs/domain/research-official-hosts.md; seen on gov.kz, the financial-market agency's page
+cbu.uz | official | uz-central-bank | docs/domain/research-official-hosts.md; seen on fgd.uz
+fgd.uz | official | uz-deposit-guarantee-agency | docs/domain/research-official-hosts.md; seen on IADI's list of members
+lex.uz | official | uz-law | docs/domain/research-official-hosts.md; seen on cbu.uz
+nbkr.kg | official | kg-national-bank | docs/domain/research-official-hosts.md; seen on deposit.kg
+deposit.kg | official | kg-deposit-protection-agency | docs/domain/research-official-hosts.md; seen on IADI's list of members
+kenesh.kg | official | kg-parliament | docs/domain/research-official-hosts.md; seen on deposit.kg and nbkr.kg
+cba.am | official | am-central-bank | docs/domain/research-official-hosts.md; seen on adgf.am
+adgf.am | official | am-deposit-guarantee-fund | docs/domain/research-official-hosts.md; seen on IADI's list of members
+parliament.am | official | am-parliament | docs/domain/research-official-hosts.md; seen on nss.gov.am
+cbar.az | official | az-central-bank | docs/domain/research-official-hosts.md; seen on canberra.mfa.gov.az
+e-qanun.az | official | az-law | docs/domain/research-official-hosts.md; seen on justice.gov.az
+boj.or.jp | official | jp-bank-of-japan | docs/domain/research-official-hosts.md; seen on the BIS list of member central banks
+fsa.go.jp | official | jp-financial-services-agency | docs/domain/research-official-hosts.md; seen on boj.or.jp
+shugiin.go.jp | official | jp-house-of-representatives | docs/domain/research-official-hosts.md; seen on boj.or.jp
+sangiin.go.jp | official | jp-house-of-councillors | docs/domain/research-official-hosts.md; seen on boj.or.jp

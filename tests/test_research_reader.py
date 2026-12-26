@@ -433,13 +433,43 @@ def test_the_class_of_a_host_goes_by_whole_labels(host: str, label: str) -> None
     assert hosts.label(host) == label
 
 
+# The national sites added on the owner's order of 2026-12-26; where each address was seen: docs/domain/research-official-hosts.md
+NATIONAL = ("diagency.ge", "kdif.kz", "adilet.zan.kz", "cbu.uz", "fgd.uz", "lex.uz", "nbkr.kg", "deposit.kg", "kenesh.kg",
+            "cba.am", "adgf.am", "parliament.am", "cbar.az", "e-qanun.az", "boj.or.jp", "fsa.go.jp", "shugiin.go.jp", "sangiin.go.jp")
+# Looked at in the same run and left out: the site's terms or its robots file refuse, or it did not answer
+LEFT_OUT = ("fca.org.uk", "fscs.org.uk", "parliament.uk", "nationalbank.kz", "dic.go.jp", "japaneselawtranslation.go.jp", "adif.az")
+
+
+@pytest.mark.parametrize("host", NATIONAL)
+def test_a_national_site_of_the_list_is_official_and_its_look_alikes_are_press(host: str) -> None:
+    name, _, ending = host.partition(".")
+    assert hosts.label(host) == hosts.label(f"www.{host}") == hosts.label(f"en.{host}") == "official"
+    assert hosts.body(host) and not hosts.is_forbidden(host) and hosts.is_listed_site(f"www.{host}")
+    other = "com" if ending != "com" else "org"
+    for fake in (f"{name}.{other}", f"{name}.{ending}.{other}", f"not{host}", f"{name}-{ending}", f"{host}.example.com",
+                 f"{name}.co.{ending}", ending):
+        assert hosts.label(fake) == "press", fake
+
+
+def test_the_national_sites_are_exactly_the_lines_that_name_their_record() -> None:
+    lines = [line for line in hosts.LIST.read_text(encoding="utf-8").splitlines() if "research-official-hosts.md" in line and not line.startswith("#")]
+    assert sorted(line.split("|")[0].strip() for line in lines) == sorted(NATIONAL)
+    assert all(line.split("|")[1].strip() == "official" for line in lines)
+
+
+@pytest.mark.parametrize("host", LEFT_OUT)
+def test_a_site_left_out_for_its_terms_or_robots_stays_press(host: str) -> None:
+    assert hosts.label(host) == "press" and hosts.body(host) is None
+
+
 def test_every_line_of_the_host_list_is_whole_and_says_where_it_comes_from() -> None:
     lines = [line for line in hosts.LIST.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")]
     assert lines
     for line in lines:
         host, label, body, source = (x.strip() for x in line.split("|"))
         assert fetch.HOST_NAME.fullmatch(host) and not host.startswith("www.")
-        assert label in ("official", "international") and body and ("ADR-0116" in source or "research-standards.md" in source or "SPEC-0025" in source)
+        assert label in ("official", "international") and body and any(
+            name in source for name in ("ADR-0116", "research-standards.md", "SPEC-0025", "research-official-hosts.md"))
     assert len({line.split("|")[0] for line in lines}) == len(lines)
 
 
