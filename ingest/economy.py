@@ -10,8 +10,11 @@ and the job ends red (ingest/job.py reader_error).
 - IMF `WEO` (SDMX-ML): only years AFTER the country's and indicator's LATEST_ACTUAL_ANNUAL_DATA, as forecasts; a year at
   or before it is dropped (actual growth comes from the World Bank).
 - World Bank (JSON): one indicator, a year without a value is skipped.
-- Four banks: the one US-dollar rate with the date the file gives. The Central Bank of Armenia has no reader: its answer
-  could not be recorded (PLAN-0010, deviations), and its series is not in the registry.
+- Four banks: the one US-dollar rate with the date the file gives.
+- The Central Bank of Armenia: the US-dollar row of the box "Exchange Rates" on its home page, with the box's "Updated
+  at" day (D-144; PLAN-0010, deviations of 2026-12-26: the bank's rates service did not accept a connection from the
+  build machine on two days, so no answer of it could be recorded). The page is the one the policy rate is read from:
+  one request a run serves both.
 - IMF `CPI` for the United Kingdom and Japan (SPEC-0024 REQ-2402; PLAN-0015 T5; docs/domain/fred.md): the same reader on a
   request of their own (CPI_PAIR), so a fault in that answer cannot take the five countries' figures with it; the job
   asks it after every other series of the IMF (`asked_last`).
@@ -49,6 +52,7 @@ SOURCES = {
     "cbu": "Central Bank of Uzbekistan",
     "nbkr": "National Bank of the Kyrgyz Republic",
     "cbar": "Central Bank of Azerbaijan",
+    "cba": "Central Bank of Armenia",
     **policy_rate.SOURCES,  # each bank's own page with its policy rate is a source beside the bank's rate file
 }
 COUNTRIES = ("KAZ", "UZB", "KGZ", "ARM", "AZE")
@@ -62,6 +66,7 @@ NBK_RATES = "https://nationalbank.kz/rss/rates_all.xml"
 CBU_RATES = "https://cbu.uz/en/arkhiv-kursov-valyut/json/USD"
 NBKR_RATES = "https://www.nbkr.kg/XML/daily.xml"
 CBAR_RATES = "https://www.cbar.az/currencies"
+CBA_RATES = "https://www.cba.am/en/"  # the bank's home page; also the address of its policy rate (ingest/policy_rate.py)
 GDP_GROWTH, UNEMPLOYMENT = "NY.GDP.MKTP.KD.ZG", "SL.UEM.TOTL.ZS"
 
 _ISO = "|".join(COUNTRIES)
@@ -69,16 +74,16 @@ _PER_COUNTRY = re.compile(rf"^(IMFCPIYOY|IMFWEOGDPF|IMFWEOCPIF|WBGDPGROWTH|WBUNE
 _PAIR_CPI = re.compile(rf"^IMFCPIYOY({'|'.join(CPI_PAIR)})$")
 # a bank's series → how far its country's clock is ahead of UTC: its rate is dated by the day it applies to there, and at
 # the daily run's 22:30 UTC that day is already the next one
-_RATE_OFFSETS = {"NBKKZTUSD": 5, "CBUUZSUSD": 5, "NBKRKGSUSD": 6, "CBARAZNUSD": 4}
+_RATE_OFFSETS = {"NBKKZTUSD": 5, "CBUUZSUSD": 5, "NBKRKGSUSD": 6, "CBARAZNUSD": 4, "CBAAMDUSD": 4}
 _RATE_DAYS = 30
 # A rate may differ from the last stored one by at most this share. An official rate moves by a few percent on a hard day,
 # and the fault this is for, a misplaced decimal mark, is a factor of ten; 30 % lies far from both. A real step beyond it
 # is refused every day, by name in the log, until a person has looked and raised the limit here.
 _RATE_STEP = Decimal("0.3")
-# Nothing stored yet: the rates recorded on 2026-12-25 (docs/domain/economy-central-asia-caucasus-sources.md); a first
-# rate must lie less than ten times away from its own.
+# Nothing stored yet: the rates recorded on 2026-12-25, the dram's on 2026-12-26
+# (docs/domain/economy-central-asia-caucasus-sources.md); a first rate must lie less than ten times away from its own.
 _RATE_SEEN = {"NBKKZTUSD": Decimal("459.23"), "CBUUZSUSD": Decimal("12106.23"), "NBKRKGSUSD": Decimal("87.45"),
-              "CBARAZNUSD": Decimal("1.7")}
+              "CBARAZNUSD": Decimal("1.7"), "CBAAMDUSD": Decimal("357.13")}
 _REDIRECTS = 5
 _WEO_INDICATOR = {"IMFWEOGDPF": "NGDP_RPCH", "IMFWEOCPIF": "PCPIPCH"}
 
@@ -293,6 +298,34 @@ def parse_cbar(body: bytes) -> ParsedSeries:
     return _rate(root.get("Date"), usd.findtext("Nominal"), usd.findtext("Value"), what)
 
 
+_CBA_HEADING, _CBA_CELL, _CBA_VALUE, _CBA_DATE = "news__right-title", "news__table-cell", "news__table-cell--value", "news__exchange-date"
+_CBA_UPDATED = "Updated at: "
+
+
+def parse_cba(body: bytes) -> ParsedSeries:
+    """Central Bank of Armenia, its home page → dram per US dollar, dated by the day the box says it was updated. Only
+    the box's own rows are read: from its heading "Exchange Rates" to its date. One way forward through the page's
+    texts, so the time grows with the page's length."""
+    what = "Central Bank of Armenia"
+    try:
+        texts = policy_rate._texts(body)
+    except policy_rate.PolicyRateError:
+        raise EconomyParseError(f"{what}: the page is not UTF-8 text") from None
+    headings = [at for at, t in enumerate(texts) if t.tag == "h2" and _CBA_HEADING in t.classes and t.text == "Exchange Rates"]
+    dates = [at for at, t in enumerate(texts) if t.tag == "span" and _CBA_DATE in t.classes]
+    if len(headings) != 1:
+        raise EconomyParseError(f"{what}: the heading of the rates box is not where it was on the page")
+    if len(dates) != 1 or dates[0] < headings[0] or not texts[dates[0]].text.startswith(_CBA_UPDATED):
+        raise EconomyParseError(f"{what}: the date of the rates box is not where it was on the page")
+    box = texts[headings[0] + 1:dates[0]]
+    at = _one([n for n, t in enumerate(box) if t.tag == "td" and _CBA_CELL in t.classes and t.text == "USD"], what)
+    cells = box[at + 1:at + 3]
+    if (len(cells) != 2 or any(c.tag != "td" or _CBA_CELL not in c.classes for c in cells) or _CBA_VALUE in cells[0].classes
+            or _CBA_VALUE not in cells[1].classes or not all(re.fullmatch(r"[0-9]+(\.[0-9]+)?", c.text) for c in cells)):
+        raise EconomyParseError(f"{what}: no rate in the expected form in the US-dollar row")
+    return _rate(texts[dates[0]].text.removeprefix(_CBA_UPDATED), cells[0].text, cells[1].text, what)
+
+
 def _plausible(series_id: str, rate: Decimal, last: Decimal | None) -> None:
     """Refuses a rate that cannot be right: too far from the last stored one or, with none stored, from the recorded one."""
     if last is not None:
@@ -354,7 +387,7 @@ class Economy:
                 raise SourceError("this economy series has no reader")  # inside the series' run: recorded, a note
             try:
                 if series_id in policy_rate.BANKS:
-                    page = self._ask("GET", policy_rate.BANKS[series_id].url)
+                    page = self._page(policy_rate.BANKS[series_id].url)
                     try:
                         return within(READ_SECONDS, lambda: policy_rate.read(series_id, page, self.last_policy.get(series_id), end))
                     except DeadlinePassed:
@@ -399,12 +432,22 @@ class Economy:
             got = parse_cbu(self._ask("GET", f"{CBU_RATES}/{end:%Y-%m-%d}/"))
         elif series_id == "NBKRKGSUSD":
             got = parse_nbkr(self._ask("GET", NBKR_RATES))
+        elif series_id == "CBAAMDUSD":
+            page = self._page(CBA_RATES)
+            try:
+                got = within(READ_SECONDS, lambda: parse_cba(page))
+            except DeadlinePassed:
+                raise SourceError(f"refused: the page was not read within {READ_SECONDS:.0f} s") from None
         else:
             got = parse_cbar(self._ask("GET", f"{CBAR_RATES}/{end:%d.%m.%Y}.xml"))
         if got.observations[-1].date < start:
             raise EconomyParseError(f"the newest rate is more than {_RATE_DAYS} days old")
         _plausible(series_id, got.observations[-1].value, self.last_rates.get(series_id))
         return got
+
+    def _page(self, url: str) -> bytes:
+        """A bank's web page, asked for once in a run: Armenia's home page holds its policy rate and its dollar rate."""
+        return self._once(url, lambda: self._ask("GET", url))
 
     def _once(self, key: str, load: Callable[[], Any]) -> Any:
         if key not in self._kept:

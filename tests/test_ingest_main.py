@@ -299,6 +299,58 @@ def policy_page(bank_host: str, change: Callable[[bytes], httpx.Response | bytes
     return handler
 
 
+# ── the dram's rate, from the same home page as Armenia's policy rate (D-144) ───────────────────────────────────────
+WITH_DRAM = {"DGS10": "fred", **ECONOMY, **POLICY, "CBAAMDUSD": "cba"}
+
+
+def armenias_page(change: Callable[[bytes], httpx.Response | bytes] = lambda page: page) -> Handler:
+    """The recorded answers; the Central Bank of Armenia's home page is the copy that holds both of its figures."""
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host != "www.cba.am":
+            return recorded(request)
+        changed = change((FIXTURES / "cba.html").read_bytes())
+        return changed if isinstance(changed, httpx.Response) else httpx.Response(200, content=changed)
+
+    return handler
+
+
+def test_the_dram_is_stored_from_the_page_the_policy_rate_is_read_from(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert "cba" in M.SOFT_SOURCES, "its failure is a note, like the other banks'"
+    db = Registry(WITH_DRAM)
+    code, asked = run_job(monkeypatch, db, armenias_page())
+    out = capsys.readouterr().out
+    assert code == 0 and "economy sources: 12 ok, 0 unreachable" in out
+    got = stored(db)
+    assert got["CBAAMDUSD"] == {"2026-12-25": "357.13"} and got["CBAPOLICYRATE"] == {"2026-12-26": "7.25"}
+    assert asked.count("www.cba.am") == 1, "one request a day for the two figures"
+    rows = len(db.obs)
+    assert run_job(monkeypatch, db, armenias_page())[0] == 0
+    assert len(db.obs) == rows, "a second run adds no duplicate"
+
+
+def test_a_refused_dram_is_a_note_and_the_policy_rate_is_still_stored(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = Registry(WITH_DRAM)
+    code, _ = run_job(monkeypatch, db, armenias_page(lambda page: page.replace(b">USD</td>", b">EUR</td>")))
+    out = capsys.readouterr().out
+    assert code == 0 and set(stored(db)) == set(WITH_DRAM) - {"CBAAMDUSD"}
+    assert "Central Bank of Armenia: 1 of 1 series not stored:" in out and "0 US-dollar entries" in out
+    assert "357" not in out, "the log does not quote the page"
+
+
+def test_armenias_page_down_is_a_note_for_both_figures(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    db = Registry(WITH_DRAM)
+    code, asked = run_job(monkeypatch, db, armenias_page(lambda page: httpx.Response(503)))
+    out = capsys.readouterr().out
+    assert code == 0 and set(stored(db)) == set(WITH_DRAM) - {"CBAAMDUSD", "CBAPOLICYRATE"}
+    assert asked.count("www.cba.am") == 1
+    assert "Central Bank of Armenia: 1 of 1 series not stored: www.cba.am answered HTTP 503" in out
+    assert "Central Bank of Armenia, policy rate page: 1 of 1 series not stored: www.cba.am answered HTTP 503" in out
+
+
 def test_the_registry_and_the_reader_name_the_same_five_banks() -> None:
     assert POLICY == {sid: bank.source for sid, bank in M.policy_rate.BANKS.items()} and len(POLICY) == 5
     assert set(POLICY.values()) <= set(M.SOFT_SOURCES)

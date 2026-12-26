@@ -8,7 +8,7 @@ import type { SeriesData } from "@/lib/load-many";
 const TODAY = "2026-12-21";
 const FIVE = COUNTRIES.filter((c) => c.group);
 const idsOf = (c: Country) => c.keyFigures.tiles.flatMap((t) => ("base" in t ? [t.base] : []));
-const HIDDEN = new Set(["CBUUZSUSD", "NBKRKGSUSD", "CBARAZNUSD"]); // sources that are not shareable
+const HIDDEN = new Set(["CBUUZSUSD", "NBKRKGSUSD", "CBAAMDUSD", "CBARAZNUSD"]); // sources that are not shareable
 
 /** What a role reads: every key figure's registry row; values of a source that is not shareable for the owner only. */
 function read(role: "owner" | "viewer", without: string[] = []): Map<string, SeriesData> {
@@ -23,10 +23,12 @@ function read(role: "owner" | "viewer", without: string[] = []): Map<string, Ser
 const slugs = (list: readonly Country[]) => list.map((c) => c.slug);
 
 describe("three figures or no page", () => {
-  it("the owner has the countries with three stored key figures, in the list's order; Armenia has two and no page", () => {
+  it("the owner has the countries with three stored key figures, in the list's order; one with two has no page", () => {
     expect(MIN_KEY_FIGURES).toBe(3);
-    expect(slugs(listedOf(FIVE, read("owner"), "owner"))).toEqual(["kazakhstan", "uzbekistan", "kyrgyzstan", "azerbaijan"]);
-    expect(slugs(listedOf(FIVE, read("owner", ["CBARAZNUSD"]), "owner")), "a figure not stored").toEqual(["kazakhstan", "uzbekistan", "kyrgyzstan"]);
+    expect(slugs(listedOf(FIVE, read("owner"), "owner"))).toEqual(["kazakhstan", "uzbekistan", "kyrgyzstan", "armenia", "azerbaijan"]);
+    expect(slugs(listedOf(FIVE, read("owner", ["CBARAZNUSD"]), "owner")), "a figure not stored").toEqual(["kazakhstan", "uzbekistan", "kyrgyzstan", "armenia"]);
+    // Armenia before its central bank's rate is stored (live until the first run after the migration 20261226002300)
+    expect(slugs(listedOf(FIVE, read("owner", ["CBAAMDUSD"]), "owner")), "the dram's rate not stored yet").toEqual(["kazakhstan", "uzbekistan", "kyrgyzstan", "azerbaijan"]);
     expect(listedOf(FIVE, new Map(), "owner"), "nothing in the registry yet").toEqual([]);
   });
 
