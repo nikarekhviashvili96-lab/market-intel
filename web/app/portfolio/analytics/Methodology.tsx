@@ -32,7 +32,7 @@ export default function Methodology({ children }: { children: React.ReactNode })
               Close
             </button>
           </div>
-          <div className="flex flex-col gap-4 text-sm leading-relaxed [&_dt]:font-semibold [&_h3]:text-xs [&_h3]:font-semibold [&_h3]:tracking-wider [&_h3]:text-muted-foreground [&_h3]:uppercase">
+          <div className="flex flex-col gap-4 text-sm leading-relaxed [&_dt]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-ink-2">
             {children}
           </div>
         </div>

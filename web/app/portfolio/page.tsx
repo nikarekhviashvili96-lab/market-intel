@@ -35,6 +35,10 @@ export default function Watchlist({ searchParams }: Props) {
   );
 }
 
+// what the description under the title said: now a small sentence in the page's last line, and under the message a
+// reader without access is shown (the order of 2026-12-26: nothing a page shows may be lost)
+const NOTE = "Tickers you follow, on any market: the latest close and daily move in the ticker's own currency, its value in US dollars at the official rate, size and 52-week range.";
+
 async function WatchlistPage({ searchParams }: Props) {
   const asked = (await searchParams).list;
   const supabase = await createClient();
@@ -42,7 +46,7 @@ async function WatchlistPage({ searchParams }: Props) {
   const since = new Date(now.getTime() - 400 * 86_400_000).toISOString().slice(0, 10);
   const yearAgo = new Date(now.getTime() - 365 * 86_400_000).toISOString().slice(0, 10);
   const data = await loadWatchlist(supabase, since, typeof asked === "string" ? asked : null);
-  if (data.kind !== "ok") return <GateMessage gate={data} framed />;
+  if (data.kind !== "ok") return <GateMessage gate={data} framed note={NOTE} />;
   const today = now.toISOString().slice(0, 10);
   const rates = await loadUsdRates(supabase, data.rows, yearAgo);
   const rows: WatchRow[] = data.rows.map((r) => ({
@@ -66,7 +70,7 @@ async function WatchlistPage({ searchParams }: Props) {
       {/* keyed by the list, so switching lists starts with a clean table */}
       <WatchlistTable key={data.selected?.id ?? "none"} listId={data.selected?.id ?? ""} rows={rows} rates={{ USD: 1, ...known }} />
       <SourcesLine
-        note="Tickers you follow, on any market: the latest close and daily move in the ticker's own currency, its value in US dollars at the official rate, size and 52-week range."
+        note={NOTE}
         credits={[
           "Source: Yahoo Finance (prices and quote fields, personal use)",
           "USD values: official rates of the National Bank of Georgia (ECB reference rates where NBG publishes none)",

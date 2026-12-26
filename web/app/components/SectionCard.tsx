@@ -46,6 +46,33 @@ export const KPI_GRID = "grid grid-cols-2 gap-[var(--card-gap)]";
 export const KPI_LABEL = "type-meta font-semibold text-ink-2";
 export const KPI_VALUE = "text-[17px] leading-tight font-semibold whitespace-nowrap tabular-nums sm:type-figure";
 
+/** A message that stands where a page's data would: a card. `note` is what the page's description said — a reader who
+ *  is shown only this message (no role yet, not the owner) could read that sentence before, and still can. */
+export function MessageCard({ note, account = false, children, ...rest }: { note?: string; /** the account's links under the message */ account?: boolean; children: React.ReactNode; "data-testid"?: string }) {
+  return (
+    <>
+      <div className={cn(CARD, "type-body flex flex-col gap-2")} {...rest}>
+        {children}
+        {account ? <AccountLinks /> : null}
+      </div>
+      {note ? (
+        <p className="type-meta text-ink-3" data-testid="page-note">
+          {note}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+/** "Your account does not have access yet", as a card, for a page whose frame is already on screen. */
+export function NoAccessCard({ note }: { note?: string }) {
+  return (
+    <MessageCard note={note} account data-testid="no-access">
+      <p>Your account does not have access yet. Please ask the site owner.</p>
+    </MessageCard>
+  );
+}
+
 /** The credit lines in one small line at the end of the page; FRED's notice and terms only where FRED data is shown. */
 export function SourcesLine({ credits, fred, note }: { credits: string[]; fred: boolean; /** what the page's description said */ note?: string }) {
   return (

@@ -59,6 +59,10 @@ export default function Portfolios({ searchParams }: Props) {
   );
 }
 
+// what the description under the title said: now a small sentence in the page's last line, and under the message a
+// reader without access is shown
+const NOTE = "Your holdings at the latest close: value, profit and loss, allocation and performance — in US dollars, each holding also in its own currency.";
+
 async function PortfoliosPage({ searchParams }: Props) {
   const wanted = (await searchParams).p;
   const supabase = await createClient();
@@ -67,7 +71,7 @@ async function PortfoliosPage({ searchParams }: Props) {
   // 10 years for the longest period, plus a little so its first day has a close
   const since = yearsBack(now, CLOSES_YEARS);
   const data = await loadPortfolios(supabase, typeof wanted === "string" ? wanted : null, since);
-  if (data.kind !== "ok") return <GateMessage gate={data} framed />;
+  if (data.kind !== "ok") return <GateMessage gate={data} framed note={NOTE} />;
   const { portfolios, selected, lots: localLots, instruments } = data;
   // SPEC-0007 REQ-707: portfolio vs blended benchmark vs SPY, 1Y / 3Y / 5Y
   const fiveYears = yearsBack(now, 5);
@@ -178,7 +182,7 @@ async function PortfoliosPage({ searchParams }: Props) {
         </p>
       )}
       <SourcesLine
-        note="Your holdings at the latest close: value, profit and loss, allocation and performance — in US dollars, each holding also in its own currency."
+        note={NOTE}
         credits={["Source: Yahoo Finance (prices, personal use)", "Exchange rates: National Bank of Georgia (official), ECB reference rates as fallback", "Logos: the company's own, by its website or fund issuer, through Hunter (logos.hunter.io); else Financial Modeling Prep for US tickers"]}
         fred={false}
       />

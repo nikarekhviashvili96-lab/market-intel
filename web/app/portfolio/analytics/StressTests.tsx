@@ -38,7 +38,7 @@ export default function StressTests({ results, total }: { results: StressResult[
         </table>
       </div>
       {results.map((r, i) => (
-        <details key={r.window.id} open={i === 0} className="rounded-panel border px-3 py-2" data-testid={`stress-${r.window.id}`}>
+        <details key={r.window.id} open={i === 0} className="rounded-ctl bg-soft px-3 py-2" data-testid={`stress-${r.window.id}`}>
           <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">
             {r.window.label}: each holding&apos;s contribution
           </summary>

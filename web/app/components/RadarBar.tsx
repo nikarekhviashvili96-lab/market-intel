@@ -27,7 +27,7 @@ export default function RadarBar({ state, typeCounts, active }: { state: State; 
       role="group"
       aria-label="Filters"
       aria-busy={pending || undefined}
-      className={cn("grid grid-cols-3 items-end gap-2 rounded-panel border bg-panel px-3 py-2 sm:flex sm:flex-wrap sm:items-center sm:gap-x-4", pending && "opacity-70")}
+      className={cn("grid grid-cols-3 items-end gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-x-4", pending && "opacity-70")}
     >
       <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:items-center sm:gap-2">
         Type

@@ -88,7 +88,7 @@ async function AnalyticsPage({ searchParams }: Props) {
   // own ten years (block.tsx)
   const since = sinceOf(now, false);
   const data = await loadPortfolios(supabase, typeof p === "string" ? p : null, since, { autoSelect: false });
-  if (data.kind !== "ok") return <GateMessage gate={data} framed />;
+  if (data.kind !== "ok") return <GateMessage gate={data} framed note={NOTE} />;
   const { portfolios, selected, lots, instruments } = data;
   // No ?p= (or an unknown one): only the picker, nothing computed — no portfolio is chosen for the owner.
   if (!selected && portfolios.length) {
@@ -98,6 +98,7 @@ async function AnalyticsPage({ searchParams }: Props) {
         <p className={EMPTY} data-testid="choose-portfolio">
           Choose a portfolio to analyse.
         </p>
+        <p className="type-meta text-ink-3" data-testid="page-note">{NOTE}</p>
       </>
     );
   }
@@ -112,6 +113,7 @@ async function AnalyticsPage({ searchParams }: Props) {
           </Link>{" "}
           tab.
         </p>
+        <p className="type-meta text-ink-3" data-testid="page-note">{NOTE}</p>
       </>
     );
   }

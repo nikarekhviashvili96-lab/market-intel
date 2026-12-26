@@ -88,17 +88,17 @@ export function MarketShock({ beta, window, value, history }: { beta: number | n
         <input type="range" min={-50} max={20} step={1} value={shock} onChange={(e) => setShock(Number(e.target.value))} className="h-11 accent-[var(--primary)]" />
       </label>
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="flex flex-col gap-0.5 rounded-panel border p-3">
+        <div className="flex flex-col gap-0.5 rounded-ctl bg-soft p-3">
           <span className="text-xs text-muted-foreground">Your portfolio (β {num(beta)} × move)</span>
           <span className="text-xl font-semibold tabular-nums" data-testid="market-shock-portfolio">{signedPctOf(m.portfolio, 1)}</span>
           <span className="text-xs text-muted-foreground tabular-nums">{signedMoney(m.portfolioUsd)}</span>
         </div>
-        <div className="flex flex-col gap-0.5 rounded-panel border p-3">
+        <div className="flex flex-col gap-0.5 rounded-ctl bg-soft p-3">
           <span className="text-xs text-muted-foreground">100% equity (SPY)</span>
           <span className="text-xl font-semibold tabular-nums">{signedPctOf(m.equity, 1)}</span>
           <span className="text-xs text-muted-foreground tabular-nums">{signedMoney(m.equityUsd)}</span>
         </div>
-        <div className="flex flex-col gap-1 rounded-panel border p-3 text-xs">
+        <div className="flex flex-col gap-1 rounded-ctl bg-soft p-3 text-xs">
           <span className="text-muted-foreground">Historical, today&apos;s mix vs SPY</span>
           {history.map((h) => (
             <span key={h.label} className="tabular-nums">

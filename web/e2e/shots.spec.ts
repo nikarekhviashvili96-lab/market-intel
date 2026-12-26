@@ -25,9 +25,12 @@ const PAGES: [string, string][] = [
   ["portfolios", "/portfolio/portfolios"],
   ["analytics", `/portfolio/analytics?p=${DEMO_PORTFOLIO}`],
   ["factsheet", `/portfolio/analytics/factsheet?p=${DEMO_PORTFOLIO}`],
+  ["password", "/account/password"],
+  ["set-password", "/auth/confirm"],
 ];
-/** What a viewer is shown of the menu: the home page, Markets and the two country pages. */
-const VIEWER_PAGES: [string, string][] = [["home", "/"], ["overview", "/markets"], ["georgia", "/economy/georgia"], ["us-economy", "/economy/united-states"]];
+/** What a viewer is shown of the menu: the home page, Markets and the two country pages; and the message a viewer
+ *  gets on the owner's Portfolio pages (pictures only: what a viewer may see is checked by the pages' own tests). */
+const VIEWER_PAGES: [string, string][] = [["home", "/"], ["overview", "/markets"], ["georgia", "/economy/georgia"], ["us-economy", "/economy/united-states"], ["watchlist", "/portfolio"], ["analytics", "/portfolio/analytics"]];
 
 async function logIn(page: Page) {
   await page.goto("/login");

@@ -57,11 +57,14 @@ const PRINT_CSS = `
   [data-factsheet] { gap: 8px !important; zoom: 0.7; max-width: none !important; }
   [data-factsheet] table { min-width: 0 !important; }
   [data-factsheet] * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  [data-factsheet] section { break-inside: avoid; }
+  [data-factsheet] section { break-inside: avoid; padding: 12px !important; }
+  [data-factsheet] h2 { font-size: 12px !important; }
 }`;
 
-const SECTION = "flex flex-col gap-2 rounded-panel border bg-card p-3";
-const H2 = "text-xs font-semibold tracking-wider text-muted-foreground uppercase";
+// on the screen a section is the order's card (padding 20-22, title 16/600); on paper it keeps the padding and the
+// title size the one-page A4 layout was made for (PRINT_CSS)
+const SECTION = "flex flex-col gap-2 rounded-panel border bg-card p-[var(--card-pad)] sm:p-[var(--card-pad-wide)]";
+const H2 = "type-card-title";
 
 async function FactsheetPage({ searchParams }: Props) {
   const { p, w } = await searchParams;

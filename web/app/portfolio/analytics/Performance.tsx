@@ -33,7 +33,7 @@ type YearAmounts = { year: string; amount: number }[];
 function ByYear({ title, rows, testId }: { title: string; rows: YearAmounts; testId: string }) {
   return (
     <div>
-      <h3 className="mb-1 text-xs font-semibold text-muted-foreground uppercase">{title}</h3>
+      <h3 className="type-meta mb-1 font-semibold text-ink-2">{title}</h3>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums sm:text-sm" data-testid={testId}>
         {rows.map((y) => (
           <li key={y.year}>

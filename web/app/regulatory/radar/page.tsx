@@ -10,9 +10,9 @@
 import { Suspense } from "react";
 import FeedCards from "@/app/components/FeedCards";
 import { CARD } from "@/app/components/CardBlock";
-import { NoAccessBody, NoData } from "@/app/components/Page";
+import { NoData } from "@/app/components/Page";
 import { PageTitle } from "@/app/components/PageTitle";
-import { SourcesLine } from "@/app/components/SectionCard";
+import { NoAccessCard, SourcesLine } from "@/app/components/SectionCard";
 import { SignalMark } from "@/app/components/SignalMark";
 import { PillsSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import Pager from "@/app/components/Pager";
@@ -30,6 +30,8 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 /** The newest items read for the Radar: enough for "All dates" across sixteen sources, under the API's 1,000-row cap. */
 const RADAR_LIMIT = 800;
+/** What the description under the title said: a small sentence in the page's last line, and under "no access". */
+const NOTE = "What regulators, standard setters, resolution authorities and development banks published lately.";
 
 export default function Radar({ searchParams }: { searchParams: SearchParams }) {
   return (
@@ -56,7 +58,7 @@ async function RadarPage({ searchParams }: { searchParams: SearchParams }) {
   const supabase = await createClient();
   const now = new Date();
   const loaded = await loadFeed(supabase, "radar", RADAR_IDS, RADAR_LIMIT);
-  if (loaded.kind === "no-role") return <NoAccessBody />;
+  if (loaded.kind === "no-role") return <NoAccessCard note={NOTE} />;
   const sources = [...loaded.sources.values()];
   const failed = sources.filter((s) => s.lastRun?.result === "failed").map((s) => institution(s.id)?.short ?? s.name);
   const items = loaded.items.map((it) => ({ ...it, publisher: institution(it.source_id)?.short ?? it.publisher }));
@@ -112,7 +114,7 @@ async function RadarPage({ searchParams }: { searchParams: SearchParams }) {
         <NoData>{loaded.items.length ? "Nothing matches these filters." : "No publications have been loaded yet."}</NoData>
       )}
       <SourcesLine
-        note="What regulators, standard setters, resolution authorities and development banks published lately."
+        note={NOTE}
         credits={[
           "Sources: each institution's own RSS or Atom feeds (the FDIC's through its GovDelivery topics, ADB's through its FeedBurner feed) and the World Bank's public search API; each item links to the institution's own page. BCBS publishes through the BIS",
           `No feed a script can read: ${missing.join(", ")} (docs/domain/radar-sources.md); the National Bank of Georgia publishes no feed either`,
