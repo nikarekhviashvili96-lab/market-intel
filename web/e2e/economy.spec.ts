@@ -16,9 +16,9 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { ADDED_RATE, ALLOWED_NEW, collect, enter, GONE_WITH_THE_FOLD, inTheNewTemplate, items, keyFirst, keyLine, leave, missing, NEW_CARD_HEADINGS, onRecordsClock, open, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName, withoutAddedRate, withTodaysAddresses, withTwoTopics } from "./economy-record";
-import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { ANALYSIS_BAD_LINKS, ANALYSIS_HEADLINE, ANALYSIS_MARK, ANALYSIS_OLD_MARK, FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
-const RECORD = withTodaysAddresses((JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
+const RECORD =withTodaysAddresses((JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
   states: Record<StateName, Record<OldPage, PageRecord>>;
 }).states);
 // Georgia's news shows two topics since PLAN-0013 T7 (AC-1810): the one block of the record that is read differently
@@ -177,8 +177,10 @@ test("an empty block says so: no country news in the last 30 days with its link 
     await expect(calendar, `${country.name}: on the page without opening anything`).toBeVisible();
     // the blocks in the template's order; nothing stands between the page's header and the key line (the place of
     // "What is happening", SPEC-0018 REQ-1801)
-    expect(await main.locator("[data-block]").evaluateAll((els) => els.map((e) => e.getAttribute("data-block"))), country.name).toEqual(BLOCKS);
-    expect(await main.locator(":scope > *").evaluateAll((els) => els.slice(0, 2).map((e) => e.tagName + (e.getAttribute("data-block") ?? ""))), `${country.name}: no intro`).toEqual(["HEADER", "DIVkey"]);
+    // (the owner's page opens with the owner's block "What is happening" since PLAN-0014 T7; nothing else stands
+    // between the page's header and the key line)
+    expect(await main.locator("[data-block]").evaluateAll((els) => els.map((e) => e.getAttribute("data-block"))), country.name).toEqual(["analysis", ...BLOCKS]);
+    expect(await main.locator(":scope > *").evaluateAll((els) => els.slice(0, 3).map((e) => e.tagName + (e.getAttribute("data-block") ?? ""))), `${country.name}: no intro`).toEqual(["HEADER", "SECTIONanalysis", "DIVkey"]);
     await expect(main.locator("details"), `${country.name}: nothing is folded`).toHaveCount(0);
     for (const words of GONE_WITH_THE_FOLD) await expect(main.getByText(words, { exact: true }), `${country.name}: "${words}" went with the fold`).toHaveCount(0);
     const none = main.getByText("No country news in the last 30 days");
@@ -612,4 +614,139 @@ test("who sees what: signed out → the login; no role → no access; a viewer g
   const html = await answer();
   expect(html).toContain("does not have access yet");
   for (const title of ownerOnly) expect(html, `no role: the answer holds the owner's "${title}"`).not.toContain(title);
+});
+
+// ---- SPEC-0018 step D, PLAN-0014 T7: the block "What is happening" (REQ-1810, REQ-1812 to REQ-1814; AC-1813) ----
+// The owner's alone (PLAN-0014 §5 line 3). The fake's sample texts are made-up words (e2e/fake-supabase.ts
+// SAMPLE_ANALYSES): Kazakhstan has two, every other country none.
+
+const KAZAKHSTAN = "/economy/kazakhstan";
+const ANALYSIS = 'main [data-block="analysis"]';
+/** What a page or an answer holds of the block, in words a reader — or a search of the raw answer — would find. */
+const OF_THE_BLOCK = [ANALYSIS_MARK, ANALYSIS_OLD_MARK, "What is happening", ANALYSIS_HEADLINE.title, ANALYSIS_HEADLINE.href, 'data-block="analysis"', "analysis-text", "analysis-written", "No analysis has been written", "by an AI model"];
+/** The Generate control's state, answered in place of the site's route (which would ask GitHub); the presses it got. */
+async function answerGenerate(page: Page, state: object) {
+  const presses: unknown[] = [];
+  await page.route("**/api/economy/analysis**", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: state });
+    presses.push(route.request().postDataJSON());
+    return route.fulfill({ status: 202, json: { remaining: 8, nextAt: null, reason: "ok", phase: null } });
+  });
+  return presses;
+}
+const IDLE = { remaining: 9, nextAt: null, reason: "ok", phase: null };
+
+test("who sees the analysis: the owner reads the newest text as plain text with its date and its headline; a viewer and an account without a role get no byte of it", async ({ page, context }) => {
+  test.setTimeout(300_000);
+  const post = (p: string) => fetch(`${FAKE_URL}${p}`, { method: "POST" });
+  await post("/__fake/economy?emerging=1");
+  await logIn(page);
+  await answerGenerate(page, IDLE);
+  const answer = async () => (await context.request.get(KAZAKHSTAN)).text(); // the answer as it left the server
+  const readsOfTheText = async () => {
+    await post("/__fake/counts");
+    const html = await answer();
+    const counts = (await (await fetch(`${FAKE_URL}/__fake/counts`)).json()) as { detail: Record<string, number> };
+    return { html, reads: Object.entries(counts.detail).filter(([shape]) => shape.includes("country_analys")).reduce((n, [, calls]) => n + calls, 0) };
+  };
+
+  // ---- the owner ----
+  await open(page, KAZAKHSTAN);
+  const block = page.locator(ANALYSIS);
+  await expect(block).toBeVisible();
+  expect(await page.locator("main > *").evaluateAll((els) => els.findIndex((e) => e.getAttribute("data-block") === "analysis") < els.findIndex((e) => e.getAttribute("data-block") === "key")), "the block stands above the key figures").toBe(true);
+  await expect(block.getByRole("heading", { level: 2, name: "What is happening", exact: true })).toBeVisible();
+  const text = block.getByTestId("analysis-text");
+  await expect(text).toContainText(ANALYSIS_MARK);
+  await expect(text, "the newest text, not the older one").not.toContainText(ANALYSIS_OLD_MARK);
+  // the stored text is text: its markup is read as characters, and nothing of it ran
+  await expect(text).toContainText("<b>bold</b> <script>window.__analysis = 1</script>");
+  expect(await text.locator("*").count(), "no element came out of the stored text").toBe(0);
+  expect(await page.evaluate(() => (window as unknown as { __analysis?: number }).__analysis), "no script of the stored text ran").toBeUndefined();
+  await expect(block.getByTestId("analysis-written")).toHaveText("Written Dec 26, 2026, 14:05 Tbilisi time by an AI model, from the figures on this page and the headlines below.");
+  // links: only the stored headline with a whole https address
+  const links = await block.locator("a").evaluateAll((els) => els.map((a) => [a.textContent, a.getAttribute("href")]));
+  expect(links).toEqual([[ANALYSIS_HEADLINE.title, ANALYSIS_HEADLINE.href]]);
+  await expect(block.getByTestId("analysis-headlines")).toContainText(ANALYSIS_HEADLINE.outlet);
+  const html = await page.locator(ANALYSIS).innerHTML();
+  for (const bad of [...ANALYSIS_BAD_LINKS, "Bad Wire"]) expect(html, `the block holds "${bad}"`).not.toContain(bad);
+  // 44 px targets, and nothing passes the card's sides
+  for (const target of await block.locator("a, button").all()) expect((await target.boundingBox())!.height, await target.textContent() ?? "").toBeGreaterThanOrEqual(44);
+  const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(sideways, "no sideways scroll").toBeLessThanOrEqual(0);
+  const axe = await new AxeBuilder({ page }).include(ANALYSIS).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(axe.violations.map((v) => `${v.id} — ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  const owners = await readsOfTheText();
+  expect(owners.html, "the check itself: the owner's answer holds the text").toContain(ANALYSIS_MARK);
+  expect(owners.reads, "one read of the text per page").toBe(1);
+
+  // ---- a viewer: no block, no heading, no word, no date — on the page, in the raw answer, and not even asked for ----
+  await post("/__fake/today?role=viewer");
+  await open(page, KAZAKHSTAN);
+  await expect(page.locator('main [data-block="key"]'), "the check itself: a viewer has the page").toBeVisible();
+  await expect(page.locator(ANALYSIS)).toHaveCount(0);
+  await expect(page.getByTestId("generate")).toHaveCount(0);
+  const viewers = await readsOfTheText();
+  expect(viewers.html, "the check itself: the answer is the page").toContain("Kazakhstan");
+  for (const words of OF_THE_BLOCK) expect(viewers.html, `a viewer's answer holds "${words}"`).not.toContain(words);
+  expect(viewers.reads, "a viewer's page does not ask for the text").toBe(0);
+  await page.unroute("**/api/economy/analysis**");
+  expect((await context.request.get("/api/economy/analysis?country=kz")).status(), "a viewer asks the Generate state").toBe(403);
+  expect((await context.request.post("/api/economy/analysis", { data: { country: "kz" } })).status(), "a viewer presses Generate").toBe(403);
+
+  // ---- an account without a role ----
+  await post("/__fake/today?role=none");
+  await page.goto(KAZAKHSTAN);
+  await expect(page.locator(ANALYSIS)).toHaveCount(0);
+  const nobodys = await readsOfTheText();
+  for (const words of OF_THE_BLOCK) expect(nobodys.html, `the answer of an account without a role holds "${words}"`).not.toContain(words);
+  expect(nobodys.reads, "nothing is asked for an account without a role").toBe(0);
+  expect((await context.request.get("/api/economy/analysis?country=kz")).status(), "no role asks the Generate state").toBe(401);
+  expect((await context.request.post("/api/economy/analysis", { data: { country: "kz" } })).status(), "no role presses Generate").toBe(401);
+});
+
+test("no text yet: one line and the button; opening the page starts nothing, one press starts one run", async ({ page }) => {
+  test.setTimeout(180_000);
+  await fetch(`${FAKE_URL}/__fake/economy?emerging=1`, { method: "POST" });
+  await logIn(page);
+  const presses = await answerGenerate(page, IDLE);
+  await open(page, "/economy/uzbekistan");
+  const block = page.locator(ANALYSIS);
+  await expect(block.getByTestId("analysis-none")).toHaveText("No analysis has been written yet.");
+  await expect(block.getByTestId("analysis-text")).toHaveCount(0);
+  await expect(block.getByTestId("analysis-written")).toHaveCount(0);
+  const button = block.getByRole("button", { name: "Generate" });
+  await expect(button).toBeEnabled();
+  await expect(block.getByTestId("generate-left")).toHaveText("9 of 10 left today");
+  expect((await button.boundingBox())!.height, "a 44 px target").toBeGreaterThanOrEqual(44);
+  // the card does not move when the control's state arrives: the control has its height before it
+  const before = (await block.boundingBox())!.height;
+  await page.reload();
+  await expect(block.getByTestId("generate")).toBeVisible();
+  expect(Math.abs((await block.boundingBox())!.height - before), "the card's height, with and without the state").toBeLessThanOrEqual(1);
+  await expect(button).toBeEnabled();
+  expect(presses, "opening the page — twice — started nothing").toEqual([]);
+  await button.click();
+  await expect(block.getByTestId("generate-steps")).toBeVisible();
+  expect(presses, "one press, one run, in the country's name").toEqual([{ country: "uz" }]);
+});
+
+test("Generate says why: where no analysis can be written the button is off and the reason is read", async ({ page }) => {
+  test.setTimeout(120_000);
+  await logIn(page);
+  const WHY = "None of this page's figures may be given to the AI writer, so no analysis is written.";
+  const presses = await answerGenerate(page, { refusal: WHY });
+  await open(page, "/economy/united-states");
+  const block = page.locator(ANALYSIS);
+  await expect(block.getByTestId("generate-why")).toHaveText(WHY);
+  await expect(block.getByRole("button", { name: "Generate" })).toBeDisabled();
+  await page.unroute("**/api/economy/analysis**");
+  // and the limits: none left today, with the next allowed time
+  await answerGenerate(page, { remaining: 0, nextAt: "2026-12-27T20:00:00Z", reason: "limit", phase: null });
+  await open(page, "/economy/georgia");
+  await expect(block.getByTestId("generate-left")).toHaveText("none of 10 left today · next at 00:00");
+  await expect(block.getByRole("button", { name: "Generate" })).toBeDisabled();
+  const axe = await new AxeBuilder({ page }).include(ANALYSIS).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(axe.violations.map((v) => `${v.id} — ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  expect(presses).toEqual([]);
 });

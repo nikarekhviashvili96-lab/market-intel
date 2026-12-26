@@ -8,6 +8,7 @@
 import Link from "next/link";
 import { AccountLinks } from "@/app/components/AppNav";
 import { CARD, CARD_GRID, CARD_ROWS } from "@/app/components/CardBlock";
+import CountryAnalysisCard from "@/app/components/CountryAnalysisCard";
 import { FigureCard, FigureRow } from "@/app/components/EconomyFigure";
 import FeedCards, { type CardItem } from "@/app/components/FeedCards";
 import { BarsLineChart, LinesChart } from "@/app/components/lazy-charts";
@@ -18,6 +19,7 @@ import { formatDate, formatPeriod, formatValue, periodOf, RATE_DIGITS } from "@/
 import { keepCase } from "@/lib/keep-case";
 import { FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE } from "@/lib/registry";
 import { headlineOf } from "@/lib/headline";
+import { figuresChanged, type CountryAnalysis } from "@/lib/load-country-analysis";
 import { newsFrom } from "@/lib/load-country-news";
 import type { FeedItem } from "@/lib/load-feed";
 import type { SeriesData } from "@/lib/load-many";
@@ -345,12 +347,15 @@ export default function CountryView({
   series,
   role,
   news,
+  analysis = null,
   now,
 }: {
   entry: Country;
   series: Map<string, SeriesData>;
   role: Role;
   news: StoredNews | null;
+  /** what was read for "What is happening"; null for a page with no analysis */
+  analysis?: CountryAnalysis | null;
   now: Date;
 }) {
   const d: Data = { series, role, now, today: now.toISOString().slice(0, 10), frequency: entry.frequency === true, leaveOut: entry.leaveOut === true };
@@ -383,7 +388,10 @@ export default function CountryView({
 
   return (
     <>
-      {/* the place of "What is happening" (SPEC-0018 step D): the top of the page; nothing is shown here yet */}
+      {/* "What is happening" (SPEC-0018 step D; PLAN-0014 T7) stays at the top of the page (the owner, 2026-12-25). The
+          owner's alone until the viewer's rule is merged (PLAN-0014 §5 line 3): for anyone else nothing of it is drawn
+          or sent, whatever was read. */}
+      {analysis && role === "owner" ? <CountryAnalysisCard analysis={analysis} changed={analysis.text ? figuresChanged(analysis.text, series) : false} /> : null}
 
       {/* row 1: the key figures side by side, two by two on a phone */}
       <div data-block="key">

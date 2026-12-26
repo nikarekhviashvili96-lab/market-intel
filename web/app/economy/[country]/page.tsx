@@ -14,6 +14,7 @@ import { TilesSkeleton } from "@/app/components/Skeleton";
 import { cachedCountryNews, cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
 import { COUNTRIES, countryOf, GROUP_NAMES, type Country, type CountryGroup } from "@/lib/economy/countries";
 import { listedCountries } from "@/lib/economy/listed";
+import { loadCountryAnalysis } from "@/lib/load-country-analysis";
 import { createClient } from "@/lib/supabase/server";
 import CountryView, { CountrySkeleton, newsRegionOf, windowsOf, type StoredNews } from "../CountryView";
 
@@ -90,5 +91,9 @@ async function Blocks({ entry }: { entry: Country }) {
   const now = new Date();
   const [loaded, news] = await Promise.all([loadMany(supabase, windowsOf(entry, now.toISOString().slice(0, 10))), newsOf(entry, supabase, now)]);
   if (loaded.kind === "no-role") return <NoAccessCard />;
-  return <CountryView entry={entry} series={loaded.series} role={loaded.role} news={news} now={now} />;
+  // "What is happening" (PLAN-0014 T7): one read, not kept between requests, under the reader's own rights — and only
+  // once the database has said the reader is the owner (PLAN-0014 §5 line 3). A viewer's page does not ask for it, and
+  // row-level security would answer a viewer nothing.
+  const analysis = loaded.role === "owner" ? await loadCountryAnalysis(supabase, entry.slug) : null;
+  return <CountryView entry={entry} series={loaded.series} role={loaded.role} news={news} analysis={analysis} now={now} />;
 }

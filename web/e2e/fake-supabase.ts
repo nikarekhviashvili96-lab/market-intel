@@ -928,6 +928,41 @@ const quotesOf = () =>
     };
   });
 
+// SPEC-0018 step D (PLAN-0014 T7): made-up texts of "What is happening" in the shape the job stores
+// (ingest/analysis_guard.py `store`; ADR-0114 decision 1) — sample words and numbers, never a real analysis. Kazakhstan
+// has two, the newer first (the samples stand in the order the site asks for); every other country has none, which is
+// the owner's "no text yet" state. The newer text holds markup and a script as plain characters, one headline with a
+// whole https address and three whose addresses must never become links.
+export const ANALYSIS_MARK = "SAMPLEANALYSISKZ";
+export const ANALYSIS_OLD_MARK = "SAMPLEOLDANALYSISKZ";
+export const ANALYSIS_HEADLINE = { title: "Sample headline: a lender opens a branch", href: "https://example.test/analysis/branch", outlet: "Sample Wire" };
+export const ANALYSIS_BAD_LINKS = ["http://example.test/analysis/plain", "javascript:alert(1)", "https://user:pw@example.test/analysis/named"];
+const SAMPLE_ANALYSES = [
+  {
+    id: 2, country: "kz", created_at: "2026-12-26T10:05:00Z", model: "sample",
+    body: {
+      sentences: [
+        { text: `${ANALYSIS_MARK}: this is sample text, not an analysis.`, kind: "meaning", item_ids: [], figure_ids: [] },
+        { text: "Markup stays text: <b>bold</b> <script>window.__analysis = 1</script> <a href=\"https://example.test/x\">x</a>.", kind: "meaning", item_ids: [], figure_ids: [] },
+        { text: "A sample lender opened a branch.", kind: "event", item_ids: ["n1", "n2", "n3", "n4"], figure_ids: [] },
+        { text: "No headline of the stored country news was used for this text.", kind: "note", item_ids: [], figure_ids: [] },
+      ],
+      items: [
+        { id: "n1", link: ANALYSIS_HEADLINE.href, title: ANALYSIS_HEADLINE.title, outlet: ANALYSIS_HEADLINE.outlet, source: "samplewire", published_at: "2026-12-20T08:00:00Z" },
+        ...ANALYSIS_BAD_LINKS.map((link, i) => ({ id: `n${i + 2}`, link, title: `Sample headline with a bad address ${i + 1}`, outlet: "Bad Wire", source: "badwire", published_at: "2026-12-19T08:00:00Z" })),
+      ],
+    },
+    figures: [],
+    sources: ["imf", "worldbank", "samplewire"],
+  },
+  {
+    id: 1, country: "kz", created_at: "2026-12-20T09:00:00Z", model: "sample",
+    body: { sentences: [{ text: `${ANALYSIS_OLD_MARK}: an older sample text.`, kind: "meaning", item_ids: [], figure_ids: [] }], items: [] },
+    figures: [],
+    sources: ["imf"],
+  },
+];
+
 export const TABLES: Record<string, Record<string, unknown>[]> = {
   "core.series": [
     {
@@ -987,6 +1022,9 @@ export const TABLES: Record<string, Record<string, unknown>[]> = {
   // SPEC-0025 / ADR-0116 (PLAN-0016 T6): Research's requests and reports, as T3's migration makes them; the owner's alone
   "markets.research_requests": [],
   "markets.research_reports": [],
+  // SPEC-0018 step D / ADR-0114 (PLAN-0014 T7): the stored texts of "What is happening" — the owner's alone, as
+  // row-level security answers (readableRows: nothing for a viewer or an account without a role)
+  "markets.country_analyses": SAMPLE_ANALYSES,
   "markets.quotes_latest": quotesOf(),
   // SPEC-0006: General holds the seven demo tickers, a second sample list holds two of them
   "portfolio.watchlists": [

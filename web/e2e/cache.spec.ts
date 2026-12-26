@@ -194,7 +194,11 @@ test("the second request of the same role asks the data API for the role only �
       table[role][p.name] = { cold: cold.rest, warm: warm.rest, detail: warm.detail };
       if (FULLY_CACHED.has(p.name)) {
         expect(cold.rest, `${role} ${p.name}: the first request reads from the database`).toBeGreaterThan(1);
-        expect(warm.rest, `${role} ${p.name}: warm — ${JSON.stringify(warm.detail)}`).toBeLessThanOrEqual(1);
+        // PLAN-0014 T7: the owner's country page also reads the newest text of "What is happening", which is never
+        // kept between requests (PLAN-0014 §4) — that one read and no other; a viewer's page does not ask for it
+        const analysis = Object.entries(warm.detail).filter(([shape]) => shape.startsWith("markets.country_analyses")).reduce((n, [, calls]) => n + calls, 0);
+        expect(analysis, `${role} ${p.name}: reads of the analysis — ${JSON.stringify(warm.detail)}`).toBe(role === "owner" && p.path.startsWith("/economy/") ? 1 : 0);
+        expect(warm.rest - analysis, `${role} ${p.name}: warm — ${JSON.stringify(warm.detail)}`).toBeLessThanOrEqual(1);
       } else {
         expect(warm.rest, `${role} ${p.name}: warm is not more than cold`).toBeLessThanOrEqual(cold.rest);
       }
