@@ -348,8 +348,9 @@ def test_prepare_reads_a_request_with_its_real_sql(s) -> None:
 
 
 def test_prepare_counts_todays_comparisons_of_one_standard_with_its_real_sql(s) -> None:
-    _, one = saved(s, mode="comparison", standards=[check.GOOD_PRACTICE])
-    _, two = saved(s, mode="comparison", standards=[check.GOOD_PRACTICE, "brrd"])
+    owner, one = saved(s, mode="comparison", standards=[check.GOOD_PRACTICE])
+    # the same owner saves the second one: the database allows a single owner account
+    two = s.rows(REQUEST, request(owner, mode="comparison", standards=[check.GOOD_PRACTICE, "brrd"]))[0][0]
     s.role(JOB)
     since = dt.datetime.now(dt.UTC) - dt.timedelta(hours=1)
     assert s.conn.execute(prepare.SQL_SINGLE, (since,)).fetchone() == ([],)
