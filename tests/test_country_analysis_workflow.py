@@ -377,4 +377,6 @@ def test_the_probes_question_gets_the_two_folders_and_nothing_secret() -> None:
     assert f'echo "$GITHUB_WORKSPACE/{analysis_probe.ABSOLUTE}"' in script
     assert f'echo "$RUNNER_TEMP/{analysis_probe.IN_TEMP}"' in script
     assert script.index('if [ "$MODE" = probe ]; then') < script.index("$GITHUB_WORKSPACE") < script.index("fi\n")
-    assert analysis_probe.ENV_NAME not in WORKFLOW and "secrets." not in prompt
+    assert "secrets." not in prompt
+    # nothing is added to the job's variables: GitHub prints them at the head of every later step's log
+    assert "GITHUB_ENV" not in WORKFLOW and "GITHUB_ENV" not in (ROOT / "ingest/analysis_probe.py").read_text(encoding="utf-8")

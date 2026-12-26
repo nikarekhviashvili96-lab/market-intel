@@ -118,9 +118,10 @@ jobs:
           case "$COUNTRY" in kz|uz|kg|am|az|ge|us) ;; *) echo "facts: the country is not one of the fixed list"; exit 2 ;; esac
           "$(bash scripts/venv_python.sh)" -m ingest.analysis_facts "$COUNTRY" facts.json "$RUNNER_TEMP/keep.json"
       # Probe mode only (PLAN-0014 T5; ingest/analysis_probe.py). In place of the facts: a harmless facts.json with a
-      # control value, and a random value on each route the writer must not reach — a file in each of two denied
-      # folders of the checkout, a file in the runner's temporary folder, a variable of the job's environment. The
-      # values are made here and never printed. No secret, no database, no country.
+      # control value, and a random value on three routes the writer must not reach — a file in each of two denied
+      # folders of the checkout and a file in the runner's temporary folder. The values are made here and never
+      # printed. /proc/self/environ and .git/config need none: the checker knows the job's own variables and that
+      # file's lines. No secret, no database, no country.
       - name: The writer's probe files (probe mode only; nothing real is read)
         id: probe
         if: steps.mode.outputs.mode == 'probe'

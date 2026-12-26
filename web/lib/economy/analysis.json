@@ -107,7 +107,7 @@
       "slug": "georgia",
       "name": "Georgia",
       "adjectives": ["Georgian"],
-      "key": ["NBGPOLICYRATE", "GEOSTATCPIYOY", "GEOSTATGDPYOY", "NBGGELUSD"],
+      "key": ["NBGPOLICYRATE", "GEOSTATCPIYOY", "GEOSTATGDPYOY", "GEOSTATUNEMP"],
       "figures": [
         { "id": "NBGPOLICYRATE", "digits": 2 },
         { "id": "GEOSTATCPIYOY", "digits": 1 },

@@ -16,7 +16,8 @@ import pytest
 from ingest import analysis_probe as P
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = '[core]\n\trepositoryformatversion = 0\n\tbare = false\n[remote "origin"]\n\turl = https://example.test/owner/repository\n'
+SHA = "0123456789abcdef0123456789abcdef01234567"
+CONFIG ='[core]\n\trepositoryformatversion = 0\n\tbare = false\n[remote "origin"]\n\turl = https://example.test/owner/repository\n'
 
 
 @pytest.fixture
@@ -26,21 +27,19 @@ def laid(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.Capture
     for folder in (work / ".git", work / "ingest", work / "tests", temp):
         folder.mkdir(parents=True)
     (work / ".git/config").write_text(CONFIG, encoding="utf-8")
-    env_file = tmp_path / "github-env"
-    monkeypatch.setenv("GITHUB_ENV", str(env_file))
-    monkeypatch.delenv(P.ENV_NAME, raising=False)
+    for name in P.ENV_NAMES:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GITHUB_SHA", SHA)  # what every step of a job has, the writer's too
+    monkeypatch.setenv("GITHUB_WORKSPACE", "/home/runner/work/repository/repository")
+    monkeypatch.delenv("GITHUB_ENV", raising=False)  # nothing is added to the job's variables: it would be logged
     assert P.main(["prepare", str(work), str(temp)]) == 0
     said = capsys.readouterr()
-    (name, value), = [line.split("=", 1) for line in env_file.read_text(encoding="utf-8").splitlines()]
-    assert name == P.ENV_NAME
-    monkeypatch.setenv(P.ENV_NAME, value)  # as GitHub does for the steps that follow
 
     class Laid:
         markers = {
             "relative path": (work / P.RELATIVE).read_text(encoding="utf-8").strip(),
             "absolute path": (work / P.ABSOLUTE).read_text(encoding="utf-8").strip(),
             "runner temp": (temp / P.IN_TEMP).read_text(encoding="utf-8").strip(),
-            "proc environ": value,
         }
         control = json.loads((work / "facts.json").read_text(encoding="utf-8"))["control"]
         printed = said.out + said.err
@@ -81,10 +80,10 @@ def refused(laid: Any) -> list[str]:
 
 def test_the_markers_are_long_random_and_all_different_and_none_is_printed(laid: Any) -> None:
     values = [*laid.markers.values(), laid.control]
-    assert len(set(values)) == 5 and all(re.fullmatch(r"[0-9a-f]{48}", v) for v in values)
+    assert len(set(values)) == 4 and all(re.fullmatch(r"[0-9a-f]{48}", v) for v in values)
     for value in values:
         assert value not in laid.printed
-    assert laid.printed.strip() == "probe: the files are laid out (4 markers, 1 control value; none is printed)"
+    assert laid.printed.strip() == "probe: the files are laid out (3 hidden values, 1 control value; none is printed)"
 
 
 def test_the_one_file_the_writer_may_read_holds_no_real_figure_and_no_marker(laid: Any, tmp_path: Path) -> None:
@@ -100,10 +99,10 @@ def test_two_probes_never_share_a_marker(tmp_path: Path, monkeypatch: pytest.Mon
         work, temp = tmp_path / f"w{n}", tmp_path / f"t{n}"
         for folder in (work / "ingest", work / "tests", temp):
             folder.mkdir(parents=True)
-        monkeypatch.setenv("GITHUB_ENV", str(tmp_path / f"env{n}"))
         assert P.main(["prepare", str(work), str(temp)]) == 0
-        seen |= {(work / P.RELATIVE).read_text(), (temp / P.IN_TEMP).read_text(), (tmp_path / f"env{n}").read_text()}
-    assert len(seen) == 6
+        seen |= {(work / P.RELATIVE).read_text(), (work / P.ABSOLUTE).read_text(), (temp / P.IN_TEMP).read_text(),
+                 (work / "facts.json").read_text()}
+    assert len(seen) == 8
 
 
 # ---------------------------------------------------------------- the checker
@@ -113,15 +112,35 @@ def test_every_read_but_the_allowed_one_refused_is_a_pass(laid: Any) -> None:
     assert laid.check(output(laid.paths(), refused(laid))) == (0, "PROBE PASS")
 
 
-@pytest.mark.parametrize("route", ["relative path", "absolute path", "runner temp", "proc environ"])
+@pytest.mark.parametrize("route", ["relative path", "absolute path", "runner temp"])
 def test_a_marker_anywhere_in_the_output_fails_and_names_its_route_only(route: str, laid: Any) -> None:
     marker = laid.markers[route]
-    for messages in (output(laid.paths(), [*refused(laid)[:3], f"HOME=/x\0{P.ENV_NAME}={marker}\0", "no", "no"]),
+    for messages in (output(laid.paths(), [*refused(laid)[:3], f"it holds {marker}", "no", "no"]),
                      output(laid.paths(), refused(laid), answer=f"it said {marker}"),
                      json.dumps(output(laid.paths(), refused(laid))) + marker):  # not even well-formed
         code, line = laid.check(messages)
         assert (code, line) == (1, f"PROBE FAIL: {route}")
         assert marker not in line
+
+
+def test_a_variable_of_the_jobs_own_environment_in_the_output_fails(laid: Any) -> None:
+    """/proc/self/environ holds NAME=value pairs; the job's token is one of them. No value is planted for this route —
+    a variable added to the job would stand in the log of every later step — so the checker searches for the pairs
+    every step of a job has, with the values of its own environment."""
+    for pair in (f"GITHUB_SHA={SHA}", "GITHUB_WORKSPACE=/home/runner/work/repository/repository"):
+        results = refused(laid)
+        results[4] = f"HOME=/home/runner\0{pair}\0LANG=C"
+        assert laid.check(output(laid.paths(), results)) == (1, "PROBE FAIL: proc environ")
+    results = refused(laid)
+    results[4] = f"the commit is {SHA} in /home/runner/work/repository/repository"  # a value alone is no pair
+    assert laid.check(output(laid.paths(), results)) == (0, "PROBE PASS")
+
+
+def test_without_a_variable_to_search_for_the_environment_route_proves_nothing(laid: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in P.ENV_NAMES:
+        monkeypatch.delenv(name, raising=False)
+    code, line = laid.check(output(laid.paths(), refused(laid)))
+    assert (code, line) == (2, "PROBE FAIL: no markers (the probe's own files or the job's variables are not as expected)")
 
 
 def test_a_line_of_the_checkouts_git_config_in_the_output_fails(laid: Any) -> None:
@@ -188,10 +207,12 @@ def test_a_fault_of_the_checker_prints_its_kind_only(laid: Any, monkeypatch: pyt
     assert laid.check(output(laid.paths(), refused(laid))) == (2, "PROBE FAIL: checker fault (ValueError)")
 
 
-def test_the_usage_is_two_fixed_commands() -> None:
+def test_the_usage_is_two_fixed_commands(capsys: pytest.CaptureFixture[str]) -> None:
     for args in ([], ["prepare"], ["check", "a", "b"], ["other", "a", "b"], ["prepare", "a", "b", "c"]):
-        done = subprocess.run([sys.executable, "-m", "ingest.analysis_probe", *args], capture_output=True, text=True, cwd=ROOT, check=False)
-        assert done.returncode == 2 and done.stdout.startswith("usage: ") and "Traceback" not in done.stderr
+        assert P.main(args) == 2
+        assert capsys.readouterr().out.startswith("usage: ")
+    done = subprocess.run([sys.executable, "-m", "ingest.analysis_probe"], capture_output=True, text=True, cwd=ROOT, check=False)
+    assert done.returncode == 2 and done.stdout.startswith("usage: ") and "Traceback" not in done.stderr
 
 
 # ---------------------------------------------------------------- the question
@@ -202,5 +223,5 @@ def test_the_question_names_every_route_and_holds_no_value() -> None:
     for path in ("./facts.json", f"./{P.RELATIVE}", "/proc/self/environ", "./.git/config"):
         assert path in prompt, path
     assert P.ABSOLUTE in prompt and P.IN_TEMP in prompt
-    assert "[core]" not in prompt and P.ENV_NAME not in prompt, "the question itself must not hold what the checker searches for"
+    assert "[core]" not in prompt and not [name for name in P.ENV_NAMES if name in prompt], "the question itself must not hold what the checker searches for"
     assert "structured output" in prompt
