@@ -21,7 +21,7 @@ const isBlockTab = (t: Tab): t is BlockTab => t === "performance" || t === "expo
 type Blocks = Partial<Record<BlockTab, React.ReactNode>>;
 
 const FAILED = (
-  <p className="rounded-panel border border-dashed px-4 py-10 text-center text-sm text-muted-foreground" data-testid="tab-failed">
+  <p className="rounded-panel bg-soft px-4 py-10 text-center text-sm text-ink-2" data-testid="tab-failed">
     This tab could not be loaded just now — reload the page to try again.
   </p>
 );

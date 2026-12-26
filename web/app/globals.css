@@ -284,10 +284,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  /* font-sans = the body font; font-serif = the heading font, which is the same Schibsted Grotesk in both themes
-     since 2026-12-26 — the name stays only so that a class written before then cannot fall back to a browser's serif */
+  /* one typeface (the owner's order of 2026-12-26): no serif class is left on the site, so no serif font is named */
   --font-sans: var(--font-body);
-  --font-serif: var(--font-heading);
   --font-mono: var(--stack-mono);
 }
 
@@ -478,20 +476,6 @@ table {
 }
 .today-page table {
   font-size: 14px;
-}
-
-/*
- * Section titles of the pages not rebuilt yet: 24/600 with no rule above them in either theme ("No thick black section
- * lines anywhere", the owner's order of 2026-12-26); in dark still in the amber accent (owner's decision, 2026-12-15)
- * until each page gets its cards.
- */
-.section-title {
-  font-size: 24px;
-  line-height: 1.2;
-  font-weight: 600;
-}
-[data-theme="dark"] .section-title {
-  color: var(--accent);
 }
 
 /*

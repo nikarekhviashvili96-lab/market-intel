@@ -105,8 +105,10 @@ def test_a_central_banks_own_item_belongs_to_its_country_and_passes() -> None:
     assert classify("Meeting with colleagues from Kazakhstan", "cbunews") == (("kz", "uz"), True)
 
 
-def test_no_feed_may_be_given_to_the_writer_yet() -> None:
-    """The mark of REQ-1808: "no" for every feed until step D records each outlet's terms."""
-    assert country_news.WRITER_MAY_READ == frozenset()
+def test_only_oc_media_may_be_given_to_the_writer() -> None:
+    """The mark of REQ-1808. Step C's "no for every feed" ended with step D (PLAN-0014 T2), which recorded each outlet's
+    terms: "yes" for OC Media alone; the record and its test are in tests/test_country_analysis_facts.py."""
+    assert country_news.WRITER_MAY_READ == frozenset({"ocmedia"})
+    assert country_news.may_give_to_writer("ocmedia") is True
     for source_id in ("eurasianet", "astanatimes", "kursiv", "cbunews", "newsam", "bne", "timesca", "kg24", "never heard of"):
         assert country_news.may_give_to_writer(source_id) is False

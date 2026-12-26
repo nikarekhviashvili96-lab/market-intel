@@ -6,8 +6,9 @@
 import { SeriesChart } from "./lazy-charts";
 import PillRow from "./PillRow";
 import StaleBadge from "./StaleBadge";
+import { CARD, CardBlock } from "./CardBlock";
+import { PageTitle } from "./PageTitle";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { changesInBp, formatBp, minStepFor } from "@/lib/chart-math";
 import { formatDate, formatPeriod, formatPp, formatValue } from "@/lib/format";
 import { headlineOf } from "@/lib/headline";
@@ -27,16 +28,21 @@ type Props = {
   /** Only for a series of forecasts: this calendar year. Its value is the headline — not the farthest year's — and
    *  nothing on the page compares one forecast with another as if they had been measured. */
   forecastYear?: number;
+  /** The series is the price of a thing one can own (a stock, a fund): its changes take green and red. Left out for
+   *  an economy figure, a rate or an index, whose changes are neutral grey (the owner's order of 2026-12-26). */
+  owned?: boolean;
 };
 
 const VARIANT = { 1: "up", 0: "flat", [-1]: "down" } as const;
 
-function ChangeItem({ testId, label, text }: { testId: string; label: string; text: string }) {
+/** `owned`: the price of a thing one can own — the up or down colour; every other series (a rate, an economy figure,
+ *  an exchange rate) is neutral grey whatever the sign. The sign in the text says which way it went in both. */
+export function ChangeItem({ testId, label, text, owned }: { testId: string; label: string; text: string; owned: boolean }) {
   const sign = signOf(text);
   return (
-    <span data-testid={testId} className="flex items-center gap-1.5">
-      <span className="text-muted-foreground">{label}</span>{" "}
-      <Badge variant={sign === null ? "flat" : VARIANT[sign]} className="text-sm">
+    <span data-testid={testId} data-tone={owned ? "owned" : "neutral"} className="flex items-center gap-1.5">
+      <span className="text-ink-2">{label}</span>{" "}
+      <Badge variant={sign === null || !owned ? "flat" : VARIANT[sign]} className="text-sm">
         {text}
       </Badge>
     </span>
@@ -45,7 +51,7 @@ function ChangeItem({ testId, label, text }: { testId: string; label: string; te
 
 const yearOf = (p: Point) => p.date.slice(0, 4);
 
-export default function SeriesView({ entry, points, retrievedOn, stale = null, digits, forecastYear }: Props) {
+export default function SeriesView({ entry, points, retrievedOn, stale = null, digits, forecastYear, owned = false }: Props) {
   // the range is in the address (?range=5Y; SPEC-0016 REQ-1621): Back and a copied link return to it
   const [range, setRange] = useUrlChoice<RangeKey>("range", RANGES, "1Y");
   const forecast = forecastYear !== undefined;
@@ -65,28 +71,27 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null, d
     : signed(v, entry.unitSymbol, head.digits);
 
   return (
-    <article className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-[44px] dark:text-accent">{entry.shortTitle}</h1>
-        <p className="max-w-3xl text-sm text-muted-foreground">{entry.title}</p>
-      </header>
+    // the look of the owner's order of 2026-12-26: the title 28/700 with no description under it, the figure and its
+    // chart in one card, what the series is in a second card, the source in one small line at the end
+    <article className="flex flex-col gap-[var(--card-gap)]">
+      <PageTitle title={entry.shortTitle} />
 
-      <Card className="gap-5">
-        <CardContent className="flex flex-col gap-5">
+      <div data-slot="card" className={CARD}>
+        <div className="flex flex-col gap-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="flex flex-col gap-2">
               <p className="flex flex-wrap items-baseline gap-x-3">
-                <span data-testid="latest-value" className="font-serif text-4xl font-semibold tracking-tight tabular-nums">
+                <span data-testid="latest-value" className="type-figure tabular-nums">
                   {formatValue(latest.value, entry.unitSymbol, head.digits)}
                 </span>
-                <span data-testid="latest-date" className="text-sm text-muted-foreground">
+                <span data-testid="latest-date" className="type-meta text-ink-2">
                   {forecast ? `IMF forecast ${yearOf(latest)}` : formatPeriod(latest.date, entry.frequency)}
                 </span>
               </p>
               {forecast ? null : (
-                <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums">
-                  <ChangeItem testId="change-1d" label={priorLabel(entry.frequency)} text={text(change.oneDay, exact.previous)} />
-                  <ChangeItem testId="change-1y" label="1Y" text={text(change.oneYear, exact.oneYear)} />
+                <p className="type-body flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+                  <ChangeItem testId="change-1d" label={priorLabel(entry.frequency)} text={text(change.oneDay, exact.previous)} owned={owned} />
+                  <ChangeItem testId="change-1y" label="1Y" text={text(change.oneYear, exact.oneYear)} owned={owned} />
                 </p>
               )}
               <StaleBadge text={stale} />
@@ -110,7 +115,7 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null, d
           </div>
 
           {forecast ? (
-            <p className="text-sm text-muted-foreground">{`Every year on this chart, ${yearOf(points[0])} to ${yearOf(last)}, is an IMF forecast.`}</p>
+            <p className="type-body text-ink-2">{`Every year on this chart, ${yearOf(points[0])} to ${yearOf(last)}, is an IMF forecast.`}</p>
           ) : null}
 
           <SeriesChart
@@ -122,17 +127,21 @@ export default function SeriesView({ entry, points, retrievedOn, stale = null, d
             digits={head.digits}
             forecast={forecast}
           />
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
-      <section className="flex flex-col gap-2 text-sm">
-        <p>
-          Units: {entry.units} · {entry.frequency}
-        </p>
-        <p className="max-w-3xl text-muted-foreground">{entry.description}</p>
-      </section>
+      <CardBlock title="About this series">
+        <div className="type-body flex flex-col gap-2">
+          {/* the series' full name stood under the page title; it is a fact of the series, so it stands here */}
+          <p className="max-w-3xl font-medium">{entry.title}</p>
+          <p>
+            Units: {entry.units} · {entry.frequency}
+          </p>
+          <p className="max-w-3xl text-ink-2">{entry.description}</p>
+        </div>
+      </CardBlock>
 
-      <footer className="flex flex-col gap-1.5 border-t pt-6 text-xs text-muted-foreground">
+      <footer data-testid="sources" className="type-meta text-ink-3 [&>p]:mr-1.5 [&>p]:inline">
         <p>
           {entry.creditLine}. Retrieved {formatDate(retrievedOn)}.
         </p>

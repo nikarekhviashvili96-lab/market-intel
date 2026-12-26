@@ -2,7 +2,6 @@
 // data block has a grey placeholder of about its own shape until its data arrives. Server components, no script; the
 // pulse stops for a visitor who asked for reduced motion. `role="status"` tells a screen reader the block is loading.
 import { cn } from "@/lib/utils";
-import { TILE_COLUMNS } from "./Page";
 
 export function Bone({ className }: { className?: string }) {
   return <div aria-hidden="true" className={cn("rounded-md bg-muted motion-safe:animate-pulse", className)} />;
@@ -21,7 +20,8 @@ export function TilesSkeleton({ count = 8, label = "figures" }: { count?: number
   return (
     <Block label={label}>
       <Bone className="h-3 w-24" />
-      <div className={TILE_COLUMNS}>
+      {/* the cards' own grid: 16 px between the placeholders, as between the cards that replace them */}
+      <div className="grid grid-cols-1 gap-[var(--card-gap)] md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {Array.from({ length: count }, (_, i) => (
           <Bone key={i} className="h-28 rounded-panel" />
         ))}
@@ -44,7 +44,7 @@ export function RowsSkeleton({ rows = 8, label = "list" }: { rows?: number; labe
   return (
     <Block label={label} className="gap-2">
       {Array.from({ length: rows }, (_, i) => (
-        <Bone key={i} className="h-11" />
+        <Bone key={i} className="h-11 rounded-[10px]" />
       ))}
     </Block>
   );

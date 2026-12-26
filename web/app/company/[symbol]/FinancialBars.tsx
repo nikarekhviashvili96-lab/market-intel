@@ -33,7 +33,7 @@ export default function FinancialBars({ financials }: { financials: Financials }
   ];
   return (
     <div className="flex flex-col gap-4" data-testid="financials">
-      <div role="group" aria-label="Period" className="flex w-fit rounded-ctl border p-0.5 text-xs">
+      <div role="group" aria-label="Period" className="flex w-fit gap-1 rounded-[11px] bg-[var(--seg-track)] p-[3px]">
         {([["Annual", true], ["Quarterly", false]] as const).map(([label, a]) => (
           <button
             key={label}
@@ -41,7 +41,7 @@ export default function FinancialBars({ financials }: { financials: Financials }
             aria-pressed={annual === a}
             disabled={a ? !hasAnnual : !financials.quarterly.length}
             onClick={() => setPeriod(a ? "annual" : "quarterly")}
-            className={cn("min-h-11 rounded px-3 font-medium disabled:opacity-40", annual === a ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-hover")}
+            className="min-h-11 rounded-[8px] px-3 text-sm font-medium text-ink-2 transition-colors hover:text-ink disabled:opacity-40 aria-pressed:bg-accent aria-pressed:text-accent-on"
           >
             {label}
           </button>
@@ -61,7 +61,7 @@ function Small({ measure, periods, annual }: { measure: Measure; periods: Period
   const any = rows.some((r) => r.value !== null);
   return (
     <section aria-label={measure.title} className="flex min-w-0 flex-col gap-1">
-      <h3 className={cn("text-sm font-medium", keepCase(measure.title))}>{measure.title}</h3>
+      <h3 className={cn("type-body font-semibold", keepCase(measure.title))}>{measure.title}</h3>
       {any ? (
         <ChartContainer config={CONFIG} className="h-24" initialDimension={{ width: 300, height: 96 }}>
           <BarChart data={rows} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
@@ -84,12 +84,12 @@ function Small({ measure, periods, annual }: { measure: Measure; periods: Period
           </BarChart>
         </ChartContainer>
       ) : (
-        <p className="flex h-24 items-center text-xs text-muted-foreground">Not given by Yahoo for these periods.</p>
+        <p className="type-meta flex h-24 items-center text-ink-2">Not given by Yahoo for these periods.</p>
       )}
-      <dl className="grid grid-cols-4 gap-1 text-center text-xs leading-tight tabular-nums">
+      <dl className="type-meta grid grid-cols-4 gap-1 text-center tabular-nums">
         {rows.map((r) => (
           <div key={r.end} className="min-w-0">
-            <dt className="truncate text-muted-foreground">{periodLabel(r.end, annual).replace(/^FY /, "")}</dt>
+            <dt className="truncate text-ink-2">{periodLabel(r.end, annual).replace(/^FY /, "")}</dt>
             <dd className="truncate font-medium">{r.text}</dd>
           </div>
         ))}

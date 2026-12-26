@@ -134,7 +134,7 @@ function Form({ onStarted, blocked }: { onStarted: () => void; blocked: boolean 
   );
   const control = cn(inputClass, "min-h-11 sm:min-h-0");
   return (
-    <form onSubmit={start} aria-label="Generate newsletter" className="flex max-w-2xl flex-col gap-4 rounded-panel border bg-card px-4 py-4 sm:px-5" data-testid="generate-form">
+    <form onSubmit={start} aria-label="Generate newsletter" className="flex max-w-2xl flex-col gap-4 rounded-panel border bg-card p-[var(--card-pad)] shadow-none sm:p-[var(--card-pad-wide)]" data-testid="generate-form">
       <fieldset className="flex flex-col gap-1">
         <legend className="pb-1 text-xs font-semibold text-muted-foreground">Period</legend>
         {radio("since", "Since my last issue")}

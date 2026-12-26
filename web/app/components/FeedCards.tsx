@@ -24,9 +24,10 @@ export type CardItem = FeedItem & { label: string; sentiment?: Judgement; theme?
 export default function FeedCards({ items, now, label, pictures }: { items: CardItem[]; now: Date; label: string; pictures: boolean }) {
   return (
     <Card className="gap-0 py-0">
-      <ul aria-label={label} className="divide-y">
+      {/* the card of the owner's order of 2026-12-26: rows parted by a 1 px line, the card's padding at the sides */}
+      <ul aria-label={label} className="divide-y divide-[var(--rule)]">
         {items.map((it) => (
-          <li key={it.link} className="flex gap-3.5 px-4 py-3.5">
+          <li key={it.link} className="flex gap-3.5 px-[var(--card-pad)] py-3.5 sm:px-[var(--card-pad-wide)]">
             {pictures ? (
               <Thumbnail src={it.image_url} publisher={it.publisher} domain={publisherDomain(it.publisher)} />
             ) : (
@@ -39,14 +40,14 @@ export default function FeedCards({ items, now, label, pictures }: { items: Card
                   href={it.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="line-clamp-3 text-[15px] leading-snug font-medium text-foreground decoration-primary/60 underline-offset-2 hover:underline"
+                  className="line-clamp-3 text-base leading-snug font-medium text-foreground decoration-primary/60 underline-offset-2 hover:underline"
                 >
                   {it.title}
                 </a>
               ) : (
-                <span className="line-clamp-3 text-[15px] leading-snug font-medium text-foreground">{it.title}</span>
+                <span className="line-clamp-3 text-base leading-snug font-medium text-foreground">{it.title}</span>
               )}
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <span className="type-meta flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-2">
                 <span className="flex items-center gap-1.5 font-medium text-foreground/80">
                   {pictures ? <SourceLogo name={it.publisher} domain={publisherDomain(it.publisher)} size={16} /> : null}
                   {it.publisher}
