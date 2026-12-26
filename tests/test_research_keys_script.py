@@ -8,10 +8,12 @@ reviewed again (critic-security, 2026-12-26: S2, S3).
 """
 from __future__ import annotations
 
+import hashlib
 import re
 from pathlib import Path
 
-SCRIPT = (Path(__file__).resolve().parents[1] / "scripts" / "make_research_keys.sh").read_text(encoding="utf-8")
+REVIEWED = "bcac35d1d67f3409a71b4260da1a3031d3fddcf4c14bc60213a4eadd200843ab"
+SCRIPT =(Path(__file__).resolve().parents[1] / "scripts" / "make_research_keys.sh").read_text(encoding="utf-8")
 CODE = "\n".join(line for line in SCRIPT.splitlines() if not line.lstrip().startswith("#"))
 STATEMENTS = [line.strip() for line in CODE.splitlines() if line.strip()]
 
@@ -22,6 +24,14 @@ RESULT = ("MSYS2_ARG_CONV_EXCL='*' openssl req -x509 -newkey rsa:3072 -noenc -ke
 CHECK = ('openssl x509 -in "$CERT.new" -noout -pubkey 2>/dev/null | openssl pkey -pubin -noout -text 2>/dev/null'
          ' | grep "Public-Key: (3072 bit)" >/dev/null || { echo "')
 STOP = re.compile(r'^make_research_keys: FAILED at [^"$`\\]*" >&2; exit 1; \}$')  # fixed words, then the script stops
+
+
+def test_the_script_is_the_one_that_was_reviewed() -> None:
+    """The tests below explain single rules; this one pins everything. critic-security read exactly this code on
+    2026-12-26 (two rounds). Any change to a line that is not a comment - a new line, a switched-off pipefail, another
+    file read in, a loop around the key steps - changes the fingerprint: have the script reviewed again, then set the
+    new value here in the same commit."""
+    assert hashlib.sha256(CODE.encode("utf-8")).hexdigest() == REVIEWED
 
 
 def the_one(start: str) -> str:
@@ -84,6 +94,6 @@ def test_tracing_is_off_and_a_failed_step_stops_it() -> None:
 def test_the_certificate_is_checked_before_it_takes_the_old_ones_place() -> None:
     assert re.findall(r'^CERT="([^"]*)"$', CODE, flags=re.M) == ["ingest/research/result-certificate.crt"]
     order = [STATEMENTS.index(the_one(start)) for start in (REQUEST, RESULT, CHECK)]
-    move = STATEMENTS.index('mv -f "$CERT.new" "$CERT"')
+    move = STATEMENTS.index(the_one('mv -f "$CERT.new" "$CERT" || { echo "make_research_keys: FAILED at moving the certificate'))
     assert order == sorted(order) and order[-1] < move
     assert CODE.count("mv ") == 1 and "rm " not in CODE and "cp " not in CODE

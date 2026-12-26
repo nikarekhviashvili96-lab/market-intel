@@ -47,6 +47,6 @@ echo "stored: RESEARCH_RESULT_KEY"
 # 3. The certificate is public. Check that it is one before it replaces the old one. (grep reads to the end: with -q
 #    it would stop at the first match and openssl could fail on a closed pipe.)
 openssl x509 -in "$CERT.new" -noout -pubkey 2>/dev/null | openssl pkey -pubin -noout -text 2>/dev/null | grep "Public-Key: (3072 bit)" >/dev/null || { echo "make_research_keys: FAILED at the certificate - RESEARCH_RESULT_KEY already holds the NEW key, which does not fit the committed certificate; do not start Research; run the script again until it ends with 'done'" >&2; exit 1; }
-mv -f "$CERT.new" "$CERT"
+mv -f "$CERT.new" "$CERT" || { echo "make_research_keys: FAILED at moving the certificate - RESEARCH_RESULT_KEY already holds the NEW key, which does not fit the committed certificate; do not start Research; run the script again until it ends with 'done'" >&2; exit 1; }
 echo "written: $CERT (public; commit it before any Research run)"
 echo "done: both secrets are stored for $REPO; their names and dates: gh secret list --repo $REPO"
