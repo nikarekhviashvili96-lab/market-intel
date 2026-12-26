@@ -33,9 +33,9 @@ export function CustomShocks({ holdings }: { holdings: { assetClass: AssetClass;
           <thead className="text-xs text-muted-foreground">
             <tr className="border-b">
               <th scope="col" className="py-2 text-left font-medium">Asset class</th>
-              <th scope="col" className="py-2 text-right font-medium">Value</th>
-              <th scope="col" className="py-2 text-right font-medium">Shock, %</th>
-              <th scope="col" className="py-2 text-right font-medium">In dollars</th>
+              <th scope="col" className="py-2 pl-3 text-right font-medium">Value</th>
+              <th scope="col" className="py-2 pl-3 text-right font-medium">Shock, %</th>
+              <th scope="col" className="py-2 pl-3 text-right font-medium">In dollars</th>
             </tr>
           </thead>
           <tbody>
@@ -45,8 +45,8 @@ export function CustomShocks({ holdings }: { holdings: { assetClass: AssetClass;
               return (
                 <tr key={c} className="border-b">
                   <th scope="row" className="py-1.5 text-left font-semibold">{classInfo(c).label}</th>
-                  <td className="py-1.5 text-right">{money(holdings.filter((h) => h.assetClass === c).reduce((a, h) => a + h.marketValue, 0))}</td>
-                  <td className="py-1.5 text-right">
+                  <td className="py-1.5 pl-3 text-right whitespace-nowrap">{money(holdings.filter((h) => h.assetClass === c).reduce((a, h) => a + h.marketValue, 0))}</td>
+                  <td className="py-1.5 pl-3 text-right whitespace-nowrap">
                     <input
                       className={cn(inputClass, "ml-auto w-16 text-right sm:w-20")}
                       inputMode="decimal"
@@ -56,15 +56,15 @@ export function CustomShocks({ holdings }: { holdings: { assetClass: AssetClass;
                       onChange={(e) => setTyped({ ...typed, [c]: e.target.value })}
                     />
                   </td>
-                  <td className="py-1.5 text-right">{row ? signedMoney(row.usd) : "—"}</td>
+                  <td className="py-1.5 pl-3 text-right whitespace-nowrap">{row ? signedMoney(row.usd) : "—"}</td>
                 </tr>
               );
             })}
             <tr className="font-semibold">
               <th scope="row" className="py-1.5 text-left">Portfolio</th>
-              <td className="py-1.5 text-right">{money(holdings.reduce((a, h) => a + h.marketValue, 0))}</td>
-              <td className="py-1.5 text-right" data-testid="custom-shock-total">{result ? signedPctOf(result.total) : "—"}</td>
-              <td className="py-1.5 text-right">{result ? signedMoney(result.totalUsd) : "—"}</td>
+              <td className="py-1.5 pl-3 text-right whitespace-nowrap">{money(holdings.reduce((a, h) => a + h.marketValue, 0))}</td>
+              <td className="py-1.5 pl-3 text-right whitespace-nowrap" data-testid="custom-shock-total">{result ? signedPctOf(result.total) : "—"}</td>
+              <td className="py-1.5 pl-3 text-right whitespace-nowrap">{result ? signedMoney(result.totalUsd) : "—"}</td>
             </tr>
           </tbody>
         </table>
