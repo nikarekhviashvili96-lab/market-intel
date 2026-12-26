@@ -7,6 +7,8 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 
+from tests.test_spec0024_fred_rows import FRED_PAGE
+
 THIRD = "fred-third-party"
 # id → source, frequency, unit sign, stale after (business days; PLAN-0015 section 3)
 FRED_ROWS = {
@@ -41,6 +43,14 @@ def rows_of(s, expected: dict[str, tuple]) -> dict[str, tuple]:
 
 def test_the_fred_rows(s) -> None:
     assert rows_of(s, FRED_ROWS) == FRED_ROWS and len(FRED_ROWS) == 15
+
+
+def test_the_fred_rows_say_what_freds_pages_say(s) -> None:
+    """Title, units and frequency as each series' own FRED page showed them on 2026-12-26 (docs/domain/fred.md)."""
+    s.admin()
+    got = {r[0]: tuple(r[1:]) for r in s.rows(
+        "select id, title, units, frequency from core.series where id = any(%s)", (list(FRED_PAGE),))}
+    assert got == FRED_PAGE
 
 
 def test_the_ecb_row_and_its_own_source(s) -> None:
