@@ -125,7 +125,10 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const) {
           });
           probe.remove();
           const out: string[] = [];
+          // every figure but a pension portfolio's return ("green and red only for prices of things one can own"):
+          // those three are checked below, by name
           for (const tile of main.querySelectorAll('[data-testid="tile"]')) {
+            if (/^(Conservative|Balanced|Dynamic) portfolio, YTD$/.test(tile.getAttribute("title") ?? "")) continue;
             for (const el of [tile, ...tile.querySelectorAll("*")]) {
               const s = getComputedStyle(el);
               for (const [what, colour] of [["text", s.color], ["fill", s.backgroundColor], ["line", s.stroke], ["shape", s.fill]] as const) {
@@ -136,6 +139,41 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const) {
           return out;
         });
         expect(coloured, `${where}, ${theme}: an up or down colour on an economy figure`).toEqual([]);
+        // the three portfolios' returns, and only they: a change that rose is green, one that fell red, each with its
+        // arrow and its sign; the fund's net assets and its participants are neutral like the rest
+        const owned = await page.locator('main [data-testid="tile"][data-tone="owned"]').evaluateAll((tiles) => {
+          const probe = document.createElement("span");
+          document.body.append(probe);
+          const token = (name: string) => {
+            probe.style.color = `var(${name})`;
+            return getComputedStyle(probe).color;
+          };
+          const [up, down] = [token("--up"), token("--down-text")];
+          probe.remove();
+          return tiles.map((tile) => ({
+            title: tile.getAttribute("title"),
+            faults: [...tile.querySelectorAll('[data-testid="economy-change"]')].flatMap((c) => {
+              const sign = c.getAttribute("data-sign");
+              const colour = getComputedStyle(c.querySelector(".tabular-nums")!).color;
+              const text = c.textContent ?? "";
+              if (sign === "1") return colour === up && text.includes("▲") && text.includes("+") ? [] : [`rose: ${text} in ${colour}`];
+              if (sign === "-1") return colour === down && text.includes("▼") && text.includes("\u2212") ? [] : [`fell: ${text} in ${colour}`];
+              return colour === up || colour === down ? [`unchanged: ${text} in ${colour}`] : [];
+            }),
+            changes: tile.querySelectorAll('[data-testid="economy-change"]:not([data-sign="0"])').length,
+          }));
+        });
+        expect(owned.map((o) => o.title), `${where}, ${theme}: the figures in green and red`).toEqual(p.name === "georgia" ? ["Conservative portfolio, YTD", "Balanced portfolio, YTD", "Dynamic portfolio, YTD"] : []);
+        expect(owned.flatMap((o) => o.faults), `${where}, ${theme}: a portfolio's change in the wrong colour, or without its arrow and sign`).toEqual([]);
+        for (const o of owned) expect(o.changes, `${where}, ${theme}: ${o.title} has changes that moved`).toBeGreaterThan(0);
+        // the labels under a chart's time axis do not run into each other (review C4: eight month labels on a phone)
+        const crowded = await page.locator("main .recharts-xAxis").evaluateAll((axes) =>
+          axes.flatMap((axis) => {
+            const boxes = [...axis.querySelectorAll(".recharts-cartesian-axis-tick text")].map((t) => ({ text: t.textContent ?? "", r: t.getBoundingClientRect() })).filter((b) => b.r.width > 0).sort((a, b) => a.r.left - b.r.left);
+            return boxes.flatMap((b, i) => (i > 0 && b.r.left < boxes[i - 1].r.right ? [`"${boxes[i - 1].text}" and "${b.text}"`] : []));
+          }),
+        );
+        expect(crowded, `${where}, ${theme}: time-axis labels over each other`).toEqual([]);
         await expect(page.locator('main [data-testid="spark-dot"]'), `${where}, ${theme}: no coloured dot on a 1-year line`).toHaveCount(0);
         const unsigned = await page.locator('main [data-testid="economy-change"]').evaluateAll((els) =>
           els.filter((e) => e.getAttribute("data-sign") !== "0" && !/[+\u2212]/.test(e.textContent ?? "")).map((e) => e.textContent),

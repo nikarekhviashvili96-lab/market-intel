@@ -53,6 +53,24 @@ describe("time-axis ticks", () => {
     expect(labels("2025-11-28", "2026-11-27")).toEqual(["Jan 2026", "Apr 2026", "Jul 2026", "Oct 2026"]);
   });
 
+  // review of the country template, C4: the quarterly branch ignored the maximum, and on a phone the US inflation
+  // chart (Jan 2025 … Nov 2026, eight quarters) printed eight month labels over each other
+  it("thin the quarters to the maximum, and to four month labels on a phone, so no two labels' boxes overlap", () => {
+    const from = toTime("2025-01-01");
+    const to = toTime("2026-11-01");
+    expect(labels("2025-01-01", "2026-11-01")).toHaveLength(8); // a computer: every quarter, as before
+    const phone = timeTicks(from, to, 6);
+    expect(phone.ticks.map(phone.format)).toEqual(["Jan 2025", "Jul 2025", "Jan 2026", "Jul 2026"]);
+    // the plot of a 375 px page is about 250 px wide, and a label like "Jan 2026" at 12 px about 56 px
+    const PLOT = 250;
+    const LABEL = 56;
+    const x = phone.ticks.map((t) => ((t - from) / (to - from)) * PLOT);
+    for (let i = 1; i < x.length; i++) expect(x[i] - x[i - 1], `${phone.format(phone.ticks[i])} against the label before it`).toBeGreaterThanOrEqual(LABEL);
+    expect(timeTicks(from, to, 3).ticks.length).toBeLessThanOrEqual(3);
+    // a span of one year keeps its four quarters on a phone
+    expect(labels("2025-11-28", "2026-11-27", 6)).toEqual(["Jan 2026", "Apr 2026", "Jul 2026", "Oct 2026"]);
+  });
+
   it("give an empty list no ticks", () => {
     expect(timeTicksOf([]).ticks).toEqual([]);
   });

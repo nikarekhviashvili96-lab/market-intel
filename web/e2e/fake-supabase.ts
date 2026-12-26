@@ -866,7 +866,10 @@ const GEORGIA_SOURCES = [
  *  must hold nothing of (e2e/economy-numbers.spec.ts). Read from the sample rows above, so a source that stops being
  *  shareable is covered without a change to the check. */
 const HIDDEN_SOURCES = new Set(GEORGIA_SOURCES.filter((s) => !s.shareable).map((s) => s.id));
-const HIDDEN_ROWS = GEORGIA_ROWS.filter((r) => HIDDEN_SOURCES.has(r.source_id));
+// the pound's rate (the exchange-rate card, 2026-12-26) is a row of its own, outside the recorded twelve: it is hidden
+// from a viewer like the dollar's and the euro's, so the raw-answer check covers it too
+const POUND_ROW = GEO_ROW("NBGGELGBP", "nbg", "GEL per GBP", "Georgian lari per GBP", "", "Daily", "Sample: National Bank of Georgia");
+const HIDDEN_ROWS = [...GEORGIA_ROWS, POUND_ROW].filter((r) => HIDDEN_SOURCES.has(r.source_id));
 export const NOT_SHAREABLE_GEORGIA = {
   ids: HIDDEN_ROWS.map((r) => r.id),
   credits: [...new Set(HIDDEN_ROWS.map((r) => r.credit_line))],
@@ -906,7 +909,7 @@ export const TABLES: Record<string, Record<string, unknown>[]> = {
     ...Object.entries(SELL_SERIES).map(([id, s]) => ({
       id, source_id: "yahoo", title: s.name, currency: "USD", exchange: "NYSEArca", instrument_type: "EQUITY", website: null, fund_family: null,
     })),
-    GEO_ROW("NBGGELGBP", "nbg", "GEL per GBP", "Georgian lari per GBP", "", "Daily", "Sample: National Bank of Georgia"),
+    POUND_ROW,
     ...GEORGIA_ROWS, // SPEC-0012 (NBGGELUSD among them)
     ...DEMO_ETFS.map(([id]) => ({
       id, source_id: "yahoo", title: `${id} (sample data)`, short_title: id, units: "US dollars", unit_symbol: "",

@@ -418,7 +418,7 @@ test.describe("the menu at 375 px", () => {
         expect(row.y, `${address}: the section's tabs are at the top, under the header`).toBeGreaterThanOrEqual(m.headerBottom);
         // (Economy's countries stand in the page title's row since the owner's order of 2026-12-26; on a phone that
         // row follows the title, so one title's height comes between the header and it)
-        expect(row.y - m.headerBottom, `${address}: the section's tabs are at the top, under the header`).toBeLessThan(section === "Economy" ? 120 : 60);
+        expect(row.y - m.headerBottom, `${address}: the section's tabs are at the top, under the header`).toBeLessThan(section === "Economy" ? 90 : 60);
       }
       await endIsClear(page, address);
       if (["/", "/news/ai"].includes(address)) {

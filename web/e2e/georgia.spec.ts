@@ -87,6 +87,8 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await expect(news).toContainText("Banking");
         // "No long description under a page title": the line that said "shows two topics only" went with it
         await expect(page.locator("main header p")).toHaveCount(0);
+        // … and the one fact only it held stands under the news heading: which topics the list shows
+        await expect(news.getByTestId("news-topics")).toHaveText("Economy & finance and Banking only");
         await checks(page, `georgia ${scheme} ${width}`);
         await page.screenshot({ path: `${SCREENS}/georgia-${scheme}-${width}.png`, fullPage: true });
 

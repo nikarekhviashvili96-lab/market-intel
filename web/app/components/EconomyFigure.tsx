@@ -7,7 +7,7 @@
 // series' page. Two sizes: a card of the key line, and a row inside a card (rows are parted by the card's 1 px line).
 import Link from "next/link";
 import { CARD } from "./CardBlock";
-import { changeTone } from "./Figure";
+import { changeTone, type FigureTone } from "./Figure";
 import Sparkline from "./Sparkline";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -18,10 +18,10 @@ import { cn } from "@/lib/utils";
 const ARROW = { 1: "▲", 0: "", [-1]: "▼" } as const;
 
 /** A change in words: its label, then an arrow and the signed value — in neutral grey whatever the sign. */
-function NeutralChange({ change }: { change: Change }) {
+function NeutralChange({ change, tone }: { change: Change; tone: FigureTone }) {
   const sign = change.sign ?? 0;
   return (
-    <span data-testid="economy-change" data-sign={sign} className="inline-flex items-baseline gap-1 whitespace-nowrap">
+    <span data-testid="economy-change" data-sign={sign} data-tone={tone} className="inline-flex items-baseline gap-1 whitespace-nowrap">
       <span className="text-ink-3">
         {change.short ? (
           <>
@@ -32,7 +32,7 @@ function NeutralChange({ change }: { change: Change }) {
           change.label
         )}
       </span>
-      <span className={cn("inline-flex items-baseline gap-1 font-medium tabular-nums", changeTone("neutral", sign))}>
+      <span className={cn("inline-flex items-baseline gap-1 font-medium tabular-nums", changeTone(tone, sign))}>
         {sign !== 0 ? (
           <span aria-hidden="true" className="text-[0.75em]">
             {ARROW[sign]}
@@ -47,7 +47,7 @@ function NeutralChange({ change }: { change: Change }) {
 /** What a figure holds, in the order a reader of the page's text meets it: title, "stale", value, period, changes,
  *  the 1-year line. On screen the line stands beside the value from 640 px, under the changes on a phone.
  *  `first`: only the first change (the short row of key figures showed one). */
-function Body({ tile, size, first }: { tile: Tile; size: "card" | "row"; first: boolean }) {
+function Body({ tile, size, first, tone = "neutral" }: { tile: Tile; size: "card" | "row"; first: boolean; tone?: FigureTone }) {
   const changes = first ? tile.changes.slice(0, 1) : tile.changes;
   return (
     <>
@@ -81,7 +81,7 @@ function Body({ tile, size, first }: { tile: Tile; size: "card" | "row"; first: 
           {changes.length ? (
             <span data-testid="economy-changes" className="type-meta col-span-2 flex flex-wrap gap-x-3 gap-y-0.5">
               {changes.map((c) => (
-                <NeutralChange key={c.label} change={c} />
+                <NeutralChange key={c.label} change={c} tone={tone} />
               ))}
             </span>
           ) : null}
@@ -108,11 +108,12 @@ export function FigureCard({ tile, first = false }: { tile: Tile; first?: boolea
   );
 }
 
-/** A figure as a row inside a card. */
-export function FigureRow({ tile }: { tile: Tile }) {
+/** A figure as a row inside a card. `tone` "owned": the return of something one can own (a fund's portfolio) — its
+ *  changes are green or red, with the same arrow and sign ("green and red only for prices of things one can own"). */
+export function FigureRow({ tile, tone = "neutral" }: { tile: Tile; tone?: FigureTone }) {
   return (
-    <Link href={tile.href} data-testid="tile" title={tile.title} className={cn(GRID, "min-h-11 hover:bg-hover/60 focus-visible:bg-hover/60")}>
-      <Body tile={tile} size="row" first={false} />
+    <Link href={tile.href} data-testid="tile" data-tone={tone} title={tile.title} className={cn(GRID, "min-h-11 hover:bg-hover/60 focus-visible:bg-hover/60")}>
+      <Body tile={tile} size="row" first={false} tone={tone} />
     </Link>
   );
 }

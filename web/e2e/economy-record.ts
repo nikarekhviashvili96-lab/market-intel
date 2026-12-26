@@ -279,12 +279,17 @@ export function withoutAddedRate(now: PageRecord, rateTexts: string[]): PageReco
 export function inTheNewTemplate(record: PageRecord, now: PageRecord): PageRecord {
   const groups = [...new Set(record.figures.map((f) => f.group))];
   const headingsGone = groups.filter((g) => record.texts.includes(g) && !now.texts.includes(g) && now.credits.some((c) => c.includes(g)));
+  // the one fact the description alone held — which topics the page's news shows — must still be on the page: as the
+  // small line under the news heading (review of the template, C5), so the record expects that line in its place
+  const topics = /topics only/.test(record.header.description) ? [topicsLine()] : [];
   return {
     ...record,
     header: { ...record.header, description: "" },
-    texts: missing(record.texts, [record.header.description, ...headingsGone]),
+    texts: [...missing(record.texts, [record.header.description, ...headingsGone]), ...topics],
   };
 }
+/** "Economy & finance and Banking only": the line under the news heading of a page that shows some topics only. */
+export const topicsLine = (): string => `${TOPICS_SHOWN.join(" and ")} only`;
 
 /** Headings that existed only for the fold, which the owner had taken away on 2026-12-25. The old page had neither:
  *  the record names no such text, and no country page may show one. */

@@ -4,6 +4,9 @@
 // a date across a year or a month.
 
 const DAY_MS = 86_400_000;
+const DEFAULT_MAX_TICKS = 11;
+/** How many month labels fit under a chart on a phone (375 px: a plot of about 250 px, a label of about 56 px). */
+export const PHONE_MONTH_TICKS = 4;
 const yearFormat = new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: "UTC" });
 const monthFormat = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -18,9 +21,10 @@ export type TimeTicks = { ticks: number[]; format: (ms: number) => string; domai
 /**
  * Ticks for the span [from, to] (UTC ms). Two years or more: Jan 1 of each year inside the span — every year while
  * there are at most `maxTicks`, otherwise every 2nd, 5th or 10th year, aligned to multiples of the step so the same
- * years are labelled whatever the span. Shorter: the first day of each quarter inside the span ("Jan 2026").
+ * years are labelled whatever the span. Shorter: the first day of each quarter inside the span ("Jan 2026"), thinned
+ * the same way when there are more than fit.
  */
-export function timeTicks(from: number, to: number, maxTicks = 11): TimeTicks {
+export function timeTicks(from: number, to: number, maxTicks = DEFAULT_MAX_TICKS): TimeTicks {
   const domain: [number, number] = [from, to];
   if (to - from >= 2 * 365 * DAY_MS) {
     const y0 = new Date(from).getUTCFullYear();
@@ -36,7 +40,7 @@ export function timeTicks(from: number, to: number, maxTicks = 11): TimeTicks {
   let y = start.getUTCFullYear();
   let q = Math.floor(start.getUTCMonth() / 3);
   if (Date.UTC(y, q * 3, 1) < from) q += 1;
-  const ticks: number[] = [];
+  const quarters: { t: number; n: number }[] = [];
   for (;;) {
     if (q > 3) {
       q = 0;
@@ -44,9 +48,15 @@ export function timeTicks(from: number, to: number, maxTicks = 11): TimeTicks {
     }
     const t = Date.UTC(y, q * 3, 1);
     if (t > to) break;
-    ticks.push(t);
+    quarters.push({ t, n: y * 4 + q });
     q += 1;
   }
+  // a month label ("Jan 2026") is about twice as wide as a year: a narrow screen (a maximum under the default) holds
+  // PHONE_MONTH_TICKS of them. Too many quarters: every 2nd (January and July) or every 4th (January), aligned, so
+  // the same months are labelled whatever the span.
+  const limit = maxTicks < DEFAULT_MAX_TICKS ? Math.min(maxTicks, PHONE_MONTH_TICKS) : maxTicks;
+  const step = [1, 2, 4].find((s) => quarters.filter((k) => k.n % s === 0).length <= limit) ?? 4;
+  const ticks = quarters.filter((k) => k.n % step === 0).map((k) => k.t).slice(0, Math.max(limit, 1));
   return { ticks, format: (ms) => monthFormat.format(new Date(ms)), domain };
 }
 

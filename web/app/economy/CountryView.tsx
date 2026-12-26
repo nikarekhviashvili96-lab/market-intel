@@ -237,15 +237,17 @@ function Chart({ chart, d }: { chart: ChartSpec; d: Data }) {
  *  and the exchange-rate card show — "A figure appears once on a page". `main`: the chart of row 2, not drawn again. */
 function cardsOf(group: GroupSpec, d: Data, drawnAbove: Set<string>, main: string) {
   const tiles = group.tiles.map((spec) => tileOf(spec, d)).filter((t) => !drawnAbove.has(t.key) && !(d.leaveOut && t.value === null));
+  // the return of a fund's portfolio is the return of something one owns: green and red; every other figure is neutral
+  const owned = new Set(group.tiles.filter((spec) => spec.kind === "fund-portfolio-return").map((spec) => tileOf(spec, d).key));
   const charts = group.charts
     .filter((chart) => chart.testId !== main && (!d.leaveOut || linesOf(chart).every((l) => shown(l.series, d))))
     .map((chart) => <Chart key={chart.testId} chart={chart} d={d} />);
-  return { key: group.label, figures: tiles.length ? <FiguresCard label={group.label} title={group.title ?? group.label} tiles={tiles} /> : null, charts };
+  return { key: group.label, figures: tiles.length ? <FiguresCard label={group.label} title={group.title ?? group.label} tiles={tiles} owned={owned} /> : null, charts };
 }
 
 /** Figures in one card, one under another, parted by the card's line. `homes`: for a card that mixes groups, the
  *  group each figure comes from (the mark the key line's figures carry too). */
-function FiguresCard({ label, title, tiles, homes }: { label: string; title: string; tiles: Tile[]; homes?: string[] }) {
+function FiguresCard({ label, title, tiles, homes, owned }: { label: string; title: string; tiles: Tile[]; homes?: string[]; owned?: Set<string> }) {
   return (
     <section aria-label={label} className={`${CARD} flex h-full flex-col gap-3`}>
       <h2 className={`type-card-title ${keepCase(title)}`}>{title}</h2>
@@ -256,7 +258,7 @@ function FiguresCard({ label, title, tiles, homes }: { label: string; title: str
               <FigureRow tile={t} />
             </div>
           ) : (
-            <FigureRow key={t.key} tile={t} />
+            <FigureRow key={t.key} tile={t} tone={owned?.has(t.key) ? "owned" : "neutral"} />
           ),
         )}
       </div>
@@ -409,7 +411,15 @@ export default function CountryView({
         ) : region ? (
           <section aria-label={spec.label} className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between gap-3">
-              <h2 className="type-body font-semibold">{spec.heading}</h2>
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <h2 className="type-body font-semibold">{spec.heading}</h2>
+                {/* which topics the list shows, where the entry shows some only: the page's description said it once */}
+                {spec.only ? (
+                  <p data-testid="news-topics" className="type-meta text-ink-3">
+                    {`${spec.only.join(" and ")} only`}
+                  </p>
+                ) : null}
+              </div>
               <Link
                 href={newsHref(region.id, null, "category")}
                 className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline"
