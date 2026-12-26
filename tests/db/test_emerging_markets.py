@@ -49,7 +49,8 @@ def test_the_series_have_a_unit_a_frequency_a_stale_rule_and_a_credit_line(s) ->
     s.admin()
     rows = s.rows("select id, source_id, frequency, stale_after_business_days, units, credit_line, title from core.series"
                   " where source_id = any(%s)", (list(SHAREABLE),))
-    assert {r[0]: r[1:4] for r in rows} == EXPECTED and len(rows) == 29
+    later = {"IMFCPIYOYGBR": ("imf", "Monthly", 90), "IMFCPIYOYJPN": ("imf", "Monthly", 90)}  # SPEC-0024, on the same source
+    assert {r[0]: r[1:4] for r in rows} == {**EXPECTED, **later} and len(rows) == 29 + 2
     for sid, _, _, _, units, credit, title in rows:
         assert units and credit.startswith("Source: "), sid
         assert ("IMF Forecast" in title) == sid.startswith("IMFWEO"), "a forecast says so in its title, and only a forecast"

@@ -12,6 +12,9 @@ and the job ends red (ingest/job.py reader_error).
 - World Bank (JSON): one indicator, a year without a value is skipped.
 - Four banks: the one US-dollar rate with the date the file gives. The Central Bank of Armenia has no reader: its answer
   could not be recorded (PLAN-0010, deviations), and its series is not in the registry.
+- IMF `CPI` for the United Kingdom and Japan (SPEC-0024 REQ-2402; PLAN-0015 T5; docs/domain/fred.md): the same reader on a
+  request of their own (CPI_PAIR), so a fault in that answer cannot take the five countries' figures with it; the job
+  asks it after every other series of the IMF (`asked_last`).
 - The policy rate on the five banks' own web pages: ingest/policy_rate.py (REQ-1820; PLAN-0012), asked for here.
 
 `Economy` is one run's fetcher: the IMF's and the World Bank's answers are asked for once and handed to each series; a
@@ -49,6 +52,7 @@ SOURCES = {
     **policy_rate.SOURCES,  # each bank's own page with its policy rate is a source beside the bank's rate file
 }
 COUNTRIES = ("KAZ", "UZB", "KGZ", "ARM", "AZE")
+CPI_PAIR = ("GBR", "JPN")  # inflation only
 REQUEST_SECONDS = 25.0
 READ_SECONDS = 10.0  # for reading one bank's web page once it is here: the real ones take less than 0.1 s
 MAX_BYTES = 8_000_000 # the largest answer seen is about 0.3 MB
@@ -62,6 +66,7 @@ GDP_GROWTH, UNEMPLOYMENT = "NY.GDP.MKTP.KD.ZG", "SL.UEM.TOTL.ZS"
 
 _ISO = "|".join(COUNTRIES)
 _PER_COUNTRY = re.compile(rf"^(IMFCPIYOY|IMFWEOGDPF|IMFWEOCPIF|WBGDPGROWTH|WBUNEMP)({_ISO})$")
+_PAIR_CPI = re.compile(rf"^IMFCPIYOY({'|'.join(CPI_PAIR)})$")
 # a bank's series → how far its country's clock is ahead of UTC: its rate is dated by the day it applies to there, and at
 # the daily run's 22:30 UTC that day is already the next one
 _RATE_OFFSETS = {"NBKKZTUSD": 5, "CBUUZSUSD": 5, "NBKRKGSUSD": 6, "CBARAZNUSD": 4}
@@ -164,8 +169,9 @@ def _year(text: str) -> dt.date | None:
     return dt.date(int(text), 1, 1) if re.fullmatch(r"(19|20)\d\d", text) else None
 
 
-def parse_imf_cpi(body: bytes) -> dict[str, ParsedSeries]:
-    """The IMF's `CPI` answer → headline inflation on a year, in percent, per country, dated the first of the month."""
+def parse_imf_cpi(body: bytes, countries: tuple[str, ...] = COUNTRIES) -> dict[str, ParsedSeries]:
+    """The IMF's `CPI` answer → headline inflation on a year, in percent, for each of `countries`, dated the first of the
+    month."""
     what = "IMF CPI"
 
     def wanted(a: dict[str, str]) -> str | None:
@@ -173,7 +179,7 @@ def parse_imf_cpi(body: bytes) -> dict[str, ParsedSeries]:
         return a.get("COUNTRY") if tuple(a.get(k) for k in keys) == ("CPI", "_T", "YOY_PCH_PA_PT", "M") else None
 
     found = _sdmx(_xml(body, what), wanted, _month, what)
-    return {iso: _series(found.get(iso, {}), f"{what} {iso}") for iso in COUNTRIES}
+    return {iso: _series(found.get(iso, {}), f"{what} {iso}") for iso in countries}
 
 
 def parse_imf_weo(body: bytes) -> dict[tuple[str, str], ParsedSeries]:
@@ -334,8 +340,14 @@ class Economy:
             return start, dt.date(now.year + 10, 12, 31)
         return start, now.date()
 
+    @staticmethod
+    def asked_last(series_id: str) -> bool:
+        """The pair's inflation: a host that did not answer in time is not asked again in the run, so its request comes
+        after everything the five countries need from the IMF."""
+        return _PAIR_CPI.match(series_id) is not None
+
     def fetch_for(self, series_id: str) -> Fetch:
-        per_country = _PER_COUNTRY.match(series_id)
+        per_country = _PER_COUNTRY.match(series_id) or _PAIR_CPI.match(series_id)
 
         def fetch(start: dt.date, end: dt.date) -> ParsedSeries:
             if per_country is None and series_id not in _RATE_OFFSETS and series_id not in policy_rate.BANKS:
@@ -349,6 +361,8 @@ class Economy:
                         raise SourceError(f"refused: the page was not read within {READ_SECONDS:.0f} s") from None
                 if per_country is None:
                     return self._bank(series_id, start, end)
+                if per_country.re is _PAIR_CPI:
+                    return self._pair(per_country.group(1), start)
                 return self._shared(per_country.group(1), per_country.group(2), start, end)
             except (SourceError, FredParseError):
                 raise
@@ -356,6 +370,12 @@ class Economy:
                 raise reader_error(exc) from None
 
         return fetch
+
+    def _pair(self, iso: str, start: dt.date) -> ParsedSeries:
+        """The United Kingdom's and Japan's inflation: one request for the two, apart from the five countries'."""
+        url = f"{IMF_API}/CPI/{'+'.join(CPI_PAIR)}.CPI._T.YOY_PCH_PA_PT.M"
+        since = {"startPeriod": f"{start:%Y-%m}"}
+        return self._once("cpi-pair", lambda: parse_imf_cpi(self._ask("GET", url, since), CPI_PAIR))[iso]
 
     def _shared(self, kind: str, iso: str, start: dt.date, end: dt.date) -> ParsedSeries:
         five = "+".join(COUNTRIES)
