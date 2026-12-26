@@ -1,0 +1,24 @@
+// The owner's reports and requests, newest first, as the newsletter's small cards (SPEC-0025 REQ-2501, REQ-2517): the
+// mode, "Country — topic", the first point, the size — or "Refused" with its reason, or "Not run yet" with the request's
+// id. `cards` null: they could not be read. Every stored string is a text node.
+import IssueCard, { CARD_GRID } from "@/app/components/issues/IssueCard";
+import type { Card } from "@/lib/research";
+
+export default function ResearchList({ cards }: { cards: Card[] | null }) {
+  if (!cards?.length) {
+    return (
+      <p className="px-2 py-10 text-center text-sm text-muted-foreground" data-testid="research-empty">
+        {cards ? "No report yet" : "No report can be shown: the stored reports could not be read."}
+      </p>
+    );
+  }
+  return (
+    <ul className={CARD_GRID} data-testid="research-list">
+      {cards.map(({ key, ...card }) => (
+        <li key={key} className="min-w-0">
+          <IssueCard {...card} />
+        </li>
+      ))}
+    </ul>
+  );
+}

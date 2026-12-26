@@ -1,0 +1,67 @@
+{
+"mode": "overview", "language": "en", "standards": [],
+"parts": [
+{"id": "p1", "heading": "Conclusions", "sentences": [{"id": "k1", "text": "The Bank supervises commercial banks and may withdraw a licence.", "rests_on": ["s1", "s6"]}, {"id": "k2", "text": "The least capital of a bank is 100 billion soums.", "rests_on": ["s5"]}]},
+{"id": "p2", "heading": "Who the authority is", "fields": [], "columns": [], "statements": [
+ {"id": "s6", "session": "law", "part": "p2", "text": "The Bank supervises commercial banks.", "level": null, "documents": [1], "quotes": [{"document": 1, "text": "The Bank supervises commercial banks and other credit institutions in the country.", "translation": null}], "row": null, "law": null, "press": false},
+ {"id": "s8", "session": "law", "part": "p2", "text": "The Bank supervises them strictly.", "level": null, "documents": [1], "quotes": [{"document": 1, "text": "The Bank supervises commercial banks and other credit institutions in the country.", "translation": null}], "row": null, "law": null, "press": false, "marks": [{"reason": "quote_does_not_support", "sentence": "The reviewer doubts this: the quoted passage does not support it."}]}],
+ "missing": ["The reviewer found nothing here on: who decides in it and to whom it answers."]},
+{"id": "p3", "heading": "Powers by article number", "fields": ["name", "article"], "columns": ["What", "Article"], "statements": [
+ {"id": "s1", "session": "law", "part": "p3", "text": "The Bank may withdraw a licence.", "level": null, "documents": [1], "quotes": [{"document": 1, "text": "The Bank may withdraw the licence of a commercial bank when the bank breaches the capital requirement", "translation": null}], "row": {"name": "Withdraw a licence", "article": "Article 15", "value": null, "date": null, "principle": null, "grade": null, "edition": null}, "law": null, "press": false},
+ {"id": "s2", "session": "law", "part": "p3", "text": "The Bank watches over the banks.", "level": null, "documents": [1], "quotes": [{"document": 1, "text": "The Bank supervises commercial banks and other credit institutions in the country.", "translation": null}], "row": {"name": "Supervise banks", "article": null, "value": null, "date": null, "principle": null, "grade": null, "edition": null}, "law": null, "press": false}],
+ "missing": []},
+{"id": "p4", "heading": "Sanctions with amounts", "fields": ["name", "value"], "columns": ["What", "Amount or number"], "statements": [
+ {"id": "s3", "session": "law", "part": "p4", "text": "A breach costs money each day.", "level": null, "documents": [1], "quotes": [{"document": 1, "text": "A breach of this article is punished with a fine of up to 1,500 lari for each day of the breach.", "translation": null}], "row": {"name": "Breach of Article 15", "article": null, "value": "1,500 lari", "date": null, "principle": null, "grade": null, "edition": null}, "law": null, "press": false}],
+ "missing": []},
+{"id": "p5", "heading": "Main requirements in force, with their numbers", "fields": ["name", "value"], "columns": ["What", "Amount or number"], "statements": [
+ {"id": "s10", "session": "sector", "part": "p5", "text": "Banks hold capital against their risks.", "level": null, "documents": [1], "quotes": [{"document": 1, "text": "The capital adequacy ratio of a commercial bank shall be at least 15% of its risk-weighted assets.", "translation": null}], "row": {"name": "Capital adequacy ratio", "article": null, "value": "15%", "date": null, "principle": null, "grade": null, "edition": null}, "law": null, "press": false}],
+ "missing": []},
+{"id": "p6", "heading": "Main laws and rules, with date, version and link", "fields": [], "columns": [], "statements": [
+ {"id": "s4", "session": "law", "part": "p6", "text": "The law sets the tasks of the Bank.", "level": "law", "documents": [1], "quotes": [{"document": 1, "text": "The Bank supervises commercial banks and other credit institutions in the country.", "translation": null}], "row": null, "law": {"title": "Law on the National Bank", "date": null, "version": null, "read": "original", "text_date": null, "warning": false}, "press": false},
+ {"id": "s5", "session": "law", "part": "p6", "text": "The law sets the least capital of a bank.", "level": null, "documents": [2], "quotes": [{"document": 2, "text": "Минимальный размер уставного капитала банка составляет 100 миллиардов сумов с 1 апреля 2024 года.", "translation": "The least capital of a bank is 100 billion soums from 1 April 2024."}], "row": null, "law": {"title": "Law on Banks", "date": "1 April 2024", "version": null, "read": "official translation", "text_date": null, "warning": true}, "press": false}],
+ "missing": []},
+{"id": "p7", "heading": "How it works in practice and the latest changes", "fields": [], "columns": [], "statements": [
+ {"id": "s11", "session": "sector", "part": "p7", "text": "The Bank supervises banks in practice.", "level": null, "documents": [1], "quotes": [{"document": 1, "text": "The Bank supervises commercial banks and other credit institutions in the country.", "translation": null}], "row": null, "law": null, "press": false}],
+ "missing": []},
+{"id": "p8", "heading": "Key figures of the sector, with dates", "fields": ["name", "value", "date"], "columns": ["What", "Amount or number", "Date"], "statements": [
+ {"id": "s12", "session": "sector", "part": "p8", "text": "The sector is large.", "level": null, "documents": [3], "quotes": [{"document": 3, "text": "Total assets of the banking sector were 250 billion lari at the end of December 2025.", "translation": null}], "row": {"name": "Total assets", "article": null, "value": "250 billion lari", "date": "December 2025", "principle": null, "grade": null, "edition": null}, "law": null, "press": false}],
+ "missing": []},
+{"id": "p9", "heading": "Grades of the latest IMF and World Bank assessment by principle, and what changed after it", "fields": ["name", "principle", "grade", "date", "edition"], "columns": ["What", "Principle", "Official grade", "Date", "Edition of the standard"], "statements": [
+ {"id": "s15", "session": "assessments", "part": "p9", "text": "Major acquisitions were graded in the assessment.", "level": null, "documents": [3], "quotes": [{"document": 3, "text": "Assessment of Principle 7 Materially Non-Compliant. The authority has no power to approve major acquisitions of banks.", "translation": null}], "row": {"name": "Major acquisitions", "article": null, "value": null, "date": "June 2018", "principle": "7", "grade": "Materially non-compliant", "edition": "September 2012", "assessment": "Document 3"}, "law": null, "press": false},
+ {"id": "s16", "session": "assessments", "part": "p9", "text": "The sector grew after the assessment.", "level": null, "documents": [3], "quotes": [{"document": 3, "text": "Total assets of the banking sector were 250 billion lari at the end of December 2025.", "translation": null}], "row": null, "law": null, "press": false}],
+ "missing": []},
+{"id": "p10", "heading": "What the IMF, the World Bank and the FSB say", "fields": [], "columns": [], "statements": [
+ {"id": "s17", "session": "assessments", "part": "p10", "text": "The report looks at the sector.", "level": null, "documents": [3], "quotes": [{"document": 3, "text": "Total assets of the banking sector were 250 billion lari at the end of December 2025.", "translation": null}], "row": null, "law": null, "press": false}],
+ "missing": []},
+{"id": "p11", "heading": "What is planned and when", "fields": [], "columns": [], "statements": [
+ {"id": "s13", "session": "sector", "part": "p11", "text": "A decision may be appealed.", "level": null, "documents": [1], "quotes": [{"document": 1, "text": "A decision under this law may be appealed to the court within 30 days", "translation": null}], "row": null, "law": null, "press": false}],
+ "missing": []},
+{"id": "p12", "heading": "Known only from the press", "fields": [], "columns": [], "statements": [
+ {"id": "s14", "session": "sector", "part": "p12", "text": "A new banking act is planned for 2027.", "level": null, "documents": [4], "quotes": [{"document": 4, "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.", "translation": null}], "row": null, "law": null, "press": true}],
+ "missing": []},
+{"id": "p13", "heading": "Useful links", "documents": [1, 4]},
+{"id": "p14", "heading": "What could not be found, and what was read at another address", "sentences": ["Not found in this run: The 2025 report", "Could not be read: A scanned decree", "https://bank.example/2 refused; the text was read at https://lex.example/2. Whether the two texts are the same was not checked."]}
+],
+"notes": ["This is an analysis, not a legal opinion.", "Statements left out or corrected by the check: 1.", "The report has 143 words; the aim is 3,000 to 4,000."],
+"marks": {"in place": "in place", "partly": "partly", "not in place": "not in place", "could not be established": "could not be established"},
+"texts": {"none_stated": "none stated", "not_original": "The original text of this law was not read, only a translation; an article may have changed since.", "ai_translation": "Unofficial translation by AI", "press_only": "Rests only on the press", "chosen_by_ai": "chosen by the AI", "method": "Method: {name}, version {version}"},
+"notice": null,
+"removed": {"heading": "What was removed by the review", "statements": [
+ {"id": "s7", "session": "law", "part": "p2", "text": "The Bank supervises every company.", "level": null, "documents": [1], "quotes": [{"document": 1, "text": "The Bank supervises commercial banks and other credit institutions in the country.", "translation": null}], "row": null, "law": null, "press": false, "reason": "claim_stronger_than_source", "sentence": "The reviewer doubts this: it says more than its source."}]},
+"documents": [
+ {"number": 1, "address": "https://law.example/1", "title": "Document 1", "label": "official", "label_text": "Official", "refused": null},
+ {"number": 2, "address": "https://lex.example/2", "title": "Document 2", "label": "official", "label_text": "Official", "refused": "https://bank.example/2"},
+ {"number": 3, "address": "https://fund.example/3", "title": "Document 3", "label": "international", "label_text": "International body", "refused": null},
+ {"number": 4, "address": "https://daily.example/4", "title": "Document 4", "label": "press", "label_text": "Press, blog or other", "refused": null}],
+"methods": [
+ {"session": "law", "name": "legal-analyst", "version": 1, "sha256": "0"},
+ {"session": "sector", "name": "sector-analyst", "version": 1, "sha256": "0"},
+ {"session": "sector", "name": "legal-analyst", "version": 1, "sha256": "0"},
+ {"session": "assessments", "name": "standards-assessor", "version": 1, "sha256": "0"},
+ {"session": "review", "name": "skeptical-reviewer", "version": 1, "sha256": "0"},
+ {"session": "conclusions", "name": "editor", "version": 1, "sha256": "0"}],
+"review": [
+ {"session": "review", "op": "remove", "id": "s7", "reason": "claim_stronger_than_source", "other": null, "topic": null},
+ {"session": "review", "op": "mark", "id": "s8", "reason": "quote_does_not_support", "other": null, "topic": null},
+ {"session": "review", "op": "mark", "id": "p2", "reason": "missing_topic", "other": null, "topic": "governance"}]
+}
