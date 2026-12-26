@@ -655,7 +655,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         const shown = page.locator('nav[aria-label="Sections"]:visible');
         await expect(shown, `${address}: one menu of sections on screen`).toHaveCount(1);
-        await expect(shown.getByRole("link"), `${address}: the five sections`).toHaveText(["Markets", "Economy", "News", "Regulatory", "Portfolio"]);
+        await expect(shown.getByRole("link"), `${address}: the five sections`).toHaveText(["News", "Markets", "Economy", "Regulatory", "Portfolio"]); // the owner's order of 2026-12-26
         await expect(shown.locator('[aria-current="page"]'), `${address}: the current section`).toHaveText(["Regulatory"]);
         // the row of tabs: one joined segmented control (a track with its segments inside), "Newsletter" raised
         await expect(tabs(page), `${address}: one row of tabs`).toHaveCount(1);
@@ -944,6 +944,6 @@ test("the letter — print layout: A4, one or two pages for the longest letter, 
     await expect(gone.locator("visible=true")).toHaveCount(0);
   }
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  expect(await page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('[data-testid="weekly-paragraph"] p')!).color])).toEqual(["rgb(255, 255, 255)", "rgb(31, 31, 34)"]);
+  expect(await page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('[data-testid="weekly-paragraph"] p')!).color])).toEqual(["rgb(255, 255, 255)", "rgb(21, 24, 30)"]); // white paper, the light ink of the owner's order of 2026-12-26 (#15181E)
   await page.screenshot({ path: "test-results/screens/letter-print.png", fullPage: true });
 });

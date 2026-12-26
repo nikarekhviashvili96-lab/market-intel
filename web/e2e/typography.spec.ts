@@ -57,7 +57,9 @@ const shoutingIn = (page: Page) =>
 
 // What main showed in the light theme before this change (globals.css: body = Schibsted Grotesk 14 px, headings =
 // Newsreader, no mono anywhere in light; a small label such as "What the market thinks" is in capitals in light).
-const LIGHT = { heading: "Newsreader", body: "Schibsted Grotesk", bodySize: "14px", tableNumber: "Schibsted Grotesk", figure: "Newsreader" };
+// The owner's order of 2026-12-26 (design/OWNER-ORDER-2026-12-26.md): "One typeface: Schibsted Grotesk for everything.
+// Newsreader goes out of the site and is no longer loaded." So the light theme's headings and large figures are Schibsted too.
+const LIGHT = { heading: "Schibsted Grotesk", body: "Schibsted Grotesk", bodySize: "14px", tableNumber: "Schibsted Grotesk", figure: "Schibsted Grotesk" };
 
 for (const width of [375, 1440]) {
   for (const scheme of ["light", "dark"] as const) {

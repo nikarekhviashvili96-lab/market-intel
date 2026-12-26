@@ -50,4 +50,13 @@ Tell me when pull request 2 is live.
 
 Each line: the owner's value -> the value used, where, and the measured ratio. The list is kept by the pull requests that build the design.
 
-<!-- corrections -->
+Pull request 1 (the tokens, 2026-12-26): no correction was needed. Every text pair the order creates was measured with the WCAG formula (`web/tests/design-tokens.test.ts` repeats the measurement on every run): ink, ink2, ink3, accent, up and down on page, card and soft fill, the accent's text on the accent, up and down on their own fills, in both themes. The lowest are light ink3 on soft fill, 4.64:1, and light ink3 on page, 4.77:1.
+
+## Shades the order does not name, derived from its colours
+
+The order names no hover or pressed shade of the light accent and no transparent tint of it; the old ones were made from the old accent #3B5C87. They are remade from the order's accent #2B5A9E in the same way, so that a pressed button and a selected chip are not left in the old blue:
+
+- light accent, hover: #244D88 (white text on it 8.43:1); pressed: #1E4072 (10.34:1)
+- light accent as a tint: rgba(43, 90, 158, 0.08) (a chart's band), rgba(43, 90, 158, 0.10) (a selected chip), rgba(43, 90, 158, 0.40) (its border), rgba(43, 90, 158, 0.20) (the focus halo)
+
+Everything else the order does not name keeps the value of design/DESIGN.md: the controls' fills and borders, the dark link colour, the dark zebra row, the raised segment of a tab row, and the allocation colours with their "Other" grey ("Allocation colours stay").

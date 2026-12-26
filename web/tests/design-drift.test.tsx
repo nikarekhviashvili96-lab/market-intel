@@ -47,7 +47,11 @@ describe("design drift: buttons (DESIGN.md sections 3 and 5)", () => {
 });
 
 describe("design drift: radii and marks (DESIGN.md sections 4 and 5)", () => {
-  it("row 12: no 14 px radius in the app", () => {
+  // Until 2026-12-26 this row read "no 14 px radius in the app" (a panel was 10 px). The owner's order of that day:
+  // "Every block is a card: card fill, 1 px line on all four sides, radius 14". So 14 px is now the panel token's
+  // value, and these files still take their radius from a token, never from Tailwind's own "rounded-xl".
+  it("row 12: the card's 14 px radius is the panel token, not a class of its own", () => {
+    expect(read("app", "globals.css")).toMatch(/--radius-panel:\s*14px/);
     for (const file of [["app", "components", "Skeleton.tsx"], ["app", "components", "NotShared.tsx"]]) {
       expect(read(...file), file.join("/")).not.toContain("rounded-xl");
     }

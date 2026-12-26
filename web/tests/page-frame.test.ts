@@ -1,5 +1,5 @@
-// design/DESIGN.md section 4: the page is at most 1240 px wide with 48 px side padding in light, 1440 px with 20 px in
-// dark. The two numbers live once, as the tokens --page-max and --page-pad in globals.css; the header and the page body
+// The owner's order of 2026-12-26 (design/OWNER-ORDER-2026-12-26.md, which replaces design/DESIGN.md section 4): the page
+// is at most 1200 px wide with 40 px side padding in both themes, 16 px on a phone. The two numbers live once, as the tokens --page-max and --page-pad in globals.css; the header and the page body
 // in layout.tsx share one frame built on them, and no page sets a width of its own.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -21,18 +21,22 @@ describe("the page frame", () => {
     expect(token(dark, "--ctl-h")).toBe("36px");
   });
 
-  it("light: 1240 px wide, 48 px side padding", () => {
-    expect(token(light, "--page-max")).toBe("1240px");
-    expect(token(light, "--page-pad")).toBe("48px");
+  // The owner's order of 2026-12-26: "Page width 1200, side padding 40, 16 on a phone." and "both themes, same layout".
+  it("1200 px wide, 40 px side padding", () => {
+    expect(token(light, "--page-max")).toBe("1200px");
+    expect(token(light, "--page-pad")).toBe("40px");
   });
 
-  it("dark: 1440 px wide, 20 px side padding", () => {
-    expect(token(dark, "--page-max")).toBe("1440px");
-    expect(token(dark, "--page-pad")).toBe("20px");
+  it("dark has the same frame: it sets no width or padding of its own", () => {
+    expect(token(dark, "--page-max")).toBeUndefined();
+    expect(token(dark, "--page-pad")).toBeUndefined();
+    expect(css.match(/--page-max:/g) ?? []).toHaveLength(1);
+    expect(css.match(/--page-pad:/g) ?? []).toHaveLength(1);
   });
 
   it("the header and the page body use the one frame", () => {
     const layout = read("app", "layout.tsx");
+    expect(layout).toMatch(/PAGE_FRAME = "[^"]*\bpx-4\b/); // 16 px on a phone
     expect(layout.match(/max-w-\[var\(--page-max\)\]/g) ?? []).toHaveLength(1); // defined once …
     expect(layout.match(/\$\{PAGE_FRAME\}/g) ?? []).toHaveLength(2); // … used by the header and by the page
     expect(layout).toContain("lg:px-[var(--page-pad)]");

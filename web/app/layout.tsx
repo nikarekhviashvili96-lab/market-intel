@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Newsreader, Noto_Sans_Georgian, Noto_Serif_Georgian, Red_Hat_Mono, Schibsted_Grotesk } from "next/font/google";
+import { Noto_Sans_Georgian, Red_Hat_Mono, Schibsted_Grotesk } from "next/font/google";
 import { Suspense } from "react";
 import { HOME_MARK, HomeLink } from "./components/AppNav";
 import Menu from "./components/Menu";
@@ -10,13 +10,13 @@ import { SITE_NAME } from "@/lib/site";
 import "./globals.css";
 
 // Self-hosted at build time by next/font: no request to Google from a visitor's browser.
-// Warm Desk fonts (SPEC-0016 REQ-1612). The Latin faces carry no Georgian glyphs, so the Georgian faces follow each stack.
+// One typeface (the owner's order of 2026-12-26, design/OWNER-ORDER-2026-12-26.md): Schibsted Grotesk for everything;
+// Red Hat Mono only for the numbers inside dark tables; the two serif faces are no longer loaded. The
+// Latin faces carry no Georgian glyphs, so Noto Sans Georgian follows each stack (SPEC-0016 REQ-1612).
 const schibsted = Schibsted_Grotesk({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--nf-schibsted" });
-const newsreader = Newsreader({ subsets: ["latin"], weight: ["400", "600", "700"], variable: "--nf-newsreader" });
 const redHatMono = Red_Hat_Mono({ subsets: ["latin"], weight: ["400", "500", "700"], variable: "--nf-red-hat-mono" });
 const notoSansGeorgian = Noto_Sans_Georgian({ subsets: ["georgian"], weight: ["400", "600", "700"], variable: "--nf-noto-sans-georgian" });
-const notoSerifGeorgian = Noto_Serif_Georgian({ subsets: ["georgian"], weight: ["400", "600", "700"], variable: "--nf-noto-serif-georgian" });
-const FONT_VARIABLES = [schibsted, newsreader, redHatMono, notoSansGeorgian, notoSerifGeorgian].map((f) => f.variable).join(" ");
+const FONT_VARIABLES = [schibsted, redHatMono, notoSansGeorgian].map((f) => f.variable).join(" ");
 
 export const metadata: Metadata = {
   title: SITE_NAME,
@@ -46,9 +46,9 @@ const overviewScript = `(function(){try{var d=document.documentElement;
 if(localStorage.getItem("ov-us")==="closed")d.dataset.ovUs="closed";
 if(localStorage.getItem("ov-georgia")==="closed")d.dataset.ovGeorgia="closed";}catch(e){}})();`;
 
-// The page frame, shared by the header and the page (design/DESIGN.md section 4): the width and the side padding are
-// the tokens --page-max / --page-pad in globals.css (light 1240 px / 48 px, dark 1440 px / 20 px). DESIGN.md gives no
-// padding for a narrow screen, so a phone keeps 16 px and a tablet at most 24 px; the design's padding starts at 1024 px.
+// The page frame, shared by the header and the page: the width and the side padding are the tokens --page-max /
+// --page-pad in globals.css ("Page width 1200, side padding 40, 16 on a phone", both themes — the owner's order of
+// 2026-12-26). A phone has 16 px and a tablet at most 24 px; the 40 px start at 1024 px.
 const PAGE_FRAME = "mx-auto w-full max-w-[var(--page-max)] px-4 sm:px-[min(1.5rem,var(--page-pad))] lg:px-[var(--page-pad)]";
 
 const mark = (

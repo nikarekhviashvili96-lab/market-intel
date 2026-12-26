@@ -1,6 +1,7 @@
-// SPEC-0016 AC-1611: every colour in globals.css is a DESIGN.md token, and the layout loads only the five fonts.
-// The allow-list is read from design/DESIGN.md itself, plus the one correction (#6E6E73) and the Signal mark's own
-// fixed colours.
+// SPEC-0016 AC-1611: every colour in globals.css is a design token, and the layout loads only the site's fonts.
+// The allow-list is read from design/DESIGN.md and from the owner's order of 2026-12-26 that replaces it where they
+// differ (design/OWNER-ORDER-2026-12-26.md, with its list of derived shades), plus the one correction (#6E6E73, which
+// stays as the allocation's "Other" slot) and the Signal mark's own fixed colours.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -14,13 +15,91 @@ const COLOUR = /#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g;
 const MARK_COLOURS = ["#1C1C1C", "#333333", "#555555", "#E0AC79"]; // brand README: tile, edge, grid, signal amber
 const CORRECTED = ["#6E6E73"]; // BRIEF.md corrections: light ink-3 and the "Other" slot
 
-describe("design tokens", () => {
-  const allowed = new Set([...(read("..", "design", "DESIGN.md").match(COLOUR) ?? []), ...MARK_COLOURS, ...CORRECTED].map(norm));
+// The owner's order of 2026-12-26 (design/OWNER-ORDER-2026-12-26.md) "replaces the rules of design/DESIGN.md ... where
+// they differ": its colours, word for word, are what the tokens must hold. [token, light, dark].
+const ORDER: [string, string, string][] = [
+  ["--bg", "#F4F5F7", "#121315"], // page
+  ["--panel", "#FFFFFF", "#1B1D20"], // card
+  ["--rule", "#E3E6EB", "#2E3136"], // line
+  ["--hover", "#F0F2F5", "#222529"], // soft fill
+  ["--ink", "#15181E", "#ECEDEF"],
+  ["--ink-2", "#525966", "#B0B4BB"],
+  ["--ink-3", "#666D7A", "#8F949D"],
+  ["--accent", "#2B5A9E", "#E0AC79"],
+  ["--on-accent", "#FFFFFF", "#141414"],
+  ["--up", "#1A6B40", "#74C695"],
+  ["--up-fill", "#E5F3EB", "#1D3327"],
+  ["--down", "#A23D2F", "#E59A8D"],
+  ["--down-text", "#A23D2F", "#E59A8D"],
+  ["--down-fill", "#FAEAE7", "#3A2320"],
+  ["--line-a", "#2B5A9E", "#8FB4DC"], // the three chart lines
+  ["--line-b", "#C08A3E", "#E0AC79"],
+  ["--line-c", "#8A93A3", "#8A93A3"],
+];
+// "Allocation colours stay."
+const ALLOCATION: [string, string, string][] = [
+  ["--cat-1", "#426d91", "#5f8bb1"],
+  ["--cat-2", "#c1b176", "#ab9b61"],
+  ["--cat-3", "#415277", "#516389"],
+  ["--cat-4", "#8eb086", "#85a67d"],
+  ["--cat-5", "#287070", "#287070"],
+];
 
-  it("DESIGN.md yields a real allow-list", () => {
+/** WCAG relative luminance and contrast of two #rrggbb colours. */
+const lum = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: string, b: string) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
+
+describe("design tokens", () => {
+  const sources = read("..", "design", "DESIGN.md") + read("..", "design", "OWNER-ORDER-2026-12-26.md");
+  const allowed = new Set([...(sources.match(COLOUR) ?? []), ...MARK_COLOURS, ...CORRECTED].map(norm));
+
+  it("DESIGN.md and the owner's order yield a real allow-list", () => {
     expect(allowed.has("#131313")).toBe(true);
     expect(allowed.has("rgba(59,92,135,0.08)")).toBe(true);
+    expect(allowed.has("#f4f5f7")).toBe(true);
     expect(allowed.size).toBeGreaterThan(60);
+  });
+
+  describe("the tokens hold the owner's order of 2026-12-26, in both themes", () => {
+    const css = read("app", "globals.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    const darkAt = css.indexOf('[data-theme="dark"] {');
+    const themes = { light: css.slice(0, darkAt), dark: css.slice(darkAt, css.indexOf("}", darkAt)) };
+    const token = (theme: "light" | "dark", name: string) => themes[theme].match(new RegExp(`${name}:\\s*([^;]+);`))?.[1].trim().toLowerCase();
+
+    it.each([...ORDER, ...ALLOCATION])("%s", (name, light, dark) => {
+      expect(token("light", name), "light").toBe(light.toLowerCase());
+      expect(token("dark", name), "dark").toBe(dark.toLowerCase());
+    });
+
+    it("the order's text pairs reach 4.5:1 as the tokens stand", () => {
+      const low: string[] = [];
+      for (const theme of ["light", "dark"] as const) {
+        const t = (name: string) => token(theme, name)!;
+        const pairs: [string, string][] = [["--on-accent", "--accent"], ["--up", "--up-fill"], ["--down", "--down-fill"]];
+        for (const text of ["--ink", "--ink-2", "--ink-3", "--accent", "--up", "--down"]) for (const ground of ["--bg", "--panel", "--hover"]) pairs.push([text, ground]);
+        for (const [text, ground] of pairs) {
+          const ratio = contrast(t(text), t(ground));
+          if (ratio < 4.5) low.push(`${theme}: ${text} on ${ground} = ${ratio.toFixed(2)}`);
+        }
+      }
+      expect(low).toEqual([]);
+    });
+
+    it("no black section line: the strong rule is the line, and no heading carries a thick one", () => {
+      expect(token("light", "--rule-strong")).toBe("var(--rule)");
+      expect(token("dark", "--rule-strong")).toBe("var(--rule)");
+      expect(css).not.toMatch(/border(?:-top|-bottom)?:\s*[2-9]px/);
+    });
+
+    it("the card: radius 14, padding 20 to 22 px, 16 px between cards", () => {
+      expect(css).toMatch(/--radius-panel:\s*14px/);
+      expect(token("light", "--card-pad")).toBe("20px");
+      expect(token("light", "--card-pad-wide")).toBe("22px");
+      expect(token("light", "--card-gap")).toBe("16px");
+    });
   });
 
   it("globals.css holds no colour outside it", () => {
@@ -30,17 +109,23 @@ describe("design tokens", () => {
     expect(found.filter((c) => !allowed.has(norm(c)))).toEqual([]);
   });
 
-  it("light ink-3 is the corrected #6E6E73", () => {
-    expect(read("app", "globals.css")).toMatch(/--ink-3:\s*#6e6e73/i);
+  // "One typeface: Schibsted Grotesk for everything. Newsreader goes out of the site and is no longer loaded. Red Hat
+  // Mono stays for numbers inside dark tables only." Noto Sans Georgian carries the Georgian letters Schibsted lacks.
+  it("no serif anywhere: no serif stack, and headings use the one typeface in both themes", () => {
+    const css = read("app", "globals.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).not.toMatch(/newsreader|noto-serif|stack-serif|Georgia, serif/i);
+    expect(css.match(/--font-heading:\s*var\(--stack-sans\)/g) ?? []).toHaveLength(css.match(/--font-heading:/g)!.length);
+    expect(css.match(/var\(--stack-mono\)/g) ?? [], "mono: the font-mono name and the dark tables' numbers only").toHaveLength(2);
+    expect(css).toMatch(/\[data-theme="dark"\] table td:is\([^)]*\)\s*\{\s*font-family: var\(--stack-mono\)/);
   });
 
-  it("layout.tsx imports exactly the five fonts", () => {
+  it("layout.tsx imports exactly the three fonts", () => {
     const layout = read("app", "layout.tsx");
     const m = layout.match(/import \{([^}]*)\} from "next\/font\/google"/);
     expect(m).not.toBeNull();
     const names = m![1].split(",").map((s) => s.trim()).filter(Boolean).sort();
-    expect(names).toEqual(["Newsreader", "Noto_Sans_Georgian", "Noto_Serif_Georgian", "Red_Hat_Mono", "Schibsted_Grotesk"]);
-    expect(layout).not.toMatch(/IBM_Plex|Source_Serif|Inter\b|Geist|Roboto/);
+    expect(names).toEqual(["Noto_Sans_Georgian", "Red_Hat_Mono", "Schibsted_Grotesk"]);
+    expect(layout).not.toMatch(/Newsreader|Noto_Serif|IBM_Plex|Source_Serif|Inter\b|Geist|Roboto/);
   });
 
   // SPEC-0016 REQ-1618: no colour literal and no Tailwind palette colour anywhere in app/, components/ or lib/; every colour
@@ -67,7 +152,7 @@ describe("design tokens", () => {
     it("the manifest holds only the light theme's page colour", () => {
       const found = (read("app", "manifest.ts").match(COLOUR) ?? []).map(norm);
       expect(found.length).toBeGreaterThan(0);
-      for (const c of found) expect(c).toBe("#f6f6f4");
+      for (const c of found) expect(c).toBe("#f4f5f7"); // the order's light page
     });
 
     it.each(files)("%s", (file) => {
