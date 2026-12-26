@@ -54,14 +54,14 @@
   "subjects": {
     "resolution": {
       "p3": [
-        {"id": "trigger", "en": "who decides to start resolution and on what conditions", "ka": "ვინ იღებს რეზოლუციის დაწყების გადაწყვეტილებას და რა პირობებით"},
-        {"id": "tools", "en": "the resolution tools: sale of business, bridge bank and bail-in", "ka": "რეზოლუციის ინსტრუმენტები: ბიზნესის გაყიდვა, დროებითი ბანკი და შიდა რეკაპიტალიზაცია"},
+        {"id": "trigger", "en": "who decides to start resolution and on what conditions", "ka": "ვინ იღებს ბანკის რეზოლუციის (bank resolution) დაწყების გადაწყვეტილებას და რა პირობებით"},
+        {"id": "tools", "en": "the resolution tools: sale of business, bridge bank and bail-in", "ka": "ბანკის რეზოლუციის (bank resolution) ინსტრუმენტები: ბიზნესის გაყიდვა, დროებითი ბანკი (bridge bank) და შიდა რეკაპიტალიზაცია (bail-in)"},
         {"id": "creditor-ranking", "en": "the ranking of creditors and the 'no creditor worse off' safeguard", "ka": "კრედიტორთა რიგითობა და გარანტია, რომ არც ერთი კრედიტორი არ აღმოჩნდება უარეს მდგომარეობაში, ვიდრე ლიკვიდაციისას იქნებოდა"},
         {"id": "stays-appeals", "en": "stays on payments and on contract termination, and appeals against the decision", "ka": "გადახდებისა და ხელშეკრულების შეწყვეტის უფლების დროებითი შეჩერება და გადაწყვეტილების გასაჩივრება"}
       ],
       "p5": [
-        {"id": "mrel", "en": "MREL, the minimum requirement for own funds and eligible liabilities, with its level", "ka": "MREL — საკუთარი სახსრებისა და დასაშვები ვალდებულებების მინიმალური მოთხოვნა და მისი ოდენობა"},
-        {"id": "resolution-funding", "en": "the resolution fund and the public backstop, with their size", "ka": "რეზოლუციის ფონდი, სახელმწიფოს სარეზერვო დაფინანსება და მათი მოცულობა"},
+        {"id": "mrel", "en": "MREL, the minimum requirement for own funds and eligible liabilities, with its level", "ka": "საკუთარი სახსრებისა და დასაშვები ვალდებულებების მინიმალური მოთხოვნა (MREL) და მისი ოდენობა"},
+        {"id": "resolution-funding", "en": "the resolution fund and the public backstop, with their size", "ka": "ბანკის რეზოლუციის (bank resolution) ფონდი, სახელმწიფოს სარეზერვო დაფინანსება და მათი მოცულობა"},
         {"id": "scope", "en": "to whom the requirements apply", "ka": "ვისზე ვრცელდება მოთხოვნები"},
         {"id": "application-date", "en": "from what date they apply", "ka": "რა თარიღიდან მოქმედებს მოთხოვნები"}
       ]

@@ -5,6 +5,7 @@ written wrongly stops the program instead of being passed over."""
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -51,8 +52,7 @@ def test_a_resolution_report_is_not_marked_for_licensing():
     """It covers the six topics and says nothing of licensing: the reviewer is not asked about licensing at all, and an
     answer that marks it all the same is no answer."""
     assert "licensing" not in [t for topics in given(RESOLUTION).values() for t in topics]
-    found = reviewed(RESOLUTION)
-    assert found.missing == [] and all(not p.get("missing") for p in check.body(found, a.record())["parts"])
+    assert reviewed(RESOLUTION, missing("p3", "trigger")).missing == [{"part": "p3", "topic": "trigger"}]  # its own topic is taken
     with pytest.raises(Refused) as caught:
         reviewed(RESOLUTION, missing("p3", "licensing"))
     assert caught.value.reason == "review_answer"
@@ -98,6 +98,43 @@ def test_the_general_list_is_the_one_of_25_december():
         "p6": ["main-law", "regulations", "amendments"], "p7": ["practice", "latest-changes"],
         "p8": ["size", "soundness", "topic-figures"], "p9": ["grades", "after-assessment"],
         "p10": ["imf", "world-bank", "fsb", "recommendations"], "p11": ["plans", "plan-dates"], "p12": ["press-news"]}
+
+
+GENERAL_SHA256 = "a09b15c4bc5609bcfa7fcadc62a20ab25e4fb39102980eabc19e07c2ba697fe6"
+
+
+def test_the_general_lists_words_are_those_of_25_december():
+    """Its English and its Georgian too, to the letter: editing a subject's own copy cannot change what the reviewer of
+    supervision reads. Whoever means to change the general list changes this hash with it."""
+    written = json.dumps(form.TOPICS, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    assert hashlib.sha256(written.encode("utf-8")).hexdigest() == GENERAL_SHA256
+    for subject in (None, "supervision", "deposit-insurance"):
+        assert form.topics(subject) == form.TOPICS
+    own = form.topics("resolution")
+    assert all(own[part] == form.TOPICS[part] for part in form.TOPICS if part not in SIX)
+
+
+def test_a_glossary_term_in_a_georgian_topic_carries_its_english_in_brackets():
+    """SPEC-0025 REQ-2506, AC-2509: the rule the Georgian pass is held to (`check._terms_in_brackets`) holds for the
+    topics' own Georgian, which stands in a report as written."""
+    with_a_term = []
+    for subject in (None, *form.SUBJECTS):
+        for part, topics in form.topics(subject).items():
+            for topic in topics:
+                assert check._terms_in_brackets(topic["ka"]), (subject, part, topic["id"])
+                for term in form.GLOSSARY:
+                    if term["stem"] in topic["ka"]:
+                        after = topic["ka"][topic["ka"].index(term["stem"]):]  # the brackets stand right after the term
+                        assert re.match(rf"{re.escape(term['stem'])}\w* \({re.escape(term['en'])}\)", after), (topic["id"], term["en"])
+                        with_a_term.append((subject, topic["id"], term["en"]))
+    assert {("resolution", "tools", "bridge bank"), ("resolution", "tools", "bail-in"), ("resolution", "tools", "bank resolution"),
+            ("resolution", "trigger", "bank resolution"), ("resolution", "resolution-funding", "bank resolution")} <= set(with_a_term)
+    assert not check._terms_in_brackets("რეზოლუციის ინსტრუმენტები")  # the rule can fail
+
+
+def test_mrel_is_written_out_in_georgian_with_its_abbreviation_in_brackets():
+    (mrel,) = (x for x in form.topics("resolution")["p5"] if x["id"] == "mrel")
+    assert mrel["ka"].startswith("საკუთარი სახსრებისა და დასაშვები ვალდებულებების მინიმალური მოთხოვნა (MREL)")
 
 
 # ── the file's shape ───────────────────────────────────────────────────────────────────────────────────────────────
