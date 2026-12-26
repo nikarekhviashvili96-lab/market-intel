@@ -1,6 +1,7 @@
-// A short row of key numbers (SPEC-0016 REQ-1632): the Overview's blocks, and the strip at the top of US Economy. Each
-// figure is a registry series built by the same buildTile as the full pages' tiles, so the numbers are the same. The home
-// page's five markets (REQ-1631) are the same row in five columns, each with its stale mark.
+// A short row of key numbers (SPEC-0016 REQ-1632): the Overview's two country blocks. Each figure is a registry series
+// built by the same buildTile as the full pages' tiles, so the numbers are the same. They stand inside the block's card
+// (the owner's order of 2026-12-26), so a figure has no box of its own; they are economy figures, so a change is
+// neutral grey with its arrow and sign ("because higher is not better there").
 import Link from "next/link";
 import { ChangeBadge } from "./TileCard";
 import { Badge } from "@/components/ui/badge";
@@ -22,37 +23,25 @@ export default function KeyFigures({
   stale?: boolean;
 }) {
   return (
-    <ul aria-label={label} className={cn("grid gap-x-4 gap-y-4", columns)}>
+    <ul aria-label={label} className={cn("grid gap-x-6 gap-y-4", columns)}>
       {tiles.map((t) => (
-        <li
-          key={t.key}
-          data-testid="key-figure"
-          data-figure={t.key}
-          className="min-w-0 border-t border-t-[var(--rule-strong)] pt-2 dark:rounded-panel dark:border dark:bg-card dark:p-3"
-        >
-          <Link href={t.href} className="flex min-w-0 flex-col gap-1" title={t.title}>
-            <span
-              className={cn(
-                "truncate text-xs font-semibold text-ink-2 dark:text-ink-3",
-                keepCase(t.title),
-              )}
-            >
-              {t.title}
-            </span>
+        <li key={t.key} data-testid="key-figure" data-figure={t.key} className="min-w-0">
+          <Link href={t.href} className="flex min-h-11 min-w-0 flex-col gap-1 rounded-md hover:bg-hover/60 focus-visible:bg-hover/60" title={t.title}>
+            <span className={cn("type-meta truncate font-medium text-ink-2", keepCase(t.title))}>{t.title}</span>
             {t.value === null ? (
-              <span className="text-sm text-muted-foreground">{t.note}</span>
+              <span className="type-body text-ink-2">{t.note}</span>
             ) : (
               <>
-                <span data-testid="key-value" className="font-serif text-[28px] leading-none font-semibold tabular-nums">
+                <span data-testid="key-value" className="text-[24px] leading-tight font-semibold tabular-nums">
                   {t.value}
                 </span>
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
+                <span className="type-meta flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-3">
                   {t.date}
                   {stale && t.stale ? <Badge variant="warn">stale</Badge> : null}
                 </span>
                 {t.changes[0] ? (
-                  <span className="text-xs tabular-nums">
-                    <ChangeBadge change={t.changes[0]} />
+                  <span className="type-meta tabular-nums">
+                    <ChangeBadge change={t.changes[0]} tone="neutral" />
                   </span>
                 ) : null}
               </>

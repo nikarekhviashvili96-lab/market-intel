@@ -65,7 +65,9 @@ export default function PriceChart({ chart, timeZone, isIndex }: { chart: ChartD
   const ret = usd ? r.usdRet : r.ret;
 
   return (
-    <div className="flex flex-col gap-3" data-testid="price-chart">
+    // on a computer the chart takes the height its row has (the taller Key statistics stand beside it), as the country
+    // template's line chart does: "No large empty areas"
+    <div className="flex flex-col gap-3 lg:flex-1" data-testid="price-chart">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="group" aria-label="Range" className="grid w-full grid-cols-4 gap-1 sm:flex sm:w-auto sm:gap-0">
           {chart.ranges.map((x) => {
@@ -84,7 +86,7 @@ export default function PriceChart({ chart, timeZone, isIndex }: { chart: ChartD
                 )}
               >
                 <span>{x.key}</span>
-                <span className={cn("tabular-nums", sign === 1 && "text-[var(--up)]", sign === -1 && "text-[var(--down-text)]")}>{signedPctOf(rr)}</span>
+                <span className={cn("tabular-nums", !isIndex && sign === 1 && "text-[var(--up)]", !isIndex && sign === -1 && "text-[var(--down-text)]")}>{signedPctOf(rr)}</span>
               </button>
             );
           })}
@@ -109,7 +111,7 @@ export default function PriceChart({ chart, timeZone, isIndex }: { chart: ChartD
         {range}: {signedPctOf(ret)}{usd ? " in US dollars" : ""}.
       </p>
       {rows.length > 1 ? (
-        <ChartContainer config={CONFIG} className="h-60 sm:h-80" role="img" aria-label={`Price chart, ${range}, ${signedPctOf(ret)}`}>
+        <ChartContainer config={CONFIG} className="h-60 sm:h-80 lg:h-auto lg:min-h-80 lg:flex-1" role="img" aria-label={`Price chart, ${range}, ${signedPctOf(ret)}`}>
           <LineChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <CartesianGrid vertical={false} />
             <XAxis dataKey="i" type="number" domain={[0, Math.max(rows.length - 1, 1)]} ticks={ticks} tickFormatter={(i: number) => tickText(rows[i]?.t ?? 0)} tick={AXIS_TICK} tickLine={false} axisLine={false} tickMargin={8} />

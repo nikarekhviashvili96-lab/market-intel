@@ -18,7 +18,8 @@ import CompareChart from "@/app/components/CompareChart";
 import { AiNote, DigestDates, WatchNext } from "@/app/components/DigestCard";
 import { LinesChart } from "@/app/components/lazy-charts";
 import { SourceLogo } from "@/app/components/Logo";
-import { NoAccessBody, NoData } from "@/app/components/Page";
+import { NoData } from "@/app/components/Page";
+import { NoAccessCard } from "@/app/components/SectionCard";
 import { ThemeTag } from "@/app/components/RadarFilters";
 import { Bone, CardSkeleton, RowsSkeleton } from "@/app/components/Skeleton";
 import SentimentChip from "@/app/components/SentimentChip";
@@ -27,6 +28,7 @@ import StoryPicture from "@/app/components/StoryPicture";
 import Updated from "@/app/components/Updated";
 import { Badge } from "@/components/ui/badge";
 import { easternDate, isStale } from "@/lib/business-days";
+import { badgeOf, tickerTone } from "@/lib/change-tone";
 import {
   cachedDigests as loadDigests,
   cachedFeed as loadFeed,
@@ -169,7 +171,7 @@ async function TodayDate() {
 
 /** An account without a role sees the same sentence as on every other page, and no block. */
 async function NoRole() {
-  return (await readRole()) === null ? <NoAccessBody /> : null;
+  return (await readRole()) === null ? <NoAccessCard /> : null;
 }
 
 /** A block of the page: a card with its title and, at the title's right, the link to the page it is a part of. */
@@ -403,9 +405,9 @@ async function MoversBlock() {
           </Link>
           <span className="type-body min-w-0 text-ink-2" data-testid="mover-name">{m.name}</span>
         </p>
-        {/* green and red are allowed here: the price of a thing one can own (the order's colour rule) */}
+        {/* green and red only for the price of a thing one can own (the order's colour rule): an index of the watchlist is grey, with its sign */}
         <p className="type-body flex flex-wrap items-center gap-2 tabular-nums">
-          <Badge variant={signOf(m.pct) === 1 ? "up" : "down"} className="text-sm" data-testid="mover-pct">{signedPct(m.pct)}</Badge>
+          <Badge variant={badgeOf(tickerTone(m.isIndex), signOf(m.pct))} className="text-sm" data-testid="mover-pct" data-tone={tickerTone(m.isIndex)}>{signedPct(m.pct)}</Badge>
           <span data-testid="mover-close">
             {m.isIndex ? m.close.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : localMoney(m.close, m.currency ?? "USD")}
           </span>

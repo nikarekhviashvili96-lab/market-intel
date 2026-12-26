@@ -5,7 +5,9 @@
 // the note for a sale dated after the latest stored close ("sale pending": the holding is unchanged until that close
 // arrives). Every number comes from lib/wm/fifo.ts; this component only lays them out.
 import { useActionState, useState } from "react";
+import { CARD } from "@/app/components/CardBlock";
 import PendingButton from "@/app/components/PendingButton";
+import { CARD_BLEED } from "@/app/components/SectionCard";
 import { formatDate } from "@/lib/format";
 import { localMoney } from "@/lib/fx";
 import { quantity } from "@/lib/money-format";
@@ -23,9 +25,9 @@ const COLUMNS = 10;
 export default function SalesList({ sales, context }: { sales: SaleResult[]; context: SellContext }) {
   const waiting = sales.filter((s) => s.status === "pending");
   return (
-    <section aria-label="Sales" className="flex flex-col gap-3">
-      <h2 className="section-title">Sales</h2>
-      <div className="overflow-hidden rounded-panel border bg-card">
+    <section aria-label="Sales" className={`${CARD} flex flex-col gap-3`}>
+      <h2 className="type-card-title">Sales</h2>
+      <div className={CARD_BLEED}>
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[1100px] text-sm" data-testid="sales-list">
             <thead className="border-b text-xs text-muted-foreground">

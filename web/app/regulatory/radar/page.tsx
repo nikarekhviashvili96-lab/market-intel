@@ -9,7 +9,11 @@
 // and the counts use every matching item.
 import { Suspense } from "react";
 import FeedCards from "@/app/components/FeedCards";
-import { NoAccessBody, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
+import { CARD } from "@/app/components/CardBlock";
+import { NoData } from "@/app/components/Page";
+import { PageTitle } from "@/app/components/PageTitle";
+import { NoAccessCard, SourcesLine } from "@/app/components/SectionCard";
+import { SignalMark } from "@/app/components/SignalMark";
 import { PillsSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import Pager from "@/app/components/Pager";
 import RadarBar from "@/app/components/RadarBar";
@@ -26,16 +30,14 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
 /** The newest items read for the Radar: enough for "All dates" across sixteen sources, under the API's 1,000-row cap. */
 const RADAR_LIMIT = 800;
+/** What the description under the title said: a small sentence in the page's last line, and under "no access". */
+const NOTE = "What regulators, standard setters, resolution authorities and development banks published lately.";
 
 export default function Radar({ searchParams }: { searchParams: SearchParams }) {
   return (
-    <main className="flex flex-col gap-5">
+    <main className="flex flex-col gap-[var(--card-gap)]">
       {/* the frame first (SPEC-0016 REQ-1606) */}
-      <PageHeader
-        section="radar"
-        title="Radar"
-        description="What regulators, standard setters, resolution authorities and development banks published lately."
-      />
+      <PageTitle title="Radar" mark={<SignalMark size={28} section="radar" label="Radar" className="shrink-0" />} />
       <Suspense
         fallback={
           <>
@@ -56,7 +58,7 @@ async function RadarPage({ searchParams }: { searchParams: SearchParams }) {
   const supabase = await createClient();
   const now = new Date();
   const loaded = await loadFeed(supabase, "radar", RADAR_IDS, RADAR_LIMIT);
-  if (loaded.kind === "no-role") return <NoAccessBody />;
+  if (loaded.kind === "no-role") return <NoAccessCard note={NOTE} />;
   const sources = [...loaded.sources.values()];
   const failed = sources.filter((s) => s.lastRun?.result === "failed").map((s) => institution(s.id)?.short ?? s.name);
   const items = loaded.items.map((it) => ({ ...it, publisher: institution(it.source_id)?.short ?? it.publisher }));
@@ -71,28 +73,33 @@ async function RadarPage({ searchParams }: { searchParams: SearchParams }) {
       <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <Updated at={latestSuccess(sources)} />
       </div>
-      <InstitutionGrid
-        selected={state.inst}
-        counts={r.byInstitution}
-        total={instTotal}
-        allHref={radarHref({ ...state, inst: [] })}
-        hrefFor={(id) => radarHref({ ...state, inst: toggle(state.inst, id) })}
-      />
-      <ThemeTabs
-        themes={THEME_NAMES}
-        selected={state.themes}
-        counts={r.byTheme}
-        total={themeTotal}
-        allHref={radarHref({ ...state, themes: [] })}
-        hrefFor={(t) => radarHref({ ...state, themes: toggle(state.themes, t) })}
-      />
-      <RadarBar state={state} typeCounts={Object.fromEntries(TYPES.map((t) => [t, r.byType.get(t) ?? 0]))} active={active} />
-      {failed.length ? (
-        <p className="text-xs text-muted-foreground">The last update failed for {failed.join(", ")}; showing what was stored before.</p>
-      ) : null}
-      <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite" data-testid="radar-count">
-        {r.matching.length} {r.matching.length === 1 ? "publication" : "publications"}
-      </p>
+      {/* the filters, each block a card: the institutions; then the themes with the slim bar and the count */}
+      <div className={CARD}>
+        <InstitutionGrid
+          selected={state.inst}
+          counts={r.byInstitution}
+          total={instTotal}
+          allHref={radarHref({ ...state, inst: [] })}
+          hrefFor={(id) => radarHref({ ...state, inst: toggle(state.inst, id) })}
+        />
+      </div>
+      <div className={`${CARD} flex flex-col gap-3`}>
+        <ThemeTabs
+          themes={THEME_NAMES}
+          selected={state.themes}
+          counts={r.byTheme}
+          total={themeTotal}
+          allHref={radarHref({ ...state, themes: [] })}
+          hrefFor={(t) => radarHref({ ...state, themes: toggle(state.themes, t) })}
+        />
+        <RadarBar state={state} typeCounts={Object.fromEntries(TYPES.map((t) => [t, r.byType.get(t) ?? 0]))} active={active} />
+        {failed.length ? (
+          <p className="type-meta text-ink-2">The last update failed for {failed.join(", ")}; showing what was stored before.</p>
+        ) : null}
+        <p className="type-meta text-ink-2 tabular-nums" aria-live="polite" data-testid="radar-count">
+          {r.matching.length} {r.matching.length === 1 ? "publication" : "publications"}
+        </p>
+      </div>
       {r.shown.length ? (
         <>
           <FeedCards
@@ -106,7 +113,8 @@ async function RadarPage({ searchParams }: { searchParams: SearchParams }) {
       ) : (
         <NoData>{loaded.items.length ? "Nothing matches these filters." : "No publications have been loaded yet."}</NoData>
       )}
-      <SourcesFooter
+      <SourcesLine
+        note={NOTE}
         credits={[
           "Sources: each institution's own RSS or Atom feeds (the FDIC's through its GovDelivery topics, ADB's through its FeedBurner feed) and the World Bank's public search API; each item links to the institution's own page. BCBS publishes through the BIS",
           `No feed a script can read: ${missing.join(", ")} (docs/domain/radar-sources.md); the National Bank of Georgia publishes no feed either`,

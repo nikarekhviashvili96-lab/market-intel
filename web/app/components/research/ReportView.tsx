@@ -5,6 +5,7 @@
 // Everything here came from storage, most of it from a model and from other sites: all of it is a text node, and the only
 // addresses are the ones safeLink let through. Every link to a source opens in a new tab (lib/issue-look.ts SOURCE_LINK).
 import Link from "next/link";
+import { CARD } from "@/app/components/CardBlock";
 import { SOURCE_LINK } from "@/lib/issue-look";
 import { keepCase } from "@/lib/keep-case";
 import { dayOf, MODES, NOT_ESTABLISHED, reportFacts, requestTitle, RESEARCH_PATH, type Part, type Report, type ReportBody, type Source, type Statement } from "@/lib/research";
@@ -65,7 +66,7 @@ function Evidence({ s, body, bare = false }: { s: Statement; body: ReportBody; b
         </p>
       ))}
       {s.quotes.map((q, i) => (
-        <div key={i} className={`grid gap-x-6 gap-y-2 border-l-2 pl-3 ${q.translation ? "sm:grid-cols-2" : ""}`}>
+        <div key={i} className={`grid gap-x-6 gap-y-2 border-l pl-3 ${q.translation ? "sm:grid-cols-2" : ""}`}>
           <blockquote className={`${TEXT} text-ink-2`} data-testid="research-original">
             {q.text}
           </blockquote>
@@ -111,7 +112,7 @@ function Table({ part, rows, body }: { part: Part; rows: Statement[]; body: Repo
   const comparison = part.columns.some((c) => c.field === "requirement");
   return (
     // a wide table scrolls inside its own frame, by keyboard too
-    <div className="relative overflow-x-auto rounded-panel border bg-card" role="region" aria-label={part.heading} tabIndex={0}>
+    <div className="relative overflow-x-auto rounded-ctl border" role="region" aria-label={part.heading} tabIndex={0}>
       <table className="w-full text-left text-sm">
         <thead className="border-b text-xs text-muted-foreground">
           <tr>
@@ -157,8 +158,8 @@ function PartView({ part, body }: { part: Part; body: ReportBody }) {
   const [rows, prose] = [part.statements.filter(inTable), part.statements.filter((s) => !inTable(s))];
   const known = new Set(body.parts.flatMap((p) => p.statements.map((s) => s.id)));
   return (
-    <section className="flex flex-col gap-4" data-testid={`research-part-${part.id}`}>
-      <h2 className={`section-title ${body.language === "ka" ? "keep-case" : keepCase(part.heading)}`}>{part.heading}</h2>
+    <section className={`${CARD} flex flex-col gap-4`} data-testid={`research-part-${part.id}`}>
+      <h2 className={`type-card-title ${body.language === "ka" ? "keep-case" : keepCase(part.heading)}`}>{part.heading}</h2>
       {part.sentences.map((k, i) => (
         <p key={i} className={`${TEXT} [overflow-wrap:anywhere]`}>
           {k.text}
@@ -205,12 +206,12 @@ export default function ReportView({ report }: { report: Report }) {
   const facts = [MODES[request.mode], dayOf(report.createdAt), ...reportFacts(body)].filter((f) => f !== null);
   const methods = body.methods.map((m) => body.texts.method.replace("{name}", () => m.name).replace("{version}", String(m.version)));
   return (
-    <article className="flex max-w-[960px] flex-col gap-8" data-testid="research-report" lang={body.language}>
+    <article className="flex max-w-[960px] flex-col gap-[var(--card-gap)]" data-testid="research-report" lang={body.language}>
       <header className="flex flex-col gap-1.5">
         <Link href={RESEARCH_PATH} className="inline-flex min-h-11 w-fit items-center text-sm text-primary underline underline-offset-2 sm:min-h-0">
           All reports
         </Link>
-        <h1 className="font-serif text-[32px] leading-tight font-semibold break-words sm:text-[44px] dark:text-accent">{requestTitle(request)}</h1>
+        <h1 className="type-page-title break-words">{requestTitle(request)}</h1>
         <p className={QUIET} data-testid="research-facts">
           {facts.join(" · ")}
         </p>
@@ -229,7 +230,7 @@ export default function ReportView({ report }: { report: Report }) {
         ) : null}
       </header>
       {body.notice ? (
-        <p className="rounded-panel border bg-card px-4 py-3 text-sm font-semibold" data-testid="research-notice">
+        <p className={`${CARD} text-sm font-semibold`} data-testid="research-notice">
           {body.notice}
         </p>
       ) : null}
@@ -237,8 +238,8 @@ export default function ReportView({ report }: { report: Report }) {
         <PartView key={i} part={part} body={body} />
       ))}
       {body.removed ? (
-        <section className="flex flex-col gap-4" data-testid="research-removed">
-          <h2 className={`section-title ${body.language === "ka" ? "keep-case" : ""}`}>{body.removed.heading}</h2>
+        <section className={`${CARD} flex flex-col gap-4`} data-testid="research-removed">
+          <h2 className={`type-card-title ${body.language === "ka" ? "keep-case" : ""}`}>{body.removed.heading}</h2>
           <div className="flex flex-col divide-y">
             {body.removed.statements.map((s) => (
               // no address of its own: a removed row of a comparison stands in its table too, under the same id

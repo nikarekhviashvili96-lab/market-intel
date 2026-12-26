@@ -95,7 +95,7 @@ export default function PillRow({
           side === "left" ? "left-0 justify-start" : "right-0 justify-end",
         )}
       >
-        <span className="inline-flex size-7 items-center justify-center rounded-full border bg-card text-sm shadow-xs" aria-hidden="true">
+        <span className="inline-flex size-7 items-center justify-center rounded-full border bg-card text-sm shadow-none" aria-hidden="true">
           {side === "left" ? "‹" : "›"}
         </span>
       </button>

@@ -19,6 +19,7 @@ import type { SellTotals } from "@/lib/portfolio-summary";
 import { BASIS_UNAVAILABLE } from "@/lib/wm/basis";
 import { ADJUSTMENTS_LABEL, returnLabel, type HoldingResult, type LotResult, type MoneyLines } from "@/lib/wm/fifo";
 import PendingButton from "@/app/components/PendingButton";
+import { CARD_BLEED } from "@/app/components/SectionCard";
 import { useUrlChoice } from "@/lib/use-url-state";
 import { deleteLot, updateLot, type ActionState } from "../actions";
 import { ActionMessage, buttonClass, inputClass } from "../ui";
@@ -69,7 +70,7 @@ export function MoneyHeads({ value = "Market value", total = "Total gain" }: { v
 function Returns({ h, currency }: { h: HoldingResult; currency: string }) {
   return (
     <span className="mt-0.5 flex flex-col items-end gap-0.5 text-xs whitespace-normal">
-      <span className="max-w-40 text-muted-foreground" data-testid="holding-return-label">{returnLabel(h.lines?.totalReturn ?? null)}</span>
+      <span className="max-w-40 min-w-32 text-muted-foreground" data-testid="holding-return-label">{returnLabel(h.lines?.totalReturn ?? null)}</span>
       {currency !== "USD" && h.lines ? (
         <span className="max-w-40 text-muted-foreground" data-testid="fx-returns">
           local {signedPct(pctOf(h.localReturn))} · FX {signedPct(pctOf(h.fxReturn))} · USD {signedPct(pctOf(h.usdReturn))}
@@ -109,7 +110,7 @@ export default function HoldingsTable({
   return (
     <>
     {selling ? (
-      <section aria-label="Sell" className="rounded-panel border bg-card p-4">
+      <section aria-label="Sell" className="rounded-ctl border bg-soft p-4 max-sm:-mx-[var(--card-pad)] max-sm:rounded-none max-sm:border-x-0">
         <SellForm
           key={selling}
           context={sell}
@@ -120,7 +121,7 @@ export default function HoldingsTable({
         />
       </section>
     ) : null}
-    <div className="overflow-hidden rounded-panel border bg-card">
+    <div className={CARD_BLEED}>
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[1100px] text-sm" data-testid="holdings">
           <thead className="border-b text-xs text-muted-foreground">
@@ -199,7 +200,7 @@ export default function HoldingsTable({
               );
             })}
           </tbody>
-          <tfoot className="border-t-2 bg-muted/40 font-medium">
+          <tfoot className="border-t bg-muted/40 font-medium">
             <tr>
               <td className={`${TD} pl-4`} data-testid="total-weight">{weightPct(totals.weight)}</td>
               <th scope="row" className="px-3 py-3 text-left">Total</th>

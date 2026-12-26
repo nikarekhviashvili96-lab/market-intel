@@ -148,22 +148,22 @@ export default function Planner({ monthly, start, mu, sigma }: { monthly: number
       ) : (
         <>
           <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <li className="flex flex-col gap-0.5 rounded-panel border p-3">
+            <li className="flex flex-col gap-0.5 rounded-ctl bg-soft p-3">
               <span className="text-xs text-muted-foreground">Chance of reaching the target</span>
               <span className="text-xl font-semibold tabular-nums" data-testid="prob-target">{pct(plan.probTarget, 0)}</span>
               <span className="text-xs text-muted-foreground tabular-nums">{money(v.target)} in today&apos;s $</span>
             </li>
-            <li className="flex flex-col gap-0.5 rounded-panel border p-3">
+            <li className="flex flex-col gap-0.5 rounded-ctl bg-soft p-3">
               <span className="text-xs text-muted-foreground">Chance of a loss</span>
               <span className="text-xl font-semibold tabular-nums" data-testid="prob-loss">{pct(plan.probLoss, 0)}</span>
               <span className="text-xs text-muted-foreground tabular-nums">below {money(plan.netInvested)} put in, net</span>
             </li>
-            <li className="flex flex-col gap-0.5 rounded-panel border p-3">
+            <li className="flex flex-col gap-0.5 rounded-ctl bg-soft p-3">
               <span className="text-xs text-muted-foreground">Median at {years} years</span>
               <span className="text-xl font-semibold tabular-nums">{money(end?.p50 ?? null)}</span>
               <span className="text-xs text-muted-foreground">{view === "real" ? "today's $" : "nominal"}</span>
             </li>
-            <li className="flex flex-col gap-0.5 rounded-panel border p-3">
+            <li className="flex flex-col gap-0.5 rounded-ctl bg-soft p-3">
               <span className="text-xs text-muted-foreground">Chance of running out</span>
               <span className="text-xl font-semibold tabular-nums">{pct(plan.probDepleted, 0)}</span>
               <span className="text-xs text-muted-foreground">value reaches $0</span>

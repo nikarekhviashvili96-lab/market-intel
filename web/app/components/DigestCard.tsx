@@ -9,7 +9,8 @@ import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { AssetStrip } from "@/app/components/AssetViews";
 import RegenerateButton from "@/app/components/RegenerateButton";
-import { Card, CardAction, CardContent, CardHeader } from "@/components/ui/card";
+import { CARD } from "@/app/components/CardBlock";
+import { badgeOf, digestTone } from "@/lib/change-tone";
 import { formatDate, signedNumber, trueMinus } from "@/lib/format";
 import {
   SECTION_KEYS,
@@ -30,7 +31,7 @@ export function DigestDates({ digest }: { digest: Digest }) {
   const e = digest.body.engine;
   const sameDay = (a: string, b: string) => tbilisiTime(a).split(",")[0] === tbilisiTime(b).split(",")[0];
   return (
-    <p className="text-xs text-muted-foreground" data-testid="digest-dates">
+    <p className="type-meta text-ink-3" data-testid="digest-dates">
       {e.close_date ? <>Prices: close of {formatDate(e.close_date)} · </> : null}
       {e.news_to ? (
         <>
@@ -56,50 +57,55 @@ export default function DigestCard({
   const b = digest.body;
   const e = b.engine;
   return (
-    <Card className="gap-4" data-testid="digest">
-      <CardHeader className="gap-x-4 gap-y-1">
+    // the card of the owner's order of 2026-12-26; its parts are soft-fill areas, with no box inside the card
+    <div data-slot="card" className={`${CARD} flex flex-col gap-4`} data-testid="digest">
+      <div className="flex flex-col gap-x-4 gap-y-1 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{title}</span>
+          <span className="type-meta font-medium text-ink-2">{title}</span>
           {/* the digest is stored with hyphens; every text of it is shown with the minus sign U+2212 (DESIGN.md section 3, Figures) */}
-          <h2 className="text-xl leading-snug font-semibold text-balance sm:text-2xl">{trueMinus(b.headline)}</h2>
+          <h2 className="type-card-title text-balance">{trueMinus(b.headline)}</h2>
           <DigestDates digest={digest} />
         </div>
         {archiveLink || owner ? (
-          <CardAction className="col-start-1 row-span-1 row-start-auto flex flex-wrap items-center gap-x-4 justify-self-start sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:flex-col sm:items-end sm:justify-self-end">
+          <div className="flex shrink-0 flex-wrap items-center gap-x-4 sm:flex-col sm:items-end">
             {archiveLink ? (
-              <Link href="/markets/digest" className="inline-flex min-h-11 items-center text-sm text-primary underline-offset-2 hover:underline">
+              <Link href="/markets/digest" className="type-meta inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline">
                 Full digest and archive
               </Link>
             ) : null}
             {owner ? <RegenerateButton /> : null}
-          </CardAction>
+          </div>
         ) : null}
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {SECTION_KEYS.map((k) => (
-            <SectionBox key={k} k={k} tiles={e.sections[k] ?? []} text={b.sections[k].text} cause={causeOf(e, b.sections[k].cause_id)} />
-          ))}
-        </div>
-        {b.market_read ? <MarketRead read={b.market_read} engine={e} /> : null}
-        <MarketSentiment engine={e} />
-        {e.assets?.length ? <AssetStrip assets={e.assets} /> : null}
-        <WatchNext text={b.watch_next} />
-        <AiNote />
-      </CardContent>
-    </Card>
+      </div>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {SECTION_KEYS.map((k) => (
+          <SectionBox key={k} k={k} tiles={e.sections[k] ?? []} text={b.sections[k].text} cause={causeOf(e, b.sections[k].cause_id)} />
+        ))}
+      </div>
+      {b.market_read ? <MarketRead read={b.market_read} engine={e} /> : null}
+      <MarketSentiment engine={e} />
+      {e.assets?.length ? <AssetStrip assets={e.assets} /> : null}
+      <WatchNext text={b.watch_next} />
+      <AiNote />
+    </div>
   );
 }
+
+/** A part inside the digest's card: a soft-fill area, no line of its own ("Every block is a card" — a part of a card
+ *  is not a second card). */
+export const PART = "min-w-0 rounded-[10px] bg-soft p-3 sm:p-4";
+/** A part's small title: 14/600 in the text colour, written as it is (no capitals). */
+export const PART_TITLE = "type-body font-semibold";
 
 /** The Overview's "Market read": the short form of the full digest's Our read (SPEC-0008 REQ-814). */
 export function MarketRead({ read, engine }: { read: { text: string; cause_id: string | null }; engine: Engine }) {
   const cause = causeOf(engine, read.cause_id);
   return (
-    <section aria-label="Market read" data-testid="market-read" className="flex flex-col gap-2 rounded-lg border border-dashed border-primary/40 bg-primary/[0.03] p-3 sm:p-4">
-      <h3 className="text-xs font-semibold tracking-wider text-primary uppercase">
-        Market read <span className="font-normal tracking-normal normal-case text-muted-foreground">— interpretation, not fact</span>
+    <section aria-label="Market read" data-testid="market-read" className={`${PART} flex flex-col gap-2`}>
+      <h3 className={PART_TITLE}>
+        Market read <span className="font-normal text-ink-2">— interpretation, not fact</span>
       </h3>
-      <p className="text-sm leading-relaxed italic">{trueMinus(read.text)}</p>
+      <p className="type-body italic">{trueMinus(read.text)}</p>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         {cause ? (
           <a href={cause.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 max-w-full items-baseline gap-1 text-xs text-primary underline-offset-2 hover:underline">
@@ -119,16 +125,16 @@ export function MarketRead({ read, engine }: { read: { text: string; cause_id: s
 
 export function WatchNext({ text }: { text: string }) {
   return (
-    <aside data-testid="watch-next" className="rounded-r-lg border-l-4 border-primary bg-primary/5 px-4 py-3">
-      <span className="block text-xs font-semibold tracking-wider text-primary uppercase">Watch next</span>
-      <p className="mt-1 text-sm leading-relaxed">{trueMinus(text)}</p>
+    <aside data-testid="watch-next" className={PART}>
+      <span className={`${PART_TITLE} block`}>Watch next</span>
+      <p className="type-body mt-1">{trueMinus(text)}</p>
     </aside>
   );
 }
 
 export function AiNote() {
   return (
-    <p className="text-xs text-muted-foreground">
+    <p className="type-meta text-ink-3">
       Words and sentiment labels by Claude (AI); every number is the engine&apos;s, from the stored data, and each one in the
       text was checked against it before the digest was shown.
     </p>
@@ -154,19 +160,19 @@ export function SectionBox({
 }) {
   const context = withContext ? tiles.filter((t) => t.context) : [];
   return (
-    <section aria-label={SECTION_TITLE[k]} data-testid="digest-section" className="flex min-w-0 flex-col gap-3 rounded-lg border bg-background/60 p-3 sm:p-4">
-      <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{SECTION_TITLE[k]}</h3>
+    <section aria-label={SECTION_TITLE[k]} data-testid="digest-section" className={`${PART} flex min-w-0 flex-col gap-3`}>
+      <h3 className={PART_TITLE}>{SECTION_TITLE[k]}</h3>
       {tiles.length ? (
         <ul className={cn("grid gap-2", tiles.length === 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2")}>
           {tiles.map((t) => (
             <li key={t.id} className="min-w-0">
-              <Tile tile={t} />
+              <DigestTile tile={t} section={k} />
             </li>
           ))}
         </ul>
       ) : null}
       {context.length ? (
-        <ul className="flex flex-col gap-1 border-l-2 pl-3 text-xs leading-relaxed text-muted-foreground tabular-nums" data-testid="digest-context">
+        <ul className="type-meta flex flex-col gap-1 border-l border-[var(--rule)] pl-3 text-ink-2 tabular-nums" data-testid="digest-context">
           {context.map((t) => (
             <li key={t.id}>
               <span className="font-medium text-foreground/80">{t.id}</span> {trueMinus(t.context ?? "")}
@@ -174,7 +180,7 @@ export function SectionBox({
           ))}
         </ul>
       ) : null}
-      <p className="text-sm leading-relaxed text-foreground/85">{trueMinus(text)}</p>
+      <p className="type-body">{trueMinus(text)}</p>
       {cause ? (
         <a
           href={cause.link}
@@ -200,10 +206,13 @@ export function Arrow({ direction }: { direction: "up" | "down" }) {
   );
 }
 
-function Tile({ tile }: { tile: MiniTile }) {
+/** `section`: green and red only where the section holds prices of things one can own (equities, commodities); a yield,
+ *  an exchange rate or a macro figure is grey — its arrow and its sign say which way it went (lib/change-tone.ts). */
+export function DigestTile({ tile, section }: { tile: MiniTile; section: SectionKey }) {
   const d = tile.direction;
+  const tone = digestTone(section);
   return (
-    <div data-testid="digest-tile" className="flex h-full min-w-0 flex-col gap-1 rounded-md bg-muted/60 px-2.5 py-2">
+    <div data-testid="digest-tile" data-tone={tone} className="flex h-full min-w-0 flex-col gap-1 rounded-md bg-card px-2.5 py-2">
       <span className="truncate text-xs text-muted-foreground" title={tile.name}>
         {tile.name}
       </span>
@@ -211,7 +220,7 @@ function Tile({ tile }: { tile: MiniTile }) {
       <span className="text-base leading-tight font-semibold tabular-nums">{trueMinus(tile.value)}</span>
       <span className="flex flex-wrap items-center gap-1">
         {tile.change ? (
-          <Badge variant={d === "up" ? "up" : d === "down" ? "down" : "flat"} aria-label={`day change ${trueMinus(tile.change)}`}>
+          <Badge variant={badgeOf(tone, d === "up" ? 1 : d === "down" ? -1 : 0)} aria-label={`day change ${trueMinus(tile.change)}`}>
             {d === "up" || d === "down" ? <Arrow direction={d} /> : null}
             {trueMinus(tile.change)}
           </Badge>
@@ -243,15 +252,15 @@ const VIX_BANDS: { band: VixBand; from: number; to: number; tone: string; label:
 export function MarketSentiment({ engine }: { engine: Engine }) {
   const s = engine.sentiment;
   return (
-    <section aria-label="Market sentiment" data-testid="market-sentiment" className="flex flex-col gap-4 rounded-lg border bg-background/60 p-3 sm:p-4">
-      <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">Market sentiment</h3>
+    <section aria-label="Market sentiment" data-testid="market-sentiment" className={`${PART} flex flex-col gap-4`}>
+      <h3 className={PART_TITLE}>Market sentiment</h3>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3 lg:gap-6">
         {engine.vix ? <VixGauge level={engine.vix.level_text} band={engine.vix.band} /> : null}
         {s.total ? <NewsBar sentiment={s} /> : null}
         {engine.breadth ? <Breadth b={engine.breadth} /> : null}
       </div>
       {s.top_bullish.length || s.top_bearish.length ? (
-        <div className="grid grid-cols-1 gap-4 border-t pt-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 border-t border-[var(--rule)] pt-4 sm:grid-cols-2">
           <TopList title="Most bullish headlines" items={s.top_bullish} tone="up" />
           <TopList title="Most bearish headlines" items={s.top_bearish} tone="down" />
         </div>
@@ -354,12 +363,12 @@ function Breadth({ b }: { b: NonNullable<Engine["breadth"]> }) {
 function TopList({ title, items, tone }: { title: string; items: TopHeadline[]; tone: "up" | "down" }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <span className={cn("inline-flex items-center gap-1.5 text-xs font-semibold tracking-wider uppercase", tone === "up" ? "text-up" : "text-down-text")}>
+      <span className={cn("type-meta inline-flex items-center gap-1.5 font-semibold", tone === "up" ? "text-up" : "text-down-text")}>
         <Arrow direction={tone} />
         {title}
       </span>
       {items.length ? (
-        <ol className="flex flex-col divide-y">
+        <ol className="flex flex-col divide-y divide-[var(--rule)]">
           {items.map((h) => (
             <li key={h.link} className="py-1.5 first:pt-0">
               <a

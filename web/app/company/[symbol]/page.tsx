@@ -7,10 +7,11 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { TickerLogo } from "@/app/components/Logo";
-import { NoAccess, SourcesFooter } from "@/app/components/Page";
+import { CARD, CARD_GRID, CARD_ROWS } from "@/app/components/CardBlock";
+import { NoAccessCard } from "@/app/components/SectionCard";
 import { Bone, CardSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
+import SourcesLine from "@/app/components/SourcesLine";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
 import { compactMoneyIn, compactNumber, DASH, asOfText, dateText, moneyIn, pctOf, ratio, signedPctOf, signOfChange, wholeNumber } from "@/lib/company/format";
 import { loadCompanyPage, type NewsItem } from "@/lib/company/load";
 import type { Position } from "@/lib/company/position";
@@ -41,24 +42,23 @@ const STATE_TEXT = { open: "market open", "pre-market": "pre-market", "after-hou
 
 function Section({ label, title, note, children, className }: { label: string; title: string; note?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <section aria-label={label} className={cn("min-w-0", className)}>
-      <Card className="h-full gap-4 px-4 sm:px-6">
-        <header className="flex flex-col gap-0.5">
-          <h2 className={cn("section-title", keepCase(title))}>{title}</h2>
-          {note ? <p className="text-xs leading-relaxed text-muted-foreground">{note}</p> : null}
-        </header>
-        {children}
-      </Card>
+    // a card of the owner's order of 2026-12-26: the title 16/600, what it shows in one small line under it
+    <section aria-label={label} data-slot="card" className={cn(CARD, "flex flex-col gap-4", className)}>
+      <header className="flex flex-col gap-1">
+        <h2 className={cn("type-card-title", keepCase(title))}>{title}</h2>
+        {note ? <p className="type-meta text-ink-3">{note}</p> : null}
+      </header>
+      {children}
     </section>
   );
 }
 
 function Facts({ rows, testId }: { rows: [string, React.ReactNode][]; testId?: string }) {
   return (
-    <dl className="grid grid-cols-1 divide-y text-sm sm:grid-cols-2 sm:gap-x-8 sm:divide-y-0 lg:grid-cols-1 lg:divide-y" data-testid={testId}>
+    <dl className="type-body grid grid-cols-1 divide-y divide-[var(--rule)] sm:grid-cols-2 sm:gap-x-8 sm:divide-y-0 lg:grid-cols-1 lg:divide-y" data-testid={testId}>
       {rows.map(([k, v]) => (
-        <div key={k} className="flex items-baseline justify-between gap-4 py-2 sm:border-b lg:border-b-0">
-          <dt className="text-muted-foreground">{k}</dt>
+        <div key={k} className="flex items-baseline justify-between gap-4 py-2 sm:border-b sm:border-[var(--rule)] lg:border-b-0">
+          <dt className="text-ink-2">{k}</dt>
           <dd className="text-right font-medium tabular-nums">{v}</dd>
         </div>
       ))}
@@ -69,9 +69,9 @@ function Facts({ rows, testId }: { rows: [string, React.ReactNode][]; testId?: s
 /** The frame first (SPEC-0016 REQ-1606): the ticker as the title until the company's name and figures arrive. */
 function CompanyFrame({ title }: { title: string | null }) {
   return (
-    <main className="flex flex-col gap-6">
+    <main className="flex flex-col gap-[var(--card-gap)]">
       <BackLink fallback="/portfolio" label="the Watchlist" />
-      {title ? <h1 className="font-serif text-2xl leading-tight font-semibold tracking-tight sm:text-[44px] dark:text-accent">{title}</h1> : <Bone className="h-10 w-48" />}
+      {title ? <h1 className="type-page-title">{title}</h1> : <Bone className="h-9 w-48" />}
       <CardSkeleton label="price chart" className="h-96" />
       <TilesSkeleton count={8} label="key statistics" />
     </main>
@@ -96,16 +96,16 @@ async function CompanyPage({ params }: { params: Params }) {
   const supabase = await createClient();
   const now = new Date();
   const data = await loadCompanyPage(supabase, n.ticker, now);
-  if (data.kind === "no-role") return <NoAccess />;
+  if (data.kind === "no-role") return <main className="flex flex-col gap-[var(--card-gap)]"><NoAccessCard /></main>;
   if (data.kind === "not-owner") {
-    return <p className="text-sm text-muted-foreground">Company pages use the owner&apos;s personal-use data sources (Yahoo Finance, Finnhub) and are shown only to the owner.</p>;
+    return <p className="type-body text-ink-2">Company pages use the owner&apos;s personal-use data sources (Yahoo Finance, Finnhub) and are shown only to the owner.</p>;
   }
   if (data.kind === "not-found") {
     return (
       <main className="flex flex-col gap-3">
-        <h1 className="font-serif text-3xl font-semibold tracking-tight dark:text-accent">{data.symbol}</h1>
-        <p className="text-sm text-muted-foreground">Yahoo Finance has nothing for {data.symbol} right now — it may not be a listing, or Yahoo did not answer. Try again in a minute.</p>
-        <Link href="/portfolio" className="text-sm text-primary underline underline-offset-2">Back to the Watchlist</Link>
+        <h1 className="type-page-title">{data.symbol}</h1>
+        <p className="type-body text-ink-2">Yahoo Finance has nothing for {data.symbol} right now — it may not be a listing, or Yahoo did not answer. Try again in a minute.</p>
+        <Link href="/portfolio" className="type-body inline-flex min-h-11 items-center text-primary underline underline-offset-2 sm:min-h-0">Back to the Watchlist</Link>
       </main>
     );
   }
@@ -160,14 +160,15 @@ async function CompanyPage({ params }: { params: Params }) {
   }
 
   return (
-    <main className="flex flex-col gap-6" data-testid="company">
+    <main className="flex flex-col gap-[var(--card-gap)]" data-testid="company">
       <BackLink fallback="/portfolio" label="the Watchlist" />
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between" data-testid="company-header">
+      {/* the page's first card: who it is at the left, the price at the right */}
+      <header className={cn(CARD, "flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between")} data-testid="company-header">
         <div className="flex min-w-0 items-start gap-4">
           <TickerLogo ticker={v.symbol} name={v.name} profile={data.logo} size={52} />
           <div className="flex min-w-0 flex-col gap-1">
-            <h1 className={cn("font-serif text-2xl leading-tight font-semibold tracking-tight sm:text-[44px] dark:text-accent", keepCase(v.name))}>{v.name}</h1>
-            <p className="text-sm text-muted-foreground">
+            <h1 className={cn("type-page-title min-w-0 break-words", keepCase(v.name))}>{v.name}</h1>
+            <p className="type-body text-ink-2">
               <span className="font-semibold text-foreground">{v.symbol}</span>
               {v.exchange ? ` · ${v.exchange}` : ""}
               {isIndex ? " · index" : ` · ${v.currency}`}
@@ -186,25 +187,27 @@ async function CompanyPage({ params }: { params: Params }) {
           </div>
         </div>
         <div className="flex flex-col gap-1 sm:items-end" data-testid="quote">
-          <span className="text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">{level(v.price)}</span>
-          <span className="flex items-center gap-2 text-sm tabular-nums">
+          <span className="type-figure tabular-nums">{level(v.price)}</span>
+          <span className="type-body flex items-center gap-2 tabular-nums">
             <span>{v.change === null ? DASH : isIndex ? `${v.change > 0 ? "+" : v.change < 0 ? "−" : ""}${Math.abs(v.change).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : signedLocalMoney(v.change, v.currency)}</span>
-            <Badge variant={sign === null ? "flat" : VARIANT[sign]}>{signedPctOf(v.changePct)}</Badge>
+            {/* green and red only for the price of a thing one can own (the owner's order of 2026-12-26): a stock or a
+                fund. An index is neutral grey; its sign is in the figure either way. */}
+            <Badge variant={sign === null || isIndex ? "flat" : VARIANT[sign]} data-tone={isIndex ? "neutral" : "owned"}>{signedPctOf(v.changePct)}</Badge>
           </span>
-          <span className="text-xs text-muted-foreground" data-testid="as-of">
+          <span className="type-meta text-ink-3" data-testid="as-of">
             {v.marketTime ? `As of ${asOfText(v.marketTime, v.timeZone)}` : "Time not given"}
             {v.marketState ? `, ${STATE_TEXT[v.marketState]}` : ""}
             {v.delayMinutes ? ` · delayed ${v.delayMinutes} min` : ""}
           </span>
           {!isIndex && v.currency !== "USD" ? (
-            <span className="text-xs text-muted-foreground" data-testid="usd-value">
+            <span className="type-meta text-ink-3" data-testid="usd-value">
               {usdValue === null ? "USD value — (no official rate stored yet)" : `≈ ${money(usdValue)} at the official rate`}
             </span>
           ) : null}
         </div>
       </header>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className={`${CARD_GRID} grid-cols-1 lg:grid-cols-3`}>
         <Section label="Chart" title="Price" className="lg:col-span-2" note={isIndex ? "Index points." : `In ${v.currency}${chart.series.daily.usd ? "; switch to US dollars at the official rate in force on each date" : ""}. Each tab shows that range's return.`}>
           <PriceChart chart={chart} timeZone={v.timeZone} isIndex={isIndex} />
         </Section>
@@ -228,9 +231,9 @@ async function CompanyPage({ params }: { params: Params }) {
               ]}
             />
             <div className="flex flex-col gap-2">
-              <h3 className="text-sm font-medium">Top holdings</h3>
+              <h3 className="type-body font-semibold">Top holdings</h3>
               {v.fund.holdings.length ? (
-                <ol className="flex flex-col divide-y text-sm" data-testid="holdings">
+                <ol className="type-body flex flex-col divide-y divide-[var(--rule)]" data-testid="holdings">
                   {v.fund.holdings.map((h) => (
                     <li key={`${h.symbol}-${h.name}`} className="flex items-baseline justify-between gap-3 py-1.5">
                       <span className="min-w-0 truncate">
@@ -242,7 +245,7 @@ async function CompanyPage({ params }: { params: Params }) {
                   ))}
                 </ol>
               ) : (
-                <p className="text-sm text-muted-foreground">{DASH} Yahoo gives no holdings for this fund.</p>
+                <p className="type-body text-ink-2">{DASH} Yahoo gives no holdings for this fund.</p>
               )}
             </div>
           </div>
@@ -259,15 +262,15 @@ async function CompanyPage({ params }: { params: Params }) {
               : undefined
           }
         >
-          {v.financials ? <FinancialBars financials={v.financials} /> : <p className="text-sm text-muted-foreground">{DASH} Yahoo gives no financial statements for {v.symbol}.</p>}
+          {v.financials ? <FinancialBars financials={v.financials} /> : <p className="type-body text-ink-2">{DASH} Yahoo gives no financial statements for {v.symbol}.</p>}
         </Section>
       ) : null}
 
       {v.kind === "stock" || v.profile ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className={`${CARD_GRID} grid-cols-1 lg:grid-cols-2`}>
           {v.kind === "stock" ? (
             <Section label="Analysts" title="Analysts" note="Number of analysts by rating, by month (Yahoo's recommendation trend).">
-              {v.analysts.length ? <AnalystTrend months={v.analysts} asOf={now} /> : <p className="text-sm text-muted-foreground">{DASH} No analyst ratings from Yahoo.</p>}
+              {v.analysts.length ? <AnalystTrend months={v.analysts} asOf={now} /> : <p className="type-body text-ink-2">{DASH} No analyst ratings from Yahoo.</p>}
             </Section>
           ) : null}
           {v.profile ? (
@@ -289,7 +292,7 @@ async function CompanyPage({ params }: { params: Params }) {
                   ],
                 ]}
               />
-              {v.profile.description ? <p className="text-sm leading-relaxed text-muted-foreground">{v.profile.description}</p> : null}
+              {v.profile.description ? <p className="type-body text-ink-2">{v.profile.description}</p> : null}
             </Section>
           ) : null}
         </div>
@@ -299,7 +302,7 @@ async function CompanyPage({ params }: { params: Params }) {
 
       {!isIndex ? <News items={data.news} now={now} symbol={v.symbol} /> : null}
 
-      <SourcesFooter
+      <SourcesLine
         credits={[
           "Source: Yahoo Finance (quote, statistics, profile, statements, analysts, headlines; personal use), read at most every 15 minutes",
           ...(data.news.some((n) => n.source === "finnhub") ? ["Headlines: Finnhub (finnhub.io); each headline belongs to its publisher"] : []),
@@ -317,8 +320,8 @@ function MyPosition({ positions }: { positions: Position[] }) {
       <div className="flex flex-col gap-6" data-testid="position">
         {positions.map((p) => (
           <div key={p.portfolioId} className="flex flex-col gap-2">
-            {positions.length > 1 ? <h3 className={cn("text-sm font-medium", keepCase(p.portfolioName))}>{p.portfolioName}</h3> : null}
-            <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
+            {positions.length > 1 ? <h3 className={cn("type-body font-semibold", keepCase(p.portfolioName))}>{p.portfolioName}</h3> : null}
+            <dl className="type-body grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
               {(
                 [
                   ["Quantity", quantity(p.quantity)],
@@ -332,7 +335,7 @@ function MyPosition({ positions }: { positions: Position[] }) {
                 ] as [string, string][]
               ).map(([k, val]) => (
                 <div key={k} className="flex flex-col">
-                  <dt className="text-xs text-muted-foreground">{k}</dt>
+                  <dt className="type-meta text-ink-2">{k}</dt>
                   <dd className="font-medium tabular-nums">{val}</dd>
                 </div>
               ))}
@@ -344,19 +347,22 @@ function MyPosition({ positions }: { positions: Position[] }) {
   );
 }
 
+/** The tone chip of a headline, the same as on the News lists and in the Digest (SentimentChip): the word is written
+ *  out, so colour is never the only signal. Whether a news tone should be neutral is a point for the owner — the order
+ *  of 2026-12-26 names prices, economy figures and exchange rates, not a tone. */
 const TONE = { Bullish: "bg-up/10 text-up", Neutral: "bg-muted text-muted-foreground", Bearish: "bg-down/10 text-down-text" } as const;
 
 function News({ items, now, symbol }: { items: NewsItem[]; now: Date; symbol: string }) {
   return (
     <Section label="News" title="News" note="Latest headlines whose title names this company or ticker; each belongs to its publisher. A tone label appears only where our daily news scorer judged the same headline.">
       {items.length ? (
-        <ul className="flex flex-col divide-y" data-testid="news">
+        <ul className={CARD_ROWS} data-testid="news">
           {items.map((it) => (
-            <li key={it.link} className="flex flex-col gap-1 py-3">
-              <a href={it.link} target="_blank" rel="noopener noreferrer" className="text-[15px] leading-snug font-medium decoration-primary/60 underline-offset-2 hover:underline">
+            <li key={it.link} className="flex flex-col gap-1">
+              <a href={it.link} target="_blank" rel="noopener noreferrer" className="type-body font-medium decoration-primary/60 underline-offset-2 hover:underline">
                 {it.title}
               </a>
-              <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span className="type-meta flex flex-wrap items-center gap-2 text-ink-3">
                 {it.publisher ? <span>{it.publisher}</span> : null}
                 <span>{timeAgo(it.publishedAt, now)}</span>
                 {it.sentiment ? <span className={cn("rounded-ctl px-1.5 font-medium", TONE[it.sentiment])} data-testid="sentiment">{it.sentiment}</span> : null}
@@ -365,7 +371,7 @@ function News({ items, now, symbol }: { items: NewsItem[]; now: Date; symbol: st
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">{DASH} No headlines naming {symbol} were found.</p>
+        <p className="type-body text-ink-2">{DASH} No headlines naming {symbol} were found.</p>
       )}
     </Section>
   );

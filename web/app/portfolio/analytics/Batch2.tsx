@@ -2,7 +2,7 @@
 // async server component that reads only what it needs (Kenneth French's factors on Performance, Yahoo profiles on
 // Exposures, CPI and the what-if tickers on Planning) and computes with lib/wm/. Nothing is logged.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ChartCard } from "@/app/components/Page";
+import { SectionCard } from "@/app/components/SectionCard";
 import { formatDate } from "@/lib/format";
 import { cachedCpi as loadCpi, cachedInstruments as loadInstruments, cachedUsdRates as loadUsdRates, cachedWatchedSymbols as loadWatchedSymbols } from "@/lib/cached";
 import { currencyOf, historyOf, type AnalyticsInputs, type Instrument } from "@/lib/load-portfolio";
@@ -61,7 +61,7 @@ export type Ctx = {
 const US_FACTOR_CLASSES = new Set<string>(["us_equity", "us_ig_bonds", "us_high_yield", "cash"]);
 
 const labelOf = (key: string) => (isAssetClass(key) ? classInfo(key).label : key);
-const EMPTY = "rounded-panel border border-dashed px-4 py-10 text-center text-sm text-muted-foreground";
+const EMPTY = "rounded-panel bg-soft px-4 py-10 text-center text-sm text-ink-2";
 
 /**
  * The class weights (fractions) the attribution is measured against: the owner's complete targets, else the stated policy
@@ -166,7 +166,7 @@ export async function PerformanceTab({ ctx, bench, href }: { ctx: Ctx; bench?: B
   const basis = `${formatDate(real.from)} – ${formatDate(real.asOf)}, ${real.days} daily returns of the real lots`;
   return (
     <>
-      <ChartCard label="Performance" title="Performance — time- and money-weighted" caption={`The real history: each lot from the price you entered on its buy date, each sale leaving on its sale date, in US dollars on closes adjusted for dividends and splits — total return, dividends reinvested. Since ${formatDate(real.inception)}, as of ${formatDate(real.asOf)}.`}>
+      <SectionCard label="Performance" title="Performance — time- and money-weighted" caption={`The real history: each lot from the price you entered on its buy date, each sale leaving on its sale date, in US dollars on closes adjusted for dividends and splits — total return, dividends reinvested. Since ${formatDate(real.inception)}, as of ${formatDate(real.asOf)}.`}>
         <PerformanceTable periods={real.periods} byYear={real.byYear} takenOutByYear={real.takenOutByYear} />
         {notes.length ? <p className="mt-2 text-xs text-[var(--warn)]">{notes.join(" ")}</p> : null}
         {real.unavailable.length ? (
@@ -181,21 +181,21 @@ export async function PerformanceTab({ ctx, bench, href }: { ctx: Ctx; bench?: B
             until then the holding is unchanged.
           </p>
         ) : null}
-      </ChartCard>
+      </SectionCard>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">Attribution and active weights against:</p>
         <BenchSwitch ctx={ctx} used={used} href={href} />
       </div>
-      <div className="grid gap-6 xl:grid-cols-2">
-        <ChartCard label="Contribution" title="Contribution to return" caption={`Each holding's part of the portfolio's time-weighted return: daily weight × return, linked (Cariño) so the parts add up. ${basis} (${ctx.window} window).`}>
+      <div className="grid gap-[var(--card-gap)] xl:grid-cols-2">
+        <SectionCard label="Contribution" title="Contribution to return" caption={`Each holding's part of the portfolio's time-weighted return: daily weight × return, linked (Cariño) so the parts add up. ${basis} (${ctx.window} window).`}>
           <ContributionTable result={real.contribution} />
-        </ChartCard>
-        <ChartCard label="Active weights" title="Active weights by asset class" caption={`Today's class weights against ${benchName}.`}>
+        </SectionCard>
+        <SectionCard label="Active weights" title="Active weights by asset class" caption={`Today's class weights against ${benchName}.`}>
           <ActiveWeights rows={active.rows} activeShare={active.activeShare} labelOf={labelOf} />
           {benchNote ? <p className="mt-2 text-xs text-muted-foreground" data-testid="bench-note">{benchNote}</p> : null}
-        </ChartCard>
+        </SectionCard>
       </div>
-      <ChartCard label="Brinson attribution" title="Brinson attribution by asset class" caption={`Allocation, selection and interaction (Brinson–Fachler) of the real history against ${benchName}, rebalanced daily to those fixed weights, each class against its ETF, daily and linked (Cariño). From ${real.brinsonFrom ? formatDate(real.brinsonFrom) : "—"} to ${formatDate(real.asOf)}.`}>
+      <SectionCard label="Brinson attribution" title="Brinson attribution by asset class" caption={`Allocation, selection and interaction (Brinson–Fachler) of the real history against ${benchName}, rebalanced daily to those fixed weights, each class against its ETF, daily and linked (Cariño). From ${real.brinsonFrom ? formatDate(real.brinsonFrom) : "—"} to ${formatDate(real.asOf)}.`}>
         {benchNote ? <p className="mb-2 text-xs text-muted-foreground" data-testid="brinson-bench-note">{benchNote}</p> : null}
         {real.brinson ? <BrinsonTable b={real.brinson} labelOf={labelOf} twr={real.brinsonTwr} /> : <p className="text-sm text-muted-foreground">{real.brinsonFrom ? "No period has a benchmark ETF return for any class the portfolio held." : "The benchmark ETFs have no closes in this window yet."}</p>}
         {real.brinson && (real.brinson.excluded.length || real.brinson.skipped) ? (
@@ -205,11 +205,11 @@ export async function PerformanceTab({ ctx, bench, href }: { ctx: Ctx; bench?: B
             {real.brinson.skipped ? `. ${real.brinson.skipped} periods had nothing left to compare and are not counted` : ""}.
           </p>
         ) : null}
-      </ChartCard>
-      <ChartCard label="Monthly returns" title="Monthly returns" caption={`The real portfolio's time-weighted return in each calendar month since ${formatDate(real.inception)}, and each year.`}>
+      </SectionCard>
+      <SectionCard label="Monthly returns" title="Monthly returns" caption={`The real portfolio's time-weighted return in each calendar month since ${formatDate(real.inception)}, and each year.`}>
         <MonthlyHeatmap cells={real.months} years={real.years} />
-      </ChartCard>
-      <ChartCard
+      </SectionCard>
+      <SectionCard
         label="Factor exposure"
         title="Factor exposure (Fama–French) — US factors only"
         caption={
@@ -226,7 +226,7 @@ export async function PerformanceTab({ ctx, bench, href }: { ctx: Ctx; bench?: B
           </p>
         ) : null}
         <FactorTable results={factorRows} failed={failed} />
-      </ChartCard>
+      </SectionCard>
     </>
   );
 }
@@ -258,24 +258,24 @@ export async function ExposuresTab({ ctx }: { ctx: Ctx }) {
   const caption = "Share of the holdings' value in US dollars at the latest closes. Funds are not looked through: each shows as one fund with its asset class.";
   return (
     <>
-      <ChartCard label="Concentration" title="Concentration" caption="How spread the value is over the holdings (a fund counts as one holding).">
+      <SectionCard label="Concentration" title="Concentration" caption="How spread the value is over the holdings (a fund counts as one holding).">
         <ConcentrationTiles effective={effectiveN(weights)} hhi={hhi(weights)} top5={topWeight(weights, 5)} holdings={weights.length} />
-      </ChartCard>
-      <div className="grid gap-6 xl:grid-cols-3">
-        <ChartCard label="Sector" title="Sector (stocks)" caption={`${caption} Sector from Yahoo's company profile.`}>
+      </SectionCard>
+      <div className="grid gap-[var(--card-gap)] xl:grid-cols-3">
+        <SectionCard label="Sector" title="Sector (stocks)" caption={`${caption} Sector from Yahoo's company profile.`}>
           <ExposureBars buckets={e.sector} testId="exposure-sector" />
-        </ChartCard>
-        <ChartCard label="Country" title="Country (stocks)" caption={`${caption} Country from Yahoo's company profile.`}>
+        </SectionCard>
+        <SectionCard label="Country" title="Country (stocks)" caption={`${caption} Country from Yahoo's company profile.`}>
           <ExposureBars buckets={e.country} testId="exposure-country" />
-        </ChartCard>
-        <ChartCard label="Currency" title="Currency" caption="Every holding by the currency it trades in (a fund's own holdings' currencies are not looked through).">
+        </SectionCard>
+        <SectionCard label="Currency" title="Currency" caption="Every holding by the currency it trades in (a fund's own holdings' currencies are not looked through).">
           <ExposureBars buckets={e.currency} testId="exposure-currency" />
-        </ChartCard>
+        </SectionCard>
       </div>
-      <ChartCard label="Costs and income" title="Costs & income" caption="Expense ratio per fund (Yahoo's fund profile) and weighted by value; yield — a stock's forward dividend yield, a fund's distribution yield; expected income a year = value × yield, in US dollars.">
+      <SectionCard label="Costs and income" title="Costs & income" caption="Expense ratio per fund (Yahoo's fund profile) and weighted by value; yield — a stock's forward dividend yield, a fund's distribution yield; expected income a year = value × yield, in US dollars.">
         <CostsTable costs={costs} />
         {missing.length ? <p className="mt-2 text-xs text-muted-foreground">Yahoo&apos;s profile could not be read just now for {missing.join(", ")}: shown as —.</p> : null}
-      </ChartCard>
+      </SectionCard>
     </>
   );
 }
@@ -334,13 +334,13 @@ export async function PlanningExtras({
     const { dates, returns } = alignReturns(known as Map<string, Point[]>, symbols, a.start, a.asOf);
     const stats = (w: Map<string, number>) => mixStats({ dates, returns, weights: w, riskFree: a.metrics.riskFree, inflation, start: total });
     whatIf = (
-      <ChartCard label="What-if" title="What-if: current vs a proposed mix" caption={`${ctx.window} window, ${formatDate(a.start)} – ${formatDate(a.asOf)}, ${Math.max(dates.length - 1, 0)} daily returns; risk-free ${(a.metrics.riskFree * 100).toFixed(2)}% (DGS3MO).`}>
+      <SectionCard label="What-if" title="What-if: current vs a proposed mix" caption={`${ctx.window} window, ${formatDate(a.start)} – ${formatDate(a.asOf)}, ${Math.max(dates.length - 1, 0)} daily returns; risk-free ${(a.metrics.riskFree * 100).toFixed(2)}% (DGS3MO).`}>
         <div className="flex flex-col gap-4">
           <WhatIfForm keep={{ ...keep, cand: search.cand, cw: search.cw }} mix={search.mix ?? defaultMix} choices={choices} message={message} />
           {left.length ? <p className="text-xs text-[var(--warn)]">Fewer than {minimum} daily returns in this window, left out: {left.join(", ")}.</p> : null}
           {proposedWeights ? <WhatIfTable current={stats(curWeights)} proposed={stats(proposedWeights)} inflation={inflation} start={total} /> : <p className="text-sm text-muted-foreground">Edit the weights, add or remove tickers, then Compare.</p>}
         </div>
-      </ChartCard>
+      </SectionCard>
     );
     let body: React.ReactNode = <p className="text-sm text-muted-foreground">Choose a ticker and the weight it would take.</p>;
     if (cand) {
@@ -353,12 +353,12 @@ export async function PlanningExtras({
       }
     }
     candidate = (
-      <ChartCard label="Candidate" title="Add X? — candidate screen" caption={`The ticker alone and today's mix with it, ${ctx.window} window, ${formatDate(a.start)} – ${formatDate(a.asOf)}.`}>
+      <SectionCard label="Candidate" title="Add X? — candidate screen" caption={`The ticker alone and today's mix with it, ${ctx.window} window, ${formatDate(a.start)} – ${formatDate(a.asOf)}.`}>
         <div className="flex flex-col gap-4">
           <CandidateForm keep={{ ...keep, mix: search.mix }} cand={cand} weight={String(search.cw ?? 10)} choices={choices} />
           {body}
         </div>
-      </ChartCard>
+      </SectionCard>
     );
   }
 
@@ -378,11 +378,11 @@ export async function PlanningExtras({
   const status = ipsStatusOf(ctx, ips);
   return (
     <>
-      <ChartCard label="Rebalancing trades" title="Rebalancing trades" caption="What to buy and sell to reach your saved targets (the Rebalancer above), in units and US dollars.">
+      <SectionCard label="Rebalancing trades" title="Rebalancing trades" caption="What to buy and sell to reach your saved targets (the Rebalancer above), in units and US dollars.">
         {trades ? <TradesTable trades={trades.trades} unpriced={trades.unpriced} offBy={targetsOff(ctx.inputs.targets) ? targetsTotal(ctx.inputs.targets) : null} /> : <p className="text-sm text-muted-foreground">Save targets in the Rebalancer first.</p>}
-      </ChartCard>
+      </SectionCard>
       <section id="ips" aria-label="IPS" className="scroll-mt-4">
-        <ChartCard label="IPS limits" title="IPS — your limits" caption={a.kind === "ok" ? `Volatility and max drawdown over the ${ctx.window} window (today's mix); class weights today. Near = within 10 % of a limit or 1 pp of a range's edge.` : "Class weights today."}>
+        <SectionCard label="IPS limits" title="IPS — your limits" caption={a.kind === "ok" ? `Volatility and max drawdown over the ${ctx.window} window (today's mix); class weights today. Near = within 10 % of a limit or 1 pp of a range's edge.` : "Class weights today."}>
           <div className="flex flex-col gap-4">
             <IpsChecks status={status} />
             <IpsForm
@@ -391,7 +391,7 @@ export async function PlanningExtras({
               saved={{ maxVolatility: ips.maxVolatility, maxDrawdown: ips.maxDrawdown, ranges: Object.fromEntries(ips.ranges) }}
             />
           </div>
-        </ChartCard>
+        </SectionCard>
       </section>
       {whatIf}
       {candidate}

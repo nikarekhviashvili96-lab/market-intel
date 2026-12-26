@@ -1,6 +1,6 @@
 // Small shared pieces of the Portfolio section (SPEC-0005): the form controls in the site's theme, the line that
 // answers an action, and what the section shows to someone who is not the owner.
-import { NoAccess, NoAccessBody } from "@/app/components/Page";
+import { MessageCard, NoAccessCard } from "@/app/components/SectionCard";
 import { cn } from "@/lib/utils";
 import type { Gate } from "@/lib/load-portfolio";
 
@@ -40,19 +40,24 @@ export function ActionMessage({ state }: { state: { ok: boolean; message: string
   );
 }
 
-/** `framed`: the page's own `<main>` and title are already on screen (SPEC-0016 REQ-1606), so only the message is drawn. */
-export function GateMessage({ gate, framed = false }: { gate: Gate; framed?: boolean }) {
-  if (gate.kind === "no-role") return framed ? <NoAccessBody /> : <NoAccess />;
-  if (gate.kind === "not-owner") {
-    return <p className="text-sm text-muted-foreground">The Portfolio section holds the owner&apos;s personal records and is shown only to the owner.</p>;
-  }
-  return (
-    <div className="flex max-w-2xl flex-col gap-2 rounded-panel border bg-card p-4 text-sm">
-      <p className="font-medium">One setup step is still open.</p>
-      <p className="text-muted-foreground">
-        The database&apos;s <code>portfolio</code> schema is not yet switched on for the site. In Supabase: Project Settings →
-        Data API → Exposed schemas → add <code>portfolio</code> → Save. Then reload this page.
-      </p>
-    </div>
-  );
+/** `framed`: the page's own `<main>` and title are already on screen (SPEC-0016 REQ-1606), so only the message is drawn.
+ *  `note`: what the page's description said — every reader of the message could read it before, and still can. */
+export function GateMessage({ gate, framed = false, note }: { gate: Gate; framed?: boolean; note?: string }) {
+  const message =
+    gate.kind === "no-role" ? (
+      <NoAccessCard note={note} />
+    ) : gate.kind === "not-owner" ? (
+      <MessageCard note={note} data-testid="not-owner">
+        <p className="text-ink-2">The Portfolio section holds the owner&apos;s personal records and is shown only to the owner.</p>
+      </MessageCard>
+    ) : (
+      <MessageCard note={note}>
+        <p className="font-semibold">One setup step is still open.</p>
+        <p className="max-w-2xl text-ink-2">
+          The database&apos;s <code>portfolio</code> schema is not yet switched on for the site. In Supabase: Project Settings →
+          Data API → Exposed schemas → add <code>portfolio</code> → Save. Then reload this page.
+        </p>
+      </MessageCard>
+    );
+  return framed ? message : <main className="flex flex-col gap-[var(--card-gap)]">{message}</main>;
 }

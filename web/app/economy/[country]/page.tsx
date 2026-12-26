@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { SectionTabs } from "@/app/components/AppNav";
 import { TabRow } from "@/app/components/Menu";
-import { NoAccessBody } from "@/app/components/Page";
+import { NoAccessCard } from "@/app/components/SectionCard";
 import { PageTitle } from "@/app/components/PageTitle";
 import { SignalMark } from "@/app/components/SignalMark";
 import { TilesSkeleton } from "@/app/components/Skeleton";
@@ -89,6 +89,6 @@ async function Blocks({ entry }: { entry: Country }) {
   const supabase = await createClient(); // request time first (connection()), then the clock
   const now = new Date();
   const [loaded, news] = await Promise.all([loadMany(supabase, windowsOf(entry, now.toISOString().slice(0, 10))), newsOf(entry, supabase, now)]);
-  if (loaded.kind === "no-role") return <NoAccessBody />;
+  if (loaded.kind === "no-role") return <NoAccessCard />;
   return <CountryView entry={entry} series={loaded.series} role={loaded.role} news={news} now={now} />;
 }

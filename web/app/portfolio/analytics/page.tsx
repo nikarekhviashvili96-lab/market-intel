@@ -11,7 +11,8 @@
 // the union of the markets' trading days with each market's last close carried over its own holidays.
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChartCard, PageHeader, SourcesFooter } from "@/app/components/Page";
+import { PageTitle } from "@/app/components/PageTitle";
+import { SectionCard, SourcesLine } from "@/app/components/SectionCard";
 import { CardSkeleton, PillsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import { formatDate } from "@/lib/format";
 import { cachedPortfolios as loadPortfolios } from "@/lib/cached";
@@ -51,12 +52,9 @@ const one = (v: Param): string | undefined => (typeof v === "string" ? v.slice(0
 
 export default function Analytics({ searchParams }: Props) {
   return (
-    <main className="flex flex-col gap-6">
+    <main className="flex flex-col gap-[var(--card-gap)]">
       {/* the frame first (SPEC-0016 REQ-1606) */}
-      <PageHeader
-        title="Analytics"
-        description="Risk and return of a portfolio against a blended benchmark, in US dollars, from stored closes adjusted for dividends and splits."
-      />
+      <PageTitle title="Analytics" />
       <Suspense
         fallback={
           <>
@@ -72,7 +70,9 @@ export default function Analytics({ searchParams }: Props) {
   );
 }
 
-const EMPTY = "rounded-panel border border-dashed px-4 py-10 text-center text-sm text-muted-foreground";
+const EMPTY = "rounded-panel bg-soft px-4 py-10 text-center text-sm text-ink-2";
+// what the description under the title said, now a small sentence in the page's last line (the order of 2026-12-26)
+const NOTE = "Risk and return of a portfolio against a blended benchmark, in US dollars, from stored closes adjusted for dividends and splits.";
 
 async function AnalyticsPage({ searchParams }: Props) {
   const { p, w, tab: t, bench: b, mix, cand, cw } = await searchParams;
@@ -88,7 +88,7 @@ async function AnalyticsPage({ searchParams }: Props) {
   // own ten years (block.tsx)
   const since = sinceOf(now, false);
   const data = await loadPortfolios(supabase, typeof p === "string" ? p : null, since, { autoSelect: false });
-  if (data.kind !== "ok") return <GateMessage gate={data} framed />;
+  if (data.kind !== "ok") return <GateMessage gate={data} framed note={NOTE} />;
   const { portfolios, selected, lots, instruments } = data;
   // No ?p= (or an unknown one): only the picker, nothing computed — no portfolio is chosen for the owner.
   if (!selected && portfolios.length) {
@@ -98,6 +98,7 @@ async function AnalyticsPage({ searchParams }: Props) {
         <p className={EMPTY} data-testid="choose-portfolio">
           Choose a portfolio to analyse.
         </p>
+        <p className="type-meta text-ink-3" data-testid="page-note">{NOTE}</p>
       </>
     );
   }
@@ -112,6 +113,7 @@ async function AnalyticsPage({ searchParams }: Props) {
           </Link>{" "}
           tab.
         </p>
+        <p className="type-meta text-ink-3" data-testid="page-note">{NOTE}</p>
       </>
     );
   }
@@ -179,9 +181,9 @@ async function AnalyticsPage({ searchParams }: Props) {
               : {}
         }
         footers={{
-          base: <SourcesFooter credits={credits} fred />,
-          performance: <SourcesFooter credits={[...credits, "Fama–French factors: Kenneth R. French Data Library (Dartmouth), © Eugene F. Fama and Kenneth R. French"]} fred />,
-          exposures: <SourcesFooter credits={[...credits, "Sector, country, expense ratio and yield: Yahoo Finance profiles"]} fred />,
+          base: <SourcesLine note={NOTE} credits={credits} fred />,
+          performance: <SourcesLine note={NOTE} credits={[...credits, "Fama–French factors: Kenneth R. French Data Library (Dartmouth), © Eugene F. Fama and Kenneth R. French"]} fred />,
+          exposures: <SourcesLine note={NOTE} credits={[...credits, "Sector, country, expense ratio and yield: Yahoo Finance profiles"]} fred />,
         }}
         toolbar={
           <>
@@ -202,72 +204,72 @@ async function AnalyticsPage({ searchParams }: Props) {
         <>
           {a.kind === "ok" ? (
             <>
-              <ChartCard label="Risk" title="Risk" caption={<CompositionBar composition={a.composition} />}>
+              <SectionCard label="Risk" title="Risk" caption={<CompositionBar composition={a.composition} />}>
                 <RiskTiles m={a.metrics} />
-              </ChartCard>
-              <ChartCard label="Further measures" title="Further measures" caption={`Downside, tail, capture and monthly figures.${basis}`}>
+              </SectionCard>
+              <SectionCard label="Further measures" title="Further measures" caption={`Downside, tail, capture and monthly figures.${basis}`}>
                 <ExtraTiles x={a.extra} />
-              </ChartCard>
-              <ChartCard label="Holdings" title="Holdings over the window" caption={`Each holding on its own; click a column to sort.${basis}`}>
+              </SectionCard>
+              <SectionCard label="Holdings" title="Holdings over the window" caption={`Each holding on its own; click a column to sort.${basis}`}>
                 <HoldingsStats rows={a.holdingStats} excluded={a.flagged.map((f) => f.symbol)} />
-              </ChartCard>
-              <ChartCard label="Risk vs return" title="Risk vs return" caption={`Annualised volatility against annualised return; a holding's bubble grows with its weight.${basis}`}>
+              </SectionCard>
+              <SectionCard label="Risk vs return" title="Risk vs return" caption={`Annualised volatility against annualised return; a holding's bubble grows with its weight.${basis}`}>
                 <RiskReturn points={a.scatter} />
-              </ChartCard>
+              </SectionCard>
             </>
           ) : null}
-          <ChartCard label="Asset classes" title="Asset classes" caption="Each holding's class sets its benchmark ETF. The default comes from Yahoo's fund category, a company's country or the exchange; choose another to override it.">
+          <SectionCard label="Asset classes" title="Asset classes" caption="Each holding's class sets its benchmark ETF. The default comes from Yahoo's fund category, a company's country or the exchange; choose another to override it.">
             <ClassTable rows={classRows} />
-          </ChartCard>
+          </SectionCard>
         </>
           ),
           risk: a.kind === "ok" ? (
         <>
-          <ChartCard label="Risk decomposition" title="Where the risk comes from" caption={`Each holding's part of the volatility and of the 1-day VaR 95 %; the parts add up to the totals.${basis}`}>
+          <SectionCard label="Risk decomposition" title="Where the risk comes from" caption={`Each holding's part of the volatility and of the 1-day VaR 95 %; the parts add up to the totals.${basis}`}>
             <Decomposition parts={a.contributions} volatility={a.metrics.volatility} var95={a.metrics.var95} var95Usd={a.metrics.var95Usd} />
-          </ChartCard>
-          <ChartCard label="Underwater" title="Underwater" caption={`How far below its previous high the growth line was on each day.${basis}`}>
+          </SectionCard>
+          <SectionCard label="Underwater" title="Underwater" caption={`How far below its previous high the growth line was on each day.${basis}`}>
             <Underwater portfolio={a.underwater.portfolio} benchmark={a.underwater.benchmark} />
-          </ChartCard>
-          <ChartCard label="Drawdowns" title="Five deepest drawdowns" caption={`From a high, through its low, back to the high; lengths in trading days.${basis}`}>
+          </SectionCard>
+          <SectionCard label="Drawdowns" title="Five deepest drawdowns" caption={`From a high, through its low, back to the high; lengths in trading days.${basis}`}>
             <Drawdowns episodes={a.drawdowns} />
-          </ChartCard>
-          <ChartCard label="Rolling" title="Rolling one-year figures" caption={`Each point covers the 252 daily returns up to that day.${basis}`}>
+          </SectionCard>
+          <SectionCard label="Rolling" title="Rolling one-year figures" caption={`Each point covers the 252 daily returns up to that day.${basis}`}>
             <Rolling points={a.rolling} />
-          </ChartCard>
-          <div className="grid gap-6 xl:grid-cols-2">
-            <ChartCard label="Correlation" title="Correlation matrix" caption={`Correlation of daily returns between the holdings: −1 moves opposite, +1 moves together.${basis}`}>
+          </SectionCard>
+          <div className="grid gap-[var(--card-gap)] xl:grid-cols-2">
+            <SectionCard label="Correlation" title="Correlation matrix" caption={`Correlation of daily returns between the holdings: −1 moves opposite, +1 moves together.${basis}`}>
               <Correlation symbols={a.correlation.symbols} matrix={a.correlation.matrix} />
-            </ChartCard>
-            <ChartCard label="Monthly returns" title="Monthly returns" caption={`How the whole calendar months of the window spread, in 1 % bins.${basis}`}>
+            </SectionCard>
+            <SectionCard label="Monthly returns" title="Monthly returns" caption={`How the whole calendar months of the window spread, in 1 % bins.${basis}`}>
               <Histogram bins={a.extra.histogram} skew={a.extra.skew} kurtosis={a.extra.kurtosis} months={a.extra.months} />
-            </ChartCard>
+            </SectionCard>
           </div>
         </>
           ) : null,
           scenarios: (
         <>
-          <ChartCard label="Stress tests" title="Stress tests on today's mix" caption="Today's holdings held unchanged through three past windows, in US dollars; no 2008 — we keep ten years of prices. Benchmark shown: SPY.">
+          <SectionCard label="Stress tests" title="Stress tests on today's mix" caption="Today's holdings held unchanged through three past windows, in US dollars; no 2008 — we keep ten years of prices. Benchmark shown: SPY.">
             <StressTests results={stress} total={holdingsValue} />
-          </ChartCard>
+          </SectionCard>
           {a.kind === "ok" ? (
-            <ChartCard label="Market shock" title="Market shock" caption={`A market move × the portfolio's beta against SPY.${basis.replace(/benchmark: blended .*$/, "beta measured against SPY.")}`}>
+            <SectionCard label="Market shock" title="Market shock" caption={`A market move × the portfolio's beta against SPY.${basis.replace(/benchmark: blended .*$/, "beta measured against SPY.")}`}>
               <MarketShock
                 beta={a.extra.betaSpy}
                 window={window}
                 value={a.metrics.includedValue}
                 history={stress.map((r) => ({ label: r.window.label, portfolio: r.rows.length ? r.total : null, spy: r.spy }))}
               />
-            </ChartCard>
+            </SectionCard>
           ) : null}
-          <ChartCard label="Custom shocks" title="Custom shocks by asset class" caption="Type a move for each asset class you hold; the table applies it to today's value.">
+          <SectionCard label="Custom shocks" title="Custom shocks by asset class" caption="Type a move for each asset class you hold; the table applies it to today's value.">
             <CustomShocks holdings={holdings.map((h) => ({ assetClass: h.assetClass, marketValue: h.marketValue }))} />
-          </ChartCard>
+          </SectionCard>
         </>
           ),
           planning: (
         <>
-          <ChartCard
+          <SectionCard
             label="Monte Carlo"
             title="Monte Carlo plan"
             caption={a.kind === "ok" ? `Where an amount could go, from the portfolio's own past monthly returns or your own μ and σ.${basis}` : "Where an amount could go, from your own μ and σ (this window has no history to draw from)."}
@@ -278,19 +280,19 @@ async function AnalyticsPage({ searchParams }: Props) {
               mu={a.kind === "ok" ? a.metrics.portfolioReturn : NaN}
               sigma={a.kind === "ok" ? a.metrics.volatility : NaN}
             />
-          </ChartCard>
-          <ChartCard label="Rebalancer" title="Rebalancer" caption="Asset classes now vs your targets for this portfolio; drift in percentage points (current − target).">
+          </SectionCard>
+          <SectionCard label="Rebalancer" title="Rebalancer" caption="Asset classes now vs your targets for this portfolio; drift in percentage points (current − target).">
             <Rebalancer key={selected.id} portfolioId={selected.id} current={classes} saved={Object.fromEntries(inputs.targets)} />
-          </ChartCard>
+          </SectionCard>
           <PlanningExtras
             ctx={ctx}
             ips={ips}
             search={search}
             keep={{ p: selected.id, w: window, tab: "planning" }}
           />
-          <ChartCard label="Fee impact" title="Fee impact" caption="What a fund's yearly expense ratio costs over time, against a 0.03 % alternative.">
+          <SectionCard label="Fee impact" title="Fee impact" caption="What a fund's yearly expense ratio costs over time, against a 0.03 % alternative.">
             <FeeImpact start={summary.totals.marketValue} />
-          </ChartCard>
+          </SectionCard>
         </>
           ),
         }}

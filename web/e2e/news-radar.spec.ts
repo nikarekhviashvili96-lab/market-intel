@@ -146,6 +146,23 @@ async function allTitles(page: Page, address: string): Promise<string[]> {
 }
 const plain = (t: string) => t.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
 
+// "No long description under a page title" (the owner's order of 2026-12-26) and "nothing a page shows today may be
+// lost": what a region shows is still said on its page, as a small line at its end.
+test("every News region still says what it shows, in the small line at the end of the page", async ({ page }) => {
+  test.setTimeout(120_000);
+  await logIn(page);
+  const said: string[] = [];
+  for (const address of ["/news/global", "/news/investing", "/news/ai", "/news/georgia"]) {
+    await page.goto(address);
+    const about = page.getByTestId("news-about");
+    await expect(about, address).toBeVisible({ timeout: 30_000 });
+    const text = (await about.innerText()).trim();
+    expect(text.length, `${address}: the sentence is not empty`).toBeGreaterThan(20);
+    said.push(text);
+  }
+  expect(new Set(said).size, "each region has its own sentence").toBe(4);
+});
+
 test("each headline is in one News tab only, and one card stands for one title (SPEC-0021 AC-2103, AC-2106)", async ({ page }) => {
   test.setTimeout(120_000);
   await logIn(page);

@@ -39,8 +39,8 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <main className="mx-auto mt-6 flex w-full max-w-sm flex-col gap-4 rounded-panel border bg-card p-6 sm:mt-12">
-      <h1 className="font-serif text-3xl font-semibold dark:text-accent">Change password</h1>
+    <main className="mx-auto mt-6 flex w-full max-w-sm flex-col gap-4 rounded-panel border bg-card p-[var(--card-pad)] shadow-none sm:mt-12 sm:p-[var(--card-pad-wide)]">
+      <h1 className="type-page-title">Change password</h1>
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <label className="flex flex-col gap-1.5 text-xs font-semibold">
           New password (at least {MIN_PASSWORD_LENGTH} characters)
