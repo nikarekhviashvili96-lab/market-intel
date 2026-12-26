@@ -89,16 +89,23 @@ with which `openssl` commands, the 3072-bit minimum, files kept one day) is unch
     `gh secret set RESEARCH_REQUEST_KEY`.
   - `RESEARCH_RESULT_KEY`: one `openssl` call makes an RSA key of at least 3072 bits and its public certificate
     together; the private key is written into a pipe whose other end is `gh secret set RESEARCH_RESULT_KEY`, and only
-    the certificate is written to a file, `ingest/research/result-certificate.pem`, which is committed.
+    the certificate is written to a file, `ingest/research/result-certificate.crt`, which is committed. (The code of
+    ADR-0116 expected the name `result-certificate.pem`; the project's guard treats every `.pem` file as a secret file
+    and refuses to read or stage one, so the public certificate takes the ending `.crt` and the code follows.)
 - **Where a key may be:** inside `openssl`, inside the pipe, inside `gh`, and from there encrypted in GitHub's secret
   store. **Where it may never be:** a shell variable, a command line or argument, the environment, a file (also a
   temporary one), the screen, a log, the chat, the agent's context, a commit. The script prints only fixed sentences
-  and the two secret names; it runs with tracing off and stops at the first failed step.
-- The script names the repository itself, sets exactly these two secrets and can set no other name. Running it again
-  replaces both keys and the certificate together (a run that is in progress at that moment fails closed: its result
-  cannot be opened and is refused).
+  and the two secret names, and `gh`'s own error text if `gh` fails (never a key); it runs with tracing off and stops
+  at the first failed step.
+- The script names the repository itself (with its host), sets exactly these two secrets and can set no other name.
+  Running it again replaces both keys and the certificate together. If a run of the script fails midway, a secret may
+  already hold a new or unusable value that no longer fits the committed certificate: no Research run starts until the
+  script has ended well and the new certificate is merged. In between, a Research run fails closed — its result
+  cannot be opened and is refused.
 - **critic-security reviews the script before its first run**; a finding of high or critical severity stops the run
-  until it is fixed and reviewed again. The review is recorded in PLAN-0016's deviations.
+  until it is fixed and reviewed again. The review is recorded in PLAN-0016's deviations. (First round, 2026-12-26:
+  no critical or high finding, 3 medium and 4 low, all taken — a failure message that could wrongly say the old key
+  still stood, two gaps in the script's tests, the host named, `gh`'s debug output switched off.)
 - If the project's permission rules or its guard refuse the script, nothing goes around them: the owner gets one
   single command to paste into their own terminal, which starts the same script.
 - **The owner's yes covers exactly these two secrets and no other** (owner, 2026-12-26). Any other secret still needs
@@ -117,22 +124,28 @@ Said plainly, because the owner asked for it:
 
 1. **A broken Research job can now reach everything the daily job writes.** Under ADR-0116 the two Research jobs that
    touch the database held a key good for two tables only. Now `prepare` and `store` hold the key of `ingest_writer`,
-   which writes prices, news, the Digest, newsletter issues and every other table the daily jobs fill. `store` is the
+   which writes prices, news, the Digest, newsletter issues and every other table the daily jobs fill. The same key
+   also reads what the daily job reads — including the list of symbols the owner holds or watches (the names, not the
+   amounts) — and may change or delete stored Digests and delete stored news sentiment. `store` is the
    job that opens the file produced on the machine that read the web. That file is sealed and then checked by code,
    and `store` runs no model and reads no web page; but if a flaw in that opening or checking code let the file make
    `store` do something else, the damage would no longer stop at Research's two tables.
-2. **Every other job that holds the ingest key can now read Research and add a report.** The daily job, the feeds
-   run, the Digest and the newsletter jobs could read what the owner typed into the Research form and every stored
-   report, and could insert a report that the Research run never wrote. They cannot change or delete a report or a
-   request, and cannot insert a request. None of them does any of this in its code; the point is what a broken one
-   could do.
+2. **Every other job that holds the ingest key can now read Research and add a report.** Every workflow that holds
+   `INGEST_DATABASE_URL` — the daily job, the feeds run, the Digest, the newsletter, the country analysis, the
+   connection probe — could read what the owner typed into the Research form and every stored report, and could
+   insert a report that the Research run never wrote. **Such a report would not have passed the check by code** (the
+   check runs in the `store` job, not in the database), so its links and quotes would not be guaranteed, and it would
+   take the place of the real report for that request. They cannot change or delete a report or a request, and cannot
+   insert a request. None of them does any of this in its code; the point is what a broken one could do.
 3. **Research cannot be cut off by its own password.** With one shared role there is no separate password to change
    or remove for Research alone. Changing the ingest password touches every workflow at once. Taking Research's access
    away alone needs a migration that removes the three rights.
 4. **The two keys no longer pass only through the owner's hands.** ADR-0116 kept every secret away from the agent
    (L-028). Now a script that the agent starts makes the two keys. If the script is right, the agent never sees them;
-   that now rests on the script and its review, not on the owner typing the command. The two keys protect secrecy for
-   one day (the request's fields and the report while they travel between jobs); they open no database and no account.
+   that now rests on the script and its review, not on the owner typing the command. The two keys protect the secrecy
+   of the request's fields and of the report while they travel between jobs. GitHub deletes those files after a day,
+   but anyone may keep a copy, and a leaked key opens every copy made until the keys are replaced (the script makes
+   new ones; nothing replaces them on a schedule). They open no database and no account.
 
 Not weaker: the machine that reads the web still holds no database key; the rights on the two tables are as narrow as
 before (read both, insert a report); the owner's rights and the lack of any viewer rule are unchanged; no new secret

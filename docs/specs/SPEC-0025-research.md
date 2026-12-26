@@ -226,6 +226,7 @@ grade) or the words "could not be established", and at least one link to a part 
 | The reviewer is wrong, or a page steers it | A true statement marked or removed, a wrong one passed | It cannot add; every removal is shown; above 1 in 4 nothing is removed; your click on the source |
 | A method is out of date | A standard is assessed by an old rule | Each file names its sources and the date read; a change is a new version |
 | A report quotes text under copyright | Terms matter if shared | Owner only, short quotes, source named; terms recorded in the ADR |
+| Research's two database jobs share the daily job's key (owner, 2026-12-26) | A flaw in them reaches more than Research's tables; another job with that key could add a report that was never checked | Those two jobs run no model and read no web page; the file they open is sealed and checked by code; three rights only on the two tables ([[ADR-0118-research-uses-the-ingest-role-and-machine-made-keys]]) |
 
 ## 9. Open questions
 
@@ -240,7 +241,9 @@ store its report use the role and key the daily job already has, with three righ
 both, insert a report — and nothing else. The run that reads the web still has no database key (REQ-2507, AC-2511,
 unchanged). The two sealing keys are made by one script that critic-security reviews before it runs, never by hand and
 never shown; this yes covers these two secrets only. What this weakens is written in
-[[ADR-0118-research-uses-the-ingest-role-and-machine-made-keys]]. No requirement and no acceptance criterion changes.
+[[ADR-0118-research-uses-the-ingest-role-and-machine-made-keys]]. No requirement and no acceptance criterion changes
+(in AC-2513 "the run cannot insert or delete" still means: it can insert no request and delete nothing; storing the
+checked report is its one insert, as before).
 
 ## Change history
 
@@ -259,6 +262,7 @@ never shown; this yes covers these two secrets only. What this weakens is writte
   REQ-2513, REQ-2516), the reviewer (REQ-2514), the official-grade rule (REQ-2515), the plan's-limit stop he asked for
   (REQ-2517); [[ADR-0117-research-named-specialists-and-a-skeptical-reviewer]].
 - 2026-12-26 — reopened after approval for the owner's change of decision: no separate database role, the daily job's
-  role with three rights on the two tables; the two keys made by a reviewed script. Only §9's "Decided by the owner"
-  and the list of ADRs change; no requirement, no criterion.
+  role with three rights on the two tables; the two keys made by a reviewed script. §9's "Decided by the owner", one
+  new row in §8's risks and the list of ADRs change; no requirement, no criterion. spec-reviewer, one round on the
+  change: needs-changes (1 high, 4 medium, 2 low), nearly all in the ADR's account of what gets weaker — all taken.
   [[ADR-0118-research-uses-the-ingest-role-and-machine-made-keys]] says what gets weaker.
