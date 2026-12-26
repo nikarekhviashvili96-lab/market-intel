@@ -2,13 +2,14 @@
 id: SPEC-0025
 type: spec
 title: Research — a report on one country and topic from the public web, as an Overview or a Comparison with standards, for the owner only
-status: approved
+status: review
 created: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 intent: "[[intent]]"
 adrs:
   - "[[ADR-0116-research-reads-the-web-behind-code]]"
   - "[[ADR-0117-research-named-specialists-and-a-skeptical-reviewer]]"
+  - "[[ADR-0118-research-uses-the-ingest-role-and-machine-made-keys]]"
 related:
   - "[[research-standards]]"
   - "[[SPEC-0019-regulatory-newsletter]]"
@@ -230,8 +231,16 @@ grade) or the words "could not be established", and at least one link to a part 
 
 - None that stops the build. Before the first run you read the five methods in short plain words (REQ-2512).
 
-Decided by the owner (2026-12-25): a separate database role with its own secret; the two keys; reports kept until he
-deletes them; the limits of the ADR's §8 and 2 units a day; usage credits are off, so no run costs money beyond the plan.
+Decided by the owner (2026-12-25): the two keys; reports kept until he deletes them; the limits of the ADR's §8 and 2
+units a day; usage credits are off, so no run costs money beyond the plan.
+
+Decided by the owner (2026-12-26; it replaces his word of 2026-12-25 for "the separate role with its own secret", which
+stands in his quoted message in §1 as he wrote it): no separate database role. The two jobs that prepare a run and
+store its report use the role and key the daily job already has, with three rights on Research's two tables — read
+both, insert a report — and nothing else. The run that reads the web still has no database key (REQ-2507, AC-2511,
+unchanged). The two sealing keys are made by one script that critic-security reviews before it runs, never by hand and
+never shown; this yes covers these two secrets only. What this weakens is written in
+[[ADR-0118-research-uses-the-ingest-role-and-machine-made-keys]]. No requirement and no acceptance criterion changes.
 
 ## Change history
 
@@ -249,3 +258,7 @@ deletes them; the limits of the ADR's §8 and 2 units a day; usage credits are o
 - 2026-12-25 — reopened after approval for the owner's addition: five named specialists with method files (REQ-2512,
   REQ-2513, REQ-2516), the reviewer (REQ-2514), the official-grade rule (REQ-2515), the plan's-limit stop he asked for
   (REQ-2517); [[ADR-0117-research-named-specialists-and-a-skeptical-reviewer]].
+- 2026-12-26 — reopened after approval for the owner's change of decision: no separate database role, the daily job's
+  role with three rights on the two tables; the two keys made by a reviewed script. Only §9's "Decided by the owner"
+  and the list of ADRs change; no requirement, no criterion.
+  [[ADR-0118-research-uses-the-ingest-role-and-machine-made-keys]] says what gets weaker.
