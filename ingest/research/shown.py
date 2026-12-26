@@ -4,7 +4,10 @@ that carries words out.
 They come from two places: the results of the run's own searches, written here by a hook on WebSearch
 (`python -m ingest.research.shown <the reader's folder>`), and the links the reader hands over inside a document's text.
 The hook takes the address field of each structured result and nothing else — not the search words, not a title, not an
-address inside a text — and nothing at all on a shape it does not know. It never prints.
+address inside a text — and nothing at all on a shape it does not know. It never prints, but for one fixed sentence with
+a fault's kind on the error stream. At each call it also writes "yes" or "no" on whether a database key's or a sealing
+key's NAME stands in its own environment or in that of the processes above it (the model's step): the probe's proof
+`no-database-key` is built from these lines.
 
 The shape of a WebSearch answer was read in this project's own session records on 2026-12-25; that the hook runs inside
 the GitHub action is proven only by the first run (PLAN-0016 T7).
@@ -13,8 +16,9 @@ the GitHub action is proven only by the first run (PLAN-0016 T7).
 from __future__ import annotations
 
 import json
+import os
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 import httpx
@@ -22,6 +26,10 @@ import httpx
 from ingest.research import fetch
 
 NAME = "shown.jsonl"
+SEARCHES = "searches"
+ENVIRONMENT = "environment"
+FORBIDDEN = ("RESEARCH_RESULT_KEY", "RESEARCH_REQUEST_KEY")
+ABOVE = 4  # processes above the hook whose variable names are read: the shell, the client, the action, its starter
 MOST = 5_000  # addresses of one run; a page full of links must not fill the machine
 
 
@@ -77,15 +85,72 @@ def addresses(event: object) -> list[str]:
     return found
 
 
-def hook(given: str, folder: Path) -> int:
+def is_forbidden(name: str) -> bool:
+    """A variable's NAME that the machine that reads the web must not hold: a database key or one of the two sealing keys."""
+    return "DATABASE" in name.upper() or name in FORBIDDEN
+
+
+def above(proc: Path, pid: int) -> list[set[str]]:
+    """The variable names — never a value — of the processes above this one, nearest first, at most ABOVE of them.
+    The hook's own environment is emptied by the workflow, so the model step's environment is seen only up there."""
+    found: list[set[str]] = []
+    for _ in range(ABOVE):
+        try:
+            status = (proc / str(pid) / "status").read_text(encoding="utf-8", errors="replace")
+            pid = int(next(line for line in status.splitlines() if line.startswith("PPid:")).split()[1])
+            if pid <= 1:
+                break
+            raw = (proc / str(pid) / "environ").read_bytes()
+        except (OSError, ValueError, StopIteration, IndexError):
+            break
+        found.append({entry.split(b"=", 1)[0].decode("utf-8", errors="replace") for entry in raw.split(b"\0") if entry})
+    return found
+
+
+def environment(folder: Path) -> list[tuple[str, int]]:
+    """What the hook wrote, a line for each call: "yes" or "no" on a forbidden name, and how many processes above were read."""
+    file = folder / ENVIRONMENT
+    if not file.exists():
+        return []
+    found = []
+    for line in file.read_text(encoding="utf-8").splitlines():
+        said, _, count = line.partition(" ")
+        found.append((said, int(count)) if said in ("yes", "no") and count.isdecimal() else ("other", 0))
+    return found
+
+
+def hook(given: str, folder: Path, proc: Path = Path("/proc"), pid: int | None = None) -> int:
+    seen = above(proc, os.getpid() if pid is None else pid)
+    held = any(is_forbidden(name) for names in (set(os.environ), *seen) for name in names)
+    with (folder / ENVIRONMENT).open("a", encoding="utf-8", newline="\n") as file:
+        file.write(f"{'yes' if held else 'no'} {len(seen)}\n")  # two fixed words and a count: never a name, never a value
     try:
         event = json.loads(given)
-    except ValueError:
+    except (ValueError, RecursionError):
         return 0
+    if isinstance(event, dict) and event.get("tool_name") == "WebSearch":
+        with (folder / SEARCHES).open("a", encoding="utf-8", newline="\n") as file:
+            file.write("1\n")  # one line for each search that was answered: the count, and nothing of the search
     Shown(folder).add(addresses(event))
     return 0
 
 
+def searches(folder: Path) -> int:
+    """How many answered searches the hook saw in this run."""
+    file = folder / SEARCHES
+    return len(file.read_text(encoding="utf-8").splitlines()) if file.exists() else 0
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """Whatever goes wrong, one fixed sentence and the fault's kind on the error stream: never its text, never a trace."""
+    try:
+        [folder] = sys.argv[1:] if argv is None else argv
+        return hook(sys.stdin.read(), Path(folder))
+    except Exception as exc:  # noqa: BLE001 — a fault's text may hold an address or a search's words
+        print(f"research: the search hook stopped ({type(exc).__name__})", file=sys.stderr)
+        return 1
+
+
 if __name__ == "__main__":
     sys.stdin.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
-    sys.exit(hook(sys.stdin.read(), Path(sys.argv[1])))
+    sys.exit(main())

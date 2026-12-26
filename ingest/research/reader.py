@@ -10,7 +10,7 @@
   code: the sessions of a run follow one another and share it. A document's bytes and text stand beside it. Nothing is
   printed.
 - A review session reads the documents of the whole run and opens none; what it reads is no part a statement can cite.
-- The tool server around the reader is not here yet.
+- The tool server around the reader is `server.py`.
 """
 
 from __future__ import annotations
@@ -114,6 +114,11 @@ class Reader:
         self._record = Record(folder)
         self._used = self._record.session(session)
         self.shown = Shown(folder)
+
+    @property
+    def word(self) -> str:
+        """The run's word of the marks, for what the tool server hands over beside documents."""
+        return self._record.word
 
     # ── the tools: reading ─────────────────────────────────────────────────────────────────────────────────────────
     def outline(self, document: int, start: int = 1) -> dict[str, Any]:

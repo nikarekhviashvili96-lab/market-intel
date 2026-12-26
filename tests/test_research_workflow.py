@@ -1,0 +1,344 @@
+"""PLAN-0016 T7 and §2a (ADR-0116 §2 and §8, ADR-0117 §2 to §6, ADR-0118 §1): Research's workflow, read as text — the
+project has no YAML reader. Comments are left out, so no sentence can stand in for a rule."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from ingest.research import fetch, prepare, reader, sealed, server, session, skills
+
+ROOT = Path(__file__).resolve().parents[1]
+ACTION = "anthropics/claude-code-action@"
+SECRETS = {"INGEST_DATABASE_URL", "RESEARCH_REQUEST_KEY", "RESEARCH_RESULT_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "GITHUB_TOKEN"}
+WORKSPACE, TEMP = "${{ github.workspace }}", "${{ runner.temp }}"
+
+
+def without_comments(path: str) -> str:
+    text = (ROOT / path).read_text(encoding="utf-8")
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#")) + "\n"
+
+
+WORKFLOW = without_comments(".github/workflows/research.yml")
+HEAD, JOBS_TEXT = WORKFLOW.split("\njobs:\n")
+_NAMES = re.findall(r"^  (\w+):\n", JOBS_TEXT, re.MULTILINE)
+_BODIES = re.split(r"^  \w+:\n", JOBS_TEXT, flags=re.MULTILINE)[1:]
+
+
+def head_and_steps(job: str) -> tuple[str, list[str]]:
+    head, _, rest = job.partition("    steps:\n")
+    return head, [f"      - {step}" for step in re.split(r"^      - ", rest, flags=re.MULTILINE)[1:]]
+
+
+JOBS = {name: head_and_steps(body) for name, body in zip(_NAMES, _BODIES, strict=True)}
+STEPS = {name: steps for name, (_, steps) in JOBS.items()}
+EVERY_STEP = [step for steps in STEPS.values() for step in steps]
+MODEL = {re.findall(r"^        id: (\w+)$", step, re.MULTILINE)[0]: step for step in STEPS["research"] if ACTION in step}
+READING, OTHER = ("law", "sector", "assessments"), ("review", "conclusions")
+
+
+def secrets_of(text: str) -> set[str]:
+    return set(re.findall(r"secrets\.(\w+)", text)) | ({"GITHUB_TOKEN"} if "github.token" in text else set())
+
+
+def run_of(step: str) -> str:
+    found = re.search(r"^        run: (.*(?:\n(?: {10}.*|\s*$))*)", step, re.MULTILINE)
+    return found[1] if found else ""
+
+
+def args(step: str) -> str:
+    return step.split("          claude_args: >-\n")[1]
+
+
+def number(step: str, flag: str) -> str:
+    (found,) = re.findall(rf"^            {flag} (\S+)$", args(step), re.MULTILINE)
+    return found
+
+
+# ── how it starts ──────────────────────────────────────────────────────────────────────────────────────────────────
+def test_no_schedule_and_probe_is_the_default() -> None:
+    events = HEAD.split("\non:\n")[1].split("\ncache-mode:")[0]
+    assert re.findall(r"^  (\w+):", events, re.MULTILINE) == ["workflow_dispatch"] and "cron" not in WORKFLOW and "schedule" not in WORKFLOW
+    assert re.findall(r"^      (\w+):", events, re.MULTILINE) == ["mode", "request"]
+    assert "        type: choice\n        options: [probe, overview]\n        default: probe\n" in events  # a bare press starts no report
+    assert set(re.findall(r"options: \[([^\]]+)\]", events)[0].split(", ")) <= set(prepare.MODES)
+    assert "\nrun-name: research ${{ inputs.mode }}\n" in HEAD  # the names `prepare` counts the day by; never the request
+    assert {"research probe", "research overview"} <= set(prepare._ONE_UNIT)
+
+
+def test_one_at_a_time() -> None:
+    assert "\nconcurrency:\n  group: research\n  cancel-in-progress: false\n" in HEAD and WORKFLOW.count("concurrency:") == 1
+
+
+def test_no_cache() -> None:
+    assert "\ncache-mode: none\n" in HEAD and WORKFLOW.count("cache-mode") == 1  # no job overrides it
+    assert "actions/cache" not in WORKFLOW and "cache:" not in WORKFLOW
+
+
+def test_the_inputs_reach_a_shell_only_through_the_environment() -> None:
+    for step in EVERY_STEP:
+        assert "inputs." not in run_of(step) and "github.event" not in step
+    check = STEPS["prepare"][2]
+    assert "RESEARCH_MODE: ${{ inputs.mode }}" in check and "RESEARCH_REQUEST_ID: ${{ inputs.request }}" in check
+    # each value is matched whole by bash itself: no line-by-line tool (grep), which passes a value of several lines
+    assert "mode_form='^(probe|overview)$'\n" in run_of(check) and "id_form='^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'\n" in run_of(check)
+    assert '[[ ! "$RESEARCH_MODE" =~ $mode_form ]]' in run_of(check) and '[[ ! "$RESEARCH_REQUEST_ID" =~ $id_form ]]' in run_of(check)
+    assert "grep" not in WORKFLOW and "case " not in run_of(check)
+    assert ACTION not in "".join(STEPS["prepare"][:3]) and "uses:" not in "".join(STEPS["prepare"][:3])  # before anything else runs
+    # elsewhere an input is only compared with a fixed word, named in the run's name or put into a step's environment
+    for use in re.findall(r"inputs\.\w+[^\n]*", JOBS_TEXT):
+        assert re.match(r"inputs\.mode == '(probe|overview)'", use) or re.match(r"inputs\.(mode|request) }}$", use), use
+
+
+def _bash() -> str | None:
+    """Git's own bash on Windows (never the one of System32, which is another system's), the system's elsewhere."""
+    if sys.platform != "win32":
+        return shutil.which("bash")
+    git = shutil.which("git")
+    for folder in (list(Path(git).resolve().parents)[:3] if git else []):  # git stands in cmd/, bin/ or mingw64/bin/ of its folder
+        if (folder / "bin" / "bash.exe").exists() and (folder / "usr" / "bin").exists():
+            return str(folder / "bin" / "bash.exe")
+    return None
+
+
+ID = "0b9f3a52-6c1d-4f7e-9a55-2f1f5a0c7d11"
+
+
+@pytest.mark.skipif(_bash() is None, reason="no bash on this machine")
+@pytest.mark.parametrize("mode, request_id, passes", [
+    ("probe", "", True), ("probe", ID, True), ("overview", ID, True),
+    ("overview", "", False), ("planted", ID, False), ("", "", False), ("probe\noverview", "", False), ("probe\n", "", False),
+    ("overview", ID + "\n" + ID, False),  # a value of several lines, each of them an id
+    ("overview", ID + "\n$(id)", False), ("overview", "x\n" + ID, False), ("overview", ID + "\n", False),
+    ("overview", ID.upper(), False), ("overview", ID[:-1], False), ("overview", ID + "0", False),
+])
+def test_the_input_check_as_bash_runs_it(tmp_path: Path, mode: str, request_id: str, passes: bool) -> None:
+    script = "\n".join(line.removeprefix("          ") for line in run_of(STEPS["prepare"][2]).removeprefix("|\n").splitlines())
+    (tmp_path / "check.sh").write_text(script + "\n", encoding="utf-8", newline="\n")
+    env = {"PATH": os.environ.get("PATH", ""), "RESEARCH_MODE": mode, "RESEARCH_REQUEST_ID": request_id}
+    done = subprocess.run([str(_bash()), "-e", "check.sh"], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60)
+    assert (done.returncode == 0) is passes, done.stdout
+    assert passes or done.stdout.startswith("research: stopped: ")
+
+
+def test_no_rerun_and_debug_stop() -> None:
+    for name, steps in STEPS.items():
+        first, second = steps[0], steps[1]
+        assert "if: github.run_attempt != 1\n" in first and "exit 1" in run_of(first), name
+        assert "if: runner.debug == '1'\n" in second and "exit 1" in run_of(second), name
+        assert not secrets_of(first + second)
+
+
+# ── who holds what ─────────────────────────────────────────────────────────────────────────────────────────────────
+def test_permissions() -> None:
+    assert "\npermissions: {}\n" in HEAD
+    assert "    permissions:\n      contents: read\n      actions: read\n    steps" in JOBS["prepare"][0] + "    steps"
+    assert "    permissions: {}\n" in JOBS["research"][0]
+    assert JOBS["store"][0].endswith("    permissions:\n      contents: read\n")
+    assert ": write" not in WORKFLOW and "write-all" not in WORKFLOW and "id-token" not in WORKFLOW
+    for step in EVERY_STEP:
+        assert "permissions:" not in step
+        if "actions/checkout@" in step:
+            assert "persist-credentials: false" in step
+
+
+def test_secrets() -> None:
+    """ADR-0118 §1: the database key in `prepare` and `store` only; the machine that reads the web holds none."""
+    assert secrets_of(WORKFLOW) == SECRETS and not secrets_of(HEAD) and not any(secrets_of(head) for head, _ in JOBS.values())
+    per_job = {name: set().union(*map(secrets_of, steps)) for name, steps in STEPS.items()}
+    assert per_job == {"prepare": {"INGEST_DATABASE_URL", "RESEARCH_REQUEST_KEY", "GITHUB_TOKEN"},
+                       "research": {"RESEARCH_REQUEST_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "GITHUB_TOKEN"},
+                       "store": {"INGEST_DATABASE_URL", "RESEARCH_RESULT_KEY"}}
+    # a secret is named only as `secrets.NAME`: no `secrets[...]`, and never the whole store handed over at once
+    assert WORKFLOW.count("secrets") == len(re.findall(r"secrets\.\w+", WORKFLOW)) and "toJSON" not in WORKFLOW and "toJson" not in WORKFLOW
+    assert "secrets: inherit" not in WORKFLOW and "vars." not in WORKFLOW
+    whole_research_job = JOBS["research"][0] + "".join(STEPS["research"])  # its head included
+    assert "DATABASE" not in whole_research_job and "RESULT_KEY" not in whole_research_job and "DATABASE" not in HEAD
+    holders = [n for n, step in enumerate(STEPS["research"]) if "RESEARCH_REQUEST_KEY" in step]
+    first_model = min(n for n, step in enumerate(STEPS["research"]) if ACTION in step)
+    assert len(holders) == 1 and holders[0] < first_model and "ingest.research.session request" in run_of(STEPS["research"][holders[0]])
+    for step in STEPS["research"]:  # the model's token only in the model steps, and a model step holds nothing else
+        assert ("CLAUDE_CODE_OAUTH_TOKEN" in step) == (ACTION in step)
+        if ACTION in step:
+            assert secrets_of(step) == {"CLAUDE_CODE_OAUTH_TOKEN", "GITHUB_TOKEN"} and "        env:\n" not in step
+    probe_proof = [step for step in STEPS["store"] if "probe-result" in step]
+    assert len(probe_proof) == 1 and secrets_of(probe_proof[0]) == {"RESEARCH_RESULT_KEY"} and "if: inputs.mode == 'probe'\n" in probe_proof[0]
+    storing = [step for step in STEPS["store"] if "ingest.research.store" in step]
+    assert len(storing) == 1 and "if: inputs.mode == 'overview'\n" in storing[0]  # a probe stores nothing
+    assert all(not secrets_of(step) or "        run: " in step or ACTION in step for step in EVERY_STEP)  # no other action is handed a secret
+
+
+def test_pinned() -> None:
+    used = re.findall(r"uses: (\S+)", WORKFLOW)
+    assert used and all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", action) for action in used)
+    others = "".join(without_comments(f".github/workflows/{name}") for name in ("newsletter.yml", "digest.yml"))
+    assert {action for action in used if "artifact" not in action} <= set(re.findall(r"uses: (\S+)", others))
+    assert {action.split("@")[0] for action in used if "artifact" in action} == {"actions/upload-artifact", "actions/download-artifact"}
+    assert len({action for action in used if ACTION in action}) == 1
+
+
+# ── what leaves a machine ──────────────────────────────────────────────────────────────────────────────────────────
+def test_no_document_upload_and_kept_one_day() -> None:
+    uploads = [step for step in EVERY_STEP if "actions/upload-artifact@" in step]
+    assert [re.findall(r"^          path: (.+)$", step, re.MULTILINE) for step in uploads] == [[f"{TEMP}/request.sealed"], [f"{TEMP}/result.sealed"]]
+    assert all("          retention-days: 1\n" in step for step in uploads)  # one file each, sealed, never the reader's folder
+    assert f'"$RUNNER_TEMP/request.sealed"' in run_of(STEPS["prepare"][-2]) and "ingest.research.prepare" in run_of(STEPS["prepare"][-2])
+    (seal,) = [step for step in STEPS["research"] if "session seal" in step]
+    assert '"$RUNNER_TEMP/research" "$RUNNER_TEMP/result.sealed"' in run_of(seal)
+    assert "GITHUB_STEP_SUMMARY" not in WORKFLOW and "upload-pages" not in WORKFLOW
+    last = STEPS["research"][-1]
+    assert "if: always()\n" in last and '"$RUNNER_TEMP/research"' in run_of(last) and "./research-probe-marker.txt" in run_of(last)
+    assert set(re.findall(r"steps\.(\w+)\.outputs\.execution_file", last)) == set(MODEL)
+
+
+def test_sealing() -> None:
+    """The cipher and key size are sealed.py's; the workflow only calls it."""
+    assert sealed._REQUEST == ("enc", "-aes-256-cbc", "-pbkdf2", "-pass", "env:SEAL_KEY") and sealed.MIN_KEY_BITS == 3072
+    assert "openssl" not in WORKFLOW and "SEAL_KEY" not in WORKFLOW
+    assert sealed.CERTIFICATE.exists() and b"BEGIN CERTIFICATE" in sealed.CERTIFICATE.read_bytes()
+
+
+def test_quiet_output_and_no_request_text() -> None:
+    assert len(MODEL) == 6
+    for step in MODEL.values():
+        assert '          show_full_output: "false"\n' in step and '          display_report: "false"\n' in step
+        assert "continue-on-error" not in step
+    for step in EVERY_STEP:  # an output is used for the schema and for the execution file's path, and for nothing else
+        for output in re.findall(r"steps\.\w+\.outputs\.(\w+)", step):
+            assert output in ("schema", "execution_file")
+        assert "set -x" not in step and "cat " not in run_of(step).replace("cat ./research-probe-marker.txt", "")
+    printing = [line for step in EVERY_STEP for line in run_of(step).splitlines() if "echo" in line]
+    assert printing and all(re.search(r'echo "research: stopped[^$`]*"', line) for line in printing)  # fixed sentences
+    assert [name for name in STEPS if any("continue-on-error" in step for step in STEPS[name])] == ["store"]  # only the download there
+
+
+# ── the model sessions ─────────────────────────────────────────────────────────────────────────────────────────────
+def test_allow_list() -> None:
+    assert set(MODEL) == {"probe", *server.TOOLS}
+    for name, step in MODEL.items():
+        (allowed,) = re.findall(r'--allowedTools "([^"]+)"', step)
+        (denied,) = re.findall(r'--disallowedTools "([^"]+)"', step)
+        search = ["WebSearch"] if name in (*READING, "probe") else []
+        reader_tools = [f"mcp__reader__{tool}" for tool in server.TOOLS.get(name, ())]
+        assert allowed.split(",") == [*search, *reader_tools], name
+        # ADR-0116 §1, an allow-list: the built-in tools the session has at all (`--tools`; the reader's come by --mcp-config)
+        (built_in,) = re.findall(r'^            --tools "([^"]*)"$', args(step), re.MULTILINE)
+        assert built_in == ",".join(search), name
+        assert set(built_in.split(",")) - {""} == {tool for tool in session.allowed_tools(name) if not tool.startswith("mcp__")}
+        assert set(allowed.split(",")) == session.allowed_tools(name)  # what the probe compares the session's own list with
+        assert set(denied.split(",")) >= {"Bash", "Read", "Edit", "Write", "MultiEdit", "NotebookEdit", "WebFetch", "Glob", "Grep", "Task", "Agent",
+                                          "Skill", "PowerShell", "REPL"}
+        assert set(denied.split(",")) >= set(session.UNSAFE_TOOLS) - {"WebSearch"}
+        assert not set(allowed.split(",")) & set(denied.split(","))
+        for line in ("--model sonnet", "--permission-mode default", "--setting-sources user"):
+            assert f"            {line}\n" in step
+        assert "bypassPermissions" not in step and "dangerously" not in step and "--add-dir" not in step
+
+
+def test_no_search_in_review() -> None:
+    for name in OTHER:
+        assert "WebSearch" in re.findall(r'--disallowedTools "([^"]+)"', MODEL[name])[0].split(",")
+        assert "          settings:" not in MODEL[name] and "ingest.research.shown" not in MODEL[name]
+    assert "open" not in re.findall(r'--allowedTools "([^"]+)"', MODEL["review"])[0]
+
+
+def test_clean_env_and_the_sessions_name_is_the_workflows() -> None:
+    """The reader and the hook start with an empty environment: PATH and the library path only (ADR-0116 §2)."""
+    clean = ["-i", f"--chdir={WORKSPACE}", "PATH=/usr/bin:/bin", "LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}", f"{WORKSPACE}/.venv/bin/python"]
+    for name in server.TOOLS:
+        (given,) = re.findall(r"--mcp-config '([^']+)'", MODEL[name])
+        assert json.loads(given) == {"mcpServers": {"reader": {"command": "env", "args": [*clean, "-m", "ingest.research.server", f"{TEMP}/research", name]}}}
+    assert "--mcp-config" not in MODEL["probe"]  # a probe reads no page
+    for name in (*READING, "probe"):
+        (given,) = re.findall(r"^          settings: '(.+)'$", MODEL[name], re.MULTILINE)
+        settings = json.loads(given)
+        assert set(settings) == {"hooks", "env"} and list(settings["hooks"]) == ["PostToolUse"]
+        [entry] = settings["hooks"]["PostToolUse"]
+        assert entry == {"matcher": "WebSearch", "hooks": [{"type": "command", "command": f"env {' '.join(clean)} -m ingest.research.shown {TEMP}/research"}]}
+    assert f'"{TEMP}/research"'.replace(TEMP, "$RUNNER_TEMP") in run_of(STEPS["research"][6])  # the same folder, outside the checkout
+
+
+def test_caps() -> None:
+    """ADR-0116 §8 and ADR-0117 §6 (AC-2510)."""
+    for name in READING:
+        step = MODEL[name]
+        assert (number(step, "--max-turns"), number(step, "--max-budget-usd")) == ("100", "4.00") and "        timeout-minutes: 30\n" in step
+        assert json.loads(re.findall(r"^          settings: '(.+)'$", step, re.MULTILINE)[0])["env"] == {"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION": "20"}
+    review, conclusions, probe = MODEL["review"], MODEL["conclusions"], MODEL["probe"]
+    assert (number(review, "--max-turns"), number(review, "--max-budget-usd")) == ("40", "2.00") and "        timeout-minutes: 20\n" in review
+    assert (number(conclusions, "--max-turns"), number(conclusions, "--max-budget-usd")) == ("10", "1.00") and "        timeout-minutes: 10\n" in conclusions
+    assert json.loads(re.findall(r"^          settings: '(.+)'$", probe, re.MULTILINE)[0])["env"] == {"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION": str(session.PROBE_SEARCHES)}
+    assert int(number(probe, "--max-turns")) <= 12 and float(number(probe, "--max-budget-usd")) <= 0.5 and "        timeout-minutes: 10\n" in probe
+    assert [re.findall(r"^    timeout-minutes: (\d+)$", JOBS[name][0], re.MULTILINE) for name in ("prepare", "research", "store")] == [["5"], ["170"], ["10"]]
+    assert 3 * 30 + 20 + 10 + 20 <= 170  # the sessions and twenty minutes for the code steps fit in the job
+    assert (reader.READING_BUDGET, reader.REVIEW_BUDGET, reader.MOST_A_CALL, fetch.MAX_DOCUMENTS, prepare.UNITS_A_DAY) == (240_000, 120_000, 12_000, 12, 2)
+
+
+def test_compose_before_model_and_method_only_as_instructions() -> None:
+    steps = STEPS["research"]
+    for name, step in MODEL.items():
+        at = steps.index(step)
+        before = steps[at - 1]
+        file = f"research-instructions-{name}.md"
+        command = "probe-start" if name == "probe" else f"compose {name}"
+        assert f"        id: compose_{name}\n" in before and f"ingest.research.session {command} " in run_of(before) and f'"$RUNNER_TEMP/{file}"' in run_of(before)
+        assert "continue-on-error" not in before and "!cancelled()" not in before  # when it fails the session does not start
+        assert f"            --append-system-prompt-file {TEMP}/{file}\n" in step
+        assert f"            --json-schema '${{{{ steps.compose_{name}.outputs.schema }}}}'\n" in step
+        assert "!cancelled()" not in step and "always()" not in step
+        # nothing else of a code step reaches a model step: its prompt is a fixed text of this file
+        assert re.findall(r"steps\.(\w+)\.outputs\.(\w+)", step) == [(f"compose_{name}", "schema")]
+        prompt = step.split("          prompt: ")[1].split("          claude_args:")[0]
+        assert "${{" not in prompt.replace(TEMP, "") and "secrets" not in prompt
+        mode = "probe" if name == "probe" else "overview"
+        assert f"        if: inputs.mode == '{mode}'\n" in step and f"        if: inputs.mode == '{mode}'\n" in before
+    assert "skills" not in WORKFLOW  # no step and no tool is pointed at the methods' folder
+    assert set(skills.SESSION_SKILLS) >= set(server.TOOLS)
+
+
+def test_step_order() -> None:
+    """Reading → check → review → check → conclusions → (check and) seal; each answer is kept by code right after its session."""
+    said = [re.search(r"ingest\.research\.session ([\w-]+(?: (?:law|sector|assessments|review|conclusions)\b)?)", run_of(step)) for step in STEPS["research"]]
+    order = [found[1] if found else ("model " + re.findall(r"^        id: (\w+)$", step, re.MULTILINE)[0] if ACTION in step else None)
+             for found, step in zip(said, STEPS["research"])]
+    assert [step for step in order if step] == [
+        "request",
+        "probe-start", "model probe", "probe-check",
+        "compose law", "model law", "keep law", "compose sector", "model sector", "keep sector",
+        "compose assessments", "model assessments", "keep assessments",
+        "draft review", "compose review", "model review", "keep review",
+        "draft conclusions", "compose conclusions", "model conclusions", "keep conclusions",
+        "seal"]
+    for name in server.TOOLS:
+        (keep,) = [step for step in STEPS["research"] if f"session keep {name} " in run_of(step)]
+        assert f"EXECUTION_FILE: ${{{{ steps.{name}.outputs.execution_file }}}}" in keep and "${EXECUTION_FILE:-missing}" in run_of(keep)
+    for step in STEPS["research"]:  # a draft is made only when everything before it went well
+        if "session draft" in run_of(step):
+            assert "        if: inputs.mode == 'overview'\n" in step
+    assert "needs: prepare\n" in JOBS["research"][0] and "needs: [prepare, research]\n" in JOBS["store"][0]
+    assert "if: ${{ !cancelled() && needs.prepare.result == 'success' }}\n" in JOBS["store"][0]
+
+
+def test_the_probe_prints_pass_or_fail_only_and_reads_no_page() -> None:
+    (check,) = [step for step in STEPS["research"] if "probe-check" in step]
+    assert "EXECUTION_FILE: ${{ steps.probe.outputs.execution_file }}" in check and "echo" not in run_of(check)
+    prompt = MODEL["probe"].split("          prompt: |\n")[1].split("          claude_args:")[0]
+    assert prompt.count("Search the web for") == 1 and prompt.count("search the web for") == 1  # two fixed searches
+    assert f"@{TEMP}/research-probe-marker.txt" in prompt and "Open no document" in prompt
+    (start,) = [step for step in STEPS["research"] if "probe-start" in step]
+    assert '"$RUNNER_TEMP/research-probe-marker.txt" ./research-probe-marker.txt' in run_of(start)  # outside and inside the checkout
+    for name, step in MODEL.items():
+        assert ("research-probe" in step) == (name == "probe")
+
+
+@pytest.mark.parametrize("name", ["newsletter.yml", "digest.yml", "ingest.yml"])
+def test_no_other_workflow_is_touched_by_research(name: str) -> None:
+    text = without_comments(f".github/workflows/{name}")
+    assert "ingest.research" not in text and "research.yml" not in text and "RESEARCH_" not in text
