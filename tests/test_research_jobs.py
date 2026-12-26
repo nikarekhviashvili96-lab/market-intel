@@ -1,0 +1,502 @@
+"""PLAN-0016 T5 (ADR-0116 §2, §5, §6; ADR-0117 §2, §4; REQ-2507, REQ-2508, REQ-2516, REQ-2517; AC-2521, AC-2522): the two
+database jobs of a Research run and what passes between them. A stand-in connection and a stand-in run list; no model, no
+network, no database. The names in quotes are the cases of the plan's §2a."""
+
+from __future__ import annotations
+
+import copy
+import datetime as dt
+import json
+import shutil
+import subprocess
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from ingest.research import form, joined, prepare, sealed, skills, store
+from tests import research_answers as a
+
+ID = "0b9f3a52-6c1d-4f7e-9a55-2f1f5a0c7d11"
+NOW = dt.datetime(2026, 12, 25, 15, 0, tzinfo=dt.UTC)  # 19:00 in Tbilisi
+KEY = "k" * 44
+OVERVIEW = {"mode": "overview", "language": "en", "country": "Georgia", "topic": None, "own_topic": "SECRET words of the owner", "standards": []}
+ASKED = {"id": ID, **OVERVIEW}
+needs_openssl =pytest.mark.skipif(shutil.which("openssl") is None, reason="no openssl on this machine")
+
+
+class Connection:
+    """Answers the two questions of the jobs and keeps what is inserted."""
+
+    def __init__(self, request: dict[str, Any] | None = None, has_report: bool = False, fault: Exception | None = None) -> None:
+        self.request, self.has_report, self.fault = request, has_report, fault
+        self.rows: list[tuple[Any, ...]] = []
+
+    def execute(self, sql: str, values: tuple[Any, ...]) -> Any:
+        found: Any = None
+        if sql == prepare.SQL_REQUEST:
+            assert values == (ID,)
+            found = (*(self.request[name] for name in prepare.FIELDS), self.has_report) if self.request else None
+        elif sql == prepare.SQL_SINGLE:
+            found = ([],)
+        elif sql == store.SQL_INSERT:
+            if self.fault:
+                raise self.fault
+            self.rows.append(values)
+        else:
+            raise AssertionError(sql)
+        return type("Cursor", (), {"fetchone": lambda _: found})()
+
+
+def run(title: str = "research overview", hours_ago: float = 2, number: int = 5, **more: Any) -> dict[str, Any]:
+    at = NOW - dt.timedelta(hours=hours_ago)
+    return {"id": number, "run_number": number, "event": "workflow_dispatch", "display_title": title, "status": "completed",
+            "created_at": f"{at:%Y-%m-%dT%H:%M:%SZ}", "updated_at": f"{at + dt.timedelta(minutes=40):%Y-%m-%dT%H:%M:%SZ}", **more}
+
+
+# ── prepare: id, mode, limit ───────────────────────────────────────────────────────────────────────────────────────
+def test_id_and_mode():
+    assert prepare.read_request(Connection(OVERVIEW), ID, "overview") == {"id": ID, **OVERVIEW}
+    for given, mode, request, has_report in (
+            ("", "overview", OVERVIEW, False), (ID + " ", "overview", OVERVIEW, False), (f"{ID}' or true", "overview", OVERVIEW, False),
+            (ID.replace("-", ""), "overview", OVERVIEW, False),
+            (ID, "", OVERVIEW, False), (ID, "Overview", OVERVIEW, False), (ID, "all", OVERVIEW, False),
+            (ID, "comparison", OVERVIEW, False), (ID, "overview", None, False), (ID, "overview", OVERVIEW, True),
+            (ID, "overview", {**OVERVIEW, "mode": "comparison"}, False)):
+        with pytest.raises(prepare.Stop):
+            prepare.read_request(Connection(request, has_report), given, mode)
+
+
+@pytest.mark.parametrize("mode", ["probe", "planted"])
+def test_the_hand_modes_take_a_saved_overview(mode: str):
+    assert prepare.read_request(Connection(OVERVIEW), ID, mode)["mode"] == "overview"
+
+
+def test_a_standard_without_its_checked_list_does_not_start():
+    asked = {**OVERVIEW, "mode": "comparison", "standards": ["basel-core-principles"]}
+    with pytest.raises(prepare.Stop):
+        prepare.read_request(Connection(asked), ID, "comparison")
+    assert prepare.read_request(Connection({**asked, "standards": ["good-practice"]}), ID, "comparison")["standards"] == ["good-practice"]
+
+
+@pytest.mark.parametrize(("runs", "units", "single", "may"), [
+    ([], 1, 0, True), ([run()], 1, 0, True), ([run(), run(number=4, hours_ago=3)], 1, 0, False),  # "limit again"
+    ([run()], 2, 0, False), ([], 2, 0, True),
+    ([run("research comparison")], 1, 0, False),  # may have had two standards
+    ([run("research comparison")], 1, [1.5], True),  # the stored report says it had one
+    ([run("research overview")], 1, [1.5], True), ([run(), run(number=4, hours_ago=3)], 1, [1.5, 2.5], False),  # an overview is one unit at least
+    # started 23:30 yesterday and stored after midnight: it says nothing of today's Comparison
+    ([run("research comparison", 19.5, 3), run("research comparison", 10, 4)], 1, [18.9], False),
+    ([run("research comparison", 19.5, 3), run("research comparison", 10, 4)], 1, [18.9, 9.5], True),
+    # today's Comparison waited while yesterday's ended: the report is of the earlier one
+    ([run("research comparison", 19.4, 3), run("research comparison", 18.85, 4)], 1, [18.8], False),
+    ([run("research comparison", 10, 4)], 1, [18.9], False),  # stored before today's Comparison started
+    ([run("research comparison", 19.5, 3, updated_at="soon"), run("research comparison", 10, 4)], 1, [9.5], False),
+    ([run("research probe"), run("research planted", 3, 4)], 1, 0, False), ([run("something else")], 1, 0, False),
+    ([run(hours_ago=20), run(hours_ago=21, number=4)], 1, 0, True),  # yesterday in Tbilisi
+    ([run(hours_ago=18.9), run(hours_ago=18.95, number=4)], 1, 0, False),  # after midnight in Tbilisi, still yesterday in UTC
+    ([run(hours_ago=0.2)], 1, 0, False), ([run(hours_ago=0.26)], 1, 0, True),  # 15 minutes apart
+    ([run(status="in_progress")], 1, 0, False), ([run(status="queued")], 1, 0, False), ([run(status="queued", hours_ago=30)], 1, 0, False),
+    ([run(number=11, hours_ago=0.01), run(number=12, hours_ago=0.01)], 1, 0, True),  # a later start looks at this one, not the reverse
+    ([run(number=10, id=10, hours_ago=0), run()], 1, 0, True),  # this run itself
+    ([run(event="pull_request"), run(event="pull_request", number=4)], 1, 0, True),  # anyone can list a run of any name so
+    ([run(conclusion="failure"), run(conclusion="cancelled", number=4)], 1, 0, False),  # a failed run counts
+    ([run(created_at="soon")], 1, 0, False), (["x"], 1, 0, False),  # what cannot be read stops
+])
+def test_the_days_limit(runs: list[Any], units: int, single: Any, may: bool):
+    """`single`: how many hours ago each report with one standard was stored."""
+    single = [NOW - dt.timedelta(hours=h) for h in single or ()]
+    if may:
+        prepare.hold_the_limits(runs, units, single, NOW, own_number=10)
+    else:
+        with pytest.raises(prepare.Stop):
+            prepare.hold_the_limits(runs, units, single, NOW, own_number=10)
+
+
+@pytest.mark.parametrize(("day", "hour", "may"), [(2, 19, True), (2, 20, False), (3, 0, False), (3, 11, False), (3, 12, True), (4, 3, True)])
+def test_no_run_around_the_third(day: int, hour: int, may: bool):
+    now = dt.datetime(2027, 1, day, hour, 30 if hour == 11 else 0, tzinfo=dt.UTC)
+    if may:
+        prepare.hold_the_limits([], 1, [], now, own_number=10)
+    else:
+        with pytest.raises(prepare.Stop):
+            prepare.hold_the_limits([], 1, [], now, own_number=10)
+
+
+@pytest.mark.parametrize(("answer", "may"), [
+    ({"total_count": 1, "workflow_runs": [run()]}, True), ({"total_count": 101, "workflow_runs": [run()] * 100}, False),
+    ({"workflow_runs": [run()]}, False), ({"total_count": "1", "workflow_runs": [run()]}, False), ({"total_count": 0, "workflow_runs": None}, False)])
+def test_a_list_of_runs_that_is_not_whole_stops(monkeypatch: pytest.MonkeyPatch, answer: dict[str, Any], may: bool):
+    import io
+
+    asked: list[str] = []
+    monkeypatch.setattr(prepare.OPENER, "open", lambda request, timeout: asked.append(request.full_url) or io.BytesIO(json.dumps(answer).encode()))
+    if may:
+        assert prepare.other_runs("a/b", NOW, "t") == [run()]
+        assert "event=workflow_dispatch" in asked[0]  # anyone can add runs of another event
+    else:
+        with pytest.raises((prepare.Stop, LookupError)):
+            prepare.other_runs("a/b", NOW, "t")
+
+
+def test_no_redirects():
+    [handler] = [h for h in prepare.OPENER.handlers if isinstance(h, urllib.request.HTTPRedirectHandler)]
+    assert handler.redirect_request(None, None, 302, "", {}, "https://evil.test/") is None
+
+
+def environment(monkeypatch: pytest.MonkeyPatch, **more: str) -> None:
+    for name, value in {"RESEARCH_MODE": "overview", "RESEARCH_REQUEST_ID": ID, "RESEARCH_REQUEST_KEY": KEY, "GH_TOKEN": "t", "GITHUB_RUN_ATTEMPT": "1",
+                        "GITHUB_REPOSITORY": "a/b", "GITHUB_RUN_NUMBER": "10", "GITHUB_RUN_ID": "77", "RESEARCH_DATABASE_URL": "postgres://nowhere", **more}.items():
+        monkeypatch.setenv(name, value)
+
+
+@needs_openssl
+def test_prepare_seals_the_request_and_says_nothing_of_it(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
+    environment(monkeypatch)
+    monkeypatch.setattr(prepare, "connect", lambda: _with(Connection(OVERVIEW)))
+    monkeypatch.setattr(prepare, "other_runs", lambda *_: [])
+    monkeypatch.setattr(prepare, "now", lambda: NOW)
+    assert prepare.main([str(tmp_path / "request")]) == 0
+    kept = (tmp_path / "request").read_bytes()
+    assert b"SECRET" not in kept and b"Georgia" not in kept
+    assert json.loads(sealed.open_request(kept, KEY)) == {"id": ID, **OVERVIEW}
+    said = capsys.readouterr().out
+    assert said == "research: the request is ready\n"
+    with pytest.raises(sealed.SealError):
+        sealed.open_request(b"Salted__" + b"x" * 40, KEY)
+
+
+def _with(conn: Any) -> Any:
+    import contextlib
+
+    return contextlib.nullcontext(conn)
+
+
+@pytest.mark.parametrize("fault", ["list", "database", "request", "attempt"])
+def test_any_fault_stops_prepare_without_its_words(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], fault: str):
+    def fail(*_: object) -> Any:
+        raise OSError("SECRET address")
+
+    environment(monkeypatch, **({"GITHUB_RUN_ATTEMPT": "2"} if fault == "attempt" else {}))
+    monkeypatch.setattr(prepare, "now", lambda: NOW)
+    monkeypatch.setattr(prepare, "other_runs", fail if fault == "list" else lambda *_: [])
+    monkeypatch.setattr(prepare, "connect", fail if fault == "database" else lambda: _with(Connection(None if fault == "request" else OVERVIEW)))
+    assert prepare.main([str(tmp_path / "request")]) == 1
+    assert not (tmp_path / "request").exists()
+    said = capsys.readouterr().out
+    assert said.startswith("research: stopped: ") and "SECRET" not in said and ID not in said
+
+
+# ── a session's answer ─────────────────────────────────────────────────────────────────────────────────────────────
+LIMIT = "Claude AI usage limit reached|1767000000"
+
+
+def execution(folder: Path, *messages: Any) -> Path:
+    file = folder / "execution.json"
+    file.write_text(json.dumps([{"type": "system", "subtype": "init", "model": "claude-sonnet"}, *messages]), encoding="utf-8")
+    return file
+
+
+def result(**fields: Any) -> dict[str, Any]:
+    return {"type": "result", "subtype": "success", "is_error": False, **fields}
+
+
+def test_the_answer_of_an_execution_file(tmp_path: Path):
+    assert joined.read_execution(execution(tmp_path, result(structured_output={"a": 1}))) == {"answer": {"a": 1}, "model": "claude-sonnet", "limit": False}
+    assert joined.read_execution(execution(tmp_path, result(result='```json\n{"a": 1}\n```')))["answer"] == {"a": 1}
+    for broken in (result(result="no json"), result(is_error=True, result='{"a": 1}'), {"type": "assistant"}, "x"):
+        assert joined.read_execution(execution(tmp_path, broken))["answer"] is None
+    assert joined.read_execution(tmp_path / "nothing")["answer"] is None
+    (tmp_path / "bad").write_text("{", encoding="utf-8")
+    assert joined.read_execution(tmp_path / "bad") == {"answer": None, "model": None, "limit": False}
+
+
+@pytest.mark.parametrize("said", [LIMIT, "Claude usage limit reached. Your limit will reset at 3pm.", "You've hit your limit · resets 3pm", "You've reached your usage limit"])
+def test_plan_limit_reason(tmp_path: Path, said: str):
+    """The wording is NOT verified against a real run; anything unknown is "a session did not finish"."""
+    assert joined.read_execution(execution(tmp_path, result(is_error=True, result=said)))["limit"] is True
+    assert joined.read_execution(execution(tmp_path, result(is_error=True, subtype="error_during_execution", errors=[said])))["limit"] is True
+
+
+@pytest.mark.parametrize("messages", [
+    [result(result=LIMIT)], [result(structured_output={"text": LIMIT})],  # the model's own words
+    [{"type": "assistant", "message": {"content": [{"type": "text", "text": LIMIT}]}}, result(is_error=True, result="Something else")],
+    [{"type": "user", "message": {"content": [{"type": "tool_result", "content": LIMIT}]}}, result(is_error=True, subtype="error_max_turns")],
+    [result(is_error=True, result=LIMIT), result(structured_output={"a": 1})],  # not the final one
+    [result(is_error=True, result=f"The page says: {LIMIT}")], [result(is_error="yes", result=LIMIT)],
+    [result(is_error=True, result={"text": LIMIT})], [result(is_error=True, permission_denials=[LIMIT])]])
+def test_planted_limit_sentence(tmp_path: Path, messages: list[Any]):
+    assert joined.read_execution(execution(tmp_path, *messages))["limit"] is False
+
+
+# ── joining ────────────────────────────────────────────────────────────────────────────────────────────────────────
+def answers_of(request: dict[str, Any], operations: list[Any] | None = None) -> dict[str, Any]:
+    found = {**a.answers(a.power(), assessments=(a.grade(),)), "review": {"operations": operations or []},
+             "conclusions": {"sentences": [{"text": "The Bank supervises banks.", "rests_on": ["s2"]}]}}
+    return {name: found[name] for name in joined.sessions(request)}
+
+
+def result_of(operations: list[Any] | None = None, **changed: Any) -> dict[str, Any]:
+    """A run's result as `join` seals it, with the stand-in documents."""
+    record = a.record()
+    documents = [{"number": n, "address": address, "title": d.title, "label": "press", "length": d.length, "language": d.language,
+                  "refused": None, "opened_at": "2026-12-25T15:00:00+00:00"}
+                 for n, d in record.documents.items() for address in [{1: "https://bank.gov.uz/1", 2: "https://lex.gov.uz/2", 3: "https://www.imf.org/3"}.get(n, d.address)]]
+    request = {"id": ID, **OVERVIEW}
+    return {"request": ID, "run": "77", "reason": None, "answers": answers_of(request, operations), "model": "claude-sonnet", "methods": joined.methods(request),
+            "documents": documents, "unreadable": [],
+            "parts": [[p.session, p.document, p.start, p.text, p.whole_start, p.whole_end] for p in record.parts], **changed}
+
+
+def keep(folder: Path, request: dict[str, Any], **changed: Any) -> None:
+    for name, answer in answers_of(request).items():
+        joined.keep_answer(folder, name, changed.get(name.replace("-", "_"), {"answer": answer, "model": "claude-sonnet", "limit": False}))
+
+
+def test_the_sessions_of_a_run():
+    assert joined.sessions(OVERVIEW) == ("law", "sector", "assessments", "review", "conclusions")
+    assert joined.sessions({**OVERVIEW, "language": "ka"})[-1] == "georgian"
+    two = joined.sessions({**OVERVIEW, "mode": "comparison", "standards": ["good-practice", "brrd"]})
+    assert two == (*form.COMPARISON_READING, "review-1", "review-2", "conclusions")
+    assert joined.sessions({**OVERVIEW, "mode": "comparison", "standards": ["brrd"]}) == (*form.COMPARISON_READING[:3], "review", "conclusions")
+
+
+def test_joining_takes_every_session_or_gives_a_reason(tmp_path: Path):
+    from tests.research_web import Web, page
+
+    web = Web(tmp_path, {"bank.gov.uz/law": page("<title>Law</title><p>Article 5. The Bank.</p>")})
+    web.open("https://bank.gov.uz/law")
+    web.reader().read(1, 0, 100)
+    keep(tmp_path, OVERVIEW)
+    whole = joined.join(tmp_path, ASKED, "77")
+    assert (whole["request"], whole["run"]) == (ID, "77")
+    # nothing more of the reader's record: no robots rules, no addresses that failed, no hashes of a site's file
+    assert set(whole) == {"request", "run", "reason", "answers", "model", "methods", "documents", "parts", "unreadable"}
+    assert whole["reason"] is None and set(whole["answers"]) == set(joined.sessions(OVERVIEW))
+    assert whole["parts"] == [["law", 1, 0, "Article 5. The Bank.", True, True]] and whole["documents"][0]["title"] == "Law"
+    assert whole["model"] == "claude-sonnet"
+    assert whole["methods"][0] == {"session": "law", "name": "legal-analyst", "version": skills.load("legal-analyst").version, "sha256": skills.load("legal-analyst").sha256}
+
+    joined.keep_answer(tmp_path, "sector", {"answer": None, "model": None, "limit": False})
+    assert joined.join(tmp_path, ASKED, "77") == {"request": ID, "run": "77", "reason": "no_answer"}
+    joined.keep_answer(tmp_path, "review", {"answer": None, "model": None, "limit": True})
+    assert joined.join(tmp_path, ASKED, "77") == {"request": ID, "run": "77", "reason": "plan_limit"}  # it is why the others did not finish
+    with pytest.raises(ValueError):
+        joined.keep_answer(tmp_path, "../law", {})
+
+
+@pytest.mark.parametrize(("cut", "holds"), [(0, True), (1, False)])
+def test_store_knows_the_edges_of_a_part(tmp_path: Path, cut: int, holds: bool):
+    """The first and the last word of a part read can be quoted in `store` too, but not when the part was cut inside them."""
+    from ingest.research import check
+    from tests.research_web import Web, page
+
+    said = "The Bank supervises every credit institution"
+    text = f"Before it. {said} and after it."
+    web = Web(tmp_path, {"bank.gov.uz/law": page(text, "text/plain")})
+    web.open("https://bank.gov.uz/law")
+    web.reader().read(1, text.index(said) + cut, len(said) - 2 * cut)
+    keep(tmp_path, OVERVIEW)
+    record = store._record(json.loads(json.dumps(joined.join(tmp_path, ASKED, "77"))))
+    piece = said[cut:len(said) - cut]
+    assert bool(check._Read(record, "law").quote_places({"document": 1, "text": piece})) is holds
+
+
+def test_a_session_that_never_ran_has_no_answer(tmp_path: Path):
+    assert joined.join(tmp_path, ASKED, "77")["reason"] == "no_answer"
+
+
+# ── store: opens, checks, inserts ──────────────────────────────────────────────────────────────────────────────────
+def judged(result: Any, **request: Any) -> store.Row:
+    return store.judge(result, {**ASKED, **request}, "77")
+
+
+@pytest.mark.parametrize("swapped", [{"request": ID.replace("0b", "1b")}, {"request": None}, {"run": "78"}, {"run": 77}])
+@pytest.mark.parametrize("reason", [None, "no_answer", "plan_limit"])
+def test_the_result_of_another_request_or_run_is_not_taken(swapped: dict[str, Any], reason: str | None):
+    given = result_of() if reason is None else {"request": ID, "run": "77", "reason": reason}
+    assert judged(given).reason == reason
+    assert judged({**given, **swapped}).reason == "check_fault"
+    for name in swapped:
+        assert judged({k: v for k, v in given.items() if k != name}).reason == "check_fault"
+
+
+def test_a_good_result_becomes_a_report():
+    row = judged(result_of())
+    assert (row.status, row.reason, row.model) == ("ok", None, "claude-sonnet")
+    assert [p["id"] for p in row.body["parts"]][:2] == ["p1", "p2"] and row.body["review"] == []
+    assert {"name", "version", "sha256", "session"} == set(row.body["methods"][0])
+    assert row.documents[0] == {"address": "https://bank.gov.uz/1", "title": "Document 1", "time": "2026-12-25T15:00:00+00:00", "label": "official",
+                                "language": "en", "refused": None}
+    assert "Minimal" not in json.dumps(row.documents)
+
+
+def test_the_label_comes_from_the_address_not_from_the_research_machine():
+    changed = result_of()
+    changed["documents"][3]["label"] = "official"  # the press page
+    changed["documents"][0]["refused"] = "https://blog.example/x"  # no body we know
+    row = judged(changed)
+    assert [d["label"] for d in row.documents] == ["official", "official", "international", "press"]
+    assert row.documents[0]["refused"] is None
+    changed["documents"][0]["refused"] = "https://www.imf.org/x"
+    assert judged(changed).documents[0]["refused"] == "https://www.imf.org/x"
+
+
+def test_missing_part_refuses():
+    for name in joined.sessions(OVERVIEW):
+        changed = result_of()
+        del changed["answers"][name]
+        row = judged(changed)
+        assert (row.status, row.reason, row.body, row.documents) == ("refused", "no_answer", None, []), name
+
+
+def test_hash_differs():
+    for field, value in (("sha256", "0" * 64), ("version", 99), ("name", "editor")):
+        changed = result_of()
+        changed["methods"][0][field] = value
+        assert judged(changed).reason == "method_differs"
+    assert judged(result_of(methods=[])).reason == "method_differs"
+
+
+def doubt(what: str, id_: str, reason: str = "quote_does_not_support") -> dict[str, Any]:
+    return {"op": what, "id": id_, "reason": reason, "other": None, "topic": None}
+
+
+def test_the_review_is_applied_and_kept():
+    row = judged(result_of([doubt("remove", "s3"), doubt("mark", "s4")]))
+    assert [s["id"] for s in row.body["removed"]["statements"]] == ["s3"]
+    assert row.body["review"] == [{"session": "review", **doubt("remove", "s3")}, {"session": "review", **doubt("mark", "s4")}]
+    assert judged(result_of([doubt("remove", "s99")])).reason == "review_answer"
+
+
+@pytest.mark.parametrize(("field", "value", "reason"), [
+    ("text", "The Bank <b>supervises</b> banks.", "plain_text"), ("text", "See https://evil.test/x for more.", "plain_text"),
+    ("quotes", [a.quote(1, a.Q_FINE.replace("1,500", "9,500"))], "quote_not_read")])
+def test_removed_statement_with_markup_or_an_altered_quote_refuses(field: str, value: Any, reason: str):
+    """Every statement is checked before an operation of the review is applied."""
+    changed = result_of([doubt("remove", "s3")])
+    changed["answers"]["law"]["statements"][2][field] = value  # s3
+    assert judged(changed).reason == reason
+
+
+def test_a_conclusion_on_a_removed_statement_refuses():
+    assert judged(result_of([doubt("remove", "s2")])).reason == "conclusion_basis"
+
+
+@pytest.mark.parametrize("broken", [
+    None, [], {}, "x", {"reason": "because"}, {"reason": None}, result_of(documents=None), result_of(parts=[["law", 1]]), result_of(parts=[["law", 77, 0, "x", True, True]]),
+    result_of(parts=[["law", 1, 0, a.LAW]]), result_of(parts=[["law", 1, 0, a.LAW, 1, True]]), result_of(parts=[["law", 1, 0, a.LAW, True, None]]),
+    result_of(documents=[{"number": 1}]), result_of(model=None), result_of(model="x" * 101), result_of(unreadable=[5])], ids=lambda x: str(x)[:20])
+def test_a_result_of_another_shape_is_a_fault_not_a_report(broken: Any):
+    row = judged(broken)
+    assert (row.status, row.reason, row.body) == ("refused", "check_fault", None)
+
+
+@pytest.mark.parametrize("reason", ["plan_limit", "no_answer"])
+def test_a_reason_of_the_run_is_stored_as_it_is(reason: str):
+    row = judged({"request": ID, "run": "77", "reason": reason})
+    assert (row.status, row.reason, row.body, row.model) == ("refused", reason, None, None)
+
+
+def test_every_reason_is_one_of_the_form():
+    assert {"plan_limit", "no_answer", "check_fault", "method_differs"} <= set(form.REFUSALS)
+
+
+@pytest.fixture(scope="module")
+def pair(tmp_path_factory: pytest.TempPathFactory) -> dict[int, tuple[Path, str]]:
+    """Throw-away keys of this test run."""
+    folder, made = tmp_path_factory.mktemp("keys"), {}
+    for bits in (2048, 3072):
+        subprocess.run(["openssl", "req", "-x509", "-newkey", f"rsa:{bits}", "-nodes", "-subj", "/CN=test", "-days", "2", "-keyout", f"{bits}.key",
+                        "-out", f"{bits}.pem"], cwd=folder, check=True, capture_output=True)
+        made[bits] = (folder / f"{bits}.pem", (folder / f"{bits}.key").read_text())
+    return made
+
+
+@needs_openssl
+def test_open_check_insert(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], pair: dict[int, tuple[Path, str]]):
+    certificate, key = pair[3072]
+    file = tmp_path / "result"
+    file.write_bytes(sealed.seal_result(json.dumps(result_of([doubt("remove", "s3")])).encode(), certificate))
+    assert b"Bank" not in file.read_bytes()
+    environment(monkeypatch, RESEARCH_RESULT_KEY=key)
+    conn = Connection(OVERVIEW)
+    monkeypatch.setattr(prepare, "connect", lambda: _with(conn))
+    assert store.main([str(file)]) == 0
+    [(request_id, status, reason, model, body, documents)] = conn.rows
+    assert (request_id, status, reason, model) == (ID, "ok", None, "claude-sonnet")
+    assert json.loads(body)["mode"] == "overview" and len(json.loads(documents)) == 4
+    said = capsys.readouterr().out  # "counts only"
+    assert said == "research: stored: 24 statements given, 0 left out by the check, 1 removed by the review, 4 documents\n"
+
+
+@needs_openssl
+@pytest.mark.parametrize("content", [None, b"", b"not sealed"])
+def test_a_result_that_cannot_be_opened(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], content: bytes | None,
+                                        pair: dict[int, tuple[Path, str]]):
+    file = tmp_path / "result"
+    if content is not None:
+        file.write_bytes(content)
+    environment(monkeypatch, RESEARCH_RESULT_KEY=pair[3072][1])
+    conn = Connection(OVERVIEW)
+    monkeypatch.setattr(prepare, "connect", lambda: _with(conn))
+    assert store.main([str(file)]) == 1
+    reason = "no_answer" if content is None else "check_fault"  # the run broke off before it could seal anything
+    assert conn.rows == [(ID, "refused", reason, None, None, "[]")]
+    assert capsys.readouterr().out == f"research: refused: {reason}\n"
+
+
+def test_store_writes_nothing_for_a_request_that_has_its_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
+    environment(monkeypatch, RESEARCH_RESULT_KEY="x")
+    conn = Connection(OVERVIEW, has_report=True)
+    monkeypatch.setattr(prepare, "connect", lambda: _with(conn))
+    assert store.main([str(tmp_path / "nothing")]) == 1
+    assert conn.rows == [] and capsys.readouterr().out.startswith("research: stopped: ")
+
+
+@pytest.mark.parametrize("mode", ["probe", "planted"])
+def test_store_takes_no_hand_mode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], mode: str):
+    environment(monkeypatch, RESEARCH_RESULT_KEY="x", RESEARCH_MODE=mode)
+    conn = Connection(OVERVIEW)
+    monkeypatch.setattr(prepare, "connect", lambda: _with(conn))
+    assert store.main([str(tmp_path / "nothing")]) == 1
+    assert conn.rows == [] and capsys.readouterr().out == "research: stopped: a run by hand for a check stores nothing\n"
+
+
+def test_two_stores_at_once_keep_one_report(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]):
+    """The table holds one report a request (`unique` in T3's migration)."""
+    import psycopg
+
+    environment(monkeypatch, RESEARCH_RESULT_KEY="x")
+    monkeypatch.setattr(prepare, "connect", lambda: _with(Connection(OVERVIEW, fault=psycopg.errors.UniqueViolation("SECRET"))))
+    assert store.main([str(tmp_path / "nothing")]) == 1
+    assert capsys.readouterr().out == "research: stopped: a report is already stored\n"
+
+
+@needs_openssl
+def test_sealing(pair: dict[int, tuple[Path, str]]):
+    certificate, key = pair[3072]
+    assert sealed.open_result(sealed.seal_result(b"\r\nx\n\x00", certificate), key) == b"\r\nx\n\x00"
+    with pytest.raises(sealed.SealError):
+        sealed.seal_result(b"x", pair[2048][0])  # a short key
+    with pytest.raises(sealed.SealError):
+        sealed.open_result(sealed.seal_result(b"x", certificate), pair[2048][1])
+    for weak in ("", "short"):
+        with pytest.raises(sealed.SealError):
+            sealed.seal_request(b"x", weak)
+    assert "-aes-256-cbc" in sealed._REQUEST and "-pbkdf2" in sealed._REQUEST
+
+
+def test_no_retry():
+    """Nothing in the two jobs starts a run: they only read the list of runs, and never post."""
+    for module in (prepare, joined, store, sealed):
+        text = Path(module.__file__).read_text(encoding="utf-8")
+        assert not any(word in text for word in ("dispatches", "rerun", 'method="POST"', "data=")), module.__name__
+
+
+def test_a_result_is_not_changed_by_its_check():
+    given = result_of([doubt("remove", "s3")])
+    before = copy.deepcopy(given)
+    judged(given)
+    assert given == before

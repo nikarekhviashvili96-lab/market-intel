@@ -1,0 +1,185 @@
+// PLAN-0016 T6 — Research's pages (SPEC-0025 REQ-2501, REQ-2502, REQ-2514, REQ-2516, REQ-2517; the pages' part of AC-2502 to
+// AC-2505, AC-2519, AC-2521, AC-2522), not yet in the menu. The reports are made up and stored in the fake Supabase as a run
+// stores one (POST /__fake/research); the body is tests/fixtures/research-overview.json, which the real check makes. No run
+// is started, no model and no outside address is asked, no real database is touched.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+
+const LIST = "/regulatory/research";
+const ROUTE = "/api/research/request";
+const BODY = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/research-overview.json"), "utf-8")) as { parts: { heading: string }[] };
+const LIMIT = "The plan's usage limit was reached. Start the report again yourself later.";
+
+const post = (address: string, body?: unknown) =>
+  fetch(`${FAKE_URL}${address}`, { method: "POST", ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) });
+const be = (role: "owner" | "viewer" | "none") => post(`/__fake/today?role=${role}&quiet=1`);
+const store = async (request: object, report?: object) => (await (await post("/__fake/research", { request, report })).json()) as { request: string; id?: number };
+const asked = (country: string, day: number, more: object = {}) => ({ mode: "overview", country, topic: "supervision", created_at: `2026-12-${day}T10:00:00Z`, ...more });
+type Counts = { yahoo: number; nbg: number; french: number; detail: Record<string, number> };
+const counts = async () => (await (await fetch(`${FAKE_URL}/__fake/counts`)).json()) as Counts;
+
+async function logIn(page: Page) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(TEST_EMAIL);
+  await page.getByLabel("Password").fill(TEST_PASSWORD);
+  await page.getByRole("button", { name: "Log in" }).click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
+}
+
+/** Both themes: the accessibility scan and no sideways scroll of the page. */
+async function scan(page: Page, what: string) {
+  for (const scheme of ["light", "dark"]) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, scheme);
+    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), `${what}, ${scheme}`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${what}, ${scheme}: sideways`).toBeLessThanOrEqual(0);
+  }
+  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+}
+
+test.beforeEach(async () => {
+  await be("owner");
+  await post("/__fake/reset");
+});
+test.afterEach(async () => {
+  await be("owner");
+  await post("/__fake/reset");
+});
+
+test("the list: New report on top, the cards newest first, a refused one and one not run yet labelled; not in the menu", async ({ page }) => {
+  const { id } = await store(asked("Firstland", 20), { body: BODY });
+  await store(asked("Secondland", 21, { topic: null, own_topic: "Rules for <b>small</b> banks" }), { status: "refused", reason: "plan_limit" });
+  const { request } = await store(asked("Thirdland", 22));
+  await logIn(page);
+  await page.goto("about:blank");
+  await post("/__fake/counts");
+  await (await page.context().request.get(LIST)).body();
+  const c = await counts();
+  expect([c.yahoo, c.nbg, c.french], "opening the list asks nothing outside").toEqual([0, 0, 0]);
+
+  await page.goto(LIST);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Research");
+  const cards = page.getByTestId("issue-card");
+  await expect(cards).toHaveText([
+    `OverviewNot run yetThirdland — SupervisionRequest ${request}Asked December 22, 2026`,
+    `OverviewRefusedSecondland — Rules for <b>small</b> banks${LIMIT}Asked December 21, 2026`,
+    "OverviewFirstland — SupervisionThe Bank supervises commercial banks and may withdraw a licence.4 pages read · 2 min read",
+  ]);
+  const top = await page.getByRole("button", { name: "New report" }).boundingBox();
+  expect(top!.y, "New report stands above the cards").toBeLessThan((await cards.first().boundingBox())!.y);
+  await expect(page.locator(`nav a[href^="${LIST}"]`), "no tab yet (T8)").toHaveCount(0);
+  await expect(page.getByRole("button", { name: /start|delete/i }), "no Start and no Delete yet (T8)").toHaveCount(0);
+  await scan(page, "the list");
+  await cards.nth(2).click();
+  await page.waitForURL((u) => u.pathname === `${LIST}/${id}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Firstland — Supervision");
+});
+
+test("the report page: fourteen parts, tables, the translation pair, the warning, doubted and removed, method versions", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { id } = await store(asked("Sampleland", 20), { body: BODY });
+  await logIn(page);
+  const outside: string[] = [];
+  page.on("request", (r) => outside.push(r.url()));
+  await page.goto(`${LIST}/${id}`);
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText([...BODY.parts.map((p) => p.heading), "What was removed by the review"]);
+  expect(BODY.parts).toHaveLength(14);
+  await expect(page.getByRole("table")).toHaveCount(5);
+  await expect(page.locator("#s1 tr").first()).toHaveText("Withdraw a licenceArticle 15");
+  await expect(page.locator("#s2 tr").first(), "could not be established").toHaveText("Supervise bankscould not be established");
+  await expect(page.getByTestId("research-notes")).toContainText("This is an analysis, not a legal opinion.");
+  await expect(page.getByTestId("research-part-p14"), "the read-instead note").toContainText("https://bank.example/2 refused; the text was read at https://lex.example/2.");
+  const law = page.locator("#s5");
+  await expect(law.getByTestId("research-original")).toContainText("Минимальный размер уставного капитала");
+  await expect(law.getByTestId("research-translation")).toContainText("The least capital of a bank is 100 billion soums");
+  await expect(law.getByTestId("research-warning")).toContainText("only a translation");
+  await expect(page.locator("#s8").getByTestId("research-mark")).toHaveText("The reviewer doubts this: the quoted passage does not support it.");
+  await expect(page.getByTestId("research-removed")).toContainText("The Bank supervises every company.");
+  await expect(page.getByTestId("research-methods")).toContainText("Method: legal analyst, version 1");
+
+  const links = await page.getByTestId("research-report").locator('a[href^="http"]').evaluateAll((as) => as.map((a) => [a.getAttribute("href")!.slice(0, 8), a.getAttribute("target"), a.getAttribute("rel")].join(" ")));
+  expect(new Set(links)).toEqual(new Set(["https:// _blank noopener noreferrer"]));
+  await scan(page, "the report at 375 px");
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const pair = { left: (await law.getByTestId("research-original").boundingBox())!, right: (await law.getByTestId("research-translation").boundingBox())! };
+  expect(pair.left.x + pair.left.width, "the translation stands beside the original").toBeLessThanOrEqual(pair.right.x);
+  await scan(page, "the report at 1440 px");
+  await page.screenshot({ path: "test-results/screens/research-report-light-1440.png", fullPage: true });
+  const site = new URL(page.url()).origin;
+  expect(outside.filter((url) => /^https?:/.test(url) && !url.startsWith(site) && !url.startsWith(FAKE_URL)), "no address outside the site").toEqual([]);
+});
+
+test("the form: English selected, Comparison and Georgian not offered, one button that saves the request and shows its id", async ({ page }) => {
+  await logIn(page);
+  await page.goto(LIST);
+  await expect(page.getByTestId("research-empty")).toHaveText("No report yet");
+  await page.getByRole("button", { name: "New report" }).click();
+  const form = page.getByTestId("research-form");
+  await expect(form.getByRole("radio", { name: "English" })).toBeChecked();
+  await expect(form.getByRole("radio", { name: "Overview" })).toBeChecked();
+  await expect(form.getByRole("radio")).toHaveCount(2);
+  await expect(form).not.toContainText("Georgian");
+  await expect(form).toContainText("is sent to a web search");
+  await expect(form.getByRole("button")).toHaveText(["Save request"]);
+  await expect(form.getByRole("combobox", { name: "Topic" }).locator("option")).toHaveText(["Resolution", "Supervision", "Deposit insurance", "Emergency liquidity", "Crypto", "Payments", "AML", "In my own words"]);
+
+  // an empty country: nothing is sent, and the route refuses it too
+  await form.getByRole("button", { name: "Save request" }).click();
+  await expect(form.getByRole("alert")).toHaveText("Name a country.");
+  const direct = await page.context().request.post(ROUTE, { data: { mode: "overview", language: "en", country: "", topic: "aml" } });
+  expect([direct.status(), await direct.json()]).toEqual([400, { error: "Name a country." }]);
+
+  await form.getByLabel("Country").fill("Sampleland");
+  await expect(form.getByRole("alert"), "an answered complaint goes").toHaveCount(0);
+  await form.getByRole("combobox", { name: "Topic" }).selectOption({ label: "In my own words" });
+  await form.getByLabel("Topic in your own words").fill("Rules for small banks");
+  await scan(page, "the form");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: "test-results/screens/research-form-light-1440.png", fullPage: true });
+  await form.getByRole("button", { name: "Save request" }).click();
+  await expect(page.getByTestId("research-saved")).toHaveText("Saved, not started. Request id: 00000000-0000-4000-8000-000000000601");
+  await expect(page.getByTestId("issue-card")).toHaveText([/^OverviewNot run yetSampleland — Rules for small banksRequest 00000000-0000-4000-8000-000000000601/]);
+});
+
+test("viewer not found: neither page nor route says a word of Research, and the tables are not even asked", async ({ page, context }) => {
+  test.setTimeout(90_000);
+  const { id } = await store(asked("Sampleland", 20), { body: BODY });
+  await logIn(page);
+  await page.goto("about:blank");
+  for (const role of ["viewer", "none"] as const) {
+    await be(role);
+    for (const address of [LIST, `${LIST}/${id}`]) {
+      await post("/__fake/counts");
+      const body = await (await context.request.get(address)).text();
+      expect(Object.keys((await counts()).detail).filter((shape) => shape.includes("research")), `${role} ${address}: no read`).toEqual([]);
+      expect(body, `${role} ${address}`).toContain("could not be found");
+      for (const word of ["Research", "New report", "Sampleland", "The Bank supervises"]) expect(body, `${role} ${address}: "${word}"`).not.toContain(word);
+    }
+    await post("/__fake/counts");
+    const answer = await context.request.post(ROUTE, { data: { mode: "overview", language: "en", country: "Sampleland", topic: "aml" } });
+    expect([answer.status(), Object.keys((await counts()).detail).filter((shape) => shape.includes("research"))], role).toEqual([404, []]);
+  }
+});
+
+test("before the tables exist everything fails closed: an empty list, not found, and a request that says it was not saved", async ({ page, context }) => {
+  await store(asked("Sampleland", 20), { body: BODY });
+  await post("/__fake/research?missing=1");
+  await logIn(page);
+  await page.goto(LIST);
+  await expect(page.getByTestId("research-empty")).toHaveText("No report can be shown: the stored reports could not be read.");
+  await page.getByRole("button", { name: "New report" }).click();
+  await page.getByLabel("Country").fill("Sampleland");
+  await page.getByRole("button", { name: "Save request" }).click();
+  await expect(page.getByTestId("research-form").getByRole("alert")).toHaveText("The request could not be saved. Nothing was stored and nothing was started.");
+  await expect(page.getByTestId("research-saved")).toHaveCount(0);
+  for (const address of [`${LIST}/1`, `${LIST}/999`, `${LIST}/abc`, `${LIST}/1%20or%201=1`]) {
+    const body = await (await context.request.get(address)).text();
+    expect(body, address).toContain("could not be found");
+    expect(body, address).not.toContain("PGRST205");
+    expect(body, address).not.toContain("schema cache");
+  }
+});
