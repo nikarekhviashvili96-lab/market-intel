@@ -107,7 +107,8 @@ export async function analysisState(token: string, now: Date): Promise<AnalysisS
   return { ...allowance(runs, now), phase: going ? await runPhase(token, going.id, noRedirect) : null };
 }
 
+/** `mode` is always the real run: the workflow's default, `probe`, only tests what the writer can read and stores no text. */
 export async function startAnalysis(token: string, country: AnalysisCountry): Promise<boolean> {
-  const res = await github(token, "dispatches", { ref: "main", inputs: { country } });
+  const res = await github(token, "dispatches", { ref: "main", inputs: { country, mode: "generate" } });
   return res.status === 204 || res.status === 200;
 }

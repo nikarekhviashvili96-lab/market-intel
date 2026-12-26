@@ -195,14 +195,15 @@ describe("the job's two refusals, before the dispatch (REQ-1810)", () => {
 });
 
 describe("a start", () => {
-  it.each(Object.keys(analysis.countries).filter((c) => c !== "us"))("%s: one dispatch with the country and nothing else", async (country) => {
+  it.each(Object.keys(analysis.countries).filter((c) => c !== "us"))("%s: one dispatch with the country, the mode of a real text and nothing else", async (country) => {
     const [first] = analysis.countries[country as "kz"].key;
     tables = { series: [series(first, "imf")], observations_latest: [value(first, "2026-11-01")] };
     const res = await press({ country, ref: "evil", inputs: { x: "y" } });
     expect(res.status).toBe(202);
     expect(starts()).toEqual([{
       url: "https://api.github.com/repos/nikarekhviashvili96-lab/market-intel/actions/workflows/country-analysis.yml/dispatches", method: "POST", redirect: "error",
-      body: { ref: "main", inputs: { country } },
+      // the workflow's own default is the probe, which writes no text: the button always names the real run
+      body: { ref: "main", inputs: { country, mode: "generate" } },
     }]);
     expect(JSON.stringify(await json(res))).not.toContain("test-token");
   });
