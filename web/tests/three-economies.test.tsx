@@ -99,6 +99,14 @@ describe("the three entries", () => {
   it("an exchange rate has four decimals by standing in the card; the yen's own two win", () => {
     expect(["DEXUSEU", "DEXUSUK", "DEXJPUS"].map(rateDigitsOf)).toEqual([4, 4, 2]);
   });
+
+  it("a monthly 10-year yield is read far enough back for its change on a year, even when its newest month is two behind", () => {
+    // on 5 January the newest stored month may still be November: its year-ago value is 14 months and 4 days back
+    for (const [slug, id] of [["united-kingdom", "IRLTLT01GBM156N"], ["japan", "IRLTLT01JPM156N"]] as const) {
+      const read = countryOf(slug)!.reads.find((r) => r.ids.includes(id))!;
+      expect(read.months).toBeGreaterThanOrEqual(24);
+    }
+  });
 });
 
 describe("the three on the template", () => {

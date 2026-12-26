@@ -44,8 +44,9 @@ export const onYear = (base: string): Series => ({ kind: "series", base, derive:
 
 export function advancedEconomy({ slug, name, inflation, rate, unemployment, growth, currency, other }: AdvancedEconomy): Country {
   const charted = [inflation.tile.base, rate.tile.base, ...(other.line ? [other.tile.base] : [])];
-  const figures = [unemployment.base, growth.base];
-  const daily = [currency.base, ...(other.line ? [] : [other.tile.base])];
+  // a monthly figure that is not charted (a 10-year yield) needs the long window too: its newest month can be two behind
+  const figures = [unemployment.base, growth.base, ...(other.line ? [] : [other.tile.base])];
+  const daily = [currency.base];
   const key = [inflation.tile, rate.tile, unemployment, growth];
   const lines: LineSpec[] = [
     { key: "inflation", series: inflation.tile.base, transform: inflation.transform, name: "Inflation YoY", color: "var(--line-a)", digits: 1 },
