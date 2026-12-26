@@ -347,7 +347,9 @@ function MyPosition({ positions }: { positions: Position[] }) {
   );
 }
 
-const TONE = { Bullish: "bg-up/10 text-up", Neutral: "bg-muted text-muted-foreground", Bearish: "bg-down/10 text-down-text" } as const;
+/** A news tone is not a price: the chip is neutral (soft fill) and its word carries the tone — green and red are kept
+ *  for prices of things one can own (the owner's order of 2026-12-26). */
+const TONE = "bg-soft text-ink-2";
 
 function News({ items, now, symbol }: { items: NewsItem[]; now: Date; symbol: string }) {
   return (
@@ -362,7 +364,7 @@ function News({ items, now, symbol }: { items: NewsItem[]; now: Date; symbol: st
               <span className="type-meta flex flex-wrap items-center gap-2 text-ink-3">
                 {it.publisher ? <span>{it.publisher}</span> : null}
                 <span>{timeAgo(it.publishedAt, now)}</span>
-                {it.sentiment ? <span className={cn("rounded-ctl px-1.5 font-medium", TONE[it.sentiment])} data-testid="sentiment">{it.sentiment}</span> : null}
+                {it.sentiment ? <span className={cn("rounded-ctl px-1.5 font-medium", TONE)} data-testid="sentiment">{it.sentiment}</span> : null}
               </span>
             </li>
           ))}

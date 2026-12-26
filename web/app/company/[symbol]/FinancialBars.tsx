@@ -61,7 +61,7 @@ function Small({ measure, periods, annual }: { measure: Measure; periods: Period
   const any = rows.some((r) => r.value !== null);
   return (
     <section aria-label={measure.title} className="flex min-w-0 flex-col gap-1">
-      <h3 className={cn("text-sm font-medium", keepCase(measure.title))}>{measure.title}</h3>
+      <h3 className={cn("type-body font-semibold", keepCase(measure.title))}>{measure.title}</h3>
       {any ? (
         <ChartContainer config={CONFIG} className="h-24" initialDimension={{ width: 300, height: 96 }}>
           <BarChart data={rows} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
@@ -84,12 +84,12 @@ function Small({ measure, periods, annual }: { measure: Measure; periods: Period
           </BarChart>
         </ChartContainer>
       ) : (
-        <p className="flex h-24 items-center text-xs text-muted-foreground">Not given by Yahoo for these periods.</p>
+        <p className="type-meta flex h-24 items-center text-ink-2">Not given by Yahoo for these periods.</p>
       )}
-      <dl className="grid grid-cols-4 gap-1 text-center text-xs leading-tight tabular-nums">
+      <dl className="type-meta grid grid-cols-4 gap-1 text-center tabular-nums">
         {rows.map((r) => (
           <div key={r.end} className="min-w-0">
-            <dt className="truncate text-muted-foreground">{periodLabel(r.end, annual).replace(/^FY /, "")}</dt>
+            <dt className="truncate text-ink-2">{periodLabel(r.end, annual).replace(/^FY /, "")}</dt>
             <dd className="truncate font-medium">{r.text}</dd>
           </div>
         ))}
