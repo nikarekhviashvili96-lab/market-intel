@@ -76,3 +76,8 @@ status: living
 | 2026-12-25 15:44 +0400 | ADR-0117 | proposed → accepted | docs/adr/ADR-0117-research-named-specialists-and-a-skeptical-reviewer.md | — |
 | 2026-12-25 16:02 +0400 | SPEC-0025 | review → approved | docs/specs/SPEC-0025-research.md | — |
 | 2026-12-25 16:06 +0400 | PLAN-0016 | draft → approved | docs/plans/PLAN-0016-research.md | — |
+| 2026-12-26 15:36 +0400 | ADR-0118 | proposed → accepted | docs/adr/ADR-0118-research-uses-the-ingest-role-and-machine-made-keys.md | — |
+| 2026-12-26 15:37 +0400 | SPEC-0025 | review → approved | docs/specs/SPEC-0025-research.md | — |
+| 2026-12-26 15:40 +0400 | SPEC-0018 | review → approved | docs/specs/SPEC-0018-economy-emerging-markets.md | — |
+| 2026-12-26 15:40 +0400 | SPEC-0023 | review → approved | docs/specs/SPEC-0023-today-home-page.md | — |
+| 2026-12-26 15:42 +0400 | SPEC-0016 | review → approved | docs/specs/SPEC-0016-design-batch-warm-desk.md | — |
