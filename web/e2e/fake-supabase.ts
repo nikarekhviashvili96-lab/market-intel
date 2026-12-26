@@ -708,9 +708,9 @@ function todayRows(key: string, stored: Record<string, unknown>[]): Record<strin
 
 // SPEC-0018 step B / PLAN-0010 T7–T8: the five countries of the group "emerging-markets", switched on for a test's own
 // length through POST /__fake/economy?emerging=1 and off again by any call without it.
-//   emerging=1   country news of three outlets (EMERGING_NEWS below), and six sources and their 29 series, as the migration 20261225000400 registers them, with made-up numbers.
-//                Three banks are not shareable (Uzbekistan's, the Kyrgyz Republic's, Azerbaijan's), so a viewer has
-//                Kazakhstan alone; Armenia has no exchange rate, so two key figures and no page for anyone.
+//   emerging=1   country news of three outlets (EMERGING_NEWS below), and seven sources and their 30 series, as the migrations 20261225000400 and 20261226002300 (the dram's rate) register them, with made-up numbers.
+//                Four banks are not shareable (Uzbekistan's, the Kyrgyz Republic's, Armenia's, Azerbaijan's), so a
+//                viewer has Kazakhstan alone: each of the other four has two key figures for a viewer, and no page.
 // Without the switch none of the series is in the registry, which is the live site before the first run.
 let economyEmerging = false;
 type EmergingRate = { id: string; source: string; bank: string; short: string; units: string; last: number };
@@ -718,7 +718,7 @@ const EMERGING: { iso: string; name: string; rate: EmergingRate | null }[] = [
   { iso: "KAZ", name: "Kazakhstan", rate: { id: "NBKKZTUSD", source: "nbk", bank: "National Bank of Kazakhstan", short: "KZT per USD", units: "Kazakhstani tenge per US dollar", last: 543.21 } },
   { iso: "UZB", name: "Uzbekistan", rate: { id: "CBUUZSUSD", source: "cbu", bank: "Central Bank of Uzbekistan", short: "UZS per USD", units: "Uzbek soum per US dollar", last: 12345.67 } },
   { iso: "KGZ", name: "Kyrgyzstan", rate: { id: "NBKRKGSUSD", source: "nbkr", bank: "National Bank of the Kyrgyz Republic", short: "KGS per USD", units: "Kyrgyz som per US dollar", last: 98.7654 } },
-  { iso: "ARM", name: "Armenia", rate: null },
+  { iso: "ARM", name: "Armenia", rate: { id: "CBAAMDUSD", source: "cba", bank: "Central Bank of Armenia", short: "AMD per USD", units: "Armenian dram per US dollar", last: 387.65 } },
   { iso: "AZE", name: "Azerbaijan", rate: { id: "CBARAZNUSD", source: "cbar", bank: "Central Bank of Azerbaijan", short: "AZN per USD", units: "Azerbaijani manat per US dollar", last: 1.7654 } },
 ];
 export const EMERGING_OWNER_ONLY = EMERGING.flatMap((c) => (c.rate && c.rate.source !== "nbk" ? [{ country: c.name, id: c.rate.id, credit: `Sample: ${c.rate.bank}` }] : []));

@@ -2,7 +2,8 @@
 // Armenia, Azerbaijan), with made-up numbers switched on for this file's checks (/__fake/economy?emerging=1).
 //   "every figure has its period" (REQ-1805, AC-1806);  "a missing figure is left out" (REQ-1806, AC-1807);
 //   "an entry only when it has a page" (REQ-1803, AC-1804, its page part);  "who sees what" (REQ-1814, AC-1807).
-// The sample data gives a viewer Kazakhstan alone: the other three banks are not shareable. Armenia has two key figures.
+// The sample data gives a viewer Kazakhstan alone: the other four banks are not shareable, so for a viewer each of those
+// countries has two key figures and no page. Armenia's page came with its central bank's rate (D-144).
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
@@ -10,8 +11,8 @@ import { leave, open } from "./economy-record";
 import { EMERGING_NEWS, EMERGING_NOT_SHOWN, EMERGING_OUTLET_NAMES, EMERGING_OWNER_ONLY, FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const address = (name: string) => `/economy/${name.toLowerCase()}`;
-const WITH_PAGE = ["Kazakhstan", "Uzbekistan", "Kyrgyzstan", "Azerbaijan"];
-const FIVE = [...WITH_PAGE, "Armenia"];
+const WITH_PAGE = ["Kazakhstan", "Uzbekistan", "Kyrgyzstan", "Armenia", "Azerbaijan"]; // the owner's, in the row's order
+const FIVE = WITH_PAGE;
 const SHOTS = path.resolve(__dirname, "../../docs/screens/em-figures");
 
 const post = (p: string) => fetch(`${FAKE_URL}${p}`, { method: "POST" });
@@ -115,7 +116,7 @@ test("an entry only when it has a page: three key figures or not found, for the 
     for (const name of FIVE) if (await found(name)) out.push(name);
     return out;
   };
-  expect(await pages(), "the owner: Armenia has two key figures").toEqual(WITH_PAGE);
+  expect(await pages(), "the owner: all five have three key figures").toEqual(WITH_PAGE);
   expect(await found("France")).toBe(false);
   await post("/__fake/today?role=viewer&quiet=1");
   expect(await pages(), "a viewer: only a country whose three figures are theirs to see").toEqual(["Kazakhstan"]);
@@ -140,7 +141,7 @@ test("who sees what: a viewer's answer at any of the five addresses holds no val
     const body = await answer(country);
     for (const s of secrets.slice(-4)) expect(body, `the check itself: the owner's answer holds ${s}`).toContain(s);
   }
-  expect(secrets.length).toBe(12);
+  expect(secrets.length).toBe(16);
   await post("/__fake/today?role=viewer&quiet=1");
   for (const name of FIVE) {
     const body = await answer(name);
@@ -233,7 +234,7 @@ test("the country row: the owner's countries in order, the open one marked; the 
   await page.waitForURL((u) => u.pathname === "/economy/kazakhstan");
   for (const name of WITH_PAGE) {
     await open(page, address(name));
-    expect(await countryRow(page).getByRole("link").allInnerTexts(), `${name}: the row, without Armenia`).toEqual(WITH_PAGE);
+    expect(await countryRow(page).getByRole("link").allInnerTexts(), `${name}: the row`).toEqual(WITH_PAGE);
     expect(await countryRow(page).locator('[aria-current="page"]').allInnerTexts(), name).toEqual([name]);
     expect(await tabRow(page).getByRole("link").allInnerTexts(), name).toEqual(["Georgia", "United States", "Euro area", "United Kingdom", "Japan", "Emerging Markets"]);
     expect(await tabRow(page).locator('[aria-current="page"]').allInnerTexts(), `${name}: the tab is open`).toEqual(["Emerging Markets"]);
