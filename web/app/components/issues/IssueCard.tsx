@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 
 /** The grid the cards stand in: the site's tile columns (Page.tsx TILE_COLUMNS) without the fourth; rows of equal
  *  height make one size of card. */
-export const CARD_GRID = "grid auto-rows-fr grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3";
+export const CARD_GRID = "grid auto-rows-fr grid-cols-1 gap-[var(--card-gap)] md:grid-cols-2 lg:grid-cols-3";
 
 type Props = {
   /** null: there is nothing to open, and the card is no link. */
@@ -24,7 +24,7 @@ type Props = {
 export default function IssueCard({ href, label, state, title, point, facts }: Props) {
   // no colour transition: half-way through a change of theme the text would be unreadable (as lib/nav.ts SEGMENT)
   const card = (
-    <Card className="h-full gap-2 px-4 group-hover:border-[var(--ctl-border-hover)]">
+    <Card className="h-full gap-2 p-[var(--card-pad)] shadow-none group-hover:border-[var(--ctl-border-hover)] sm:p-[var(--card-pad-wide)]">
       <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         {label ? <span data-testid="issue-card-kind">{label}</span> : null}
         {state ? (
@@ -33,7 +33,7 @@ export default function IssueCard({ href, label, state, title, point, facts }: P
           </Badge>
         ) : null}
       </span>
-      <h2 className="font-serif text-[19px] leading-snug font-semibold break-words">{title}</h2>
+      <h2 className="type-card-title break-words">{title}</h2>
       {point ? (
         <p className="line-clamp-2 text-sm leading-snug break-words text-ink-2" data-testid="issue-card-point">
           {point}

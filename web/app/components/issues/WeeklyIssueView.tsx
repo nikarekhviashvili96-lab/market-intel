@@ -22,11 +22,11 @@ const PRINT_CSS = `
   [data-letter] { max-width: none !important; gap: 10px !important; }
   [data-letter] article, [data-letter] li { break-inside: avoid; }
   [data-letter] h2, [data-letter] h3 { break-after: avoid; }
-  [data-letter] section { gap: 6px; }
+  [data-letter] section { gap: 6px; padding: 0 !important; border: 0 !important; background: transparent !important; }
   [data-letter] > header { gap: 1px; }
   [data-letter] h1 { font-size: 18pt; }
   [data-letter] h2 { font-size: 11pt; }
-  [data-letter] h2.section-title { font-size: 13pt; padding-top: 4px; border-top-width: 2px; }
+  [data-letter] h2[data-part-title] { font-size: 13pt; }
   [data-letter] h3, [data-letter] [data-testid="weekly-week"] { font-size: 11pt; }
   [data-letter] p, [data-letter] li { line-height: 1.35; }
   [data-letter] section p { font-size: 9.6pt; }
@@ -39,7 +39,9 @@ const PRINT_CSS = `
 }`;
 
 const QUIET = "text-xs text-muted-foreground";
-const TEXT = "text-base leading-relaxed break-words";
+const TEXT = "text-sm leading-relaxed break-words"; // body 14 (the owner's order of 2026-12-26)
+/** A part of the letter on the screen: the order's card. On paper it is flat again (PRINT_CSS). */
+const PART = "rounded-panel border bg-card shadow-none p-[var(--card-pad)] sm:p-[var(--card-pad-wide)] flex flex-col";
 
 function Outside({ href, children }: { href: string | null; children: string }) {
   return href ? (
@@ -87,7 +89,7 @@ export default function WeeklyIssueView({ issue }: { issue: WeeklyRow }) {
   const { body } = issue;
   const facts = [issueStarted(issue, scheduled), `${weeklyMinutes(body)} min read`].filter((f) => f !== null);
   return (
-    <article className="flex max-w-[760px] flex-col gap-7" data-letter data-testid="weekly-issue">
+    <article className="flex max-w-[760px] flex-col gap-[var(--card-gap)]" data-letter data-testid="weekly-issue">
       <style>{PRINT_CSS}</style>
       <header className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
@@ -96,9 +98,9 @@ export default function WeeklyIssueView({ issue }: { issue: WeeklyRow }) {
           </Link>
           <PrintButton />
         </div>
-        <h1 className="font-serif text-[28px] leading-tight font-semibold break-words sm:text-[40px] dark:text-accent">{issue.title}</h1>
+        <h1 className="type-page-title break-words">{issue.title}</h1>
         {body.week ? (
-          <p className="font-serif text-[19px] break-words text-ink-2" data-testid="weekly-week">
+          <p className="text-base break-words text-ink-2" data-testid="weekly-week">
             {body.week}
           </p>
         ) : null}
@@ -108,9 +110,9 @@ export default function WeeklyIssueView({ issue }: { issue: WeeklyRow }) {
         </p>
       </header>
       {body.market.length ? (
-        <section className="flex flex-col gap-4" data-testid="weekly-part-one">
-          <h2 className="section-title">Part one — Investment</h2>
-          <h3 className="font-serif text-[19px] leading-snug font-semibold">The week in the markets</h3>
+        <section className={`${PART} gap-4`} data-testid="weekly-part-one">
+          <h2 data-part-title className="type-card-title">Part one — Investment</h2>
+          <h3 className="text-sm leading-snug font-semibold text-ink-2">The week in the markets</h3>
           {body.market.map((p, i) => (
             <div key={i} className="flex flex-col gap-1" data-testid="weekly-paragraph">
               <p className={TEXT}>{p.text}</p>
@@ -120,15 +122,15 @@ export default function WeeklyIssueView({ issue }: { issue: WeeklyRow }) {
         </section>
       ) : null}
       {body.ai.length ? (
-        <section className="flex flex-col gap-5" data-testid="weekly-part-two">
-          <h2 className="section-title">Part two — AI</h2>
+        <section className={`${PART} gap-5`} data-testid="weekly-part-two">
+          <h2 data-part-title className="type-card-title">Part two — AI</h2>
           {body.ai.map((item, i) => (
             <AiItem key={i} item={item} />
           ))}
         </section>
       ) : null}
       {body.notInThisIssue.length ? (
-        <section className="flex flex-col gap-2" data-testid="weekly-not-in">
+        <section className={`${PART} gap-2`} data-testid="weekly-not-in">
           <h2 className="text-sm font-semibold">Not in this issue</h2>
           <ul className={`${QUIET} flex flex-col gap-1`}>
             {body.notInThisIssue.map((line, i) => (
@@ -140,7 +142,7 @@ export default function WeeklyIssueView({ issue }: { issue: WeeklyRow }) {
         </section>
       ) : null}
       {body.unread.length ? (
-        <section className="flex flex-col gap-2" data-testid="weekly-unread">
+        <section className={`${PART} gap-2`} data-testid="weekly-unread">
           <h2 className="text-sm font-semibold">Could not be read</h2>
           <ul className={`${QUIET} flex flex-col gap-1.5`}>
             {body.unread.map((u, i) => (

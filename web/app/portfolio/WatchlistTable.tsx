@@ -166,7 +166,7 @@ export default function WatchlistTable({ listId, rows, rates }: { listId: string
           </div>
         </div>
       ) : (
-        <p className="rounded-panel border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
+        <p className="rounded-panel bg-soft px-4 py-10 text-center text-sm text-ink-2">
           No tickers in this list yet — add one above.
         </p>
       )}

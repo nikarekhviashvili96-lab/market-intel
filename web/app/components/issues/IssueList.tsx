@@ -21,7 +21,7 @@ function cardOf(issue: Listed, kind: MountedKind) {
 export default function IssueList({ kind, issues }: { kind: MountedKind; issues: Listed[] }) {
   if (!issues.length) {
     return (
-      <p className="px-2 py-10 text-center text-sm text-muted-foreground" data-testid="issues-empty">
+      <p className="rounded-panel bg-soft px-4 py-10 text-center text-sm text-ink-2" data-testid="issues-empty">
         {ISSUE_PLACES[kind].empty}
       </p>
     );

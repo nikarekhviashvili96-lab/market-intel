@@ -14,10 +14,12 @@ import { choiceLines, issueFacts, issueHead, issueLogo, SOURCE_LINK, topicAnchor
 import { ISSUE_PLACES, itemDate, periodText, type IssueItem, type IssueRow, type MountedKind, type UnreadItem } from "@/lib/issues";
 
 const OUTSIDE = "text-primary underline underline-offset-2";
-/** A part's title without the light theme's top rule: the section title's size and weight (DESIGN.md, type scale). */
-const PANEL_TITLE = "font-serif text-2xl leading-tight font-semibold dark:text-accent";
-/** A flat panel: a 1 px border, the panel's surface, no shadow (DESIGN.md section 6). */
+/** A part's title: the card title of the owner's order of 2026-12-26 (16/600), the same in both themes. */
+const PANEL_TITLE = "type-card-title";
+/** A flat panel: a 1 px border, the card's surface and radius, no shadow (the order's card). */
 const PANEL = "rounded-panel border bg-card";
+/** The card's own padding (20, 22 from Tailwind's `sm`). */
+const PAD = "p-[var(--card-pad)] sm:p-[var(--card-pad-wide)]";
 
 function Title({ title, href }: { title: string; href: string | null }) {
   return href ? (
@@ -54,7 +56,7 @@ function Story({ item }: { item: IssueItem }) {
         </div>
       </div>
       <div className="flex min-w-0 flex-col gap-2">
-        <h3 className="font-serif text-[19px] leading-snug font-semibold break-words">
+        <h3 className="text-base leading-snug font-semibold break-words">
           <Title title={item.title} href={item.href} />
         </h3>
         {item.summary ? <p className="text-sm leading-relaxed break-words">{item.summary}</p> : null}
@@ -85,8 +87,8 @@ function Unread({ item }: { item: UnreadItem }) {
 /** A part with its stories, a thin rule between two of them. `id`: where a topic's pill jumps to. */
 function Part({ title, testId, id, items }: { title: string; testId: string; id?: string; items: IssueItem[] }) {
   return (
-    <section id={id} className="flex scroll-mt-24 flex-col gap-5" data-testid={testId}>
-      <h2 className="section-title">{title}</h2>
+    <section id={id} className={`${PANEL} ${PAD} flex scroll-mt-24 flex-col gap-4`} data-testid={testId}>
+      <h2 className={PANEL_TITLE}>{title}</h2>
       <div className="flex flex-col divide-y">
         {items.map((item, i) => (
           <div key={i} className="py-5 first:pt-0 last:pb-0">
@@ -111,14 +113,14 @@ export default function IssueView({ kind, issue }: { kind: MountedKind; issue: I
   const pills = topicPills(body);
   const hasLogo = [...body.topics.flatMap((t) => t.items), ...body.also].some((item) => item.institution);
   return (
-    <article className="flex max-w-[960px] flex-col gap-7" data-testid="issue">
+    <article className="flex max-w-[960px] flex-col gap-[var(--card-gap)]" data-testid="issue">
       <header className="flex flex-col gap-1.5">
         <Link href={place.path} className="inline-flex min-h-11 w-fit items-center text-sm text-primary underline underline-offset-2 sm:min-h-0">
           All issues
         </Link>
-        <h1 className="font-serif text-[32px] leading-tight font-semibold break-words sm:text-[44px] dark:text-accent">{head.title}</h1>
+        <h1 className="type-page-title break-words">{head.title}</h1>
         {head.subtitle ? (
-          <p className="font-serif text-[19px] break-words text-ink-2" data-testid="issue-period">
+          <p className="text-base break-words text-ink-2" data-testid="issue-period">
             {head.subtitle}
           </p>
         ) : null}
@@ -142,7 +144,7 @@ export default function IssueView({ kind, issue }: { kind: MountedKind; issue: I
         ) : null}
       </header>
       {body.inShort.length ? (
-        <section className={`${PANEL} flex flex-col gap-1 px-4 py-4 sm:px-5`} data-testid="issue-in-short">
+        <section className={`${PANEL} ${PAD} flex flex-col gap-1`} data-testid="issue-in-short">
           <h2 className={PANEL_TITLE}>In short</h2>
           <ul className="flex flex-col divide-y text-sm leading-relaxed">
             {body.inShort.map((line, i) => (
@@ -176,8 +178,8 @@ export default function IssueView({ kind, issue }: { kind: MountedKind; issue: I
       {body.also.length ? <Part title="Also worth knowing" testId="issue-also" items={body.also} /> : null}
       {body.unread.length ? (
         <details className={PANEL} data-testid="issue-unread-list">
-          <summary className="cursor-pointer px-4 py-3 text-sm font-semibold sm:px-5">Could not be read or not summarised ({unreadCount(body)})</summary>
-          <ul className="flex flex-col divide-y border-t px-4 sm:px-5">
+          <summary className="cursor-pointer px-[var(--card-pad)] py-3 text-sm font-semibold sm:px-[var(--card-pad-wide)]">Could not be read or not summarised ({unreadCount(body)})</summary>
+          <ul className="flex flex-col divide-y border-t px-[var(--card-pad)] sm:px-[var(--card-pad-wide)]">
             {body.unread.map((item, i) => (
               <Unread key={i} item={item} />
             ))}
@@ -185,7 +187,7 @@ export default function IssueView({ kind, issue }: { kind: MountedKind; issue: I
         </details>
       ) : null}
       {body.counts ? (
-        <p className="border-t pt-4 text-xs text-muted-foreground" data-testid="issue-counts">
+        <p className="text-xs text-muted-foreground" data-testid="issue-counts">
           {countLine(body.counts)}
         </p>
       ) : null}
