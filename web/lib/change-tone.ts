@@ -9,7 +9,7 @@ export type ChangeTone = "owned" | "neutral";
 export const badgeOf = (tone: ChangeTone, sign: 1 | -1 | 0 | null): "up" | "down" | "flat" => (tone === "neutral" || sign === null || sign === 0 ? "flat" : sign === 1 ? "up" : "down");
 
 /** A ticker of the watchlist: a stock or a fund can be owned; an index (^FTSE) is a level, not a price one can buy. */
-export const tickerTone = (isIndex: boolean): ChangeTone => (isIndex ? "neutral" : "owned");
+export const tickerTone = (isIndex: boolean | undefined): ChangeTone => (isIndex ? "neutral" : "owned");
 
 /** The digest's sections: equities and commodities hold prices of things one can own; rates, exchange rates and macro
  *  figures do not. */
