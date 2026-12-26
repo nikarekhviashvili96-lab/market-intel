@@ -35,7 +35,7 @@ export default function Factsheet({ searchParams }: Props) {
         // the frame first (SPEC-0016 REQ-1606): the title, then the portfolio's name and figures replace it
         <main className="mx-auto flex w-full max-w-4xl flex-col gap-4">
           <BackLink fallback="/portfolio/analytics" label="Analytics" />
-          <h1 className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl">Portfolio factsheet</h1>
+          <h1 className="type-page-title">Portfolio factsheet</h1>
           <TilesSkeleton count={4} label="key figures" />
           <CardSkeleton label="performance" />
           <RowsSkeleton rows={6} label="holdings" />
@@ -121,7 +121,7 @@ async function FactsheetPage({ searchParams }: Props) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs text-muted-foreground">Portfolio factsheet</p>
-          <h1 className="font-serif text-2xl font-semibold tracking-tight sm:text-3xl">{selected.name}</h1>
+          <h1 className="type-page-title">{selected.name}</h1>
           <p className="text-xs text-muted-foreground">
             As of {a.kind === "ok" ? formatDate(a.asOf) : formatDate(today)} · value {money(total)} · {holdings.length} holdings · risk over {window}
             {a.kind === "ok" ? `, ${a.observations} daily returns` : ""} · benchmark: blended {a.kind === "ok" ? compositionText(a.composition) : "—"}
@@ -151,7 +151,7 @@ async function FactsheetPage({ searchParams }: Props) {
             ].map(([label, value, note]) => (
               <div key={label}>
                 <dt className="text-xs text-muted-foreground">{label}</dt>
-                <dd className="font-serif text-lg font-semibold">{value}</dd>
+                <dd className="text-lg font-semibold">{value}</dd>
                 <dd className="text-xs text-muted-foreground">{note}</dd>
               </div>
             ))}

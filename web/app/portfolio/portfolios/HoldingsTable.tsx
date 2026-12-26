@@ -109,7 +109,7 @@ export default function HoldingsTable({
   return (
     <>
     {selling ? (
-      <section aria-label="Sell" className="rounded-panel border bg-card p-4">
+      <section aria-label="Sell" className="rounded-ctl border bg-soft p-4">
         <SellForm
           key={selling}
           context={sell}
@@ -120,7 +120,7 @@ export default function HoldingsTable({
         />
       </section>
     ) : null}
-    <div className="overflow-hidden rounded-panel border bg-card">
+    <div className="overflow-hidden rounded-ctl border">
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[1100px] text-sm" data-testid="holdings">
           <thead className="border-b text-xs text-muted-foreground">
@@ -199,7 +199,7 @@ export default function HoldingsTable({
               );
             })}
           </tbody>
-          <tfoot className="border-t-2 bg-muted/40 font-medium">
+          <tfoot className="border-t bg-muted/40 font-medium">
             <tr>
               <td className={`${TD} pl-4`} data-testid="total-weight">{weightPct(totals.weight)}</td>
               <th scope="row" className="px-3 py-3 text-left">Total</th>

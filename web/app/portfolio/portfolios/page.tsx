@@ -4,7 +4,9 @@
 // in their ticker's currency; lib/multi-currency.ts turns them into US dollars at official rates (cost at the buy-date
 // rate, value at today's), and every total, weight and line is in USD.
 import { Suspense } from "react";
-import { ChartCard, PageHeader, SourcesFooter } from "@/app/components/Page";
+import { CARD } from "@/app/components/CardBlock";
+import { PageTitle } from "@/app/components/PageTitle";
+import { KPI_GRID, KPI_LABEL, KPI_TILE, KPI_VALUE, SectionCard, SourcesLine } from "@/app/components/SectionCard";
 import { CardSkeleton, PillsSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import { cachedAnalyticsInputs as loadAnalyticsInputs, cachedPortfolios as loadPortfolios, cachedUsdRates as loadUsdRates } from "@/lib/cached";
 import { currencyOf, historyOf } from "@/lib/load-portfolio";
@@ -38,12 +40,9 @@ type Props = { searchParams: Promise<{ p?: string | string[] }> };
 
 export default function Portfolios({ searchParams }: Props) {
   return (
-    <main className="flex flex-col gap-6">
+    <main className="flex flex-col gap-[var(--card-gap)]">
       {/* the frame first (SPEC-0016 REQ-1606) */}
-      <PageHeader
-        title="Portfolios"
-        description="Your holdings at the latest close: value, profit and loss, allocation and performance — in US dollars, each holding also in its own currency."
-      />
+      <PageTitle title="Portfolios" />
       <Suspense
         fallback={
           <>
@@ -130,18 +129,16 @@ async function PortfoliosPage({ searchParams }: Props) {
               currency; FX return is that currency against the dollar; together they make the USD return.
             </p>
           ) : null}
-          <section aria-label="Add a lot" className="rounded-panel border bg-card p-4">
+          <section aria-label="Add a lot" className={CARD}>
             <AddLotForm portfolioId={selected.id} today={today} />
           </section>
           {lots.length ? (
             <>
-              <ChartCard label="Allocation" title="Allocation" caption="Each ticker's share of the portfolio's market value at the latest close.">
-                <div className="px-2 pb-2">
-                  <Allocation holdings={sold.holdings.map((h) => ({ symbol: h.symbol, weight: weights[h.symbol] ?? null }))} colorOf={colorOf} />
-                </div>
-              </ChartCard>
-              <section aria-label="Holdings" className="flex flex-col gap-3">
-                <h2 className="section-title">Holdings</h2>
+              <SectionCard label="Allocation" title="Allocation" caption="Each ticker's share of the portfolio's market value at the latest close.">
+                <Allocation holdings={sold.holdings.map((h) => ({ symbol: h.symbol, weight: weights[h.symbol] ?? null }))} colorOf={colorOf} />
+              </SectionCard>
+              <section aria-label="Holdings" className={`${CARD} flex flex-col gap-3`}>
+                <h2 className="type-card-title">Holdings</h2>
                 <HoldingsTable holdings={sold.holdings} totals={totals} weights={weights} names={names} logos={logos} sell={sellContext} />
                 <p className="text-xs text-muted-foreground" data-testid="money-lines-note">
                   Quantity is what you hold today, in today&apos;s shares. &ldquo;{ADJUSTMENTS_LABEL}&rdquo; is what the price
@@ -157,16 +154,16 @@ async function PortfoliosPage({ searchParams }: Props) {
               </section>
               {sold.sales.length ? <SalesList sales={sold.sales} context={sellContext} /> : null}
               {sold.closed.length ? <ClosedPositions closed={sold.closed} names={names} /> : null}
-              <ChartCard label="Performance" title="Performance" caption="Total return, time-weighted for the portfolio.">
+              <SectionCard label="Performance" title="Performance" caption="Total return, time-weighted for the portfolio.">
                 <PerformanceChart lots={lots} history={Object.fromEntries(history)} symbols={symbols} steps={steps} />
-              </ChartCard>
+              </SectionCard>
               {benchmarkLines ? (
-                <ChartCard label="Against the benchmark" title="Against the benchmark" caption="The portfolio against its blended benchmark (each holding's asset-class ETF at today's weights) and SPY.">
+                <SectionCard label="Against the benchmark" title="Against the benchmark" caption="The portfolio against its blended benchmark (each holding's asset-class ETF at today's weights) and SPY.">
                   <div className="flex flex-col gap-4">
                     <BenchmarkChart lines={benchmarkLines} />
                     <CompositionBar composition={composition} />
                   </div>
-                </ChartCard>
+                </SectionCard>
               ) : null}
             </>
           ) : (
@@ -180,7 +177,8 @@ async function PortfoliosPage({ searchParams }: Props) {
           No portfolios yet — create one above.
         </p>
       )}
-      <SourcesFooter
+      <SourcesLine
+        note="Your holdings at the latest close: value, profit and loss, allocation and performance — in US dollars, each holding also in its own currency."
         credits={["Source: Yahoo Finance (prices, personal use)", "Exchange rates: National Bank of Georgia (official), ECB reference rates as fallback", "Logos: the company's own, by its website or fund issuer, through Hunter (logos.hunter.io); else Financial Modeling Prep for US tickers"]}
         fred={false}
       />
@@ -191,9 +189,9 @@ async function PortfoliosPage({ searchParams }: Props) {
 /** "Closed positions" (SPEC-0015 REQ-1504): tickers sold in full — nothing held, the realised figures stay. */
 function ClosedPositions({ closed, names }: { closed: HoldingResult[]; names: Record<string, string> }) {
   return (
-    <section aria-label="Closed positions" className="flex flex-col gap-3" data-testid="closed-positions">
-      <h2 className="section-title">Closed positions</h2>
-      <div className="overflow-hidden rounded-panel border bg-card">
+    <section aria-label="Closed positions" className={`${CARD} flex flex-col gap-3`} data-testid="closed-positions">
+      <h2 className="type-card-title">Closed positions</h2>
+      <div className="overflow-hidden rounded-ctl border">
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="border-b text-xs text-muted-foreground">
@@ -228,17 +226,18 @@ function SummaryCards({ totals }: { totals: Totals }) {
     { label: "Day change", value: signedMoney(totals.dayChange), sub: signedPct(totals.dayChangePct), sign: signOf(totals.dayChange) },
   ];
   return (
-    <section aria-label="Summary" className="grid grid-cols-2 gap-x-6 gap-y-5 lg:grid-cols-4 dark:gap-3" data-testid="summary">
+    <section aria-label="Summary" className={`${KPI_GRID} lg:grid-cols-4`} data-testid="summary">
       {cards.map((c) => (
-        <div key={c.label} className="flex min-w-0 flex-col gap-0.5 border-t border-t-[var(--rule-strong)] pt-2 dark:rounded-panel dark:border dark:bg-card dark:p-3">
-          <span className="text-xs font-semibold text-ink-2 dark:text-ink-3">{c.label}</span>
+        <div key={c.label} className={KPI_TILE}>
+          <span className={KPI_LABEL}>{c.label}</span>
+          {/* the portfolio is a thing one owns: its gain is green and its loss red, always with the sign (the order) */}
           <span
             data-testid="kpi-value"
-            className={`font-serif text-[21px] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-[34px] ${c.sign === 1 ? "text-[var(--up)]" : c.sign === -1 ? "text-[var(--down-text)]" : ""}`}
+            className={`${KPI_VALUE} ${c.sign === 1 ? "text-[var(--up)]" : c.sign === -1 ? "text-[var(--down-text)]" : ""}`}
           >
             {c.value}
           </span>
-          <span className="text-xs text-ink-2 tabular-nums">{c.sub}</span>
+          <span className="type-meta text-ink-2 tabular-nums">{c.sub}</span>
         </div>
       ))}
     </section>

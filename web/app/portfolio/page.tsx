@@ -3,7 +3,8 @@
 // (local and USD), 52-week range, 1-year sparkline — read per request as the owner through row-level security.
 // Prices are the stored closes; market cap and the 52-week range are Yahoo's quote fields (never the adjusted history).
 import { Suspense } from "react";
-import { PageHeader, SourcesFooter } from "@/app/components/Page";
+import { PageTitle } from "@/app/components/PageTitle";
+import { SourcesLine } from "@/app/components/SectionCard";
 import { PillsSkeleton, RowsSkeleton } from "@/app/components/Skeleton";
 import { cachedUsdRates as loadUsdRates, cachedWatchlist as loadWatchlist } from "@/lib/cached";
 import { latestRate } from "@/lib/multi-currency";
@@ -17,9 +18,9 @@ type Props = { searchParams: Promise<{ list?: string | string[] }> };
 
 export default function Watchlist({ searchParams }: Props) {
   return (
-    <main className="flex flex-col gap-6">
+    <main className="flex flex-col gap-[var(--card-gap)]">
       {/* the frame first (SPEC-0016 REQ-1606) */}
-      <PageHeader title="Watchlist" description="Tickers you follow, on any market: the latest close and daily move in the ticker's own currency, its value in US dollars at the official rate, size and 52-week range." />
+      <PageTitle title="Watchlist" />
       <Suspense
         fallback={
           <>
@@ -64,7 +65,8 @@ async function WatchlistPage({ searchParams }: Props) {
       {data.selected ? <WatchlistBar lists={data.lists} selected={data.selected} count={rows.length} /> : null}
       {/* keyed by the list, so switching lists starts with a clean table */}
       <WatchlistTable key={data.selected?.id ?? "none"} listId={data.selected?.id ?? ""} rows={rows} rates={{ USD: 1, ...known }} />
-      <SourcesFooter
+      <SourcesLine
+        note="Tickers you follow, on any market: the latest close and daily move in the ticker's own currency, its value in US dollars at the official rate, size and 52-week range."
         credits={[
           "Source: Yahoo Finance (prices and quote fields, personal use)",
           "USD values: official rates of the National Bank of Georgia (ECB reference rates where NBG publishes none)",

@@ -25,7 +25,7 @@ export default function Methodology({ children }: { children: React.ReactNode })
       >
         <div className="flex flex-col gap-4 p-5 sm:p-6">
           <div className="flex items-center justify-between gap-3">
-            <h2 id="methodology-title" className="font-serif text-2xl font-semibold">
+            <h2 id="methodology-title" className="type-card-title">
               Methodology
             </h2>
             <button type="button" onClick={() => ref.current?.close()} className="inline-flex min-h-11 items-center rounded-ctl border border-ctl-border bg-ctl px-3 text-sm font-semibold hover:bg-ctl-hover">
