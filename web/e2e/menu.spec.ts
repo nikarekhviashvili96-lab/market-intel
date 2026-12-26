@@ -170,7 +170,8 @@ test("an address that names no region of the News is not found", async ({ page }
 
 // ---- PLAN-0005 T4a–T5: the menu itself (AC-1817, AC-1819, AC-1821) ----
 
-const FIVE = ["Markets", "Economy", "News", "Regulatory", "Portfolio"];
+// the owner's order of 2026-12-26 (design/OWNER-ORDER-2026-12-26.md): "Order: News, Markets, Economy, Regulatory, Portfolio"
+const FIVE = ["News", "Markets", "Economy", "Regulatory", "Portfolio"];
 const sections = (page: Page) => page.getByRole("navigation", { name: "Sections" });
 const sectionNames = (page: Page) => sections(page).getByRole("link").allInnerTexts();
 const currentSection = (page: Page) => sections(page).locator('[aria-current="page"]').allInnerTexts();

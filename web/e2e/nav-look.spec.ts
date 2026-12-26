@@ -75,7 +75,9 @@ for (const scheme of ["light", "dark"] as const) {
       }
       expect(on.background, `${path}: the selected section button is filled with the accent`).toBe(accent);
       expect(off.background, `${path}: the other section button is not the accent`).not.toBe(accent);
-      expect(off.border, `${path}: the other section button has a border`).toBe("1px");
+      // the owner's order of 2026-12-26: "Section items are plain text; the open one is filled with the accent."
+      expect(off.border, `${path}: the other section item is plain text, without a border`).toBe("0px");
+      expect(off.background, `${path}: the other section item is plain text, without a fill`).toBe("rgba(0, 0, 0, 0)");
 
       // the section's row: one joined segmented control
       const row = await look(page, `nav[aria-label="${label}"] [data-pill-row]`);
@@ -128,11 +130,11 @@ for (const scheme of ["light", "dark"] as const) {
       expect([...targets.sections, ...targets.tabs].filter((t) => t.height < 44), `${path}: navigation targets under 44 px high`).toEqual([]);
       expect(targets.tabs.length, `${path}: the section's row is on screen`).toBeGreaterThan(1);
       // the sections are the bar at the bottom (SPEC-0018 REQ-1816): five, none in the header, the open one filled
-      expect(targets.sections.map((t) => [t.name, t.inHeader]), `${path}: the bar's sections`).toEqual(["Markets", "Economy", "News", "Regulatory", "Portfolio"].map((n) => [n, false]));
+      expect(targets.sections.map((t) => [t.name, t.inHeader]), `${path}: the bar's sections`).toEqual(["News", "Markets", "Economy", "Regulatory", "Portfolio"].map((n) => [n, false]));
       const accent = await token(page, "--accent");
       const on = await look(page, 'nav[aria-label="Sections"]:visible a[aria-current="page"]');
       const off = await look(page, 'nav[aria-label="Sections"]:visible a:not([aria-current])');
-      expect([on.radius, off.radius, off.border], `${path}: the bar's buttons are the header's`).toEqual(["8px", "8px", "1px"]);
+      expect([on.radius, off.radius, off.border], `${path}: the bar's buttons are the header's`).toEqual(["8px", "8px", "0px"]); // plain text, no border (the owner's order of 2026-12-26)
       expect(on.background, `${path}: the open section is filled with the accent`).toBe(accent);
       expect(off.background, `${path}: another section is not`).not.toBe(accent);
       const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

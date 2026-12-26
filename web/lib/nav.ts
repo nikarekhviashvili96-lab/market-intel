@@ -45,10 +45,11 @@ export type MenuPlace = "header" | "bar";
 
 type PlaceLook = { nav: string; list: string; item: string; button: string };
 
-const CURRENT = "aria-[current=page]:border-accent aria-[current=page]:bg-accent aria-[current=page]:text-accent-on aria-[current=page]:hover:bg-accent-hover";
+const CURRENT = "aria-[current=page]:bg-accent aria-[current=page]:text-accent-on aria-[current=page]:hover:bg-accent-hover";
 
-/** The sections are separate buttons, radius 8; the open one is filled with the accent, the others have a border. In the
- *  header 38 px high; in the bar 44 px high and of equal widths, in smaller type so that the longest name stays whole.
+/** The sections are plain text items, radius 8; only the open one is filled with the accent (the owner's order of
+ *  2026-12-26, design/OWNER-ORDER-2026-12-26.md: "Section items are plain text; the open one is filled with the accent").
+ *  In the header 38 px high; in the bar 44 px high and of equal widths, in smaller type so that the longest name stays whole.
  *  Their colours change at once, with no fade (no `transition-colors`): half-way between the plain look and the filled
  *  one the name is unreadable, and the accessibility scan caught it there (PLAN-0005 T6; e2e/menu.spec.ts). */
 export const SECTION_LOOK: Record<MenuPlace, PlaceLook> = {
@@ -56,13 +57,13 @@ export const SECTION_LOOK: Record<MenuPlace, PlaceLook> = {
     nav: "no-scrollbar min-w-0 overflow-x-auto max-sm:hidden",
     list: "flex min-h-14 min-w-max items-center gap-1 md:gap-2",
     item: "flex",
-    button: `inline-flex h-[38px] items-center rounded-[8px] border border-input bg-ctl px-3 text-sm md:px-3.5 font-medium whitespace-nowrap text-foreground hover:bg-ctl-hover ${CURRENT}`,
+    button: `inline-flex h-[38px] items-center rounded-[8px] px-3 text-sm md:px-3.5 font-medium whitespace-nowrap text-foreground hover:bg-hover ${CURRENT}`,
   },
   bar: {
     nav: "fixed inset-x-0 bottom-0 z-40 border-t bg-background pb-[var(--safe-bottom)] sm:hidden print:hidden",
     list: "grid h-14 auto-cols-fr grid-flow-col items-center gap-1 px-1.5",
     item: "flex min-w-0",
-    button: `inline-flex h-11 min-w-11 flex-1 items-center justify-center rounded-[8px] border border-input bg-ctl text-xs font-medium whitespace-nowrap text-foreground hover:bg-ctl-hover ${CURRENT}`,
+    button: `inline-flex h-11 min-w-11 flex-1 items-center justify-center rounded-[8px] text-xs font-medium whitespace-nowrap text-foreground hover:bg-hover ${CURRENT}`,
   },
 };
 
