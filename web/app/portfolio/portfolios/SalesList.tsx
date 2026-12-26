@@ -7,6 +7,7 @@
 import { useActionState, useState } from "react";
 import { CARD } from "@/app/components/CardBlock";
 import PendingButton from "@/app/components/PendingButton";
+import { CARD_BLEED } from "@/app/components/SectionCard";
 import { formatDate } from "@/lib/format";
 import { localMoney } from "@/lib/fx";
 import { quantity } from "@/lib/money-format";
@@ -26,7 +27,7 @@ export default function SalesList({ sales, context }: { sales: SaleResult[]; con
   return (
     <section aria-label="Sales" className={`${CARD} flex flex-col gap-3`}>
       <h2 className="type-card-title">Sales</h2>
-      <div className="overflow-hidden rounded-ctl border">
+      <div className={CARD_BLEED}>
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[1100px] text-sm" data-testid="sales-list">
             <thead className="border-b text-xs text-muted-foreground">

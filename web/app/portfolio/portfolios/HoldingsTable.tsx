@@ -19,6 +19,7 @@ import type { SellTotals } from "@/lib/portfolio-summary";
 import { BASIS_UNAVAILABLE } from "@/lib/wm/basis";
 import { ADJUSTMENTS_LABEL, returnLabel, type HoldingResult, type LotResult, type MoneyLines } from "@/lib/wm/fifo";
 import PendingButton from "@/app/components/PendingButton";
+import { CARD_BLEED } from "@/app/components/SectionCard";
 import { useUrlChoice } from "@/lib/use-url-state";
 import { deleteLot, updateLot, type ActionState } from "../actions";
 import { ActionMessage, buttonClass, inputClass } from "../ui";
@@ -109,7 +110,7 @@ export default function HoldingsTable({
   return (
     <>
     {selling ? (
-      <section aria-label="Sell" className="rounded-ctl border bg-soft p-4">
+      <section aria-label="Sell" className="rounded-ctl border bg-soft p-4 max-sm:-mx-[var(--card-pad)] max-sm:rounded-none max-sm:border-x-0">
         <SellForm
           key={selling}
           context={sell}
@@ -120,7 +121,7 @@ export default function HoldingsTable({
         />
       </section>
     ) : null}
-    <div className="overflow-hidden rounded-ctl border">
+    <div className={CARD_BLEED}>
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[1100px] text-sm" data-testid="holdings">
           <thead className="border-b text-xs text-muted-foreground">

@@ -28,17 +28,23 @@ export function SectionCard({
         <h2 className={`type-card-title ${keepCase(title)}`}>{title}</h2>
         {caption ? <div className="type-meta text-ink-2">{caption}</div> : null}
       </div>
-      <div className="min-w-0">{children}</div>
+      {/* on a phone the body keeps the width it had before the cards (8 px from the card's edge): a table or a chart
+          that fitted 375 px still fits, and the page never scrolls sideways (SPEC-0016 REQ-1617) */}
+      <div className="min-w-0 max-sm:-mx-3">{children}</div>
     </section>
   );
 }
 
-/** A key figure's tile: a card of its own. The figure is 30/600; on a phone, two by two, a long amount is 22 px so
- *  that it never wraps or leaves its card (SPEC-0016 REQ-1617). */
+/** A table that runs from edge to edge of its card, with a 1 px line above and below: the card's full width, so the
+ *  ten columns of the holdings fit at 1440 px as they did. */
+export const CARD_BLEED = "-mx-[var(--card-pad)] overflow-hidden border-y sm:-mx-[var(--card-pad-wide)]";
+
+/** A key figure's tile: a card of its own. The figure is 30/600; on a phone, two by two, it is 17 px so that an
+ *  amount in the millions never wraps or leaves its card (SPEC-0016 REQ-1617). */
 export const KPI_TILE = cn(CARD, "flex flex-col gap-1");
 export const KPI_GRID = "grid grid-cols-2 gap-[var(--card-gap)]";
 export const KPI_LABEL = "type-meta font-semibold text-ink-2";
-export const KPI_VALUE = "text-[22px] leading-tight font-semibold whitespace-nowrap tabular-nums sm:type-figure";
+export const KPI_VALUE = "text-[17px] leading-tight font-semibold whitespace-nowrap tabular-nums sm:type-figure";
 
 /** The credit lines in one small line at the end of the page; FRED's notice and terms only where FRED data is shown. */
 export function SourcesLine({ credits, fred, note }: { credits: string[]; fred: boolean; /** what the page's description said */ note?: string }) {

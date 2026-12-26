@@ -6,7 +6,7 @@
 import { Suspense } from "react";
 import { CARD } from "@/app/components/CardBlock";
 import { PageTitle } from "@/app/components/PageTitle";
-import { KPI_GRID, KPI_LABEL, KPI_TILE, KPI_VALUE, SectionCard, SourcesLine } from "@/app/components/SectionCard";
+import { CARD_BLEED, KPI_GRID, KPI_LABEL, KPI_TILE, KPI_VALUE, SectionCard, SourcesLine } from "@/app/components/SectionCard";
 import { CardSkeleton, PillsSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import { cachedAnalyticsInputs as loadAnalyticsInputs, cachedPortfolios as loadPortfolios, cachedUsdRates as loadUsdRates } from "@/lib/cached";
 import { currencyOf, historyOf } from "@/lib/load-portfolio";
@@ -191,7 +191,7 @@ function ClosedPositions({ closed, names }: { closed: HoldingResult[]; names: Re
   return (
     <section aria-label="Closed positions" className={`${CARD} flex flex-col gap-3`} data-testid="closed-positions">
       <h2 className="type-card-title">Closed positions</h2>
-      <div className="overflow-hidden rounded-ctl border">
+      <div className={CARD_BLEED}>
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="border-b text-xs text-muted-foreground">
