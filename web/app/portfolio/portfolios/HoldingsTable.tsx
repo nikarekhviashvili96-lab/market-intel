@@ -70,7 +70,7 @@ export function MoneyHeads({ value = "Market value", total = "Total gain" }: { v
 function Returns({ h, currency }: { h: HoldingResult; currency: string }) {
   return (
     <span className="mt-0.5 flex flex-col items-end gap-0.5 text-xs whitespace-normal">
-      <span className="max-w-40 text-muted-foreground" data-testid="holding-return-label">{returnLabel(h.lines?.totalReturn ?? null)}</span>
+      <span className="max-w-40 min-w-32 text-muted-foreground" data-testid="holding-return-label">{returnLabel(h.lines?.totalReturn ?? null)}</span>
       {currency !== "USD" && h.lines ? (
         <span className="max-w-40 text-muted-foreground" data-testid="fx-returns">
           local {signedPct(pctOf(h.localReturn))} · FX {signedPct(pctOf(h.fxReturn))} · USD {signedPct(pctOf(h.usdReturn))}
