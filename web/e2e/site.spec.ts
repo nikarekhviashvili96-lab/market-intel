@@ -1,9 +1,9 @@
 // PLAN-0001 T8 — browser checks (REQ-004, REQ-008, REQ-009, AC-004, AC-005, AC-006) and D-016's tooltip and axis.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { E2E_SITE_URL, FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
-const SITE = "http://127.0.0.1:3100";
+const SITE = E2E_SITE_URL;
 // Georgian (both blocks named in AC-004), Cyrillic, Greek, Arabic, CJK — the unit tests use the same list.
 const NON_LATIN = /[Ⴀ-ჿᲐ-ᲿЀ-ӿͰ-Ͽ؀-ۿ一-鿿]/;
 const SCREENS = "test-results/screens";

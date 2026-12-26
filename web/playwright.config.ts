@@ -1,9 +1,10 @@
 // Browser checks (PLAN-0001 T8): the production build, served on 127.0.0.1:3100, talking to the fake Supabase of
 // e2e/fake-supabase.ts — never to the live project. Chromium only (approved), a phone-sized screen by default.
 import { defineConfig, devices } from "@playwright/test";
-import { E2E_REVALIDATE_VALUE, FAKE_URL } from "./e2e/fake-supabase";
+import { E2E_REVALIDATE_VALUE, E2E_SITE_PORT, E2E_SITE_URL, FAKE_URL } from "./e2e/fake-supabase";
 
-export const SITE_URL = "http://127.0.0.1:3100";
+// The port: E2E_SITE_PORT in the environment, 3100 without it (e2e/fake-supabase.ts reads it, and E2E_FAKE_PORT).
+export const SITE_URL = E2E_SITE_URL;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -21,7 +22,7 @@ export default defineConfig({
     viewport: { width: 375, height: 812 },
   },
   webServer: {
-    command: "npx next build && npx next start -H 127.0.0.1 -p 3100",
+    command: `npx next build && npx next start -H 127.0.0.1 -p ${E2E_SITE_PORT}`,
     url: `${SITE_URL}/login`,
     timeout: 300_000,
     reuseExistingServer: false,

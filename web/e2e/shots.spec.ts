@@ -16,6 +16,9 @@ const PAGES: [string, string][] = [
   ["us-economy", "/economy/united-states"],
   ["georgia", "/economy/georgia"],
   ["news", "/news/global"],
+  ["news-investing", "/news/investing"],
+  ["news-ai", "/news/ai"],
+  ["news-georgia", "/news/georgia"],
   ["radar", "/regulatory/radar"],
   ["newsletter", "/regulatory/newsletter"],
   ["digest", "/markets/digest"],
@@ -25,9 +28,12 @@ const PAGES: [string, string][] = [
   ["portfolios", "/portfolio/portfolios"],
   ["analytics", `/portfolio/analytics?p=${DEMO_PORTFOLIO}`],
   ["factsheet", `/portfolio/analytics/factsheet?p=${DEMO_PORTFOLIO}`],
+  ["password", "/account/password"],
+  ["set-password", "/auth/confirm"],
 ];
-/** What a viewer is shown of the menu: the home page, Markets and the two country pages. */
-const VIEWER_PAGES: [string, string][] = [["home", "/"], ["overview", "/markets"], ["georgia", "/economy/georgia"], ["us-economy", "/economy/united-states"]];
+/** What a viewer is shown of the menu: the home page, Markets and the two country pages; and the message a viewer
+ *  gets on the owner's Portfolio pages (pictures only: what a viewer may see is checked by the pages' own tests). */
+const VIEWER_PAGES: [string, string][] = [["home", "/"], ["overview", "/markets"], ["georgia", "/economy/georgia"], ["us-economy", "/economy/united-states"], ["watchlist", "/portfolio"], ["analytics", "/portfolio/analytics"]];
 
 async function logIn(page: Page) {
   await page.goto("/login");
@@ -72,6 +78,8 @@ for (const width of [375, 1440]) {
           await page.goto(path, { waitUntil: "load" });
           await page.waitForLoadState("networkidle");
           await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+          // the sentence that was the page's description still reaches a viewer, under the "owner only" message
+          if (path.startsWith("/portfolio")) await expect(page.getByTestId("page-note"), `viewer ${name}`).toBeVisible();
           await page.screenshot({ path: `test-results/shots/${LABEL}/viewer-${name}-${theme}-${width}.png`, fullPage: true });
           const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
           if (over > 1) sideways.push(`viewer ${name} (+${over}px)`);

@@ -52,7 +52,7 @@ function Form({ onSaved }: { onSaved: (id: string) => void }) {
 
   return (
     // a sentence about a field goes as soon as a field is changed
-    <form onSubmit={save} onChange={() => setProblem(null)} noValidate aria-label="New report" className="flex max-w-2xl flex-col gap-4 rounded-panel border bg-card px-4 py-4 sm:px-5" data-testid="research-form">
+    <form onSubmit={save} onChange={() => setProblem(null)} noValidate aria-label="New report" className="flex max-w-2xl flex-col gap-4 rounded-panel border bg-card p-[var(--card-pad)] shadow-none sm:p-[var(--card-pad-wide)]" data-testid="research-form">
       <Field label="Country">
         <input value={country} onChange={(e) => setCountry(e.target.value)} maxLength={COUNTRY_MAX} autoComplete="off" aria-required className={CONTROL} />
       </Field>

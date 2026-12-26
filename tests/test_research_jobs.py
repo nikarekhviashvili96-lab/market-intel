@@ -147,8 +147,40 @@ def test_no_redirects():
 
 def environment(monkeypatch: pytest.MonkeyPatch, **more: str) -> None:
     for name, value in {"RESEARCH_MODE": "overview", "RESEARCH_REQUEST_ID": ID, "RESEARCH_REQUEST_KEY": KEY, "GH_TOKEN": "t", "GITHUB_RUN_ATTEMPT": "1",
-                        "GITHUB_REPOSITORY": "a/b", "GITHUB_RUN_NUMBER": "10", "GITHUB_RUN_ID": "77", "RESEARCH_DATABASE_URL": "postgres://nowhere", **more}.items():
+                        "GITHUB_REPOSITORY": "a/b", "GITHUB_RUN_NUMBER": "10", "GITHUB_RUN_ID": "77", "INGEST_DATABASE_URL": "postgres://nowhere", **more}.items():
         monkeypatch.setenv(name, value)
+
+
+OLD_ADDRESS = "RESEARCH_" + "DATABASE_URL"  # the secret that is never made (ADR-0118 §1); spelled in two halves so that no file names it
+
+
+def test_the_two_jobs_connect_with_the_ingest_address_and_no_other(monkeypatch: pytest.MonkeyPatch):
+    import psycopg
+
+    asked: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(psycopg, "connect", lambda url, **more: asked.append((url, more)) or "connected")
+    monkeypatch.delenv("INGEST_DATABASE_URL", raising=False)
+    monkeypatch.setenv(OLD_ADDRESS, "postgres://old")
+    with pytest.raises(prepare.Stop, match="^INGEST_DATABASE_URL is not set$"):
+        prepare.connect()
+    monkeypatch.setenv("INGEST_DATABASE_URL", " postgres://ingest \n")
+    assert prepare.connect() == "connected"
+    assert asked == [("postgres://ingest", {"connect_timeout": 20})]
+    assert store.prepare.connect is prepare.connect  # `store` has no way of its own to the database
+
+
+def test_the_old_names_are_in_no_file_of_research():
+    """No separate address and no separate role (ADR-0118 §1); the certificate is public and not named like a key file (§2)."""
+    root = Path(prepare.__file__).resolve().parents[2]
+    files = [*(root / "ingest" / "research").rglob("*.py"), *(root / "tests").rglob("test_research*.py"), root / "supabase" / "roles.sql",
+             *(root / "supabase" / "migrations").glob("*research*"), *(root / ".github" / "workflows").glob("*.yml")]
+    assert len(files) > 10
+    for file in files:
+        text = file.read_text(encoding="utf-8")
+        for old in (OLD_ADDRESS, "research_" + "writer", "result-certificate" + ".pem"):
+            assert old not in text, f"{file.name} names {old}"
+    assert sealed.CERTIFICATE == Path(sealed.__file__).parent / "result-certificate.crt"
+    assert not [f.name for f in Path(sealed.__file__).parent.iterdir() if f.suffix in (".pem", ".key")]
 
 
 @needs_openssl
@@ -429,9 +461,9 @@ def pair(tmp_path_factory: pytest.TempPathFactory) -> dict[int, tuple[Path, str]
     """Throw-away keys of this test run."""
     folder, made = tmp_path_factory.mktemp("keys"), {}
     for bits in (2048, 3072):
-        subprocess.run(["openssl", "req", "-x509", "-newkey", f"rsa:{bits}", "-nodes", "-subj", "/CN=test", "-days", "2", "-keyout", f"{bits}.key",
-                        "-out", f"{bits}.pem"], cwd=folder, check=True, capture_output=True)
-        made[bits] = (folder / f"{bits}.pem", (folder / f"{bits}.key").read_text())
+        subprocess.run(["openssl", "req", "-x509", "-newkey", f"rsa:{bits}", "-nodes", "-subj", "/CN=test", "-days", "2", "-keyout", f"{bits}.half",
+                        "-out", f"{bits}.crt"], cwd=folder, check=True, capture_output=True)
+        made[bits] = (folder / f"{bits}.crt", (folder / f"{bits}.half").read_text())
     return made
 
 

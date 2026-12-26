@@ -18,7 +18,7 @@
 //   "stored markup"      a stored body full of markup and script addresses is shown as text and runs nothing.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { E2E_SITE_URL, FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const LIST = "/regulatory/newsletter";
 const NAME = "International Regulatory Review";
@@ -373,7 +373,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       // route otherwise (answered here, so no outside call); initials in the same tile for the rest
       const tile = (topic: number, n: number) => page.getByTestId(`issue-topic-${topic}`).getByTestId("issue-item").nth(n).locator("[data-logo]");
       await expect(tile(1, 0), "a saved file").toHaveAttribute("data-logo", "picture");
-      await expect(tile(1, 0).locator("img"), "the site's own file, not the image route").toHaveAttribute("src", /^(http:\/\/127\.0\.0\.1:3100)?\/logos\/eba\.png$/);
+      await expect(tile(1, 0).locator("img"), "the site's own file, not the image route").toHaveAttribute("src", new RegExp(`^(${E2E_SITE_URL.replaceAll(".", "\\.")})?/logos/eba\\.png$`));
       await expect(tile(1, 1), "a name nobody knows").toHaveAttribute("data-logo", "initials");
       await expect(tile(1, 1)).toHaveText("SA");
       await expect(tile(1, 1).locator("img")).toHaveCount(0);

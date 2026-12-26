@@ -117,14 +117,14 @@ export function InstitutionGrid({
           if (!members.length) return null;
           return (
             <section key={g} className="flex flex-col gap-1.5">
-              <h2 className={cn("text-xs font-medium tracking-wide text-muted-foreground uppercase", keepCase(g))}>{g}</h2>
+              <h2 className={cn("type-meta font-semibold text-ink-2", keepCase(g))}>{g}</h2>
               {group(members)}
             </section>
           );
         })}
       </div>
       <details className="group flex flex-col gap-1.5" data-more="" open={more.some((i) => selected.includes(i.id)) || undefined}>
-        <summary className={cn("flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-xs font-medium tracking-wide text-muted-foreground uppercase hover:text-foreground sm:min-h-8", keepCase(moreLabel))}>
+        <summary className={cn("flex min-h-11 cursor-pointer list-none items-center gap-1.5 type-meta font-semibold text-ink-2 hover:text-foreground sm:min-h-8", keepCase(moreLabel))}>
           <span aria-hidden="true" className="transition-transform group-open:rotate-90">
             ›
           </span>

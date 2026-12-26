@@ -94,11 +94,11 @@ export default function Rebalancer({ portfolioId, current, saved }: { portfolioI
       </div>
       <div className="grid gap-6 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase">Current</h3>
+          <h3 className="type-meta font-semibold text-ink-2">Current</h3>
           <Donut slices={slices((r) => r.current)} label="Current allocation by asset class" shares />
         </div>
         <div className="flex flex-col gap-2">
-          <h3 className="text-xs font-semibold text-muted-foreground uppercase">Target</h3>
+          <h3 className="type-meta font-semibold text-ink-2">Target</h3>
           {anyTarget ? <Donut slices={slices((r) => r.target ?? 0)} label="Target allocation by asset class" shares /> : <p className="text-sm text-muted-foreground">No targets yet.</p>}
         </div>
       </div>

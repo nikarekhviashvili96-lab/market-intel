@@ -14,6 +14,9 @@ import { createClient } from "@/lib/supabase/server";
 
 type Params = Promise<{ id: string }>;
 
+/** The kinds of ticker one can own (lib/ticker.ts ACCEPTED_TYPES without the index). */
+const OWNED_TYPES = new Set(["EQUITY", "ETF", "MUTUALFUND"]);
+
 // Everything on this page belongs to the logged-in user, so it is read per request and streamed in.
 export default function SeriesRoute({ params }: { params: Params }) {
   return (
@@ -26,8 +29,8 @@ export default function SeriesRoute({ params }: { params: Params }) {
 /** The frame first (SPEC-0016 REQ-1606): the series' id as the title until its own name and chart arrive. */
 function SeriesFrame({ title }: { title: string | null }) {
   return (
-    <main className="flex flex-col gap-8">
-      {title ? <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-[44px] dark:text-accent">{title}</h1> : <Bone className="h-10 w-48" />}
+    <main className="flex flex-col gap-[var(--card-gap)]">
+      {title ? <h1 className="type-page-title">{title}</h1> : <Bone className="h-9 w-48" />}
       <CardSkeleton label="chart" className="h-96" />
     </main>
   );
@@ -82,7 +85,7 @@ async function SeriesPage({ params }: { params: Params }) {
   if (state === "no-data") {
     return (
       <main className="flex flex-col gap-4">
-        <h1 className="font-serif text-3xl font-semibold tracking-tight dark:text-accent">{entry.shortTitle}</h1>
+        <h1 className="type-page-title">{entry.shortTitle}</h1>
         <p>No data has been loaded yet.</p>
         <AccountLinks />
       </main>
@@ -97,8 +100,10 @@ async function SeriesPage({ params }: { params: Params }) {
     now,
   });
   return (
-    <main className="flex flex-col gap-8">
+    <main className="flex flex-col gap-[var(--card-gap)]">
       <SeriesView
+        // green and red only for the price of a thing one can own: a stock or a fund, never an index or a figure
+        owned={OWNED_TYPES.has(loaded.row.instrument_type ?? "")}
         entry={entry}
         points={loaded.points}
         retrievedOn={(loaded.lastUpdate ?? latest.date).slice(0, 10)}
