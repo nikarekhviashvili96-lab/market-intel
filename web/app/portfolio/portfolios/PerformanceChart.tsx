@@ -77,7 +77,7 @@ export default function PerformanceChart({ lots, history, symbols, steps }: { lo
       {view === "Tickers" ? (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {tickers.map((t) => (
-            <li key={t.symbol} className="flex flex-col gap-1 rounded-panel border p-3">
+            <li key={t.symbol} className="flex flex-col gap-1 rounded-ctl bg-soft p-3">
               <span className="flex items-baseline justify-between gap-2 text-sm">
                 <span className="font-semibold">{t.symbol}</span>
                 <span className="text-xs tabular-nums text-muted-foreground">{signedPct(back(t.points))}</span>

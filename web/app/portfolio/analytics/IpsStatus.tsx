@@ -19,7 +19,7 @@ export function IpsBanner({ status, href }: { status: Status; href: string }) {
         : `IPS: near a limit — ${near.map((c) => c.label).join(", ")}.`;
   const tone = status.status === "breach" ? "border-[var(--down)] text-[var(--down-text)]" : status.status === "near" ? "border-[var(--warn)] text-[var(--warn)]" : "text-muted-foreground";
   return (
-    <p className={`-mt-2 rounded-panel border px-3 py-2 text-sm ${tone}`} role={status.status === "breach" ? "alert" : undefined} data-testid="ips-banner">
+    <p className={`rounded-panel border bg-card px-[var(--card-pad)] py-3 text-sm sm:px-[var(--card-pad-wide)] ${tone}`} role={status.status === "breach" ? "alert" : undefined} data-testid="ips-banner">
       {status.status === "breach" ? "⚠ " : ""}
       {text}{" "}
       <Link href={href} className="underline">

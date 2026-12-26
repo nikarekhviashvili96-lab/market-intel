@@ -10,13 +10,16 @@ import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
 import { heldOn } from "../lib/wm/basis";
 
-export const FAKE_PORT = 54399;
+// Both ports come from the environment (E2E_FAKE_PORT, E2E_SITE_PORT) with these defaults, so that two runs of the
+// browser checks on one machine do not meet.
+export const FAKE_PORT = Number(process.env.E2E_FAKE_PORT) || 54399;
+export const E2E_SITE_PORT = Number(process.env.E2E_SITE_PORT) || 3100;
 export const FAKE_URL = `http://127.0.0.1:${FAKE_PORT}`;
 // ADR-0104: the cross-request cache (lib/cached.ts) keeps the site's reads between requests, so whenever a check
 // switches this fake's data (the /__fake/… controls below) the fake tells the site, as the ingest workflow does after a
 // run: POST /api/revalidate with the bearer value the test server was started with. `quiet=1` on a control leaves the
 // site untold — the cache check itself needs that (e2e/cache.spec.ts).
-export const E2E_SITE_URL = "http://127.0.0.1:3100";
+export const E2E_SITE_URL = `http://127.0.0.1:${E2E_SITE_PORT}`;
 export const E2E_REVALIDATE_VALUE = "e2e-only-not-a-credential"; // gitleaks:allow — made up for the browser checks
 const ALL_TAGS = ["series", "kind:news", "kind:radar", "runs", "digest", "portfolio", "company"];
 async function tellSite(params: URLSearchParams): Promise<void> {

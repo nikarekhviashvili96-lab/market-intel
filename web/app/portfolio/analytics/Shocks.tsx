@@ -33,9 +33,9 @@ export function CustomShocks({ holdings }: { holdings: { assetClass: AssetClass;
           <thead className="text-xs text-muted-foreground">
             <tr className="border-b">
               <th scope="col" className="py-2 text-left font-medium">Asset class</th>
-              <th scope="col" className="py-2 text-right font-medium">Value</th>
-              <th scope="col" className="py-2 text-right font-medium">Shock, %</th>
-              <th scope="col" className="py-2 text-right font-medium">In dollars</th>
+              <th scope="col" className="py-2 pl-3 text-right font-medium">Value</th>
+              <th scope="col" className="py-2 pl-3 text-right font-medium">Shock, %</th>
+              <th scope="col" className="py-2 pl-3 text-right font-medium">In dollars</th>
             </tr>
           </thead>
           <tbody>
@@ -45,8 +45,8 @@ export function CustomShocks({ holdings }: { holdings: { assetClass: AssetClass;
               return (
                 <tr key={c} className="border-b">
                   <th scope="row" className="py-1.5 text-left font-semibold">{classInfo(c).label}</th>
-                  <td className="py-1.5 text-right">{money(holdings.filter((h) => h.assetClass === c).reduce((a, h) => a + h.marketValue, 0))}</td>
-                  <td className="py-1.5 text-right">
+                  <td className="py-1.5 pl-3 text-right whitespace-nowrap">{money(holdings.filter((h) => h.assetClass === c).reduce((a, h) => a + h.marketValue, 0))}</td>
+                  <td className="py-1.5 pl-3 text-right whitespace-nowrap">
                     <input
                       className={cn(inputClass, "ml-auto w-16 text-right sm:w-20")}
                       inputMode="decimal"
@@ -56,15 +56,15 @@ export function CustomShocks({ holdings }: { holdings: { assetClass: AssetClass;
                       onChange={(e) => setTyped({ ...typed, [c]: e.target.value })}
                     />
                   </td>
-                  <td className="py-1.5 text-right">{row ? signedMoney(row.usd) : "—"}</td>
+                  <td className="py-1.5 pl-3 text-right whitespace-nowrap">{row ? signedMoney(row.usd) : "—"}</td>
                 </tr>
               );
             })}
             <tr className="font-semibold">
               <th scope="row" className="py-1.5 text-left">Portfolio</th>
-              <td className="py-1.5 text-right">{money(holdings.reduce((a, h) => a + h.marketValue, 0))}</td>
-              <td className="py-1.5 text-right" data-testid="custom-shock-total">{result ? signedPctOf(result.total) : "—"}</td>
-              <td className="py-1.5 text-right">{result ? signedMoney(result.totalUsd) : "—"}</td>
+              <td className="py-1.5 pl-3 text-right whitespace-nowrap">{money(holdings.reduce((a, h) => a + h.marketValue, 0))}</td>
+              <td className="py-1.5 pl-3 text-right whitespace-nowrap" data-testid="custom-shock-total">{result ? signedPctOf(result.total) : "—"}</td>
+              <td className="py-1.5 pl-3 text-right whitespace-nowrap">{result ? signedMoney(result.totalUsd) : "—"}</td>
             </tr>
           </tbody>
         </table>
@@ -88,17 +88,17 @@ export function MarketShock({ beta, window, value, history }: { beta: number | n
         <input type="range" min={-50} max={20} step={1} value={shock} onChange={(e) => setShock(Number(e.target.value))} className="h-11 accent-[var(--primary)]" />
       </label>
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="flex flex-col gap-0.5 rounded-panel border p-3">
+        <div className="flex flex-col gap-0.5 rounded-ctl bg-soft p-3">
           <span className="text-xs text-muted-foreground">Your portfolio (β {num(beta)} × move)</span>
           <span className="text-xl font-semibold tabular-nums" data-testid="market-shock-portfolio">{signedPctOf(m.portfolio, 1)}</span>
           <span className="text-xs text-muted-foreground tabular-nums">{signedMoney(m.portfolioUsd)}</span>
         </div>
-        <div className="flex flex-col gap-0.5 rounded-panel border p-3">
+        <div className="flex flex-col gap-0.5 rounded-ctl bg-soft p-3">
           <span className="text-xs text-muted-foreground">100% equity (SPY)</span>
           <span className="text-xl font-semibold tabular-nums">{signedPctOf(m.equity, 1)}</span>
           <span className="text-xs text-muted-foreground tabular-nums">{signedMoney(m.equityUsd)}</span>
         </div>
-        <div className="flex flex-col gap-1 rounded-panel border p-3 text-xs">
+        <div className="flex flex-col gap-1 rounded-ctl bg-soft p-3 text-xs">
           <span className="text-muted-foreground">Historical, today&apos;s mix vs SPY</span>
           {history.map((h) => (
             <span key={h.label} className="tabular-nums">

@@ -7,7 +7,9 @@ import { Suspense } from "react";
 import DigestFull from "@/app/components/DigestFull";
 import type { TrendPoint } from "@/app/components/DigestTrends";
 import { DigestTrends } from "@/app/components/lazy-charts";
-import { NoData, PageHeader } from "@/app/components/Page";
+import { NoData } from "@/app/components/Page";
+import { PageTitle } from "@/app/components/PageTitle";
+import { SignalMark } from "@/app/components/SignalMark";
 import { CardSkeleton, RowsSkeleton } from "@/app/components/Skeleton";
 import { formatDate, signedNumber, trueMinus } from "@/lib/format";
 import { cachedDigests as loadDigests } from "@/lib/cached";
@@ -22,13 +24,10 @@ type Props = { searchParams: Promise<{ date?: string | string[] }> };
 
 export default function DigestPage({ searchParams }: Props) {
   return (
-    <main className="flex flex-col gap-8">
-      {/* the frame first (SPEC-0016 REQ-1606) */}
-      <PageHeader
-        section="digest"
-        title="Digest"
-        description="The daily AI digest in full, how sentiment moved, and every past digest. Claude writes the words; every number comes from the stored data and is checked before it is shown."
-      />
+    <main className="flex flex-col gap-[var(--card-gap)]">
+      {/* the frame first (SPEC-0016 REQ-1606). No description under the title (the owner's order of 2026-12-26): who
+          wrote the words and whose the numbers are stands in the digest's own last line (DigestCard.tsx AiNote). */}
+      <PageTitle title="Digest" mark={<SignalMark size={28} section="digest" label="Digest" className="shrink-0" />} />
       <Suspense
         fallback={
           <>
@@ -79,11 +78,11 @@ async function Page({ searchParams }: Props) {
       {selected ? (
         <>
           {wanted && dataDate(selected) !== wanted ? (
-            <p className="text-sm text-muted-foreground">There is no digest for {wanted}; showing the newest.</p>
+            <p className="type-body text-ink-2">There is no digest for {wanted}; showing the newest.</p>
           ) : null}
           <DigestFull digest={selected} owner={role === "owner"} />
           <section aria-label="Sentiment over time" className="flex flex-col gap-3">
-            <h2 className="section-title">Sentiment over time · last {TREND_DAYS} digests</h2>
+            <h2 className="type-card-title mt-2">Sentiment over time · last {TREND_DAYS} digests</h2>
             <DigestTrends points={trend(digests)} />
           </section>
           <Archive digests={digests} selected={selected} />
@@ -108,8 +107,8 @@ function NetChip({ net, total }: { net: number; total: number }) {
 function Archive({ digests, selected }: { digests: Digest[]; selected: Digest }) {
   return (
     <section aria-label="Archive" className="flex flex-col gap-3">
-      <h2 className="section-title">Archive</h2>
-      <ol className="flex flex-col divide-y rounded-lg border bg-card" data-testid="digest-archive">
+      <h2 className="type-card-title mt-2">Archive</h2>
+      <ol className="flex flex-col divide-y divide-[var(--rule)] overflow-hidden rounded-panel border bg-card" data-testid="digest-archive">
         {digests.map((d) => {
           const current = d.id === selected.id;
           return (
@@ -118,7 +117,7 @@ function Archive({ digests, selected }: { digests: Digest[]; selected: Digest })
                 href={`/markets/digest?date=${dataDate(d)}`}
                 aria-current={current ? "page" : undefined}
                 className={cn(
-                  "flex min-h-11 flex-col gap-1 px-3 py-2 hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-3",
+                  "flex min-h-11 flex-col gap-1 px-[var(--card-pad)] py-2.5 hover:bg-hover/60 sm:flex-row sm:items-center sm:gap-3 sm:px-[var(--card-pad-wide)]",
                   current && "bg-primary/5",
                 )}
               >

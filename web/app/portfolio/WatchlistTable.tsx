@@ -13,6 +13,7 @@ import { useState, useTransition } from "react";
 import { TickerLogo } from "@/app/components/Logo";
 import Sparkline from "@/app/components/Sparkline";
 import { Badge } from "@/components/ui/badge";
+import { badgeOf, tickerTone } from "@/lib/change-tone";
 import { companyHref } from "@/lib/company/format";
 import { formatDate } from "@/lib/format";
 import { compactLocal, localMoney, signedLocalMoney } from "@/lib/fx";
@@ -44,7 +45,6 @@ export type WatchRow = {
 };
 type Shown = WatchRow & { pending?: boolean; preview?: boolean; rateNote?: string | null };
 
-const VARIANT = { 1: "up", 0: "flat", [-1]: "down" } as const;
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
 /** A row drawn before the server answers: from the chosen listing (price, currency, USD at a rate the page has). */
@@ -159,14 +159,14 @@ export default function WatchlistTable({ listId, rows, rates }: { listId: string
               </thead>
               <tbody className="divide-y">
                 {view.map((r) => (
-                  <Row key={r.symbol} r={r} listId={listId} remove={remove} />
+                  <WatchRowView key={r.symbol} r={r} listId={listId} remove={remove} />
                 ))}
               </tbody>
             </table>
           </div>
         </div>
       ) : (
-        <p className="rounded-panel border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
+        <p className="rounded-panel bg-soft px-4 py-10 text-center text-sm text-ink-2">
           No tickers in this list yet — add one above.
         </p>
       )}
@@ -174,10 +174,13 @@ export default function WatchlistTable({ listId, rows, rates }: { listId: string
   );
 }
 
-function Row({ r, listId, remove }: { r: Shown; listId: string; remove: (form: FormData) => Promise<void> }) {
+/** One row. An index (^FTSE) is a level, not a price one can own: its change is grey with its sign and its line has no
+ *  coloured end (the owner's order of 2026-12-26; lib/change-tone.ts). Exported for its test. */
+export function WatchRowView({ r, listId, remove }: { r: Shown; listId: string; remove: (form: FormData) => Promise<void> }) {
   const move = dayMove(r.points);
   const latest = r.points[r.points.length - 1];
   const sign = signOf(move.change);
+  const tone = tickerTone(r.isIndex);
   // an index's level is shown in points; a price in its own currency
   const level = (v: number | null) => (r.isIndex ? (v === null ? "—" : v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : localMoney(v, r.currency));
   const usd = !r.isIndex && move.price !== null && r.usdRate !== null ? move.price * r.usdRate : null;
@@ -208,7 +211,7 @@ function Row({ r, listId, remove }: { r: Shown; listId: string; remove: (form: F
                 ? move.change === null ? "—" : `${move.change > 0 ? "+" : move.change < 0 ? "−" : ""}${Math.abs(move.change).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
                 : signedLocalMoney(move.change, r.currency)}
             </span>
-            <Badge variant={sign === null ? "flat" : VARIANT[sign]}>{signedPct(move.changePct)}</Badge>
+            <Badge variant={badgeOf(tone, sign)} data-tone={tone}>{signedPct(move.changePct)}</Badge>
           </td>
           <td className="px-3 py-3 text-right whitespace-nowrap tabular-nums" data-testid="usd-value">
             {r.isIndex ? (
@@ -243,7 +246,7 @@ function Row({ r, listId, remove }: { r: Shown; listId: string; remove: (form: F
         <Range low={r.low52w} high={r.high52w} price={move.price} format={level} />
       </td>
       <td className="px-3 py-3">
-        <Sparkline points={r.points} />
+        <Sparkline points={r.points} neutral={tone === "neutral"} />
         {r.preview || r.pending ? (
           <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground" data-testid="loading-history">
             <span className="size-1.5 animate-pulse rounded-full bg-muted-foreground/60" aria-hidden="true" />
