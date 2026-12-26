@@ -671,15 +671,34 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
             near(b.width, frame.width, `${BLOCKS[i]} takes the column's width`);
             if (i) expect(b.y, `${BLOCKS[i]} under ${BLOCKS[i - 1]}`).toBeGreaterThanOrEqual(boxes[i - 1].y + boxes[i - 1].height);
           }
-          // targets of at least 44 px (AC-2322): every link and button of the page
-          const small = await page.locator("main a, main button").evaluateAll((els) =>
-            els.filter((e) => (e as HTMLElement).offsetParent !== null).map((e) => ({ text: (e.textContent ?? "").trim().slice(0, 40), height: Math.round(e.getBoundingClientRect().height) })).filter((t) => t.height < 44),
+          // targets of at least 44 px to the finger (AC-2322), by the measure of e2e/nav-interaction.spec.ts: the control's
+          // box or a larger absolutely placed ::before / ::after of its own; a text link inside a sentence is excepted
+          const small = await page.locator('main a[href], main button, main select, main summary, main [role="button"]').evaluateAll((els) =>
+            els.flatMap((el) => {
+              const box = el.getBoundingClientRect();
+              if (box.width <= 1 || box.height <= 1 || (el as HTMLButtonElement).disabled || el.closest('[aria-hidden="true"]')) return [];
+              const around = [...(el.parentElement?.childNodes ?? [])].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? "").join("");
+              if (el.tagName === "A" && /[\p{L}\p{N}]{2,}/u.test(around)) return [];
+              let { width, height } = box;
+              for (const pseudo of ["::before", "::after"]) {
+                const p = getComputedStyle(el, pseudo);
+                if (p.content === "none" || p.position !== "absolute" || p.display === "none") continue;
+                width = Math.max(width, Number.parseFloat(p.width) || 0);
+                height = Math.max(height, Number.parseFloat(p.height) || 0);
+              }
+              return width < 43.5 || height < 43.5 ? [`${(el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 40)} ${Math.round(width)}×${Math.round(height)}`] : [];
+            }),
           );
           expect(small, "targets under 44 px").toEqual([]);
         }
         // every block is a card: 1 px line on all four sides, radius 14, padding 20 to 22 px, no shadow, 16 px between cards
         const cards = await page.locator('main section[data-testid^="today-"]').evaluateAll((els) =>
-          els.map((e) => { const s = getComputedStyle(e); return { id: e.getAttribute("data-testid"), borders: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth].join(" "), radius: s.borderTopLeftRadius, shadow: s.boxShadow, pad: parseFloat(s.paddingTop) }; }),
+          els.map((e) => {
+            const s = getComputedStyle(e);
+            // "no shadow": none at all, or only layers that draw nothing (the shared card's reset: transparent, zero size)
+            const shadow = s.boxShadow === "none" || s.boxShadow.split(/,(?![^(]*\))/).every((layer) => /^\s*rgba\(0, 0, 0, 0\) 0px 0px 0px 0px\s*$/.test(layer)) ? "none" : s.boxShadow;
+            return { id: e.getAttribute("data-testid"), borders: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth].join(" "), radius: s.borderTopLeftRadius, shadow, pad: parseFloat(s.paddingTop) };
+          }),
         );
         expect(cards.length).toBe(BLOCKS.length);
         for (const c of cards) {

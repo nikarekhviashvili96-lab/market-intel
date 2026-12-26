@@ -84,7 +84,9 @@ for (const width of [375, 1440]) {
       // … its blocks are cards in both themes: a border on all four sides, no shadow …
       const card = await page.getByTestId("today-lari").first().evaluate((e) => {
         const s = getComputedStyle(e);
-        return { borders: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth], shadow: s.boxShadow };
+        // "no shadow": none at all, or only layers that draw nothing (the shared card's reset: transparent, zero size)
+        const drawsNothing = s.boxShadow.split(/,(?![^(]*\))/).every((layer) => /^\s*rgba\(0, 0, 0, 0\) 0px 0px 0px 0px\s*$/.test(layer));
+        return { borders: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth], shadow: s.boxShadow === "none" || drawsNothing ? "none" : s.boxShadow };
       });
       expect(card).toEqual({ borders: ["1px", "1px", "1px", "1px"], shadow: "none" });
       // … and another page keeps its 14 px and, in light, its tiles without a box

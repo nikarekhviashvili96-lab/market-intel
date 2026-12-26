@@ -12,6 +12,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { cache, Suspense } from "react";
+import { AccountLinks } from "@/app/components/AppNav";
 import { CARD_ROWS, CardBlock } from "@/app/components/CardBlock";
 import CompareChart from "@/app/components/CompareChart";
 import { AiNote, DigestDates, WatchNext } from "@/app/components/DigestCard";
@@ -59,10 +60,10 @@ import { cityTimes, digestHeadline, digestPoints, RADAR_READ, RADAR_SHOWN, tbili
 /** A row of two cards on a computer, two thirds and one third; one column on a phone. A card whose neighbour is left
  *  out takes the whole row, and a row with no card at all takes no room. */
 const ROW = "flex flex-col gap-[var(--card-gap)] empty:hidden lg:flex-row lg:items-stretch";
-const TWO_THIRDS = "min-w-0 lg:flex-[2_2_0%]";
-const ONE_THIRD = "min-w-0 lg:flex-[1_1_0%]";
+const TWO_THIRDS = "min-w-0 lg:flex-[1_1_calc((100%_-_var(--card-gap))_*_2_/_3)]";
+const ONE_THIRD = "min-w-0 lg:flex-[1_1_calc((100%_-_var(--card-gap))_/_3)]";
 /** A link that stands alone: a 44 px target on a phone (SPEC-0023 AC-2322). */
-const TARGET = "inline-flex min-h-11 items-center sm:min-h-0";
+const TARGET = "inline-flex min-h-11 min-w-11 items-center sm:min-h-0 sm:min-w-0";
 
 export default function Today() {
   return (
@@ -593,8 +594,12 @@ async function Footer() {
   credits.push(...(movers?.credits ?? []));
   const named = [...new Set(credits.filter(Boolean))];
   return (
-    <p className="type-meta text-ink-3" data-testid="today-footer">
-      {named.length ? named.join(" · ") : "Each block names its source on the page it links to."}
-    </p>
+    <footer className="type-meta flex flex-col gap-2 text-ink-3 sm:flex-row sm:items-center sm:justify-between" data-testid="today-footer">
+      <p className="min-w-0" data-testid="today-sources">
+        {named.length ? named.join(" · ") : "Each block names its source on the page it links to."}
+      </p>
+      {/* the account's links stood in the old footer too: change the password, sign out */}
+      <AccountLinks />
+    </footer>
   );
 }
