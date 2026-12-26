@@ -235,7 +235,7 @@ test("the country row: the owner's countries in order, the open one marked; the 
     await open(page, address(name));
     expect(await countryRow(page).getByRole("link").allInnerTexts(), `${name}: the row, without Armenia`).toEqual(WITH_PAGE);
     expect(await countryRow(page).locator('[aria-current="page"]').allInnerTexts(), name).toEqual([name]);
-    expect(await tabRow(page).getByRole("link").allInnerTexts(), name).toEqual(["Georgia", "United States", "Emerging Markets"]);
+    expect(await tabRow(page).getByRole("link").allInnerTexts(), name).toEqual(["Georgia", "United States", "Euro area", "United Kingdom", "Japan", "Emerging Markets"]);
     expect(await tabRow(page).locator('[aria-current="page"]').allInnerTexts(), `${name}: the tab is open`).toEqual(["Emerging Markets"]);
   }
   await countryRow(page).getByRole("link", { name: "Uzbekistan", exact: true }).click();
