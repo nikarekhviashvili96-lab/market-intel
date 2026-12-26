@@ -94,6 +94,21 @@ describe("design tokens", () => {
       expect(css).not.toMatch(/border(?:-top|-bottom)?:\s*[2-9]px/);
     });
 
+    // review C1 of pull request 1: "Page title 28/700, card title 16/600, big figure 30/600, body 14, meta 12.
+    // Headline of Today's main story 34/700."
+    it.each([
+      ["type-page-title", "28px", "700"],
+      ["type-card-title", "16px", "600"],
+      ["type-figure", "30px", "600"],
+      ["type-body", "14px", undefined],
+      ["type-meta", "12px", undefined],
+      ["type-headline", "34px", "700"],
+    ] as const)("the type scale: %s is %s / %s", (name, size, weight) => {
+      const rule = css.match(new RegExp(`@utility ${name} \\{([^}]*)\\}`))?.[1] ?? "";
+      expect(rule.match(/font-size:\s*([^;]+);/)?.[1].trim()).toBe(size);
+      expect(rule.match(/font-weight:\s*([^;]+);/)?.[1].trim()).toBe(weight);
+    });
+
     it("the card: radius 14, padding 20 to 22 px, 16 px between cards", () => {
       expect(css).toMatch(/--radius-panel:\s*14px/);
       expect(token("light", "--card-pad")).toBe("20px");

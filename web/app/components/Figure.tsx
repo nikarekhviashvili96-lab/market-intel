@@ -21,6 +21,23 @@ export function changeTone(tone: FigureTone, sign: -1 | 0 | 1): "text-up" | "tex
   return sign > 0 ? "text-up" : "text-down-text";
 }
 
+const DIRECTION: Partial<Record<number, { arrow: string; word: string }>> = { 1: { arrow: "▲", word: "up" }, [-1]: { arrow: "▼", word: "down" } };
+
+/** Which way a change went, for both tones: an arrow for the eye and the word for a screen reader, so the direction
+ *  rests neither on a colour nor on the caller's words. Nothing for a change of zero. */
+export function Direction({ sign }: { sign: -1 | 0 | 1 | null }) {
+  const d = sign === null ? undefined : DIRECTION[sign];
+  if (!d) return null;
+  return (
+    <>
+      <span aria-hidden="true" className="mr-1 text-[0.75em]">
+        {d.arrow}
+      </span>
+      <span className="sr-only">{d.word} </span>
+    </>
+  );
+}
+
 export function Figure({
   label,
   value,
@@ -53,8 +70,9 @@ export function Figure({
         {line ? <div className="min-w-0 shrink-0">{line}</div> : null}
       </div>
       {change ? (
-        <span data-testid="figure-change" data-tone={tone} className={`type-meta ${changeTone(tone, change.sign)}`}>
-          {change.text}
+        <span data-testid="figure-change" data-tone={tone} data-direction={DIRECTION[change.sign]?.word} className={`type-meta ${changeTone(tone, change.sign)}`}>
+          <Direction sign={change.sign} />
+          <span data-testid="figure-change-text">{change.text}</span>
         </span>
       ) : null}
       {children ? <div className="type-meta text-ink-3">{children}</div> : null}

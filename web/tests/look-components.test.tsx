@@ -119,6 +119,8 @@ describe("Figure", () => {
     expect(value.textContent).toBe("8.00%");
     expect(classes(value)).toContain("type-figure");
     const change = screen.getByTestId("figure-change");
+    expect(screen.getByTestId("figure-change-text").textContent).toBe("unchanged since 10 December");
+    // review C3: no direction, no arrow and no hidden word
     expect(change.textContent).toBe("unchanged since 10 December");
     expect(classes(change)).toContain("type-meta");
     expect(figure.contains(change)).toBe(true);
@@ -151,7 +153,29 @@ describe("Figure", () => {
     const c = classes(change);
     expect(c).toContain("text-ink-2");
     expect(c.filter((n) => /up|down/.test(n))).toEqual([]);
-    expect(change.textContent).toBe(sign < 0 ? "\u22120.4% this week" : "+0.4% this week");
+    expect(screen.getByTestId("figure-change-text").textContent).toBe(sign < 0 ? "\u22120.4% this week" : "+0.4% this week");
+  });
+
+  // review C3 of pull request 1: the direction rests neither on colour nor on the caller's words
+  it.each([
+    ["owned", 1, "\u25B2", "up"],
+    ["owned", -1, "\u25BC", "down"],
+    ["neutral", 1, "\u25B2", "up"],
+    ["neutral", -1, "\u25BC", "down"],
+  ] as const)("%s, sign %i: an arrow a screen reader does not read, and the hidden word", (tone, sign, arrow, word) => {
+    render(<Figure label="Gold" value="1" change={{ text: "moved", sign }} tone={tone} />);
+    const change = screen.getByTestId("figure-change");
+    const mark = change.querySelector('[aria-hidden="true"]')!;
+    expect(mark.textContent).toBe(arrow);
+    const hidden = change.querySelector(".sr-only")!;
+    expect(hidden.textContent!.trim()).toBe(word);
+    expect(change.getAttribute("data-direction")).toBe(word);
+  });
+
+  // review C2 of pull request 1: an action without a title is drawn
+  it("CardBlock: an action without a title is still drawn", () => {
+    render(<CardBlock label="Rates" action={<a href="#all">All</a>}>body</CardBlock>);
+    expect(screen.getByRole("region", { name: "Rates" }).contains(screen.getByRole("link", { name: "All" }))).toBe(true);
   });
 
   it("changeTone is the one place the rule lives", () => {
