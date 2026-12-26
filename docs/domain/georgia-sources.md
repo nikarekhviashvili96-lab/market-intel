@@ -56,6 +56,16 @@ fact that has changed hands since.
 - `.../MonetaryPolicy/Rates/years` lists 2008–2026. `.../MonetaryPolicy/Forecast/PolicyRate` is the projection, not
   history. BIS's policy-rate dataset (WS_CBPOL) has no Georgia series (`M.GE`: "No results for query").
 
+## NBG — the inflation target
+
+Read 2026-12-25.
+
+- **3 %.** "The inflation target is 3%", <https://nbg.gov.ge/en/page/inflation-target>. That page names no price index.
+- **Measured on the consumer price index.** The bank's own Monetary Policy Operations Manual (updated 2021-09-24, English PDF on
+  nbg.gov.ge, page 8 of the file): "Inflation is measured using the Consumer Price Index (CPI)." and "The inflation target of
+  the NBG is 3%." The same page: "From 2018, the inflation target was set at 3%". The text of the PDF was read directly.
+- Not read: parliament's decree on the main directions of monetary policy, which sets the target formally.
+
 ## Geostat — consumer price index, year on year
 
 - `https://www.geostat.ge/media/<id>/consumer-price-index-to-the-same-month-of-previous-year.xlsx`, linked from

@@ -77,11 +77,12 @@ for (const width of [375, 1440]) {
       const heading = await styleOf(page, "h1");
       const body = await styleOf(page, '[data-testid="today-footer"]');
       const bodyOfPage = await styleOf(page, "body");
-      // SPEC-0023 AC-2323, "Today only for now": Today's body text is 15 px and its tables 14 px …
-      expect((await styleOf(page, "main")).size, "Today's body text").toBe("15px");
+      // SPEC-0023 AC-2323 as replaced by the owner's order of 2026-12-26 ("body 14, meta 12" on Today as everywhere):
+      // Today's body text is 14 px like every page's, and its tables 14 px …
+      expect((await styleOf(page, "main")).size, "Today's body text").toBe("14px");
       expect((await styleOf(page, "main table td")).size, "Today's table text").toBe("14px");
-      // … its key figures stand in flat cards in the light theme too: a border on all four sides, no shadow …
-      const card = await page.getByTestId("lari-card").first().evaluate((e) => {
+      // … its blocks are cards in both themes: a border on all four sides, no shadow …
+      const card = await page.getByTestId("today-lari").first().evaluate((e) => {
         const s = getComputedStyle(e);
         return { borders: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth], shadow: s.boxShadow };
       });

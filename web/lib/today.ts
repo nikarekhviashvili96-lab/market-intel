@@ -15,11 +15,6 @@ export function tbilisiDay(when: Date | string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: TBILISI, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(when));
 }
 
-/** The calendar day before a "YYYY-MM-DD" day. */
-export function dayBefore(day: string): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-}
-
 /** "Monday, December 14" in Tbilisi — the line under the page's title. */
 export function tbilisiLongDate(now: Date): string {
   return new Intl.DateTimeFormat("en-US", { timeZone: TBILISI, weekday: "long", month: "long", day: "numeric" }).format(now);
@@ -39,14 +34,19 @@ export function cityTimes(now: Date): { city: string; time: string }[] {
 
 // ---------------------------------------------------------------- digest
 
-export const DIGEST_POINTS = 3;
-export type DigestPoint = { key: SectionKey; title: string; text: string };
+/** `cites`: the link of the headline the point names as its cause, or null. */
+export type DigestPoint = { section: SectionKey; title: string; text: string; cites: string | null };
 
-/** The digest's top three points: its first three sections in the digest's own order (Equities, Rates & FX,
- *  Commodities), each with the short text the Overview's digest card shows — as that card shows it, a hyphen before a
- *  number as the minus sign (DESIGN.md "Figures"). */
+/** The digest's four short points (SPEC-0023 REQ-2307), in the digest's own order, each with the short text the
+ *  Overview's digest card shows — as that card shows it, a hyphen before a number as the minus sign (DESIGN.md
+ *  "Figures"). */
 export function digestPoints(digest: Digest): DigestPoint[] {
-  return SECTION_KEYS.slice(0, DIGEST_POINTS).map((key) => ({ key, title: SECTION_TITLE[key], text: trueMinus(digest.body.sections[key].text) }));
+  const { sections, engine } = digest.body;
+  return SECTION_KEYS.map((section) => {
+    const { text, cause_id } = sections[section];
+    const cites = cause_id && Object.hasOwn(engine.causes ?? {}, cause_id) ? engine.causes[cause_id].link : null;
+    return { section, title: SECTION_TITLE[section], text: trueMinus(text), cites };
+  });
 }
 
 /** The digest's headline as the Overview's digest card shows it: the stored words, the minus sign for a hyphen sign. */
@@ -74,11 +74,18 @@ export function marketTiles(groups: readonly { title: string; tiles: Tile[] }[])
 
 // ---------------------------------------------------------------- radar
 
-export const RADAR_SHOWN = 6;
-/** How many of the newest Radar items the block reads: two days of sixteen institutions with room to spare. */
-export const RADAR_READ = 60;
+/** The Radar's newest items, whatever their day (SPEC-0023 §10 A10). */
+export const RADAR_SHOWN = 3;
+/** How many are read: a few more, should the Radar's own rules leave one out. */
+export const RADAR_READ = 12;
 
-/** The items published today or yesterday, Tbilisi time, in the order given (the Radar's: newest first). */
+/** The calendar day before a "YYYY-MM-DD" day. */
+export function dayBefore(day: string): string {
+  return new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+}
+
+/** The items published today or yesterday, Tbilisi time, in the order given (the Radar's: newest first). No page uses
+ *  it since the block shows the newest items whatever their day; kept with its tests (PLAN-0008, deviations). */
 export function publishedLately<T extends { published_at: string }>(items: readonly T[], now: Date): T[] {
   const today = tbilisiDay(now);
   const days = new Set([today, dayBefore(today)]);
