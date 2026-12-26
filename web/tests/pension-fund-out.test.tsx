@@ -95,7 +95,7 @@ describe("the Pension Fund on the Georgia page, from its stored rows", () => {
   });
 
   it("its description, its reads and the menu's sources name it", () => {
-    expect(GEORGIA.description).toMatch(/^The National Bank of Georgia's rates, Geostat's economy figures, the Pension Fund of Georgia and the latest Georgia news\. The news here shows four topics only:/);
+    expect(GEORGIA.description).toMatch(/^The National Bank of Georgia's rates, Geostat's economy figures, the Pension Fund of Georgia and the latest Georgia news\. The news here shows two topics only:/);
     expect(windowsOf(GEORGIA, "2026-12-25").flatMap((w) => w.ids).filter((id) => ALL.includes(id))).toEqual(SHOWN);
     expect(MENU.flatMap((s) => s.tabs).filter((t) => t.sources.includes("pfg")).map((t) => t.href)).toEqual(["/economy/georgia"]);
   });

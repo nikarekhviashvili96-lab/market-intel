@@ -18,7 +18,7 @@ import { summarise } from "@/lib/portfolio-math";
 import { toUsdPortfolio } from "@/lib/multi-currency";
 import { soldSummary, usdSummary } from "@/lib/portfolio-summary";
 import { loadDayChange } from "@/lib/load-today";
-import { COMPARE_FUNDS } from "@/lib/compare";
+import { COMPARE_FUNDS } from "@/lib/compare-funds";
 import type { SeriesRow } from "@/lib/series-data";
 import {
   cityTimes,

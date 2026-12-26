@@ -24,6 +24,13 @@ const PAGES: { name: string; path: string; portfolio?: true; limit?: { cold: num
   { name: "Overview", path: "/markets" },
   { name: "US Economy", path: "/economy/united-states", limit: { cold: 5, warm: 1 } },
   { name: "Georgia", path: "/economy/georgia", limit: { cold: 16, warm: 1 } },
+  // PLAN-0010 T12: the group's countries, their figures switched on below; the counts measured on 2026-12-25. The first
+  // one opened also reads which countries the reader has; the others find that kept. Armenia has no page (two figures).
+  // PLAN-0013 T8: one more on a cold start, the country's news.
+  { name: "Kazakhstan", path: "/economy/kazakhstan", limit: { cold: 15, warm: 1 } },
+  { name: "Uzbekistan", path: "/economy/uzbekistan", limit: { cold: 8, warm: 1 } },
+  { name: "Kyrgyzstan", path: "/economy/kyrgyzstan", limit: { cold: 8, warm: 1 } },
+  { name: "Azerbaijan", path: "/economy/azerbaijan", limit: { cold: 8, warm: 1 } },
   { name: "News", path: "/news/global" },
   { name: "Radar", path: "/regulatory/radar" },
   { name: "Digest", path: "/markets/digest" },
@@ -39,8 +46,13 @@ type Counts = { rest: number; auth: number; detail: Record<string, number> };
 const sum = (detail: Record<string, number>, has: (shape: string) => boolean) =>
   Object.entries(detail).reduce((n, [shape, calls]) => (has(shape) ? n + calls : n), 0);
 
+test.afterEach(async () => {
+  await fetch(`${FAKE_URL}/__fake/economy?emerging=0`, { method: "POST" });
+});
+
 test("database calls per page: the portfolio pages read closes in one answer", async ({ page, context }) => {
   test.setTimeout(600_000);
+  await fetch(`${FAKE_URL}/__fake/economy?emerging=1`, { method: "POST" });
   await fetch(`${FAKE_URL}/__fake/reset`, { method: "POST" });
   await page.goto("/login");
   await page.getByLabel("Email").fill(TEST_EMAIL);

@@ -10,7 +10,15 @@ import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 /** Who the database says the session is. */
 const be = (role: "owner" | "viewer" | "none") => fetch(`${FAKE_URL}/__fake/today?role=${role}`, { method: "POST" });
 
+/** The five countries of Economy's third tab have figures (made up; e2e/fake-supabase.ts): without them the tab's address
+ *  is "not found", which e2e/economy-group.spec.ts checks. */
+const emerging = (on: 0 | 1) => fetch(`${FAKE_URL}/__fake/economy?emerging=${on}`, { method: "POST" });
+test.beforeEach(async () => {
+  await emerging(1);
+});
+
 test.afterEach(async () => {
+  await emerging(0);
   await be("owner");
 });
 
@@ -170,13 +178,13 @@ const currentSection = (page: Page) => sections(page).locator('[aria-current="pa
 /** The tabs of each section as the owner sees them. */
 const TABS: Record<string, [string, string][]> = {
   Markets: [["/markets", "Overview"], ["/markets/digest", "Digest"], ["/markets/weekly", "Weekly"]],
-  Economy: [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"]],
+  Economy: [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"], ["/economy/emerging-markets", "Emerging Markets"]],
   News: [["/news/global", "Global"], ["/news/investing", "Investing"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]],
   Regulatory: [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"]],
   Portfolio: [["/portfolio", "Watchlist"], ["/portfolio/portfolios", "Portfolios"], ["/portfolio/analytics", "Analytics"]],
 };
 /** Entries whose pages do not exist yet. */
-const NOT_YET = ["Companies"];
+const NOT_YET = ["Companies", "Euro area", "United Kingdom", "Japan"];
 /** A section's tab row is a navigation landmark with the section's name. */
 const tabRow = (page: Page, section: string) => page.getByRole("navigation", { name: section, exact: true });
 
@@ -268,7 +276,7 @@ test.describe("the menu at 1440 px", () => {
     await expect(page.getByTestId("today-footer")).toBeVisible();
     await expect(page.locator('nav[aria-label="Quick links"], [data-testid="today-links"]')).toHaveCount(0);
     await settled(page, "/economy/georgia");
-    expect(await tabRow(page, "Economy").getByRole("link").allInnerTexts(), "Economy's tabs are everyone's").toEqual(["Georgia", "United States"]);
+    expect(await tabRow(page, "Economy").getByRole("link").allInnerTexts(), "Economy's tabs are everyone's").toEqual(["Georgia", "United States", "Emerging Markets"]);
     // a viewer who types a hidden tab's address gets the page as before, and no row that names its neighbours
     for (const [address, section] of [["/news/global", "News"], ["/markets/digest", "Markets"], ["/portfolio", "Portfolio"]] as const) {
       await settled(page, address);

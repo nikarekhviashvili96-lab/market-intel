@@ -2,8 +2,9 @@
 // raw or with one derived figure from lib/transforms.ts; its title is the registry's short title plus the figure's
 // suffix, its credit line the registry's.
 import { isStale, easternDate } from "./business-days";
+import { PERIOD, priorLabel, signed, signOf } from "./change-text";
 import { formatBp } from "./chart-math";
-import { formatPeriod, formatPp, formatValue, MINUS, periodOf, trueMinus, withBracket } from "./format";
+import { formatPeriod, formatPp, formatValue, trueMinus, withBracket } from "./format";
 import { headlineOf } from "./headline";
 import { logoProfileOf, type LogoProfile } from "./logos";
 import { yearsBefore, type Point } from "./observations";
@@ -26,7 +27,8 @@ export const TENORS = [
 
 // "price": an ETF's adjusted close in dollars, its changes in % (SPEC-0003 REQ-305)
 type Derive = "raw" | "yoy" | "growth" | "change" | "2s10s" | "price";
-export type TileDef = { base: string; derive: Derive; suffix?: string };
+/** `digits`: an exchange rate's decimals where its source publishes other than four. */
+export type TileDef = { base: string; derive: Derive; suffix?: string; digits?: number };
 
 // The six ETFs, from Yahoo Finance with FMP as fallback (SPEC-0004, owner 2026-11-29, D-033; replaces D-032's SPY only)
 export const ETFS = ["SPY", "QQQ", "IWM", "GLD", "TLT", "BNO"];
@@ -87,27 +89,7 @@ export type Tile = {
   note: string | null;
 };
 
-// The first change is against the observation before, named by the series' frequency (a monthly CPI has no "1D").
-const PERIOD: Record<string, string> = { daily: "1D", monthly: "1M", quarterly: "1Q", annual: "vs prior year:", decision: "vs prior decision:" };
-
-/** The label of the first change for a registry frequency. */
-export function priorLabel(frequency: string): string {
-  return PERIOD[periodOf(frequency)] ?? "Prior";
-}
-
-/** The sign a change is shown with, read from its text, so a change that rounds to zero is flat. */
-export function signOf(text: string): Change["sign"] {
-  if (text === "n/a") return null;
-  if (text.startsWith("+")) return 1;
-  return text.startsWith("-") || text.startsWith(MINUS) ? -1 : 0;
-}
-
-/** A signed value: 0.0006 → "+0.0006", a value that rounds to zero → "0.0000" (never "-0.0000"). */
-export function signed(v: number, unit: string, digits: number): string {
-  const t = formatValue(v, unit, digits);
-  if (/^[-−]?0(\.0+)?\D*$/.test(t)) return t.replace(/^[-−]/, "");
-  return `${v > 0 ? "+" : ""}${t}`;
-}
+export { signed, signOf };
 
 export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "owner" | "viewer", now: Date): Tile {
   const base = data.get(def.base);
@@ -137,7 +119,7 @@ export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "ow
   // lib/headline.ts: a derived percent change or a one-decimal headline changes in pp, a rate in bp, an index or an
   // exchange rate in its own unit; payrolls in thousands; an ETF in % of its price.
   const head =
-    def.derive === "raw" ? headlineOf(def.base, base.row.units, base.row.unit_symbol) : { digits: 1, change: "pp" };
+    def.derive === "raw" ? headlineOf(def.base, base.row.units, base.row.unit_symbol, def.digits) : { digits: 1, change: "pp" };
   const thousands = (v: number) => {
     const r = Math.round(v);
     return `${r > 0 ? "+" : ""}${trueMinus(r.toLocaleString("en-US"))}K`;

@@ -51,7 +51,8 @@ export default function TileCard({ tile, roomy = false }: { tile: Tile; roomy?: 
       title={tile.title}
       className={cn(
         "group flex min-w-0 flex-col gap-1.5 overflow-hidden border-t border-t-[var(--rule-strong)] bg-transparent px-0 pt-3 pb-3 [--spark-surface:var(--bg)] dark:[--spark-surface:var(--panel)] text-card-foreground transition-colors hover:bg-hover/60 focus-visible:bg-hover/60 dark:rounded-panel dark:border dark:bg-card dark:p-4 dark:hover:border-[var(--ctl-border-hover)]",
-        roomy ? "min-h-44 flex-1" : "h-44",
+        // a value alone (a forecast has no change and no 1-year line) takes the room it needs, not an empty box
+        roomy ? "min-h-44 flex-1" : tile.value !== null && tile.changes.length === 0 && tile.spark.length === 0 ? "" : "h-44",
       )}
     >
       <span className="flex min-w-0 items-start justify-between gap-2">
@@ -94,10 +95,12 @@ export default function TileCard({ tile, roomy = false }: { tile: Tile; roomy?: 
               <ChangeBadge key={c.label} change={c} />
             ))}
           </span>
-          <span className="mt-auto flex items-end gap-2 pt-1">
-            <span className="pb-0.5 text-[11px] font-medium tracking-wider text-ink-3 uppercase">1Y</span>
-            <Sparkline points={tile.spark} />
-          </span>
+          {tile.spark.length ? (
+            <span className="mt-auto flex items-end gap-2 pt-1">
+              <span className="pb-0.5 text-[11px] font-medium tracking-wider text-ink-3 uppercase">1Y</span>
+              <Sparkline points={tile.spark} />
+            </span>
+          ) : null}
         </>
       )}
     </Link>

@@ -79,8 +79,11 @@ test("the company page reads Yahoo once per cache window; every other page opens
 test("every page of the menu opens with no outside call, for the owner and for a viewer; signed out it leads to the login", async ({ page, playwright, baseURL }) => {
   test.setTimeout(120_000);
   const menu = JSON.parse(readFileSync(path.resolve(__dirname, "../lib/menu.json"), "utf-8")) as { sections: { tabs: { href: string }[] }[] };
-  const pages = menu.sections.flatMap((s) => s.tabs.map((t) => t.href));
-  expect(pages).toEqual(expect.arrayContaining(["/markets", "/economy/georgia", "/news/global", "/news/ai", "/news/georgia", "/regulatory/radar", "/portfolio"]));
+  // the group's five pages stand under one tab, so they are named here (PLAN-0010 T12); their figures are switched on
+  const pages = [...menu.sections.flatMap((s) => s.tabs.map((t) => t.href)), ...["kazakhstan", "uzbekistan", "kyrgyzstan", "armenia", "azerbaijan"].map((c) => `/economy/${c}`)];
+  expect(pages).toEqual(expect.arrayContaining(["/markets", "/economy/georgia", "/news/global", "/news/ai", "/news/georgia", "/regulatory/radar", "/portfolio", "/economy/emerging-markets"]));
+  const emerging = (on: 0 | 1) => fetch(`${FAKE_URL}/__fake/economy?emerging=${on}`, { method: "POST" });
+  await emerging(1);
   const be = (role: "owner" | "viewer") => fetch(`${FAKE_URL}/__fake/today?role=${role}`, { method: "POST" });
   await logIn(page);
   await page.goto("about:blank");
@@ -95,6 +98,7 @@ test("every page of the menu opens with no outside call, for the owner and for a
     }
   } finally {
     await be("owner");
+    await emerging(0);
   }
   // The newsletter's list is a tab of the Regulatory section since PLAN-0006 T20, so the list above opens it once
   // already; one issue stands under that tab and is in no list. Both again here with an issue stored: the owner gets

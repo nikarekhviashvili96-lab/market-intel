@@ -1,15 +1,10 @@
 // "How the markets compare" on the page Today (SPEC-0023 REQ-2308): four funds the Overview already shows, each line
 // starting at 100 on the first day of the period on which all of them have a close. Pure: the page hands the stored
-// closes over once, and a period switch is worked out here in the browser, with no read.
+// closes over once, and a period switch is worked out here in the browser, with no read. Which funds: compare-funds.ts,
+// on the server.
 import type { Point } from "./observations";
 import { monthsBefore } from "./company/ranges";
 
-export const COMPARE_FUNDS = [
-  { id: "SPY", word: "US stocks" },
-  { id: "GLD", word: "Gold" },
-  { id: "TLT", word: "Bonds" },
-  { id: "BNO", word: "Oil" },
-] as const;
 export const PERIODS = ["1M", "3M", "1Y"] as const;
 export type Period = (typeof PERIODS)[number];
 const MONTHS: Record<Period, number> = { "1M": 1, "3M": 3, "1Y": 12 };

@@ -6,15 +6,17 @@
 // (REQ-1705). This file knows tile kinds, line transforms and caption parts, which are code; it names no country — a
 // country is data.
 import Link from "next/link";
-import FeedCards from "@/app/components/FeedCards";
+import FeedCards, { type CardItem } from "@/app/components/FeedCards";
 import KeyFigures from "@/app/components/KeyFigures";
 import { BarsLineChart, LinesChart } from "@/app/components/lazy-charts";
 import { ChartCard, NoData, SourcesFooter, TileGrid } from "@/app/components/Page";
 import { CardSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import TileCard from "@/app/components/TileCard";
-import { KEY_LINE, type CaptionPart, type ChartSpec, type Country, type GroupSpec, type LineSpec, type TileSpec } from "@/lib/economy/countries";
-import { formatDate, formatPeriod } from "@/lib/format";
-import type { LoadedFeed } from "@/lib/load-feed";
+import { KEY_LINE, type CaptionPart, type ChartSpec, type Country, type GroupSpec, type LineSpec, type NewsSpec, type TileSpec } from "@/lib/economy/countries";
+import { formatDate, formatPeriod, formatValue, periodOf } from "@/lib/format";
+import { headlineOf } from "@/lib/headline";
+import { newsFrom } from "@/lib/load-country-news";
+import type { FeedItem } from "@/lib/load-feed";
 import type { SeriesData } from "@/lib/load-many";
 import { firstTab } from "@/lib/menu-list";
 import { categorize, OTHER } from "@/lib/news-category";
@@ -25,7 +27,7 @@ import { netAssetsTile, participantsTile, PORTFOLIOS, portfolioTile, weekly } fr
 import { difference, monthlyAverage, monthlyStep, monthsBefore, rowsByDate, yoy } from "@/lib/transforms";
 
 type Role = "owner" | "viewer";
-type Data = { series: Map<string, SeriesData>; role: Role; now: Date; today: string };
+type Data = { series: Map<string, SeriesData>; role: Role; now: Date; today: string; frequency: boolean; leaveOut: boolean };
 type Rows = ReturnType<typeof rowsByDate>;
 
 const BLOCK_HEADING = "font-serif text-2xl leading-tight font-semibold";
@@ -42,13 +44,72 @@ export function windowsOf(entry: Country, today: string): { ids: string[]; since
   return entry.reads.map((r) => ({ ids: r.ids, since: since(r, today) }));
 }
 
-/** The region of lib/news-regions.ts whose stored news the entry shows (its sources and its credit line). */
+/** The region of lib/news-regions.ts whose stored news the entry shows (its sources and its credit line); null for an
+ *  entry with no news, or with one country's own. */
 export function newsRegionOf(entry: Country) {
-  return entry.news ? (REGIONS.find((r) => r.id === entry.news?.region) ?? null) : null;
+  const spec = entry.news;
+  return spec && "region" in spec ? (REGIONS.find((r) => r.id === spec.region) ?? null) : null;
 }
 
+/** What was read for the entry's news block. */
+export type StoredNews = { kind: "no-role" } | { kind: "readable"; items: FeedItem[] };
+
+/** The headlines the block shows: of the last 30 days, the newest first, as many as the entry says. A region's carry
+ *  their topic, and those of none — or of one the entry does not show — are left out; one country's were chosen when
+ *  they were stored (lib/load-country-news.ts) and carry none. */
+function headlinesOf(spec: NewsSpec | null, news: StoredNews | null, now: Date): CardItem[] {
+  if (!spec || news?.kind !== "readable") return [];
+  const from = newsFrom(now).getTime();
+  const recent = news.items.filter((it) => Date.parse(it.published_at) >= from);
+  if ("country" in spec) return recent.map((it) => ({ ...it, label: "" })).slice(0, spec.shown);
+  return recent
+    .flatMap((it) => {
+      const topic = categorize(it.title, spec.topics);
+      return topic === OTHER.name || (spec.only && !spec.only.includes(topic)) ? [] : [{ ...it, label: topic }];
+    })
+    .slice(0, spec.shown);
+}
+
+/** The one line of a block with no news, the same for every country (SPEC-0018 §3); `all`: where its link leads. */
+function NoNews({ all }: { all: string | null }) {
+  return (
+    <p className={PLAIN_LINE}>
+      No country news in the last 30 days
+      {all ? (
+        <>
+          {" "}
+          <Link href={all} className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-2">
+            News
+          </Link>
+        </>
+      ) : null}
+    </p>
+  );
+}
+
+/** One year's forecast: its value and "IMF forecast 2027". No change, no 1-year line and no stale mark, which are about
+ *  what was measured. */
+function forecastTile(spec: Extract<TileSpec, { kind: "forecast" }>, d: Data): Tile {
+  const base = shown(spec.base, d) ? d.series.get(spec.base) : undefined;
+  const year = String(Number(d.today.slice(0, 4)) + spec.ahead);
+  const point = base?.points.find((p) => p.date.startsWith(year));
+  const tile = { key: `${spec.base}-forecast-${spec.ahead}`, title: base?.row.short_title ?? spec.base, ticker: null, logo: {}, href: `/series/${spec.base}`, changes: [], spark: [], stale: false };
+  if (!base || !point) return { ...tile, value: null, date: null, note: "No forecast has been loaded yet" };
+  const { digits } = headlineOf(spec.base, base.row.units, base.row.unit_symbol);
+  return { ...tile, value: formatValue(point.value, base.row.unit_symbol, digits), date: `IMF forecast ${year}`, note: null };
+}
+
+/** The tile, with its series' frequency after its period where the entry asks for it. */
 function tileOf(spec: TileSpec, d: Data): Tile {
+  const tile = plainTile(spec, d);
+  const frequency = d.frequency && "base" in spec ? d.series.get(spec.base)?.row.frequency : undefined;
+  return frequency && tile.date ? { ...tile, date: `${tile.date}, ${periodOf(frequency)}` } : tile;
+}
+
+function plainTile(spec: TileSpec, d: Data): Tile {
   switch (spec.kind) {
+    case "forecast":
+      return forecastTile(spec, d);
     case "series":
       return buildTile(spec, d.series, d.role, d.now);
     case "fund-net-assets":
@@ -59,6 +120,14 @@ function tileOf(spec: TileSpec, d: Data): Tile {
       return participantsTile(d.series, d.role, d.now);
   }
 }
+
+/** Whether anything of a series can be shown to this reader: it is stored, and its source is theirs to see. */
+function shown(id: string, d: Data): boolean {
+  const s = d.series.get(id);
+  return Boolean(s && s.points.length > 0 && (d.role === "owner" || s.shareable));
+}
+
+const linesOf = (chart: ChartSpec): LineSpec[] => (chart.kind === "lines" ? chart.lines : [chart.bars, chart.line]);
 
 function drawn(line: LineSpec, d: Data): Point[] {
   const points = d.series.get(line.series)?.points ?? [];
@@ -76,6 +145,18 @@ function drawn(line: LineSpec, d: Data): Point[] {
     case "weekly":
       return weekly(points);
   }
+}
+
+/** How long a time the drawn periods cover, first and last included: yearly values as so many years, monthly ones as
+ *  years from a year and a half on, as months below that. */
+function spanOf(dates: string[]): string {
+  if (dates.length === 0) return "no data";
+  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  const month = (d: string) => 12 * Number(d.slice(0, 4)) + Number(d.slice(5, 7));
+  const [first, last] = [dates[0], dates[dates.length - 1]];
+  if (dates.every((d) => d.endsWith("-01-01"))) return count(Number(last.slice(0, 4)) - Number(first.slice(0, 4)) + 1, "year");
+  const months = month(last) - month(first) + 1;
+  return months < 18 ? count(months, "month") : count(Math.round(months / 12), "year");
 }
 
 function captionOf(parts: CaptionPart[], rows: Rows, d: Data): string {
@@ -100,6 +181,11 @@ function captionOf(parts: CaptionPart[], rows: Rows, d: Data): string {
         const last = points(part.lastDate).at(-1);
         return last ? formatDate(last.date) : "no data";
       }
+      if ("firstDrawn" in part) {
+        const first = rows.find((r) => typeof r[part.firstDrawn] === "number");
+        return first ? formatDate(String(first.date)) : "no data";
+      }
+      if ("spanDrawn" in part) return spanOf(rows.filter((r) => typeof r[part.spanDrawn] === "number").map((r) => String(r.date)));
       const dates = part.newestDate.map((id) => points(id).at(-1)?.date).filter((x): x is string => Boolean(x));
       return dates.length ? formatDate(dates.sort().at(-1)!) : "no data";
     })
@@ -107,7 +193,7 @@ function captionOf(parts: CaptionPart[], rows: Rows, d: Data): string {
 }
 
 function Chart({ chart, d }: { chart: ChartSpec; d: Data }) {
-  const lines = chart.kind === "lines" ? chart.lines : [chart.bars, chart.line];
+  const lines = linesOf(chart);
   const rows = rowsByDate(Object.fromEntries(lines.map((l) => [l.key, drawn(l, d)])), since(chart.from, d.today));
   const side = ({ key, name, unitSymbol, color, digits }: LineSpec & { unitSymbol: string }) => ({ key, name, unitSymbol, color, ...(digits === undefined ? {} : { digits }) });
   return (
@@ -132,8 +218,9 @@ function Chart({ chart, d }: { chart: ChartSpec; d: Data }) {
 
 /** A group of the data block. `drawnAbove`: the keys of the figures the key line shows — they are not drawn again. */
 function Group({ group, d, drawnAbove }: { group: GroupSpec; d: Data; drawnAbove: Set<string> }) {
-  const tiles = group.tiles.map((spec) => tileOf(spec, d)).filter((t) => !drawnAbove.has(t.key));
-  const charts = group.charts.map((chart) => <Chart key={chart.testId} chart={chart} d={d} />);
+  const tiles = group.tiles.map((spec) => tileOf(spec, d)).filter((t) => !drawnAbove.has(t.key) && !(d.leaveOut && t.value === null));
+  const charts = group.charts.filter((chart) => !d.leaveOut || linesOf(chart).every((l) => shown(l.series, d))).map((chart) => <Chart key={chart.testId} chart={chart} d={d} />);
+  if (tiles.length === 0 && charts.length === 0) return null;
   return (
     <div className={`flex flex-col ${GROUP_GAP[group.look]}`}>
       {tiles.length === 0 ? null : group.look === "figures" ? (
@@ -161,17 +248,16 @@ export default function CountryView({
   entry: Country;
   series: Map<string, SeriesData>;
   role: Role;
-  news: LoadedFeed | null;
+  news: StoredNews | null;
   now: Date;
 }) {
-  const d: Data = { series, role, now, today: now.toISOString().slice(0, 10) };
+  const d: Data = { series, role, now, today: now.toISOString().slice(0, 10), frequency: entry.frequency === true, leaveOut: entry.leaveOut === true };
   const spec = entry.news;
   const region = newsRegionOf(entry);
-  const headlines =
-    spec && news?.kind === "readable"
-      ? news.items.map((it) => ({ ...it, label: categorize(it.title, spec.topics) })).filter((it) => it.label !== OTHER.name).slice(0, spec.shown)
-      : [];
-  const credits = [...new Set(entry.credits.series.map((id) => series.get(id)?.row.credit_line).filter(Boolean))].sort() as string[];
+  const headlines = headlinesOf(spec, news, now);
+  // whose headlines they are: the region's own line, or the outlets shown here and no other
+  const newsCredit = region ? region.credit : `News: ${[...new Set(headlines.map((it) => it.publisher))].sort().join(", ")}; each headline belongs to its publisher`;
+  const credits = [...new Set(entry.credits.series.filter((id) => !d.leaveOut || shown(id, d)).map((id) => series.get(id)?.row.credit_line).filter(Boolean))].sort() as string[];
 
   // the key line: the first KEY_LINE candidates, each named with the group it belongs to in the data below
   const groups = [...entry.indicators, ...entry.more];
@@ -179,7 +265,7 @@ export default function CountryView({
     const tile = tileOf(spec, d);
     const home = groups.find((g) => g.tiles.some((other) => tileOf(other, d).key === tile.key));
     return { tile, group: home?.label ?? entry.keyFigures.label };
-  });
+  }).filter((k) => !d.leaveOut || k.tile.value !== null);
   const drawnAbove = new Set(keyTiles.map((k) => k.tile.key));
   // the link of the empty news line: only for a reader whose menu has the News section (SPEC-0018 REQ-1818 — nobody
   // is sent to a section hidden from them), and to the first tab they see there
@@ -217,7 +303,11 @@ export default function CountryView({
         <h2 data-block="news" className={BLOCK_HEADING}>
           Important news
         </h2>
-        {spec && region ? (
+        {!spec ? (
+          <NoNews all={allNews} />
+        ) : "country" in spec ? (
+          <section aria-label={spec.label}>{headlines.length ? <FeedCards items={headlines} now={now} label={spec.label} pictures={false} /> : <NoNews all={allNews} />}</section>
+        ) : region ? (
           <section aria-label={spec.label} className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="section-title">{spec.heading}</h2>
@@ -228,28 +318,13 @@ export default function CountryView({
                 {spec.all}
               </Link>
             </div>
-            {headlines.length ? (
-              <FeedCards items={headlines} now={now} label={spec.heading} pictures={false} />
-            ) : (
-              <NoData>{role === "viewer" ? spec.empty.viewer : spec.empty.owner}</NoData>
-            )}
+            {/* its own link to all of its news stands above, so the empty line has none */}
+            {headlines.length ? <FeedCards items={headlines} now={now} label={spec.heading} pictures={false} /> : <NoNews all={null} />}
           </section>
-        ) : (
-          <p className={PLAIN_LINE}>
-            No country news in the last 30 days
-            {allNews ? (
-              <>
-                {" "}
-                <Link href={allNews} className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-2">
-                  News
-                </Link>
-              </>
-            ) : null}
-          </p>
-        )}
+        ) : null}
       </div>
 
-      <SourcesFooter credits={headlines.length && region ? [...credits, region.credit] : credits} fred={entry.credits.fred} />
+      <SourcesFooter credits={headlines.length ? [...credits, newsCredit] : credits} fred={entry.credits.fred} />
 
       {/* the very end of the page, below the sources (the owner, 2026-12-25) */}
       <div className="flex flex-col gap-3">

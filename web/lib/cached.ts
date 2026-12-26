@@ -29,6 +29,9 @@ import {
   type AnalyticsInputs, type Instrument, type Portfolio, type PortfoliosData, type WatchlistData,
 } from "./load-portfolio";
 import { loadSeries, type LoadedSeries } from "./load-series";
+import type { CountryCode } from "./economy/countries";
+import { loadCountryNews, newsFrom } from "./load-country-news";
+import type { FeedItem } from "./load-feed";
 import type { Point } from "./observations";
 import { roleAnswer } from "./role";
 import { BENCHMARK_ETFS, type AssetClass } from "./wm/classes";
@@ -288,6 +291,14 @@ export function cachedLastSuccess(supabase: SupabaseClient, sourceIds: readonly 
     { what: "last-success", params: { sourceIds: [...sourceIds] }, tags: ["runs"], age: "feeds", keep: (v) => v !== null },
     () => loadLastSuccess(supabase, sourceIds),
   );
+}
+
+/** `loadCountryNews` (lib/load-country-news.ts): one country's headlines of the last 30 days. The country is part of the
+ *  key: the five countries share one region, and `cachedFeed`'s key could not tell them apart. The key holds the day the
+ *  window starts, not the moment; the page leaves out what is older (app/economy/CountryView.tsx). */
+export function cachedCountryNews(supabase: SupabaseClient, country: CountryCode, now: Date, limit: number): Promise<FeedItem[]> {
+  const since = newsFrom(now).toISOString().slice(0, 10);
+  return sharedByRole(supabase, { what: "country-news", params: { country, since, limit }, tags: ["kind:news"], age: "feeds" }, () => loadCountryNews(supabase, country, since, limit));
 }
 
 // ---- the Portfolio section, the Today block and the company page (D-085 part two, 2026-12-21) ----------------------
