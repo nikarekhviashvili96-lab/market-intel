@@ -13,6 +13,7 @@ a report or a refusal with one reason of the fixed list (form.REFUSALS).
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import os
 import sys
@@ -26,6 +27,14 @@ import httpx
 from ingest.research import check, fetch, form, hosts, joined, prepare, review, sealed
 
 MAX_RESULT = 60_000_000  # bytes; a run hands its sessions at most some millions of characters
+# An Overview's three reading sessions open at most fetch.MAX_DOCUMENTS each (ADR-0116 §8): 36. The entries of the result's
+# `documents` and of its `unreadable` are each held to it. A Comparison of two standards has six reading sessions: T11
+# raises it with its own test.
+MAX_DOCUMENTS = 3 * fetch.MAX_DOCUMENTS
+# Characters of the stored body as JSON. The specification names no size for the body; this is about four times the
+# 720,000 characters an Overview's three reading sessions may read (3 × 240,000, ADR-0116 §8) — a body's quotes are words
+# of what was read, and its statements are shorter than their quotes.
+MAX_BODY = 3_000_000
 SQL_INSERT = (
     "insert into markets.research_reports (request_id, status, reason, model, body, documents)"
     " values (%s, %s, %s, %s, %s, %s)"
@@ -60,7 +69,18 @@ def _number(value: Any, least: int) -> int:
     return value
 
 
+def _time(value: Any) -> str:
+    """A document's time as the reader writes it: ISO 8601 with its offset, and nothing else in the text."""
+    text = _text(value, 40)
+    if "T" not in text or text != text.strip() or dt.datetime.fromisoformat(text).tzinfo is None:
+        raise ValueError("not a time")
+    return text
+
+
 def _record(result: Mapping[str, Any]) -> check.Record:
+    for name in ("documents", "unreadable"):
+        if not isinstance(result[name], list) or len(result[name]) > MAX_DOCUMENTS:
+            raise ValueError("more than a run can open")
     documents = {}
     for d in result["documents"]:
         number, address, refused = _number(d["number"], 1), str(fetch.plain(d["address"])), d["refused"]
@@ -117,7 +137,9 @@ def _report(result: Mapping[str, Any], request: Mapping[str, Any]) -> Row:
     body = check.body(report, record)
     body["methods"] = methods
     body["review"] = [{"session": session, **op} for session in joined.reviews(request) for op in answers[session]["operations"]]
-    times = {d["number"]: _text(d["opened_at"], 40) for d in result["documents"]}
+    if len(json.dumps(body, ensure_ascii=False)) > MAX_BODY:
+        raise ValueError("a body larger than a run can write")
+    times = {d["number"]: _time(d["opened_at"]) for d in result["documents"]}
     documents = [{"address": d.address, "title": d.title, "time": times[n], "label": d.label, "language": d.language, "refused": d.refused}
                  for n, d in record.documents.items()]
     counts = (f"{read.total} statements given, {report.failed} left out by the check, {len(report.removed)} removed by the review,"

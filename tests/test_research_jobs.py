@@ -364,6 +364,43 @@ def test_a_good_result_becomes_a_report():
     assert "Minimal" not in json.dumps(row.documents)
 
 
+def _with_time(time: Any) -> dict[str, Any]:
+    good = result_of()
+    return {**good, "documents": [{**good["documents"][0], "opened_at": time}, *good["documents"][1:]]}
+
+
+def test_a_result_with_more_than_a_run_can_read_is_refused(monkeypatch: pytest.MonkeyPatch):
+    """T7's review, S6: the result comes from the machine that read the web, so its sizes are bounded before anything is stored."""
+    from ingest.research import fetch
+
+    assert (store.MAX_DOCUMENTS, store.MAX_BODY) == (3 * fetch.MAX_DOCUMENTS, 3_000_000) and store.MAX_DOCUMENTS == 36
+    good = result_of()
+    assert judged(good).status == "ok"
+    many = [good["documents"][n % len(good["documents"])] for n in range(37)]  # the same numbers again: one more entry than a run can open
+    assert judged({**good, "documents": many}).reason == "check_fault"
+    assert judged({**good, "documents": {"1": good["documents"][0]}}).reason == "check_fault"
+    assert judged({**good, "unreadable": [f"https://bank.gov.uz/{n}" for n in range(36)]}).status == "ok"
+    assert judged({**good, "unreadable": [f"https://bank.gov.uz/{n}" for n in range(37)]}).reason == "check_fault"
+    assert judged({**good, "unreadable": "https://bank.gov.uz/1"}).reason == "check_fault"
+    monkeypatch.setattr(store, "MAX_BODY", len(json.dumps(judged(good).body, ensure_ascii=False)))
+    assert judged(good).status == "ok"
+    monkeypatch.setattr(store, "MAX_BODY", store.MAX_BODY - 1)
+    row = judged(good)
+    assert (row.status, row.reason, row.body) == ("refused", "check_fault", None)
+
+
+@pytest.mark.parametrize("time", ["2026-12-25T15:00:00+00:00", "2026-12-25T15:00:00Z"])
+def test_a_documents_time_in_iso_8601_is_taken(time: str):
+    row = judged(_with_time(time))
+    assert row.status == "ok" and row.documents[0]["time"] == time
+
+
+@pytest.mark.parametrize("time", ["yesterday", "", "2026-12-25", "2026-12-25T15:00:00", "25.12.2026 15:00", "2026-13-45T15:00:00+00:00",
+                                  "<script>alert(1)</script>", 1766674800, None, "2026-12-25T15:00:00+00:00" + " " * 20])
+def test_a_documents_time_that_is_not_iso_8601_refuses(time: Any):
+    assert judged(_with_time(time)).reason == "check_fault"
+
+
 def test_the_label_comes_from_the_address_not_from_the_research_machine():
     changed = result_of()
     changed["documents"][3]["label"] = "official"  # the press page
