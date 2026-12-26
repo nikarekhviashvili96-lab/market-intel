@@ -170,7 +170,8 @@ test("an address that names no region of the News is not found", async ({ page }
 
 // ---- PLAN-0005 T4a–T5: the menu itself (AC-1817, AC-1819, AC-1821) ----
 
-const FIVE = ["Markets", "Economy", "News", "Regulatory", "Portfolio"];
+// the owner's order of 2026-12-26 (design/OWNER-ORDER-2026-12-26.md): "Order: News, Markets, Economy, Regulatory, Portfolio"
+const FIVE = ["News", "Markets", "Economy", "Regulatory", "Portfolio"];
 const sections = (page: Page) => page.getByRole("navigation", { name: "Sections" });
 const sectionNames = (page: Page) => sections(page).getByRole("link").allInnerTexts();
 const currentSection = (page: Page) => sections(page).locator('[aria-current="page"]').allInnerTexts();
@@ -505,9 +506,22 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect.poll(() => currentSection(page)).toEqual(["Economy"]);
       // watch the buttons on screen: what each looks like the moment it becomes or stops being the open one, and 75 ms on
       await page.evaluate(() => {
+        // Since the owner's order of 2026-12-26 ("Section items are plain text; the open one is filled with the accent")
+        // an item that is not open has no fill of its own: its text stands on what is behind it — the bar or the
+        // header, both in the page's colour. So the background the contrast is measured against is the item's own
+        // fill, or, when it has none, the first solid one behind it (the header's own is the page's colour made partly
+        // see-through, over the page). The 4.5:1 below is unchanged.
+        const solid = (css: string) => /^rgb\(/.test(css) || (/^color\(/.test(css) && !css.includes("/"));
+        const ground = (e: HTMLElement) => {
+          for (let n: HTMLElement | null = e; n; n = n.parentElement) {
+            const fill = getComputedStyle(n).backgroundColor;
+            if (solid(fill)) return fill;
+          }
+          return getComputedStyle(document.body).backgroundColor;
+        };
         const look = (a: HTMLElement) => {
           const s = getComputedStyle(a);
-          return { color: s.color, background: s.backgroundColor, running: a.getAnimations().length };
+          return { color: s.color, background: ground(a), running: a.getAnimations().length };
         };
         const seen: unknown[] = [];
         (window as unknown as { seen: unknown[] }).seen = seen;

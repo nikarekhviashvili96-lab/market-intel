@@ -183,6 +183,11 @@ Every task is ticked or struck by a dated line under the deviations with the own
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during
 execution, old lines are never removed.)
 
+- 2026-12-26 — Today's look and layout change by the owner's order of 2026-12-26 (`design/OWNER-ORDER-2026-12-26.md`), which
+  replaces SPEC-0023 (REQ-2315) where they differ: "Every block is a card: card fill, 1 px line on all four sides, radius
+  14, padding 20-22 px, no shadow." and "Page title 28/700, card title 16/600, big figure 30/600, body 14, meta 12.
+  Headline of Today's main story 34/700." The tokens, the font and the shared components come first, in the pull request
+  of branch `design-new-look-1` (task D-179); Today itself is rebuilt in the order's pull request 2.
 - 2026-12-25 — PR 1: the pure functions of T4 and T6 to T9 were committed before T2 and T3, and the page that places
   all of their blocks came in one commit (T3), because every block edits the same page, browser test and stand-in
   data. Tests were written first. To undo one block: remove its component from `web/app/page.tsx`.

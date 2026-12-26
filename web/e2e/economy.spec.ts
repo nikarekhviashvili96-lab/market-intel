@@ -312,7 +312,8 @@ test("a country that is not in the list is not found, and nothing is read for it
 // ---- PLAN-0004 T4: the header's sections and the links into the Economy section (AC-1701, AC-1708), with the five
 // sections of SPEC-0018 REQ-1815 (PLAN-0005 T4a) ----
 
-const SECTION_NAMES = ["Markets", "Economy", "News", "Regulatory", "Portfolio"];
+// the owner's order of 2026-12-26 (design/OWNER-ORDER-2026-12-26.md): "Order: News, Markets, Economy, Regulatory, Portfolio"
+const SECTION_NAMES = ["News", "Markets", "Economy", "Regulatory", "Portfolio"];
 const HEADER_SHOTS = path.resolve(__dirname, "../.tmp/evening/hub");
 
 /** The section links on screen: while an answer streams in, the reader's menu waits hidden beside the shared part. */
@@ -339,7 +340,7 @@ const headerBoxes = (page: Page) =>
   });
 
 for (const [width, height] of [[375, 812], [1440, 900]] as const) {
-  test(`five sections: Markets, Economy, News, Regulatory, Portfolio at ${width} px, each whole, the right one current`, async ({ browser }) => {
+  test(`five sections: News, Markets, Economy, Regulatory, Portfolio at ${width} px, each whole, the right one current`, async ({ browser }) => {
     test.setTimeout(180_000);
     const phone = width < 640;
     const context = await browser.newContext({ viewport: { width, height }, isMobile: phone, hasTouch: phone });

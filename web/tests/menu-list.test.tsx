@@ -177,11 +177,12 @@ const tabsOf = (menu: ReturnType<typeof menuOf>) => Object.fromEntries(menu.map(
 
 describe("the shipped list", () => {
   it("has exactly five sections, in order, with the tabs of step A", () => {
-    expect(names(MENU)).toEqual(["Markets", "Economy", "News", "Regulatory", "Portfolio"]);
+    // the owner's order of 2026-12-26 (design/OWNER-ORDER-2026-12-26.md): "Order: News, Markets, Economy, Regulatory, Portfolio"
+    expect(names(MENU)).toEqual(["News", "Markets", "Economy", "Regulatory", "Portfolio"]);
     expect(menuOf("owner").map((s) => [s.name, s.href, s.tabs])).toEqual([
+      ["News", "/news", [["/news/global", "Global"], ["/news/investing", "Investing"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]]],
       ["Markets", "/markets", [["/markets", "Overview"], ["/markets/digest", "Digest"], ["/markets/weekly", "Weekly"]]],
       ["Economy", "/economy", [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"], ["/economy/emerging-markets", "Emerging Markets", ["/economy/kazakhstan", "/economy/uzbekistan", "/economy/kyrgyzstan", "/economy/armenia", "/economy/azerbaijan"]]]],
-      ["News", "/news", [["/news/global", "Global"], ["/news/investing", "Investing"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]]],
       ["Regulatory", "/regulatory", [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"]]],
       ["Portfolio", "/portfolio", [["/portfolio", "Watchlist"], ["/portfolio/portfolios", "Portfolios"], ["/portfolio/analytics", "Analytics"]]],
     ]);
@@ -509,11 +510,11 @@ describe("who sees what of the menu", () => {
     expect(row("viewer", "Economy")).toEqual(["Georgia", "United States", "Emerging Markets"]);
   });
 
-  it("a copy with News → Georgia shared gives a viewer Markets, Economy and News with Georgia only", () => {
+  it("a copy with News → Georgia shared gives a viewer News with Georgia only, Markets and Economy", () => {
     const copy = MENU.map((s) => ({ ...s, tabs: s.tabs.map((t) => (t.href === "/news/georgia" ? { ...t, sees: "everyone" as const } : t)) }));
     const viewer = menuOf("viewer", copy);
-    expect(names(viewer)).toEqual(["Markets", "Economy", "News"]);
-    expect(viewer.at(-1)!.tabs).toEqual([["/news/georgia", "Georgia"]]);
+    expect(names(viewer)).toEqual(["News", "Markets", "Economy"]);
+    expect(viewer[0].tabs).toEqual([["/news/georgia", "Georgia"]]);
     expect(firstTab("/news", "viewer", copy)).toBe("/news/georgia");
     expect(firstTab("/news", "owner", copy)).toBe("/news/global");
   });
