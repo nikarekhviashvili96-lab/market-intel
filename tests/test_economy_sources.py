@@ -205,6 +205,119 @@ def test_two_dollar_entries_are_refused() -> None:
         economy.parse_nbkr(text[:end] + text[start:end] + text[end:])
 
 
+# ── the dram: the US-dollar row of the Central Bank of Armenia's home page (D-144; PLAN-0010 deviations, 2026-12-26) ──
+ARMENIA_MIGRATION = MIGRATION.with_name("20261226002300_spec0018_armenia_rate.sql")
+
+
+def test_armenias_recorded_page_holds_one_dollar_row_and_its_date() -> None:
+    """A trimmed copy of https://www.cba.am/en/ as it answered on 2026-12-26: the public repository keeps one row."""
+    text = body("cba.html").decode("utf-8")
+    assert text.count('<tr class="news__table-row">') == 1 and ">USD</td>" in text and "Updated at: 25.12.2026" in text
+
+
+def test_armenias_dollar_rate() -> None:
+    assert values(economy.parse_cba(body("cba.html"))) == {"2026-12-25": "357.13"}
+    for_a_hundred = body("cba.html").replace(b'tr">1</td>', b'tr">100</td>')
+    assert values(economy.parse_cba(for_a_hundred)) == {"2026-12-25": "3.5713"}
+
+
+@pytest.mark.parametrize("garbage", [b"", b"<html><body>Service unavailable</body></html>", b"{}", b"\xff\xfe\x00"])
+def test_armenias_page_as_garbage_is_refused(garbage: bytes) -> None:
+    with pytest.raises(economy.EconomyParseError):
+        economy.parse_cba(garbage)
+
+
+_USD_ROW = re.compile(rb'<tr class="news__table-row">.*?</tr>', re.S)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "why"),
+    [
+        (b">Exchange Rates</h2>", b">Rates</h2>", "the heading"),
+        (b'<h2 class="news__right-title', b'<h2 class="other', "the heading"),
+        (b">USD</td>", b">EUR</td>", "0 US-dollar entries"),
+        (b">357.13</td>", b">357,13</td>", "expected form"),
+        (b">357.13</td>", b">357 13</td>", "expected form"),
+        (b">357.13</td>", b">n/a</td>", "expected form"),
+        (b">357.13</td>", b">0</td>", "not positive"),
+        (b'news__table-cell news__table-cell--value font-medium fs24 tr">357.13', b'news__table-cell font-medium fs24 tr">357.13', "expected form"),
+        (b"Updated at: 25.12.2026", b"Updated at: 2026-12-25", "no date"),
+        (b"Updated at: 25.12.2026", b"25.12.2026", "the date"),
+        (b'<span class="news__exchange-date', b'<span class="other', "the date"),
+    ],
+)
+def test_armenias_changed_page_is_refused(old: bytes, new: bytes, why: str) -> None:
+    assert old in body("cba.html"), "the case changes something"
+    with pytest.raises(economy.EconomyParseError, match=why) as refused:
+        economy.parse_cba(body("cba.html").replace(old, new))
+    assert "357" not in str(refused.value), "the log does not quote the page"
+
+
+def test_armenias_page_with_two_dollar_rows_two_boxes_or_two_dates_is_refused() -> None:
+    page = body("cba.html")
+    row = _USD_ROW.search(page).group(0)  # type: ignore[union-attr]
+    with pytest.raises(economy.EconomyParseError, match="2 US-dollar entries"):
+        economy.parse_cba(page.replace(row, row + row.replace(b"357.13", b"35.71")))
+    heading = b'<h2 class="news__right-title font-medium fs24">Exchange Rates</h2>'
+    with pytest.raises(economy.EconomyParseError, match="the heading"):
+        economy.parse_cba(page.replace(heading, heading + heading))
+    date = b'<span class="news__exchange-date fs14 font-light">Updated at: 25.12.2026</span>'
+    with pytest.raises(economy.EconomyParseError, match="the date"):
+        economy.parse_cba(page.replace(date, date + date.replace(b"25.12", b"24.12")))
+
+
+def test_a_dollar_row_outside_the_rates_box_is_not_read() -> None:
+    """The same cells before the heading or after the box's date are another table: only the box's own row counts."""
+    page = body("cba.html")
+    row = _USD_ROW.search(page).group(0)  # type: ignore[union-attr]
+    other = b"<table>" + row.replace(b"357.13", b"35.71") + b"</table>"
+    assert values(economy.parse_cba(page.replace(b"<body>", b"<body>" + other))) == {"2026-12-25": "357.13"}
+    assert values(economy.parse_cba(page.replace(b"</body>", other + b"</body>"))) == {"2026-12-25": "357.13"}
+
+
+def test_armenias_rate_in_a_run_is_held_like_the_other_banks() -> None:
+    assert values(ask_bank("CBAAMDUSD", body("cba.html"))) == {"2026-12-25": "357.13"}
+    assert economy.Economy.span("CBAAMDUSD", NOW)[1] == dt.date(2026, 12, 26), "at 22:30 UTC it is the next day in Yerevan"
+    for written in (b"35713", b"3571.3", b"35.713"):
+        with pytest.raises(economy.EconomyParseError, match="refused: implausible rate"):
+            ask_bank("CBAAMDUSD", body("cba.html").replace(b"357.13", written))
+    with pytest.raises(economy.EconomyParseError, match="refused: implausible rate"):
+        ask_bank("CBAAMDUSD", body("cba.html"), {"CBAAMDUSD": Decimal("270")})
+    with pytest.raises(economy.EconomyParseError, match="more than 30 days old"):
+        ask_bank("CBAAMDUSD", body("cba.html").replace(b"25.12.2026", b"25.10.2026"))
+
+
+def test_armenias_page_is_asked_once_for_the_dram_and_the_policy_rate() -> None:
+    """One request a day to the bank's home page serves both of its series; a failure is kept for both too."""
+    asked: list[str] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(str(request.url))
+        return httpx.Response(200, content=body("cba.html"))
+
+    with httpx.Client(transport=httpx.MockTransport(answer)) as client:
+        run = economy.Economy(client)
+        assert values(run.fetch_for("CBAAMDUSD")(*run.span("CBAAMDUSD", NOW))) == {"2026-12-25": "357.13"}
+        assert values(run.fetch_for("CBAPOLICYRATE")(*run.span("CBAPOLICYRATE", NOW))) == {"2026-12-26": "7.25"}
+    assert asked == ["https://www.cba.am/en/"]
+    with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(503))) as client:
+        run = economy.Economy(client)
+        for sid in ("CBAAMDUSD", "CBAPOLICYRATE"):
+            with pytest.raises(SourceError, match="www.cba.am answered HTTP 503"):
+                run.fetch_for(sid)(*run.span(sid, NOW))
+
+
+def test_armenias_registry_rows_match_the_reader() -> None:
+    sql = ARMENIA_MIGRATION.read_text(encoding="utf-8")
+    assert re.findall(r"^  \('([a-z]+)', '([^']+)', '([^']+)', (true|false),", sql, re.M) == [
+        ("cba", economy.SOURCES["cba"], "https://www.cba.am/en/terms-of-use/", "false")]
+    assert re.findall(r"^  \('([A-Z]+)', '([a-z]+)', ", sql, re.M) == [("CBAAMDUSD", "cba")]
+    assert "'Armenian dram per US dollar', '', 'Daily', 'none', 3," in sql and f"'{economy.CBA_RATES}'" in sql
+    assert "CBAAMDUSD" in economy._RATE_OFFSETS and "CBAAMDUSD" in economy._RATE_SEEN
+    lowered = re.sub(r"--.*", "", sql).lower()
+    assert not re.search(r"\b(update|delete|drop|alter|grant|revoke|truncate|create)\b", lowered), "inserts only"
+
+
 def test_the_registry_row_of_each_series_carries_the_answers_unit_and_frequency() -> None:
     """The migration's rows against the answers: a percentage is '%', a rate names its currency; a month is Monthly."""
     sql = MIGRATION.read_text(encoding="utf-8")
@@ -271,6 +384,7 @@ BANKS = {
     "CBUUZSUSD": ("cbu.json", b"12106.23", "cbu.uz"),
     "NBKRKGSUSD": ("nbkr.xml", b"87,4500", "www.nbkr.kg"),
     "CBARAZNUSD": ("cbar.xml", b">1.7<", "www.cbar.az"),
+    "CBAAMDUSD": ("cba.html", b">357.13<", "www.cba.am"),
 }
 
 

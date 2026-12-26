@@ -31,7 +31,7 @@
         { "href": "/economy/euro-area", "name": "Euro area", "sees": "owner", "why": "page", "sources": ["fred-third-party", "ecbdata"] },
         { "href": "/economy/united-kingdom", "name": "United Kingdom", "sees": "owner", "why": "page", "sources": ["fred-third-party", "imf"] },
         { "href": "/economy/japan", "name": "Japan", "sees": "owner", "why": "page", "sources": ["fred-third-party", "imf"] },
-        { "href": "/economy/emerging-markets", "name": "Emerging Markets", "owns": ["/economy/kazakhstan", "/economy/uzbekistan", "/economy/kyrgyzstan", "/economy/armenia", "/economy/azerbaijan"], "sees": "everyone", "why": "sources", "sources": ["imf", "wbdata", "nbk", "cbu", "nbkr", "cbar", "eurasianet", "astanatimes", "kursiv", "cbunews", "newsam", "bne", "timesca", "kg24"] }
+        { "href": "/economy/emerging-markets", "name": "Emerging Markets", "owns": ["/economy/kazakhstan", "/economy/uzbekistan", "/economy/kyrgyzstan", "/economy/armenia", "/economy/azerbaijan"], "sees": "everyone", "why": "sources", "sources": ["imf", "wbdata", "nbk", "cbu", "nbkr", "cba", "cbar", "eurasianet", "astanatimes", "kursiv", "cbunews", "newsam", "bne", "timesca", "kg24"] }
       ]
     },
     {

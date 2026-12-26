@@ -19,7 +19,8 @@ afterEach(cleanup);
 
 const NOW = new Date("2026-12-21T12:00:00Z");
 const FIVE = COUNTRIES.filter((c) => c.group === "emerging-markets");
-const MIGRATION = readFileSync(path.resolve(__dirname, "../../supabase/migrations/20261225000400_spec0018_emerging_markets_figures.sql"), "utf-8");
+// the dram's rate came by a migration of its own (D-144)
+const MIGRATION = ["20261225000400_spec0018_emerging_markets_figures.sql", "20261226002300_spec0018_armenia_rate.sql"].map((name) => readFileSync(path.resolve(__dirname, "../../supabase/migrations", name), "utf-8")).join("\n");
 /** The registry rows of the migration: id → source, short title, units, symbol, frequency, credit line. */
 const REGISTRY = new Map(
   [...MIGRATION.matchAll(/\('([A-Z0-9]+)', '([a-z]+)', '([^']*)', '([^']*)',\s*'[^']*',\s*'([^']*)', '([^']*)', '([^']*)', 'none', (\d+),\s*'([^']*)'/g)].map((m) => [
@@ -68,7 +69,7 @@ describe("five entries on the one template (T6)", () => {
   });
 
   it("every series of an entry is in the migration, is read once, and stands in one group only", () => {
-    expect(REGISTRY.size, "the check itself: the migration's rows were read").toBe(29);
+    expect(REGISTRY.size, "the check itself: the migrations' rows were read").toBe(30);
     const all = FIVE.flatMap((c) => c.reads.flatMap((r) => r.ids));
     expect(new Set(all).size, "no two entries share a series").toBe(all.length);
     expect([...all].sort()).toEqual([...REGISTRY.keys()].sort());
@@ -81,7 +82,8 @@ describe("five entries on the one template (T6)", () => {
       // the spec's order: inflation, GDP growth, the currency per US dollar
       const key = c.keyFigures.tiles.map(seriesOf);
       expect(key.slice(0, 2).map((id) => id.slice(0, -3)), c.slug).toEqual(["IMFCPIYOY", "WBGDPGROWTH"]);
-      expect(key.length, `${c.slug}: Armenia's central bank could not be read (PLAN-0010, deviations)`).toBe(c.slug === "armenia" ? 2 : 3);
+      expect(key.length, c.slug).toBe(3);
+      expect(key[2], `${c.slug}: the third is its central bank's rate`).toMatch(/^[A-Z]{3,4}[A-Z]{3}USD$/);
       // one history chart per key figure, each of that figure alone
       expect(linesOf(c), c.slug).toEqual(key.map((id) => [id]));
     }
@@ -157,7 +159,7 @@ describe("what the five ask of the template (T7)", () => {
   });
 
   it("a viewer's page holds nothing of a source that is not shareable; the owner's page has it", () => {
-    for (const [slug, id, bank] of [["uzbekistan", "CBUUZSUSD", "Central Bank of Uzbekistan"], ["kyrgyzstan", "NBKRKGSUSD", "National Bank of the Kyrgyz Republic"], ["azerbaijan", "CBARAZNUSD", "Central Bank of Azerbaijan"]] as const) {
+    for (const [slug, id, bank] of [["uzbekistan", "CBUUZSUSD", "Central Bank of Uzbekistan"], ["kyrgyzstan", "NBKRKGSUSD", "National Bank of the Kyrgyz Republic"], ["armenia", "CBAAMDUSD", "Central Bank of Armenia"], ["azerbaijan", "CBARAZNUSD", "Central Bank of Azerbaijan"]] as const) {
       const entry = countryOf(slug)!;
       const owner = draw(entry, "owner").innerHTML;
       expect(owner, slug).toContain(`/series/${id}`);

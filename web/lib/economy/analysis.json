@@ -72,11 +72,12 @@
       "slug": "armenia",
       "name": "Armenia",
       "adjectives": ["Armenian"],
-      "key": ["IMFCPIYOYARM", "WBGDPGROWTHARM"],
+      "key": ["IMFCPIYOYARM", "WBGDPGROWTHARM", "CBAAMDUSD"],
       "figures": [
         { "id": "IMFCPIYOYARM", "digits": 1 },
         { "id": "WBGDPGROWTHARM", "digits": 1 },
-        { "id": "WBUNEMPARM", "digits": 1 }
+        { "id": "WBUNEMPARM", "digits": 1 },
+        { "id": "CBAAMDUSD", "digits": 2 }
       ],
       "forecasts": [
         { "id": "IMFWEOGDPFARM", "digits": 1 },
