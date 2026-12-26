@@ -26,7 +26,7 @@ const PRINT_CSS = `
   [data-letter] > header { gap: 1px; }
   [data-letter] h1 { font-size: 18pt; }
   [data-letter] h2 { font-size: 11pt; }
-  [data-letter] h2.section-title { font-size: 13pt; padding-top: 4px; border-top-width: 2px; }
+  [data-letter] h2[data-part] { font-size: 13pt; padding-top: 4px; }
   [data-letter] h3, [data-letter] [data-testid="weekly-week"] { font-size: 11pt; }
   [data-letter] p, [data-letter] li { line-height: 1.35; }
   [data-letter] section p { font-size: 9.6pt; }
@@ -38,6 +38,8 @@ const PRINT_CSS = `
   [data-letter] [data-testid="weekly-unread"] li { margin-bottom: 3px; }
 }`;
 
+/** A part's title: the letter's own larger heading, in the text colour in both themes (no amber title in dark). */
+const PART_TITLE = "text-[20px] leading-tight font-semibold";
 const QUIET = "text-xs text-muted-foreground";
 const TEXT = "text-base leading-relaxed break-words";
 
@@ -96,9 +98,10 @@ export default function WeeklyIssueView({ issue }: { issue: WeeklyRow }) {
           </Link>
           <PrintButton />
         </div>
-        <h1 className="font-serif text-[28px] leading-tight font-semibold break-words sm:text-[40px] dark:text-accent">{issue.title}</h1>
+        {/* the owner's order of 2026-12-26: the page title 28/700, one typeface, no amber title in dark */}
+        <h1 className="type-page-title break-words">{issue.title}</h1>
         {body.week ? (
-          <p className="font-serif text-[19px] break-words text-ink-2" data-testid="weekly-week">
+          <p className="text-base break-words text-ink-2" data-testid="weekly-week">
             {body.week}
           </p>
         ) : null}
@@ -109,8 +112,8 @@ export default function WeeklyIssueView({ issue }: { issue: WeeklyRow }) {
       </header>
       {body.market.length ? (
         <section className="flex flex-col gap-4" data-testid="weekly-part-one">
-          <h2 className="section-title">Part one — Investment</h2>
-          <h3 className="font-serif text-[19px] leading-snug font-semibold">The week in the markets</h3>
+          <h2 data-part className={PART_TITLE}>Part one — Investment</h2>
+          <h3 className="type-card-title">The week in the markets</h3>
           {body.market.map((p, i) => (
             <div key={i} className="flex flex-col gap-1" data-testid="weekly-paragraph">
               <p className={TEXT}>{p.text}</p>
@@ -121,7 +124,7 @@ export default function WeeklyIssueView({ issue }: { issue: WeeklyRow }) {
       ) : null}
       {body.ai.length ? (
         <section className="flex flex-col gap-5" data-testid="weekly-part-two">
-          <h2 className="section-title">Part two — AI</h2>
+          <h2 data-part className={PART_TITLE}>Part two — AI</h2>
           {body.ai.map((item, i) => (
             <AiItem key={i} item={item} />
           ))}

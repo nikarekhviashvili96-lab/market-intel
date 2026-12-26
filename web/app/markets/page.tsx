@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import DigestCard from "@/app/components/DigestCard";
 import { LinesChart } from "@/app/components/lazy-charts";
 import Link from "next/link";
-import { CARD, CARD_GRID, CARD_ROWS, CardBlock } from "@/app/components/CardBlock";
+import { CARD, CARD_GRID, CARD_ROWS } from "@/app/components/CardBlock";
 import { NoAccessBody, NoData } from "@/app/components/Page";
 import { PageTitle } from "@/app/components/PageTitle";
 import { SignalMark } from "@/app/components/SignalMark";
@@ -137,17 +137,16 @@ const TILES = `${CARD_GRID} grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-co
  *  page, for a reader whose menu has it (SPEC-0018 REQ-1818: nothing of a hidden entry is in a viewer's page). */
 function Headlines({ items, now, all }: { items: FeedItem[]; now: Date; all: string | null }) {
   return (
-    <CardBlock
-      title="Latest headlines"
-      className="h-full"
-      action={
-        all ? (
-          <Link href={all} className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline">
+    // the section keeps its own name ("Latest headlines"): the viewer checks find the block by it (e2e/cache.spec.ts)
+    <section aria-label="Latest headlines" className={`${CARD} h-full`}>
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="type-card-title min-w-0">Latest headlines</h2>
+        {all ? (
+          <Link href={all} className="type-meta inline-flex min-h-11 shrink-0 items-center font-medium text-primary underline-offset-2 hover:underline">
             All news
           </Link>
-        ) : undefined
-      }
-    >
+        ) : null}
+      </div>
       {items.length ? (
         <ul className={`${CARD_ROWS} [&>*]:py-2`}>
           {items.map((it) => (
@@ -170,7 +169,7 @@ function Headlines({ items, now, all }: { items: FeedItem[]; now: Date; all: str
       ) : (
         <NoData>No headlines have been loaded yet.</NoData>
       )}
-    </CardBlock>
+    </section>
   );
 }
 
