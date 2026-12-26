@@ -13,6 +13,9 @@ type Figure = { id: string; digits: number };
 type Listed = { slug: string; name: string; key: string[]; figures: Figure[]; forecasts: Figure[]; notGiven: string[]; news: string };
 const listed = Object.values(analysis.countries) as Listed[];
 const listedOf = (c: Country) => listed.find((l) => l.slug === c.slug)!;
+/** The pages of PLAN-0015 have no analysis: SPEC-0018 REQ-1810 names the seven pages it is written for. */
+const NOT_WRITTEN = ["euro-area", "japan", "united-kingdom"];
+const WRITTEN = COUNTRIES.filter((c) => !NOT_WRITTEN.includes(c.slug));
 
 const seriesOf = (t: TileSpec): string => {
   if ("base" in t) return t.base;
@@ -28,10 +31,12 @@ const digitsOf = (id: string, digits?: number) =>
 describe("the figures a country's analysis is written from", () => {
   it("names the seven country pages, each once", () => {
     expect(Object.keys(analysis.countries)).toEqual(["kz", "uz", "kg", "am", "az", "ge", "us"]);
-    expect(sorted(listed.map((l) => l.slug))).toEqual(sorted(COUNTRIES.map((c) => c.slug)));
+    expect(sorted(listed.map((l) => l.slug))).toEqual(sorted(WRITTEN.map((c) => c.slug)));
+    // every other page is named here, so a new country page must either get its list or be added on purpose
+    expect(sorted(COUNTRIES.map((c) => c.slug).filter((s) => !listed.some((l) => l.slug === s)))).toEqual(NOT_WRITTEN);
   });
 
-  it.each(COUNTRIES.map((c) => [c.name, c] as const))("%s: exactly the figures its page shows as stored", (_, c) => {
+  it.each(WRITTEN.map((c) => [c.name, c] as const))("%s: exactly the figures its page shows as stored", (_, c) => {
     const l = listedOf(c);
     const tiles = [...c.keyFigures.tiles, ...[...c.indicators, ...c.more].flatMap((g) => g.tiles)];
     const asStored = tiles.filter((t) => t.kind === "series" && t.derive === "raw");
@@ -51,7 +56,7 @@ describe("the figures a country's analysis is written from", () => {
   });
 
   it("the news each page's own block draws from", () => {
-    for (const c of COUNTRIES) {
+    for (const c of WRITTEN) {
       const l = listedOf(c);
       if (!c.news) expect(l.news).toBe("none");
       else if ("region" in c.news) {
