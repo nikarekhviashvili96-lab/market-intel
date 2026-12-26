@@ -379,8 +379,9 @@ async function MoversBlock() {
     );
   };
   return (
-    <Block id="movers" title="Your watchlist's movers" href="/portfolio" link="Watchlist" className={ONE_THIRD}>
-      <ul className={CARD_ROWS}>
+    // beside the taller chart the two rows share the card's height, so no empty area gathers under them
+    <Block id="movers" title="Your watchlist's movers" href="/portfolio" link="Watchlist" className={`${ONE_THIRD} lg:flex lg:flex-col`}>
+      <ul className={`${CARD_ROWS} lg:flex-1 lg:[&>li]:flex-1`}>
         {row("up", up)}
         {row("down", down)}
       </ul>
