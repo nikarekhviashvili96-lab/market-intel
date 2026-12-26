@@ -413,7 +413,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await scan(page, `the issue, ${scheme}, ${width} px`);
         await noSidewaysScroll(page);
         const tint = await read.getByTestId("issue-why").evaluate((el) => getComputedStyle(el).backgroundColor);
-        expect(tint.replace(/\s/g, ""), `${scheme}: "Why it matters" stands on the accent tint`).toBe(scheme === "light" ? "rgba(59,92,135,0.1)" : "rgba(224,172,121,0.14)");
+        expect(tint.replace(/\s/g, ""), `${scheme}: "Why it matters" stands on the accent tint`).toBe(scheme === "light" ? "rgba(43,90,158,0.1)" : "rgba(224,172,121,0.14)"); // light: the tint of the accent of the owner's order of 2026-12-26 (#2B5A9E)
         await page.screenshot({ path: `test-results/screens/newsletter-issue-${scheme}-${width}.png`, fullPage: true });
       }
       await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
