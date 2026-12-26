@@ -27,8 +27,10 @@ export const TENORS = [
 
 // "price": an ETF's adjusted close in dollars, its changes in % (SPEC-0003 REQ-305)
 type Derive = "raw" | "yoy" | "growth" | "change" | "2s10s" | "price";
-/** `digits`: an exchange rate's decimals where its source publishes other than four. */
-export type TileDef = { base: string; derive: Derive; suffix?: string; digits?: number };
+/** `digits`: an exchange rate's decimals where its source publishes other than four. `oneDecimal`: a percentage its
+ *  publisher gives to one decimal, changing in percentage points — said by the country's entry, on the server, for a
+ *  series lib/headline.ts may not name because that file is sent to the browser (SPEC-0024: an unemployment rate). */
+export type TileDef = { base: string; derive: Derive; suffix?: string; digits?: number; oneDecimal?: true };
 
 // The six ETFs, from Yahoo Finance with FMP as fallback (SPEC-0004, owner 2026-11-29, D-033; replaces D-032's SPY only)
 export const ETFS = ["SPY", "QQQ", "IWM", "GLD", "TLT", "BNO"];
@@ -119,7 +121,7 @@ export function buildTile(def: TileDef, data: Map<string, SeriesData>, role: "ow
   // lib/headline.ts: a derived percent change or a one-decimal headline changes in pp, a rate in bp, an index or an
   // exchange rate in its own unit; payrolls in thousands; an ETF in % of its price.
   const head =
-    def.derive === "raw" ? headlineOf(def.base, base.row.units, base.row.unit_symbol, def.digits) : { digits: 1, change: "pp" };
+    def.derive === "raw" && !def.oneDecimal ? headlineOf(def.base, base.row.units, base.row.unit_symbol, def.digits) : { digits: 1, change: "pp" };
   const thousands = (v: number) => {
     const r = Math.round(v);
     return `${r > 0 ? "+" : ""}${trueMinus(r.toLocaleString("en-US"))}K`;

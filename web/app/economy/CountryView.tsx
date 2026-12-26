@@ -271,7 +271,7 @@ const WIDE = "min-w-0 lg:col-span-2";
 const STACK = "flex min-w-0 flex-col gap-[var(--card-gap)]";
 
 /** The page's data in rows of cards (the owner's order of 2026-12-26). Row 2: "the main chart two thirds, exchange
- *  rates in one card one third"; where the entry has no exchange-rate card, the figure cards of its groups stand in
+ *  rates in one card one third", with the figure cards of the groups that have no chart left under it; where the entry has no exchange-rate card, the figure cards of its groups stand in
  *  that third, one under another, and with none of those the next chart (SPEC-0018 §9a "No exchange rate"). "Then the
  *  rest of the data in the same cards": a group's figures one third beside its chart two thirds; charts left over
  *  stand two to a row, a last one alone takes the row; figure cards left over share a row. On a phone every row is one
@@ -282,7 +282,16 @@ function DataRows({ main, rates, groups }: { main: React.ReactNode; rates: React
   const figures: React.ReactNode[] = [];
   let side: React.ReactNode = rates;
   let rest = groups;
-  if (main && !side) {
+  if (main && side) {
+    // under the exchange-rate card, in the same third: the figure cards of the groups that have no chart left to stand
+    // beside — so a short card of rates does not leave most of its third empty ("No large empty areas"), and those
+    // figures need no row of their own
+    const under = groups.filter((g) => g.figures && g.charts.length === 0);
+    if (under.length) {
+      side = <div className={`${STACK} h-full`}>{[side, ...under.map((g) => g.figures)].map((c, i) => <div key={i} className="flex-1">{c}</div>)}</div>;
+      rest = groups.map((g) => (under.includes(g) ? { ...g, figures: null } : g));
+    }
+  } else if (main && !side) {
     const cards = groups.flatMap((g) => (g.figures ? [g.figures] : []));
     if (cards.length) {
       side = cards.length > 1 ? <div className={STACK}>{cards.map((c, i) => <div key={i} className="flex-1">{c}</div>)}</div> : cards[0];

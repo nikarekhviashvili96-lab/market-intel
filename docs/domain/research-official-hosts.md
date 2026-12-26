@@ -17,9 +17,10 @@ The owner's order of 2026-12-26: a central bank, supervisor, resolution authorit
 database whose address does not end in `.gov` or `.gov.xx` is labelled "Press, blog or other" on a report. This file
 records, for Georgia, Kazakhstan, Uzbekistan, Kyrgyzstan, Armenia, Azerbaijan, the United Kingdom, Japan and the United
 States, which addresses were added to `ingest/research/hosts.txt`, where each was seen and what the site says about
-automated reading and re-use; which sites are never opened; and which wait for the owner.
+automated reading and re-use; which sites are never opened; and the four that waited for the owner and were labelled
+official on the owner's word the same evening (their own section, with how they were read).
 
-How it was done, all on **2026-12-26**:
+How the first run was done, all on **2026-12-26**:
 
 - **The address** was taken from a link on a page opened in this run: IADI's list of members, the BIS list of member
   central banks, a government site that already counts as official by the `.gov.xx` rule, or the own site of an
@@ -90,22 +91,43 @@ Never opened either, by the "no" list that was there before (`ingest/newsletter_
 
 So for the United Kingdom, Research can today read only the law itself (`legislation.gov.uk`) and `gov.uk`.
 
-## Waits for the owner: terms not read (4)
+## Legal databases and a parliament, official on the owner's word (4)
 
-Nobody could read these four sites' terms in the run of 2026-12-26: the tool was shown no terms text. Two of them
-(`lex.uz`, `e-qanun.az`) have no robots file at all; the robots files of the other two do not forbid our reader. Until the
-owner decides they have **no line** in `hosts.txt`: a report calls them "Press, blog or other", their front page is not
-opened without a search, and they are on **no** "no" list, because nothing is known to forbid them. If a search shows
-one of them, the reader opens it like any other site and obeys its robots.txt. What is known:
+These four waited for the owner because the first run could not read their terms. **The owner's word, 2026-12-26
+(evening):** "lex.uz, adilet.zan.kz, kenesh.kg and e-qanun.az: label them official, since they are state legal databases
+and a parliament; keep to their robots.txt, and if you find terms that forbid reading, never open them. The FCA and the
+FSCS stay never opened."
 
-| Host | Institution, as the source page names it | What it is | Address seen on | robots.txt | Terms and copyright |
+What was done on **2026-12-26** (evening), on the sites themselves, with the reader's own name and a few requests per
+site: robots.txt was asked for; the front page and the page or file the site gives as its terms were saved and read
+**in full, as the site sent them** (no summarising tool). Three of the four build their pages by script, so for them
+the front page's own script file was read to find the footer and a terms link. **Result: none of the four publishes
+terms that forbid such reading, so all four have a line of class `official` in `ingest/research/hosts.txt`.** Two of
+them publish no terms page that could be found; that is written plainly in their rows. Where each address was seen on
+another official site is the finding of the first run of the same day and was not opened again.
+
+| Host | Institution, as its own site names it | What it is | Address seen on | robots.txt (read 2026-12-26) | Terms and copyright (read 2026-12-26) |
 |---|---|---|---|---|---|
-| `lex.uz` | National database of legislation of the Republic of Uzbekistan, run by the "Adolat" centre under the Ministry of Justice | legal database | the central bank's front page <https://cbu.uz/en/> | no file | footer copyright; a page "Terms of Information" (`/en/axborot`) showed no text to the tool: not read |
-| `adilet.zan.kz` | "Adilet" legal information system of Kazakhstan | legal database | the financial-market agency's page on the government site, <https://www.gov.kz/memleket/entities/ardfm?lang=en>, which links the Constitution and laws there | act pages open to robots in general; search, login and parts of `/api/` closed; crawlers that collect text for model training are refused by name (ours is not among the names) | the front page showed no text to the tool: not read. The pages are built by script, so the reader may get no text |
-| `kenesh.kg` | Jogorku Kenesh of the Kyrgyz Republic | parliament | the deposit insurer's and the National Bank's sites (<https://www.nbkr.kg/index.jsp?lang=ENG>) | closes user, search and service paths; its comment says search engines and AI bots are admitted | the front page showed no text to the tool: not read |
-| `e-qanun.az` | Unified Electronic Database of Legal Acts (Azerbaijan) | legal database | the Ministry of Justice, <https://justice.gov.az/en/activities/12> | no file | the front page showed no text to the tool: not read |
+| `lex.uz` | National database of legislation of the Republic of Uzbekistan. Its terms page: "Данный информационный ресурс является официальным сайтом Центра правовой информатизации при Министерстве юстиции Республики Узбекистан"; footer: "State institution 'The National center of legal information Adolat' under the Ministry of justice of the Republic of Uzbekistan" | legal database | the central bank's front page <https://cbu.uz/en/> (first run); its own footer links the Ministry of Justice | **no file**: <https://lex.uz/robots.txt> answers 404 "page not found". By the reader's rule nothing is closed | <https://lex.uz/ru/axborot> ("Условия предоставления информации"; the English page `/en/axborot` carries the heading and no text): "Вы можете использовать информацию, полученную на данном информационном ресурсе только для персональных целей. Любое копирование, распространение, продажа, передача полученных данных в целях получения прибыли не допускается без письменного разрешения владельца. Использование информации (за исключением текста нормативно-правовых актов) на других ресурсах допускается с указанием ссылки на источник." In English: the information may be used for personal purposes only; copying, distributing, selling or passing it on for profit needs the owner's written permission; use on other resources (the text of legal acts excepted) is allowed with a link to the source. **Nothing on automated reading.** |
+| `adilet.zan.kz` | National Digital Legal System "Adilet"; its user agreement names the operator: the Republican State Enterprise "Institute of Legislation and Legal Information of the Republic of Kazakhstan" of the Ministry of Justice of the Republic of Kazakhstan | legal database | the financial-market agency's page on the government site, <https://www.gov.kz/memleket/entities/ardfm?lang=en> (first run) | <https://adilet.zan.kz/robots.txt>, for all robots: closed are `/api/` (but open again: `/api/documents/by-ngr/`, `/api/documents/*/versions`, `/api/documents/latest-by-category`, `/api/documents/type-counts`, `/api/documents/*$`), `/api/documents/search`, `/api/documents/*/content`, `/api/documents/*/files/`, `/api/documents/*/comments`, `/api/documents/*/related`, `/search`, `/advanced-search`, `/login`, `/register`, `/profile`, `/workspace`, `/admin`, `/super-admin`, `/documentation`, `/*?tab=*`; everything else open (`Allow: /`). Eighteen crawlers that collect text to train models (GPTBot, ClaudeBot, anthropic-ai, CCBot and others) and eight SEO scanners are refused everything by name; the reader's name is not among them. The file's comment says agents that open a page at a person's request are left open on purpose | the user agreement, a file linked from the site's script as "Terms of Use", <https://adilet.zan.kz/legal/polzovatelskoe-soglashenie-en.docx> (Russian: `/legal/polzovatelskoe-soglashenie.docx`). Clause 4.4.4, the user must refrain from: "use of automated data collection tools (bots, scripts, parsers) creating excessive load on the System's infrastructure". Clause 4.3.2, the user may: "Use the materials of the System for personal, informational, research and professional purposes. When citing and disseminating the materials of the System, indication of the NDLS 'Adilet' as the source of information shall be mandatory." Clause 1.7: "The texts of official normative legal acts of the Republic of Kazakhstan posted in the System are not objects of copyright". **Automated tools are forbidden only where they put excessive load on the system**; the reader pauses between requests and has a limit of requests per run (`ingest/research/fetch.py`) |
+| `kenesh.kg` | Jogorku Kenesh of the Kyrgyz Republic ("Кыргыз Республикасынын Жогорку Кеңеши", the front page's own title; the robots file's first line: "Жогорку Кеңеш — https://kenesh.kg") | parliament | the deposit insurer's and the National Bank's sites (<https://www.nbkr.kg/index.jsp?lang=ENG>, first run) | <https://kenesh.kg/robots.txt>, for all robots: closed are `/user`, `/kg/user`, `/ru/user`, `/esi`, `/kg/esi`, `/ru/esi`, `/search`, `/kg/search`, `/ru/search`; nothing else. Its comment: "Поисковики и ИИ-боты (GPTBot, ClaudeBot, PerplexityBot, Google-Extended и др.) допускаются" (search engines and AI bots are admitted) | **terms not found.** The site map (<https://kenesh.kg/sitemap.xml>) and the footer menu (<https://kenesh.kg/api/menus?slug=footer>) name no terms, rules-of-use or copyright page; the footer's copyright line is loaded by script and was not read |
+| `e-qanun.az` | Unified electronic database of legal acts; the site's script puts the name "Azərbaycan Respublikasının Ədliyyə Nazirliyi" (Ministry of Justice of the Republic of Azerbaijan) in the page header and links the ministry's site and social pages | legal database | the Ministry of Justice, <https://justice.gov.az/en/activities/12> (first run) | **no file**: <https://e-qanun.az/robots.txt> answers 404. By the reader's rule nothing is closed | **terms not found.** The front page is empty until its script runs; the script (`/_next/static/chunks/pages/_app-….js`) links no terms or copyright page, only the front page, `/law`, the ministry and a user manual (`images.e-qanun.az/telimat/telimat.pdf`, not opened). The footer's copyright words are loaded from the site's interface and were not read |
 
-The owner's choice for each: label it official (put its line back), leave it as press, or put it on the "no" list.
+For the owner to know:
+
+- **`lex.uz` allows "personal purposes" only.** It was labelled official because the terms do not forbid reading, the
+  dashboard is the owner's own and its reports are shown to nobody else. If Research's reports are ever shown to other
+  people or sold, this site's line must be looked at again. To undo: in `ingest/research/hosts.txt` delete the line
+  (the site is "press" again) or change its class to `forbidden` (never opened), and move its row here.
+- **`adilet.zan.kz` and `e-qanun.az` build their pages by script**, and `kenesh.kg` too: a plain request gets an almost
+  empty page, and Adilet's robots.txt closes the address its script takes an act's text from (`/api/documents/*/content`).
+  So the reader may get little or no text from these sites; the label does not change that, and nothing was built to
+  go around it.
+- **A site with no robots.txt** (`lex.uz`, `e-qanun.az`) has, by the reader's rule, closed nothing; "keep to their
+  robots.txt" is then kept by asking for the file before the site's first page in every run, which the reader does
+  (`ingest/research/reader.py`, `_check_robots`).
+- Not verified: the terms of `kenesh.kg` and `e-qanun.az` (none found, which is not proof that none exist); the
+  Uzbek and Kazakh wording of the two terms read (only the Russian and English texts were read).
 
 ## Not labelled official, and why (5) — not closed
 

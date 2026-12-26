@@ -3,7 +3,7 @@ id: economy-central-asia-caucasus-sources
 type: domain
 title: Economy hub, five countries (Kazakhstan, Uzbekistan, Kyrgyzstan, Armenia, Azerbaijan) — figures, news feeds, terms, runner reachability
 status: living
-updated: 2026-12-25
+updated: 2026-12-26
 related:
   - "[[news-and-radar-sources]]"
   - "[[georgia-sources]]"
@@ -392,6 +392,56 @@ One request per address from the build machine, through the daily job's own requ
 - **Armenia's web page answers** although its exchange-rate address (`api.cba.am`) did not on the same day.
 - The Kyrgyz page also names a file "for automatic loading" with its policy and overnight rates,
   `http://www.nbkr.kg/XML/weeklyRates.xml`: **not requested**; the spec names the page.
+
+## Re-checked for D-144 (2026-12-26, 12:05–12:12 UTC): the Central Bank of Armenia, its terms and the dram's rate
+
+Six requests from the build machine with the daily job's HTTP client and its ordinary user agent
+(`python-httpx/0.28.1`), no key, each address once. This section replaces what sections 2.4 and "Not verified" say of
+this bank's terms ("terms not found").
+
+| Address | Answer | What it holds |
+|---|---|---|
+| `https://www.cba.am/robots.txt` | **302 to `/`: no rules are published** | — |
+| `https://api.cba.am/robots.txt` | **no connection** (21 s) | — |
+| `POST https://api.cba.am/exchangerates.asmx` (`ExchangeRatesLatestByISO`, USD) | **no connection** (21 s) — the fifth failed try in two days (three on 2026-12-25) | nothing: the service's answer is still not recorded |
+| `https://www.cba.am/en/` (home page) | 200, 63 kB, 1.3 s | the box "Exchange Rates": "USD", "1", "357.13", a change of "0.06", and under the table "Updated at: 25.12.2026" (also EUR and RUB); the policy rate "7.25%" as before |
+| `https://www.cba.am/en/terms-of-use/` | 200, 43 kB | the bank's terms of use, quoted below |
+| `https://www.cba.am/en/exchange-rates-retrieval/` | 200, 41 kB | the bank's own page on its rates service, quoted below |
+
+- **Terms of use** (`https://www.cba.am/en/terms-of-use/`, read in full, English version): "By accessing or using the
+  Website, you agree to be bound by the terms and conditions set forth herein". On the content: "All content, including
+  but not limited to text, graphics, logos, images, audio clips, digital downloads, and software, available on the
+  Website is the property of Central Bank or its licensors and is protected by copyright, trademark, and other
+  intellectual property laws." On its use: "The information provided on the Website is for general informational
+  purposes only and does not constitute financial, investment, or legal advice." And: "In case of conflict between the
+  English and Armenian versions of these Terms and the texts in different languages, the Armenian shall prevail." (the
+  Armenian version was not read). **Nothing in them speaks of automated reading, robots or scraping, and nothing
+  forbids reading the site; nothing gives leave to republish its content either.** So: reading is not forbidden; the
+  values stay owner only.
+- **The bank invites programs to read its rates** (`https://www.cba.am/en/exchange-rates-retrieval/`): "Below mentioned
+  functions give access to receive information about CBA rates and integrate them to your web parts." It lists
+  `ExchangeRatesByDate`, `ExchangeRatesByDateByISO`, `ExchangeRatesLatest` ("Retrieve the latest published rates.
+  Including trend. Recommanded for Web sites integration."), `ExchangeRatesLatestByISO` and `ISOCodes`, all at
+  `http://api.cba.am/exchangerates.asmx` — the host that does not accept a connection from the build machine. A GitHub
+  runner reached it once (section 3, 2026-12-22); whether it still does was not tried.
+- **Where the dram's rate is read from, therefore: the home page**, the same address and the same single daily request
+  as the policy rate (PLAN-0012). Markup: `h2.news__right-title` "Exchange Rates"; a `table.news__table` with a row per
+  currency of four `td.news__table-cell` (code, the number of units, the rate with `news__table-cell--value`, the
+  change); then `span.news__exchange-date` "Updated at: DD.MM.YYYY". No script is needed. A trimmed copy with the
+  US-dollar row alone: `tests/fixtures/economy/cba.html`. The reader (`ingest/economy.py`, `parse_cba`) run once on the
+  full page as fetched (not in the repository): 357.13 for 2026-12-25.
+- **How the rate is dated**: by the box's "Updated at" day. On Saturday 2026-12-26 the page still said 25.12.2026
+  (Friday), so the bank does not move the date on a weekend. Whether "Updated at" is the day the rate was set or the
+  day it applies to was **not established**; the other four banks' files give the day the rate applies to.
+- **History**: the home page holds the newest rate only; the page `https://www.cba.am/en/exchange-rates-archive/` is
+  linked from it and was **not requested**. The stored history therefore begins with the first daily run.
+- **Seen by the way, never requested**: the home page ends with a link without text to an address of random letters
+  (a trap for crawlers that follow every link, by its look). The job asks for the one address written in its code and
+  follows no link from a page.
+- **Other sources of the dram's rate that were not used** (a new source is the owner's decision): the bank's own rates
+  service above, once its answer can be recorded; the IMF's `ER` data set, on the IMF service the job already asks for
+  other figures (section 2.2: monthly, Armenia to 2026-M10 as seen on 2026-12-22 — a monthly figure two months late,
+  not a daily rate). BIS statistics were not looked at.
 
 ## 5. Each feed's terms on AI use (SPEC-0018's named task before step D, read 2026-12-25)
 

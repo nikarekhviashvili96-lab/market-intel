@@ -8,7 +8,10 @@ import type { CategoryName, Region } from "@/lib/news-category";
 import type { TileDef } from "@/lib/overview";
 import type { PORTFOLIOS } from "@/lib/pension";
 import { EMERGING_MARKETS } from "./emerging-markets";
+import { EURO_AREA } from "./euro-area";
 import { GEORGIA } from "./georgia";
+import { JAPAN } from "./japan";
+import { UNITED_KINGDOM } from "./united-kingdom";
 import { UNITED_STATES } from "./united-states";
 
 /** A tile: a registry series (lib/overview.ts buildTile), or one of the fund tiles of lib/pension.ts. These can stand in
@@ -94,6 +97,9 @@ export type Country = {
   /** the group the country belongs to: its page is there only for a reader who sees at least three of its key figures
    *  (lib/economy/listed.ts), and it has no tab of its own. Without it: a tab of its own, always there. */
   group?: CountryGroup;
+  /** the page is the owner's alone (SPEC-0024 REQ-2405): for anyone else its address is "not found", asked on the
+   *  server before the page's frame is sent (app/economy/[country]/page.tsx); its tab is the owner's in lib/menu.json */
+  ownerOnly?: true;
   /** a figure's period is followed by its frequency: "Nov 2026, monthly" */
   frequency?: true;
   /** a figure that is not stored, or that the reader may not see, is left out whole: tile, chart and credit line;
@@ -128,8 +134,9 @@ export type Country = {
 /** How many of an entry's key-figure candidates the key line shows (SPEC-0018 REQ-1801: "the first four"). */
 export const KEY_LINE = 4;
 
-/** In the order of the Economy tabs (SPEC-0018 REQ-1803), then each group's countries in the order of its row. */
-export const COUNTRIES: readonly Country[] = [GEORGIA, UNITED_STATES, ...EMERGING_MARKETS];
+/** In the order of the country row (the owner's order of 2026-12-26: "Georgia, United States, Euro area, United
+ *  Kingdom, Japan, Emerging Markets"), then each group's countries in the order of its row. */
+export const COUNTRIES: readonly Country[] = [GEORGIA, UNITED_STATES, EURO_AREA, UNITED_KINGDOM, JAPAN, ...EMERGING_MARKETS];
 
 /** The Economy section's tabs and Today's quick links: [address, name] of every country outside a group, in the list's
  *  order; the menu's list (lib/menu.json) names the same. */

@@ -1,6 +1,7 @@
 """SPEC-0018 REQ-1804, REQ-1814; PLAN-0010 T2 (CI database): the Emerging Markets sources and series are in the registry
 as the owner approved them; a viewer reads the figures of the shareable sources only; the job can store every one of
-them; the Radar's World Bank feed is as it was. The Central Bank of Armenia is not there (the plan's deviations)."""
+them; the Radar's World Bank feed is as it was. The Central Bank of Armenia is not in that migration (the plan's
+deviations): its rows came on 2026-12-26 and have a file of their own, tests/db/test_armenia_rate.py."""
 
 from __future__ import annotations
 
@@ -42,7 +43,8 @@ def seed(s) -> None:
 def test_the_sources_and_their_sharing(s) -> None:
     s.admin()
     assert dict(s.rows("select id, shareable from core.sources where id = any(%s)", (list(SHAREABLE),))) == SHAREABLE
-    assert s.rows("select count(*) from core.sources where id = 'cba'") == [(0,)]
+    # the Central Bank of Armenia came by a later migration, owner only (tests/db/test_armenia_rate.py)
+    assert s.rows("select shareable from core.sources where id = 'cba'") == [(False,)]
 
 
 def test_the_series_have_a_unit_a_frequency_a_stale_rule_and_a_credit_line(s) -> None:

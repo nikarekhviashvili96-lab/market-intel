@@ -1,6 +1,6 @@
 // The five countries of the group "emerging-markets" (SPEC-0018 step B, PLAN-0010 T6). They have the same sources but
 // for the central bank, so one small builder makes the five entries and they cannot drift apart; the template reads an
-// entry and nothing else. The series are in the migration 20261225000400; facts and terms:
+// entry and nothing else. The series are in the migration 20261225000400 (the dram's rate in 20261226002300); facts and terms:
 // docs/domain/economy-central-asia-caucasus-sources.md.
 import type { CaptionPart, ChartSpec, Country, CountryCode, GroupSpec, KeyTileSpec } from "./countries";
 
@@ -81,7 +81,7 @@ const SOURCES: Source[] = [
   { slug: "kazakhstan", name: "Kazakhstan", iso: "KAZ", code: "kz", rate: { series: "NBKKZTUSD", bank: "National Bank of Kazakhstan", currency: "Tenge", digits: 2 } },
   { slug: "uzbekistan", name: "Uzbekistan", iso: "UZB", code: "uz", rate: { series: "CBUUZSUSD", bank: "Central Bank of Uzbekistan", currency: "Soum", digits: 2 } },
   { slug: "kyrgyzstan", name: "Kyrgyzstan", iso: "KGZ", code: "kg", rate: { series: "NBKRKGSUSD", bank: "National Bank of the Kyrgyz Republic", currency: "Som", digits: 4 } },
-  { slug: "armenia", name: "Armenia", iso: "ARM", code: "am", rate: null }, // the Central Bank of Armenia could not be read (D-144)
+  { slug: "armenia", name: "Armenia", iso: "ARM", code: "am", rate: { series: "CBAAMDUSD", bank: "Central Bank of Armenia", currency: "Dram", digits: 2 } }, // the migration 20261226002300 (D-144)
   { slug: "azerbaijan", name: "Azerbaijan", iso: "AZE", code: "az", rate: { series: "CBARAZNUSD", bank: "Central Bank of Azerbaijan", currency: "Manat", digits: 4 } },
 ];
 
