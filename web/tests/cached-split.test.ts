@@ -56,7 +56,8 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("a long series is stored in parts and read back identical", () => {
+// The cases build and compare megabytes of JSON: seconds on a loaded machine, past Vitest's 5 s (lesson L-019).
+describe("a long series is stored in parts and read back identical", { timeout: 60_000 }, () => {
   it("an answer over the limit is stored (nothing refused) and the second request reads nothing", async () => {
     const series = longSeries();
     expect(JSON.stringify(series).length).toBeGreaterThan(LIMIT);

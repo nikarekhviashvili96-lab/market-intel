@@ -4,7 +4,7 @@ type: plan
 title: The home page "Today" — build plan for SPEC-0023 in two pull requests
 status: in-progress
 created: 2026-12-23
-updated: 2026-12-25
+updated: 2026-12-26
 spec: "[[SPEC-0023-today-home-page]]"
 adrs:
   - "[[ADR-0100-stack-and-hosting]]"
@@ -97,9 +97,9 @@ time on the machine: a task's own file with `npm --prefix web run e2e -- NAME` (
 
 - [ ] T11 — **"Market mood": the calculation and its test on stored history — then STOP for the owner.** Unit test first, `web/tests/mood.test.ts`: a hand-worked sample of the six series with every part's x, score and the average written into the test — with a date missing in one input series, a tie in a window and a FRED value one day behind SPY's — the missing-part cases and "fewer than three parts, no number" (AC-2310); then the pure function. Then the six reports of the spec's §4.3 from stored data only, read with the owner's own login and no secret in the agent's hands: an owner-only page that is linked from nowhere, opened by the owner on the pull request's preview if the preview reads the live database (not verified — checked here), otherwise one read-only query whose text this task writes for the owner to run in Supabase's SQL editor. The result is written in plain words into `docs/perf/` with the honest reading — including "it adds nothing to the VIX alone" if that is what the numbers say. **Stop: nothing of T12 is written before the owner's yes; the owner's word goes under the deviations** (REQ-2305; AC-2310, AC-2312; M-2304) — verify: `npm --prefix web run test -- mood`; the result file; the owner's word
 - [ ] T12 — **Block 4, the mood block (only after the owner's yes to T11).** For the owner only (a viewer's page holds no trace of it). The number with its word, its date and the stale mark when that date is stale, "5 of 5 parts" or the missing ones by name, "How it is worked out" with each part's inputs, date and score, the sentence "our own yardstick, not a forecast"; a browser test with all parts and with one missing; beside the main story at 1440 px, under it at 375 px (REQ-2305, REQ-2301; AC-2311, AC-2302, AC-2319) — verify: `npm --prefix web run e2e -- today`
-- [ ] T13 — **Block 6, "From the digest".** The four points and "Watch next" word for word, compared with the Digest page in a browser test written first; the tone by the owner's answer to Q3, or none beside a point while it is open (REQ-2307; AC-2315) — verify: `npm --prefix web run e2e -- today`
+- [x] T13 — **Block 6, "From the digest".** The four points and "Watch next" word for word, compared with the Digest page in a browser test written first; the tone by the owner's answer to Q3, or none beside a point while it is open (REQ-2307; AC-2315) — verify: `npm --prefix web run e2e -- today`
 - [ ] T14 — **The two US series (only on the owner's yes to Q2; a migration).** First the facts: the series' pages on FRED re-read and their rows added to the table in `docs/domain/fred.md` with the sharing decision for each. Then one migration with the registry rows, a database test, and the daily job loading them (REQ-2309) — verify: `bash scripts/test.sh`; after the merge the `migrate` run and the next daily run's log
-- [ ] T15 — **Block 8, policy rates and inflation.** First the fact: the National Bank of Georgia's inflation target re-read from the bank's own page and recorded in `docs/domain/georgia-sources.md` with the link and the date, and the index it is defined on if a primary page names it (if none does, the record says so and the chart carries the spec's note). Browser test first for the labels, the notes and "no target line on a CPI line"; the step chart of the two rates and the two inflation charts over five years, each line named by its exact measure; with T14 done, PCE against 2 % and the target rate as steps; without it, CPI and the effective rate under their true names (REQ-2309; AC-2317) — verify: `npm --prefix web run e2e -- today`
+- [x] T15 — **Block 8, policy rates and inflation.** First the fact: the National Bank of Georgia's inflation target re-read from the bank's own page and recorded in `docs/domain/georgia-sources.md` with the link and the date, and the index it is defined on if a primary page names it (if none does, the record says so and the chart carries the spec's note). Browser test first for the labels, the notes and "no target line on a CPI line"; the step chart of the two rates and the two inflation charts over five years, each line named by its exact measure; with T14 done, PCE against 2 % and the target rate as steps; without it, CPI and the effective rate under their true names (REQ-2309; AC-2317) — verify: `npm --prefix web run e2e -- today`
 - [ ] T16 — **Block 9, the newsletter card and three Radar items.** Browser test first: the latest good issue's title, period and link for the owner, no card for anyone else or with no issue; the three newest Radar items with the Radar's own names and labels (REQ-2310, REQ-2311; AC-2318, AC-2319, AC-2324) — verify: `npm --prefix web run e2e -- today`
 - [ ] T17 — **PR 2 closes.** As T10: the viewer and no-role cases for the four new blocks, the accessibility scan in the four combinations, the counts, the second "after" speed record against the same "before", screenshots, the reviews, the full gate, merge on green, then the `verifier` on the whole plan (REQ-2311 to REQ-2314; AC-2319 to AC-2322) — verify: `bash .claude/hooks/py.sh tools/gates/gate.py`; the pull request's `gates` check; `verifier` returns `VERDICT: pass`
 
@@ -183,6 +183,14 @@ Every task is ticked or struck by a dated line under the deviations with the own
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during
 execution, old lines are never removed.)
 
+- 2026-12-26 — Pull request #254 (branch `design-new-look-2`), Today's fix round after its review (commits 42db1ac and
+  2bad2c1): the footer carries FRED's notice and terms and names Finnhub when what they belong to is on the reader's
+  page; the main story's headline and text no longer wait for the picture's read; the comparison chart's fourth line
+  has its own token, lighter in dark (3.64:1). The whole browser suite was run once on the joined branch: 234 passed,
+  12 skipped, 2 failed and corrected (the Overview test followed the country template's key row; the new slow-picture
+  test). Speed, measured once on the result (`docs/perf/2026-12-26-today-new-look.md`): all ten medians within their
+  limits, the phone's warm largest paint 688 ms against 828; one of the three runs was not valid by the 25 % rule.
+  The session of 11:41 is void. Undo: revert the two commits.
 - 2026-12-26 — Today's look and layout change by the owner's order of 2026-12-26 (`design/OWNER-ORDER-2026-12-26.md`), which
   replaces SPEC-0023 (REQ-2315) where they differ: "Every block is a card: card fill, 1 px line on all four sides, radius
   14, padding 20-22 px, no shadow." and "Page title 28/700, card title 16/600, big figure 30/600, body 14, meta 12.
@@ -217,3 +225,54 @@ execution, old lines are never removed.)
   the viewer and no-role cases, the accessibility scan, the counts, the speed record, the screenshots, the reviews and
   that full gate. Its box stays open until the merge on green and the check of the live page, signed out. T5 stays
   open until the `migrate` run after the merge and the next daily run.
+- 2026-12-25 — PR 2, T11: pull requests have no preview any more (`web/vercel.json` deploys only main), so the plan's
+  second way is used: the owner runs one read-only query, `docs/perf/market-mood-test.sql`, in Supabase's SQL editor.
+  The calculation (`web/lib/mood.ts`) and the query are built and tested on made-up prices only; there is no result
+  yet, so no result file, and T11 stays unticked. **Stopped here:** no block, no place kept on the page, T12 not begun.
+  T13 to T17 went on, as §2 says that only T12 waits.
+- 2026-12-25 — T13: the four points are compared with the digest's card on the Overview, which shows the same short
+  texts; the Digest page shows its longer ones under the same headings. "Watch next" is compared with the Digest page.
+- 2026-12-25 — T14: one target series, the upper limit of the range (`DFEDTARU`), named so on the chart. Both new series
+  sit on `fred-third-party`, for the owner alone until he decides otherwise. Migration `20261225001100`.
+- 2026-12-25 — T15: the index of Georgia's target is on record (consumer prices, from the bank's own manual), so the
+  chart carries no "not recorded" note. Until the first daily run after the merge the page shows the US CPI and the
+  effective rate under their own names. A viewer sees one line of this block, Geostat's inflation with the target,
+  because Geostat is the one shared source in it.
+- 2026-12-25 — T15: the lari cards, the comparison chart and the rate charts share one read through `markets.closes`
+  (ADR-0106): 16 database calls for one request, against 18 before the page. Undo: `storedSeries` in `web/app/page.tsx`.
+- 2026-12-25 — T16: the Radar shows its three newest items whatever their day (§10 A10 of the specification), so the
+  browser test of "today and yesterday" became one of the three newest. `publishedLately` is used by no page now and
+  stays with its tests. The newsletter card has no skeleton: its label would name the owner's page to others.
+- 2026-12-25 — T15, correction after the review of PR 2: the line above saying that a viewer sees one line of this
+  block was wrong. The effective rate (`DFF`) and the US CPI (`CPIAUCSL`) sit on the shared source `fred`, so a viewer
+  would have got three charts. Decided for the owner (he is away; the safer option): on Today a viewer sees only
+  Georgia's inflation in this block, and the bank's rate and the US lines are drawn for the owner alone, by a role
+  check in code beside the database's own rules. No sharing mark changes. Undo: `FOR_A_VIEWER` in
+  `web/lib/policy-rates.ts` with the viewer test's expectation.
+- 2026-12-25 — T16, after the review: a Radar title whose stored address is not whole https is plain text (AC-2324). The
+  card is shared, so the same holds on the Radar page, the News pages and a country page's news. T16 is unticked until
+  this is green in CI. Items published at the same moment now stand by their address, on Today and on the Radar alike.
+- 2026-12-25 — T13, after the review: the specification gives no words for a block 6 whose digest is not from today, so
+  it uses the main story's own: "No digest yet today. The latest one is shown." with the digest's date (AC-2309).
+- 2026-12-25 — PR 2, the review: one round: security OK 1 medium 1 low, correctness 1 high 2 medium — fixed. The test of
+  the mood query now checks every line of the answer except its wording; how the owner runs and reads it:
+  `docs/perf/market-mood-test.md`.
+- 2026-12-25 — T17, speed: not settled, T17 stays open. Six runs were tried and two are valid (processor under 25 %
+  before and after); three are needed. No limit and no test was changed. Record: `docs/perf/2026-12-25-today-pr2.md`.
+- 2026-12-26 — T17, speed: a third valid run was taken and the page **does not pass**. Two of ten medians are over: the
+  phone's first byte (152 ms, limit 151) and the phone's warm largest paint (1,140 ms, limit 828). The cause is not
+  established. No limit and no test was changed; T17 stays open for the owner's decision. Same record.
+- 2026-12-26 — the owner's order of that day ("New design for the whole site", task D-180): Today is rebuilt in the new
+  layout on the branch `design-new-look-2-today`, and the work of pull request #229 (T11, T13 to T16) is carried into it
+  instead of being merged by itself: the date as the title with the three cities' times, row 1 the main story (headline
+  34/700) and the lari as one card of three rows, row 2 the movers and the comparison chart, row 3 new from regulators
+  in two columns, then From the digest, policy rates and inflation, the newsletter, and one small line of sources built
+  for the reader. The migration of T14 is renumbered from `20261225001100` to `20261226002000`. Open points of SPEC-0023
+  section 10a, each settled by its recommended reading: "The word Today" (the title a reader sees is the date; "Today"
+  stays the page's first heading for a screen reader); "New from regulators" (row 3 is the Radar's items, the newsletter
+  card follows); "The comparison chart's four lines" (the order's three line colours, the fourth an allocation
+  colour); "Where Market mood stands" (nothing built or placed); "Measure speed once" (one session of three runs, no
+  search for a cause). T17, speed, measured once on the result: nine lines of ten within their limit, the phone's warm
+  largest paint 872 ms against 828 (over by 44 ms), taken while another builder ran browser tests, so no run is valid by
+  the 25 % processor rule; no limit and no test was changed, T17 stays open for the owner's word. Record:
+  `docs/perf/2026-12-26-today-new-look.md`.

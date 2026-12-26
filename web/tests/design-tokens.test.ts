@@ -88,10 +88,43 @@ describe("design tokens", () => {
       expect(low).toEqual([]);
     });
 
+    // review C6 of pull request 2: a chart line is a graphic, 3:1 against the card it is drawn on (WCAG 1.4.11). The
+    // comparison chart's fourth line has a token of its own, so that the allocation colour it started from "stays".
+    it("the comparison chart's four lines reach 3:1 on the card, in both themes", () => {
+      const low: string[] = [];
+      for (const theme of ["light", "dark"] as const) {
+        for (const line of ["--line-a", "--line-b", "--line-c", "--line-d"]) {
+          const value = token(theme, line);
+          expect(value, `${theme} ${line}`).toMatch(/^#[0-9a-f]{6}$/);
+          const ratio = contrast(value!, token(theme, "--panel")!);
+          if (ratio < 3) low.push(`${theme}: ${line} on --panel = ${ratio.toFixed(2)}`);
+        }
+      }
+      expect(low).toEqual([]);
+      expect(token("light", "--line-d")).toBe("#287070"); // the allocation's own shade, where it is dark enough
+      expect(read("app", "components", "CompareChart.tsx")).toContain("var(--line-d)");
+      expect(read("app", "components", "CompareChart.tsx")).not.toContain("--cat-");
+    });
+
     it("no black section line: the strong rule is the line, and no heading carries a thick one", () => {
       expect(token("light", "--rule-strong")).toBe("var(--rule)");
       expect(token("dark", "--rule-strong")).toBe("var(--rule)");
       expect(css).not.toMatch(/border(?:-top|-bottom)?:\s*[2-9]px/);
+    });
+
+    // review C1 of pull request 1: "Page title 28/700, card title 16/600, big figure 30/600, body 14, meta 12.
+    // Headline of Today's main story 34/700."
+    it.each([
+      ["type-page-title", "28px", "700"],
+      ["type-card-title", "16px", "600"],
+      ["type-figure", "30px", "600"],
+      ["type-body", "14px", undefined],
+      ["type-meta", "12px", undefined],
+      ["type-headline", "34px", "700"],
+    ] as const)("the type scale: %s is %s / %s", (name, size, weight) => {
+      const rule = css.match(new RegExp(`@utility ${name} \\{([^}]*)\\}`))?.[1] ?? "";
+      expect(rule.match(/font-size:\s*([^;]+);/)?.[1].trim()).toBe(size);
+      expect(rule.match(/font-weight:\s*([^;]+);/)?.[1].trim()).toBe(weight);
     });
 
     it("the card: radius 14, padding 20 to 22 px, 16 px between cards", () => {

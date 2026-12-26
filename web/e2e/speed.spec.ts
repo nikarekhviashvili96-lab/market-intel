@@ -35,7 +35,7 @@ const ALL_PAGES: PageDef[] = [
   // the home page (SPEC-0023 AC-2321): the same two marks before and after its rebuild — the Radar block and the link "Full digest"
   { name: "Today", path: "/", ready: '[data-testid="today-radar"]', tap: { what: "link Full digest", selector: 'main a:has-text("Full digest")' } },
   { name: "Overview", path: "/markets", ready: '[data-testid="tile"]', tap: tab("/news/global") },
-  { name: "US Economy", path: "/economy/united-states", ready: '[data-testid="key-figure"]', tap: tab("/economy/georgia") },
+  { name: "US Economy", path: "/economy/united-states", ready: '[data-block="key"] [data-testid="tile"]', tap: tab("/economy/georgia") },
   { name: "Georgia", path: "/economy/georgia", ready: '[data-testid="tile"]', tap: tab("/economy/united-states") },
   { name: "News", path: "/news/global", ready: '[data-testid="news-donut"]', tap: { what: "region tab", selector: 'nav[aria-label="News"] a[href="/news/ai"]' } },
   { name: "Radar", path: "/regulatory/radar", ready: '[data-testid="radar-count"]', tap: { what: "theme filter", selector: 'nav[aria-label="Themes"] a >> nth=1' } },

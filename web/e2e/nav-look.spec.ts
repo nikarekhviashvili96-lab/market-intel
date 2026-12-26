@@ -137,6 +137,7 @@ for (const scheme of ["light", "dark"] as const) {
       expect([on.radius, off.radius, off.border], `${path}: the bar's buttons are the header's`).toEqual(["8px", "8px", "0px"]); // plain text, no border (the owner's order of 2026-12-26)
       expect(on.background, `${path}: the open section is filled with the accent`).toBe(accent);
       expect(off.background, `${path}: another section is not`).not.toBe(accent);
+      expect(off.background, `${path}: a closed section of the bar is plain text, without a fill`).toBe("rgba(0, 0, 0, 0)");
       const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(sideways, `${path}: the page scrolls sideways by, px`).toBeLessThanOrEqual(0);
       await page.screenshot({ path: `${SHOTS}/${name}-375-${scheme}.png`, fullPage: true });

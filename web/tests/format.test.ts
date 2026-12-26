@@ -74,4 +74,12 @@ describe("decimal places by unit (SPEC-0003)", () => {
     expect(formatValue(2.5911, "", 4)).toBe("2.5911");
     expect(formatValue(-0.0006, "", 4)).toBe("−0.0006");
   });
+
+  // review finding C2 of the three-economies figures: a rate whose unit has no "per" showed two decimals
+  it("an exchange rate has four places by what it is, not by a word in its unit", () => {
+    expect(digitsFor("U.S. Dollars to One Euro"), "the wording alone does not say it").toBe(2);
+    expect(digitsFor("U.S. Dollars to One Euro", true)).toBe(4);
+    expect(digitsFor("Japanese Yen to One U.S. Dollar", true)).toBe(4);
+    expect(digitsFor("Percent", false)).toBe(2);
+  });
 });

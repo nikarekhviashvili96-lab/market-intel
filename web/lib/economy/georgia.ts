@@ -19,13 +19,13 @@ export const GEORGIA: Country = {
   reads: [
     // the policy rate from well before the chart starts, so its first month carries the rate then in force
     { ids: ["NBGPOLICYRATE", "GEOSTATCPIYOY"], months: 12 * 12 },
-    { ids: ["NBGGELUSD", "NBGGELEUR"], months: 14 },
+    { ids: ["NBGGELUSD", "NBGGELEUR", "NBGGELGBP"], months: 14 },
     { ids: ["GEOSTATUNEMP", "GEOSTATGDPYOY"], months: 12 * 3 },
     { ids: ["PFGNAV", ...PORTFOLIOS.map((p) => p.id)], since: PENSION_START },
     { ids: ["PFGPARTICIPANTS"], months: 26 },
   ],
-  // SPEC-0018 REQ-1802: policy rate, CPI, GDP, GEL/USD. The fifth candidate (Geostat's unemployment rate) is part A3,
-  // postponed, and is not in the list.
+  // The owner's order of 2026-12-26: "Georgia: policy rate, inflation, real GDP growth, unemployment" (it replaces
+  // SPEC-0018 REQ-1802's policy rate, CPI, GDP, GEL/USD).
   keyFigures: {
     label: "Georgia key figures",
     look: "tiles",
@@ -33,7 +33,17 @@ export const GEORGIA: Country = {
       { kind: "series", base: "NBGPOLICYRATE", derive: "raw" },
       { kind: "series", base: "GEOSTATCPIYOY", derive: "raw" },
       { kind: "series", base: "GEOSTATGDPYOY", derive: "raw" },
+      { kind: "series", base: "GEOSTATUNEMP", derive: "raw" },
+    ],
+  },
+  mainChart: "georgia-chart",
+  // the order: "exchange rates in one card one third (Georgia: dollar, euro, pound)"
+  exchangeRates: {
+    label: "Exchange rates",
+    tiles: [
       { kind: "series", base: "NBGGELUSD", derive: "raw" },
+      { kind: "series", base: "NBGGELEUR", derive: "raw" },
+      { kind: "series", base: "NBGGELGBP", derive: "raw" },
     ],
   },
   indicators: [
@@ -71,8 +81,8 @@ export const GEORGIA: Country = {
             { lastDate: "NBGPOLICYRATE" }, ".",
           ],
           lines: [
-            { key: "cpi", series: "GEOSTATCPIYOY", transform: "raw", name: "CPI YoY", color: "var(--chart-1)", digits: 1 },
-            { key: "rate", series: "NBGPOLICYRATE", transform: { step: "monthly", until: "GEOSTATCPIYOY" }, name: "Policy rate", color: "var(--chart-3)", dashed: true, step: true },
+            { key: "cpi", series: "GEOSTATCPIYOY", transform: "raw", name: "CPI YoY", color: "var(--line-a)", digits: 1 },
+            { key: "rate", series: "NBGPOLICYRATE", transform: { step: "monthly", until: "GEOSTATCPIYOY" }, name: "Policy rate", color: "var(--line-b)", dashed: true, step: true },
           ],
         },
       ],
@@ -120,7 +130,7 @@ export const GEORGIA: Country = {
     all: "All Georgia news →",
   },
   credits: {
-    series: ["NBGPOLICYRATE", "NBGGELUSD", "NBGGELEUR", "GEOSTATCPIYOY", "GEOSTATUNEMP", "GEOSTATGDPYOY", "PFGNAV", "PFGPARTICIPANTS"],
+    series: ["NBGPOLICYRATE", "NBGGELUSD", "NBGGELEUR", "NBGGELGBP", "GEOSTATCPIYOY", "GEOSTATUNEMP", "GEOSTATGDPYOY", "PFGNAV", "PFGPARTICIPANTS"],
     fred: false,
   },
 };

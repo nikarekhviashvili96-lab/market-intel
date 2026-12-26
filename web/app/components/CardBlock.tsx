@@ -43,14 +43,18 @@ export function CardBlock({
   ) : (
     children
   );
-  const head = title ? (
-    <div className="mb-3 flex items-baseline justify-between gap-3">
-      <h2 id={titleId} className="type-card-title min-w-0">
-        {title}
-      </h2>
-      {action ? <div className="type-meta shrink-0 text-ink-2">{action}</div> : null}
-    </div>
-  ) : null;
+  // the head is drawn for a title or an action: an action without a title stands alone at the right
+  const head =
+    title || action ? (
+      <div className={cn("mb-3 flex items-baseline gap-3", title ? "justify-between" : "justify-end")}>
+        {title ? (
+          <h2 id={titleId} className="type-card-title min-w-0">
+            {title}
+          </h2>
+        ) : null}
+        {action ? <div className="type-meta shrink-0 text-ink-2">{action}</div> : null}
+      </div>
+    ) : null;
   // a named card is a region a screen reader can jump to; an unnamed one is a plain box
   if (title || label) {
     return (

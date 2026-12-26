@@ -71,6 +71,14 @@ describe("Radar filters", () => {
     expect(byInst.matching[0].source_id).toBe("bis");
   });
 
+  it("gives items published at the same moment one order, whatever order the rows came in (Today and the Radar agree)", () => {
+    const same = ["c", "a", "b"].map((x) => ({ source_id: "ecb", title: x, category: "News", published_at: day(1), link: `https://example.test/${x}` }));
+    for (const rows of [same, same.toReversed()]) {
+      expect(applyRadar(rows, parseRadar({}), "", NOW).matching.map((it) => it.title)).toEqual(["a", "b", "c"]);
+      expect(applyRadar(rows, parseRadar({ sort: "institution" }), "", NOW).matching.map((it) => it.title)).toEqual(["a", "b", "c"]);
+    }
+  });
+
   it("knows the official domain of a shown publisher for its logo", () => {
     expect(publisherDomain("SRB")).toBe("srb.europa.eu");
     expect(publisherDomain("FINMA")).toBe("finma.ch");

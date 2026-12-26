@@ -6,14 +6,17 @@
 // (REQ-1705). This file knows tile kinds, line transforms and caption parts, which are code; it names no country — a
 // country is data.
 import Link from "next/link";
+import { AccountLinks } from "@/app/components/AppNav";
+import { CARD, CARD_GRID, CARD_ROWS } from "@/app/components/CardBlock";
+import { FigureCard, FigureRow } from "@/app/components/EconomyFigure";
 import FeedCards, { type CardItem } from "@/app/components/FeedCards";
-import KeyFigures from "@/app/components/KeyFigures";
 import { BarsLineChart, LinesChart } from "@/app/components/lazy-charts";
-import { ChartCard, NoData, SourcesFooter, TileGrid } from "@/app/components/Page";
+import { NoData } from "@/app/components/Page";
 import { CardSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
-import TileCard from "@/app/components/TileCard";
 import { KEY_LINE, type CaptionPart, type ChartSpec, type Country, type GroupSpec, type LineSpec, type NewsSpec, type TileSpec } from "@/lib/economy/countries";
-import { formatDate, formatPeriod, formatValue, periodOf } from "@/lib/format";
+import { formatDate, formatPeriod, formatValue, periodOf, RATE_DIGITS } from "@/lib/format";
+import { keepCase } from "@/lib/keep-case";
+import { FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE } from "@/lib/registry";
 import { headlineOf } from "@/lib/headline";
 import { newsFrom } from "@/lib/load-country-news";
 import type { FeedItem } from "@/lib/load-feed";
@@ -30,12 +33,7 @@ type Role = "owner" | "viewer";
 type Data = { series: Map<string, SeriesData>; role: Role; now: Date; today: string; frequency: boolean; leaveOut: boolean };
 type Rows = ReturnType<typeof rowsByDate>;
 
-const BLOCK_HEADING = "font-serif text-2xl leading-tight font-semibold";
 const PLAIN_LINE = "text-sm text-muted-foreground";
-const GROUP_GAP = { tiles: "gap-4", figures: "gap-8" } as const;
-/** The key line of full tiles: two rows of two on a phone, one row of four from 1024 px (SPEC-0018 REQ-1801). The
- *  tiles of a row are as tall as the tallest of them (the grid stretches them; TileCard `roomy`). */
-const KEY_COLUMNS = "grid grid-cols-2 gap-3 lg:grid-cols-4";
 
 const since = (from: { months: number } | { since: string }, today: string) => ("months" in from ? monthsBefore(today, from.months) : from.since);
 
@@ -192,12 +190,31 @@ function captionOf(parts: CaptionPart[], rows: Rows, d: Data): string {
     .join("");
 }
 
+/** A chart's card: its title, the caption that says what is drawn and of which period, the chart. */
+function ChartCard({ label, title, caption, fill, children }: { label: string; title: string; caption: string; fill: boolean; children: React.ReactNode }) {
+  return (
+    <section aria-label={label} data-slot="card" className={`${CARD} flex h-full flex-col gap-3`}>
+      <div className="flex flex-col gap-1">
+        <h2 className={`type-card-title ${keepCase(title)}`}>{title}</h2>
+        <p data-slot="card-description" className="type-meta text-ink-3">
+          {caption}
+        </p>
+      </div>
+      {/* on a computer a chart of lines takes the height its row has (a taller card may stand beside it), so the card
+          is not half empty: "No large empty areas" */}
+      <div data-slot="card-content" className={fill ? "min-w-0 lg:flex lg:flex-1 lg:flex-col lg:[&>div]:flex-1 lg:[&_[data-slot=chart]]:h-auto lg:[&_[data-slot=chart]]:min-h-72 lg:[&_[data-slot=chart]]:flex-1" : "min-w-0"}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
 function Chart({ chart, d }: { chart: ChartSpec; d: Data }) {
   const lines = linesOf(chart);
   const rows = rowsByDate(Object.fromEntries(lines.map((l) => [l.key, drawn(l, d)])), since(chart.from, d.today));
   const side = ({ key, name, unitSymbol, color, digits }: LineSpec & { unitSymbol: string }) => ({ key, name, unitSymbol, color, ...(digits === undefined ? {} : { digits }) });
   return (
-    <ChartCard label={chart.label} title={chart.title} caption={captionOf(chart.caption, rows, d)}>
+    <ChartCard label={chart.label} title={chart.title} caption={captionOf(chart.caption, rows, d)} fill={chart.kind === "lines" && rows.length > 0}>
       {rows.length === 0 ? (
         <NoData />
       ) : chart.kind === "lines" ? (
@@ -216,26 +233,111 @@ function Chart({ chart, d }: { chart: ChartSpec; d: Data }) {
   );
 }
 
-/** A group of the data block. `drawnAbove`: the keys of the figures the key line shows — they are not drawn again. */
-function Group({ group, d, drawnAbove }: { group: GroupSpec; d: Data; drawnAbove: Set<string> }) {
+/** A group's cards: its figures in one card, and each of its charts. `drawnAbove`: the keys of the figures the key line
+ *  and the exchange-rate card show — "A figure appears once on a page". `main`: the chart of row 2, not drawn again. */
+function cardsOf(group: GroupSpec, d: Data, drawnAbove: Set<string>, main: string) {
   const tiles = group.tiles.map((spec) => tileOf(spec, d)).filter((t) => !drawnAbove.has(t.key) && !(d.leaveOut && t.value === null));
-  const charts = group.charts.filter((chart) => !d.leaveOut || linesOf(chart).every((l) => shown(l.series, d))).map((chart) => <Chart key={chart.testId} chart={chart} d={d} />);
-  if (tiles.length === 0 && charts.length === 0) return null;
+  // the return of a fund's portfolio is the return of something one owns: green and red; every other figure is neutral
+  const owned = new Set(group.tiles.filter((spec) => spec.kind === "fund-portfolio-return").map((spec) => tileOf(spec, d).key));
+  const charts = group.charts
+    .filter((chart) => chart.testId !== main && (!d.leaveOut || linesOf(chart).every((l) => shown(l.series, d))))
+    .map((chart) => <Chart key={chart.testId} chart={chart} d={d} />);
+  return { key: group.label, figures: tiles.length ? <FiguresCard label={group.label} title={group.title ?? group.label} tiles={tiles} owned={owned} /> : null, charts };
+}
+
+/** Figures in one card, one under another, parted by the card's line. `homes`: for a card that mixes groups, the
+ *  group each figure comes from (the mark the key line's figures carry too). */
+function FiguresCard({ label, title, tiles, homes, owned }: { label: string; title: string; tiles: Tile[]; homes?: string[]; owned?: Set<string> }) {
   return (
-    <div className={`flex flex-col ${GROUP_GAP[group.look]}`}>
-      {tiles.length === 0 ? null : group.look === "figures" ? (
-        <KeyFigures label={group.label} tiles={tiles} />
-      ) : (
-        <TileGrid label={group.label} title={group.title}>
-          {tiles.map((t) => (
-            <TileCard key={t.key} tile={t} />
-          ))}
-        </TileGrid>
-      )}
-      {charts.length > 1 ? <div className="grid gap-6 lg:grid-cols-2">{charts}</div> : charts}
-    </div>
+    <section aria-label={label} className={`${CARD} flex h-full flex-col gap-3`}>
+      <h2 className={`type-card-title ${keepCase(title)}`}>{title}</h2>
+      <div className={CARD_ROWS}>
+        {tiles.map((t, i) =>
+          homes ? (
+            <div key={t.key} data-group={homes[i]}>
+              <FigureRow tile={t} />
+            </div>
+          ) : (
+            <FigureRow key={t.key} tile={t} tone={owned?.has(t.key) ? "owned" : "neutral"} />
+          ),
+        )}
+      </div>
+    </section>
   );
 }
+
+const ROW = `${CARD_GRID} lg:grid-cols-3`;
+const WIDE = "min-w-0 lg:col-span-2";
+const STACK = "flex min-w-0 flex-col gap-[var(--card-gap)]";
+
+/** The page's data in rows of cards (the owner's order of 2026-12-26). Row 2: "the main chart two thirds, exchange
+ *  rates in one card one third"; where the entry has no exchange-rate card, the figure cards of its groups stand in
+ *  that third, one under another, and with none of those the next chart (SPEC-0018 §9a "No exchange rate"). "Then the
+ *  rest of the data in the same cards": a group's figures one third beside its chart two thirds; charts left over
+ *  stand two to a row, a last one alone takes the row; figure cards left over share a row. On a phone every row is one
+ *  column, in this order. Nothing is left out: every card made is placed exactly once. */
+function DataRows({ main, rates, groups }: { main: React.ReactNode; rates: React.ReactNode; groups: { key: string; figures: React.ReactNode; charts: React.ReactNode[] }[] }) {
+  const rows: React.ReactNode[] = [];
+  const charts: React.ReactNode[] = [];
+  const figures: React.ReactNode[] = [];
+  let side: React.ReactNode = rates;
+  let rest = groups;
+  if (main && !side) {
+    const cards = groups.flatMap((g) => (g.figures ? [g.figures] : []));
+    if (cards.length) {
+      side = cards.length > 1 ? <div className={STACK}>{cards.map((c, i) => <div key={i} className="flex-1">{c}</div>)}</div> : cards[0];
+      rest = groups.map((g) => ({ ...g, figures: null }));
+    } else {
+      const next = groups.find((g) => g.charts.length);
+      if (next) {
+        side = next.charts[0];
+        rest = groups.map((g) => (g === next ? { ...g, charts: g.charts.slice(1) } : g));
+      }
+    }
+  }
+  if (main) {
+    rows.push(
+      <div key="main" data-row="main" className={side ? ROW : CARD_GRID}>
+        <div data-testid="main-chart" className={side ? WIDE : "min-w-0"}>{main}</div>
+        {side ? <div data-testid="beside-main" className="min-w-0">{side}</div> : null}
+      </div>,
+    );
+  } else if (side) figures.push(side);
+  for (const g of rest) {
+    if (g.figures && g.charts.length) {
+      rows.push(
+        <div key={g.key} data-row="group" className={ROW}>
+          <div data-testid="group-figures" className="min-w-0">{g.figures}</div>
+          <div data-testid="group-chart" className={WIDE}>{g.charts[0]}</div>
+        </div>,
+      );
+      charts.push(...g.charts.slice(1));
+    } else {
+      if (g.figures) figures.push(g.figures);
+      charts.push(...g.charts);
+    }
+  }
+  for (let i = 0; i < charts.length; i += 2) {
+    const pair = charts.slice(i, i + 2);
+    rows.push(
+      <div key={`charts-${i}`} data-row="charts" className={pair.length > 1 ? `${CARD_GRID} lg:grid-cols-2` : CARD_GRID}>
+        {pair.map((c, j) => <div key={j} className="min-w-0">{c}</div>)}
+      </div>,
+    );
+  }
+  if (figures.length) {
+    rows.push(
+      <div key="figures" data-row="figures" className={`${CARD_GRID} ${figures.length > 2 ? "lg:grid-cols-3" : figures.length > 1 ? "lg:grid-cols-2" : ""}`}>
+        {figures.map((c, j) => <div key={j} className="min-w-0">{c}</div>)}
+      </div>,
+    );
+  }
+  return <>{rows}</>;
+}
+
+/** The key line's columns on a computer: as many equal cards as it has figures (SPEC-0018 §9a "Three key figures");
+ *  on a phone always two by two. */
+const KEY_COLUMNS: Record<number, string> = { 1: "lg:grid-cols-1", 2: "lg:grid-cols-2", 3: "lg:grid-cols-3", 4: "lg:grid-cols-4" };
 
 /** A country's blocks, from its entry and what was read for it. `news`: null when the entry shows no news. */
 export default function CountryView({
@@ -261,46 +363,45 @@ export default function CountryView({
 
   // the key line: the first KEY_LINE candidates, each named with the group it belongs to in the data below
   const groups = [...entry.indicators, ...entry.more];
+  const homeOf = (tile: Tile, fallback: string) => groups.find((g) => g.tiles.some((other) => tileOf(other, d).key === tile.key))?.label ?? fallback;
   const keyTiles = entry.keyFigures.tiles.slice(0, KEY_LINE).map((spec) => {
     const tile = tileOf(spec, d);
-    const home = groups.find((g) => g.tiles.some((other) => tileOf(other, d).key === tile.key));
-    return { tile, group: home?.label ?? entry.keyFigures.label };
+    return { tile, group: homeOf(tile, entry.keyFigures.label) };
   }).filter((k) => !d.leaveOut || k.tile.value !== null);
-  const drawnAbove = new Set(keyTiles.map((k) => k.tile.key));
+  // the exchange-rate card: each rate the page's data holds, with four decimals unless its entry says otherwise — it is
+  // an exchange rate by standing here, not by a word in its unit
+  const rateTiles = (entry.exchangeRates?.tiles ?? []).filter((spec) => series.has(spec.base)).map((spec) => tileOf({ ...spec, digits: spec.digits ?? RATE_DIGITS }, d)).filter((t) => !d.leaveOut || t.value !== null);
+  const drawnAbove = new Set([...keyTiles.map((k) => k.tile.key), ...rateTiles.map((t) => t.key)]);
+  const mainSpec = groups.flatMap((g) => g.charts).find((c) => c.testId === entry.mainChart);
+  const main = mainSpec && (!d.leaveOut || linesOf(mainSpec).every((l) => shown(l.series, d))) ? <Chart chart={mainSpec} d={d} /> : null;
+  const ratesLabel = entry.exchangeRates?.label ?? "";
+  const rates = rateTiles.length ? <FiguresCard label={ratesLabel} title={ratesLabel} tiles={rateTiles} homes={rateTiles.map((t) => homeOf(t, ratesLabel))} /> : null;
   // the link of the empty news line: only for a reader whose menu has the News section (SPEC-0018 REQ-1818 — nobody
   // is sent to a section hidden from them), and to the first tab they see there
   const allNews = firstTab("/news", role);
+  const sources = headlines.length ? [...credits, newsCredit] : credits;
 
   return (
     <>
       {/* the place of "What is happening" (SPEC-0018 step D): the top of the page; nothing is shown here yet */}
 
+      {/* row 1: the key figures side by side, two by two on a phone */}
       <div data-block="key">
-        {entry.keyFigures.look === "figures" ? (
-          <KeyFigures label={entry.keyFigures.label} tiles={keyTiles.map((k) => k.tile)} />
-        ) : (
-          <section aria-label={entry.keyFigures.label} className={KEY_COLUMNS}>
-            {keyTiles.map((k) => (
-              <div key={k.tile.key} data-group={k.group} className="flex min-w-0 flex-col gap-1.5">
-                {/* the figure's source, by name, for the reader: in the data below its group's heading says it */}
-                <p data-testid="tile-source" className="text-xs text-ink-3">
-                  {k.group}
-                </p>
-                <TileCard tile={k.tile} roomy />
-              </div>
-            ))}
-          </section>
-        )}
+        <section aria-label={entry.keyFigures.label} className={`${CARD_GRID} grid-cols-2 ${KEY_COLUMNS[keyTiles.length] ?? "lg:grid-cols-4"}`}>
+          {keyTiles.map((k) => (
+            <div key={k.tile.key} data-group={k.group} className="min-w-0">
+              <FigureCard tile={k.tile} first={entry.keyFigures.look === "figures"} />
+            </div>
+          ))}
+        </section>
       </div>
 
-      <div data-block="data" className="flex flex-col gap-8">
-        {groups.map((g) => (
-          <Group key={g.label} group={g} d={d} drawnAbove={drawnAbove} />
-        ))}
+      <div data-block="data" className={STACK}>
+        <DataRows main={main} rates={rates} groups={groups.map((g) => cardsOf(g, d, drawnAbove, entry.mainChart))} />
       </div>
 
-      <div className="flex flex-col gap-3">
-        <h2 data-block="news" className={BLOCK_HEADING}>
+      <div className={`${CARD} flex flex-col gap-3 [&_[data-slot=card]]:rounded-none [&_[data-slot=card]]:border-0 [&_[data-slot=card]]:bg-transparent [&_li]:px-0`}>
+        <h2 data-block="news" className="type-card-title">
           Important news
         </h2>
         {!spec ? (
@@ -310,7 +411,15 @@ export default function CountryView({
         ) : region ? (
           <section aria-label={spec.label} className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between gap-3">
-              <h2 className="section-title">{spec.heading}</h2>
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <h2 className="type-body font-semibold">{spec.heading}</h2>
+                {/* which topics the list shows, where the entry shows some only: the page's description said it once */}
+                {spec.only ? (
+                  <p data-testid="news-topics" className="type-meta text-ink-3">
+                    {`${spec.only.join(" and ")} only`}
+                  </p>
+                ) : null}
+              </div>
               <Link
                 href={newsHref(region.id, null, "category")}
                 className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline"
@@ -324,15 +433,36 @@ export default function CountryView({
         ) : null}
       </div>
 
-      <SourcesFooter credits={headlines.length ? [...credits, newsCredit] : credits} fred={entry.credits.fred} />
-
-      {/* the very end of the page, below the sources (the owner, 2026-12-25) */}
-      <div className="flex flex-col gap-3">
-        <h2 data-block="calendar" className={BLOCK_HEADING}>
+      {/* after the news and above the sources, so that the sources end the page (SPEC-0018 REQ-1801) */}
+      <div className="type-meta flex flex-wrap items-baseline gap-x-2 text-ink-3">
+        <h2 data-block="calendar" className="font-semibold text-ink-2">
           Calendar
         </h2>
-        <p className={PLAIN_LINE}>No calendar yet</p>
+        <p>No calendar yet</p>
       </div>
+
+      {/* "sources go in one small line at the end of the page": every source's credit line, each once */}
+      <footer className="type-meta flex flex-col gap-2 text-ink-3 sm:flex-row sm:items-start sm:justify-between">
+        {/* each credit line is a sentence of its own, as before; they run on in one line */}
+        <div data-testid="sources" className="max-w-3xl [&>p]:mr-1.5 [&>p]:inline">
+          {sources.map((c) => (
+            <p key={c}>{c}.</p>
+          ))}
+          {entry.credits.fred ? (
+            <>
+              <p>{FRED_API_NOTICE}</p>
+              <p>
+                {TERMS_ACCEPTANCE}{" "}
+                <a href={FRED_TERMS_URL} className="inline-flex min-h-11 items-center text-primary underline underline-offset-2 sm:min-h-0" rel="noopener noreferrer">
+                  FRED Terms of Use
+                </a>
+                .
+              </p>
+            </>
+          ) : null}
+        </div>
+        <AccountLinks />
+      </footer>
     </>
   );
 }
@@ -340,14 +470,14 @@ export default function CountryView({
 /** Grey placeholders of about the page's shape, from the entry, until its data arrives (SPEC-0016 REQ-1606): the key
  *  line, each group's other figures and its charts, the news — in the page's order. */
 export function CountrySkeleton({ entry }: { entry: Country }) {
-  const above = entry.keyFigures.tiles.slice(0, KEY_LINE).map((t) => JSON.stringify(t));
+  const above = [...entry.keyFigures.tiles.slice(0, KEY_LINE), ...(entry.exchangeRates?.tiles ?? [])].map((t) => JSON.stringify(t));
   return (
     <>
-      <TilesSkeleton count={above.length} label={entry.keyFigures.label} />
+      <TilesSkeleton count={entry.keyFigures.tiles.slice(0, KEY_LINE).length} label={entry.keyFigures.label} />
       {[...entry.indicators, ...entry.more].map((g) => {
         const rest = g.tiles.filter((t) => !above.includes(JSON.stringify(t))).length;
         return (
-          <div key={g.label} className="flex flex-col gap-4">
+          <div key={g.label} className={STACK}>
             {rest ? <TilesSkeleton count={rest} label={g.label} /> : null}
             {g.charts.map((c) => (
               <CardSkeleton key={c.testId} label={c.label} />

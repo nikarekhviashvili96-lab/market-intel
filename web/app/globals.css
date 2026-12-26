@@ -43,6 +43,8 @@
   --line-a: #2b5a9e;
   --line-b: #c08a3e;
   --line-c: #8a93a3;
+  /* the comparison chart's fourth line: the allocation's teal here, a lighter teal in dark (3:1 on the card) */
+  --line-d: #287070;
   --line-2: #2b5a9e;
   --bar-fill: #2b5a9e;
   --band: rgba(43, 90, 158, 0.08);
@@ -169,6 +171,7 @@
   --line-a: #8fb4dc;
   --line-b: #e0ac79;
   --line-c: #8a93a3;
+  --line-d: #2f8080;
   --line-2: #8fb4dc;
   --bar-fill: #8fb4dc;
   --band: transparent;

@@ -120,6 +120,26 @@ Flipping it is one row (`core.sources.shareable`) and the owner's call.
 **Owner's decision, 2026-11-29 (D-026):** every non-shareable source — `fred-third-party` (VIX, HICP), `nbg` and
 `fmp` — stays owner-only until the owner invites viewers; there are no viewers yet.
 
+## SPEC-0023 series
+
+Read 2026-12-25 on each series' FRED page, with a web tool that turns a page into text. Both pages carry the tag "Public
+Domain: Citation Requested" and also the sentence "Data in this graph are copyrighted. Please review the copyright
+information in the series notes before sharing." (the same conflict as DGS10, above).
+
+| id | Title | Units | Frequency | Source, release | Newest | Sharing |
+|---|---|---|---|---|---|---|
+| PCEPI | Personal Consumption Expenditures: Chain-type Price Index | Index 2017=100, SA | Monthly | U.S. Bureau of Economic Analysis, Personal Income and Outlays | Nov 2026: 132.847 | owner-only (default) |
+| DFEDTARU | Federal Funds Target Range - Upper Limit | Percent, NSA | Daily, 7-day | Board of Governors of the Federal Reserve System (US), FOMC Press Release | 2026-12-25: 4.25 | owner-only (default) |
+
+- The target is a range: the lower limit is its own series, `DFEDTARL` (4.00 on 2026-12-25), and is not stored. The site
+  shows the upper limit and says so.
+- **Owner-only by default:** the owner's decision of 2026-11-15 covers DGS10 only. Both rows sit on `fred-third-party` until
+  the owner says otherwise.
+- **The Federal Reserve's 2 % goal is defined on PCE:** "inflation at the rate of 2 percent, as measured by the annual change
+  in the price index for personal consumption expenditures" — Statement on Longer-Run Goals and Monetary Policy Strategy,
+  <https://www.federalreserve.gov/monetarypolicy/monetary-policy-strategy-tools-and-communications-statement-on-longer-run-goals-monetary-policy-strategy-2025.htm>
+  (read the same day, the same way).
+
 ## SPEC-0024 series
 
 Checked 2026-12-25 on each series' FRED page (`https://fred.stlouisfed.org/series/<id>`), read with a web tool that

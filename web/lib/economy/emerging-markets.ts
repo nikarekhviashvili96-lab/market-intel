@@ -26,7 +26,7 @@ const history = ({ testId, title, series, months, unitSymbol, digits, about }: H
   from: { months },
   unitSymbol,
   caption: [{ title: series }, ". ", ...about, ". Latest: ", { latest: series }, "."],
-  lines: [{ key: DRAWN, series, transform: "raw", name: title, color: "var(--chart-1)", digits }],
+  lines: [{ key: DRAWN, series, transform: "raw", name: title, color: "var(--line-a)", digits }],
 });
 
 const figure = (base: string): KeyTileSpec => ({ kind: "series", base, derive: "raw" });
@@ -57,6 +57,9 @@ function entryOf({ slug, name, iso, code, rate }: Source): Country {
       look: "tiles",
       tiles: [figure(cpi), figure(growth), ...(rate ? [rateFigure(rate)] : [])],
     },
+    // SPEC-0018 §9a: no policy rate is drawn here yet, so the main chart is the first key figure's history; the
+    // exchange rate stays a key figure, so there is no exchange-rate card and the next cards stand beside the chart
+    mainChart: imf.testId,
     indicators: [
       group("International Monetary Fund", [figure(cpi)], [imf]),
       group("World Bank", [figure(growth), figure(jobs)], [worldBank]),
