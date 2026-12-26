@@ -8,7 +8,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { TickerLogo } from "@/app/components/Logo";
 import { CARD, CARD_GRID, CARD_ROWS } from "@/app/components/CardBlock";
-import { NoAccess } from "@/app/components/Page";
+import { NoAccessCard } from "@/app/components/SectionCard";
 import { Bone, CardSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import SourcesLine from "@/app/components/SourcesLine";
 import { Badge } from "@/components/ui/badge";
@@ -96,7 +96,7 @@ async function CompanyPage({ params }: { params: Params }) {
   const supabase = await createClient();
   const now = new Date();
   const data = await loadCompanyPage(supabase, n.ticker, now);
-  if (data.kind === "no-role") return <NoAccess />;
+  if (data.kind === "no-role") return <main className="flex flex-col gap-[var(--card-gap)]"><NoAccessCard /></main>;
   if (data.kind === "not-owner") {
     return <p className="type-body text-ink-2">Company pages use the owner&apos;s personal-use data sources (Yahoo Finance, Finnhub) and are shown only to the owner.</p>;
   }
@@ -245,7 +245,7 @@ async function CompanyPage({ params }: { params: Params }) {
                   ))}
                 </ol>
               ) : (
-                <p className="text-sm text-muted-foreground">{DASH} Yahoo gives no holdings for this fund.</p>
+                <p className="type-body text-ink-2">{DASH} Yahoo gives no holdings for this fund.</p>
               )}
             </div>
           </div>
@@ -262,7 +262,7 @@ async function CompanyPage({ params }: { params: Params }) {
               : undefined
           }
         >
-          {v.financials ? <FinancialBars financials={v.financials} /> : <p className="text-sm text-muted-foreground">{DASH} Yahoo gives no financial statements for {v.symbol}.</p>}
+          {v.financials ? <FinancialBars financials={v.financials} /> : <p className="type-body text-ink-2">{DASH} Yahoo gives no financial statements for {v.symbol}.</p>}
         </Section>
       ) : null}
 
@@ -270,7 +270,7 @@ async function CompanyPage({ params }: { params: Params }) {
         <div className={`${CARD_GRID} grid-cols-1 lg:grid-cols-2`}>
           {v.kind === "stock" ? (
             <Section label="Analysts" title="Analysts" note="Number of analysts by rating, by month (Yahoo's recommendation trend).">
-              {v.analysts.length ? <AnalystTrend months={v.analysts} asOf={now} /> : <p className="text-sm text-muted-foreground">{DASH} No analyst ratings from Yahoo.</p>}
+              {v.analysts.length ? <AnalystTrend months={v.analysts} asOf={now} /> : <p className="type-body text-ink-2">{DASH} No analyst ratings from Yahoo.</p>}
             </Section>
           ) : null}
           {v.profile ? (
@@ -347,9 +347,10 @@ function MyPosition({ positions }: { positions: Position[] }) {
   );
 }
 
-/** A news tone is not a price: the chip is neutral (soft fill) and its word carries the tone — green and red are kept
- *  for prices of things one can own (the owner's order of 2026-12-26). */
-const TONE = "bg-soft text-ink-2";
+/** The tone chip of a headline, the same as on the News lists and in the Digest (SentimentChip): the word is written
+ *  out, so colour is never the only signal. Whether a news tone should be neutral is a point for the owner — the order
+ *  of 2026-12-26 names prices, economy figures and exchange rates, not a tone. */
+const TONE = { Bullish: "bg-up/10 text-up", Neutral: "bg-muted text-muted-foreground", Bearish: "bg-down/10 text-down-text" } as const;
 
 function News({ items, now, symbol }: { items: NewsItem[]; now: Date; symbol: string }) {
   return (
@@ -364,13 +365,13 @@ function News({ items, now, symbol }: { items: NewsItem[]; now: Date; symbol: st
               <span className="type-meta flex flex-wrap items-center gap-2 text-ink-3">
                 {it.publisher ? <span>{it.publisher}</span> : null}
                 <span>{timeAgo(it.publishedAt, now)}</span>
-                {it.sentiment ? <span className={cn("rounded-ctl px-1.5 font-medium", TONE)} data-testid="sentiment">{it.sentiment}</span> : null}
+                {it.sentiment ? <span className={cn("rounded-ctl px-1.5 font-medium", TONE[it.sentiment])} data-testid="sentiment">{it.sentiment}</span> : null}
               </span>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">{DASH} No headlines naming {symbol} were found.</p>
+        <p className="type-body text-ink-2">{DASH} No headlines naming {symbol} were found.</p>
       )}
     </Section>
   );

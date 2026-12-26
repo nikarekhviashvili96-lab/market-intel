@@ -37,7 +37,7 @@ const VARIANT = { 1: "up", 0: "flat", [-1]: "down" } as const;
 
 /** `owned`: the price of a thing one can own — the up or down colour; every other series (a rate, an economy figure,
  *  an exchange rate) is neutral grey whatever the sign. The sign in the text says which way it went in both. */
-function ChangeItem({ testId, label, text, owned }: { testId: string; label: string; text: string; owned: boolean }) {
+export function ChangeItem({ testId, label, text, owned }: { testId: string; label: string; text: string; owned: boolean }) {
   const sign = signOf(text);
   return (
     <span data-testid={testId} data-tone={owned ? "owned" : "neutral"} className="flex items-center gap-1.5">

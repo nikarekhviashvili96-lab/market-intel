@@ -20,7 +20,8 @@ import { Suspense } from "react";
 import Donut from "@/app/components/Donut";
 import FeedCards, { Chips } from "@/app/components/FeedCards";
 import { CARD, CARD_GRID } from "@/app/components/CardBlock";
-import { NoAccessBody, NoData } from "@/app/components/Page";
+import { NoData } from "@/app/components/Page";
+import { NoAccessCard } from "@/app/components/SectionCard";
 import { PageTitle } from "@/app/components/PageTitle";
 import { SignalMark } from "@/app/components/SignalMark";
 import { CardSkeleton, PillsSkeleton, RowsSkeleton } from "@/app/components/Skeleton";
@@ -96,7 +97,7 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
       : loadFeed(supabase, "news", region.sources, NEWS_LIMIT, region.id),
     global ? loadMany(supabase, [{ ids: ETFS, since }]) : Promise.resolve(null),
   ]);
-  if (read.kind === "no-role") return <NoAccessBody />;
+  if (read.kind === "no-role") return <NoAccessCard note={region.description} />; // the region's sentence stays for an account with no role yet
   // Georgia shows its four topics only (owner, 2026-12-20): an item of no topic is left out here, after the read, so
   // the list, the chips, the donut and the outlets' counts all leave it out, for the owner and a viewer alike
   const loaded = region.id === "georgia" ? { ...read, items: onGeorgiaTopics(read.items) } : read;

@@ -7,7 +7,8 @@ import DigestCard from "@/app/components/DigestCard";
 import { LinesChart } from "@/app/components/lazy-charts";
 import Link from "next/link";
 import { CARD, CARD_GRID, CARD_ROWS } from "@/app/components/CardBlock";
-import { NoAccessBody, NoData } from "@/app/components/Page";
+import { NoData } from "@/app/components/Page";
+import { NoAccessCard } from "@/app/components/SectionCard";
 import { PageTitle } from "@/app/components/PageTitle";
 import { SignalMark } from "@/app/components/SignalMark";
 import { CardSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
@@ -72,7 +73,7 @@ async function OverviewPage() {
     // SPEC-0013 REQ-1323: the prices-and-macro run (prices from Yahoo, rates and figures from FRED)
     loadLastSuccess(supabase, ["yahoo", "fred"]).catch(() => null),
   ]);
-  if (loaded.kind === "no-role") return <NoAccessBody />;
+  if (loaded.kind === "no-role") return <NoAccessCard />;
   // an ETF tile without data is left out, not shown empty (owner, 2026-11-29) — lib/overview.ts tileGroups
   const groups = tileGroups(loaded.series, loaded.role, now);
   const [top, ...rest] = groups;

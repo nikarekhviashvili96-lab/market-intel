@@ -234,10 +234,12 @@ function SummaryCards({ totals }: { totals: Totals }) {
       {cards.map((c) => (
         <div key={c.label} className={KPI_TILE}>
           <span className={KPI_LABEL}>{c.label}</span>
-          {/* the portfolio is a thing one owns: its gain is green and its loss red, always with the sign (the order) */}
+          {/* the portfolio is a thing one owns: its gain is green and its loss red, always with the sign (the order).
+              From 1024 to 1279 px the four cards are about 180 px wide inside: the figure is 22 px there, so that an
+              amount in the millions stays in its card (30 px again from 1280) */}
           <span
             data-testid="kpi-value"
-            className={`${KPI_VALUE} ${c.sign === 1 ? "text-[var(--up)]" : c.sign === -1 ? "text-[var(--down-text)]" : ""}`}
+            className={`${KPI_VALUE} lg:max-xl:!text-[22px] ${c.sign === 1 ? "text-[var(--up)]" : c.sign === -1 ? "text-[var(--down-text)]" : ""}`}
           >
             {c.value}
           </span>

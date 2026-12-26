@@ -33,7 +33,7 @@ export default function FinancialBars({ financials }: { financials: Financials }
   ];
   return (
     <div className="flex flex-col gap-4" data-testid="financials">
-      <div role="group" aria-label="Period" className="flex w-fit rounded-ctl border p-0.5 text-xs">
+      <div role="group" aria-label="Period" className="flex w-fit gap-1 rounded-[11px] bg-[var(--seg-track)] p-[3px]">
         {([["Annual", true], ["Quarterly", false]] as const).map(([label, a]) => (
           <button
             key={label}
@@ -41,7 +41,7 @@ export default function FinancialBars({ financials }: { financials: Financials }
             aria-pressed={annual === a}
             disabled={a ? !hasAnnual : !financials.quarterly.length}
             onClick={() => setPeriod(a ? "annual" : "quarterly")}
-            className={cn("min-h-11 rounded px-3 font-medium disabled:opacity-40", annual === a ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-hover")}
+            className="min-h-11 rounded-[8px] px-3 text-sm font-medium text-ink-2 transition-colors hover:text-ink disabled:opacity-40 aria-pressed:bg-accent aria-pressed:text-accent-on"
           >
             {label}
           </button>

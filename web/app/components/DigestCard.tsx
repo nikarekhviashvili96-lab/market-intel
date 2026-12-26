@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { AssetStrip } from "@/app/components/AssetViews";
 import RegenerateButton from "@/app/components/RegenerateButton";
 import { CARD } from "@/app/components/CardBlock";
+import { badgeOf, digestTone } from "@/lib/change-tone";
 import { formatDate, signedNumber, trueMinus } from "@/lib/format";
 import {
   SECTION_KEYS,
@@ -165,7 +166,7 @@ export function SectionBox({
         <ul className={cn("grid gap-2", tiles.length === 3 ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2")}>
           {tiles.map((t) => (
             <li key={t.id} className="min-w-0">
-              <Tile tile={t} />
+              <DigestTile tile={t} section={k} />
             </li>
           ))}
         </ul>
@@ -205,10 +206,13 @@ export function Arrow({ direction }: { direction: "up" | "down" }) {
   );
 }
 
-function Tile({ tile }: { tile: MiniTile }) {
+/** `section`: green and red only where the section holds prices of things one can own (equities, commodities); a yield,
+ *  an exchange rate or a macro figure is grey — its arrow and its sign say which way it went (lib/change-tone.ts). */
+export function DigestTile({ tile, section }: { tile: MiniTile; section: SectionKey }) {
   const d = tile.direction;
+  const tone = digestTone(section);
   return (
-    <div data-testid="digest-tile" className="flex h-full min-w-0 flex-col gap-1 rounded-md bg-card px-2.5 py-2">
+    <div data-testid="digest-tile" data-tone={tone} className="flex h-full min-w-0 flex-col gap-1 rounded-md bg-card px-2.5 py-2">
       <span className="truncate text-xs text-muted-foreground" title={tile.name}>
         {tile.name}
       </span>
@@ -216,7 +220,7 @@ function Tile({ tile }: { tile: MiniTile }) {
       <span className="text-base leading-tight font-semibold tabular-nums">{trueMinus(tile.value)}</span>
       <span className="flex flex-wrap items-center gap-1">
         {tile.change ? (
-          <Badge variant={d === "up" ? "up" : d === "down" ? "down" : "flat"} aria-label={`day change ${trueMinus(tile.change)}`}>
+          <Badge variant={badgeOf(tone, d === "up" ? 1 : d === "down" ? -1 : 0)} aria-label={`day change ${trueMinus(tile.change)}`}>
             {d === "up" || d === "down" ? <Arrow direction={d} /> : null}
             {trueMinus(tile.change)}
           </Badge>
