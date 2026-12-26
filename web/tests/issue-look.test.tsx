@@ -178,9 +178,9 @@ describe("links to a source (point 8)", () => {
     for (const a of anchors.filter((x) => !outside.includes(x))) expect(a.hasAttribute("target"), a.getAttribute("href") ?? "").toBe(false);
   });
 
-  it("the two components write no anchor of their own without the shared attributes", () => {
-    for (const name of ["IssueView.tsx", "IssueList.tsx"]) {
-      const code = readFileSync(join(WEB, "app", "components", "issues", name), "utf8");
+  it("the components write no anchor of their own without the shared attributes", () => {
+    for (const name of ["issues/IssueView.tsx", "issues/IssueList.tsx", "issues/IssueCard.tsx", "research/ResearchList.tsx", "research/ReportView.tsx"]) {
+      const code = readFileSync(join(WEB, "app", "components", ...name.split("/")), "utf8");
       for (const tag of code.match(/<a\b[^>]*>/g) ?? []) {
         if (/href=\{`#/.test(tag)) continue; // a jump inside the page
         expect(tag, name).toContain("{...SOURCE_LINK}");

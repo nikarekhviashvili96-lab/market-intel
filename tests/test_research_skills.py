@@ -70,6 +70,7 @@ def test_the_versions_file_ends_with_each_method_as_it_stands(name: str):
 FROZEN = {
     ("legal-analyst", 1): "2c6f0b6ca72630b999073c94fd07d32f5d8eda8191e49489c20566705ad645eb",
     ("standards-assessor", 1): "1be11fca80d9f463ed62fb96d5062c551a777be1127d0eec7bea83b04a90b6f2",
+    ("standards-assessor", 2): "d83bc41a935d34a9e6dcb1bd1b922413e0566111772fc6fc31a76d4650a16eb5",
     ("sector-analyst", 1): "757a081ae007f74c6022e2b73fc2dbfb3d5fba8fc954a361eeacbd691ea0e1dc",
     ("skeptical-reviewer", 1): "b1e3f291220ebff459b950c28a32a7cfac1e0bf1a6c273d7d7ee4ad3cdc5c552",
     ("editor", 1): "544d9f80995070a911f48831a0e69d249b86feed91a78b2ed4b73075603917ab",
@@ -80,6 +81,18 @@ def test_the_hash_of_a_recorded_version_never_changes():
     kept = json.loads((skills.FOLDER / "versions.json").read_text(encoding="utf-8"))
     recorded = {(name, e["version"]): e["sha256"] for name, entries in kept.items() for e in entries}
     assert {key: recorded.get(key) for key in FROZEN} == FROZEN
+
+
+def test_the_standards_assessor_takes_the_brrd_from_its_text_in_force():
+    """Version 2 (the owner's order, 2026-12-25): the consolidated text, the amended MREL rules, dates by provision."""
+    skill = skills.load("standards-assessor")
+    assert skill.version >= 2
+    brrd = " ".join(skill.body.split("**BRRD", 1)[1].split("\n## ", 1)[0].split())
+    assert "consolidated version of 11 May 2026" in brrd and "Directive (EU) 2019/879" in brrd
+    assert "Articles 45 to 45m" in brrd
+    assert "Article 1, point (65): from 11 May 2026" in brrd
+    assert "Article 1, points (44)(b) and (c): from 12 May 2028" in brrd
+    assert "from 30 January 2027" in brrd  # Directive (EU) 2025/1, missing from the consolidated text's own list
 
 
 def test_a_changed_body_with_the_old_version_stops_the_session(folder: Path):
