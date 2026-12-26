@@ -41,6 +41,8 @@ from ingest.newsletter_guard import (_SOURCES_DATE, Day, IssueVerdict, Token, _b
 KINDS = ("figure", "event", "meaning", "note")
 FIELDS = {"text", "kind", "item_ids", "figure_ids"}
 MAX_SENTENCES = 30
+MAX_IDS = 40  # in one list of one sentence: the facts hold at most 30 headlines and a page's figures
+ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9:._-]{0,63}")  # the facts' own ids are a series' id, with a year, or "n" and digits
 MAX_WORDS = 170
 MIN_WORDS = 100
 MIN_WORDS_LITTLE_NEWS = 60  # with fewer than three headlines the text "may be shorter" (REQ-1810)
@@ -174,9 +176,12 @@ def _parse(v: AnalysisVerdict, answer: Any) -> list[dict[str, Any]]:
         v.fail("shape", f"the answer must be an object with 1 to {MAX_SENTENCES} sentences")
         return []
     for n, x in enumerate(said, 1):
-        if not isinstance(x, dict) or set(x) != FIELDS or x["kind"] not in KINDS or not all(
-                isinstance(x[ids], list) and all(isinstance(i, str) for i in x[ids]) for ids in ("item_ids", "figure_ids")):
+        if not isinstance(x, dict) or set(x) != FIELDS or not isinstance(x["kind"], str) or x["kind"] not in KINDS or not all(
+                isinstance(x[ids], list) for ids in ("item_ids", "figure_ids")):
             v.fail("shape", f"sentence {n}: must have a text, a kind of {', '.join(KINDS)}, item_ids and figure_ids")
+        elif not all(len(x[ids]) <= MAX_IDS and all(isinstance(i, str) and ID.fullmatch(i) for i in x[ids])
+                     for ids in ("item_ids", "figure_ids")):  # the id itself is never repeated: it is the writer's text
+            v.fail("shape", f"sentence {n}: an id is one of the facts' ids, copied letter for letter")
         elif not one_line(x["text"]):
             v.fail("shape", f"sentence {n}: must be one line of plain characters")
     return [] if v.rejects else said
@@ -195,6 +200,8 @@ def check(answer: Any, facts: Mapping[str, Any]) -> AnalysisVerdict:
         if x["kind"] == "note":
             if text != facts["news_note"]:
                 v.fail("news note", f"{where}: a note is the fixed sentence of the facts' news_note, letter for letter")
+            if x["item_ids"] or x["figure_ids"]:  # fixed text rests on nothing; an id here would be stored unchecked
+                v.fail("news note", f"{where}: a note names no headline and no figure: both lists are empty")
             notes += 1
             continue
         for id_ in [i for i in x["item_ids"] if i not in items] + [i for i in x["figure_ids"] if i not in figures]:
@@ -281,11 +288,24 @@ def _store_in_database(answer: Any, facts: Any, keep: Any, model: str) -> None:
         store(conn, answer, facts, keep, model)
 
 
+FAULT = "analysis guard: stopped by a fault ({}); nothing more is printed, and nothing was stored"
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """With `--feedback FILE`: look at the first answer only; for format faults alone write FILE and set the step
-    output `retry=true`. Without: store the good answer, or store nothing and exit 1."""
+    output `retry=true`. Without: store the good answer, or store nothing and exit 1.
+
+    The log is public and an error's own words can be the writer's (a key it made up, a line of its answer): whatever
+    fails here, only the kind of the error is printed, with one fixed sentence — never its message, never a traceback."""
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
-    args = list(sys.argv[1:] if argv is None else argv)
+    try:
+        return _run(list(sys.argv[1:] if argv is None else argv))
+    except Exception as exc:  # noqa: BLE001 — fail closed and silent; the insert is one transaction
+        print(FAULT.format(type(exc).__name__))
+        return 1
+
+
+def _run(args: list[str]) -> int:
     feedback = None
     if "--feedback" in args[:-1]:
         i = args.index("--feedback")

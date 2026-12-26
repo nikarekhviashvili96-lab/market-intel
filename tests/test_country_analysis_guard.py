@@ -361,6 +361,108 @@ def test_the_run_stores_a_good_text_and_nothing_of_a_refused_one(run: Any, capsy
     assert "unknown name" in out and "Tokayev" not in out and "Inflation" not in out and "9.8" not in out
 
 
+# ── the security review of pull request #251, S1: a note's ids, the ids' shape, and what a failure may print ───────
+MARKER = "ZEBRAMARKER"
+
+
+class Connection(Conn):
+    """What psycopg.connect gives: the connection as its own context. `store` runs on it unreplaced."""
+
+
+@pytest.fixture
+def real_run(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
+    """`main` with `_store_in_database` and `store` as they are; only the driver's `connect` is a stand-in."""
+    import psycopg
+
+    opened: list[Connection] = []
+
+    def connect(*_: Any, **__: Any) -> Connection:
+        opened.append(Connection())
+        return opened[-1]
+
+    monkeypatch.setattr(psycopg, "connect", connect)
+    monkeypatch.setenv("INGEST_DATABASE_URL", "postgresql://stand-in.invalid/x")
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    for name, content in {"facts": KZ, "keep": keep_of(KZ)}.items():
+        (tmp_path / name).write_text(json.dumps(content), encoding="utf-8")
+
+    def go(answer: Any) -> int:
+        messages = [{"type": "system", "subtype": "init", "model": "claude-sonnet"}, {"type": "result", "structured_output": answer}]
+        (tmp_path / "exec").write_text(json.dumps(messages), encoding="utf-8")
+        return G.main([str(tmp_path / "facts"), str(tmp_path / "keep"), str(tmp_path / "exec")])
+
+    go.opened = opened  # type: ignore[attr-defined]
+    return go
+
+
+@pytest.mark.parametrize("ids", ["item_ids", "figure_ids"])
+def test_a_note_that_carries_an_id_is_refused_and_its_words_reach_no_log(
+        ids: str, real_run: Any, capsys: pytest.CaptureFixture[str]) -> None:
+    answer = good("Kazakhstan")
+    answer["sentences"][-1][ids] = [MARKER]
+    assert "news note" in rules(answer)
+    assert real_run(answer) == 1
+    assert real_run.opened == [], "nothing is stored, and the database is not even opened"
+    seen = capsys.readouterr()
+    assert "news note" in seen.out and MARKER not in seen.out and MARKER not in seen.err
+
+
+def test_a_note_with_a_known_id_is_refused_too() -> None:
+    answer = good("Kazakhstan")
+    answer["sentences"][-1]["figure_ids"] = ["CPI"]
+    assert rules(answer) == ["news note"]
+
+
+@pytest.mark.parametrize("bad", ["", "x" * 65, "two words", "a\nb", "<b>", "n1;drop", "é", "-n1", ["n1"], 7, None])
+def test_an_id_is_short_and_of_plain_characters(bad: Any) -> None:
+    for ids in ("item_ids", "figure_ids"):
+        answer = good("Kazakhstan")
+        answer["sentences"][1][ids] = [*answer["sentences"][1][ids], bad]
+        verdict = G.check(answer, KZ)
+        assert verdict.rules == ["shape"] and verdict.rejects, (ids, bad)
+        assert str(bad) not in " ".join(verdict.problems) or not bad, "the id itself is not repeated"
+    answer = good("Kazakhstan")
+    answer["sentences"][1]["figure_ids"] = ["RATE"] * 41
+    assert G.check(answer, KZ).rules == ["shape"], "and a list of ids is short"
+
+
+def test_the_ids_of_the_facts_themselves_have_that_shape() -> None:
+    _, facts = with_news()
+    for id_ in [f["id"] for f in facts["figures"]] + [n["id"] for n in facts["news"]] + [
+            listed["id"] + ":2027" for page in A.COUNTRIES.values() for listed in page["figures"] + page["forecasts"]]:
+        assert G.ID.fullmatch(id_), id_
+    assert G.ID.fullmatch(A.item_id("n", "https://example.test/a-headline"))
+
+
+def test_a_failure_while_storing_prints_its_kind_and_one_fixed_sentence_only(
+        real_run: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    def broken(*_: Any, **__: Any) -> None:
+        raise KeyError(MARKER)
+
+    monkeypatch.setattr(Connection, "execute", broken)  # the driver fails with the writer's own word in its message
+    assert real_run(good("Kazakhstan")) == 1
+    seen = capsys.readouterr()
+    assert seen.out.strip() == "analysis guard: stopped by a fault (KeyError); nothing more is printed, and nothing was stored"
+    assert MARKER not in seen.out and MARKER not in seen.err and "Traceback" not in seen.out + seen.err
+
+
+def test_a_file_that_cannot_be_read_prints_its_kind_only(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / "facts").write_text('{"' + MARKER, encoding="utf-8")
+    assert G.main([str(tmp_path / "facts"), str(tmp_path / f"{MARKER}-keep"), "missing"]) == 1
+    seen = capsys.readouterr()
+    assert "(JSONDecodeError)" in seen.out and MARKER not in seen.out + seen.err
+
+
+def test_run_as_a_program_a_fault_leaves_no_traceback(tmp_path: Path) -> None:
+    import subprocess
+    import sys
+
+    done = subprocess.run([sys.executable, "-m", "ingest.analysis_guard", *(str(tmp_path / f"{MARKER}-{n}") for n in "abc")],
+                          capture_output=True, text=True, cwd=Path(__file__).resolve().parents[1], check=False)
+    assert done.returncode == 1 and "(FileNotFoundError)" in done.stdout
+    assert MARKER not in done.stdout + done.stderr and "Traceback" not in done.stdout + done.stderr
+
+
 def test_the_first_check_asks_for_a_second_attempt_only_for_a_format_fault(run: Any) -> None:
     output = run.dir / "output"
     long = good("Kazakhstan")
