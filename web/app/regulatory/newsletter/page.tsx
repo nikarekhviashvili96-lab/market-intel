@@ -7,7 +7,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import GenerateNewsletter from "@/app/components/GenerateNewsletter";
 import IssueList from "@/app/components/issues/IssueList";
-import { PageHeader } from "@/app/components/Page";
+import { PageTitle } from "@/app/components/PageTitle";
 import { RowsSkeleton } from "@/app/components/Skeleton";
 import { ISSUE_PLACES, loadIssues } from "@/lib/issues";
 import { roleAnswer } from "@/lib/role";
@@ -30,8 +30,8 @@ async function Issues() {
   if (role.error || role.data !== "owner") notFound();
   const issues = await loadIssues(supabase, KIND);
   return (
-    <main className="flex flex-col gap-6">
-      <PageHeader title={ISSUE_PLACES[KIND].title} />
+    <main className="flex flex-col gap-[var(--card-gap)]">
+      <PageTitle title={ISSUE_PLACES[KIND].title} />
       <GenerateNewsletter />
       <IssueList kind={KIND} issues={issues} />
     </main>

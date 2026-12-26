@@ -7,7 +7,7 @@ import type { Card } from "@/lib/research";
 export default function ResearchList({ cards }: { cards: Card[] | null }) {
   if (!cards?.length) {
     return (
-      <p className="px-2 py-10 text-center text-sm text-muted-foreground" data-testid="research-empty">
+      <p className="rounded-panel bg-soft px-4 py-10 text-center text-sm text-ink-2" data-testid="research-empty">
         {cards ? "No report yet" : "No report can be shown: the stored reports could not be read."}
       </p>
     );

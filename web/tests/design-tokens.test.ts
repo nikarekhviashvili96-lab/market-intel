@@ -203,3 +203,83 @@ describe("design tokens", () => {
     for (const i of [5, 6, 7, 20, -1]) expect(colorAt(i)).toBe(OTHER_COLOR);
   });
 });
+
+// The owner's order of 2026-12-26, HOW point 3: "every other page ..., so that no old look is left", and LOOK: "No thick
+// black section lines anywhere. Every block is a card: card fill, 1 px line on all four sides, radius 14, padding 20-22
+// px, no shadow." and "One typeface". A scan of every source file of app/ and components/: the old look's class names
+// may not come back.
+describe("no old look is left in app and components", () => {
+  const walk = (dir: string): string[] =>
+    readdirSync(join(WEB, dir)).flatMap((n) => {
+      const p = join(dir, n);
+      return statSync(join(WEB, p)).isDirectory() ? walk(p) : /\.(tsx?|css)$/.test(n) ? [p] : [];
+    });
+  const files = ["app", "components"].flatMap(walk);
+  const slash = (f: string) => f.replace(/\\/g, "/");
+
+  // A shadow that is not the old look, each with its reason:
+  // - a focus ring ("focus rings exempt"): the halo a field shows while the keyboard is on it;
+  // - a button's own 1 px lift in light (--btn-shadow; none in dark): a control, not a card or a pill — the order's
+  //   "no shadow" is said of the card; the look of controls waits for the owner;
+  // - a layer that floats over the page and is no block of it: a chart's tooltip and the ticker search's list.
+  const FLOATS = new Set(["app/components/DigestTrends.tsx", "components/ui/chart.tsx", "app/portfolio/TickerSearch.tsx"]);
+  const shadowAllowed = (file: string, token: string) =>
+    /(^|:)shadow-none$/.test(token) || /^focus-visible:shadow-/.test(token) || /(^|:)shadow-[[(](var\()?--btn-shadow\)?[\])]$/.test(token) || FLOATS.has(file);
+  // The Radar's "no feed" tile is dashed on purpose: it says "this institution has no feed a script can read", a state
+  // of the tile and not the frame of a section.
+  const DASHED = new Set(["app/components/RadarFilters.tsx"]);
+
+  /** What the scan finds in one file's text: "<kind>: <token>". */
+  const oldLook = (file: string, text: string): string[] => {
+    const src = text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+    const found: string[] = [];
+    for (const token of src.split(/[\s"'`{}(),;]+/)) {
+      const name = token.split(":").pop()!;
+      if (/^font-serif$/.test(name) || /--font-serif/.test(token)) found.push(`serif: ${token}`);
+      if (/^\.?section-title$/.test(name) || /\.section-title\b/.test(token)) found.push(`section-title: ${token}`);
+      if (/^border(-[trblxyse])?-([2-9]|\[\d[^\]]*\])$/.test(name) && !/^1px\]?$/.test(name.split("[").pop()!) && !/focus/.test(token)) found.push(`wide border: ${token}`);
+      if (name === "border-dashed" && !DASHED.has(file)) found.push(`dashed: ${token}`);
+    }
+    // a shadow class keeps its bracket or parenthesis value, so it is read from the text itself
+    for (const m of src.matchAll(/(?<![\w-])((?:[\w-]+:)*shadow-(?:\[[^\]]*\]|\([^)]*\)|[\w-]+))/g)) {
+      if (/^(?:[\w-]+:)*shadow-/.test(m[1]) && !/^--/.test(m[1]) && !shadowAllowed(file, m[1])) found.push(`shadow: ${m[1]}`);
+    }
+    return found;
+  };
+
+  it("scans a real list of files", () => {
+    expect(files.length).toBeGreaterThan(150);
+    expect(files.map(slash)).toContain("app/globals.css");
+    expect(files.map(slash)).toContain("app/components/issues/WeeklyIssueView.tsx");
+  });
+
+  it("the scan itself sees each kind of old look, and lets the exempt ones through", () => {
+    const seen = (text: string, file = "app/x.tsx") => oldLook(file, text).map((f) => f.split(":")[0]);
+    expect(seen('<h1 className="font-serif text-xl">')).toEqual(["serif"]);
+    expect(seen('<h2 className="section-title">')).toEqual(["section-title"]);
+    expect(seen(".section-title {\n  font-size: 24px;\n}", "app/globals.css")).toEqual(["section-title"]);
+    expect(seen('<section className="border-t-2 pt-4">')).toEqual(["wide border"]);
+    expect(seen('<div className="border-[3px]">')).toEqual(["wide border"]);
+    expect(seen('<div className="dark:border-4">')).toEqual(["wide border"]);
+    expect(seen('<section className="border border-dashed">')).toEqual(["dashed"]);
+    expect(seen('<div className="rounded-full shadow-xs">')).toEqual(["shadow"]);
+    expect(seen('<div className="hover:shadow-[0_1px_2px_var(--rule)]">')).toEqual(["shadow"]);
+    expect(seen('<div className="border border-ctl-border border-[var(--rule)] shadow-none focus-visible:shadow-[0_0_0_3px_var(--halo)] focus-visible:border-2">')).toEqual([]);
+    expect(seen('<button className="shadow-[var(--btn-shadow)] shadow-(--btn-shadow)">')).toEqual([]);
+    expect(seen('<span className="border-dashed">', "app/components/RadarFilters.tsx")).toEqual([]);
+  });
+
+  it("no serif class, no section-title, no border wider than 1 px, no dashed frame, no shadow", () => {
+    const found = files.flatMap((f) => oldLook(slash(f), read(f)).map((line) => `${slash(f)} — ${line}`));
+    expect(found).toEqual([]);
+  });
+
+  it("the old page parts are gone: one title, one card, one sources line, one 'no access' card", () => {
+    const page = read("app", "components", "Page.tsx");
+    for (const name of ["PageHeader", "ChartCard", "TileGrid", "TILE_COLUMNS", "SourcesFooter", "NoAccessBody", "NoAccess"]) {
+      expect(page, name).not.toMatch(new RegExp(`export (?:function|const) ${name}\\b`));
+    }
+    const users = files.filter((f) => /from "@\/app\/components\/Page"|from "\.\/Page"/.test(read(f)));
+    for (const f of users) expect(read(f).match(/import \{([^}]*)\} from "(?:@\/app\/components|\.)\/Page"/)?.[1].trim(), slash(f)).toBe("NoData");
+  });
+});

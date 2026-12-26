@@ -22,11 +22,11 @@ export default function AnalystTrend({ months, asOf }: { months: RecommendationM
   const now = months.find((m) => m.monthsAgo === 0) ?? months.at(-1)!;
   return (
     <div className="flex flex-col gap-4" data-testid="analysts">
-      <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs" aria-label="This month's ratings">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1.5 type-meta" aria-label="This month's ratings">
         {PARTS.map(([key, label, color]) => (
           <li key={key} className="flex items-center gap-1.5">
             <span aria-hidden="true" className="size-2.5 rounded-[3px]" style={{ background: color }} />
-            <span className="text-muted-foreground">{label}</span>
+            <span className="text-ink-2">{label}</span>
             <span className="font-medium tabular-nums">{now[key]}</span>
           </li>
         ))}
@@ -36,14 +36,14 @@ export default function AnalystTrend({ months, asOf }: { months: RecommendationM
           const total = m.strongBuy + m.buy + m.hold + m.sell + m.strongSell;
           const summary = PARTS.map(([key, label]) => `${label} ${m[key]}`).join(", ");
           return (
-            <li key={m.monthsAgo} className="grid grid-cols-[4rem_1fr_2.5rem] items-center gap-3 text-xs">
-              <span className="text-muted-foreground">{m.monthsAgo === 0 ? "Now" : monthName(m.monthsAgo, asOf)}</span>
+            <li key={m.monthsAgo} className="grid grid-cols-[4rem_1fr_2.5rem] items-center gap-3 type-meta">
+              <span className="text-ink-2">{m.monthsAgo === 0 ? "Now" : monthName(m.monthsAgo, asOf)}</span>
               <span className="flex h-3 gap-[2px]" role="img" aria-label={`${summary} (${total} analysts)`}>
                 {PARTS.filter(([key]) => m[key] > 0).map(([key, label, color]) => (
                   <span key={key} title={`${label}: ${m[key]}`} className="h-full rounded-[4px]" style={{ background: color, flexGrow: m[key], flexBasis: 0 }} />
                 ))}
               </span>
-              <span className="text-right tabular-nums text-muted-foreground">{total}</span>
+              <span className="text-right tabular-nums text-ink-2">{total}</span>
             </li>
           );
         })}

@@ -17,11 +17,12 @@ export default function RiskTiles({ m }: { m: Metrics }) {
     { label: "Information ratio", value: num(m.informationRatio), sub: `benchmark ${pct(m.benchmarkReturn)} a year`, method: "Annualised active return (Rp − Rb) ÷ tracking error." },
   ];
   return (
-    <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="risk-tiles">
+    <ul className="grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4" data-testid="risk-tiles">
       {tiles.map((t) => (
         <li key={t.label}>
-          <div className="flex h-full min-w-0 flex-col gap-1 border-t border-t-[var(--rule-strong)] pt-2 dark:rounded-panel dark:border dark:bg-card dark:p-3">
-            <span className={cn("flex items-center justify-between gap-2 text-xs font-semibold text-ink-2 dark:text-ink-3", keepCase(t.label))}>
+          {/* a figure inside the Risk card: no card of its own, no rule above it */}
+          <div className="flex h-full min-w-0 flex-col gap-1">
+            <span className={cn("type-meta flex items-center justify-between gap-2 font-semibold text-ink-2", keepCase(t.label))}>
               {t.label}
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -32,7 +33,7 @@ export default function RiskTiles({ m }: { m: Metrics }) {
                 <TooltipContent className="max-w-64">{t.method}</TooltipContent>
               </Tooltip>
             </span>
-            <span className="font-serif text-2xl leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-[34px]" data-testid="kpi-value">{t.value}</span>
+            <span className="text-[22px] leading-tight font-semibold whitespace-nowrap tabular-nums" data-testid="kpi-value">{t.value}</span>
             <span className="text-xs text-muted-foreground tabular-nums">{t.sub}</span>
           </div>
         </li>

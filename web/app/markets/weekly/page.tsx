@@ -4,7 +4,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import IssueList from "@/app/components/issues/IssueList";
-import { PageHeader } from "@/app/components/Page";
+import { PageTitle } from "@/app/components/PageTitle";
 import { RowsSkeleton } from "@/app/components/Skeleton";
 import { ISSUE_PLACES, readIssues } from "@/lib/issues";
 import { roleAnswer } from "@/lib/role";
@@ -28,8 +28,8 @@ async function Letters() {
   if (role.error || role.data !== "owner") notFound();
   const letters = await readIssues(supabase, KIND, parseWeeklyRow);
   return (
-    <main className="flex flex-col gap-6">
-      <PageHeader title={ISSUE_PLACES[KIND].title} />
+    <main className="flex flex-col gap-[var(--card-gap)]">
+      <PageTitle title={ISSUE_PLACES[KIND].title} />
       <IssueList kind={KIND} issues={letters.map((letter) => ({ ...letter, card: weeklyCard(letter) }))} />
     </main>
   );

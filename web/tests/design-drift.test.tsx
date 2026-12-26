@@ -75,8 +75,11 @@ describe("design drift: radii and marks (DESIGN.md sections 4 and 5)", () => {
     expect(dot).toContain("size-[6px]");
     expect(dot).toContain("ring-[1.5px]");
     expect(dot).toContain("ring-[var(--spark-surface,var(--panel))]");
-    // the light Overview tile sits on the page background, not on a panel
-    expect(read("app", "components", "TileCard.tsx")).toContain("[--spark-surface:var(--bg)] dark:[--spark-surface:var(--panel)]");
+    // Until 2026-12-26 the light Overview tile sat on the page background. The owner's order of that day: "Every block
+    // is a card: card fill, 1 px line on all four sides" — so the tile is a card in both themes, and the ring is the card's
+    const tile = read("app", "components", "TileCard.tsx");
+    expect(tile).toContain("[--spark-surface:var(--card)]");
+    expect(tile).not.toContain("dark:[--spark-surface");
   });
 
   it("row 28: the 52-week range is a 2 px track in rule with a 10 px ringed accent dot and 11 px ink3 labels", () => {
@@ -88,11 +91,13 @@ describe("design drift: radii and marks (DESIGN.md sections 4 and 5)", () => {
 });
 
 describe("design drift: chart colours (DESIGN.md sections 2 and 5)", () => {
-  it("row 26: the yield curve draws latest in ink, a month ago in line-2 and a year ago in ink3", () => {
+  // Until 2026-12-26: latest in ink, a month ago in line-2, a year ago in ink3. The owner's order of that day names
+  // three chart lines for each theme ("chart lines #2B5A9E, #C08A3E, #8A93A3"), the tokens --line-a, --line-b, --line-c.
+  it("row 26: the yield curve draws latest in line-a, a month ago in line-b and a year ago in line-c, dashed", () => {
     const src = read("app", "markets", "page.tsx");
-    expect(src).toMatch(/key: "latest",[^\n]*color: "var\(--ink\)"/);
-    expect(src).toMatch(/key: "monthAgo",[^\n]*color: "var\(--line-2\)"/);
-    expect(src).toMatch(/key: "yearAgo",[^\n]*color: "var\(--ink-3\)", dashed: true/);
+    expect(src).toMatch(/key: "latest",[^\n]*color: "var\(--line-a\)"/);
+    expect(src).toMatch(/key: "monthAgo",[^\n]*color: "var\(--line-b\)"/);
+    expect(src).toMatch(/key: "yearAgo",[^\n]*color: "var\(--line-c\)", dashed: true/);
   });
 
   it("row 27: single-series bars use bar-fill", () => {

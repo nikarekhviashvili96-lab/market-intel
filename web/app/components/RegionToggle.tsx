@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 export default function RegionToggle({ regions }: { regions: { href: string; label: string; current: boolean }[] }) {
   return (
     <nav aria-label="Region" className="min-w-0 max-w-full">
-      <PillRow tone="muted" className="w-fit rounded-lg border bg-muted p-1" listClassName="gap-1">
+      <PillRow tone="muted" className="w-fit rounded-[11px] bg-muted p-1" listClassName="gap-1">
         {regions.map((r) => (
           <li key={r.href} className="flex shrink-0">
             <Link
@@ -16,8 +16,8 @@ export default function RegionToggle({ regions }: { regions: { href: string; lab
               scroll={false}
               aria-current={r.current ? "page" : undefined}
               className={cn(
-                "inline-flex min-h-11 min-w-24 items-center justify-center rounded-md px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:min-h-9",
-                "aria-[current=page]:bg-card aria-[current=page]:text-foreground aria-[current=page]:shadow-xs",
+                "inline-flex min-h-11 min-w-24 items-center justify-center rounded-[8px] px-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground sm:min-h-9",
+                "aria-[current=page]:bg-card aria-[current=page]:text-foreground",
               )}
             >
               {r.label}

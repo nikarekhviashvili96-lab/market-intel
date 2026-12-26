@@ -5,6 +5,7 @@
 import { formatDate } from "@/lib/format";
 import { money } from "@/lib/money-format";
 import type { BenchmarkMetrics, Extra, Metrics } from "@/lib/wm/analytics";
+import { KPI_GRID, KPI_LABEL, KPI_TILE, KPI_VALUE } from "@/app/components/SectionCard";
 import { keepCase } from "@/lib/keep-case";
 import { cn } from "@/lib/utils";
 import { num, pct, pp, signedNum } from "./fmt";
@@ -28,11 +29,11 @@ export function kpis(m: Metrics, x: Extra, b: BenchmarkMetrics): Kpi[] {
 
 export default function KpiStrip({ m, x, b }: { m: Metrics; x: Extra; b: BenchmarkMetrics }) {
   return (
-    <ul className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 xl:grid-cols-6 dark:gap-3" data-testid="kpi-strip">
+    <ul className={`${KPI_GRID} sm:grid-cols-3`} data-testid="kpi-strip">
       {kpis(m, x, b).map((k) => (
-        <li key={k.label} className="flex min-w-0 flex-col gap-0.5 border-t border-t-[var(--rule-strong)] pt-2 dark:rounded-panel dark:border dark:bg-card dark:p-3">
-          <span className={cn("text-xs font-semibold text-ink-2 dark:text-ink-3", keepCase(k.label))}>{k.label}</span>
-          <span className="font-serif text-[26px] leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-[34px]" data-testid="kpi-value">{k.value}</span>
+        <li key={k.label} className={KPI_TILE}>
+          <span className={cn(KPI_LABEL, keepCase(k.label))}>{k.label}</span>
+          <span className={KPI_VALUE} data-testid="kpi-value">{k.value}</span>
           <span className="text-xs text-muted-foreground tabular-nums" data-testid="kpi-diff">
             <span className="font-medium text-foreground">{k.diff}</span> vs benchmark {k.bench}
           </span>

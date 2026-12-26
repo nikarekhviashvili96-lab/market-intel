@@ -5,7 +5,7 @@
 // that nothing could be read.
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PageHeader } from "@/app/components/Page";
+import { PageTitle } from "@/app/components/PageTitle";
 import ResearchForm from "@/app/components/research/ResearchForm";
 import ResearchList from "@/app/components/research/ResearchList";
 import { RowsSkeleton } from "@/app/components/Skeleton";
@@ -28,8 +28,8 @@ async function Reports() {
   if (role.error || role.data !== "owner") notFound();
   const cards = await loadCards(supabase);
   return (
-    <main className="flex flex-col gap-6">
-      <PageHeader title="Research" />
+    <main className="flex flex-col gap-[var(--card-gap)]">
+      <PageTitle title="Research" />
       <ResearchForm />
       <ResearchList cards={cards} />
     </main>

@@ -8,10 +8,10 @@ export const NOT_SHARED_TEXT = "This data is not available to viewers yet";
 export default function NotShared({ entry, stale }: { entry: SeriesEntry; stale: string | null }) {
   return (
     <article className="flex flex-col gap-2">
-      <h1 className="font-serif text-3xl font-semibold tracking-tight sm:text-4xl">{entry.shortTitle}</h1>
-      <p className="text-sm text-muted-foreground">{entry.title}</p>
+      <h1 className="type-page-title">{entry.shortTitle}</h1>
+      <p className="type-meta text-ink-2">{entry.title}</p>
       <StaleBadge text={stale} />
-      <p className="mt-4 rounded-panel border bg-card p-4">{NOT_SHARED_TEXT}</p>
+      <p className="type-body mt-2 rounded-panel border bg-card p-[var(--card-pad)] sm:p-[var(--card-pad-wide)]">{NOT_SHARED_TEXT}</p>
     </article>
   );
 }

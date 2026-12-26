@@ -4,7 +4,7 @@
 // Other, nothing told apart by colour alone), REQ-1642 (no uppercase style on a mixed-case label) and REQ-1616 (the
 // factsheet prints on white paper whatever the theme).
 import { expect, test, type Page } from "@playwright/test";
-import { TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const DEMO = "00000000-0000-4000-8000-0000000000d1";
 
@@ -101,6 +101,58 @@ for (const width of [375, 1440]) {
     });
   }
 }
+
+// The same fit check at the narrowest width that still puts the four summary cards in one row (1024 px; the row holds
+// from 1024 to 1279 before the page reaches its full width): an amount in the millions must stay inside its card.
+test("Portfolios summary: $1,234,567.89 stays inside each of the four cards at 1024 px", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ viewport: { width: 1024, height: 900 } });
+  const page = await context.newPage();
+  await logIn(page);
+  await page.goto("/portfolio/portfolios", { waitUntil: "load" });
+  await page.waitForLoadState("networkidle");
+  const summary = page.getByTestId("summary");
+  await expect(summary.getByTestId("kpi-value")).toHaveCount(4);
+  const seen = await summary.evaluate((s) => {
+    const values = [...s.querySelectorAll<HTMLElement>('[data-testid="kpi-value"]')];
+    const tops = new Set(values.map((v) => Math.round(v.closest("div, li, article")!.getBoundingClientRect().top)));
+    for (const v of values) v.textContent = "$1,234,567.89";
+    return {
+      rows: tops.size,
+      out: values.map((v) => {
+        const range = document.createRange();
+        range.selectNodeContents(v);
+        const text = range.getBoundingClientRect();
+        const card = v.parentElement!.getBoundingClientRect();
+        const pad = parseFloat(getComputedStyle(v.parentElement!).paddingRight);
+        return Math.max(0, Math.round(text.right - (card.right - pad)));
+      }),
+    };
+  });
+  expect(seen.rows, "the four cards stand in one row at 1024 px").toBe(1);
+  expect(seen.out, "px each amount runs past its card's inner edge").toEqual([0, 0, 0, 0]);
+  for (const f of await page.evaluate(inspect)) expect(f, "/portfolio/portfolios at 1024 px").toBe("");
+  await context.close();
+});
+
+// "No long description under a page title" (the owner's order of 2026-12-26) — and "nothing a page shows today may be
+// lost": the sentence that was a Portfolio page's description still reaches a viewer, under the "owner only" message.
+test.describe("a viewer on a Portfolio page", () => {
+  const be = (role: "owner" | "viewer") => fetch(`${FAKE_URL}/__fake/today?role=${role}`, { method: "POST" });
+  test.afterEach(async () => {
+    await be("owner");
+  });
+  test("still reads the page's sentence, as a small line under the message", async ({ page }) => {
+    await be("viewer");
+    await logIn(page);
+    for (const path of ["/portfolio", "/portfolio/portfolios"]) {
+      await page.goto(path);
+      const note = page.getByTestId("page-note");
+      await expect(note, path).toBeVisible({ timeout: 30_000 });
+      expect(((await note.innerText()).trim().length), `${path}: the sentence is not empty`).toBeGreaterThan(20);
+    }
+  });
+});
 
 test.describe("Charts carry a text label per series (REQ-1618)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
