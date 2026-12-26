@@ -86,11 +86,12 @@ for (const width of [375, 1440]) {
         return { borders: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth], shadow: s.boxShadow };
       });
       expect(card).toEqual({ borders: ["1px", "1px", "1px", "1px"], shadow: "none" });
-      // … and another page keeps its 14 px and, in light, its tiles without a box
+      // … and another page keeps its 14 px; its key figures are cards with a hairline in both themes (the owner's
+      // order of 2026-12-26: "Row 1: four key figures side by side" as cards — before it a light tile had no box)
       await open(page, "/economy/georgia", '[data-testid="tile"]');
       expect((await styleOf(page, "main")).size, "Georgia's body text, unchanged").toBe("14px");
       const tileSide = await page.getByTestId("tile").first().evaluate((e) => getComputedStyle(e).borderLeftWidth);
-      expect(tileSide, "Georgia's tiles, unchanged").toBe(scheme === "light" ? "0px" : "1px");
+      expect(tileSide, "Georgia's key figures: cards with a hairline").toBe("1px");
       // Portfolios: a number cell of the holdings table and a card figure
       await open(page, PORTFOLIOS, '[data-testid="summary"]');
       await expect(page.locator("table tbody td.text-right").first()).toBeVisible({ timeout: 30_000 });
