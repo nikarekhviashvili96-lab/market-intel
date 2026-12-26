@@ -30,9 +30,9 @@ function Overall({ v, compact = false }: { v: AssetView; compact?: boolean }) {
 export function AssetStrip({ assets }: { assets: AssetView[] }) {
   if (!assets.length) return null;
   return (
-    <section aria-label="What the market thinks" data-testid="asset-strip" className="flex flex-col gap-2 rounded-lg border bg-background/60 p-3 sm:p-4">
-      <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">What the market thinks</h3>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+    <section aria-label="What the market thinks" data-testid="asset-strip" className="flex min-w-0 flex-col gap-2 rounded-[10px] bg-soft p-3 sm:p-4">
+      <h3 className="type-body font-semibold">What the market thinks</h3>
+      <ul className="type-body flex flex-wrap gap-x-4 gap-y-1">
         {assets.map((v) => (
           <li key={v.id} className="inline-flex items-baseline gap-1.5">
             <span>{v.name}</span>
@@ -78,16 +78,16 @@ export function AssetCards({ assets }: { assets: AssetView[] }) {
   if (!assets.length) return null;
   return (
     <section aria-label="What the market thinks" data-testid="asset-cards" className="flex flex-col gap-3">
-      <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">What the market thinks</h3>
+      <h3 className="type-body font-semibold">What the market thinks</h3>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {assets.map((v) => (
-          <li key={v.id} data-testid="asset-card" className="flex min-w-0 flex-col gap-2 rounded-lg border bg-background/60 p-3">
+          <li key={v.id} data-testid="asset-card" className="flex min-w-0 flex-col gap-2 rounded-[10px] bg-soft p-3 sm:p-4">
             <div className="flex items-baseline justify-between gap-2">
               <span className="font-medium">{v.name}</span>
               <Overall v={v} />
             </div>
             <dl className="flex flex-col gap-0.5">
-              <dt className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">News tone</dt>
+              <dt className="type-meta font-semibold text-ink-2">News tone</dt>
               <dd className="text-sm">
                 {v.news.label ? (
                   <span className={TONE_CLASS[v.news.label]}>{v.news.label}</span>
@@ -99,7 +99,7 @@ export function AssetCards({ assets }: { assets: AssetView[] }) {
                   {v.news.label ? null : v.news.count ? " (under 3)" : null}
                 </span>
               </dd>
-              <dt className="mt-1 text-xs font-semibold tracking-wider text-muted-foreground uppercase">Positioning</dt>
+              <dt className="type-meta mt-1 font-semibold text-ink-2">Positioning</dt>
               {v.positioning ? <PositionLine p={v.positioning} /> : <dd className="text-sm text-muted-foreground">—</dd>}
             </dl>
           </li>

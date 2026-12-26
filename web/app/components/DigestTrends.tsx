@@ -13,6 +13,9 @@ import { signedNumber, trueMinus } from "@/lib/format";
 export type TrendPoint = { date: string; label: string; net: number | null; vix: number | null; up: number | null; total: number | null };
 
 const AXIS = { fontSize: 11 };
+/** The size a chart is drawn at before it has measured its card: it must fit a 375 px phone's card (375 less the
+ *  page's and the card's padding), or the page scrolls sideways for a moment. */
+const FIRST = { width: 296, height: 160 };
 const config: ChartConfig = {
   net: { label: "Net sentiment", color: "var(--chart-1)" },
   vix: { label: "VIX", color: "var(--chart-1)" },
@@ -32,10 +35,11 @@ function Tip({ active, payload, unit }: { active?: boolean; payload?: { payload:
 
 function Panel({ title, note, children }: { title: string; note: string; children: ReactNode }) {
   return (
-    <figure className="flex min-w-0 flex-col gap-2 rounded-lg border bg-background/60 p-3">
-      <figcaption className="flex flex-col">
-        <span className="text-sm font-medium">{title}</span>
-        <span className="text-xs text-muted-foreground">{note}</span>
+    // each chart is a card of its own (the owner's order of 2026-12-26): card fill, 1 px line, radius 14
+    <figure className="flex min-w-0 flex-col gap-2 rounded-panel border bg-card p-[var(--card-pad)] sm:p-[var(--card-pad-wide)]">
+      <figcaption className="flex flex-col gap-0.5">
+        <span className="type-card-title">{title}</span>
+        <span className="type-meta text-ink-3">{note}</span>
       </figcaption>
       {children}
     </figure>
@@ -47,9 +51,9 @@ export default function DigestTrends({ points }: { points: TrendPoint[] }) {
   const total = Math.max(1, ...points.map((p) => p.total ?? 0));
   return (
     <div className="flex flex-col gap-3" data-testid="digest-trends">
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-[var(--card-gap)] lg:grid-cols-3">
         <Panel title="Net news sentiment" note="Bullish share minus bearish share of the AI-scored headlines, points">
-          <ChartContainer config={config} className="h-40 w-full" data-testid="trend-net">
+          <ChartContainer config={config} className="h-40 w-full" initialDimension={FIRST} data-testid="trend-net">
             <BarChart data={points} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={false} minTickGap={12} />
@@ -65,7 +69,7 @@ export default function DigestTrends({ points }: { points: TrendPoint[] }) {
           </ChartContainer>
         </Panel>
         <Panel title="VIX" note="Close level; shaded bands are our convention: calm < 15 · normal 15–20 · elevated 20–30 · stress > 30">
-          <ChartContainer config={config} className="h-40 w-full" data-testid="trend-vix">
+          <ChartContainer config={config} className="h-40 w-full" initialDimension={FIRST} data-testid="trend-vix">
             <LineChart data={points} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
               <ReferenceArea y1={0} y2={15} fill="var(--up)" fillOpacity={0.08} ifOverflow="hidden" />
               <ReferenceArea y1={20} y2={30} fill="var(--warn)" fillOpacity={0.1} ifOverflow="hidden" />
@@ -87,7 +91,7 @@ export default function DigestTrends({ points }: { points: TrendPoint[] }) {
           </ChartContainer>
         </Panel>
         <Panel title="Breadth" note={`How many of the Overview's ${total} daily tiles rose on the day`}>
-          <ChartContainer config={config} className="h-40 w-full" data-testid="trend-breadth">
+          <ChartContainer config={config} className="h-40 w-full" initialDimension={FIRST} data-testid="trend-breadth">
             <BarChart data={points} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="label" tick={AXIS} tickLine={false} axisLine={false} minTickGap={12} />
