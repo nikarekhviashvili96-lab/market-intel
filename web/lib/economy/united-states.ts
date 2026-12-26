@@ -17,6 +17,7 @@ export const UNITED_STATES: Country = {
   // SPEC-0018 REQ-1802: the four it showed before — CPI year on year, Fed funds rate, unemployment rate, payrolls
   // monthly change
   keyFigures: { label: "US Economy key figures", look: "figures", tiles: KEY },
+  mainChart: "inflation-chart",
   indicators: [
     {
       label: "US Economy key figures",
@@ -35,9 +36,9 @@ export const UNITED_STATES: Country = {
             ", monthly average. 10 years. Latest: CPI ", { plotted: "cpi" }, ", Fed funds ", { latest: "DFF" }, ".",
           ],
           lines: [
-            { key: "cpi", series: "CPIAUCSL", transform: "yoy", name: "CPI YoY", color: "var(--chart-1)", digits: 1 },
-            { key: "core", series: "CPILFESL", transform: "yoy", name: "Core CPI YoY", color: "var(--chart-2)", digits: 1 },
-            { key: "ff", series: "DFF", transform: "monthly-average", name: "Fed funds", color: "var(--chart-3)", dashed: true },
+            { key: "cpi", series: "CPIAUCSL", transform: "yoy", name: "CPI YoY", color: "var(--line-a)", digits: 1 },
+            { key: "core", series: "CPILFESL", transform: "yoy", name: "Core CPI YoY", color: "var(--line-c)", digits: 1 },
+            { key: "ff", series: "DFF", transform: "monthly-average", name: "Fed funds", color: "var(--line-b)", dashed: true },
           ],
         },
         {
@@ -48,7 +49,7 @@ export const UNITED_STATES: Country = {
           from: { months: 12 * 5 },
           caption: [{ title: "PAYEMS" }, ", change on the month in thousands; ", { title: "UNRATE" }, ", %. 5 years. Latest: ", { latest: "PAYEMS" }, "."],
           bars: { key: "jobs", series: "PAYEMS", transform: "difference", name: "Payrolls change", unitSymbol: "K", color: "var(--bar-fill)" },
-          line: { key: "unrate", series: "UNRATE", transform: "raw", name: "Unemployment rate", unitSymbol: "%", color: "var(--chart-2)", digits: 1 },
+          line: { key: "unrate", series: "UNRATE", transform: "raw", name: "Unemployment rate", unitSymbol: "%", color: "var(--line-b)", digits: 1 },
         },
       ],
     },

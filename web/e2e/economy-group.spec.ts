@@ -85,7 +85,7 @@ test("a missing figure is left out, not shown empty; the page keeps the one orde
     const main = page.locator("main");
     for (const words of ["Not in the registry", "No data", "not available to viewers", "No forecast has been loaded"]) await expect(main.getByText(words), `${name}: ${words}`).toHaveCount(0);
     const parts = await main.locator("[data-block], footer").evaluateAll((els) => els.map((e) => e.getAttribute("data-block") ?? e.tagName));
-    expect(parts, name).toEqual(["key", "data", "news", "FOOTER", "calendar"]);
+    expect(parts, name).toEqual(["key", "data", "news", "calendar", "FOOTER"]); // the owner's order of 2026-12-26: "then news, then sources"
     await expect(main.locator("details"), `${name}: nothing is folded`).toHaveCount(0);
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     expect(axe.violations.map((v) => `${name}: ${v.id} — ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
