@@ -64,7 +64,7 @@ describe("five entries on the one template (T6)", () => {
       ["kazakhstan", "Kazakhstan"], ["uzbekistan", "Uzbekistan"], ["kyrgyzstan", "Kyrgyzstan"], ["armenia", "Armenia"], ["azerbaijan", "Azerbaijan"],
     ]);
     expect(COUNTRIES.slice(-5)).toEqual(FIVE);
-    expect(COUNTRY_TABS.map(([, name]) => name), "a country of a group has no tab of its own").toEqual(["Georgia", "United States"]);
+    expect(COUNTRY_TABS.map(([, name]) => name), "a country of a group has no tab of its own").toEqual(["Georgia", "United States", "Euro area", "United Kingdom", "Japan"]);
   });
 
   it("every series of an entry is in the migration, is read once, and stands in one group only", () => {

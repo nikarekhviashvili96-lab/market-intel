@@ -14,6 +14,7 @@ import { TilesSkeleton } from "@/app/components/Skeleton";
 import { cachedCountryNews, cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
 import { COUNTRIES, countryOf, GROUP_NAMES, type Country, type CountryGroup } from "@/lib/economy/countries";
 import { listedCountries } from "@/lib/economy/listed";
+import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 import CountryView, { CountrySkeleton, newsRegionOf, windowsOf, type StoredNews } from "../CountryView";
 
@@ -30,6 +31,13 @@ export function generateStaticParams() {
 export default async function CountryRoute({ params }: { params: Params }) {
   const entry = countryOf((await params).country);
   if (!entry) notFound();
+  if (entry.ownerOnly) {
+    return (
+      <Suspense fallback={<Waiting />}>
+        <OwnerCountry entry={entry} />
+      </Suspense>
+    );
+  }
   if (!entry.group) return <CountryPage entry={entry} />;
   return (
     <Suspense fallback={<Waiting />}>
@@ -45,6 +53,15 @@ function Waiting() {
       <TilesSkeleton count={3} />
     </main>
   );
+}
+
+/** A page that is the owner's alone (SPEC-0024 REQ-2405; PLAN-0015 T2): the role is asked before the frame, which names
+ *  the country, and anyone but the owner gets "not found". Hiding the tab alone would protect nothing. */
+async function OwnerCountry({ entry }: { entry: Country }) {
+  const supabase = await createClient(); // request time first (connection())
+  const { data } = await roleAnswer(supabase);
+  if (data !== "owner") notFound();
+  return <CountryPage entry={entry} />;
 }
 
 /** A country of a group is a page only for a reader who sees at least three of its key figures (SPEC-0018 REQ-1803,

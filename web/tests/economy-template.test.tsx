@@ -211,7 +211,7 @@ describe("one template for every country", () => {
     expect(countryOf("testland", [...COUNTRIES, TESTLAND])).toBe(TESTLAND);
     expect(countryOf("testland")).toBeUndefined();
     expect(countryOf("france")).toBeUndefined();
-    expect(COUNTRIES.map((c) => c.slug)).toEqual(["georgia", "united-states", "kazakhstan", "uzbekistan", "kyrgyzstan", "armenia", "azerbaijan"]); // SPEC-0018 REQ-1803
+    expect(COUNTRIES.map((c) => c.slug)).toEqual(["georgia", "united-states", "euro-area", "united-kingdom", "japan", "kazakhstan", "uzbekistan", "kyrgyzstan", "armenia", "azerbaijan"]); // SPEC-0018 REQ-1803
     expect(windowsOf(TESTLAND, "2026-12-21")).toEqual([
       { ids: ["DGS10", "CPIAUCSL"], since: "2024-12-21" },
       { ids: ["PFGNAV", "PFGPARTICIPANTS"], since: "2019-01-01" },
@@ -237,7 +237,9 @@ describe("one template for every country", () => {
         // a group whose every figure stands in the key line has no heading of its own left, only its charts
         const above = new Set(entry.keyFigures.tiles.map((t) => JSON.stringify(t)));
         // the named parts, top to bottom: the key line (when it is full tiles), the groups and charts, then the news list
-        const drawn = [...entry.indicators, ...entry.more].flatMap((g) => [...(g.look === "tiles" && g.tiles.some((t) => !above.has(JSON.stringify(t))) ? [g.label] : []), ...g.charts.map((c) => c.label)]);
+        // (the exchange-rate card is one more named card where its rate is stored: SPEC-0024's three entries)
+        const rates = entry.exchangeRates && entry.exchangeRates.tiles.some((t) => series.has(t.base)) ? [entry.exchangeRates.label] : [];
+        const drawn = [...rates, ...[...entry.indicators, ...entry.more].flatMap((g) => [...(g.look === "tiles" && g.tiles.some((t) => !above.has(JSON.stringify(t))) ? [g.label] : []), ...g.charts.map((c) => c.label)])];
         const labels = (root: Element) => [...root.querySelectorAll("section[aria-label]")].map((s) => s.getAttribute("aria-label"));
         // the key line is a named region for every country now; the cards of the data block stand in rows (the main
         // chart first), so their order is the rows', and every one of them is there exactly once
@@ -272,9 +274,11 @@ describe("one template for every country", () => {
     // PLAN-0010 T6-T7: the group a country belongs to, and two choices about a figure's text and presence. None of
     // them moves or folds a block.
     const CHOICES = ["frequency", "group", "leaveOut"];
+    // PLAN-0015 T2: a page that is the owner's alone, which leaves out what is not stored. Neither moves or folds a block.
+    const OWNERS = ["leaveOut", "ownerOnly"];
     const GROUP_FIELDS = ["charts", "label", "look", "tiles", "title"];
     for (const entry of COUNTRIES) {
-      expect(Object.keys(entry).sort(), `${entry.slug}: the fields of an entry`).toEqual([...FIELDS, ...(entry.group ? CHOICES : []), ...(entry.exchangeRates ? RATES : [])].sort());
+      expect(Object.keys(entry).sort(), `${entry.slug}: the fields of an entry`).toEqual([...FIELDS, ...(entry.group ? CHOICES : []), ...(entry.ownerOnly ? OWNERS : []), ...(entry.exchangeRates ? RATES : [])].sort());
       for (const g of [...entry.indicators, ...entry.more]) expect(Object.keys(g).filter((k) => !GROUP_FIELDS.includes(k)), `${entry.slug}, ${g.label}`).toEqual([]);
     }
     const fold = { closed: true, folded: true, open: false, hidden: true, collapsed: true };

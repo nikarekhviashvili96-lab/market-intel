@@ -182,7 +182,7 @@ describe("the shipped list", () => {
     expect(menuOf("owner").map((s) => [s.name, s.href, s.tabs])).toEqual([
       ["News", "/news", [["/news/global", "Global"], ["/news/investing", "Investing"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]]],
       ["Markets", "/markets", [["/markets", "Overview"], ["/markets/digest", "Digest"], ["/markets/weekly", "Weekly"]]],
-      ["Economy", "/economy", [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"], ["/economy/emerging-markets", "Emerging Markets", ["/economy/kazakhstan", "/economy/uzbekistan", "/economy/kyrgyzstan", "/economy/armenia", "/economy/azerbaijan"]]]],
+      ["Economy", "/economy", [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"], ["/economy/euro-area", "Euro area"], ["/economy/united-kingdom", "United Kingdom"], ["/economy/japan", "Japan"], ["/economy/emerging-markets", "Emerging Markets", ["/economy/kazakhstan", "/economy/uzbekistan", "/economy/kyrgyzstan", "/economy/armenia", "/economy/azerbaijan"]]]],
       ["Regulatory", "/regulatory", [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"]]],
       ["Portfolio", "/portfolio", [["/portfolio", "Watchlist"], ["/portfolio/portfolios", "Portfolios"], ["/portfolio/analytics", "Analytics"]]],
     ]);

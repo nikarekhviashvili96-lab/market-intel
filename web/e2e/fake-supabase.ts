@@ -783,10 +783,102 @@ function emergingRows(key: string, rows: Record<string, unknown>[]): Record<stri
   return rows;
 }
 
+// SPEC-0024 / PLAN-0015 T2: the Euro area, the United Kingdom and Japan, switched on for a test's own length through
+// POST /__fake/economy?three=1 and off again by any call without it.
+//   three=1   the 18 series of the migrations 20261226001500, 20261226001600 and 20261226001700 with MADE-UP numbers
+//             (sample data, no source's figures), and their sources: 'fred-third-party' and 'ecbdata' are not
+//             shareable, 'imf' is. The newest values are fixed, so the checks can name them:
+//             USD per EUR 1.0876 · USD per GBP 1.2654 · JPY per USD 156.78 · unemployment 6.3 / 4.4 / 2.6 %.
+// Without the switch none of the series is in the registry.
+let economyThree = false;
+const THREE_SOURCES = [
+  { id: "fred-third-party", name: "FRED (third-party series)", shareable: false },
+  { id: "ecbdata", name: "European Central Bank - Data Portal statistics", shareable: false },
+  { id: "imf", name: "International Monetary Fund", shareable: true },
+];
+type ThreeRow = [id: string, source: string, short: string, units: string, symbol: string, frequency: string];
+const THREE_SERIES: ThreeRow[] = [
+  ["CP0000EZCCM086NEST", "fred-third-party", "Euro Area HICP, changing composition", "Index 2025=100", "", "Monthly"],
+  ["00XEFDEZCCM086NEST", "fred-third-party", "Euro Area core HICP", "Index 2025=100", "", "Monthly"],
+  ["ECBDFR", "fred-third-party", "ECB deposit facility rate", "Percent", "%", "Daily"],
+  ["ECBUNEMPEA", "ecbdata", "Euro Area Unemployment Rate", "Percent", "%", "Monthly"],
+  ["CLVMNACSCAB1GQEA", "fred-third-party", "Euro Area Real GDP", "Millions of Chained 2010 Euros", "", "Quarterly"],
+  ["DEXUSEU", "fred-third-party", "USD per EUR", "U.S. Dollars to One Euro", "", "Daily"],
+  ["IMFCPIYOYGBR", "imf", "UK CPI, YoY", "Percent change from a year earlier", "%", "Monthly"],
+  ["IUDSOIA", "fred-third-party", "SONIA", "Percent", "%", "Daily"],
+  ["LRHUTTTTGBM156S", "fred-third-party", "UK Unemployment Rate", "Percent", "%", "Monthly"],
+  ["NGDPRSAXDCGBQ", "fred-third-party", "UK Real GDP", "Millions of Domestic Currency", "", "Quarterly"],
+  ["DEXUSUK", "fred-third-party", "USD per GBP", "U.S. Dollars to One U.K. Pound Sterling", "", "Daily"],
+  ["IRLTLT01GBM156N", "fred-third-party", "UK 10-Year Yield", "Percent", "%", "Monthly"],
+  ["IMFCPIYOYJPN", "imf", "Japan CPI, YoY", "Percent change from a year earlier", "%", "Monthly"],
+  ["IRSTCI01JPM156N", "fred-third-party", "Japan call money rate", "Percent", "%", "Monthly"],
+  ["LRHUTTTTJPM156S", "fred-third-party", "Japan Unemployment Rate", "Percent", "%", "Monthly"],
+  ["JPNRGDPEXP", "fred-third-party", "Japan Real GDP", "Billions of Chained 2015 Yen", "", "Quarterly"],
+  ["DEXJPUS", "fred-third-party", "JPY per USD", "Japanese Yen to One U.S. Dollar", "", "Daily"],
+  ["IRLTLT01JPM156N", "fred-third-party", "Japan 10-Year Yield", "Percent", "%", "Monthly"],
+];
+const threeCredit = (source: string) => `Sample: ${THREE_SOURCES.find((s) => s.id === source)!.name}`;
+const threeSeries = () => THREE_SERIES.map(([id, source, short, units, symbol, frequency]) => GEO_ROW(id, source, short, units, symbol, frequency, threeCredit(source)));
+/** The three pages' series a viewer may not read, with their credit lines: what a viewer's answer must hold nothing
+ *  of (e2e/three-economies.spec.ts). */
+export const THREE_OWNER_ONLY = {
+  ids: THREE_SERIES.filter(([, source]) => source !== "imf").map(([id]) => id),
+  credits: [...new Set(THREE_SERIES.filter(([, source]) => source !== "imf").map(([, source]) => threeCredit(source)))],
+};
+/** The newest value of each exchange rate and unemployment rate, as the pages show them. */
+export const THREE_SHOWN = {
+  "euro-area": { rate: "1.0876", jobs: "6.3%" },
+  "united-kingdom": { rate: "1.2654", jobs: "4.4%" },
+  japan: { rate: "156.78", jobs: "2.6%" },
+} as const;
+const threeObservations = () => {
+  const N = 134; // months: 11 years and two more, so a 10-year chart of a change on a year is full
+  const start = monthsBack(N);
+  const monthly = (n: number, value: (i: number) => number) => monthsFrom(monthsBack(n), n, value);
+  // (the newest day is yesterday, and its value is the one the checks name)
+  const days = (n: number, value: (ago: number) => number) => Array.from({ length: n }, (_, i) => ({ date: daysAgo(n - i), value: Math.round(value(n - i - 1) * 10_000) / 10_000 }));
+  const quarter = new Date();
+  const quarters = (level: number, growth: number) =>
+    Array.from({ length: 13 }, (_, i) => ({
+      date: new Date(Date.UTC(quarter.getUTCFullYear(), Math.floor(quarter.getUTCMonth() / 3) * 3 - 3 * (13 - i), 1)).toISOString().slice(0, 10),
+      value: Math.round(level * growth ** (i / 4)),
+    }));
+  const steps = (ago: number, top: number) => Math.round((top - 1 + Math.sin(ago / 520)) * 4) / 4;
+  const last = (n: number, i: number, value: number, before: number) => (i === n - 1 ? value : before);
+  return [
+    ...obs("CP0000EZCCM086NEST", monthsFrom(start, N, (i) => 80 * 1.024 ** (i / 12) + Math.sin(i / 7))),
+    ...obs("00XEFDEZCCM086NEST", monthsFrom(start, N, (i) => 82 * 1.021 ** (i / 12) + Math.sin(i / 9) / 2)),
+    ...obs("ECBDFR", days(3700, (ago) => steps(ago, 2.5))),
+    ...obs("ECBUNEMPEA", monthly(40, (i) => last(40, i, 6.3, 6.4 + Math.sin(i / 5) / 5))),
+    ...obs("CLVMNACSCAB1GQEA", quarters(2_900_000, 1.013)),
+    ...obs("DEXUSEU", days(430, (ago) => 1.0876 - ago / 9000 + Math.sin(ago / 23) / 150)),
+    ...obs("IMFCPIYOYGBR", monthsFrom(start, N, (i) => 3.1 + 1.6 * Math.sin(i / 13))),
+    ...obs("IUDSOIA", days(3700, (ago) => steps(ago, 4.2) + 0.03)),
+    ...obs("LRHUTTTTGBM156S", monthly(40, (i) => last(40, i, 4.4, 4.2 + Math.sin(i / 6) / 5))),
+    ...obs("NGDPRSAXDCGBQ", quarters(640_000, 1.011)),
+    ...obs("DEXUSUK", days(430, (ago) => 1.2654 - ago / 8000 + Math.sin(ago / 19) / 120)),
+    ...obs("IRLTLT01GBM156N", monthly(16, (i) => 4.3 + i / 40)),
+    ...obs("IMFCPIYOYJPN", monthsFrom(start, N, (i) => 1.6 + 1.2 * Math.sin(i / 15))),
+    ...obs("IRSTCI01JPM156N", monthsFrom(start, N, (i) => (i < 90 ? -0.05 : i < 115 ? 0.1 : 0.48))),
+    ...obs("LRHUTTTTJPM156S", monthly(40, (i) => last(40, i, 2.6, 2.5 + Math.sin(i / 4) / 10))),
+    ...obs("JPNRGDPEXP", quarters(555_000, 1.008)),
+    ...obs("DEXJPUS", days(430, (ago) => 156.78 - ago / 60 + Math.sin(ago / 17))),
+    ...obs("IRLTLT01JPM156N", monthly(16, (i) => 1.5 + i / 45)),
+  ];
+};
+function threeRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
+  // (the emerging switch stores 'imf' too: a source is one row)
+  if (key === "core.sources") return [...rows, ...THREE_SOURCES.filter((s) => !rows.some((r) => r.id === s.id))];
+  if (key === "core.series") return [...rows, ...threeSeries()];
+  if (key === "markets.observations_latest") return [...rows, ...threeObservations()];
+  return rows;
+}
+
 /** The rows of a table as the signed-in account may read them. */
 function readableRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
   let out = economyLate ? lateRows(key, rows) : rows;
   if (economyEmerging) out = emergingRows(key, out);
+  if (economyThree) out = threeRows(key, out);
   if (economyStaleKey) out = staleKeyRows(economyStaleKey, key, out);
   if (economyUs) out = usRows(key, out);
   if (key === "markets.feed_items") out = [...(radarFresh ? freshRadar() : []), ...(leftOutNews ? leftOutItems() : []), ...(manyNews ? manyItems() : []), ...out, ...(radarExtra ? EXTRA_RADAR : [])];
@@ -795,7 +887,8 @@ function readableRows(key: string, rows: Record<string, unknown>[]): Record<stri
   if (fakeRole === "owner") return out;
   if (fakeRole === "none") return [];
   if (key.startsWith("core.")) return out;
-  const also = (table: string) => (economyEmerging ? emergingRows(table, TABLES[table]) : TABLES[table]);
+  const withEmerging = (table: string) => (economyEmerging ? emergingRows(table, TABLES[table]) : TABLES[table]);
+  const also = (table: string) => (economyThree ? threeRows(table, withEmerging(table)) : withEmerging(table));
   const shareable = new Set(also("core.sources").filter((s) => s.shareable).map((s) => String(s.id)));
   if (key === "markets.feed_items") return out.filter((r) => shareable.has(String(r.source_id)));
   if (key === "markets.observations_latest") {
@@ -1373,6 +1466,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     economyUs = url.searchParams.get("us") === "1";
     economyStaleKey = STALE_KEY_SERIES[url.searchParams.get("stalekey") ?? ""] ?? null;
     economyEmerging = url.searchParams.get("emerging") === "1";
+    economyThree = url.searchParams.get("three") === "1";
     await tellSite(url.searchParams);
     return send(req, res, 204);
   }

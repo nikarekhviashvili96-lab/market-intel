@@ -179,13 +179,13 @@ const currentSection = (page: Page) => sections(page).locator('[aria-current="pa
 /** The tabs of each section as the owner sees them. */
 const TABS: Record<string, [string, string][]> = {
   Markets: [["/markets", "Overview"], ["/markets/digest", "Digest"], ["/markets/weekly", "Weekly"]],
-  Economy: [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"], ["/economy/emerging-markets", "Emerging Markets"]],
+  Economy: [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"], ["/economy/euro-area", "Euro area"], ["/economy/united-kingdom", "United Kingdom"], ["/economy/japan", "Japan"], ["/economy/emerging-markets", "Emerging Markets"]],
   News: [["/news/global", "Global"], ["/news/investing", "Investing"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]],
   Regulatory: [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"]],
   Portfolio: [["/portfolio", "Watchlist"], ["/portfolio/portfolios", "Portfolios"], ["/portfolio/analytics", "Analytics"]],
 };
 /** Entries whose pages do not exist yet. */
-const NOT_YET = ["Companies", "Euro area", "United Kingdom", "Japan"];
+const NOT_YET = ["Companies"]; // (the Euro area, the United Kingdom and Japan have their pages since PLAN-0015 T2)
 /** A section's tab row is a navigation landmark with the section's name. */
 const tabRow = (page: Page, section: string) => page.getByRole("navigation", { name: section, exact: true });
 
