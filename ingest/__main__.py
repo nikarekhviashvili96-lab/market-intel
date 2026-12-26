@@ -95,10 +95,11 @@ FRED_SOURCES = ("fred", "fred-third-party")
 GEORGIA_SOURCES = ("nbg", "geostat")
 PENSION_FUND = "pfg"  # out and back on the owner's word of 2026-12-25 (D-096, D-133), with a soft failure
 ECONOMY_SOURCES = tuple(economy.SOURCES)
-# a failure of one of these is a note, not a reason to exit 1 (ADR-0113 decision 1): a fixed list, changed by review only
-SOFT_SOURCES = (*ECONOMY_SOURCES, PENSION_FUND)
+ECB_DATA = "ecbdata"  # the ECB Data Portal's statistics (SPEC-0024): apart from the Radar's `ecb` status
+# a failure of one of these is a note, not a reason to exit 1 (ADR-0113 decision 1): a fixed list, changed by review only.
+# `ecbdata` joined on the owner's word of 2026-12-26 (PLAN-0015, deviations); the euro reference rates (`ecb`) did not.
+SOFT_SOURCES = (*ECONOMY_SOURCES, PENSION_FUND, ECB_DATA)
 ECB_SOURCES = ("ecb",)  # the euro reference rates: the FX fallback for a currency NBG lacks (SPEC-0010 REQ-1013)
-ECB_DATA_SOURCES = ("ecbdata",)  # the ECB Data Portal's statistics (SPEC-0024): apart from the Radar's `ecb` status
 PRICE_SOURCES = ("yahoo", "fmp")
 PRIVATE = "a private ticker"
 
@@ -181,6 +182,10 @@ def soft_lines(asked: list[str], errors: dict[str, list[str]]) -> list[str]:
         failed = errors.get(PENSION_FUND, [])
         lines.append(f"Pension Fund of Georgia: {len(failed)} of {asked.count(PENSION_FUND)} series failed (a note, not a job"
                      f" failure): {'; '.join(dict.fromkeys(failed))}" if failed else "Pension Fund of Georgia: ok")
+    if ECB_DATA in asked:
+        failed = errors.get(ECB_DATA, [])
+        lines.append(f"ECB Data Portal: {len(failed)} of {asked.count(ECB_DATA)} series failed (a note, not a job"
+                     f" failure): {'; '.join(dict.fromkeys(failed))}" if failed else "ECB Data Portal: ok")
     return lines
 
 
@@ -277,7 +282,7 @@ def main(argv: list[str] | None = None) -> int:
             "select s.id, s.source_id, s.owner_only,"
             " (select min(o.observation_date) from markets.observations o where o.series_id = s.id)"
             " from core.series s where s.source_id = any(%s) order by s.id",
-            (list(FRED_SOURCES + GEORGIA_SOURCES + ECB_SOURCES + ECB_DATA_SOURCES + PRICE_SOURCES + SOFT_SOURCES),),
+            (list(FRED_SOURCES + GEORGIA_SOURCES + ECB_SOURCES + PRICE_SOURCES + SOFT_SOURCES),),
         ).fetchall()
         # Yahoo's quote currency per ticker: a minor unit (GBp, ZAc, ILA) is divided by 100 before storing (REQ-1012)
         quoted_in = dict(conn.execute(
@@ -355,6 +360,7 @@ def main(argv: list[str] | None = None) -> int:
         last_policy = {sid: policy_rate.Stored(*newest) for sid, *newest in
                        conn.execute(SQL_LAST_POLICY_RATES, (pages,)).fetchall()} if pages else {}
         em, fund = economy.Economy(client, last_rates=last_rates, last_policy=last_policy), georgia.PensionFund(client)
+        portal = ecb.DataPortal(client)
         soft_errors: dict[str, list[str]] = {}  # soft source → its failed series' errors, in the run's order
         for series_id, source_id in rows:
             is_price = source_id in PRICE_SOURCES
@@ -365,8 +371,8 @@ def main(argv: list[str] | None = None) -> int:
                 fetch = _price_fetch(price_results[series_id], asked_from[series_id], full_history_of(series_id))
             elif source_id in ECB_SOURCES:
                 fetch = ecb.fetch_for(client, series_id)
-            elif source_id in ECB_DATA_SOURCES:
-                fetch = ecb.fetch_data(client, series_id)
+            elif source_id == ECB_DATA:
+                fetch = portal.fetch_for(series_id)
             elif source_id in ECONOMY_SOURCES:
                 fetch, span = em.fetch_for(series_id), em.span(series_id, now())
             elif source_id == PENSION_FUND:
@@ -396,7 +402,9 @@ def main(argv: list[str] | None = None) -> int:
                 pass_failed += 1
             if result.result != "success":
                 error = result.error or ""
-                if source_id in SOFT_SOURCES and not is_database_error(error):
+                # a reader's own fault is named per economy source; any other soft source's would be a plain failure
+                ours = is_reader_error(error) and source_id not in economy.SOURCES
+                if source_id in SOFT_SOURCES and not is_database_error(error) and not ours:
                     soft_errors.setdefault(source_id, []).append(error)
                     if not is_reader_error(error):
                         notes.append(name)

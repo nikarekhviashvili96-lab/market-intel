@@ -6,6 +6,8 @@ dataset description only; every series and value is as answered. The daily run's
 from __future__ import annotations
 
 import datetime as dt
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 import httpx
@@ -195,17 +197,111 @@ def test_a_fault_in_the_five_countries_answer_leaves_the_pair_stored(monkeypatch
     assert set(PAIR) <= set(stored(db)) and "IMFCPIYOYKAZ" not in stored(db)
 
 
-def test_an_ecb_failure_stores_nothing_of_it_and_everything_else(
+ECB_FAULTS = {
+    "no answer in time": "request to data-api.ecb.europa.eu failed: ConnectTimeout",
+    "connection refused": "request to data-api.ecb.europa.eu failed: ConnectError",
+    "HTTP 500": "data-api.ecb.europa.eu answered HTTP 500",
+    "not CSV": "ECB ECBUNEMPEA: the CSV header lacks",
+    "not text": "ECB ECBUNEMPEA: the answer is not UTF-8 text",
+    "another unit": "ECB ECBUNEMPEA: a row in another unit",
+}
+
+
+def ecb_fails(fault: str) -> Callable[[httpx.Request], httpx.Response]:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host != "data-api.ecb.europa.eu":
+            return answers(request)
+        if fault == "no answer in time":
+            raise httpx.ConnectTimeout("timed out", request=request)
+        if fault == "connection refused":
+            raise httpx.ConnectError("refused", request=request)
+        if fault == "HTTP 500":
+            return httpx.Response(500)
+        if fault == "not text":
+            return httpx.Response(200, content=b"\xff\xfe\xff")
+        return httpx.Response(200, text="<html/>" if fault == "not CSV" else ECB_CSV.replace(",PC,0", ",PC,3"))
+
+    return handler
+
+
+@pytest.mark.parametrize("fault", list(ECB_FAULTS))
+def test_an_ecb_data_portal_failure_is_a_note_not_a_red_run(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], fault: str
+) -> None:
+    """The owner's word of 2026-12-26 (PLAN-0015, deviations): the run ends green, the failure stands in the log as the
+    Pension Fund's does and in the run record, what was stored before is untouched and everything else is stored."""
+    db = Months(SERIES)
+    with monkeypatch.context() as first:
+        assert run_job(first, db, answers)[0] == 0
+    assert "ECB Data Portal: ok" in capsys.readouterr().out
+    before = [o for o in db.obs if o[0] == "ECBUNEMPEA"]
+    runs = len(db.runs)
+
+    code = run_job(monkeypatch, db, ecb_fails(fault))[0]
+    said = capsys.readouterr()
+    assert code == 0, said.out
+    assert f"ECB Data Portal: 1 of 1 series failed (a note, not a job failure): {ECB_FAULTS[fault]}" in said.out
+    assert f"{len(SERIES)} series, 0 failed" in said.out and "ECBUNEMPEA" not in said.err
+    assert [o for o in db.obs if o[0] == "ECBUNEMPEA"] == before and len(before) == 10
+    assert [r[1] for r in db.runs[runs:] if r[4] == "failed"] == ["ecbdata"], "its own source: the Radar's 'ecb' status is untouched"
+    assert set(stored(db)) == set(SERIES)
+
+
+def test_an_ecb_data_portal_that_was_never_stored_fails_as_a_note_too(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Like the ECB's exchange rates and FRED, a failure makes the run red; the other series are stored all the same."""
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, text="<html/>") if request.url.host == "data-api.ecb.europa.eu" else answers(request)
-
     db = Months(SERIES)
-    assert run_job(monkeypatch, db, handler)[0] == 1
+    assert run_job(monkeypatch, db, ecb_fails("not CSV"))[0] == 0
     assert set(stored(db)) == set(SERIES) - {"ECBUNEMPEA"}
-    assert [r[1] for r in db.runs if r[4] == "failed"] == ["ecbdata"], "its own source: the Radar's 'ecb' status is untouched"
+    assert "ECB Data Portal: 1 of 1 series failed (a note, not a job failure)" in capsys.readouterr().out
+
+
+def test_an_ecb_data_portal_that_hangs_costs_its_deadline_and_no_more(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A soft source may hold the run only a short time, whatever its server does (ADR-0113 decision 2)."""
+    monkeypatch.setattr(ecb, "DATA_SECONDS", 0.5)
+
+    def hangs(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "data-api.ecb.europa.eu":
+            time.sleep(8)
+        return answers(request)
+
+    db = Months({"DGS10": "fred", "ECBUNEMPEA": "ecbdata"})
+    began = time.monotonic()
+    code = run_job(monkeypatch, db, hangs)[0]
+    took = time.monotonic() - began
+    assert code == 0 and took < 5, f"{took:.1f} s"  # 4.5 seconds beyond the deadline, 3 before the answer (L-019)
+    assert "ECB Data Portal: 1 of 1 series failed (a note, not a job failure): ECB Data Portal: no answer within" in capsys.readouterr().out
+    assert set(stored(db)) == {"DGS10"}
+
+
+def test_the_real_deadline_of_the_data_portal_is_short() -> None:
+    assert 0 < ecb.DATA_SECONDS <= 25, "no longer than one request of the other soft sources (economy.REQUEST_SECONDS)"
+    assert ecb.DATA_SECONDS <= economy.REQUEST_SECONDS
+
+
+def test_a_failure_of_a_source_that_is_not_soft_still_ends_red(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """With the Data Portal failing in the same run: FRED's failure is not hidden by the note."""
+    db = Months(SERIES)
+    assert run_job(monkeypatch, db, ecb_fails("HTTP 500"), fred_ok=False)[0] == 1
+    said = capsys.readouterr().out
+    assert f"{len(SERIES)} series, 1 failed: DGS10" in said and "ECB Data Portal: 1 of 1 series failed" in said
+
+
+def test_the_ecbs_exchange_rates_are_not_soft() -> None:
+    """Only the Data Portal's statistics joined the soft sources; the euro reference rates (`ecb`) still end a run red."""
+    assert "ecbdata" in M.SOFT_SOURCES and "ecb" not in M.SOFT_SOURCES and not set(M.FRED_SOURCES) & set(M.SOFT_SOURCES)
+
+
+def test_a_database_error_on_the_data_portals_series_still_ends_red(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Never the outside source's fault (ADR-0113 decision 1)."""
+    db = Months(SERIES, refuses="ECBUNEMPEA")
+    assert run_job(monkeypatch, db, answers)[0] == 1
     assert "1 failed: ECBUNEMPEA" in capsys.readouterr().out
 
 

@@ -16,12 +16,14 @@ import csv
 import datetime as dt
 import io
 import re
+import time
 from collections.abc import Callable
 from decimal import Decimal
 
 import httpx
 
-from ingest.fred import Observation, ParsedSeries
+from ingest.bounded import DeadlinePassed, within
+from ingest.fred import FredParseError, Observation, ParsedSeries
 from ingest.georgia import GeorgiaParseError, _get, _number, _plain, _series
 from ingest.job import SourceError
 
@@ -30,6 +32,7 @@ SERIES_ID = re.compile(r"^ECBEUR([A-Z]{3})$")
 # registry id on source `ecbdata` → the Data Portal's dataflow and series key; each one is a rate in percent, by month
 DATA_API = "https://data-api.ecb.europa.eu/service/data"
 DATA_SERIES = {"ECBUNEMPEA": ("LFSI", "M.U2.S.UNEHRT.TOTAL0.15_74.T")}
+DATA_SECONDS = 20.0  # for all the Data Portal's series of a run together: a soft source holds the run a short time only
 _MONTH = re.compile(r"((?:19|20)\d\d)-(0[1-9]|1[0-2])")
 
 Fetch = Callable[[dt.date, dt.date], ParsedSeries]
@@ -117,3 +120,31 @@ def fetch_data(client: httpx.Client, series_id: str) -> Fetch:
         return parse_data_csv(text, series_id)
 
     return fetch
+
+
+class DataPortal:
+    """The Data Portal in one run of the job. It is a soft source (the owner's word of 2026-12-26, PLAN-0015 deviations):
+    its failure is a note, so — like the Pension Fund — whatever its server does, its series together hold the run at
+    most DATA_SECONDS, and an answer in a shape nobody foresaw refuses that answer, not the run."""
+
+    def __init__(self, client: httpx.Client) -> None:
+        self.client, self.left = client, DATA_SECONDS
+
+    def fetch_for(self, series_id: str) -> Fetch:
+        def fetch(start: dt.date, end: dt.date) -> ParsedSeries:
+            left = self.left
+            if left <= 0:
+                raise SourceError(f"ECB Data Portal: skipped, its {DATA_SECONDS:g} s of this run are used up")
+            began = time.monotonic()
+            try:
+                return within(left, lambda: fetch_data(self.client, series_id)(start, end))
+            except (SourceError, FredParseError):
+                raise
+            except DeadlinePassed:
+                raise SourceError(f"ECB Data Portal: no answer within its {DATA_SECONDS:g} s of this run") from None
+            except Exception as exc:  # noqa: BLE001 — a shape nobody foresaw refuses this answer, not the whole run
+                raise SourceError(f"ECB Data Portal: the answer could not be read ({type(exc).__name__})") from None
+            finally:
+                self.left -= time.monotonic() - began
+
+        return fetch
