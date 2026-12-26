@@ -981,6 +981,9 @@ export const TABLES: Record<string, Record<string, unknown>[]> = {
   "markets.issues": [],
   "markets.issue_requests": [],
   "markets.issue_sources": [],
+  // SPEC-0025 / ADR-0116 (PLAN-0016 T6): Research's requests and reports, as T3's migration makes them; the owner's alone
+  "markets.research_requests": [],
+  "markets.research_reports": [],
   "markets.quotes_latest": quotesOf(),
   // SPEC-0006: General holds the seven demo tickers, a second sample list holds two of them
   "portfolio.watchlists": [
@@ -1158,8 +1161,18 @@ function resetTables() {
   TABLES["core.series"] = [...PRISTINE.series];
   TABLES["portfolio.watchlist"] = [...PRISTINE.watchlist];
   TABLES["portfolio.sales"] = [...PRISTINE.sales];
-  for (const table of ["issues", "issue_requests", "issue_sources"]) TABLES[`markets.${table}`] = [];
+  for (const table of ["issues", "issue_requests", "issue_sources", "research_requests", "research_reports"]) TABLES[`markets.${table}`] = [];
   issueSeq = 0;
+  researchMissing = false;
+}
+// PLAN-0016 T6: with `missing=1` Research's two tables answer as the live data API does before T3's migration.
+let researchMissing = false;
+/** One request as the table's defaults and checks keep it, or null for a row the database would refuse. */
+function researchRequest(row: Record<string, unknown>): Record<string, unknown> | null {
+  const { country, topic = null, own_topic = null, mode, language = "en", standards = [] } = row;
+  if (typeof country !== "string" || country.trim().length < 2 || country.length > 100 || (topic === null) === (own_topic === null)) return null;
+  const n = TABLES["markets.research_requests"].length + 1;
+  return { id: `00000000-0000-4000-8000-0000000006${String(n).padStart(2, "0")}`, created_at: new Date().toISOString(), created_by: USER.id, ...row, country, topic, own_topic, mode, language, standards };
 }
 // PLAN-0006 T11: the id the fake gives the next stored issue, as the table's identity column does
 let issueSeq = 0;
@@ -1455,6 +1468,34 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     TABLES["markets.issues"].push(stored);
     TABLES["markets.issue_requests"].push({ id: request, kind: stored.kind, created_at: row.asked_at ?? stored.created_at, created_by: null });
     return send(req, res, 200, { id });
+  }
+  // PLAN-0016 T6: store one Research request ({request}) and, when given, its report ({report}), as a run does; or
+  // switch the two tables off (?missing=1). /__fake/reset empties them and switches them on again.
+  if (req.method === "POST" && url.pathname === "/__fake/research") {
+    if (url.searchParams.has("missing")) {
+      researchMissing = url.searchParams.get("missing") === "1";
+      return send(req, res, 204);
+    }
+    const { request, report } = (await readBody(req)) as { request: Record<string, unknown>; report?: Record<string, unknown> };
+    const row = researchRequest(request)!;
+    TABLES["markets.research_requests"].push(row);
+    if (!report) return send(req, res, 200, { request: row.id });
+    const id = TABLES["markets.research_reports"].length + 1;
+    TABLES["markets.research_reports"].push({ status: "ok", reason: null, model: "sample", body: null, documents: [], created_at: row.created_at, ...report, id, request_id: row.id });
+    return send(req, res, 200, { request: row.id, id });
+  }
+  if (researchMissing && /^\/rest\/v1\/research_/.test(url.pathname)) {
+    return send(req, res, 404, { code: "PGRST205", message: "Could not find the table in the schema cache", details: null, hint: null });
+  }
+  // "Save request": only the owner's insert, under the owner's own name, reaches the table (row-level security)
+  if (req.method === "POST" && url.pathname === "/rest/v1/research_requests" && req.headers["content-profile"] === "markets") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
+    const asked = await readBody(req);
+    if (fakeRole !== "owner" || asked.created_by !== USER.id) return send(req, res, 403, { code: "42501", message: "new row violates row-level security policy" });
+    const row = researchRequest(asked);
+    if (!row) return send(req, res, 400, { code: "23514", message: "new row violates a check constraint" });
+    TABLES["markets.research_requests"].push(row);
+    return send(req, res, 201, String(req.headers.accept ?? "").includes("vnd.pgrst.object") ? row : [row]);
   }
   if (req.method === "POST" && url.pathname === "/__fake/refuse-lot-edit") {
     refuseLotEdit = url.searchParams.get("on") === "1";

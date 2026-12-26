@@ -1,0 +1,13 @@
+{
+  "source": {
+    "link": "https://www.imf.org/-/media/files/publications/cr/2018/cr18233.pdf",
+    "recorded_in": "docs/domain/research-standards.md"
+  },
+  "grades": [
+    {"name": "Compliant", "short": "C", "written": "compliant"},
+    {"name": "Largely compliant", "short": "LC", "written": "largely[-\\s]+compliant"},
+    {"name": "Materially non-compliant", "short": "MNC", "written": "materially[-\\s]+non[-\\s]*compliant"},
+    {"name": "Non-compliant", "short": "NC", "written": "non[-\\s]*compliant"},
+    {"name": "Not applicable", "short": "NA", "written": "(?:not|non)[-\\s]+applicable"}
+  ]
+}
