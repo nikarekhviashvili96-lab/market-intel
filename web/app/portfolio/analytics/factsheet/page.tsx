@@ -78,7 +78,7 @@ async function FactsheetPage({ searchParams }: Props) {
   const { selected, lots, instruments } = data;
   if (!selected || !lots.length) {
     return (
-      <p className="rounded-panel border border-dashed px-4 py-10 text-center text-sm text-muted-foreground">
+      <p className="rounded-panel bg-soft px-4 py-10 text-center text-sm text-ink-2">
         Choose a portfolio with holdings on the{" "}
         <Link className="underline" href="/portfolio/analytics">
           Analytics
@@ -170,22 +170,22 @@ async function FactsheetPage({ searchParams }: Props) {
             <thead className="text-muted-foreground">
               <tr className="border-b">
                 <th className="py-1 text-left font-medium">Period</th>
-                <th className="py-1 text-right font-medium">TWR</th>
-                <th className="py-1 text-right font-medium">TWR a year</th>
-                <th className="py-1 text-right font-medium">MWR a year</th>
-                <th className="py-1 text-right font-medium">Put in</th>
-                <th className="py-1 text-right font-medium">Total gain</th>
+                <th className="py-1 pl-3 text-right whitespace-nowrap font-medium">TWR</th>
+                <th className="py-1 pl-3 text-right whitespace-nowrap font-medium">TWR a year</th>
+                <th className="py-1 pl-3 text-right whitespace-nowrap font-medium">MWR a year</th>
+                <th className="py-1 pl-3 text-right whitespace-nowrap font-medium">Put in</th>
+                <th className="py-1 pl-3 text-right whitespace-nowrap font-medium">Total gain</th>
               </tr>
             </thead>
             <tbody>
               {real.periods.map((x) => (
                 <tr key={x.period} className="border-b last:border-0">
                   <th scope="row" className="py-1 text-left font-medium">{x.period === "inception" ? "Since inception" : x.period}</th>
-                  <td className="py-1 text-right">{pct(x.twr)}</td>
-                  <td className="py-1 text-right">{x.days >= 365 ? pct(x.twrAnnual) : "—"}</td>
-                  <td className="py-1 text-right">{x.days >= 365 ? pct(x.mwr) : "—"}</td>
-                  <td className="py-1 text-right">{x.covered ? money(x.paid.putIn) : "—"}</td>
-                  <td className="py-1 text-right">{x.covered ? money(x.gain) : "—"}</td>
+                  <td className="py-1 pl-3 text-right whitespace-nowrap">{pct(x.twr)}</td>
+                  <td className="py-1 pl-3 text-right whitespace-nowrap">{x.days >= 365 ? pct(x.twrAnnual) : "—"}</td>
+                  <td className="py-1 pl-3 text-right whitespace-nowrap">{x.days >= 365 ? pct(x.mwr) : "—"}</td>
+                  <td className="py-1 pl-3 text-right whitespace-nowrap">{x.covered ? money(x.paid.putIn) : "—"}</td>
+                  <td className="py-1 pl-3 text-right whitespace-nowrap">{x.covered ? money(x.gain) : "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -201,16 +201,16 @@ async function FactsheetPage({ searchParams }: Props) {
             <thead className="text-muted-foreground">
               <tr className="border-b">
                 <th className="py-1 text-left font-medium">Class</th>
-                <th className="py-1 text-right font-medium">Now</th>
-                <th className="py-1 text-right font-medium">Target</th>
+                <th className="py-1 pl-3 text-right whitespace-nowrap font-medium">Now</th>
+                <th className="py-1 pl-3 text-right whitespace-nowrap font-medium">Target</th>
               </tr>
             </thead>
             <tbody>
               {classes.map((c) => (
                 <tr key={c.assetClass} className="border-b last:border-0">
                   <th scope="row" className="py-1 text-left font-normal">{c.label}</th>
-                  <td className="py-1 text-right">{c.weight.toFixed(1)}%</td>
-                  <td className="py-1 text-right">{inputs.targets.has(c.assetClass) ? `${inputs.targets.get(c.assetClass)!.toFixed(1)}%` : "—"}</td>
+                  <td className="py-1 pl-3 text-right whitespace-nowrap">{c.weight.toFixed(1)}%</td>
+                  <td className="py-1 pl-3 text-right whitespace-nowrap">{inputs.targets.has(c.assetClass) ? `${inputs.targets.get(c.assetClass)!.toFixed(1)}%` : "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -223,7 +223,7 @@ async function FactsheetPage({ searchParams }: Props) {
               {top.map((h) => (
                 <tr key={h.symbol} className="border-b last:border-0">
                   <th scope="row" className="py-1 text-left font-semibold">{h.symbol}<span className="ml-1 font-normal text-muted-foreground">{classInfo(h.assetClass).label}</span></th>
-                  <td className="py-1 text-right">{pct(h.marketValue / total, 1)}</td>
+                  <td className="py-1 pl-3 text-right whitespace-nowrap">{pct(h.marketValue / total, 1)}</td>
                 </tr>
               ))}
             </tbody>
