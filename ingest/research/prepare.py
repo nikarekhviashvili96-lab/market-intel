@@ -3,7 +3,9 @@
     python -m ingest.research.prepare <file>    writes the request's fields, sealed, to <file>
 
 - Reads RESEARCH_MODE and RESEARCH_REQUEST_ID (the workflow's two inputs), GH_TOKEN (the job's own, `actions: read`),
-  GITHUB_REPOSITORY, GITHUB_RUN_NUMBER, GITHUB_RUN_ATTEMPT, RESEARCH_DATABASE_URL and RESEARCH_REQUEST_KEY.
+  GITHUB_REPOSITORY, GITHUB_RUN_NUMBER, GITHUB_RUN_ATTEMPT, INGEST_DATABASE_URL and RESEARCH_REQUEST_KEY.
+- The database: this job and `store` connect as the daily job's role (ADR-0118 §1), which may read the requests, read
+  the reports and insert a report, and nothing else on these two tables; the SQL below needs no more.
 - A start is refused when it is a re-run, when the id is no saved request without a report or has another mode, and when
   it would break the day's limit, which the site applies too: a start from GitHub's page is held by this one. When the
   list of runs cannot be read, nothing starts. Nothing is stored for a refused start.
@@ -65,9 +67,9 @@ def why(exc: Exception) -> str:
 
 # ── the request ────────────────────────────────────────────────────────────────────────────────────────────────────
 def connect() -> Any:
-    url = os.environ.get("RESEARCH_DATABASE_URL", "").strip()
+    url = os.environ.get("INGEST_DATABASE_URL", "").strip()
     if not url:
-        raise Stop("RESEARCH_DATABASE_URL is not set")
+        raise Stop("INGEST_DATABASE_URL is not set")
     import psycopg
 
     return psycopg.connect(url, connect_timeout=20)
