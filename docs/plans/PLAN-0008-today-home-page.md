@@ -183,6 +183,14 @@ Every task is ticked or struck by a dated line under the deviations with the own
 (Deviations — the heading stays in Georgian: the guard allows edits of an approved plan under it. Added during
 execution, old lines are never removed.)
 
+- 2026-12-26 — Pull request #254 (branch `design-new-look-2`), Today's fix round after its review (commits 42db1ac and
+  2bad2c1): the footer carries FRED's notice and terms and names Finnhub when what they belong to is on the reader's
+  page; the main story's headline and text no longer wait for the picture's read; the comparison chart's fourth line
+  has its own token, lighter in dark (3.64:1). The whole browser suite was run once on the joined branch: 234 passed,
+  12 skipped, 2 failed and corrected (the Overview test followed the country template's key row; the new slow-picture
+  test). Speed, measured once on the result (`docs/perf/2026-12-26-today-new-look.md`): all ten medians within their
+  limits, the phone's warm largest paint 688 ms against 828; one of the three runs was not valid by the 25 % rule.
+  The session of 11:41 is void. Undo: revert the two commits.
 - 2026-12-26 — Today's look and layout change by the owner's order of 2026-12-26 (`design/OWNER-ORDER-2026-12-26.md`), which
   replaces SPEC-0023 (REQ-2315) where they differ: "Every block is a card: card fill, 1 px line on all four sides, radius
   14, padding 20-22 px, no shadow." and "Page title 28/700, card title 16/600, big figure 30/600, body 14, meta 12.
