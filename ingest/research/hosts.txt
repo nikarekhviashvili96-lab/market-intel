@@ -44,8 +44,8 @@ finma.ch | official | finma | SPEC-0025 section 1; address in ingest/newsletter_
 # taken on 2026-12-26 from a link on an official page, never from memory; the page, the site's robots.txt and its terms
 # stand in docs/domain/research-official-hosts.md. The same record names:
 # - the two sites NEVER OPENED because their own terms forbid it (the FCA, the FSCS): the block "forbidden" below;
-# - the four sites that WAIT FOR THE OWNER because nobody could read their terms (lex.uz, adilet.zan.kz, kenesh.kg,
-#   e-qanun.az): they have no line, so they are "press" and are read like any other site until the owner decides;
+# - the three state legal databases and the parliament the owner called official on 2026-12-26 in the evening (lex.uz,
+#   adilet.zan.kz, kenesh.kg, e-qanun.az): the block "Legal databases and a parliament" below;
 # - the sites looked at and only NOT LABELLED official (the UK Parliament, the National Bank of Kazakhstan, Japan's
 #   deposit insurer and law translations, Azerbaijan's deposit insurer): no line and on no "no" list. The reader would
 #   open them if a search showed them; in the run of 2026-12-26 they turned the reader away, closed their pages in
@@ -67,6 +67,20 @@ boj.or.jp | official | jp-bank-of-japan | docs/domain/research-official-hosts.md
 fsa.go.jp | official | jp-financial-services-agency | docs/domain/research-official-hosts.md; seen on boj.or.jp
 shugiin.go.jp | official | jp-house-of-representatives | docs/domain/research-official-hosts.md; seen on boj.or.jp
 sangiin.go.jp | official | jp-house-of-councillors | docs/domain/research-official-hosts.md; seen on boj.or.jp
+
+# Legal databases and a parliament (the owner's word of 2026-12-26, evening: "label them official, since they are state
+# legal databases and a parliament; keep to their robots.txt, and if you find terms that forbid reading, never open
+# them"). On 2026-12-26 each site's robots.txt and what it publishes as terms were read on the site itself; none forbids
+# such reading. What each says, word for word, stands in docs/domain/research-official-hosts.md. The label opens nothing
+# a robots.txt closes: the reader asks for the file before every site and obeys it.
+# - lex.uz: no robots.txt; its terms allow use "for personal purposes" only and forbid copying for profit.
+# - adilet.zan.kz: its robots.txt closes search, login and most of /api/; its terms forbid automated tools only where
+#   they put "excessive load" on the system.
+# - kenesh.kg, e-qanun.az: NO TERMS PAGE WAS FOUND; the first closes user and search paths, the second has no robots.txt.
+lex.uz | official | uz-adolat-legal-information-centre | docs/domain/research-official-hosts.md; terms read on lex.uz/ru/axborot
+adilet.zan.kz | official | kz-institute-of-legislation-and-legal-information | docs/domain/research-official-hosts.md; user agreement read on the site
+kenesh.kg | official | kg-parliament | docs/domain/research-official-hosts.md; robots.txt read, terms not found
+e-qanun.az | official | az-legal-acts-database | docs/domain/research-official-hosts.md; no robots.txt, terms not found
 
 # Research's own "no" entries: NEVER OPENED, because the site's own terms forbid such reading (SPEC-0025: a site whose
 # recorded terms forbid such use is not read). The line and everything under it is refused before any request is sent,
