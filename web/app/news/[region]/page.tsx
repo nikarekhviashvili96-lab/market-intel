@@ -19,12 +19,15 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Donut from "@/app/components/Donut";
 import FeedCards, { Chips } from "@/app/components/FeedCards";
-import { NoAccessBody, NoData, PageHeader, SourcesFooter } from "@/app/components/Page";
+import { CARD, CARD_GRID } from "@/app/components/CardBlock";
+import { NoAccessBody, NoData } from "@/app/components/Page";
+import { PageTitle } from "@/app/components/PageTitle";
+import { SignalMark } from "@/app/components/SignalMark";
 import { CardSkeleton, PillsSkeleton, RowsSkeleton } from "@/app/components/Skeleton";
+import SourcesLine from "@/app/components/SourcesLine";
 import Pager from "@/app/components/Pager";
 import Updated from "@/app/components/Updated";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { isAiHeadline, onAiTab } from "@/lib/ai-news";
 import { formatValue } from "@/lib/format";
 import { loadSentiment, sentimentCounts } from "@/lib/load-digest";
@@ -61,8 +64,10 @@ export default async function News({ params, searchParams }: { params: Promise<{
   const region = REGIONS.find((r) => r.id === asked);
   if (!region) notFound();
   return (
-    <main className="flex flex-col gap-6">
-      <PageHeader section="news" title="News" description={region.description} />
+    <main className="flex flex-col gap-[var(--card-gap)]">
+      {/* no description under the title (the owner's order of 2026-12-26): what the region shows is said in the small
+          line at the end of the page, with the sources */}
+      <PageTitle title="News" mark={<SignalMark size={28} section="news" label="News" className="shrink-0" />} />
       <Suspense
         fallback={
           <>
@@ -121,8 +126,8 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
       <div className="-mt-2">
         <Updated at={updated} failed={run?.result === "failed"} />
       </div>
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+      <div className={`${CARD_GRID} grid-cols-1 items-start lg:grid-cols-3`}>
+        <div className="flex min-w-0 flex-col gap-[var(--card-gap)] lg:col-span-2">
           {all.length ? (
             <>
               <Chips
@@ -140,7 +145,7 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
               <FeedCards items={pageSlice(items, page)} now={now} label={LIST_LABEL[region.id] ?? "Market news"} pictures />
               <Pager page={page} pages={pages} total={items.length} size={PAGE_SIZE} href={(n) => keep(chosen, mode, n)} />
               {read.leftOut !== undefined ? (
-                <p data-testid="left-out" className="text-xs text-muted-foreground">
+                <p data-testid="left-out" className="type-meta text-ink-3">
                   {read.leftOut} left out as advice, events or notices in the last 7 days
                 </p>
               ) : null}
@@ -149,18 +154,16 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
             <NoData>No news has been loaded yet.</NoData>
           )}
         </div>
-        <aside className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
+        <aside className="flex min-w-0 flex-col gap-[var(--card-gap)] lg:sticky lg:top-4">
           {global ? (
             <Snapshot series={prices?.kind === "readable" ? prices.series : new Map()} />
           ) : unnamed ? null : (
             <Outlets items={loaded.items.map((it) => it.publisher)} sources={[...loaded.sources.values()]} />
           )}
           {slices.length ? (
-            <Card className="gap-3" data-testid="news-donut">
-              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-                <CardTitle>
-                  <h2 className="section-title">Headlines by {mode}</h2>
-                </CardTitle>
+            <div data-slot="card" className={`${CARD} flex flex-col gap-3`} data-testid="news-donut">
+              <div className="flex flex-row flex-wrap items-center justify-between gap-2">
+                <h2 className="type-card-title">Headlines by {mode}</h2>
                 {judged.size ? (
                   <Chips
                     tone="card"
@@ -171,19 +174,20 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
                     ]}
                   />
                 ) : null}
-              </CardHeader>
-              <CardContent>
-                {mode === "sentiment" ? (
-                  <Donut slices={moods} label={`The ${loaded.items.length} latest headlines by the AI digest's sentiment`} />
-                ) : (
-                  <Donut slices={slices} label={`The ${loaded.items.length} latest headlines by category`} />
-                )}
-              </CardContent>
-            </Card>
+              </div>
+              {mode === "sentiment" ? (
+                <Donut slices={moods} label={`The ${loaded.items.length} latest headlines by the AI digest's sentiment`} />
+              ) : (
+                <Donut slices={slices} label={`The ${loaded.items.length} latest headlines by category`} />
+              )}
+            </div>
           ) : null}
         </aside>
       </div>
-      <SourcesFooter credits={unnamed ? [] : [region.credit, ...priceCredits]} fred={false} />
+      <SourcesLine credits={unnamed ? [] : [region.credit, ...priceCredits]} fred={false}>
+        {/* what stood under the page title: which news the region shows, and its rules */}
+        <p data-testid="news-about">{region.description}</p>
+      </SourcesLine>
     </>
   );
 }
@@ -239,30 +243,22 @@ function Outlets({ items, sources }: { items: string[]; sources: SourceInfo[] })
   const rows = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   const failed = sources.filter((s) => s.lastRun?.result === "failed").map((s) => s.name);
   return (
-    <Card className="gap-3" data-testid="news-outlets">
-      <CardHeader>
-        <CardTitle>
-          <h2 className="section-title">Headlines by outlet</h2>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {rows.length ? (
-          <ul aria-label="Headlines by outlet" className="flex flex-col divide-y">
-            {rows.map(([name, n]) => (
-              <li key={name} className="flex min-h-11 items-center justify-between gap-3 text-sm">
-                <span className="font-medium">{name}</span>
-                <span className="text-muted-foreground tabular-nums">{n}</span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <NoData>No headlines yet.</NoData>
-        )}
-        {failed.length ? (
-          <p className="text-xs text-muted-foreground">Last update failed for: {failed.join(", ")}.</p>
-        ) : null}
-      </CardContent>
-    </Card>
+    <div data-slot="card" className={`${CARD} flex flex-col gap-3`} data-testid="news-outlets">
+      <h2 className="type-card-title">Headlines by outlet</h2>
+      {rows.length ? (
+        <ul aria-label="Headlines by outlet" className="flex flex-col divide-y divide-[var(--rule)]">
+          {rows.map(([name, n]) => (
+            <li key={name} className="type-body flex min-h-11 items-center justify-between gap-3">
+              <span className="font-medium">{name}</span>
+              <span className="text-ink-2 tabular-nums">{n}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <NoData>No headlines yet.</NoData>
+      )}
+      {failed.length ? <p className="type-meta text-ink-3">Last update failed for: {failed.join(", ")}.</p> : null}
+    </div>
   );
 }
 
@@ -278,36 +274,28 @@ function Snapshot({ series }: { series: Map<string, SeriesData> }) {
     return [{ id, price: `$${formatValue(last.value, "")}`, text, sign: signOf(text) }];
   });
   return (
-    <Card className="gap-3">
-      <CardHeader>
-        <CardTitle>
-          <h2 className="section-title">Market Snapshot</h2>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        {rows.length ? (
-          <ul aria-label="Market Snapshot" className="flex flex-col divide-y">
-            {rows.map((r) => (
-              <li key={r.id}>
-                <Link
-                  href={`/series/${r.id}`}
-                  className="flex min-h-11 items-center justify-between gap-3 text-sm hover:text-primary"
-                >
-                  <span className="font-medium">{r.id}</span>
-                  <span className="flex items-center gap-3 tabular-nums">
-                    <span className="text-muted-foreground">{r.price}</span>
-                    <Badge variant={r.sign === null ? "flat" : VARIANT[r.sign]} className="min-w-16">
-                      {r.text}
-                    </Badge>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <NoData>No prices have been loaded yet.</NoData>
-        )}
-      </CardContent>
-    </Card>
+    <div data-slot="card" className={`${CARD} flex flex-col gap-3`}>
+      <h2 className="type-card-title">Market Snapshot</h2>
+      {rows.length ? (
+        <ul aria-label="Market Snapshot" className="flex flex-col divide-y divide-[var(--rule)]">
+          {rows.map((r) => (
+            <li key={r.id}>
+              <Link href={`/series/${r.id}`} className="type-body flex min-h-11 items-center justify-between gap-3 hover:text-primary">
+                <span className="font-medium">{r.id}</span>
+                <span className="flex items-center gap-3 tabular-nums">
+                  <span className="text-ink-2">{r.price}</span>
+                  {/* green and red are allowed here: the price of a fund, a thing one can own; the sign is in the text */}
+                  <Badge variant={r.sign === null ? "flat" : VARIANT[r.sign]} className="min-w-16">
+                    {r.text}
+                  </Badge>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <NoData>No prices have been loaded yet.</NoData>
+      )}
+    </div>
   );
 }
