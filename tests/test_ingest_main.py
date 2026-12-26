@@ -74,7 +74,9 @@ def recorded(request: httpx.Request) -> httpx.Response:
     return httpx.Response(200, content=(FIXTURES / name).read_bytes())
 
 
-def run_job(monkeypatch: pytest.MonkeyPatch, db: Registry, handler: Handler = recorded, fred_ok: bool = True) -> tuple[int, list[str]]:
+def run_job(monkeypatch: pytest.MonkeyPatch, db: Registry, handler: Handler = recorded, fred_ok: bool = True,
+            real_fred: bool = False) -> tuple[int, list[str]]:
+    """`real_fred`: the job's own FRED fetch, so `handler` answers for api.stlouisfed.org too."""
     asked: list[str] = []
 
     def answer(request: httpx.Request) -> httpx.Response:
@@ -95,7 +97,8 @@ def run_job(monkeypatch: pytest.MonkeyPatch, db: Registry, handler: Handler = re
     monkeypatch.setattr(M.psycopg, "connect", lambda *a, **k: db)
     monkeypatch.setattr(M.httpx, "Client", lambda *a, **k: real_client(transport=httpx.MockTransport(answer)))
     monkeypatch.setattr(M, "utc_now", lambda: NOW)
-    monkeypatch.setattr(M, "fred_fetch", fred)
+    if not real_fred:
+        monkeypatch.setattr(M, "fred_fetch", fred)
     monkeypatch.setattr(M.prices, "fill_profiles", lambda *a, **k: (0, 0))
     monkeypatch.setattr(M.cot, "run", lambda *a, **k: ("success", 0, None))
     return M.main(["--no-feeds"]), asked
@@ -218,6 +221,57 @@ def test_a_registry_row_without_a_reader_does_not_stop_the_run(
 def test_the_same_failure_of_a_fred_series_still_exits_1(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     code, _ = run_job(monkeypatch, Registry({"DGS10": "fred", **ECONOMY}), fred_ok=False)
     assert code == 1 and "1 failed: DGS10" in capsys.readouterr().out
+
+
+# ── FRED does not answer (the review of PLAN-0015, 2026-12-26): the job is ended after 15 minutes, 30 seconds a series add up
+FRED_IDS = ("CP0000EZCCM086NEST", "DGS10", "DGS2", "VIXCLS")
+WITH_FRED = {**{sid: "fred" for sid in FRED_IDS}, "NBGGELGBP": "nbg", **ECONOMY}
+
+
+def with_fred(fred: Callable[[httpx.Request], httpx.Response]) -> Handler:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.stlouisfed.org":
+            return fred(request)
+        if request.url.host == "nbg.gov.ge":
+            return httpx.Response(200, text="Code,Quantity,Rate,Diff,Name,Date,ValidFromDate\nGBP,1,3.6,0.1,x,12/23/2026,12/24/2026\n")
+        return recorded(request)
+
+    return handler
+
+
+@pytest.mark.parametrize("fault", [httpx.ReadTimeout, httpx.ConnectTimeout])
+def test_fred_that_does_not_answer_is_waited_for_once(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], fault: type[httpx.TimeoutException]
+) -> None:
+    def silent(request: httpx.Request) -> httpx.Response:
+        raise fault("timed out", request=request)
+
+    db = Registry(WITH_FRED)
+    code, asked = run_job(monkeypatch, db, with_fred(silent), real_fred=True)
+    assert asked.count("api.stlouisfed.org") == 1, "one wait, not one per series"
+    assert set(stored(db)) == set(WITH_FRED) - set(FRED_IDS), "every other source is stored"
+    failed = [r for r in db.runs if r[4] == "failed"]
+    assert len(failed) == len(FRED_IDS) and {r[1] for r in failed} == {"fred"}, "each series has its own failed run"
+    assert all(f"FRED request failed: {fault.__name__}" in str(r) for r in failed), "with the same reason"
+    assert code == 1 and f"4 failed: {', '.join(FRED_IDS)}" in capsys.readouterr().out, "the run ends red, as before"
+
+
+@pytest.mark.parametrize("fault", ["HTTP 500", "connection reset"])
+def test_one_fred_series_error_does_not_stop_the_others(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], fault: str
+) -> None:
+    def fred(request: httpx.Request) -> httpx.Response:
+        if request.url.params["series_id"] == "CP0000EZCCM086NEST":
+            if fault == "HTTP 500":
+                return httpx.Response(500, text="oops")
+            raise httpx.ReadError("reset", request=request)
+        return httpx.Response(200, json={"count": 1, "observations": [{"date": "2026-12-24", "value": "4.1"}]})
+
+    db = Registry(WITH_FRED)
+    code, asked = run_job(monkeypatch, db, with_fred(fred), real_fred=True)
+    assert asked.count("api.stlouisfed.org") == len(FRED_IDS)
+    assert set(stored(db)) == set(WITH_FRED) - {"CP0000EZCCM086NEST"}
+    assert code == 1 and "1 failed: CP0000EZCCM086NEST" in capsys.readouterr().out
 
 
 def test_a_database_error_on_an_economy_series_exits_1(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:

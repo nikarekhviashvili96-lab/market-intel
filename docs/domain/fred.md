@@ -3,7 +3,7 @@ id: fred
 type: domain
 title: FRED — terms of use, API, series DGS10, missing values
 status: living
-updated: 2026-12-25
+updated: 2026-12-26
 related:
   - "[[SPEC-0002-overview-and-economy-us]]"
   - "[[SPEC-0001-foundation-walking-skeleton]]"
@@ -155,7 +155,61 @@ GBRCPALTT01IXNBM (Nov 2023), JPNCPIALLMINMEI and CPALTT01JPM659N (Jun 2021), JPN
 (Jan 2017), IRSTCB01JPM156N (Dec 2023), LRHUTTTTEZM156S (Jan 2023), IRLTLT01EZM156N (Jan 2026).
 FPCPITOTLZGGBR (World Bank, annual, newest 2025) is current but annual, and is not used.
 
-### The two figures from outside FRED (same day)
+### SPEC-0024 series against FRED's pages (2026-12-26)
+
+Read again on 2026-12-26, at the owner's request, before the rows become permanent: each series' own public page, one
+request each, no API key. All 15 pages opened. The pages were read with a web tool that quotes through a small model,
+so a title here is that tool's quotation of the page, not a copy made by hand. None of the 15 pages marks its series
+"DISCONTINUED" and none names a successor. "Was" is what the migration `20261226001500_spec0024_fred_series.sql` held
+before this check; the row now holds FRED's title and units (`tests/test_spec0024_fred_rows.py` holds the table).
+Units are stored without the seasonal adjustment, which stands in the row's definition, as for the SPEC-0002 rows.
+
+| id — page | FRED's title | FRED's units | FRED's frequency | Source — release | Newest | Differed in the migration |
+|---|---|---|---|---|---|---|
+| CP0000EZCCM086NEST — <https://fred.stlouisfed.org/series/CP0000EZCCM086NEST> | Harmonized Index of Consumer Prices: Total for Euro Area (EA11-1999, EA12-2001, EA13-2007, EA15-2008, EA16-2009, EA17-2011, EA18-2014, EA19-2015, EA20-2023) | Index 2025=100, Not Seasonally Adjusted | Monthly | Eurostat — Harmonized Indices of Consumer Prices (HICP) | Nov 2026 | title (was shortened: "for the Euro Area (EA11-1999 ... EA20-2023)") |
+| 00XEFDEZCCM086NEST — <https://fred.stlouisfed.org/series/00XEFDEZCCM086NEST> | Harmonized Index of Consumer Prices: Overall Index Excluding Energy, Food, Alcohol, and Tobacco for Euro Area (same list of compositions) | Index 2025=100, Not Seasonally Adjusted | Monthly | Eurostat — Harmonized Indices of Consumer Prices (HICP) | Nov 2026 | title (was "Total Excluding Energy, Food, Alcohol and Tobacco for the Euro Area (EA11-1999 ... EA20-2023)") |
+| ECBDFR — <https://fred.stlouisfed.org/series/ECBDFR> | ECB Deposit Facility Rate for Euro Area | Percent, Not Seasonally Adjusted | Daily, 7-Day | European Central Bank — Key ECB Interest Rates | 2026-12-23 | title ("for the Euro Area"); frequency is stored as "Daily", as for DFF — the job treats both the same |
+| CLVMNACSCAB1GQEA — <https://fred.stlouisfed.org/series/CLVMNACSCAB1GQEA> | Real Gross Domestic Product for Euro Area (same list of compositions) | Millions of Chained 2010 Euros, Seasonally Adjusted | Quarterly | Eurostat — National Accounts - GDP (Eurostat) | Q3 2026 | title (was "for the Euro Area (to EA20-2023)") |
+| DEXUSEU — <https://fred.stlouisfed.org/series/DEXUSEU> | U.S. Dollars to Euro Spot Exchange Rate | U.S. Dollars to One Euro, Not Seasonally Adjusted | Daily | Board of Governors of the Federal Reserve System (US) — H.10 Foreign Exchange Rates | 2026-12-18 | title and units (were "US Dollars to One Euro, Spot Exchange Rate", "US dollars to one euro") |
+| IUDSOIA — <https://fred.stlouisfed.org/series/IUDSOIA> | Daily Sterling Overnight Index Average (SONIA) Rate | Percent, Not Seasonally Adjusted | Daily | Bank of England — SONIA Interest Rate Benchmark | 2026-12-22 | title (was "SONIA, the Sterling Overnight Rate") |
+| LRHUTTTTGBM156S — <https://fred.stlouisfed.org/series/LRHUTTTTGBM156S> | Infra-Annual Labor Statistics: Monthly Unemployment Rate Total: 15 Years or over for United Kingdom | Percent, Seasonally Adjusted | Monthly | Organization for Economic Co-operation and Development — Main Economic Indicators | Aug 2026 (updated 15 Dec 2026; "Next Release Date: Not Available") | title (was "Unemployment Rate, Age 15 and over, for the United Kingdom") |
+| NGDPRSAXDCGBQ — <https://fred.stlouisfed.org/series/NGDPRSAXDCGBQ> | Real Gross Domestic Product (GDP) for United Kingdom | Millions of Domestic Currency, Seasonally Adjusted | Quarterly | International Monetary Fund — International Financial Statistics | Q3 2026 | title (was "Real Gross Domestic Product for the United Kingdom") |
+| DEXUSUK — <https://fred.stlouisfed.org/series/DEXUSUK> | U.S. Dollars to U.K. Pound Sterling Spot Exchange Rate | U.S. Dollars to One U.K. Pound Sterling, Not Seasonally Adjusted | Daily | Board of Governors of the Federal Reserve System (US) — H.10 Foreign Exchange Rates | 2026-12-18 | title and units (were "US Dollars to One Pound Sterling, Spot Exchange Rate", "US dollars to one pound") |
+| IRLTLT01GBM156N — <https://fred.stlouisfed.org/series/IRLTLT01GBM156N> | Interest Rates: Long-Term Government Bond Yields: 10-Year: Main (Including Benchmark) for United Kingdom | Percent, Not Seasonally Adjusted | Monthly | Organization for Economic Co-operation and Development — Main Economic Indicators | Nov 2026 | title (was "10-Year Government Bond Yield for the United Kingdom") |
+| IRSTCI01JPM156N — <https://fred.stlouisfed.org/series/IRSTCI01JPM156N> | Interest Rates: Immediate Rates (< 24 Hours): Call Money/Interbank Rate: Total for Japan | Percent, Not Seasonally Adjusted | Monthly | Organization for Economic Co-operation and Development — Main Economic Indicators | Nov 2026 | title (was "Call Money / Interbank Rate for Japan") |
+| LRHUTTTTJPM156S — <https://fred.stlouisfed.org/series/LRHUTTTTJPM156S> | Infra-Annual Labor Statistics: Monthly Unemployment Rate Total: 15 Years or over for Japan | Percent, Seasonally Adjusted | Monthly | Organization for Economic Co-operation and Development — Main Economic Indicators | Oct 2026 | title (was "Unemployment Rate, Age 15 and over, for Japan") |
+| JPNRGDPEXP — <https://fred.stlouisfed.org/series/JPNRGDPEXP> | Real Gross Domestic Product for Japan | Billions of Chained 2015 Yen, Seasonally Adjusted | Quarterly | JP. Cabinet Office — National Accounts of Japan | Q3 2026 | nothing |
+| DEXJPUS — <https://fred.stlouisfed.org/series/DEXJPUS> | Japanese Yen to U.S. Dollar Spot Exchange Rate | Japanese Yen to One U.S. Dollar, Not Seasonally Adjusted | Daily | Board of Governors of the Federal Reserve System (US) — H.10 Foreign Exchange Rates | 2026-12-18 | title and units (were "Japanese Yen to One US Dollar, Spot Exchange Rate", "Yen to one US dollar") |
+| IRLTLT01JPM156N — <https://fred.stlouisfed.org/series/IRLTLT01JPM156N> | Interest Rates: Long-Term Government Bond Yields: 10-Year: Main (Including Benchmark) for Japan | Percent, Not Seasonally Adjusted | Monthly | Organization for Economic Co-operation and Development — Main Economic Indicators | Nov 2026 | title (was "10-Year Government Bond Yield for Japan") |
+
+No row differed in its frequency, its seasonal adjustment or the kind of its unit (a level stays a level, a rate a
+rate; none is shown by FRED as a change). The job reads no unit: it stores FRED's value as answered, and it reads the
+frequency only as "daily or not" (`is_daily`, `ingest/job.py`).
+
+Left as they are, for the owner to know:
+
+- **Credit lines.** FRED names the source of the five OECD series "Organization for Economic Co-operation and
+  Development" and of Japan's GDP "JP. Cabinet Office"; the rows credit "Organisation for Economic Co-operation and
+  Development" (the OECD's own spelling — not checked on the OECD's site in this run) and "Cabinet Office of Japan" (the
+  words of the page's copyright line, "Copyright, 2016, Cabinet Office of Japan.").
+- **The UK's unemployment rate is four months behind** (newest August 2026) though FRED updated the series on
+  15 December 2026; the page does not call it discontinued.
+- **The 10-year yields and Japan's rate are monthly figures** of the OECD, not daily market yields; SONIA and the ECB's
+  rate are daily.
+
+**FRED's terms, read the same day** (<https://fred.stlouisfed.org/legal/>, no date on the page) — a difference from
+"Terms of use" above, **reported, not decided**: among the prohibitions the page lists "Store, cache, or archive any
+portion of the FRED® Services or FRED® Content;" and, for the API, "Use the FRED® API in connection with storing,
+caching, or archiving any portion of the FRED® Services or FRED® Content;". The section above (2026-11-15) does not
+record these sentences, and the project stores FRED's observations in its database. The page also lists "Use the FRED®
+Services or FRED® Content in connection with the development or training of any software program or system" and
+"Redistribute any third party's proprietary content" "for commercial use without first obtaining express written
+permission from the data provider." For "Copyrighted: Citation required" series it says: "These series are under
+copyright; but, provided you have not engaged in any prohibited uses, you may use these data series with proper
+attribution of the source". The sentences are the web tool's quotations; the page should be read by a person before
+anything is decided on them.
+
+### The two figures from outside FRED (2026-12-25)
 
 - **Euro-area unemployment, ECB Data Portal.**
   `https://data-api.ecb.europa.eu/service/data/LFSI/M.U2.S.UNEHRT.TOTAL0.15_74.T?format=csvdata` answered with
