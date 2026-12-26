@@ -14,9 +14,24 @@ related:
 ეს არის პროექტის დიდი რუკა: რა ეტაპებად მივდივართ და სად ვართ ახლა. ეტაპები ძრავის სამუშაო ციკლია ([[ADR-0001-foundation-and-sdlc-loop]]); სად ხარ, ყოველი სესიის დასაწყისში და სტატუსის ზოლში ჩანს (🧭, [[ADR-0011-idea-first-stage-conductor]]). კონკრეტული ფუნქციის დეტალური გეგმა ცალკე ფაილია — `docs/plans/PLAN-NNNN-…` ([[docs/plans/README]]) — და მხოლოდ დამტკიცებულ სპეციფიკაციაზე დგება; აგენტის კონკრეტული დავალებები — [[todo]]. ქვემოთ, `auto` მარკერებს შორის ბლოკი ყოველ სესიის დაწყებაზე და ყოველი compact-ის შემდეგ ავტომატურად ეწოდება აგენტს, როგორც სამუშაო მეხსიერება — ამიტომ მოკლე და ზუსტი უნდა იყოს. აახლებს `/session-close`.
 
 <!-- auto: current-phase:start -->
-## Current stage: F4 — plan and build (v1 Markets, v2 Portfolio, v3 WM Analytics live, v6a AI Digest merged)
+## Current stage: F4 — plan and build (the batch of 25 to 27 December: everything except Companies)
 
-Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SPEC-0002 … SPEC-0014 approved; [[SPEC-0015-sell-lots-and-entered-price]] built and merged; the Economy hub phase 1 ([[SPEC-0017-economy-hub-phase-1]]) merged, waiting for the owner's look. Engine frozen except the fast commit hook.
+Goal: build the approved plans PLAN-0007 … PLAN-0016; protect the automatic newsletter of 3 January 2027 (freeze from 1 January 12:00 UTC until the owner has seen that issue). Companies is not planned: the owner writes its intent first.
+
+- [ ] Generate (PLAN-0007): #202–#204, #206 merged; owed — one Generate on live by the owner
+- [ ] Today (PLAN-0008): #222 merged; #229 open — two phone speed misses, "Market mood" waits for the owner's look at its test
+- [ ] Investing tab (PLAN-0009): #207, #208, #210, #212 merged; the owner's look
+- [ ] Emerging Markets figures and pages (PLAN-0010, PLAN-0012 PR 1, PLAN-0013): #214, #217, #218, #228, #243 merged; the owner's look signed in; the Armenian rate (D-144)
+- [ ] The Weekly (PLAN-0011): T1–T7 merged (#230, #227, #234); the workflow (T9) only after the issue of 3 January
+- [ ] Emerging Markets analysis (PLAN-0014): #241 open, T3 and T6 done; the migration, the model run and the viewer rule wait for the owner's word
+- [ ] Euro area, UK, Japan (PLAN-0015): #240 open (figures, three migrations) — merge by 30 December with a green feeds run, or after 3 January; the pages not built
+- [ ] Research (PLAN-0016): T1, T1b, T2, T2b, T4, T4b, T5, T6 built in #238 and #239, T3's migration in #233 — none merged; no run before the owner has read the methods, the Georgian headings and the host list; T7 and T8 not started
+- [ ] Older items owed to the owner: the list under "open items carried" below; `/approve live 0002`, `/approve live 0004`
+<!-- auto: current-phase:end -->
+
+### F4 — open items carried from before 2026-12-26
+
+Earlier goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SPEC-0002 … SPEC-0014 approved; [[SPEC-0015-sell-lots-and-entered-price]] built and merged; the Economy hub phase 1 ([[SPEC-0017-economy-hub-phase-1]]) merged, waiting for the owner's look. Engine frozen except the fast commit hook.
 
 - [ ] v2.1 on live with a real non-USD ticker: its NBG rate series downloads (D-058)
 - [ ] Watchlist add flow (PR #75): the owner's look on live — search, VWRA.L, logos (D-059)
@@ -30,7 +45,6 @@ Goal: Markets, Portfolio + Watchlist, WM Analytics and the AI Digest live — SP
 - [ ] Design batch "Warm Desk" ([[SPEC-0016-design-batch-warm-desk]]): phases 0-6 merged; the cache of ADR-0104 complete (PR #118, #142); design drift — #135, #146 merged, #148 open, 18 rows wait for the owner's decision (D-101); the owner's look on live (D-076)
 - [ ] Closes in one database answer ([[ADR-0106-closes-in-one-answer]]): decision, migration, probe and code merged 2026-12-20 (PR #123–#126); owed — the probe's viewer check (D-091) and the owner's look at the live portfolio pages
 - [ ] Economy hub, phase 1 ([[SPEC-0017-economy-hub-phase-1]], [[PLAN-0004-economy-hub-phase-1]], both approved 2026-12-21): T1–T7 done, the plan is `done` (the owner's look on live, 2026-12-22; the phone view not verified); owed — D-102 (tests that catch a wrong number), then `/approve live 0004`. Order of the next phases (owner, 2026-12-22, D-103): Kazakhstan, Uzbekistan, Kyrgyzstan, Armenia and Azerbaijan (an "Emerging Markets" entry) before the Euro area, United Kingdom and Japan
-<!-- auto: current-phase:end -->
 
 ### F4 — done so far
 
