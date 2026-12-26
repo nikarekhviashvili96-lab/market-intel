@@ -1,3 +1,5 @@
+> 2026-12-26 — from 2026-12-26 the owner's order in [OWNER-ORDER-2026-12-26.md](OWNER-ORDER-2026-12-26.md) replaces the rules below where they differ; this file is rewritten with task D-182.
+
 # Warm Desk: design spec for NR Intelligence OS
 
 Version 1.0, Dec 11 2026. Design canvas: https://claude.ai/artifact/PDJhU6NJbjwAkeKSGXZCAf (page "K · Warm Desk").
