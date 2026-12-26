@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 
 from ingest import analysis_facts as A
-from ingest import feeds
+from ingest import country_news, feeds
 
 RECORD = Path(__file__).parents[1] / "docs/domain/economy-central-asia-caucasus-sources.md"
 NOW = dt.datetime(2026, 12, 25, 12, tzinfo=dt.UTC)
@@ -40,6 +40,15 @@ def test_every_feed_has_a_dated_line_in_the_record_and_a_mark() -> None:
     assert STEP_C | set(A.PAGES["georgiaNews"]["sources"]) <= set(marks)
     assert set(feeds.GEORGIA_FEEDS) <= set(marks)
     assert A.WRITER_MAY_READ == {source for source, said in marks.items() if said == {"yes"}} == {"ocmedia"}
+
+
+def test_the_marks_are_one_list_in_the_country_news_rule() -> None:
+    assert A.WRITER_MAY_READ is country_news.WRITER_MAY_READ
+    assert "frozenset(" not in Path(A.__file__).read_text(encoding="utf-8").split("NEWS_DAYS")[0]
+
+
+def test_the_figure_sources_withheld_from_the_writer_are_freds() -> None:
+    assert A.PAGES["withheldSources"] == ["fred", "fred-third-party"]
 
 
 def test_a_feed_without_a_mark_is_no() -> None:

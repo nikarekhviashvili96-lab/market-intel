@@ -27,15 +27,15 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
 
+from ingest import country_news
 from ingest.digest_facts import item_id
 
 PAGES: dict[str, Any] = json.loads(
     (Path(__file__).parents[1] / "web/lib/economy/analysis.json").read_text(encoding="utf-8"))
 COUNTRIES: dict[str, dict[str, Any]] = PAGES["countries"]
 
-# The feeds whose titles may be given to an AI writer: only an outlet whose own words plainly allow it (OC Media: CC
-# BY-NC 4.0). A feed that is not here is "no". Every feed's line and date: the record named above.
-WRITER_MAY_READ: frozenset[str] = frozenset({"ocmedia"})
+# The feeds whose titles may be given to an AI writer: the one list, kept with the country news rule.
+WRITER_MAY_READ = country_news.WRITER_MAY_READ
 
 NEWS_DAYS = 30
 MAX_ITEMS = 30
