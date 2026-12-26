@@ -1,12 +1,6 @@
-// The Economy section (SPEC-0017 REQ-1702): its tab row — one tab per country of the list — above whichever country is
-// open. The same row as Markets' (components/Menu.tsx).
-import { TabRow } from "@/app/components/Menu";
-
+// The Economy section (SPEC-0017 REQ-1702). Its row of countries no longer stands above the page: by the owner's order
+// of 2026-12-26 "Economy's countries stand in one row to the right of the page title", so the country page draws it in
+// its title's row (app/economy/[country]/page.tsx).
 export default function EconomyLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return (
-    <div className="flex flex-col gap-6 sm:gap-8">
-      <TabRow section="/economy" />
-      {children}
-    </div>
-  );
+  return <div className="flex flex-col gap-[var(--card-gap)]">{children}</div>;
 }

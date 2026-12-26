@@ -1,5 +1,5 @@
 // D-016 (owner, 2026-11-20): the chart's y-axis in round steps, and the change of the latest value in basis points.
-import { digitsFor, trueMinus } from "./format";
+import { digitsFor, RATE_DIGITS, trueMinus } from "./format";
 import { yearsBefore, type Point } from "./observations";
 
 // 0.25 / 0.5 / 1 are the owner's (D-016); 0.05 / 0.1 only for an exchange rate (owner, 2026-11-29: FX step 0.05);
@@ -9,9 +9,12 @@ const STEPS = [0.05, 0.1, 0.25, 0.5, ...Array.from({ length: 15 }, (_, e) => [1,
 const MAX_INTERVALS = 6;
 const EPS = 1e-9;
 
-/** The smallest y-axis step for a series (owner, 2026-11-29): an exchange rate 0.05, rates and everything else 0.25. */
-export function minStepFor(units: string): number {
-  return digitsFor(units) === 4 ? 0.05 : 0.25;
+/** The smallest y-axis step for a series (owner, 2026-11-29): an exchange rate 0.05, rates and everything else 0.25.
+ *  `rateDigits`: the decimals a country's entry gives the series (lib/economy/digits.ts) — a series is an exchange rate
+ *  by being listed as one, and one an entry shows with two decimals (hundreds of units per dollar) keeps the wide
+ *  step. Without it, a series no entry lists is still judged by its unit, as lib/format.ts digitsFor does. */
+export function minStepFor(units: string, rateDigits?: number): number {
+  return (rateDigits ?? digitsFor(units)) === RATE_DIGITS ? 0.05 : 0.25;
 }
 
 /** Ticks in the smallest round step (at least `minStep`) that covers [lo, hi] in at most six intervals. */

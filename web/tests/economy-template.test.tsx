@@ -34,7 +34,9 @@ function one(id: string, short_title: string, frequency: string, points: { date:
 }
 const blocks = (root: HTMLElement) => [...root.querySelectorAll("[data-block]")].map((e) => e.getAttribute("data-block"));
 /** The page's parts, top to bottom, as the template draws them — for any country (the owner's order of 2026-12-25). */
-const PARTS = ["DIVkey", "DIVdata", "DIVnews", "FOOTER", "DIVcalendar"];
+// The owner's order of 2026-12-26: "then news, then sources" — the calendar line stands after the news, so that the
+// sources end the page (SPEC-0018 REQ-1801).
+const PARTS = ["DIVkey", "DIVdata", "DIVnews", "DIVcalendar", "FOOTER"];
 const parts = (root: HTMLElement) => [...root.children].map((e) => e.tagName + (e.getAttribute("data-block") ?? e.querySelector("[data-block]")?.getAttribute("data-block") ?? ""));
 /** Anything a block could be folded away in, or hidden by. */
 const FOLDS = 'details, summary, [hidden], [aria-hidden="true"] section, [aria-expanded], .hidden, .sr-only section';
@@ -55,6 +57,7 @@ const TESTLAND: Country = {
   reads: [{ ids: ["DGS10", "CPIAUCSL"], months: 24 }, { ids: ["PFGNAV", "PFGPARTICIPANTS"], since: "2019-01-01" }],
   // its own key figures: one from each of its two groups
   keyFigures: { label: "Testland key figures", look: "tiles", tiles: [{ kind: "series", base: "CPIAUCSL", derive: "yoy", suffix: "YoY" }, { kind: "fund-net-assets" }] },
+  mainChart: "testland-chart",
   indicators: [
     {
       label: "Testland rates",
@@ -109,7 +112,8 @@ describe("one template for every country", () => {
     expect(parts(container), "the page's parts, top to bottom").toEqual(PARTS);
     nothingFolded(container, "Testland");
     expect([...container.querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
-      "Testland rates", "Rates in Testland", "Testland fund", "Important news", "Latest Testland news", "Calendar",
+      // row 2: the main chart, and beside it — the entry has no exchange-rate card — its groups' figure cards
+      "Rates in Testland", "Testland rates", "Testland fund", "Important news", "Latest Testland news", "Calendar",
     ]);
     // the key line: the entry's own candidates, in the entry's order, each named with the group it comes from
     const line = container.querySelector('[data-block="key"]')!;
@@ -117,9 +121,8 @@ describe("one template for every country", () => {
     expect(hrefs(line, '[data-testid="tile"]')).toEqual(["/series/CPIAUCSL", "/series/PFGNAV"]);
     expect([...line.querySelectorAll('[data-testid="tile-value"]')].map((v) => v.textContent)).toEqual(["3.7%", "₾6.20bn"]);
     expect([...line.querySelectorAll("[data-group]")].map((e) => e.getAttribute("data-group"))).toEqual(["Testland rates", "Testland fund"]);
-    // and names that group in words a reader sees, beside the tile and not inside it (the tile's own text is unchanged)
-    expect([...line.querySelectorAll('[data-group] > [data-testid="tile-source"]')].map((e) => e.textContent)).toEqual(["Testland rates", "Testland fund"]);
-    expect(line.querySelectorAll('[data-testid="tile"] [data-testid="tile-source"]').length).toBe(0);
+    // no caption names the source beside a key figure any more: "sources go in one small line at the end of the page"
+    expect(container.querySelectorAll('[data-testid="tile-source"]').length).toBe(0);
     // a figure of the key line is not drawn a second time in its group: every figure is on the page once
     expect(hrefs(container, '[data-testid="tile"]')).toEqual(["/series/CPIAUCSL", "/series/PFGNAV", "/series/DGS10", "/series/PFGPARTICIPANTS"]);
     const rates = within(screen.getByRole("region", { name: "Testland rates" }));
@@ -137,9 +140,44 @@ describe("one template for every country", () => {
     expect(news.getByRole("link", { name: "All Testland news →" }).getAttribute("href")).toBe("/news/global");
     expect(screen.queryByText(/No country news/)).toBeNull();
     // the credit lines of the entry's series, the news region's, and FRED's notice because the entry asks for it
+    // in one small line, each once
+    expect(container.querySelectorAll('footer [data-testid="sources"]').length).toBe(1);
+    const sourcesLine = container.querySelector('footer [data-testid="sources"]')!;
+    expect([...sourcesLine.querySelectorAll("p")].map((e) => e.textContent).slice(0, 2)).toEqual(["Sample: DGS10.", "Sample: PFGNAV."]);
+    expect(sourcesLine.className.split(/\s+/), "the credit lines run on in one line").toContain("[&>p]:inline");
     expect(container.querySelector("footer")?.textContent).toContain("Sample: DGS10.");
     expect(container.querySelector("footer")?.textContent).toContain("Finnhub");
     expect(container.querySelector("footer")?.textContent).toContain("FRED");
+  });
+
+  // The owner's order of 2026-12-26, COUNTRY PAGES, and review finding C2 of the three-economies figures.
+  it("row 2 and the exchange-rate card: four decimals by being listed there, never green or red, once on the page; a rate that is not stored is left out", () => {
+    const rate = (id: string, units: string, values: number[]): [string, SeriesData] => {
+      const [key, data] = one(id, id, "Daily", values.map((value, i) => ({ date: `2026-12-${17 + i}`, value })), "");
+      return [key, { ...data, row: { ...data.row, units } } as SeriesData];
+    };
+    const entry: Country = {
+      ...TESTLAND,
+      exchangeRates: { label: "Exchange rates", tiles: [{ kind: "series", base: "RATEA", derive: "raw" }, { kind: "series", base: "RATEB", derive: "raw", digits: 2 }, { kind: "series", base: "RATEMISSING", derive: "raw" }] },
+      indicators: [{ ...TESTLAND.indicators[0], tiles: [...TESTLAND.indicators[0].tiles, { kind: "series", base: "RATEA", derive: "raw" }] }],
+    };
+    // a unit without the word "per": the old rule gave such a rate two decimals
+    const series = new Map([...TEST_SERIES, rate("RATEA", "U.S. Dollars to One Euro", [1.0412, 1.0437]), rate("RATEB", "Units of money", [512.3, 513.4])]);
+    const { container } = render(<CountryView entry={entry} series={series} role="owner" news={TEST_NEWS} now={NOW} />);
+    const row = container.querySelector('[data-row="main"]')!;
+    expect(row.querySelector('[data-testid="main-chart"] section')?.getAttribute("aria-label")).toBe("Testland chart");
+    const card = within(row.querySelector('[data-testid="beside-main"]') as HTMLElement).getByRole("region", { name: "Exchange rates" });
+    expect(within(card).getAllByTestId("tile").map((t) => t.getAttribute("href"))).toEqual(["/series/RATEA", "/series/RATEB"]);
+    expect(within(card).getAllByTestId("tile-value").map((v) => v.textContent)).toEqual(["1.0437", "513.40"]);
+    expect(container.querySelectorAll('[href="/series/RATEA"]').length, "a figure appears once on a page").toBe(1);
+    // every change on the page: the neutral ink, whatever its sign, and no coloured dot on a 1-year line
+    const changes = [...container.querySelectorAll('[data-testid="economy-change"]')];
+    expect(changes.length).toBeGreaterThan(3);
+    expect(changes.some((c) => c.getAttribute("data-sign") === "1")).toBe(true);
+    expect(container.innerHTML).not.toMatch(/text-up|text-down|bg-up|bg-down|var\(--up\)|var\(--down\)/);
+    expect(container.querySelectorAll('[data-testid="spark-dot"]').length).toBe(0);
+    // with its sign in the words
+    expect(within(card).getAllByTestId("economy-change")[0].textContent).toContain("+0.0025");
   });
 
   it("the key line shows the first four candidates of an entry that names more, and a group left without a figure draws only its charts", () => {
@@ -194,33 +232,49 @@ describe("one template for every country", () => {
         nothingFolded(container, where);
         expect(container.firstElementChild?.querySelectorAll('[data-testid="tile"], [data-testid="key-figure"]').length, `${where}: the key line`).toBe(entry.keyFigures.tiles.length);
         if (!entry.group) expect(entry.keyFigures.tiles.length, `${where}: four figures`).toBe(4);
-        expect(container.lastElementChild?.textContent, `${where}: the very end`).toBe("CalendarNo calendar yet");
+        expect(container.lastElementChild?.tagName, `${where}: the sources end the page`).toBe("FOOTER");
+        expect(container.lastElementChild?.previousElementSibling?.textContent, `${where}: the calendar line stands before them`).toBe("CalendarNo calendar yet");
         // a group whose every figure stands in the key line has no heading of its own left, only its charts
         const above = new Set(entry.keyFigures.tiles.map((t) => JSON.stringify(t)));
         // the named parts, top to bottom: the key line (when it is full tiles), the groups and charts, then the news list
         const drawn = [...entry.indicators, ...entry.more].flatMap((g) => [...(g.look === "tiles" && g.tiles.some((t) => !above.has(JSON.stringify(t))) ? [g.label] : []), ...g.charts.map((c) => c.label)]);
         const labels = (root: Element) => [...root.querySelectorAll("section[aria-label]")].map((s) => s.getAttribute("aria-label"));
-        expect(labels(container), where).toEqual([...(entry.keyFigures.look === "tiles" ? [entry.keyFigures.label] : []), ...drawn, ...(entry.news ? [entry.news.label] : [])]);
-        expect(labels(container.querySelector('[data-block="data"]')!), `${where}: every group and chart is in the data block`).toEqual(drawn);
+        // the key line is a named region for every country now; the cards of the data block stand in rows (the main
+        // chart first), so their order is the rows', and every one of them is there exactly once
+        const all = labels(container);
+        expect(all[0], where).toBe(entry.keyFigures.label);
+        if (entry.news) expect(all.at(-1), where).toBe(entry.news.label);
+        const inData = labels(container.querySelector('[data-block="data"]')!);
+        expect([...inData].sort(), `${where}: every group and chart is in the data block, once`).toEqual([...drawn].sort());
+        expect(all.length, where).toBe(1 + drawn.length + (entry.news ? 1 : 0));
+        const main = [...entry.indicators, ...entry.more].flatMap((g) => g.charts).find((c) => c.testId === entry.mainChart);
+        expect(main, `${where}: the entry's main chart is one of its charts`).toBeTruthy();
+        if (inData.includes(main!.label)) expect(inData[0], `${where}: the main chart opens the data`).toBe(main!.label);
         cleanup();
       }
     }
-    // SPEC-0018 REQ-1802: Georgia's four candidates — the fifth (unemployment) is part A3 and is not in the entry
+    // the owner's order of 2026-12-26: "Georgia: policy rate, inflation, real GDP growth, unemployment"
     const candidates = (slug: string) => countryOf(slug)!.keyFigures.tiles.map((t) => (t.kind === "series" ? t.base : t.kind));
-    expect(candidates("georgia")).toEqual(["NBGPOLICYRATE", "GEOSTATCPIYOY", "GEOSTATGDPYOY", "NBGGELUSD"]);
+    expect(candidates("georgia")).toEqual(["NBGPOLICYRATE", "GEOSTATCPIYOY", "GEOSTATGDPYOY", "GEOSTATUNEMP"]);
+    // "exchange rates in one card one third (Georgia: dollar, euro, pound)"
+    expect(countryOf("georgia")!.exchangeRates?.tiles.map((t) => t.base)).toEqual(["NBGGELUSD", "NBGGELEUR", "NBGGELGBP"]);
     expect(candidates("united-states")).toEqual(["CPIAUCSL", "DFF", "UNRATE", "PAYEMS"]);
   });
 
   // The owner, 2026-12-25: one order "for every country, now and later". The order is the template's; an entry has no
   // word in it. A new field on an entry is a decision to make here, in the open, not a way to move or fold a block.
   it("no entry can reorder or fold the page: it has no field for it, and one that tries is drawn like every other", () => {
-    const FIELDS = ["credits", "description", "heading", "indicators", "keyFigures", "mark", "more", "name", "news", "reads", "slug"];
+    // `mainChart` (the order of 2026-12-26; SPEC-0018 §9a "The main chart": the entry names which of its charts is the
+    // main one) chooses among the entry's own charts; it moves no block.
+    const FIELDS = ["credits", "description", "heading", "indicators", "keyFigures", "mainChart", "mark", "more", "name", "news", "reads", "slug"];
+    // which series are the exchange rates of the card beside the main chart ("exchange rates in one card one third")
+    const RATES = ["exchangeRates"];
     // PLAN-0010 T6-T7: the group a country belongs to, and two choices about a figure's text and presence. None of
     // them moves or folds a block.
     const CHOICES = ["frequency", "group", "leaveOut"];
     const GROUP_FIELDS = ["charts", "label", "look", "tiles", "title"];
     for (const entry of COUNTRIES) {
-      expect(Object.keys(entry).sort(), `${entry.slug}: the fields of an entry`).toEqual([...FIELDS, ...(entry.group ? CHOICES : [])].sort());
+      expect(Object.keys(entry).sort(), `${entry.slug}: the fields of an entry`).toEqual([...FIELDS, ...(entry.group ? CHOICES : []), ...(entry.exchangeRates ? RATES : [])].sort());
       for (const g of [...entry.indicators, ...entry.more]) expect(Object.keys(g).filter((k) => !GROUP_FIELDS.includes(k)), `${entry.slug}, ${g.label}`).toEqual([]);
     }
     const fold = { closed: true, folded: true, open: false, hidden: true, collapsed: true };
@@ -260,7 +314,7 @@ describe("one template for every country", () => {
     expect(caption("Payrolls and unemployment")).toBe("US Nonfarm Payrolls, change on the month in thousands; US Unemployment Rate, %. 5 years. Latest: Nov 2026.");
     expect(screen.getByTestId("inflation-chart").getAttribute("data-drawn")).toBe("CPI YoY | Core CPI YoY | Fed funds");
     expect(screen.getByTestId("labour-chart").getAttribute("data-drawn")).toBe("Payrolls change | Unemployment rate");
-    expect(within(screen.getByRole("list", { name: "US Economy key figures" })).getAllByTestId("key-figure").length).toBe(4);
+    expect(within(screen.getByRole("region", { name: "US Economy key figures" })).getAllByTestId("tile").length).toBe(4);
     // PLAN-0005 T10: the empty news line and its link to News — the owner's menu has that section
     const none = screen.getByText("No country news in the last 30 days");
     expect([...none.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["News", "/news/global"]]);

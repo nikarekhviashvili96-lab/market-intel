@@ -1,5 +1,5 @@
 // SPEC-0016 REQ-1631 / AC-1631 — the home page "Today": its helpers only choose from what the source pages' own
-// functions return (three digest points, five Overview tiles, the Radar's items of today and yesterday in Tbilisi time),
+// functions return (the digest's four points, five Overview tiles),
 // and its numbers come from the same functions as the pages it links to.
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -23,7 +23,6 @@ import type { SeriesRow } from "@/lib/series-data";
 import {
   cityTimes,
   dayBefore,
-  DIGEST_POINTS,
   digestHeadline,
   digestPoints,
   MARKET_IDS,
@@ -35,9 +34,11 @@ import {
   RECENT_CLOSES_DAYS,
   tbilisiDay,
   tbilisiLongDate,
+  todayCredits,
   todayPortfolio,
   writtenToday,
 } from "@/lib/today";
+import { HEADLINES_CREDIT } from "@/lib/registry";
 
 describe("the day in Tbilisi (UTC+4)", () => {
   it("turns at 20:00 UTC", () => {
@@ -61,6 +62,20 @@ describe("the time in the three cities (SPEC-0023 AC-2303)", () => {
     expect(at("2027-03-28T01:00:00Z")).toEqual(["Tbilisi 05:00", "London 02:00", "New York 21:00"]);
   });
   it("midnight reads 00:00", () => expect(at("2027-01-12T20:00:00Z")[0]).toBe("Tbilisi 00:00"));
+});
+
+// review C2 of pull request 2: the line of sources names Finnhub when a stored headline or its picture is shown
+describe("the page's line of sources", () => {
+  it("names each source once, in the order given, and no empty one", () => {
+    expect(todayCredits(["a", "", "b", "a"], false)).toEqual(["a", "b"]);
+    expect(todayCredits([], false)).toEqual([]);
+  });
+  it("names the headlines' source last when a stored headline or a story picture is shown, and never otherwise", () => {
+    expect(todayCredits(["a"], true)).toEqual(["a", HEADLINES_CREDIT]);
+    expect(todayCredits([], true)).toEqual([HEADLINES_CREDIT]);
+    expect(todayCredits(["a"], false)).not.toContain(HEADLINES_CREDIT);
+    expect(HEADLINES_CREDIT).toContain("Finnhub");
+  });
 });
 
 describe("the Radar's items of today and yesterday", () => {
@@ -110,12 +125,18 @@ const digest = (createdAt: string): Digest =>
     },
   }) satisfies Digest;
 
-describe("the digest's top three points", () => {
-  it("are its first three sections, in the digest's order, with the stored words untouched", () => {
+describe("the digest's four short points (SPEC-0023 AC-2315)", () => {
+  it("are its four sections, in the digest's order, with the stored words untouched", () => {
     const points = digestPoints(digest("2026-12-13T05:00:00Z"));
-    expect(points).toHaveLength(DIGEST_POINTS);
-    expect(points.map((p) => p.title)).toEqual(["Equities", "Rates & FX", "Commodities"]);
-    expect(points.map((p) => p.text)).toEqual(["Stocks rose 0.4%.", "The 10-year eased to 4.12%.", "Gold at a 1-year high."]);
+    expect(points.map((p) => p.title)).toEqual(["Equities", "Rates & FX", "Commodities", "Macro"]);
+    expect(points.map((p) => p.text)).toEqual(["Stocks rose 0.4%.", "The 10-year eased to 4.12%.", "Gold at a 1-year high.", "Payrolls on Friday."]);
+  });
+  it("each names the headline it cites — the one its tone is looked up by; none when it cites none or an unknown one", () => {
+    const stored = digest("2026-12-13T05:00:00Z");
+    stored.body.engine = { causes: { a1: { title: "Gold", link: "https://example.test/gold" } } } as unknown as Digest["body"]["engine"];
+    stored.body.sections.commodities.cause_id = "a1";
+    stored.body.sections.macro.cause_id = "constructor";
+    expect(digestPoints(stored).map((p) => p.cites)).toEqual([null, null, "https://example.test/gold", null]);
   });
   // design/DESIGN.md "Figures": the minus sign U+2212, never a hyphen before a number (docs/perf/design-drift.md row 42);
   // the same conversion as the Overview's digest card, with trueMinus's own cases (tests/format.test.ts)
@@ -130,6 +151,7 @@ describe("the digest's top three points", () => {
       "Small caps fell −0.35% (−9.10% this year), a loss of −$7.86.",
       "The well-known 10-year yield moved −6 bp on 2026-11-14.", // a word and a date keep their hyphens
       "Brent held the 4.25-4.50% range; S&P-500 futures were flat.", // a range and a name keep theirs
+      "Payrolls on Friday.",
     ]);
   });
   it("the page shows the digest through these helpers, not the stored text", () => {

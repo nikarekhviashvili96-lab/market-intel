@@ -52,6 +52,7 @@ import psycopg
 from ingest.fred import FredParseError, Observation, ParsedSeries, parse_observations
 
 FRED_URL = "https://api.stlouisfed.org/fred/series/observations"
+FRED_SECONDS = 30.0
 FIRST_RUN_YEARS = 10
 LATER_RUN_DAYS = 30
 LATER_RUN_DAYS_SLOW = 400  # monthly and quarterly series: revisions reach back months (SPEC-0002 REQ-103)
@@ -248,7 +249,14 @@ def later_run_days(frequency: str) -> int:
 
 
 def fred_fetch(client: httpx.Client, api_key: str, series_id: str) -> Fetch:
+    """One FRED series. After the first request of a run (one `client`) that timed out, connecting or reading, the other
+    series fail at once with the same reason: 34 series waiting FRED_SECONDS each would outlast the workflow's 15 minutes,
+    and everything sorted after them would not be stored. Any other error is that one series' own."""
+
     def fetch(start: dt.date, end: dt.date) -> Any:
+        timed_out = getattr(client, "_fred_timed_out", "")
+        if timed_out:
+            raise SourceError(f"{timed_out} (skipped, an earlier request to FRED timed out)")
         params = {
             "series_id": series_id,
             "api_key": api_key,
@@ -257,9 +265,12 @@ def fred_fetch(client: httpx.Client, api_key: str, series_id: str) -> Fetch:
             "observation_end": end.isoformat(),
         }
         try:
-            response = client.get(FRED_URL, params=params, timeout=30)
+            response = client.get(FRED_URL, params=params, timeout=FRED_SECONDS)
         except httpx.HTTPError as exc:
-            raise SourceError(f"FRED request failed: {type(exc).__name__}") from None
+            reason = f"FRED request failed: {type(exc).__name__}"
+            if isinstance(exc, httpx.TimeoutException):
+                client._fred_timed_out = reason  # type: ignore[attr-defined]
+            raise SourceError(reason) from None
         try:
             payload = response.json()
         except ValueError:

@@ -36,3 +36,5 @@ export const FRED_API_NOTICE =
   "This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.";
 export const FRED_TERMS_URL = "https://fred.stlouisfed.org/docs/api/terms_of_use.html";
 export const TERMS_ACCEPTANCE = "By using this site you accept the";
+/** The credit a page owes when it shows a stored headline or its picture (the Overview, Today). */
+export const HEADLINES_CREDIT = "Headlines: Finnhub (finnhub.io); each headline belongs to its publisher";

@@ -533,12 +533,26 @@ def test_sealing(pair: dict[int, tuple[Path, str]]):
     assert sealed.open_result(sealed.seal_result(b"\r\nx\n\x00", certificate), key) == b"\r\nx\n\x00"
     with pytest.raises(sealed.SealError):
         sealed.seal_result(b"x", pair[2048][0])  # a short key
-    with pytest.raises(sealed.SealError):
-        sealed.open_result(sealed.seal_result(b"x", certificate), pair[2048][1])
+    # A wrong key never gives the text. openssl answers it with a fault - or, on purpose and about once in 256, with
+    # noise in place of a fault (its guard against a padding oracle), which `store` refuses as "not a result".
+    text = b"the sealed text of a result " * 4
+    try:
+        opened = sealed.open_result(sealed.seal_result(text, certificate), pair[2048][1])
+    except sealed.SealError:
+        opened = b""
+    assert text not in opened and b"sealed text" not in opened
     for weak in ("", "short"):
         with pytest.raises(sealed.SealError):
             sealed.seal_request(b"x", weak)
     assert "-aes-256-cbc" in sealed._REQUEST and "-pbkdf2" in sealed._REQUEST
+
+
+@pytest.mark.parametrize("noise", [b"\x9c\x00\xff\x13 not json", b"", b"\xff\xfe"])
+def test_noise_from_a_wrong_key_is_not_a_result(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, noise: bytes):
+    file = tmp_path / "result"
+    file.write_bytes(b"sealed")
+    monkeypatch.setattr(sealed, "open_result", lambda data, key: noise)
+    assert store._opened(file, "key") is None
 
 
 def test_no_retry():

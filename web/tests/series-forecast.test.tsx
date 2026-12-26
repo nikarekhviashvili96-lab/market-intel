@@ -57,7 +57,10 @@ describe("a series of forecasts (C1)", () => {
 describe("an exchange rate's decimals (S1)", () => {
   it("come from the country's entry, on the server", () => {
     expect(["NBKKZTUSD", "CBUUZSUSD", "NBKRKGSUSD", "CBARAZNUSD"].map(rateDigitsOf)).toEqual([2, 2, 4, 4]);
-    expect(rateDigitsOf("NBGGELUSD"), "a series no entry speaks of keeps the site's rule").toBeUndefined();
+    // since the owner's order of 2026-12-26 an entry lists these three in its exchange-rate card: an exchange rate by
+    // being listed there, so four decimals whatever its unit's words (review finding C2 of the three-economies figures)
+    expect(["NBGGELUSD", "NBGGELEUR", "NBGGELGBP"].map(rateDigitsOf)).toEqual([4, 4, 4]);
+    expect(rateDigitsOf("DGS10"), "a series no entry speaks of keeps the site's rule").toBeUndefined();
   });
 
   it("the view shows the decimals it is handed, and four without", () => {

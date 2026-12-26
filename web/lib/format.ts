@@ -57,9 +57,15 @@ export function formatValue(value: number, unitSymbol: string, digits = 2): stri
   return `${trueMinus(valueFormat(digits).format(value))}${unitSymbol}`;
 }
 
-/** Decimal places for a registry unit: an exchange rate ("… per US dollar") 4, everything else 2. */
-export function digitsFor(units: string): number {
-  return /\bper\b/i.test(units) ? 4 : 2;
+/** The decimal places of an exchange rate. */
+export const RATE_DIGITS = 4;
+
+/** Decimal places for a registry series. `exchangeRate`: the series is one — the caller knows it by what the series is
+ *  (a country's entry lists it as an exchange rate: lib/economy/digits.ts), and it then has four places whatever its
+ *  unit says ("U.S. Dollars to One Euro" has no "per"). Without that knowledge the unit's wording is the fallback:
+ *  "… per US dollar" 4, everything else 2. */
+export function digitsFor(units: string, exchangeRate = false): number {
+  return exchangeRate || /\bper\b/i.test(units) ? RATE_DIGITS : 2;
 }
 
 /** A registry frequency ("Monthly", "Daily, Close", "Per decision") reduced to the one word the site formats by. */

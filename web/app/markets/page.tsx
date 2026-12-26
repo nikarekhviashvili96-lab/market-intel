@@ -16,6 +16,7 @@ import Updated from "@/app/components/Updated";
 import { NEWS_SOURCES, type FeedItem } from "@/lib/load-feed";
 import type { SeriesData } from "@/lib/load-many";
 import { seesTab } from "@/lib/menu-list";
+import { HEADLINES_CREDIT } from "@/lib/registry";
 import { buildTile, DAILY_IDS, DAILY_WINDOW_DAYS, daysBefore, GEORGIA_KEY_TILES, georgiaKeyWindows, SLOW_IDS, TENORS, tileGroups, US_KEY_TILES } from "@/lib/overview";
 import { createClient } from "@/lib/supabase/server";
 import { curveDates as curveDatesOf, monthsBefore } from "@/lib/transforms";
@@ -115,7 +116,7 @@ async function OverviewPage() {
         </div>
       ) : null}
       <SourcesFooter
-        credits={headlines.length ? [...credits, "Headlines: Finnhub (finnhub.io); each headline belongs to its publisher"] : credits}
+        credits={headlines.length ? [...credits, HEADLINES_CREDIT] : credits}
         fred
       />
     </>

@@ -11,10 +11,11 @@ import { signed, signOf, type Change, type Tile } from "./overview";
 import { lastOnOrBefore, monthsBefore } from "./transforms";
 
 export const PORTFOLIOS = [
-  { id: "PFGUNITCONS", name: "Conservative", color: "var(--chart-1)", dashed: false },
-  { id: "PFGUNITBAL", name: "Balanced", color: "var(--chart-3)", dashed: false },
-  // the light theme's orange is below 3:1 on white (dataviz validator): dashed, so colour is not its only mark
-  { id: "PFGUNITDYN", name: "Dynamic", color: "var(--chart-2)", dashed: true },
+  // the three chart lines of the owner's order of 2026-12-26
+  { id: "PFGUNITCONS", name: "Conservative", color: "var(--line-a)", dashed: false },
+  { id: "PFGUNITBAL", name: "Balanced", color: "var(--line-c)", dashed: false },
+  // the light theme's ochre is close to 3:1 on white: dashed, so colour is not its only mark
+  { id: "PFGUNITDYN", name: "Dynamic", color: "var(--line-b)", dashed: true },
 ] as const;
 export const PENSION_IDS = ["PFGNAV", ...PORTFOLIOS.map((p) => p.id), "PFGPARTICIPANTS"];
 

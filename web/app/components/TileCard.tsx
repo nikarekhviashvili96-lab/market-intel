@@ -44,6 +44,12 @@ export function ChangeBadge({ change }: { change: Change }) {
  *  line (D-132), and the date goes under the value when the two do not fit one row, so the title, the value, the date,
  *  the stale mark, both changes and the 1-year line are whole at every width. Every other tile keeps the fixed height (D-039). */
 export default function TileCard({ tile, roomy = false }: { tile: Tile; roomy?: boolean }) {
+  // a value alone (a forecast has no change and no 1-year line) has no fixed height
+  const alone = tile.value !== null && tile.changes.length === 0 && tile.spark.length === 0;
+  // such a tile, like a roomy one, puts its date under the value when the two do not fit one row: since the page is
+  // 1200 px wide in both themes (the owner's order of 2026-12-26) a dark tile is about 240 px inside, and a long date
+  // ("IMF forecast 2026, annual") beside a figure would be cut there
+  const wraps = roomy || alone;
   return (
     <Link
       href={tile.href}
@@ -52,7 +58,7 @@ export default function TileCard({ tile, roomy = false }: { tile: Tile; roomy?: 
       className={cn(
         "group flex min-w-0 flex-col gap-1.5 overflow-hidden border-t border-t-[var(--rule-strong)] bg-transparent px-0 pt-3 pb-3 [--spark-surface:var(--bg)] dark:[--spark-surface:var(--panel)] text-card-foreground transition-colors hover:bg-hover/60 focus-visible:bg-hover/60 dark:rounded-panel dark:border dark:bg-card dark:p-4 dark:hover:border-[var(--ctl-border-hover)]",
         // a value alone (a forecast has no change and no 1-year line) takes the room it needs, not an empty box
-        roomy ? "min-h-44 flex-1" : tile.value !== null && tile.changes.length === 0 && tile.spark.length === 0 ? "" : "h-44",
+        roomy ? "min-h-44 flex-1" : alone ? "" : "h-44",
       )}
     >
       <span className="flex min-w-0 items-start justify-between gap-2">
@@ -84,11 +90,11 @@ export default function TileCard({ tile, roomy = false }: { tile: Tile; roomy?: 
         <span className="mt-auto text-sm text-muted-foreground">{tile.note}</span>
       ) : (
         <>
-          <span className={cn("flex items-baseline justify-between", roomy ? "flex-wrap gap-x-2 gap-y-1" : "gap-2")}>
+          <span className={cn("flex items-baseline justify-between", wraps ? "flex-wrap gap-x-2 gap-y-1" : "gap-2")}>
             <span data-testid="tile-value" className="font-serif text-[34px] leading-none font-semibold tracking-tight tabular-nums">
               {tile.value}
             </span>
-            <span data-testid="tile-date" className={cn("text-xs text-ink-3", roomy ? "whitespace-nowrap" : "truncate")}>{tile.date}</span>
+            <span data-testid="tile-date" className={cn("text-xs text-ink-3", wraps ? "whitespace-nowrap" : "truncate")}>{tile.date}</span>
           </span>
           <span className="flex flex-wrap gap-x-2 gap-y-1 text-xs tabular-nums">
             {tile.changes.map((c) => (

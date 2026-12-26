@@ -41,8 +41,12 @@ test.describe("Overview blocks (AC-1632)", () => {
       await expect(page.getByTestId("tile").filter({ hasText: f.title }).first(), `Georgia: ${f.title}`).toContainText(f.value, { timeout: 30_000 });
     }
     await page.goto("/economy/united-states");
-    await expect(page.getByTestId("key-figure").first()).toBeVisible({ timeout: 30_000 });
-    expect(await figures(page.locator("main"))).toEqual(onOverview.us);
+    // the country template of the owner's order of 2026-12-26: the page's key figures are its first row of cards, each
+    // a link with the figure's title and its value — the same four, in the same order, with the same values
+    const keyRow = page.locator('main [data-block="key"] [data-testid="tile"]');
+    await expect(keyRow.first()).toBeVisible({ timeout: 30_000 });
+    const onPage = await keyRow.evaluateAll((els) => els.map((e) => ({ title: e.getAttribute("title") ?? "", value: e.querySelector('[data-testid="tile-value"]')?.textContent ?? "" })));
+    expect(onPage).toEqual(onOverview.us);
 
     // fold Georgia, reload: still folded, and the other block still open
     await page.goto("/markets");
