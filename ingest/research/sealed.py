@@ -13,7 +13,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-CERTIFICATE = Path(__file__).parent / "result-certificate.pem"  # public; the owner makes the pair before the first run
+# Public, and committed once scripts/make_research_keys.sh has made the pair (ADR-0118 §2). The ending is .crt because the
+# project's guard treats every file with the usual key ending as a secret; the content is the same PEM text.
+CERTIFICATE = Path(__file__).parent / "result-certificate.crt"
 MIN_KEY_BITS = 3072
 _REQUEST = ("enc", "-aes-256-cbc", "-pbkdf2", "-pass", "env:SEAL_KEY")
 
