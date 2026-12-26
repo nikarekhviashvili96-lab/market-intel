@@ -25,7 +25,7 @@ import httpx
 from ingest.bounded import DeadlinePassed, within
 from ingest.fred import FredParseError, Observation, ParsedSeries
 from ingest.georgia import GeorgiaParseError, _get, _number, _plain, _series
-from ingest.job import SourceError
+from ingest.job import SourceError, reader_error
 
 ECB_API = "https://data-api.ecb.europa.eu/service/data/EXR"
 SERIES_ID = re.compile(r"^ECBEUR([A-Z]{3})$")
@@ -125,7 +125,8 @@ def fetch_data(client: httpx.Client, series_id: str) -> Fetch:
 class DataPortal:
     """The Data Portal in one run of the job. It is a soft source (the owner's word of 2026-12-26, PLAN-0015 deviations):
     its failure is a note, so — like the Pension Fund — whatever its server does, its series together hold the run at
-    most DATA_SECONDS, and an answer in a shape nobody foresaw refuses that answer, not the run."""
+    most DATA_SECONDS. What its server does or sends is a note; an exception nobody foresaw is a fault of this reader and
+    ends the run red once everything else is stored, as for every other source."""
 
     def __init__(self, client: httpx.Client) -> None:
         self.client, self.left = client, DATA_SECONDS
@@ -142,8 +143,8 @@ class DataPortal:
                 raise
             except DeadlinePassed:
                 raise SourceError(f"ECB Data Portal: no answer within its {DATA_SECONDS:g} s of this run") from None
-            except Exception as exc:  # noqa: BLE001 — a shape nobody foresaw refuses this answer, not the whole run
-                raise SourceError(f"ECB Data Portal: the answer could not be read ({type(exc).__name__})") from None
+            except Exception as exc:  # noqa: BLE001 — a fault of this code, not of the server: the others are stored, then the job is red
+                raise reader_error(exc) from None
             finally:
                 self.left -= time.monotonic() - began
 

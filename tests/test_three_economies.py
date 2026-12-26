@@ -17,7 +17,7 @@ from ingest import __main__ as M
 from ingest import ecb, economy
 from ingest.fred import FredParseError, ParsedSeries
 from ingest.georgia import GeorgiaParseError
-from ingest.job import SourceError
+from ingest.job import SourceError, is_reader_error
 from tests.test_basis_backfill import Result
 from tests.test_ingest_main import ECONOMY, NOW, Registry, recorded, run_job, stored
 
@@ -303,6 +303,26 @@ def test_a_database_error_on_the_data_portals_series_still_ends_red(
     db = Months(SERIES, refuses="ECBUNEMPEA")
     assert run_job(monkeypatch, db, answers)[0] == 1
     assert "1 failed: ECBUNEMPEA" in capsys.readouterr().out
+
+
+def test_a_fault_of_our_own_data_portal_reader_ends_red_with_everything_else_stored(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A soft source excuses the outside server, never our code (review of #240, C1): a bug in the reader would
+    otherwise be a quiet note every night. It is named as a reader error, without the answer's text."""
+    def broken(text: str, series_id: str) -> None:
+        raise ZeroDivisionError("secretword from the answer")
+
+    monkeypatch.setattr(ecb, "parse_data_csv", broken)
+    db = Months(SERIES)
+    code = run_job(monkeypatch, db, answers)[0]
+    said = capsys.readouterr()
+    assert code == 1, said.out
+    assert "1 failed: ECBUNEMPEA" in said.out and "a note, not a job failure" not in said.out
+    assert "secretword" not in said.out + said.err
+    assert set(stored(db)) == set(SERIES) - {"ECBUNEMPEA"}
+    told = [field for r in db.runs if r[1] == "ecbdata" and r[4] == "failed" for field in r if isinstance(field, str)]
+    assert any(is_reader_error(field) for field in told) and not any("secretword" in field for field in told), told
 
 
 def test_refusals_are_the_kind_the_run_records() -> None:
