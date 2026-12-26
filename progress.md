@@ -3,7 +3,7 @@ id: progress
 type: progress
 title: პროგრესი — სად ვართ ახლა და სესიების ჟურნალი
 status: living
-updated: 2026-12-16
+updated: 2026-12-24
 related:
   - "[[plan]]"
   - "[[memory/episodes/INDEX]]"
@@ -16,15 +16,33 @@ related:
 <!-- auto: current-state:start -->
 ## ახლა
 
-- **Phase and goal:** F4 — the Economy hub, phase 1 ([[PLAN-0004-economy-hub-phase-1]], in progress): built and merged, waiting for the owner's look; Sell (PLAN-0003) is on live with its database steps done.
-- **Last done** ([[EP-2026-12-21-17936c48]]): merged #131–#133 and #136–#147 — the Sell database steps, D-095, the closed-session rule, the cache's second part, the Economy hub T1–T6, the Allocation bar, a trial Weekly letter.
-- **Next step:** merge #148 on green; the owner's look at the Economy hub on live (D-100), then T7 and `done`; a spec for the real Weekly letter (D-099).
-- **Waiting for the owner:** the look at the new header and the Economy pages (D-100); D-096 (Pension Fund — pick an option); "Show on Today" on one portfolio; 18 design-drift decisions (D-101); D-091; `/approve live 0002`.
+- **Phase and goal:** F4 — "finish everything except Companies" by 27 December (owner, 2026-12-25); PLAN-0007 … PLAN-0016 approved and being built; the newsletter freeze starts 1 January 2027 12:00 UTC.
+- **Last done** ([[EP-2026-12-25-951c2b69]]): on `main` and live — Generate, the Investing tab, Today's first part, Emerging Markets (figures, policy rates, country news, five pages and the tab), the Weekly's pre-freeze part, Vercel deploying only `main`.
+- **Next step:** the owner's decisions on the open pull requests — #238 and #239 (Research), #233, #229 (Today, part two), #240 (Euro area, UK, Japan), #241 (Emerging Markets analysis); then PLAN-0015's pages and the rest of PLAN-0014.
+- **Waiting for the owner:** read the Research files before any run; make the role `research_writer` before #233; #229's two phone speed misses and the Market mood test; #240's three migrations by 30 December; the look at the new pages signed in; `/approve live 0002`, `/approve live 0004`.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-25 · [[EP-2026-12-25-951c2b69]] · Nineteen approvals, then a day and a night of building
+- The owner approved SPEC-0022 … SPEC-0025, ADR-0111, ADR-0113 … ADR-0117 and PLAN-0007 … PLAN-0016 in one sitting; each plan's approval is the yes to its named migrations.
+- Merged on green, #188 … #243: the page order, Generate, the Investing tab, Today's first pull request, the Economy pages with the Pension Fund back, Emerging Markets (figures, policy rates, country news, pages and tab), the Weekly's pre-freeze tasks, Vercel deploying only `main`, small faults. Every feeds run after a feeds change was green with the Radar sources unchanged; the nightly run of 25 December was green (the Pension Fund a note). Nothing reverted.
+- Open for the owner, none merged: Research #238, #239 and its migration #233; Today #229 (two phone speed misses, Market mood waits for its test); #240 (Euro area, UK, Japan figures); #241 (Emerging Markets analysis, unfinished).
+- Not verified: any signed-in live page; any model run; the Research review fixes a second time. The sessions of 22 and 23 December are reconciled here.
+
+<!-- ep:EP-2026-12-23-80c5f2ea:start -->
+### 2026-12-23 · [[EP-2026-12-23-80c5f2ea]] · Overnight run: menu, newsletter look, plan documents _(auto — to be checked)_
+- done: Merged the new menu (#176) after removing the fade on the two section buttons (`web/lib/nav.ts`) and adding a test that fails without the fix.; Merged the newsletter's look (#186, commit `1d74ebf`) after review fixes and a green CI run, including the issue page's browser test and accessibility scans.; Merged the database test repair (#185, `bfb318c`): bytes a row are now measured in an empty copy of each table, with the range unchanged.; Merged the pause file and task file records (#181, #187, `f425a08`); the last run on main is green.; Opened document-only pull requests, none built and all awaiting approval: #180 (Generate), #182 (Today, SPEC-0023 and PLAN-0008), #183 (PLAN-0009), #184 (PLAN-0010 and ADR-0113).; Built the page order (PLAN-0005 PR 2, T8–T10) as #188, head `d7e6f8f`, and fixed review findings; not merged because CI on the newest commit had not finished and the verifier was stopped unfinished.; Committed the Digest security fix (D-131) as WIP and pushed it to `digest-run-list-no-redirects-wip`, with no pull request and no review.; Pushed the pause note to branch `pause-2026-12-24-morning` (not yet on main) and ended with no local process running.
+- next: Read the CI result for #188 at `d7e6f8f`, run the unfinished verifier, and merge only if both are good; otherwise record why it stays open.
+<!-- ep:EP-2026-12-23-80c5f2ea:end -->
+
+<!-- ep:EP-2026-12-23-123a5e4d:start -->
+### 2026-12-23 · [[EP-2026-12-23-123a5e4d]] · Newsletter plan shipped; menu blocked by CI check _(auto — to be checked)_
+- done: Saved the approvals of PLAN-0005, ADR-0108, ADR-0109 and ADR-0110 as local commits; all five approvals were merged in PR #164.; Merged PLAN-0006 T1–T11 to main (#166, #167, #168, #169, #172, #173, #174); the two newsletter migrations were applied on live by the `migrate` run after #166.; Fixed the timing-dependent test `web/tests/cached-split.test.ts` (#165) and the workflow cleanup line's missing space (in #173).; Recorded PLAN-0006 T1–T11 and the batch in `tasks/todo.md` (D-116 to D-124) in #175.; Built the menu work (PLAN-0005 PR 1) on branch `menu-a1-2` (#176); not merged.; Merged T13 (#177) after two review rounds, six findings fixed, no migration.; Merged the T12 record with the T13 tick (#179).; Revised the Generate documents (#180), pushed as WIP and not merged.; Paused twice; at the last pause pushed the task list on `pause-2026-12-23-evening` (ca754b1) with no pull request; this session's worktrees were reported clean and pushed.
+- next: After the owner writes "continue", read the CI run that names the failing accessibility rule on #176, fix it, and merge #176 only when green.
+<!-- ep:EP-2026-12-23-123a5e4d:end -->
+
 ### 2026-12-21 · [[EP-2026-12-21-17936c48]] · Sell database steps, Economy hub phase 1, the day batch
 - With the owner: PLAN-0003's database steps — #131 (`migrate` applied the two Sell migrations), #132 and one prices run, the basis backfill twice, #133; database 36 → 46 → 53 MB. From them: #138 (FMP comparison: 0 tickers), #139 (D-095, migration applied), #140 (Pension Fund fail fast, D-096), #141 (a price-basis row only for a closed session).
 - Economy hub: intent 0.7 accepted, [[SPEC-0017-economy-hub-phase-1]] and [[PLAN-0004-economy-hub-phase-1]] approved (#143); T1–T6 merged (#145) — one Economy section, one country template, old addresses redirect; live answers the redirects. The owner's look is owed: at 17:40 the owner still saw the old header.
