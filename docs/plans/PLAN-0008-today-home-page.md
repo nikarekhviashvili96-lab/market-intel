@@ -254,3 +254,17 @@ execution, old lines are never removed.)
 - 2026-12-26 — T17, speed: a third valid run was taken and the page **does not pass**. Two of ten medians are over: the
   phone's first byte (152 ms, limit 151) and the phone's warm largest paint (1,140 ms, limit 828). The cause is not
   established. No limit and no test was changed; T17 stays open for the owner's decision. Same record.
+- 2026-12-26 — the owner's order of that day ("New design for the whole site", task D-180): Today is rebuilt in the new
+  layout on the branch `design-new-look-2-today`, and the work of pull request #229 (T11, T13 to T16) is carried into it
+  instead of being merged by itself: the date as the title with the three cities' times, row 1 the main story (headline
+  34/700) and the lari as one card of three rows, row 2 the movers and the comparison chart, row 3 new from regulators
+  in two columns, then From the digest, policy rates and inflation, the newsletter, and one small line of sources built
+  for the reader. The migration of T14 is renumbered from `20261225001100` to `20261226002000`. Open points of SPEC-0023
+  section 10a, each settled by its recommended reading: "The word Today" (the title a reader sees is the date; "Today"
+  stays the page's first heading for a screen reader); "New from regulators" (row 3 is the Radar's items, the newsletter
+  card follows); "The comparison chart's four lines" (the order's three line colours, the fourth an allocation
+  colour); "Where Market mood stands" (nothing built or placed); "Measure speed once" (one session of three runs, no
+  search for a cause). T17, speed, measured once on the result: nine lines of ten within their limit, the phone's warm
+  largest paint 872 ms against 828 (over by 44 ms), taken while another builder ran browser tests, so no run is valid by
+  the 25 % processor rule; no limit and no test was changed, T17 stays open for the owner's word. Record:
+  `docs/perf/2026-12-26-today-new-look.md`.

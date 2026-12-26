@@ -238,6 +238,7 @@ Night batch of 2026-12-15 (owner, evening; rules for the whole night: never stop
 
 ### Decided for the owner tonight
 
+- 2026-12-26 — Today in the new layout (D-180, branch `design-new-look-2-today`, commits 6c1100b and 5ad159b): the work of PR #229 is carried into it, so the "Batch resume (Today, PR #229)" line below no longer describes the next step. Speed measured once on the result: the phone's warm largest paint is 872 ms against a limit of 828, under load from another builder's tests (`docs/perf/2026-12-26-today-new-look.md`); by SPEC-0023 section 10a that miss waits for the owner's word. Not verified: the whole browser suite and the database tests (CI only).
 - 2026-12-25 — Today, block 8: a viewer sees only Georgia's inflation; the US lines are owner only on Today. Why: the spec never says a viewer sees this block, and the sharing of DFF and CPIAUCSL is an agent's default the owner has not decided (docs/domain/fred.md:116). Undo: remove the role check in web/lib/policy-rates.ts and the viewer test's expectation (one commit: 2f6f518).
 - Batch resume (Today, PR #229): next = merge #229 on green after migrations 000800, 000900, 001000 (still a draft: three valid speed runs exist and two of ten lines are over, the phone's first byte 152 ms against 151 and its warm largest paint 1,140 ms against 828, `docs/perf/2026-12-25-today-pr2.md`; the owner's decision on that comes first); then the owner's Market mood decision (he runs `docs/perf/market-mood-test.sql`, how: `docs/perf/market-mood-test.md`).
 
