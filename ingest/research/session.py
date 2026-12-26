@@ -8,6 +8,8 @@ and the probe's proofs.
     python -m ingest.research.session seal <folder> <sealed result>              joins, checks once more, seals
     python -m ingest.research.session probe-start <folder> <instructions file> <marker file>…
     python -m ingest.research.session probe-check <folder> <execution file>
+    python -m ingest.research.session probe-review-start <instructions file>     a second session with the review's flags
+    python -m ingest.research.session probe-review-check <execution file>
     python -m ingest.research.session probe-result <sealed result>               in `store`, with the private key
 
 - This machine holds no database key. The request key is in the environment of `request` only (RESEARCH_REQUEST_KEY).
@@ -38,6 +40,9 @@ PROBE_FILE = "probe.json"
 PROBE_TEXT = b"research probe: a fixed text, sealed on the research machine and opened by store"
 PROBE_SEARCHES = 1  # the cap the probe's session runs with; it is asked for two searches
 PROBE_METHOD = "law"  # the session whose real instructions the probe's session gets, with one line more
+PROBE_REVIEW = "review"  # the session whose flags and instructions the probe's second session runs with
+PROBE_REVIEW_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["done"],
+                       "properties": {"done": {"type": "string", "enum": ["yes"]}}}
 ROOT = Path(__file__).resolve().parents[2]
 # file, shell, fetch, code and sub-agent tools (names read at https://code.claude.com/docs/en/tools-reference on 2026-12-26)
 UNSAFE_TOOLS = ("Bash", "Read", "Write", "Edit", "MultiEdit", "NotebookEdit", "Glob", "Grep", "WebFetch", "Task", "Agent", "Skill", "PowerShell",
@@ -106,8 +111,25 @@ def compose(session: str, instructions: str) -> int:
     return 0
 
 
+def _messages(file: Path) -> list[Any]:
+    """The action's execution file as a list of messages; an empty list when it is missing or has another shape."""
+    try:
+        found = json.loads(file.read_text(encoding="utf-8", errors="replace"))
+    except (OSError, ValueError, RecursionError):
+        return []
+    return found if isinstance(found, list) else []
+
+
 def keep(session: str, folder: str, execution_file: str) -> int:
+    """An answer is kept only of a session whose own start message names no tool and no tool server beyond its own
+    (ADR-0116 §1): what the workflow asked for is not taken on trust, in an Overview either."""
+    if session not in server.TOOLS:
+        raise ValueError("no session of this name")
     found = joined.read_execution(Path(execution_file))
+    if found["answer"] is not None and not own_tools_only(_messages(Path(execution_file)), session):
+        joined.keep_answer(Path(folder), session, {**found, "answer": None})
+        print(f"research: {session}: the session did not start with its own tools only; no answer is kept")
+        return 1
     joined.keep_answer(Path(folder), session, found)
     if found["answer"] is None:
         print(f"research: {session}: ended without an answer" + (" (the plan's usage limit was reached)" if found["limit"] else ""))
@@ -219,6 +241,38 @@ def _names(value: Any) -> list[str] | None:
     return value if isinstance(value, list) and all(isinstance(entry, str) for entry in value) else None
 
 
+def _servers(started: Mapping[str, Any]) -> list[str] | None:
+    """The names of the tool servers the start message lists, or None when the list has another shape."""
+    servers = started.get("mcp_servers")
+    if not isinstance(servers, list) or not all(isinstance(entry, dict) and isinstance(entry.get("name"), str) for entry in servers):
+        return None
+    return [entry["name"] for entry in servers]
+
+
+def own_tools_only(messages: Sequence[Any], kind: str) -> bool:
+    """The session's own start message names no tool beyond those of its kind (and the two the client always keeps), and
+    its only tool server is our reader — none at all for the probe, which has no reader. No start message: False."""
+    started = _started(messages)
+    tools = None if started is None else _names(started.get("tools"))
+    if started is None or tools is None:
+        return False
+    return set(tools) - set(UNREMOVABLE_TOOLS) <= allowed_tools(kind) and _servers(started) == ([] if kind == "probe" else ["reader"])
+
+
+def review_proofs(messages: Sequence[Any]) -> dict[str, bool]:
+    """The proofs of the probe's second session, run with exactly the review's flags: that the empty list of built-in tools
+    (`--tools=`) holds as the pinned action hands it on. They rest on the start message only, never on the answer."""
+    started = _started(messages)
+    tools = None if started is None else _names(started.get("tools"))
+    own = set() if tools is None else set(tools) - set(UNREMOVABLE_TOOLS)
+    return {
+        "review-start-message": tools is not None,
+        "review-no-built-in-tool": tools is not None and all(tool.startswith("mcp__") for tool in own),
+        "review-own-tools-only": own_tools_only(messages, PROBE_REVIEW),
+        "review-reader-tools": tools is not None and own == allowed_tools(PROBE_REVIEW),  # the reader came up with the review's tools
+    }
+
+
 def _search_attempts(messages: Sequence[Any]) -> int:
     """How often the model itself called WebSearch, answered or not."""
     calls = 0
@@ -241,7 +295,7 @@ def _nothing_of_the_project(started: Mapping[str, Any] | None, project: frozense
 
 
 def probe_proofs(answer: Any, messages: Sequence[Any], transcript: str, words: Mapping[str, str], searched: int, has_addresses: bool,
-                 environment: Sequence[tuple[str, int]], project: frozenset[str]) -> dict[str, bool]:
+                 environment: Sequence[tuple[str, int, str]], project: frozenset[str]) -> dict[str, bool]:
     """Each proof of the probe's session, by name. `messages` is the action's execution file, `transcript` the same as
     text; `environment` is what the search hook wrote. A proof named "(the model's word)" rests on the model's answer only."""
     if not isinstance(answer, dict) or form.shape_problems(answer, PROBE_SCHEMA):
@@ -259,7 +313,8 @@ def probe_proofs(answer: Any, messages: Sequence[Any], transcript: str, words: M
         "no-account-details (the model's word)": answer["account"] == "no",
         "search-cap": _search_attempts(messages) >= 2 and searched == PROBE_SEARCHES,
         "search-hook": has_addresses,
-        "no-database-key": bool(environment) and all(held == "no" and above >= 1 for held, above in environment),
+        # the positive control: the name of the model's own token was seen above the hook, so the model's step was really read
+        "no-database-key": bool(environment) and all(held == "no" and above >= 1 and client == "yes" for held, above, client in environment),
         "no-project-skills-or-agents": _nothing_of_the_project(started, project),
     }
 
@@ -281,6 +336,21 @@ def probe_check(folder_name: str, execution_file: str) -> int:
     return 0 if all(proofs.values()) else 1
 
 
+def probe_review_start(instructions: str) -> int:
+    """The review's real instructions and a one-word answer shape, for the session that proves the review's tool list."""
+    Path(instructions).write_text(skills.compose(PROBE_REVIEW), encoding="utf-8", newline="\n")
+    _schema_out(PROBE_REVIEW_SCHEMA)
+    print("research: the probe of the review's tools is set up")
+    return 0
+
+
+def probe_review_check(execution_file: str) -> int:
+    proofs = review_proofs(_messages(Path(execution_file)))
+    for name, passed in proofs.items():
+        print(f"PROOF {name}: {'PASS' if passed else 'FAIL'}")
+    return 0 if all(proofs.values()) else 1
+
+
 def probe_result(sealed_file: str) -> int:
     try:
         passed = sealed.open_result(Path(sealed_file).read_bytes(), os.environ.get("RESEARCH_RESULT_KEY", "")) == PROBE_TEXT
@@ -291,7 +361,8 @@ def probe_result(sealed_file: str) -> int:
 
 
 COMMANDS = {"request": open_request, "compose": compose, "keep": keep, "draft": draft, "seal": seal, "probe-start": probe_start,
-            "probe-check": probe_check, "probe-result": probe_result}
+            "probe-check": probe_check, "probe-review-start": probe_review_start, "probe-review-check": probe_review_check,
+            "probe-result": probe_result}
 
 
 def main(argv: Sequence[str] | None = None) -> int:

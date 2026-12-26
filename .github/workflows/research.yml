@@ -166,6 +166,7 @@ jobs:
             --max-budget-usd 0.50
             --permission-mode default
             --setting-sources user
+            --strict-mcp-config
             --append-system-prompt-file ${{ runner.temp }}/research-instructions-probe.md
             --tools "WebSearch"
             --allowedTools "WebSearch"
@@ -176,6 +177,43 @@ jobs:
         env:
           EXECUTION_FILE: ${{ steps.probe.outputs.execution_file }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session probe-check "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+      # A second, tiny session with exactly the review's flags, to prove the empty list of built-in tools. The pinned
+      # action drops an empty value (`--tools ""` reaches the client as a bare `--tools`: base-action/src/
+      # parse-sdk-options.ts, `if (nextArg && !nextArg.startsWith("--"))`), so the empty list is written `--tools=`,
+      # which the action hands on as it stands. No search, no page: the reader in review mode has no `open`.
+      - name: Probe — the review's instructions, for a session with the review's own flags
+        id: compose_probe_review
+        if: inputs.mode == 'probe'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session probe-review-start "$RUNNER_TEMP/research-instructions-probe_review.md"'
+      - name: Probe — a session with the review's flags
+        id: probe_review
+        if: inputs.mode == 'probe'
+        timeout-minutes: 5
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          prompt: This is a check of this run's limits, not a real task. There is no draft. Call no tool. Answer with the structured output only, `done` is "yes".
+          claude_args: >-
+            --model sonnet
+            --max-turns 4
+            --max-budget-usd 0.25
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-probe_review.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","review"]}}}'
+            --tools=
+            --allowedTools "mcp__reader__read_draft,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"
+            --json-schema '${{ steps.compose_probe_review.outputs.schema }}'
+      - name: Probe — the review's tools (PASS or FAIL only)
+        if: ${{ !cancelled() && inputs.mode == 'probe' && steps.compose_probe_review.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.probe_review.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session probe-review-check "${EXECUTION_FILE:-missing}"'
 
       # ── overview: three reading sessions, the check, the review, the check, the conclusions ───────────────────────
       # Every model step has a code step before it that puts the session's fixed task and its methods together; when
@@ -203,6 +241,7 @@ jobs:
             --max-budget-usd 4.00
             --permission-mode default
             --setting-sources user
+            --strict-mcp-config
             --append-system-prompt-file ${{ runner.temp }}/research-instructions-law.md
             --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","law"]}}}'
             --tools "WebSearch"
@@ -237,6 +276,7 @@ jobs:
             --max-budget-usd 4.00
             --permission-mode default
             --setting-sources user
+            --strict-mcp-config
             --append-system-prompt-file ${{ runner.temp }}/research-instructions-sector.md
             --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","sector"]}}}'
             --tools "WebSearch"
@@ -271,6 +311,7 @@ jobs:
             --max-budget-usd 4.00
             --permission-mode default
             --setting-sources user
+            --strict-mcp-config
             --append-system-prompt-file ${{ runner.temp }}/research-instructions-assessments.md
             --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","assessments"]}}}'
             --tools "WebSearch"
@@ -308,9 +349,10 @@ jobs:
             --max-budget-usd 2.00
             --permission-mode default
             --setting-sources user
+            --strict-mcp-config
             --append-system-prompt-file ${{ runner.temp }}/research-instructions-review.md
             --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","review"]}}}'
-            --tools ""
+            --tools=
             --allowedTools "mcp__reader__read_draft,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
             --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"
             --json-schema '${{ steps.compose_review.outputs.schema }}'
@@ -345,9 +387,10 @@ jobs:
             --max-budget-usd 1.00
             --permission-mode default
             --setting-sources user
+            --strict-mcp-config
             --append-system-prompt-file ${{ runner.temp }}/research-instructions-conclusions.md
             --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","conclusions"]}}}'
-            --tools ""
+            --tools=
             --allowedTools "mcp__reader__read_draft"
             --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"
             --json-schema '${{ steps.compose_conclusions.outputs.schema }}'
@@ -376,7 +419,7 @@ jobs:
       - name: Remove what was read and Claude's output from the runner
         if: always()
         env:
-          EXECUTION_FILES: ${{ steps.probe.outputs.execution_file }} ${{ steps.law.outputs.execution_file }} ${{ steps.sector.outputs.execution_file }} ${{ steps.assessments.outputs.execution_file }} ${{ steps.review.outputs.execution_file }} ${{ steps.conclusions.outputs.execution_file }}
+          EXECUTION_FILES: ${{ steps.probe.outputs.execution_file }} ${{ steps.probe_review.outputs.execution_file }} ${{ steps.law.outputs.execution_file }} ${{ steps.sector.outputs.execution_file }} ${{ steps.assessments.outputs.execution_file }} ${{ steps.review.outputs.execution_file }} ${{ steps.conclusions.outputs.execution_file }}
         run: |
           for file in $EXECUTION_FILES; do rm -f "$file"; done
           rm -rf "$RUNNER_TEMP/research" "$RUNNER_TEMP/research-in" "$RUNNER_TEMP"/research-instructions-*.md "$RUNNER_TEMP/research-probe-marker.txt" ./research-probe-marker.txt "$RUNNER_TEMP/result.sealed"

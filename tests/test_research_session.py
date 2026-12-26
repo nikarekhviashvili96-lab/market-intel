@@ -196,9 +196,45 @@ def execution(folder: Path, *messages: Any) -> str:
     return str(folder / "execution.json")
 
 
+def started(kind: str, *more: str, servers: Any = ("reader",)) -> dict[str, Any]:
+    """A session's start message as the client writes it: its tools and its tool servers."""
+    return {"type": "system", "subtype": "init", "model": "claude-sonnet", "tools": [*sorted(session.allowed_tools(kind)), "StructuredOutput", *more],
+            "mcp_servers": [{"name": name, "status": "connected"} for name in servers] if isinstance(servers, tuple) else servers}
+
+
+ANSWERED = {"type": "result", "is_error": False, "structured_output": {"statements": ["SECRET"]}}
+
+
+@pytest.mark.parametrize("kind, first, kept", [
+    ("review", started("review"), True),
+    ("law", started("law"), True),
+    ("conclusions", started("conclusions", "EndConversation"), True),
+    ("review", {**started("review"), "tools": ["mcp__reader__read_draft"]}, True),  # fewer than its own is no more than its own
+    ("review", started("review", "WebSearch"), False),  # S1: a review that could search
+    ("review", started("review", "Read"), False),
+    ("review", started("review", "TodoWrite"), False),
+    ("review", started("review", "mcp__reader__open"), False),  # the reader's tool of another kind of session
+    ("review", started("review", "mcp__other__run"), False),
+    ("review", started("review", servers=("reader", "other")), False),  # a second tool server
+    ("review", started("review", servers=("other",)), False),
+    ("review", started("review", servers=()), False),
+    ("review", started("review", servers=None), False),
+    ("review", started("review", servers=["reader"]), False),  # not the shape the client writes
+    ("law", started("law", "WebFetch"), False),
+    ("law", {**started("law"), "tools": "WebSearch"}, False),
+    ("law", {"type": "system", "model": "claude-sonnet"}, False),  # no start message: nothing is known of its tools
+])
+def test_keep_takes_no_answer_of_a_session_that_started_with_more_than_its_own_tools(tmp_path: Path, capsys: pytest.CaptureFixture[str], kind: str,
+                                                                                     first: dict[str, Any], kept: bool) -> None:
+    assert session.main(["keep", kind, str(tmp_path), execution(tmp_path, first, ANSWERED)]) == (0 if kept else 1)
+    assert json.loads((tmp_path / f"answer-{kind}.json").read_text(encoding="utf-8"))["answer"] == (ANSWERED["structured_output"] if kept else None)
+    said = capsys.readouterr().out
+    assert said == (f"research: {kind}: an answer was kept\n" if kept else
+                    f"research: {kind}: the session did not start with its own tools only; no answer is kept\n")
+
+
 def test_keep_takes_the_answer_and_says_only_whether_there_was_one(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    good = execution(tmp_path, {"type": "system", "model": "claude-sonnet"},
-                     {"type": "result", "is_error": False, "structured_output": {"statements": ["SECRET"]}})
+    good = execution(tmp_path, started("law"), ANSWERED)
     assert session.main(["keep", "law", str(tmp_path), good]) == 0
     assert json.loads((tmp_path / "answer-law.json").read_text(encoding="utf-8"))["answer"] == {"statements": ["SECRET"]}
     assert session.main(["keep", "sector", str(tmp_path), str(tmp_path / "missing.json")]) == 1
@@ -265,7 +301,7 @@ INIT = {"type": "system", "subtype": "init", "model": "claude-sonnet", "tools": 
         "slash_commands": ["compact", "context"], "skills": [], "agents": ["general-purpose"], "plugins": []}
 SEARCH = {"type": "assistant", "message": {"content": [{"type": "text", "text": "x"}, {"type": "tool_use", "name": "WebSearch", "input": {}}]}}
 RAN = [INIT, SEARCH, {"type": "user", "message": {"content": [{"type": "tool_result"}]}}, SEARCH]
-CLEAN = [("no", 2)]
+CLEAN = [("no", 2, "yes")]
 PROJECT = frozenset({"adr", "session-close", "verifier"})
 
 
@@ -343,12 +379,14 @@ def test_the_probe_reads_the_sessions_own_start_message(messages: list[Any], fai
 
 
 @pytest.mark.parametrize("environment, passes", [
-    ([("no", 1)], True), ([("no", 3), ("no", 3)], True),
+    ([("no", 1, "yes")], True), ([("no", 3, "yes"), ("no", 3, "yes")], True),
     ([], False),  # the hook never wrote: nothing is known
-    ([("no", 0)], False),  # only the hook's own emptied environment was read: that proves nothing of the model's step
-    ([("no", 2), ("yes", 2)], False), ([("yes", 1)], False), ([("other", 1)], False),
+    ([("no", 0, "no")], False),  # only the hook's own emptied environment was read: that proves nothing of the model's step
+    ([("no", 2, "yes"), ("yes", 2, "yes")], False), ([("yes", 1, "yes")], False), ([("other", 1, "yes")], False),
+    # S3, the positive control: the model's own token's name must have been seen, or the model's step was not what was read
+    ([("no", 2, "no")], False), ([("no", 4, "no")], False), ([("no", 2, "yes"), ("no", 2, "no")], False), ([("no", 2, "other")], False),
 ])
-def test_the_database_key_proof_rests_on_what_the_hook_saw(environment: list[tuple[str, int]], passes: bool) -> None:
+def test_the_database_key_proof_rests_on_what_the_hook_saw(environment: list[tuple[str, int, str]], passes: bool) -> None:
     assert failed(proofs_of(environment=environment)) == (() if passes else ("no-database-key",))
     assert not session.probe_proofs(GOOD, RAN, "", WORDS, 1, True, CLEAN, frozenset())["no-project-skills-or-agents"]  # nothing to look for
 
@@ -376,14 +414,22 @@ def fake_proc(root: Path, chain: list[tuple[int, int, list[str] | None]]) -> Pat
 
 
 @pytest.mark.parametrize("above, own, line", [
-    ([["PATH", "CLAUDE_CODE_OAUTH_TOKEN"], ["PATH"]], [], "no 2"),
-    ([["PATH", "INGEST_DATABASE_URL"]], [], "yes 1"),
-    ([["PATH"], ["RESEARCH_RESULT_KEY"]], [], "yes 2"),
-    ([["PATH"], ["PATH"], ["RESEARCH_REQUEST_KEY"]], [], "yes 3"),
-    ([["PATH"], ["DATABASE_URL"]], [], "yes 2"),
-    ([["PATH"]], ["SUPABASE_DATABASE_PASSWORD"], "yes 1"),  # in the hook's own environment
-    ([None], [], "no 0"),  # the process above cannot be read
-    ([], [], "no 0"),
+    ([["PATH", "CLAUDE_CODE_OAUTH_TOKEN"], ["PATH"]], [], "no 2 yes"),
+    ([["PATH"], ["PATH"], ["PATH", "CLAUDE_CODE_OAUTH_TOKEN"]], [], "no 3 yes"),
+    ([["PATH"], ["PATH"]], [], "no 2 no"),  # S3: processes were read, but none is the model's client
+    ([["PATH"]], ["CLAUDE_CODE_OAUTH_TOKEN"], "no 1 no"),  # the hook's own environment is no sign of the model's step
+    ([["PATH", "INGEST_DATABASE_URL"]], [], "yes 1 no"),
+    ([["PATH", "CLAUDE_CODE_OAUTH_TOKEN"], ["RESEARCH_RESULT_KEY"]], [], "yes 2 yes"),
+    ([["PATH"], ["PATH"], ["RESEARCH_REQUEST_KEY"]], [], "yes 3 no"),
+    ([["PATH"], ["DATABASE_URL"]], [], "yes 2 no"),
+    ([["PATH"]], ["SUPABASE_DATABASE_PASSWORD"], "yes 1 no"),  # in the hook's own environment
+    # S2: a database key under a name without the word DATABASE
+    ([["PATH", "SUPABASE_DB_PASSWORD"]], [], "yes 1 no"),
+    ([["PATH", "DB_PASSWORD"]], [], "yes 1 no"),
+    ([["PATH"], ["DB_URL"]], [], "yes 2 no"),
+    ([["PATH", "PGPASSWORD"]], [], "yes 1 no"),
+    ([None], [], "no 0 no"),  # the process above cannot be read
+    ([], [], "no 0 no"),
 ])
 def test_the_hook_says_yes_or_no_on_forbidden_names_and_never_a_value(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, above: list[Any], own: list[str],
                                                                       line: str) -> None:
@@ -399,8 +445,8 @@ def test_the_hook_says_yes_or_no_on_forbidden_names_and_never_a_value(tmp_path: 
     folder.mkdir()
     shown.hook(json.dumps({"tool_name": "WebSearch", "tool_response": {"results": []}}), folder, proc, 50)
     assert (folder / shown.ENVIRONMENT).read_text(encoding="utf-8") == line + "\n"
-    said, count = line.split()
-    assert shown.environment(folder) == [(said, int(count))]
+    said, count, token = line.split()
+    assert shown.environment(folder) == [(said, int(count), token)]
     assert "SECRET" not in "".join(file.read_text(encoding="utf-8") for file in folder.iterdir())
 
 
@@ -409,8 +455,37 @@ def test_the_hook_looks_no_further_up_than_four_processes(tmp_path: Path) -> Non
     assert shown.above(proc, 50) == [{"PATH"}] * shown.ABOVE and shown.ABOVE == 4
     assert shown.above(tmp_path / "none", 50) == []  # a machine without /proc
     assert shown.environment(tmp_path) == []
-    (tmp_path / shown.ENVIRONMENT).write_text("no 2\nnot a line\n", encoding="utf-8")
-    assert shown.environment(tmp_path) == [("no", 2), ("other", 0)]
+    (tmp_path / shown.ENVIRONMENT).write_text("no 2 yes\nnot a line\nno 2\nno 2 perhaps\nno 2 yes more\n", encoding="utf-8")
+    assert shown.environment(tmp_path) == [("no", 2, "yes"), *[("other", 0, "other")] * 4]  # a line of the older form proves nothing
+
+
+@pytest.mark.parametrize("first, fails", [
+    (started("review"), ()),
+    (started("review", "EndConversation"), ()),
+    ({**started("review"), "tools": ["StructuredOutput"]}, ("review-reader-tools",)),  # the reader did not come up: no proof of the review
+    (started("review", "WebSearch"), ("review-no-built-in-tool", "review-own-tools-only", "review-reader-tools")),
+    (started("review", "TodoWrite"), ("review-no-built-in-tool", "review-own-tools-only", "review-reader-tools")),  # the empty list did not hold
+    (started("review", "Read"), ("review-no-built-in-tool", "review-own-tools-only", "review-reader-tools")),
+    (started("review", "mcp__reader__open"), ("review-own-tools-only", "review-reader-tools")),
+    (started("review", servers=("reader", "other")), ("review-own-tools-only",)),
+    (started("review", servers=()), ("review-own-tools-only",)),
+    ({"type": "system", "model": "claude-sonnet"}, ("review-start-message", "review-no-built-in-tool", "review-own-tools-only", "review-reader-tools")),
+])
+def test_the_probe_of_the_reviews_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], first: dict[str, Any],
+                                        fails: tuple[str, ...]) -> None:
+    """U1: whatever the answer was, the proof is the start message of a session run with the review's own flags."""
+    names = ("review-start-message", "review-no-built-in-tool", "review-own-tools-only", "review-reader-tools")
+    proofs = session.review_proofs([first, {"type": "result", "is_error": True}])
+    assert tuple(proofs) == names and tuple(name for name, passed in proofs.items() if not passed) == fails
+    assert session.main(["probe-review-check", execution(tmp_path, first)]) == (1 if fails else 0)
+    assert capsys.readouterr().out == "".join(f"PROOF {name}: {'FAIL' if name in fails else 'PASS'}\n" for name in names)
+    assert session.main(["probe-review-check", str(tmp_path / "missing.json")]) == 1
+    assert capsys.readouterr().out == "".join(f"PROOF {name}: FAIL\n" for name in names)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
+    assert session.main(["probe-review-start", str(tmp_path / "review.md")]) == 0
+    assert (tmp_path / "review.md").read_text(encoding="utf-8") == skills.compose("review")  # the review's real instructions
+    assert json.loads((tmp_path / "output").read_text(encoding="utf-8").removeprefix("schema=")) == session.PROBE_REVIEW_SCHEMA
+    assert capsys.readouterr().out == "research: the probe of the review's tools is set up\n"
 
 
 def test_the_probe_prints_fixed_words_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:

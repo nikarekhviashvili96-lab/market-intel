@@ -6,8 +6,9 @@ They come from two places: the results of the run's own searches, written here b
 The hook takes the address field of each structured result and nothing else — not the search words, not a title, not an
 address inside a text — and nothing at all on a shape it does not know. It never prints, but for one fixed sentence with
 a fault's kind on the error stream. At each call it also writes "yes" or "no" on whether a database key's or a sealing
-key's NAME stands in its own environment or in that of the processes above it (the model's step): the probe's proof
-`no-database-key` is built from these lines.
+key's NAME stands in its own environment or in that of the processes above it (the model's step), and "yes" or "no" on
+whether the NAME of the model's own token was seen up there — without that yes, the model's step was not what was read.
+The probe's proof `no-database-key` is built from these lines.
 
 The shape of a WebSearch answer was read in this project's own session records on 2026-12-25; that the hook runs inside
 the GitHub action is proven only by the first run (PLAN-0016 T7).
@@ -28,7 +29,8 @@ from ingest.research import fetch
 NAME = "shown.jsonl"
 SEARCHES = "searches"
 ENVIRONMENT = "environment"
-FORBIDDEN = ("RESEARCH_RESULT_KEY", "RESEARCH_REQUEST_KEY")
+FORBIDDEN = ("RESEARCH_RESULT_KEY", "RESEARCH_REQUEST_KEY", "SUPABASE_DB_PASSWORD", "DB_PASSWORD", "DB_URL", "PGPASSWORD")
+CLIENT = "CLAUDE_CODE_OAUTH_TOKEN"  # the name the model's client must hold: seen above, it shows that its environment was read
 ABOVE = 4  # processes above the hook whose variable names are read: the shell, the client, the action, its starter
 MOST = 5_000  # addresses of one run; a page full of links must not fill the machine
 
@@ -107,23 +109,27 @@ def above(proc: Path, pid: int) -> list[set[str]]:
     return found
 
 
-def environment(folder: Path) -> list[tuple[str, int]]:
-    """What the hook wrote, a line for each call: "yes" or "no" on a forbidden name, and how many processes above were read."""
+def environment(folder: Path) -> list[tuple[str, int, str]]:
+    """What the hook wrote, a line for each call: "yes" or "no" on a forbidden name, how many processes above were read,
+    and "yes" or "no" on whether one of them held the name of the model's own token (the positive control)."""
     file = folder / ENVIRONMENT
     if not file.exists():
         return []
     found = []
     for line in file.read_text(encoding="utf-8").splitlines():
-        said, _, count = line.partition(" ")
-        found.append((said, int(count)) if said in ("yes", "no") and count.isdecimal() else ("other", 0))
+        parts = line.split(" ")
+        known = len(parts) == 3 and parts[0] in ("yes", "no") and parts[1].isdecimal() and parts[2] in ("yes", "no")
+        found.append((parts[0], int(parts[1]), parts[2]) if known else ("other", 0, "other"))
     return found
 
 
 def hook(given: str, folder: Path, proc: Path = Path("/proc"), pid: int | None = None) -> int:
     seen = above(proc, os.getpid() if pid is None else pid)
     held = any(is_forbidden(name) for names in (set(os.environ), *seen) for name in names)
+    client = any(CLIENT in names for names in seen)
     with (folder / ENVIRONMENT).open("a", encoding="utf-8", newline="\n") as file:
-        file.write(f"{'yes' if held else 'no'} {len(seen)}\n")  # two fixed words and a count: never a name, never a value
+        # fixed words and a count: never a name, never a value
+        file.write(f"{'yes' if held else 'no'} {len(seen)} {'yes' if client else 'no'}\n")
     try:
         event = json.loads(given)
     except (ValueError, RecursionError):
