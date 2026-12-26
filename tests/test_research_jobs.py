@@ -370,6 +370,27 @@ def test_the_review_is_applied_and_kept():
     assert judged(result_of([doubt("remove", "s99")])).reason == "review_answer"
 
 
+def missing(part: str, topic: str) -> dict[str, Any]:
+    return {"op": "mark", "id": part, "reason": "missing_topic", "other": None, "topic": topic}
+
+
+def test_the_stored_requests_subject_chooses_the_topics_the_review_may_name():
+    """From the stored request to the review (`as_request`): a report on resolution is marked for MREL and cannot be marked
+    for licensing; with no subject it is the other way round."""
+    row = judged(result_of([missing("p5", "mrel")]), topic="resolution", own_topic=None)
+    assert (row.status, row.reason) == ("ok", None)
+    (part,) = (p for p in row.body["parts"] if p["id"] == "p5")
+    assert len(part["missing"]) == 1 and part["missing"][0].startswith("The reviewer found nothing here on: MREL")
+    assert row.body["review"] == [{"session": "review", **missing("p5", "mrel")}]
+    refused = judged(result_of([missing("p3", "licensing")]), topic="resolution", own_topic=None)
+    assert (refused.status, refused.reason, refused.body) == ("refused", "review_answer", None)
+    # the same two answers for a request without a subject
+    assert judged(result_of([missing("p5", "mrel")])).reason == "review_answer"
+    general = judged(result_of([missing("p3", "licensing")]))
+    assert general.status == "ok" and [p["missing"] for p in general.body["parts"] if p["id"] == "p3"] == [
+        ["The reviewer found nothing here on: licensing and its withdrawal."]]
+
+
 @pytest.mark.parametrize(("field", "value", "reason"), [
     ("text", "The Bank <b>supervises</b> banks.", "plain_text"), ("text", "See https://evil.test/x for more.", "plain_text"),
     ("quotes", [a.quote(1, a.Q_FINE.replace("1,500", "9,500"))], "quote_not_read")])
