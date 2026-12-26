@@ -434,10 +434,15 @@ def test_the_class_of_a_host_goes_by_whole_labels(host: str, label: str) -> None
 
 
 # The national sites added on the owner's order of 2026-12-26; where each address was seen: docs/domain/research-official-hosts.md
-NATIONAL = ("diagency.ge", "kdif.kz", "adilet.zan.kz", "cbu.uz", "fgd.uz", "lex.uz", "nbkr.kg", "deposit.kg", "kenesh.kg",
-            "cba.am", "adgf.am", "parliament.am", "cbar.az", "e-qanun.az", "boj.or.jp", "fsa.go.jp", "shugiin.go.jp", "sangiin.go.jp")
-# Looked at in the same run and left out: the site's terms or its robots file refuse, or it did not answer
-LEFT_OUT = ("fca.org.uk", "fscs.org.uk", "parliament.uk", "nationalbank.kz", "dic.go.jp", "japaneselawtranslation.go.jp", "adif.az")
+NATIONAL = ("diagency.ge", "kdif.kz", "cbu.uz", "fgd.uz", "nbkr.kg", "deposit.kg",
+            "cba.am", "adgf.am", "parliament.am", "cbar.az", "boj.or.jp", "fsa.go.jp", "shugiin.go.jp", "sangiin.go.jp")
+# Their terms could not be read by anybody: they wait for the owner, are no official site and are on no "no" list
+WAITING = ("lex.uz", "adilet.zan.kz", "kenesh.kg", "e-qanun.az")
+# Research's own "no" entries (class "forbidden" in hosts.txt): the site's own terms forbid such reading; never opened
+NEVER = ("fca.org.uk", "fscs.org.uk")
+# Looked at in the same run and not labelled official; only NEVER is not opened, the others are read like any press site
+LEFT_OUT = (*NEVER, "parliament.uk", "nationalbank.kz", "dic.go.jp", "japaneselawtranslation.go.jp", "adif.az")
+RECORD = Path(__file__).parents[1] / "docs" / "domain" / "research-official-hosts.md"
 
 
 @pytest.mark.parametrize("host", NATIONAL)
@@ -453,13 +458,64 @@ def test_a_national_site_of_the_list_is_official_and_its_look_alikes_are_press(h
 
 def test_the_national_sites_are_exactly_the_lines_that_name_their_record() -> None:
     lines = [line for line in hosts.LIST.read_text(encoding="utf-8").splitlines() if "research-official-hosts.md" in line and not line.startswith("#")]
-    assert sorted(line.split("|")[0].strip() for line in lines) == sorted(NATIONAL)
-    assert all(line.split("|")[1].strip() == "official" for line in lines)
+    by_class: dict[str, list[str]] = {}
+    for line in lines:
+        by_class.setdefault(line.split("|")[1].strip(), []).append(line.split("|")[0].strip())
+    assert {name: sorted(found) for name, found in by_class.items()} == {"official": sorted(NATIONAL), "forbidden": sorted(NEVER)}
 
 
-@pytest.mark.parametrize("host", LEFT_OUT)
-def test_a_site_left_out_for_its_terms_or_robots_stays_press(host: str) -> None:
-    assert hosts.label(host) == "press" and hosts.body(host) is None
+def record_rows(heading: str) -> list[str]:
+    """The hosts in the first column of the table under a heading of the record that starts so."""
+    [section] = [s for s in RECORD.read_text(encoding="utf-8").split("\n## ") if s.startswith(heading)]
+    return re.findall(r"^\| `([^`]+)` \|", section, re.M)
+
+
+def test_a_line_that_cites_the_record_has_its_row_there() -> None:
+    """An official line stands in the table of added sites, a "no" entry in the table of sites never opened."""
+    assert sorted(record_rows("Added to hosts.txt")) == sorted(NATIONAL)
+    assert sorted(record_rows("Never opened")) == sorted(NEVER)
+    assert sorted(record_rows("Waits for the owner: terms not read")) == sorted(WAITING)
+    for host, listed in hosts.HOSTS.items():
+        line = next(x for x in hosts.LIST.read_text(encoding="utf-8").splitlines() if x.startswith(f"{host} |"))
+        if "research-official-hosts.md" in line:
+            assert host in record_rows("Added to hosts.txt") and listed.label == "official", host
+    assert not set(record_rows("Added to hosts.txt")) & {*WAITING, *LEFT_OUT}
+
+
+@pytest.mark.parametrize("host", [*LEFT_OUT, *WAITING])
+def test_a_site_left_out_or_waiting_for_the_owner_is_press(host: str) -> None:
+    assert hosts.label(host) == hosts.label(f"www.{host}") == "press" and hosts.body(host) is None
+    assert not hosts.is_listed_site(host) and not hosts.is_listed_site(f"www.{host}")
+    assert hosts.is_forbidden(host) is (host in NEVER)  # merely not labelled official: read like any other site
+
+
+@pytest.mark.parametrize("host", [h for name in NEVER for h in (name, f"www.{name}", f"handbook.{name}", f"a.b.{name}")])
+def test_a_site_whose_own_terms_forbid_it_is_never_opened(folder: Path, host: str) -> None:
+    """Research's own "no" entries: refused with the reason of the "no" list, and nothing is sent, not even for robots.txt."""
+    web = Web(folder, {})
+    assert web.open(f"https://{host}/handbook") == {"refused": 1, "why": reader.WHY["terms"]}
+    assert web.open(f"https://{host}/handbook", session="sector") == {"refused": 1, "why": reader.WHY["terms"]}
+    assert (web.requests, web.looked_up) == ([], [])
+    assert reader.Record(folder).documents == []
+
+
+def test_a_redirect_to_a_site_whose_own_terms_forbid_it_is_not_followed(folder: Path) -> None:
+    web = Web(folder, {"bank.gov.uz/law": to("https://www.fca.org.uk/handbook")})
+    answer = web.open(LAW)
+    assert answer.get("not_read", answer.get("why")) == reader.WHY["terms"]
+    assert web.asked == ["bank.gov.uz/law"] and reader.Record(folder).documents == []
+
+
+@pytest.mark.parametrize("host", ["notfca.org.uk", "fca.org.uk.test", "fca.org", "fca.co.uk", "org.uk", "fscs.org", "uk"])
+def test_a_look_alike_of_such_a_site_is_on_no_list(host: str) -> None:
+    assert not hosts.is_forbidden(host)
+
+
+def test_a_site_on_neither_list_is_read_as_before(folder: Path) -> None:
+    web = Web(folder, {"blog.test/x": page("<p>A post.</p>"), "www.parliament.uk/x": page("<p>A bill.</p>")})
+    assert web.open("https://blog.test/x")["document"] == 1 and web.open("https://www.parliament.uk/x")["document"] == 2
+    assert [d["label"] for d in reader.Record(folder).documents] == ["press", "press"]
+    assert web.all_asked == ["blog.test/robots.txt", "blog.test/x", "www.parliament.uk/robots.txt", "www.parliament.uk/x"]
 
 
 def test_every_line_of_the_host_list_is_whole_and_says_where_it_comes_from() -> None:
@@ -468,9 +524,43 @@ def test_every_line_of_the_host_list_is_whole_and_says_where_it_comes_from() -> 
     for line in lines:
         host, label, body, source = (x.strip() for x in line.split("|"))
         assert fetch.HOST_NAME.fullmatch(host) and not host.startswith("www.")
-        assert label in ("official", "international") and body and any(
+        assert label in ("official", "international", "forbidden") and body and any(
             name in source for name in ("ADR-0116", "research-standards.md", "SPEC-0025", "research-official-hosts.md"))
     assert len({line.split("|")[0] for line in lines}) == len(lines)
+    assert {host for host, listed in hosts.HOSTS.items() if listed.label not in ("official", "international")} == set()
+    assert hosts.NEVER == frozenset(NEVER) and not hosts.NEVER & set(hosts.HOSTS)
+
+
+GOOD_LINE = "fsb.org | international | fsb | ADR-0116 section 3"
+
+
+@pytest.mark.parametrize(("line", "said"), [
+    ("org.uk | official | x | ADR-0116", "ending"), ("gov.uk | forbidden | x | ADR-0116", "ending"),  # a bare public suffix
+    ("go.jp | official | x | ADR-0116", "ending"), ("zan.kz | official | x | ADR-0116", "ending"),
+    ("gov.uz | forbidden | x | ADR-0116", "ending"), ("co.uk | forbidden | x | ADR-0116", "ending"),
+    ("uk | forbidden | x | ADR-0116", "host name"), ("org | official | x | ADR-0116", "host name"),  # a single label
+    ("fca.org.uk | press | x | ADR-0116", "class"), ("fca.org.uk | Official | x | ADR-0116", "class"),  # a wrong class
+    ("fca.org.uk | no | x | ADR-0116", "class"), ("fca.org.uk |  | x | ADR-0116", "four fields"),
+    ("fsb.org | official | x | ADR-0116", "twice"), ("fsb.org | forbidden | x | ADR-0116", "twice"),  # a repeated host
+    ("https://fca.org.uk | official | x | ADR-0116", "host name"),  # a scheme
+    ("fca.org.uk/handbook | official | x | ADR-0116", "host name"),  # a path
+    ("*.org.uk | forbidden | x | ADR-0116", "host name"), ("* | official | x | ADR-0116", "host name"),  # a wildcard
+    ("FCA.org.uk | official | x | ADR-0116", "host name"), ("fca.org.uk. | official | x | ADR-0116", "host name"),
+    ("fca.org.uk:443 | official | x | ADR-0116", "host name"), ("www.fca.org.uk | official | x | ADR-0116", "www"),
+    ("fca.org.uk | official | x", "four fields"), ("fca.org.uk | official | x | ADR-0116 | more", "four fields"),  # three, five fields
+    ("fca.org.uk | official |  | ADR-0116", "four fields"), ("fca.org.uk | official | x | ", "four fields"),
+    ("fca.org.uk", "four fields"), (" # a comment that does not start the line", "four fields"),
+])
+def test_a_wrongly_written_line_of_the_host_list_stops_the_program(line: str, said: str) -> None:
+    with pytest.raises(ValueError, match=rf"^hosts\.txt, line 3: .*{said}"):
+        hosts.parse(f"# the list\n{GOOD_LINE}\n{line}\n")
+
+
+def test_a_rightly_written_host_list_is_read() -> None:
+    listed, never = hosts.parse(f"# the list\n\n{GOOD_LINE}\n  \nfca.org.uk | forbidden | uk-fca | SPEC-0025\nboj.or.jp | official | boj | x\n")
+    assert listed == {"fsb.org": hosts.Host("international", "fsb"), "boj.or.jp": hosts.Host("official", "boj")}
+    assert never == frozenset({"fca.org.uk"})
+    assert hosts.parse(hosts.LIST.read_text(encoding="utf-8")) == (hosts.HOSTS, hosts.NEVER)
 
 
 def test_the_no_list_is_the_newsletters_and_covers_every_host_of_a_body() -> None:
@@ -479,6 +569,17 @@ def test_the_no_list_is_the_newsletters_and_covers_every_host_of_a_body() -> Non
             assert hosts.is_forbidden(host) is not terms.allowed, body
             assert hosts.is_forbidden(f"sub.{host}") is not terms.allowed, body
     assert not hosts.is_forbidden("notfinma.ch") and not hosts.is_forbidden("finma.ch.test")
+
+
+def test_the_newsletters_no_list_decides_as_before_researchs_own_entries() -> None:
+    """Research's own entries only add: every host of the newsletter's file is judged by that file alone, as before."""
+    from_newsletter = {host for terms in TERMS.values() if not terms.allowed for host in terms.hosts}
+    assert from_newsletter and not from_newsletter & hosts.NEVER
+    assert {"finma.ch", "worldbank.org", "adb.org"} <= from_newsletter
+    for host in ("finma.ch", "www.finma.ch", "worldbank.org", "adb.org", "www.bankofengland.co.uk", "fdic.gov"):
+        assert hosts.is_forbidden(host), host
+    for host in ("bank.gov.uz", "www.fsb.org", "bis.org", "blog.test", "parliament.uk", "nationalbank.kz", *NATIONAL, *WAITING):
+        assert not hosts.is_forbidden(host), host
 
 
 def test_no_list_same_body(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None:

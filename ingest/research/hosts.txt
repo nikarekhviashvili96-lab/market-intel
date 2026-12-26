@@ -3,8 +3,15 @@
 # host | class | body | where it comes from
 #
 # - A line covers the host and everything under it (www.fsb.org, too), by whole names: notfsb.org is another site.
-# - class: "official" (an authority or a legal database of a country or of the EU) or "international" (a body whose
-#   assessments the report may quote as such). Every other site is "Press, blog or other".
+# - class: "official" (an authority or a legal database of a country or of the EU), "international" (a body whose
+#   assessments the report may quote as such) or "forbidden" (the site's own terms forbid such reading: it is NEVER
+#   OPENED, and it has no label). Every other site is "Press, blog or other".
+# - WHAT IS NEVER OPENED: only the sites on a "no" list. There are two: the bodies whose terms ingest/newsletter_terms.py
+#   records as not allowing it (among them the Bank of England, the FDIC, the World Bank, the ADB, FINMA), and the lines
+#   of class "forbidden" here. A site that merely has no line is NOT closed: it is only not called official, and when a
+#   search shows it the reader opens it like any press site, obeying its robots.txt.
+# - A line written wrongly stops the program: the host is a plain name of two or more labels without "www." (no
+#   address, no path, no "*"), not an ending that many owners share (org.uk, go.jp, gov.uz), and stands once.
 # - body: whose site it is. When one site of a body forbids automated reading, no other site of that body is opened
 #   instead. The names are those of ingest/newsletter_terms.py where that file has the body.
 # - Without a line here, these count as official all the same: addresses that end in .gov, or in .gov and a country's two
@@ -35,26 +42,34 @@ finma.ch | official | finma | SPEC-0025 section 1; address in ingest/newsletter_
 
 # National sites (the owner's order of 2026-12-26; FOR THE OWNER TO READ BEFORE THE FIRST RUN, D-213). Each address was
 # taken on 2026-12-26 from a link on an official page, never from memory; the page, the site's robots.txt and its terms
-# stand in docs/domain/research-official-hosts.md, with the sites looked at and LEFT OUT (the FCA, the FSCS, the UK
-# Parliament, the National Bank of Kazakhstan, Japan's deposit insurer and law translations, Azerbaijan's deposit
-# insurer) and what could not be verified (the parliaments of Georgia and Kazakhstan, Armenia's and Japan's legal
-# databases). Sites that end in .gov or .gov.xx need no line: nbg.gov.ge, matsne.gov.ge, gov.kz, parliament.gov.uz,
+# stand in docs/domain/research-official-hosts.md. The same record names:
+# - the two sites NEVER OPENED because their own terms forbid it (the FCA, the FSCS): the block "forbidden" below;
+# - the four sites that WAIT FOR THE OWNER because nobody could read their terms (lex.uz, adilet.zan.kz, kenesh.kg,
+#   e-qanun.az): they have no line, so they are "press" and are read like any other site until the owner decides;
+# - the sites looked at and only NOT LABELLED official (the UK Parliament, the National Bank of Kazakhstan, Japan's
+#   deposit insurer and law translations, Azerbaijan's deposit insurer): no line and on no "no" list. The reader would
+#   open them if a search showed them; in the run of 2026-12-26 they turned the reader away, closed their pages in
+#   robots.txt or did not answer, and the reader obeys that on every request;
+# - what could not be verified (the parliaments of Georgia and Kazakhstan, Armenia's and Japan's legal databases).
+# Sites that end in .gov or .gov.xx need no line: nbg.gov.ge, matsne.gov.ge, gov.kz, parliament.gov.uz,
 # meclis.gov.az, legislation.gov.uk, federalreserve.gov and every other United States site.
 diagency.ge | official | ge-deposit-insurance-agency | docs/domain/research-official-hosts.md; seen on IADI's list of members
 kdif.kz | official | kz-deposit-insurance-fund | docs/domain/research-official-hosts.md; seen on IADI's list of members
-adilet.zan.kz | official | kz-law | docs/domain/research-official-hosts.md; seen on gov.kz, the financial-market agency's page
 cbu.uz | official | uz-central-bank | docs/domain/research-official-hosts.md; seen on fgd.uz
 fgd.uz | official | uz-deposit-guarantee-agency | docs/domain/research-official-hosts.md; seen on IADI's list of members
-lex.uz | official | uz-law | docs/domain/research-official-hosts.md; seen on cbu.uz
 nbkr.kg | official | kg-national-bank | docs/domain/research-official-hosts.md; seen on deposit.kg
 deposit.kg | official | kg-deposit-protection-agency | docs/domain/research-official-hosts.md; seen on IADI's list of members
-kenesh.kg | official | kg-parliament | docs/domain/research-official-hosts.md; seen on deposit.kg and nbkr.kg
 cba.am | official | am-central-bank | docs/domain/research-official-hosts.md; seen on adgf.am
 adgf.am | official | am-deposit-guarantee-fund | docs/domain/research-official-hosts.md; seen on IADI's list of members
 parliament.am | official | am-parliament | docs/domain/research-official-hosts.md; seen on nss.gov.am
 cbar.az | official | az-central-bank | docs/domain/research-official-hosts.md; seen on canberra.mfa.gov.az
-e-qanun.az | official | az-law | docs/domain/research-official-hosts.md; seen on justice.gov.az
 boj.or.jp | official | jp-bank-of-japan | docs/domain/research-official-hosts.md; seen on the BIS list of member central banks
 fsa.go.jp | official | jp-financial-services-agency | docs/domain/research-official-hosts.md; seen on boj.or.jp
 shugiin.go.jp | official | jp-house-of-representatives | docs/domain/research-official-hosts.md; seen on boj.or.jp
 sangiin.go.jp | official | jp-house-of-councillors | docs/domain/research-official-hosts.md; seen on boj.or.jp
+
+# Research's own "no" entries: NEVER OPENED, because the site's own terms forbid such reading (SPEC-0025: a site whose
+# recorded terms forbid such use is not read). The line and everything under it is refused before any request is sent,
+# robots.txt included. Each line names its row in the record's table "Never opened".
+fca.org.uk | forbidden | uk-financial-conduct-authority | docs/domain/research-official-hosts.md, table "Never opened", row fca.org.uk: its legal page, clause 4.8
+fscs.org.uk | forbidden | uk-financial-services-compensation-scheme | docs/domain/research-official-hosts.md, table "Never opened", row fscs.org.uk: its terms, clause 3.3
