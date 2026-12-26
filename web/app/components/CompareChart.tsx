@@ -10,12 +10,13 @@ import type { Point } from "@/lib/observations";
 import { cn } from "@/lib/utils";
 import { LinesChart } from "./lazy-charts";
 
-/** A line's look, by its fund's place in the page's list. */
+/** A line's look, by its fund's place in the page's list: the three chart lines of the owner's order of 2026-12-26, and
+ *  for the fourth an allocation colour (SPEC-0023 section 10a, "The comparison chart's four lines"). */
 const LOOKS: { color: string; dash?: string }[] = [
-  { color: "var(--chart-1)" },
-  { color: "var(--chart-2)", dash: "8 4" },
-  { color: "var(--chart-3)", dash: "3 3" },
-  { color: "var(--chart-4)", dash: "10 3 2 3" },
+  { color: "var(--line-a)" },
+  { color: "var(--line-b)", dash: "8 4" },
+  { color: "var(--line-c)", dash: "3 3" },
+  { color: "var(--cat-5)", dash: "10 3 2 3" },
 ];
 
 /** `word`: what the line is called; `fund`: the registry's own name of the fund. A fund without closes is in the list too. */
@@ -41,7 +42,7 @@ export default function CompareChart({ funds }: { funds: { id: string; word: str
       </div>
       {start ? (
         <>
-          <p className="text-ink-2" data-testid="compare-start">
+          <p className="type-body text-ink-2" data-testid="compare-start">
             Every line starts at 100 on {formatDate(start)}.
           </p>
           <LinesChart data={rows} xKey="date" xFormat="date" unitSymbol="" digits={1} lines={drawn.map((f) => ({ key: f.id, name: f.word, ...LOOKS[funds.indexOf(f)] }))} />

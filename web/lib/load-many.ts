@@ -17,7 +17,26 @@ function fail(what: string, error: { message: string } | null): never {
 }
 
 /** `windows`: each group of series ids with the first observation date it needs. */
-export async function loadMany(supabase: SupabaseClient, windows: { ids: string[]; since: string }[]): Promise<Loaded> {
+export function loadMany(supabase: SupabaseClient, windows: { ids: string[]; since: string }[]): Promise<Loaded> {
+  return gather(supabase, windows, readObservations);
+}
+
+/** The same through `markets.closes` (ADR-0106): one call per window whatever its length, same rights. `lastUpdate` is
+ *  null — that answer carries no load time. */
+export function loadManyInOneAnswer(supabase: SupabaseClient, windows: { ids: string[]; since: string }[]): Promise<Loaded> {
+  return gather(supabase, windows, async (client, ids, since) =>
+    [...(await readCloses(client, ids, since))].flatMap(([series_id, points]) =>
+      points.map((p) => ({ series_id, observation_date: p.date, value: p.value, as_of: null })),
+    ),
+  );
+}
+
+type Gathered = Omit<ObservationRow, "as_of"> & { as_of: string | null };
+async function gather(
+  supabase: SupabaseClient,
+  windows: { ids: string[]; since: string }[],
+  read: (supabase: SupabaseClient, ids: readonly string[], since: string) => Promise<Gathered[]>,
+): Promise<Loaded> {
   const core = supabase.schema("core");
   const ids = windows.flatMap((w) => w.ids);
   // all at once (SPEC-0008 REQ-815): the role is asked beside the reads, not before them — row-level security already
@@ -26,7 +45,7 @@ export async function loadMany(supabase: SupabaseClient, windows: { ids: string[
     askRole(supabase),
     core.from("series").select("*").in("id", ids),
     askSources(supabase),
-    ...windows.map((w) => readObservations(supabase, w.ids, w.since)),
+    ...windows.map((w) => read(supabase, w.ids, w.since)),
   ]);
   if (roleAnswer.error) fail("the role", roleAnswer.error);
   const role = roleAnswer.data as AppRole;
@@ -44,7 +63,7 @@ export async function loadMany(supabase: SupabaseClient, windows: { ids: string[
       const s = series.get(o.series_id);
       if (!s) continue;
       s.points.push({ date: o.observation_date, value: Number(o.value) });
-      if (s.lastUpdate === null || o.as_of > s.lastUpdate) s.lastUpdate = o.as_of;
+      if (o.as_of !== null && (s.lastUpdate === null || o.as_of > s.lastUpdate)) s.lastUpdate = o.as_of;
     }
   }
   return { kind: "readable", role, series };
