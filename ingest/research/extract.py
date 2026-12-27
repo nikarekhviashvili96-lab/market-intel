@@ -566,17 +566,25 @@ def _is_cell(token: str) -> bool:
     return any(c.isdigit() for c in token) or sum(c.isalpha() for c in token) <= 1 or token.strip("().,;:*").lower() in _CELL_WORDS
 
 
+def _is_bare_mark(token: str) -> bool:
+    """A mark that stands alone in a cell: a token without any letter (a figure, a per cent, a dash, a tick), or yes, no,
+    n/a, na, nil, x."""
+    return not any(c.isalpha() for c in token) or token.strip("().,;:*").lower() in _CELL_WORDS
+
+
 def is_cell_line(line: str) -> bool:
-    """The line has at least two tokens, parted by spaces, and more than half of them are figures or marks."""
+    """The line has at least two tokens, parted by spaces, and either more than half of them are figures or marks, or
+    its last one is a bare mark ("Argentina X": nobody can tell which column the one mark stands in)."""
     tokens = line.split()
-    return len(tokens) >= 2 and 2 * sum(map(_is_cell, tokens)) > len(tokens)
+    return len(tokens) >= 2 and (2 * sum(map(_is_cell, tokens)) > len(tokens) or _is_bare_mark(tokens[-1]))
 
 
-def table_stretches(text: str) -> list[list[int]]:
+def table_stretches(text: str, most: int = MAX_ENTRIES) -> list[list[int]]:
     """The stretches [from, to) of a PDF's text that are a table nobody can vouch for: from the first to the last of at
     least TABLE_LINES lines of cells with at most TABLE_GAP other lines between any two that follow one another. It errs
-    on the side of marking: a list of dates, a table of contents with its dot leaders or a legible table of figures is
-    marked too. Rows of words are not."""
+    on the side of marking: a list of dates, a table of contents with its dot leaders, a legible table of figures or
+    short lines of prose that end in a number are marked too. Rows of words that end in a word are not. Past `most`
+    stretches the last one kept runs to the end of the text, so that nothing behind the cap is left unmarked."""
     found: list[list[int]] = []
     first = last = -1  # of the stretch in hand: where its first line of cells starts and its last one ends
     count = gap = at = 0
@@ -594,7 +602,10 @@ def table_stretches(text: str) -> list[list[int]]:
         at += len(line) + 1
     if count >= TABLE_LINES:
         found.append([first, last])
-    return found[:MAX_ENTRIES]
+    if len(found) > most:
+        found = found[:most]
+        found[-1][1] = len(text)
+    return found
 
 
 def _bookmarks(reader: Any) -> dict[int, list[str]]:

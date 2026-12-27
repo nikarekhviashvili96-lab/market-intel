@@ -103,4 +103,5 @@ def join(folder: Path, request: Mapping[str, Any], run: str) -> dict[str, Any]:
         "parts": [[p.session, p.document, p.start, p.text, p.whole_start, p.whole_end] for p in record.parts],
         "unreadable": list(record.unreadable),
         "refused": list(record.refused),
+        "refused_more": record.refused_more,
     }

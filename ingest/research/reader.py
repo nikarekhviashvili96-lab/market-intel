@@ -460,8 +460,10 @@ def checked(folder: Path) -> check.Record:
     parts = tuple(check.Part(session, n, start, texts[n].text[start:end], whole_at(texts[n].text, start), whole_at(texts[n].text, end))
                   for session, n, start, end in record.parts)
     # every address that refused, named once: the report says "found, but not readable" of it
+    # at most check.MAX_REFUSED of them, the first ones; the rest are counted
     refused = tuple(dict.fromkeys(r["address"] for r in record.refusals))
-    return check.Record(documents, parts, tuple(d["address"] for d in record.documents if d["unreadable"]), refused)
+    return check.Record(documents, parts, tuple(d["address"] for d in record.documents if d["unreadable"]),
+                        refused[:check.MAX_REFUSED], max(0, len(refused) - check.MAX_REFUSED))
 
 
 def _is_known_body(address: str) -> bool:

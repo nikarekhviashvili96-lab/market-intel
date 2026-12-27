@@ -14,9 +14,11 @@ What it does not prove: that a document supports a sentence, that a translation 
 from __future__ import annotations
 
 import copy
+from bisect import bisect_left
 from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import accumulate
 from typing import Any
 
 from ingest.research import form
@@ -27,6 +29,9 @@ _RANK = {"official": 0, "international": 1, "press": 2}
 # the fixed sentences the page puts at a statement or under the title; every other sentence is written into the body whole
 PAGE_TEXTS = ("none_stated", "not_original", "ai_translation", "press_only", "chosen_by_ai", "method")
 TABLE_QUOTE = "quote from a table that could not be read"  # the rule's fixed word in `Report.problems`
+# Refused addresses a report names; the rest are counted. A refusal by terms or by robots rules already read costs no
+# request, so no limit of the reader bounds their number; and the page shows 100 sentences of a part.
+MAX_REFUSED = 50
 _OPTIONAL = {"p4": ("article",), "p5": ("article",), "c2": ("article",)}
 
 
@@ -70,7 +75,8 @@ class Record:
     documents: Mapping[int, Document]
     parts: Sequence[Part]
     unreadable: Sequence[str] = ()  # what could not be read, as code names it
-    refused: Sequence[str] = ()  # the addresses whose site refused: found, but not readable
+    refused: Sequence[str] = ()  # the addresses whose site refused: found, but not readable; at most MAX_REFUSED
+    refused_more: int = 0  # how many more refused than are named
 
 
 @dataclass(frozen=True)
@@ -174,7 +180,7 @@ class _Read:
         return any(run.places(wanted) for run in self._clear.get(quote["document"], ()))
 
     def holds(self, document: int, value: str) -> bool:
-        return any(t.field_stands(value, run.folded) for run in self.runs[document])
+        return any(t.field_stands(value, run.folded) for run in self._clear[document])  # never in a table stretch
 
 
 def _outside_tables(part: Part, tables: Sequence[tuple[int, int]]) -> list[Part]:
@@ -560,9 +566,19 @@ def _word_count(report: Report) -> int:
     return sum(map(t.words, [*said, *(k["text"] for k in report.conclusions)]))
 
 
-def _table_was_handed_over(document: Document, parts: Sequence[Part]) -> bool:
-    """A session of the run was handed a piece of this document that touches one of its table stretches."""
-    return any(p.document == document.number and a < p.start + len(p.text) and p.start < b for a, b in document.tables for p in parts)
+def _tables_handed_over(documents: Mapping[int, Document], parts: Sequence[Part]) -> set[int]:
+    """The documents of which a session was handed a piece that touches one of their table stretches. Each part is
+    looked up once in its own document's stretches, sorted here: the result's order is not trusted."""
+    sorted_tables = {n: sorted(d.tables) for n, d in documents.items() if d.tables}
+    starts = {n: [a for a, _ in tables] for n, tables in sorted_tables.items()}
+    furthest = {n: list(accumulate((b for _, b in tables), max)) for n, tables in sorted_tables.items()}  # the largest end so far
+    found: set[int] = set()
+    for p in parts:
+        if p.document in starts and p.document not in found and p.text:
+            before = bisect_left(starts[p.document], p.start + len(p.text))  # the stretches that begin before the part ends
+            if before and furthest[p.document][before - 1] > p.start:
+                found.add(p.document)
+    return found
 
 
 def body(report: Report, record: Record) -> dict[str, Any]:
@@ -591,11 +607,13 @@ def body(report: Report, record: Record) -> dict[str, Any]:
             entry["sentences"] = [
                 *(_sentence("not_found", language, what=x) for x in report.not_found),
                 *(_sentence("could_not_be_read", language, what=x) for x in record.unreadable),
-                *(_sentence("found_not_readable", language, what=x) for x in record.refused),
-                *(_sentence("table_not_read", language, title=documents[n].title, address=documents[n].address)
-                  for n in sorted(documents) if _table_was_handed_over(documents[n], record.parts)),
                 *(_sentence("read_instead", language, refused=documents[n].refused, read=documents[n].address)
-                  for n in sorted(used) if documents[n].refused)]
+                  for n in sorted(used) if documents[n].refused),
+                *(_sentence("table_not_read", language, title=documents[n].title, address=documents[n].address)
+                  for n in sorted(_tables_handed_over(documents, record.parts))),
+                # last, and their count before them: the page cuts a long part at its end
+                *([_sentence("refused_more", language, count=record.refused_more)] if record.refused_more else []),
+                *(_sentence("found_not_readable", language, what=x) for x in record.refused[:MAX_REFUSED])]
         else:
             entry["fields"] = ["name", *p["fields"]] if p.get("fields") else []  # what each column holds, for the page
             entry["columns"] = [form.COLUMNS[f][language] for f in entry["fields"]]
