@@ -447,3 +447,62 @@ One existing browser case changed: "the letter's page" now expects the second he
 because every letter the owner opens has the section; no check was loosened. Not done: pictures in `docs/screens`, and
 no browser test was run on this machine (CI runs them).
 - 2026-12-27 — **T8 ticked after its text was checked against the merged code** (owner's order; pull request 271, commit b56835d, CI green, security review: no finding). A read-only check found every clause of the task in the code: the pages' own return functions (`web/lib/weekly-portfolio.ts`), the portfolio read only through `ownerOnly()`, the save under the owner's session, the sentence on the page and in print, the two fixed lines, the unit tests and the e2e test "the portfolio line". **One detail differs from REQ-2004's "in the Digest's percent format":** a negative figure is written with the site's minus sign "−" (`web/lib/money-format.ts`), while the Digest's own text uses the plain hyphen "-" (`ingest/digest_facts.py`); the two were not made the same. Undo or change: one function in `weekly-portfolio.ts`.
+
+2026-12-27 — T9: built on the branch `weekly-t9-jobs` and **not merged: it waits for the owner's word after the issue of
+3 January** (owner, 2026-12-27); its box is not ticked. `ingest/weekly_schedule.py` asks the regulatory kind's question
+for the kind "weekly" and a week named by its Friday (`ingest/newsletter_schedule.py` is imported, not edited); in
+`newsletter.yml` the jobs `weekly-slot` and `weekly` stand after the old two, and a test compares them with the old two
+line by line. Readings where the text leaves a point open, each with its undo: (1) which kind a backup is, is read from
+the cron line that fired (`github.event.schedule`, compared with the two Saturday entries); the old `slot` job skips a
+Saturday backup too, not only a dispatch of a weekly kind, or the monthly writer would start every Saturday. (2) The
+kind `weekly-facts` is named in the old slot's condition, as T9 says, but no job takes it until T16. (3) The weekly
+writer may read the same eleven file names as the regulatory one ("the same tools"), though a letter needs three. Undo:
+shorten the list in the `weekly` job. (4) The step that reads the instructions has the id `letter`, not `prompt`, so that
+`tests/test_newsletter_prompt.py` stays unedited. (5) Every step name of the two new jobs begins with "Weekly:", so that
+the site's reading of a run's steps (`web/tests/newsletter-generate.test.ts`, unedited) sees the old job only; T11 reads
+the new names. Two further existing tests had to change (§1 asks for a line), because they count what the whole file
+holds: `tests/test_model_prompts_hold_no_file_mention.py` (the file now has two writer jobs; each is held to every
+assertion by itself, with `ingest/weekly_prompt.md` as the second fixed file) and one line of
+`tests/test_country_analysis_workflow.py` (the newsletter's file has two debug stops; both must carry the one condition).
+Nothing was loosened for the regulatory kind. Not run: any workflow, any model, any database.
+2026-12-27 — T16: built on the branch `weekly-t16-facts`, stacked on `weekly-t9-jobs`, and **not merged: it waits for the
+owner's word after the issue of 3 January** (owner, 2026-12-27); its box is not ticked. The kind input has the third
+word `weekly-facts`; `weekly-slot` takes it; in the `weekly` job one new step runs `ingest/weekly.py facts`, and the six
+steps of a letter (reading, instructions, two writers, two checks) each carry the condition that skips them. Readings
+where the text leaves a point open, each with its undo: (1) a facts-only start must have the origin "generated", no
+request of the site, and the kind `weekly-facts`; anything else stops before the database is asked and stores nothing.
+Marked "scheduled" it already fails in `weekly-slot`. (2) The run does not stop when the week's last closes are missing,
+as a letter's run does: it stores what the database holds and the log says "the week counts as finished: no". Undo:
+one check in `facts()`. (3) The record's `usage` is `{"facts_only": true}` and it has no reading record and an empty
+shortlist. (4) A fault after the request was stored is stored as `rejected` with the reason "The facts-only run
+stopped: …", and the run fails. (5) When no fund has a close at both ends of the week, a letter's facts leave the whole
+section out (T2); a facts-only record asks `weekly_facts.build` with `whole_section_or_none=False` and keeps every series
+with a value and names every one without (the default, and so a letter's facts, are unchanged). (6) The kind's description on
+the Run workflow page names the new word. Existing tests changed: `tests/test_newsletter_workflow.py`, the count of
+`INGEST_DATABASE_URL` uses 8 to 9 (T9's table); `tests/test_weekly_workflow.py` (T9's own, on the stack): the `weekly`
+job is still compared with the regulatory one line by line, after the one step and the one condition are taken out and
+counted. One database case was added to `tests/db/test_weekly_store.py`; it was not run on this machine. Not run: any
+workflow, any model, any database.
+2026-12-27 — T11: built on the branch `weekly-t11-generate`, stacked on `weekly-t16-facts`, and **not merged: it waits for
+the owner's word after the issue of 3 January** (owner, 2026-12-27); its box is not ticked. "Generate weekly letter"
+stands above the list at Markets → Weekly and follows the regulatory newsletter's Generate: its own route
+(`web/app/api/weekly/generate/route.ts`), whose kind is the route's own word, the same stored request, the same four
+workflow inputs (the kind `weekly`, no date) and the one count of `web/lib/newsletter-generate.ts` over both kinds — a
+facts-only start counts in it too. Readings where the text leaves a point open, each with its undo: (1) the list holds
+the 26 weeks before the last finished one (`MAX_WEEKS` in `web/lib/weekly-generate.ts`) in which at least one fund has
+a close at both ends and at least one post of an AI company's own feed is stored. (2) "Partial" is: fewer than six
+funds have a close on the last trading day at both ends of the week, or no post is stored from a source the writer
+may be given (a week with OpenAI's posts only is listed, and partial); the form says which. (3) Two weeks are refused
+before anything is stored or started, so no run of the day's three is used: one whose last trading day's closes are
+not stored (the run itself would stop there), and one with no fund at both ends and no such post (the run would stop
+with "no material"). Undo: the two lines in `sayWeek`. (4) The job's six funds, its companies, their marks and its
+closed Fridays are written a second time in `web/lib/weekly-generate.ts`; a test reads the job's two files and fails
+when they differ. (5) A facts-only step is shown as "Reading sources". (6) The form has no "Your own links" (T12).
+(7) The empty page keeps "No weekly letter yet" (REQ-2001); the sentence about 9 January that main got in #281 does
+not fit once the button is there and gives way to it when this branch is brought up to date. (8) The form sends the
+Friday it showed with a press, and the server refuses when "the last finished week" has meanwhile become another
+one; the Friday is compared and never stored. (9) The closes are read 60 days before the oldest listed week for that
+week's earlier end; the job itself looks back 800 days. The workflow file is not touched by this task. One existing
+test file changed, `web/tests/newsletter-generate.test.ts`: its stand-in database learned one more filter word and the
+weekly cases were added after the old ones; no old case was edited. Not run: any workflow, any model, any database;
+the browser case was written and not run on this machine.

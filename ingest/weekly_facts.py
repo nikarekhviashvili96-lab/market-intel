@@ -147,9 +147,11 @@ def closes_are_stored(inp: Inputs) -> bool:
     return newest is None or newest >= last_open
 
 
-def build(inp: Inputs) -> dict[str, Any]:
+def build(inp: Inputs, *, whole_section_or_none: bool = True) -> dict[str, Any]:
     """The facts, as stored with the issue. A series is given only with a value for the last trading day at both ends
-    of the week; any other is named in `not_in_this_issue`."""
+    of the week; any other is named in `not_in_this_issue`. For a letter the section is left out as a whole when no
+    fund has both closes; a facts-only record (PLAN-0011 T16) asks with `whole_section_or_none=False` and keeps every
+    series with a value and the name of every series without one."""
     week = inp.week
     history = {sid: [p for p in sorted(points) if p[0] <= week.friday] for sid, points in inp.history.items()}
     history[SPREAD_ID] = spread_points(history)
@@ -171,7 +173,7 @@ def build(inp: Inputs) -> dict[str, Any]:
             series.append({"id": sid, "name": name, **_point(kind, now), "before": _point(kind, before),
                            "week": _move(kind, now[1], before[1]),
                            **(_fund_range(points, before[0]) if sid in FUNDS else {})})
-    if not any(s["id"] in FUNDS for s in series):
+    if whole_section_or_none and not any(s["id"] in FUNDS for s in series):
         series, missing = [], []  # the section is left out as a whole, with NO_FUNDS as its one line
     return {"week": week.friday.isoformat(), "week_text": week.text, "series": series,
             "releases": _releases(inp, names), "not_in_this_issue": missing}
