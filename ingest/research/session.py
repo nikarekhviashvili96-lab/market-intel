@@ -456,7 +456,8 @@ def project_reason(started: Mapping[str, Any] | None, project: frozenset[str], c
             return reason
     if plugins:
         tools = _names(started.get("tools"))
-        if tools is None:
+        # with a plug-in present a missing list of agents proves nothing about them, so it is a fault of shape
+        if tools is None or "agents" not in started:
             return "shape"
         if _added_tool(tools, plugins):
             return "added tools"

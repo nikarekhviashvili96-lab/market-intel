@@ -545,6 +545,17 @@ def test_a_plugin_of_the_client_itself_that_adds_nothing_is_no_failure(changed: 
     assert said is None or re.fullmatch(PLUGIN_WORDS, said)
 
 
+def test_with_a_plugin_present_a_missing_list_of_agents_is_a_fault_of_shape() -> None:
+    """Second security review, 2026-12-27: absence proves nothing. Without a plug-in the missing list is what it was."""
+    with_plugin = dict(session._started(init(plugins=[OWN])) or {})
+    assert session.project_reason(with_plugin, PROJECT, CLIENT) is None
+    with_plugin.pop("agents")
+    assert session.project_reason(with_plugin, PROJECT, CLIENT) == "shape"
+    without = dict(session._started(init(plugins=[])) or {})
+    without.pop("agents")
+    assert session.project_reason(without, PROJECT, CLIENT) is None
+
+
 PLUGIN_ORIGIN = "(?:inline|skills-dir|synced|marketplace|client's own|other) (?:inside|outside) [0-9]+"
 PLUGIN_WORDS = (r"(?:(?:shape|plugins|servers|commands|skills|agents); "
                 r"|added (?:tools|commands|skills|agents); outside the known list: commands [0-9]+, skills [0-9]+, agents [0-9]+; )?"
