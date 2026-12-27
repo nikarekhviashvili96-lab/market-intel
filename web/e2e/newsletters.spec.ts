@@ -787,6 +787,8 @@ test("stored markup and script addresses are shown as text: nothing of them runs
 // in the shape ingest/weekly_render.py stores. ----
 
 const WEEKLY = "/markets/weekly";
+// the Weekly list's one line while no letter is stored (the owner's words of 2026-12-27)
+const WEEKLY_EMPTY = "The first letter comes on Saturday 9 January 2027. Generate opens after the newsletter of 3 January has been checked.";
 // PLAN-0011 T8 (SPEC-0020 REQ-2004): the page's fixed line when no portfolio is flagged "Show on Today"
 const NO_FLAGGED_LINE = "No figures for this week: no portfolio is flagged “Show on Today”.";
 const marketTabs = (page: Page) => page.getByRole("navigation", { name: "Markets", exact: true });
@@ -815,7 +817,7 @@ const letterOf = (saturday: string, extra: Record<string, unknown> = {}) => ({
 test("the letter — two kinds, two places: each list holds its own kind, newest first, and each letter opens", async ({ page }) => {
   await logIn(page);
   await page.goto(WEEKLY);
-  await expect(page.getByTestId("issues-empty")).toHaveText("No weekly letter yet");
+  await expect(page.getByTestId("issues-empty")).toHaveText(WEEKLY_EMPTY);
   await store(december);
   const older = await store(letterOf("December 12, 2026", { created_at: "2026-12-12T05:40:00Z" }));
   const newer = await store(letterOf("December 19, 2026"));
@@ -859,7 +861,7 @@ test("the letter — who sees what: a viewer and an account without a role get \
       const body = await (await context.request.get(address)).text();
       const counts = (await (await fetch(`${FAKE_URL}/__fake/counts`)).json()) as { detail: Record<string, number> };
       expect(body, `${role}, ${address}`).toContain("could not be found");
-      for (const word of ["Weekly", "Sample shares", "Sample lab", "No weekly letter yet"]) expect(body, `${role}, ${address}: "${word}"`).not.toContain(word);
+      for (const word of ["Weekly", "Sample shares", "Sample lab", "No weekly letter yet", "The first letter comes", "Generate opens"]) expect(body, `${role}, ${address}: "${word}"`).not.toContain(word);
       expect(Object.keys(counts.detail).filter((shape) => shape.includes("issues")), `${role}, ${address}: the letters are not even asked for`).toEqual([]);
       await page.goto(address);
       await expect(page.getByText("could not be found")).toBeVisible();
@@ -875,6 +877,25 @@ test("the letter — who sees what: a viewer and an account without a role get \
 for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
   test.describe(`the letter, ${width} px`, () => {
     test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
+
+    // the owner's order of 2026-12-27: until the first letter, the empty page says when it comes and when Generate opens
+    test(`the empty Weekly page at ${width} px: one line says when the first letter comes; with a letter stored the line is gone`, async ({ page }) => {
+      await logIn(page);
+      await page.goto(WEEKLY);
+      const empty = page.getByTestId("issues-empty");
+      await expect(empty).toBeVisible();
+      await expect(empty).toHaveText(WEEKLY_EMPTY);
+      await expect(page.getByTestId("issues-empty")).toHaveCount(1);
+      await noSidewaysScroll(page);
+      // the regulatory newsletter's empty state is as it was
+      await page.goto(LIST);
+      await expect(page.getByTestId("issues-empty")).toHaveText("No newsletter yet");
+      await store(letterOf("December 19, 2026"));
+      await page.goto(WEEKLY);
+      await expect(page.getByTestId("issue-card")).toHaveCount(1);
+      await expect(page.getByTestId("issues-empty")).toHaveCount(0);
+      await expect(page.getByText("The first letter comes")).toHaveCount(0);
+    });
 
     test(`the letter's page at ${width} px: the parts in order, the source lines, "What is practical" — light and dark`, async ({ page }) => {
       test.setTimeout(120_000);
