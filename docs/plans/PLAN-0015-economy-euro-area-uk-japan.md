@@ -49,14 +49,14 @@ after such a merge is reverted at once, in the way §5 gives. **Claude's recomme
 
 ### PR 1 — the FRED rows
 
-- [ ] T1 — Migration of the 15 FRED rows (§3 table), with a failing `tests/db` test first
+- [x] T1 — Migration of the 15 FRED rows (§3 table), with a failing `tests/db` test first
   (`tests/db/test_spec0024_series.py`): the rows exist with their source, unit, frequency and stale threshold; a viewer
   reads observations of **none** of them (REQ-2404, REQ-2405, REQ-2407; AC-2405) — verify: that test file alone with
   the database tests' runner, then CI "gates" and the `migrate` dry run.
 
 ### PR 2 — the three pages (the owner can see them)
 
-- [ ] T2 — **Stop condition: PLAN-0010's T7 is on `main`; if not, this task and T3 wait.** Failing tests first, then:
+- [x] T2 — **Stop condition: PLAN-0010's T7 is on `main`; if not, this task and T3 wait.** Failing tests first, then:
   - three entries `web/lib/economy/euro-area.ts`, `united-kingdom.ts`, `japan.ts`, listed in `countries.ts`, with the
     labels of REQ-2402, "change on a year" for quarterly GDP (a unit test on quarterly input first) and the
     one-decimal list of `web/lib/headline.ts`;
@@ -73,7 +73,7 @@ after such a merge is reverted at once, in the way §5 gives. **Claude's recomme
 
   (REQ-2401–REQ-2405; AC-2401, AC-2402, AC-2404, AC-2405) — verify: `web/tests/economy-template.test.tsx` and the
   entries' unit files locally; CI "gates".
-- [ ] T3 — The three tabs in `web/lib/menu.json` after Emerging Markets, `"sees": "owner"`, `"why": "page"`; the three
+- [x] T3 — The three tabs in `web/lib/menu.json` after Emerging Markets, `"sees": "owner"`, `"why": "page"`; the three
   addresses added to `web/e2e/outside-calls.spec.ts`; the existing test "a search finds no country's name in the
   template's files" (`web/tests/economy-template.test.tsx`) stays unchanged and now covers the new names
   (REQ-2405, REQ-2406; AC-2405, AC-2406, AC-2407) — verify: `web/tests/menu-list.test.tsx` and
@@ -83,7 +83,7 @@ after such a merge is reverted at once, in the way §5 gives. **Claude's recomme
 
 ### PR 3 — euro-area unemployment
 
-- [ ] T4 — Record one answer of the ECB request as a fixture; failing tests first; a reader for it in `ingest/ecb.py`
+- [x] T4 — Record one answer of the ECB request as a fixture; failing tests first; a reader for it in `ingest/ecb.py`
   (its own series id shape, so the exchange-rate reader is unchanged); `ecbdata` routed to it in `ingest/__main__.py`;
   **in the same pull request** the migration of the source row and `ECBUNEMPEA` (a row without its reader would fail
   the daily run); `tests/db` for the job with a second-run and a revised-value case; `ecbdata` added to the exact set
@@ -93,7 +93,7 @@ after such a merge is reverted at once, in the way §5 gives. **Claude's recomme
 
 ### PR 4 — UK and Japan inflation
 
-- [ ] T5 — **Stop condition: the `imf` source row (PLAN-0010) is on live and its reader on `main`; if not, this task
+- [x] T5 — **Stop condition: the `imf` source row (PLAN-0010) is on live and its reader on `main`; if not, this task
   waits.** A fixture and failing tests first; GBR and JPN are asked in **a request of their own**, not added to
   PLAN-0010's request (its reader refuses a whole answer on anything unexpected, which would drop the five Emerging
   Markets countries); a test that a fault in the GBR+JPN answer leaves the five stored; the routing in
@@ -234,3 +234,4 @@ series of the migration table has a stored value on live.
   - **The review's one point, fixed before the merge:** the monthly 10-year yields were read too few months back, so their small chart could be one point; they are now read 36 months back, with a test.
   - **The analysis cross-check of PLAN-0014** (`web/tests/country-analysis-figures.test.ts`) names these three pages as the ones without an analysis list and fails if a fourth appears. Undo: add their entries to `web/lib/economy/analysis.json`.
   - **The one existing check that is not an addition:** `web/e2e/menu.spec.ts` no longer lists "Euro area", "United Kingdom" and "Japan" among the entries without a page.
+- 2026-12-27 (night, D-713; the owner's order: "Open boxes … Tick only what is really there, with its proof") — **T1 to T5 ticked after a read-only check against `main`.** T1: migration `20261226001500_spec0024_fred_series.sql` (#252), `tests/db/test_spec0024_series.py`, the daily run of 26 December stored all 15 series. T2: the three entries under `web/lib/economy/`, the owner-only rule in the page, `web/e2e/three-economies.spec.ts` (a viewer and a person with no role get "not found") and `web/tests/three-economies.test.tsx` (#259); its departures are in the line of 2026-12-27 above. T3: the three tabs in `web/lib/menu.json`, the three addresses in `web/e2e/outside-calls.spec.ts`, pictures in `docs/screens/new-look-2/`. T4: the ECB fixture, reader and migration `20261226001600_spec0024_ecb_data.sql`; T5: the IMF fixture, `tests/test_three_economies.py` and migration `20261226001700_spec0024_imf_series.sql`; the feeds run after the merge (51919353353) lost no source. **Still owed:** the owner's look at the three pages, signed in (§6 "Done when"), and T6 (the verifier on the plan, then the records).
