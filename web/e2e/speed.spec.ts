@@ -39,7 +39,7 @@ const ALL_PAGES: PageDef[] = [
   { name: "Georgia", path: "/economy/georgia", ready: '[data-testid="tile"]', tap: tab("/economy/united-states") },
   { name: "News", path: "/news/global", ready: '[data-testid="news-donut"]', tap: { what: "region tab", selector: 'nav[aria-label="News"] a[href="/news/ai"]' } },
   { name: "Radar", path: "/regulatory/radar", ready: '[data-testid="radar-count"]', tap: { what: "theme filter", selector: 'nav[aria-label="Themes"] a >> nth=1' } },
-  { name: "Digest", path: "/markets/digest", ready: '[data-testid="digest-full"]', tap: { what: "archive day", selector: '[data-testid="digest-archive"] a >> nth=1' } },
+  { name: "Digest", path: "/markets/digest", ready: '[data-testid="digest-full"]', tap: tab("/markets") }, // it was a day of the archive, which went (owner, 2026-12-27)
   { name: "Company (MSFT)", path: "/company/MSFT", ready: '[data-testid="company-header"]', tap: { what: "chart range", selector: '[data-testid="range-1Y"]' } },
   { name: "Series (DGS10)", path: "/series/DGS10", ready: '[data-testid="series-chart"]', tap: { what: "chart range", selector: '[aria-label="Chart range"] button >> nth=1' } },
   { name: "Watchlist", path: "/portfolio", ready: '[data-testid="watchlist"]', tap: { what: "list button", selector: 'main button[type="button"] >> nth=0' } },

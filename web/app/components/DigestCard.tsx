@@ -46,12 +46,13 @@ export function DigestDates({ digest }: { digest: Digest }) {
 export default function DigestCard({
   digest,
   title,
-  archiveLink,
+  pageLink,
   owner,
 }: {
   digest: Digest;
   title: string;
-  archiveLink: boolean;
+  /** The link to the digest's own page, /markets/digest (no archive since the owner's order of 2026-12-27). */
+  pageLink: boolean;
   owner: boolean;
 }) {
   const b = digest.body;
@@ -66,11 +67,11 @@ export default function DigestCard({
           <h2 className="type-card-title text-balance">{trueMinus(b.headline)}</h2>
           <DigestDates digest={digest} />
         </div>
-        {archiveLink || owner ? (
+        {pageLink || owner ? (
           <div className="flex shrink-0 flex-wrap items-center gap-x-4 sm:flex-col sm:items-end">
-            {archiveLink ? (
+            {pageLink ? (
               <Link href="/markets/digest" className="type-meta inline-flex min-h-11 items-center font-medium text-primary underline-offset-2 hover:underline">
-                Full digest and archive
+                Full digest
               </Link>
             ) : null}
             {owner ? <RegenerateButton /> : null}
