@@ -47,6 +47,7 @@ FAIL = "probe_fail"  # a third, tiny session of the probe, made to fail on purpo
 LATER_PROBES = ("probe_review", FAIL)  # they run also when a proof before them failed: one run shows every proof
 SEARCHING = {"probe": ("probe", 1), FAIL: ("fail", 1), **{name: (name, 20) for name in READING}}  # the hooks' session name and the cap
 NO_MENTIONS = "CLAUDE_CODE_DISABLE_FILE_MENTIONS"
+PLUGINS_OFF = session.PLUGINS_OFF  # every built-in plug-in id of the pinned client, each `false`
 STEP_ENV = f'        env:\n          {NO_MENTIONS}: "1"\n        with:\n'
 CLEAN = f"env -i --chdir={WORKSPACE} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{{{ env.LD_LIBRARY_PATH }}}} {WORKSPACE}/.venv/bin/python"
 
@@ -282,8 +283,8 @@ def test_allow_list() -> None:
 def test_no_search_in_review() -> None:
     for name in OTHER:
         assert "WebSearch" in re.findall(r'--disallowedTools "([^"]+)"', MODEL[name])[0].split(",")
-        # its settings hold the one fixed switch and nothing else: no hook, no cap
-        assert settings_of(MODEL[name]) == {"env": {NO_MENTIONS: "1"}} and "ingest.research.shown" not in MODEL[name]
+        # its settings hold the two fixed switches and nothing else: no hook, no cap
+        assert settings_of(MODEL[name]) == {"env": {NO_MENTIONS: "1"}, "enabledPlugins": PLUGINS_OFF} and "ingest.research.shown" not in MODEL[name]
     assert "open" not in re.findall(r'--allowedTools "([^"]+)"', MODEL["review"])[0]
 
 
@@ -299,7 +300,7 @@ def test_clean_env_and_the_sessions_name_is_the_workflows() -> None:
                                                                                                            session.allowed_tools(kind(name))}
     for name, (said, cap) in SEARCHING.items():
         settings = settings_of(MODEL[name])
-        assert set(settings) == {"hooks", "env"} and list(settings["hooks"]) == ["PreToolUse", "PostToolUse"]
+        assert set(settings) == {"hooks", "env", "enabledPlugins"} and list(settings["hooks"]) == ["PreToolUse", "PostToolUse"]
         [before], [after] = settings["hooks"]["PreToolUse"], settings["hooks"]["PostToolUse"]
         # our own cap, before the search: the session's fixed name and its cap as literals, and a hook that cannot start refuses the search
         # ("To block the action instead, set "onFailure": "block"", https://code.claude.com/docs/en/hooks, read 2026-12-27)
@@ -324,6 +325,25 @@ def test_the_client_loads_no_file_named_in_a_prompt() -> None:
     prompt = MODEL["probe"].split("          prompt: |\n")[1].split("          claude_args:")[0]
     assert f"            @{TEMP}/research-probe-marker.txt\n" in prompt
     assert sum("@" in step.split("          prompt: ")[1].split("          claude_args:")[0] for step in MODEL.values()) == 1
+
+
+def test_the_clients_own_plugins_are_switched_off_in_every_session() -> None:
+    """Owner's rule of 2026-12-27 ("If there is an official switch that loads none and keeps our hooks working, use it
+    instead"): every Research session's settings switch off every built-in plug-in id found in the pinned client's
+    program file, from the one list in `ingest/research/session.py`. The proof of the plug-ins stays as strict as it was."""
+    assert len(session.BUILT_IN_PLUGINS) == len(set(session.BUILT_IN_PLUGINS)) == 20 and list(session.BUILT_IN_PLUGINS) == sorted(session.BUILT_IN_PLUGINS)
+    assert all(session.OWN_NAME.fullmatch(name) for name in session.BUILT_IN_PLUGINS)
+    assert {"cc-plugin-plugin-authoring", "cc-plugin-agents-md", "cc-plugin-telemetry"} <= set(session.BUILT_IN_PLUGINS)
+    assert PLUGINS_OFF == {f"{name}@builtin": False for name in session.BUILT_IN_PLUGINS}
+    written = '"enabledPlugins":{' + ",".join(f'"{name}@builtin":false' for name in session.BUILT_IN_PLUGINS) + "}}'\n"
+    assert len(MODEL) == 8 and WORKFLOW.count(written) == WORKFLOW.count("enabledPlugins") == WORKFLOW.count("@builtin") // 20 == 8
+    for name, step in MODEL.items():
+        settings = settings_of(step)
+        assert set(settings) == ({"hooks", "env", "enabledPlugins"} if name in SEARCHING else {"env", "enabledPlugins"}), name
+        assert settings["enabledPlugins"] == PLUGINS_OFF and all(value is False for value in settings["enabledPlugins"].values()), name
+        assert step.count(written) == 1 and "true" not in json.dumps(settings["enabledPlugins"]), name
+        assert "pluginConfigs" not in step and "--plugin" not in step and "plugins:" not in with_of(step), name  # nothing is switched on
+    assert "plugin_marketplaces" not in WORKFLOW
 
 
 REAL_PROMPTS = {
@@ -461,7 +481,7 @@ def test_the_probe_of_the_reviews_tools_runs_with_exactly_the_reviews_flags() ->
                 and not line.strip().startswith(("--max-turns", "--max-budget-usd", "--append-system-prompt-file", "--json-schema"))]
     probe, review = MODEL["probe_review"], MODEL["review"]
     assert flags(probe) == flags(review) and len(flags(review)) == 8
-    assert settings_of(probe) == settings_of(review) == {"env": {NO_MENTIONS: "1"}} and "ingest.research.shown" not in probe
+    assert settings_of(probe) == settings_of(review) == {"env": {NO_MENTIONS: "1"}, "enabledPlugins": PLUGINS_OFF} and "ingest.research.shown" not in probe
     assert int(number(probe, "--max-turns")) <= 4 and float(number(probe, "--max-budget-usd")) <= 0.25 and "        timeout-minutes: 5\n" in probe
     prompt = probe.split("          prompt: ")[1].split("          claude_args:")[0]
     assert "Call no tool" in prompt and "http" not in prompt and "earch" not in prompt and "${{" not in prompt

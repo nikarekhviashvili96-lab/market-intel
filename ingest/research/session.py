@@ -89,6 +89,18 @@ PLUGIN_OWN = ("client's own", "inside")  # the only kind that is no failure, and
 BUILT_IN = "builtin"
 OWN_NAME = re.compile(r"cc-plugin-([a-z0-9]+(?:-[a-z0-9]+)*)")
 ORIGIN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+# Every name beginning "cc-plugin-" that stands in the pinned client's program file (2.1.337, linux-x64, read as bytes on
+# 2026-12-27, SHA-256 e102f5752019657477a0f39f9c8eed2bab7bf99e6adbbe4be10f939a8990e282 as its release's manifest says).
+# Each Research session's settings switch each of them off (`"enabledPlugins": {"<name>@builtin": false}`); the test
+# `tests/test_research_workflow.py` holds the eight model steps of `research.yml` equal to this one list. A name the
+# client does not load is no fault (seen on client 2.1.358). When the pinned client changes, read its file again.
+BUILT_IN_PLUGINS = (
+    "cc-plugin-agents-md", "cc-plugin-claude-test", "cc-plugin-diff", "cc-plugin-easel", "cc-plugin-example-prompts", "cc-plugin-hipaa-default",
+    "cc-plugin-keep-awake", "cc-plugin-mermaid", "cc-plugin-mods-guide", "cc-plugin-plugin-authoring", "cc-plugin-privacy", "cc-plugin-promos",
+    "cc-plugin-responsive-mode", "cc-plugin-sec-default", "cc-plugin-telemetry", "cc-plugin-terminal-progress", "cc-plugin-tips",
+    "cc-plugin-title-mark", "cc-plugin-verbs", "cc-plugin-you-should-know",
+)
+PLUGINS_OFF = {f"{name}@{BUILT_IN}": False for name in BUILT_IN_PLUGINS}
 CLIENT = "RESEARCH_CLIENT"  # the environment name under which the workflow hands on the resolved path of the client's program
 
 
