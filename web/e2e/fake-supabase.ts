@@ -510,8 +510,14 @@ const freshRadar = () =>
     publisher: i % 2 ? "EBA" : "BIS", category: "Press release", source_id: i % 2 ? "eba" : "bis", kind: "radar", image_url: null,
     published_at: new Date(Date.now() - h * 3_600_000).toISOString(),
   }));
+// Written on the current Tbilisi day, whatever the minute the checks run in: a minute ago, but never before the first
+// second of today in Tbilisi (UTC+4 the whole year, no summer time) — "a minute ago" alone is yesterday's digest in the
+// first minute after Tbilisi's midnight — and never after now (the first second of the day).
+const TBILISI_AHEAD = 4 * 3_600_000;
 const todaysDigest = () => {
-  const written = new Date(Date.now() - 60_000).toISOString();
+  const now = Date.now();
+  const dayStart = Math.floor((now + TBILISI_AHEAD) / 86_400_000) * 86_400_000 - TBILISI_AHEAD;
+  const written = new Date(Math.min(now, Math.max(now - 60_000, dayStart + 1_000))).toISOString();
   return { ...digestRow(101, 0, written, "Sample digest written today: gold leads while stocks pause", true), digest_date: written.slice(0, 10) };
 };
 // SPEC-0017 AC-1703 (the Economy pages' "before" record): a late day, switched on for a test's own length through
