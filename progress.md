@@ -3,7 +3,7 @@ id: progress
 type: progress
 title: პროგრესი — სად ვართ ახლა და სესიების ჟურნალი
 status: living
-updated: 2026-12-24
+updated: 2026-12-27
 related:
   - "[[plan]]"
   - "[[memory/episodes/INDEX]]"
@@ -17,14 +17,26 @@ related:
 ## ახლა
 
 - **Phase and goal:** F4 — "finish everything except Companies" by 27 December (owner, 2026-12-25); PLAN-0007 … PLAN-0016 approved and being built; the newsletter freeze starts 1 January 2027 12:00 UTC.
-- **Last done** ([[EP-2026-12-25-951c2b69]]): on `main` and live — Generate, the Investing tab, Today's first part, Emerging Markets (figures, policy rates, country news, five pages and the tab), the Weekly's pre-freeze part, Vercel deploying only `main`.
-- **Next step:** the owner's decisions on the open pull requests — #238 and #239 (Research), #233, #229 (Today, part two), #240 (Euro area, UK, Japan), #241 (Emerging Markets analysis); then PLAN-0015's pages and the rest of PLAN-0014.
-- **Waiting for the owner:** read the Research files before any run; make the role `research_writer` before #233; #229's two phone speed misses and the Market mood test; #240's three migrations by 30 December; the look at the new pages signed in; `/approve live 0002`, `/approve live 0004`.
+- **Last done** ([[EP-2026-12-26-6f1d5fc3]]): on `main` (head f9f4089, `gates` green) and live — the new design on every page (#249, #254, #258), the pages of the Euro area, the United Kingdom and Japan (#252, #259), Armenia's page with its dram rate (#265), the Emerging Markets analysis job (#251), Research's code, migration and workflow (#245, #246, #248, #253, #260, #264). The one Research probe failed 5 of 14 proofs, so Research is stopped: no Overview.
+- **Next step:** the owner's order of 2026-12-27 (seven items, `tasks/todo.md` "Batch resume"): commit the two staged pieces (the analysis block, the Weekly's portfolio sentence), repair the Research probe and run it once, PDF reading limits, design leftovers, FRED's terms.
+- **Waiting for the owner:** the first Overview (only after every proof passes); the look at the new pages signed in; the first real Generate on a country page; `/approve live 0002`, `/approve live 0004`.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-27 · [[EP-2026-12-27-09974b11]] · The night of 26–27 December checked against `main` after a restart
+- The laptop was restarted and `/session-close` was not run for [[EP-2026-12-26-6f1d5fc3]]; its automatic entry below was compared with GitHub on 2026-12-27 05:50 UTC and stands: #244 … #268 are merged (the list is in `tasks/todo.md`, "Batch resume"), `main` is f9f4089 with `gates` green, and the ingest and digest runs since then are green. One wording to read with care: design pull request 1 is #249, and the figures of the three economies came with #252, which replaced #240.
+- Not merged at the restart, both found staged and whole: the analysis block (worktree `em-figures-0010`, branch `em-analysis-block-2`) and the Weekly's portfolio sentence (worktree `weekly-0011`, branch `weekly-portfolio-line`). Draft #266 is still open and is replaced by the first.
+- Research stands stopped after the probe run 52025259792 (5 of 14 proofs FAIL). No Overview was run.
+- Not verified by this check: any signed-in page on live; the main folder held a finished cherry-pick's marker (two commits already merged as #265), which was cleared with `git cherry-pick --quit`, no file changed.
+
+<!-- ep:EP-2026-12-26-6f1d5fc3:start -->
+### 2026-12-26 · [[EP-2026-12-26-6f1d5fc3]] · Night run: design live, Research probe failed _(auto — to be checked)_
+- done: Design pull requests 1, 2 (#254) and 3 (#258) were merged; the report says every remaining page is in the new look.; Euro area, United Kingdom and Japan pages (#259) were merged in the new look.; Armenia (#265) was merged and its migration applied; the dram rate is read from the central bank's home page and the nightly run stored its first value. The page was not seen signed in.; Emerging Markets analysis (#251) was merged and its migration applied; the marker probe passed and one Kazakhstan Generate stored 8 sentences that no page shows yet.; Research: ADR-0118 and SPEC-0025 were approved; the migration (#253), official sites and topics (#248), four legal sites (#260) and `research.yml` (#264) were merged.; The owner's approvals of the design specs SPEC-0016, SPEC-0018 and SPEC-0023 were requested; SPEC-0018 and SPEC-0023 were saved and the report of all five approvals followed.; The three economies migrations work (#240) reached live; the feeds run after the merge was green.; The nightly run (22:30 UTC) was read: 130 series, none failed as a job; the Pension Fund site did not answer within 6 seconds.; The Research probe was run once (run 52025259792) and failed 5 of 14 proofs; Research was stopped and no Overview was started.; A reading trial was done by hand: the Georgian law reads well, the IMF refused the PDF with 403, a 60-page FSB PDF took 114 of 120 seconds with illegible grid tables.; The owner-only "What is happening" block (branch `em-analysis-block-2`) and the Weekly portfolio sentence (branch `weekly-portfolio-line`) were left staged and not committed, with patch copies in the scratchpad.; The night's state and the decisions made for the owner were written into `tasks/todo.md` and merged (#268), and a morning report was given.
+- next: With heavy programs closed or the laptop restarted, commit the staged analysis block on `em-analysis-block-2` with nothing else running, then push it as a draft PR and check it in CI and by security review before merge.
+<!-- ep:EP-2026-12-26-6f1d5fc3:end -->
+
 ### 2026-12-25 · [[EP-2026-12-25-951c2b69]] · Nineteen approvals, then a day and a night of building
 - The owner approved SPEC-0022 … SPEC-0025, ADR-0111, ADR-0113 … ADR-0117 and PLAN-0007 … PLAN-0016 in one sitting; each plan's approval is the yes to its named migrations.
 - Merged on green, #188 … #243: the page order, Generate, the Investing tab, Today's first pull request, the Economy pages with the Pension Fund back, Emerging Markets (figures, policy rates, country news, pages and tab), the Weekly's pre-freeze tasks, Vercel deploying only `main`, small faults. Every feeds run after a feeds change was green with the Radar sources unchanged; the nightly run of 25 December was green (the Pension Fund a note). Nothing reverted.
