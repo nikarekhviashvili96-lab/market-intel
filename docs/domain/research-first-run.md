@@ -40,9 +40,10 @@ so Research stays stopped and no Overview is started.** Read in the run's public
   *Later that day (D-699), without a new run:* the plug-in is most likely one or more of the client's own built-in
   plug-ins (a local session of client 2.1.358 with an empty configuration listed seven, each marked `builtin`; the
   pinned client is 2.1.337, so this is not proven for it). The proof now prints each plug-in's origin, `inside` or
-  `outside`, and a count, and lets through only the client's own that add nothing — see the table below and
-  [[PLAN-0016-research]], deviations, 2026-12-27 ("The plug-in of the failed proof"). **The changed proof has not run
-  yet; the STOP below stays.**
+  `outside`, and a count, and lets through only the client's own that add nothing; and every session's settings now
+  switch the client's own built-in plug-ins off — see the two tables below and [[PLAN-0016-research]], deviations,
+  2026-12-27 ("The plug-in of the failed proof" and the line after it). **The changed probe has not run yet; the STOP
+  below stays.**
 - The session made to fail on purpose: `NOTE failed-session: ended as error_max_turns`, `the result's error strings
   hold the marker: no`, `error strings: 1`. The whole public log of the run (2,025 lines) was searched for the marker
   word and for each of its parts: 0 lines. What the action printed for that session is the fixed sentence
@@ -101,6 +102,23 @@ written in another form (`--tools=`), and whether the client reads that form as 
 lines. In an Overview the same comparison is made after every session: an answer is kept only when the session's start
 record names no tool and no tool server beyond its own; otherwise the log says "the session did not start with its own
 tools only; no answer is kept" and the run ends without a report.
+
+**The line of the plug-ins, each form it can take (since 2026-12-27, D-699).** Every Research session's settings
+switch the client's own built-in plug-ins off, each by its id; the list is `BUILT_IN_PLUGINS` in
+`ingest/research/session.py` (20 names read from the pinned client's program file). The proof does not trust that
+switch: it reads what the session's start record really lists. N is a count; a name is never printed.
+
+| The line `PROOF no-project-skills-or-agents: …` | What it means | What to do next |
+|---|---|---|
+| `PASS` | no plug-in at all was loaded: the switch held for every built-in plug-in | nothing; this is the expected line |
+| `PASS (plug-ins: client's own inside N)` | N plug-ins of the client itself were loaded in spite of the switch (the pinned client does not honour it for them, or they are not in the list), and the start record shows nothing that comes from a plug-in | the line passes by the owner's rule of 2026-12-27. Tell the owner the count; the agent may read the pinned client's file again for a name missing from the list |
+| `FAIL (added tools; plug-ins: client's own inside N)`, or `added commands`, `added skills`, `added agents` | only the client's own plug-ins were loaded, but one of them brought a tool, command, skill or agent (for example the built-in plug-in that brings a skill for writing plug-ins) | Research stays stopped. The switch did not hold for that plug-in on the pinned client: the owner decides between another pinned version of the action and accepting that plug-in in writing |
+| `FAIL (plugins; plug-ins: client's own outside N)` | a plug-in with the client's own kind of id, but its folder is not inside the client's installation, or the runner did not say where the client is installed | Research stays stopped; the agent reads the action's source for where the client is installed and where it keeps its plug-ins, and reports |
+| `FAIL (plugins; plug-ins: inline …)`, `skills-dir …`, `synced …` or `marketplace …`, `inside` or `outside` | a plug-in that is not the client's own was loaded: given on the command line (`inline`), found in a skills folder (`skills-dir`), switched on for the account at claude.ai (`synced`), or installed from a marketplace | Research stays stopped. For `synced`: the owner looks at the plug-ins switched on for his claude.ai account. For the others: something on the runner or in the action changed — the agent compares the action's log and source with the pinned ones |
+| `FAIL (plugins; plug-ins: other outside N)` or `FAIL (plugins; plug-ins: another shape)` | the start record's list of plug-ins has an entry, or a form, that the proof cannot tell: no id, no path, an id and a name that do not agree | Research stays stopped; the client's record has another form than the one read on 2026-12-27 — the agent reads the documentation and the client's file again |
+| `FAIL (servers; …)`, `FAIL (commands; …)`, `FAIL (skills; …)`, `FAIL (agents; …)` or `FAIL (shape; …)`, with or without plug-ins after it | as before this change: a tool server, something of this repository's own `.claude` folder, or a start record of another shape | Research stays stopped; evidence to the owner |
+
+In every FAIL case no Overview is started and the STOP below stays.
 
 **The session made to fail on purpose (not a proof).** After the two probe sessions a third, tiny one runs with one
 turn only, so that the program that runs the model ends it as an error. Its instructions hold a harmless marker word,
