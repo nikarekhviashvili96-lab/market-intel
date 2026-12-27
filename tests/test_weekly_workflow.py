@@ -2,7 +2,11 @@
 workflow, `weekly-slot` and `weekly`, read as text with the helpers of tests/test_newsletter_workflow.py (comments left
 out). The whole-file checks are that file's and cover these jobs too. Here: the two jobs are the regulatory kind's two
 built again — the same steps, rights, secrets, conditions, writer limits, tools and denied files, compared line by
-line — and what is the weekly kind's own is named."""
+line — and what is the weekly kind's own is named.
+
+PLAN-0011 T16 (REQ-2003; AC-2014): the kind `weekly-facts` — a start by hand that runs one step of the `weekly` job, the
+facts by code, and skips the reading, the writer and the guard. What T16 adds to the job is exactly that one step and
+one condition on six others; the last section walks both paths step by step."""
 
 from __future__ import annotations
 
@@ -23,6 +27,9 @@ WEEKLY_SLOT, WEEKLY = ALL_JOBS["weekly-slot"], ALL_JOBS["weekly"]
 SLOT_HEAD, SLOT_STEPS = head_and_steps(WEEKLY_SLOT)
 JOB_HEAD, STEPS = head_and_steps(WEEKLY)
 WRITERS = [step for step in STEPS if "anthropics/claude-code-action@" in step]
+# T16: the one step of a facts-only start, and the condition that keeps every step of a writer's run out of it
+(FACTS,) = [step for step in STEPS if "ingest.weekly facts" in run_of(step)]
+IS_FACTS, NOT_FACTS = "inputs.kind == 'weekly-facts'", "inputs.kind != 'weekly-facts'"
 SATURDAY = ("github.event_name == 'schedule' && ("
             + " || ".join(f"github.event.schedule == '{cron}'" for cron in WEEKLY_BACKUPS) + ")")
 # what turns a job of the regulatory kind into the weekly kind's: its names, its commands, its files — nothing else
@@ -55,6 +62,16 @@ def without_names(job: str) -> str:
     return re.sub(r"^(      - name: ).*$", r"\1…", job, flags=re.MULTILINE)
 
 
+def without_the_facts_path(job: str) -> str:
+    """The `weekly` job with what T16 added taken out again: its one step, and its one condition where it stands — as
+    the last part of a step's own `if:`, six times. Anything else that T16 changed would show as a line that differs."""
+    assert job.count(FACTS) == 1 and job.count(IS_FACTS) == 1
+    rest = job.replace(FACTS, "")
+    lines = re.findall(rf"^        if: .* && {re.escape(NOT_FACTS)}(?: }}}})?$", rest, re.MULTILINE)
+    assert len(lines) == rest.count(NOT_FACTS) == 6 and "weekly-facts" not in rest.replace(NOT_FACTS, "")
+    return rest.replace(f" && {NOT_FACTS}", "")
+
+
 def lines_apart(one: str, other: str) -> list[tuple[str, str]]:
     pairs = itertools.zip_longest(one.rstrip().splitlines(), other.rstrip().splitlines(), fillvalue="")
     return [(a, b) for a, b in pairs if a != b]
@@ -64,15 +81,15 @@ def lines_apart(one: str, other: str) -> list[tuple[str, str]]:
 def test_the_weekly_writer_job_is_the_regulatory_one_line_by_line() -> None:
     """Every step, condition, secret, limit, tool and denied file: one line that differs beyond the kind's own names
     fails here. So the weekly writer can do nothing the regulatory writer cannot."""
-    assert lines_apart(without_names(built_again(WRITE)), without_names(WEEKLY)) == []
-    assert len(STEPS) == 13 and len(WRITERS) == 2
+    assert lines_apart(without_names(built_again(WRITE)), without_names(without_the_facts_path(WEEKLY))) == []
+    assert len(STEPS) == 13 + 1 and len(WRITERS) == 2  # the regulatory job's thirteen, and T16's one
 
 
 def test_the_weekly_slot_is_the_regulatory_slot_line_by_line_but_for_which_starts_it_takes() -> None:
     ours, theirs = without_names(WEEKLY_SLOT), without_names(built_again(SLOT))
     assert lines_apart(theirs, ours) == [
         (f"    if: inputs.kind != 'weekly' && inputs.kind != 'weekly-facts' && !({SATURDAY})",
-         f"    if: inputs.kind == 'weekly' || ({SATURDAY})")]
+         f"    if: inputs.kind == 'weekly' || inputs.kind == 'weekly-facts' || ({SATURDAY})")]
     assert len(SLOT_STEPS) == 5
 
 
@@ -101,7 +118,8 @@ STARTS = [
     ({"event": "workflow_dispatch", "kind": "weekly"}, "weekly-slot"),
     ({"event": "schedule", "cron": "30 7 * * 6"}, "weekly-slot"),
     ({"event": "schedule", "cron": "30 9 * * 6"}, "weekly-slot"),
-    ({"event": "workflow_dispatch", "kind": "weekly-facts"}, None),  # PLAN-0011 T16 builds it; until then no job takes it
+    ({"event": "workflow_dispatch", "kind": "weekly-facts"}, "weekly-slot"),  # PLAN-0011 T16: the facts-only start
+    ({"event": "workflow_dispatch", "kind": "weekly-fact"}, "slot"),  # any other word is the old slot's, whose code refuses it
 ]
 
 
@@ -131,7 +149,10 @@ def test_each_writer_job_waits_for_its_own_slot_and_a_skipped_or_failed_slot_sta
 
 def test_the_kind_can_be_chosen_by_hand_and_the_default_is_as_before() -> None:
     kind = HEAD.split("      kind:\n")[1].split("      origin:\n")[0]
-    assert "        options: [regulatory, weekly]\n" in kind and "        default: regulatory\n" in kind
+    assert "        options: [regulatory, weekly, weekly-facts]\n" in kind and "        default: regulatory\n" in kind
+    # T16: a third word of the one input, no fifth input
+    assert re.findall(r"^      (\w+):$", HEAD.split("    inputs:\n")[1].split("\npermissions:")[0], re.MULTILINE) == [
+        "kind", "origin", "period", "request"]
 
 
 # ── the run's name is the one the questions look for ───────────────────────────────────────────────────────────────
@@ -222,7 +243,9 @@ def test_the_weekly_job_asks_again_inside_the_group_and_skips_every_later_step_w
         ("INGEST_DATABASE_URL", "secrets.INGEST_DATABASE_URL"), ("ISSUE_KIND", "needs.weekly-slot.outputs.kind"),
         ("ISSUE_ORIGIN", "needs.weekly-slot.outputs.origin"), ("ISSUE_PERIOD", "needs.weekly-slot.outputs.period")]
     assert "inputs." not in again
-    later, last = STEPS[place + 1:-1], STEPS[-1]
+    # T16's one step stands right after the question and is no step of a scheduled start at all (see the last section)
+    assert STEPS[place + 1] == FACTS
+    later, last = STEPS[place + 2:-1], STEPS[-1]
     assert len(later) == 6 and all(writer in later for writer in WRITERS)
     for step in later:
         (condition,) = re.findall(r"^        if: (.+)$", step, re.MULTILINE)
@@ -235,14 +258,19 @@ def test_the_weekly_job_asks_again_inside_the_group_and_skips_every_later_step_w
 def test_the_secrets_go_only_to_the_steps_that_need_them() -> None:
     with_database = [step for step in STEPS if "INGEST_DATABASE_URL" in step]
     assert [run_of(step).rstrip("'\n").split(" -m ")[1].split(" ")[:2] for step in with_database] == [
-        ["ingest.weekly_schedule", "again"], ["ingest.weekly", "prepare"], ["ingest.weekly", "guard"]]
+        ["ingest.weekly_schedule", "again"], ["ingest.weekly", "facts"], ["ingest.weekly", "prepare"],
+        ["ingest.weekly", "guard"]]
     assert set(re.findall(r"secrets\.(\w+)", WEEKLY)) == {"CLAUDE_CODE_OAUTH_TOKEN", "GITHUB_TOKEN", "INGEST_DATABASE_URL"}
     assert not [step for step in WRITERS if "DATABASE" in step] and "github.token" not in WEEKLY
     for step in STEPS:
         assert "${{" not in run_of(step)
     lines = re.findall(r"^ {10}(\w+): \$\{\{ inputs\.(\w+)(?: \|\| needs\.weekly-slot\.outputs\.(\w+))? \}\}$",
                        "".join(STEPS), re.MULTILINE)
-    assert lines == [("ISSUE_KIND", "kind", "kind"), ("ISSUE_ORIGIN", "origin", "origin"),
+    # the facts step's four are the inputs as they came (a start by hand: no slot's value stands in for one), then the
+    # reading step's four as in the regulatory job
+    assert lines == [("ISSUE_KIND", "kind", ""), ("ISSUE_ORIGIN", "origin", ""), ("ISSUE_PERIOD", "period", ""),
+                     ("ISSUE_REQUEST", "request", ""),
+                     ("ISSUE_KIND", "kind", "kind"), ("ISSUE_ORIGIN", "origin", "origin"),
                      ("ISSUE_PERIOD", "period", "period"), ("ISSUE_REQUEST", "request", "")]
 
 
@@ -261,7 +289,7 @@ def test_the_writers_are_the_regulatory_writers_with_the_weekly_instructions() -
         assert "mcp" not in ours.lower() and "api_key" not in ours.lower() and "steps.prompt." not in ours
     assert [re.findall(r"timeout-minutes: (\d+)", step) for step in WRITERS] == [["8"], ["6"]]
     assert "steps.check.outputs.retry == 'true'" in WRITERS[1]
-    assert re.findall(r"^        if: (.+)$", WRITERS[0], re.MULTILINE) == [NOT_WRITTEN]
+    assert re.findall(r"^        if: (.+)$", WRITERS[0], re.MULTILINE) == [f"{NOT_WRITTEN} && {NOT_FACTS}"]
 
 
 def test_the_writer_may_read_every_file_the_run_can_prepare() -> None:
@@ -315,5 +343,133 @@ def test_every_named_step_of_the_weekly_jobs_says_whose_it_is() -> None:
     name to say how far a run is (web/lib/newsletter-generate.ts), and until PLAN-0011 T11 it knows the regulatory
     job's names only."""
     names = re.findall(r"^      - name: (.+)$", WEEKLY_SLOT + WEEKLY, re.MULTILINE)
-    assert len(names) == 3 + 11 and all(name.startswith('"Weekly: ') and name.endswith('"') for name in names)
+    assert len(names) == 3 + 11 + 1 and all(name.startswith('"Weekly: ') and name.endswith('"') for name in names)
     assert not [name for name in re.findall(r"^      - name: (.+)$", SLOT + WRITE, re.MULTILINE) if "Weekly" in name]
+
+
+# ── T16: facts only, no writer call ────────────────────────────────────────────────────────────────────────────────
+NAMES = {  # every name a step's `if:` of the `weekly` job may hold, and nothing else
+    "runner.debug": "debug", "steps.venv.outputs.cache-hit": "cache", "needs.weekly-slot.outputs.origin": "slot_origin",
+    "steps.again.outputs.written": "written", "inputs.kind": "kind", "steps.prepare.outcome": "prepared",
+    "steps.check.outputs.retry": "retry",
+}
+LAST = 13  # the clearing away; 0 the stop on a debug log, 1 to 4 the setting up, 5 the question, 6 the facts, 7 to 12 a letter
+
+
+def runs(step: str, *, failed: bool = False, **values: str) -> bool:
+    """One step's own `if:`, worked out for one run as GitHub does: without `always()` or `cancelled()` in it, a step
+    runs only while no earlier step has failed. The file's text is ours; only the names above are given values."""
+    conditions = re.findall(r"^        if: (.+)$", step, re.MULTILINE)
+    if not conditions:
+        return not failed
+    (condition,) = conditions
+    condition = condition.removeprefix("${{ ").removesuffix(" }}")
+    assert re.fullmatch(r"[\w .'()!=&-]+", condition), condition  # no `||`: nothing widens a condition
+    needs_success = "always()" not in condition and "cancelled()" not in condition
+    words = condition.replace("!cancelled()", "True").replace("always()", "True").replace("&&", "and")
+    for name in sorted(NAMES, key=len, reverse=True):
+        words = words.replace(name, NAMES[name])
+    given = {"debug": "", "cache": "true", "slot_origin": "", "written": "", "kind": "", "prepared": "skipped",
+             "retry": "", **values}
+    return bool(eval(words, {"__builtins__": {}}, given)) and not (needs_success and failed)  # noqa: S307
+
+
+def steps_of(**values: str) -> list[int]:
+    return [place for place, step in enumerate(STEPS) if runs(step, **values)]
+
+
+def test_a_facts_only_start_runs_the_facts_step_and_no_step_of_a_writers_run() -> None:
+    """The setting up, the facts and the clearing away. Not the question of a scheduled start, not the reading, the
+    instructions, either writer or either check — whatever an earlier step's outputs say."""
+    place = STEPS.index(FACTS)
+    assert place == 6 and len(STEPS) == LAST + 1
+    assert steps_of(kind="weekly-facts") == [1, 2, 3, place, LAST]
+    assert steps_of(kind="weekly-facts", cache="") == [1, 2, 3, 4, place, LAST]
+    letters = list(range(place + 1, LAST))
+    assert all(STEPS.index(writer) in letters for writer in WRITERS)
+    assert [n for n in letters if "ingest.weekly " in run_of(STEPS[n])] == [7, 10, 12]  # the reading and both checks
+    for more in ({}, {"prepared": "success"}, {"retry": "true"}, {"prepared": "success", "retry": "true"},
+                 {"written": "false"}, {"slot_origin": "generated"}, {"slot_origin": "scheduled"}):
+        assert not set(steps_of(kind="weekly-facts", **more)) & set(letters), more
+    for step in (STEPS[n] for n in letters):  # each by its own words, not by a step before it
+        (condition,) = re.findall(r"^        if: (.+)$", step, re.MULTILINE)
+        assert condition.removeprefix("${{ ").removesuffix(" }}").split(" && ")[-1] == NOT_FACTS
+
+
+def test_the_facts_step_runs_for_the_facts_only_kind_alone() -> None:
+    assert re.findall(r"^        if: (.+)$", FACTS, re.MULTILINE) == [IS_FACTS]
+    for kind, origin in (("weekly", ""), ("weekly", "scheduled"), ("", "scheduled"), ("regulatory", "")):
+        assert STEPS.index(FACTS) not in steps_of(kind=kind, slot_origin=origin, prepared="success", retry="true")
+    # a letter's start by hand and a scheduled one run the steps they ran before T16
+    assert steps_of(kind="weekly", prepared="success") == [1, 2, 3, 7, 8, 9, 10, 12, LAST]
+    assert steps_of(kind="", slot_origin="scheduled", prepared="success", retry="true") == [
+        1, 2, 3, 5, 7, 8, 9, 10, 11, 12, LAST]
+    assert steps_of(kind="", slot_origin="scheduled", written="true") == [1, 2, 3, 5, LAST]
+
+
+def test_the_facts_step_gets_the_database_and_the_four_inputs_and_nothing_else() -> None:
+    assert re.findall(r"^ {10}(\w+): \$\{\{ (.+) \}\}$", FACTS, re.MULTILINE) == [
+        ("INGEST_DATABASE_URL", "secrets.INGEST_DATABASE_URL"), ("ISSUE_KIND", "inputs.kind"),
+        ("ISSUE_ORIGIN", "inputs.origin"), ("ISSUE_PERIOD", "inputs.period"), ("ISSUE_REQUEST", "inputs.request")]
+    assert run_of(FACTS).strip() == "'\"$(bash scripts/venv_python.sh)\" -m ingest.weekly facts'"
+    assert "${{" not in run_of(FACTS) and "RUNNER_TEMP" not in FACTS and "writer" not in run_of(FACTS)
+    assert re.findall(r"secrets\.(\w+)", FACTS) == ["INGEST_DATABASE_URL"]  # not the writer's token, not GitHub's
+    for word in ("continue-on-error", "uses:", "claude", "github.token", "GH_TOKEN", "needs.", "        id:", "timeout"):
+        assert word not in FACTS, word
+    assert WEEKLY.count("ingest.weekly facts") == WORKFLOW.count("ingest.weekly facts") == 1
+    # the whole step, line by line: the comparison with the regulatory job takes this step out unread, so every line
+    # of it is named here and a line added to it fails (security review, S1)
+    assert FACTS.rstrip().splitlines()[1:] == [
+        "        if: inputs.kind == 'weekly-facts'",
+        "        env:",
+        "          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}",
+        "          ISSUE_KIND: ${{ inputs.kind }}",
+        "          ISSUE_ORIGIN: ${{ inputs.origin }}",
+        "          ISSUE_PERIOD: ${{ inputs.period }}",
+        "          ISSUE_REQUEST: ${{ inputs.request }}",
+        "        run: '\"$(bash scripts/venv_python.sh)\" -m ingest.weekly facts'",
+    ]
+    assert FACTS.splitlines()[0].startswith('      - name: "Weekly: facts only')
+
+
+def test_with_githubs_debug_log_on_a_facts_only_start_stops_before_it_reads_anything() -> None:
+    first = STEPS[0]
+    assert runs(first, kind="weekly-facts", debug="1") and not runs(first, kind="weekly-facts")
+    assert run_of(first).rstrip().endswith("exit 1") and "continue-on-error" not in first
+    # after that failed step nothing runs but the clearing away: not the facts step, and no step with a secret
+    after = [n for n, step in enumerate(STEPS) if n and runs(step, failed=True, kind="weekly-facts", debug="1")]
+    assert after == [LAST] and "secrets." not in STEPS[LAST]
+
+
+def test_a_facts_only_start_ends_with_the_removal_of_the_writers_files() -> None:
+    last = STEPS[LAST]
+    assert re.findall(r"^        if: (.+)$", last, re.MULTILINE) == ["always()"]
+    for failed in (False, True):  # whether the facts step ended well or not
+        assert runs(last, failed=failed, kind="weekly-facts")
+    assert run_of(last).split()[:3] == ["rm", "-f", "writer/*.json"]
+
+
+def test_a_facts_only_start_passes_the_weekly_slot_by_hand_only() -> None:
+    """A start by hand passes the slot without a step, as the letter's does. One marked `scheduled` is asked the slot's
+    question, whose code knows the kind `weekly` alone: the slot fails, and no step of the `weekly` job runs."""
+    assert takes(SLOT_HEAD, event="workflow_dispatch", kind="weekly-facts")
+    assert "weekly-facts" not in "".join(SLOT_STEPS) and SLOT_HEAD.count("weekly-facts") == 1
+    now = dt.datetime(2026, 12, 26, 12, tzinfo=dt.UTC)
+    for origin in ("scheduled", "generated"):
+        env = {"EVENT_NAME": "workflow_dispatch", "ISSUE_KIND": "weekly-facts", "ISSUE_ORIGIN": origin,
+               "ISSUE_PERIOD": "2026-12-18"}
+        with pytest.raises(S.Stop):
+            weekly_schedule.read_start(env, now)
+    # and its run is no scheduled run of either kind: it stands in no letter's way
+    run = {"id": 1, "run_number": 1, "display_title": "newsletter weekly-facts generated 2026-12-18",
+           "status": "in_progress", "event": "workflow_dispatch"}
+    assert not S._in_the_way(run, weekly_schedule.KIND, 2, 2) and not S._in_the_way(run, "regulatory", 2, 2)
+    assert weekly_schedule.should_write("scheduled", friday=dt.date(2026, 12, 18), exists=False, runs=[run], own_id=2,
+                                        own_number=2)
+
+
+def test_the_facts_only_kind_is_named_in_the_slots_conditions_the_facts_step_and_the_six_skips_only() -> None:
+    # the input's word and its description, the two slots' conditions, the step's own condition, the six skips
+    assert WORKFLOW.count("weekly-facts") == 2 + 2 + 1 + 6
+    assert HEAD.count("weekly-facts") == 2 and "weekly-facts" not in WRITE and SLOT.count("weekly-facts") == 1
+    assert "weekly-facts" not in re.findall(r"^run-name: (.+)$", HEAD, re.MULTILINE)[0]
