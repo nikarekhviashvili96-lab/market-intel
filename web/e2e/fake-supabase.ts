@@ -98,7 +98,7 @@ function demoCloses(start: number, drift: number, seed: number): { date: string;
   return out;
 }
 
-const DEMO_PORTFOLIO = "00000000-0000-4000-8000-0000000000d1";
+export const DEMO_PORTFOLIO = "00000000-0000-4000-8000-0000000000d1";
 const DEMO_OBSERVATIONS = DEMO_TICKERS.flatMap(([ticker, , start, drift, , seed]) =>
   demoCloses(start, drift, seed).map((p) => ({ series_id: ticker, observation_date: p.date, value: p.value, as_of: "2026-11-29T03:00:00Z" })),
 );
@@ -1101,6 +1101,8 @@ export const TABLES: Record<string, Record<string, unknown>[]> = {
   "portfolio.sales": SELL_SALES,
   // SPEC-0007: no class overrides; sample targets that add up to 100 %
   "portfolio.asset_classes": [],
+  // PLAN-0011 T8 (SPEC-0020 REQ-2004): the saved weekly returns — empty, as the migration leaves the table
+  "portfolio.weekly_returns": [],
   "portfolio.targets": [
     ["us_equity", 55], ["us_ig_bonds", 20], ["europe_equity", 15], ["em_equity", 5], ["cash", 5],
   ].map(([asset_class, target_pct]) => ({ portfolio_id: DEMO_PORTFOLIO, asset_class, target_pct })),
@@ -1257,6 +1259,7 @@ function resetTables() {
   TABLES["core.series"] = [...PRISTINE.series];
   TABLES["portfolio.watchlist"] = [...PRISTINE.watchlist];
   TABLES["portfolio.sales"] = [...PRISTINE.sales];
+  TABLES["portfolio.weekly_returns"] = [];
   for (const table of ["issues", "issue_requests", "issue_sources", "research_requests", "research_reports"]) TABLES[`markets.${table}`] = [];
   issueSeq = 0;
   researchMissing = false;
@@ -1454,6 +1457,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     await tellSite(p);
     return send(req, res, 204);
   }
+  // PLAN-0011 T8: what the site saved in portfolio.weekly_returns, for a check to count and compare (never counted)
+  if (req.method === "GET" && url.pathname === "/__fake/weekly-returns") return send(req, res, 200, TABLES["portfolio.weekly_returns"]);
   if (req.method === "POST" && url.pathname === "/__fake/news") {
     leftOutNews = url.searchParams.get("leftout") === "1";
     manyNews = url.searchParams.get("many") === "1";
@@ -1735,6 +1740,33 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (refusal) return send(req, res, 400, { ...(REFUSED_CHECK as object), message: refusal });
     TABLES["portfolio.sales"] = after;
     return send(req, res, req.method === "POST" ? 201 : 204);
+  }
+
+  // PLAN-0011 T8 (SPEC-0020 REQ-2004, ADR-0107): the insert of one week's two percentages, as the table and its
+  // row-level rule decide it (supabase/migrations/20261225000900_spec0020_weekly_returns.sql): the owner alone; the
+  // week a Friday that is over; one row per week — a second one is refused as a duplicate (23505); the account and the
+  // time are the database's to fill in. There is no update and no delete: nothing here answers one.
+  if (req.method === "POST" && url.pathname === "/rest/v1/weekly_returns" && req.headers["content-profile"] === "portfolio") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied for table weekly_returns", details: null, hint: null });
+    if (fakeRole !== "owner") return send(req, res, 403, { code: "42501", message: 'new row violates row-level security policy for table "weekly_returns"', details: null, hint: null });
+    const body = await readBody(req);
+    const week = String(body.week);
+    const [portfolio_pct, benchmark_pct] = [Number(body.portfolio_pct), Number(body.benchmark_pct)];
+    const friday = /^\d{4}-\d{2}-\d{2}$/.test(week) && new Date(`${week}T00:00:00Z`).getUTCDay() === 5;
+    if (Object.keys(body).some((k) => !["week", "portfolio_pct", "benchmark_pct"].includes(k))) {
+      return send(req, res, 403, { code: "42501", message: "permission denied for table weekly_returns", details: null, hint: null });
+    }
+    if (!friday || !(portfolio_pct >= -100) || !(benchmark_pct >= -100) || !Number.isFinite(portfolio_pct) || !Number.isFinite(benchmark_pct)) {
+      return send(req, res, 400, { code: "23514", message: "new row violates a check constraint of weekly_returns", details: null, hint: null });
+    }
+    if (!(week < new Date().toISOString().slice(0, 10))) {
+      return send(req, res, 403, { code: "42501", message: 'new row violates row-level security policy for table "weekly_returns"', details: null, hint: null });
+    }
+    const rows = TABLES["portfolio.weekly_returns"];
+    if (rows.some((r) => r.week === week)) return send(req, res, 409, { code: "23505", message: 'duplicate key value violates unique constraint "weekly_returns_pkey"', details: null, hint: null });
+    const row = { user_id: USER.id, week, portfolio_pct, benchmark_pct, computed_at: new Date().toISOString() };
+    rows.push(row);
+    return send(req, res, 201, String(req.headers.prefer ?? "").includes("return=representation") ? [row] : undefined);
   }
 
   const table = /^\/rest\/v1\/(\w+)$/.exec(url.pathname)?.[1];

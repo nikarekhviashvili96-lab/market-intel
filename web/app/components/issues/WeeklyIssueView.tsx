@@ -12,7 +12,7 @@ import PrintButton from "@/app/portfolio/analytics/factsheet/PrintButton";
 import { Badge } from "@/components/ui/badge";
 import { issueStarted, SOURCE_LINK } from "@/lib/issue-look";
 import { ISSUE_PLACES } from "@/lib/issues";
-import { weeklyMinutes, type SourceLine, type WeeklyItem, type WeeklyRow } from "@/lib/weekly-issue";
+import { PORTFOLIO_HEADING, weeklyMinutes, type PortfolioSection, type SourceLine, type WeeklyItem, type WeeklyRow } from "@/lib/weekly-issue";
 
 const PRINT_CSS = `
 @media print {
@@ -84,7 +84,10 @@ function AiItem({ item }: { item: WeeklyItem }) {
   );
 }
 
-export default function WeeklyIssueView({ issue }: { issue: WeeklyRow }) {
+/** `portfolio` (SPEC-0020 REQ-2004; PLAN-0011 T8): the one sentence, or fixed line, that code puts under "Your portfolio
+ *  against its benchmark" — the page's own, joined to the stored letter on the screen and on paper. It is given only on
+ *  the owner's page (lib/weekly-portfolio.ts); without it the section is not there at all. */
+export default function WeeklyIssueView({ issue, portfolio = null }: { issue: WeeklyRow; portfolio?: PortfolioSection | null }) {
   const { path, scheduled } = ISSUE_PLACES.weekly;
   const { body } = issue;
   const facts = [issueStarted(issue, scheduled), `${weeklyMinutes(body)} min read`].filter((f) => f !== null);
@@ -109,16 +112,25 @@ export default function WeeklyIssueView({ issue }: { issue: WeeklyRow }) {
           {facts.map((fact) => ` · ${fact}`)}
         </p>
       </header>
-      {body.market.length ? (
+      {body.market.length || portfolio ? (
         <section className={`${PART} gap-4`} data-testid="weekly-part-one">
           <h2 data-part-title className="type-card-title">Part one — Investment</h2>
-          <h3 className="text-sm leading-snug font-semibold text-ink-2">The week in the markets</h3>
+          {body.market.length ? <h3 className="text-sm leading-snug font-semibold text-ink-2">The week in the markets</h3> : null}
           {body.market.map((p, i) => (
             <div key={i} className="flex flex-col gap-1" data-testid="weekly-paragraph">
               <p className={TEXT}>{p.text}</p>
               <Source line={p.source} />
             </div>
           ))}
+          {portfolio ? (
+            <>
+              <h3 className="text-sm leading-snug font-semibold text-ink-2">{PORTFOLIO_HEADING}</h3>
+              {/* a plain line by code, not part of the story (ADR-0107): a text node, no link */}
+              <p className={TEXT} data-testid="weekly-portfolio" data-kind={portfolio.kind}>
+                {portfolio.text}
+              </p>
+            </>
+          ) : null}
         </section>
       ) : null}
       {body.ai.length ? (

@@ -421,3 +421,28 @@ keyword rule before they are candidates", the Weekly's; §5: "SPEC-0008 — noth
 changes for the Digest is its input: posts of the three companies are now among the AI headlines it scores. On the feeds
 saved on 2026-12-25 that is up to 20 of Google's, 20 of Mistral's and 18 of NVIDIA's, less by its own day limit; all 18
 of NVIDIA's pass the keyword rule (their titles name NVIDIA), so with or without the filter the rows are the same.
+2026-12-27 — T8: built (`web/lib/weekly-portfolio.ts`, the letter's page and its print); its box is ticked when CI has
+run the unit and the browser tests and the security review is done. No migration, nothing of the job, the workflow, the
+guard, the reading or a stored letter is touched. The figures come from the Portfolios page's own functions (the book's
+time-weighted steps, the blended benchmark's line); the sentence is one fixed template; no model is involved. Readings
+taken where the spec leaves a point open, each with its undo (all in `web/lib/weekly-portfolio.ts` unless said):
+(1) The benchmark is blended at the weights the Portfolios page shows on the day the week is first opened, as that page
+does, not at the weights of the week's Friday. Undo: build the composition from the book's values on the Friday in
+`weeklyReturns`. (2) "A close at the end of the week" is a close of the holding's own on the week's last New York
+trading day or after it, up to the Friday (the table of `web/lib/market-hours.ts`; the Thursday when the Friday is
+closed); the same for the Friday before. A holding that trades elsewhere and had a holiday that day counts as without a
+close. Undo: widen the days in `hasClose`. (3) No figures, and the "closes missing" line, also when a holding of the
+week cannot be valued at all (no close, no exchange rate, "adjusted basis unavailable": its share is unknown), when a
+fund of the blended benchmark has no close at either end, and when the flagged portfolio held nothing in the week. The
+spec names two fixed lines only, so there is no third. Undo: one condition each in `weeklyReturns`. (4) The two figures
+are saved rounded to two decimals, so the row holds exactly what the sentence shows; the difference is the subtraction
+of those two. Undo: drop `round2` in `weeklyPortfolioSection`. (5) The percent format is the site's own (`signedPct`:
+"+1.23%", a true minus); the Digest's Python formatter was not compared with it. (6) The list at Markets → Weekly saves
+the week of the newest letter only and shows no figure; an older letter's week is saved when that letter is opened.
+Undo: the one line in `web/app/markets/weekly/page.tsx`. (7) When the row cannot be saved, or anything of the portfolio
+cannot be read, the section is left out and the letter is shown without it (a fixed line in the server's log, no
+figure): an unsaved figure is never shown. (8) A week is computed only from the day after its Friday (the table's own
+rule). (9) With no "The week in the markets" text, Part one is shown with the portfolio section alone (REQ-2008).
+One existing browser case changed: "the letter's page" now expects the second heading and the fixed line under it,
+because every letter the owner opens has the section; no check was loosened. Not done: pictures in `docs/screens`, and
+no browser test was run on this machine (CI runs them).

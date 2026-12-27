@@ -5,6 +5,12 @@
 import { WORDS_A_MINUTE } from "./issue-look";
 import { isRecord, list, parseIssueRow, present, safeLink, text, type IssueRow } from "./issues";
 
+/** Part one's second heading (REQ-2002). What stands under it is the page's own line, never the stored letter's
+ *  (REQ-2004; lib/weekly-portfolio.ts). */
+export const PORTFOLIO_HEADING = "Your portfolio against its benchmark";
+/** That line as the page shows it: the sentence of a saved week ("figures"), or one of the two fixed lines ("none"). */
+export type PortfolioSection = { kind: "figures" | "none"; text: string };
+
 export type SourceLine = { text: string; href: string | null };
 export type WeeklyItem = { opening: string; text: string; practical: string | null; source: SourceLine | null; addedByYou: boolean };
 export type WeeklyUnread = { title: string; publisher: string | null; date: string | null; href: string | null; words: string | null };
