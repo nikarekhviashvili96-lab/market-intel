@@ -74,7 +74,9 @@ describe("five entries on the one template (T6)", () => {
     expect(new Set(all).size, "no two entries share a series").toBe(all.length);
     expect([...all].sort()).toEqual([...REGISTRY.keys()].sort());
     for (const c of FIVE) {
-      const read = c.reads.flatMap((r) => r.ids);
+      // with what is read for the owner alone: the policy rate (PLAN-0012 T5; its rows are the migration 20261225001000)
+      const read = c.reads.flatMap((r) => [...r.ids, ...(r.owner ?? [])]);
+      expect(c.reads.flatMap((r) => r.owner ?? []), `${c.slug}: the owner's alone`).toEqual([c.keyFigures.tiles.map(seriesOf)[3]]);
       const tiles = groupsOf(c).flatMap((g) => g.tiles);
       expect(new Set(tiles.map((t) => JSON.stringify(t))).size, `${c.slug}: no figure twice`).toBe(tiles.length);
       expect([...new Set([...tiles.map(seriesOf), ...linesOf(c).flat()])].sort(), `${c.slug}: what is drawn is what is read`).toEqual([...read].sort());
@@ -82,8 +84,10 @@ describe("five entries on the one template (T6)", () => {
       // the spec's order: inflation, GDP growth, the currency per US dollar
       const key = c.keyFigures.tiles.map(seriesOf);
       expect(key.slice(0, 2).map((id) => id.slice(0, -3)), c.slug).toEqual(["IMFCPIYOY", "WBGDPGROWTH"]);
-      expect(key.length, c.slug).toBe(3);
+      expect(key.length, c.slug).toBe(4);
       expect(key[2], `${c.slug}: the third is its central bank's rate`).toMatch(/^[A-Z]{3,4}[A-Z]{3}USD$/);
+      expect(key[3], `${c.slug}: the fourth is the policy rate (step B2)`).toMatch(/^[A-Z]{3,4}POLICYRATE$/);
+      expect(c.keyFigures.tiles[3].kind, c.slug).toBe("policy-rate");
       // one history chart per key figure, each of that figure alone
       expect(linesOf(c), c.slug).toEqual(key.map((id) => [id]));
     }

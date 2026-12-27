@@ -7,7 +7,9 @@ import type { SeriesData } from "@/lib/load-many";
 
 const TODAY = "2026-12-21";
 const FIVE = COUNTRIES.filter((c) => c.group);
-const idsOf = (c: Country) => c.keyFigures.tiles.flatMap((t) => ("base" in t ? [t.base] : []));
+// (the policy rate, the fourth key figure since PLAN-0012 T5, is the owner's alone and is not counted: see the last case)
+const idsOf = (c: Country) => c.keyFigures.tiles.flatMap((t) => (t.kind === "series" ? [t.base] : []));
+const policyIdsOf = (c: Country) => c.keyFigures.tiles.flatMap((t) => (t.kind === "policy-rate" ? [t.base] : []));
 const HIDDEN = new Set(["CBUUZSUSD", "NBKRKGSUSD", "CBAAMDUSD", "CBARAZNUSD"]); // sources that are not shareable
 
 /** What a role reads: every key figure's registry row; values of a source that is not shareable for the owner only. */
@@ -48,5 +50,18 @@ describe("three figures or no page", () => {
       const page = windowsOf(kz, TODAY).find((w) => w.ids.includes(id))!.since;
       expect(windows.find((w) => w.ids.includes(id))!.since, id).toBe(page);
     }
+  });
+
+  // PLAN-0012 T5: the policy rate changes nothing in who has which page, and the group's read never names it.
+  it("the policy rate is not asked for by the group's read and is not one of the three: a viewer's list and the owner's are as before", () => {
+    const policy = FIVE.flatMap(policyIdsOf);
+    expect(policy.length).toBe(5);
+    const asked = keyWindowsOf(FIVE, TODAY).flatMap((w) => w.ids);
+    for (const id of policy) expect(asked, id).not.toContain(id);
+    // even with its rows in what was read, marked shareable: two figures and a policy rate are no page, for either role
+    const withPolicy = (role: "owner" | "viewer", without: string[]) =>
+      new Map([...read(role, without), ...policy.map((id) => [id, { row: { id }, shareable: true, points: [{ date: "2026-12-01", value: 1 }], lastUpdate: null } as unknown as SeriesData] as const)]);
+    expect(slugs(listedOf(FIVE, withPolicy("owner", ["NBKKZTUSD"]), "owner"))).toEqual(["uzbekistan", "kyrgyzstan", "armenia", "azerbaijan"]);
+    expect(listedOf(FIVE, withPolicy("viewer", ["NBKKZTUSD"]), "viewer")).toEqual([]);
   });
 });

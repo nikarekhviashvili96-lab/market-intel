@@ -6,8 +6,9 @@ import { AccountLinks } from "@/app/components/AppNav";
 import NotShared from "@/app/components/NotShared";
 import SeriesView from "@/app/components/SeriesView";
 import { Bone, CardSkeleton } from "@/app/components/Skeleton";
-import { cachedSeries as loadSeries } from "@/lib/cached";
+import { cachedLastSuccess, cachedSeries as loadSeries } from "@/lib/cached";
 import { isForecast, rateDigitsOf } from "@/lib/economy/digits";
+import { policyRateOf, policyStaleBadge } from "@/lib/economy/policy-rate";
 import { isRetired } from "@/lib/retired-series";
 import { pageState, staleBadge, toEntry } from "@/lib/series-data";
 import { createClient } from "@/lib/supabase/server";
@@ -93,12 +94,20 @@ async function SeriesPage({ params }: { params: Params }) {
   }
 
   const latest = loaded.points[loaded.points.length - 1];
-  const stale = staleBadge({
-    latestDate: latest.date,
-    lastUpdate: loaded.lastUpdate,
-    threshold: loaded.row.stale_after_business_days,
-    now,
-  });
+  // A policy rate read from a central bank's own page (SPEC-0018 REQ-1820; PLAN-0012 T5) is stored once per value, so
+  // the age of its newest observation says nothing: its "stale" mark follows the last accepted read of that page, by
+  // the one rule the country page's figure uses (lib/economy/policy-rate.ts). Asked for the owner alone — a viewer
+  // never reaches this state for such a series (its source is not shareable: "not-shared" above).
+  const policy = loaded.role === "owner" ? policyRateOf(id) : undefined;
+  const policyRead = policy ? await cachedLastSuccess(supabase, [policy.source]) : null;
+  const stale = policy
+    ? policyStaleBadge(policyRead, now)
+    : staleBadge({
+        latestDate: latest.date,
+        lastUpdate: loaded.lastUpdate,
+        threshold: loaded.row.stale_after_business_days,
+        now,
+      });
   return (
     <main className="flex flex-col gap-[var(--card-gap)]">
       <SeriesView
@@ -106,7 +115,7 @@ async function SeriesPage({ params }: { params: Params }) {
         owned={OWNED_TYPES.has(loaded.row.instrument_type ?? "")}
         entry={entry}
         points={loaded.points}
-        retrievedOn={(loaded.lastUpdate ?? latest.date).slice(0, 10)}
+        retrievedOn={(policyRead ?? loaded.lastUpdate ?? latest.date).slice(0, 10)}
         stale={stale}
         digits={rateDigitsOf(entry.id)}
         forecastYear={isForecast(entry.id) ? now.getUTCFullYear() : undefined}

@@ -16,7 +16,7 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { ADDED_RATE, ALLOWED_NEW, collect, enter, GONE_WITH_THE_FOLD, inTheNewTemplate, items, keyFirst, keyLine, leave, missing, NEW_CARD_HEADINGS, onRecordsClock, open, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName, withoutAddedRate, withTodaysAddresses, withTwoTopics } from "./economy-record";
-import { ANALYSIS_BAD_LINKS, ANALYSIS_HEADLINE, ANALYSIS_MARK, ANALYSIS_OLD_MARK, FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { ANALYSIS_BAD_LINKS, ANALYSIS_HEADLINE, ANALYSIS_MARK, ANALYSIS_OLD_MARK, FAKE_URL, POLICY_RATES, policyDay, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const RECORD =withTodaysAddresses((JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
   states: Record<StateName, Record<OldPage, PageRecord>>;
@@ -749,4 +749,110 @@ test("Generate says why: where no analysis can be written the button is off and 
   const axe = await new AxeBuilder({ page }).include(ANALYSIS).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   expect(axe.violations.map((v) => `${v.id} — ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   expect(presses).toEqual([]);
+});
+
+// ---- SPEC-0018 step B2, PLAN-0012 T5: the policy rate read from the central banks' own pages (REQ-1820, REQ-1806;
+// AC-1825) ----
+// The fake's data (e2e/fake-supabase.ts POLICY_RATES, made-up numbers): Kazakhstan's page was last read 1 day ago,
+// Armenia's 4 days ago; Uzbekistan's one row is two years old. All five sources are the owner's alone.
+
+/** Pictures of the Kazakhstan page for the eye (PLAN-0012 T6), written by the check below as it goes. */
+const POLICY_SHOTS = path.resolve(__dirname, "../.tmp/em-policy-rate");
+const dayText = (iso: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+
+test("the policy rate, its date and its stale mark: the owner's fourth figure on the country page and its series page; a viewer's answers hold nothing of it", async ({ page, context }) => {
+  test.setTimeout(480_000);
+  const post = (p: string) => fetch(`${FAKE_URL}${p}`, { method: "POST" });
+  await post("/__fake/economy?emerging=1&policy=1");
+  await logIn(page);
+  await answerGenerate(page, IDLE);
+  const rate = (country: string) => POLICY_RATES.find((p) => p.country === country)!;
+  const [kz, uz, am] = [rate("Kazakhstan"), rate("Uzbekistan"), rate("Armenia")];
+  const tileOf = (id: string) => page.locator(`main [data-block="key"] [data-testid="tile"][href="/series/${id}"]`);
+  const raw = async (address: string) => (await context.request.get(address)).text(); // the answer as it left the server
+  /** One plain request for the page, every kept entry stale: its answer and what it asked the database. */
+  const cold = async (address: string) => {
+    await post("/__fake/reset");
+    await post("/__fake/counts");
+    const html = await raw(address);
+    const counts = (await (await fetch(`${FAKE_URL}/__fake/counts`)).json()) as { detail: Record<string, number> };
+    return { html, asked: JSON.stringify(counts.detail), lastSuccess: Object.entries(counts.detail).filter(([shape]) => shape.includes("last_success")).reduce((n, [, calls]) => n + calls, 0) };
+  };
+
+  // ---- the owner, Kazakhstan: four figures, the rate with the day it was last read, not stale ----
+  await open(page, KAZAKHSTAN);
+  const keyTiles = page.locator('main [data-block="key"] [data-testid="tile"]');
+  await expect(keyTiles).toHaveCount(4);
+  expect(await keyTiles.last().getAttribute("href"), "the policy rate is the fourth").toBe(`/series/${kz.id}`);
+  await expect(tileOf(kz.id).getByTestId("tile-title")).toHaveText("Kazakhstan Policy rate");
+  await expect(tileOf(kz.id).getByTestId("tile-value")).toHaveText("15.75%");
+  // its newest row is 60 days old and the registry's rule is 3 business days: the date is the read's, and so is the rule
+  await expect(tileOf(kz.id).getByTestId("tile-date")).toHaveText(`read ${dayText(policyDay(kz.readDaysAgo))}`);
+  await expect(tileOf(kz.id), "read a day ago").not.toContainText("stale");
+  expect(await keyLineFaults(page), "nothing of the four figures is cut").toEqual([]);
+  await expect(page.getByRole("region", { name: "Policy rate, history" }).getByTestId("policy-history")).toBeVisible();
+  await expect(page.locator('main footer [data-testid="sources"]')).toContainText(`${kz.credit}.`);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "no sideways scroll").toBeLessThanOrEqual(0);
+
+  // the pictures: 1440 and 375 px, light and dark
+  for (const [width, height] of [[1440, 900], [375, 812]] as const) {
+    await page.setViewportSize({ width, height });
+    await open(page, KAZAKHSTAN);
+    await expect(keyTiles).toHaveCount(4);
+    expect(await keyLineFaults(page), `${width} px: nothing of the four figures is cut`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${width} px: no sideways scroll`).toBeLessThanOrEqual(0);
+    await inBothThemes(page, async (theme) => {
+      await page.screenshot({ path: path.join(POLICY_SHOTS, `kazakhstan-${width}-${theme}.png`), fullPage: true });
+    });
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // ---- Armenia: last read 4 days ago — the last value and date, with the "stale" badge ----
+  await open(page, "/economy/armenia");
+  await expect(tileOf(am.id).getByTestId("tile-value")).toHaveText("7.25%");
+  await expect(tileOf(am.id).getByTestId("tile-date")).toHaveText(`read ${dayText(policyDay(am.readDaysAgo))}`);
+  await expect(tileOf(am.id).getByText("stale", { exact: true })).toBeVisible();
+
+  // ---- Uzbekistan: its page gives the day the rate is in force from; a row two years old is still shown ----
+  await open(page, "/economy/uzbekistan");
+  await expect(tileOf(uz.id).getByTestId("tile-value")).toHaveText("14.00%");
+  await expect(tileOf(uz.id).getByTestId("tile-date")).toHaveText(`in force from ${dayText(policyDay(uz.rows[0][0]))}`);
+  await expect(tileOf(uz.id)).not.toContainText("stale");
+
+  // ---- the series pages, where the tiles lead: the same rule ----
+  await page.goto(`/series/${kz.id}`);
+  await expect(page.getByRole("main")).toContainText(kz.credit, { timeout: 30_000 });
+  await expect(page.getByRole("main")).toContainText("15.75");
+  await expect(page.getByRole("main"), "a 60-day-old row read yesterday is not stale").not.toContainText("stale");
+  await page.goto(`/series/${am.id}`);
+  await expect(page.getByRole("main")).toContainText(`stale — last accepted read ${dayText(policyDay(am.readDaysAgo))}`, { timeout: 30_000 });
+
+  // ---- the owner's answer, cold: the check itself, and one read of the last accepted read ----
+  const owners = await cold(KAZAKHSTAN);
+  for (const words of [kz.id, kz.credit, "15.75%", "Policy rate"]) expect(owners.html, `the check itself: the owner's answer holds "${words}"`).toContain(words);
+  expect(owners.lastSuccess, "the owner's page reads the last accepted read once").toBe(1);
+
+  // ---- a viewer: three figures; the raw answers of the country page and of the series page hold no policy value,
+  // id, credit line or word of it, and the country page asks the database for none of it ----
+  const NOTHING_OF_IT = [...POLICY_RATES.flatMap((p) => [p.id, p.source, p.credit]), "POLICYRATE", "Policy rate", "policy-history", "base rate page", "policy rate page", "refinancing rate page", "last accepted read", `read ${dayText(policyDay(kz.readDaysAgo))}`];
+  await post("/__fake/today?role=viewer");
+  await open(page, KAZAKHSTAN);
+  await expect(keyTiles, "a viewer's Kazakhstan has three figures").toHaveCount(3);
+  await expect(tileOf(kz.id)).toHaveCount(0);
+  const viewers = await cold(KAZAKHSTAN);
+  expect(viewers.html, "the check itself: the answer is the page").toContain("Kazakhstan key figures");
+  for (const words of NOTHING_OF_IT) expect(viewers.html, `a viewer's answer for the country page holds "${words}"`).not.toContain(words);
+  expect(viewers.html, "a viewer's answer for the country page holds the rate").not.toMatch(/\b15\.75\b/);
+  expect(viewers.lastSuccess, "a viewer's page does not ask for the last accepted read").toBe(0);
+  for (const p of POLICY_RATES) expect(viewers.asked, `a viewer's page names ${p.id} to the database`).not.toContain(p.id);
+  // the series page: the registry's name and the plain sentence — no value, no date of it, no credit line
+  const series = await cold(`/series/${kz.id}`);
+  expect(series.html, "the check itself: the answer is the page").toContain("This data is not available to viewers yet");
+  for (const words of [...POLICY_RATES.flatMap((p) => [p.credit]), "base rate page", "last accepted read", "Retrieved", `read ${dayText(policyDay(kz.readDaysAgo))}`]) expect(series.html, `a viewer's answer for the series page holds "${words}"`).not.toContain(words);
+  for (const value of [/\b15\.75\b/, /\b16\.5\b/, /\b14\.25\b/]) expect(series.html, `a viewer's answer for the series page holds ${value}`).not.toMatch(value);
+  expect(series.lastSuccess, "a viewer's series page does not ask for the last accepted read").toBe(0);
+  // a country whose page a viewer does not have: "not found", and nothing of the rate
+  const armenia = await raw("/economy/armenia");
+  for (const words of NOTHING_OF_IT) expect(armenia, `a viewer's answer for Armenia holds "${words}"`).not.toContain(words);
+  expect(armenia, "a viewer's answer for Armenia holds the rate").not.toMatch(/\b7\.25\b/);
 });

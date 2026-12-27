@@ -14,7 +14,8 @@ import FeedCards, { type CardItem } from "@/app/components/FeedCards";
 import { BarsLineChart, LinesChart } from "@/app/components/lazy-charts";
 import { NoData } from "@/app/components/Page";
 import { CardSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
-import { KEY_LINE, type CaptionPart, type ChartSpec, type Country, type GroupSpec, type LineSpec, type NewsSpec, type TileSpec } from "@/lib/economy/countries";
+import { KEY_LINE, type CaptionPart, type ChartSpec, type Country, type GroupSpec, type LineSpec, type NewsSpec, type PolicyRateSpec, type TileSpec } from "@/lib/economy/countries";
+import { policyDate, policyStale } from "@/lib/economy/policy-rate";
 import { formatDate, formatPeriod, formatValue, periodOf, RATE_DIGITS } from "@/lib/format";
 import { keepCase } from "@/lib/keep-case";
 import { FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE } from "@/lib/registry";
@@ -32,17 +33,21 @@ import { netAssetsTile, participantsTile, PORTFOLIOS, portfolioTile, weekly } fr
 import { difference, monthlyAverage, monthlyStep, monthsBefore, rowsByDate, yoy } from "@/lib/transforms";
 
 type Role = "owner" | "viewer";
-type Data = { series: Map<string, SeriesData>; role: Role; now: Date; today: string; frequency: boolean; leaveOut: boolean };
+type Data = { series: Map<string, SeriesData>; role: Role; now: Date; today: string; frequency: boolean; leaveOut: boolean; policyRead: string | null; ownerOnly: Set<string> };
 type Rows = ReturnType<typeof rowsByDate>;
 
 const PLAIN_LINE = "text-sm text-muted-foreground";
 
 const since = (from: { months: number } | { since: string }, today: string) => ("months" in from ? monthsBefore(today, from.months) : from.since);
 
-/** The windows of the entry's one read of series, as lib/cached.ts cachedMany takes them. */
-export function windowsOf(entry: Country, today: string): { ids: string[]; since: string }[] {
-  return entry.reads.map((r) => ({ ids: r.ids, since: since(r, today) }));
+/** The windows of the entry's one read of series, as lib/cached.ts cachedMany takes them. `owner`: the reader is the
+ *  owner, as the database said — only then are a window's owner-only series asked for. */
+export function windowsOf(entry: Country, today: string, owner = false): { ids: string[]; since: string }[] {
+  return entry.reads.map((r) => ({ ids: owner && r.owner ? [...r.ids, ...r.owner] : r.ids, since: since(r, today) }));
 }
+
+/** The series of the entry that are the owner's alone to ask for. */
+const ownerOnlyIds = (entry: Country) => new Set(entry.reads.flatMap((r) => r.owner ?? []));
 
 /** The region of lib/news-regions.ts whose stored news the entry shows (its sources and its credit line); null for an
  *  entry with no news, or with one country's own. */
@@ -102,14 +107,30 @@ function forecastTile(spec: Extract<TileSpec, { kind: "forecast" }>, d: Data): T
 /** The tile, with its series' frequency after its period where the entry asks for it. */
 function tileOf(spec: TileSpec, d: Data): Tile {
   const tile = plainTile(spec, d);
-  const frequency = d.frequency && "base" in spec ? d.series.get(spec.base)?.row.frequency : undefined;
+  // (a policy rate's date says what it is by itself: "in force from …", "read …")
+  const frequency = d.frequency && "base" in spec && spec.kind !== "policy-rate" ? d.series.get(spec.base)?.row.frequency : undefined;
   return frequency && tile.date ? { ...tile, date: `${tile.date}, ${periodOf(frequency)}` } : tile;
+}
+
+/** A policy rate read from a central bank's own page (SPEC-0018 REQ-1820): the owner's alone — for anyone else it has
+ *  no value whatever was read, and so no place on a page that leaves out what is missing; absent too while no accepted
+ *  read is known. Its date and its "stale" mark follow the last accepted read (lib/economy/policy-rate.ts), never the
+ *  registry's rule for the newest observation. */
+function policyTile(spec: PolicyRateSpec, d: Data): Tile {
+  const tile = buildTile({ base: spec.base, derive: "raw" }, d.series, d.role, d.now);
+  const latest = d.series.get(spec.base)?.points.at(-1);
+  if (d.role !== "owner" || tile.value === null || !latest || !d.policyRead) {
+    return { ...tile, value: null, date: null, changes: [], spark: [], stale: false, note: d.role === "owner" ? (tile.note ?? "No accepted read yet") : "This data is not available to viewers yet" };
+  }
+  return { ...tile, date: policyDate(spec.dated, latest.date, d.policyRead), stale: policyStale(d.policyRead, d.now) };
 }
 
 function plainTile(spec: TileSpec, d: Data): Tile {
   switch (spec.kind) {
     case "forecast":
       return forecastTile(spec, d);
+    case "policy-rate":
+      return policyTile(spec, d);
     case "series":
       return buildTile(spec, d.series, d.role, d.now);
     case "fund-net-assets":
@@ -121,10 +142,11 @@ function plainTile(spec: TileSpec, d: Data): Tile {
   }
 }
 
-/** Whether anything of a series can be shown to this reader: it is stored, and its source is theirs to see. */
+/** Whether anything of a series can be shown to this reader: it is stored, and its source is theirs to see. A series
+ *  the entry asks for only for the owner is never a viewer's, whatever the rows say. */
 function shown(id: string, d: Data): boolean {
   const s = d.series.get(id);
-  return Boolean(s && s.points.length > 0 && (d.role === "owner" || s.shareable));
+  return Boolean(s && s.points.length > 0 && (d.role === "owner" || (s.shareable && !d.ownerOnly.has(id))));
 }
 
 const linesOf = (chart: ChartSpec): LineSpec[] => (chart.kind === "lines" ? chart.lines : [chart.bars, chart.line]);
@@ -357,6 +379,7 @@ export default function CountryView({
   role,
   news,
   analysis = null,
+  policyRead = null,
   now,
 }: {
   entry: Country;
@@ -365,9 +388,12 @@ export default function CountryView({
   news: StoredNews | null;
   /** what was read for "What is happening"; null for a page with no analysis */
   analysis?: CountryAnalysis | null;
+  /** when the page of the entry's policy rate last gave an accepted read (an ISO time), asked for the owner alone;
+   *  null when the entry has no such rate, the reader is not the owner, or none is known */
+  policyRead?: string | null;
   now: Date;
 }) {
-  const d: Data = { series, role, now, today: now.toISOString().slice(0, 10), frequency: entry.frequency === true, leaveOut: entry.leaveOut === true };
+  const d: Data = { series, role, now, today: now.toISOString().slice(0, 10), frequency: entry.frequency === true, leaveOut: entry.leaveOut === true, policyRead: role === "owner" ? policyRead : null, ownerOnly: ownerOnlyIds(entry) };
   const spec = entry.news;
   const region = newsRegionOf(entry);
   const headlines = headlinesOf(spec, news, now);
@@ -488,15 +514,21 @@ export default function CountryView({
  *  line, each group's other figures and its charts, the news — in the page's order. */
 export function CountrySkeleton({ entry }: { entry: Country }) {
   const above = [...entry.keyFigures.tiles.slice(0, KEY_LINE), ...(entry.exchangeRates?.tiles ?? [])].map((t) => JSON.stringify(t));
+  // the placeholders are sent before the reader's role is known: nothing of what is the owner's alone has a shape or
+  // a name among them
+  const ownerOnly = ownerOnlyIds(entry);
+  const open = (t: TileSpec) => !("base" in t && ownerOnly.has(t.base));
   return (
     <>
-      <TilesSkeleton count={entry.keyFigures.tiles.slice(0, KEY_LINE).length} label={entry.keyFigures.label} />
+      <TilesSkeleton count={entry.keyFigures.tiles.slice(0, KEY_LINE).filter(open).length} label={entry.keyFigures.label} />
       {[...entry.indicators, ...entry.more].map((g) => {
-        const rest = g.tiles.filter((t) => !above.includes(JSON.stringify(t))).length;
+        const rest = g.tiles.filter((t) => open(t) && !above.includes(JSON.stringify(t))).length;
+        const charts = g.charts.filter((c) => linesOf(c).every((l) => !ownerOnly.has(l.series)));
+        if (!rest && !charts.length) return null;
         return (
           <div key={g.label} className={STACK}>
             {rest ? <TilesSkeleton count={rest} label={g.label} /> : null}
-            {g.charts.map((c) => (
+            {charts.map((c) => (
               <CardSkeleton key={c.testId} label={c.label} />
             ))}
           </div>

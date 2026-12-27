@@ -16,8 +16,14 @@ import { UNITED_STATES } from "./united-states";
 
 /** A tile: a registry series (lib/overview.ts buildTile), or one of the fund tiles of lib/pension.ts. These can stand in
  *  the key line; a forecast cannot. */
+/** A policy rate read from a central bank's own page (SPEC-0018 REQ-1820): the owner's alone. `source`: that page's
+ *  own source, whose newest successful run is the last accepted read. `dated`: what the figure's date is — the day the
+ *  rate is "in force from" where the page gives it, else the day it was last "read" (lib/economy/policy-rate.ts). */
+export type PolicyRateSpec = { kind: "policy-rate"; base: string; source: string; dated: "in force from" | "read" };
+
 export type KeyTileSpec =
   | ({ kind: "series" } & TileDef)
+  | PolicyRateSpec
   | { kind: "fund-net-assets" }
   | { kind: "fund-portfolio-return"; portfolio: (typeof PORTFOLIOS)[number]["id"] }
   | { kind: "fund-participants" };
@@ -106,8 +112,10 @@ export type Country = {
    *  without it the place stays, with a note */
   leaveOut?: true;
   /** the page's one read of series, window by window: the same windows as before the move, so what is kept between
-   *  requests (lib/cached.ts) is shared with every other page that asks for them */
-  reads: ({ ids: string[] } & ({ months: number } | { since: string }))[];
+   *  requests (lib/cached.ts) is shared with every other page that asks for them. `owner`: series of the same window
+   *  that are asked for only when the reader is the owner (a policy rate: SPEC-0018 REQ-1820) — a viewer's read does
+   *  not name them at all */
+  reads: ({ ids: string[]; owner?: string[] } & ({ months: number } | { since: string }))[];
   /** The key line at the top of the page (SPEC-0018 REQ-1801, REQ-1802): an ordered list of candidates, each a tile that one of
    *  the groups below also names; the line shows the first KEY_LINE of them, and a figure drawn there is not drawn a
    *  second time in its group. `look`: full tiles, or the short row of key figures — as the page drew them before. */

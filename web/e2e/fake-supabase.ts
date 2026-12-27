@@ -783,6 +783,34 @@ function emergingRows(key: string, rows: Record<string, unknown>[]): Record<stri
   return rows;
 }
 
+// SPEC-0018 step B2 / PLAN-0012 T5 (AC-1825): the five policy rates read from the central banks' own pages, switched on
+// for a test's own length through POST /__fake/economy?emerging=1&policy=1 and off again by any call without it.
+//   policy=1   five sources of their own (as the migration 20261225001000 registers them: none is shareable), five
+//              series "Per decision" with the registry's stale rule 3, MADE-UP histories, and each source's newest
+//              successful run: Kazakhstan's page was last read 1 day ago, Armenia's 4 days ago (so its rate is stale),
+//              the others' 1 day ago. Kazakhstan's and Armenia's pages give no date (the figure reads "read …");
+//              Uzbekistan's one row is two years old ("in force from …") and is still shown.
+// Without the switch none of it is in the registry, the observations or the runs — every other check's data.
+let economyPolicy = false;
+export const POLICY_RATES = [
+  { country: "Kazakhstan", id: "NBKPOLICYRATE", source: "nbkpolicy", credit: "Sample: National Bank of Kazakhstan, base rate page", readDaysAgo: 1, rows: [[800, 14.25], [400, 16.5], [60, 15.75]] },
+  { country: "Uzbekistan", id: "CBUPOLICYRATE", source: "cbupolicy", credit: "Sample: Central Bank of Uzbekistan, policy rate page", readDaysAgo: 1, rows: [[730, 14]] },
+  { country: "Kyrgyzstan", id: "NBKRPOLICYRATE", source: "nbkrpolicy", credit: "Sample: National Bank of the Kyrgyz Republic, policy rate page", readDaysAgo: 1, rows: [[500, 13], [90, 12]] },
+  { country: "Armenia", id: "CBAPOLICYRATE", source: "cbapolicy", credit: "Sample: Central Bank of Armenia, policy rate page", readDaysAgo: 4, rows: [[900, 7.75], [200, 7.25]] },
+  { country: "Azerbaijan", id: "CBARPOLICYRATE", source: "cbarpolicy", credit: "Sample: Central Bank of Azerbaijan, refinancing rate page", readDaysAgo: 1, rows: [[300, 7.25], [45, 6.5]] },
+] as const;
+/** The day `n` days ago, as the fake's policy rows and runs are dated. */
+export const policyDay = (n: number) => daysAgo(n);
+function policyRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
+  if (key === "core.sources") return [...rows, ...POLICY_RATES.map((p) => ({ id: p.source, name: p.credit.replace("Sample: ", ""), shareable: false }))];
+  if (key === "core.series") {
+    return [...rows, ...POLICY_RATES.map((p) => ({ ...GEO_ROW(p.id, p.source, `${p.country} Policy rate`, "Percent", "%", "Per decision", p.credit), stale_after_business_days: 3 }))];
+  }
+  if (key === "markets.observations_latest") return [...rows, ...POLICY_RATES.flatMap((p) => obs(p.id, p.rows.map(([ago, value]) => ({ date: daysAgo(ago), value }))))];
+  if (key === "core.last_success") return [...rows, ...POLICY_RATES.map((p) => ({ source_id: p.source, ended_at: `${daysAgo(p.readDaysAgo)}T03:10:00Z` }))];
+  return rows;
+}
+
 // SPEC-0024 / PLAN-0015 T2: the Euro area, the United Kingdom and Japan, switched on for a test's own length through
 // POST /__fake/economy?three=1 and off again by any call without it.
 //   three=1   the 18 series of the migrations 20261226001500, 20261226001600 and 20261226001700 with MADE-UP numbers
@@ -878,6 +906,8 @@ function threeRows(key: string, rows: Record<string, unknown>[]): Record<string,
 function readableRows(key: string, rows: Record<string, unknown>[]): Record<string, unknown>[] {
   let out = economyLate ? lateRows(key, rows) : rows;
   if (economyEmerging) out = emergingRows(key, out);
+  // (a viewer's observations are filtered below by a registry that does not hold these five: none reaches a viewer)
+  if (economyPolicy) out = policyRows(key, out);
   if (economyThree) out = threeRows(key, out);
   if (economyStaleKey) out = staleKeyRows(economyStaleKey, key, out);
   if (economyUs) out = usRows(key, out);
@@ -1538,6 +1568,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     economyUs = url.searchParams.get("us") === "1";
     economyStaleKey = STALE_KEY_SERIES[url.searchParams.get("stalekey") ?? ""] ?? null;
     economyEmerging = url.searchParams.get("emerging") === "1";
+    economyPolicy = url.searchParams.get("policy") === "1";
     economyThree = url.searchParams.get("three") === "1";
     analysisPictures = url.searchParams.get("analysis") === "pictures";
     await tellSite(url.searchParams);

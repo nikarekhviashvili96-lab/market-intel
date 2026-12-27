@@ -30,11 +30,14 @@ const PAGES: { name: string; path: string; portfolio?: true; limit?: { cold: num
   // one opened also reads which countries the reader has; the others find that kept. Armenia's page came on 2026-12-26
   // with its central bank's rate (D-144): the same limits as its neighbours, not measured on the build machine.
   // PLAN-0013 T8: one more on a cold start, the country's news.
-  { name: "Kazakhstan", path: "/economy/kazakhstan", limit: { cold: 16, warm: 2 } },
-  { name: "Uzbekistan", path: "/economy/uzbekistan", limit: { cold: 9, warm: 2 } },
-  { name: "Kyrgyzstan", path: "/economy/kyrgyzstan", limit: { cold: 9, warm: 2 } },
-  { name: "Armenia", path: "/economy/armenia", limit: { cold: 9, warm: 2 } },
-  { name: "Azerbaijan", path: "/economy/azerbaijan", limit: { cold: 9, warm: 2 } },
+  // PLAN-0012 T5: one more on the owner's cold start — when the page of the country's policy rate last gave an accepted
+  // read (`core.last_success`), kept between requests, so the warm limits stay. The rate's own rows ride in a read the
+  // page made before. Not measured on the build machine (this check runs in CI): each limit is the old one plus one.
+  { name: "Kazakhstan", path: "/economy/kazakhstan", limit: { cold: 17, warm: 2 } },
+  { name: "Uzbekistan", path: "/economy/uzbekistan", limit: { cold: 10, warm: 2 } },
+  { name: "Kyrgyzstan", path: "/economy/kyrgyzstan", limit: { cold: 10, warm: 2 } },
+  { name: "Armenia", path: "/economy/armenia", limit: { cold: 10, warm: 2 } },
+  { name: "Azerbaijan", path: "/economy/azerbaijan", limit: { cold: 10, warm: 2 } },
   { name: "News", path: "/news/global" },
   { name: "Radar", path: "/regulatory/radar" },
   { name: "Digest", path: "/markets/digest" },
