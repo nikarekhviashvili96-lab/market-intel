@@ -17,19 +17,28 @@
 #
 # The repository, its run pages and its logs are public: the owner's choices travel only through the database, the
 # run's name holds no request, full output and the step summary stay off, no file is uploaded, and the log shows counts.
+#
+# The weekly kind (SPEC-0020, PLAN-0011 T9) has its own two jobs after the regulatory kind's two, `weekly-slot` and
+# `weekly`, with the same route: the same question (ingest/weekly_schedule.py, for a week named by its Friday), the same
+# writer limits, tools and denied files, and the same one group, so one writer runs at a time over both kinds. Its two
+# backups are the Saturday entries. Which kind a start is: a dispatch by its `kind` input; a backup by the cron line of
+# this file that fired (`github.event.schedule`, compared with the two Saturday entries written out — nothing else of
+# an event is read). A start of one kind skips the other kind's slot, and with it that kind's writer job.
 name: newsletter
-run-name: newsletter ${{ github.event_name == 'schedule' && 'regulatory scheduled backup' || format('{0} {1}{2}', inputs.kind, inputs.origin, inputs.period && format(' {0}', inputs.period) || '') }}
+run-name: newsletter ${{ github.event_name == 'schedule' && ((github.event.schedule == '30 7 * * 6' || github.event.schedule == '30 9 * * 6') && 'weekly scheduled backup' || 'regulatory scheduled backup') || format('{0} {1}{2}', inputs.kind, inputs.origin, inputs.period && format(' {0}', inputs.period) || '') }}
 
 on:
   schedule:
     - cron: "30 6 3 * *"  # the first backup for the 04:30 UTC dispatch on the 3rd (10:30 Tbilisi)
     - cron: "30 8 3 * *"  # the second backup (12:30 Tbilisi)
+    - cron: "30 7 * * 6"  # weekly: the first backup for the 05:30 UTC dispatch on Saturdays (11:30 Tbilisi)
+    - cron: "30 9 * * 6"  # weekly: the second backup (13:30 Tbilisi)
   workflow_dispatch:
     inputs:
       kind:
         description: The kind of issue
         type: choice
-        options: [regulatory]
+        options: [regulatory, weekly]
         default: regulatory
       origin:
         description: Leave "generated" for a start by hand
@@ -37,7 +46,7 @@ on:
         options: [generated, scheduled]
         default: generated
       period:
-        description: A past month as YYYY-MM; empty for the last 30 days
+        description: "Regulatory: a past month as YYYY-MM, empty for the last 30 days. Weekly: the week's Friday as YYYY-MM-DD, empty for the last finished week"
         type: string
         default: ""
       request:
@@ -52,6 +61,8 @@ jobs:
   slot:
     # A start by hand or by the site passes without a step. A scheduled start and a backup ask the database and the run
     # list; with no answer the output is 'false' — and the job has failed, so GitHub emails the owner.
+    # A start of a weekly kind (a dispatch of that kind, or a Saturday backup) skips this job, and so the `write` job.
+    if: inputs.kind != 'weekly' && inputs.kind != 'weekly-facts' && !(github.event_name == 'schedule' && (github.event.schedule == '30 7 * * 6' || github.event.schedule == '30 9 * * 6'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -229,3 +240,183 @@ jobs:
           EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
           RETRY_FILE: ${{ steps.retry.outputs.execution_file }}
         run: rm -f writer/*.json "$RUNNER_TEMP/newsletter.json" "$RUNNER_TEMP/newsletter-first-answer.json" ${EXECUTION_FILE:+"$EXECUTION_FILE"} ${RETRY_FILE:+"$RETRY_FILE"}
+
+  # ── The weekly kind (SPEC-0020 REQ-2009; PLAN-0011 T9). The two jobs below are the two above, built again for the
+  # kind "weekly": nothing of the regulatory kind's jobs is shared but the group. Their step names begin with "Weekly:".
+  weekly-slot:
+    # As `slot`, for a start of the weekly kind: a dispatch with the kind "weekly", or a Saturday backup. A start by
+    # hand or by the site passes without a step; a scheduled start and a backup ask the database and the run list.
+    if: inputs.kind == 'weekly' || (github.event_name == 'schedule' && (github.event.schedule == '30 7 * * 6' || github.event.schedule == '30 9 * * 6'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.check.outputs.run || (github.event_name == 'workflow_dispatch' && inputs.origin == 'generated' && 'true') || 'false' }}
+      kind: ${{ steps.check.outputs.kind }}
+      origin: ${{ steps.check.outputs.origin }}
+      period: ${{ steps.check.outputs.period }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        if: github.event_name == 'schedule' || inputs.origin == 'scheduled'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        id: python
+        if: github.event_name == 'schedule' || inputs.origin == 'scheduled'
+        with:
+          python-version: "3.12"
+      - name: "Weekly: restore the cached .venv"
+        id: venv
+        if: github.event_name == 'schedule' || inputs.origin == 'scheduled'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('ingest/requirements.txt') }}
+      - name: "Weekly: the project's .venv from the pinned ingest/requirements.txt"
+        if: (github.event_name == 'schedule' || inputs.origin == 'scheduled') && steps.venv.outputs.cache-hit != 'true'
+        run: bash scripts/setup_venv.sh
+      # The run list is read with the job's own token; the names in it are compared with fixed words and never printed.
+      - name: "Weekly: scheduled only — does the week's letter exist, or is an earlier run on it?"
+        id: check
+        if: github.event_name == 'schedule' || inputs.origin == 'scheduled'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          EVENT_NAME: ${{ github.event_name }}
+          ISSUE_KIND: ${{ inputs.kind }}
+          ISSUE_ORIGIN: ${{ inputs.origin }}
+          ISSUE_PERIOD: ${{ inputs.period }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.weekly_schedule'
+
+  weekly:
+    needs: weekly-slot
+    if: needs.weekly-slot.outputs.run == 'true'
+    # the same group as `write`: one writer at a time over both kinds, and a waiting run is never cancelled
+    concurrency:
+      group: newsletter-writer
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: "Weekly: stop when GitHub's debug log is on (the log is public, and it could show source texts)"
+        if: runner.debug == '1'
+        run: |
+          echo "weekly: stopped, because debug logging is on; start the run again without it"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        id: python
+        with:
+          python-version: "3.12"
+      - name: "Weekly: restore the cached .venv"
+        id: venv
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('ingest/requirements.txt') }}
+      - name: "Weekly: the project's .venv from the pinned ingest/requirements.txt"
+        if: steps.venv.outputs.cache-hit != 'true'
+        run: bash scripts/setup_venv.sh
+      # As in `write`: the slot's yes can be old by now, so a scheduled start asks the database once more here, inside the
+      # group, about the week the slot checked. Already written: every later step but the last is skipped and the job
+      # ends green. The database cannot be read: the job fails, and nothing is read or written.
+      - name: "Weekly: scheduled only — is the week's letter written by now?"
+        id: again
+        if: needs.weekly-slot.outputs.origin == 'scheduled'
+        env:
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          ISSUE_KIND: ${{ needs.weekly-slot.outputs.kind }}
+          ISSUE_ORIGIN: ${{ needs.weekly-slot.outputs.origin }}
+          ISSUE_PERIOD: ${{ needs.weekly-slot.outputs.period }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.weekly_schedule again'
+      - name: "Weekly: reading sources (counts only in the log)"
+        id: prepare
+        if: steps.again.outputs.written != 'true'
+        env:
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          # a backup has no inputs: the slot's checked kind, origin and week stand in for them
+          ISSUE_KIND: ${{ inputs.kind || needs.weekly-slot.outputs.kind }}
+          ISSUE_ORIGIN: ${{ inputs.origin || needs.weekly-slot.outputs.origin }}
+          ISSUE_PERIOD: ${{ inputs.period || needs.weekly-slot.outputs.period }}
+          ISSUE_REQUEST: ${{ inputs.request }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.weekly prepare writer "$RUNNER_TEMP/weekly.json"'
+      # The step's id is not `prompt`, so that every use of this kind's instructions can be told from the other kind's.
+      - name: "Weekly: the writer's instructions and answer shape"
+        id: letter
+        if: steps.again.outputs.written != 'true'
+        run: |
+          {
+            echo "schema=$(python -c 'import json; print(json.dumps(json.load(open("ingest/weekly_schema.json")), separators=(",", ":")))')"
+            echo "text<<PROMPT_END"
+            cat ingest/weekly_prompt.md
+            echo "PROMPT_END"
+          } >> "$GITHUB_OUTPUT"
+      # The writer's limits, its one tool and the denied files are those of the `write` job, to the letter; a test
+      # compares the two.
+      - name: "Weekly: writing"
+        id: writer
+        if: steps.again.outputs.written != 'true'
+        continue-on-error: true  # no answer → the guard stores the issue as refused and fails the run
+        timeout-minutes: 8
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          prompt: ${{ steps.letter.outputs.text }}
+          claude_args: >-
+            --model sonnet
+            --max-turns 30
+            --permission-mode default
+            --allowedTools "Read(./writer/index.json),Read(./writer/sources-1.json),Read(./writer/sources-2.json),Read(./writer/sources-3.json),Read(./writer/sources-4.json),Read(./writer/sources-5.json),Read(./writer/sources-6.json),Read(./writer/sources-7.json),Read(./writer/sources-8.json),Read(./writer/sources-9.json),Read(./writer/sources-10.json),Read(./writer/sources-11.json)"
+            --setting-sources user
+            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Task,TodoWrite,Read(//proc/**),Read(/${{ runner.temp }}/**),Read(./.git/**),Read(./.venv/**),Read(./.claude/**),Read(./.githooks/**),Read(./.github/**),Read(./.obsidian/**),Read(./design/**),Read(./docs/**),Read(./evals/**),Read(./ingest/**),Read(./memory/**),Read(./orchestration/**),Read(./research/**),Read(./scripts/**),Read(./supabase/**),Read(./tasks/**),Read(./tests/**),Read(./tools/**),Read(./web/**),Read(./.editorconfig),Read(./.env.example),Read(./.gitattributes),Read(./.gitignore),Read(./AGENTS.md),Read(./CLAUDE.md),Read(./LICENSE),Read(./README.md),Read(./REVIEW.md),Read(./intent.md),Read(./plan.md),Read(./process.md),Read(./progress.md),Read(./pyproject.toml)"
+            --json-schema '${{ steps.letter.outputs.schema }}'
+      - name: "Weekly: checking the first answer (format faults only → a second attempt with the list)"
+        id: check
+        if: ${{ !cancelled() && steps.again.outputs.written != 'true' && steps.prepare.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.weekly guard "$RUNNER_TEMP/weekly.json" "${EXECUTION_FILE:-missing}" --feedback writer/feedback.json'
+      - name: "Weekly: writing, the second attempt with the list of faults"
+        id: retry
+        if: ${{ !cancelled() && steps.again.outputs.written != 'true' && steps.check.outputs.retry == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 6
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          prompt: |
+            ${{ steps.letter.outputs.text }}
+
+            Second attempt: your first answer broke the rules listed in ./writer/feedback.json (`problems`; your first
+            answer is `first_answer`). Read that file and the prepared files, fix every listed problem, keep what was
+            right, and answer again in full with the structured output only.
+          claude_args: >-
+            --model sonnet
+            --max-turns 30
+            --permission-mode default
+            --allowedTools "Read(./writer/index.json),Read(./writer/sources-1.json),Read(./writer/sources-2.json),Read(./writer/sources-3.json),Read(./writer/sources-4.json),Read(./writer/sources-5.json),Read(./writer/sources-6.json),Read(./writer/sources-7.json),Read(./writer/sources-8.json),Read(./writer/sources-9.json),Read(./writer/sources-10.json),Read(./writer/sources-11.json),Read(./writer/feedback.json)"
+            --setting-sources user
+            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Task,TodoWrite,Read(//proc/**),Read(/${{ runner.temp }}/**),Read(./.git/**),Read(./.venv/**),Read(./.claude/**),Read(./.githooks/**),Read(./.github/**),Read(./.obsidian/**),Read(./design/**),Read(./docs/**),Read(./evals/**),Read(./ingest/**),Read(./memory/**),Read(./orchestration/**),Read(./research/**),Read(./scripts/**),Read(./supabase/**),Read(./tasks/**),Read(./tests/**),Read(./tools/**),Read(./web/**),Read(./.editorconfig),Read(./.env.example),Read(./.gitattributes),Read(./.gitignore),Read(./AGENTS.md),Read(./CLAUDE.md),Read(./LICENSE),Read(./README.md),Read(./REVIEW.md),Read(./intent.md),Read(./plan.md),Read(./process.md),Read(./progress.md),Read(./pyproject.toml)"
+            --json-schema '${{ steps.letter.outputs.schema }}'
+      - name: "Weekly: checking every number, date and link, then storing the letter (or storing it as refused and failing)"
+        if: ${{ !cancelled() && steps.again.outputs.written != 'true' && steps.prepare.outcome == 'success' }}
+        env:
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
+          RETRY_FILE: ${{ steps.retry.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.weekly guard "$RUNNER_TEMP/weekly.json" "${EXECUTION_FILE:-missing}" ${RETRY_FILE:+"$RETRY_FILE"}'
+      - name: "Weekly: remove the sources and Claude's output from the runner"
+        if: always()
+        env:
+          EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
+          RETRY_FILE: ${{ steps.retry.outputs.execution_file }}
+        run: rm -f writer/*.json "$RUNNER_TEMP/weekly.json" "$RUNNER_TEMP/weekly-first-answer.json" ${EXECUTION_FILE:+"$EXECUTION_FILE"} ${RETRY_FILE:+"$RETRY_FILE"}
