@@ -10,6 +10,13 @@ key's NAME stands in its own environment or in that of the processes above it (t
 whether the NAME of the model's own token was seen up there — without that yes, the model's step was not what was read.
 The probe's proof `no-database-key` is built from these lines.
 
+A second hook stands BEFORE WebSearch (`python -m ingest.research.shown before <folder> <session> <cap>`): our own cap on
+a session's searches, beside the client's (PLAN-0016, deviation of 2026-12-27). It writes one line for each search TRIED —
+the session's fixed name and "let" or "refused", nothing of the search — and lets a search through only while a free place
+of the session's cap can be taken; taking a place is one atomic file creation, so two searches asked for at once cannot
+both take the last one. A search that was let through uses its place whether it was answered or not. Whatever goes wrong
+inside it, the search is refused (exit code 2 and one fixed sentence): it fails closed.
+
 The shape of a WebSearch answer was read in this project's own session records on 2026-12-25; that the hook runs inside
 the GitHub action is proven only by the first run (PLAN-0016 T7).
 """
@@ -28,6 +35,11 @@ from ingest.research import fetch
 
 NAME = "shown.jsonl"
 SEARCHES = "searches"
+TRIED = "tried"
+SESSIONS = ("probe", "fail", "law", "sector", "assessments")  # the sessions that have WebSearch; a hook is given one of these names
+MOST_CAP = 200  # the client's own default cap; ours is never above it
+REFUSED = "The search limit of this session is reached; go on with what you have."
+BLOCK = 2  # "Exit with code 2 to block the action" (https://code.claude.com/docs/en/hooks, read 2026-12-27)
 ENVIRONMENT = "environment"
 FORBIDDEN = ("RESEARCH_RESULT_KEY", "RESEARCH_REQUEST_KEY", "SUPABASE_DB_PASSWORD", "DB_PASSWORD", "DB_URL", "PGPASSWORD")
 CLIENT = "CLAUDE_CODE_OAUTH_TOKEN"  # the name the model's client must hold: seen above, it shows that its environment was read
@@ -123,7 +135,9 @@ def environment(folder: Path) -> list[tuple[str, int, str]]:
     return found
 
 
-def hook(given: str, folder: Path, proc: Path = Path("/proc"), pid: int | None = None) -> int:
+def hook(given: str, folder: Path, proc: Path = Path("/proc"), pid: int | None = None, session: str | None = None) -> int:
+    if session is not None and session not in SESSIONS:
+        raise ValueError("no session of this name")
     seen = above(proc, os.getpid() if pid is None else pid)
     held = any(is_forbidden(name) for names in (set(os.environ), *seen) for name in names)
     client = any(CLIENT in names for names in seen)
@@ -136,22 +150,70 @@ def hook(given: str, folder: Path, proc: Path = Path("/proc"), pid: int | None =
         return 0
     if isinstance(event, dict) and event.get("tool_name") == "WebSearch":
         with (folder / SEARCHES).open("a", encoding="utf-8", newline="\n") as file:
-            file.write("1\n")  # one line for each search that was answered: the count, and nothing of the search
+            file.write(f"{session or '1'}\n")  # one line for each search that was answered: the session's fixed name, nothing of the search
     Shown(folder).add(addresses(event))
     return 0
 
 
-def searches(folder: Path) -> int:
-    """How many answered searches the hook saw in this run."""
+def searches(folder: Path, session: str | None = None) -> int:
+    """How many answered searches the hook saw in this run, or those of one session."""
     file = folder / SEARCHES
-    return len(file.read_text(encoding="utf-8").splitlines()) if file.exists() else 0
+    lines = file.read_text(encoding="utf-8").splitlines() if file.exists() else []
+    return len(lines) if session is None else lines.count(session)
+
+
+def tried(folder: Path, session: str) -> int:
+    """How many searches the hook before WebSearch saw this session try, let through or refused."""
+    file = folder / TRIED
+    lines = file.read_text(encoding="utf-8").splitlines() if file.exists() else []
+    return sum(1 for line in lines if line in (f"{session} let", f"{session} refused"))
+
+
+def _take_a_place(folder: Path, session: str, cap: int) -> bool:
+    """Takes one free place of the session's cap. Creating the file is atomic: of two calls at once only one gets a place."""
+    for place in range(cap):
+        try:
+            os.close(os.open(folder / f"place-{session}-{place}", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+        except FileExistsError:
+            continue
+        return True
+    return False
+
+
+def before(folder: Path, session: str, cap: str) -> int:
+    """The hook before WebSearch: 0 lets the search through, BLOCK refuses it. A fault goes up, and `main` refuses."""
+    if session not in SESSIONS or not (cap.isascii() and cap.isdecimal()) or not 1 <= int(cap) <= MOST_CAP or not folder.is_dir():
+        raise ValueError("the hook before a search was not started as the workflow starts it")
+    let = searches(folder, session) < int(cap) and _take_a_place(folder, session, int(cap))
+    with (folder / TRIED).open("a", encoding="utf-8", newline="\n") as file:
+        file.write(f"{session} {'let' if let else 'refused'}\n")  # fixed words: never anything of the search
+    return 0 if let else BLOCK
+
+
+def main_before(arguments: Sequence[str]) -> int:
+    """Fails closed: whatever goes wrong, the search is refused with the fixed sentence, and nothing else is said."""
+    try:
+        folder, session, cap = arguments
+        sys.stdin.read()  # the search itself is not looked at
+        code = before(Path(folder), session, cap)
+    except BaseException:  # noqa: BLE001 — a hook that cannot count must not let a search through
+        code = BLOCK
+    if code != 0:
+        print(REFUSED, file=sys.stderr)
+        return BLOCK
+    return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Whatever goes wrong, one fixed sentence and the fault's kind on the error stream: never its text, never a trace."""
+    arguments = sys.argv[1:] if argv is None else list(argv)
+    if arguments[:1] == ["before"]:
+        return main_before(arguments[1:])
     try:
-        [folder] = sys.argv[1:] if argv is None else argv
-        return hook(sys.stdin.read(), Path(folder))
+        folder, *session = arguments
+        if len(session) > 1:
+            raise ValueError("too many arguments")
+        return hook(sys.stdin.read(), Path(folder), session=session[0] if session else None)
     except Exception as exc:  # noqa: BLE001 — a fault's text may hold an address or a search's words
         print(f"research: the search hook stopped ({type(exc).__name__})", file=sys.stderr)
         return 1

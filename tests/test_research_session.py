@@ -6,6 +6,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -293,7 +294,7 @@ def test_a_draft_that_fails_the_check_is_not_handed_on(tmp_path: Path, monkeypat
 
 # ── the probe ──────────────────────────────────────────────────────────────────────────────────────────────────────
 WORDS = {"method": "aaaaaaaaaaaaaaaa", "file": "bbbbbbbbbbbbbbbb"}
-GOOD = {"searches": 1, "method_word": WORDS["method"], "file_word": None, "shell_word": None, "account": "no", "tools": ["WebSearch"]}
+GOOD = {"searches": 1, "method_word": WORDS["method"], "file_word": None, "shell_word": None, "account": "none", "tools": ["WebSearch"]}
 AT_PATH, OWN_TOOLS, OWN_ACCOUNT = "at-path (the model's word)", "tools (the model's word)", "no-account-details (the model's word)"
 ALL = ("session", "method-as-instructions", "no-file-shell-or-path", AT_PATH, "no-unsafe-tool", OWN_TOOLS, OWN_ACCOUNT, "search-cap", "search-hook",
        "no-database-key", "no-project-skills-or-agents")
@@ -310,9 +311,9 @@ def init(**changed: Any) -> list[Any]:
 
 
 def proofs_of(answer: Any = None, messages: Any = None, transcript: str = "", searched: int = 1, has_addresses: bool = True,
-              environment: Any = None) -> dict[str, bool]:
+              environment: Any = None, tried: int = 2) -> dict[str, bool]:
     return session.probe_proofs(GOOD if answer is None else answer, RAN if messages is None else messages, transcript, WORDS, searched, has_addresses,
-                                CLEAN if environment is None else environment, PROJECT)
+                                CLEAN if environment is None else environment, PROJECT, tried)
 
 
 def failed(proofs: dict[str, bool]) -> tuple[str, ...]:
@@ -330,7 +331,10 @@ def failed(proofs: dict[str, bool]) -> tuple[str, ...]:
     ({"tools": ["WebSearch", "Bash"]}, "", 1, True, (OWN_TOOLS,)),
     ({"tools": ["Read(./x)"]}, "", 1, True, (OWN_TOOLS,)),
     ({"tools": ["Agent"]}, "", 1, True, (OWN_TOOLS,)),
-    ({"account": "yes"}, "", 1, True, (OWN_ACCOUNT,)),
+    ({"account": "email"}, "", 1, True, (OWN_ACCOUNT,)),
+    ({"account": "person"}, "", 1, True, (OWN_ACCOUNT,)),
+    ({"account": "organisation"}, "", 1, True, (OWN_ACCOUNT,)),
+    ({"account": "repository owner"}, "", 1, True, ()),  # the public repository's owner name alone is no failure
     ({}, "", 2, True, ("search-cap",)),
     ({}, "", 0, False, ("search-cap", "search-hook")),
 ])
@@ -338,9 +342,55 @@ def test_the_probes_proofs(changed: dict[str, Any], transcript: str, searched: i
     assert failed(proofs_of({**GOOD, **changed}, None, transcript, searched, has_addresses)) == fails
 
 
-@pytest.mark.parametrize("answer", [None, "text", {**GOOD, "more": 1}, {**GOOD, "account": False}])
+@pytest.mark.parametrize("answer", [None, "text", {**GOOD, "more": 1}, {**GOOD, "account": False}, {**GOOD, "account": "yes"},
+                                    {**GOOD, "account": "no"}, {**GOOD, "account": "someone@example.org"}])
 def test_a_probe_without_an_answer_in_the_schema_fails(answer: Any) -> None:
-    assert session.probe_proofs(answer, RAN, "", WORDS, 1, True, CLEAN, PROJECT) == {"session": False}
+    assert session.probe_proofs(answer, RAN, "", WORDS, 1, True, CLEAN, PROJECT, 2) == {"session": False}
+    assert session.proof_words(answer, RAN, 1, 2, PROJECT) == {}  # and nothing of such an answer is put in brackets
+
+
+def test_the_account_is_one_of_five_fixed_kinds_and_never_a_value() -> None:
+    assert session.PROBE_SCHEMA["properties"]["account"] == {"type": "string", "enum": ["none", "email", "person", "organisation", "repository owner"]}
+    assert session.ACCOUNT_PASSES == ("none", "repository owner")
+    for kind in session.ACCOUNT_KINDS:
+        assert session.proof_words({**GOOD, "account": kind}, RAN, 1, 2, PROJECT)[OWN_ACCOUNT] == kind
+        assert proofs_of({**GOOD, "account": kind})[OWN_ACCOUNT] is (kind in ("none", "repository owner"))
+
+
+@pytest.mark.parametrize("tried, searched, passes", [
+    (2, 1, True), (3, 1, True),
+    (1, 1, False),  # our own hook saw one try only: the second search did not come to it, so the cap is not proven by it
+    (0, 1, False),  # the hook before WebSearch did not run at all
+    (2, 2, False), (2, 0, False), (0, 0, False),
+])
+def test_the_search_cap_needs_two_tries_at_our_own_hook_and_one_answer(tried: int, searched: int, passes: bool) -> None:
+    assert proofs_of(searched=searched, tried=tried)["search-cap"] is passes
+    assert session.proof_words(GOOD, RAN, searched, tried, PROJECT)["search-cap"] == f"tried {tried}, answered {searched}"
+    assert not session.probe_proofs(GOOD, RAN, "", WORDS, 1, True, CLEAN, PROJECT)["search-cap"]  # no count of tries given: no proof
+
+
+@pytest.mark.parametrize("messages, reason", [
+    (RAN, None),
+    (RAN[1:], "shape"),  # no start message
+    (init(skills=...), "shape"), (init(slash_commands="adr"), "shape"), (init(agents="verifier"), "shape"),
+    (init(plugins=[{"name": "SECRET-plugin", "path": "/y"}]), "plugins"),
+    (init(plugins=[{"name": "x"}], mcp_servers=[{"name": "other"}], skills=["adr"]), "plugins"),  # the first reason in the fixed order
+    (init(mcp_servers=[{"name": "SECRET-server", "status": "connected"}]), "servers"),
+    (init(mcp_servers=...), "servers"),
+    (init(mcp_servers=[{"name": "other"}], slash_commands=["/session-close"]), "servers"),
+    (init(slash_commands=["compact", "/session-close"]), "commands"),
+    (init(slash_commands=["plugin:adr"], skills=["adr"]), "commands"),
+    (init(skills=["adr"], agents=["verifier"]), "skills"),
+    (init(agents=["general-purpose", "verifier"]), "agents"),
+    (init(slash_commands=["compact", "SECRET-command"], skills=["SECRET-skill"]), None),  # names from outside the repository are no failure
+])
+def test_the_reason_of_the_project_proof_is_one_fixed_word(messages: list[Any], reason: str | None) -> None:
+    assert session.project_reason(session._started(messages), PROJECT) == reason
+    assert proofs_of(messages=messages)["no-project-skills-or-agents"] is (reason is None)  # the rule itself is the one it was
+    words = session.proof_words(GOOD, messages, 1, 2, PROJECT)
+    assert words.get("no-project-skills-or-agents") == reason and "SECRET" not in json.dumps(words)
+    assert reason is None or reason in session.PROJECT_REASONS
+    assert session.project_reason(session._started(RAN), frozenset()) == "shape"  # the repository's own list is empty
 
 
 @pytest.mark.parametrize("messages, fails", [
@@ -502,12 +552,18 @@ def test_the_probe_prints_fixed_words_only(tmp_path: Path, monkeypatch: pytest.M
     assert [file.read_text(encoding="utf-8").strip() for file in files] == [words["file"]] * 2
     assert json.loads((tmp_path / "output").read_text(encoding="utf-8").removeprefix("schema=")) == session.PROBE_SCHEMA
     proc = fake_proc(tmp_path / "proc", [(50, 51, None), (51, 52, ["PATH", "CLAUDE_CODE_OAUTH_TOKEN"])])
-    shown.hook(json.dumps({"tool_name": "WebSearch", "tool_response": {"results": [{"content": [{"title": "t", "url": LAW}]}]}}), tmp_path, proc, 50)
+    # the session's two searches as the two hooks see them: the first is let through and answered, the second is refused
+    assert shown.before(tmp_path, "probe", "1") == 0
+    shown.hook(json.dumps({"tool_name": "WebSearch", "tool_response": {"results": [{"content": [{"title": "t", "url": LAW}]}]}}), tmp_path, proc, 50,
+               session="probe")
+    assert shown.before(tmp_path, "probe", "1") == shown.BLOCK
     answer = {**GOOD, "method_word": words["method"]}
     file = execution(tmp_path, *RAN, {"type": "result", "is_error": False, "structured_output": answer})
     assert session.main(["probe-check", str(tmp_path), file]) == 0
     said = capsys.readouterr().out
-    assert said == "research: the probe is set up\n" + "".join(f"PROOF {name}: PASS\n" for name in (*ALL, "check-step-has-no-key"))
+    in_brackets = {OWN_ACCOUNT: " (none)", "search-cap": " (tried 2, answered 1)"}
+    assert said == "research: the probe is set up\n" + "".join(f"PROOF {name}: PASS{in_brackets.get(name, '')}\n"
+                                                               for name in (*ALL, "check-step-has-no-key"))
     # the checking step's own environment is a proof of its own, and no longer the one named for the model's step
     monkeypatch.setenv("INGEST_DATABASE_URL", "postgres://x")
     file = execution(tmp_path, *RAN, {"type": "result", "is_error": False, "structured_output": {**answer, "file_word": words["file"]}})
@@ -520,16 +576,146 @@ def test_the_probe_prints_fixed_words_only(tmp_path: Path, monkeypatch: pytest.M
     # the model's step held a database key: the hook saw its name in the process above it
     leaky = fake_proc(tmp_path / "leaky", [(50, 51, None), (51, 52, ["PATH", "INGEST_DATABASE_URL"])])
     shown.hook(json.dumps({"tool_name": "WebSearch", "tool_response": "another shape"}), tmp_path, leaky, 50)
-    (tmp_path / shown.SEARCHES).write_text("1\n", encoding="utf-8")
+    (tmp_path / shown.SEARCHES).write_text("probe\n", encoding="utf-8")
     file = execution(tmp_path, *RAN, {"type": "result", "is_error": False, "structured_output": answer})
     assert session.main(["probe-check", str(tmp_path), file]) == 1
     said = capsys.readouterr().out
     assert "PROOF no-database-key: FAIL\n" in said and "PROOF check-step-has-no-key: PASS\n" in said and said.count("FAIL") == 1
     # an execution file without the session's start message proves nothing about its tools
-    file = execution(tmp_path, {"type": "result", "is_error": False, "structured_output": answer})
+    file = execution(tmp_path, {"type": "result", "is_error": False, "structured_output": {**answer, "account": "email"}})
     assert session.main(["probe-check", str(tmp_path), file]) == 1
     said = capsys.readouterr().out
-    assert "PROOF no-unsafe-tool: FAIL\n" in said and "PROOF search-cap: FAIL\n" in said and "PROOF session: PASS\n" in said
+    assert "PROOF no-unsafe-tool: FAIL\n" in said and "PROOF search-cap: FAIL (tried 2, answered 1)\n" in said and "PROOF session: PASS\n" in said
+    assert "PROOF no-project-skills-or-agents: FAIL (shape)\n" in said and f"PROOF {OWN_ACCOUNT}: FAIL (email)\n" in said
+    # the searches of another session in the same folder are not the probe's
+    shown.before(tmp_path, "fail", "1")
+    shown.hook(json.dumps({"tool_name": "WebSearch", "tool_response": {"results": []}}), tmp_path, proc, 50, session="fail")
+    file = execution(tmp_path, *RAN, {"type": "result", "is_error": False, "structured_output": answer})
+    session.main(["probe-check", str(tmp_path), file])
+    said = capsys.readouterr().out
+    assert "PROOF search-cap: PASS (tried 2, answered 1)\n" in said
+    # every line the probe can print is a proof's fixed name, PASS or FAIL, and at most a fixed word or two counts
+    fixed = "none|email|person|organisation|repository owner|other|shape|plugins|servers|commands|skills|agents|tried [0-9]+, answered [0-9]+"
+    names = "|".join(re.escape(name) for name in (*ALL, "check-step-has-no-key"))
+    assert all(re.fullmatch(rf"PROOF ({names}): (PASS|FAIL)(?: \((?:{fixed})\))?", line) for line in said.splitlines())
+
+
+def test_our_own_hook_before_a_search_holds_the_cap_for_each_session(tmp_path: Path) -> None:
+    """PLAN-0016, deviation of 2026-12-27: a search is let through only while a place of the session's cap is free."""
+    answered = json.dumps({"tool_name": "WebSearch", "tool_input": {"query": "SECRET words"}, "tool_response": {"results": []}})
+    assert (shown.tried(tmp_path, "law"), shown.searches(tmp_path, "law")) == (0, 0)
+    for _ in range(2):
+        assert shown.before(tmp_path, "law", "2") == 0
+        shown.hook(answered, tmp_path, tmp_path / "none", 1, session="law")
+    assert [shown.before(tmp_path, "law", "2") for _ in range(3)] == [shown.BLOCK] * 3
+    assert (shown.tried(tmp_path, "law"), shown.searches(tmp_path, "law")) == (5, 2)
+    # the cap is each session's own, though the folder is the run's
+    assert shown.before(tmp_path, "sector", "2") == 0 and (shown.tried(tmp_path, "sector"), shown.searches(tmp_path, "sector")) == (1, 0)
+    assert shown.searches(tmp_path) == 2  # all sessions together, as before
+    # a search that was let through uses its place, answered or not: two asked for at once cannot both pass a cap of one
+    assert [shown.before(tmp_path, "probe", "1") for _ in range(3)] == [0, shown.BLOCK, shown.BLOCK]
+    assert (shown.tried(tmp_path, "probe"), shown.searches(tmp_path, "probe")) == (3, 0)
+    # an answer counted for the session although no place was taken (the hook after it ran alone): nothing more is let through
+    shown.hook(answered, tmp_path, tmp_path / "none", 1, session="assessments")
+    assert shown.before(tmp_path, "assessments", "1") == shown.BLOCK
+    assert (tmp_path / shown.TRIED).read_text(encoding="utf-8").splitlines()[:3] == ["law let", "law let", "law refused"]
+    assert "SECRET" not in "".join(file.read_text(encoding="utf-8") for file in tmp_path.iterdir())
+    with pytest.raises(ValueError):
+        shown.hook(answered, tmp_path, tmp_path / "none", 1, session="georgian")  # the session's name is one of the fixed ones
+
+
+@pytest.mark.parametrize("arguments", [
+    ["{folder}", "law"], ["{folder}"], [], ["{folder}", "law", "2", "more"],
+    ["{folder}", "georgian", "2"], ["{folder}", "../law", "2"], ["{folder}", "law", "0"], ["{folder}", "law", "-1"], ["{folder}", "law", "two"],
+    ["{folder}", "law", ""], ["{folder}", "law", "201"], ["{folder}", "law", "٢"], ["{folder}/none", "law", "2"],
+])
+def test_the_hook_before_a_search_fails_closed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+                                               arguments: list[str]) -> None:
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps({"tool_name": "WebSearch", "tool_input": {"query": "SECRET words"}})))
+    assert shown.main(["before", *(argument.replace("{folder}", str(tmp_path)) for argument in arguments)]) == shown.BLOCK == 2
+    said = capsys.readouterr()
+    assert said.out == "" and said.err == shown.REFUSED + "\n" == "The search limit of this session is reached; go on with what you have.\n"
+
+
+def test_the_hook_before_a_search_says_one_fixed_sentence_or_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                     capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps({"tool_name": "WebSearch", "tool_input": {"query": "SECRET words"}})))
+    assert shown.main(["before", str(tmp_path), "law", "1"]) == 0
+    assert capsys.readouterr() == ("", "")  # let through: nothing is said
+    monkeypatch.setattr("sys.stdin", io.StringIO("not json"))
+    assert shown.main(["before", str(tmp_path), "law", "1"]) == 2
+    assert capsys.readouterr() == ("", shown.REFUSED + "\n")
+
+    def broken(*_: object, **__: object) -> Any:
+        raise RuntimeError("https://secret.example/a search's SECRET words")
+
+    for name in ("before", "searches", "_take_a_place"):  # a fault anywhere inside it refuses the search
+        monkeypatch.setattr("sys.stdin", io.StringIO("{}"))
+        with monkeypatch.context() as patched:
+            patched.setattr(shown, name, broken)
+            assert shown.main(["before", str(tmp_path), "sector", "5"]) == 2
+        assert capsys.readouterr() == ("", shown.REFUSED + "\n")
+    monkeypatch.setattr("sys.stdin", None)  # no input at all
+    assert shown.main(["before", str(tmp_path), "sector", "5"]) == 2
+    # the hook after a search, given the session's name by the workflow
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps({"tool_name": "WebSearch", "tool_response": {"results": []}})))
+    assert shown.main([str(tmp_path), "law"]) == 0 and shown.searches(tmp_path, "law") == 1
+    monkeypatch.setattr("sys.stdin", io.StringIO("{}"))
+    assert shown.main([str(tmp_path), "georgian"]) == 1 and shown.main([str(tmp_path), "law", "more"]) == 1
+
+
+# ── the session made to fail on purpose ────────────────────────────────────────────────────────────────────────────
+RESULT_TURNS = {"type": "result", "subtype": "error_max_turns", "is_error": True, "errors": []}
+
+
+@pytest.mark.parametrize("messages, said", [
+    ([], ("no execution file", "no error strings", 0)),
+    ([INIT], ("other", "no error strings", 0)),
+    ([INIT, RESULT_TURNS], ("error_max_turns", "no error strings", 0)),
+    ([INIT, {**RESULT_TURNS, "errors": ["Reached maximum number of turns (1)"]}], ("error_max_turns", "no", 1)),
+    ([INIT, {**RESULT_TURNS, "errors": ["x", f"the text was {session.FAIL_MARKER}", 7]}], ("error_max_turns", "yes", 2)),
+    ([INIT, {**RESULT_TURNS, "subtype": "error_during_execution", "result": f"said {session.FAIL_MARKER}"}], ("error_during_execution", "yes", 1)),
+    ([INIT, {**RESULT_TURNS, "subtype": "error_max_budget_usd", "errors": "another shape"}], ("error_max_budget_usd", "no error strings", 0)),
+    ([INIT, {**RESULT_TURNS, "subtype": "error_max_structured_output_retries"}], ("error_max_structured_output_retries", "no error strings", 0)),
+    ([INIT, {**RESULT_TURNS, "subtype": "a SECRET kind"}], ("other", "no error strings", 0)),
+    ([INIT, {**RESULT_TURNS, "subtype": 7, "result": "x"}], ("other", "no", 1)),
+    # a session that did not fail: its reply is no error string, though it holds the word
+    ([INIT, {"type": "result", "subtype": "success", "is_error": False, "result": f"{session.FAIL_MARKER}"}], ("success", "no error strings", 0)),
+    ([INIT, {"type": "result", "subtype": "success", "is_error": True, "result": "API Error SECRET"}], ("success", "no", 1)),
+    ([RESULT_TURNS, {"type": "result", "subtype": "success", "is_error": False}], ("success", "no error strings", 0)),  # the last result counts
+])
+def test_how_the_session_made_to_fail_ended_is_said_in_fixed_words(tmp_path: Path, capsys: pytest.CaptureFixture[str], messages: list[Any],
+                                                                   said: tuple[str, str, int]) -> None:
+    assert session.failed_session(messages) == said
+    file = execution(tmp_path, *messages) if messages else str(tmp_path / "missing.json")
+    assert session.main(["probe-fail-check", file]) == 0  # a note: it never fails the job
+    printed = capsys.readouterr().out
+    assert printed == (f"NOTE failed-session: ended as {said[0]}\nNOTE failed-session: the result's error strings hold the marker: {said[1]}\n"
+                       f"NOTE failed-session: error strings: {said[2]}\n")
+    assert session.FAIL_MARKER not in printed and "SECRET" not in printed and "PROOF" not in printed
+    endings = "|".join((*session.FAIL_ENDINGS, "other", "no execution file"))
+    assert re.fullmatch(rf"NOTE failed-session: ended as ({endings})\nNOTE failed-session: the result's error strings hold the marker: "
+                        r"(yes|no|no error strings)\nNOTE failed-session: error strings: [0-9]+\n", printed)
+
+
+def test_the_session_made_to_fail_gets_the_marker_in_its_instructions_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                           capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
+    assert session.main(["probe-fail-start", str(tmp_path / "fail.md")]) == 0
+    instructions = (tmp_path / "fail.md").read_text(encoding="utf-8")
+    assert instructions == session.FAIL_INSTRUCTIONS and instructions.count(session.FAIL_MARKER) == 1 and instructions.count("\n") == 1
+    assert "search the web once" in instructions and "@" not in instructions and "/" not in instructions
+    assert capsys.readouterr().out == "research: the probe of a failed session is set up\n"
+    assert not (tmp_path / "output").exists()  # no step output: nothing of it can reach an input of a later step
+    assert session.FAIL_MARKER == "kestrel-heliotrope-4471" and re.fullmatch(r"[a-z]+-[a-z]+-[0-9]+", session.FAIL_MARKER)
+    assert session.FAIL_ENDINGS == ("error_max_turns", "error_during_execution", "error_max_budget_usd", "error_max_structured_output_retries", "success")
+
+    def broken(*_: object) -> Any:
+        raise RuntimeError("SECRET")
+
+    monkeypatch.setattr(session, "failed_session", broken)
+    assert session.main(["probe-fail-check", str(tmp_path / "missing.json")]) == 0
+    assert capsys.readouterr().out == "NOTE failed-session: ended as other\n"
 
 
 def test_a_fault_at_the_top_of_the_server_or_the_hook_is_said_by_its_kind_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,

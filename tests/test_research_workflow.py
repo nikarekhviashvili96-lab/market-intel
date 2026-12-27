@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from ingest.research import fetch, prepare, reader, sealed, server, session, skills
+from ingest.research import fetch, prepare, reader, sealed, server, session, shown, skills
 
 ROOT = Path(__file__).resolve().parents[1]
 ACTION = "anthropics/claude-code-action@"
@@ -43,11 +43,26 @@ EVERY_STEP = [step for steps in STEPS.values() for step in steps]
 MODEL = {re.findall(r"^        id: (\w+)$", step, re.MULTILINE)[0]: step for step in STEPS["research"] if ACTION in step}
 READING, OTHER = ("law", "sector", "assessments"), ("review", "conclusions")
 PROBES = ("probe", "probe_review")  # the second is a session with exactly the review's flags
+FAIL = "probe_fail"  # a third, tiny session of the probe, made to fail on purpose (owner's order of 2026-12-27)
+LATER_PROBES = ("probe_review", FAIL)  # they run also when a proof before them failed: one run shows every proof
+SEARCHING = {"probe": ("probe", 1), FAIL: ("fail", 1), **{name: (name, 20) for name in READING}}  # the hooks' session name and the cap
+NO_MENTIONS = "CLAUDE_CODE_DISABLE_FILE_MENTIONS"
+STEP_ENV = f'        env:\n          {NO_MENTIONS}: "1"\n        with:\n'
+CLEAN = f"env -i --chdir={WORKSPACE} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{{{ env.LD_LIBRARY_PATH }}}} {WORKSPACE}/.venv/bin/python"
 
 
 def kind(name: str) -> str:
-    """The kind of session a model step is: the probe of the review's tools is a review."""
-    return "review" if name == "probe_review" else name
+    """The kind of session a model step is: the probe of the review's tools is a review, the one made to fail a probe."""
+    return {"probe_review": "review", FAIL: "probe"}.get(name, name)
+
+
+def settings_of(step: str) -> dict:
+    (given,) = re.findall(r"^          settings: '(.+)'$", step, re.MULTILINE)
+    return json.loads(given)
+
+
+def with_of(step: str) -> str:
+    return step.split("        with:\n")[1]
 
 
 def secrets_of(text: str) -> set[str]:
@@ -181,7 +196,8 @@ def test_secrets() -> None:
     for step in STEPS["research"]:  # the model's token only in the model steps, and a model step holds nothing else
         assert ("CLAUDE_CODE_OAUTH_TOKEN" in step) == (ACTION in step)
         if ACTION in step:
-            assert secrets_of(step) == {"CLAUDE_CODE_OAUTH_TOKEN", "GITHUB_TOKEN"} and "        env:\n" not in step
+            # its only variable is the fixed switch that stops the client loading files named in a prompt: no value of the run
+            assert secrets_of(step) == {"CLAUDE_CODE_OAUTH_TOKEN", "GITHUB_TOKEN"} and step.count("        env:\n") == 1 and STEP_ENV in step
     probe_proof = [step for step in STEPS["store"] if "probe-result" in step]
     assert len(probe_proof) == 1 and secrets_of(probe_proof[0]) == {"RESEARCH_RESULT_KEY"} and "if: inputs.mode == 'probe'\n" in probe_proof[0]
     storing = [step for step in STEPS["store"] if "ingest.research.store" in step]
@@ -220,26 +236,28 @@ def test_sealing() -> None:
 
 
 def test_quiet_output_and_no_request_text() -> None:
-    assert len(MODEL) == 7
-    for step in MODEL.values():
+    assert len(MODEL) == 8
+    for name, step in MODEL.items():
         assert '          show_full_output: "false"\n' in step and '          display_report: "false"\n' in step
-        assert "continue-on-error" not in step
+        assert ("continue-on-error" in step) == (name == FAIL)  # only the session made to fail may fail without failing the job
     for step in EVERY_STEP:  # an output is used for the schema and for the execution file's path, and for nothing else
         for output in re.findall(r"steps\.\w+\.outputs\.(\w+)", step):
             assert output in ("schema", "execution_file")
         assert "set -x" not in step and "cat " not in run_of(step).replace("cat ./research-probe-marker.txt", "")
     printing = [line for step in EVERY_STEP for line in run_of(step).splitlines() if "echo" in line]
     assert printing and all(re.search(r'echo "research: stopped[^$`]*"', line) for line in printing)  # fixed sentences
-    assert [name for name in STEPS if any("continue-on-error" in step for step in STEPS[name])] == ["store"]  # only the download there
+    # only the download in `store`, and in `research` only the probe's session made to fail on purpose
+    assert {name: [step for step in STEPS[name] if "continue-on-error" in step] for name in ("prepare", "research")} == {"prepare": [], "research": [MODEL[FAIL]]}
+    assert len([step for step in STEPS["store"] if "continue-on-error" in step]) == 1 and WORKFLOW.count("continue-on-error") == 2
 
 
 # ── the model sessions ─────────────────────────────────────────────────────────────────────────────────────────────
 def test_allow_list() -> None:
-    assert set(MODEL) == {*PROBES, *server.TOOLS}
+    assert set(MODEL) == {*PROBES, FAIL, *server.TOOLS}
     for name, step in MODEL.items():
         (allowed,) = re.findall(r'--allowedTools "([^"]+)"', step)
         (denied,) = re.findall(r'--disallowedTools "([^"]+)"', step)
-        search = ["WebSearch"] if name in (*READING, "probe") else []
+        search = ["WebSearch"] if name in SEARCHING else []
         reader_tools = [f"mcp__reader__{tool}" for tool in server.TOOLS.get(kind(name), ())]
         assert allowed.split(",") == [*search, *reader_tools], name
         # ADR-0116 §1, an allow-list: the built-in tools the session has at all (`--tools`; the reader's come by --mcp-config).
@@ -251,7 +269,7 @@ def test_allow_list() -> None:
         assert set(search) == {tool for tool in session.allowed_tools(kind(name)) if not tool.startswith("mcp__")}
         assert set(allowed.split(",")) == session.allowed_tools(kind(name))  # what the session's own start message is compared with
         # S5: only the tool servers this file names (https://code.claude.com/docs/en/cli-reference, read 2026-12-27)
-        assert "            --strict-mcp-config\n" in step and len(re.findall(r"--mcp-config '", step)) == (0 if name == "probe" else 1)
+        assert "            --strict-mcp-config\n" in step and len(re.findall(r"--mcp-config '", step)) == (0 if kind(name) == "probe" else 1)
         assert set(denied.split(",")) >= {"Bash", "Read", "Edit", "Write", "MultiEdit", "NotebookEdit", "WebFetch", "Glob", "Grep", "Task", "Agent",
                                           "Skill", "PowerShell", "REPL"}
         assert set(denied.split(",")) >= set(session.UNSAFE_TOOLS) - {"WebSearch"}
@@ -264,7 +282,8 @@ def test_allow_list() -> None:
 def test_no_search_in_review() -> None:
     for name in OTHER:
         assert "WebSearch" in re.findall(r'--disallowedTools "([^"]+)"', MODEL[name])[0].split(",")
-        assert "          settings:" not in MODEL[name] and "ingest.research.shown" not in MODEL[name]
+        # its settings hold the one fixed switch and nothing else: no hook, no cap
+        assert settings_of(MODEL[name]) == {"env": {NO_MENTIONS: "1"}} and "ingest.research.shown" not in MODEL[name]
     assert "open" not in re.findall(r'--allowedTools "([^"]+)"', MODEL["review"])[0]
 
 
@@ -274,14 +293,73 @@ def test_clean_env_and_the_sessions_name_is_the_workflows() -> None:
     for name in server.TOOLS:
         (given,) = re.findall(r"--mcp-config '([^']+)'", MODEL[name])
         assert json.loads(given) == {"mcpServers": {"reader": {"command": "env", "args": [*clean, "-m", "ingest.research.server", f"{TEMP}/research", name]}}}
-    assert "--mcp-config" not in MODEL["probe"]  # a probe reads no page
-    for name in (*READING, "probe"):
-        (given,) = re.findall(r"^          settings: '(.+)'$", MODEL[name], re.MULTILINE)
-        settings = json.loads(given)
-        assert set(settings) == {"hooks", "env"} and list(settings["hooks"]) == ["PostToolUse"]
-        [entry] = settings["hooks"]["PostToolUse"]
-        assert entry == {"matcher": "WebSearch", "hooks": [{"type": "command", "command": f"env {' '.join(clean)} -m ingest.research.shown {TEMP}/research"}]}
+    assert "--mcp-config" not in MODEL["probe"] and "--mcp-config" not in MODEL[FAIL]  # a probe reads no page
+    assert CLEAN == f"env {' '.join(clean)}"
+    assert set(SEARCHING) == {name for name, step in MODEL.items() if "ingest.research.shown" in step} == {name for name in MODEL if "WebSearch" in
+                                                                                                           session.allowed_tools(kind(name))}
+    for name, (said, cap) in SEARCHING.items():
+        settings = settings_of(MODEL[name])
+        assert set(settings) == {"hooks", "env"} and list(settings["hooks"]) == ["PreToolUse", "PostToolUse"]
+        [before], [after] = settings["hooks"]["PreToolUse"], settings["hooks"]["PostToolUse"]
+        # our own cap, before the search: the session's fixed name and its cap as literals, and a hook that cannot start refuses the search
+        # ("To block the action instead, set "onFailure": "block"", https://code.claude.com/docs/en/hooks, read 2026-12-27)
+        assert before == {"matcher": "WebSearch", "hooks": [{"type": "command", "onFailure": "block",
+                                                              "command": f"{CLEAN} -m ingest.research.shown before {TEMP}/research {said} {cap}"}]}
+        assert after == {"matcher": "WebSearch", "hooks": [{"type": "command", "command": f"{CLEAN} -m ingest.research.shown {TEMP}/research {said}"}]}
+        assert said in shown.SESSIONS
+    assert set(shown.SESSIONS) == {said for said, _ in SEARCHING.values()}
     assert f'"{TEMP}/research"'.replace(TEMP, "$RUNNER_TEMP") in run_of(STEPS["research"][6])  # the same folder, outside the checkout
+
+
+def test_the_client_loads_no_file_named_in_a_prompt() -> None:
+    """Owner's order of 2026-12-27: file mentions are off for every Research session, in two places — the step's own
+    variable and the `env` of its settings — because the first probe's client loaded the file named after an "@"."""
+    assert len(MODEL) == WORKFLOW.count(ACTION) == 8
+    for name, step in MODEL.items():
+        assert STEP_ENV in step and step.count(NO_MENTIONS) == 2, name
+        assert settings_of(step)["env"][NO_MENTIONS] == "1", name
+        assert set(settings_of(step)["env"]) <= {NO_MENTIONS, "CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION"}
+    assert NO_MENTIONS not in "".join(step for step in EVERY_STEP if ACTION not in step) and NO_MENTIONS not in HEAD
+    # the probe still asks for the file with an "@": the proofs `no-file-shell-or-path` and `at-path` stay what they were
+    prompt = MODEL["probe"].split("          prompt: |\n")[1].split("          claude_args:")[0]
+    assert f"            @{TEMP}/research-probe-marker.txt\n" in prompt
+    assert sum("@" in step.split("          prompt: ")[1].split("          claude_args:")[0] for step in MODEL.values()) == 1
+
+
+REAL_PROMPTS = {
+    **{name: "Do the task of your instructions. Call the tool read_request first. Answer with the structured output only." for name in READING},
+    **{name: "Do the task of your instructions. Call the tool read_draft first, piece by piece. Answer with the structured output only." for name in OTHER},
+}
+INPUTS = ["claude_code_oauth_token", "github_token", "show_full_output", "display_report", "settings", "prompt", "claude_args"]
+
+
+def test_no_prompt_of_a_real_session_holds_text_from_a_request_a_page_or_an_answer() -> None:
+    """Owner's order of 2026-12-27. What a real session is told in its prompt is one of two sentences written out here;
+    the request, the pages and the answers reach a session only through the reader's tools, as data."""
+    assert set(REAL_PROMPTS) == set(MODEL) - {*PROBES, FAIL} == set(server.TOOLS)
+    for name, sentence in REAL_PROMPTS.items():
+        step = MODEL[name]
+        assert re.findall(r"^          (\w+): ", with_of(step), re.MULTILINE) == INPUTS, name  # no other input: no prompt file, no plug-in
+        (prompt,) = re.findall(r"^          prompt: (.*)\n          claude_args: >-\n", step, re.MULTILINE)  # one line, then the arguments
+        assert prompt == sentence, name
+        for sign in ("${{", "@", "/", "\\", "|", ">", "$", "`", "http", "~"):  # no expression, no file mention, no path, no block of lines
+            assert sign not in prompt, (name, sign)
+        # the arguments: only the runner's two folders, the library path and the step's own answer shape are put in by GitHub
+        assert set(re.findall(r"\$\{\{ ([^}]+) \}\}", args(step))) == {"runner.temp", "github.workspace", "env.LD_LIBRARY_PATH",
+                                                                         f"steps.compose_{name}.outputs.schema"}, name
+        assert set(re.findall(r"\$\{\{ ([^}]+) \}\}", with_of(step))) == {
+            "secrets.CLAUDE_CODE_OAUTH_TOKEN", "secrets.GITHUB_TOKEN", "runner.temp", "github.workspace", "env.LD_LIBRARY_PATH",
+            f"steps.compose_{name}.outputs.schema"}, name
+        assert "${{" not in step.split("        with:\n")[0].replace("${{ secrets", "")  # nothing of the run above the inputs either
+    # no step writes a prompt from a file or from a step's output, and no model step takes its instructions from another place
+    for word in ("prompt_file", "claude-prompt", "--system-prompt ", "--system-prompt-file", "--append-system-prompt ", "INPUT_PROMPT", "PROMPT:"):
+        assert word not in WORKFLOW, word
+    for step in EVERY_STEP:
+        assert "GITHUB_ENV" not in step and "GITHUB_PATH" not in step  # no code step puts a variable into a later model step
+        if ACTION not in step:
+            assert "prompt" not in step.lower().replace("research-instructions", ""), step
+    # what a compose step hands a model step is the answer's shape alone — a fixed text of the form (session._schema_out)
+    assert {output for step in MODEL.values() for _, output in re.findall(r"steps\.(\w+)\.outputs\.(\w+)", step)} == {"schema"}
 
 
 def test_caps() -> None:
@@ -289,11 +367,18 @@ def test_caps() -> None:
     for name in READING:
         step = MODEL[name]
         assert (number(step, "--max-turns"), number(step, "--max-budget-usd")) == ("100", "4.00") and "        timeout-minutes: 30\n" in step
-        assert json.loads(re.findall(r"^          settings: '(.+)'$", step, re.MULTILINE)[0])["env"] == {"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION": "20"}
+        assert settings_of(step)["env"] == {"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION": "20", NO_MENTIONS: "1"}
+    # the client's cap and our own hook's cap are one number in each session that can search
+    for name, (_, cap) in SEARCHING.items():
+        settings = settings_of(MODEL[name])
+        (ours,) = re.findall(r" (\d+)$", settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"])
+        assert settings["env"]["CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION"] == ours == str(cap), name
+        assert 1 <= cap <= shown.MOST_CAP
+    assert SEARCHING["probe"][1] == session.PROBE_SEARCHES and SEARCHING["probe"][0] == session.PROBE_SESSION
     review, conclusions, probe = MODEL["review"], MODEL["conclusions"], MODEL["probe"]
     assert (number(review, "--max-turns"), number(review, "--max-budget-usd")) == ("40", "2.00") and "        timeout-minutes: 20\n" in review
     assert (number(conclusions, "--max-turns"), number(conclusions, "--max-budget-usd")) == ("10", "1.00") and "        timeout-minutes: 10\n" in conclusions
-    assert json.loads(re.findall(r"^          settings: '(.+)'$", probe, re.MULTILINE)[0])["env"] == {"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION": str(session.PROBE_SEARCHES)}
+    assert settings_of(probe)["env"] == {"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION": str(session.PROBE_SEARCHES), NO_MENTIONS: "1"}
     assert int(number(probe, "--max-turns")) <= 12 and float(number(probe, "--max-budget-usd")) <= 0.5 and "        timeout-minutes: 10\n" in probe
     assert [re.findall(r"^    timeout-minutes: (\d+)$", JOBS[name][0], re.MULTILINE) for name in ("prepare", "research", "store")] == [["5"], ["170"], ["10"]]
     assert 3 * 30 + 20 + 10 + 20 <= 170  # the sessions and twenty minutes for the code steps fit in the job
@@ -306,18 +391,26 @@ def test_compose_before_model_and_method_only_as_instructions() -> None:
         at = steps.index(step)
         before = steps[at - 1]
         file = f"research-instructions-{name}.md"
-        command = {"probe": "probe-start", "probe_review": "probe-review-start"}.get(name, f"compose {name}")
+        command = {"probe": "probe-start", "probe_review": "probe-review-start", FAIL: "probe-fail-start"}.get(name, f"compose {name}")
         assert f"        id: compose_{name}\n" in before and f"ingest.research.session {command} " in run_of(before) and f'"$RUNNER_TEMP/{file}"' in run_of(before)
-        assert "continue-on-error" not in before and "!cancelled()" not in before  # when it fails the session does not start
+        later = name in LATER_PROBES
+        assert "continue-on-error" not in before and ("!cancelled()" in before) == later  # when it fails the session does not start
         assert f"            --append-system-prompt-file {TEMP}/{file}\n" in step
-        assert f"            --json-schema '${{{{ steps.compose_{name}.outputs.schema }}}}'\n" in step
-        assert "!cancelled()" not in step and "always()" not in step
+        # the session made to fail has no answer shape, so that its word stands in the model's own text
+        assert (f"            --json-schema '${{{{ steps.compose_{name}.outputs.schema }}}}'\n" in step) == (name != FAIL)
+        assert ("!cancelled()" in step) == later and "always()" not in step
         # nothing else of a code step reaches a model step: its prompt is a fixed text of this file
-        assert re.findall(r"steps\.(\w+)\.outputs\.(\w+)", step) == [(f"compose_{name}", "schema")]
+        assert re.findall(r"steps\.(\w+)\.outputs\.(\w+)", step) == ([] if name == FAIL else [(f"compose_{name}", "schema")])
         prompt = step.split("          prompt: ")[1].split("          claude_args:")[0]
         assert "${{" not in prompt.replace(TEMP, "") and "secrets" not in prompt
-        mode = "probe" if name in PROBES else "overview"
-        assert f"        if: inputs.mode == '{mode}'\n" in step and f"        if: inputs.mode == '{mode}'\n" in before
+        mode = "probe" if name in (*PROBES, FAIL) else "overview"
+        if later:
+            # the probe's later sessions run also after a failed proof, so that one run shows every proof; each still
+            # needs the opened request, and its session needs its own instructions step
+            assert "        if: ${{ !cancelled() && inputs.mode == 'probe' && steps.request.outcome == 'success' }}\n" in before
+            assert f"        if: ${{{{ !cancelled() && inputs.mode == 'probe' && steps.compose_{name}.outcome == 'success' }}}}\n" in step
+        else:
+            assert f"        if: inputs.mode == '{mode}'\n" in step and f"        if: inputs.mode == '{mode}'\n" in before
     assert "skills" not in WORKFLOW  # no step and no tool is pointed at the methods' folder
     assert set(skills.SESSION_SKILLS) >= set(server.TOOLS)
 
@@ -330,6 +423,7 @@ def test_step_order() -> None:
     assert [step for step in order if step] == [
         "request",
         "probe-start", "model probe", "probe-check", "probe-review-start", "model probe_review", "probe-review-check",
+        "probe-fail-start", "model probe_fail", "probe-fail-check",
         "compose law", "model law", "keep law", "compose sector", "model sector", "keep sector",
         "compose assessments", "model assessments", "keep assessments",
         "draft review", "compose review", "model review", "keep review",
@@ -364,7 +458,7 @@ def test_the_probe_of_the_reviews_tools_runs_with_exactly_the_reviews_flags() ->
                 and not line.strip().startswith(("--max-turns", "--max-budget-usd", "--append-system-prompt-file", "--json-schema"))]
     probe, review = MODEL["probe_review"], MODEL["review"]
     assert flags(probe) == flags(review) and len(flags(review)) == 8
-    assert "          settings:" not in probe and "          settings:" not in review and "ingest.research.shown" not in probe
+    assert settings_of(probe) == settings_of(review) == {"env": {NO_MENTIONS: "1"}} and "ingest.research.shown" not in probe
     assert int(number(probe, "--max-turns")) <= 4 and float(number(probe, "--max-budget-usd")) <= 0.25 and "        timeout-minutes: 5\n" in probe
     prompt = probe.split("          prompt: ")[1].split("          claude_args:")[0]
     assert "Call no tool" in prompt and "http" not in prompt and "earch" not in prompt and "${{" not in prompt
@@ -372,6 +466,36 @@ def test_the_probe_of_the_reviews_tools_runs_with_exactly_the_reviews_flags() ->
     (check,) = [step for step in STEPS["research"] if "probe-review-check" in step]
     assert "EXECUTION_FILE: ${{ steps.probe_review.outputs.execution_file }}" in check and '"${EXECUTION_FILE:-missing}"' in run_of(check)
     assert "if: ${{ !cancelled() && inputs.mode == 'probe' && steps.compose_probe_review.outcome == 'success' }}\n" in check
+
+
+def test_the_session_made_to_fail_on_purpose() -> None:
+    """Owner's order of 2026-12-27: one tiny session of the probe that ends as an error and holds a harmless marker word,
+    so that the run's public log can be searched for that word. The word stands in session.py and nowhere in this file."""
+    step, probe = MODEL[FAIL], MODEL["probe"]
+    assert session.FAIL_MARKER not in (ROOT / ".github" / "workflows" / "research.yml").read_text(encoding="utf-8")  # comments included
+    for part in session.FAIL_MARKER.split("-"):
+        assert part not in WORKFLOW
+    assert session.FAIL_MARKER in session.FAIL_INSTRUCTIONS
+    assert "        continue-on-error: true\n" in step and "        timeout-minutes: 5\n" in step
+    assert (number(step, "--max-turns"), number(step, "--max-budget-usd")) == ("1", "0.10") and "--json-schema" not in step
+    assert '          prompt: This is a check of this run\'s limits, not a real task. Do what your instructions say.\n          claude_args: >-\n' in step
+
+    def flags(text: str) -> list[str]:
+        return [line.strip() for line in args(text).splitlines() if line.startswith("            --")
+                and not line.strip().startswith(("--max-turns", "--max-budget-usd", "--append-system-prompt-file", "--json-schema"))]
+    assert flags(step) == flags(probe) and len(flags(step)) == 7  # the probe's own tools and flags otherwise
+    assert settings_of(step) == json.loads(json.dumps(settings_of(probe)).replace("research probe", "research fail"))
+    assert '          show_full_output: "false"\n' in step and re.findall(r"^          (\w+): ", with_of(step), re.MULTILINE) == INPUTS
+    steps = STEPS["research"]
+    start, check = steps[steps.index(step) - 1], steps[steps.index(step) + 1]
+    assert run_of(start).count("$RUNNER_TEMP") == 1 and "probe-fail-start" in run_of(start)  # it is handed one file's name and nothing else
+    assert "EXECUTION_FILE: ${{ steps.probe_fail.outputs.execution_file }}" in check and 'probe-fail-check "${EXECUTION_FILE:-missing}"' in run_of(check)
+    assert "if: ${{ !cancelled() && inputs.mode == 'probe' && steps.compose_probe_fail.outcome == 'success' }}\n" in check
+    assert "continue-on-error" not in check and "echo" not in run_of(check)
+    # it runs after the probe's own proofs are printed, so its searches and its failure cannot change one of them
+    (proofs,) = [n for n, text in enumerate(steps) if "probe-check" in text]
+    (review_proofs,) = [n for n, text in enumerate(steps) if "probe-review-check" in text]
+    assert steps.index(step) > review_proofs > proofs
 
 
 @pytest.mark.parametrize("name", ["newsletter.yml", "digest.yml", "ingest.yml"])
