@@ -250,9 +250,22 @@ def _from_database(country: str, now: dt.datetime) -> Built:
         return build(country, *read(conn, country, now), now)
 
 
+FAULT = "analysis facts: stopped by a fault ({}); nothing more is printed"
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    """The log is public and an error's own words can be a headline, a row or the database's address: whatever fails
+    here, only the kind of the error is printed, with one fixed sentence — never its message, never a traceback
+    (as `ingest/analysis_guard.py` main)."""
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[union-attr]
-    args = list(sys.argv[1:] if argv is None else argv)
+    try:
+        return _run(list(sys.argv[1:] if argv is None else argv))
+    except Exception as exc:  # noqa: BLE001 — fail closed and silent: the step fails, the writer is not started
+        print(FAULT.format(type(exc).__name__))
+        return 1
+
+
+def _run(args: list[str]) -> int:
     if len(args) != 3 or args[0] not in COUNTRIES:
         print(f"usage: python -m ingest.analysis_facts <{'|'.join(COUNTRIES)}> <facts.json> <keep.json>")
         return 2

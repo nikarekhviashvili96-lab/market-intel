@@ -48,7 +48,11 @@ SQL_SINGLE = (
     " join markets.research_requests r on r.id = p.request_id"
     " where p.created_at >= %s and cardinality(r.standards) = 1"
 )
-_ONE_UNIT = ("research overview", "research probe", "research planted")
+# A probe started without an id (PLAN-0016 T7, deviation of 2026-12-26) carries this fixed request, which is no row of
+# the database and holds nothing of the owner's. It still counts as a unit of the day and keeps the 15 minutes.
+PROBE_REQUEST: dict[str, Any] = {"id": "00000000-0000-0000-0000-000000000000", "mode": "overview", "language": "en", "country": "Nowhere",
+                                 "topic": None, "own_topic": "probe", "standards": []}
+_ONE_UNIT =("research overview", "research probe", "research planted")
 _CLOCKS = dt.timedelta(minutes=5)  # GitHub's clock and the database's may differ by so much
 
 
@@ -184,9 +188,12 @@ def _prepared(env: Mapping[str, str]) -> bytes:
         raise Stop("a Research run is never run again: save a new request")
     at = now()
     runs = other_runs(env["GITHUB_REPOSITORY"], at - LOOK_BACK, env.get("GH_TOKEN", ""))
-    with connect() as conn:
-        request = read_request(conn, env.get("RESEARCH_REQUEST_ID", ""), env.get("RESEARCH_MODE", ""))
-        single = conn.execute(SQL_SINGLE, (day_start(at),)).fetchone()[0]
+    if env.get("RESEARCH_MODE") == "probe" and not env.get("RESEARCH_REQUEST_ID"):
+        request, single = dict(PROBE_REQUEST), []  # nothing of the owner's is read: the database is not asked
+    else:
+        with connect() as conn:
+            request = read_request(conn, env.get("RESEARCH_REQUEST_ID", ""), env.get("RESEARCH_MODE", ""))
+            single = conn.execute(SQL_SINGLE, (day_start(at),)).fetchone()[0]
     hold_the_limits(runs, max(1, len(request["standards"])), single, at, int(env["GITHUB_RUN_NUMBER"]))
     return sealed.seal_request(json.dumps(request, ensure_ascii=False).encode(), env.get("RESEARCH_REQUEST_KEY", ""))
 

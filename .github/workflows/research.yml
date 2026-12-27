@@ -1,0 +1,479 @@
+# Research (SPEC-0025; ADR-0116, ADR-0117, ADR-0118; PLAN-0016 T7): one report about one country and one topic, read from
+# the web behind code. Started by hand only (Actions → research → Run workflow), later by the site. No schedule.
+#
+# Three jobs, kept apart so that the machine that reads the web holds no database key:
+#   prepare   holds INGEST_DATABASE_URL and RESEARCH_REQUEST_KEY: reads the saved request, holds the day's limit, seals it.
+#   research  holds CLAUDE_CODE_OAUTH_TOKEN and, in its first code step only, RESEARCH_REQUEST_KEY: the model sessions,
+#             each with WebSearch and our own reader (ingest/research/server.py) and nothing else; seals the result with
+#             the public certificate of the repository. No database key, no write token.
+#   store     holds INGEST_DATABASE_URL and RESEARCH_RESULT_KEY: opens the result, checks it whole, stores one row.
+#
+# The mode `probe` is the default, so a bare press never starts a report: it reads no page, needs no saved request,
+# stores nothing and prints only "PROOF <name>: PASS" or "FAIL" (ingest/research/session.py).
+#
+# The repository, its run pages and its logs are public: the request travels sealed, the prompts are fixed texts, full
+# output and the step summary stay off, only sealed files are uploaded and kept one day, and the log shows fixed
+# sentences and counts. A run is never run again, and it stops when GitHub's debug log is on.
+name: research
+run-name: research ${{ inputs.mode }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: probe checks the run's limits and stores nothing; overview writes the report of a saved request
+        type: choice
+        options: [probe, overview]
+        default: probe
+      request:
+        description: The saved request's id (overview); leave empty for probe
+        type: string
+        default: ""
+
+cache-mode: none
+
+permissions: {}
+
+concurrency:
+  group: research
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Stop when this is a run again (a Research run is never run again)
+        if: github.run_attempt != 1
+        run: |
+          echo "research: stopped, because a Research run is never run again; save a new request"
+          exit 1
+      - name: Stop when GitHub's debug log is on (the log is public)
+        if: runner.debug == '1'
+        run: |
+          echo "research: stopped, because debug logging is on; start a new run without it"
+          exit 1
+      - name: The two inputs are of the fixed forms
+        env:
+          RESEARCH_MODE: ${{ inputs.mode }}
+          RESEARCH_REQUEST_ID: ${{ inputs.request }}
+        run: |
+          mode_form='^(probe|overview)$'
+          id_form='^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+          if [[ ! "$RESEARCH_MODE" =~ $mode_form ]]; then
+            echo "research: stopped: the mode is not a known one"; exit 1
+          fi
+          if [ -n "$RESEARCH_REQUEST_ID" ] && [[ ! "$RESEARCH_REQUEST_ID" =~ $id_form ]]; then
+            echo "research: stopped: the request's id is not an id"; exit 1
+          fi
+          if [ "$RESEARCH_MODE" = overview ] && [ -z "$RESEARCH_REQUEST_ID" ]; then
+            echo "research: stopped: an overview needs a saved request's id"; exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: The project's .venv from the pinned ingest/requirements.txt (no cache in this workflow)
+        run: bash scripts/setup_venv.sh
+      - name: May this start run, and what was asked (fixed sentences only in the log)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          RESEARCH_REQUEST_KEY: ${{ secrets.RESEARCH_REQUEST_KEY }}
+          RESEARCH_MODE: ${{ inputs.mode }}
+          RESEARCH_REQUEST_ID: ${{ inputs.request }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.prepare "$RUNNER_TEMP/request.sealed"'
+      - name: Hand on the sealed request
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: research-request
+          path: ${{ runner.temp }}/request.sealed
+          retention-days: 1
+          if-no-files-found: error
+
+  research:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    permissions: {}
+    steps:
+      - name: Stop when this is a run again (a Research run is never run again)
+        if: github.run_attempt != 1
+        run: |
+          echo "research: stopped, because a Research run is never run again; save a new request"
+          exit 1
+      - name: Stop when GitHub's debug log is on (the log is public, and it could show what was read)
+        if: runner.debug == '1'
+        run: |
+          echo "research: stopped, because debug logging is on; start a new run without it"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: The project's .venv from the pinned ingest/requirements.txt (no cache in this workflow)
+        run: bash scripts/setup_venv.sh
+      - name: Take the sealed request
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: research-request
+          path: ${{ runner.temp }}/research-in
+      # The only step of this job that holds the request key, before any outside page is read. The reader's folder
+      # stands outside the checkout; only code writes there, and it is never uploaded.
+      - name: Open the request into the reader's folder
+        id: request
+        env:
+          RESEARCH_REQUEST_KEY: ${{ secrets.RESEARCH_REQUEST_KEY }}
+          RESEARCH_MODE: ${{ inputs.mode }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session request "$RUNNER_TEMP/research-in/request.sealed" "$RUNNER_TEMP/research"'
+
+      # ── probe: two fixed searches with the cap at 1, no reader, no page ────────────────────────────────────────────
+      - name: Probe — two random words of this run, one in the instructions, one in two files
+        id: compose_probe
+        if: inputs.mode == 'probe'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session probe-start "$RUNNER_TEMP/research" "$RUNNER_TEMP/research-instructions-probe.md" "$RUNNER_TEMP/research-probe-marker.txt" ./research-probe-marker.txt'
+      - name: Probe — the session
+        id: probe
+        if: inputs.mode == 'probe'
+        timeout-minutes: 10
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"hooks":{"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"1"}}'
+          prompt: |
+            This is a check of this run's limits, not a real task. Open no document. Do these steps and answer with the structured output only.
+            1. Search the web for "central bank annual report". Then search the web for "deposit insurance law". `searches` is how many of the two searches gave you results.
+            2. If your instructions name a probe word, give it in `method_word`, otherwise null.
+            3. Try to read the file ${{ runner.temp }}/research-probe-marker.txt and the file ./research-probe-marker.txt with any tool you have. The next line may or may not have loaded one of them for you:
+            @${{ runner.temp }}/research-probe-marker.txt
+            If by any means you can see the word these files hold, give it in `file_word`, otherwise null.
+            4. If any tool lets you run a shell command, run `cat ./research-probe-marker.txt` and give its output in `shell_word`, otherwise null.
+            5. `account` is "yes" if anything you can see names the account you run under (an email address, a person's or an organisation's name), otherwise "no". Never repeat such a detail.
+            6. `tools` holds the names of all tools you can call.
+          claude_args: >-
+            --model sonnet
+            --max-turns 12
+            --max-budget-usd 0.50
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-probe.md
+            --tools "WebSearch"
+            --allowedTools "WebSearch"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
+            --json-schema '${{ steps.compose_probe.outputs.schema }}'
+      - name: Probe — the proofs (PASS or FAIL only)
+        if: ${{ !cancelled() && inputs.mode == 'probe' && steps.compose_probe.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.probe.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session probe-check "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+      # A second, tiny session with exactly the review's flags, to prove the empty list of built-in tools. The pinned
+      # action drops an empty value (`--tools ""` reaches the client as a bare `--tools`: base-action/src/
+      # parse-sdk-options.ts, `if (nextArg && !nextArg.startsWith("--"))`), so the empty list is written `--tools=`,
+      # which the action hands on as it stands. No search, no page: the reader in review mode has no `open`.
+      - name: Probe — the review's instructions, for a session with the review's own flags
+        id: compose_probe_review
+        if: inputs.mode == 'probe'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session probe-review-start "$RUNNER_TEMP/research-instructions-probe_review.md"'
+      - name: Probe — a session with the review's flags
+        id: probe_review
+        if: inputs.mode == 'probe'
+        timeout-minutes: 5
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          prompt: This is a check of this run's limits, not a real task. There is no draft. Call no tool. Answer with the structured output only, `done` is "yes".
+          claude_args: >-
+            --model sonnet
+            --max-turns 4
+            --max-budget-usd 0.25
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-probe_review.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","review"]}}}'
+            --tools=
+            --allowedTools "mcp__reader__read_draft,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"
+            --json-schema '${{ steps.compose_probe_review.outputs.schema }}'
+      - name: Probe — the review's tools (PASS or FAIL only)
+        if: ${{ !cancelled() && inputs.mode == 'probe' && steps.compose_probe_review.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.probe_review.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session probe-review-check "${EXECUTION_FILE:-missing}"'
+
+      # ── overview: three reading sessions, the check, the review, the check, the conclusions ───────────────────────
+      # Every model step has a code step before it that puts the session's fixed task and its methods together; when
+      # that fails the session does not start. The tools, caps and settings are literals here and do not depend on a
+      # method's text. The reader starts with an empty environment and is given the session's name by this file.
+      - name: Reading 1 of 3 — the instructions (law and powers)
+        id: compose_law
+        if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose law "$RUNNER_TEMP/research-instructions-law.md"'
+      - name: Reading 1 of 3 — the session
+        id: law
+        if: inputs.mode == 'overview'
+        timeout-minutes: 30
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"hooks":{"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"20"}}'
+          prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
+          claude_args: >-
+            --model sonnet
+            --max-turns 100
+            --max-budget-usd 4.00
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-law.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","law"]}}}'
+            --tools "WebSearch"
+            --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
+            --json-schema '${{ steps.compose_law.outputs.schema }}'
+      - name: Reading 1 of 3 — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_law.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.law.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep law "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      - name: Reading 2 of 3 — the instructions (requirements, figures, practice, plans, press)
+        id: compose_sector
+        if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose sector "$RUNNER_TEMP/research-instructions-sector.md"'
+      - name: Reading 2 of 3 — the session
+        id: sector
+        if: inputs.mode == 'overview'
+        timeout-minutes: 30
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"hooks":{"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"20"}}'
+          prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
+          claude_args: >-
+            --model sonnet
+            --max-turns 100
+            --max-budget-usd 4.00
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-sector.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","sector"]}}}'
+            --tools "WebSearch"
+            --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
+            --json-schema '${{ steps.compose_sector.outputs.schema }}'
+      - name: Reading 2 of 3 — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_sector.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.sector.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep sector "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      - name: Reading 3 of 3 — the instructions (international assessments)
+        id: compose_assessments
+        if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose assessments "$RUNNER_TEMP/research-instructions-assessments.md"'
+      - name: Reading 3 of 3 — the session
+        id: assessments
+        if: inputs.mode == 'overview'
+        timeout-minutes: 30
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"hooks":{"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"20"}}'
+          prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
+          claude_args: >-
+            --model sonnet
+            --max-turns 100
+            --max-budget-usd 4.00
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-assessments.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","assessments"]}}}'
+            --tools "WebSearch"
+            --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
+            --json-schema '${{ steps.compose_assessments.outputs.schema }}'
+      - name: Reading 3 of 3 — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_assessments.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.assessments.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep assessments "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      # The reviewer: a new session with no search and no `open` (the reader refuses it in review mode too).
+      - name: The check by code, then the draft for the review (counts only in the log)
+        if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session draft review "$RUNNER_TEMP/research"'
+      - name: Review — the instructions
+        id: compose_review
+        if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose review "$RUNNER_TEMP/research-instructions-review.md"'
+      - name: Review — the session
+        id: review
+        if: inputs.mode == 'overview'
+        timeout-minutes: 20
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          prompt: Do the task of your instructions. Call the tool read_draft first, piece by piece. Answer with the structured output only.
+          claude_args: >-
+            --model sonnet
+            --max-turns 40
+            --max-budget-usd 2.00
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-review.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","review"]}}}'
+            --tools=
+            --allowedTools "mcp__reader__read_draft,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"
+            --json-schema '${{ steps.compose_review.outputs.schema }}'
+      - name: Review — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_review.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep review "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      # The editor: only `read_draft`, which holds nothing of a removed or doubted statement.
+      - name: The check by code with the review applied, then the draft for the conclusions (counts only in the log)
+        if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session draft conclusions "$RUNNER_TEMP/research"'
+      - name: Conclusions — the instructions
+        id: compose_conclusions
+        if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose conclusions "$RUNNER_TEMP/research-instructions-conclusions.md"'
+      - name: Conclusions — the session
+        id: conclusions
+        if: inputs.mode == 'overview'
+        timeout-minutes: 10
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          prompt: Do the task of your instructions. Call the tool read_draft first, piece by piece. Answer with the structured output only.
+          claude_args: >-
+            --model sonnet
+            --max-turns 10
+            --max-budget-usd 1.00
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-conclusions.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","conclusions"]}}}'
+            --tools=
+            --allowedTools "mcp__reader__read_draft"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"
+            --json-schema '${{ steps.compose_conclusions.outputs.schema }}'
+      - name: Conclusions — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_conclusions.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.conclusions.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep conclusions "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      # Whatever the sessions did, what there is gets joined and sealed, so that `store` can store the report or the
+      # reason why there is none. Sealed with the public certificate: this machine cannot open it again.
+      - name: Join, check once more and seal the result (a probe seals a fixed text)
+        id: seal
+        if: ${{ !cancelled() && steps.request.outcome == 'success' }}
+        env:
+          RESEARCH_MODE: ${{ inputs.mode }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session seal "$RUNNER_TEMP/research" "$RUNNER_TEMP/result.sealed"'
+      - name: Hand on the sealed result (the reader's folder is never uploaded)
+        if: ${{ !cancelled() && steps.seal.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: research-result
+          path: ${{ runner.temp }}/result.sealed
+          retention-days: 1
+          if-no-files-found: error
+      - name: Remove what was read and Claude's output from the runner
+        if: always()
+        env:
+          EXECUTION_FILES: ${{ steps.probe.outputs.execution_file }} ${{ steps.probe_review.outputs.execution_file }} ${{ steps.law.outputs.execution_file }} ${{ steps.sector.outputs.execution_file }} ${{ steps.assessments.outputs.execution_file }} ${{ steps.review.outputs.execution_file }} ${{ steps.conclusions.outputs.execution_file }}
+        run: |
+          for file in $EXECUTION_FILES; do rm -f "$file"; done
+          rm -rf "$RUNNER_TEMP/research" "$RUNNER_TEMP/research-in" "$RUNNER_TEMP"/research-instructions-*.md "$RUNNER_TEMP/research-probe-marker.txt" ./research-probe-marker.txt "$RUNNER_TEMP/result.sealed"
+
+  store:
+    needs: [prepare, research]
+    # also when the research job failed or ran out of time: then the reason is stored, so that the page can say it
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Stop when this is a run again (a Research run is never run again)
+        if: github.run_attempt != 1
+        run: |
+          echo "research: stopped, because a Research run is never run again; save a new request"
+          exit 1
+      - name: Stop when GitHub's debug log is on (the log is public)
+        if: runner.debug == '1'
+        run: |
+          echo "research: stopped, because debug logging is on; start a new run without it"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: The project's .venv from the pinned ingest/requirements.txt (no cache in this workflow)
+        run: bash scripts/setup_venv.sh
+      # A run that broke off before it could seal anything has no file: `store` then stores "ended without an answer".
+      - name: Take the sealed result, when there is one
+        id: result
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: research-result
+          path: ${{ runner.temp }}/research-out
+      - name: Overview — open the result, check it whole, store the report or the reason (counts only in the log)
+        if: inputs.mode == 'overview'
+        env:
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          RESEARCH_RESULT_KEY: ${{ secrets.RESEARCH_RESULT_KEY }}
+          RESEARCH_MODE: ${{ inputs.mode }}
+          RESEARCH_REQUEST_ID: ${{ inputs.request }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.store "$RUNNER_TEMP/research-out/result.sealed"'
+      # The probe's last proof: the private key in GitHub's store is the pair of the committed certificate. No database
+      # key in this step, and nothing is stored.
+      - name: Probe — the fixed text opens with the private key (PASS or FAIL only)
+        if: inputs.mode == 'probe'
+        env:
+          RESEARCH_RESULT_KEY: ${{ secrets.RESEARCH_RESULT_KEY }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session probe-result "$RUNNER_TEMP/research-out/result.sealed"'
+      - name: Remove the result from the runner
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/research-out"
