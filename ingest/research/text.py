@@ -179,6 +179,13 @@ def headings(folded: str) -> list[tuple[int, str]]:
     return [(m.start(), _article(m["a"] or m["b"])) for m in _HEADING.finditer(folded)]
 
 
+def is_heading_alone(line: str) -> bool:
+    """The folded line is an article heading and nothing else: "Article 5", "Article 5.", "15-modda". "Article 5 X" and
+    "Article 5. Fees" are not."""
+    found = _HEADING.match(line)
+    return bool(found) and not line[found.end():].strip(" .:-")
+
+
 _NAMES = (r"(?:article|art\.?|section|sec\.?|§+|статья|ст\.?|стаття|член|հոդված|მუხლი|madde|maddə|artikel|artículo|artigo|articolo"
           r"|articolul|članak|neni)")
 _BARE_ARTICLE = re.compile(

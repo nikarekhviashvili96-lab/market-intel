@@ -561,15 +561,22 @@ TABLE_LINES = 3  # lines of cells that make a table stretch
 TABLE_GAP = 2  # other lines that may stand between two lines of cells of one stretch: a cell broken over lines
 
 
+def _is_mark_word(token: str) -> bool:
+    """Yes, no, n/a, na, nil or x, whatever stands before its first letter and after its last one: brackets, a full
+    stop, a star, a dagger or a glued footnote figure ("X2", "[X]", "(x)", "Yes¹", "n/a(3)")."""
+    letters = [i for i, c in enumerate(token) if c.isalpha()]
+    return bool(letters) and token[letters[0]:letters[-1] + 1].lower() in _CELL_WORDS
+
+
 def _is_cell(token: str) -> bool:
     """A figure or a mark: a token with a digit, one with at most one letter, or yes, no, n/a, na, nil, x."""
-    return any(c.isdigit() for c in token) or sum(c.isalpha() for c in token) <= 1 or token.strip("().,;:*").lower() in _CELL_WORDS
+    return any(c.isdigit() for c in token) or sum(c.isalpha() for c in token) <= 1 or _is_mark_word(token)
 
 
 def _is_bare_mark(token: str) -> bool:
     """A mark that stands alone in a cell: a token without any letter (a figure, a per cent, a dash, a tick), or yes, no,
-    n/a, na, nil, x."""
-    return not any(c.isalpha() for c in token) or token.strip("().,;:*").lower() in _CELL_WORDS
+    n/a, na, nil, x with at most brackets, punctuation and a footnote figure around it."""
+    return not any(c.isalpha() for c in token) or _is_mark_word(token)
 
 
 def is_cell_line(line: str) -> bool:
