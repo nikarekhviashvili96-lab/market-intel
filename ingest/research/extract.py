@@ -8,6 +8,9 @@ The process gets the bytes and nothing else, no secret from the environment. Thi
 - Hidden and control characters are taken out here, once: what a session reads, quotes and searches is the same text.
 - What a page hides from its reader (`hidden`, `display:none`, a size of zero, scripts, comments) is left out. Text
   hidden in other ways, such as white on white or by a style sheet, is not recognised.
+- A PDF's text comes without its layout, so a grid's cells cannot be told apart: such stretches are marked
+  (`table_stretches`), the reader says so and the check lets no quotation rest on one. A page's table is legible (its
+  cells are parted by " | ") and is not marked.
 - A PDF with no text at all, with a password or with too many pages is not read; no picture is ever read, and no other
   program is started for one.
 - The memory limit exists on Linux only, where CI and the real runs are. On Windows and macOS only the time limit and
@@ -30,7 +33,7 @@ from typing import Any
 
 MAX_TEXT = 3_000_000  # characters of a document; the rest is cut and the reader says so
 MAX_PAGES = 1_500
-PDF_SECONDS = 120.0
+PDF_SECONDS = 300.0  # the owner's order of 2026-12-27; the reader gives no more than its session has left (reader._taken_apart)
 HTML_SECONDS = 30.0  # plain text too
 MAX_MEMORY = 1_500_000_000  # bytes of address space of the reading process; on Linux, where the run is
 MAX_TITLE = 200
@@ -88,7 +91,7 @@ def extract(data: bytes, kind: str, charset: str | None, seconds: float) -> dict
 
 def take_apart(data: bytes, kind: str, charset: str | None) -> dict[str, Any]:
     """{"title", "language", "text", "is_cut", "outline": [[place, words]], "links": [[place, address, words]], "base",
-    "empty_pages"}, or {"reason"}."""
+    "empty_pages", "tables": [[from, to]]}, or {"reason"}."""
     try:
         found = _pdf(data) if kind == "pdf" else _html(_decoded(data, charset)) if kind == "html" else _plain(_decoded(data, charset))
     except NoText as exc:
@@ -189,10 +192,10 @@ def _outline(text: str, known: set[int]) -> list[list[Any]]:
 
 
 def _document(text: str, outline: list[list[Any]], *, title: str = "", language: object = None, links: list[list[Any]] | None = None,
-              base: str | None = None, is_cut: bool = False, empty_pages: int = 0) -> dict[str, Any]:
+              base: str | None = None, is_cut: bool = False, empty_pages: int = 0, tables: list[list[int]] | None = None) -> dict[str, Any]:
     stated = language if isinstance(language, str) and re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}", language) else None
     return {"title": _spaced(clean(title))[:MAX_TITLE].rstrip(), "language": stated, "text": text, "is_cut": is_cut, "outline": outline,
-            "links": links or [], "base": base, "empty_pages": empty_pages}
+            "links": links or [], "base": base, "empty_pages": empty_pages, "tables": tables or []}
 
 
 def _lines(text: str) -> str:
@@ -553,6 +556,58 @@ def _html(text: str) -> dict[str, Any]:
 
 
 # ── a PDF ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+_CELL_WORDS = frozenset(("yes", "no", "n/a", "na", "nil", "x"))
+TABLE_LINES = 3  # lines of cells that make a table stretch
+TABLE_GAP = 2  # other lines that may stand between two lines of cells of one stretch: a cell broken over lines
+
+
+def _is_cell(token: str) -> bool:
+    """A figure or a mark: a token with a digit, one with at most one letter, or yes, no, n/a, na, nil, x."""
+    return any(c.isdigit() for c in token) or sum(c.isalpha() for c in token) <= 1 or token.strip("().,;:*").lower() in _CELL_WORDS
+
+
+def _is_bare_mark(token: str) -> bool:
+    """A mark that stands alone in a cell: a token without any letter (a figure, a per cent, a dash, a tick), or yes, no,
+    n/a, na, nil, x."""
+    return not any(c.isalpha() for c in token) or token.strip("().,;:*").lower() in _CELL_WORDS
+
+
+def is_cell_line(line: str) -> bool:
+    """The line has at least two tokens, parted by spaces, and either more than half of them are figures or marks, or
+    its last one is a bare mark ("Argentina X": nobody can tell which column the one mark stands in)."""
+    tokens = line.split()
+    return len(tokens) >= 2 and (2 * sum(map(_is_cell, tokens)) > len(tokens) or _is_bare_mark(tokens[-1]))
+
+
+def table_stretches(text: str, most: int = MAX_ENTRIES) -> list[list[int]]:
+    """The stretches [from, to) of a PDF's text that are a table nobody can vouch for: from the first to the last of at
+    least TABLE_LINES lines of cells with at most TABLE_GAP other lines between any two that follow one another. It errs
+    on the side of marking: a list of dates, a table of contents with its dot leaders, a legible table of figures or
+    short lines of prose that end in a number are marked too. Rows of words that end in a word are not. Past `most`
+    stretches the last one kept runs to the end of the text, so that nothing behind the cap is left unmarked."""
+    found: list[list[int]] = []
+    first = last = -1  # of the stretch in hand: where its first line of cells starts and its last one ends
+    count = gap = at = 0
+    for line in text.split("\n"):
+        if is_cell_line(line):
+            if not count:
+                first = at
+            count, gap, last = count + 1, 0, at + len(line)
+        elif count:
+            gap += 1
+            if gap > TABLE_GAP:
+                if count >= TABLE_LINES:
+                    found.append([first, last])
+                count = 0
+        at += len(line) + 1
+    if count >= TABLE_LINES:
+        found.append([first, last])
+    if len(found) > most:
+        found = found[:most]
+        found[-1][1] = len(text)
+    return found
+
+
 def _bookmarks(reader: Any) -> dict[int, list[str]]:
     """Page → the words of the bookmarks that lead to it. A list inside a list is a level down."""
     found: dict[int, list[str]] = {}
@@ -621,7 +676,7 @@ def _pdf_text(data: bytes) -> dict[str, Any]:
     except Exception:  # noqa: BLE001 — nor does a broken title take the text away
         title, language = "", None
     return _document(text, outline, title=title, language=str(language) if language else None, is_cut=size > MAX_TEXT + 1,
-                     empty_pages=empty_pages)
+                     empty_pages=empty_pages, tables=table_stretches(text))
 
 
 # ── the process ────────────────────────────────────────────────────────────────────────────────────────────────────

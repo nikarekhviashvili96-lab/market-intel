@@ -24,13 +24,15 @@ from typing import Any
 
 import httpx
 
-from ingest.research import check, fetch, form, hosts, joined, prepare, review, sealed
+from ingest.research import check, extract, fetch, form, hosts, joined, prepare, review, sealed
 
 MAX_RESULT = 60_000_000  # bytes; a run hands its sessions at most some millions of characters
 # An Overview's three reading sessions open at most fetch.MAX_DOCUMENTS each (ADR-0116 §8): 36. The entries of the result's
 # `documents` and of its `unreadable` are each held to it. A Comparison of two standards has six reading sessions: T11
 # raises it with its own test.
 MAX_DOCUMENTS = 3 * fetch.MAX_DOCUMENTS
+MAX_REFUSED_MORE = 1_000_000  # the count of refused addresses that are not named: a number to print, nothing more
+MAX_TABLES = 20_000  # table stretches of one document: extract.MAX_ENTRIES
 # Characters of the stored body as JSON. The specification names no size for the body; this is about four times the
 # 720,000 characters an Overview's three reading sessions may read (3 × 240,000, ADR-0116 §8) — a body's quotes are words
 # of what was read, and its statements are shorter than their quotes.
@@ -77,10 +79,27 @@ def _time(value: Any) -> str:
     return text
 
 
+def _tables(value: Any, length: int) -> tuple[tuple[int, int], ...]:
+    """A document's table stretches: pairs of places inside its text, the first before the second."""
+    if not isinstance(value, list) or len(value) > MAX_TABLES:
+        raise ValueError("no list of table stretches")
+    found = []
+    for pair in value:
+        if not isinstance(pair, list) or len(pair) != 2:
+            raise ValueError("no stretch")
+        start, end = _number(pair[0], 0), _number(pair[1], 1)
+        if not start < end <= length:
+            raise ValueError("a stretch outside its text")
+        found.append((start, end))
+    return tuple(found)
+
+
 def _record(result: Mapping[str, Any]) -> check.Record:
-    for name in ("documents", "unreadable"):
-        if not isinstance(result[name], list) or len(result[name]) > MAX_DOCUMENTS:
+    for name, most in (("documents", MAX_DOCUMENTS), ("unreadable", MAX_DOCUMENTS), ("refused", check.MAX_REFUSED)):
+        if not isinstance(result[name], list) or len(result[name]) > most:
             raise ValueError("more than a run can open")
+    if _number(result["refused_more"], 0) > MAX_REFUSED_MORE:
+        raise ValueError("no count of refusals")
     documents = {}
     for d in result["documents"]:
         number, address, refused = _number(d["number"], 1), str(fetch.plain(d["address"])), d["refused"]
@@ -90,7 +109,10 @@ def _record(result: Mapping[str, Any]) -> check.Record:
             if "press" in (label, _label(refused)):
                 refused = None  # the note "read instead" stands only between two bodies we know
         language = None if d["language"] is None else _text(d["language"], 40)
-        documents[number] = check.Document(number, address, _text(d["title"], 500), label, _number(d["length"], 0), language, refused)
+        length = _number(d["length"], 0)
+        # cleaned here again as the extractor cleans it: the title stands in a sentence of the report
+        title = " ".join(extract.clean(_text(d["title"], 500)).split())
+        documents[number] = check.Document(number, address, title, label, length, language, refused, _tables(d["tables"], length))
     parts = []
     for session, number, start, text, whole_start, whole_end in result["parts"]:
         if number not in documents:
@@ -98,7 +120,8 @@ def _record(result: Mapping[str, Any]) -> check.Record:
         if type(whole_start) is not bool or type(whole_end) is not bool:
             raise ValueError("an edge is whole or not")
         parts.append(check.Part(_text(session, 40), _number(number, 1), _number(start, 0), _text(text, fetch.PAGE_BYTES), whole_start, whole_end))
-    return check.Record(documents, tuple(parts), tuple(str(fetch.plain(address)) for address in result["unreadable"]))
+    return check.Record(documents, tuple(parts), tuple(str(fetch.plain(address)) for address in result["unreadable"]),
+                        tuple(str(fetch.plain(address)) for address in result["refused"]), result["refused_more"])
 
 
 # ── the judgement ──────────────────────────────────────────────────────────────────────────────────────────────────

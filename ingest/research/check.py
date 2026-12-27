@@ -14,9 +14,11 @@ What it does not prove: that a document supports a sentence, that a translation 
 from __future__ import annotations
 
 import copy
+from bisect import bisect_left
 from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import accumulate
 from typing import Any
 
 from ingest.research import form
@@ -26,6 +28,10 @@ GOOD_PRACTICE = "good-practice"  # the "standard" without a stored list: the mod
 _RANK = {"official": 0, "international": 1, "press": 2}
 # the fixed sentences the page puts at a statement or under the title; every other sentence is written into the body whole
 PAGE_TEXTS = ("none_stated", "not_original", "ai_translation", "press_only", "chosen_by_ai", "method")
+TABLE_QUOTE = "quote from a table that could not be read"  # the rule's fixed word in `Report.problems`
+# Refused addresses a report names; the rest are counted. A refusal by terms or by robots rules already read costs no
+# request, so no limit of the reader bounds their number; and the page shows 100 sentences of a part.
+MAX_REFUSED = 50
 _OPTIONAL = {"p4": ("article",), "p5": ("article",), "c2": ("article",)}
 
 
@@ -47,6 +53,8 @@ class Document:
     length: int  # characters of its text
     language: str | None = None  # as the document states it
     refused: str | None = None  # the official address that refused, when this one was read instead of it
+    # [from, to) of its text: the stretches of a PDF that are a table nobody can vouch for (extract.table_stretches)
+    tables: Sequence[tuple[int, int]] = ()
 
 
 @dataclass(frozen=True)
@@ -67,6 +75,8 @@ class Record:
     documents: Mapping[int, Document]
     parts: Sequence[Part]
     unreadable: Sequence[str] = ()  # what could not be read, as code names it
+    refused: Sequence[str] = ()  # the addresses whose site refused: found, but not readable; at most MAX_REFUSED
+    refused_more: int = 0  # how many more refused than are named
 
 
 @dataclass(frozen=True)
@@ -132,7 +142,11 @@ class _Read:
             if part.session == session and part.text:
                 pieces.setdefault(part.document, []).append(part)
         self.runs = {n: self._joined(found, record.documents[n].length) for n, found in pieces.items() if n in record.documents}
-        self._numbers = {n: {x for run in runs for x in t.long_numbers(run.folded)} for n, runs in self.runs.items()}
+        # the same without the table stretches of a PDF: what a quotation and a figure may rest on
+        self._clear = {n: self._joined([piece for part in found for piece in _outside_tables(part, record.documents[n].tables)],
+                                       record.documents[n].length) if record.documents[n].tables else self.runs[n]
+                       for n, found in pieces.items() if n in record.documents}
+        self._numbers = {n: {x for run in runs for x in t.long_numbers(run.folded)} for n, runs in self._clear.items()}
 
     @staticmethod
     def _joined(pieces: list[Part], length: int) -> list[_Run]:
@@ -160,8 +174,28 @@ class _Read:
         wanted = t.flat(t.fold(quote["text"]))
         return [(run, i, j) for run in self.runs.get(quote["document"], ()) for i, j in run.places(wanted)]
 
+    def is_clear(self, quote: Mapping[str, Any]) -> bool:
+        """The quotation stands whole outside every table stretch: it neither lies in one nor runs into or out of one."""
+        wanted = t.flat(t.fold(quote["text"]))
+        return any(run.places(wanted) for run in self._clear.get(quote["document"], ()))
+
     def holds(self, document: int, value: str) -> bool:
-        return any(t.field_stands(value, run.folded) for run in self.runs[document])
+        return any(t.field_stands(value, run.folded) for run in self._clear[document])  # never in a table stretch
+
+
+def _outside_tables(part: Part, tables: Sequence[tuple[int, int]]) -> list[Part]:
+    """The pieces of a part that stand outside the table stretches. A stretch begins and ends at a line's edge, so the
+    edge of a piece beside one is whole."""
+    pieces, at, end = [], part.start, part.start + len(part.text)
+    for a, b in sorted(tables):
+        if b <= at or a >= end:
+            continue
+        if a > at:
+            pieces.append(Part(part.session, part.document, at, part.text[at - part.start:a - part.start], at > part.start or part.whole_start, True))
+        at = max(at, b)
+    if at < end:
+        pieces.append(Part(part.session, part.document, at, part.text[at - part.start:], at > part.start or part.whole_start, part.whole_end))
+    return [piece for piece in pieces if piece.text]
 
 
 # ── one answer's shape ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -206,6 +240,8 @@ def _quote_rules(s: Mapping[str, Any], read: _Read) -> list[str]:
     for quote in s["quotes"]:
         if not read.quote_places(quote):
             raise Refused("quote_not_read", s["id"])
+        if not read.is_clear(quote):
+            broken.append(TABLE_QUOTE)
         if len(t.flat(t.fold(quote["text"]))) < form.MIN_QUOTE:
             broken.append("short quote")
         if t.names_a_host(quote["text"]):
@@ -530,6 +566,21 @@ def _word_count(report: Report) -> int:
     return sum(map(t.words, [*said, *(k["text"] for k in report.conclusions)]))
 
 
+def _tables_handed_over(documents: Mapping[int, Document], parts: Sequence[Part]) -> set[int]:
+    """The documents of which a session was handed a piece that touches one of their table stretches. Each part is
+    looked up once in its own document's stretches, sorted here: the result's order is not trusted."""
+    sorted_tables = {n: sorted(d.tables) for n, d in documents.items() if d.tables}
+    starts = {n: [a for a, _ in tables] for n, tables in sorted_tables.items()}
+    furthest = {n: list(accumulate((b for _, b in tables), max)) for n, tables in sorted_tables.items()}  # the largest end so far
+    found: set[int] = set()
+    for p in parts:
+        if p.document in starts and p.document not in found and p.text:
+            before = bisect_left(starts[p.document], p.start + len(p.text))  # the stretches that begin before the part ends
+            if before and furthest[p.document][before - 1] > p.start:
+                found.add(p.document)
+    return found
+
+
 def body(report: Report, record: Record) -> dict[str, Any]:
     """The stored body: the parts in the form's order with their headings, and every sentence code writes. The page
     renders what it is given."""
@@ -557,7 +608,12 @@ def body(report: Report, record: Record) -> dict[str, Any]:
                 *(_sentence("not_found", language, what=x) for x in report.not_found),
                 *(_sentence("could_not_be_read", language, what=x) for x in record.unreadable),
                 *(_sentence("read_instead", language, refused=documents[n].refused, read=documents[n].address)
-                  for n in sorted(used) if documents[n].refused)]
+                  for n in sorted(used) if documents[n].refused),
+                *(_sentence("table_not_read", language, title=documents[n].title, address=documents[n].address)
+                  for n in sorted(_tables_handed_over(documents, record.parts))),
+                # last, and their count before them: the page cuts a long part at its end
+                *([_sentence("refused_more", language, count=record.refused_more)] if record.refused_more else []),
+                *(_sentence("found_not_readable", language, what=x) for x in record.refused[:MAX_REFUSED])]
         else:
             entry["fields"] = ["name", *p["fields"]] if p.get("fields") else []  # what each column holds, for the page
             entry["columns"] = [form.COLUMNS[f][language] for f in entry["fields"]]

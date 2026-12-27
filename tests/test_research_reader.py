@@ -1071,7 +1071,7 @@ def test_slow_pdf_and_slow_html(kind: str) -> None:
     with pytest.raises(extract.TimeOver):
         extract.extract(data, kind, None, 0.3)
     assert time.monotonic() - started < 20
-    assert (extract.PDF_SECONDS, extract.HTML_SECONDS) == (120, 30)
+    assert (extract.PDF_SECONDS, extract.HTML_SECONDS) == (300, 30)  # the owner's order of 2026-12-27 (D-696)
 
 
 def test_no_other_program_is_started_for_a_pdf(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -1128,7 +1128,7 @@ def test_the_time_of_taking_apart_counts_for_the_session(folder: Path) -> None:
     web = Web(folder, {"bank.gov.uz/law": page(), "bank.gov.uz/pdf": pdf_page(["x"]), "bank.gov.uz/2": page("<p>2</p>")})
     web.open(LAW)
     web.open("https://bank.gov.uz/pdf")
-    assert web.allowed_seconds == [30, 120]
+    assert web.allowed_seconds == [30, 300]
 
     def slow(*_: object) -> dict:
         web.now += 10
