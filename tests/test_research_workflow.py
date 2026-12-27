@@ -442,6 +442,9 @@ def test_step_order() -> None:
 def test_the_probe_prints_pass_or_fail_only_and_reads_no_page() -> None:
     (check,) = [step for step in STEPS["research"] if "probe-check" in step]
     assert "EXECUTION_FILE: ${{ steps.probe.outputs.execution_file }}" in check and "echo" not in run_of(check)
+    # where the client is installed comes from the runner: the path the pinned action installs and runs (its src/entrypoints/run.ts)
+    assert run_of(check).startswith(f"'{session.CLIENT}=\"$HOME/.local/bin/claude\" \"$(bash scripts/venv_python.sh)\" -m ingest.research.session probe-check ")
+    assert WORKFLOW.count(session.CLIENT + "=") == 1 and "path_to_claude_code_executable" not in WORKFLOW  # no other client than the action's
     prompt = MODEL["probe"].split("          prompt: |\n")[1].split("          claude_args:")[0]
     assert prompt.count("Search the web for") == 1 and prompt.count("search the web for") == 1  # two fixed searches
     assert f"@{TEMP}/research-probe-marker.txt" in prompt and "Open no document" in prompt
