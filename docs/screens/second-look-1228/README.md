@@ -33,7 +33,7 @@ not in the page list and were only reached as links (they answered).
 | 1 | Company page, Analysts | the months were named "Nov 26", "Oct 26", "Sep 26" — read as days of the month | "Nov 2026", "Oct 2026", "Sep 2026", as every other month on the site | `web/tests/analyst-trend.test.tsx` (failed before the change) |
 | 2 | Markets → Overview, the empty yield curve | "The yield curve has no data for every tenor yet." | "The yield curve cannot be drawn yet: not every maturity has data." (the card's caption already says "maturity") | text only |
 | 3 | Today, under the rate and inflation charts | "Five years." | "Each chart covers the last five years." | text only |
-| 4 | Analytics → Performance, the periods table | "from 2025-12-25" beside "Dec 25, 2026" in the same card | "from Dec 25, 2025" | text only |
+| 4 | Analytics → Performance, the periods table | "from 2025-12-25" beside "Dec 25, 2026" in the same card | "from Dec 25, 2025" | `web/tests/performance-table-dates.test.tsx` (fails on the old form) |
 | 5 | Regulatory → Radar, the sources line | "No feed a script can read: IADI, IMF, EBRD (docs/domain/radar-sources.md); …" — the path of a project file, shown to the reader | the path is taken out; the sentence stays | text only |
 
 No approved spec and no test quoted any of the five old wordings (searched in `docs/specs`, `web/tests`, `web/e2e`).
@@ -179,7 +179,6 @@ A viewer's menu has only Markets and Economy; the pages below are reached by typ
 - The pages of one newsletter issue, one Weekly letter and one research report; `/news/investing`.
 - Forms were not submitted and nothing that writes was pressed, so the sentences that follow a submit (errors,
   confirmations) were not read, except in the code of the sign-in and password pages.
-- No test holds fixes 2 to 5 (they are sentences in pages that are drawn on the server); the review noted it for
-  fix 4.
+- No test holds fixes 2, 3 and 5 (they are sentences in pages that are drawn on the server).
 - One line of the test server's log during the Portfolio pages' run showed an error with the digest
   "1030991708"; no page of the look showed an error and its cause was not found.
