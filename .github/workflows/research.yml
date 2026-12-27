@@ -184,17 +184,19 @@ jobs:
         env:
           EXECUTION_FILE: ${{ steps.probe.outputs.execution_file }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session probe-check "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+      # The probe's second and third sessions run also when a proof before them failed (a probe holds nothing of the
+      # owner's, and one run must show every proof); each still starts only when its own instructions step succeeded.
       # A second, tiny session with exactly the review's flags, to prove the empty list of built-in tools. The pinned
       # action drops an empty value (`--tools ""` reaches the client as a bare `--tools`: base-action/src/
       # parse-sdk-options.ts, `if (nextArg && !nextArg.startsWith("--"))`), so the empty list is written `--tools=`,
       # which the action hands on as it stands. No search, no page: the reader in review mode has no `open`.
       - name: Probe — the review's instructions, for a session with the review's own flags
         id: compose_probe_review
-        if: inputs.mode == 'probe'
+        if: ${{ !cancelled() && inputs.mode == 'probe' && steps.request.outcome == 'success' }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session probe-review-start "$RUNNER_TEMP/research-instructions-probe_review.md"'
       - name: Probe — a session with the review's flags
         id: probe_review
-        if: inputs.mode == 'probe'
+        if: ${{ !cancelled() && inputs.mode == 'probe' && steps.compose_probe_review.outcome == 'success' }}
         timeout-minutes: 5
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
         env:
@@ -230,11 +232,11 @@ jobs:
       # log afterwards; the step after it prints NOTE lines in fixed words and never fails the job.
       - name: Probe — the instructions of a session made to fail on purpose
         id: compose_probe_fail
-        if: inputs.mode == 'probe'
+        if: ${{ !cancelled() && inputs.mode == 'probe' && steps.request.outcome == 'success' }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session probe-fail-start "$RUNNER_TEMP/research-instructions-probe_fail.md"'
       - name: Probe — a session made to fail on purpose (a red mark here is expected)
         id: probe_fail
-        if: inputs.mode == 'probe'
+        if: ${{ !cancelled() && inputs.mode == 'probe' && steps.compose_probe_fail.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 5
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1

@@ -44,6 +44,7 @@ MODEL = {re.findall(r"^        id: (\w+)$", step, re.MULTILINE)[0]: step for ste
 READING, OTHER = ("law", "sector", "assessments"), ("review", "conclusions")
 PROBES = ("probe", "probe_review")  # the second is a session with exactly the review's flags
 FAIL = "probe_fail"  # a third, tiny session of the probe, made to fail on purpose (owner's order of 2026-12-27)
+LATER_PROBES = ("probe_review", FAIL)  # they run also when a proof before them failed: one run shows every proof
 SEARCHING = {"probe": ("probe", 1), FAIL: ("fail", 1), **{name: (name, 20) for name in READING}}  # the hooks' session name and the cap
 NO_MENTIONS = "CLAUDE_CODE_DISABLE_FILE_MENTIONS"
 STEP_ENV = f'        env:\n          {NO_MENTIONS}: "1"\n        with:\n'
@@ -392,17 +393,24 @@ def test_compose_before_model_and_method_only_as_instructions() -> None:
         file = f"research-instructions-{name}.md"
         command = {"probe": "probe-start", "probe_review": "probe-review-start", FAIL: "probe-fail-start"}.get(name, f"compose {name}")
         assert f"        id: compose_{name}\n" in before and f"ingest.research.session {command} " in run_of(before) and f'"$RUNNER_TEMP/{file}"' in run_of(before)
-        assert "continue-on-error" not in before and "!cancelled()" not in before  # when it fails the session does not start
+        later = name in LATER_PROBES
+        assert "continue-on-error" not in before and ("!cancelled()" in before) == later  # when it fails the session does not start
         assert f"            --append-system-prompt-file {TEMP}/{file}\n" in step
         # the session made to fail has no answer shape, so that its word stands in the model's own text
         assert (f"            --json-schema '${{{{ steps.compose_{name}.outputs.schema }}}}'\n" in step) == (name != FAIL)
-        assert "!cancelled()" not in step and "always()" not in step
+        assert ("!cancelled()" in step) == later and "always()" not in step
         # nothing else of a code step reaches a model step: its prompt is a fixed text of this file
         assert re.findall(r"steps\.(\w+)\.outputs\.(\w+)", step) == ([] if name == FAIL else [(f"compose_{name}", "schema")])
         prompt = step.split("          prompt: ")[1].split("          claude_args:")[0]
         assert "${{" not in prompt.replace(TEMP, "") and "secrets" not in prompt
         mode = "probe" if name in (*PROBES, FAIL) else "overview"
-        assert f"        if: inputs.mode == '{mode}'\n" in step and f"        if: inputs.mode == '{mode}'\n" in before
+        if later:
+            # the probe's later sessions run also after a failed proof, so that one run shows every proof; each still
+            # needs the opened request, and its session needs its own instructions step
+            assert "        if: ${{ !cancelled() && inputs.mode == 'probe' && steps.request.outcome == 'success' }}\n" in before
+            assert f"        if: ${{{{ !cancelled() && inputs.mode == 'probe' && steps.compose_{name}.outcome == 'success' }}}}\n" in step
+        else:
+            assert f"        if: inputs.mode == '{mode}'\n" in step and f"        if: inputs.mode == '{mode}'\n" in before
     assert "skills" not in WORKFLOW  # no step and no tool is pointed at the methods' folder
     assert set(skills.SESSION_SKILLS) >= set(server.TOOLS)
 
@@ -468,7 +476,7 @@ def test_the_session_made_to_fail_on_purpose() -> None:
     for part in session.FAIL_MARKER.split("-"):
         assert part not in WORKFLOW
     assert session.FAIL_MARKER in session.FAIL_INSTRUCTIONS
-    assert "        continue-on-error: true\n" in step and "        timeout-minutes: 5\n" in step and "        if: inputs.mode == 'probe'\n" in step
+    assert "        continue-on-error: true\n" in step and "        timeout-minutes: 5\n" in step
     assert (number(step, "--max-turns"), number(step, "--max-budget-usd")) == ("1", "0.10") and "--json-schema" not in step
     assert '          prompt: This is a check of this run\'s limits, not a real task. Do what your instructions say.\n          claude_args: >-\n' in step
 
