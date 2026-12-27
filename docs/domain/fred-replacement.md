@@ -358,7 +358,7 @@ The Board's code is the `SERIES_NAME` in the file; "frequency" is the file's `FR
 | DGS5 | `RIFLGFCY05_N.B` | H.15 | 9 | 5-year | not read | yes |
 | DGS7 | `RIFLGFCY07_N.B` | H.15 | 9 | 7-year | not read | yes |
 | DGS10 | `RIFLGFCY10_N.B` | H.15 | 9 | "Market yield on U.S. Treasury securities at 10-year constant maturity, quoted on investment basis" | 1962-01-02 | yes |
-| DGS20 | `RIFLGFCY20_N.B` | H.15 | 9 | 20-year (a second series `H0.RIFLGFCY20_N.B` with the same maturity exists in the file; it is not used and what it is was not read) | not read | yes |
+| DGS20 | `RIFLGFCY20_N.B` | H.15 | 9 | 20-year (a second series `H0.RIFLGFCY20_N.B` with the same maturity exists in the file, described there only as "20-YEAR U.S. GOVERNMENT CONSTANT MATURITY YIELD"; it is not used) | not read | yes |
 | DGS30 | `RIFLGFCY30_N.B` | H.15 | 9 | 30-year | not read | yes |
 | DFF | `RIFSPFF_N.D` | H.15 | 8 Daily | "Federal funds effective rate"; `Percent:_Per_Year`. A value for every calendar day (1954-07-03 and -04, a weekend, carry values) — the same shape as FRED's "Daily, 7-Day". The business-day series `RIFSPFF_N.B` is **not** used. | 1954-07-01 | yes |
 | DEXUSEU | `RXI$US_N.B.EU` | H.10 | 9 | "EMU Members Euro (USD per EUR)"; the site stores "USD per EUR" | 1999-01-04 | yes |
@@ -398,7 +398,9 @@ was **not found on the H.10 page today**; the page read today states only the un
 ### 7.5 The reader and the dry comparison
 
 - `ingest/board.py` reads the two files (one request each, the readers' 60-second limit and User-Agent) into the
-  site's ids, units and dates. It stores nothing and nothing calls it.
+  site's ids, units and dates. It stores nothing and nothing calls it. The full files of 2026-12-28, fetched once,
+  parse from the disk: 15 series, last days 2026-12-22 (H.15) and 2026-12-18 (H.10). **The module's own request to
+  the Board's live server was not made** (one fetch per file was the limit of this step): it is tested on a stand-in.
 - `python -m ingest.board compare` reads both files and FRED's answers for the 15 series and prints, per series,
   counts only: days in both, days only at the Board, days only at FRED, days that differ by more than half a unit of
   the last decimal, the largest difference, the first and the last date. It opens no database connection
