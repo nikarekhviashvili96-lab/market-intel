@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import IssueList from "@/app/components/issues/IssueList";
 import { PageTitle } from "@/app/components/PageTitle";
 import { RowsSkeleton } from "@/app/components/Skeleton";
+import SourcesLine from "@/app/components/SourcesLine";
 import { ISSUE_PLACES, readIssues } from "@/lib/issues";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
@@ -35,6 +36,9 @@ async function Letters() {
     <main className="flex flex-col gap-[var(--card-gap)]">
       <PageTitle title={ISSUE_PLACES[KIND].title} />
       <IssueList kind={KIND} issues={letters.map((letter) => ({ ...letter, card: weeklyCard(letter) }))} />
+      {/* a card shows the letter's first market paragraph, whose writer is given stored FRED series
+          (ingest/weekly_facts.py): FRED's API notice, the acceptance sentence and the Terms of Use (docs/domain/fred.md) */}
+      {letters.length ? <SourcesLine credits={[]} fred /> : null}
     </main>
   );
 }
