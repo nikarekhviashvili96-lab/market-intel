@@ -14,6 +14,8 @@ import { TilesSkeleton } from "@/app/components/Skeleton";
 import { cachedCountryNews, cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
 import { COUNTRIES, countryOf, GROUP_NAMES, type Country, type CountryGroup } from "@/lib/economy/countries";
 import { listedCountries } from "@/lib/economy/listed";
+import { policyOf } from "@/lib/economy/policy-rate";
+import { policyReadOf } from "@/lib/economy/policy-read";
 import { loadCountryAnalysis } from "@/lib/load-country-analysis";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
@@ -106,11 +108,21 @@ async function newsOf(entry: Country, supabase: Awaited<ReturnType<typeof create
 async function Blocks({ entry }: { entry: Country }) {
   const supabase = await createClient(); // request time first (connection()), then the clock
   const now = new Date();
-  const [loaded, news] = await Promise.all([loadMany(supabase, windowsOf(entry, now.toISOString().slice(0, 10))), newsOf(entry, supabase, now)]);
+  // What is the owner's alone to ask for (a policy rate: SPEC-0018 REQ-1820, PLAN-0012 T5) is asked only once the
+  // database has said the reader is the owner — the role is read once per request (lib/role.ts), so this is no read
+  // more. A viewer's request names neither the series nor its source: the series rides in a window the owner reads
+  // anyway, and the last accepted read is the one read more, kept between requests.
+  const owner = (await roleAnswer(supabase)).data === "owner";
+  const policy = owner ? policyOf(entry) : undefined;
+  const [loaded, news, policyRead] = await Promise.all([
+    loadMany(supabase, windowsOf(entry, now.toISOString().slice(0, 10), owner)),
+    newsOf(entry, supabase, now),
+    policy ? policyReadOf(supabase, policy.source) : null,
+  ]);
   if (loaded.kind === "no-role") return <NoAccessCard />;
   // "What is happening" (PLAN-0014 T7): one read, not kept between requests, under the reader's own rights — and only
   // once the database has said the reader is the owner (PLAN-0014 §5 line 3). A viewer's page does not ask for it, and
   // row-level security would answer a viewer nothing.
   const analysis = loaded.role === "owner" ? await loadCountryAnalysis(supabase, entry.slug) : null;
-  return <CountryView entry={entry} series={loaded.series} role={loaded.role} news={news} analysis={analysis} now={now} />;
+  return <CountryView entry={entry} series={loaded.series} role={loaded.role} news={news} analysis={analysis} policyRead={loaded.role === "owner" ? (policyRead?.lastRead ?? null) : null} policyReadFailed={loaded.role === "owner" && policyRead?.failed === true} now={now} />;
 }

@@ -9,6 +9,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import CountryView, { windowsOf } from "@/app/economy/CountryView";
 import { COUNTRIES, countryOf, type Country } from "@/lib/economy/countries";
+import { policyDate, policyOf, policyRateOf, policyStale, policyStaleBadge } from "@/lib/economy/policy-rate";
 import type { LoadedFeed } from "@/lib/load-feed";
 import type { SeriesData } from "@/lib/load-many";
 
@@ -230,7 +231,10 @@ describe("one template for every country", () => {
         expect(parts(container), where).toEqual(PARTS);
         expect(blocks(container), where).toEqual(["key", "data", "news", "calendar"]);
         nothingFolded(container, where);
-        expect(container.firstElementChild?.querySelectorAll('[data-testid="tile"], [data-testid="key-figure"]').length, `${where}: the key line`).toBe(entry.keyFigures.tiles.length);
+        // (a policy rate is the owner's alone and is not in what every reader's read asks for: nothing of it is stored
+        // here, so it is left out, tile and chart — its own cases are below)
+        const policyIds = new Set(entry.reads.flatMap((r) => r.owner ?? []));
+        expect(container.firstElementChild?.querySelectorAll('[data-testid="tile"], [data-testid="key-figure"]').length, `${where}: the key line`).toBe(entry.keyFigures.tiles.filter((t) => t.kind !== "policy-rate").length);
         if (!entry.group) expect(entry.keyFigures.tiles.length, `${where}: four figures`).toBe(4);
         expect(container.lastElementChild?.tagName, `${where}: the sources end the page`).toBe("FOOTER");
         expect(container.lastElementChild?.previousElementSibling?.textContent, `${where}: the calendar line stands before them`).toBe("CalendarNo calendar yet");
@@ -239,7 +243,7 @@ describe("one template for every country", () => {
         // the named parts, top to bottom: the key line (when it is full tiles), the groups and charts, then the news list
         // (the exchange-rate card is one more named card where its rate is stored: SPEC-0024's three entries)
         const rates = entry.exchangeRates && entry.exchangeRates.tiles.some((t) => series.has(t.base)) ? [entry.exchangeRates.label] : [];
-        const drawn = [...rates, ...[...entry.indicators, ...entry.more].flatMap((g) => [...(g.look === "tiles" && g.tiles.some((t) => !above.has(JSON.stringify(t))) ? [g.label] : []), ...g.charts.map((c) => c.label)])];
+        const drawn = [...rates, ...[...entry.indicators, ...entry.more].flatMap((g) => [...(g.look === "tiles" && g.tiles.some((t) => !above.has(JSON.stringify(t))) ? [g.label] : []), ...g.charts.filter((c) => c.kind !== "lines" || c.lines.every((l) => !policyIds.has(l.series))).map((c) => c.label)])];
         const labels = (root: Element) => [...root.querySelectorAll("section[aria-label]")].map((s) => s.getAttribute("aria-label"));
         // the key line is a named region for every country now; the cards of the data block stand in rows (the main
         // chart first), so their order is the rows', and every one of them is there exactly once
@@ -330,6 +334,105 @@ describe("one template for every country", () => {
     const sentence = screen.getByText("No country news in the last 30 days");
     expect(sentence.querySelectorAll("a").length).toBe(0);
     expect([...viewer.container.querySelectorAll("a")].map((a) => a.getAttribute("href")).filter((h) => h?.startsWith("/news")), "no link to News anywhere on a viewer's page").toEqual([]);
+  });
+
+  // SPEC-0018 step B2 (PLAN-0012 T5; REQ-1820, REQ-1806; AC-1825): the policy rate, the owner's alone.
+  describe("the policy rate: its date, its stale mark, and nothing of it for a viewer", () => {
+    const READ = "2026-12-20T03:10:00Z"; // the last accepted read: one day before NOW
+    const stored = (entry: Country, rate: [string, SeriesData]) =>
+      new Map([...entry.reads.flatMap((r) => r.ids).map((id) => one(id, id, "Annual", [{ date: "2025-01-01", value: 1 }, { date: "2026-01-01", value: 2 }])), rate]);
+    const rateOf = (id: string, points: { date: string; value: number }[]): [string, SeriesData] => {
+      const [key, data] = one(id, `${id} short title`, "Per decision", points);
+      // the registry's rule (3 business days) would call every one of these rows stale: it is not the rule used
+      return [key, { ...data, shareable: false, row: { ...data.row, stale_after_business_days: 3, credit_line: `Sample: ${id} credit` } } as SeriesData];
+    };
+    const tile = (root: HTMLElement, id: string) => root.querySelector(`[data-block="key"] [data-testid="tile"][href="/series/${id}"]`);
+
+    it("a rate whose page gives no date reads \"read\" with the last accepted read; one that gives it reads \"in force from\"; a row two years old is still shown", () => {
+      const kz = countryOf("kazakhstan")!;
+      const first = render(<CountryView entry={kz} series={stored(kz, rateOf("NBKPOLICYRATE", [{ date: "2024-11-29", value: 15.75 }]))} role="owner" news={null} policyRead={READ} now={NOW} />);
+      const kzTile = tile(first.container, "NBKPOLICYRATE")!;
+      expect(kzTile, "the fourth key figure").toBeTruthy();
+      expect(first.container.querySelectorAll('[data-block="key"] [data-testid="tile"]').length).toBe(4);
+      expect(kzTile.querySelector('[data-testid="tile-value"]')?.textContent).toBe("15.75%");
+      expect(kzTile.querySelector('[data-testid="tile-date"]')?.textContent).toBe("read Dec 20, 2026");
+      expect(kzTile.textContent, "read a day ago: not stale, whatever the row's own date").not.toContain("stale");
+      // its history chart stands in the page's data, drawn from the fixed day, and its credit line among the sources
+      expect(screen.getByTestId("policy-history")).toBeTruthy();
+      expect(first.container.querySelector('footer [data-testid="sources"]')?.textContent).toContain("Sample: NBKPOLICYRATE credit.");
+      cleanup();
+
+      const uz = countryOf("uzbekistan")!;
+      const second = render(<CountryView entry={uz} series={stored(uz, rateOf("CBUPOLICYRATE", [{ date: "2024-11-04", value: 14 }]))} role="owner" news={null} policyRead={READ} now={NOW} />);
+      expect(tile(second.container, "CBUPOLICYRATE")?.querySelector('[data-testid="tile-date"]')?.textContent).toBe("in force from Nov 4, 2024");
+      expect(tile(second.container, "CBUPOLICYRATE")?.querySelector('[data-testid="tile-value"]')?.textContent).toBe("14.00%");
+    });
+
+    it("stale when the last accepted read is more than 3 calendar days old — by that rule alone", () => {
+      const am = countryOf("armenia")!;
+      const series = stored(am, rateOf("CBAPOLICYRATE", [{ date: "2026-12-19", value: 7.25 }]));
+      const draw = (policyRead: string | null) => {
+        const { container } = render(<CountryView entry={am} series={series} role="owner" news={null} policyRead={policyRead} now={NOW} />);
+        const t = tile(container, "CBAPOLICYRATE");
+        const out = t ? { date: t.querySelector('[data-testid="tile-date"]')?.textContent, stale: /stale/.test(t.textContent ?? "") } : null;
+        cleanup();
+        return out;
+      };
+      expect(draw("2026-12-18T23:59:00Z"), "3 days").toEqual({ date: "read Dec 18, 2026", stale: false });
+      expect(draw("2026-12-17T00:01:00Z"), "4 days").toEqual({ date: "read Dec 17, 2026", stale: true });
+      expect(policyStale("2026-12-21T11:00:00Z", NOW)).toBe(false);
+      expect(policyStale(null, NOW), "no accepted read is known").toBe(true);
+      // with no accepted read ever, the figure is absent (REQ-1820, REQ-1806): three figures, no empty place
+      expect(draw(null)).toBeNull();
+      // but a read of the runs that FAILED is not "never read" (review C2): the stored rate keeps its place and its
+      // value, marked stale, and says that the day of the last read is not known
+      const { container } = render(<CountryView entry={am} series={series} role="owner" news={null} policyRead={null} policyReadFailed now={NOW} />);
+      const kept = tile(container, "CBAPOLICYRATE")!;
+      expect(kept.querySelector('[data-testid="tile-value"]')?.textContent).toBe("7.25%");
+      expect(kept.querySelector('[data-testid="tile-date"]')?.textContent).toBe("last read not known");
+      expect(kept.textContent).toContain("stale");
+      cleanup();
+      // a viewer gets nothing of it in that case either
+      const viewer = render(<CountryView entry={am} series={series} role="viewer" news={null} policyRead={null} policyReadFailed now={NOW} />);
+      expect(tile(viewer.container, "CBAPOLICYRATE")).toBeNull();
+      expect(policyStaleBadge(null, NOW, true)).toBe("stale — the last accepted read could not be checked");
+      // where the page gives the day the rate is in force from, that day is still the figure's date
+      expect(policyDate("in force from", "2026-11-04", null)).toBe("in force from Nov 4, 2026");
+    });
+
+    it("a viewer gets no tile, no chart, no credit line and no id of it — even if rows of it reached the template", () => {
+      const kz = countryOf("kazakhstan")!;
+      const [id, data] = rateOf("NBKPOLICYRATE", [{ date: "2026-12-01", value: 15.75 }]);
+      // worse than the database would answer: the rows are there and are marked shareable
+      const series = stored(kz, [id, { ...data, shareable: true }]);
+      const { container } = render(<CountryView entry={kz} series={series} role="viewer" news={null} policyRead={READ} now={NOW} />);
+      expect(container.querySelectorAll('[data-block="key"] [data-testid="tile"]').length, "three figures").toBe(3);
+      for (const words of ["NBKPOLICYRATE", "15.75", "policy-history", "Policy rate", "read Dec"]) expect(container.innerHTML, `a viewer's page holds "${words}"`).not.toContain(words);
+      // and the page's one read of series does not ask for it: the id is in the owner's windows alone
+      const asked = (owner: boolean) => windowsOf(kz, "2026-12-21", owner).flatMap((w) => w.ids);
+      expect(asked(false)).not.toContain("NBKPOLICYRATE");
+      expect(asked(true)).toContain("NBKPOLICYRATE");
+      expect(windowsOf(kz, "2026-12-21", true).find((w) => w.ids.includes("NBKPOLICYRATE"))?.since, "from the fixed day, not a moving window").toBe("2015-01-01");
+      expect(windowsOf(kz, "2026-12-21", true).length, "no window more than a viewer's").toBe(windowsOf(kz, "2026-12-21", false).length);
+    });
+
+    it("each of the five entries names its rate, its page's source and how its date reads", () => {
+      const named = ["kazakhstan", "uzbekistan", "kyrgyzstan", "armenia", "azerbaijan"].map((slug) => policyOf(countryOf(slug)!));
+      expect(named.map((p) => [p?.base, p?.source, p?.dated])).toEqual([
+        ["NBKPOLICYRATE", "nbkpolicy", "read"],
+        ["CBUPOLICYRATE", "cbupolicy", "in force from"],
+        ["NBKRPOLICYRATE", "nbkrpolicy", "in force from"],
+        ["CBAPOLICYRATE", "cbapolicy", "read"],
+        ["CBARPOLICYRATE", "cbarpolicy", "in force from"],
+      ]);
+      expect(policyOf(countryOf("georgia")!)).toBeUndefined();
+      expect(policyRateOf("CBAPOLICYRATE")?.source).toBe("cbapolicy");
+      expect(policyRateOf("NBGPOLICYRATE"), "Georgia's rate keeps the registry's rule").toBeUndefined();
+      // the series page's badge: the same rule, in words
+      expect(policyStaleBadge("2026-12-20T03:10:00Z", NOW)).toBeNull();
+      expect(policyStaleBadge("2026-12-17T03:10:00Z", NOW)).toBe("stale — last accepted read Dec 17, 2026");
+      expect(policyStaleBadge(null, NOW)).toBe("stale — no accepted read is known");
+    });
   });
 
   it("a search finds no country's name in the template's files", () => {

@@ -10,7 +10,9 @@ import { COUNTRIES, type Country, type CountryGroup } from "./countries";
 
 export const MIN_KEY_FIGURES = 3;
 
-const keyIds = (entry: Country): string[] => entry.keyFigures.tiles.flatMap((t) => ("base" in t ? [t.base] : []));
+// A policy rate (SPEC-0018 REQ-1820) is not one of the three: it is the owner's alone and this read never asks for it,
+// so who has which page stays what it was before the rate joined (PLAN-0012, deviations).
+const keyIds = (entry: Country): string[] => entry.keyFigures.tiles.flatMap((t) => (t.kind === "series" ? [t.base] : []));
 
 /** One read of every key figure of these countries, each over the window its own page reads it, so that a figure
  *  counted here is a figure the page draws. */

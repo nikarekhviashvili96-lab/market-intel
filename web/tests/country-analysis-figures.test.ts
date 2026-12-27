@@ -38,12 +38,19 @@ describe("the figures a country's analysis is written from", () => {
 
   it.each(WRITTEN.map((c) => [c.name, c] as const))("%s: exactly the figures its page shows as stored", (_, c) => {
     const l = listedOf(c);
-    const tiles = [...c.keyFigures.tiles, ...[...c.indicators, ...c.more].flatMap((g) => g.tiles)];
+    const everyTile = [...c.keyFigures.tiles, ...[...c.indicators, ...c.more].flatMap((g) => g.tiles)];
+    // A policy rate read from a central bank's own page (PLAN-0012 T5) is the owner's alone and joined the page after
+    // this list was decided: the job's list does not name it anywhere — it is neither read by the job nor given to the
+    // writer, and is not part of the 18-month rule. Giving it would be a decision of its own, not a side effect.
+    const policy = everyTile.filter((t) => t.kind === "policy-rate").map(seriesOf);
+    for (const id of policy) expect(JSON.stringify(analysis), `${id} is not in the job's list`).not.toContain(id);
+    const tiles = everyTile.filter((t) => t.kind !== "policy-rate");
+    const key = c.keyFigures.tiles.filter((t) => t.kind !== "policy-rate");
     const asStored = tiles.filter((t) => t.kind === "series" && t.derive === "raw");
     const forecasts = tiles.filter((t) => t.kind === "forecast");
     const other = tiles.filter((t) => t.kind !== "forecast" && !asStored.includes(t));
     expect(l.name).toBe(c.name);
-    expect(l.key).toEqual(c.keyFigures.tiles.map(seriesOf));
+    expect(l.key).toEqual(key.map(seriesOf));
     expect(sorted(l.figures.map((f) => f.id))).toEqual(sorted(asStored.map(seriesOf)));
     expect(sorted(l.forecasts.map((f) => f.id))).toEqual(sorted(forecasts.map(seriesOf)));
     expect(sorted(l.notGiven)).toEqual(sorted(other.map(seriesOf)));
