@@ -12,6 +12,7 @@ import { NoData } from "@/app/components/Page";
 import { PageTitle } from "@/app/components/PageTitle";
 import { SignalMark } from "@/app/components/SignalMark";
 import { CardSkeleton } from "@/app/components/Skeleton";
+import SourcesLine from "@/app/components/SourcesLine";
 import { cachedDigests as loadDigests } from "@/lib/cached";
 import { dataDate, type Digest } from "@/lib/load-digest";
 import { roleAnswer } from "@/lib/role";
@@ -76,6 +77,9 @@ async function Page() {
             <h2 className="type-card-title mt-2">Sentiment over time · last {TREND_DAYS} digests</h2>
             <DigestTrends points={trend(digests)} />
           </section>
+          {/* the digest's figures and the VIX chart come from stored FRED series (ingest/digest_facts.py): FRED's API
+              notice, the acceptance sentence and the Terms of Use, as on the Overview (docs/domain/fred.md) */}
+          <SourcesLine credits={[]} fred />
         </>
       ) : (
         <NoData>No digest has been written yet.</NoData>

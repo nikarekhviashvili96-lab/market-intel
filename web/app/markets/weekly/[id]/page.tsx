@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import WeeklyIssueView from "@/app/components/issues/WeeklyIssueView";
 import { RowsSkeleton } from "@/app/components/Skeleton";
+import SourcesLine from "@/app/components/SourcesLine";
 import { parseIssueId, readIssue } from "@/lib/issues";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
@@ -33,8 +34,11 @@ async function Letter({ params }: { params: Params }) {
   // letter is opened — only here, after the role was found to be the owner's
   const portfolio = await loadWeeklyPortfolio(supabase, letter.periodEnd, new Date());
   return (
-    <main>
+    <main className="flex flex-col gap-[var(--card-gap)]">
       <WeeklyIssueView issue={letter} portfolio={portfolio} />
+      {/* the letter's writer is given stored FRED series (VIX, Treasury yields, the macro releases —
+          ingest/weekly_facts.py): FRED's API notice, the acceptance sentence and the Terms of Use (docs/domain/fred.md) */}
+      <SourcesLine credits={[]} fred />
     </main>
   );
 }

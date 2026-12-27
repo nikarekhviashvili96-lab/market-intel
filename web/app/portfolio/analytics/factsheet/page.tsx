@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/format";
 import { cachedAnalyticsInputs as loadAnalyticsInputs, cachedIps as loadIps, cachedPortfolios as loadPortfolios, cachedUsdRates as loadUsdRates } from "@/lib/cached";
 import { currencyOf, historyOf } from "@/lib/load-portfolio";
 import { money } from "@/lib/money-format";
+import { FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE } from "@/lib/registry";
 import { historyInUsd, toUsdPortfolio, usdRateOf } from "@/lib/multi-currency";
 import { summarise } from "@/lib/portfolio-math";
 import { createClient } from "@/lib/supabase/server";
@@ -254,6 +255,16 @@ async function FactsheetPage({ searchParams }: Props) {
         today&apos;s mix over the window, rebalanced daily, against a blended benchmark of one ETF per asset class. Performance: the real
         lots, TWR chained daily, MWR = XIRR of the money put in. Sources: Yahoo Finance (prices), FRED (DGS3MO), National Bank of
         Georgia and ECB (rates). Not investment advice; past returns do not predict future ones.
+      </p>
+      {/* Sharpe and alpha use the risk-free rate from a stored FRED series (DGS3MO): FRED's API notice, the acceptance
+          sentence and the Terms of Use (docs/domain/fred.md). A paragraph, not the sources line: that line is a footer,
+          and the print rules above hide every footer — the notice has to reach the printed page too. */}
+      <p className="text-[10px] leading-snug text-muted-foreground" data-testid="factsheet-fred">
+        {FRED_API_NOTICE} {TERMS_ACCEPTANCE}{" "}
+        <a href={FRED_TERMS_URL} rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-primary underline underline-offset-2 sm:min-h-0">
+          FRED Terms of Use
+        </a>
+        .
       </p>
     </main>
   );
