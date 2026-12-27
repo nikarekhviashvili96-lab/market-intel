@@ -21,7 +21,9 @@ export default function SentimentChip({ judgement }: { judgement: Judgement }) {
           type="button"
           data-testid="sentiment"
           aria-label={`${j.label}: ${j.reason}`}
-          className={cn("relative inline-flex h-5 items-center rounded-md px-1.5 text-xs font-medium before:absolute before:-inset-x-1 before:-inset-y-3 before:content-['']", TONE[j.label])}
+          // the phone's 44 px tap area is the shared layer of globals.css ("Tap targets"), centred on the label; the
+          // margin of 6 px above and below, phone only, keeps that area off the headline's link over it (REQ-1624)
+          className={cn("relative inline-flex h-5 items-center rounded-md px-1.5 text-xs font-medium max-sm:my-1.5", TONE[j.label])}
         >
           {j.label}
         </button>

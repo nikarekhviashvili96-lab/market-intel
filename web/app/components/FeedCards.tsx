@@ -40,9 +40,10 @@ export default function FeedCards({ items, now, label, pictures }: { items: Card
                   href={it.link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="line-clamp-3 text-base leading-snug font-medium text-foreground decoration-primary/60 underline-offset-2 hover:underline"
+                  className="block text-base leading-snug font-medium text-foreground decoration-primary/60 underline-offset-2 hover:underline"
                 >
-                  {it.title}
+                  {/* the clamp is on the text, not on the link: a clamped link would cut off its own 44 px tap area (REQ-1624) */}
+                  <span className="line-clamp-3">{it.title}</span>
                 </a>
               ) : (
                 <span className="line-clamp-3 text-base leading-snug font-medium text-foreground">{it.title}</span>

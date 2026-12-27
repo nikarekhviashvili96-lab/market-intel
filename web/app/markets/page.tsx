@@ -157,9 +157,10 @@ function Headlines({ items, now, all }: { items: FeedItem[]; now: Date; all: str
                 target="_blank"
                 rel="noopener noreferrer"
                 title={it.title}
-                className="type-body line-clamp-2 font-medium decoration-primary/60 underline-offset-2 hover:underline"
+                className="type-body block font-medium decoration-primary/60 underline-offset-2 hover:underline"
               >
-                {it.title}
+                {/* the clamp is on the text, not on the link: a clamped link would cut off its own 44 px tap area (REQ-1624) */}
+                <span className="line-clamp-2">{it.title}</span>
               </a>
               <span className="type-meta text-ink-3">
                 {it.publisher} · <time dateTime={it.published_at}>{timeAgo(it.published_at, now)}</time>
