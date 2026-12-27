@@ -11,9 +11,11 @@ _Generated automatically (`.claude/hooks/episodic.py index`) — never edited by
 
 | date | episode | title | status | closed by | compact | ⚠ |
 |---|---|---|---|---|---|---|
-| 2026-12-23 | [[EP-2026-12-23-80c5f2ea]] | Overnight run: menu, newsletter look, plan documents | closed | auto | 0 | ⚠ |
-| 2026-12-23 | [[EP-2026-12-23-123a5e4d]] | Newsletter plan shipped; menu blocked by CI check | closed | auto | 1 | ⚠ |
-| 2026-12-22 | [[EP-2026-12-22-60856a9b]] | — | closed | — | 1 | ⚠ |
+| 2026-12-26 | [[EP-2026-12-26-6f1d5fc3]] | Night run: design live, Research probe failed | closed | auto | 4 | ⚠ |
+| 2026-12-25 | [[EP-2026-12-25-951c2b69]] | Nineteen approvals, then a day and a night of building | closed | session-close | 5 |  |
+| 2026-12-23 | [[EP-2026-12-23-80c5f2ea]] | Overnight run: menu, newsletter look, plan documents | closed | auto | 0 |  |
+| 2026-12-23 | [[EP-2026-12-23-123a5e4d]] | Newsletter plan shipped; menu blocked by CI check | closed | auto | 1 |  |
+| 2026-12-22 | [[EP-2026-12-22-60856a9b]] | — | closed | — | 1 |  |
 | 2026-12-21 | [[EP-2026-12-21-17936c48]] | Sell database steps, Economy hub phase 1, the day batch | closed | session-close | 1 |  |
 | 2026-12-20 | [[EP-2026-12-20-748019f7]] | ADR-0106 live, PLAN-0003 and the Sell night batch | closed | session-close | 1 |  |
 | 2026-12-15 | [[EP-2026-12-15-1ea2dada]] | Housekeeping and the night batch N1-N5 | closed | session-close | 1 |  |
