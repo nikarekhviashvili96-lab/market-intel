@@ -13,10 +13,15 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type IssueKind = "regulatory" | "weekly";
 
-/** Where a kind is listed and how its page names things (`title`: the list page's). */
+/** Where a kind is listed and how its page names things (`title`: the list page's). The Weekly `empty` line is the
+ *  owner's of 2026-12-27 (it stood as "No weekly letter yet", SPEC-0020 REQ-2001): it holds until the first letter is
+ *  stored, and goes back to the plain words when Generate is built (PLAN-0011 T11). */
 export const ISSUE_PLACES = {
   regulatory: { path: "/regulatory/newsletter", title: "International Regulatory Review", empty: "No newsletter yet", scheduled: "Monthly" },
-  weekly: { path: "/markets/weekly", title: "Weekly letter", empty: "No weekly letter yet", scheduled: "Weekly" },
+  weekly: {
+    path: "/markets/weekly", title: "Weekly letter", scheduled: "Weekly",
+    empty: "The first letter comes on Saturday 9 January 2027. Generate opens after the newsletter of 3 January has been checked.",
+  },
 } as const satisfies Record<IssueKind, { path: string; title: string; empty: string; scheduled: string }>;
 export type MountedKind = keyof typeof ISSUE_PLACES;
 

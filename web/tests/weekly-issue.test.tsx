@@ -110,6 +110,13 @@ describe("the list", () => {
 
   it("no letter yet", () => {
     render(<IssueList kind="weekly" issues={[]} />);
-    expect(screen.getByTestId("issues-empty").textContent).toBe("No weekly letter yet");
+    expect(screen.getByTestId("issues-empty").textContent).toBe(
+      "The first letter comes on Saturday 9 January 2027. Generate opens after the newsletter of 3 January has been checked.",
+    );
+  });
+
+  it("the regulatory newsletter's empty words are as they were", () => {
+    render(<IssueList kind="regulatory" issues={[]} />);
+    expect(screen.getByTestId("issues-empty").textContent).toBe("No newsletter yet");
   });
 });
