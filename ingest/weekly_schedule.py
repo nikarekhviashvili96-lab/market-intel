@@ -12,7 +12,8 @@ and its reading of the run list, its database question and its words for a fault
   for one week: the one its period names by its Friday (YYYY-MM-DD), or with no period the last finished week. It writes
   if and only if (a) the database holds no good (`ok`) scheduled weekly letter of that week, and (b) no run of this
   workflow that was started before this one, and whose name begins with "newsletter weekly scheduled", is running or
-  waiting. A refused letter is not an `ok` row, so the next backup tries again. The monthly issue's run is another
+  waiting — unless that run's name ends with another week's Friday (a start by hand for an older week is not in this
+  week's way). A refused letter is not an `ok` row, so the next backup tries again. The monthly issue's run is another
   kind: it is not in the way here, and the `weekly` job waits behind it in the writers' one group.
 - The run list cannot be read → the database's answer alone decides.
 - The database cannot be read, or the inputs cannot be right → the step fails with `run=false`: no writer starts,
@@ -73,17 +74,31 @@ def read_start(env: Mapping[str, str], now: dt.datetime) -> Start:
     return Start(kind, origin, _period(week))
 
 
-def should_write(origin: str, *, exists: bool, runs: Sequence[Any] | None, own_id: int, own_number: int) -> bool:
-    """`exists`: the database holds a good scheduled weekly letter of the week; `runs`: the workflow's run list as
-    GitHub answered it, or None when it could not be read. Which run is in the way is the regulatory kind's own rule
-    (`newsletter_schedule._in_the_way`), asked with this kind's name."""
+_NAMED_WEEK = re.compile(rf"newsletter {KIND} scheduled ([0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}})")
+
+
+def _is_of_another_week(run: Any, friday: dt.date) -> bool:
+    """A dispatched scheduled run whose name ends with another week's Friday. Only that: a name without a day (a
+    backup, a dispatch with no period) stands for the last finished week, and anything else after the words counts."""
+    title = run.get("display_title") if isinstance(run, dict) else None
+    named = _NAMED_WEEK.fullmatch(title) if isinstance(title, str) else None
+    return named is not None and named[1] != friday.isoformat()
+
+
+def should_write(origin: str, *, friday: dt.date, exists: bool, runs: Sequence[Any] | None, own_id: int,
+                 own_number: int) -> bool:
+    """`friday`: the week this start stands for; `exists`: the database holds a good scheduled weekly letter of that
+    week; `runs`: the workflow's run list as GitHub answered it, or None when it could not be read. Which run is in the
+    way is the regulatory kind's own rule (`newsletter_schedule._in_the_way`), asked with this kind's name — but for a
+    run that names another week: REQ-2009 asks whether the letter "of that week" is being written."""
     if origin not in ORIGINS:
         raise Stop("the origin is not known")
     if origin == "generated":
         return True
     if exists:
         return False
-    return not any(schedule._in_the_way(run, KIND, own_id, own_number) for run in runs or ())
+    return not any(schedule._in_the_way(run, KIND, own_id, own_number) and not _is_of_another_week(run, friday)
+                   for run in runs or ())
 
 
 def _exists_in_database(start: Start) -> bool:
@@ -114,7 +129,8 @@ def _decide() -> tuple[Start, bool, str]:
         return start, False, "the letter exists: nothing to write"
     if runs is None:
         return start, True, f"no letter yet, and the run list could not be read ({unread}): writing"
-    if should_write(start.origin, exists=False, runs=runs, own_id=own_id, own_number=own_number):
+    assert start.period is not None  # a scheduled start always has its week (read_start)
+    if should_write(start.origin, friday=start.period[1], exists=False, runs=runs, own_id=own_id, own_number=own_number):
         return start, True, "no letter yet and no earlier run: writing"
     return start, False, "an earlier scheduled run is running or waiting: nothing to write"
 

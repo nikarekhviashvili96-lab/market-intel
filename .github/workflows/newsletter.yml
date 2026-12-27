@@ -292,7 +292,9 @@ jobs:
   weekly:
     needs: weekly-slot
     if: needs.weekly-slot.outputs.run == 'true'
-    # the same group as `write`: one writer at a time over both kinds, and a waiting run is never cancelled
+    # The same group as `write`: one writer at a time over both kinds, and the running one is never cancelled. A group
+    # keeps only one waiting run: with one writer running and one waiting, a third start takes the waiting one's place
+    # (of either kind). The run that lost its place wrote nothing, so its kind's next backup asks again and writes.
     concurrency:
       group: newsletter-writer
       cancel-in-progress: false
