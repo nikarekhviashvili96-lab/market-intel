@@ -19,6 +19,7 @@ import type { SellTotals } from "@/lib/portfolio-summary";
 import { BASIS_UNAVAILABLE } from "@/lib/wm/basis";
 import { ADJUSTMENTS_LABEL, returnLabel, type HoldingResult, type LotResult, type MoneyLines } from "@/lib/wm/fifo";
 import PendingButton from "@/app/components/PendingButton";
+import ScrollHint from "@/app/components/ScrollHint";
 import { CARD_BLEED } from "@/app/components/SectionCard";
 import { useUrlChoice } from "@/lib/use-url-state";
 import { deleteLot, updateLot, type ActionState } from "../actions";
@@ -70,7 +71,9 @@ export function MoneyHeads({ value = "Market value", total = "Total gain" }: { v
 function Returns({ h, currency }: { h: HoldingResult; currency: string }) {
   return (
     <span className="mt-0.5 flex flex-col items-end gap-0.5 text-xs whitespace-normal">
-      <span className="max-w-40 min-w-32 text-muted-foreground" data-testid="holding-return-label">{returnLabel(h.lines?.totalReturn ?? null)}</span>
+      {/* its own lines under the value, no wider than 112 px before it wraps: the cell grows in height, and the ten
+          columns stay inside the card at 1440 px (e2e/table-scroll-hint.spec.ts) */}
+      <span className="max-w-40 min-w-28 text-muted-foreground" data-testid="holding-return-label">{returnLabel(h.lines?.totalReturn ?? null)}</span>
       {currency !== "USD" && h.lines ? (
         <span className="max-w-40 text-muted-foreground" data-testid="fx-returns">
           local {signedPct(pctOf(h.localReturn))} · FX {signedPct(pctOf(h.fxReturn))} · USD {signedPct(pctOf(h.usdReturn))}
@@ -122,7 +125,7 @@ export default function HoldingsTable({
       </section>
     ) : null}
     <div className={CARD_BLEED}>
-      <div className="relative overflow-x-auto">
+      <ScrollHint className="relative">
         <table className="w-full min-w-[1100px] text-sm" data-testid="holdings">
           <thead className="border-b text-xs text-muted-foreground">
             <tr>
@@ -215,7 +218,7 @@ export default function HoldingsTable({
             </tr>
           </tfoot>
         </table>
-      </div>
+      </ScrollHint>
     </div>
     </>
   );

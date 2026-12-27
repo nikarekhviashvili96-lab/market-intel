@@ -24,6 +24,7 @@ import { compositionText, num, pct, pp } from "../fmt";
 import { IpsChecks } from "../IpsStatus";
 import { MonthlyHeatmap } from "../Performance";
 import BackLink from "@/app/components/BackLink";
+import ScrollHint from "@/app/components/ScrollHint";
 import PrintButton from "./PrintButton";
 
 type Props = { searchParams: Promise<{ p?: string | string[]; w?: string | string[] }> };
@@ -165,7 +166,7 @@ async function FactsheetPage({ searchParams }: Props) {
       {real.kind === "ok" ? (
         <section className={SECTION} aria-label="Performance">
           <h2 className={H2}>Performance — real lots and sales, total return with dividends reinvested, since {formatDate(real.inception)}</h2>
-          <div className="overflow-x-auto">
+          <ScrollHint>
           <table className="w-full text-xs tabular-nums sm:text-sm" data-testid="factsheet-performance">
             <thead className="text-muted-foreground">
               <tr className="border-b">
@@ -190,7 +191,7 @@ async function FactsheetPage({ searchParams }: Props) {
               ))}
             </tbody>
           </table>
-          </div>
+          </ScrollHint>
         </section>
       ) : null}
 

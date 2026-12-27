@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { TickerLogo } from "@/app/components/Logo";
+import ScrollHint from "@/app/components/ScrollHint";
 import Sparkline from "@/app/components/Sparkline";
 import { Badge } from "@/components/ui/badge";
 import { badgeOf, tickerTone } from "@/lib/change-tone";
@@ -143,7 +144,7 @@ export default function WatchlistTable({ listId, rows, rates }: { listId: string
 
       {view.length ? (
         <div className="overflow-hidden rounded-panel border bg-card">
-          <div className="relative overflow-x-auto">
+          <ScrollHint className="relative">
             <table className="w-full min-w-[860px] text-sm" data-testid="watchlist">
               <thead className="border-b text-xs text-muted-foreground">
                 <tr>
@@ -163,7 +164,7 @@ export default function WatchlistTable({ listId, rows, rates }: { listId: string
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollHint>
         </div>
       ) : (
         <p className="rounded-panel bg-soft px-4 py-10 text-center text-sm text-ink-2">

@@ -881,6 +881,7 @@ function readableRows(key: string, rows: Record<string, unknown>[]): Record<stri
   if (economyThree) out = threeRows(key, out);
   if (economyStaleKey) out = staleKeyRows(economyStaleKey, key, out);
   if (economyUs) out = usRows(key, out);
+  if (analysisPictures && key === "markets.country_analyses") out = PICTURE_ANALYSES;
   if (key === "markets.feed_items") out = [...(radarFresh ? freshRadar() : []), ...(leftOutNews ? leftOutItems() : []), ...(manyNews ? manyItems() : []), ...out, ...(radarExtra ? EXTRA_RADAR : [])];
   if (key === "markets.digests") out = digestMode === "none" ? [] : digestMode === "today" ? [todaysDigest(), ...out] : out;
   out = todayRows(key, out);
@@ -1054,6 +1055,34 @@ const SAMPLE_ANALYSES = [
     figures: [],
     sources: ["imf"],
   },
+];
+// For the pictures of the block (e2e/design-leftovers-shots.spec.ts; PLAN-0014 T8), switched on through
+// POST /__fake/economy?analysis=pictures and off again by any call without it: made-up texts of the length the job
+// writes, so that a picture shows the block as the owner will read it. Kazakhstan: a text whose figures have not
+// changed. Uzbekistan: a text that names a figure of an old period, so the page says the figures have changed. Every
+// other country: none. No check reads these rows.
+let analysisPictures = false;
+const pictureAnalysis = (id: number, country: string, name: string, figures: Record<string, unknown>[]) => ({
+  id, country, created_at: "2026-12-26T10:05:00Z", model: "sample",
+  body: {
+    sentences: [
+      { text: `Sample text, not an analysis: in this made-up example ${name}'s inflation eased for a third month while growth held near its average of the last ten years.`, kind: "meaning", item_ids: [], figure_ids: [] },
+      { text: "The central bank's exchange rate moved little over the month, and the forecast for next year is slightly lower than this year's.", kind: "meaning", item_ids: [], figure_ids: [] },
+      { text: "Unemployment was unchanged from the year before.", kind: "meaning", item_ids: [], figure_ids: [] },
+      { text: "A sample lender opened a branch, and a sample ministry published its budget for next year.", kind: "event", item_ids: ["p1", "p2"], figure_ids: [] },
+      { text: "Taken together, the made-up figures describe an economy that is slowing gently, with prices rising less quickly than a year ago; none of these words is a real finding.", kind: "meaning", item_ids: [], figure_ids: [] },
+    ],
+    items: [
+      { id: "p1", link: `https://example.test/analysis/${country}/branch`, title: "Sample headline: a lender opens a branch in the capital", outlet: "Sample Wire", source: "samplewire", published_at: "2026-12-20T08:00:00Z" },
+      { id: "p2", link: `https://example.test/analysis/${country}/budget`, title: "Sample headline: the ministry publishes next year's budget", outlet: "Sample Daily", source: "sampledaily", published_at: "2026-12-19T08:00:00Z" },
+    ],
+  },
+  figures,
+  sources: ["imf", "worldbank", "samplewire", "sampledaily"],
+});
+const PICTURE_ANALYSES = [
+  pictureAnalysis(11, "kz", "Kazakhstan", []),
+  pictureAnalysis(12, "uz", "Uzbekistan", [{ series: "WBGDPGROWTHUZB", period: "2016-01-01", value: 1 }]),
 ];
 
 export const TABLES: Record<string, Record<string, unknown>[]> = {
@@ -1510,6 +1539,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     economyStaleKey = STALE_KEY_SERIES[url.searchParams.get("stalekey") ?? ""] ?? null;
     economyEmerging = url.searchParams.get("emerging") === "1";
     economyThree = url.searchParams.get("three") === "1";
+    analysisPictures = url.searchParams.get("analysis") === "pictures";
     await tellSite(url.searchParams);
     return send(req, res, 204);
   }

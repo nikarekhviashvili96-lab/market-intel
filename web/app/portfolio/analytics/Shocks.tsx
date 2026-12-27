@@ -3,6 +3,7 @@
 // D-064 items 3 and 4: custom shocks by asset class (the owner types a % per class) and the market-shock slider
 // (portfolio = β × shock, next to a 100 % equity line, with the historical stress results beside it).
 import { useState } from "react";
+import ScrollHint from "@/app/components/ScrollHint";
 import { money, signedMoney } from "@/lib/money-format";
 import { classInfo, type AssetClass } from "@/lib/wm/classes";
 import { customShock, marketShock } from "@/lib/wm/risk";
@@ -28,7 +29,7 @@ export function CustomShocks({ holdings }: { holdings: { assetClass: AssetClass;
   const result = valid ? customShock(holdings, new Map(parsed.map(([c, v]) => [c, v!]))) : null;
   return (
     <div className="flex flex-col gap-3" data-testid="custom-shocks">
-      <div className="overflow-x-auto">
+      <ScrollHint>
         <table className="w-full text-xs tabular-nums sm:text-sm">
           <thead className="text-xs text-muted-foreground">
             <tr className="border-b">
@@ -68,7 +69,7 @@ export function CustomShocks({ holdings }: { holdings: { assetClass: AssetClass;
             </tr>
           </tbody>
         </table>
-      </div>
+      </ScrollHint>
       {valid ? null : <p className="text-sm text-[var(--down-text)]">Each shock: a number of % from −100 to 100, at most two decimals.</p>}
       <p className="text-xs text-muted-foreground">Your own shocks, applied to today&apos;s value of each class: value × shock. Not a forecast.</p>
     </div>
