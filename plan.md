@@ -23,10 +23,10 @@ Goal: build the approved plans PLAN-0007 … PLAN-0016; protect the automatic ne
 - [ ] The new design (owner's order of 2026-12-26): #249, #254, #258 merged and live; leftovers and the owner's look signed in
 - [ ] Investing tab (PLAN-0009): #207, #208, #210, #212 merged; the owner's look
 - [ ] Emerging Markets figures and pages (PLAN-0010, PLAN-0012 PR 1, PLAN-0013): #214, #217, #218, #228, #243 and Armenia's rate #265 merged; the owner's look signed in
-- [ ] The Weekly (PLAN-0011): T1–T7 merged (#230, #227, #234); T8, the portfolio sentence, staged on `weekly-portfolio-line`; the workflow (T9) only after the issue of 3 January
-- [ ] Emerging Markets analysis (PLAN-0014): #251 merged (migration, workflow, one Kazakhstan text stored); T7, the owner's block, staged on `em-analysis-block-2`; T8's pictures; the viewer rule waits for the owner
+- [ ] The Weekly (PLAN-0011): T1–T7 merged (#230, #227, #234); T8, the portfolio sentence, merged (#271); the workflow (T9) only after the issue of 3 January
+- [ ] Emerging Markets analysis (PLAN-0014): #251 merged (migration, workflow, one Kazakhstan text stored); T7, the owner's block, merged (#270); T8's pictures merged (#275) except the United States page; the viewer rule waits for the owner
 - [ ] Euro area, UK, Japan (PLAN-0015): figures #252 and pages #259 merged; the owner's look
-- [ ] Research (PLAN-0016): T1–T6 and the workflow of T7 merged (#245, #246, #248, #253, #260, #264); the one probe (run 52025259792) failed 5 of 14 proofs — stopped; the probe's repair and one more run are the owner's order of 2026-12-27; no Overview, no T8
+- [ ] Research (PLAN-0016): T1–T6 and the workflow of T7 merged (#245, #246, #248, #253, #260, #264); the one probe (run 52025259792) failed 5 of 14 proofs; the repair (#273) and the PDF limits (#276) merged; the repaired probe (run 52081566114) passed 17 lines and failed one (`plugins`) — stopped, the next step is the owner's (D-699); no Overview, no T8
 - [ ] Older items owed to the owner: the list under "open items carried" below; `/approve live 0002`, `/approve live 0004`
 <!-- auto: current-phase:end -->
 
