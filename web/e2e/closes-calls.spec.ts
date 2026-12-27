@@ -22,17 +22,19 @@ const DEMO_PORTFOLIO = "00000000-0000-4000-8000-0000000000d1";
 const PAGES: { name: string; path: string; portfolio?: true; limit?: { cold: number; warm: number } }[] = [
   { name: "Today", path: "/" },
   { name: "Overview", path: "/markets" },
-  { name: "US Economy", path: "/economy/united-states", limit: { cold: 5, warm: 1 } },
-  { name: "Georgia", path: "/economy/georgia", limit: { cold: 16, warm: 1 } },
+  // PLAN-0014 T7: every country page makes one more read, cold and warm alike — the newest text of "What is happening",
+  // which is never kept between requests (PLAN-0014 §4) — so each limit below is the old one plus one.
+  { name: "US Economy", path: "/economy/united-states", limit: { cold: 6, warm: 2 } },
+  { name: "Georgia", path: "/economy/georgia", limit: { cold: 17, warm: 2 } },
   // PLAN-0010 T12: the group's countries, their figures switched on below; the counts measured on 2026-12-25. The first
   // one opened also reads which countries the reader has; the others find that kept. Armenia's page came on 2026-12-26
   // with its central bank's rate (D-144): the same limits as its neighbours, not measured on the build machine.
   // PLAN-0013 T8: one more on a cold start, the country's news.
-  { name: "Kazakhstan", path: "/economy/kazakhstan", limit: { cold: 15, warm: 1 } },
-  { name: "Uzbekistan", path: "/economy/uzbekistan", limit: { cold: 8, warm: 1 } },
-  { name: "Kyrgyzstan", path: "/economy/kyrgyzstan", limit: { cold: 8, warm: 1 } },
-  { name: "Armenia", path: "/economy/armenia", limit: { cold: 8, warm: 1 } },
-  { name: "Azerbaijan", path: "/economy/azerbaijan", limit: { cold: 8, warm: 1 } },
+  { name: "Kazakhstan", path: "/economy/kazakhstan", limit: { cold: 16, warm: 2 } },
+  { name: "Uzbekistan", path: "/economy/uzbekistan", limit: { cold: 9, warm: 2 } },
+  { name: "Kyrgyzstan", path: "/economy/kyrgyzstan", limit: { cold: 9, warm: 2 } },
+  { name: "Armenia", path: "/economy/armenia", limit: { cold: 9, warm: 2 } },
+  { name: "Azerbaijan", path: "/economy/azerbaijan", limit: { cold: 9, warm: 2 } },
   { name: "News", path: "/news/global" },
   { name: "Radar", path: "/regulatory/radar" },
   { name: "Digest", path: "/markets/digest" },

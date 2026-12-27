@@ -74,7 +74,11 @@ export async function collect(page: Page): Promise<PageRecord> {
     // the section's row of countries is the menu's, not the page's: it stood above <main> when the record was written
     // and stands in the page title's row since the owner's order of 2026-12-26 ("Economy's countries stand in one row
     // to the right of the page title"). It is read by the menu's own checks, and is no part of this record.
-    const inMenu = (el: Element) => el.closest("header nav") !== null;
+    // Nor is the owner's block "What is happening" (SPEC-0018 step D, PLAN-0014 T7): the old pages had none, a viewer
+    // has none, and its words depend on what is stored and on the Generate control's state. It is read by its own
+    // checks (e2e/economy.spec.ts "who sees the analysis" and the two after it); everything outside it is still
+    // compared whole.
+    const inMenu = (el: Element) => el.closest("header nav") !== null || el.closest('[data-block="analysis"]') !== null;
     // The source a figure of the key line or of the exchange-rate card names. Until 2026-12-26 it was the caption a
     // reader saw beside the tile (an attribute a reader cannot see did not count). Since the owner's order of 2026-12-26 ("sources go in one small line at the end of the page") no caption stands
     // beside such a figure: the group is read from the figure's own mark, and it counts only when a reader can still
@@ -102,7 +106,7 @@ export async function collect(page: Page): Promise<PageRecord> {
       };
     });
 
-    const sections = all(main, "section[aria-label]");
+    const sections = all(main, "section[aria-label]").filter((s) => !inMenu(s));
     const isChart = (s: Element) => Boolean(s.querySelector('[data-slot="card-description"]'));
     const charts = sections.filter(isChart).map((s) => {
       const body = s.querySelector('[data-slot="card-content"]');

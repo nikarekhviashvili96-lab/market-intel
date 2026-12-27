@@ -49,6 +49,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await expect(rates).toBeVisible();
         const labels = await sections.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
         expect(labels).toEqual([
+          "What is happening", // the owner's block of SPEC-0018 step D (PLAN-0014 T7), first on the page
           "Georgia key figures",
           "Inflation and the policy rate",
           "Exchange rates",
