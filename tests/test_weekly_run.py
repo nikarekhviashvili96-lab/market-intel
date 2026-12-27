@@ -305,6 +305,153 @@ def test_wrong_arguments() -> None:
     assert weekly.main([]) == weekly.main(["guard", "a"]) == weekly.main(["prepare", "a"]) == 2
 
 
+# ── facts only, no writer call (PLAN-0011 T16; REQ-2003, AC-2014) ──────────────────────────────────────────────────
+@pytest.fixture
+def facts_only(db: Database, steps: Steps, monkeypatch: pytest.MonkeyPatch) -> Callable[[], int]:
+    """The third command, started as the workflow starts it: by hand, kind `weekly-facts`. Anything of a writer's run
+    that it reaches for — the stored items, a page of the web, a writer's file — fails the test."""
+    give_inputs(monkeypatch, kind="weekly-facts", origin="generated", period="2026-12-18")
+
+    def never(*args: object, **more: object) -> None:
+        raise AssertionError("a facts-only run reads no item and no page, and writes no file for a writer")
+
+    for name in ("load_items", "choose", "read_sources", "read_posts", "write_writer_files", "save_state", "judge",
+                 "_answer", "writer_use"):
+        monkeypatch.setattr(weekly, name, never)
+    monkeypatch.setattr(newsletter_sources, "open_client", never)
+    return lambda: weekly.main(["facts"])
+
+
+def test_facts_only_stores_one_request_and_one_hidden_record_and_ends_green(
+        db: Database, steps: Steps, facts_only: Callable[[], int], public_log: Callable[[], str]) -> None:
+    assert facts_only() == 0  # green, although the record it stores is `rejected`
+    assert db.requests == [("weekly", "generated", dt.date(2026, 12, 12), dt.date(2026, 12, 18))]
+    [issue] = db.issues
+    assert (issue["request"], issue["kind"], issue["origin"], issue["start"], issue["end"]) == (
+        str(uuid.UUID(int=7)), "weekly", "generated", dt.date(2026, 12, 12), dt.date(2026, 12, 18))
+    assert (issue["status"], issue["reason"]) == ("rejected", "facts only, no writer") == ("rejected", weekly.FACTS_ONLY)
+    assert (issue["model"], issue["body"], issue["shortlist"]) == (None, None, [])
+    assert issue["facts"] == week.FACTS and issue["facts_hash"] == digest_facts.facts_hash(week.FACTS)
+    spy = next(s for s in issue["facts"]["series"] if s["id"] == "SPY")
+    assert (spy["week"]["text"], spy["level_text"]) == ("+3.13%", "727.39")  # the synthetic week of AC-2002
+    assert issue["usage"] == {"facts_only": True}
+    assert db.sources == []  # no reading record: nothing was read
+    assert not steps.folder.exists() and not steps.state.exists()  # no writer file, no state for a guard
+    assert weekly_candidates.SQL_ITEMS not in db.asked and not [sql for sql in db.asked if "portfolio" in sql]
+    assert not [sql for sql in db.asked if sql.startswith(("update", "delete"))]
+    assert db.asked.count(newsletter.SQL_NEW_REQUEST) == 1 and db.asked.count(weekly.SQL_ISSUE) == 1
+
+
+def test_facts_only_prints_counts_only(db: Database, facts_only: Callable[[], int], public_log: Callable[[], str]) -> None:
+    assert facts_only() == 0
+    lines = public_log().splitlines()
+    assert lines == [
+        f"weekly facts: {len(week.FACTS['series'])} series, {len(week.FACTS['releases'])} releases, 0 figures missing;"
+        " the week counts as finished: yes",
+        "weekly facts: stored as a hidden record (facts only, no writer)"]
+    assert not re.search(r"\d[.,]\d|%|https?:|2026", "\n".join(lines))  # no figure, no address, no date
+
+
+def test_facts_only_names_every_series_without_a_value(db: Database, facts_only: Callable[[], int],
+                                                       public_log: Callable[[], str]) -> None:
+    db.history = {**db.history, "VIXCLS": db.history["VIXCLS"][:-1], "DGS30": []}
+    assert facts_only() == 0
+    [issue] = db.issues
+    assert issue["status"] == "rejected" and issue["reason"] == weekly.FACTS_ONLY
+    missing = issue["facts"]["not_in_this_issue"]
+    assert len(missing) == 2 and [line.endswith("no value is stored for the week's last trading day.") for line in missing] == [True] * 2
+    assert not [s for s in issue["facts"]["series"] if s["id"] in ("VIXCLS", "DGS30")]
+    assert issue["facts_hash"] == digest_facts.facts_hash(issue["facts"])
+    assert "2 figures missing" in public_log()
+
+
+def test_facts_only_names_every_series_when_no_fund_has_a_close_at_both_ends(
+        db: Database, facts_only: Callable[[], int], public_log: Callable[[], str]) -> None:
+    """A letter leaves the whole section out then, with one line (REQ-2008). The facts-only record is read to see what
+    the database holds, so it keeps each series with a value and names each one without (correctness review, C1)."""
+    db.history = {sid: points for sid, points in db.history.items() if sid not in weekly_facts.FUNDS}
+    assert facts_only() == 0
+    [issue] = db.issues
+    facts = issue["facts"]
+    assert issue["reason"] == weekly.FACTS_ONLY and issue["facts_hash"] == digest_facts.facts_hash(facts)
+    assert len(facts["not_in_this_issue"]) + len(facts["series"]) == len(weekly_facts.FUNDS) + len(weekly_facts.RATES) + 1
+    assert len(facts["not_in_this_issue"]) >= len(weekly_facts.FUNDS)
+    assert not [s for s in facts["series"] if s["id"] in weekly_facts.FUNDS]
+    assert f"{len(facts['not_in_this_issue'])} figures missing" in public_log() and "0 figures missing" not in public_log()
+    assert weekly_facts.build(week.FACTS_INPUT) == week.FACTS  # and a letter's facts are built as before
+
+
+def test_facts_only_stores_the_facts_of_a_week_whose_last_closes_are_missing_and_says_so(
+        db: Database, facts_only: Callable[[], int], public_log: Callable[[], str]) -> None:
+    """Nothing is written from these facts, so the run does not stop as a writer's run does: the record shows what the
+    database holds, and the log says in fixed words that the week is not finished (REQ-2003: its last closes are not
+    stored)."""
+    db.history = {sid: [p for p in points if p[0] < dt.date(2026, 12, 18)] for sid, points in db.history.items()}
+    assert facts_only() == 0
+    assert db.issues[0]["reason"] == weekly.FACTS_ONLY and db.issues[0]["facts"]["week"] == "2026-12-18"
+    assert "the week counts as finished: no" in public_log()
+
+
+@pytest.mark.parametrize("kind, origin, period, request_", [
+    ("weekly", "generated", "2026-12-18", ""),  # the writer's kind is not this command's
+    ("regulatory", "generated", "2026-12-18", ""), ("", "generated", "2026-12-18", ""),
+    ("weekly-facts", "scheduled", "2026-12-18", ""),  # never a scheduled start: it would stand for the week's letter
+    ("weekly-facts", "", "2026-12-18", ""),
+    ("weekly-facts", "generated", "2026-12-17", ""), ("weekly-facts", "generated", "2026-12", ""),
+    ("weekly-facts", "generated", "2999-01-01", ""),
+    ("weekly-facts", "generated", "2026-12-18", str(uuid.UUID(int=9))),  # nor with a request of the site
+    ("weekly-facts", "generated", "2026-12-18", "not-an-id"),
+])
+def test_facts_only_with_a_wrong_input_stores_nothing_and_fails(
+        kind: str, origin: str, period: str, request_: str, db: Database, facts_only: Callable[[], int],
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    give_inputs(monkeypatch, kind, origin, period, request_)
+    db.stored = ("weekly", "generated", dt.date(2026, 12, 12), dt.date(2026, 12, 18), [], [], False)
+    assert facts_only() == 1
+    assert db.requests == [] and db.issues == [] and db.asked == []
+
+
+def test_facts_only_with_no_period_is_the_last_finished_week(db: Database, facts_only: Callable[[], int],
+                                                             monkeypatch: pytest.MonkeyPatch) -> None:
+    give_inputs(monkeypatch, "weekly-facts", "generated", "")
+    assert facts_only() == 0
+    [(kind, origin, start, end)] = db.requests
+    friday = weekly_facts.last_finished_week(dt.datetime.now(dt.UTC)).friday
+    assert (kind, origin, end) == ("weekly", "generated", friday) and start == friday - dt.timedelta(days=6)
+
+
+def test_the_writers_command_refuses_the_facts_only_kind(db: Database, steps: Steps, monkeypatch: pytest.MonkeyPatch) -> None:
+    give_inputs(monkeypatch, "weekly-facts", "generated", "2026-12-18")
+    assert steps.prepare() == 1
+    assert db.requests == [] and db.issues == [] and not steps.folder.exists()
+
+
+def test_a_fault_of_a_facts_only_run_is_stored_under_its_own_reason_and_fails(
+        db: Database, facts_only: Callable[[], int], public_log: Callable[[], str],
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(*args: object, **more: object) -> None:
+        raise ValueError("quotes Peregrine 727.39")
+    monkeypatch.setattr(weekly, "build", broken)
+    assert facts_only() == 1
+    [issue] = db.issues
+    assert (issue["status"], issue["reason"]) == (
+        "rejected", "The facts-only run stopped: a fault of the run (ValueError)")
+    assert issue["reason"] != weekly.FACTS_ONLY and issue["facts"] is None and issue["facts_hash"] is None
+    assert "ValueError" in public_log()
+
+
+def test_a_facts_only_record_that_cannot_be_stored_fails_the_run(db: Database, facts_only: Callable[[], int],
+                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    def refused(*args: object, **more: object) -> None:
+        raise RuntimeError("the database said no")
+    monkeypatch.setattr(weekly, "store", refused)
+    assert facts_only() == 1 and db.issues == []
+
+
+def test_facts_only_takes_no_argument() -> None:
+    assert weekly.main(["facts", "writer"]) == weekly.main(["facts", "a", "b"]) == 2
+
+
 # ── the writer's instructions ──────────────────────────────────────────────────────────────────────────────────────
 PROMPT = Path(weekly.__file__).with_name("weekly_prompt.md").read_text(encoding="utf-8")
 SCHEMA = json.loads(Path(weekly.__file__).with_name("weekly_schema.json").read_text(encoding="utf-8"))

@@ -23,7 +23,14 @@ def without_comments(path: str) -> str:
 WORKFLOW = without_comments(".github/workflows/newsletter.yml")
 DIGEST = without_comments(".github/workflows/digest.yml")
 HEAD, JOBS = WORKFLOW.split("\njobs:\n")
-SLOT, WRITE = JOBS.split("\n  write:\n")
+
+
+def jobs_of(text: str) -> dict[str, str]:
+    """Every job of the file by its name, each from its own name's line to the line before the next job's name
+    (PLAN-0011 T9: the file holds the weekly kind's two jobs after the regulatory kind's two)."""
+    parts = re.split(r"^  ([\w-]+):\n", text, flags=re.MULTILINE)
+    assert parts[0] == ""  # nothing stands before the first job
+    return {name: f"  {name}:\n{body}" for name, body in zip(parts[1::2], parts[2::2])}
 
 
 def head_and_steps(job: str) -> tuple[str, list[str]]:
@@ -31,9 +38,15 @@ def head_and_steps(job: str) -> tuple[str, list[str]]:
     return head, [f"      - {step}" for step in re.split(r"^      - ", rest, flags=re.MULTILINE)[1:]]
 
 
-JOB_HEAD, STEPS = head_and_steps(f"  write:\n{WRITE}")
+ALL_JOBS = jobs_of(JOBS)
+SLOT, WRITE = ALL_JOBS["slot"], ALL_JOBS["write"]
+JOB_HEAD, STEPS = head_and_steps(WRITE)
 SLOT_HEAD, SLOT_STEPS = head_and_steps(SLOT)
 WRITERS = [step for step in STEPS if "anthropics/claude-code-action@" in step]
+# the whole file's steps and writer steps, the weekly kind's jobs included: what must hold for every writer is asked of these
+ALL_STEPS = [step for job in ALL_JOBS.values() for step in head_and_steps(job)[1]]
+ALL_WRITERS = [step for step in ALL_STEPS if "anthropics/claude-code-action@" in step]
+WEEKLY_BACKUPS = ["30 7 * * 6", "30 9 * * 6"]  # Saturdays, two and four hours after the scheduler's 05:30 UTC
 
 
 def run_of(step: str) -> str:
@@ -51,8 +64,9 @@ def test_it_is_started_by_hand_by_a_dispatch_or_by_its_two_backups_only() -> Non
     events = HEAD.split("\non:\n")[1].split("\npermissions:")[0]
     assert re.findall(r"^  (\w+):", events, re.MULTILINE) == ["schedule", "workflow_dispatch"]
     # AC-1910: two backup entries per kind, two and four hours after the scheduler's 04:30 UTC on the 3rd
-    assert re.findall(r'^    - cron: "([^"]+)"', events, re.MULTILINE) == ["30 6 3 * *", "30 8 3 * *"]
-    assert WORKFLOW.count("cron:") == 2
+    # AC-2017: and two for the weekly kind, at 07:30 and 09:30 UTC on Saturdays
+    assert re.findall(r'^    - cron: "([^"]+)"', events, re.MULTILINE) == ["30 6 3 * *", "30 8 3 * *", *WEEKLY_BACKUPS]
+    assert WORKFLOW.count("cron:") == 4
 
 
 def test_its_inputs_are_the_ones_the_schedulers_entry_passes() -> None:
@@ -71,7 +85,11 @@ def test_its_name_is_built_from_the_first_three_inputs_only() -> None:
 def test_one_writer_at_a_time_and_none_is_cancelled() -> None:
     assert re.findall(r"^  (\w+):", JOB_HEAD, re.MULTILINE) == ["write"]
     assert "    concurrency:\n      group: newsletter-writer\n      cancel-in-progress: false\n" in JOB_HEAD
-    assert WORKFLOW.count("concurrency:") == 1 and "newsletter-writer" not in DIGEST
+    # one group for the writer job of every kind (AC-2010): the regulatory kind's and the weekly kind's, neither cancels
+    assert WORKFLOW.count("concurrency:") == 2 and "newsletter-writer" not in DIGEST
+    assert re.findall(r"^    concurrency:\n      group: (\S+)\n      cancel-in-progress: (\S+)\n", WORKFLOW,
+                      re.MULTILINE) == [("newsletter-writer", "false")] * 2
+    assert WORKFLOW.count("group:") == 2 and WORKFLOW.count("cancel-in-progress:") == 2
     assert "    timeout-minutes: 25\n" in JOB_HEAD
 
 
@@ -98,8 +116,9 @@ def test_every_action_is_pinned_and_the_same_as_the_digests() -> None:
 def test_the_writer_reads_the_prepared_files_and_can_do_nothing_else() -> None:
     files = ["index.json", *(f"sources-{n}.json" for n in range(1, newsletter.MAX_FILES + 1))]
     assert len(WRITERS) == 2
+    assert ALL_WRITERS[:2] == WRITERS and len(ALL_WRITERS) == 4  # and the weekly kind's two, held to the same
     digests = re.findall(r'--disallowedTools "([^"]+)"', DIGEST)[0].split(",")
-    for step, more in zip(WRITERS, ([], ["feedback.json"])):
+    for step, more in zip(ALL_WRITERS, ([], ["feedback.json"]) * 2, strict=True):
         (allowed,) = re.findall(r'--allowedTools "([^"]+)"', step)
         assert allowed.split(",") == [f"Read(./writer/{name})" for name in [*files, *more]]
         (denied,) = re.findall(r'--disallowedTools "([^"]+)"', step)
@@ -123,7 +142,8 @@ def test_the_writer_is_denied_every_other_file_of_its_folder() -> None:
     wanted = {f"Read(./{name}/**)" if folder else f"Read(./{name})" for name, folder in top}
     wanted |= {"Read(./.git/**)", "Read(./.venv/**)",  # the action writes the job's token into .git/config
                "Read(/${{ runner.temp }}/**)", "Read(//proc/**)"}  # the guard's state; the job's environment
-    for step in WRITERS:
+    assert len(ALL_WRITERS) == 4
+    for step in ALL_WRITERS:
         denied = set(re.findall(r"Read\([^()]+\)", re.findall(r'--disallowedTools "([^"]+)"', step)[0]))
         assert not wanted - denied, f"add to --disallowedTools: {sorted(wanted - denied)}"
         assert not [rule for rule in denied if "writer" in rule]
@@ -133,16 +153,23 @@ def test_the_secrets_go_only_to_the_steps_that_need_them() -> None:
     with_database = [step for step in STEPS if "INGEST_DATABASE_URL" in step]
     assert [run_of(step).rstrip("'\n").split(" -m ")[1].split(" ")[:2] for step in with_database] == [
         ["ingest.newsletter_schedule", "again"], ["ingest.newsletter", "prepare"], ["ingest.newsletter", "guard"]]
-    assert WORKFLOW.count("secrets.INGEST_DATABASE_URL") == 4  # those three and the slot's one question
-    assert not [step for step in WRITERS if "DATABASE" in step]
+    # those three and the slot's one question; the same four of the weekly kind's two jobs; and the one step of a
+    # facts-only start in the `weekly` job (PLAN-0011 T16) — each named per step
+    assert WORKFLOW.count("secrets.INGEST_DATABASE_URL") == 9
+    assert (SLOT + WRITE).count("secrets.INGEST_DATABASE_URL") == 4
+    assert [step.count("secrets.INGEST_DATABASE_URL") for step in ALL_STEPS if "INGEST_DATABASE_URL" in step] == [1] * 9
+    assert not [step for step in ALL_WRITERS if "DATABASE" in step]
     assert set(re.findall(r"secrets\.(\w+)", WORKFLOW)) == {
         "CLAUDE_CODE_OAUTH_TOKEN", "GITHUB_TOKEN", "INGEST_DATABASE_URL"}
     assert "secrets." not in HEAD + JOB_HEAD
+    assert "secrets." not in "".join(head_and_steps(job)[0] for job in ALL_JOBS.values())  # no job's head, of any kind
 
 
 def test_nothing_from_outside_is_put_into_a_command() -> None:
     assert len([step for step in STEPS if run_of(step)]) >= 6
     for step in STEPS:
+        assert "${{" not in run_of(step)
+    for step in ALL_STEPS:  # nor in a command of any other job of the file
         assert "${{" not in run_of(step)
     in_steps = "".join(STEPS)
     # a backup has no inputs: what the `slot` job worked out and checked stands in for the first three
@@ -238,7 +265,9 @@ def test_every_later_step_of_the_writer_job_is_skipped_when_the_issue_is_already
         assert NOT_WRITTEN in condition.split(" && "), step
         assert "||" not in condition and "always()" not in condition, step
     assert re.findall(r"^        if: (.+)$", last, re.MULTILINE) == ["always()"]
-    assert WORKFLOW.count("steps.again.outputs.written") == len(later)
+    # counted per job: this job's, and over the whole file the same number again for the weekly kind's writer job
+    assert WRITE.count("steps.again.outputs.written") == len(later)
+    assert WORKFLOW.count("steps.again.outputs.written") == 2 * len(later)
 
 
 # ── T13: the `slot` job, "should this start write?" (ADR-0109 decision 4) ──────────────────────────────────────────
@@ -251,7 +280,9 @@ def slot_step_with(text: str) -> str:
 
 
 def test_there_are_two_jobs_and_the_writer_waits_for_the_slots_yes() -> None:
-    assert re.findall(r"^  (\w+):$", JOBS, re.MULTILINE) == ["slot", "write"]
+    # the regulatory kind's two jobs, then the weekly kind's two (PLAN-0011 T9); a name may hold a hyphen
+    assert re.findall(r"^  (\S+):$", JOBS, re.MULTILINE) == ["slot", "write", "weekly-slot", "weekly"]
+    assert list(ALL_JOBS) == ["slot", "write", "weekly-slot", "weekly"]
     assert "    needs: slot\n" in JOB_HEAD and "    if: needs.slot.outputs.run == 'true'\n" in JOB_HEAD
     assert "always()" not in JOB_HEAD and "failure()" not in JOB_HEAD  # a failed slot starts no writer
     assert "concurrency" not in SLOT  # the slot never waits in the writer's group, and cancels nobody in it
@@ -259,19 +290,32 @@ def test_there_are_two_jobs_and_the_writer_waits_for_the_slots_yes() -> None:
 
 def test_a_backup_has_the_fixed_name_that_the_slot_looks_for() -> None:
     (name,) = re.findall(r"^run-name: (.+)$", HEAD, re.MULTILINE)
-    assert name.startswith("newsletter ${{ github.event_name == 'schedule' && 'regulatory scheduled backup' || ")
+    # a backup of either kind: a Saturday entry is the weekly kind's, every other entry the regulatory kind's as before
+    saturday = " || ".join(f"github.event.schedule == '{cron}'" for cron in WEEKLY_BACKUPS)
+    assert name.startswith("newsletter ${{ github.event_name == 'schedule' && "
+                           f"(({saturday}) && 'weekly scheduled backup' || 'regulatory scheduled backup') || ")
     assert newsletter_schedule.BACKUP_KIND == "regulatory" and newsletter_schedule.WORKFLOW == "newsletter.yml"
-    assert "github.event." not in WORKFLOW  # nothing of an event's content is read
+    # nothing of an event's content is read but `github.event.schedule`: the cron line of our own file that fired,
+    # and it is only ever compared with the two Saturday entries, each written out
+    assert "github.event." not in WORKFLOW.replace("github.event.schedule", "")
+    assert set(re.findall(r"github\.event\.schedule(.{0,16})", WORKFLOW)) == {f" == '{cron}'" for cron in WEEKLY_BACKUPS}
+    assert all("github.event.schedule" not in step for step in ALL_STEPS)  # in the run's name and a job's `if:` only
 
 
 def test_the_slots_token_may_read_the_run_list_and_nothing_else() -> None:
-    assert WORKFLOW.count("permissions:") == 2  # the workflow's `contents: read` and the slot's own
+    # the workflow's `contents: read`, the slot's own, and the weekly kind's slot's own (the second `actions: read`)
+    assert WORKFLOW.count("permissions:") == 3
     assert re.findall(r"^    permissions:\n((?:      .+\n)+)", SLOT_HEAD, re.MULTILINE) == ["      actions: read\n"]
+    assert re.findall(r"^    permissions:\n((?:      .+\n)+)", WORKFLOW, re.MULTILINE) == ["      actions: read\n"] * 2
+    assert not re.findall(r"^ *[\w-]+: *write\b", WORKFLOW, re.MULTILINE)  # no right to write anything, in any block
     assert "write" not in SLOT_HEAD and "id-token" not in WORKFLOW
     assert "    timeout-minutes: 5\n" in SLOT_HEAD
     token = [step for step in SLOT_STEPS if "github.token" in step]
     assert len(token) == 1 and "ingest.newsletter_schedule" in run_of(token[0])
-    assert "          GH_TOKEN: ${{ github.token }}\n" in token[0] and WORKFLOW.count("github.token") == 1
+    # one in this slot's step and one in the weekly kind's slot's step: no writer job holds the job's token
+    assert "          GH_TOKEN: ${{ github.token }}\n" in token[0] and WORKFLOW.count("github.token") == 2
+    assert [name for name, job in ALL_JOBS.items() if "github.token" in job] == ["slot", "weekly-slot"]
+    assert [step.count("github.token") for step in ALL_STEPS if "github.token" in step] == [1, 1]
     checkout = [step for step in SLOT_STEPS if "actions/checkout@" in step]
     assert len(checkout) == 1 and "persist-credentials: false" in checkout[0]
 
