@@ -787,8 +787,9 @@ test("stored markup and script addresses are shown as text: nothing of them runs
 // in the shape ingest/weekly_render.py stores. ----
 
 const WEEKLY = "/markets/weekly";
-// the Weekly list's one line while no letter is stored (the owner's words of 2026-12-27)
-const WEEKLY_EMPTY = "The first letter comes on Saturday 9 January 2027. Generate opens after the newsletter of 3 January has been checked.";
+// the Weekly list's one line while no letter is stored (the owner's words of 2026-12-27, without their second
+// sentence about when Generate opens: the button is on the page since PLAN-0011 T11)
+const WEEKLY_EMPTY = "The first letter comes on Saturday 9 January 2027.";
 // PLAN-0011 T8 (SPEC-0020 REQ-2004): the page's fixed line when no portfolio is flagged "Show on Today"
 const NO_FLAGGED_LINE = "No figures for this week: no portfolio is flagged “Show on Today”.";
 const marketTabs = (page: Page) => page.getByRole("navigation", { name: "Markets", exact: true });
@@ -847,7 +848,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await logIn(page);
       await page.goto(WEEKLY);
       // with no letter yet the page says so and shows the button (REQ-2001)
-      await expect(page.getByTestId("issues-empty")).toHaveText("No weekly letter yet");
+      await expect(page.getByTestId("issues-empty")).toHaveText(WEEKLY_EMPTY);
       await expect(page.getByTestId("generate-left")).toHaveText("2 runs left today, both kinds");
       await expect(page.getByTestId("generate-form")).toHaveCount(0);
       await page.getByRole("button", { name: "Generate weekly letter" }).click();
