@@ -10,8 +10,30 @@ function currentTheme(): Theme {
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
+/** The saved choice, else the device's setting — what layout.tsx's script sets before the first paint. */
+function chosenTheme(): Theme {
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem("theme");
+  } catch {
+    // storage blocked (private window): the device's setting decides
+  }
+  if (saved === "light" || saved === "dark") return saved;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+/** A page that is not found is drawn again in the browser, and <html> loses the theme the script gave it: the reader's
+ *  dark page would turn light. The theme is put back whenever it is missing (D-714). */
+function restoreTheme() {
+  if (!document.documentElement.dataset.theme) document.documentElement.dataset.theme = chosenTheme();
+}
+
 function subscribe(onChange: () => void) {
-  const observer = new MutationObserver(onChange);
+  restoreTheme();
+  const observer = new MutationObserver(() => {
+    restoreTheme();
+    onChange();
+  });
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   return () => observer.disconnect();
 }
