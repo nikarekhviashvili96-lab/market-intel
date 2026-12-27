@@ -176,7 +176,8 @@ export default function HoldingsTable({
                       {h.quantity > 0 ? (
                         <button
                           type="button"
-                          className={buttonClass("outline", "px-2 text-xs")}
+                          // above its neighbour, whose tap layer would otherwise take 1.5 px of this button's edge (REQ-1624)
+                          className={buttonClass("outline", "relative z-[1] px-2 text-xs")}
                           data-testid="holding-sell"
                           aria-label={`Sell ${h.symbol}`}
                           onClick={() => setSelling(h.symbol)}

@@ -40,7 +40,8 @@ export default function StressTests({ results, total }: { results: StressResult[
       </ScrollHint>
       {results.map((r, i) => (
         <details key={r.window.id} open={i === 0} className="rounded-ctl bg-soft px-3 py-2" data-testid={`stress-${r.window.id}`}>
-          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">
+          {/* above the table under it, whose head would otherwise take the last pixel of the 44 px tap area (REQ-1624) */}
+          <summary className="relative z-[1] flex min-h-11 cursor-pointer items-center text-sm font-semibold">
             {r.window.label}: each holding&apos;s contribution
           </summary>
           {r.rows.length ? (

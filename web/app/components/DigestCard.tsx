@@ -377,9 +377,10 @@ function TopList({ title, items, tone }: { title: string; items: TopHeadline[]; 
                 target="_blank"
                 rel="noopener noreferrer"
                 title={h.title}
-                className="line-clamp-2 text-sm leading-snug decoration-primary/60 underline-offset-2 hover:underline"
+                className="block text-sm leading-snug decoration-primary/60 underline-offset-2 hover:underline"
               >
-                {h.title}
+                {/* the clamp is on the text, not on the link: a clamped link would cut off its own 44 px tap area (REQ-1624) */}
+                <span className="line-clamp-2">{h.title}</span>
               </a>
             </li>
           ))}

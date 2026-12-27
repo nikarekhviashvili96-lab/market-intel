@@ -137,7 +137,10 @@ describe("the block on a country's page", () => {
     const root = draw(kazakhstan, [item(1, "Sample Wire", 2, '<img src="x" onerror="alert(1)"> <b>bold</b>')]);
     const a = within(screen.getByRole("region", { name: "Kazakhstan news" })).getByRole("link");
     expect(a.textContent).toBe('<img src="x" onerror="alert(1)"> <b>bold</b>');
-    expect(a.children.length).toBe(0);
+    // the link holds one element, the span that clamps the title's lines (REQ-1624: a clamped link would cut off its
+    // own tap area), and that span holds text alone
+    expect([...a.children].map((c) => c.tagName)).toEqual(["SPAN"]);
+    expect(a.querySelectorAll("*").length).toBe(1);
     expect(root.querySelector('img[src="x"]')).toBeNull();
   });
 
