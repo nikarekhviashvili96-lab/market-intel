@@ -403,8 +403,31 @@ IN_CLIENT = {"name": "cc-plugin-verbs", "path": str(CLIENT / "plugins" / "verbs"
 HOSTILE = {"name": "SECRET-plugin\nPROOF session: PASS", "path": "/SECRET/folder", "source": "SECRET-plugin\nPROOF session: PASS@SECRET-market"}
 
 
+KEPT = {"name": "cc-plugin-privacy", "path": "builtin", "source": "cc-plugin-privacy@builtin"}  # one of the three left switched on
+
+
 def outside(origin: str) -> dict[str, str]:
     return {"name": "x", "path": "/y", "source": f"x@{origin}"}
+
+
+def known(commands: int, skills_: int, agents: int) -> str:
+    return f"outside the known list: commands {commands}, skills {skills_}, agents {agents}"
+
+
+def test_the_known_lists_and_the_twenty_names_of_the_pinned_client() -> None:
+    """S1 and S2 of the security review of pull request 282."""
+    lists = session.KNOWN_WITHOUT_PLUGINS
+    assert list(lists) == ["commands", "skills", "agents"] and [len(lists[kind]) for kind in lists] == [44, 16, 5]
+    assert {"compact", "context", "agents"} <= lists["commands"] and "deep-research" in lists["skills"] and "general-purpose" in lists["agents"]
+    everything = lists["commands"] | lists["skills"] | lists["agents"]
+    assert not any(":" in name or name.startswith("/") or "plugin-authoring" in name for name in everything)
+    assert session.PLUGINS_KEPT_ON == ("cc-plugin-hipaa-default", "cc-plugin-privacy", "cc-plugin-sec-default")
+    assert session.CLIENT_PLUGINS == frozenset({*session.BUILT_IN_PLUGINS, *session.PLUGINS_KEPT_ON}) and len(session.CLIENT_PLUGINS) == 20
+    # no name of the known lists is a plug-in's own name, with or without "cc-plugin-" before it, and none is the repository's
+    assert not everything & {word for name in session.CLIENT_PLUGINS for word in (name, name.removeprefix("cc-plugin-"))}
+    assert not everything & session.project_names()
+    for name in session.CLIENT_PLUGINS:
+        assert session.plugin_kind({"name": name, "path": "builtin", "source": f"{name}@builtin"}, None) == session.PLUGIN_OWN
 
 
 @pytest.mark.parametrize("entry, client, kind", [
@@ -426,6 +449,11 @@ def outside(origin: str) -> dict[str, str]:
     ({"name": "x", "path": str(CLIENT / "x"), "source": "x@some-market"}, CLIENT, ("marketplace", "inside")),
     # anything unclear is `other`, and `other` is never inside
     ({"name": "x", "path": "builtin", "source": "x@builtin"}, CLIENT, ("other", "outside")),  # not a name of the client's own
+    # S2: the client's own kind of name, but not one of the twenty read from the pinned client's file
+    ({"name": "cc-plugin-unknown", "path": "builtin", "source": "cc-plugin-unknown@builtin"}, CLIENT, ("other", "outside")),
+    ({"name": "cc-plugin-flag", "path": "builtin", "source": "cc-plugin-flag@builtin"}, CLIENT, ("other", "outside")),  # of a later client
+    ({"name": "cc-plugin-privacy-x", "path": "builtin", "source": "cc-plugin-privacy-x@builtin"}, CLIENT, ("other", "outside")),
+    (KEPT, CLIENT, ("client's own", "inside")),
     ({**OWN, "name": "cc-plugin-telemetry"}, CLIENT, ("other", "outside")),  # the name and the id do not agree
     ({**OWN, "name": "cc-plugin-a@b", "source": "cc-plugin-a@b@builtin"}, CLIENT, ("other", "outside")),
     ({**OWN, "name": "CC-PLUGIN-AGENTS-MD", "source": "CC-PLUGIN-AGENTS-MD@builtin"}, CLIENT, ("other", "outside")),
@@ -452,18 +480,37 @@ def test_a_plugin_is_one_of_six_fixed_origins_and_inside_or_outside(entry: Any, 
     ({"plugins": [OWN]}, None, "plug-ins: client's own inside 1"),
     ({"plugins": [OWN, OWN_2, IN_CLIENT]}, None, "plug-ins: client's own inside 3"),
     # the client's own, but the same start message shows something from it
-    ({"plugins": [OWN], "skills": ["agents-md"]}, "added skills", "added skills; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "skills": ["cc-plugin-agents-md"]}, "added skills", "added skills; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN, OWN_2], "skills": ["telemetry:SECRET-skill"]}, "added skills", "added skills; plug-ins: client's own inside 2"),
-    ({"plugins": [OWN], "skills": ["SECRET-other:skill"]}, "added skills", "added skills; plug-ins: client's own inside 1"),  # of any plug-in
-    ({"plugins": [OWN], "agents": ["general-purpose", "cc-plugin-agents-md:reviewer"]}, "added agents", "added agents; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "agents": ["agents-md"]}, "added agents", "added agents; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "slash_commands": ["compact", "/agents-md"]}, "added commands", "added commands; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "slash_commands": ["agents-md:run"]}, "added commands", "added commands; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "slash_commands": ["agents-md"], "skills": ["agents-md"]}, "added commands", "added commands; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "tools": ["WebSearch", "mcp__plugin_cc-plugin-agents-md_x__run"]}, "added tools", "added tools; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "tools": ["WebSearch", "agents-md"]}, "added tools", "added tools; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "tools": ["WebSearch", "mcp__SECRET__run"]}, "added tools", "added tools; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "skills": ["agents-md"]}, "added skills", f"added skills; {known(0, 1, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "skills": ["cc-plugin-agents-md"]}, "added skills", f"added skills; {known(0, 1, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN, OWN_2], "skills": ["telemetry:SECRET-skill"]}, "added skills", f"added skills; {known(0, 1, 0)}; plug-ins: client's own inside 2"),
+    ({"plugins": [OWN], "skills": ["SECRET-other:skill"]}, "added skills", f"added skills; {known(0, 1, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "agents": ["general-purpose", "cc-plugin-agents-md:reviewer"]}, "added agents",
+     f"added agents; {known(0, 0, 1)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "agents": ["agents-md"]}, "added agents", f"added agents; {known(0, 0, 1)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "slash_commands": ["compact", "/agents-md"]}, "added commands", f"added commands; {known(1, 0, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "slash_commands": ["agents-md:run"]}, "added commands", f"added commands; {known(1, 0, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "slash_commands": ["agents-md"], "skills": ["agents-md"]}, "added commands",
+     f"added commands; {known(1, 1, 0)}; plug-ins: client's own inside 1"),
+    # S1 of the security review: a bare name that is unlike the plug-in's own is caught too — with a plug-in present, each
+    # of the three lists may hold only what the client lists with no plug-in loaded (KNOWN_WITHOUT_PLUGINS)
+    ({"plugins": [KEPT], "skills": ["SECRET-review-data"]}, "added skills", f"added skills; {known(0, 1, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [KEPT], "agents": ["general-purpose", "SECRET-helper"]}, "added agents", f"added agents; {known(0, 0, 1)}; plug-ins: client's own inside 1"),
+    ({"plugins": [KEPT], "slash_commands": ["compact", "/SECRET-a", "SECRET-b"]}, "added commands",
+     f"added commands; {known(2, 0, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN, KEPT], "slash_commands": ["SECRET-a"], "skills": ["x", "y", "x"], "agents": ["Explore", "Plan", "z"]}, "added commands",
+     f"added commands; {known(1, 3, 1)}; plug-ins: client's own inside 2"),
+    ({"plugins": [OWN], "skills": ["Deep-Research"]}, "added skills", f"added skills; {known(0, 1, 0)}; plug-ins: client's own inside 1"),  # another spelling
+    ({"plugins": [OWN], "skills": ["compact"]}, "added skills", f"added skills; {known(0, 1, 0)}; plug-ins: client's own inside 1"),  # a command's name
+    ({"plugins": [OWN], "slash_commands": sorted(session.KNOWN_WITHOUT_PLUGINS["commands"]), "skills": sorted(session.KNOWN_WITHOUT_PLUGINS["skills"]),
+      "agents": sorted(session.KNOWN_WITHOUT_PLUGINS["agents"])}, None, "plug-ins: client's own inside 1"),  # the whole known lists
+    ({"plugins": [], "skills": ["SECRET-review-data"], "slash_commands": ["SECRET-a"], "agents": ["SECRET-helper"]}, None, None),  # no plug-in: as before
+    ({"plugins": [OWN], "tools": ["WebSearch", "mcp__plugin_cc-plugin-agents-md_x__run"]}, "added tools",
+     f"added tools; {known(0, 0, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "tools": ["WebSearch", "agents-md"]}, "added tools", f"added tools; {known(0, 0, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "tools": ["WebSearch", "mcp__SECRET__run"]}, "added tools", f"added tools; {known(0, 0, 0)}; plug-ins: client's own inside 1"),
+    # S3: a tool whose name only holds a present plug-in's name somewhere inside it
+    ({"plugins": [OWN], "tools": ["WebSearch", "x-cc-plugin-agents-md-y"]}, "added tools", f"added tools; {known(0, 0, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "tools": ["WebSearch", "x-cc-plugin-telemetry-y"]}, None, "plug-ins: client's own inside 1"),  # of a plug-in that is not present
     ({"plugins": [OWN], "tools": "WebSearch"}, "shape", "shape; plug-ins: client's own inside 1"),
     ({"plugins": [OWN], "tools": ...}, "shape", "shape; plug-ins: client's own inside 1"),
     ({"plugins": [OWN], "mcp_servers": [{"name": "plugin:cc-plugin-agents-md:x"}]}, "servers", "servers; plug-ins: client's own inside 1"),
@@ -499,7 +546,8 @@ def test_a_plugin_of_the_client_itself_that_adds_nothing_is_no_failure(changed: 
 
 
 PLUGIN_ORIGIN = "(?:inline|skills-dir|synced|marketplace|client's own|other) (?:inside|outside) [0-9]+"
-PLUGIN_WORDS = (r"(?:(?:shape|plugins|servers|commands|skills|agents|added tools|added commands|added skills|added agents); )?"
+PLUGIN_WORDS = (r"(?:(?:shape|plugins|servers|commands|skills|agents); "
+                r"|added (?:tools|commands|skills|agents); outside the known list: commands [0-9]+, skills [0-9]+, agents [0-9]+; )?"
                 rf"plug-ins: (?:another shape|{PLUGIN_ORIGIN}(?:, {PLUGIN_ORIGIN})*)")
 
 

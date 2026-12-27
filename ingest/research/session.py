@@ -104,6 +104,28 @@ BUILT_IN_PLUGINS = (
     "cc-plugin-title-mark", "cc-plugin-verbs", "cc-plugin-you-should-know",
 )
 PLUGINS_OFF = {f"{name}@{BUILT_IN}": False for name in BUILT_IN_PLUGINS}
+PLUGINS_KEPT_ON = ("cc-plugin-hipaa-default", "cc-plugin-privacy", "cc-plugin-sec-default")  # the three left on, see above
+# All 20 names of the pinned client's file: only a plug-in under one of them can be "client's own" (security review of
+# pull request 282, S2). Another name of the same form — of a later client, or made up — is "other" and fails.
+CLIENT_PLUGINS = frozenset({*BUILT_IN_PLUGINS, *PLUGINS_KEPT_ON})
+# What the client lists as commands, skills and agents when NO plug-in is loaded (security review, S1). Read from the
+# start message of client 2.1.358 — NOT the pinned 2.1.337, whose lists may differ — on 2026-12-27: a local session
+# with an empty configuration, no login, the probe's flags and every built-in plug-in switched off (`plugins` was []).
+# Used only when the start message lists a plug-in: then a name outside these lists fails closed, and the proof prints
+# how many such names each list holds, so that a wrong list here can be told from a real addition. Never relax the
+# proof for it: read the pinned client's lists and correct these.
+KNOWN_WITHOUT_PLUGINS = {
+    "commands": frozenset({
+        "__remote-workflow", "agents", "auto-mode-setup", "autocompact", "batch", "claude-api", "clear", "code-review", "color", "compact",
+        "config", "context", "dataviz", "debug", "deep-research", "design-sync", "doctor", "effort", "fast", "fewer-permission-prompts",
+        "focus", "goal", "heapdump", "init", "insights", "list-agents", "loop", "mcp", "model", "output-style", "recap", "reload-plugins",
+        "reload-skills", "rename", "run", "run-skill-generator", "security-review", "simplify", "team-onboarding", "update-config", "usage",
+        "verify", "workflow-authoring", "workflow-launch-exec"}),
+    "skills": frozenset({
+        "batch", "claude-api", "code-review", "dataviz", "debug", "deep-research", "design-sync", "doctor", "fewer-permission-prompts", "loop",
+        "run", "run-skill-generator", "simplify", "update-config", "verify", "workflow-authoring"}),
+    "agents": frozenset({"Explore", "Plan", "claude", "general-purpose", "statusline-setup"}),
+}
 CLIENT = "RESEARCH_CLIENT"  # the environment name under which the workflow hands on the resolved path of the client's program
 
 
@@ -330,8 +352,8 @@ def _search_attempts(messages: Sequence[Any]) -> int:
 
 
 def client_folder(program: str | None) -> Path | None:
-    """The folder that holds the client's own program, from the resolved path of the program the runner itself gives
-    (the workflow reads it with `readlink -f` from the `claude` the pinned action installed). None when that is not the
+    """The folder that holds the client's own program. The workflow gives the path the pinned action installs and runs
+    (`$HOME/.local/bin/claude`, unresolved); it is resolved here, links followed. None when that is not the
     full path of a file that is there, or when the folder would be a disk's root: then no folder counts as inside."""
     try:
         if not program or not Path(program).is_absolute() or not Path(program).is_file():
@@ -373,7 +395,7 @@ def plugin_kind(entry: Any, client: Path | None) -> tuple[str, str]:
     if inside is None or not at or head != name or not ORIGIN_NAME.fullmatch(origin):
         return unclear
     if origin == BUILT_IN:
-        if not OWN_NAME.fullmatch(name):
+        if name not in CLIENT_PLUGINS:
             return unclear
         return "client's own", PLUGIN_PLACES[0 if inside else 1]
     return (origin if origin in PLUGIN_ORIGINS[:3] else "marketplace"), PLUGIN_PLACES[0 if inside else 1]
@@ -391,23 +413,32 @@ def plugins_said(started: Mapping[str, Any] | None, client: Path | None) -> str 
     return "plug-ins: " + ", ".join(counted) if counted else None
 
 
-def _added(names: Sequence[str], plugins: Sequence[Mapping[str, Any]], tools: bool = False) -> bool:
-    """Whether a list of the start message shows something that comes from a plug-in: a name under a plug-in's name
+def _added_tool(tools: Sequence[str], plugins: Sequence[Mapping[str, Any]]) -> bool:
+    """Whether the tools of the start message show one that comes from a plug-in: a name under a plug-in's name
     ("Claude Code namespaces every component under it", plugins-reference.md, read 2026-12-27), a tool of a tool server,
-    or a name that is a present plug-in's own name, with or without the client's "cc-plugin-" before it."""
+    a name that is a present plug-in's own name, with or without the client's "cc-plugin-" before it, or a name that
+    holds a present plug-in's name anywhere. (The exact tools are held by the proof `no-unsafe-tool`.)"""
     full = [str(plugin["name"]) for plugin in plugins]
     own = {*full, *(name.removeprefix("cc-plugin-") for name in full)}
-    for name in names:
-        bare = name.lstrip("/")
-        if ":" in bare or bare in own or any(plugin in bare for plugin in full) or (tools and bare.startswith("mcp__")):
-            return True
-    return False
+    return any(":" in tool or tool in own or tool.startswith("mcp__") or any(plugin in tool for plugin in full) for tool in tools)
+
+
+def outside_known(started: Mapping[str, Any]) -> dict[str, int]:
+    """How many names of the start message's commands, skills and agents stand outside KNOWN_WITHOUT_PLUGINS: three
+    counts, never a name. A list of another shape counts as one name outside. A command is compared without its "/"."""
+    counts = {}
+    for kind, key in (("commands", "slash_commands"), ("skills", "skills"), ("agents", "agents")):
+        names = _names(started.get(key, [] if key == "agents" else None))
+        counts[kind] = 1 if names is None else sum(1 for name in names if name.removeprefix("/") not in KNOWN_WITHOUT_PLUGINS[kind])
+    return counts
 
 
 def project_reason(started: Mapping[str, Any] | None, project: frozenset[str], client: Path | None = None) -> str | None:
     """U2, as far as the start message shows it: no skill, agent or command of the repository, no tool server, and no
     plug-in — but for one that is part of the pinned client itself (PLUGIN_OWN) when the same start message shows no
-    tool, tool server, skill, agent or command from it. Every other plug-in fails.
+    tool, tool server, skill, agent or command from it: with a plug-in present, its commands, skills and agents may hold
+    only the names of KNOWN_WITHOUT_PLUGINS. Every other plug-in fails. With no plug-in the three lists are not held to
+    those names: the proof is then what it was before 2026-12-27.
     None when that holds; otherwise the first reason why not, as one of PROJECT_REASONS — a fixed word, never a name.
     Whether CLAUDE.md was loaded the start message does not say."""
     if started is None or not project:
@@ -427,9 +458,13 @@ def project_reason(started: Mapping[str, Any] | None, project: frozenset[str], c
         tools = _names(started.get("tools"))
         if tools is None:
             return "shape"
-        for reason, names in (("added tools", tools), ("added commands", commands), ("added skills", skills_), ("added agents", agents)):
-            if _added(names, plugins, tools=reason == "added tools"):
-                return reason
+        if _added_tool(tools, plugins):
+            return "added tools"
+        # With a plug-in present each of the three lists may hold only what the client lists with no plug-in loaded:
+        # whatever a plug-in adds — under its own name, under a colon or under any other name — stands outside them.
+        for kind, count in outside_known(started).items():
+            if count:
+                return f"added {kind}"
     return None
 
 
@@ -445,7 +480,10 @@ def proof_words(answer: Any, messages: Sequence[Any], searched: int, tried: int,
         return {}
     started = _started(messages)
     reason = project_reason(started, project, client)
-    said = "; ".join(part for part in (None if reason is None else reason if reason in PROJECT_REASONS else "shape",
+    counted = None
+    if started is not None and reason is not None and reason.startswith("added "):
+        counted = "outside the known list: " + ", ".join(f"{kind} {int(count)}" for kind, count in outside_known(started).items())
+    said = "; ".join(part for part in (None if reason is None else reason if reason in PROJECT_REASONS else "shape", counted,
                                        plugins_said(started, client)) if part)
     return {
         "no-account-details (the model's word)": answer["account"] if answer["account"] in ACCOUNT_KINDS else "other",
