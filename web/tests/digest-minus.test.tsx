@@ -105,8 +105,14 @@ describe("the digest shows no hyphen as a minus sign", () => {
   });
 
   it("the Overview card: headline, section texts, Market read, net score, watch next", () => {
-    const { container } = render(<DigestCard digest={digest} title="Today's digest" archiveLink owner={false} />);
+    const { container } = render(<DigestCard digest={digest} title="Today's digest" pageLink owner={false} />);
     const text = container.textContent ?? "";
+    // the owner's order of 2026-12-27: the card leads to the digest's page and names no archive; no dated address
+    const links = [...container.querySelectorAll("a")].filter((a) => a.getAttribute("href")?.startsWith("/markets/digest"));
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(expect.arrayContaining(["/markets/digest"]));
+    expect(links.map((a) => a.textContent)).toContain("Full digest");
+    expect(links.every((a) => a.getAttribute("href") === "/markets/digest")).toBe(true);
+    expect(text).not.toMatch(/archive/i);
     expect(text).toContain("Stocks slip −0.35% as the 10-year yield falls −6 bp");
     expect(text).toContain("small caps fell −0.35%");
     expect(text).toContain("payrolls changed by −12K on 2026-11-14"); // the date keeps its hyphens
