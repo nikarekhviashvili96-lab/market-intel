@@ -270,5 +270,7 @@ There is no Economy hub page: `/economy` redirects to the first country.
 **Result: four pages show figures taken or computed from FRED without the notice** — the Digest, the Weekly list, a
 Weekly letter and the Factsheet. One narrow case on Today: the notice follows the policy-rate chart, so if that chart had
 no US series to draw while the owner's digest text still quoted a FRED figure, the notice would be absent (left as it
-is; reported). The fix for the four pages is the one code change the owner's order allows; it is on its own branch,
-`fred-notice-everywhere`, with its own pull request — see that pull request for what was done and what was not tested.
+is; reported). The fix for the four pages is the one code change the owner's order allows. **On 2026-12-27 it was
+written but not committed:** the builder's worktree had no web dependencies installed, the commit check stops a web
+change without them, and installing was not allowed. Until a pull request from a branch `fred-notice-everywhere` is
+merged, the four pages still lack the notice.
