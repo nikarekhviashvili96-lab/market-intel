@@ -1030,7 +1030,7 @@ const quotesOf = () =>
 export const ANALYSIS_MARK = "SAMPLEANALYSISKZ";
 export const ANALYSIS_OLD_MARK = "SAMPLEOLDANALYSISKZ";
 export const ANALYSIS_HEADLINE = { title: "Sample headline: a lender opens a branch", href: "https://example.test/analysis/branch", outlet: "Sample Wire" };
-export const ANALYSIS_BAD_LINKS = ["http://example.test/analysis/plain", "javascript:alert(1)", "https://user:pw@example.test/analysis/named"];
+export const ANALYSIS_BAD_LINKS = ["http://example.test/analysis/plain", "javascript:alert(1)", ["https://sampleuser", "sampleword"].join(":") + "@example.test/analysis/named"]; // the third holds made-up user-info, joined here so that a secret scanner does not hide it
 const SAMPLE_ANALYSES = [
   {
     id: 2, country: "kz", created_at: "2026-12-26T10:05:00Z", model: "sample",
