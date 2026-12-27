@@ -90,6 +90,23 @@ def test_a_refused_letter_and_a_week_without_material(job, tmp_path: Path, monke
         ("rejected", "no material", True, False)]
 
 
+def test_a_facts_only_run_stores_one_request_and_one_rejected_record_with_the_facts(
+        job, monkeypatch: pytest.MonkeyPatch) -> None:
+    """PLAN-0011 T16 (AC-2014), as the job's role on the real tables: the tables' own rules take the record."""
+    give_inputs(monkeypatch, "weekly-facts", "generated", "2026-12-18")
+    assert weekly.main(["facts"]) == 0
+    assert job.rows("select kind, origin, period_start::text, period_end::text from markets.issue_requests") == [
+        ("weekly", "generated", "2026-12-12", "2026-12-18")]
+    [(kind, origin, status, reason, no_body, no_model, facts, hash_, same_request)] = job.rows(
+        "select i.kind, i.origin, i.status, i.reason, i.body is null, i.model is null, i.facts, i.facts_hash,"
+        " i.request_id = r.id from markets.issues i, markets.issue_requests r")
+    assert (kind, origin, status, reason, no_body, no_model, same_request) == (
+        "weekly", "generated", "rejected", "facts only, no writer", True, True, True)
+    assert digest_facts.facts_hash(facts) == hash_ and facts["week"] == "2026-12-18"
+    assert next(f for f in facts["series"] if f["id"] == "SPY")["week"]["text"] == "+3.13%"
+    assert job.rows("select count(*) from markets.issue_sources") == [(0,)]
+
+
 @pytest.mark.parametrize("table", ["lots", "sales", "portfolios", "watchlist"])
 def test_the_job_is_refused_on_the_portfolio(job, table: str) -> None:
     with pytest.raises(psycopg.errors.InsufficientPrivilege):

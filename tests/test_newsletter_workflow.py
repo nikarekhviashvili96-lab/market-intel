@@ -153,10 +153,11 @@ def test_the_secrets_go_only_to_the_steps_that_need_them() -> None:
     with_database = [step for step in STEPS if "INGEST_DATABASE_URL" in step]
     assert [run_of(step).rstrip("'\n").split(" -m ")[1].split(" ")[:2] for step in with_database] == [
         ["ingest.newsletter_schedule", "again"], ["ingest.newsletter", "prepare"], ["ingest.newsletter", "guard"]]
-    # those three and the slot's one question; and the same four of the weekly kind's two jobs, each named per step
-    assert WORKFLOW.count("secrets.INGEST_DATABASE_URL") == 8
+    # those three and the slot's one question; the same four of the weekly kind's two jobs; and the one step of a
+    # facts-only start in the `weekly` job (PLAN-0011 T16) — each named per step
+    assert WORKFLOW.count("secrets.INGEST_DATABASE_URL") == 9
     assert (SLOT + WRITE).count("secrets.INGEST_DATABASE_URL") == 4
-    assert [step.count("secrets.INGEST_DATABASE_URL") for step in ALL_STEPS if "INGEST_DATABASE_URL" in step] == [1] * 8
+    assert [step.count("secrets.INGEST_DATABASE_URL") for step in ALL_STEPS if "INGEST_DATABASE_URL" in step] == [1] * 9
     assert not [step for step in ALL_WRITERS if "DATABASE" in step]
     assert set(re.findall(r"secrets\.(\w+)", WORKFLOW)) == {
         "CLAUDE_CODE_OAUTH_TOKEN", "GITHUB_TOKEN", "INGEST_DATABASE_URL"}

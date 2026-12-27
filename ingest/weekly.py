@@ -8,6 +8,12 @@ them for the regulatory kind, whose helpers and stored tables it uses.
     python -m ingest.weekly guard <state.json> <execution file> [<second execution file>] [--feedback <file>]
         With --feedback: check the first answer; if it gets the retry, write the list and set the output `retry=true`.
         Without: judge, then store the letter as a draft, or as refused with its reason and fail.
+    python -m ingest.weekly facts
+        Facts only, no writer call (PLAN-0011 T16; AC-2014): a start by hand with ISSUE_KIND=weekly-facts,
+        ISSUE_ORIGIN=generated, the same ISSUE_PERIOD and no ISSUE_REQUEST. Stores one request and one record of the
+        kind `weekly` with `status = rejected` and the reason "facts only, no writer": the week's facts, their hash, and
+        in the facts every series without a value by its name. A rejected record is shown on no page. It reads no item
+        and no page of the web, writes no file and calls no model; it ends green although its record is `rejected`.
 
 - The repository's logs are public: only fixed words, rule names and counts are printed.
 - Nothing about the owner's holdings is read, and the writer is given nothing about them (ADR-0107).
@@ -44,6 +50,8 @@ KIND = "weekly"
 NO_MATERIAL = "no material"
 NOT_FINISHED = "the closes of the week's last trading day are not stored yet"
 FIRST_ANSWER = "weekly-first-answer.json"  # as newsletter.FIRST_ANSWER: both attempts write one and the same file
+FACTS_KIND = "weekly-facts"  # the workflow's word for a facts-only start; what it stores is of the kind KIND
+FACTS_ONLY = "facts only, no writer"  # the reason of the record a facts-only run stores
 
 Json = dict[str, Any]
 
@@ -274,6 +282,45 @@ def prepare(folder: Path, state: Path) -> int:
         return 1
 
 
+def read_facts_inputs(env: Mapping[str, str], now: dt.datetime) -> Inputs:
+    """A facts-only start: by hand, for a week named as for a letter, and never with a request of the site. It is
+    never a `scheduled` start: a scheduled record would stand for the week's letter."""
+    if env.get("ISSUE_KIND", "") != FACTS_KIND:
+        raise Stop("the input kind is not the facts-only kind")
+    if env.get("ISSUE_ORIGIN", "") != "generated":
+        raise Stop("a facts-only run is a start by hand: the input origin is not generated")
+    if env.get("ISSUE_REQUEST", ""):
+        raise Stop("a facts-only run takes no request")
+    return read_inputs({"ISSUE_KIND": KIND, "ISSUE_ORIGIN": "generated", "ISSUE_PERIOD": env.get("ISSUE_PERIOD", "")}, now)
+
+
+def facts() -> int:
+    """PLAN-0011 T16: the week's facts by code, stored as a hidden record; nothing for a writer and no writer."""
+    run: Run | None = None
+    try:
+        now = dt.datetime.now(dt.UTC)
+        inputs = read_facts_inputs(os.environ, now)
+        with _connect() as conn:
+            run = Run(open_request(conn, inputs, now))
+        with _connect() as conn:
+            found = read_facts(conn, run.request.week)
+        built = build(found, whole_section_or_none=False)  # every series without a value stays named (AC-2014)
+        run = replace(run, facts=built)
+        print(f"weekly facts: {len(built['series'])} series, {len(built['releases'])} releases,"
+              f" {len(built['not_in_this_issue'])} figures missing;"
+              f" the week counts as finished: {'yes' if closes_are_stored(found) else 'no'}")
+        with _connect() as conn:
+            store(conn, run, reason=FACTS_ONLY, usage={"facts_only": True})
+    except Exception as exc:  # noqa: BLE001 — fail closed; see newsletter._why for what may be said
+        why = _why(exc)
+        print(f"weekly facts: stopped: {why}")
+        if run is not None:
+            _refuse(run, f"The facts-only run stopped: {why}", {"facts_only": True})
+        return 1
+    print(f"weekly facts: stored as a hidden record ({FACTS_ONLY})")
+    return 0
+
+
 def _kind(run: Run) -> Weekly:
     assert run.facts is not None
     return Weekly(run.facts, run.chosen.causes)
@@ -350,13 +397,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if len(args) == 3 and args[0] == "prepare":
         return prepare(Path(args[1]), Path(args[2]))
+    if args == ["facts"]:
+        return facts()
     if args[:1] == ["guard"]:
         if len(args) == 5 and args[3] == "--feedback":
             return guard(Path(args[1]), args[2:3], Path(args[4]))
         if len(args) in (3, 4) and "--feedback" not in args:
             return guard(Path(args[1]), args[2:], None)
     print("usage: python -m ingest.weekly prepare <folder> <state.json>"
-          " | guard <state.json> <execution file> [<second one>] [--feedback <file>]")
+          " | guard <state.json> <execution file> [<second one>] [--feedback <file>] | facts")
     return 2
 
 

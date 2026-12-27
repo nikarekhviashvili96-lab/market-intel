@@ -465,3 +465,21 @@ holds: `tests/test_model_prompts_hold_no_file_mention.py` (the file now has two 
 assertion by itself, with `ingest/weekly_prompt.md` as the second fixed file) and one line of
 `tests/test_country_analysis_workflow.py` (the newsletter's file has two debug stops; both must carry the one condition).
 Nothing was loosened for the regulatory kind. Not run: any workflow, any model, any database.
+2026-12-27 — T16: built on the branch `weekly-t16-facts`, stacked on `weekly-t9-jobs`, and **not merged: it waits for the
+owner's word after the issue of 3 January** (owner, 2026-12-27); its box is not ticked. The kind input has the third
+word `weekly-facts`; `weekly-slot` takes it; in the `weekly` job one new step runs `ingest/weekly.py facts`, and the six
+steps of a letter (reading, instructions, two writers, two checks) each carry the condition that skips them. Readings
+where the text leaves a point open, each with its undo: (1) a facts-only start must have the origin "generated", no
+request of the site, and the kind `weekly-facts`; anything else stops before the database is asked and stores nothing.
+Marked "scheduled" it already fails in `weekly-slot`. (2) The run does not stop when the week's last closes are missing,
+as a letter's run does: it stores what the database holds and the log says "the week counts as finished: no". Undo:
+one check in `facts()`. (3) The record's `usage` is `{"facts_only": true}` and it has no reading record and an empty
+shortlist. (4) A fault after the request was stored is stored as `rejected` with the reason "The facts-only run
+stopped: …", and the run fails. (5) When no fund has a close at both ends of the week, a letter's facts leave the whole
+section out (T2); a facts-only record asks `weekly_facts.build` with `whole_section_or_none=False` and keeps every series
+with a value and names every one without (the default, and so a letter's facts, are unchanged). (6) The kind's description on
+the Run workflow page names the new word. Existing tests changed: `tests/test_newsletter_workflow.py`, the count of
+`INGEST_DATABASE_URL` uses 8 to 9 (T9's table); `tests/test_weekly_workflow.py` (T9's own, on the stack): the `weekly`
+job is still compared with the regulatory one line by line, after the one step and the one condition are taken out and
+counted. One database case was added to `tests/db/test_weekly_store.py`; it was not run on this machine. Not run: any
+workflow, any model, any database.
