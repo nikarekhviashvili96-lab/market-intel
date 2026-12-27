@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<message:MessageGroup xmlns:message="http://www.SDMX.org/resources/SDMXML/schemas/v1_0/message" xmlns:common="http://www.SDMX.org/resources/SDMXML/schemas/v1_0/common" xmlns:frb="http://www.federalreserve.gov/structure/compact/common" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.SDMX.org/resources/SDMXML/schemas/v1_0/message SDMXMessage.xsd http://www.federalreserve.gov/structure/compact/common frb_common.xsd">
+  <message:Header xmlns:message="http://www.SDMX.org/resources/SDMXML/schemas/v1_0/message">
+    <message:ID>H10</message:ID>
+    <message:Test>false</message:Test>
+    <message:Name>G.5/H.10 - Foreign Exchange Rates</message:Name>
+    <message:Prepared>2026-12-21T18:33:29</message:Prepared>
+    <message:Sender id="FRB">
+      <message:Name>Federal Reserve Board</message:Name>
+    </message:Sender>
+    <message:Source>The Data Download Program (DDP) application is being retired. The “Build Your Package” function in the Data Download Program has been retired. On March 31, 2027, the preformatted data package feature in the Data Download Program (DDP) will be retired in preparation for the July 1, 2027, DDP page removal. For complete release data, please refer to data release pages. For customized data retrieval, please use the tools available through Federal Reserve Economic Data (FRED).</message:Source>
+  </message:Header>
+  <frb:DataSet id="H10" xmlns:kf="http://www.federalreserve.gov/structure/compact/H10_H10" xsi:schemaLocation="http://www.federalreserve.gov/structure/compact/H10_H10 H10_H10.xsd">
+    <kf:Series CURRENCY="EUR" FREQ="9" FX="EUR" SERIES_NAME="RXI$US_N.B.EU" UNIT="Currency" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>EMU Members Euro (USD per EUR)</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>Euro-Area Euro</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.1812" TIME_PERIOD="1999-01-04" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.1760" TIME_PERIOD="1999-01-05" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.1636" TIME_PERIOD="1999-01-06" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.1591" TIME_PERIOD="1999-01-15" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1999-01-18" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.1610" TIME_PERIOD="1999-01-19" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.1282" TIME_PERIOD="1999-02-12" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1999-02-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.1189" TIME_PERIOD="1999-02-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.1153" TIME_PERIOD="2026-11-10" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.1056" TIME_PERIOD="2026-11-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.0979" TIME_PERIOD="2026-11-25" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-26" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.0939" TIME_PERIOD="2026-11-27" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.0790" TIME_PERIOD="2026-12-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.0742" TIME_PERIOD="2026-12-14" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.0762" TIME_PERIOD="2026-12-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.0674" TIME_PERIOD="2026-12-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.0713" TIME_PERIOD="2026-12-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.0693" TIME_PERIOD="2026-12-18" />
+    </kf:Series>
+    <kf:Series CURRENCY="GBP" FREQ="9" FX="GBP" SERIES_NAME="RXI$US_N.B.UK" UNIT="Currency" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>United Kingdom Pound (USD per GBP)</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>United Kingdom Pound</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="2.3938" TIME_PERIOD="1971-01-04" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="2.3949" TIME_PERIOD="1971-01-05" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="2.3967" TIME_PERIOD="1971-01-06" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="2.4158" TIME_PERIOD="1971-02-11" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1971-02-12" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1971-02-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="2.4193" TIME_PERIOD="1971-02-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.3322" TIME_PERIOD="2026-11-10" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.3240" TIME_PERIOD="2026-11-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.3105" TIME_PERIOD="2026-11-25" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-26" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.3103" TIME_PERIOD="2026-11-27" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.2918" TIME_PERIOD="2026-12-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.2855" TIME_PERIOD="2026-12-14" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.2841" TIME_PERIOD="2026-12-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.2743" TIME_PERIOD="2026-12-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.2777" TIME_PERIOD="2026-12-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.2787" TIME_PERIOD="2026-12-18" />
+    </kf:Series>
+    <kf:Series CURRENCY="JPY" FREQ="9" FX="JPY" SERIES_NAME="RXI_N.B.JA" UNIT="Currency" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>Japan Yen</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>Japanese Yen</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="357.7300" TIME_PERIOD="1971-01-04" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="357.8100" TIME_PERIOD="1971-01-05" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="357.8600" TIME_PERIOD="1971-01-06" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="357.5000" TIME_PERIOD="1971-02-11" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1971-02-12" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1971-02-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="357.5300" TIME_PERIOD="1971-02-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="158.7600" TIME_PERIOD="2026-11-10" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="159.6000" TIME_PERIOD="2026-11-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="158.7100" TIME_PERIOD="2026-11-25" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-26" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="159.5200" TIME_PERIOD="2026-11-27" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="161.3300" TIME_PERIOD="2026-12-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="161.7900" TIME_PERIOD="2026-12-14" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="161.9300" TIME_PERIOD="2026-12-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="162.1700" TIME_PERIOD="2026-12-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="161.6400" TIME_PERIOD="2026-12-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="161.6700" TIME_PERIOD="2026-12-18" />
+    </kf:Series>
+    <kf:Series CURRENCY="CAD" FREQ="9" FX="CAD" SERIES_NAME="RXI_N.B.CA" UNIT="Currency" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>Canada Dollar</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>Canadian Dollar</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.0109" TIME_PERIOD="1971-01-04" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.0102" TIME_PERIOD="1971-01-05" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.0106" TIME_PERIOD="1971-01-06" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.0086" TIME_PERIOD="1971-02-11" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1971-02-12" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1971-02-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.0084" TIME_PERIOD="1971-02-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.4197" TIME_PERIOD="2026-11-10" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.4253" TIME_PERIOD="2026-11-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.4209" TIME_PERIOD="2026-11-25" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-26" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.4239" TIME_PERIOD="2026-11-27" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.4365" TIME_PERIOD="2026-12-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.4434" TIME_PERIOD="2026-12-14" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.4411" TIME_PERIOD="2026-12-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.4479" TIME_PERIOD="2026-12-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.4451" TIME_PERIOD="2026-12-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.4418" TIME_PERIOD="2026-12-18" />
+    </kf:Series>
+  </frb:DataSet>
+</message:MessageGroup>

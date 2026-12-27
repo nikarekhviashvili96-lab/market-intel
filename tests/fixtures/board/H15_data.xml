@@ -1,0 +1,458 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<message:MessageGroup xmlns:message="http://www.SDMX.org/resources/SDMXML/schemas/v1_0/message" xmlns:common="http://www.SDMX.org/resources/SDMXML/schemas/v1_0/common" xmlns:frb="http://www.federalreserve.gov/structure/compact/common" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.SDMX.org/resources/SDMXML/schemas/v1_0/message SDMXMessage.xsd http://www.federalreserve.gov/structure/compact/common frb_common.xsd">
+  <message:Header xmlns:message="http://www.SDMX.org/resources/SDMXML/schemas/v1_0/message">
+    <message:ID>H15</message:ID>
+    <message:Test>false</message:Test>
+    <message:Name>H.15 Selected Interest Rates</message:Name>
+    <message:Prepared>2026-12-23T16:40:02</message:Prepared>
+    <message:Sender id="FRB">
+      <message:Name>Federal Reserve Board</message:Name>
+    </message:Sender>
+    <message:Source>The Data Download Program (DDP) application is being retired. The “Build Your Package” function in the Data Download Program has been retired. On March 31, 2027, the preformatted data package feature in the Data Download Program (DDP) will be retired in preparation for the July 1, 2027, DDP page removal. For complete release data, please refer to data release pages. For customized data retrieval, please use the tools available through Federal Reserve Economic Data (FRED).</message:Source>
+  </message:Header>
+  <frb:DataSet id="H15" xmlns:kf="http://www.federalreserve.gov/structure/compact/H15_H15" xsi:schemaLocation="http://www.federalreserve.gov/structure/compact/H15_H15 H15_H15.xsd">
+    <kf:Series CURRENCY="NA" FREQ="9" INSTRUMENT="FF" MATURITY="O" SERIES_NAME="RIFSPFF_N.B" UNIT="Percent:_Per_Year" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>Federal funds</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>Federal funds effective rate</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.13" TIME_PERIOD="1954-07-01" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.25" TIME_PERIOD="1954-07-02" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="0.88" TIME_PERIOD="1954-07-05" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="0.75" TIME_PERIOD="1954-07-15" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1954-07-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="0.50" TIME_PERIOD="1954-07-19" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.25" TIME_PERIOD="1954-09-09" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1954-09-10" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.38" TIME_PERIOD="1954-09-13" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.88" TIME_PERIOD="2026-11-10" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.88" TIME_PERIOD="2026-11-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.88" TIME_PERIOD="2026-11-25" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-26" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.88" TIME_PERIOD="2026-11-27" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.14" TIME_PERIOD="2026-12-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.14" TIME_PERIOD="2026-12-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.14" TIME_PERIOD="2026-12-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.14" TIME_PERIOD="2026-12-18" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.14" TIME_PERIOD="2026-12-21" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.14" TIME_PERIOD="2026-12-22" />
+    </kf:Series>
+    <kf:Series CURRENCY="NA" FREQ="8" INSTRUMENT="FF" MATURITY="O" SERIES_NAME="RIFSPFF_N.D" UNIT="Percent:_Per_Year" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>Federal funds</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>Federal funds effective rate</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.13" TIME_PERIOD="1954-07-01" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.25" TIME_PERIOD="1954-07-02" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="1.25" TIME_PERIOD="1954-07-03" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.14" TIME_PERIOD="2026-12-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.14" TIME_PERIOD="2026-12-18" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.14" TIME_PERIOD="2026-12-19" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.14" TIME_PERIOD="2026-12-20" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.14" TIME_PERIOD="2026-12-21" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.14" TIME_PERIOD="2026-12-22" />
+    </kf:Series>
+    <kf:Series CURRENCY="NA" FREQ="9" INSTRUMENT="TCMNOM" MATURITY="M1" SERIES_NAME="RIFLGFCM01_N.B" UNIT="Percent:_Per_Year" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>1-month Treasury constant maturity</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>Market yield on U.S. Treasury securities at 1-month  constant maturity, quoted on investment basis</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.67" TIME_PERIOD="2001-07-31" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.65" TIME_PERIOD="2001-08-01" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.65" TIME_PERIOD="2001-08-02" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.40" TIME_PERIOD="2001-08-31" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2001-09-03" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.43" TIME_PERIOD="2001-09-04" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.40" TIME_PERIOD="2001-09-10" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2001-09-11" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2001-09-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.05" TIME_PERIOD="2026-11-10" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.12" TIME_PERIOD="2026-11-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.27" TIME_PERIOD="2026-11-25" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-26" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.27" TIME_PERIOD="2026-11-27" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.30" TIME_PERIOD="2026-12-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.30" TIME_PERIOD="2026-12-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.31" TIME_PERIOD="2026-12-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.31" TIME_PERIOD="2026-12-18" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.31" TIME_PERIOD="2026-12-21" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.34" TIME_PERIOD="2026-12-22" />
+    </kf:Series>
+    <kf:Series CURRENCY="NA" FREQ="9" INSTRUMENT="TCMNOM" MATURITY="M3" SERIES_NAME="RIFLGFCM03_N.B" UNIT="Percent:_Per_Year" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>3-month Treasury constant maturity</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>Market yield on U.S. Treasury securities at 3-month  constant maturity, quoted on investment basis</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="17.01" TIME_PERIOD="1981-09-01" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="16.65" TIME_PERIOD="1981-09-02" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="16.96" TIME_PERIOD="1981-09-03" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="16.64" TIME_PERIOD="1981-09-04" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1981-09-07" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="16.54" TIME_PERIOD="1981-09-08" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="13.96" TIME_PERIOD="1981-10-09" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1981-10-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="14.17" TIME_PERIOD="1981-10-13" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.30" TIME_PERIOD="2026-11-10" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.32" TIME_PERIOD="2026-11-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.34" TIME_PERIOD="2026-11-25" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-26" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.35" TIME_PERIOD="2026-11-27" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.39" TIME_PERIOD="2026-12-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.39" TIME_PERIOD="2026-12-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.40" TIME_PERIOD="2026-12-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.42" TIME_PERIOD="2026-12-18" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.45" TIME_PERIOD="2026-12-21" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.45" TIME_PERIOD="2026-12-22" />
+    </kf:Series>
+    <kf:Series CURRENCY="NA" FREQ="9" INSTRUMENT="TCMNOM" MATURITY="M6" SERIES_NAME="RIFLGFCM06_N.B" UNIT="Percent:_Per_Year" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>6-month Treasury constant maturity</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>Market yield on U.S. Treasury securities at 6-month  constant maturity, quoted on investment basis</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="17.17" TIME_PERIOD="1981-09-01" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="17.32" TIME_PERIOD="1981-09-02" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="17.42" TIME_PERIOD="1981-09-03" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="17.37" TIME_PERIOD="1981-09-04" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1981-09-07" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="17.43" TIME_PERIOD="1981-09-08" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="14.66" TIME_PERIOD="1981-10-09" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1981-10-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="14.77" TIME_PERIOD="1981-10-13" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.38" TIME_PERIOD="2026-11-10" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.42" TIME_PERIOD="2026-11-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.44" TIME_PERIOD="2026-11-25" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-26" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.46" TIME_PERIOD="2026-11-27" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.58" TIME_PERIOD="2026-12-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.58" TIME_PERIOD="2026-12-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.60" TIME_PERIOD="2026-12-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.61" TIME_PERIOD="2026-12-18" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.65" TIME_PERIOD="2026-12-21" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.65" TIME_PERIOD="2026-12-22" />
+    </kf:Series>
+    <kf:Series CURRENCY="NA" FREQ="9" INSTRUMENT="TCMNOM" MATURITY="Y1" SERIES_NAME="RIFLGFCY01_N.B" UNIT="Percent:_Per_Year" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>1-year Treasury constant maturity</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>Market yield on U.S. Treasury securities at 1-year  constant maturity, quoted on investment basis</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.22" TIME_PERIOD="1962-01-02" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.24" TIME_PERIOD="1962-01-03" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.24" TIME_PERIOD="1962-01-04" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.28" TIME_PERIOD="1962-02-09" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1962-02-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.28" TIME_PERIOD="1962-02-13" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.28" TIME_PERIOD="1962-02-21" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1962-02-22" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.24" TIME_PERIOD="1962-02-23" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.56" TIME_PERIOD="2026-11-10" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.65" TIME_PERIOD="2026-11-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.56" TIME_PERIOD="2026-11-25" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-26" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.61" TIME_PERIOD="2026-11-27" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.67" TIME_PERIOD="2026-12-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.69" TIME_PERIOD="2026-12-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.73" TIME_PERIOD="2026-12-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.74" TIME_PERIOD="2026-12-18" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.76" TIME_PERIOD="2026-12-21" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.74" TIME_PERIOD="2026-12-22" />
+    </kf:Series>
+    <kf:Series CURRENCY="NA" FREQ="9" INSTRUMENT="TCMNOM" MATURITY="Y2" SERIES_NAME="RIFLGFCY02_N.B" UNIT="Percent:_Per_Year" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>2-year Treasury constant maturity</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>Market yield on U.S. Treasury securities at 2-year  constant maturity, quoted on investment basis</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="7.26" TIME_PERIOD="1976-06-01" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="7.23" TIME_PERIOD="1976-06-02" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="7.22" TIME_PERIOD="1976-06-03" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="6.99" TIME_PERIOD="1976-07-02" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1976-07-05" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="6.96" TIME_PERIOD="1976-07-06" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="6.52" TIME_PERIOD="1976-09-03" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1976-09-06" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="6.46" TIME_PERIOD="1976-09-07" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.73" TIME_PERIOD="2026-11-10" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.86" TIME_PERIOD="2026-11-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.61" TIME_PERIOD="2026-11-25" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-26" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.69" TIME_PERIOD="2026-11-27" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.67" TIME_PERIOD="2026-12-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.71" TIME_PERIOD="2026-12-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.81" TIME_PERIOD="2026-12-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.81" TIME_PERIOD="2026-12-18" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.86" TIME_PERIOD="2026-12-21" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.85" TIME_PERIOD="2026-12-22" />
+    </kf:Series>
+    <kf:Series CURRENCY="NA" FREQ="9" INSTRUMENT="TCMNOM" MATURITY="Y3" SERIES_NAME="RIFLGFCY03_N.B" UNIT="Percent:_Per_Year" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>3-year Treasury constant maturity</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>Market yield on U.S. Treasury securities at 3-year  constant maturity, quoted on investment basis</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.70" TIME_PERIOD="1962-01-02" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.70" TIME_PERIOD="1962-01-03" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.69" TIME_PERIOD="1962-01-04" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.73" TIME_PERIOD="1962-02-09" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1962-02-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.72" TIME_PERIOD="1962-02-13" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.64" TIME_PERIOD="1962-02-21" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1962-02-22" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.60" TIME_PERIOD="1962-02-23" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.74" TIME_PERIOD="2026-11-10" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.90" TIME_PERIOD="2026-11-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.64" TIME_PERIOD="2026-11-25" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-26" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.72" TIME_PERIOD="2026-11-27" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.66" TIME_PERIOD="2026-12-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.70" TIME_PERIOD="2026-12-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.81" TIME_PERIOD="2026-12-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.82" TIME_PERIOD="2026-12-18" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.86" TIME_PERIOD="2026-12-21" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.85" TIME_PERIOD="2026-12-22" />
+    </kf:Series>
+    <kf:Series CURRENCY="NA" FREQ="9" INSTRUMENT="TCMNOM" MATURITY="Y5" SERIES_NAME="RIFLGFCY05_N.B" UNIT="Percent:_Per_Year" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>5-year Treasury constant maturity</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>Market yield on U.S. Treasury securities at 5-year  constant maturity, quoted on investment basis</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.88" TIME_PERIOD="1962-01-02" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.87" TIME_PERIOD="1962-01-03" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.86" TIME_PERIOD="1962-01-04" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.91" TIME_PERIOD="1962-02-09" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1962-02-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.91" TIME_PERIOD="1962-02-13" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.86" TIME_PERIOD="1962-02-21" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1962-02-22" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.83" TIME_PERIOD="1962-02-23" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.81" TIME_PERIOD="2026-11-10" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.95" TIME_PERIOD="2026-11-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.65" TIME_PERIOD="2026-11-25" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-26" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.74" TIME_PERIOD="2026-11-27" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.66" TIME_PERIOD="2026-12-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.73" TIME_PERIOD="2026-12-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.82" TIME_PERIOD="2026-12-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.82" TIME_PERIOD="2026-12-18" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.86" TIME_PERIOD="2026-12-21" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.86" TIME_PERIOD="2026-12-22" />
+    </kf:Series>
+    <kf:Series CURRENCY="NA" FREQ="9" INSTRUMENT="TCMNOM" MATURITY="Y7" SERIES_NAME="RIFLGFCY07_N.B" UNIT="Percent:_Per_Year" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>7-year Treasury constant maturity</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>Market yield on U.S. Treasury securities at 7-year  constant maturity, quoted on investment basis</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="6.88" TIME_PERIOD="1969-07-01" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="6.89" TIME_PERIOD="1969-07-02" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="6.85" TIME_PERIOD="1969-07-03" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1969-07-04" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="6.86" TIME_PERIOD="1969-07-07" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="6.76" TIME_PERIOD="1969-07-18" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1969-07-21" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="6.74" TIME_PERIOD="1969-07-22" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.89" TIME_PERIOD="2026-11-10" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.02" TIME_PERIOD="2026-11-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.74" TIME_PERIOD="2026-11-25" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-26" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.82" TIME_PERIOD="2026-11-27" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.73" TIME_PERIOD="2026-12-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.80" TIME_PERIOD="2026-12-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.89" TIME_PERIOD="2026-12-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.88" TIME_PERIOD="2026-12-18" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.93" TIME_PERIOD="2026-12-21" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.92" TIME_PERIOD="2026-12-22" />
+    </kf:Series>
+    <kf:Series CURRENCY="NA" FREQ="9" INSTRUMENT="TCMNOM" MATURITY="Y10" SERIES_NAME="RIFLGFCY10_N.B" UNIT="Percent:_Per_Year" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>10-year Treasury constant maturity</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>Market yield on U.S. Treasury securities at 10-year  constant maturity, quoted on investment basis</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.06" TIME_PERIOD="1962-01-02" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.03" TIME_PERIOD="1962-01-03" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="3.99" TIME_PERIOD="1962-01-04" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.05" TIME_PERIOD="1962-02-09" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1962-02-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.03" TIME_PERIOD="1962-02-13" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.03" TIME_PERIOD="1962-02-21" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1962-02-22" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.02" TIME_PERIOD="1962-02-23" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.98" TIME_PERIOD="2026-11-10" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.10" TIME_PERIOD="2026-11-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.85" TIME_PERIOD="2026-11-25" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-26" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.94" TIME_PERIOD="2026-11-27" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.84" TIME_PERIOD="2026-12-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.90" TIME_PERIOD="2026-12-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.99" TIME_PERIOD="2026-12-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.98" TIME_PERIOD="2026-12-18" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.02" TIME_PERIOD="2026-12-21" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.02" TIME_PERIOD="2026-12-22" />
+    </kf:Series>
+    <kf:Series CURRENCY="NA" FREQ="9" INSTRUMENT="TCMNOM" MATURITY="Y20" SERIES_NAME="RIFLGFCY20_N.B" UNIT="Percent:_Per_Year" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>20-year Treasury constant maturity</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>Market yield on U.S. Treasury securities at 20-year  constant maturity, quoted on investment basis</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.07" TIME_PERIOD="1962-01-02" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.07" TIME_PERIOD="1962-01-03" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.06" TIME_PERIOD="1962-01-04" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.11" TIME_PERIOD="1962-02-09" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1962-02-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.10" TIME_PERIOD="1962-02-13" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.13" TIME_PERIOD="1962-02-21" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1962-02-22" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.12" TIME_PERIOD="1962-02-23" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.39" TIME_PERIOD="2026-11-10" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.48" TIME_PERIOD="2026-11-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.28" TIME_PERIOD="2026-11-25" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-26" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.36" TIME_PERIOD="2026-11-27" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.27" TIME_PERIOD="2026-12-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.33" TIME_PERIOD="2026-12-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.41" TIME_PERIOD="2026-12-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.41" TIME_PERIOD="2026-12-18" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.44" TIME_PERIOD="2026-12-21" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.44" TIME_PERIOD="2026-12-22" />
+    </kf:Series>
+    <kf:Series CURRENCY="NA" FREQ="9" INSTRUMENT="TCMNOM" MATURITY="Y20" SERIES_NAME="H0.RIFLGFCY20_N.B" UNIT="Percent:_Per_Year" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>20-YEAR U.S. GOVERNMENT CONSTANT MATURITY YIELD</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>20-YEAR U.S. GOVERNMENT CONSTANT MATURITY YIELD</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.07" TIME_PERIOD="1962-01-02" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.07" TIME_PERIOD="1962-01-03" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.06" TIME_PERIOD="1962-01-04" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.11" TIME_PERIOD="1962-02-09" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1962-02-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.10" TIME_PERIOD="1962-02-13" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.13" TIME_PERIOD="1962-02-21" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1962-02-22" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="4.12" TIME_PERIOD="1962-02-23" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2016-09-30" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2016-10-03" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2016-10-04" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2016-10-05" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2016-10-06" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2016-10-07" />
+    </kf:Series>
+    <kf:Series CURRENCY="NA" FREQ="9" INSTRUMENT="TCMNOM" MATURITY="Y30" SERIES_NAME="RIFLGFCY30_N.B" UNIT="Percent:_Per_Year" UNIT_MULT="1">
+      <frb:Annotations>
+        <common:Annotation>
+          <common:AnnotationType>Short Description</common:AnnotationType>
+          <common:AnnotationText>30-year Treasury constant maturity</common:AnnotationText>
+        </common:Annotation>
+        <common:Annotation>
+          <common:AnnotationType>Long Description</common:AnnotationType>
+          <common:AnnotationText>Market yield on U.S. Treasury securities at 30-year  constant maturity, quoted on investment basis</common:AnnotationText>
+        </common:Annotation>
+      </frb:Annotations>
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="7.70" TIME_PERIOD="1977-02-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="7.67" TIME_PERIOD="1977-02-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="7.67" TIME_PERIOD="1977-02-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="7.76" TIME_PERIOD="1977-02-18" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1977-02-21" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="7.77" TIME_PERIOD="1977-02-22" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="7.78" TIME_PERIOD="1977-04-07" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="1977-04-08" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="7.76" TIME_PERIOD="1977-04-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.35" TIME_PERIOD="2026-11-10" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-11" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.43" TIME_PERIOD="2026-11-12" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.24" TIME_PERIOD="2026-11-25" />
+      <frb:Obs OBS_STATUS="ND" OBS_VALUE="-9999" TIME_PERIOD="2026-11-26" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.33" TIME_PERIOD="2026-11-27" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.24" TIME_PERIOD="2026-12-15" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.30" TIME_PERIOD="2026-12-16" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.38" TIME_PERIOD="2026-12-17" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.37" TIME_PERIOD="2026-12-18" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.41" TIME_PERIOD="2026-12-21" />
+      <frb:Obs OBS_STATUS="A" OBS_VALUE="5.41" TIME_PERIOD="2026-12-22" />
+    </kf:Series>
+  </frb:DataSet>
+</message:MessageGroup>
