@@ -149,7 +149,7 @@ Commands below: `PY="$(bash scripts/venv_python.sh)"`.
   GitHub is called, the two refusals with GitHub's dispatch never called, and a redirected run-list answer refused and
   not followed. (REQ-1810, REQ-1812, REQ-1814;
   AC-1812) — verify: `npm --prefix web run test -- country-generate`
-- [ ] T7 — **The block.** "What is happening" first on the page: the newest good text, its links, "Written …",
+- [x] T7 — **The block.** "What is happening" first on the page: the newest good text, its links, "Written …",
   "Figures have changed since this was written", the outlets' names, and for the owner the
   button, runs left, reason and progress. **With no good text yet the owner sees one line and the button; a viewer
   sees nothing** (REQ-1813). Where Generate would be refused (T6's two cases) the button is off and says why. Read
