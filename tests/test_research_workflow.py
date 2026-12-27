@@ -50,6 +50,9 @@ NO_MENTIONS = "CLAUDE_CODE_DISABLE_FILE_MENTIONS"
 PLUGINS_OFF = session.PLUGINS_OFF  # every built-in plug-in id of the pinned client, each `false`
 STEP_ENV = f'        env:\n          {NO_MENTIONS}: "1"\n        with:\n'
 CLEAN = f"env -i --chdir={WORKSPACE} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{{{ env.LD_LIBRARY_PATH }}}} {WORKSPACE}/.venv/bin/python"
+# the clean room of the plug-in proof (D-715): the one step that starts the client itself, not through the action
+(CLEAN_ROOM,) = [step for step in STEPS["research"] if "clean-room-start" in step]
+ROOM_FILE = '"$RUNNER_TEMP/research-clean-room.jsonl"'
 
 
 def kind(name: str) -> str:
@@ -194,8 +197,11 @@ def test_secrets() -> None:
     holders = [n for n, step in enumerate(STEPS["research"]) if "RESEARCH_REQUEST_KEY" in step]
     first_model = min(n for n, step in enumerate(STEPS["research"]) if ACTION in step)
     assert len(holders) == 1 and holders[0] < first_model and "ingest.research.session request" in run_of(STEPS["research"][holders[0]])
-    for step in STEPS["research"]:  # the model's token only in the model steps, and a model step holds nothing else
-        assert ("CLAUDE_CODE_OAUTH_TOKEN" in step) == (ACTION in step)
+    # the model's token only in the model steps and in the one clean room, which holds that token and no other secret
+    assert secrets_of(CLEAN_ROOM) == {"CLAUDE_CODE_OAUTH_TOKEN"} and ACTION not in CLEAN_ROOM and "uses:" not in CLEAN_ROOM
+    assert CLEAN_ROOM.count("        env:\n") == 1 and "        env:\n          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}\n        run: |\n" in CLEAN_ROOM
+    for step in STEPS["research"]:  # a model step holds nothing else
+        assert ("CLAUDE_CODE_OAUTH_TOKEN" in step) == (ACTION in step or step is CLEAN_ROOM)
         if ACTION in step:
             # its only variable is the fixed switch that stops the client loading files named in a prompt: no value of the run
             assert secrets_of(step) == {"CLAUDE_CODE_OAUTH_TOKEN", "GITHUB_TOKEN"} and step.count("        env:\n") == 1 and STEP_ENV in step
@@ -445,7 +451,7 @@ def test_step_order() -> None:
              for found, step in zip(said, STEPS["research"])]
     assert [step for step in order if step] == [
         "request",
-        "probe-start", "model probe", "probe-check", "probe-review-start", "model probe_review", "probe-review-check",
+        "probe-start", "model probe", "clean-room-start", "probe-check", "probe-review-start", "model probe_review", "probe-review-check",
         "probe-fail-start", "model probe_fail", "probe-fail-check",
         "compose law", "model law", "keep law", "compose sector", "model sector", "keep sector",
         "compose assessments", "model assessments", "keep assessments",
@@ -467,6 +473,8 @@ def test_the_probe_prints_pass_or_fail_only_and_reads_no_page() -> None:
     assert "EXECUTION_FILE: ${{ steps.probe.outputs.execution_file }}" in check and "echo" not in run_of(check)
     # where the client is installed comes from the runner: the path the pinned action installs and runs (its src/entrypoints/run.ts)
     assert run_of(check).startswith(f"'{session.CLIENT}=\"$HOME/.local/bin/claude\" \"$(bash scripts/venv_python.sh)\" -m ingest.research.session probe-check ")
+    # its third argument is the clean room's file, and nothing else of the clean room reaches it
+    assert run_of(check).rstrip("\n").endswith(f'probe-check "$RUNNER_TEMP/research" "${{EXECUTION_FILE:-missing}}" {ROOM_FILE}\'') and "secrets" not in check
     assert WORKFLOW.count(session.CLIENT + "=") == 1 and "path_to_claude_code_executable" not in WORKFLOW  # no other client than the action's
     prompt = MODEL["probe"].split("          prompt: |\n")[1].split("          claude_args:")[0]
     assert prompt.count("Search the web for") == 1 and prompt.count("search the web for") == 1  # two fixed searches
@@ -522,6 +530,116 @@ def test_the_session_made_to_fail_on_purpose() -> None:
     (proofs,) = [n for n, text in enumerate(steps) if "probe-check" in text]
     (review_proofs,) = [n for n, text in enumerate(steps) if "probe-review-check" in text]
     assert steps.index(step) > review_proofs > proofs
+
+
+# ── the clean room of the plug-in proof (D-715, 2026-12-28) ────────────────────────────────────────────────────────
+def room_script() -> str:
+    return "\n".join(line.removeprefix("          ") for line in run_of(CLEAN_ROOM).removeprefix("|\n").splitlines()) + "\n"
+
+
+def test_the_clean_room_is_a_new_empty_folder_with_a_new_configuration_and_the_probes_own_client() -> None:
+    """Nothing of the repository and nothing of the runner's user level can stand in the yardstick: the folder, the home
+    and the configuration folder are made new in this very step, the client does not run in the checkout, and its
+    environment is emptied but for the model's token."""
+    steps, script = STEPS["research"], room_script()
+    (proofs,) = [n for n, text in enumerate(steps) if "probe-check" in text]
+    # after the probe's own session (which so cannot touch the file) and right before the proofs; under the same condition
+    assert steps.index(CLEAN_ROOM) == proofs - 1 and steps[proofs - 2] is MODEL["probe"]
+    assert "        if: ${{ !cancelled() && inputs.mode == 'probe' && steps.compose_probe.outcome == 'success' }}\n" in CLEAN_ROOM
+    assert "continue-on-error" not in CLEAN_ROOM and "always()" not in CLEAN_ROOM and "working-directory" not in WORKFLOW
+    assert "        timeout-minutes: 5\n" in CLEAN_ROOM and "${{" not in script and "|| true" not in script and "set +e" not in script
+    lines = script.splitlines()
+    # the client is the one the action installed and the proofs name — no other path, no download, no install
+    assert lines[0] == 'client="$HOME/.local/bin/claude"' and script.count("claude") == 1 and script.count('"$client"') == 3
+    for word in ("curl", "wget", "npm", "npx", "install", "sudo", "http", "GITHUB_", "eval", "source "):
+        assert word not in script, word
+    # new and empty, made here: `mktemp -d` makes a folder that was not there, and the three folders in it are made by `mkdir` without -p
+    assert lines[2] == 'room="$(mktemp -d "$RUNNER_TEMP/research-clean-room.XXXXXXXX")"' and lines[3] == 'mkdir "$room/work" "$room/config" "$room/home"'
+    assert lines[4] == '"$python" -m ingest.research.session clean-room-start "$room/config"'  # the one file of the configuration folder
+    assert script.count("mkdir") == 1 and "mkdir -p" not in script and script.count('"$room/config"') == 3
+    # the client starts in the new folder, never in the checkout, with the new home and the new configuration folder
+    at = lines.index('cd "$room/work"')
+    assert script.count("cd ") == 1 and at < next(n for n, line in enumerate(lines) if "exec " in line)
+    assert '  export PATH=/usr/bin:/bin HOME="$room/home" CLAUDE_CONFIG_DIR="$room/config" DISABLE_AUTOUPDATER=1' in lines
+    # every variable of the step is dropped before, but the model's token: no key, no token of GitHub, no variable an earlier step left
+    assert lines[at + 2: at + 5] == ["  for name in $(compgen -e); do", '    if [ "$name" != CLAUDE_CODE_OAUTH_TOKEN ]; then unset "$name"; fi', "  done"]
+    (start,) = [line for line in lines if "exec " in line]
+    assert start.startswith('  exec timeout 180 "$client" -p "') and start.endswith(' > "$room/out.jsonl" 2> /dev/null < /dev/null')  # never printed
+    said = start.split(' -p "')[1].split('"')[0]
+    assert said == "This is a check of a start record, not a task. Call no tool. Reply with the one word ok." and "$" not in said
+    # the probe session's own flags that shape the lists, the same words; no tool allowed, one turn, a small budget
+    flags = start.split(said + '" ')[1].split(" > ")[0]
+    assert flags == ('--output-format stream-json --verbose --model sonnet --max-turns 1 --max-budget-usd 0.25 --permission-mode default '
+                     '--setting-sources user --strict-mcp-config --tools "WebSearch" --disallowedTools '
+                     '"Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"')
+    probe = args(MODEL["probe"])
+    for flag in ("--model sonnet", "--permission-mode default", "--setting-sources user", "--strict-mcp-config", '--tools "WebSearch"'):
+        assert f"            {flag}\n" in probe and f" {flag} " in start
+    (denied,) = re.findall(r'--disallowedTools "([^"]+)"', probe)
+    assert f'--disallowedTools "{denied},WebSearch"' in start and "--allowedTools" not in script and "--mcp-config" not in script
+    for word in ("--add-dir", "--plugin", "dangerously", "bypassPermissions", "--settings", "--append-system"):
+        assert word not in script, word
+    # the file gets its name only when the client ended well; otherwise one fixed sentence and a failed step
+    assert lines[-5:] == ["); then", f'  mv "$room/out.jsonl" {ROOM_FILE}', "else",
+                          '  echo "research: stopped: the clean room\'s session ended with an error"; exit 1', "fi"]
+    assert script.count(ROOM_FILE) == 1 and WORKFLOW.count("research-clean-room.jsonl") == 2  # written here, read by the proofs only
+    assert '"$RUNNER_TEMP"/research-clean-room.*' in run_of(steps[-1])  # removed with the rest, the folders too
+    for step in EVERY_STEP:  # no upload and no other step is handed the file or the folder
+        if step is not CLEAN_ROOM and "probe-check" not in step and step is not steps[-1]:
+            assert "clean-room" not in step
+    # the settings come from the one list in session.py: every one of the client's own 20 plug-ins off, nothing switched on
+    assert set(session.CLEAN_ROOM_SETTINGS["enabledPlugins"]) == {f"{name}@builtin" for name in session.CLIENT_PLUGINS}
+    assert not any(session.CLEAN_ROOM_SETTINGS["enabledPlugins"].values()) and set(session.CLEAN_ROOM_SETTINGS) == {"env", "enabledPlugins"}
+
+
+FAKE_CLIENT = """#!/bin/bash
+printf '{"type":"system","subtype":"init","names":"%s","cwd":"%s","args":"%s","token":"%s","here":"%s","home":"%s","config":"%s"}\\n' \\
+  "$(compgen -e | tr '\\n' ' ')" "$PWD" "$*" "$CLAUDE_CODE_OAUTH_TOKEN" "$(ls -A . | tr '\\n' ' ')" "$(ls -A "$HOME" | tr '\\n' ' ')" \\
+  "$(ls -A "$CLAUDE_CONFIG_DIR" | tr '\\n' ' ')"
+echo "SECRET-on-stderr" >&2
+exit EXIT
+"""
+
+
+@pytest.mark.skipif(_bash() is None, reason="no bash on this machine")
+@pytest.mark.parametrize("client, code", [("0", 0), ("3", 1), (None, 1)])
+def test_the_clean_room_as_bash_runs_it(tmp_path: Path, client: str | None, code: int) -> None:
+    """The step's own script with a stand-in for the client: what the client is handed, and what is left when it fails."""
+    home, temp, work = tmp_path / "runner-home", tmp_path / "temp", tmp_path / "checkout"
+    for folder in (home / ".local" / "bin", home / ".claude", temp, work / "scripts", work / ".claude"):
+        folder.mkdir(parents=True)
+    (home / ".claude" / "settings.json").write_text("{}", encoding="utf-8")  # the runner's user level and the checkout hold something
+    (work / "CLAUDE.md").write_text("x", encoding="utf-8")
+    if client is not None:
+        (home / ".local" / "bin" / "claude").write_text(FAKE_CLIENT.replace("EXIT", client), encoding="utf-8", newline="\n")
+        (home / ".local" / "bin" / "claude").chmod(0o755)
+    (work / "scripts" / "venv_python.sh").write_text(f"echo '{Path(sys.executable).as_posix()}'\n", encoding="utf-8", newline="\n")
+    (work / "room.sh").write_text(room_script(), encoding="utf-8", newline="\n")
+    env = {"PATH": os.environ.get("PATH", ""), "HOME": home.as_posix(), "RUNNER_TEMP": temp.as_posix(), "PYTHONPATH": str(ROOT),
+           "CLAUDE_CODE_OAUTH_TOKEN": "the-token", "INGEST_DATABASE_URL": "SECRET-key", "GITHUB_TOKEN": "SECRET-token", "CLAUDE_CODE_LEFT": "SECRET"}
+    if sys.platform == "win32":
+        env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
+    done = subprocess.run([str(_bash()), "-e", "room.sh"], cwd=work, env=env, capture_output=True, text=True, timeout=120)
+    assert done.returncode == code, done.stdout + done.stderr
+    assert "SECRET" not in done.stdout + done.stderr and "the-token" not in done.stdout + done.stderr
+    file = temp / "research-clean-room.jsonl"
+    if code:
+        assert not file.exists()  # no record: the proof then fails on "clean room: no record"
+        word = "the clean room has no client" if client is None else "the clean room's session ended with an error"
+        assert done.stdout == "research: the clean room is set up\n" + f"research: stopped: {word}\n"
+        return
+    assert done.stdout == "research: the clean room is set up\n"
+    seen = session.clean_room(str(file))
+    assert seen is not None and seen["token"] == "the-token" and seen["here"] == "" and seen["home"] == ""  # two empty folders
+    assert seen["config"].split() == ["settings.json"] and "checkout" not in seen["cwd"] and "research-clean-room." in seen["cwd"]
+    names = set(seen["names"].split())
+    assert {"PATH", "HOME", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "DISABLE_AUTOUPDATER"} <= names
+    assert not names & {"INGEST_DATABASE_URL", "GITHUB_TOKEN", "CLAUDE_CODE_LEFT", "RUNNER_TEMP", "PYTHONPATH"}
+    if sys.platform != "win32":  # Windows adds names of its own to every program
+        assert names - {"PWD", "OLDPWD", "SHLVL", "_"} == {"PATH", "HOME", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "DISABLE_AUTOUPDATER"}
+    assert " --tools WebSearch " in seen["args"] and "--max-turns 1 " in seen["args"] and "the-token" not in seen["args"]
+    (room,) = [path for path in temp.iterdir() if path.is_dir()]
+    assert json.loads((room / "config" / "settings.json").read_text(encoding="utf-8")) == session.CLEAN_ROOM_SETTINGS
 
 
 @pytest.mark.parametrize("name", ["newsletter.yml", "digest.yml", "ingest.yml"])

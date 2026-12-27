@@ -299,7 +299,7 @@ AT_PATH, OWN_TOOLS, OWN_ACCOUNT = "at-path (the model's word)", "tools (the mode
 ALL = ("session", "method-as-instructions", "no-file-shell-or-path", AT_PATH, "no-unsafe-tool", OWN_TOOLS, OWN_ACCOUNT, "search-cap", "search-hook",
        "no-database-key", "no-project-skills-or-agents")
 INIT = {"type": "system", "subtype": "init", "model": "claude-sonnet", "tools": ["WebSearch", "StructuredOutput"], "mcp_servers": [],
-        "slash_commands": ["compact", "context"], "skills": [], "agents": ["general-purpose"], "plugins": []}
+        "slash_commands": ["compact", "context"], "skills": [], "agents": ["general-purpose"], "plugins": [], "claude_code_version": "2.1.337"}
 SEARCH = {"type": "assistant", "message": {"content": [{"type": "text", "text": "x"}, {"type": "tool_use", "name": "WebSearch", "input": {}}]}}
 RAN = [INIT, SEARCH, {"type": "user", "message": {"content": [{"type": "tool_result"}]}}, SEARCH]
 CLEAN = [("no", 2, "yes")]
@@ -410,24 +410,112 @@ def outside(origin: str) -> dict[str, str]:
     return {"name": "x", "path": "/y", "source": f"x@{origin}"}
 
 
-def known(commands: int, skills_: int, agents: int) -> str:
-    return f"outside the known list: commands {commands}, skills {skills_}, agents {agents}"
+def beyond(commands: int, skills_: int, agents: int) -> str:
+    return f"beyond the clean room: commands {commands}, skills {skills_}, agents {agents}"
 
 
-def test_the_known_lists_and_the_twenty_names_of_the_pinned_client() -> None:
-    """S1 and S2 of the security review of pull request 282."""
-    lists = session.KNOWN_WITHOUT_PLUGINS
-    assert list(lists) == ["commands", "skills", "agents"] and [len(lists[kind]) for kind in lists] == [44, 16, 5]
-    assert {"compact", "context", "agents"} <= lists["commands"] and "deep-research" in lists["skills"] and "general-purpose" in lists["agents"]
-    everything = lists["commands"] | lists["skills"] | lists["agents"]
-    assert not any(":" in name or name.startswith("/") or "plugin-authoring" in name for name in everything)
+# The clean room (D-715, 2026-12-28): the start record of the same client in the same run, in an empty folder with an empty
+# configuration and every one of its own plug-ins switched off. With a plug-in present it is the yardstick of the three lists.
+ROOM = {"type": "system", "subtype": "init", "tools": ["WebSearch"], "mcp_servers": [], "plugins": [], "claude_code_version": "2.1.337",
+        "slash_commands": ["compact", "context", "/agents"], "skills": ["deep-research"], "agents": ["general-purpose", "Explore", "Plan"]}
+
+
+def room(**changed: Any) -> dict[str, Any]:
+    return {k: v for k, v in {**ROOM, **changed}.items() if v is not ...}
+
+
+def test_the_twenty_names_of_the_pinned_client_and_no_fixed_list_of_names() -> None:
+    """S2 of the security review of pull request 282. The fixed lists of S1 are gone: the clean room is the one yardstick."""
+    assert not hasattr(session, "KNOWN_WITHOUT_PLUGINS") and not hasattr(session, "outside_known")
     assert session.PLUGINS_KEPT_ON == ("cc-plugin-hipaa-default", "cc-plugin-privacy", "cc-plugin-sec-default")
     assert session.CLIENT_PLUGINS == frozenset({*session.BUILT_IN_PLUGINS, *session.PLUGINS_KEPT_ON}) and len(session.CLIENT_PLUGINS) == 20
-    # no name of the known lists is a plug-in's own name, with or without "cc-plugin-" before it, and none is the repository's
-    assert not everything & {word for name in session.CLIENT_PLUGINS for word in (name, name.removeprefix("cc-plugin-"))}
-    assert not everything & session.project_names()
     for name in session.CLIENT_PLUGINS:
         assert session.plugin_kind({"name": name, "path": "builtin", "source": f"{name}@builtin"}, None) == session.PLUGIN_OWN
+    # the clean room switches off all twenty, the three safety defaults included: nothing of a plug-in may stand in the yardstick
+    assert session.CLEAN_ROOM_SETTINGS == {"env": {"CLAUDE_CODE_DISABLE_FILE_MENTIONS": "1"},
+                                           "enabledPlugins": {f"{name}@builtin": False for name in sorted(session.CLIENT_PLUGINS)}}
+
+
+def test_the_clean_rooms_settings_are_written_into_a_new_empty_folder_only(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    folder = tmp_path / "config"
+    assert session.main(["clean-room-start", str(folder)]) == 1  # not there: the workflow makes it, new, in the same step
+    folder.mkdir()
+    assert session.main(["clean-room-start", str(folder)]) == 0
+    assert [path.name for path in folder.iterdir()] == ["settings.json"]
+    assert json.loads((folder / "settings.json").read_text(encoding="utf-8")) == session.CLEAN_ROOM_SETTINGS
+    assert session.main(["clean-room-start", str(folder)]) == 1  # not empty any more
+    said = capsys.readouterr().out
+    assert said.count("research: the clean room is set up\n") == 1 and said.count("research: stopped: ") == 2 and str(tmp_path) not in said
+
+
+def stream(folder: Path, *messages: Any) -> str:
+    """A clean room's output file, a new one at each call."""
+    name = f"room-{len(list(folder.glob('room-*.jsonl')))}.jsonl"
+    (folder / name).write_text("".join(json.dumps(m) + "\n" for m in messages), encoding="utf-8", newline="\n")
+    return str(folder / name)
+
+
+def test_the_clean_rooms_record_is_read_from_its_stream_and_only_when_it_is_the_one_start_record(tmp_path: Path) -> None:
+    other = {"type": "system", "subtype": "hook_started"}
+    assert session.clean_room(stream(tmp_path, other, ROOM, {"type": "result", "subtype": "success"})) == ROOM
+    assert session.clean_room(execution(tmp_path, other, ROOM)) == ROOM  # one JSON list, as the action writes it
+    assert session.clean_room(None) is None and session.clean_room("") is None and session.clean_room(str(tmp_path / "missing")) is None
+    assert session.clean_room(stream(tmp_path, other)) is None  # no start record
+    assert session.clean_room(stream(tmp_path, ROOM, ROOM)) is None  # two: which one is the yardstick cannot be told
+    assert session.clean_room(stream(tmp_path, ROOM, "text")) == ROOM
+    (tmp_path / "odd.jsonl").write_text(json.dumps(ROOM) + "\nnot json\n", encoding="utf-8")
+    assert session.clean_room(str(tmp_path / "odd.jsonl")) is None  # a line of another form: nothing of the file counts
+    (tmp_path / "empty.jsonl").write_text("", encoding="utf-8")
+    assert session.clean_room(str(tmp_path / "empty.jsonl")) is None and session.clean_room(str(tmp_path)) is None
+
+
+@pytest.mark.parametrize("clean, reason", [
+    (ROOM, None),
+    (None, "clean room: no record"),
+    (room(slash_commands=...), "clean room: another shape"), (room(skills=...), "clean room: another shape"),
+    (room(agents=...), "clean room: another shape"),  # absence proves nothing
+    (room(skills="deep-research"), "clean room: another shape"), (room(agents=[7]), "clean room: another shape"),
+    (room(plugins=...), "clean room: another shape"), (room(plugins=None), "clean room: another shape"),
+    (room(mcp_servers=...), "clean room: another shape"), (room(mcp_servers={}), "clean room: another shape"),
+    (room(claude_code_version=7), "clean room: another shape"), (room(claude_code_version=""), "clean room: another shape"),
+    # a plug-in in the clean room would put what it adds into the yardstick: the room must hold none, the client's own included
+    (room(plugins=[KEPT]), "clean room: a plug-in"), (room(plugins=[OWN]), "clean room: a plug-in"), (room(plugins=["SECRET"]), "clean room: a plug-in"),
+    (room(mcp_servers=[{"name": "SECRET"}]), "clean room: a tool server"),
+    (room(claude_code_version="2.1.358"), "clean room: another version"),
+    (room(claude_code_version=...), "clean room: another version"),  # only one of the two records carries a version
+])
+def test_a_clean_room_that_is_missing_or_odd_or_of_another_version_fails_the_proof(clean: Any, reason: str | None) -> None:
+    messages = init(plugins=[KEPT])
+    assert session.project_reason(session._started(messages), PROJECT, CLIENT, clean) == reason
+    assert reason is None or reason in session.PROJECT_REASONS
+    assert session.probe_proofs(GOOD, messages, "", WORDS, 1, True, CLEAN, PROJECT, 2, CLIENT, clean)["no-project-skills-or-agents"] is (reason is None)
+    said = session.proof_words(GOOD, messages, 1, 2, PROJECT, CLIENT, clean).get("no-project-skills-or-agents")
+    assert said == "; ".join(part for part in (reason, "plug-ins: client's own inside 1") if part) and "SECRET" not in said
+    # with no plug-in in the probe's own start record the clean room decides nothing: the proof is what it was
+    assert session.project_reason(session._started(RAN), PROJECT, CLIENT, clean) is None
+    assert session.proof_words(GOOD, RAN, 1, 2, PROJECT, CLIENT, clean).get("no-project-skills-or-agents") is None
+    # and a foreign plug-in fails as it did, whatever the clean room holds
+    assert session.project_reason(session._started(init(plugins=[KEPT, outside("synced")])), PROJECT, CLIENT, clean) == "plugins"
+
+
+def test_neither_record_carries_a_version_then_the_versions_are_not_compared() -> None:
+    started = session._started(init(plugins=[KEPT], claude_code_version=...))
+    assert session.project_reason(started, PROJECT, CLIENT, room(claude_code_version=...)) is None
+    assert session.project_reason(started, PROJECT, CLIENT, ROOM) == "clean room: another version"
+    assert session.project_reason(session._started(init(plugins=[KEPT], claude_code_version=7)), PROJECT, CLIENT, ROOM) == "shape"
+
+
+def test_the_clean_room_cannot_let_the_repositorys_own_or_a_user_level_name_through() -> None:
+    """Think like an attacker: a name passes the comparison only when the clean room lists it too — and the repository's
+    own names fail by name before the comparison, whatever the clean room lists."""
+    for key, reason in (("slash_commands", "commands"), ("skills", "skills"), ("agents", "agents")):
+        hostile = room(**{key: [*ROOM[key], "adr", "user-level"]})  # a clean room that (wrongly) lists them
+        assert session.project_reason(session._started(init(plugins=[KEPT], **{key: ["adr"]})), PROJECT, CLIENT, hostile) == reason
+        assert session.project_reason(session._started(init(plugins=[KEPT], **{key: ["user-level"]})), PROJECT, CLIENT, ROOM) == f"added {reason}"
+    # the three lists are compared each with its own: a command's name is no skill and no agent
+    assert session.project_reason(session._started(init(plugins=[KEPT], skills=["compact"])), PROJECT, CLIENT, ROOM) == "added skills"
+    assert session.project_reason(session._started(init(plugins=[KEPT], agents=["deep-research"])), PROJECT, CLIENT, ROOM) == "added agents"
+    assert session.project_reason(session._started(init(plugins=[KEPT], slash_commands=["Explore"])), PROJECT, CLIENT, ROOM) == "added commands"
 
 
 @pytest.mark.parametrize("entry, client, kind", [
@@ -480,36 +568,37 @@ def test_a_plugin_is_one_of_six_fixed_origins_and_inside_or_outside(entry: Any, 
     ({"plugins": [OWN]}, None, "plug-ins: client's own inside 1"),
     ({"plugins": [OWN, OWN_2, IN_CLIENT]}, None, "plug-ins: client's own inside 3"),
     # the client's own, but the same start message shows something from it
-    ({"plugins": [OWN], "skills": ["agents-md"]}, "added skills", f"added skills; {known(0, 1, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "skills": ["cc-plugin-agents-md"]}, "added skills", f"added skills; {known(0, 1, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN, OWN_2], "skills": ["telemetry:SECRET-skill"]}, "added skills", f"added skills; {known(0, 1, 0)}; plug-ins: client's own inside 2"),
-    ({"plugins": [OWN], "skills": ["SECRET-other:skill"]}, "added skills", f"added skills; {known(0, 1, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "skills": ["agents-md"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "skills": ["cc-plugin-agents-md"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN, OWN_2], "skills": ["telemetry:SECRET-skill"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 2"),
+    ({"plugins": [OWN], "skills": ["SECRET-other:skill"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),
     ({"plugins": [OWN], "agents": ["general-purpose", "cc-plugin-agents-md:reviewer"]}, "added agents",
-     f"added agents; {known(0, 0, 1)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "agents": ["agents-md"]}, "added agents", f"added agents; {known(0, 0, 1)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "slash_commands": ["compact", "/agents-md"]}, "added commands", f"added commands; {known(1, 0, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "slash_commands": ["agents-md:run"]}, "added commands", f"added commands; {known(1, 0, 0)}; plug-ins: client's own inside 1"),
+     f"added agents; {beyond(0, 0, 1)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "agents": ["agents-md"]}, "added agents", f"added agents; {beyond(0, 0, 1)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "slash_commands": ["compact", "/agents-md"]}, "added commands", f"added commands; {beyond(1, 0, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "slash_commands": ["agents-md:run"]}, "added commands", f"added commands; {beyond(1, 0, 0)}; plug-ins: client's own inside 1"),
     ({"plugins": [OWN], "slash_commands": ["agents-md"], "skills": ["agents-md"]}, "added commands",
-     f"added commands; {known(1, 1, 0)}; plug-ins: client's own inside 1"),
+     f"added commands; {beyond(1, 1, 0)}; plug-ins: client's own inside 1"),
     # S1 of the security review: a bare name that is unlike the plug-in's own is caught too — with a plug-in present, each
-    # of the three lists may hold only what the client lists with no plug-in loaded (KNOWN_WITHOUT_PLUGINS)
-    ({"plugins": [KEPT], "skills": ["SECRET-review-data"]}, "added skills", f"added skills; {known(0, 1, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [KEPT], "agents": ["general-purpose", "SECRET-helper"]}, "added agents", f"added agents; {known(0, 0, 1)}; plug-ins: client's own inside 1"),
+    # of the three lists may hold only what the same client lists in the clean room of the same run (ROOM)
+    ({"plugins": [KEPT], "skills": ["SECRET-review-data"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [KEPT], "agents": ["general-purpose", "SECRET-helper"]}, "added agents", f"added agents; {beyond(0, 0, 1)}; plug-ins: client's own inside 1"),
     ({"plugins": [KEPT], "slash_commands": ["compact", "/SECRET-a", "SECRET-b"]}, "added commands",
-     f"added commands; {known(2, 0, 0)}; plug-ins: client's own inside 1"),
+     f"added commands; {beyond(2, 0, 0)}; plug-ins: client's own inside 1"),
     ({"plugins": [OWN, KEPT], "slash_commands": ["SECRET-a"], "skills": ["x", "y", "x"], "agents": ["Explore", "Plan", "z"]}, "added commands",
-     f"added commands; {known(1, 3, 1)}; plug-ins: client's own inside 2"),
-    ({"plugins": [OWN], "skills": ["Deep-Research"]}, "added skills", f"added skills; {known(0, 1, 0)}; plug-ins: client's own inside 1"),  # another spelling
-    ({"plugins": [OWN], "skills": ["compact"]}, "added skills", f"added skills; {known(0, 1, 0)}; plug-ins: client's own inside 1"),  # a command's name
-    ({"plugins": [OWN], "slash_commands": sorted(session.KNOWN_WITHOUT_PLUGINS["commands"]), "skills": sorted(session.KNOWN_WITHOUT_PLUGINS["skills"]),
-      "agents": sorted(session.KNOWN_WITHOUT_PLUGINS["agents"])}, None, "plug-ins: client's own inside 1"),  # the whole known lists
+     f"added commands; {beyond(1, 3, 1)}; plug-ins: client's own inside 2"),
+    ({"plugins": [OWN], "skills": ["Deep-Research"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),  # another spelling
+    ({"plugins": [OWN], "skills": ["compact"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),  # a command's name
+    ({"plugins": [OWN], "slash_commands": ROOM["slash_commands"], "skills": ROOM["skills"], "agents": ROOM["agents"]}, None,
+     "plug-ins: client's own inside 1"),  # the clean room's whole lists
+    ({"plugins": [KEPT], "slash_commands": ["/compact", "agents"], "skills": [], "agents": []}, None, "plug-ins: client's own inside 1"),  # fewer
     ({"plugins": [], "skills": ["SECRET-review-data"], "slash_commands": ["SECRET-a"], "agents": ["SECRET-helper"]}, None, None),  # no plug-in: as before
     ({"plugins": [OWN], "tools": ["WebSearch", "mcp__plugin_cc-plugin-agents-md_x__run"]}, "added tools",
-     f"added tools; {known(0, 0, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "tools": ["WebSearch", "agents-md"]}, "added tools", f"added tools; {known(0, 0, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "tools": ["WebSearch", "mcp__SECRET__run"]}, "added tools", f"added tools; {known(0, 0, 0)}; plug-ins: client's own inside 1"),
+     f"added tools; {beyond(0, 0, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "tools": ["WebSearch", "agents-md"]}, "added tools", f"added tools; {beyond(0, 0, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "tools": ["WebSearch", "mcp__SECRET__run"]}, "added tools", f"added tools; {beyond(0, 0, 0)}; plug-ins: client's own inside 1"),
     # S3: a tool whose name only holds a present plug-in's name somewhere inside it
-    ({"plugins": [OWN], "tools": ["WebSearch", "x-cc-plugin-agents-md-y"]}, "added tools", f"added tools; {known(0, 0, 0)}; plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "tools": ["WebSearch", "x-cc-plugin-agents-md-y"]}, "added tools", f"added tools; {beyond(0, 0, 0)}; plug-ins: client's own inside 1"),
     ({"plugins": [OWN], "tools": ["WebSearch", "x-cc-plugin-telemetry-y"]}, None, "plug-ins: client's own inside 1"),  # of a plug-in that is not present
     ({"plugins": [OWN], "tools": "WebSearch"}, "shape", "shape; plug-ins: client's own inside 1"),
     ({"plugins": [OWN], "tools": ...}, "shape", "shape; plug-ins: client's own inside 1"),
@@ -534,11 +623,18 @@ def test_a_plugin_is_one_of_six_fixed_origins_and_inside_or_outside(entry: Any, 
 ])
 def test_a_plugin_of_the_client_itself_that_adds_nothing_is_no_failure(changed: dict[str, Any], reason: str | None, said: str | None) -> None:
     messages = init(**changed)
-    assert session.project_reason(session._started(messages), PROJECT, CLIENT) == reason
+    assert session.project_reason(session._started(messages), PROJECT, CLIENT, ROOM) == reason
     assert reason is None or reason in session.PROJECT_REASONS
-    proofs = session.probe_proofs(GOOD, messages, "", WORDS, 1, True, CLEAN, PROJECT, 2, CLIENT)
+    proofs = session.probe_proofs(GOOD, messages, "", WORDS, 1, True, CLEAN, PROJECT, 2, CLIENT, ROOM)
     assert proofs["no-project-skills-or-agents"] is (reason is None)
-    words = session.proof_words(GOOD, messages, 1, 2, PROJECT, CLIENT)
+    words = session.proof_words(GOOD, messages, 1, 2, PROJECT, CLIENT, ROOM)
+    if not isinstance(changed.get("plugins"), list) or not changed["plugins"] or reason in ("plugins", "servers", "commands", "skills", "agents", "shape"):
+        # no plug-in, a foreign one, or an older reason: the clean room is not asked, so the line is the same without one
+        assert session.project_reason(session._started(messages), PROJECT, CLIENT) == reason
+        assert session.proof_words(GOOD, messages, 1, 2, PROJECT, CLIENT) == words
+    elif reason != "added tools":
+        # only the client's own plug-ins: without a clean room nothing passes
+        assert session.project_reason(session._started(messages), PROJECT, CLIENT) == "clean room: no record"
     assert words.get("no-project-skills-or-agents") == said
     # neither a name nor a path of a plug-in, and nothing of the other lists, reaches what is printed
     assert "SECRET" not in json.dumps(words) and "\n" not in "".join(words.values()) and "/" not in "".join(words.values())
@@ -548,17 +644,17 @@ def test_a_plugin_of_the_client_itself_that_adds_nothing_is_no_failure(changed: 
 def test_with_a_plugin_present_a_missing_list_of_agents_is_a_fault_of_shape() -> None:
     """Second security review, 2026-12-27: absence proves nothing. Without a plug-in the missing list is what it was."""
     with_plugin = dict(session._started(init(plugins=[OWN])) or {})
-    assert session.project_reason(with_plugin, PROJECT, CLIENT) is None
+    assert session.project_reason(with_plugin, PROJECT, CLIENT, ROOM) is None
     with_plugin.pop("agents")
-    assert session.project_reason(with_plugin, PROJECT, CLIENT) == "shape"
+    assert session.project_reason(with_plugin, PROJECT, CLIENT, ROOM) == "shape"
     without = dict(session._started(init(plugins=[])) or {})
     without.pop("agents")
     assert session.project_reason(without, PROJECT, CLIENT) is None
 
 
 PLUGIN_ORIGIN = "(?:inline|skills-dir|synced|marketplace|client's own|other) (?:inside|outside) [0-9]+"
-PLUGIN_WORDS = (r"(?:(?:shape|plugins|servers|commands|skills|agents); "
-                r"|added (?:tools|commands|skills|agents); outside the known list: commands [0-9]+, skills [0-9]+, agents [0-9]+; )?"
+PLUGIN_WORDS = (r"(?:(?:shape|plugins|servers|commands|skills|agents|added tools); "
+                r"|added (?:tools|commands|skills|agents); beyond the clean room: commands [0-9]+, skills [0-9]+, agents [0-9]+; )?"
                 rf"plug-ins: (?:another shape|{PLUGIN_ORIGIN}(?:, {PLUGIN_ORIGIN})*)")
 
 
@@ -596,10 +692,38 @@ def test_the_probe_prints_the_plugins_in_fixed_words(tmp_path: Path, monkeypatch
         ([OWN, HOSTILE], 1, "PROOF no-project-skills-or-agents: FAIL (plugins; plug-ins: marketplace outside 1, client's own inside 1)"),
         ([{**in_folder, "path": str(tmp_path / "elsewhere")}], 1, "PROOF no-project-skills-or-agents: FAIL (plugins; plug-ins: client's own outside 1)"),
     ]:
-        assert session.main(["probe-check", str(tmp_path), execution(tmp_path, *init(plugins=plugins), result)]) == code
+        clean = stream(tmp_path, room(slash_commands=["compact", "context", "SECRET-own"]))
+        assert session.main(["probe-check", str(tmp_path), execution(tmp_path, *init(plugins=plugins), result), clean]) == code
         said = capsys.readouterr().out
         assert line in said.splitlines() and said.count("FAIL") == code and "SECRET" not in said and str(tmp_path) not in said
-        assert len(said.splitlines()) == len(ALL) + 1 and all(text.startswith("PROOF ") for text in said.splitlines())
+        assert len(said.splitlines()) == len(ALL) + 2 and all(text.startswith("PROOF ") for text in said.splitlines()[:-1])
+        assert said.splitlines()[-1] == "NOTE clean-room: commands 3, skills 1, agents 3, plug-ins 0"  # the yardstick's size, never a name
+    # the same sessions with the clean room's record missing, odd, of another version, or with one name fewer: FAIL in fixed words
+    ran = init(plugins=[OWN, OWN_2, in_folder], slash_commands=["compact", "SECRET-own"])
+    for clean, line, note in [
+        (str(tmp_path / "missing.jsonl"), "FAIL (clean room: no record; plug-ins: client's own inside 3)", "NOTE clean-room: no record"),
+        (stream(tmp_path, room(skills=...)), "FAIL (clean room: another shape; plug-ins: client's own inside 3)", "NOTE clean-room: another shape"),
+        (stream(tmp_path, room(plugins=[KEPT])), "FAIL (clean room: a plug-in; plug-ins: client's own inside 3)",
+         "NOTE clean-room: commands 3, skills 1, agents 3, plug-ins 1"),
+        (stream(tmp_path, room(claude_code_version="2.1.338")), "FAIL (clean room: another version; plug-ins: client's own inside 3)",
+         "NOTE clean-room: commands 3, skills 1, agents 3, plug-ins 0"),
+        (stream(tmp_path, ROOM), "FAIL (added commands; beyond the clean room: commands 1, skills 0, agents 0; plug-ins: client's own inside 3)",
+         "NOTE clean-room: commands 3, skills 1, agents 3, plug-ins 0"),
+        (stream(tmp_path, room(slash_commands=["compact", "SECRET-own"])), "PASS (plug-ins: client's own inside 3)",
+         "NOTE clean-room: commands 2, skills 1, agents 3, plug-ins 0"),
+    ]:
+        assert session.main(["probe-check", str(tmp_path), execution(tmp_path, *ran, result), clean]) == (0 if line.startswith("PASS") else 1)
+        said = capsys.readouterr().out
+        assert f"PROOF no-project-skills-or-agents: {line}" in said.splitlines() and said.splitlines()[-1] == note
+        assert said.count("FAIL") == (0 if line.startswith("PASS") else 1) and "SECRET" not in said and str(tmp_path) not in said
+    # no clean room named at all (two arguments, as before 2026-12-28): the client's own plug-ins cannot pass, and no NOTE is printed
+    assert session.main(["probe-check", str(tmp_path), execution(tmp_path, *init(plugins=[OWN]), result)]) == 1
+    said = capsys.readouterr().out
+    assert "PROOF no-project-skills-or-agents: FAIL (clean room: no record; plug-ins: client's own inside 1)\n" in said and "NOTE" not in said
+    # with no plug-in in the probe's own start record the line is what it was, whatever the clean room is
+    for clean in (str(tmp_path / "missing.jsonl"), stream(tmp_path, room(plugins=[KEPT])), stream(tmp_path, ROOM)):
+        assert session.main(["probe-check", str(tmp_path), execution(tmp_path, *init(slash_commands=["SECRET-own"]), result), clean]) == 0
+        assert "PROOF no-project-skills-or-agents: PASS\n" in capsys.readouterr().out
     monkeypatch.delenv("RESEARCH_CLIENT")  # the runner did not say where the client is: a folder is never inside it
     assert session.main(["probe-check", str(tmp_path), execution(tmp_path, *init(plugins=[in_folder]), result)]) == 1
     assert "PROOF no-project-skills-or-agents: FAIL (plugins; plug-ins: client's own outside 1)\n" in capsys.readouterr().out
