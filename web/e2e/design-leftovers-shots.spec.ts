@@ -75,6 +75,42 @@ for (const width of WIDTHS) {
   }
 }
 
+// ---- the United States page, as it is, for the same folder (PLAN-0014 T8): the page whole, and its block "What is
+// happening" when the page has one — test-results/leftovers/analysis-block/united-states-… and a line in
+// united-states.json that says whether the block was there ----
+for (const width of WIDTHS) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`the United States page ${width} ${theme}`, async ({ browser }) => {
+      test.setTimeout(300_000);
+      mkdirSync(`${OUT}/analysis-block`, { recursive: true });
+      const context = await browser.newContext({ viewport: { width, height: width === 375 ? 812 : 900 } });
+      await context.addInitScript((t) => localStorage.setItem("theme", t), theme);
+      const page = await context.newPage();
+      await page.route("**/api/economy/analysis**", (route) => (route.request().method() === "GET" ? route.fulfill({ json: IDLE }) : route.fulfill({ status: 405, json: {} })));
+      await post("/__fake/economy?us=1&emerging=1&analysis=pictures");
+      try {
+        await logIn(page);
+        await page.goto("/economy/united-states", { waitUntil: "load" });
+        await expect(page.locator('section[aria-label="Payrolls and unemployment"]')).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByTestId("skeleton")).toHaveCount(0, { timeout: 30_000 });
+        await page.waitForLoadState("networkidle");
+        await page.evaluate(() => document.fonts.ready);
+        await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+        const analysis = page.locator('main [data-block="analysis"]');
+        const blocks = await analysis.count();
+        if (blocks) await analysis.first().screenshot({ path: `${OUT}/analysis-block/united-states-block-${width}-${theme}.png` });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.screenshot({ path: `${OUT}/analysis-block/united-states-${width}-${theme}.png`, fullPage: true });
+        writeFileSync(`${OUT}/united-states.json`, JSON.stringify({ analysisBlocks: blocks, blockText: blocks ? (await analysis.first().innerText()).slice(0, 400) : null }, null, 2));
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "no sideways scroll").toBeLessThanOrEqual(0);
+      } finally {
+        await post("/__fake/economy");
+        await context.close();
+      }
+    });
+  }
+}
+
 // ---- the heights of the controls: measured, nothing changed (the owner decides) ----
 const CONTROL_PAGES = ["/", "/markets", "/economy/georgia", "/news/global", "/regulatory/radar", "/regulatory/newsletter", "/portfolio", "/portfolio/portfolios", `/portfolio/analytics?p=${DEMO}`, `/portfolio/analytics?p=${DEMO}&tab=scenarios`, `/portfolio/analytics?p=${DEMO}&tab=planning`, "/series/DGS10", "/company/MSFT", "/account/password"];
 
