@@ -483,3 +483,26 @@ the Run workflow page names the new word. Existing tests changed: `tests/test_ne
 job is still compared with the regulatory one line by line, after the one step and the one condition are taken out and
 counted. One database case was added to `tests/db/test_weekly_store.py`; it was not run on this machine. Not run: any
 workflow, any model, any database.
+2026-12-27 — T11: built on the branch `weekly-t11-generate`, stacked on `weekly-t16-facts`, and **not merged: it waits for
+the owner's word after the issue of 3 January** (owner, 2026-12-27); its box is not ticked. "Generate weekly letter"
+stands above the list at Markets → Weekly and follows the regulatory newsletter's Generate: its own route
+(`web/app/api/weekly/generate/route.ts`), whose kind is the route's own word, the same stored request, the same four
+workflow inputs (the kind `weekly`, no date) and the one count of `web/lib/newsletter-generate.ts` over both kinds — a
+facts-only start counts in it too. Readings where the text leaves a point open, each with its undo: (1) the list holds
+the 26 weeks before the last finished one (`MAX_WEEKS` in `web/lib/weekly-generate.ts`) in which at least one fund has
+a close at both ends and at least one post of an AI company's own feed is stored. (2) "Partial" is: fewer than six
+funds have a close on the last trading day at both ends of the week, or no post is stored from a source the writer
+may be given (a week with OpenAI's posts only is listed, and partial); the form says which. (3) Two weeks are refused
+before anything is stored or started, so no run of the day's three is used: one whose last trading day's closes are
+not stored (the run itself would stop there), and one with no fund at both ends and no such post (the run would stop
+with "no material"). Undo: the two lines in `sayWeek`. (4) The job's six funds, its companies, their marks and its
+closed Fridays are written a second time in `web/lib/weekly-generate.ts`; a test reads the job's two files and fails
+when they differ. (5) A facts-only step is shown as "Reading sources". (6) The form has no "Your own links" (T12).
+(7) The empty page keeps "No weekly letter yet" (REQ-2001); the sentence about 9 January that main got in #281 does
+not fit once the button is there and gives way to it when this branch is brought up to date. (8) The form sends the
+Friday it showed with a press, and the server refuses when "the last finished week" has meanwhile become another
+one; the Friday is compared and never stored. (9) The closes are read 60 days before the oldest listed week for that
+week's earlier end; the job itself looks back 800 days. The workflow file is not touched by this task. One existing
+test file changed, `web/tests/newsletter-generate.test.ts`: its stand-in database learned one more filter word and the
+weekly cases were added after the old ones; no old case was edited. Not run: any workflow, any model, any database;
+the browser case was written and not run on this machine.

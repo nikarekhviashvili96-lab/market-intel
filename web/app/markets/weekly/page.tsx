@@ -1,8 +1,10 @@
 // Markets → Weekly, /markets/weekly (SPEC-0020 REQ-2001; PLAN-0011 T6): every good Weekly letter, newest first. Owner only,
 // decided on the server before a single letter is read, and read on every request, exactly as the regulatory
-// newsletter's list is (app/regulatory/newsletter/page.tsx). "Generate" comes with PLAN-0011 T11.
+// newsletter's list is (app/regulatory/newsletter/page.tsx). Above the list stands "Generate weekly letter" (PLAN-0011
+// T11), which asks its own route for everything it says.
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import GenerateWeekly from "@/app/components/GenerateWeekly";
 import IssueList from "@/app/components/issues/IssueList";
 import { PageTitle } from "@/app/components/PageTitle";
 import { RowsSkeleton } from "@/app/components/Skeleton";
@@ -34,6 +36,7 @@ async function Letters() {
   return (
     <main className="flex flex-col gap-[var(--card-gap)]">
       <PageTitle title={ISSUE_PLACES[KIND].title} />
+      <GenerateWeekly />
       <IssueList kind={KIND} issues={letters.map((letter) => ({ ...letter, card: weeklyCard(letter) }))} />
     </main>
   );

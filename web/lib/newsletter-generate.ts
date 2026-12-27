@@ -7,13 +7,14 @@
 // returned or logged.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { REPOSITORY } from "./dispatch";
+import type { IssueKind } from "./issues";
 import { addDays, COPY_DAYS, itemsOf, say, utcDay, type Earlier, type StoredItem } from "./newsletter-new-items";
 import { earliestDay, MAX_DAYS, olderLine, pastMonths, periodWords, resolveChoice, type PastMonth } from "./newsletter-period";
 import { chunked, readAllRows, type PageAnswer } from "./paged";
 import { RADAR_IDS } from "./radar-institutions";
 
 const WORKFLOW = "newsletter.yml";
-const KIND = "regulatory";
+const KIND: IssueKind = "regulatory";
 export const PAUSE_MS = 30 * 60_000;
 export const DAILY_RUNS = 3;
 /** GitHub lists a run some seconds after it was started; a second press inside this time is held by the stored rows. */
@@ -70,7 +71,12 @@ async function listRuns(token: string): Promise<NewsletterRun[]> {
 export type Phase = "starting" | "reading" | "writing" | "retry" | "checking";
 type Step = { name: string; status: string };
 
-function phaseOfStep(name: string): Phase {
+/** The weekly job's steps are the writer job's with "Weekly: " before a small letter (PLAN-0011 T9), and one more: the
+ *  facts-only step (T16), which reads the database and calls no writer. */
+function phaseOfStep(step: string): Phase {
+  const weekly = /^Weekly: (.)(.*)/.exec(step);
+  const name = weekly ? weekly[1].toUpperCase() + weekly[2] : step;
+  if (weekly && /^Facts only/.test(name)) return "reading";
   if (/^Reading sources/.test(name)) return "reading";
   if (/^Writing, the second attempt/.test(name)) return "retry";
   if (/^(The writer's instructions|Writing)/.test(name)) return "writing";
@@ -88,7 +94,8 @@ async function runPhase(token: string, id: number): Promise<Phase> {
   const res = await github(token, `runs/${id}/jobs`);
   if (!res.ok) return "starting";
   const { jobs = [] } = (await res.json()) as { jobs?: { name: string; steps?: Step[] }[] };
-  return phaseOf(jobs.find((j) => j.name === "write")?.steps ?? []);
+  // one run has one writer job with steps: `write`, or `weekly` for a letter (the other one is skipped and has none)
+  return phaseOf(jobs.find((j) => (j.name === "write" || j.name === "weekly") && j.steps?.length)?.steps ?? []);
 }
 
 export async function generateState(token: string, now: Date): Promise<GenerateState> {
@@ -103,7 +110,7 @@ type Row = Record<string, unknown>;
 type Query = ReturnType<ReturnType<ReturnType<SupabaseClient["schema"]>["from"]>["select"]>;
 
 /** Every row of one table of the markets schema that `narrow` keeps, in the order it sets (lib/paged.ts). */
-function readMarkets(supabase: SupabaseClient, table: string, columns: string, narrow: (query: Query) => Query): Promise<Row[]> {
+export function readMarkets(supabase: SupabaseClient, table: string, columns: string, narrow: (query: Query) => Query): Promise<Row[]> {
   return readAllRows<Row>((from, to, counted) => {
     const query = supabase.schema("markets").from(table).select(columns, counted ? { count: "exact" } : {}) as unknown as Query;
     return narrow(query).range(from, to) as unknown as PromiseLike<PageAnswer<Row>>;
@@ -183,8 +190,12 @@ export async function readChoice(supabase: SupabaseClient, asked: object, now: D
 /** Stores the owner's request under the owner's own session: the database's rule decides whether it may be stored.
  *  Null when another press stored one moments before — GitHub's list may not show that run yet. Asked before the row is
  *  stored, so that a press that stands down leaves no row to hold the next one, and again after it, for a press made at
- *  the same moment. */
-export async function storeRequest(supabase: SupabaseClient, owner: string, choice: Choice): Promise<string | null> {
+ *  the same moment. Presses of both kinds hold each other: the stored rows are asked by their owner, not by their kind.
+ *  A weekly request (PLAN-0011 T11) is the week's Saturday and Friday and nothing else — the tick is the regulatory
+ *  kind's. The kind is the calling route's own word, never the browser's. */
+export function storeRequest(supabase: SupabaseClient, owner: string, choice: Choice): Promise<string | null>;
+export function storeRequest(supabase: SupabaseClient, owner: string, choice: { start: string; end: string }, kind: "weekly"): Promise<string | null>;
+export async function storeRequest(supabase: SupabaseClient, owner: string, choice: { start: string; end: string; skip?: boolean }, kind: IssueKind = KIND): Promise<string | null> {
   const requests = () => supabase.schema("markets").from("issue_requests");
   const storedSince = async (from: number) => {
     const near = await requests().select("id, created_at").eq("created_by", owner).gte("created_at", new Date(from).toISOString());
@@ -193,7 +204,7 @@ export async function storeRequest(supabase: SupabaseClient, owner: string, choi
   };
   if ((await storedSince(Date.now() - PRESS_MS)).length) return null;
   const stored = await requests()
-    .insert({ kind: KIND, origin: "generated", period_start: choice.start, period_end: choice.end, skip_covered: choice.skip, created_by: owner })
+    .insert({ kind, origin: "generated", period_start: choice.start, period_end: choice.end, ...(kind === KIND ? { skip_covered: choice.skip } : {}), created_by: owner })
     .select("id, created_at")
     .single();
   const row = stored.data as { id: string; created_at: string } | null;
@@ -207,7 +218,7 @@ export async function storeRequest(supabase: SupabaseClient, owner: string, choi
 }
 
 /** Starts the workflow with its four inputs: the kind, the fixed origin, an empty period and the request's id. */
-export async function startNewsletter(token: string, request: string): Promise<boolean> {
-  const res = await github(token, `workflows/${WORKFLOW}/dispatches`, { ref: "main", inputs: { kind: KIND, origin: "generated", period: "", request } });
+export async function startNewsletter(token: string, request: string, kind: IssueKind = KIND): Promise<boolean> {
+  const res = await github(token, `workflows/${WORKFLOW}/dispatches`, { ref: "main", inputs: { kind, origin: "generated", period: "", request } });
   return res.status === 204 || res.status === 200;
 }

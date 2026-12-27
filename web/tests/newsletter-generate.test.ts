@@ -20,6 +20,7 @@ function from(table: string) {
   const and = (test: (row: Row) => boolean) => { const before = keep; keep = (row) => before(row) && test(row); return api; };
   const api = {
     select: () => api, order: () => api,
+    not: () => api, // PLAN-0011 T11: "a value is stored" — every row of this stand-in has one
     eq: (c: string, v: unknown) => and((r) => r[c] === v),
     in: (c: string, v: unknown[]) => and((r) => v.includes(r[c])),
     gte: (c: string, v: string) => and((r) => Date.parse(String(r[c])) >= Date.parse(v)),
@@ -47,6 +48,9 @@ vi.mock("@/lib/supabase/server", () => ({
 
 import { GET, POST } from "@/app/api/newsletter/generate/route";
 import { allowance, phaseOf, type NewsletterRun } from "@/lib/newsletter-generate";
+// PLAN-0011 T11: Generate at Markets → Weekly, the same stand-ins
+import { GET as weeklyGET, POST as weeklyPOST } from "@/app/api/weekly/generate/route";
+import { CLOSED_FRIDAYS, FUNDS, lastFinishedFriday, MAX_WEEKS, OWN_POSTS, weekWords, WRITER_POSTS } from "@/lib/weekly-generate";
 
 const NOW = new Date("2027-01-14T12:00:00Z"); // 16:00 in Tbilisi
 const run = (minutesAgo: number, title = "newsletter regulatory generated", status = "completed", event = "workflow_dispatch") => ({
@@ -347,4 +351,286 @@ it("the steps are read from the names newsletter.yml gives them", () => {
     ["Reading", "reading"], ["The", "writing"], ["Writing", "writing"], ["Checking", "checking"], ["Writing", "retry"], ["Checking", "checking"], ["Remove", "checking"],
   ]);
   expect(phaseOf([])).toBe("starting");
+});
+
+// ── PLAN-0011 T11: Generate at Markets → Weekly (SPEC-0020 REQ-2009; AC-2010) ──────────────────────────────────────
+// NOW is Thursday 14 January 2027: the last finished week is the one of Friday 8 January. New York is closed on Friday
+// 1 January and Friday 25 December, so those weeks' last trading day is the Thursday.
+describe("Generate at Markets → Weekly (PLAN-0011 T11)", () => {
+  const pressWeekly = (body: unknown) => weeklyPOST(new Request("https://site.test/api/weekly/generate", { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body) }));
+  const lookWeekly = (query: string) => weeklyGET(new Request(`https://site.test/api/weekly/generate${query}`));
+  const closes = (day: string, funds: readonly string[] = FUNDS): Row[] => funds.map((series_id) => ({ series_id, observation_date: day, value: 100 }));
+  const posts = (day: string, n: number, source_id = "deepmind"): Row[] => Array.from({ length: n }, (_, i) => ({
+    kind: "news", source_id, title: `Post ${i}`, link: `https://x.test/${source_id}/${day}/${i}`, published_at: `${day}T08:00:00+00:00`,
+  }));
+  const NO_RUN = "No letter was started, and no run was used.";
+  const NOT_STORED_YET = `The closes of this week's last trading day are not stored yet. ${NO_RUN}`;
+  const LAST = { week: "last" };
+  const WEEKLY_KEYS = ["created_at", "created_by", "id", "kind", "origin", "period_end", "period_start"];
+
+  beforeEach(() => {
+    // the last finished week whole: six closes on Thursday 31 December (1 January is a closed Friday) and on 8 January
+    tables["observations_latest"] = [...closes("2026-12-31"), ...closes("2027-01-08")];
+    tables["feed_items"].push(...posts("2027-01-05", 3));
+  });
+
+  it("the week is named by its Friday and written as the job writes it", () => {
+    expect(lastFinishedFriday(NOW)).toBe("2027-01-08");
+    expect(lastFinishedFriday(new Date("2027-01-08T23:59:00Z")), "a Friday is not over before midnight UTC").toBe("2027-01-01");
+    expect(lastFinishedFriday(new Date("2027-01-09T00:00:00Z"))).toBe("2027-01-08");
+    expect([weekWords("2026-12-18"), weekWords("2026-12-04"), weekWords("2027-01-01")]).toEqual(["December 12 – 18, 2026", "November 28 – December 4, 2026", "December 26, 2026 – January 1, 2027"]);
+  });
+
+  it("the fixed lists are the job's own: the six funds, the companies and the closed Fridays", () => {
+    const python = (name: string) => readFileSync(path.resolve(import.meta.dirname, "../../ingest", name), "utf-8");
+    const facts = python("weekly_facts.py");
+    expect([...facts.match(/^FUNDS = \((.+)\)$/m)![1].matchAll(/"(\w+)"/g)].map((m) => m[1])).toEqual([...FUNDS]);
+    const closed = facts.slice(facts.indexOf("CLOSED_FRIDAYS = "), facts.indexOf("# The fixed texts"));
+    expect([...closed.matchAll(/"(\d{4}-\d{2}-\d{2})"/g)].map((m) => m[1])).toEqual([...CLOSED_FRIDAYS]);
+    const terms = python("weekly_terms.py");
+    const ids = [...terms.slice(terms.indexOf("TERMS: dict"), terms.indexOf("COMPANIES = ")).matchAll(/^ {4}"(\w+)": Terms\(/gm)].map((m) => m[1]);
+    expect(terms).toContain('COMPANIES = frozenset(TERMS) - {"finnhub"}');
+    expect(ids.filter((id) => id !== "finnhub").sort()).toEqual([...OWN_POSTS].sort());
+    const allowed = [...terms.matchAll(/^ {4}"(\w+)": Terms\(True,/gm)].map((m) => m[1]);
+    expect(allowed.filter((id) => id !== "finnhub").sort(), "the sources the writer may be given").toEqual([...WRITER_POSTS].sort());
+  });
+
+  it("opening the form: the last finished week, what is stored for it, and the past weeks with closes and posts", async () => {
+    tables["observations_latest"].push(
+      ...closes("2026-12-11"), ...closes("2026-12-18"), // a whole week
+      ...closes("2026-12-24", FUNDS.slice(0, 4)), // the Thursday before the closed 25 December: four funds only
+      ...closes("2026-12-04"), // with 11 December a week with closes — and no post
+    );
+    tables["feed_items"].push(...posts("2026-12-15", 1), ...posts("2026-12-22", 2, "openai"), ...posts("2026-12-29", 1, "nvidia"), ...posts("2026-12-01", 4, "theverge"));
+    const res = await lookWeekly("?week=last");
+    expect(res.status).toBe(200);
+    expect(await json(res)).toEqual({
+      friday: "2027-01-08", start: "2027-01-02", end: "2027-01-08", words: "January 2 – 8, 2027", partial: false, refusal: null, notes: [],
+      count: "6 of 6 funds with a close at both ends of the week · 3 posts by AI companies",
+      weeks: [
+        // 31 December has six closes and 24 December four: four funds have both ends, in this week and in the one before
+        { friday: "2027-01-01", label: "December 26, 2026 – January 1, 2027", partial: true },
+        { friday: "2026-12-25", label: "December 19 – 25, 2026", partial: true },
+        { friday: "2026-12-18", label: "December 12 – 18, 2026", partial: false },
+      ],
+    });
+    expect(calls, "looking calls no outside service").toEqual([]);
+    const one = await json(await lookWeekly("?week=2026-12-25"));
+    expect(one).toMatchObject({ friday: "2026-12-25", start: "2026-12-19", end: "2026-12-25", words: "December 19 – 25, 2026", partial: true, refusal: null });
+    // its two posts are OpenAI's, which the writer is not given (ingest/weekly_terms.py): listed, and no AI part
+    expect(one.count).toBe("4 of 6 funds with a close at both ends of the week · 0 posts by AI companies");
+    expect(one.notes).toEqual([
+      "Partial: only 4 of the 6 funds have a stored close at both ends of the week. The others are named under “Not in this issue”.",
+      "Partial: no post by an AI company that may be summarised is stored for this week. The letter will have no AI part.",
+    ]);
+  });
+
+  it("the list reaches back 26 weeks and no further, and the oldest week still finds its earlier close", async () => {
+    expect(MAX_WEEKS).toBe(26);
+    // Friday 10 July 2026 is 26 weeks before 8 January 2027; the Friday before it, 3 July, is a closed one
+    tables["observations_latest"].push(...closes("2026-06-26"), ...closes("2026-07-02"), ...closes("2026-07-10"));
+    tables["feed_items"].push(...posts("2026-06-30", 1), ...posts("2026-07-07", 1));
+    expect((await json(await lookWeekly("?week=last"))).weeks).toEqual([{ friday: "2026-07-10", label: "July 4 – 10, 2026", partial: false }]);
+    expect((await pressWeekly({ week: "2026-07-03" })).status, "27 weeks back: closes and a post, and not on the list").toBe(400);
+  });
+
+  it("a post belongs to the week by its UTC day, Saturday 00:00 to Friday 24:00, as the job reads them", async () => {
+    const at = (published_at: string, n: number): Row => ({ kind: "news", source_id: "mistral", title: `Post ${n}`, link: `https://x.test/edge/${n}`, published_at });
+    tables["feed_items"] = [at("2027-01-01T23:59:00+00:00", 1), at("2027-01-02T00:00:00+00:00", 2), at("2027-01-08T23:59:00+00:00", 3), at("2027-01-09T00:00:00+00:00", 4)];
+    expect((await json(await lookWeekly("?week=last"))).count).toBe("6 of 6 funds with a close at both ends of the week · 2 posts by AI companies");
+  });
+
+  it("the earlier end of a week is the last close on or before the Friday before, however many weeks ago", async () => {
+    tables["observations_latest"] = [...closes("2026-12-18"), ...closes("2027-01-08")];
+    expect(await json(await lookWeekly("?week=last"))).toMatchObject({ partial: false, refusal: null, count: "6 of 6 funds with a close at both ends of the week · 3 posts by AI companies" });
+  });
+
+  it("a press for 'last' after the week has changed starts nothing: the form says which Friday it showed", async () => {
+    const stale = await pressWeekly({ week: "last", friday: "2027-01-01" });
+    expect([stale.status, (await json(stale)).error, requests(), calls]).toEqual([409, "The last finished week has changed since the form was opened. Open the form again. No letter was started, and no run was used.", [], []]);
+    expect((await pressWeekly({ week: "last", friday: "2027-01-08" })).status).toBe(202);
+    expect(Object.keys(requests()[0]).sort(), "the Friday is compared, never stored").toEqual(WEEKLY_KEYS);
+  });
+
+  it("a start stores the week and passes on the four inputs only: the kind is the place's, no date leaves the site", async () => {
+    const res = await pressWeekly(LAST);
+    expect(res.status).toBe(202);
+    const [row] = requests();
+    expect(row).toMatchObject({ kind: "weekly", origin: "generated", period_start: "2027-01-02", period_end: "2027-01-08", created_by: OWNER });
+    expect(Object.keys(row).sort()).toEqual(WEEKLY_KEYS);
+    expect(starts()).toEqual([{
+      url: "https://api.github.com/repos/nikarekhviashvili96-lab/market-intel/actions/workflows/newsletter.yml/dispatches", method: "POST", redirect: "error",
+      body: { ref: "main", inputs: { kind: "weekly", origin: "generated", period: "", request: row.id } },
+    }]);
+    expect(JSON.stringify(await json(res))).not.toContain("test-token");
+  });
+
+  it("the kind, the origin, the days and the request are the server's, whatever the browser sends", async () => {
+    tables["observations_latest"].push(...closes("2026-12-11"), ...closes("2026-12-18"));
+    tables["feed_items"].push(...posts("2026-12-15", 1));
+    const res = await pressWeekly({ week: "2026-12-18", kind: "regulatory", origin: "scheduled", period: "2020-01-03", period_start: "2020-01-01", period_end: "2020-01-03", start: "2020-01-01", friday: "2026-12-18", request: "x", created_by: "x", ref: "other", links: ["https://x.test"], focus: ["x"], skip: true });
+    expect(res.status).toBe(202);
+    const [row] = requests();
+    expect(row).toMatchObject({ kind: "weekly", origin: "generated", period_start: "2026-12-12", period_end: "2026-12-18", created_by: OWNER });
+    expect(Object.keys(row).sort()).toEqual(WEEKLY_KEYS);
+    expect(starts()[0].body).toEqual({ ref: "main", inputs: { kind: "weekly", origin: "generated", period: "", request: row.id } });
+  });
+
+  it("a week that is not on the list starts nothing", async () => {
+    tables["observations_latest"].push(...closes("2026-12-04"), ...closes("2026-12-11")); // closes, no post: not listed
+    const bad: [unknown, string][] = [
+      [{ week: "2026-12-11" }, "This week is not on the list."],
+      [{ week: "2027-01-08" }, "This week is not on the list."], // the last finished week is asked for as "last"
+      [{ week: "2027-01-15" }, "This week is not on the list."],
+      [{ week: "2026-12-17" }, "This week is not on the list."],
+      [{ week: "2026-12-18'; drop table x; --" }, "This week is not on the list."],
+      [{ week: "" }, "This week is not on the list."],
+      [{ week: 5 }, "Choose a week."], [{ week: ["last"] }, "Choose a week."], [{ week: null }, "Choose a week."], [{}, "Choose a week."], ["[]", "Choose a week."],
+      ["not json", "The request could not be read."], ["null", "The request could not be read."],
+    ];
+    for (const [body, error] of bad) {
+      const res = await pressWeekly(body);
+      expect([res.status, await json(res)], JSON.stringify(body)).toEqual([400, { error }]);
+    }
+    expect([calls, requests()]).toEqual([[], []]);
+  });
+
+  describe("a week a run could not write from is refused before anything is stored or started", () => {
+    const refusedWith = async (refusal: string) => {
+      expect((await json(await lookWeekly("?week=last"))).refusal).toBe(refusal);
+      const res = await pressWeekly(LAST);
+      expect([res.status, (await json(res)).error, requests(), calls]).toEqual([409, refusal, [], []]);
+    };
+    it("Friday's closes are not stored yet", () => {
+      tables["observations_latest"] = [...closes("2026-12-31"), ...closes("2027-01-07")];
+      return refusedWith(NOT_STORED_YET);
+    });
+    it("on a closed Friday the Thursday's closes finish the week", async () => {
+      vi.setSystemTime(new Date("2027-01-02T06:00:00Z"));
+      tables["observations_latest"] = [...closes("2026-12-24"), ...closes("2026-12-31")];
+      tables["feed_items"].push(...posts("2026-12-29", 1));
+      expect(await json(await lookWeekly("?week=last"))).toMatchObject({ friday: "2027-01-01", refusal: null, partial: false });
+      tables["observations_latest"] = [...closes("2026-12-24"), ...closes("2026-12-30")];
+      expect((await json(await lookWeekly("?week=last"))).refusal).toBe(NOT_STORED_YET);
+    });
+    const NOTHING = `Nothing to write from is stored for this week: no fund has a close at both ends of it, and there is no post by an AI company that may be summarised. ${NO_RUN}`;
+    it("nothing at all is stored for the week", () => {
+      tables["observations_latest"] = closes("2026-12-31");
+      tables["feed_items"] = [];
+      return refusedWith(NOTHING);
+    });
+    it("closes at one end only, or of different funds at the two ends, and the only posts are OpenAI's: the run would stop with 'no material'", async () => {
+      tables["feed_items"] = posts("2027-01-05", 2, "openai");
+      tables["observations_latest"] = closes("2027-01-08");
+      await refusedWith(NOTHING);
+      tables["observations_latest"] = [...closes("2026-12-31", ["QQQ"]), ...closes("2027-01-08", ["SPY"])];
+      await refusedWith(NOTHING);
+    });
+  });
+
+  it("a thin week is marked partial from the data and still starts", async () => {
+    tables["feed_items"] = posts("2027-01-05", 1, "theverge"); // an outlet's item is no own post
+    const seen = await json(await lookWeekly("?week=last"));
+    expect(seen).toMatchObject({ partial: true, refusal: null, count: "6 of 6 funds with a close at both ends of the week · 0 posts by AI companies" });
+    expect(seen.notes).toEqual(["Partial: no post by an AI company that may be summarised is stored for this week. The letter will have no AI part."]);
+    tables["observations_latest"] = [];
+    tables["feed_items"] = posts("2027-01-05", 1);
+    const other = await json(await lookWeekly("?week=last"));
+    expect(other).toMatchObject({ partial: true, refusal: null, count: "0 of 6 funds with a close at both ends of the week · 1 post by AI companies" });
+    expect(other.notes).toEqual(["Partial: no fund has a stored close at both ends of the week. The letter will have no fund figures."]);
+    expect((await pressWeekly(LAST)).status).toBe(202);
+  });
+
+  describe("one count over both kinds (AC-2010)", () => {
+    const scheduled = "newsletter weekly scheduled 2027-01-08";
+    const states: [string, ReturnType<typeof run>[], string, number, string | null][] = [
+      ["none today", [run(60 * 24)], "ok", 3, null],
+      ["3 generated today over both kinds", [run(60, "newsletter weekly generated"), run(120), run(180, "newsletter weekly generated")], "limit", 0, "2027-01-14T20:00:00.000Z"],
+      ["one generated 10 minutes ago, of the other kind", [run(10)], "cooldown", 2, "2027-01-14T12:20:00.000Z"],
+      ["a facts-only start 10 minutes ago counts as a start", [run(10, "newsletter weekly-facts generated 2026-12-18")], "cooldown", 2, "2027-01-14T12:20:00.000Z"],
+      ["one running, of the other kind", [run(5, undefined, "in_progress")], "running", 2, "2027-01-14T12:25:00.000Z"],
+      ["one waiting", [run(3, "newsletter weekly generated", "queued"), run(50, scheduled, "in_progress")], "running", 2, "2027-01-14T12:27:00.000Z"],
+      ["a scheduled weekly one running", [run(50, scheduled, "in_progress")], "running", 3, null],
+      ["scheduled ones of both kinds today, and a Saturday backup", [run(40, "newsletter weekly scheduled backup", "completed", "schedule"), run(160, "newsletter regulatory scheduled backup", "completed", "schedule"), run(280, scheduled)], "ok", 3, null],
+    ];
+    it.each(states)("%s", async (_, runs, reason, remaining, nextAt) => {
+      github(runs);
+      expect(await json(await lookWeekly(""))).toMatchObject({ remaining, reason, nextAt });
+      calls = [];
+      const res = await pressWeekly(LAST);
+      expect(res.status).toBe(reason === "ok" ? 202 : 429);
+      expect(await json(res)).toMatchObject(reason === "ok" ? { remaining: remaining - 1 } : { reason, nextAt, error: expect.any(String) });
+      expect(starts()).toHaveLength(reason === "ok" ? 1 : 0);
+      expect(requests()).toHaveLength(reason === "ok" ? 1 : 0);
+    });
+
+    it("a press here and a press at Regulatory → Newsletter at the same moment start one run", async () => {
+      const both = await Promise.all([pressWeekly(LAST), press(range("2027-01-01", "2027-01-14"))]);
+      expect(both.map((r) => r.status).sort()).toEqual([202, 429]);
+      expect(starts()).toHaveLength(1);
+      vi.setSystemTime(new Date(NOW.getTime() + 20_000));
+      expect((await pressWeekly(LAST)).status, "nor does a third, 20 seconds later").toBe(429);
+      expect(starts()).toHaveLength(1);
+    });
+  });
+
+  it("who may ask: the owner alone, decided before anything is read", async () => {
+    for (const [who, status] of [["viewer", 403], ["", 403], [null, 401]] as const) {
+      role = who;
+      for (const res of [await lookWeekly(""), await lookWeekly("?week=last"), await pressWeekly(LAST)]) {
+        expect(res.status).toBe(status);
+        expect(Object.keys(await json(res))).toEqual(["error"]);
+      }
+    }
+    expect([reads, calls, requests()], "neither the database's rows nor GitHub is asked").toEqual([[], [], []]);
+  });
+
+  it("says so when GitHub refuses, when it cannot be reached and when the token is not set", async () => {
+    github([], 422);
+    expect((await pressWeekly(LAST)).status).toBe(502);
+    vi.setSystemTime(new Date(NOW.getTime() + 120_000));
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("test-token-not-real"); }));
+    const res = await pressWeekly(LAST);
+    expect([res.status, (await json(res)).error]).toEqual([502, "GitHub could not be reached."]);
+    vi.stubEnv("GITHUB_DISPATCH_TOKEN", "");
+    expect((await pressWeekly(LAST)).status).toBe(503);
+    expect((await lookWeekly("")).status).toBe(503);
+    expect((await lookWeekly("?week=last")).status, "what a week holds needs no token").toBe(200);
+  });
+
+  it("the steps of a weekly run are read from the names newsletter.yml gives the weekly job", () => {
+    const file = readFileSync(path.resolve(import.meta.dirname, "../../.github/workflows/newsletter.yml"), "utf-8");
+    const job = file.slice(file.indexOf("\n  weekly:"));
+    const names = [...job.matchAll(/^ {6}- name: "(Weekly: .+)"$/gm)].map((m) => m[1]);
+    expect(names.length, "every step of the weekly job is named “Weekly: …”").toBe([...job.matchAll(/^ {6}- name: /gm)].length);
+    const at = (name: string) => phaseOf([{ name: "Set up job", status: "completed" }, { name, status: "in_progress" }]);
+    expect(names.map((n) => [n.slice("Weekly: ".length).split(/[ ,(]/)[0], at(n)]).filter(([, p]) => p !== "starting")).toEqual([
+      ["facts", "reading"], ["reading", "reading"], ["the", "writing"], ["writing", "writing"], ["checking", "checking"], ["writing", "retry"], ["checking", "checking"], ["remove", "checking"],
+    ]);
+  });
+
+  it("the state names the step of the job that ran: `weekly` for a letter, `write` for the regulatory newsletter", async () => {
+    const going = run(5, "newsletter weekly generated", "in_progress");
+    const jobs = (weekly: boolean) => [
+      { name: "slot", steps: [{ name: "Set up job", status: "completed" }] },
+      { name: "write", steps: weekly ? [] : [{ name: "Reading sources (counts only in the log)", status: "in_progress" }] },
+      { name: "weekly-slot", steps: [{ name: "Set up job", status: "completed" }] },
+      { name: "weekly", steps: weekly ? [{ name: "Weekly: reading sources (counts only in the log)", status: "completed" }, { name: "Weekly: writing, the second attempt with the list of faults", status: "in_progress" }] : [] },
+    ];
+    for (const [weekly, phase] of [[true, "retry"], [false, "reading"]] as const) {
+      vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(url.endsWith("/jobs") ? { jobs: jobs(weekly) } : { workflow_runs: [going] }), { status: 200 })));
+      expect(await json(await lookWeekly(""))).toMatchObject({ reason: "running", phase });
+      expect(await json(await look("")), "the same answer at the other place").toMatchObject({ reason: "running", phase });
+    }
+  });
+
+  it("the form asks this site's own route and no other address, sets no HTML and is in no cache", () => {
+    const code = readFileSync(path.resolve(import.meta.dirname, "../app/components/GenerateWeekly.tsx"), "utf-8").replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, "");
+    expect(code).toContain('const ROUTE = "/api/weekly/generate";');
+    expect(code).not.toMatch(/https?:|["'`]\/\/|XMLHttpRequest|sendBeacon|WebSocket|EventSource|\bfetch\b/);
+    expect(code).not.toMatch(/dangerouslySetInnerHTML|innerHTML|markdown|\beval\(|lib\/cached|unstable_cache|use cache|revalidate/i);
+    const asked = [...code.matchAll(/\bask\b(?:<\w+>)?\(([^,)]*)/g)].map((m) => m[1]);
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked.filter((a) => a !== "ROUTE" && a !== "`${ROUTE}?${query}`")).toEqual([]);
+  });
 });
