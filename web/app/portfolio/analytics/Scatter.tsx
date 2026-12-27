@@ -29,7 +29,8 @@ export default function RiskReturn({ points }: { points: ScatterPoint[] }) {
         ))}
       </ul>
       <ChartContainer config={CONFIG} className="h-72 sm:h-80">
-        <ScatterChart margin={{ top: 16, right: 24, bottom: 8, left: 0 }}>
+        {/* top: the name above the highest point is drawn whole — its bubble's radius, 8 px and a line of 11 px (D-714) */}
+        <ScatterChart margin={{ top: 36, right: 24, bottom: 8, left: 0 }}>
           <CartesianGrid />
           <XAxis type="number" dataKey="x" name="Volatility" tickFormatter={pct} tick={AXIS_TICK} tickLine={false} axisLine={false} domain={[0, "auto"]} />
           <YAxis type="number" dataKey="y" name="Return" tickFormatter={pct} tick={AXIS_TICK} tickLine={false} axisLine={false} width={52} />

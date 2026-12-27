@@ -93,7 +93,8 @@ export function PerformanceTable({
               <tr key={p.period} className="border-b last:border-0" data-testid="performance-row">
                 <th scope="row" className="py-1.5 text-left font-semibold">
                   {PERIOD_LABEL[p.period]}
-                  <span className="block text-xs font-normal text-muted-foreground">{p.covered ? `from ${p.start}` : "portfolio is younger"}</span>
+                  {/* one line: a date is not broken at its hyphens (D-714); the table scrolls sideways on a phone */}
+                  <span className="block text-xs font-normal whitespace-nowrap text-muted-foreground">{p.covered ? `from ${p.start}` : "portfolio is younger"}</span>
                 </th>
                 <td className={TD}>{pct(p.twr)}</td>
                 <td className={TD}>{p.days >= 365 ? pct(p.twrAnnual) : "—"}</td>
