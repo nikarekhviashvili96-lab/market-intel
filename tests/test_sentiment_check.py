@@ -38,7 +38,7 @@ class Conn:
         self.asked.append(sql)
         self.params.append(params)
         if sql == self.fail_on:
-            raise RuntimeError(f"relation broke near {MARKER} postgresql://user:hunter2@host/db")
+            raise RuntimeError(f"relation broke near {MARKER} on host db.internal.example, word hunter2")
         return Cursor(self.answers.get(sql, []))
 
     def commit(self) -> None:
@@ -125,7 +125,7 @@ def test_the_rollback_comes_also_after_a_failed_query(capsys: pytest.CaptureFixt
     assert code == 1
     assert err.strip() == "sentiment check failed: RuntimeError"
     assert out == "", "nothing half-printed"
-    assert MARKER not in out + err and "hunter2" not in out + err and "postgresql" not in out + err
+    assert MARKER not in out + err and "hunter2" not in out + err and "db.internal" not in out + err
     assert conn.asked[-1] == "rollback" and not conn.committed and conn.closed
 
 
