@@ -20,7 +20,8 @@ Rules:
 the same 15 series (environment: `FRED_API_KEY`, never printed) and prints, per series, counts only. It stores
 nothing: this module opens no database connection and loads nothing of the storage layer — FRED's answer is parsed by
 `ingest.fred` as it is, and the request itself is repeated here from `ingest/job.py` (`fred_fetch`), because that
-module loads the database driver. Exit 0: every series compared; 1: a file or a series could not be read; 2: usage,
+module loads the database driver. The key travels in the request's address: never switch on httpx's INFO logging in
+a process that runs this, it prints that address. Exit 0: every series compared; 1: a file or a series could not be read; 2: usage,
 or no key.
 """
 
@@ -28,6 +29,7 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+import json
 import os
 import re
 import sys
@@ -45,12 +47,18 @@ import httpx
 from ingest.fred import FredParseError, Observation, ParsedSeries, parse_observations
 
 HOST = "www.federalreserve.gov"
-HEADERS = {"User-Agent": "market-intel/1.0 (personal dashboard)"}  # the readers' own (ingest/georgia.py)
-BOARD_SECONDS = 60  # the readers' limit (ingest/georgia.py `_get`)
+# the readers' own User-Agent (ingest/georgia.py); the archive is asked for as it is, so that the size counted is the
+# size received — an answer packed once more on the way is refused, not unpacked
+HEADERS = {"User-Agent": "market-intel/1.0 (personal dashboard)", "Accept-Encoding": "identity"}
+BOARD_SECONDS = 60  # the readers' limit (ingest/georgia.py `_get`); httpx counts it per step of the request
+BOARD_TOTAL_SECONDS = 300.0  # so the whole answer has a limit of its own
 MAX_ZIP_BYTES = 50 * 1024 * 1024  # the answers were 4.3 MB and 2.1 MB on 2026-12-28
-MAX_XML_BYTES = 400 * 1024 * 1024  # the unpacked files were 71 MB and 27 MB
+MAX_XML_BYTES = 150 * 1024 * 1024  # the unpacked files were 71 MB and 27 MB
+MAX_ROWS = 60_000  # per series; the longest, the federal funds rate, held 26,473 days and grows by 365 a year
 FRED_URL = "https://api.stlouisfed.org/fred/series/observations"  # as ingest/job.py; a test holds the two together
 FRED_SECONDS = 30.0
+FRED_TOTAL_SECONDS = 120.0
+MAX_FRED_BYTES = 20 * 1024 * 1024  # one series' whole answer; eleven years of days are well under 1 MB
 FRED_PAUSE = 0.5  # seconds between two requests to FRED: one at a time, unhurried
 DEFAULT_DAYS = 4018  # eleven years: about what the job keeps of a daily series
 
@@ -172,6 +180,8 @@ class _Reader:
         if self.previous is not None and day <= self.previous:
             raise BoardParseError(f"Board {site_id}: a repeated or out-of-order date")
         self.previous = day
+        if len(self.rows[site_id]) + len(self.missing[site_id]) >= MAX_ROWS:
+            raise BoardParseError(f"Board {site_id}: more rows than the limit")
         status = attrs.get("OBS_STATUS")
         if status in MISSING:
             self.missing[site_id].append(day)  # whatever its value says: a missing day is never a number
@@ -210,7 +220,7 @@ def _plain(value: Decimal) -> Decimal:
 def parse_data(source: BinaryIO, release: str) -> dict[str, ParsedSeries]:
     """The Board's data file of `release` ("H15" or "H10") → the site's series of that release, oldest day first."""
     reader = _Reader(release)
-    parser = expat.ParserCreate(namespace_separator=" ")
+    parser = expat.ParserCreate("utf-8", " ")  # read as UTF-8 whatever the file's first line names
     parser.StartElementHandler = reader.start
     parser.EndElementHandler = reader.end
     # no document type, so no entity of the file's own: a file can neither grow when read nor name another file
@@ -219,7 +229,9 @@ def parse_data(source: BinaryIO, release: str) -> dict[str, ParsedSeries]:
     parser.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_NEVER)
     try:
         parser.ParseFile(source)
-    except expat.ExpatError:
+    except BoardParseError:
+        raise
+    except (expat.ExpatError, LookupError, ValueError):  # an encoding it cannot read is one of the last two
         raise BoardParseError(f"Board {release}: the file is not well-formed XML") from None
     return reader.result()
 
@@ -233,31 +245,54 @@ def parse_zip(data: bytes, release: str) -> dict[str, ParsedSeries]:
                 info = archive.getinfo(spec.member)
             except KeyError:
                 raise BoardParseError(f"Board {release}: the archive lacks its data file") from None
+            if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                raise BoardParseError(f"Board {release}: the data file is packed in an unexpected way")
             if info.file_size > MAX_XML_BYTES:
                 raise BoardParseError(f"Board {release}: the data file is larger than the limit")
             with archive.open(info) as member:  # reads at most the size the archive states, checked above
                 return parse_data(member, release)  # type: ignore[arg-type]
-    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError):
+    except BoardParseError:
+        raise
+    except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, OSError, ValueError):
         raise BoardParseError(f"Board {release}: the answer is not a zip archive") from None
 
 
+_now = time.monotonic
+
+
+class _Refused(Exception):
+    """An answer beyond a limit; the message is fixed text."""
+
+
+def _body(chunks: Any, most: int, seconds: float) -> bytes:
+    """The answer's bytes, refused once they pass `most` bytes or `seconds` in all."""
+    began = _now()
+    parts: list[bytes] = []
+    size = 0
+    for chunk in chunks:
+        size += len(chunk)
+        if size > most:
+            raise _Refused("the answer is larger than the limit")
+        if _now() - began > seconds:
+            raise _Refused("the answer took longer than the limit")
+        parts.append(chunk)
+    return b"".join(parts)
+
+
 def fetch_zip(client: httpx.Client, release: str) -> bytes:
-    """One request for the release's archive: no retry, no redirect, at most MAX_ZIP_BYTES."""
+    """One request for the release's archive: no retry, no redirect, at most MAX_ZIP_BYTES and BOARD_TOTAL_SECONDS."""
     url = RELEASES[release].url
     try:
         with client.stream("GET", url, headers=HEADERS, timeout=BOARD_SECONDS, follow_redirects=False) as response:
             if response.status_code != 200:
                 raise BoardFetchError(f"Board {release}: {HOST} answered HTTP {response.status_code}")
-            chunks: list[bytes] = []
-            size = 0
-            for chunk in response.iter_bytes():
-                size += len(chunk)
-                if size > MAX_ZIP_BYTES:
-                    raise BoardFetchError(f"Board {release}: the answer is larger than the limit")
-                chunks.append(chunk)
+            if response.headers.get("Content-Encoding", "identity").strip().lower() != "identity":
+                raise BoardFetchError(f"Board {release}: the answer is packed in an unexpected way")
+            return _body(response.iter_raw(), MAX_ZIP_BYTES, BOARD_TOTAL_SECONDS)  # the bytes as sent, counted as sent
+    except _Refused as exc:
+        raise BoardFetchError(f"Board {release}: {exc}") from None
     except httpx.HTTPError as exc:
         raise BoardFetchError(f"Board {release}: request failed: {type(exc).__name__}") from None
-    return b"".join(chunks)
 
 
 def read_release(client: httpx.Client, release: str) -> dict[str, ParsedSeries]:
@@ -309,14 +344,17 @@ def fred_series(client: httpx.Client, api_key: str, series_id: str, start: dt.da
         "observation_end": end.isoformat(),
     }
     try:
-        response = client.get(FRED_URL, params=params, timeout=FRED_SECONDS, follow_redirects=False)
+        with client.stream("GET", FRED_URL, params=params, timeout=FRED_SECONDS, follow_redirects=False) as response:
+            body = _body(response.iter_bytes(), MAX_FRED_BYTES, FRED_TOTAL_SECONDS)
+    except _Refused as exc:
+        raise _FredFailed(f"FRED: {exc}") from None
     except httpx.TimeoutException as exc:
         raise TimeoutError(type(exc).__name__) from None
     except httpx.HTTPError as exc:
         raise _FredFailed(f"FRED request failed: {type(exc).__name__}") from None
     try:
-        payload = response.json()
-    except ValueError:
+        payload = json.loads(body)
+    except (ValueError, RecursionError):
         raise _FredFailed(f"FRED answered HTTP {response.status_code} with a body that is not JSON") from None
     if isinstance(payload, dict) and ("error_code" in payload or "error_message" in payload):
         raise _FredFailed("FRED refused the request")  # its own words may repeat the key: never shown

@@ -74,8 +74,8 @@ def test_the_decimals_are_those_of_freds_figures() -> None:
 
 
 def test_only_the_days_of_the_window_are_compared() -> None:
-    ours = series({"2020-01-02": "1.00", "2026-01-05": "4.10"})
-    theirs = series({"2020-01-02": "9.00", "2026-01-05": "4.10"})
+    ours = series({"2020-01-02": "1.00", "2026-01-05": "4.10", "2027-01-04": "1.00"})
+    theirs = series({"2020-01-02": "9.00", "2026-01-05": "4.10", "2027-01-04": "9.00"})
     result = board.compare(ours, theirs, dt.date(2026, 1, 1), dt.date(2026, 12, 31))
     assert (result.both, result.differ) == (1, 0)
 
@@ -103,6 +103,31 @@ def test_the_command_prints_counts_only(capsys: pytest.CaptureFixture[str]) -> N
     fred_requests = served.asked("api.stlouisfed.org")
     assert sorted(r.url.params["series_id"] for r in fred_requests) == sorted(board.SERIES)  # one request per series
     assert {r.url.params["observation_start"] for r in fred_requests} == {"1900-01-01"}
+    assert all(set(r.extensions["timeout"].values()) == {30.0} for r in fred_requests)  # the job's own limit
+
+
+def test_freds_answer_beyond_a_limit(capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(board, "MAX_FRED_BYTES", 300)
+    with Served().client() as client:
+        assert board.main(ALL, client=client, environ=ENV) == 1
+    out = capsys.readouterr().out
+    assert "not compared (FRED: the answer is larger than the limit)" in out
+    assert FAKE_KEY not in out
+
+
+def test_freds_answer_that_is_not_json(capsys: pytest.CaptureFixture[str]) -> None:
+    class Words(Served):
+        def __call__(self, request: httpx.Request) -> httpx.Response:
+            if request.url.host == "api.stlouisfed.org" and request.url.params["series_id"] == "DGS2":
+                self.requests.append(request)
+                return httpx.Response(200, content=b"\xff\xfe<html>" + FAKE_KEY.encode())
+            return super().__call__(request)
+
+    with Words().client() as client:
+        assert board.main(ALL, client=client, environ=ENV) == 1
+    out = capsys.readouterr().out
+    assert "DGS2: not compared (FRED answered HTTP 200 with a body that is not JSON)" in out
+    assert FAKE_KEY not in out
 
 
 def test_without_the_key_nothing_is_asked(capsys: pytest.CaptureFixture[str]) -> None:

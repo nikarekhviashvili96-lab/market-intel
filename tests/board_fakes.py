@@ -54,7 +54,8 @@ class Served:
         self.requests.append(request)
         for release, spec in board.RELEASES.items():
             if str(request.url) == spec.url:
-                return httpx.Response(self.board_status, content=zip_of(release))
+                # a stream, as the real server's answer is: the reader counts the bytes as they arrive
+                return httpx.Response(self.board_status, stream=httpx.ByteStream(zip_of(release)))
         if str(request.url).startswith(board.FRED_URL):
             series_id = request.url.params["series_id"]
             answer = self.fred.get(series_id, fred_answer(series_id))
