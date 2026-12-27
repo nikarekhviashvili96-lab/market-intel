@@ -70,6 +70,27 @@ describe("the letter's page", () => {
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Part one — Investment", "Not in this issue"]);
   });
 
+  // PLAN-0011 T8 (SPEC-0020 REQ-2004, REQ-2008): the page's own line under Part one's second heading
+  it("the portfolio line stands in Part one, after the week in the markets, as plain text", () => {
+    const text = "Your portfolio returned +1.00% in this week and its blended benchmark +0.40%: a difference of +0.60 percentage points. Computed on December 19, 2026.";
+    render(<WeeklyIssueView issue={parseWeeklyRow(ROW)!} portfolio={{ kind: "figures", text }} />);
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["The week in the markets", "Your portfolio against its benchmark"]);
+    const line = screen.getByTestId("weekly-portfolio");
+    expect([line.textContent, line.dataset.kind, line.querySelector("a")]).toEqual([text, "figures", null]);
+    expect(within(screen.getByTestId("weekly-part-one")).getByTestId("weekly-portfolio")).toBe(line);
+    expect(line.closest(".print\\:hidden"), "it is on the paper too").toBeNull();
+  });
+
+  it("without a line from the page there is no portfolio heading; with one and no market text Part one holds it alone", () => {
+    show();
+    expect(screen.queryByTestId("weekly-portfolio")).toBeNull();
+    expect(screen.queryByText("Your portfolio against its benchmark")).toBeNull();
+    cleanup();
+    render(<WeeklyIssueView issue={parseWeeklyRow({ ...ROW, body: { ...BODY, market: [] } })!} portfolio={{ kind: "none", text: "Sample fixed line." }} />);
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Your portfolio against its benchmark"]);
+    expect(screen.getByTestId("weekly-part-one").textContent).toBe("Part one — InvestmentYour portfolio against its benchmarkSample fixed line.");
+  });
+
   it("stored markup is text", () => {
     const { container } = show({ ...BODY, market: [{ text: "<img src=x onerror=alert(1)>", source: null }] });
     expect(container.querySelector("img")).toBeNull();
