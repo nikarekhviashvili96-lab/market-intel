@@ -189,7 +189,7 @@ One task, one commit; the test is written first and seen failing. `gate` below m
   (REQ-2105), so these feeds do not set `lifestyle`. **Hypothesis:** Private Equity Wire and Hedgeweek are capped
   at their 10 newest items per run from the start (Q4). (REQ-2103, REQ-2106; AC-2104, AC-2106 link part) — verify:
   `bash scripts/test.sh`, then gate
-- [ ] T6 — **A failed feed stops nothing, and no AI reads these items.** Tests first, in
+- [x] T6 — **A failed feed stops nothing, and no AI reads these items.** Tests first, in
   `tests/test_investing_feeds_parse.py`: with one feed answering an error, `run_all` stores the others, returns a
   failed run for that source and does not raise; and in `tests/test_digest_facts.py`: given stored items of region
   `investing`, the text built for the model holds none of them, and every query of `ingest/` that reads News names
@@ -214,7 +214,7 @@ One task, one commit; the test is written first and seen failing. `gate` below m
   after the tab is live, says whether 600 is enough. The right-hand column shows "Headlines by outlet" (Q2) and the donut by kind; sentiment
   as on the other tabs (Q3). (REQ-2101, REQ-2102, REQ-2106; AC-2101, AC-2106) — verify: `bash scripts/e2e.sh` (one
   browser run at a time), then gate; the screenshots `news-investing-*` under `web/test-results/screens`
-- [ ] T8 — **Global after the split, and the AI tab alone for AI.** Tests first: in the same e2e file, Global's
+- [x] T8 — **Global after the split, and the AI tab alone for AI.** Tests first: in the same e2e file, Global's
   chips are All, Economy & policy and Other only; no sample title is in both Global and Investing; the Finnhub
   sample headline the AI rule matches is in the AI tab and in neither of the two; `/news/global?c=Markets` and
   `?c=Companies` open Global with all its headlines; `web/tests/no-old-address.test.ts` and the menu's tests
@@ -225,7 +225,7 @@ One task, one commit; the test is written first and seen failing. `gate` below m
   sort, some from Finnhub, none is shown in either tab, and under both lists the owner reads "N left out as advice,
   events or notices in the last 7 days" with the right N. Then the code. **Hypothesis:** the same one number under
   both lists (Q7). (REQ-2105; AC-2105; M-002's ground) — verify: `bash scripts/e2e.sh`, then gate
-- [ ] T10 — **What a viewer sees, and "empty for this person".** Tests first: e2e as a viewer — `/news/global` and
+- [x] T10 — **What a viewer sees, and "empty for this person".** Tests first: e2e as a viewer — `/news/global` and
   `/news/investing` opened by address each show "No news has been loaded yet." and no headline, chip, donut or
   "left out" line, and the viewer's menu shows neither tab; unit (`web/tests/news-investing.test.ts`) —
   `seesTab("/news/investing", …)` and `seesTab("/news/global", …)` answer false for a viewer and true for the owner;
@@ -432,3 +432,11 @@ execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
   Global holds Finnhub's headlines only (SPEC-0021 §3); and a title that Global or the AI tab already shows from
   Finnhub is not shown again under Investing from another feed ("nothing appears twice"). Undo: two conditions in
   `web/lib/news-investing.ts`.
+- 2026-12-27 (night, D-713; the owner's order: "Open boxes … Tick only what is really there, with its proof") —
+  **T6, T8 and T10 ticked after a read-only check against `main`.** T6: `tests/test_investing_feeds_parse.py`
+  (`test_one_failed_feed_stops_no_other`), `tests/test_digest_facts.py` (no Investing headline reaches the model; every
+  news query names its regions), #210, and the first feeds run after the merge (51782233432) read four outlets — four,
+  not five: CNBC's own feed is not read, by the decision recorded above. T8: `web/e2e/news-radar.spec.ts` (each headline
+  in one tab; Global's chips), the menu tests name the fourth tab, green on #212. T10: the viewer's case in
+  `web/e2e/news-radar.spec.ts` and `seesTab` in `web/tests/news-investing.test.ts`. **Left open:** T3 — the owner
+  sends the numbers on the chips of Global and Investing (the agent has no login).

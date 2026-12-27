@@ -84,7 +84,7 @@ Branch and pull request per part; each passes CI alone. Commands below: `PY="$(b
   `tests/fixtures/policy_rate/<bank>.html`, **trimmed to the real markup around the label** (§4; AC-1824).
   Failing test first: `tests/test_policy_rate_pages.py` "the saved pages are there". (REQ-1820) — verify:
   `"$PY" -m pytest -q tests/test_policy_rate_pages.py`; `bash .claude/hooks/py.sh tools/context_graph.py check docs/domain/economy-central-asia-caucasus-sources.md`
-- [ ] T2 — **The migration** of §2. Failing test first: `tests/db/test_policy_rate.py` (CI) — five sources not
+- [x] T2 — **The migration** of §2. Failing test first: `tests/db/test_policy_rate.py` (CI) — five sources not
   shareable; five series; `ingest_writer` inserts; a viewer reads no observation of them; `nbk` and the other step-B
   rows unchanged. **One existing assertion changes:** the exact set of source ids a viewer reads in
   `tests/db/test_access.py` gains the five ids — additions only. (They are owner only and still belong there: every
@@ -102,7 +102,7 @@ Branch and pull request per part; each passes CI alone. Commands below: `PY="$(b
   not prove the label is unique on the real page); the five results are recorded, dated, in
   [[economy-central-asia-caucasus-sources]], and a page it cannot read is left out. — verify:
   `"$PY" -m pytest -q tests/test_policy_rate_pages.py`; the recorded results
-- [ ] T4 — **The daily run.** The five join step B's economy sources: one request a day, 25 s limit, a host not asked
+- [x] T4 — **The daily run.** The five join step B's economy sources: one request a day, 25 s limit, a host not asked
   again after a failed connection, a refusal or failure is a note naming source and reason, exit 0; the count line
   includes them. Nothing of a page's text is printed. A bank whose page is on step B's rate-file host is asked after
   the rate file (a failed connection covers both). Failing tests first: `tests/test_ingest_main.py` "a refused page is
