@@ -1,6 +1,6 @@
 // SPEC-0008 AC-805 — the AI Digest with the fake Supabase's made-up sample digests and judgements (never a real digest):
 // the Overview card (sections, tiles, a cited cause, market sentiment, watch next, Regenerate; light and dark), the full
-// digest page (context, Our read, changes, What the market thinks, risks, trends, a one-per-date archive; light and dark), a News sentiment chip with its reason, the donut by category and by sentiment, at 375
+// digest page (context, Our read, changes, What the market thinks, risks, trends, no archive and no dated address — the owner's order of 2026-12-27; light and dark), a News sentiment chip with its reason, the donut by category and by sentiment, at 375
 // and 1440 px with no sideways scroll, and a screenshot of each for the PR.
 import { expect, test, type Page } from "@playwright/test";
 import { TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
@@ -25,6 +25,15 @@ async function unstickHeader(page: Page) {
 async function noSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+}
+
+/** The owner's order of 2026-12-27: no archive anywhere on the page, and no link that leads to a dated digest. */
+async function noArchive(page: Page) {
+  await expect(page.getByTestId("digest-archive")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /archive/i })).toHaveCount(0);
+  await expect(page.locator('section[aria-label="Archive"]')).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /archive/i })).toHaveCount(0);
+  await expect(page.locator('a[href*="date="], a[href*="&v="], a[href*="?v="]')).toHaveCount(0);
 }
 
 /** The Regenerate route answers for the browser: GitHub is never called from the checks. */
@@ -89,8 +98,12 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       const regen = card.getByTestId("regenerate");
       await expect(regen.getByRole("button", { name: "Regenerate" })).toBeEnabled();
       await expect(regen.getByTestId("regenerate-left")).toHaveText("5 of 6 left today");
-      // the archive link sits beside the headline on a desktop, below it on a phone — never above it
-      const link = card.getByRole("link", { name: "Full digest and archive" });
+      // the link to the page sits beside the headline on a desktop, below it on a phone — never above it; it names no
+      // archive (the owner's order of 2026-12-27), and nothing on the Overview leads to a dated digest
+      await expect(card.getByRole("link", { name: /archive/i })).toHaveCount(0);
+      await expect(page.locator('a[href*="date="]')).toHaveCount(0);
+      const link = card.getByRole("link", { name: "Full digest", exact: true });
+      await expect(link).toHaveAttribute("href", "/markets/digest");
       const [linkBox, headBox] = [await link.boundingBox(), await card.getByRole("heading", { level: 2 }).boundingBox()];
       expect(linkBox!.y).toBeGreaterThanOrEqual(headBox!.y - 40);
       if (!mobile) expect(linkBox!.x).toBeGreaterThan(headBox!.x + headBox!.width - 10);
@@ -139,10 +152,9 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       const trends = page.getByTestId("digest-trends").filter({ visible: true });
       await expect(trends.locator(".recharts-bar-rectangle").first()).toBeVisible();
       await expect(trends.locator("tbody tr")).toHaveCount(14);
-      // the archive: one entry per date, the old bulleted digest left out, no version in any link
-      const archive = page.getByTestId("digest-archive").filter({ visible: true });
-      await expect(archive.locator("li")).toHaveCount(14);
-      await expect(archive.locator("a[href*='&v=']")).toHaveCount(0);
+      // no archive (the owner's order of 2026-12-27): the page is today's digest and the trend charts — no list of
+      // earlier days, no heading "Archive", no link to a dated digest or to a version; the old bulleted digest is left out
+      await noArchive(page);
       await expect(page.getByText("Sample digest in the old shape")).toHaveCount(0);
       await noSidewaysScroll(page);
       await page.screenshot({ path: `${SCREENS}/digest-page-light-${width}.png`, fullPage: true });
@@ -153,15 +165,22 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await page.screenshot({ path: `${SCREENS}/digest-page-dark-${width}.png`, fullPage: true });
       await page.emulateMedia({ colorScheme: "light" });
 
-      // an archived day opens on the same page with its own figures
-      await page.getByTestId("digest-archive").filter({ visible: true }).getByRole("link", { name: /close of 2026-11-20/ }).click();
-      await page.waitForURL(/date=2026-11-20/);
-      const old = page.getByTestId("digest-full").filter({ visible: true });
-      await expect(old).toContainText("Sample digest for the close of 2026-11-20");
-      await expect(old.getByTestId("vix-gauge")).toContainText(VIX_ON_20TH);
-      // the oldest predates the full texts: short texts, no Our read
-      await page.goto("/markets/digest?date=2026-11-15");
-      await expect(page.getByTestId("digest-full").filter({ visible: true }).getByTestId("our-read")).toHaveCount(0);
+      // an old address with a date opens today's digest: a stored earlier day, the oldest day, a day with no digest,
+      // a word that is no date, an empty value, the key twice — each answers 200 with the newest digest and the charts
+      for (const query of ["date=2026-11-20", "date=2026-11-15", "date=1999-01-01", "date=garbage", "date=", "date=2026-11-20&date=2026-11-15", "date=%3Cscript%3E&v=2"]) {
+        const answer = await page.goto(`/markets/digest?${query}`);
+        expect(answer?.status(), query).toBe(200);
+        const shown = page.getByTestId("digest-full").filter({ visible: true });
+        await expect(shown, query).toContainText("Sample digest: stocks edge up while yields ease before payrolls", { timeout: 20_000 });
+        await expect(shown.getByTestId("digest-dates"), query).toContainText("close of Nov 28, 2026");
+        await expect(shown.getByTestId("vix-gauge"), query).toContainText("17.85");
+        await expect(shown.getByTestId("vix-gauge"), query).not.toContainText(VIX_ON_20TH);
+        await expect(page.getByText("Sample digest for the close of 2026-11-20"), query).toHaveCount(0);
+        await expect(page.getByText(/There is no digest for/), query).toHaveCount(0);
+        await expect(page.getByText("Something went wrong"), query).toHaveCount(0);
+        await expect(page.getByTestId("digest-trends").filter({ visible: true }).locator("tbody tr"), query).toHaveCount(14);
+        await noArchive(page);
+      }
 
       // Regenerate on the page: the steps as they happen, with the elapsed time (REQ-813)
       await page.goto("/markets/digest");
