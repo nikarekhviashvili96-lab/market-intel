@@ -480,6 +480,12 @@ def test_the_clean_rooms_record_is_read_from_its_stream_and_only_when_it_is_the_
     (room(claude_code_version=7), "clean room: another shape"), (room(claude_code_version=""), "clean room: another shape"),
     # a plug-in in the clean room would put what it adds into the yardstick: the room must hold none, the client's own included
     (room(plugins=[KEPT]), "clean room: a plug-in"), (room(plugins=[OWN]), "clean room: a plug-in"), (room(plugins=["SECRET"]), "clean room: a plug-in"),
+    # security review of 2026-12-28, S1: a name of one of the client's own plug-ins among the clean room's names, alone or
+    # before a colon, with or without "cc-plugin-" or a "/", though the room lists no plug-in: it cannot be the yardstick
+    (room(skills=["deep-research", "cc-plugin-privacy"]), "clean room: a plug-in"), (room(skills=["privacy"]), "clean room: a plug-in"),
+    (room(slash_commands=["compact", "/plugin-authoring:SECRET"]), "clean room: a plug-in"),
+    (room(agents=["cc-plugin-agents-md:SECRET"]), "clean room: a plug-in"),
+    (room(slash_commands=["compact", "context", "privacy-settings", "SECRET:privacy", "agents"]), None),  # not a plug-in's own name, nor under one
     (room(mcp_servers=[{"name": "SECRET"}]), "clean room: a tool server"),
     (room(claude_code_version="2.1.358"), "clean room: another version"),
     (room(claude_code_version=...), "clean room: another version"),  # only one of the two records carries a version

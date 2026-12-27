@@ -192,7 +192,9 @@ jobs:
       # one file, written by our code — every one of the client's own 20 plug-ins switched off. Its environment is
       # emptied but for the model's token (the one secret this step holds: the session must be signed in as the
       # probe's is, or it would list fewer names), the path, the two new folders and the switch that stops the client
-      # updating itself. The same flags as the probe's session, but no tool is allowed and one turn at most. What it
+      # updating itself. The same flags as the probe's session, word for word (the same built-in tool, the same refused
+      # ones, so that the lists cannot differ for a flag's sake), but no tool is allowed — there is no `--allowedTools`,
+      # and without a person to ask the client refuses a tool that is not allowed — and one turn at most. What it
       # writes goes to a file in the runner's temp folder and is never printed; the file gets its final name only when
       # the client ended well, so a clean room that broke leaves no record and the proof fails on it.
       - name: Probe — the clean room (the same client in a new empty folder; its output goes to a file and is never printed)
@@ -207,6 +209,7 @@ jobs:
           room="$(mktemp -d "$RUNNER_TEMP/research-clean-room.XXXXXXXX")"
           mkdir "$room/work" "$room/config" "$room/home"
           "$python" -m ingest.research.session clean-room-start "$room/config"
+          rm -f "$RUNNER_TEMP/research-clean-room.jsonl"
           if [ ! -f "$client" ] || [ ! -x "$client" ]; then
             echo "research: stopped: the clean room has no client"; exit 1
           fi
@@ -216,7 +219,7 @@ jobs:
               if [ "$name" != CLAUDE_CODE_OAUTH_TOKEN ]; then unset "$name"; fi
             done
             export PATH=/usr/bin:/bin HOME="$room/home" CLAUDE_CONFIG_DIR="$room/config" DISABLE_AUTOUPDATER=1
-            exec timeout 180 "$client" -p "This is a check of a start record, not a task. Call no tool. Reply with the one word ok." --output-format stream-json --verbose --model sonnet --max-turns 1 --max-budget-usd 0.25 --permission-mode default --setting-sources user --strict-mcp-config --tools "WebSearch" --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch" > "$room/out.jsonl" 2> /dev/null < /dev/null
+            exec timeout 180 "$client" -p "This is a check of a start record, not a task. Call no tool. Reply with the one word ok." --output-format stream-json --verbose --model sonnet --max-turns 1 --max-budget-usd 0.25 --permission-mode default --setting-sources user --strict-mcp-config --tools "WebSearch" --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL" > "$room/out.jsonl" 2> /dev/null < /dev/null
           ); then
             mv "$room/out.jsonl" "$RUNNER_TEMP/research-clean-room.jsonl"
           else

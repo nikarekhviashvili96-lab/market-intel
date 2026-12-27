@@ -429,7 +429,7 @@ def clean_room(file_name: str | None) -> dict[str, Any] | None:
     if not file_name:
         return None
     try:
-        lines = Path(file_name).read_text(encoding="utf-8", errors="replace").splitlines()
+        lines = Path(file_name).read_text(encoding="utf-8", errors="replace").split("\n")  # not `splitlines`: a text may hold U+2028
         found: list[Any] = []
         for line in lines:
             if line.strip():
@@ -452,7 +452,11 @@ def clean_fault(started: Mapping[str, Any], clean: Mapping[str, Any] | None) -> 
     if (any(_names(clean.get(key)) is None for _, key in LISTS) or not isinstance(clean.get("plugins"), list)
             or not isinstance(clean.get("mcp_servers"), list) or not (version is None or (isinstance(version, str) and version))):
         return CLEAN_ROOM_FAULTS[1]
-    if clean["plugins"]:
+    # a name of one of the client's own plug-ins among the three lists, alone or before a colon, is a plug-in's too,
+    # though the room lists none (security review of 2026-12-28, S1; the fixed lists of before held no such name)
+    own = {word for name in CLIENT_PLUGINS for word in (name, name.removeprefix("cc-plugin-"))}
+    listed = [name.removeprefix("/").split(":", 1)[0] for _, key in LISTS for name in clean[key]]
+    if clean["plugins"] or any(name in own for name in listed):
         return CLEAN_ROOM_FAULTS[2]
     if clean["mcp_servers"]:
         return CLEAN_ROOM_FAULTS[3]

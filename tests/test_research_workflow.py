@@ -571,18 +571,22 @@ def test_the_clean_room_is_a_new_empty_folder_with_a_new_configuration_and_the_p
     flags = start.split(said + '" ')[1].split(" > ")[0]
     assert flags == ('--output-format stream-json --verbose --model sonnet --max-turns 1 --max-budget-usd 0.25 --permission-mode default '
                      '--setting-sources user --strict-mcp-config --tools "WebSearch" --disallowedTools '
-                     '"Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"')
+                     '"Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"')
     probe = args(MODEL["probe"])
     for flag in ("--model sonnet", "--permission-mode default", "--setting-sources user", "--strict-mcp-config", '--tools "WebSearch"'):
         assert f"            {flag}\n" in probe and f" {flag} " in start
     (denied,) = re.findall(r'--disallowedTools "([^"]+)"', probe)
-    assert f'--disallowedTools "{denied},WebSearch"' in start and "--allowedTools" not in script and "--mcp-config" not in script
+    # the same refused tools word for word (security review of 2026-12-28: a flag more could hide a name the probe lists);
+    # no tool is allowed: there is no `--allowedTools` at all
+    assert f'--disallowedTools "{denied}"' in start and "--allowedTools" not in script and "--mcp-config" not in script
     for word in ("--add-dir", "--plugin", "dangerously", "bypassPermissions", "--settings", "--append-system"):
         assert word not in script, word
     # the file gets its name only when the client ended well; otherwise one fixed sentence and a failed step
     assert lines[-5:] == ["); then", f'  mv "$room/out.jsonl" {ROOM_FILE}', "else",
                           '  echo "research: stopped: the clean room\'s session ended with an error"; exit 1', "fi"]
-    assert script.count(ROOM_FILE) == 1 and WORKFLOW.count("research-clean-room.jsonl") == 2  # written here, read by the proofs only
+    # a file of that name from before is removed first, before the client is looked for: what the proofs read is this step's
+    assert lines[5] == f"rm -f {ROOM_FILE}" and script.count("rm ") == 1
+    assert script.count(ROOM_FILE) == 2 and WORKFLOW.count("research-clean-room.jsonl") == 3  # written here, read by the proofs only
     assert '"$RUNNER_TEMP"/research-clean-room.*' in run_of(steps[-1])  # removed with the rest, the folders too
     for step in EVERY_STEP:  # no upload and no other step is handed the file or the folder
         if step is not CLEAN_ROOM and "probe-check" not in step and step is not steps[-1]:
