@@ -812,6 +812,92 @@ const letterOf = (saturday: string, extra: Record<string, unknown> = {}) => ({
   kind: "weekly", title: `Weekly letter — Saturday, ${saturday}`, period_start: "2026-12-12", period_end: "2026-12-18", origin: "scheduled", created_at: "2026-12-19T05:40:00Z", model: "sample", body: WEEK, ...extra,
 });
 
+// PLAN-0011 T11: "Generate weekly letter" above the list. The route is answered here — the run list as in answerRuns,
+// and what a week holds in the route's own shape — so this case proves the form in a browser, and the route's own
+// answers are proved by web/tests/newsletter-generate.test.ts.
+const WEEKLY_GENERATE = "/api/weekly/generate";
+const LAST_WEEK = {
+  friday: "2026-12-18", start: "2026-12-12", end: "2026-12-18", words: "December 12 – 18, 2026", partial: false, refusal: null, notes: [],
+  count: "6 of 6 funds with a close at both ends of the week · 5 posts by AI companies",
+  weeks: [{ friday: "2026-12-11", label: "December 5 – 11, 2026", partial: true }, { friday: "2026-12-04", label: "November 28 – December 4, 2026", partial: false }],
+};
+const THIN_WEEK = {
+  ...LAST_WEEK, friday: "2026-12-11", start: "2026-12-05", end: "2026-12-11", words: "December 5 – 11, 2026", partial: true,
+  count: "4 of 6 funds with a close at both ends of the week · 1 post by AI companies",
+  notes: ["Partial: only 4 of the 6 funds have a stored close at both ends of the week. The others are named under “Not in this issue”."],
+};
+const UNFINISHED = "The closes of this week's last trading day are not stored yet. No letter was started, and no run was used.";
+
+for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`the weekly generate form, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
+
+    test(`the letter — Generate at Markets → Weekly at ${width} px: the week, partial, a refusal, a start — light and dark`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const github = { state: RUNS as Record<string, unknown>, presses: [] as unknown[], weeks: { last: LAST_WEEK, "2026-12-11": THIN_WEEK } as Record<string, unknown> };
+      await page.route((url) => url.pathname === WEEKLY_GENERATE, (route) => {
+        const week = new URL(route.request().url()).searchParams.get("week");
+        if (week !== null) return route.fulfill({ json: github.weeks[week] ?? { ...LAST_WEEK, friday: week, words: "November 28 – December 4, 2026", refusal: UNFINISHED } });
+        if (route.request().method() === "GET") return route.fulfill({ json: github.state });
+        github.presses.push(route.request().postDataJSON());
+        return route.fulfill({ status: 202, json: { ...RUNS, remaining: 1 } });
+      });
+      await logIn(page);
+      await page.goto(WEEKLY);
+      // with no letter yet the page says so and shows the button (REQ-2001)
+      await expect(page.getByTestId("issues-empty")).toHaveText("No weekly letter yet");
+      await expect(page.getByTestId("generate-left")).toHaveText("2 runs left today, both kinds");
+      await expect(page.getByTestId("generate-form")).toHaveCount(0);
+      await page.getByRole("button", { name: "Generate weekly letter" }).click();
+      const form = page.getByTestId("generate-form");
+      const press = form.getByRole("button", { name: "Generate" });
+      const week = form.getByRole("combobox", { name: "Week" });
+
+      // the last finished week is chosen; the form asks for the week only: no kind, no focus, no links, no tick
+      await expect(page.getByTestId("generate-period")).toHaveText("December 12 – 18, 2026");
+      await expect(page.getByTestId("generate-count")).toHaveText(LAST_WEEK.count);
+      await expect(week.locator("option")).toHaveText(["The last finished week: December 12 – 18, 2026", "December 5 – 11, 2026 (partial)", "November 28 – December 4, 2026"]);
+      await expect(form.locator("input, textarea")).toHaveCount(0);
+      await expect(press).toBeEnabled();
+
+      // a past week marked partial from the data
+      await week.selectOption("2026-12-11");
+      await expect(page.getByTestId("generate-period")).toHaveText("December 5 – 11, 2026");
+      await expect(page.getByTestId("generate-choice")).toContainText("Partial: only 4 of the 6 funds");
+      if (mobile) for (const target of [week, press]) expect((await target.boundingBox())!.height, "a target of 44 px on a phone").toBeGreaterThanOrEqual(44);
+      for (const scheme of ["light", "dark"] as const) {
+        await setTheme(page, scheme);
+        await scan(page, `the weekly form, ${scheme}, ${width} px`);
+        await noSidewaysScroll(page);
+        await page.screenshot({ path: `test-results/screens/weekly-generate-${scheme}-${width}.png`, fullPage: true });
+      }
+      await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+
+      // a week a run could not write from: the sentence, and no way to press
+      await week.selectOption("2026-12-04");
+      await expect(page.getByTestId("generate-choice")).toContainText(UNFINISHED);
+      await expect(press).toBeDisabled();
+      expect(github.presses, "looking starts nothing").toEqual([]);
+
+      // a start: the week alone is sent, the form gives way to the steps
+      await week.selectOption("2026-12-11");
+      await expect(press).toBeEnabled();
+      github.state = { ...RUNS, remaining: 1, reason: "running", latest: { id: 1, status: "in_progress", conclusion: null, url: "https://github.com/x/actions/runs/1", createdAt: new Date().toISOString() }, phase: "writing" };
+      await press.click();
+      await expect(form).toHaveCount(0);
+      expect(github.presses, "the Friday the form showed goes with it, for the server to compare").toEqual([{ week: "2026-12-11", friday: "2026-12-11" }]);
+      const steps = page.getByTestId("generate-steps");
+      await expect(steps.locator('[aria-current="step"]')).toHaveText("Writing", { timeout: 15_000 });
+      github.state = { ...RUNS, remaining: 1, reason: "cooldown", nextAt: "2026-12-25T12:30:00Z", latest: { ...(github.state.latest as object), status: "completed", conclusion: "success" } };
+      await expect(page.getByTestId("generate")).toContainText("Done — the new letter is in the list", { timeout: 15_000 });
+      await expect(page.getByTestId("generate-left")).toHaveText("1 run left today, both kinds · next at 16:30");
+      await page.getByRole("button", { name: "Generate weekly letter" }).click();
+      await expect(page.getByTestId("generate-count")).toBeVisible();
+      await expect(page.getByTestId("generate-form").getByRole("button", { name: "Generate" }), "inside the pause nothing can be pressed").toBeDisabled();
+    });
+  });
+}
+
 test("the letter — two kinds, two places: each list holds its own kind, newest first, and each letter opens", async ({ page }) => {
   await logIn(page);
   await page.goto(WEEKLY);
