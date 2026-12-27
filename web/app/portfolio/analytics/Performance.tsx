@@ -1,6 +1,7 @@
 // D-065 (owner's Batch 2) items 1, 2, 3 and 9: the Performance tab's panels — TWR and MWR side by side with the money
 // put in, contribution to return per holding, Brinson by asset class, active weights, the monthly returns heatmap and the
 // factor exposure. Drawn on the server as plain tables and bars: every number is printed, colour is never the only cue.
+import { formatDate } from "@/lib/format";
 import { money, signedMoney } from "@/lib/money-format";
 import type { ActiveRow, Brinson, ContributionResult } from "@/lib/wm/attribution";
 import type { FactorResult } from "@/lib/wm/factors";
@@ -94,7 +95,7 @@ export function PerformanceTable({
                 <th scope="row" className="py-1.5 text-left font-semibold">
                   {PERIOD_LABEL[p.period]}
                   {/* one line: a date is not broken at its hyphens (D-714); the table scrolls sideways on a phone */}
-                  <span className="block text-xs font-normal whitespace-nowrap text-muted-foreground">{p.covered ? `from ${p.start}` : "portfolio is younger"}</span>
+                  <span className="block text-xs font-normal whitespace-nowrap text-muted-foreground">{p.covered ? `from ${formatDate(p.start)}` : "portfolio is younger"}</span>
                 </th>
                 <td className={TD}>{pct(p.twr)}</td>
                 <td className={TD}>{p.days >= 365 ? pct(p.twrAnnual) : "—"}</td>

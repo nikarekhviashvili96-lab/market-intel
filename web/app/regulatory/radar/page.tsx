@@ -117,7 +117,7 @@ async function RadarPage({ searchParams }: { searchParams: SearchParams }) {
         note={NOTE}
         credits={[
           "Sources: each institution's own RSS or Atom feeds (the FDIC's through its GovDelivery topics, ADB's through its FeedBurner feed) and the World Bank's public search API; each item links to the institution's own page. BCBS publishes through the BIS",
-          `No feed a script can read: ${missing.join(", ")} (docs/domain/radar-sources.md); the National Bank of Georgia publishes no feed either`,
+          `No feed a script can read: ${missing.join(", ")}; the National Bank of Georgia publishes no feed either`,
         ]}
         fred={false}
       />
