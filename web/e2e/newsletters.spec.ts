@@ -80,15 +80,17 @@ function elsewhere(body: string): string[] {
 /** Switch the theme the way the header's button does (the attribute on <html>), and check that the section's tabs
  *  take their new colours at once: a segment that fades is unreadable half-way — dark letters on a darkening fill —
  *  and the accessibility scan that follows would meet it there (CI run 51425153852; lib/nav.ts SEGMENT). */
-async function setTheme(page: Page, scheme: "light" | "dark") {
-  const fading = await page.evaluate((t) => {
+async function setTheme(page: Page, scheme: "light" | "dark", section: "Regulatory" | "Markets" = "Regulatory") {
+  const fading = await page.evaluate(([t, name]) => {
     document.documentElement.dataset.theme = t;
-    return [...document.querySelectorAll('nav[aria-label="Regulatory"] a')].map((a) => {
+    return [...document.querySelectorAll(`nav[aria-label="${name}"] a`)].map((a) => {
       void getComputedStyle(a).color; // the new colours are worked out now, so a fade would have begun
       return a.getAnimations().length;
     });
-  }, scheme);
-  expect(fading, `${scheme}: the two tabs, and no colour of theirs on its way`).toEqual([0, 0]);
+  }, [scheme, section] as const);
+  // Regulatory has two tabs; Markets has its own row, at least two — every one of them still
+  if (section === "Markets") expect(fading.length, `${scheme}: the tabs of Markets are there`).toBeGreaterThanOrEqual(2);
+  expect(fading, `${scheme}: the two tabs, and no colour of theirs on its way`).toEqual(section === "Regulatory" ? [0, 0] : fading.map(() => 0));
   await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
 }
 
@@ -869,7 +871,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(page.getByTestId("generate-choice")).toContainText("Partial: only 4 of the 6 funds");
       if (mobile) for (const target of [week, press]) expect((await target.boundingBox())!.height, "a target of 44 px on a phone").toBeGreaterThanOrEqual(44);
       for (const scheme of ["light", "dark"] as const) {
-        await setTheme(page, scheme);
+        await setTheme(page, scheme, "Markets");
         await scan(page, `the weekly form, ${scheme}, ${width} px`);
         await noSidewaysScroll(page);
         await page.screenshot({ path: `test-results/screens/weekly-generate-${scheme}-${width}.png`, fullPage: true });
