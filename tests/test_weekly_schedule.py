@@ -29,8 +29,22 @@ def run(title: str, id_: int, number: int, status: str = "in_progress", conclusi
 
 
 def decide(*, origin: str = "scheduled", exists: bool = False, runs: list[Any] | None = ()) -> bool:
-    return W.should_write(origin, exists=exists, runs=None if runs is None else list(runs), own_id=OWN["id"],
-                          own_number=OWN["run_number"])
+    return W.should_write(origin, friday=WEEK[1], exists=exists, runs=None if runs is None else list(runs),
+                          own_id=OWN["id"], own_number=OWN["run_number"])
+
+
+def test_a_scheduled_run_that_names_another_week_is_not_in_the_way() -> None:
+    """REQ-2009: "the scheduled weekly issue of that week … is not being written". A start by hand with the origin
+    "scheduled" for an older week must not cost this week its letter at the last backup. A name without a week (a
+    backup, a dispatch with no period) stands for the last finished week and counts."""
+    assert decide(runs=[run("newsletter weekly scheduled 2027-01-01", 400, 40)])
+    assert decide(runs=[run("newsletter weekly scheduled 2026-12-25", 400, 40, status="queued")])
+    assert not decide(runs=[run("newsletter weekly scheduled 2027-01-08", 400, 40)])
+    assert not decide(runs=[run("newsletter weekly scheduled", 400, 40)])
+    assert not decide(runs=[run(BACKUP, 400, 40)])
+    # what is no day written as a day is no other week: it counts
+    assert not decide(runs=[run("newsletter weekly scheduled 2027-01-01 x", 400, 40)])
+    assert not decide(runs=[run("newsletter weekly scheduled last week", 400, 40)])
 
 
 # ── AC-2010, one case per state ────────────────────────────────────────────────────────────────────────────────────
@@ -89,9 +103,12 @@ def test_a_backup_is_the_weekly_kind_and_stands_for_the_week_that_ended_the_day_
     assert W.KIND == "weekly" and W.WORKFLOW == S.WORKFLOW == "newsletter.yml"
 
 
-def test_the_period_is_the_one_the_run_stores_a_letter_under() -> None:
+def test_the_period_asked_for_is_saturday_to_friday() -> None:
+    """The two values `ingest/weekly.py` stores a letter under (`week.start.date()`, `week.friday`; what it stores is
+    tests/test_weekly_run.py's to prove): the question's period is worked out the same way."""
     week = Week(WEEK[1])
-    assert WEEK == (week.start.date(), week.friday)
+    assert W.read_start({"EVENT_NAME": "schedule"}, NOW).period == (week.start.date(), week.friday) == WEEK
+    assert start(ISSUE_PERIOD="2027-01-08").period == (week.start.date(), week.friday)
 
 
 def test_a_dispatched_scheduled_start_names_its_weeks_friday_or_none_for_the_last_finished_week() -> None:

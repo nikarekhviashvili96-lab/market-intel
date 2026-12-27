@@ -6,6 +6,7 @@ line — and what is the weekly kind's own is named."""
 
 from __future__ import annotations
 
+import datetime as dt
 import itertools
 import json
 import math
@@ -137,7 +138,10 @@ def test_the_kind_can_be_chosen_by_hand_and_the_default_is_as_before() -> None:
 def test_a_weekly_start_has_a_name_that_only_the_weekly_question_counts() -> None:
     (name,) = re.findall(r"^run-name: (.+)$", HEAD, re.MULTILINE)
     assert f"(({SATURDAY.split(' && ', 1)[1][1:-1]}) && 'weekly scheduled backup' || 'regulatory scheduled backup')" in name
-    assert "format('{0} {1}{2}', inputs.kind, inputs.origin, " in name
+    # the whole expression: a dispatch is named by its kind, its origin and, after one space, its period
+    assert name == ("newsletter ${{ github.event_name == 'schedule' && "
+                    f"(({SATURDAY.split(' && ', 1)[1][1:-1]}) && 'weekly scheduled backup' || 'regulatory scheduled backup')"
+                    " || format('{0} {1}{2}', inputs.kind, inputs.origin, inputs.period && format(' {0}', inputs.period) || '') }}")
 
     def run(title: str, event: str) -> dict:
         return {"id": 1, "run_number": 1, "display_title": title, "status": "in_progress", "event": event}
@@ -149,7 +153,8 @@ def test_a_weekly_start_has_a_name_that_only_the_weekly_question_counts() -> Non
                          ("newsletter weekly scheduled 2027-01-08", "workflow_dispatch"),
                          ("newsletter weekly scheduled", "workflow_dispatch")):
         assert in_the_way(weekly_schedule.KIND, title, event) and not in_the_way("regulatory", title, event)
-        assert weekly_schedule.should_write("scheduled", exists=False, runs=[run(title, event)], own_id=2, own_number=2) is False
+        assert weekly_schedule.should_write("scheduled", friday=dt.date(2027, 1, 8), exists=False,
+                                            runs=[run(title, event)], own_id=2, own_number=2) is False
         assert S.should_write("scheduled", "regulatory", exists=False, runs=[run(title, event)], own_id=2, own_number=2)
     for title, event in (("newsletter regulatory scheduled backup", "schedule"),
                          ("newsletter regulatory scheduled 2027-03", "workflow_dispatch"),
