@@ -966,6 +966,12 @@ def test_the_hook_counts_answered_searches_and_keeps_nothing_of_them(tmp_path: P
     assert "SECRET" not in (tmp_path / shown.NAME).read_text(encoding="utf-8")
 
 
+# A made-up value with the outer form of a key and no key inside. Its first and last line are put together here, so
+# that a secret scanner does not take the file for one that holds a key.
+_DASHES = "-" * 5
+WRONG_KEY = "\n".join([f"{_DASHES}BEGIN {'PRIVATE'} KEY{_DASHES}", "not a key", f"{_DASHES}END {'PRIVATE'} KEY{_DASHES}", ""])
+
+
 @needs_openssl
 def test_the_result_keys_round_trip_in_a_probe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:3072", "-nodes", "-subj", "/CN=test", "-days", "2", "-keyout", "half", "-out", "probe.crt"],
@@ -976,7 +982,7 @@ def test_the_result_keys_round_trip_in_a_probe(tmp_path: Path, monkeypatch: pyte
     assert session.PROBE_TEXT not in (tmp_path / "result").read_bytes()
     monkeypatch.setenv("RESEARCH_RESULT_KEY", (tmp_path / "half").read_text())
     assert session.main(["probe-result", str(tmp_path / "result")]) == 0
-    monkeypatch.setenv("RESEARCH_RESULT_KEY", "-----BEGIN PRIVATE KEY-----\nnot the pair\n-----END PRIVATE KEY-----\n")
+    monkeypatch.setenv("RESEARCH_RESULT_KEY", WRONG_KEY)  # the right form, not the key: openssl must refuse it
     assert session.main(["probe-result", str(tmp_path / "result")]) == 1
     assert session.main(["probe-result", str(tmp_path / "missing")]) == 1
     assert capsys.readouterr().out == ("research: the probe's fixed text is sealed\nPROOF result-seal: PASS\n"

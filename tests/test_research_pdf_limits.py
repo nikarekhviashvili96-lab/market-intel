@@ -111,6 +111,26 @@ def test_a_grid_of_names_with_one_mark_each_is_marked() -> None:
     assert stretches("Article 5", "Repealed.", "Article 6", "Repealed.", "Article 7", "Repealed.") == ["Article 5\nRepealed.\nArticle 6\nRepealed.\nArticle 7"]
 
 
+@pytest.mark.parametrize("line", ["Argentina X2", "Brazil [X]", "Brazil (x)", "Chile \u27131", "Chile X\u00b9", "Peru X(1)", "Peru [Yes]", "Peru (n/a)3",
+                                  "United Kingdom X*", "Hong Kong SAR X\u2020", "Republic of Korea {x}", "Mexico Yes2"])
+def test_a_mark_with_a_footnote_figure_or_brackets_is_still_a_bare_mark(line: str) -> None:
+    """D-707, L1: the mark's letters are judged without what stands around them that is no letter."""
+    assert extract.is_cell_line(line)
+
+
+def test_a_grid_of_marks_with_footnotes_or_brackets_is_marked() -> None:
+    grid = ["Argentina X2", "Brazil [X]", "United Kingdom (x)", "Chile \u27131"]
+    assert stretches(PROSE, *grid, PROSE) == ["\n".join(grid)]
+    # such a row at a stretch's edge belongs to it
+    assert stretches(PROSE, "Argentina X2", *GRID, "Brazil [X]", PROSE) == ["\n".join(["Argentina X2", *GRID, "Brazil [X]"])]
+
+
+@pytest.mark.parametrize("line", ["Brazil P", "The Bank may act under Plan B", "See Annex A", "The fund is described in box X2a",
+                                  "The Bank acts [see the note]", "France Statute All banks Annual ACPR and SRB"])
+def test_a_last_word_that_is_no_mark_makes_no_line_of_cells(line: str) -> None:
+    assert not extract.is_cell_line(line)  # one capital letter is no mark: "Annex A" is ordinary prose
+
+
 def test_past_the_cap_the_last_stretch_runs_to_the_end_of_the_text() -> None:
     lines = [*GRID, PROSE, PROSE, PROSE, *GRID, PROSE, PROSE, PROSE, *GRID, PROSE]
     text = "\n".join(lines)
@@ -218,6 +238,53 @@ def test_a_statement_that_quotes_a_table_is_left_out_and_counted() -> None:
     assert all(s["id"] != "s1" for s in found.statements) and found.statements[0]["id"] == "s2"
 
 
+# ── a heading inside a table stretch names no article ──────────────────────────────────────────────────────────────
+Q_AFTER = "The Bank may withdraw the licence of a bank that breaches this law."
+
+
+def article_stands(law: str, article: str, start: int = 0) -> bool:
+    """The article field of a row whose clear quote stands after the grid of `law`, read from `start` on."""
+    tables = tuple((x, y) for x, y in extract.table_stretches(law))
+    assert tables
+    rec = a.record()
+    documents = {**rec.documents, 5: check.Document(5, "https://law.example/5", "Law", "official", len(law), "en", None, tables)}
+    record = check.Record(documents, [*rec.parts, check.Part("law", 5, start, law[start:], start == 0, True)], ())
+    s = a.statement("p3", "The Bank may withdraw a licence.", 5, Q_AFTER, row=a.row(article=article))
+    found = check.check_reading(a.answers(s), record, a.OVERVIEW)
+    assert check.TABLE_QUOTE not in " ".join(found.problems)  # the quote itself is clear
+    return found.statements[0]["id"] == "s1" and found.statements[0]["row"]["article"] == article
+
+
+@pytest.mark.parametrize("row", ["Article 5 X", "Article 5 X X", "Article 5. Fees 3", "Article 5 Withdrawal Yes", "Article 5 Withdrawal of a licence"])
+def test_a_grid_row_that_begins_as_a_heading_names_no_article(row: str) -> None:
+    """D-707, L2: "Article 5 X" in a grid is a row of cells, not the heading of the clear text after the grid."""
+    law = "\n".join(["Article 9. Tasks", "The Bank supervises banks.", "Argentina X X", row, "Brazil X X", "Chile X X", Q_AFTER, ""])
+    assert not article_stands(law, "Article 5")
+    assert article_stands(law, "Article 9")  # the nearest heading outside the grid
+    # the same when the part begins inside a word, so that its first token is dropped
+    assert not article_stands(law, "Article 5", start=3) and not article_stands(law, "5", start=3)
+
+
+def test_a_heading_alone_on_its_line_inside_a_stretch_still_names_its_article() -> None:
+    law = "\n".join(["Article 4. Tasks", "The Bank supervises banks.", "Article 5", "Repealed.", "Article 6", "Repealed.", "Article 7", Q_AFTER, ""])
+    [[start, end]] = extract.table_stretches(law)
+    assert law[start:end].startswith("Article 5") and law[start:end].endswith("Article 7")  # the three plain lines are a stretch
+    assert article_stands(law, "Article 7") and not article_stands(law, "Article 6") and not article_stands(law, "Article 4")
+    assert article_stands(law, "Article 7", start=3)
+    dotted = law.replace("Article 7\n", "Article 7.\n")
+    assert article_stands(dotted, "Article 7")
+
+
+def test_a_heading_outside_every_stretch_is_untouched_in_a_document_with_tables() -> None:
+    law = "\n".join(["Argentina X X", "Brazil X X", "Chile X X", PROSE, PROSE, PROSE, "Article 5. Fees 3", Q_AFTER, ""])
+    assert article_stands(law, "Article 5")
+
+
+def test_an_article_of_two_digits_that_stands_only_in_a_grid_was_stopped_already() -> None:
+    law = "\n".join(["Article 9. Tasks", "The Bank supervises banks.", "Argentina X X", "Article 23 X", "Brazil X X", Q_AFTER, ""])
+    assert not article_stands(law, "Article 23")  # 23 is no number read outside the table
+
+
 # ── the report names both ──────────────────────────────────────────────────────────────────────────────────────────
 def sentences(record: check.Record, language: str = "en") -> list[str]:
     request = check.Request("overview", language)
@@ -307,12 +374,35 @@ def test_many_refusals_are_cut_and_counted_and_hide_no_other_sentence(folder: Pa
     kinds = ["read" if "read at" in s else "scan" if s.startswith("Could not") else "table" if s.startswith("A table") else
              "more" if "more addresses" in s else "refused" for s in said]
     # what the page may cut (it shows 100 sentences of a part) is the list of refused addresses, never another sentence
-    assert kinds == ["scan", "table", "more", *["refused"] * check.MAX_REFUSED]
-    assert said[2] == "30 more addresses refused and are not listed here."
+    assert kinds == ["table", "more", "scan", *["refused"] * check.MAX_REFUSED]  # D-707, L3: the table and the count first
+    assert said[1] == "30 more addresses refused and are not listed here."
     assert "30" in sentences(check.Record(documents, rec.parts, (), refused, 30), "ka")[1]
     read_instead = sentences(check.Record({**documents, 1: check.Document(1, "https://law.example/1", "Document 1", "official", len(a.LAW), "en", "https://bank.example/1")},
                                           rec.parts, (), refused))
-    assert "read at" in read_instead[0] and read_instead[1].startswith("A table") and len(read_instead) == 2 + check.MAX_REFUSED
+    assert read_instead[0].startswith("A table") and "read at" in read_instead[1] and len(read_instead) == 2 + check.MAX_REFUSED
+
+
+def test_a_part_of_more_than_100_sentences_keeps_the_tables_and_the_count_before_the_cut() -> None:
+    """D-707, L3: the page shows 100 sentences of a part (web/lib/research.ts). With 60 "not found" sentences before
+    them, the table sentences and the count of further refusals fell behind the cut."""
+    rec = a.record()
+    documents = {**rec.documents,
+                 1: check.Document(1, "https://law.example/1", "Document 1", "official", len(a.LAW), "en", "https://bank.example/1"),
+                 2: check.Document(2, "https://lex.example/2", "Document 2", "official", len(a.RUSSIAN), "ru", None, ((0, 5),)),
+                 3: check.Document(3, "https://fund.example/3", "Document 3", "international", len(a.ASSESSMENT), "en", None, ((10, 60),))}
+    refused = tuple(f"https://fca.org.uk/{n}" for n in range(check.MAX_REFUSED))
+    record = check.Record(documents, rec.parts, ("https://bank.example/scan.pdf",), refused, 30)
+    given = a.answers(a.power())
+    for session, answer in given.items():
+        answer["not_found"] = [f"Topic {n} of the {session} session" for n in range(20)]
+    said = next(p["sentences"] for p in check.body(check.check_reading(given, record, check.Request("overview", "en")), record)["parts"] if p["id"] == "p14")
+    kinds = ["read" if "read at" in s else "scan" if s.startswith("Could not") else "table" if s.startswith("A table") else
+             "more" if "more addresses" in s else "refused" if s.startswith("Found, but") else "not found" for s in said]
+    assert len(said) == 2 + 1 + 1 + 1 + 60 + check.MAX_REFUSED > 100
+    assert kinds == ["table", "table", "more", "scan", "read", *["not found"] * 60, *["refused"] * check.MAX_REFUSED]
+    shown = kinds[:100]  # what the page shows
+    assert shown.count("table") == 2 and "more" in shown and shown.count("not found") == 60
+    assert set(kinds[100:]) == {"refused"}  # only listed addresses are cut, and their count stands above
 
 
 def test_a_date_that_stands_only_in_a_table_stretch_is_no_date_read() -> None:

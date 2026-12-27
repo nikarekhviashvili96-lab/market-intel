@@ -14,7 +14,7 @@ What it does not prove: that a document supports a sentence, that a translation 
 from __future__ import annotations
 
 import copy
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -123,10 +123,41 @@ class Report:
 class _Run:
     """Parts of one document that touch or overlap, as one text."""
 
-    def __init__(self, raw: str, whole_start: bool, whole_end: bool) -> None:
+    def __init__(self, raw: str, whole_start: bool, whole_end: bool, tables: Sequence[tuple[int, int]] = ()) -> None:
+        """`tables`: the table stretches of the document that touch `raw`, counted from the start of `raw`."""
         self.folded = t.fold(t.without_cut_tokens(raw, whole_start, whole_end))
         self.flat = t.flat(self.folded)
         self.headings = t.headings(self.folded)
+        if tables and self.headings:
+            rows = self._rows(raw, whole_start, whole_end, tables)  # in the text's order, and no two overlap
+            ends = dict(rows or ())
+            starts = sorted(ends)
+            self.headings = [] if rows is None else [(at, n) for at, n in self.headings
+                                                     if not ((k := bisect_right(starts, at)) and at < ends[starts[k - 1]])]
+
+    def _rows(self, raw: str, whole_start: bool, whole_end: bool, tables: Sequence[tuple[int, int]]) -> list[tuple[int, int]] | None:
+        """Where, in the folded text, the lines of a table stretch stand that are more than a heading alone: "Article 5 X"
+        is a row of a grid and heads nothing, a plain "Article 5" between short lines is still a heading. None when the
+        folded text cannot be laid beside the raw one line by line: then no heading of this run counts."""
+        lead = t.without_cut_tokens(raw, whole_start, True)  # the cut at the start takes a piece from the front only
+        at = len(raw) - len(lead)  # the place in `raw` of the line in hand
+        kept = lead[:len(t.without_cut_tokens(raw, whole_start, whole_end))]  # and the cut at the end one from the back only
+        stretches = sorted(tables)  # the result's order is not trusted
+        starts = [a for a, _ in stretches]
+        furthest = list(accumulate((b for _, b in stretches), max))  # the largest end so far
+        found: list[tuple[int, int]] = []
+        folded: list[str] = []
+        place = 0
+        for line in kept.split("\n"):
+            said = t.fold(line)
+            if said:
+                before = bisect_right(starts, at)  # the stretches that begin at or before the line
+                if before and furthest[before - 1] > at and not t.is_heading_alone(said):
+                    found.append((place, place + len(said)))
+                folded.append(said)
+                place += len(said) + 1
+            at += len(line) + 1
+        return found if "\n".join(folded) == self.folded else None
 
     def places(self, quote: str) -> list[tuple[int, int]]:
         return list(t.places(quote, self.flat))
@@ -141,7 +172,8 @@ class _Read:
         for part in record.parts:
             if part.session == session and part.text:
                 pieces.setdefault(part.document, []).append(part)
-        self.runs = {n: self._joined(found, record.documents[n].length) for n, found in pieces.items() if n in record.documents}
+        self.runs = {n: self._joined(found, record.documents[n].length, record.documents[n].tables)
+                     for n, found in pieces.items() if n in record.documents}
         # the same without the table stretches of a PDF: what a quotation and a figure may rest on
         self._clear = {n: self._joined([piece for part in found for piece in _outside_tables(part, record.documents[n].tables)],
                                        record.documents[n].length) if record.documents[n].tables else self.runs[n]
@@ -149,7 +181,7 @@ class _Read:
         self._numbers = {n: {x for run in runs for x in t.long_numbers(run.folded)} for n, runs in self._clear.items()}
 
     @staticmethod
-    def _joined(pieces: list[Part], length: int) -> list[_Run]:
+    def _joined(pieces: list[Part], length: int, tables: Sequence[tuple[int, int]] = ()) -> list[_Run]:
         joined: list[tuple[int, str, bool, bool]] = []  # start, text, and whether each edge is whole
         for part in sorted(pieces, key=lambda p: p.start):
             end = part.start + len(part.text)
@@ -162,7 +194,8 @@ class _Read:
                               whole_end if end > reached else before or end == reached and whole_end)
             else:
                 joined.append((part.start, part.text, part.whole_start or part.start == 0, whole_end))
-        return [_Run(text, whole_start, whole_end) for _, text, whole_start, whole_end in joined]
+        return [_Run(text, whole_start, whole_end, [(a - first, b - first) for a, b in tables if a < first + len(text) and b > first])
+                for first, text, whole_start, whole_end in joined]
 
     def label(self, document: int) -> str:
         return self.documents[document].label
@@ -604,15 +637,17 @@ def body(report: Report, record: Record) -> dict[str, Any]:
         elif p["id"] in ("p13", "c3"):
             entry["documents"] = by_source(report.links if p["id"] == "p13" else used)
         elif p["writer"] == "code":
+            # The page cuts a long part at its end (100 sentences, web/lib/research.ts), so what a reader must not miss
+            # stands first: the tables that were not read (one for a document at most) and the count of the refused
+            # addresses that are not listed. The listed refused addresses stand last: only they may be cut.
             entry["sentences"] = [
-                *(_sentence("not_found", language, what=x) for x in report.not_found),
+                *(_sentence("table_not_read", language, title=documents[n].title, address=documents[n].address)
+                  for n in sorted(_tables_handed_over(documents, record.parts))),
+                *([_sentence("refused_more", language, count=record.refused_more)] if record.refused_more else []),
                 *(_sentence("could_not_be_read", language, what=x) for x in record.unreadable),
                 *(_sentence("read_instead", language, refused=documents[n].refused, read=documents[n].address)
                   for n in sorted(used) if documents[n].refused),
-                *(_sentence("table_not_read", language, title=documents[n].title, address=documents[n].address)
-                  for n in sorted(_tables_handed_over(documents, record.parts))),
-                # last, and their count before them: the page cuts a long part at its end
-                *([_sentence("refused_more", language, count=record.refused_more)] if record.refused_more else []),
+                *(_sentence("not_found", language, what=x) for x in report.not_found),
                 *(_sentence("found_not_readable", language, what=x) for x in record.refused[:MAX_REFUSED])]
         else:
             entry["fields"] = ["name", *p["fields"]] if p.get("fields") else []  # what each column holds, for the page
