@@ -98,7 +98,7 @@ function demoCloses(start: number, drift: number, seed: number): { date: string;
   return out;
 }
 
-const DEMO_PORTFOLIO = "00000000-0000-4000-8000-0000000000d1";
+export const DEMO_PORTFOLIO = "00000000-0000-4000-8000-0000000000d1";
 const DEMO_OBSERVATIONS = DEMO_TICKERS.flatMap(([ticker, , start, drift, , seed]) =>
   demoCloses(start, drift, seed).map((p) => ({ series_id: ticker, observation_date: p.date, value: p.value, as_of: "2026-11-29T03:00:00Z" })),
 );
@@ -1021,6 +1021,41 @@ const quotesOf = () =>
     };
   });
 
+// SPEC-0018 step D (PLAN-0014 T7): made-up texts of "What is happening" in the shape the job stores
+// (ingest/analysis_guard.py `store`; ADR-0114 decision 1) — sample words and numbers, never a real analysis. Kazakhstan
+// has two, the newer first (the samples stand in the order the site asks for); every other country has none, which is
+// the owner's "no text yet" state. The newer text holds markup and a script as plain characters, one headline with a
+// whole https address and three whose addresses must never become links.
+export const ANALYSIS_MARK = "SAMPLEANALYSISKZ";
+export const ANALYSIS_OLD_MARK = "SAMPLEOLDANALYSISKZ";
+export const ANALYSIS_HEADLINE = { title: "Sample headline: a lender opens a branch", href: "https://example.test/analysis/branch", outlet: "Sample Wire" };
+export const ANALYSIS_BAD_LINKS = ["http://example.test/analysis/plain", "javascript:alert(1)", "https://user:pw@example.test/analysis/named"];
+const SAMPLE_ANALYSES = [
+  {
+    id: 2, country: "kz", created_at: "2026-12-26T10:05:00Z", model: "sample",
+    body: {
+      sentences: [
+        { text: `${ANALYSIS_MARK}: this is sample text, not an analysis.`, kind: "meaning", item_ids: [], figure_ids: [] },
+        { text: "Markup stays text: <b>bold</b> <script>window.__analysis = 1</script> <a href=\"https://example.test/x\">x</a>.", kind: "meaning", item_ids: [], figure_ids: [] },
+        { text: "A sample lender opened a branch.", kind: "event", item_ids: ["n1", "n2", "n3", "n4"], figure_ids: [] },
+        { text: "No headline of the stored country news was used for this text.", kind: "note", item_ids: [], figure_ids: [] },
+      ],
+      items: [
+        { id: "n1", link: ANALYSIS_HEADLINE.href, title: ANALYSIS_HEADLINE.title, outlet: ANALYSIS_HEADLINE.outlet, source: "samplewire", published_at: "2026-12-20T08:00:00Z" },
+        ...ANALYSIS_BAD_LINKS.map((link, i) => ({ id: `n${i + 2}`, link, title: `Sample headline with a bad address ${i + 1}`, outlet: "Bad Wire", source: "badwire", published_at: "2026-12-19T08:00:00Z" })),
+      ],
+    },
+    figures: [],
+    sources: ["imf", "worldbank", "samplewire"],
+  },
+  {
+    id: 1, country: "kz", created_at: "2026-12-20T09:00:00Z", model: "sample",
+    body: { sentences: [{ text: `${ANALYSIS_OLD_MARK}: an older sample text.`, kind: "meaning", item_ids: [], figure_ids: [] }], items: [] },
+    figures: [],
+    sources: ["imf"],
+  },
+];
+
 export const TABLES: Record<string, Record<string, unknown>[]> = {
   "core.series": [
     {
@@ -1080,6 +1115,9 @@ export const TABLES: Record<string, Record<string, unknown>[]> = {
   // SPEC-0025 / ADR-0116 (PLAN-0016 T6): Research's requests and reports, as T3's migration makes them; the owner's alone
   "markets.research_requests": [],
   "markets.research_reports": [],
+  // SPEC-0018 step D / ADR-0114 (PLAN-0014 T7): the stored texts of "What is happening" — the owner's alone, as
+  // row-level security answers (readableRows: nothing for a viewer or an account without a role)
+  "markets.country_analyses": SAMPLE_ANALYSES,
   "markets.quotes_latest": quotesOf(),
   // SPEC-0006: General holds the seven demo tickers, a second sample list holds two of them
   "portfolio.watchlists": [
@@ -1101,6 +1139,8 @@ export const TABLES: Record<string, Record<string, unknown>[]> = {
   "portfolio.sales": SELL_SALES,
   // SPEC-0007: no class overrides; sample targets that add up to 100 %
   "portfolio.asset_classes": [],
+  // PLAN-0011 T8 (SPEC-0020 REQ-2004): the saved weekly returns — empty, as the migration leaves the table
+  "portfolio.weekly_returns": [],
   "portfolio.targets": [
     ["us_equity", 55], ["us_ig_bonds", 20], ["europe_equity", 15], ["em_equity", 5], ["cash", 5],
   ].map(([asset_class, target_pct]) => ({ portfolio_id: DEMO_PORTFOLIO, asset_class, target_pct })),
@@ -1257,6 +1297,7 @@ function resetTables() {
   TABLES["core.series"] = [...PRISTINE.series];
   TABLES["portfolio.watchlist"] = [...PRISTINE.watchlist];
   TABLES["portfolio.sales"] = [...PRISTINE.sales];
+  TABLES["portfolio.weekly_returns"] = [];
   for (const table of ["issues", "issue_requests", "issue_sources", "research_requests", "research_reports"]) TABLES[`markets.${table}`] = [];
   issueSeq = 0;
   researchMissing = false;
@@ -1454,6 +1495,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     await tellSite(p);
     return send(req, res, 204);
   }
+  // PLAN-0011 T8: what the site saved in portfolio.weekly_returns, for a check to count and compare (never counted)
+  if (req.method === "GET" && url.pathname === "/__fake/weekly-returns") return send(req, res, 200, TABLES["portfolio.weekly_returns"]);
   if (req.method === "POST" && url.pathname === "/__fake/news") {
     leftOutNews = url.searchParams.get("leftout") === "1";
     manyNews = url.searchParams.get("many") === "1";
@@ -1735,6 +1778,33 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (refusal) return send(req, res, 400, { ...(REFUSED_CHECK as object), message: refusal });
     TABLES["portfolio.sales"] = after;
     return send(req, res, req.method === "POST" ? 201 : 204);
+  }
+
+  // PLAN-0011 T8 (SPEC-0020 REQ-2004, ADR-0107): the insert of one week's two percentages, as the table and its
+  // row-level rule decide it (supabase/migrations/20261225000900_spec0020_weekly_returns.sql): the owner alone; the
+  // week a Friday that is over; one row per week — a second one is refused as a duplicate (23505); the account and the
+  // time are the database's to fill in. There is no update and no delete: nothing here answers one.
+  if (req.method === "POST" && url.pathname === "/rest/v1/weekly_returns" && req.headers["content-profile"] === "portfolio") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied for table weekly_returns", details: null, hint: null });
+    if (fakeRole !== "owner") return send(req, res, 403, { code: "42501", message: 'new row violates row-level security policy for table "weekly_returns"', details: null, hint: null });
+    const body = await readBody(req);
+    const week = String(body.week);
+    const [portfolio_pct, benchmark_pct] = [Number(body.portfolio_pct), Number(body.benchmark_pct)];
+    const friday = /^\d{4}-\d{2}-\d{2}$/.test(week) && new Date(`${week}T00:00:00Z`).getUTCDay() === 5;
+    if (Object.keys(body).some((k) => !["week", "portfolio_pct", "benchmark_pct"].includes(k))) {
+      return send(req, res, 403, { code: "42501", message: "permission denied for table weekly_returns", details: null, hint: null });
+    }
+    if (!friday || !(portfolio_pct >= -100) || !(benchmark_pct >= -100) || !Number.isFinite(portfolio_pct) || !Number.isFinite(benchmark_pct)) {
+      return send(req, res, 400, { code: "23514", message: "new row violates a check constraint of weekly_returns", details: null, hint: null });
+    }
+    if (!(week < new Date().toISOString().slice(0, 10))) {
+      return send(req, res, 403, { code: "42501", message: 'new row violates row-level security policy for table "weekly_returns"', details: null, hint: null });
+    }
+    const rows = TABLES["portfolio.weekly_returns"];
+    if (rows.some((r) => r.week === week)) return send(req, res, 409, { code: "23505", message: 'duplicate key value violates unique constraint "weekly_returns_pkey"', details: null, hint: null });
+    const row = { user_id: USER.id, week, portfolio_pct, benchmark_pct, computed_at: new Date().toISOString() };
+    rows.push(row);
+    return send(req, res, 201, String(req.headers.prefer ?? "").includes("return=representation") ? [row] : undefined);
   }
 
   const table = /^\/rest\/v1\/(\w+)$/.exec(url.pathname)?.[1];

@@ -232,3 +232,42 @@ def test_the_log_holds_counts_only(tmp_path: Path, capsys: pytest.CaptureFixture
     assert capsys.readouterr().out == "stopped before the writer: no figure may be given to the writer\n"
     assert not (tmp_path / "f2.json").exists()
     assert A.main(["../kz", *files]) == 2
+
+
+# The second security review of pull request #251, S2: the log is public, and an error's own words can be a headline,
+# the database's address or a row. Whatever fails, one fixed sentence and the kind of the error — as the guard's `main`.
+FAULT_MARKER = "ZEBRAMARKER"
+
+
+def test_a_fault_prints_its_kind_and_one_fixed_sentence_only(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    def broken(*_: Any, **__: Any) -> Any:
+        raise KeyError(f"postgresql://user:{FAULT_MARKER}@host/db")
+
+    monkeypatch.setattr(A, "_from_database", broken)
+    files = [str(tmp_path / name) for name in ("facts.json", "keep.json")]
+    assert A.main(["kz", *files]) == 1
+    seen = capsys.readouterr()
+    assert seen.out.strip() == "analysis facts: stopped by a fault (KeyError); nothing more is printed"
+    assert FAULT_MARKER not in seen.out + seen.err and "Traceback" not in seen.out + seen.err
+    assert not Path(files[0]).exists() and not Path(files[1]).exists()
+
+
+def test_a_file_that_cannot_be_written_prints_its_kind_only(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(A, "_from_database", lambda country, now: A.build(country, GE, [], NOW))
+    assert A.main(["ge", str(tmp_path / FAULT_MARKER / "facts.json"), str(tmp_path / "keep.json")]) == 1
+    seen = capsys.readouterr()
+    assert "(FileNotFoundError)" in seen.out and FAULT_MARKER not in seen.out + seen.err
+
+
+def test_run_as_a_program_a_fault_leaves_no_traceback(tmp_path: Path) -> None:
+    import os
+    import subprocess
+    import sys
+
+    env = {k: v for k, v in os.environ.items() if k != "INGEST_DATABASE_URL"}  # so the read fails before any connection
+    done = subprocess.run([sys.executable, "-m", "ingest.analysis_facts", "kz", str(tmp_path / "f.json"), str(tmp_path / "k.json")],
+                          capture_output=True, text=True, cwd=Path(__file__).resolve().parents[1], env=env, check=False)
+    assert done.returncode == 1 and "stopped by a fault (KeyError)" in done.stdout
+    assert "INGEST_DATABASE_URL" not in done.stdout + done.stderr and "Traceback" not in done.stdout + done.stderr

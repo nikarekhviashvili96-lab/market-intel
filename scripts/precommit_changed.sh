@@ -24,11 +24,12 @@ rc=0
 if [ "${#py_files[@]}" -gt 0 ]; then
   py="$(bash scripts/venv_python.sh)" || exit 2
   "$py" -m py_compile "${py_files[@]}" || rc=1
-  # One test is left to GitHub (owner, 2026-12-26, P-019): the newsletter guard's 3-second timing test measures the
-  # machine as much as the guard, and on a loaded computer it stopped commits that had nothing to do with it. The test
-  # and its limit are unchanged, and the `unit` gate (scripts/test.sh) still runs it on every pull request, where a
-  # failure blocks the merge. tests/test_commit_hook_leaves_one_test_to_ci.py holds this list to exactly that one test.
-  ci_only=(--deselect "tests/test_newsletter_guard.py::test_long_hostile_text_is_judged_in_time")
+  # Two tests are left to GitHub (owner, 2026-12-26, P-019, and 2026-12-27): the newsletter guard's two timing tests
+  # (3 and 10 seconds) measure the machine as much as the guard, and on a loaded computer they stopped commits that
+  # had nothing to do with them. The tests and their limits are unchanged, and the `unit` gate (scripts/test.sh) still
+  # runs them on every pull request, where a failure blocks the merge.
+  # tests/test_commit_hook_leaves_one_test_to_ci.py holds this list to exactly these two tests.
+  ci_only=(--deselect "tests/test_newsletter_guard.py::test_long_hostile_text_is_judged_in_time" --deselect "tests/test_newsletter_guard.py::test_a_source_made_of_figures_does_not_hold_the_guard_up")
   "$py" -m pytest -q -x --no-header -p no:cacheprovider "${ci_only[@]}" >/dev/null 2>&1 \
     || { "$py" -m pytest -q -x -p no:cacheprovider "${ci_only[@]}"; rc=1; }
   [ "$rc" -eq 0 ] && echo "pre-commit: python ok (${#py_files[@]} file(s), pytest)"

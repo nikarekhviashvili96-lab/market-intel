@@ -19,13 +19,14 @@ related:
 Goal: build the approved plans PLAN-0007 … PLAN-0016; protect the automatic newsletter of 3 January 2027 (freeze from 1 January 12:00 UTC until the owner has seen that issue). Companies is not planned: the owner writes its intent first.
 
 - [ ] Generate (PLAN-0007): #202–#204, #206 merged; owed — one Generate on live by the owner
-- [ ] Today (PLAN-0008): #222 merged; #229 open — two phone speed misses, "Market mood" waits for the owner's look at its test
+- [ ] Today (PLAN-0008): #222 merged; #229's blocks came with the new design (#254); "Market mood" waits for the owner's look at its test
+- [ ] The new design (owner's order of 2026-12-26): #249, #254, #258 merged and live; leftovers and the owner's look signed in
 - [ ] Investing tab (PLAN-0009): #207, #208, #210, #212 merged; the owner's look
-- [ ] Emerging Markets figures and pages (PLAN-0010, PLAN-0012 PR 1, PLAN-0013): #214, #217, #218, #228, #243 merged; the owner's look signed in; the Armenian rate (D-144)
-- [ ] The Weekly (PLAN-0011): T1–T7 merged (#230, #227, #234); the workflow (T9) only after the issue of 3 January
-- [ ] Emerging Markets analysis (PLAN-0014): #241 open, T3 and T6 done; the migration, the model run and the viewer rule wait for the owner's word
-- [ ] Euro area, UK, Japan (PLAN-0015): #240 open (figures, three migrations) — merge by 30 December with a green feeds run, or after 3 January; the pages not built
-- [ ] Research (PLAN-0016): T1, T1b, T2, T2b, T4, T4b, T5, T6 built in #238 and #239, T3's migration in #233 — none merged; no run before the owner has read the methods, the Georgian headings and the host list; T7 and T8 not started
+- [ ] Emerging Markets figures and pages (PLAN-0010, PLAN-0012 PR 1, PLAN-0013): #214, #217, #218, #228, #243 and Armenia's rate #265 merged; the owner's look signed in
+- [ ] The Weekly (PLAN-0011): T1–T7 merged (#230, #227, #234); T8, the portfolio sentence, staged on `weekly-portfolio-line`; the workflow (T9) only after the issue of 3 January
+- [ ] Emerging Markets analysis (PLAN-0014): #251 merged (migration, workflow, one Kazakhstan text stored); T7, the owner's block, staged on `em-analysis-block-2`; T8's pictures; the viewer rule waits for the owner
+- [ ] Euro area, UK, Japan (PLAN-0015): figures #252 and pages #259 merged; the owner's look
+- [ ] Research (PLAN-0016): T1–T6 and the workflow of T7 merged (#245, #246, #248, #253, #260, #264); the one probe (run 52025259792) failed 5 of 14 proofs — stopped; the probe's repair and one more run are the owner's order of 2026-12-27; no Overview, no T8
 - [ ] Older items owed to the owner: the list under "open items carried" below; `/approve live 0002`, `/approve live 0004`
 <!-- auto: current-phase:end -->
 

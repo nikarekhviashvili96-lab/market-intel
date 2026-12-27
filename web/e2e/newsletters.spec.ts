@@ -18,7 +18,7 @@
 //   "stored markup"      a stored body full of markup and script addresses is shown as text and runs nothing.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { E2E_SITE_URL, FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { DEMO_PORTFOLIO, E2E_SITE_URL, FAKE_URL, SELL_PORTFOLIO, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const LIST = "/regulatory/newsletter";
 const NAME = "International Regulatory Review";
@@ -787,6 +787,8 @@ test("stored markup and script addresses are shown as text: nothing of them runs
 // in the shape ingest/weekly_render.py stores. ----
 
 const WEEKLY = "/markets/weekly";
+// PLAN-0011 T8 (SPEC-0020 REQ-2004): the page's fixed line when no portfolio is flagged "Show on Today"
+const NO_FLAGGED_LINE = "No figures for this week: no portfolio is flagged “Show on Today”.";
 const marketTabs = (page: Page) => page.getByRole("navigation", { name: "Markets", exact: true });
 const line = (text: string, n: number) => ({ text, link: `https://example.test/source/${n}` });
 const aiItem = (n: number) => ({
@@ -894,7 +896,9 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(page.getByTestId("weekly-week")).toHaveText("December 12 – 18, 2026");
       await expect(page.getByTestId("issue-facts")).toHaveText("Draft · Weekly · 1 min read");
       await expect(letter.getByRole("heading", { level: 2 })).toHaveText(["Part one — Investment", "Part two — AI", "Not in this issue", "Could not be read"]);
-      await expect(letter.getByRole("heading", { level: 3 })).toHaveText(["The week in the markets"]);
+      // PLAN-0011 T8: the page's own section follows; no portfolio is flagged here, so it holds its fixed line
+      await expect(letter.getByRole("heading", { level: 3 })).toHaveText(["The week in the markets", "Your portfolio against its benchmark"]);
+      await expect(page.getByTestId("weekly-portfolio")).toHaveText(NO_FLAGGED_LINE);
       // AC-2018: which line stands under which paragraph; only the newspaper's headline is marked
       const paragraphs = page.getByTestId("weekly-paragraph");
       expect(await paragraphs.evaluateAll((ps) => ps.map((p) => p.querySelector("a")?.textContent ?? null))).toEqual(WEEK.market.map((p) => p.source?.text ?? null));
@@ -946,4 +950,109 @@ test("the letter — print layout: A4, one or two pages for the longest letter, 
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   expect(await page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('[data-testid="weekly-paragraph"] p')!).color])).toEqual(["rgb(255, 255, 255)", "rgb(21, 24, 30)"]); // white paper, the light ink of the owner's order of 2026-12-26 (#15181E)
   await page.screenshot({ path: "test-results/screens/letter-print.png", fullPage: true });
+});
+
+// ---- PLAN-0011 T8 (SPEC-0020 REQ-2004, AC-2003, AC-2013 page; ADR-0107): "Your portfolio against its benchmark". The
+// made-up demo portfolio of the fake Supabase is flagged "Show on Today"; nothing here is the owner's. ----
+
+type SavedReturn = { user_id: string; week: string; portfolio_pct: number; benchmark_pct: number; computed_at: string };
+const savedReturns = async () => (await (await fetch(`${FAKE_URL}/__fake/weekly-returns`)).json()) as SavedReturn[];
+/** Which portfolio the database says is flagged — and the site is told, so that its kept answers are thrown away. */
+const flag = (id: string) => post(`/__fake/today?flag=${id}`);
+const signed = (v: number, unit: string) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}${unit}`;
+const PORTFOLIO_WORDS = ["Your portfolio", "against its benchmark", "blended benchmark", "percentage points", "Computed on", "No figures for this week", "Show on Today"];
+
+test("the letter — the portfolio line: computed and saved once in the owner's session, the same from then on, on the page and on paper; a viewer and an account without a role get nothing of it", async ({ page, context }) => {
+  test.setTimeout(180_000);
+  const id = await store(letterOf("December 19, 2026"));
+  const address = `${WEEKLY}/${id}`;
+  await flag(DEMO_PORTFOLIO);
+  await logIn(page);
+
+  // before anything is saved: a viewer and an account without a role. Nothing is computed, nothing saved, and the raw
+  // answer — the page as sent, with everything the browser is given to draw it — holds no word of the section
+  const nothingOfIt = async (role: "viewer" | "none", numbers: string[]) => {
+    await be(role);
+    await page.goto("about:blank");
+    for (const where of [WEEKLY, address]) {
+      await post("/__fake/counts");
+      const body = await (await context.request.get(where)).text();
+      const counts = (await (await fetch(`${FAKE_URL}/__fake/counts`)).json()) as { detail: Record<string, number> };
+      expect(body, `${role}, ${where}`).toContain("could not be found");
+      for (const word of [...PORTFOLIO_WORDS, ...numbers]) expect(body, `${role}, ${where}: "${word}"`).not.toContain(word);
+      const asked = Object.keys(counts.detail).filter((shape) => /weekly_returns|portfolio\.(portfolios|lots|sales|asset_classes)/.test(shape));
+      expect(asked, `${role}, ${where}: no record of the portfolio is asked for, and nothing is written`).toEqual([]);
+    }
+    await page.goto(address);
+    await expect(page.getByText("could not be found")).toBeVisible();
+    await expect(page.getByTestId("weekly-portfolio")).toHaveCount(0);
+    await be("owner");
+  };
+  for (const role of ["viewer", "none"] as const) await nothingOfIt(role, []);
+  expect(await savedReturns(), "nobody but the owner saves a week").toEqual([]);
+
+  // the owner opens the letter: one row, and the sentence made of exactly that row
+  await page.goto(address);
+  const line = page.getByTestId("weekly-portfolio");
+  await expect(line).toHaveAttribute("data-kind", "figures");
+  const rows = await savedReturns();
+  expect(rows).toHaveLength(1);
+  const [row] = rows;
+  expect(Object.keys(row).sort(), "the five columns of ADR-0107 and nothing else").toEqual(["benchmark_pct", "computed_at", "portfolio_pct", "user_id", "week"]);
+  expect(row.week).toBe("2026-12-18");
+  for (const v of [row.portfolio_pct, row.benchmark_pct]) expect(Math.round(v * 100) / 100, "saved to two decimals").toBe(v);
+  const day = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(row.computed_at));
+  const difference = Math.round((row.portfolio_pct - row.benchmark_pct) * 100) / 100;
+  const sentence = `Your portfolio returned ${signed(row.portfolio_pct, "%")} in this week and its blended benchmark ${signed(row.benchmark_pct, "%")}: a difference of ${signed(difference, "")} percentage points. Computed on ${day}.`;
+  await expect(line).toHaveText(sentence);
+  const letter = page.getByTestId("weekly-issue");
+  await expect(letter.getByRole("heading", { level: 3 })).toHaveText(["The week in the markets", "Your portfolio against its benchmark"]);
+  await expect(page.getByTestId("weekly-part-one").locator(":scope > :last-child"), "it closes Part one").toHaveText(sentence);
+  await expect(line.locator("a")).toHaveCount(0);
+  await noSidewaysScroll(page);
+  await page.screenshot({ path: "test-results/screens/letter-portfolio-line.png", fullPage: true });
+
+  // on paper too
+  await page.emulateMedia({ media: "print" });
+  await expect(line).toBeVisible();
+  await expect(line).toHaveText(sentence);
+  await page.emulateMedia({ media: null });
+
+  // opened again: nothing is written a second time
+  await post("/__fake/counts");
+  await page.reload();
+  await expect(line).toHaveText(sentence);
+  let counts = (await (await fetch(`${FAKE_URL}/__fake/counts`)).json()) as { detail: Record<string, number> };
+  expect(Object.keys(counts.detail).filter((shape) => shape.startsWith("POST portfolio.weekly_returns"))).toEqual([]);
+
+  // the book changes — another portfolio is flagged, and the site's kept answers are thrown away: the week keeps the
+  // figures it was first saved with, on the letter and from the list, and there is still one row
+  await flag(SELL_PORTFOLIO);
+  await post("/__fake/counts");
+  await page.goto(WEEKLY);
+  await expect(page.getByTestId("issue-card")).toHaveCount(1);
+  await expect(page.getByTestId("issues-list"), "the list shows no figure").not.toContainText("Your portfolio");
+  await page.goto(address);
+  await expect(line).toHaveText(sentence);
+  counts = (await (await fetch(`${FAKE_URL}/__fake/counts`)).json()) as { detail: Record<string, number> };
+  expect(Object.keys(counts.detail).filter((shape) => shape.startsWith("POST portfolio.weekly_returns"))).toEqual([]);
+  expect(await savedReturns()).toEqual(rows);
+
+  // with the row saved: still nothing of it for a viewer or an account without a role — not its words, not its figures
+  const figures = [signed(row.portfolio_pct, "%"), signed(row.benchmark_pct, "%"), `${signed(difference, "")} percentage`];
+  for (const role of ["viewer", "none"] as const) await nothingOfIt(role, figures);
+  expect(await savedReturns()).toEqual(rows);
+});
+
+test("the letter — the portfolio line: no flagged portfolio — the fixed line, and nothing is saved", async ({ page }) => {
+  const id = await store(letterOf("December 19, 2026"));
+  await logIn(page);
+  await page.goto(WEEKLY); // the list saves nothing either
+  await expect(page.getByTestId("issue-card")).toHaveCount(1);
+  await page.goto(`${WEEKLY}/${id}`);
+  const line = page.getByTestId("weekly-portfolio");
+  await expect(line).toHaveAttribute("data-kind", "none");
+  await expect(line).toHaveText(NO_FLAGGED_LINE);
+  expect(await line.evaluate((el) => /\d/.test(el.textContent ?? "")), "the fixed line holds no number").toBe(false);
+  expect(await savedReturns()).toEqual([]);
 });

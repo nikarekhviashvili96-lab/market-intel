@@ -10,6 +10,7 @@ import { ISSUE_PLACES, readIssues } from "@/lib/issues";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 import { parseWeeklyRow, weeklyCard } from "@/lib/weekly-issue";
+import { loadWeeklyPortfolio } from "@/lib/weekly-portfolio";
 
 const KIND = "weekly";
 
@@ -27,6 +28,9 @@ async function Letters() {
   const role = await roleAnswer(supabase);
   if (role.error || role.data !== "owner") notFound();
   const letters = await readIssues(supabase, KIND, parseWeeklyRow);
+  // REQ-2004 (PLAN-0011 T8): opening the list also saves the newest letter's week, if it has no figures yet; the list
+  // itself shows none of them, and an older letter's week is saved when that letter is opened
+  if (letters.length) await loadWeeklyPortfolio(supabase, letters[0].periodEnd, new Date());
   return (
     <main className="flex flex-col gap-[var(--card-gap)]">
       <PageTitle title={ISSUE_PLACES[KIND].title} />
