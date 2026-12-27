@@ -2,9 +2,9 @@
 id: SPEC-0008
 type: spec
 title: AI Digest and news sentiment — Claude writes the words, the engine every number
-status: approved
+status: draft
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-27
 intent: "[[intent]]"
 adrs:
   - "[[ADR-0100-stack-and-hosting]]"
@@ -57,7 +57,7 @@ waits for `/approve spec 0008`.
   reason)`. Append-only; row-level security: the owner reads (a viewer, no role and `anon` get nothing), the job role
   (`ingest_writer`) inserts and reads, the AI role reads nothing and writes nothing.
 - **REQ-805 UI.** Overview top, and the same on `/markets/digest` (the good digests by date, newest first): the
-  headline, "Close of <date> · written <time> Tbilisi", a link to the archive; four boxes (Equities · Rates & FX ·
+  headline, "Close of <date> · written <time> Tbilisi", a link to the full digest; four boxes (Equities · Rates & FX ·
   Commodities · Macro, 2×2 on a desktop, one column on a phone), each with 2–4 engine mini tiles (value, day change
   with an arrow, an "Unusual move" badge) and the AI's sentences, a cited cause as a small link to its headline; a
   full-width market sentiment box — VIX on a band gauge (calm < 15, normal 15–20, elevated 20–30, stress > 30, labelled
@@ -88,10 +88,11 @@ waits for `/approve spec 0008`.
     the market sentiment box, the risks, and watch next;
   - three small charts over the last 30 digests: net sentiment around zero, VIX over the bands, and breadth, with a
     table view;
-  - the archive: date, version, writing time, headline and net-sentiment chip for each digest. Each archived digest opens
-    on the same page with its own day's figures.
+  - **no archive** (owner, 2026-12-27): the page shows today's digest and the trend charts only. There is no list of
+    earlier digests and no link to one, on a computer or a phone. Earlier digests stay in the database, because the
+    writer and the charts read them; nothing is deleted. An old address with a date (`?date=`) opens today's digest.
 
-  The card's archive link sits beside the headline (below it on a phone).
+  The card's link to the full digest sits beside the headline (below it on a phone).
 - **REQ-810 Regenerate** (owner only, on the card and the page). `.github/workflows/regenerate.yml` runs
   `python -m ingest --feeds-only` (News and Radar; prices stay at the last close), then `digest.yml` (now also a
   reusable workflow). The card shows "Prices: close of … · news to … · written … Tbilisi".
@@ -110,7 +111,7 @@ waits for `/approve spec 0008`.
 - **REQ-811 One digest per data date** (owner, 2026-12-11, replacing REQ-810's versions). `digest_date` is the data date
   (the newest close). A good digest replaces that date's row in place, with a new written time and "news to" time, and
   its judgements are replaced too; a rejected attempt is kept beside it (one per date) until a good one replaces it.
-  No v1/v2 on the card, the page, the archive or in the URL (`?date=` only); the archive has one entry per date.
+  No v1/v2 on the card, the page or in the URL; one digest is kept per date.
   Migration `20261212000100`: keep the newest digest of each date, delete the rest with their judgements, add a unique
   index on (`digest_date`, `status`), and let `ingest_writer` update and delete digests and delete judgements.
 - **REQ-812 Guard: hard rules reject, format rules retry.** Only an invented number, an uncited cause or outside event,
@@ -144,8 +145,8 @@ waits for `/approve spec 0008`.
   read 0 rows and cannot write; `ingest_writer` inserts; nobody updates or deletes.
 - **AC-804** (REQ-802, REQ-803) One manual dispatch on live: the run is green, its log shows counts only, and the
   Overview card shows the stored digest.
-- **AC-805** (REQ-805) Playwright at 375 and 1440 px with made-up sample data: the digest card, the archive, a
-  sentiment chip with its reason, the donut in both modes; no sideways scroll.
+- **AC-805** (REQ-805) Playwright at 375 and 1440 px with made-up sample data: the digest card, no archive list and no
+  link to one (an address with `?date=` shows today's digest), a sentiment chip with its reason, the donut in both modes; no sideways scroll.
 - **AC-806** (REQ-808) Guard unit tests: a pattern word passes in "Our read" and is rejected in a section; an outside
   event without a cited headline is rejected in a section, in "Our read" and in a risk, and passes with one; a risk tied
   to no number and no headline is rejected. Facts tests: YTD, 1-year percentile, the previous digest of an earlier date.
@@ -154,10 +155,10 @@ waits for `/approve spec 0008`.
   News and Radar run, no series is fetched.
 - **AC-808** (REQ-809, REQ-810) Playwright at 375 and 1440 px, light and dark, with made-up samples: the card (dates
   line, Regenerate with runs left, the link beside the headline), the full page (context, Our read, changes, risks,
-  trends, archive) and an archived day. One real Regenerate on live.
+  trends). One real Regenerate on live.
 - **AC-809** (REQ-811) Database test (CI): two regenerations of one date leave exactly one row, with the second one's
   headline and judgements; a rejected attempt is kept beside it and cleared by the next good one. Playwright: no version
-  number on the card or the page, one archive entry per date, no `&v=` link.
+  number on the card or the page, no `&v=` link.
 - **AC-810** (REQ-812) Guard tests: format-only problems are stored with a warning; a hard problem in a badly sized block
   still rejects; the retry path — the first answer's list goes to `feedback.json` and the step output asks for a second
   attempt, a clean second attempt is stored without a warning, a still-short one with a warning, a hard one in both is
