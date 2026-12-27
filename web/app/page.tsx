@@ -578,7 +578,8 @@ async function RatesBlock() {
   const chart = ({ id, title, lines, rows, latest, note }: RateChart) => (
     <div key={id} className="flex min-w-0 flex-col gap-3" data-chart-of={id}>
       <h3 className="type-body font-semibold">{title}</h3>
-      <LinesChart data={rows} xKey="date" xFormat="date" lines={lines} unitSymbol="%" />
+      {/* two or three charts share the row from 1024 px: each is as narrow as a phone's, so it gets a phone's dates */}
+      <LinesChart data={rows} xKey="date" xFormat="date" lines={lines} unitSymbol="%" narrow={charts.length > 1} />
       <ul className="type-body flex flex-col gap-1 text-ink-2 tabular-nums">
         {latest.map((l) => (
           <li key={l.name} data-testid="rates-latest">
