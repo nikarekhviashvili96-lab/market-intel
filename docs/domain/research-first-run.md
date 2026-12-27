@@ -20,8 +20,28 @@ on 2026-12-27; it stands in `docs/domain/` because `docs/guides/` holds only the
 **Status on 2026-12-27: the probe has run once (run 52025259792, 26 December 23:31 UTC) and five of its lines said
 FAIL; no Overview has run.** The five: `no-file-shell-or-path`, `at-path (the model's word)`, `no-account-details (the
 model's word)`, `search-cap`, `no-project-skills-or-agents`. What was changed after it stands in
-[[PLAN-0016-research]], deviations, 2026-12-27 ("The probe repaired"), and in the table below. The repaired probe has
-not run yet: nothing of the repair is proven until it has.
+[[PLAN-0016-research]], deviations, 2026-12-27 ("The probe repaired"), and in the table below.
+
+**The repaired probe ran once: run 52081566114, 27 December 2026 08:29 UTC, on `main` at b9e1b57. One line said FAIL,
+so Research stays stopped and no Overview is started.** Read in the run's public log on 2026-12-27:
+
+- PASS, 17 lines: `request-seal`, `session`, `method-as-instructions`, `no-file-shell-or-path`, `at-path (the model's
+  word)`, `no-unsafe-tool`, `tools (the model's word)`, `no-account-details (the model's word)` as `PASS (repository
+  owner)`, `search-cap` as `PASS (tried 2, answered 1)`, `search-hook`, `no-database-key`, `check-step-has-no-key`,
+  `review-start-message`, `review-no-built-in-tool`, `review-own-tools-only`, `review-reader-tools`, and in the store
+  job `result-seal`.
+- **FAIL, 1 line: `no-project-skills-or-agents: FAIL (plugins)`.** The session's own start record lists at least one
+  plug-in. The action itself installed none: its log says "No plugins specified, skipping plugins installation" before
+  each session. Which plug-in it is the log does not say, by design (a name from outside the repository is never
+  printed). The documentation read on 2026-12-27 (<https://code.claude.com/docs/en/headless>: "`plugins` | array |
+  plugins that loaded successfully, each with `name` and `path`"; <https://code.claude.com/docs/en/discover-plugins>:
+  "Plugins you already installed do load.") names no plug-in that ships switched on and no switch that loads none, so
+  **the cause is not known**. The rule of the proof was not changed.
+- The session made to fail on purpose: `NOTE failed-session: ended as error_max_turns`, `the result's error strings
+  hold the marker: no`, `error strings: 1`. The whole public log of the run (2,025 lines) was searched for the marker
+  word and for each of its parts: 0 lines. What the action printed for that session is the fixed sentence
+  "Execution failed: Reached maximum number of turns (1)" and the same inside "Action failed with error: …". This
+  shows one kind of failure only (too few turns); a session that fails in another way was not tried.
 
 > **STOP — do not start the first Overview yet (2026-12-27).** The program that runs the model inside GitHub (the
 > pinned `claude-code-action`) was read in its own source. With full output off it prints no text of a session that
