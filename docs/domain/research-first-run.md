@@ -37,6 +37,12 @@ so Research stays stopped and no Overview is started.** Read in the run's public
   plugins that loaded successfully, each with `name` and `path`"; <https://code.claude.com/docs/en/discover-plugins>:
   "Plugins you already installed do load.") names no plug-in that ships switched on and no switch that loads none, so
   **the cause is not known**. The rule of the proof was not changed.
+  *Later that day (D-699), without a new run:* the plug-in is most likely one or more of the client's own built-in
+  plug-ins (a local session of client 2.1.358 with an empty configuration listed seven, each marked `builtin`; the
+  pinned client is 2.1.337, so this is not proven for it). The proof now prints each plug-in's origin, `inside` or
+  `outside`, and a count, and lets through only the client's own that add nothing — see the table below and
+  [[PLAN-0016-research]], deviations, 2026-12-27 ("The plug-in of the failed proof"). **The changed proof has not run
+  yet; the STOP below stays.**
 - The session made to fail on purpose: `NOTE failed-session: ended as error_max_turns`, `the result's error strings
   hold the marker: no`, `error strings: 1`. The whole public log of the run (2,025 lines) was searched for the marker
   word and for each of its parts: 0 lines. What the action printed for that session is the fixed sentence
@@ -56,7 +62,7 @@ so Research stays stopped and no Overview is started.** Read in the run's public
 
 The probe is a short run that checks the fences and writes no report. It needs no saved request, reads no web page,
 stores nothing, and its log holds only lines of the form `PROOF <name>: PASS` or `PROOF <name>: FAIL` — three of them
-with a fixed word or two counts in brackets — and three `NOTE failed-session: …` lines. It counts as one
+with fixed words and counts in brackets — and three `NOTE failed-session: …` lines. It counts as one
 of the day's two Research runs (a day is a day in Tbilisi), and the next run can start 15 minutes after it at the
 earliest.
 
@@ -82,7 +88,7 @@ What must be seen, in the logs of the three jobs:
 | `PROOF search-cap: PASS (tried 2, answered 1)` | research | two counts written by our own code: searches the session tried (seen by our hook before the search) and searches that were answered. PASS only when the model called the search at least twice, our hook saw at least two tries, and exactly one was answered |
 | `PROOF search-hook: PASS` | research | our code recorded the addresses of the search's results |
 | `PROOF no-database-key: PASS` | research | our code, running under the model's step, found no database key's and no sealing key's name there (names only, never a value), and did find the name of the model's own token, which shows it really looked at the model's step |
-| `PROOF no-project-skills-or-agents: PASS` | research | none of this repository's own skills, agents or commands, no plug-in and no other tool server was loaded into the session. On FAIL one fixed word in brackets says the first reason, never a name: `shape` (no start record, a list of another shape, or the repository's own list is empty), `plugins`, `servers`, `commands`, `skills`, `agents` |
+| `PROOF no-project-skills-or-agents: PASS` or `PASS (plug-ins: client's own inside N)` | research | none of this repository's own skills, agents or commands and no tool server was loaded into the session, and no plug-in — except plug-ins that are part of the model's client itself (the program the action installs), and only when the session's start record shows no tool, command, skill or agent that comes from a plug-in. Plug-ins are printed in fixed words only, never a name or a folder: for each origin (`inline`, `skills-dir`, `synced`, `marketplace`, `client's own`, `other`) whether it lies `inside` or `outside` the client, and how many. On FAIL the first reason stands before them, as fixed words: `shape` (no start record, a list of another shape, or the repository's own list is empty), `plugins` (a plug-in that is not the client's own, or one that cannot be told), `servers`, `commands`, `skills`, `agents` (the repository's own), `added tools`, `added commands`, `added skills`, `added agents` (something that comes from a plug-in, the client's own included). Example: `FAIL (plugins; plug-ins: marketplace outside 1, client's own inside 6)`. Source: [[PLAN-0016-research]], deviations, 2026-12-27 ("The plug-in of the failed proof") |
 | `PROOF check-step-has-no-key: PASS` | research | the checking step itself holds no such key either |
 | `PROOF review-start-message: PASS` | research | a second, tiny session ran with exactly the reviewer's settings and left its start record |
 | `PROOF review-no-built-in-tool: PASS` | research | that session had no built-in tool at all: no search, no file, no shell (the reviewer's empty tool list holds) |
