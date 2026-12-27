@@ -18,13 +18,19 @@ related:
 
 - **Phase and goal:** F4 — "finish everything except Companies" by 27 December (owner, 2026-12-25); PLAN-0007 … PLAN-0016 approved and being built; the newsletter freeze starts 1 January 2027 12:00 UTC.
 - **Last done** ([[EP-2026-12-26-6f1d5fc3]]): on `main` (head f9f4089, `gates` green) and live — the new design on every page (#249, #254, #258), the pages of the Euro area, the United Kingdom and Japan (#252, #259), Armenia's page with its dram rate (#265), the Emerging Markets analysis job (#251), Research's code, migration and workflow (#245, #246, #248, #253, #260, #264). The one Research probe failed 5 of 14 proofs, so Research is stopped: no Overview.
-- **Next step:** the owner's order of 2026-12-27 (seven items, `tasks/todo.md` "Batch resume"): commit the two staged pieces (the analysis block, the Weekly's portfolio sentence), repair the Research probe and run it once, PDF reading limits, design leftovers, FRED's terms.
-- **Waiting for the owner:** the first Overview (only after every proof passes); the look at the new pages signed in; the first real Generate on a country page; `/approve live 0002`, `/approve live 0004`.
+- **Done since, on 2026-12-27** ([[EP-2026-12-27-09974b11]]): the owner's order of that day worked to its end — merged on green #269 … #277: the analysis block on the country pages, the Weekly's portfolio sentence, the Research probe's repair, the PDF limits, the design leftovers with the block's pictures. The repaired probe (run 52081566114) printed 17 PASS and one FAIL (`no-project-skills-or-agents`, reason `plugins`), so Research stays stopped.
+- **Next step:** the owner's decisions in `tasks/todo.md`, "Batch resume": D-699 (the plug-in the Research session lists), D-703 (FRED's terms on storing), D-702 (REQ-2511), D-700 (GitHub's check at its 30-minute limit).
+- **Waiting for the owner:** D-699, D-703, D-702, D-700; the first Overview (only after every proof passes); the look at the new pages signed in; the first real Generate on a country page; `/approve live 0002`, `/approve live 0004`.
 <!-- auto: current-state:end -->
 
 ## სესიების ჟურნალი (ახალი ზემოთ)
 
 <!-- auto: log:start -->
+### 2026-12-27 · [[EP-2026-12-27-09974b11]] · The owner's order of 27 December worked to its end; Research still stopped
+- Merged on green and live: #270 (the analysis block), #271 (the Weekly's portfolio sentence, security review: no finding), #272 (the second timing test on GitHub only), #273 (the probe's repair), #275 (design leftovers and 28 pictures), #276 (PDF: 300 seconds, a table never quoted, a refused document named; two security rounds), and the records #269, #274, #277. Nothing reverted.
+- The one probe run of the day, 52081566114: 17 PASS, `no-project-skills-or-agents: FAIL (plugins)`. The marker word of the session made to fail is not in the public log. No Overview, no T8. The lines: [[research-first-run]].
+- Read, nothing changed: the 15 new FRED series in the nightly run (all "success"); FRED's terms, whose legal page forbids storing its content (D-703).
+- Not verified: any signed-in page on live; a real PDF with the new rule; a session failing in any way other than its turn limit. Two checks ran out of GitHub's 30 minutes with no test failed and passed when started again (D-700).
 ### 2026-12-27 · [[EP-2026-12-27-09974b11]] · The night of 26–27 December checked against `main` after a restart
 - The laptop was restarted and `/session-close` was not run for [[EP-2026-12-26-6f1d5fc3]]; its automatic entry below was compared with GitHub on 2026-12-27 05:50 UTC and stands: #244 … #268 are merged (the list is in `tasks/todo.md`, "Batch resume"), `main` is f9f4089 with `gates` green, and the ingest and digest runs since then are green. One wording to read with care: design pull request 1 is #249, and the figures of the three economies came with #252, which replaced #240.
 - Not merged at the restart, both found staged and whole: the analysis block (worktree `em-figures-0010`, branch `em-analysis-block-2`) and the Weekly's portfolio sentence (worktree `weekly-0011`, branch `weekly-portfolio-line`). Draft #266 is still open and is replaced by the first.
