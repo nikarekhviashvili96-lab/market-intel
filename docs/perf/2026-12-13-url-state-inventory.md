@@ -30,7 +30,7 @@ server keys); the test opens every row with a nonsense value and expects the def
 | 8 | News | Topic chips | `app/components/FeedCards.tsx` (`Chips`), `app/markets/news/page.tsx` | `c` | all | push | server | already |
 | 9 | News | Donut: category / sentiment | `app/markets/news/page.tsx` | `d` | category | push | server | already |
 | 10 | News | Pager | `app/components/Pager.tsx`, `app/markets/news/page.tsx` | `page` | 1 | push | server | already |
-| 11 | Digest | Day (the archive list) | `app/markets/digest/page.tsx` | `date` | the newest | push | server | already |
+| 11 | Digest | Day (the archive list) — **removed 2026-12-27** by the owner's order: the archive is gone and `date` selects nothing; an address with it shows the newest digest (`web/e2e/digest.spec.ts`) | `app/markets/digest/page.tsx` | `date` | the newest | — | — | removed |
 | 12 | Series | Chart range 1Y / 5Y / 10Y | `app/components/SeriesView.tsx` | `range` | `1Y` | replace | browser | new |
 | 13 | Company | Price chart range (8 ranges) | `app/company/[symbol]/PriceChart.tsx` | `range` | `1D` | replace | browser | new |
 | 14 | Company | Price chart currency (own / USD) | `app/company/[symbol]/PriceChart.tsx` | `ccy` | own (`local`) | replace | browser | new |

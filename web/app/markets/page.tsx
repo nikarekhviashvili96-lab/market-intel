@@ -84,7 +84,7 @@ async function OverviewPage() {
       <div className="-mt-2">
         <Updated at={pricesAt} what="Prices updated" />
       </div>
-      {digests[0] ? <DigestCard digest={digests[0]} title="Today's digest" archiveLink owner={loaded.role === "owner"} /> : null}
+      {digests[0] ? <DigestCard digest={digests[0]} title="Today's digest" pageLink owner={loaded.role === "owner"} /> : null}
       {top ? (
         <section aria-label={top.title === "Markets" ? "Latest figures" : top.title} className="flex flex-col gap-3">
           <h2 className="type-card-title">{top.title}</h2>
