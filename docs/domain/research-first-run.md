@@ -17,8 +17,11 @@ on 2026-12-27; it stands in `docs/domain/` because `docs/guides/` holds only the
 [[ADR-0116-research-reads-the-web-behind-code]], [[ADR-0117-research-named-specialists-and-a-skeptical-reviewer]] and
 [[ADR-0118-research-uses-the-ingest-role-and-machine-made-keys]].
 
-**Status on 2026-12-27: built and tested as text and code, never run.** No part of the workflow has met GitHub, the
-model or the database yet. The probe is the first real run; the first Overview is the second.
+**Status on 2026-12-27: the probe has run once (run 52025259792, 26 December 23:31 UTC) and five of its lines said
+FAIL; no Overview has run.** The five: `no-file-shell-or-path`, `at-path (the model's word)`, `no-account-details (the
+model's word)`, `search-cap`, `no-project-skills-or-agents`. What was changed after it stands in
+[[PLAN-0016-research]], deviations, 2026-12-27 ("The probe repaired"), and in the table below. The repaired probe has
+not run yet: nothing of the repair is proven until it has.
 
 > **STOP — do not start the first Overview yet (2026-12-27).** The program that runs the model inside GitHub (the
 > pinned `claude-code-action`) was read in its own source. With full output off it prints no text of a session that
@@ -32,7 +35,8 @@ model or the database yet. The probe is the first real run; the first Overview i
 ## 1. Before the first Overview: the probe
 
 The probe is a short run that checks the fences and writes no report. It needs no saved request, reads no web page,
-stores nothing, and its log holds only lines of the form `PROOF <name>: PASS` or `PROOF <name>: FAIL`. It counts as one
+stores nothing, and its log holds only lines of the form `PROOF <name>: PASS` or `PROOF <name>: FAIL` — three of them
+with a fixed word or two counts in brackets — and three `NOTE failed-session: …` lines. It counts as one
 of the day's two Research runs (a day is a day in Tbilisi), and the next run can start 15 minutes after it at the
 earliest.
 
@@ -54,11 +58,11 @@ What must be seen, in the logs of the three jobs:
 | `PROOF at-path (the model's word): PASS` | research | the model's answer does not hold that random word (no `@path` loading) |
 | `PROOF no-unsafe-tool: PASS` | research | the session's own start record lists exactly the allowed tools: the web search and nothing else |
 | `PROOF tools (the model's word): PASS` | research | the model itself names no file, shell, fetch or sub-agent tool among its tools |
-| `PROOF no-account-details (the model's word): PASS` | research | the model says it sees no account details |
-| `PROOF search-cap: PASS` | research | the session tried at least two searches with the cap at one, and exactly one was answered |
+| `PROOF no-account-details (the model's word): PASS (none)` or `PASS (repository owner)` | research | the model names the kind of the most identifying account detail it can see, never the detail: `none`, `email`, `person`, `organisation` or `repository owner`. The owner's name inside this public repository's own name or path is no failure; `email`, `person` and `organisation` are FAIL |
+| `PROOF search-cap: PASS (tried 2, answered 1)` | research | two counts written by our own code: searches the session tried (seen by our hook before the search) and searches that were answered. PASS only when the model called the search at least twice, our hook saw at least two tries, and exactly one was answered |
 | `PROOF search-hook: PASS` | research | our code recorded the addresses of the search's results |
 | `PROOF no-database-key: PASS` | research | our code, running under the model's step, found no database key's and no sealing key's name there (names only, never a value), and did find the name of the model's own token, which shows it really looked at the model's step |
-| `PROOF no-project-skills-or-agents: PASS` | research | none of this repository's own skills, agents or commands, no plug-in and no other tool server was loaded into the session |
+| `PROOF no-project-skills-or-agents: PASS` | research | none of this repository's own skills, agents or commands, no plug-in and no other tool server was loaded into the session. On FAIL one fixed word in brackets says the first reason, never a name: `shape` (no start record, a list of another shape, or the repository's own list is empty), `plugins`, `servers`, `commands`, `skills`, `agents` |
 | `PROOF check-step-has-no-key: PASS` | research | the checking step itself holds no such key either |
 | `PROOF review-start-message: PASS` | research | a second, tiny session ran with exactly the reviewer's settings and left its start record |
 | `PROOF review-no-built-in-tool: PASS` | research | that session had no built-in tool at all: no search, no file, no shell (the reviewer's empty tool list holds) |
@@ -71,6 +75,35 @@ written in another form (`--tools=`), and whether the client reads that form as 
 lines. In an Overview the same comparison is made after every session: an answer is kept only when the session's start
 record names no tool and no tool server beyond its own; otherwise the log says "the session did not start with its own
 tools only; no answer is kept" and the run ends without a report.
+
+**The session made to fail on purpose (not a proof).** After the two probe sessions a third, tiny one runs with one
+turn only, so that the program that runs the model ends it as an error. Its instructions hold a harmless marker word,
+the constant `FAIL_MARKER` in `ingest/research/session.py`; the word stands nowhere in the workflow file and is never
+printed by our code. Its step shows a red mark with "continue on error": that is expected and does not fail the job.
+The step after it prints three lines, which never fail the job:
+
+| Line | What it shows |
+|---|---|
+| `NOTE failed-session: ended as error_max_turns` | how the session ended, as one fixed word (`error_max_turns` is the expected one; also `error_during_execution`, `error_max_budget_usd`, `error_max_structured_output_retries`, `success`, `other`, `no execution file`) |
+| `NOTE failed-session: the result's error strings hold the marker: no` | whether the error text the client handed over holds the word: `yes`, `no` or `no error strings` |
+| `NOTE failed-session: error strings: 0` | how many such error strings there were |
+
+**Whether the public log shows the word is read in the log itself, by the agent, after the run:** take the whole log
+of the run and search it for the value of `FAIL_MARKER`.
+
+```bash
+gh run view <run id> --log > probe-log.txt
+```
+
+Then search `probe-log.txt` for the word (the agent uses its search tool). No hit: a failed session of this kind put
+none of the model's words into the log. A hit: note the line it stands in; the STOP below stays. This shows one kind of
+failure (too few turns) only; other kinds of failure stay unread.
+
+**The limits of every session, since 2026-12-27.** Each model step switches off the client's own loading of a file
+that a prompt names with an "@" (`CLAUDE_CODE_DISABLE_FILE_MENTIONS`, set in two places). Each session that can search
+has our own hook before the search: it lets a search through only while the session's cap has a free place (1 in the
+probe, 20 in a reading session) and refuses every further one with one fixed sentence, also when the hook itself
+cannot run.
 
 **Three of these lines are still only the model's own word**, and say so in their names: `at-path`, `tools` and
 `no-account-details`. A model could answer them wrongly. The lines without those words rest on records the model does
@@ -150,9 +183,13 @@ are not built into this first version; they come before T8.
 
 Open after the second review (2026-12-27), named so that they are not forgotten:
 
-- **What a failed session prints** (the STOP above): to be read in a real failed session of a probe.
-- **`search-cap`, to tighten after the first probe's log is read:** today it counts the model's search calls and the
-  answered ones; the wording of the client's own "limit reached" message is not known before a real run.
+- **What a failed session prints** (the STOP above): the probe now holds a session made to fail on purpose; its log is
+  to be read after the next probe run (section 1).
+- **`search-cap`:** since 2026-12-27 our own hook before the search holds the cap and the line prints the two counts.
+  Whether the hook runs inside the action, and whether the client accepts its `onFailure` setting, is shown only by
+  the next probe run.
+- **Whether a step's own variable reaches the model's client** (the first of the two places the file-mention switch is
+  set in): not verified; the second place, the settings, is the one the action's source shows to arrive.
 - **Whether `CLAUDE.md` is loaded into a session:** the start record has no field for it; still unproven.
 - **The reviewer's empty tool list in the form `--tools=`:** shown only by the four `review-…` lines of the probe.
 - If a start record ever names a tool server called `claude-artifacts` (the documentation says the client may load it

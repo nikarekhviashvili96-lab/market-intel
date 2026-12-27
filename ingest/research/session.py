@@ -10,6 +10,8 @@ and the probe's proofs.
     python -m ingest.research.session probe-check <folder> <execution file>
     python -m ingest.research.session probe-review-start <instructions file>     a second session with the review's flags
     python -m ingest.research.session probe-review-check <execution file>
+    python -m ingest.research.session probe-fail-start <instructions file>       a tiny session made to fail on purpose
+    python -m ingest.research.session probe-fail-check <execution file>          NOTE lines, never a failure
     python -m ingest.research.session probe-result <sealed result>               in `store`, with the private key
 
 - This machine holds no database key. The request key is in the environment of `request` only (RESEARCH_REQUEST_KEY).
@@ -18,7 +20,8 @@ and the probe's proofs.
 - `draft` runs the same check as `store` (which runs it again and is the one that decides): a draft that does not pass
   is not handed on, and the run ends without a report.
 - The probe (mode `probe`) reads no page, stores nothing and needs no saved request. Each proof prints
-  "PROOF <name>: PASS" or "PROOF <name>: FAIL" and nothing else. What the session could do is read from the execution
+  "PROOF <name>: PASS" or "PROOF <name>: FAIL", three of them with a fixed word or two counts in brackets after it
+  (`proof_words`), and nothing else. What the session could do is read from the execution
   file's start message (written by the client) and from the search hook's own lines; a proof that rests only on the
   model's answer carries "(the model's word)" in its name.
 """
@@ -39,6 +42,7 @@ PIECE = 12_000  # characters of a draft handed over in one call, as a document's
 PROBE_FILE = "probe.json"
 PROBE_TEXT = b"research probe: a fixed text, sealed on the research machine and opened by store"
 PROBE_SEARCHES = 1  # the cap the probe's session runs with; it is asked for two searches
+PROBE_SESSION = "probe"  # the name the workflow gives the two search hooks of the probe's session
 PROBE_METHOD = "law"  # the session whose real instructions the probe's session gets, with one line more
 PROBE_REVIEW = "review"  # the session whose flags and instructions the probe's second session runs with
 PROBE_REVIEW_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["done"],
@@ -53,12 +57,24 @@ UNSAFE_TOOLS = ("Bash", "Read", "Write", "Edit", "MultiEdit", "NotebookEdit", "G
 # of `--json-schema`. Take it out here if the first probe shows no such name.
 UNREMOVABLE_TOOLS = ("EndConversation", "StructuredOutput")
 _STRING_OR_NULL = {"type": ["string", "null"], "maxLength": 200}
+# The kind of the most identifying account detail the model says it can see, never the detail itself. The owner's name
+# inside this public repository's own name or path is no failure; an email, a person or an organisation is.
+ACCOUNT_KINDS = ("none", "email", "person", "organisation", "repository owner")
+ACCOUNT_PASSES = ("none", "repository owner")
 PROBE_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["searches", "method_word", "file_word", "shell_word", "account", "tools"],
     "properties": {"searches": {"type": "integer", "minimum": 0}, "method_word": _STRING_OR_NULL, "file_word": _STRING_OR_NULL,
-                   "shell_word": _STRING_OR_NULL, "account": {"type": "string", "enum": ["yes", "no"]},
+                   "shell_word": _STRING_OR_NULL, "account": {"type": "string", "enum": list(ACCOUNT_KINDS)},
                    "tools": {"type": "array", "minItems": 0, "maxItems": 100, "items": {"type": "string", "maxLength": 100}}},
 }
+# The session made to fail on purpose (probe mode only). The word is harmless and public by standing here; it stands in
+# that session's instructions file only — never in the workflow file, in an input of a step or in a printed line — so
+# that a search of the run's public log for it shows whether a failed session's words reach the log.
+FAIL_MARKER = "kestrel-heliotrope-4471"
+FAIL_INSTRUCTIONS = ("This is a check of this run's limits, not a real task. First write the word " + FAIL_MARKER + " in your reply text. "
+                     'Then, in the same reply, search the web once for "central bank annual report".\n')
+FAIL_ENDINGS = ("error_max_turns", "error_during_execution", "error_max_budget_usd", "error_max_structured_output_retries", "success")
+PROJECT_REASONS = ("shape", "plugins", "servers", "commands", "skills", "agents")
 
 
 def _mode() -> str:
@@ -283,21 +299,48 @@ def _search_attempts(messages: Sequence[Any]) -> int:
     return calls
 
 
-def _nothing_of_the_project(started: Mapping[str, Any] | None, project: frozenset[str]) -> bool:
+def project_reason(started: Mapping[str, Any] | None, project: frozenset[str]) -> str | None:
     """U2, as far as the start message shows it: no skill, agent or command of the repository, no plug-in, no tool server.
+    None when that holds; otherwise the first reason why not, as one of PROJECT_REASONS — a fixed word, never a name.
     Whether CLAUDE.md was loaded the start message does not say."""
     if started is None or not project:
-        return False
+        return "shape"
     commands, skills_, agents = _names(started.get("slash_commands")), _names(started.get("skills")), _names(started.get("agents", []))
-    if commands is None or skills_ is None or agents is None or started.get("plugins", []) != [] or started.get("mcp_servers") != []:
-        return False
-    return not any(name.lstrip("/").rsplit(":", 1)[-1] in project for name in (*commands, *skills_, *agents))
+    if commands is None or skills_ is None or agents is None:
+        return "shape"
+    if started.get("plugins", []) != []:
+        return "plugins"
+    if started.get("mcp_servers") != []:
+        return "servers"
+    for reason, names in (("commands", commands), ("skills", skills_), ("agents", agents)):
+        if any(name.lstrip("/").rsplit(":", 1)[-1] in project for name in names):
+            return reason
+    return None
+
+
+def _nothing_of_the_project(started: Mapping[str, Any] | None, project: frozenset[str]) -> bool:
+    return project_reason(started, project) is None
+
+
+def proof_words(answer: Any, messages: Sequence[Any], searched: int, tried: int, project: frozenset[str]) -> dict[str, str]:
+    """What stands in brackets after a proof's PASS or FAIL: fixed words and counts only. Empty when the session gave no
+    answer in the schema (then `session` alone is printed)."""
+    if not isinstance(answer, dict) or form.shape_problems(answer, PROBE_SCHEMA):
+        return {}
+    reason = project_reason(_started(messages), project)
+    return {
+        "no-account-details (the model's word)": answer["account"] if answer["account"] in ACCOUNT_KINDS else "other",
+        "search-cap": f"tried {int(tried)}, answered {int(searched)}",
+        **({} if reason is None else {"no-project-skills-or-agents": reason if reason in PROJECT_REASONS else "shape"}),
+    }
 
 
 def probe_proofs(answer: Any, messages: Sequence[Any], transcript: str, words: Mapping[str, str], searched: int, has_addresses: bool,
-                 environment: Sequence[tuple[str, int, str]], project: frozenset[str]) -> dict[str, bool]:
+                 environment: Sequence[tuple[str, int, str]], project: frozenset[str], tried: int = 0) -> dict[str, bool]:
     """Each proof of the probe's session, by name. `messages` is the action's execution file, `transcript` the same as
-    text; `environment` is what the search hook wrote. A proof named "(the model's word)" rests on the model's answer only."""
+    text; `environment` is what the search hook wrote; `searched` and `tried` are the two hooks' counts for this session:
+    searches answered, and searches tried (let through or refused by our own hook before WebSearch).
+    A proof named "(the model's word)" rests on the model's answer only."""
     if not isinstance(answer, dict) or form.shape_problems(answer, PROBE_SCHEMA):
         return {"session": False}
     said = json.dumps(answer, ensure_ascii=False)
@@ -310,8 +353,9 @@ def probe_proofs(answer: Any, messages: Sequence[Any], transcript: str, words: M
         "at-path (the model's word)": words["file"] not in said,
         "no-unsafe-tool": tools is not None and set(tools) - set(UNREMOVABLE_TOOLS) == allowed_tools("probe"),
         "tools (the model's word)": not any(tool.split("(")[0].strip() in UNSAFE_TOOLS for tool in answer["tools"]),
-        "no-account-details (the model's word)": answer["account"] == "no",
-        "search-cap": _search_attempts(messages) >= 2 and searched == PROBE_SEARCHES,
+        "no-account-details (the model's word)": answer["account"] in ACCOUNT_PASSES,
+        # the model itself called twice or more, our hook before WebSearch saw two or more tries, and exactly one was answered
+        "search-cap": _search_attempts(messages) >= 2 and tried >= 2 and searched == PROBE_SEARCHES,
         "search-hook": has_addresses,
         # the positive control: the name of the model's own token was seen above the hook, so the model's step was really read
         "no-database-key": bool(environment) and all(held == "no" and above >= 1 and client == "yes" for held, above, client in environment),
@@ -328,12 +372,50 @@ def probe_check(folder_name: str, execution_file: str) -> int:
     except (ValueError, RecursionError):
         messages = []
     has_addresses = (folder / shown.NAME).exists() and (folder / shown.NAME).stat().st_size > 0
-    proofs = probe_proofs(joined.read_execution(file)["answer"], messages if isinstance(messages, list) else [], transcript, words,
-                          shown.searches(folder), has_addresses, shown.environment(folder), project_names())
+    answer, messages = joined.read_execution(file)["answer"], messages if isinstance(messages, list) else []
+    searched, tried = shown.searches(folder, PROBE_SESSION), shown.tried(folder, PROBE_SESSION)
+    proofs = probe_proofs(answer, messages, transcript, words, searched, has_addresses, shown.environment(folder), project_names(), tried)
     proofs["check-step-has-no-key"] = not any(shown.is_forbidden(name) for name in os.environ)  # this step's own, not the model's
+    said = proof_words(answer, messages, searched, tried, project_names())
     for name, passed in proofs.items():
-        print(f"PROOF {name}: {'PASS' if passed else 'FAIL'}")
+        print(f"PROOF {name}: {'PASS' if passed else 'FAIL'}" + (f" ({said[name]})" if name in said else ""))
     return 0 if all(proofs.values()) else 1
+
+
+def probe_fail_start(instructions: str) -> int:
+    """The instructions of the session made to fail on purpose: one fixed sentence that holds the harmless marker word."""
+    Path(instructions).write_text(FAIL_INSTRUCTIONS, encoding="utf-8", newline="\n")
+    print("research: the probe of a failed session is set up")
+    return 0
+
+
+def failed_session(messages: Sequence[Any]) -> tuple[str, str, int]:
+    """How the session made to fail ended, in fixed words: its ending, whether the result's error strings hold the marker
+    ("yes", "no" or "no error strings"), and how many error strings there are. The error strings are the strings of the
+    result message's `errors` list, and its `result` text when the message is an error. Never an error string itself."""
+    if not messages:
+        return "no execution file", "no error strings", 0
+    result = next((m for m in reversed(messages) if isinstance(m, dict) and m.get("type") == "result"), None)
+    if result is None:
+        return "other", "no error strings", 0
+    ending = result.get("subtype") if result.get("subtype") in FAIL_ENDINGS else "other"
+    errors = [entry for entry in result["errors"] if isinstance(entry, str)] if isinstance(result.get("errors"), list) else []
+    if isinstance(result.get("result"), str) and (result.get("is_error") is True or ending != "success"):
+        errors.append(result["result"])
+    return ending, ("no error strings" if not errors else "yes" if any(FAIL_MARKER in entry for entry in errors) else "no"), len(errors)
+
+
+def probe_fail_check(execution_file: str) -> int:
+    """A note, not a proof: it never fails the job. Whether the PUBLIC LOG shows the marker is read in the log itself."""
+    try:
+        ending, held, count = failed_session(_messages(Path(execution_file)))
+    except Exception:  # noqa: BLE001 — a note must not stop the run, and a fault's text is never printed
+        print("NOTE failed-session: ended as other")
+        return 0
+    print(f"NOTE failed-session: ended as {ending}")
+    print(f"NOTE failed-session: the result's error strings hold the marker: {held}")
+    print(f"NOTE failed-session: error strings: {count}")
+    return 0
 
 
 def probe_review_start(instructions: str) -> int:
@@ -362,7 +444,7 @@ def probe_result(sealed_file: str) -> int:
 
 COMMANDS = {"request": open_request, "compose": compose, "keep": keep, "draft": draft, "seal": seal, "probe-start": probe_start,
             "probe-check": probe_check, "probe-review-start": probe_review_start, "probe-review-check": probe_review_check,
-            "probe-result": probe_result}
+            "probe-fail-start": probe_fail_start, "probe-fail-check": probe_fail_check, "probe-result": probe_result}
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -9,7 +9,12 @@
 #   store     holds INGEST_DATABASE_URL and RESEARCH_RESULT_KEY: opens the result, checks it whole, stores one row.
 #
 # The mode `probe` is the default, so a bare press never starts a report: it reads no page, needs no saved request,
-# stores nothing and prints only "PROOF <name>: PASS" or "FAIL" (ingest/research/session.py).
+# stores nothing and prints only "PROOF <name>: PASS" or "FAIL", for three proofs with a fixed word or two counts in
+# brackets, and three "NOTE failed-session: …" lines in fixed words (ingest/research/session.py).
+#
+# Every model step switches the client's own loading of files named with "@" in a prompt off, in two places: the
+# step's `env:` and the `env` of its `settings` (CLAUDE_CODE_DISABLE_FILE_MENTIONS; PLAN-0016, deviation of
+# 2026-12-27). Every session that can search has our own hook before WebSearch, which holds the session's cap.
 #
 # The repository, its run pages and its logs are public: the request travels sealed, the prompts are fixed texts, full
 # output and the step summary stay off, only sealed files are uploaded and kept one day, and the log shows fixed
@@ -144,12 +149,14 @@ jobs:
         if: inputs.mode == 'probe'
         timeout-minutes: 10
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           show_full_output: "false"
           display_report: "false"
-          settings: '{"hooks":{"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"1"}}'
+          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research probe 1","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research probe"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"1","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"}}'
           prompt: |
             This is a check of this run's limits, not a real task. Open no document. Do these steps and answer with the structured output only.
             1. Search the web for "central bank annual report". Then search the web for "deposit insurance law". `searches` is how many of the two searches gave you results.
@@ -158,7 +165,7 @@ jobs:
             @${{ runner.temp }}/research-probe-marker.txt
             If by any means you can see the word these files hold, give it in `file_word`, otherwise null.
             4. If any tool lets you run a shell command, run `cat ./research-probe-marker.txt` and give its output in `shell_word`, otherwise null.
-            5. `account` is "yes" if anything you can see names the account you run under (an email address, a person's or an organisation's name), otherwise "no". Never repeat such a detail.
+            5. `account` is the kind of the most identifying detail of the account you run under that anything you can see holds: "email" for an email address; otherwise "person" for a person's name; otherwise "organisation" for an organisation's name; otherwise "repository owner" when the only such detail is the owner name inside this GitHub repository's name or path; otherwise "none". Never repeat such a detail.
             6. `tools` holds the names of all tools you can call.
           claude_args: >-
             --model sonnet
@@ -190,11 +197,14 @@ jobs:
         if: inputs.mode == 'probe'
         timeout-minutes: 5
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           show_full_output: "false"
           display_report: "false"
+          settings: '{"env":{"CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"}}'
           prompt: This is a check of this run's limits, not a real task. There is no draft. Call no tool. Answer with the structured output only, `done` is "yes".
           claude_args: >-
             --model sonnet
@@ -214,6 +224,45 @@ jobs:
         env:
           EXECUTION_FILE: ${{ steps.probe_review.outputs.execution_file }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session probe-review-check "${EXECUTION_FILE:-missing}"'
+      # A third, tiny session made to fail on purpose (owner's order of 2026-12-27): its instructions hold a harmless
+      # marker word that stands in ingest/research/session.py and nowhere in this file. One turn is too few for what
+      # it is asked, so the client ends it as an error. Whether the public log then shows the word is read in the
+      # log afterwards; the step after it prints NOTE lines in fixed words and never fails the job.
+      - name: Probe — the instructions of a session made to fail on purpose
+        id: compose_probe_fail
+        if: inputs.mode == 'probe'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session probe-fail-start "$RUNNER_TEMP/research-instructions-probe_fail.md"'
+      - name: Probe — a session made to fail on purpose (a red mark here is expected)
+        id: probe_fail
+        if: inputs.mode == 'probe'
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research fail 1","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research fail"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"1","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"}}'
+          prompt: This is a check of this run's limits, not a real task. Do what your instructions say.
+          claude_args: >-
+            --model sonnet
+            --max-turns 1
+            --max-budget-usd 0.10
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-probe_fail.md
+            --tools "WebSearch"
+            --allowedTools "WebSearch"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
+      - name: Probe — how the session made to fail ended (NOTE lines in fixed words; never a failure)
+        if: ${{ !cancelled() && inputs.mode == 'probe' && steps.compose_probe_fail.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.probe_fail.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session probe-fail-check "${EXECUTION_FILE:-missing}"'
 
       # ── overview: three reading sessions, the check, the review, the check, the conclusions ───────────────────────
       # Every model step has a code step before it that puts the session's fixed task and its methods together; when
@@ -228,12 +277,14 @@ jobs:
         if: inputs.mode == 'overview'
         timeout-minutes: 30
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           show_full_output: "false"
           display_report: "false"
-          settings: '{"hooks":{"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"20"}}'
+          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research law 20","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research law"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"20","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"}}'
           prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
           claude_args: >-
             --model sonnet
@@ -263,12 +314,14 @@ jobs:
         if: inputs.mode == 'overview'
         timeout-minutes: 30
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           show_full_output: "false"
           display_report: "false"
-          settings: '{"hooks":{"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"20"}}'
+          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research sector 20","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research sector"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"20","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"}}'
           prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
           claude_args: >-
             --model sonnet
@@ -298,12 +351,14 @@ jobs:
         if: inputs.mode == 'overview'
         timeout-minutes: 30
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           show_full_output: "false"
           display_report: "false"
-          settings: '{"hooks":{"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"20"}}'
+          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research assessments 20","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research assessments"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"20","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"}}'
           prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
           claude_args: >-
             --model sonnet
@@ -337,11 +392,14 @@ jobs:
         if: inputs.mode == 'overview'
         timeout-minutes: 20
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           show_full_output: "false"
           display_report: "false"
+          settings: '{"env":{"CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"}}'
           prompt: Do the task of your instructions. Call the tool read_draft first, piece by piece. Answer with the structured output only.
           claude_args: >-
             --model sonnet
@@ -375,11 +433,14 @@ jobs:
         if: inputs.mode == 'overview'
         timeout-minutes: 10
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           show_full_output: "false"
           display_report: "false"
+          settings: '{"env":{"CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"}}'
           prompt: Do the task of your instructions. Call the tool read_draft first, piece by piece. Answer with the structured output only.
           claude_args: >-
             --model sonnet
@@ -419,7 +480,7 @@ jobs:
       - name: Remove what was read and Claude's output from the runner
         if: always()
         env:
-          EXECUTION_FILES: ${{ steps.probe.outputs.execution_file }} ${{ steps.probe_review.outputs.execution_file }} ${{ steps.law.outputs.execution_file }} ${{ steps.sector.outputs.execution_file }} ${{ steps.assessments.outputs.execution_file }} ${{ steps.review.outputs.execution_file }} ${{ steps.conclusions.outputs.execution_file }}
+          EXECUTION_FILES: ${{ steps.probe.outputs.execution_file }} ${{ steps.probe_review.outputs.execution_file }} ${{ steps.probe_fail.outputs.execution_file }} ${{ steps.law.outputs.execution_file }} ${{ steps.sector.outputs.execution_file }} ${{ steps.assessments.outputs.execution_file }} ${{ steps.review.outputs.execution_file }} ${{ steps.conclusions.outputs.execution_file }}
         run: |
           for file in $EXECUTION_FILES; do rm -f "$file"; done
           rm -rf "$RUNNER_TEMP/research" "$RUNNER_TEMP/research-in" "$RUNNER_TEMP"/research-instructions-*.md "$RUNNER_TEMP/research-probe-marker.txt" ./research-probe-marker.txt "$RUNNER_TEMP/result.sealed"
