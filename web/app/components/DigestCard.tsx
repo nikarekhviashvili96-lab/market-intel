@@ -214,7 +214,8 @@ export function DigestTile({ tile, section }: { tile: MiniTile; section: Section
   const tone = digestTone(section);
   return (
     <div data-testid="digest-tile" data-tone={tone} className="flex h-full min-w-0 flex-col gap-1 rounded-md bg-card px-2.5 py-2">
-      <span className="truncate text-xs text-muted-foreground" title={tile.name}>
+      {/* a long name takes a second line: on a phone nothing shows a cut name's `title` (D-714) */}
+      <span className="text-xs break-words text-muted-foreground" title={tile.name}>
         {tile.name}
       </span>
       {/* the engine stores its figures with a hyphen; the page shows the minus sign U+2212 (owner, 2026-12-15) */}
