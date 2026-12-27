@@ -13,8 +13,9 @@ function subscribe(onChange: () => void) {
   return () => q?.removeEventListener("change", onChange);
 }
 
-/** The most time-axis labels a chart shows at the current width. */
-export function useMaxTimeTicks(): number {
+/** The most time-axis labels a chart shows at the current width. `narrowColumn`: the chart stands in a narrow column
+ *  whatever the screen (one of three in a row), so it gets a phone's number at every width. */
+export function useMaxTimeTicks(narrowColumn = false): number {
   const narrow = useSyncExternalStore(subscribe, () => query()?.matches ?? false, () => false);
-  return narrow ? 6 : 11;
+  return narrow || narrowColumn ? 6 : 11;
 }

@@ -24,17 +24,20 @@ type Props = {
   testId?: string;
   /** Decimals in the tooltip unless a line sets its own (a one-decimal headline such as CPI YoY: 1). */
   digits?: number;
+  /** The chart stands in a narrow column on a wide screen too (one of three in a row): its time axis gets the number
+   *  of labels a phone gets, so that month labels do not run into each other (D-714). */
+  narrow?: boolean;
 };
 
 const tipDate = new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 const AXIS_TICK = { fontSize: 12 };
 
-export default function LinesChart({ data, xKey, lines, unitSymbol, xFormat = "category", testId, digits = 2 }: Props) {
+export default function LinesChart({ data, xKey, lines, unitSymbol, xFormat = "category", testId, digits = 2, narrow = false }: Props) {
   const values = data.flatMap((r) => lines.map((l) => r[l.key])).filter((v): v is number => typeof v === "number");
   const ticks = values.length ? roundTicks(Math.min(...values), Math.max(...values)) : [0, 1];
   // A date axis is a real time scale (lib/time-axis.ts): ticks on Jan 1, one label per year.
   const isDate = xFormat === "date";
-  const maxTicks = useMaxTimeTicks();
+  const maxTicks = useMaxTimeTicks(narrow);
   const time = timeTicksOf(isDate ? data.map((r) => String(r[xKey])) : [], maxTicks);
   const rows = isDate ? data.map((r) => ({ ...r, __t: toTime(String(r[xKey])) })) : data;
   const config: ChartConfig = Object.fromEntries(

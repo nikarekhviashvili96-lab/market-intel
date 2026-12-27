@@ -27,7 +27,8 @@ export default function KeyFigures({
       {tiles.map((t) => (
         <li key={t.key} data-testid="key-figure" data-figure={t.key} className="min-w-0">
           <Link href={t.href} className="flex min-h-11 min-w-0 flex-col gap-1 rounded-md hover:bg-hover/60 focus-visible:bg-hover/60" title={t.title}>
-            <span className={cn("type-meta truncate font-medium text-ink-2", keepCase(t.title))}>{t.title}</span>
+            {/* a long title takes a second line: on a phone nothing shows a cut title's `title` (D-714) */}
+            <span className={cn("type-meta font-medium break-words text-ink-2", keepCase(t.title))}>{t.title}</span>
             {t.value === null ? (
               <span className="type-body text-ink-2">{t.note}</span>
             ) : (
