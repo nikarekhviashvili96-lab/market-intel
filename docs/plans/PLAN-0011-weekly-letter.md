@@ -446,3 +446,20 @@ rule). (9) With no "The week in the markets" text, Part one is shown with the po
 One existing browser case changed: "the letter's page" now expects the second heading and the fixed line under it,
 because every letter the owner opens has the section; no check was loosened. Not done: pictures in `docs/screens`, and
 no browser test was run on this machine (CI runs them).
+2026-12-27 — T9: built on the branch `weekly-t9-jobs` and **not merged: it waits for the owner's word after the issue of
+3 January** (owner, 2026-12-27); its box is not ticked. `ingest/weekly_schedule.py` asks the regulatory kind's question
+for the kind "weekly" and a week named by its Friday (`ingest/newsletter_schedule.py` is imported, not edited); in
+`newsletter.yml` the jobs `weekly-slot` and `weekly` stand after the old two, and a test compares them with the old two
+line by line. Readings where the text leaves a point open, each with its undo: (1) which kind a backup is, is read from
+the cron line that fired (`github.event.schedule`, compared with the two Saturday entries); the old `slot` job skips a
+Saturday backup too, not only a dispatch of a weekly kind, or the monthly writer would start every Saturday. (2) The
+kind `weekly-facts` is named in the old slot's condition, as T9 says, but no job takes it until T16. (3) The weekly
+writer may read the same eleven file names as the regulatory one ("the same tools"), though a letter needs three. Undo:
+shorten the list in the `weekly` job. (4) The step that reads the instructions has the id `letter`, not `prompt`, so that
+`tests/test_newsletter_prompt.py` stays unedited. (5) Every step name of the two new jobs begins with "Weekly:", so that
+the site's reading of a run's steps (`web/tests/newsletter-generate.test.ts`, unedited) sees the old job only; T11 reads
+the new names. Two further existing tests had to change (§1 asks for a line), because they count what the whole file
+holds: `tests/test_model_prompts_hold_no_file_mention.py` (the file now has two writer jobs; each is held to every
+assertion by itself, with `ingest/weekly_prompt.md` as the second fixed file) and one line of
+`tests/test_country_analysis_workflow.py` (the newsletter's file has two debug stops; both must carry the one condition).
+Nothing was loosened for the regulatory kind. Not run: any workflow, any model, any database.
