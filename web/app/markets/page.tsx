@@ -215,7 +215,7 @@ function Curve({ series }: { series: Map<string, SeriesData> }) {
         {dates ? (
           <LinesChart data={data} xKey="tenor" lines={lines} unitSymbol="%" testId="yield-curve" />
         ) : (
-          <NoData>The yield curve has no data for every tenor yet.</NoData>
+          <NoData>The yield curve cannot be drawn yet: not every maturity has data.</NoData>
         )}
       </div>
     </section>
