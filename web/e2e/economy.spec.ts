@@ -844,7 +844,12 @@ test("the policy rate, its date and its stale mark: the owner's fourth figure on
   for (const words of NOTHING_OF_IT) expect(viewers.html, `a viewer's answer for the country page holds "${words}"`).not.toContain(words);
   expect(viewers.html, "a viewer's answer for the country page holds the rate").not.toMatch(/\b15\.75\b/);
   expect(viewers.lastSuccess, "a viewer's page does not ask for the last accepted read").toBe(0);
-  for (const p of POLICY_RATES) expect(viewers.asked, `a viewer's page names ${p.id} to the database`).not.toContain(p.id);
+  // The fake counts what was asked by its shape, not by its ids (review C1): the page's read of the registry names six
+  // series for a viewer — inflation, growth, unemployment, the two forecasts, the exchange rate — and a seventh, the
+  // policy rate, for the owner alone.
+  expect(owners.asked, "the check itself: the owner's read names seven series").toContain("core.series [id.in×7]");
+  expect(viewers.asked, "a viewer's read names the six series of before").toContain("core.series [id.in×6]");
+  expect(viewers.asked, "a viewer's read does not name a seventh series").not.toContain("in×7");
   // the series page: the registry's name and the plain sentence — no value, no date of it, no credit line
   const series = await cold(`/series/${kz.id}`);
   expect(series.html, "the check itself: the answer is the page").toContain("This data is not available to viewers yet");
@@ -853,6 +858,7 @@ test("the policy rate, its date and its stale mark: the owner's fourth figure on
   expect(series.lastSuccess, "a viewer's series page does not ask for the last accepted read").toBe(0);
   // a country whose page a viewer does not have: "not found", and nothing of the rate
   const armenia = await raw("/economy/armenia");
+  expect(armenia, "a viewer has no page of Armenia").not.toContain("Armenia key figures");
   for (const words of NOTHING_OF_IT) expect(armenia, `a viewer's answer for Armenia holds "${words}"`).not.toContain(words);
   expect(armenia, "a viewer's answer for Armenia holds the rate").not.toMatch(/\b7\.25\b/);
 });

@@ -33,7 +33,7 @@ import { netAssetsTile, participantsTile, PORTFOLIOS, portfolioTile, weekly } fr
 import { difference, monthlyAverage, monthlyStep, monthsBefore, rowsByDate, yoy } from "@/lib/transforms";
 
 type Role = "owner" | "viewer";
-type Data = { series: Map<string, SeriesData>; role: Role; now: Date; today: string; frequency: boolean; leaveOut: boolean; policyRead: string | null; ownerOnly: Set<string> };
+type Data = { series: Map<string, SeriesData>; role: Role; now: Date; today: string; frequency: boolean; leaveOut: boolean; policyRead: string | null; policyReadFailed: boolean; ownerOnly: Set<string> };
 type Rows = ReturnType<typeof rowsByDate>;
 
 const PLAIN_LINE = "text-sm text-muted-foreground";
@@ -119,7 +119,8 @@ function tileOf(spec: TileSpec, d: Data): Tile {
 function policyTile(spec: PolicyRateSpec, d: Data): Tile {
   const tile = buildTile({ base: spec.base, derive: "raw" }, d.series, d.role, d.now);
   const latest = d.series.get(spec.base)?.points.at(-1);
-  if (d.role !== "owner" || tile.value === null || !latest || !d.policyRead) {
+  // (a read of the runs that failed is not "never read": the stored rate then keeps its place, marked stale)
+  if (d.role !== "owner" || tile.value === null || !latest || (!d.policyRead && !d.policyReadFailed)) {
     return { ...tile, value: null, date: null, changes: [], spark: [], stale: false, note: d.role === "owner" ? (tile.note ?? "No accepted read yet") : "This data is not available to viewers yet" };
   }
   return { ...tile, date: policyDate(spec.dated, latest.date, d.policyRead), stale: policyStale(d.policyRead, d.now) };
@@ -380,6 +381,7 @@ export default function CountryView({
   news,
   analysis = null,
   policyRead = null,
+  policyReadFailed = false,
   now,
 }: {
   entry: Country;
@@ -391,9 +393,11 @@ export default function CountryView({
   /** when the page of the entry's policy rate last gave an accepted read (an ISO time), asked for the owner alone;
    *  null when the entry has no such rate, the reader is not the owner, or none is known */
   policyRead?: string | null;
+  /** the runs could not be read just now: the last accepted read is not known, which is not "never read" */
+  policyReadFailed?: boolean;
   now: Date;
 }) {
-  const d: Data = { series, role, now, today: now.toISOString().slice(0, 10), frequency: entry.frequency === true, leaveOut: entry.leaveOut === true, policyRead: role === "owner" ? policyRead : null, ownerOnly: ownerOnlyIds(entry) };
+  const d: Data = { series, role, now, today: now.toISOString().slice(0, 10), frequency: entry.frequency === true, leaveOut: entry.leaveOut === true, policyRead: role === "owner" ? policyRead : null, policyReadFailed: role === "owner" && policyReadFailed, ownerOnly: ownerOnlyIds(entry) };
   const spec = entry.news;
   const region = newsRegionOf(entry);
   const headlines = headlinesOf(spec, news, now);

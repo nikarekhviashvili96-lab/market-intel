@@ -33,13 +33,17 @@ export function policyStale(lastRead: string | null, now: Date): boolean {
 }
 
 /** The figure's date: the day the rate is in force from where the bank's page gives it (the observation's date), else
- *  the day of the last accepted read, said as the date of reading. */
-export function policyDate(dated: PolicyRateSpec["dated"], observationDate: string, lastRead: string): string {
-  return dated === "read" ? `read ${formatDate(lastRead.slice(0, 10))}` : `in force from ${formatDate(observationDate)}`;
+ *  the day of the last accepted read, said as the date of reading. `lastRead` null: the runs could not be read just
+ *  now, so that day is not known — said so, never guessed. */
+export function policyDate(dated: PolicyRateSpec["dated"], observationDate: string, lastRead: string | null): string {
+  if (dated !== "read") return `in force from ${formatDate(observationDate)}`;
+  return lastRead ? `read ${formatDate(lastRead.slice(0, 10))}` : "last read not known";
 }
 
-/** The badge of the series' own page, by the same rule; null when the rate is not stale. */
-export function policyStaleBadge(lastRead: string | null, now: Date): string | null {
+/** The badge of the series' own page, by the same rule; null when the rate is not stale. `failed`: the runs could not
+ *  be read just now — which is not the same as "never read". */
+export function policyStaleBadge(lastRead: string | null, now: Date, failed = false): string | null {
   if (!policyStale(lastRead, now)) return null;
-  return lastRead ? `stale — last accepted read ${formatDate(lastRead.slice(0, 10))}` : "stale — no accepted read is known";
+  if (lastRead) return `stale — last accepted read ${formatDate(lastRead.slice(0, 10))}`;
+  return failed ? "stale — the last accepted read could not be checked" : "stale — no accepted read is known";
 }

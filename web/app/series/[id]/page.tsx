@@ -6,9 +6,10 @@ import { AccountLinks } from "@/app/components/AppNav";
 import NotShared from "@/app/components/NotShared";
 import SeriesView from "@/app/components/SeriesView";
 import { Bone, CardSkeleton } from "@/app/components/Skeleton";
-import { cachedLastSuccess, cachedSeries as loadSeries } from "@/lib/cached";
+import { cachedSeries as loadSeries } from "@/lib/cached";
 import { isForecast, rateDigitsOf } from "@/lib/economy/digits";
 import { policyRateOf, policyStaleBadge } from "@/lib/economy/policy-rate";
+import { policyReadOf } from "@/lib/economy/policy-read";
 import { isRetired } from "@/lib/retired-series";
 import { pageState, staleBadge, toEntry } from "@/lib/series-data";
 import { createClient } from "@/lib/supabase/server";
@@ -99,9 +100,10 @@ async function SeriesPage({ params }: { params: Params }) {
   // the one rule the country page's figure uses (lib/economy/policy-rate.ts). Asked for the owner alone — a viewer
   // never reaches this state for such a series (its source is not shareable: "not-shared" above).
   const policy = loaded.role === "owner" ? policyRateOf(id) : undefined;
-  const policyRead = policy ? await cachedLastSuccess(supabase, [policy.source]) : null;
+  const read = policy ? await policyReadOf(supabase, policy.source) : null;
+  const policyRead = read?.lastRead ?? null;
   const stale = policy
-    ? policyStaleBadge(policyRead, now)
+    ? policyStaleBadge(policyRead, now, read?.failed)
     : staleBadge({
         latestDate: latest.date,
         lastUpdate: loaded.lastUpdate,

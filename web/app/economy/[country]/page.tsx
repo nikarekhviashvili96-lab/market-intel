@@ -11,10 +11,11 @@ import { NoAccessCard } from "@/app/components/SectionCard";
 import { PageTitle } from "@/app/components/PageTitle";
 import { SignalMark } from "@/app/components/SignalMark";
 import { TilesSkeleton } from "@/app/components/Skeleton";
-import { cachedCountryNews, cachedFeed as loadFeed, cachedLastSuccess, cachedMany as loadMany } from "@/lib/cached";
+import { cachedCountryNews, cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
 import { COUNTRIES, countryOf, GROUP_NAMES, type Country, type CountryGroup } from "@/lib/economy/countries";
 import { listedCountries } from "@/lib/economy/listed";
 import { policyOf } from "@/lib/economy/policy-rate";
+import { policyReadOf } from "@/lib/economy/policy-read";
 import { loadCountryAnalysis } from "@/lib/load-country-analysis";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
@@ -116,12 +117,12 @@ async function Blocks({ entry }: { entry: Country }) {
   const [loaded, news, policyRead] = await Promise.all([
     loadMany(supabase, windowsOf(entry, now.toISOString().slice(0, 10), owner)),
     newsOf(entry, supabase, now),
-    policy ? cachedLastSuccess(supabase, [policy.source]) : null,
+    policy ? policyReadOf(supabase, policy.source) : null,
   ]);
   if (loaded.kind === "no-role") return <NoAccessCard />;
   // "What is happening" (PLAN-0014 T7): one read, not kept between requests, under the reader's own rights — and only
   // once the database has said the reader is the owner (PLAN-0014 §5 line 3). A viewer's page does not ask for it, and
   // row-level security would answer a viewer nothing.
   const analysis = loaded.role === "owner" ? await loadCountryAnalysis(supabase, entry.slug) : null;
-  return <CountryView entry={entry} series={loaded.series} role={loaded.role} news={news} analysis={analysis} policyRead={loaded.role === "owner" ? policyRead : null} now={now} />;
+  return <CountryView entry={entry} series={loaded.series} role={loaded.role} news={news} analysis={analysis} policyRead={loaded.role === "owner" ? (policyRead?.lastRead ?? null) : null} policyReadFailed={loaded.role === "owner" && policyRead?.failed === true} now={now} />;
 }

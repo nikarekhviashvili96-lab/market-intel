@@ -9,7 +9,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import CountryView, { windowsOf } from "@/app/economy/CountryView";
 import { COUNTRIES, countryOf, type Country } from "@/lib/economy/countries";
-import { policyOf, policyRateOf, policyStale, policyStaleBadge } from "@/lib/economy/policy-rate";
+import { policyDate, policyOf, policyRateOf, policyStale, policyStaleBadge } from "@/lib/economy/policy-rate";
 import type { LoadedFeed } from "@/lib/load-feed";
 import type { SeriesData } from "@/lib/load-many";
 
@@ -384,6 +384,20 @@ describe("one template for every country", () => {
       expect(policyStale(null, NOW), "no accepted read is known").toBe(true);
       // with no accepted read ever, the figure is absent (REQ-1820, REQ-1806): three figures, no empty place
       expect(draw(null)).toBeNull();
+      // but a read of the runs that FAILED is not "never read" (review C2): the stored rate keeps its place and its
+      // value, marked stale, and says that the day of the last read is not known
+      const { container } = render(<CountryView entry={am} series={series} role="owner" news={null} policyRead={null} policyReadFailed now={NOW} />);
+      const kept = tile(container, "CBAPOLICYRATE")!;
+      expect(kept.querySelector('[data-testid="tile-value"]')?.textContent).toBe("7.25%");
+      expect(kept.querySelector('[data-testid="tile-date"]')?.textContent).toBe("last read not known");
+      expect(kept.textContent).toContain("stale");
+      cleanup();
+      // a viewer gets nothing of it in that case either
+      const viewer = render(<CountryView entry={am} series={series} role="viewer" news={null} policyRead={null} policyReadFailed now={NOW} />);
+      expect(tile(viewer.container, "CBAPOLICYRATE")).toBeNull();
+      expect(policyStaleBadge(null, NOW, true)).toBe("stale — the last accepted read could not be checked");
+      // where the page gives the day the rate is in force from, that day is still the figure's date
+      expect(policyDate("in force from", "2026-11-04", null)).toBe("in force from Nov 4, 2026");
     });
 
     it("a viewer gets no tile, no chart, no credit line and no id of it — even if rows of it reached the template", () => {
