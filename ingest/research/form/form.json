@@ -65,6 +65,8 @@
     "chosen_by_ai": {"en": "chosen by the AI", "ka": "შერჩეულია ხელოვნური ინტელექტის მიერ"},
     "read_instead": {"en": "{refused} refused; the text was read at {read}. Whether the two texts are the same was not checked.", "ka": "მისამართმა {refused} წვდომაზე უარი თქვა; ტექსტი წავიკითხეთ აქ: {read}. არ შემოწმებულა, ემთხვევა თუ არა ეს ორი ტექსტი ერთმანეთს."},
     "could_not_be_read": {"en": "Could not be read: {what}", "ka": "ვერ წავიკითხეთ: {what}"},
+    "found_not_readable": {"en": "Found, but not readable (its site refused): {what}", "ka": "მოიძებნა, მაგრამ ვერ წავიკითხეთ (საიტმა წვდომაზე უარი თქვა): {what}"},
+    "table_not_read": {"en": "A table in this document could not be read and is not quoted: {title} — {address}", "ka": "ამ დოკუმენტის ცხრილი ვერ წავიკითხეთ და ანგარიშში ციტირებული არ არის: {title} — {address}"},
     "left_out": {"en": "Statements left out or corrected by the check: {count}.", "ka": "შემოწმებისას ამოღებული ან შესწორებული დებულებების რაოდენობა: {count}."},
     "length": {"en": "The report has {count} words; the aim is 3,000 to 4,000.", "ka": "ანგარიშში სიტყვების რაოდენობაა {count}; მიზანია 3000-დან 4000-მდე."},
     "reviewer_doubts": {"en": "The reviewer doubts this: {reason}.", "ka": "შემმოწმებელს ეს საეჭვოდ მიაჩნია: {reason}."},

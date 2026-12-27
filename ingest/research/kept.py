@@ -41,6 +41,8 @@ class Text:
         self.text: str = found["text"]
         self.outline: list[list[Any]] = found["outline"]
         self._links, self._base = found["links"], httpx.URL(address)
+        # the stretches of a PDF that are a table nobody can vouch for (extract.table_stretches), in their order
+        self.tables: list[tuple[int, int]] = [(start, end) for start, end in found.get("tables", ())]
         if found["base"]:
             self._base = _joined(self._base, found["base"]) or self._base
 
@@ -52,6 +54,10 @@ class Text:
             if url is not None:
                 found.append((place, str(url), words))
         return found
+
+    def tables_in(self, start: int, end: int) -> list[tuple[int, int]]:
+        """The table stretches that the piece [start, end) touches."""
+        return [(a, b) for a, b in self.tables if a < end and start < b]
 
     @cached_property
     def _search(self) -> tuple[str, list[int], list[int]]:

@@ -273,11 +273,11 @@ def result_of(operations: list[Any] | None = None, **changed: Any) -> dict[str, 
     """A run's result as `join` seals it, with the stand-in documents."""
     record = a.record()
     documents = [{"number": n, "address": address, "title": d.title, "label": "press", "length": d.length, "language": d.language,
-                  "refused": None, "opened_at": "2026-12-25T15:00:00+00:00"}
+                  "refused": None, "opened_at": "2026-12-25T15:00:00+00:00", "tables": []}
                  for n, d in record.documents.items() for address in [{1: "https://bank.gov.uz/1", 2: "https://lex.gov.uz/2", 3: "https://www.imf.org/3"}.get(n, d.address)]]
     request = {"id": ID, **OVERVIEW}
     return {"request": ID, "run": "77", "reason": None, "answers": answers_of(request, operations), "model": "claude-sonnet", "methods": joined.methods(request),
-            "documents": documents, "unreadable": [],
+            "documents": documents, "unreadable": [], "refused": [],
             "parts": [[p.session, p.document, p.start, p.text, p.whole_start, p.whole_end] for p in record.parts], **changed}
 
 
@@ -304,7 +304,7 @@ def test_joining_takes_every_session_or_gives_a_reason(tmp_path: Path):
     whole = joined.join(tmp_path, ASKED, "77")
     assert (whole["request"], whole["run"]) == (ID, "77")
     # nothing more of the reader's record: no robots rules, no addresses that failed, no hashes of a site's file
-    assert set(whole) == {"request", "run", "reason", "answers", "model", "methods", "documents", "parts", "unreadable"}
+    assert set(whole) == {"request", "run", "reason", "answers", "model", "methods", "documents", "parts", "unreadable", "refused"}
     assert whole["reason"] is None and set(whole["answers"]) == set(joined.sessions(OVERVIEW))
     assert whole["parts"] == [["law", 1, 0, "Article 5. The Bank.", True, True]] and whole["documents"][0]["title"] == "Law"
     assert whole["model"] == "claude-sonnet"

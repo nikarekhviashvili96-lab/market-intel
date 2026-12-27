@@ -98,7 +98,9 @@ def join(folder: Path, request: Mapping[str, Any], run: str) -> dict[str, Any]:
         "model": ", ".join(sorted({k["model"] for k in kept.values() if k["model"]})),
         "methods": methods(request),
         "documents": [{"number": d.number, "address": d.address, "title": d.title, "label": d.label, "length": d.length,
-                       "language": d.language, "refused": d.refused, "opened_at": opened[d.number]} for d in record.documents.values()],
+                       "language": d.language, "refused": d.refused, "opened_at": opened[d.number], "tables": [list(table) for table in d.tables]}
+                      for d in record.documents.values()],
         "parts": [[p.session, p.document, p.start, p.text, p.whole_start, p.whole_end] for p in record.parts],
         "unreadable": list(record.unreadable),
+        "refused": list(record.refused),
     }
