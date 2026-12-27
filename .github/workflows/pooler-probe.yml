@@ -1,10 +1,22 @@
 # PLAN-0001 T3 — the live proof of ADR-0101's write path: from a GitHub-hosted runner (IPv4 only), `ingest_writer`
 # logs in through Supabase's shared pooler in session mode, inserts one row and is refused update and delete.
 # Manual only. INGEST_DATABASE_URL comes from GitHub Secrets and is never printed (ingest/pooler_probe.py).
+#
+# D-716 — a second check, chosen by hand only (`check: sentiment`): the news-sentiment figures, read in one READ ONLY
+# transaction and printed as counts, averages and dates (ingest/sentiment_check.py). A start that names no check is
+# the pooler proof, as before; the two never run together, so the sentiment check inserts nothing.
 name: pooler-probe
 
 on:
   workflow_dispatch:
+    inputs:
+      check:
+        description: "pooler: the proof of the write path, as before. sentiment: the read-only news-sentiment figures (D-716)"
+        type: choice
+        default: pooler
+        options:
+          - pooler
+          - sentiment
 
 permissions:
   contents: read
@@ -25,7 +37,14 @@ jobs:
       - name: The project's .venv from the pinned ingest/requirements.txt
         run: bash scripts/setup_venv.sh
       - name: ingest_writer through the session pooler
+        if: inputs.check != 'sentiment'
         env:
           INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
         run: |
           "$(bash scripts/venv_python.sh)" -m ingest.pooler_probe
+      - name: News sentiment, read only (D-716)
+        if: inputs.check == 'sentiment'
+        env:
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+        run: |
+          "$(bash scripts/venv_python.sh)" -m ingest.sentiment_check
