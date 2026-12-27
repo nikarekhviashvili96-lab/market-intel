@@ -94,10 +94,13 @@ ORIGIN_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 # Each Research session's settings switch each of them off (`"enabledPlugins": {"<name>@builtin": false}`); the test
 # `tests/test_research_workflow.py` holds the eight model steps of `research.yml` equal to this one list. A name the
 # client does not load is no fault (seen on client 2.1.358). When the pinned client changes, read its file again.
+# Left ON on purpose (2026-12-27): `cc-plugin-sec-default`, `cc-plugin-hipaa-default` and `cc-plugin-privacy` are the
+# client's own safety and privacy defaults; what they do was not read, so a Research session never switches them off.
+# If the runner lists them, the proof prints them as "client's own inside" and passes only when they add nothing.
 BUILT_IN_PLUGINS = (
-    "cc-plugin-agents-md", "cc-plugin-claude-test", "cc-plugin-diff", "cc-plugin-easel", "cc-plugin-example-prompts", "cc-plugin-hipaa-default",
-    "cc-plugin-keep-awake", "cc-plugin-mermaid", "cc-plugin-mods-guide", "cc-plugin-plugin-authoring", "cc-plugin-privacy", "cc-plugin-promos",
-    "cc-plugin-responsive-mode", "cc-plugin-sec-default", "cc-plugin-telemetry", "cc-plugin-terminal-progress", "cc-plugin-tips",
+    "cc-plugin-agents-md", "cc-plugin-claude-test", "cc-plugin-diff", "cc-plugin-easel", "cc-plugin-example-prompts",
+    "cc-plugin-keep-awake", "cc-plugin-mermaid", "cc-plugin-mods-guide", "cc-plugin-plugin-authoring", "cc-plugin-promos",
+    "cc-plugin-responsive-mode", "cc-plugin-telemetry", "cc-plugin-terminal-progress", "cc-plugin-tips",
     "cc-plugin-title-mark", "cc-plugin-verbs", "cc-plugin-you-should-know",
 )
 PLUGINS_OFF = {f"{name}@{BUILT_IN}": False for name in BUILT_IN_PLUGINS}

@@ -105,7 +105,9 @@ tools only; no answer is kept" and the run ends without a report.
 
 **The line of the plug-ins, each form it can take (since 2026-12-27, D-699).** Every Research session's settings
 switch the client's own built-in plug-ins off, each by its id; the list is `BUILT_IN_PLUGINS` in
-`ingest/research/session.py` (20 names read from the pinned client's program file). The proof does not trust that
+`ingest/research/session.py` (17 of the 20 names read from the pinned client's program file; the three that are the client's own safety and
+privacy defaults — `cc-plugin-sec-default`, `cc-plugin-hipaa-default`, `cc-plugin-privacy` — are left on, so the probe
+may list up to three plug-ins as "client's own inside", which passes when they add nothing). The proof does not trust that
 switch: it reads what the session's start record really lists. N is a count; a name is never printed.
 
 | The line `PROOF no-project-skills-or-agents: …` | What it means | What to do next |

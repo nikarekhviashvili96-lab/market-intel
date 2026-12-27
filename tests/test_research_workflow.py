@@ -331,12 +331,15 @@ def test_the_clients_own_plugins_are_switched_off_in_every_session() -> None:
     """Owner's rule of 2026-12-27 ("If there is an official switch that loads none and keeps our hooks working, use it
     instead"): every Research session's settings switch off every built-in plug-in id found in the pinned client's
     program file, from the one list in `ingest/research/session.py`. The proof of the plug-ins stays as strict as it was."""
-    assert len(session.BUILT_IN_PLUGINS) == len(set(session.BUILT_IN_PLUGINS)) == 20 and list(session.BUILT_IN_PLUGINS) == sorted(session.BUILT_IN_PLUGINS)
+    assert len(session.BUILT_IN_PLUGINS) == len(set(session.BUILT_IN_PLUGINS)) == 17 and list(session.BUILT_IN_PLUGINS) == sorted(session.BUILT_IN_PLUGINS)
+    # the client's own safety and privacy defaults are never switched off, here or in the workflow
+    kept = ("cc-plugin-sec-default", "cc-plugin-hipaa-default", "cc-plugin-privacy")
+    assert not set(kept) & set(session.BUILT_IN_PLUGINS) and not any(name in WORKFLOW for name in kept)
     assert all(session.OWN_NAME.fullmatch(name) for name in session.BUILT_IN_PLUGINS)
     assert {"cc-plugin-plugin-authoring", "cc-plugin-agents-md", "cc-plugin-telemetry"} <= set(session.BUILT_IN_PLUGINS)
     assert PLUGINS_OFF == {f"{name}@builtin": False for name in session.BUILT_IN_PLUGINS}
     written = '"enabledPlugins":{' + ",".join(f'"{name}@builtin":false' for name in session.BUILT_IN_PLUGINS) + "}}'\n"
-    assert len(MODEL) == 8 and WORKFLOW.count(written) == WORKFLOW.count("enabledPlugins") == WORKFLOW.count("@builtin") // 20 == 8
+    assert len(MODEL) == 8 and WORKFLOW.count(written) == WORKFLOW.count("enabledPlugins") == WORKFLOW.count("@builtin") // 17 == 8
     for name, step in MODEL.items():
         settings = settings_of(step)
         assert set(settings) == ({"hooks", "env", "enabledPlugins"} if name in SEARCHING else {"env", "enabledPlugins"}), name
