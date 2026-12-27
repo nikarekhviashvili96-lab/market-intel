@@ -20,4 +20,11 @@ describe("the analysts' months", () => {
     const names = [...container.querySelectorAll("ol li")].map((li) => li.firstElementChild?.textContent);
     expect(names).toEqual(["Nov 2026", "Dec 2026", "Now"]);
   });
+
+  it("on the last day of a long month the month before is still the month before", () => {
+    // 31 December less one month is no "31 November": the month is counted from its first day
+    const { container } = render(<AnalystTrend months={[0, 1, 2].map(month)} asOf={new Date("2026-12-31T21:00:00Z")} />);
+    const names = [...container.querySelectorAll("ol li")].map((li) => li.firstElementChild?.textContent);
+    expect(names).toEqual(["Oct 2026", "Nov 2026", "Now"]);
+  });
 });
