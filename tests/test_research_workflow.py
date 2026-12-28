@@ -412,6 +412,8 @@ def test_caps() -> None:
     assert [re.findall(r"^    timeout-minutes: (\d+)$", JOBS[name][0], re.MULTILINE) for name in ("prepare", "research", "store")] == [["5"], ["170"], ["10"]]
     assert 3 * 30 + 20 + 10 + 20 <= 170  # the sessions and twenty minutes for the code steps fit in the job
     assert (reader.READING_BUDGET, reader.REVIEW_BUDGET, reader.MOST_A_CALL, fetch.MAX_DOCUMENTS, prepare.UNITS_A_DAY) == (240_000, 120_000, 12_000, 12, 2)
+    # for a time, by the owner's order of 2026-12-28; tests/test_research_jobs.py holds the last day and the first day after it
+    assert (prepare.UNITS_FOR_A_TIME, prepare.LAST_DAY_OF_SIX.isoformat()) == (6, "2027-01-02")
 
 
 def test_compose_before_model_and_method_only_as_instructions() -> None:
@@ -533,6 +535,10 @@ def test_the_session_made_to_fail_on_purpose() -> None:
 
 
 # ── the clean room of the plug-in proof (D-715, 2026-12-28) ────────────────────────────────────────────────────────
+# base-action/src/parse-sdk-options.ts and src/entrypoints/run.ts of the pinned action (d305b0f), read on 2026-12-28
+ACTION_NAMES = "CLAUDE_CODE_ENTRYPOINT=claude-code-github-action CLAUDE_CODE_ACTION=1"
+
+
 def room_script() -> str:
     return "\n".join(line.removeprefix("          ") for line in run_of(CLEAN_ROOM).removeprefix("|\n").splitlines()) + "\n"
 
@@ -550,7 +556,7 @@ def test_the_clean_room_is_a_new_empty_folder_with_a_new_configuration_and_the_p
     assert "        timeout-minutes: 5\n" in CLEAN_ROOM and "${{" not in script and "|| true" not in script and "set +e" not in script
     lines = script.splitlines()
     # the client is the one the action installed and the proofs name — no other path, no download, no install
-    assert lines[0] == 'client="$HOME/.local/bin/claude"' and script.count("claude") == 1 and script.count('"$client"') == 3
+    assert lines[0] == 'client="$HOME/.local/bin/claude"' and script.replace(ACTION_NAMES, "").count("claude") == 1 and script.count('"$client"') == 3
     for word in ("curl", "wget", "npm", "npx", "install", "sudo", "http", "GITHUB_", "eval", "source "):
         assert word not in script, word
     # new and empty, made here: `mktemp -d` makes a folder that was not there, and the three folders in it are made by `mkdir` without -p
@@ -560,7 +566,9 @@ def test_the_clean_room_is_a_new_empty_folder_with_a_new_configuration_and_the_p
     # the client starts in the new folder, never in the checkout, with the new home and the new configuration folder
     at = lines.index('cd "$room/work"')
     assert script.count("cd ") == 1 and at < next(n for n, line in enumerate(lines) if "exec " in line)
-    assert '  export PATH=/usr/bin:/bin HOME="$room/home" CLAUDE_CONFIG_DIR="$room/config" DISABLE_AUTOUPDATER=1' in lines
+    # and the two names, with the two values, that the pinned action itself gives the client (the owner's order of 2026-12-28)
+    assert f'  export PATH=/usr/bin:/bin HOME="$room/home" CLAUDE_CONFIG_DIR="$room/config" DISABLE_AUTOUPDATER=1 {ACTION_NAMES}' in lines
+    assert script.count(ACTION_NAMES) == 1 and script.count("export ") == 1
     # every variable of the step is dropped before, but the model's token: no key, no token of GitHub, no variable an earlier step left
     assert lines[at + 2: at + 5] == ["  for name in $(compgen -e); do", '    if [ "$name" != CLAUDE_CODE_OAUTH_TOKEN ]; then unset "$name"; fi', "  done"]
     (start,) = [line for line in lines if "exec " in line]
@@ -637,10 +645,11 @@ def test_the_clean_room_as_bash_runs_it(tmp_path: Path, client: str | None, code
     assert seen is not None and seen["token"] == "the-token" and seen["here"] == "" and seen["home"] == ""  # two empty folders
     assert seen["config"].split() == ["settings.json"] and "checkout" not in seen["cwd"] and "research-clean-room." in seen["cwd"]
     names = set(seen["names"].split())
-    assert {"PATH", "HOME", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "DISABLE_AUTOUPDATER"} <= names
+    given = {"PATH", "HOME", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "DISABLE_AUTOUPDATER", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_ACTION"}
+    assert given <= names
     assert not names & {"INGEST_DATABASE_URL", "GITHUB_TOKEN", "CLAUDE_CODE_LEFT", "RUNNER_TEMP", "PYTHONPATH"}
     if sys.platform != "win32":  # Windows adds names of its own to every program
-        assert names - {"PWD", "OLDPWD", "SHLVL", "_"} == {"PATH", "HOME", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "DISABLE_AUTOUPDATER"}
+        assert names - {"PWD", "OLDPWD", "SHLVL", "_"} == given
     assert " --tools WebSearch " in seen["args"] and "--max-turns 1 " in seen["args"] and "the-token" not in seen["args"]
     (room,) = [path for path in temp.iterdir() if path.is_dir()]
     assert json.loads((room / "config" / "settings.json").read_text(encoding="utf-8")) == session.CLEAN_ROOM_SETTINGS
