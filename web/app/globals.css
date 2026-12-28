@@ -764,6 +764,12 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
   z-index: -1;
   background: var(--veil);
 }
+/* the narrowest phones: "United Kingdom" stays on one line; a second line would stand above the strong part of the veil */
+@media (max-width: 359px) {
+  .country-band h1 {
+    font-size: 22px;
+  }
+}
 [data-theme="dark"] .country-band img:not(.flag-mark) {
   filter: brightness(0.88);
 }

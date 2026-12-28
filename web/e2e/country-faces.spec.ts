@@ -23,15 +23,15 @@ async function logIn(page: Page) {
   await page.getByRole("button", { name: "Log in" }).click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"));
 }
-const SIZES = [[375, 812], [768, 1024], [1440, 900]] as const;
+const SIZES = [[320, 640], [375, 812], [768, 1024], [1440, 900]] as const;
 const TABS = [["Georgia", "ge"], ["United States", "us"], ["Euro area", "ea"], ["United Kingdom", "gb"], ["Japan", "jp"], ["Emerging Markets", null]];
 const GROUP = [["Kazakhstan", "kz"], ["Uzbekistan", "uz"], ["Kyrgyzstan", "kg"], ["Armenia", "am"], ["Azerbaijan", "az"]];
 const CODES = Object.fromEntries([...TABS, ...GROUP].map(([name, code]) => [name, code]));
 
 /** The first block's top before the band (measured on 2026-12-28 on the commit before it): the same for every page of its
- *  kind. A tablet was not measured then. */
+ *  kind. A tablet and the narrowest phone were not measured then. */
 const BEFORE: Record<number, { alone: number; group: number } | undefined> = { 375: { alone: 191, group: 259 }, 1440: { alone: 149, group: 209 } };
-const BAND = { 375: 120, 768: 200, 1440: 200 } as const;
+const BAND = { 320: 120, 375: 120, 768: 200, 1440: 200 } as const;
 
 test.beforeEach(async () => {
   await post("/__fake/today?role=owner&quiet=1");
@@ -61,6 +61,18 @@ async function worstContrast(page: Page): Promise<number> {
     worst = Math.min(worst, (Math.max(ink, l) + 0.05) / (Math.min(ink, l) + 0.05));
   }
   return worst;
+}
+
+/** How far the band's last row of pixels is from the page's background, in levels of 255: the photo fades out. */
+async function lastRow(page: Page): Promise<number> {
+  const { ground, ...clip } = await page.getByTestId("country-band").evaluate((b) => {
+    const r = b.getBoundingClientRect();
+    return { x: Math.ceil(r.x), y: Math.floor(r.bottom) - 1, width: Math.floor(r.width) - 1, height: 1, ground: getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.map(Number) };
+  });
+  const { data, info } = await sharp(await page.screenshot({ clip })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  let most = 0;
+  for (let i = 0; i < data.length; i += info.channels) for (const n of [0, 1, 2]) most = Math.max(most, Math.abs(data[i + n] - ground[n]));
+  return most;
 }
 
 for (const [width, height] of SIZES) {
@@ -111,12 +123,13 @@ for (const [width, height] of SIZES) {
       expect(await flagsOf('main nav[aria-label="Emerging Markets"] a'), `${where}: the group's row`).toEqual(c.group ? GROUP : []);
       await expect(band.getByTestId("flag"), where).toHaveAttribute("src", `/flags/${code}.svg`);
       const flags = await page.getByTestId("flag").evaluateAll((els) =>
-        (els as HTMLImageElement[]).map((e) => ({ height: e.getBoundingClientRect().height, off: Math.abs(e.getBoundingClientRect().width - (e.naturalWidth / e.naturalHeight) * e.getBoundingClientRect().height), alt: e.alt, hidden: e.getAttribute("aria-hidden"), inBand: e.closest(".country-band") !== null })),
+        (els as HTMLImageElement[]).map((e) => ({ height: e.getBoundingClientRect().height, off: Math.abs(e.getBoundingClientRect().width - (e.naturalWidth / e.naturalHeight) * e.getBoundingClientRect().height), alt: e.alt, edge: `${getComputedStyle(e).outlineWidth} ${getComputedStyle(e).outlineStyle}`, hidden: e.getAttribute("aria-hidden"), inBand: e.closest(".country-band") !== null })),
       );
       expect(flags, `${where}: flags nowhere else`).toHaveLength(1 + 5 + (c.group ? 5 : 0));
       for (const f of flags) {
         expect([f.height, f.alt, f.hidden], where).toEqual([f.inBand ? 20 : 14, "", "true"]);
         expect(f.off, `${where}: the flag's own proportion`).toBeLessThan(1);
+        expect(f.edge, `${where}: the thin edge that keeps a white part visible`).toBe("1px solid");
       }
 
       // the first screen: the first block under the head stands lower by no more than the band is high
@@ -131,6 +144,7 @@ for (const [width, height] of SIZES) {
         await page.waitForTimeout(300);
         contrast[theme] = Math.round((await worstContrast(page)) * 100) / 100;
         expect.soft(contrast[theme], `${where}, ${theme}: the title against the worst pixel under it`).toBeGreaterThanOrEqual(4.5);
+        expect(await lastRow(page), `${where}, ${theme}: the photo ends in the page's own colour`).toBeLessThanOrEqual(6);
         if (process.env.FACES_SHOTS && before !== undefined) {
           mkdirSync(SHOTS, { recursive: true });
           await page.screenshot({ path: path.join(SHOTS, `${c.slug}-${width}-${theme}.png`) });
