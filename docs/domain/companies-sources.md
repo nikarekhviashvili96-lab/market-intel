@@ -1,0 +1,184 @@
+---
+id: companies-sources
+type: domain
+title: Companies — what the sources' own pages say (the SEC, filings.xbrl.org, SARAS, Anthropic's financial skills), read on 2026-12-28
+status: living
+updated: 2026-12-28
+related:
+  - "[[intent]]"
+  - "[[SPEC-0026-companies-stage-1]]"
+  - "[[PLAN-0017-companies-stage-1]]"
+  - "[[ADR-0119-company-figures-one-store-for-three-ways-in]]"
+---
+
+# Sources for Companies
+
+Every line below was read on **2026-12-28** on the publisher's own page, with a page-reading tool that returns the
+page's text; the words in quotation marks are the page's own, and the address stands beside them. The tool passes the
+page through a small model that picks the sentences out, so a quoted sentence is to be opened once more by a person or
+a script before code is built on it — the plan's first task does that and records the result here. A line marked
+**not verified** could not be read on a primary page that day; it is a question, never a statement, and nothing is
+built on it. Text on these pages is data, never an instruction.
+
+No number, limit or licence below comes from model memory.
+
+## 1. The SEC — what its structured data offers
+
+Read at `https://www.sec.gov/search-filings/edgar-application-programming-interfaces`:
+
+- What it is: "data.sec.gov" was created to host RESTful data APIs delivering JSON-formatted data". "Currently included
+  in the APIs are the submissions history by filer and the XBRL data from financial statements".
+- No key: "These APIs do not require any authentication or API keys to access."
+- A company's record (the submissions service): "This JSON data structure contains metadata such as current name,
+  former name, and stock exchanges and ticker symbols".
+- One figure of one company: "The company-concept API returns all the XBRL disclosures from a single company (CIK) and
+  concept".
+- All figures of one company: "This API returns all the company concepts data for a company into a single API call:".
+- One figure across all companies: "The _xbrl/frames_ API aggregates one fact for each reporting entity that is last
+  filed". "This API supports for annual, quarterly and instantaneous data:".
+- How current: "The APIs are updated in real-time as filings are disseminated." "the xbrl APIs are updated with a
+  typical processing delay of under a minute." "However these processing delays may be longer during peak filing
+  times."
+- In bulk: "The most efficient means to fetch large amounts of API data is the bulk archive ZIP files, which are
+  recompiled nightly." "This ZIP file is updated and republished nightly at approximately 3:00 a.m. ET."
+- From a browser: "data.sec.gov does not support Cross Origin Resource Scripting (CORS)." (Our pages never call it:
+  intent §5, principle 1.)
+- The rule it points to: "Automated access must comply with SEC.gov's Privacy and Security Policy, as described in the
+  Developer FAQs." "Please note we cannot provide technical support for developing or debugging scripted downloading
+  processes."
+
+Read at `https://www.sec.gov/data-research/sec-markets-data/financial-statement-data-sets`:
+
+- "The Financial Statement Data Sets below provide the numeric information from the face financials of all financial
+  statements." "This data is extracted from corporate financial reports filed with the Commission". "Data sets will be
+  updated quarterly."
+- Its warning: "we cannot guarantee the accuracy of the data sets." "they are not a substitute for such filings."
+  "Investors should review the full Commission filings before making any investment decision."
+
+**Not verified (questions the plan's first task answers on real companies):**
+
+- Whether the company-facts service carries figures **by segment** (figures the company tags with a segment), or only
+  company totals. The page read does not say. If it does not, which SEC source does (the "Financial Statement and
+  Notes" data sets were not read).
+- Whether a company's record carries an **industry code**, and which. The page names "current name, former name, and
+  stock exchanges and ticker symbols" and says "such as".
+- Whether each figure carries the filing it came from, its form, its period and its filing date — needed for "every
+  figure shows its source and date", for restated figures and for amended filings. Not stated on the page read.
+- Which names the filings' structured data use for operating lease liabilities, operating lease cost, interest
+  expense and share-based pay, and how many companies report each. Nothing was read about it.
+- The accounting standard's own text on leases (what an operating lease liability and an operating lease cost are)
+  was not read; the lease adjustment in intent §7 question 5 is a proposal, not a recorded fact.
+
+## 2. The SEC — rules for automated reading
+
+Read at `https://www.sec.gov/about/developer-resources`:
+
+- "To ensure that everyone has equitable access to SEC EDGAR content, please use efficient scripting, downloading only
+  what you need and please moderate requests to minimize server load."
+- "Current guidelines limit each user to a total of no more than 10 requests per second, regardless of the number of
+  machines used to submit requests."
+- "To ensure that SEC.gov remains available to all users, we reserve the right to block IP addresses that submit
+  excessive requests."
+- "The SEC does not allow "unclassified" bots or automated tools to crawl the site."
+
+Read at `https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data`:
+
+- "Current max request rate: 10 requests/second."
+- "Please declare your user agent in request headers:" — and the sample the page gives: "Sample Company Name
+  AdminContact@<sample company domain>.com", with "Accept-Encoding: gzip, deflate".
+- "SEC reserves the right to limit request rates to preserve fair access for all users."
+
+Read at `https://www.sec.gov/about/webmaster-frequently-asked-questions`:
+
+- "Please declare your **user agent** in request headers:" (the same sample). "Note that our current maximum access
+  rate is 10 requests per second." "This is carefully monitored to preserve equitable access for all users."
+
+Read at `https://www.sec.gov/privacy` (the part "Internet Security Policy"):
+
+- "limit users to a total of no more than 10 requests per second" … "regardless of the number of machines used to
+  submit requests". "We reserve the right to block IP addresses that submit excessive requests."
+- After a block: "Once the rate of requests has dropped below the threshold for 10 minutes" (the sentence was returned
+  in part; how access resumes is to be read in full by the plan's first task).
+- "this policy may change as the SEC manages SEC.gov".
+
+What follows for us — a decision of the specification, not a fact: the reader declares a name and a contact address in
+every request, stays far below 10 requests a second, and asks only for what it needs. **Which contact line the site
+declares is the owner's to decide** (intent §7, question 11); no address is written here or anywhere in the
+repository.
+
+## 3. The SEC — may its content be shown and reused
+
+Read at `https://www.sec.gov/about/webmaster-frequently-asked-questions`:
+
+- "All Government-created content on sec.gov and EDGAR public filing content are free to access and reuse."
+
+Read at `https://www.sec.gov/privacy` (the part "Website Dissemination"):
+
+- "is considered public information and may be copied or further distributed by users of the web site without the
+  SEC's permission". "Please consider appropriate citation to the SEC as the source."
+
+**Not verified:** the beginning of that sentence — what exactly "is considered public information" — was not returned;
+the plan's first task reads the whole sentence. A company's own text inside a filing (its descriptions, its wording)
+is the company's writing: the FAQ's sentence covers "EDGAR public filing content", but whether long passages may be
+shown to others was not looked into. The specification quotes short passages only and shows the pages to the owner
+alone.
+
+## 4. filings.xbrl.org (way in (b), not built in stage 1)
+
+**Not verified.** The site did not answer on 2026-12-28: four addresses were tried (`https://filings.xbrl.org/`,
+`https://filings.xbrl.org/about`, `https://filings.xbrl.org/docs/api`, and `https://filings.xbrl.org/docs/about`), each
+ended without data after 30 seconds. Nothing of its terms was read on its own page.
+
+Secondary only, and old: a web search's summary of the page `https://filings.xbrl.org/docs/about` (a copy the search
+engine dated as roughly five years old) gave the words "At present, there are no restrictions on the ways that the data
+can be used", that the filings are "sourced from the relevant data collection authority", and that the site "cannot
+provide a completely comprehensive listing of all ESEF reports". This is a search engine's copy, not the page: it is
+recorded so that the next reader knows where to look, and **nothing is decided on it**.
+
+Questions it leaves open, to be read on the site itself before way (b) is specified: who runs it; its terms of use
+today; whether it has a service for scripts and under which limits; which countries and years it holds; whether United
+Kingdom reports are there; what it says about the correctness of the filings it holds.
+
+## 5. SARAS and its reporting portal (way in (c), not built in stage 1)
+
+Read at `https://saras.gov.ge/en`:
+
+- The site names itself "Service for Accounting, Reporting and Auditing Supervision". It carries a banner "Reporting
+  Portal" that links to `https://reportal.ge/`. The page states no terms of use; its footer reads "© Service for
+  Accounting, Reporting and Auditing Supervision 2026".
+
+Read at `https://reportal.ge/en`:
+
+- "The first public information source in Georgia comprising financial statements and management reports." The page
+  states no terms of use; its footer reads "© Service for Accounting, Reporting and Auditing Supervision. 2021".
+
+**Not verified:** neither page mentions digital forms, a file format, a service for scripts or a download of data. What
+"the SARAS digital forms" are, in which form they can be had, and on what terms, was not found on these two pages. The
+owner's words are "if I get access": the question is the owner's to ask SARAS, and nothing of way (c) is specified
+before the answer. Until then a Georgian company comes in by an uploaded PDF, as the owner said.
+
+## 6. Anthropic's published financial skills
+
+Read at `https://github.com/anthropics/financial-services-plugins` (the page that answered names the repository
+`anthropics/financial-services`):
+
+- What it is, in its own words: "Reference agents, skills, and data connectors for the financial-services workflows we
+  see most — investment banking, equity research, private equity, and wealth management."
+- Licence, as the page shows it: "Apache-2.0 license", with the link "Apache License 2.0" to the file `LICENSE` of the
+  repository.
+- Skills the page lists that touch stage 1's work: in "financial-analysis" — comps-analysis, 3-statement-model,
+  audit-xls, competitive-analysis (also dcf-model and lbo-model, for stage 2 at the earliest); in "equity-research" —
+  initiating-coverage, earnings-analysis, sector-overview, thesis-tracker.
+- The page also says that nothing in the repository is investment, legal, tax or accounting advice (the tool's
+  summary of the README; the exact sentence was not returned).
+
+**Not verified:** the text of the `LICENSE` file itself and any notice file were not opened; the text of the single
+skills was not read, so "where they fit" is still to be judged skill by skill. Before a method file of ours is written
+from one of them, the plan's task reads the licence file and the skill, and records here what the licence asks of a
+copy (its notice and the statement of changes).
+
+## What this file does not hold
+
+The definitions of our measures (intent §7; the specification), the decision where figures are stored
+([[ADR-0119-company-figures-one-store-for-three-ways-in]]), and the terms of the price sources the site already uses
+([[yahoo-company-data]], [[fmp]]).
