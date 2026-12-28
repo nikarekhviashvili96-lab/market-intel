@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -19,7 +20,7 @@ from ingest.fred import FredParseError, ParsedSeries
 from ingest.georgia import GeorgiaParseError
 from ingest.job import SourceError
 from tests.board_fakes import zip_of
-from tests.test_ingest_main import ECONOMY, Registry, recorded, run_job, stored
+from tests.test_ingest_main import ECONOMY, POLICY, Registry, recorded, run_job, stored
 
 FIXTURES = Path(__file__).parent / "fixtures" / "economy"
 SQL = (Path(__file__).parents[1] / "supabase/migrations/20261228210000_four_large_economies_series.sql").read_text(encoding="utf-8")
@@ -27,7 +28,11 @@ ROWS = dict(re.findall(r"^  \('([A-Z]+)', '(imf|wbdata|ecbdata|frbdata)', ", SQL
 RATE_CSV = (FIXTURES / "ecb_deposit_rate.csv").read_text(encoding="utf-8")
 FILES = {"CPI": "imf_cpi_usa_ea.xml", "WEO": "imf_weo_four.xml", "GDP": "wb_gdp_four.json", "UEM": "wb_unemp_three.json"}
 BODY = {kind: (FIXTURES / name).read_bytes() for kind, name in FILES.items()}
-SERIES = {"DGS10": "fred", **ECONOMY, **ROWS}
+# what was read before the four: a fault in an answer for them may cost none of it
+BEFORE = {**ECONOMY, "IMFCPIYOYGBR": "imf", "IMFCPIYOYJPN": "imf", "ECBUNEMPEA": "ecbdata"}
+SERIES = {"DGS10": "fred", **BEFORE, **ROWS}
+PAIR_XML = (FIXTURES / "imf_cpi_gbr_jpn.xml").read_bytes()
+UNEMPLOYMENT_CSV = (FIXTURES / "ecb_unemployment.csv").read_text(encoding="utf-8")
 
 
 def values(series: ParsedSeries) -> dict[str, str]:
@@ -114,7 +119,9 @@ def kind_of(request: httpx.Request) -> str:
         return "CPI" if "/CPI/" in path else "WEO"
     if request.url.host == "api.worldbank.org" and "/USA;" in path:
         return "GDP" if "NY.GDP" in path else "UEM"
-    return {"www.federalreserve.gov": "BOARD", "data-api.ecb.europa.eu": "ECB"}.get(request.url.host, "")
+    if request.url.host == "data-api.ecb.europa.eu" and "/FM/" in path:
+        return "ECB"
+    return "BOARD" if request.url.host == "www.federalreserve.gov" else ""
 
 
 def answers(request: httpx.Request) -> httpx.Response:
@@ -123,7 +130,11 @@ def answers(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, stream=httpx.ByteStream(zip_of("H15")))
     if kind == "ECB":
         return httpx.Response(200, text=RATE_CSV)
-    return httpx.Response(200, content=BODY[kind]) if kind else recorded(request)
+    if kind:
+        return httpx.Response(200, content=BODY[kind])
+    if request.url.host == "data-api.ecb.europa.eu":
+        return httpx.Response(200, text=UNEMPLOYMENT_CSV)
+    return httpx.Response(200, content=PAIR_XML) if "GBR+JPN.CPI" in request.url.path else recorded(request)
 
 
 def test_every_figure_is_stored_with_one_request_an_answer_and_a_second_run_adds_none(
@@ -149,12 +160,10 @@ def test_every_figure_is_stored_with_one_request_an_answer_and_a_second_run_adds
     assert run_job(monkeypatch, db, handler)[0] == 0 and len(db.obs) == rows
 
 
-FIVE = {sid for sid, source in ECONOMY.items() if source in ("imf", "wbdata")}
-
 
 @pytest.mark.parametrize("fault", ["no answer in time", "HTTP 500", "garbage", "one missing"])
 @pytest.mark.parametrize("kind", list(FILES))
-def test_a_fault_in_an_answer_for_the_four_leaves_the_five_countries_stored(
+def test_a_fault_in_an_answer_for_the_four_leaves_everything_older_stored(
     monkeypatch: pytest.MonkeyPatch, kind: str, fault: str
 ) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
@@ -168,7 +177,7 @@ def test_a_fault_in_an_answer_for_the_four_leaves_the_five_countries_stored(
 
     db = Registry(SERIES)
     assert run_job(monkeypatch, db, handler)[0] == 0, "a soft source: a note, not a red run"
-    assert FIVE <= set(stored(db)), sorted(FIVE - set(stored(db)))
+    assert set(BEFORE) <= set(stored(db)), sorted(set(BEFORE) - set(stored(db)))
 
 
 def board_fault(fault: str) -> Callable[[httpx.Request], httpx.Response]:
@@ -195,14 +204,36 @@ def test_a_fault_at_the_board_is_a_note_and_costs_nothing_else(
 def test_the_board_holds_the_run_a_short_time_only(monkeypatch: pytest.MonkeyPatch) -> None:
     assert economy.BOARD_SECONDS <= 60
     monkeypatch.setattr(economy, "BOARD_SECONDS", 0.2)
-    monkeypatch.setattr(board, "read_release", lambda *_: __import__("time").sleep(3))
+    monkeypatch.setattr(board, "read_release", lambda *_: time.sleep(3))
     with httpx.Client() as client, pytest.raises(SourceError, match="Board H15: no answer within"):
         economy.Economy(client).fetch_for("FRBFEDFUNDS")(dt.date(2026, 1, 1), dt.date(2026, 12, 28))
 
 
-def test_the_four_are_asked_after_everything_the_five_countries_need() -> None:
-    late = {sid for sid, source in ROWS.items() if source in ("imf", "wbdata")}
-    assert all(economy.Economy.asked_last(sid) for sid in late) and not any(economy.Economy.asked_last(sid) for sid in ECONOMY)
+def test_a_deposit_rate_that_hangs_leaves_the_euro_areas_unemployment_stored(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The Data Portal's series share one deadline: the older one is asked first."""
+    monkeypatch.setattr(ecb, "DATA_SECONDS", 0.5)
+
+    def hangs(request: httpx.Request) -> httpx.Response:
+        if kind_of(request) == "ECB":
+            time.sleep(3)
+        return answers(request)
+
+    db = Registry(SERIES)
+    assert run_job(monkeypatch, db, hangs)[0] == 0
+    assert "ECBUNEMPEA" in stored(db) and "ECBDEPOSITRATE" not in stored(db)
+
+
+def test_the_new_figures_are_asked_after_everything_older(monkeypatch: pytest.MonkeyPatch) -> None:
+    order: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        order.append(kind_of(request))
+        return answers(request)
+
+    assert run_job(monkeypatch, Registry({**SERIES, **POLICY}), handler)[0] == 0
+    new = [n for n, kind in enumerate(order) if kind]
+    assert len(new) == 6 and new == list(range(len(order) - 6, len(order))), order
+    assert order[-1] == "BOARD", "the largest file is the very last"
     assert set(M.SOFT_SOURCES) >= {"imf", "wbdata", "ecbdata", "frbdata"}
 
 

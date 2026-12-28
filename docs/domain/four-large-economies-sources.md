@@ -24,7 +24,7 @@ of the ECB's statistics and of the Federal Reserve Board in [[fred-replacement]]
 | Growth of real GDP, by year | `https://api.worldbank.org/v2/country/USA;EMU;GBR;JPN/indicator/NY.GDP.MKTP.KD.ZG` | to 2025; the euro area is `EMU` |
 | Unemployment, by year (modelled ILO estimate) | `https://api.worldbank.org/v2/country/USA;GBR;JPN/indicator/SL.UEM.TOTL.ZS` | to 2025. The euro area's comes from the ECB (`ECBUNEMPEA`) |
 | Policy rate of the ECB (deposit facility) | `https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?format=csvdata` | one value for every calendar day, percent per annum (`PCPA`) |
-| Federal funds effective rate | the Board's H.15 file, series `RIFSPFF_N.D` ([[fred-replacement]] section 7) | business days, percent per annum |
+| Federal funds effective rate | the Board's H.15 file, series `RIFSPFF_N.D` ([[fred-replacement]] section 7) | every calendar day, percent per annum |
 
 - **The euro area's inflation is the harmonised index.** The IMF gave no national-style index for `G163`.
 - **The federal funds rate is the market's rate, not the target range** the Federal Open Market Committee decides.

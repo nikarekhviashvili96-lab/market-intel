@@ -403,10 +403,16 @@ class Economy:
         return start, now.date()
 
     @staticmethod
-    def asked_last(series_id: str) -> bool:
-        """The pair's inflation and the four large economies: a host that did not answer in time is not asked again in
-        the run, so their requests come after everything the five countries need from it."""
-        return _PAIR_CPI.match(series_id) is not None or _FOUR.match(series_id) is not None
+    def asked_last(series_id: str) -> int:
+        """The order of the soft sources' requests: a host that did not answer in time is not asked again in the run,
+        and the Data Portal's series share one deadline, so what came later is asked later. 0: the five countries and
+        the euro area's unemployment; 1: the pair's inflation; 2: the four large economies and the ECB's rate; 3: the
+        Board's file, the largest."""
+        if series_id == BOARD_FUNDS_RATE:
+            return 3
+        if _FOUR.match(series_id) or series_id == "ECBDEPOSITRATE":
+            return 2
+        return 1 if _PAIR_CPI.match(series_id) else 0
 
     def fetch_for(self, series_id: str) -> Fetch:
         per_country = _PER_COUNTRY.match(series_id) or _PAIR_CPI.match(series_id)

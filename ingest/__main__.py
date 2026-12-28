@@ -303,8 +303,9 @@ def main(argv: list[str] | None = None) -> int:
         if basis_only:  # every price series the daily run fetches — tracked or not (ADR-0105 "the backfill")
             rows = [(sid, source) for sid, source in rows if source in PRICE_SOURCES]
         # the soft sources last: a slow one holds up nothing else; a bank's page after its rate file, for they share a
-        # host; the IMF's second inflation request after its other two, for the same reason
-        rows.sort(key=lambda r: (r[1] in SOFT_SOURCES, r[1] in policy_rate.SOURCES, economy.Economy.asked_last(r[0])))
+        # host; then what was added later, in that order, so that a fault there costs nothing older (Economy.asked_last)
+        rows.sort(key=lambda r: (r[1] in SOFT_SOURCES, max(economy.Economy.asked_last(r[0]) - 1, 0),
+                                 r[1] in policy_rate.SOURCES, economy.Economy.asked_last(r[0])))
         series_ids = [r[0] for r in rows]
         if backfill and not series_ids:
             print("nothing to backfill")
