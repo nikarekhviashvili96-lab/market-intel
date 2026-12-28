@@ -178,6 +178,7 @@ NOT_GIVEN = ["Federal Reserve Board issues enforcement action with former employ
              "Federal Reserve Board announces termination of enforcement action with Peoples-Marion Bancorp, Inc. and The Peoples Bank",
              "Federal Reserve Board announces approval of application by First Bancorp",
              "Federal Reserve announces College Fed Challenge winners",
+             "Federal Reserve Board announces reappointment of Reserve Bank presidents",
              "Federal Reserve announces revised tentative schedule of Federal Open Market Committee meetings in 2027"]
 
 

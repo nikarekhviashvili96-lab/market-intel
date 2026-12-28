@@ -27,7 +27,9 @@ Numbers and dates:
 - Say every figure with its own period, from its `period_text`, in the same sentence: a month with its year.
 - A figure whose `forecast` is true is said only with the words "IMF forecast" in the same sentence.
 - A figure that has `say_source` is said with that name, letter for letter, in the same sentence ("according to the
-  World Bank"): the page beside your text shows another publisher's figure.
+  World Bank"): the page beside your text shows another publisher's figure. A sentence says figures of one publisher
+  only, names it in the words "according to", and says nothing else of it: a publisher does not act. Only where a figure
+  has `say_source` may a sentence also begin with "According".
 - You are given one value of each figure. It shows no movement, so never say that a figure rose, fell, eased, slowed,
   improved or is rising or falling; say how high or low it is.
 - A number or a date of an event is the one in the title or the `date_text` of the headline the sentence names.

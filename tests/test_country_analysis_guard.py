@@ -135,10 +135,38 @@ def test_a_figure_that_is_not_the_pages_is_said_with_its_publisher(n: int, publi
     assert verdict.rules == ["source"] and not verdict.rejects, "one second attempt, then refused"
 
 
-def test_a_publisher_that_is_no_source_of_the_facts_is_still_an_outside_name() -> None:
+@pytest.mark.parametrize("sentence", [
+    s("Inflation was 9.8% in November 2026, and the IMF forecast for growth in 2026 is 5.9%.", figures=("CPI", "GDPF:2026")),
+    s("Inflation was 9.8% in November 2026 according to the Federal Reserve, and the policy rate was 15.75% on Dec 1, 2026"
+      " according to the IMF.", figures=("CPI", "RATE")),
+    s("Inflation was 9.8% in November 2026, according to the World Bank.", figures=("CPI",)),
+], ids=["the forecast's words are no publisher", "two publishers changed over", "another publisher"])
+def test_the_publisher_said_is_the_figures_own(sentence: dict[str, Any]) -> None:
     answer, facts = united_states()
-    answer["sentences"].append(s("The Federal Reserve cares about prices, and so does the FOMC.", "meaning"))
+    facts["figures"][2]["say_source"] = "World Bank"
+    answer["sentences"][3] = s("Real GDP growth was 6.5% in 2025, according to the World Bank.", figures=("GDP",))
+    assert G.check(answer, facts).problems == []
+    answer["sentences"][0] = sentence
+    assert rules(answer, facts) == ["source"]
+
+
+@pytest.mark.parametrize(("text", "figures"), [
+    ("The Federal Reserve raised its policy rate.", ()), ("The Federal Reserve cares about prices.", ()),
+    ("The Federal Reserve set the policy rate at 15.75% on Dec 1, 2026.", ("RATE",)),
+])
+def test_a_publisher_is_named_for_its_figure_only_never_as_one_that_acts(text: str, figures: tuple[str, ...]) -> None:
+    answer, facts = united_states()
+    answer["sentences"].append(s(text, "figure" if figures else "meaning", figures=figures))
     assert "outside event" in rules(answer, facts)
+
+
+def test_a_sentence_may_begin_with_according_only_where_a_publisher_is_to_be_said() -> None:
+    answer, facts = united_states()
+    answer["sentences"][0]["text"] = "According to the IMF, inflation in the United States was 9.8% in November 2026."
+    assert G.check(answer, facts).problems == []
+    answer = good("Kazakhstan")
+    answer["sentences"][0]["text"] = "According to the IMF, inflation was 9.8% in November 2026."
+    assert rules(answer) == ["unknown name"], "the other countries are as before"
 
 
 def test_a_text_of_the_united_states_reports_no_event_without_a_headline() -> None:

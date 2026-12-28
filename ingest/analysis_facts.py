@@ -142,7 +142,7 @@ _OFFICIAL = re.compile(
     r"|supervis\w+|financial stability|balance sheet|economy)\b", re.IGNORECASE)
 _NOT_NEWS = re.compile(
     r"\b(enforcement (?:actions?|orders?)|approv\w+ of (?:the )?(?:applications?|notices?|proposals?) (?:by|from|of)|former employees?"
-    r"|winners?|challenge|schedules?|advisory council|appoint\w*|names?|holiday)\b", re.IGNORECASE)
+    r"|winners?|challenge|schedules?|advisory council|(?:re)?appoint\w*|names?|holiday)\b", re.IGNORECASE)
 
 
 def official(title: str) -> bool:
