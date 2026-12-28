@@ -199,7 +199,9 @@ def test_the_steps_carry_the_names_the_site_reads_the_progress_by() -> None:
 def test_with_githubs_debug_log_on_the_job_stops_before_it_reads_anything() -> None:
     """As newsletter.yml: a debug log would print every step's environment and inputs into a public log."""
     first = STEPS[0]
-    (theirs,) = [s for s in re.split(r"^      - ", NEWSLETTER, flags=re.MULTILINE) if "runner.debug" in s]
+    # the newsletter's file has one such step in each of its two writer jobs (PLAN-0011 T9), with one and the same condition
+    theirs, weekly = [s for s in re.split(r"^      - ", NEWSLETTER, flags=re.MULTILINE) if "runner.debug" in s]
+    assert re.findall(r"^        if: .*$", weekly, re.MULTILINE) == re.findall(r"^        if: .*$", theirs, re.MULTILINE)
     assert "        if: runner.debug == '1'\n" in first and run_of(first).rstrip().endswith("exit 1")
     assert "continue-on-error" not in first and "uses:" not in first and "secrets." not in first
     assert re.findall(r"^        if: .*$", first, re.MULTILINE) == re.findall(r"^        if: .*$", theirs, re.MULTILINE)
