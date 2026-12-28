@@ -709,6 +709,11 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await expect(page.locator('[data-testid="today-compare"] .recharts-line')).toHaveCount(4, { timeout: 20_000 });
         await expect(page.locator('[data-testid="today-rates"] .recharts-line')).toHaveCount(6, { timeout: 20_000 });
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "no sideways scroll").toBe(true);
+        // the owner's order of 2026-12-28: the news' net score is shown on no page — Today names none, and the cited
+        // headline keeps its label
+        expect(await page.locator("main").innerText(), "no net score on Today").not.toMatch(/net (news )?sentiment|net score|bullish share minus|\bnet\s*[+−-]?\d/i);
+        await expect(page.getByTestId("trend-net")).toHaveCount(0);
+        await expect(page.getByTestId("today-points").getByTestId("sentiment")).toHaveCount(1);
         // the order: "Headline of Today's main story 34/700" at every width, and no other text of the page as large (AC-2302)
         const headline = await page.getByTestId("today-story-headline").evaluate((e) => ({ size: getComputedStyle(e).fontSize, weight: getComputedStyle(e).fontWeight }));
         expect(headline, "the main story's headline").toEqual({ size: "34px", weight: "700" });

@@ -1,7 +1,8 @@
 // SPEC-0008 REQ-805, redesigned 2026-12-11: one digest as a page section — the headline with the data date ("Close of …")
 // and when it was written (Tbilisi time); four boxes (Equities · Rates & FX · Commodities · Macro), each with the
 // engine's mini tiles and Claude's one or two sentences, a cited cause shown as a small link to its headline; the market
-// sentiment box (VIX band gauge, the AI-scored headlines' bar, breadth); and "watch next" as a callout. Every number on
+// sentiment box (VIX band gauge, the AI-scored headlines' bar with its counts — no net score since the owner's order of
+// 2026-12-28 — and breadth); and "watch next" as a callout. Every number on
 // the card is the engine's (ingest/digest_panel.py, stored under body.engine); Claude wrote only the words and the
 // sentiment labels. Colour is never the only signal: arrows, signs and written labels carry the same meaning.
 import Link from "next/link";
@@ -11,7 +12,7 @@ import { AssetStrip } from "@/app/components/AssetViews";
 import RegenerateButton from "@/app/components/RegenerateButton";
 import { CARD } from "@/app/components/CardBlock";
 import { badgeOf, digestTone } from "@/lib/change-tone";
-import { formatDate, signedNumber, trueMinus } from "@/lib/format";
+import { formatDate, trueMinus } from "@/lib/format";
 import {
   SECTION_KEYS,
   SECTION_TITLE,
@@ -311,13 +312,15 @@ function NewsBar({ sentiment: s }: { sentiment: Engine["sentiment"] }) {
     { name: "Neutral", n: s.counts.Neutral, tone: "bg-muted-foreground/45" },
     { name: "Bearish", n: s.counts.Bearish, tone: "bg-down" },
   ] as const;
-  const net = signedNumber(s.net);
+  // The net score (`s.net`, bullish share minus bearish share) is stored with every digest and shown nowhere on the
+  // site (the owner's order of 2026-12-28: it follows the tone of business headlines, not the market). The plain
+  // counts stay; the figure on the right is how many headlines were labelled, so the three gauges keep one shape.
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="news-sentiment">
       <span className="flex items-baseline justify-between gap-2">
         <Label>AI-scored headlines</Label>
         <span className="text-sm tabular-nums">
-          net <span className={cn("text-lg font-semibold", s.net > 0 ? "text-up" : s.net < 0 ? "text-down-text" : "")}>{net}</span>
+          <span className="text-lg font-semibold">{s.total}</span> labelled
         </span>
       </span>
       <div
@@ -336,8 +339,7 @@ function NewsBar({ sentiment: s }: { sentiment: Engine["sentiment"] }) {
         ))}
       </span>
       <span className="text-xs leading-relaxed text-muted-foreground">
-        {s.total} headlines labelled by Claude; the counts and the net score (bullish share minus bearish share, in points)
-        are computed by the engine.
+        Each headline labelled by Claude; the counts are the engine&apos;s.
       </span>
     </div>
   );

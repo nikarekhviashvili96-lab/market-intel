@@ -51,7 +51,6 @@ function trend(digests: Digest[]): TrendPoint[] {
       return {
         date,
         label: new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
-        net: e.sentiment.total ? e.sentiment.net : null,
         vix: vix !== null && Number.isFinite(vix) ? vix : null,
         up: e.breadth?.up ?? null,
         total: e.breadth?.total ?? null,

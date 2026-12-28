@@ -2,7 +2,7 @@
 // the Overview card (sections, tiles, a cited cause, market sentiment, watch next, Regenerate; light and dark), the full
 // digest page (context, Our read, changes, What the market thinks, risks, trends, no archive and no dated address — the owner's order of 2026-12-27; light and dark), a News sentiment chip with its reason, the donut by category and by sentiment, at 375
 // and 1440 px with no sideways scroll, and a screenshot of each for the PR.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const SCREENS = "test-results/screens";
@@ -34,6 +34,28 @@ async function noArchive(page: Page) {
   await expect(page.locator('section[aria-label="Archive"]')).toHaveCount(0);
   await expect(page.getByRole("link", { name: /archive/i })).toHaveCount(0);
   await expect(page.locator('a[href*="date="], a[href*="&v="], a[href*="?v="]')).toHaveCount(0);
+}
+
+/** The owner's order of 2026-12-28: the news' net score is stored with every digest and shown nowhere. The sample's
+ *  score of the newest digest is +17, the one before −15, their difference +32 (e2e/fake-supabase.ts NETS). */
+async function noNetScore(page: Page, area: Locator) {
+  await expect(area).toBeVisible();
+  const text = await area.innerText();
+  expect(text).not.toMatch(/net (news )?sentiment|net score|bullish share minus|\bnet\s*[+−-]?\d/i);
+  for (const box of await area.getByTestId("news-sentiment").all()) await expect(box).not.toContainText("+17");
+  await expect(page.getByTestId("trend-net")).toHaveCount(0);
+}
+
+/** A row of `n` parts on a desktop: side by side, and together as wide as the row — no empty place where one stood. */
+async function fillsItsRow(row: Locator, n: number) {
+  const parts = row.locator(":scope > *");
+  await expect(parts).toHaveCount(n);
+  const outer = (await row.boundingBox())!;
+  const boxes = await Promise.all(Array.from({ length: n }, async (_, i) => (await parts.nth(i).boundingBox())!));
+  for (const b of boxes) expect(Math.abs(b.y - boxes[0].y)).toBeLessThanOrEqual(1);
+  const last = boxes[n - 1];
+  expect(outer.x + outer.width - (last.x + last.width)).toBeLessThanOrEqual(1);
+  expect(boxes[0].x - outer.x).toBeLessThanOrEqual(1);
 }
 
 /** The Regenerate route answers for the browser: GitHub is never called from the checks. */
@@ -92,8 +114,12 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(card.getByTestId("digest-cause")).toHaveAttribute("href", "https://example.test/news/4");
       const mood = card.getByTestId("market-sentiment");
       await expect(mood.getByTestId("vix-gauge")).toContainText("17.85");
-      await expect(mood.getByTestId("news-sentiment")).toContainText("+17");
+      // the owner's order of 2026-12-28: the net score (+17 in the sample) is stored but not shown; the counts stay
+      await expect(mood.getByTestId("news-sentiment")).toContainText("Bullish 3");
+      await expect(mood.getByTestId("news-sentiment")).toContainText("Bearish 2");
+      await noNetScore(page, card);
       await expect(mood.getByTestId("breadth")).toContainText("7 of 13 up");
+      if (!mobile) await fillsItsRow(mood.locator(":scope > div").first(), 3);
       await expect(card.getByTestId("watch-next")).toContainText("Friday's payrolls report");
       const regen = card.getByTestId("regenerate");
       await expect(regen.getByRole("button", { name: "Regenerate" })).toBeEnabled();
@@ -133,8 +159,13 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(full.getByTestId("our-read")).toContainText("Our read — interpretation, not fact");
       const changes = full.getByTestId("digest-changes");
       await expect(changes).toContainText("close of Nov 27, 2026");
-      await expect(changes).toContainText("+32");
       await expect(changes).toContainText("4 of 13 up");
+      // no net score among the changes (owner, 2026-12-28): two rows, and on a desktop they fill the box's width
+      await expect(changes.locator("dt")).toHaveText(["VIX band", "Breadth"]);
+      await expect(changes).not.toContainText("+32");
+      if (!mobile) await fillsItsRow(changes.locator("dl"), 2);
+      await noNetScore(page, full);
+      await expect(full.getByTestId("news-sentiment")).toContainText("Bullish 3");
       await expect(full.getByTestId("digest-risks").locator("li")).toHaveCount(2);
       await expect(full.getByTestId("digest-risks").getByTestId("digest-cause")).toHaveAttribute("href", "https://example.test/news/12");
       await expect(full.getByRole("navigation", { name: "Versions of this date" })).toHaveCount(0);
@@ -152,6 +183,18 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       const trends = page.getByTestId("digest-trends").filter({ visible: true });
       await expect(trends.locator(".recharts-bar-rectangle").first()).toBeVisible();
       await expect(trends.locator("tbody tr")).toHaveCount(14);
+      // the net-score chart is gone (owner, 2026-12-28): two charts, VIX and breadth, each drawn, side by side on a
+      // desktop with no empty third place, one under the other on a phone; the table has no such column
+      await expect(trends.getByTestId("trend-net")).toHaveCount(0);
+      await expect(trends.locator("figure")).toHaveCount(2);
+      await expect(trends.locator("figcaption > span:first-child")).toHaveText(["VIX", "Breadth"]);
+      await expect(trends.getByTestId("trend-vix").locator(".recharts-line-curve")).toBeVisible();
+      await expect(trends.getByTestId("trend-breadth").locator(".recharts-bar-rectangle").first()).toBeVisible();
+      if (!mobile) await fillsItsRow(trends.locator(":scope > div").first(), 2);
+      await trends.locator("summary").click();
+      await expect(trends.locator("thead th")).toHaveText(["Close", "VIX", "Breadth"]);
+      await expect(trends.locator("tbody tr").first().locator("td")).toHaveText(["Nov 28", "17.85", "7 of 13 up"]);
+      await noNetScore(page, page.locator("main"));
       // no archive (the owner's order of 2026-12-27): the page is today's digest and the trend charts — no list of
       // earlier days, no heading "Archive", no link to a dated digest or to a version; the old bulleted digest is left out
       await noArchive(page);
