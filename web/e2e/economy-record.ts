@@ -137,8 +137,10 @@ export async function collect(page: Page): Promise<PageRecord> {
           return {
             title: text(a),
             href: a?.getAttribute("href") ?? "",
-            // the outlet's name itself: since D-739 its small mark (initials without a logo) stands in the same element
-            publisher: sq([...(meta?.children[0]?.childNodes ?? [])].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join("")),
+            // since D-739 the photo has the place of the outlet's mark (its logo, or its initials), and the mark stands
+            // before the outlet's name, in the same element: the mark alone (data-logo) is left out here — its initials
+            // are still compared among the page's texts
+            publisher: sq([...(meta?.children[0]?.childNodes ?? [])].filter((n) => !(n instanceof Element && n.matches("[data-logo]"))).map((n) => n.textContent).join("")),
             topic: text(meta?.children[1]),
             published: time?.getAttribute("datetime") ?? "",
           };
