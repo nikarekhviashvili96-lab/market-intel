@@ -1,11 +1,12 @@
 "use client";
 
 // "Generate" on Markets → Weekly (SPEC-0020 REQ-2009; PLAN-0011 T11), the owner's alone. It is the regulatory
-// newsletter's Generate (GenerateNewsletter.tsx) for a letter: the place sets the kind, so the form asks for the week
-// only — the last finished one, or one past week from the server's list, each marked "partial" from the stored data. No
+// newsletter's Generate (GenerateNewsletter.tsx) for a letter: the place sets the kind, so the form asks for the days
+// only — the last finished week, one past week from the server's list, or "My own dates" with From and To (PLAN-0011,
+// 2026-12-28) — each marked "partial" from the stored data. No
 // focus topics; "Your own links" comes with PLAN-0011 T12. Every word about a week comes from the server
-// (/api/weekly/generate?week=…, the project's own database only); the browser works out no date and no count, and the
-// server checks a press again. The runs left are one count over both kinds, and while a run of either kind is going
+// (/api/weekly/generate?week=…, the project's own database only); the browser works out no count and only looks at two
+// typed dates before it asks (lib/weekly-own-dates.ts), and the server checks a press again. The runs left are one count over both kinds, and while a run of either kind is going
 // its steps stand in the button's place.
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -15,43 +16,51 @@ import { buttonClass, Field, inputClass } from "@/app/portfolio/ui";
 import type { GenerateState, Phase } from "@/lib/newsletter-generate";
 import { cn } from "@/lib/utils";
 import type { WeeklyChoice } from "@/lib/weekly-generate";
+import { ownDatesRule, readOwnDates } from "@/lib/weekly-own-dates";
 
 const ROUTE = "/api/weekly/generate";
 const POLL_MS = 5_000;
 /** Asked a little after the moment the server named, so that its clock has passed it too. */
 const AFTER_MS = 5_000;
 const LAST = "last";
+const OWN = "own";
 
 function Form({ onStarted, blocked }: { onStarted: () => void; blocked: boolean }) {
   const [week, setWeek] = useState(LAST);
+  const [dates, setDates] = useState({ from: "", to: "" });
   /** The first answer, for the last finished week: it brings the list of past weeks. */
   const [first, setFirst] = useState<WeeklyChoice | null>(null);
   const [answer, setAnswer] = useState<{ query: string; got: Answer<WeeklyChoice>["body"] } | null>(null);
   const [starting, setStarting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const query = new URLSearchParams({ week }).toString();
+  const own = week === OWN;
+  const typed = own && dates.from && dates.to ? readOwnDates(dates.from, dates.to, first?.lastClose ?? undefined) : null;
+  const wrong = typed && "error" in typed ? typed.error : null;
+  /** null: nothing to ask the server yet. */
+  const query = own && (!typed || wrong) ? null : new URLSearchParams(own ? { week, ...dates } : { week }).toString();
 
   useEffect(() => {
+    if (query === null) return;
     let live = true;
     void ask<WeeklyChoice>(`${ROUTE}?${query}`).then(({ body }) => {
       if (!live) return; // another week was chosen meanwhile
       setAnswer({ query, got: body });
-      if (body.error === undefined) setFirst((had) => had ?? body);
+      if (body.error === undefined && body.friday !== null) setFirst((had) => had ?? body);
     });
     return () => {
       live = false;
     };
   }, [query]);
 
-  const known = answer?.query === query ? answer.got : null;
+  const known = query !== null && answer?.query === query ? answer.got : null;
   const choice = known && known.error === undefined ? known : null;
 
   async function start(event: React.FormEvent) {
     event.preventDefault();
     setStarting(true); // the button answers at once and cannot be sent twice; the server holds a second press too
     setProblem(null);
-    const { status, body } = await ask<GenerateState>(ROUTE, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ week, friday: choice?.friday }) });
+    const { status, body } = await ask<GenerateState>(ROUTE, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(own ? { week, ...dates } : { week, friday: choice?.friday }) });
     setStarting(false);
     if (status === 202) onStarted();
     else setProblem(body.error ?? "The run could not be started.");
@@ -74,10 +83,37 @@ function Form({ onStarted, blocked }: { onStarted: () => void; blocked: boolean 
               {w.partial ? `${w.label} (partial)` : w.label}
             </option>
           ))}
+          <option value={OWN}>My own dates</option>
         </select>
       </Field>
+      {own ? (
+        <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-1 gap-3 sm:max-w-96 sm:grid-cols-2">
+            {(["from", "to"] as const).map((end) => (
+              <Field key={end} label={end === "from" ? "From" : "To"}>
+                <input
+                  type="date"
+                  max={first?.lastClose ?? undefined}
+                  value={dates[end]}
+                  onChange={(e) => {
+                    setDates({ ...dates, [end]: e.target.value });
+                    setProblem(null);
+                  }}
+                  required
+                  className={cn(inputClass, "min-h-11 sm:min-h-0")}
+                />
+              </Field>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground" data-testid="generate-rule">
+            {ownDatesRule(first?.lastClose ?? null)}
+          </p>
+        </div>
+      ) : null}
       <div role="status" className="flex min-h-16 flex-col gap-1 border-t pt-3 text-sm" data-testid="generate-choice">
-        {!known ? <p className="text-muted-foreground">Counting…</p> : null}
+        {wrong ? <p className="text-down-text">{wrong}</p> : null}
+        {own && !typed ? <p className="text-muted-foreground">Choose both dates to see what is stored for them.</p> : null}
+        {query !== null && !known ? <p className="text-muted-foreground">Counting…</p> : null}
         {known?.error !== undefined ? <p className="text-down-text">{known.error}</p> : null}
         {choice ? (
           <>

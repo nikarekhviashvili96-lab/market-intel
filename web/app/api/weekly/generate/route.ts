@@ -4,6 +4,8 @@
 // own word — the place sets it, nothing the browser sends does — and the limits are the one count over both kinds.
 //   GET                   the button's state: runs left today, when the next may start, the step a run is on
 //   GET ?week=last|<Friday>   what a week holds, in the form's words, and the list of past weeks — the database only
+//   GET ?week=own&from=…&to=…   the same for the owner's own dates (PLAN-0011, 2026-12-28)
+//   POST {week: "own", from, to}   a start for them: both dates checked again, then as below
 //   POST {week, friday}   one start: the week checked again (and that it is still the Friday the form showed), a week a
 //                         run could not write from refused before anything is stored or started, then the limits
 import { NextResponse } from "next/server";
@@ -36,7 +38,7 @@ export async function GET(request: Request) {
   const query = new URL(request.url).searchParams;
   if (query.has("week")) {
     try {
-      const choice = await readWeeklyChoice(supabase, { week: query.get("week") }, new Date());
+      const choice = await readWeeklyChoice(supabase, { week: query.get("week"), from: query.get("from"), to: query.get("to") }, new Date());
       return "error" in choice ? no(400, choice.error) : NextResponse.json(choice);
     } catch {
       return no(502, NO_COUNT);

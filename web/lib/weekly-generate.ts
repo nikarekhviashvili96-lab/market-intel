@@ -3,12 +3,14 @@
 // Friday in UTC days, its prices from the last close on or before the Friday before to its own last close. The choice is
 // the last finished week, or one past week from a list worked out here from the stored closes of the six funds and the
 // stored posts of the AI companies; "partial" is read from those rows. What the browser sends is outside input: the word
-// "last" or a Friday that must be on that list. Everything else of a start — the limits, the stored request, the
+// "last" or a Friday that must be on that list — or, since 2026-12-28 (PLAN-0011's deviation), the word "own" and two
+// dates, checked here by lib/weekly-own-dates.ts; their period is counted by the same rules as a week. Everything else of a start — the limits, the stored request, the
 // workflow's four inputs — is lib/newsletter-generate.ts, shared with the regulatory newsletter.
 // Database reads only, under the owner's session.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { readMarkets } from "./newsletter-generate";
 import { addDays, utcDay } from "./newsletter-new-items";
+import { isWholeWeek, readOwnDates } from "./weekly-own-dates";
 
 // Three lists of the job, kept equal to it by web/tests/newsletter-generate.test.ts, which reads the job's files.
 /** ingest/weekly_facts.py `FUNDS`. */
@@ -44,11 +46,12 @@ const MONTH_DAY = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeri
 const monthDay = (day: string) => MONTH_DAY.format(new Date(`${day}T00:00:00Z`));
 
 /** "December 12 – 18, 2026", as the letter itself says its week (ingest/weekly_facts.py `Week.text`). */
-export function weekWords(friday: string): string {
-  const first = addDays(friday, -6);
-  const [year, lastYear] = [first.slice(0, 4), friday.slice(0, 4)];
-  if (year !== lastYear) return `${monthDay(first)}, ${year} – ${monthDay(friday)}, ${lastYear}`;
-  return `${monthDay(first)} – ${first.slice(0, 7) === friday.slice(0, 7) ? Number(friday.slice(8)) : monthDay(friday)}, ${lastYear}`;
+export const weekWords = (friday: string): string => daysWords(addDays(friday, -6), friday);
+
+function daysWords(first: string, last: string): string {
+  const [year, lastYear] = [first.slice(0, 4), last.slice(0, 4)];
+  if (year !== lastYear) return `${monthDay(first)}, ${year} – ${monthDay(last)}, ${lastYear}`;
+  return `${monthDay(first)} – ${first.slice(0, 7) === last.slice(0, 7) ? Number(last.slice(8)) : monthDay(last)}, ${lastYear}`;
 }
 
 /** The newest of the days that lies after `after` and not after `upTo`, or null. */
@@ -63,29 +66,37 @@ function newest(days: Iterable<string>, after: string, upTo: string): string | n
  *  before. "Finished" (REQ-2003): the closes of the week's last trading day are stored; a week with no close at all is
  *  a thin one, not an unfinished one. A post belongs to the week by its UTC day, Saturday to Friday. */
 export function weekState(friday: string, stored: Stored): WeekState {
-  const before = addDays(friday, -7);
-  const days = [...stored.closes.values()].flat();
-  const last = newest(days, before, friday);
-  const base = newest(days, "", before);
   const lastOpen = (CLOSED_FRIDAYS as readonly string[]).includes(friday) ? addDays(friday, -1) : friday;
+  const { last, ...state } = periodState(addDays(friday, -6), friday, stored);
+  return { ...state, finished: last === null || last >= lastOpen };
+}
+
+/** The same count for any two days, both included; `last`: the newest day in them on which any fund closed. */
+function periodState(first: string, end: string, stored: Stored): Omit<WeekState, "finished"> & { last: string | null } {
+  const before = addDays(first, -1);
+  const days = [...stored.closes.values()].flat();
+  const last = newest(days, before, end);
+  const base = newest(days, "", before);
   const funds = last === null || base === null ? 0 : [...stored.closes.values()].filter((d) => d.includes(last) && d.includes(base)).length;
-  const own = stored.posts.filter((post) => post.day > before && post.day <= friday);
-  return { funds, posts: own.filter((post) => WRITER_POSTS.includes(post.source)).length, ownPosts: own.length, finished: last === null || last >= lastOpen };
+  const own = stored.posts.filter((post) => post.day > before && post.day <= end);
+  return { funds, posts: own.filter((post) => WRITER_POSTS.includes(post.source)).length, ownPosts: own.length, last };
 }
 
 /** The form's words for a week: what is stored, what the letter will lack, or why no run is started. A week from
  *  which the job would have no fund figure and no post to read is refused here: its run would stop with "no material"
- *  and use one of the day's three. (A post may still prove unreadable on the day; that the run finds out.) */
-export function sayWeek(state: WeekState): { count: string; partial: boolean; refusal: string | null; notes: string[] } {
-  const count = `${state.funds} of ${FUNDS.length} funds with a close at both ends of the week · ${state.posts} ${state.posts === 1 ? "post" : "posts"} by AI companies`;
+ *  and use one of the day's three. (A post may still prove unreadable on the day; that the run finds out.) `own`: the
+ *  period is the owner's own dates and no week, so no word calls it one. */
+export function sayWeek(state: WeekState, own = false): { count: string; partial: boolean; refusal: string | null; notes: string[] } {
+  const [span, these, it] = own ? ["the period", "these dates", "them"] : ["the week", "this week", "it"];
+  const count = `${state.funds} of ${FUNDS.length} funds with a close at both ends of ${span} · ${state.posts} ${state.posts === 1 ? "post" : "posts"} by AI companies`;
   let refusal: string | null = null;
   if (!state.finished) refusal = `The closes of this week's last trading day are not stored yet. ${NO_RUN}`;
-  else if (state.funds === 0 && state.posts === 0) refusal = `Nothing to write from is stored for this week: no fund has a close at both ends of it, and there is no post by an AI company that may be summarised. ${NO_RUN}`;
+  else if (state.funds === 0 && state.posts === 0) refusal = `Nothing to write from is stored for ${these}: no fund has a close at both ends of ${it}, and there is no post by an AI company that may be summarised. ${NO_RUN}`;
   const notes: string[] = [];
   if (refusal === null) {
-    if (state.funds === 0) notes.push("Partial: no fund has a stored close at both ends of the week. The letter will have no fund figures.");
-    else if (state.funds < FUNDS.length) notes.push(`Partial: only ${state.funds} of the ${FUNDS.length} funds have a stored close at both ends of the week. The others are named under “Not in this issue”.`);
-    if (state.posts === 0) notes.push("Partial: no post by an AI company that may be summarised is stored for this week. The letter will have no AI part.");
+    if (state.funds === 0) notes.push(`Partial: no fund has a stored close at both ends of ${span}. The letter will have no fund figures.`);
+    else if (state.funds < FUNDS.length) notes.push(`Partial: only ${state.funds} of the ${FUNDS.length} funds have a stored close at both ends of ${span}. The others are named under “Not in this issue”.`);
+    if (state.posts === 0) notes.push(`Partial: no post by an AI company that may be summarised is stored for ${these}. The letter will have no AI part.`);
   }
   return { count, partial: state.funds < FUNDS.length || state.posts === 0, refusal, notes };
 }
@@ -103,13 +114,22 @@ export function pastWeeks(stored: Stored, last: string): PastWeek[] {
   return weeks;
 }
 
-async function readStored(supabase: SupabaseClient, last: string): Promise<Stored> {
-  const oldest = addDays(last, -7 * MAX_WEEKS - 6); // the Saturday of the oldest listed week
+const readCloses = (supabase: SupabaseClient, from: string, upTo?: string) =>
+  readMarkets(supabase, "observations_latest", "series_id, observation_date", (q) => {
+    const closes = q.in("series_id", [...FUNDS]).gte("observation_date", from).not("value", "is", null);
+    return (upTo ? closes.lte("observation_date", upTo) : closes).order("series_id").order("observation_date");
+  });
+
+const newestOf = (days: Iterable<string>) => newest(days, "", "9999");
+
+/** The stored closes and own posts from `oldest` on, up to and with `upTo` when it is given. */
+async function readStored(supabase: SupabaseClient, oldest: string, upTo?: string): Promise<Stored> {
   const [prices, items] = await Promise.all([
-    readMarkets(supabase, "observations_latest", "series_id, observation_date", (q) =>
-      q.in("series_id", [...FUNDS]).gte("observation_date", addDays(oldest, -BASE_DAYS)).not("value", "is", null).order("series_id").order("observation_date")),
-    readMarkets(supabase, "feed_items", "source_id, published_at", (q) =>
-      q.eq("kind", "news").in("source_id", [...OWN_POSTS]).gte("published_at", `${oldest}T00:00:00Z`).order("published_at").order("link")),
+    readCloses(supabase, addDays(oldest, -BASE_DAYS), upTo),
+    readMarkets(supabase, "feed_items", "source_id, published_at", (q) => {
+      const own = q.eq("kind", "news").in("source_id", [...OWN_POSTS]).gte("published_at", `${oldest}T00:00:00Z`);
+      return (upTo ? own.lte("published_at", `${addDays(upTo, 1)}T00:00:00Z`) : own).order("published_at").order("link");
+    }),
   ]);
   const closes = new Map<string, string[]>();
   for (const row of prices) {
@@ -119,17 +139,37 @@ async function readStored(supabase: SupabaseClient, last: string): Promise<Store
   return { closes, posts: items.map((row) => ({ day: utcDay(String(row.published_at)), source: String(row.source_id) })) };
 }
 
-export type WeeklyChoice = { friday: string; start: string; end: string; words: string; count: string; partial: boolean; refusal: string | null; notes: string[]; weeks: PastWeek[] };
+/** `friday`: null for the owner's own dates. `lastClose`: the newest day with a stored close, the latest "To". */
+export type WeeklyChoice = { friday: string | null; lastClose: string | null; start: string; end: string; words: string; count: string; partial: boolean; refusal: string | null; notes: string[]; weeks: PastWeek[] };
 
 /** What a choice means today, or what is wrong with it. `asked` is outside input: `week` must be the word "last" or a
- *  Friday of the list made here — nothing of it is used but that one comparison. */
+ *  Friday of the list made here — nothing of it is used but that one comparison — or "own", with the days `from` and
+ *  `to`, which are used only as real dates that passed every rule. */
 export async function readWeeklyChoice(supabase: SupabaseClient, asked: object, now: Date): Promise<WeeklyChoice | { error: string }> {
   const { week } = asked as Record<string, unknown>;
   if (typeof week !== "string") return { error: "Choose a week." };
+  if (week === "own") return readOwnChoice(supabase, asked, now);
   const last = lastFinishedFriday(now);
-  const stored = await readStored(supabase, last);
+  const stored = await readStored(supabase, addDays(last, -7 * MAX_WEEKS - 6)); // from the oldest listed week's Saturday
   const weeks = pastWeeks(stored, last);
   const friday = week === "last" ? last : weeks.find((w) => w.friday === week)?.friday;
   if (!friday) return { error: "This week is not on the list." };
-  return { friday, start: addDays(friday, -6), end: friday, words: weekWords(friday), ...sayWeek(weekState(friday, stored)), weeks };
+  return { friday, lastClose: newestOf([...stored.closes.values()].flat()), start: addDays(friday, -6), end: friday, words: weekWords(friday), ...sayWeek(weekState(friday, stored)), weeks };
+}
+
+/** The owner's own dates. Days that are a whole week, and over, are that week: the job makes the week's letter of them,
+ *  so the week's rule for its last closes holds too. */
+async function readOwnChoice(supabase: SupabaseClient, asked: object, now: Date): Promise<WeeklyChoice | { error: string }> {
+  const sent = asked as Record<string, unknown>;
+  const wrong = readOwnDates(sent.from, sent.to, undefined); // before the database is asked for days nobody may choose
+  if ("error" in wrong) return wrong;
+  const recent = await readCloses(supabase, addDays(utcDay(now), -BASE_DAYS));
+  const lastClose = newestOf(recent.map((row) => String(row.observation_date).slice(0, 10)));
+  const dates = readOwnDates(sent.from, sent.to, lastClose);
+  if ("error" in dates) return dates;
+  const { from, to } = dates;
+  const stored = await readStored(supabase, from, to);
+  const week = isWholeWeek(from, to) && to < utcDay(now);
+  const said = week ? sayWeek(weekState(to, stored)) : sayWeek({ ...periodState(from, to, stored), finished: true }, true);
+  return { friday: null, lastClose, start: from, end: to, words: daysWords(from, to), ...said, weeks: [] };
 }

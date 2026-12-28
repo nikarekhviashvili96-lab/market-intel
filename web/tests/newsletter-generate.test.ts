@@ -24,6 +24,7 @@ function from(table: string) {
     eq: (c: string, v: unknown) => and((r) => r[c] === v),
     in: (c: string, v: unknown[]) => and((r) => v.includes(r[c])),
     gte: (c: string, v: string) => and((r) => Date.parse(String(r[c])) >= Date.parse(v)),
+    lte: (c: string, v: string) => and((r) => Date.parse(String(r[c])) <= Date.parse(v)), // the owner's own dates
     range: (a: number, b: number) => { slice = [a, b]; return api; },
     insert: (row: Row) => {
       inserted = { id: `00000000-0000-4000-8000-${String(++seq).padStart(12, "0")}`, created_at: new Date().toISOString(), ...row };
@@ -51,6 +52,7 @@ import { allowance, phaseOf, type NewsletterRun } from "@/lib/newsletter-generat
 // PLAN-0011 T11: Generate at Markets → Weekly, the same stand-ins
 import { GET as weeklyGET, POST as weeklyPOST } from "@/app/api/weekly/generate/route";
 import { CLOSED_FRIDAYS, FUNDS, lastFinishedFriday, MAX_WEEKS, OWN_POSTS, weekWords, WRITER_POSTS } from "@/lib/weekly-generate";
+import { MAX_OWN_DAYS, MIN_OWN_DAYS } from "@/lib/weekly-own-dates";
 
 const NOW = new Date("2027-01-14T12:00:00Z"); // 16:00 in Tbilisi
 const run = (minutesAgo: number, title = "newsletter regulatory generated", status = "completed", event = "workflow_dispatch") => ({
@@ -405,7 +407,7 @@ describe("Generate at Markets → Weekly (PLAN-0011 T11)", () => {
     const res = await lookWeekly("?week=last");
     expect(res.status).toBe(200);
     expect(await json(res)).toEqual({
-      friday: "2027-01-08", start: "2027-01-02", end: "2027-01-08", words: "January 2 – 8, 2027", partial: false, refusal: null, notes: [],
+      friday: "2027-01-08", start: "2027-01-02", end: "2027-01-08", words: "January 2 – 8, 2027", partial: false, refusal: null, notes: [], lastClose: "2027-01-08",
       count: "6 of 6 funds with a close at both ends of the week · 3 posts by AI companies",
       weeks: [
         // 31 December has six closes and 24 December four: four funds have both ends, in this week and in the one before
@@ -539,6 +541,100 @@ describe("Generate at Markets → Weekly (PLAN-0011 T11)", () => {
     expect(other).toMatchObject({ partial: true, refusal: null, count: "0 of 6 funds with a close at both ends of the week · 1 post by AI companies" });
     expect(other.notes).toEqual(["Partial: no fund has a stored close at both ends of the week. The letter will have no fund figures."]);
     expect((await pressWeekly(LAST)).status).toBe(202);
+  });
+
+  // PLAN-0011, deviation of 2026-12-28: the third choice, From and To. NOW is Thursday 14 January 2027.
+  describe("my own dates", () => {
+    const own = (from: unknown, to: unknown) => ({ week: "own", from, to });
+    const lookOwn = async (from: string, to: string) => json(await lookWeekly(`?week=own&from=${from}&to=${to}`));
+    const refused = async (from: unknown, to: unknown, error: string) => {
+      const res = await pressWeekly(own(from, to));
+      expect([res.status, await json(res)], `${from} to ${to}`).toEqual([400, { error }]);
+      expect([requests(), calls], "nothing is stored and nothing is started").toEqual([[], []]);
+    };
+
+    it("a period across two weeks: what is stored for exactly these days, and the two dates in the stored request alone", async () => {
+      tables["observations_latest"] = [...closes("2026-12-08"), ...closes("2026-12-11"), ...closes("2026-12-15"), ...closes("2027-01-08")];
+      tables["feed_items"] = [...posts("2026-12-08", 1), ...posts("2026-12-09", 1), ...posts("2026-12-15", 1, "mistral"), ...posts("2026-12-16", 1, "nvidia")];
+      expect(await lookOwn("2026-12-09", "2026-12-15")).toEqual({
+        friday: null, start: "2026-12-09", end: "2026-12-15", words: "December 9 – 15, 2026", partial: false, refusal: null, notes: [], lastClose: "2027-01-08", weeks: [],
+        count: "6 of 6 funds with a close at both ends of the period · 2 posts by AI companies",
+      });
+      expect(calls, "looking calls no outside service").toEqual([]);
+      expect((await pressWeekly({ ...own("2026-12-09", "2026-12-15"), origin: "scheduled", kind: "regulatory", period: "2026-12-18" })).status).toBe(202);
+      const [row] = requests();
+      expect(row).toMatchObject({ kind: "weekly", origin: "generated", period_start: "2026-12-09", period_end: "2026-12-15", created_by: OWNER });
+      expect(Object.keys(row).sort()).toEqual(WEEKLY_KEYS);
+      expect(starts()[0].body, "no date leaves the site").toEqual({ ref: "main", inputs: { kind: "weekly", origin: "generated", period: "", request: row.id } });
+    });
+
+    it("a period across New Year", async () => {
+      tables["observations_latest"].push(...closes("2026-12-28"));
+      tables["feed_items"].push(...posts("2026-12-30", 1));
+      expect(await lookOwn("2026-12-29", "2027-01-06")).toMatchObject({ words: "December 29, 2026 – January 6, 2027", partial: false, count: "6 of 6 funds with a close at both ends of the period · 4 posts by AI companies" });
+    });
+
+    it("a closed market day at each end: the last close before each counts", async () => {
+      // Friday 25 December and Friday 1 January are closed: the closes of the two Thursdays
+      tables["observations_latest"] = [...closes("2026-12-24"), ...closes("2026-12-31"), ...closes("2027-01-08")];
+      tables["feed_items"] = posts("2026-12-28", 1);
+      expect(await lookOwn("2026-12-25", "2027-01-01")).toMatchObject({ start: "2026-12-25", end: "2027-01-01", refusal: null, partial: false, count: "6 of 6 funds with a close at both ends of the period · 1 post by AI companies" });
+      expect((await pressWeekly(own("2026-12-25", "2027-01-01"))).status).toBe(202);
+    });
+
+    it("a To in the future, or after the last stored close, starts nothing", async () => {
+      const late = "“To” is too late: closes are stored up to January 8, 2027.";
+      await refused("2027-01-04", "2027-01-20", late);
+      await refused("2027-01-04", "2027-01-09", late);
+      tables["observations_latest"] = [];
+      await refused("2027-01-04", "2027-01-08", "No closes are stored for the last two months, so no dates can be chosen.");
+    });
+
+    it("From after To starts nothing", () => refused("2027-01-08", "2027-01-04", "“From” is after “To”."));
+
+    it("a period too long or too short starts nothing; 3 and 31 days are allowed", async () => {
+      expect([MIN_OWN_DAYS, MAX_OWN_DAYS]).toEqual([3, 31]);
+      const python = readFileSync(path.resolve(import.meta.dirname, "../../ingest/weekly_facts.py"), "utf-8");
+      expect(python, "the job's own two limits").toContain(`OWN_DAYS = (${MIN_OWN_DAYS}, ${MAX_OWN_DAYS})`);
+      await refused("2026-12-08", "2027-01-08", "The period is too long: 32 days. Choose 3 to 31 days.");
+      await refused("2027-01-07", "2027-01-08", "The period is too short: 2 days. Choose 3 to 31 days.");
+      for (const from of ["2026-12-09", "2027-01-06"]) expect((await lookOwn(from, "2027-01-08")).error, from).toBeUndefined();
+    });
+
+    it("anything that is no date written as YYYY-MM-DD starts nothing", async () => {
+      for (const bad of ["", null, undefined, 5, ["2027-01-04"], "2027-1-4", "2027-02-30", "04/01/2027", "2027-01-04T00:00:00Z", " 2027-01-04", "2027-01-04'; --"]) {
+        await refused(bad, "2027-01-08", "“From” is not a date.");
+        await refused("2027-01-04", bad, "“To” is not a date.");
+      }
+    });
+
+    it("marked partial when something is missing; with nothing to write from it does not start and uses no run", async () => {
+      tables["observations_latest"] = [...closes("2026-12-31", FUNDS.slice(0, 4)), ...closes("2027-01-06")];
+      tables["feed_items"] = [];
+      const seen = await lookOwn("2027-01-02", "2027-01-06");
+      expect(seen).toMatchObject({ partial: true, refusal: null, count: "4 of 6 funds with a close at both ends of the period · 0 posts by AI companies" });
+      expect(seen.notes).toEqual([
+        "Partial: only 4 of the 6 funds have a stored close at both ends of the period. The others are named under “Not in this issue”.",
+        "Partial: no post by an AI company that may be summarised is stored for these dates. The letter will have no AI part.",
+      ]);
+      tables["observations_latest"] = closes("2027-01-06");
+      const nothing = `Nothing to write from is stored for these dates: no fund has a close at both ends of them, and there is no post by an AI company that may be summarised. ${NO_RUN}`;
+      expect((await lookOwn("2027-01-02", "2027-01-06")).refusal).toBe(nothing);
+      const res = await pressWeekly(own("2027-01-02", "2027-01-06"));
+      expect([res.status, (await json(res)).error, requests(), calls]).toEqual([409, nothing, [], []]);
+    });
+
+    it("dates that are a finished week are that week, in its words and by its rule", async () => {
+      expect(await lookOwn("2027-01-02", "2027-01-08")).toMatchObject({ words: "January 2 – 8, 2027", count: "6 of 6 funds with a close at both ends of the week · 3 posts by AI companies", refusal: null });
+    });
+
+    it("the shared limit holds: 3 runs a day, 30 minutes apart, over all choices", async () => {
+      github([run(10)]);
+      expect((await pressWeekly(own("2027-01-04", "2027-01-08"))).status).toBe(429);
+      github([run(60), run(120, "newsletter weekly generated"), run(180)]);
+      expect((await pressWeekly(own("2027-01-04", "2027-01-08"))).status).toBe(429);
+      expect([requests(), starts()]).toEqual([[], []]);
+    });
   });
 
   describe("one count over both kinds (AC-2010)", () => {
