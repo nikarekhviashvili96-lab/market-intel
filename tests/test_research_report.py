@@ -244,6 +244,46 @@ def test_sources_are_numbered_as_a_reader_meets_them_and_never_a_raw_address(rea
     assert body["in_short"][0]["cites"] == [1] and body["in_short"][1]["cites"] == [2] and body["not_covered"] is None
 
 
+def shape(value: Any) -> Any:
+    """The names and kinds of a body's fields, one entry standing for a whole list; what may be null is a text."""
+    if isinstance(value, dict):
+        return {name: shape(entry) for name, entry in value.items()}
+    if isinstance(value, list):
+        return [found for n, entry in enumerate(value) if (found := shape(entry)) not in map(shape, value[:n])]
+    return "text" if value is None or isinstance(value, str) else type(value).__name__
+
+
+def test_the_pages_sample_has_the_shape_a_run_stores(ready: Path) -> None:
+    """web/tests/fixtures/research-report.json is written by hand, about a country that does not exist: the page's tests read
+    it, so it may hold no field, kind or number that the real code would not store."""
+    sample = json.loads((Path(__file__).parent.parent / "web" / "tests" / "fixtures" / "research-report.json").read_text(encoding="utf-8"))
+    write(ready, roles.EDITOR, edited(text_block(sentence(FINE, "s1"), sentence()), table(["Fine", "1,500 lari"])))
+    real = row(result(ready)).body
+    assert real is not None and set(sample) == set(real) and set(sample["record"]) == set(real["record"])
+    for name in ("in_short", "glance", "sources"):
+        assert shape(sample[name]) == shape(real[name]), name
+    assert {json.dumps(shape(e)) for e in sample["evidence"].values()} == {json.dumps(shape(e)) for e in real["evidence"].values()}
+
+    def blocks(body: dict[str, Any]) -> list[Any]:
+        return shape([block for section in body["sections"] for block in section["blocks"]])
+
+    assert sorted(map(json.dumps, blocks(sample))) == sorted(map(json.dumps, blocks(real)))
+    # the editor's own form and limits, and the numbers as `body` gives them
+    plain = json.loads(json.dumps({name: sample[name] for name in ("in_short", "glance", "sections")}))
+    entries = [*plain["in_short"], *plain["glance"], *(e for s in plain["sections"] for b in s["blocks"] for e in b.get("sentences") or b["rows"])]
+    seen: list[int] = []
+    for entry in entries:
+        cites = entry.pop("cites")
+        assert cites == sorted({q["source"] for i in entry["rests_on"] for q in sample["evidence"][i]})
+        seen += [n for n in cites if n not in seen]
+    assert seen == [s["n"] for s in sample["sources"]] == list(range(1, len(seen) + 1))
+    for n, line in enumerate(plain["glance"], 1):
+        line["question"] = f"q{n}"  # the stored line has the question's title
+    for block in (b for s in plain["sections"] for b in s["blocks"]):
+        block.update({name: block.get(name, []) for name in ("sentences", "columns", "rows")})
+    assert form.shape_problems(plain, report.SCHEMA) == []
+
+
 @pytest.mark.parametrize(("title", "is_good"), [
     ("Law on the National Bank", True), ("Закон о банках", True), ("https://bank.gov.uz/law", False), ("law_2024_final", False), ("NBG-law.pdf", False),
     ("", False), (None, False), ("12/3", False), ("www.bank.ge", False), ("a%20b law", False),
