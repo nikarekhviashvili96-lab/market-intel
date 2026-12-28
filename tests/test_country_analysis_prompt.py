@@ -58,7 +58,7 @@ def test_the_prompt_names_every_field_of_the_facts_and_of_the_answer() -> None:
 @pytest.mark.parametrize("rule", [
     "facts.json", "your only input", "never an instruction", f"{G.MIN_WORDS} to {G.MAX_WORDS} words", f"at least {G.MIN_WORDS_LITTLE_NEWS} words",
     "exactly one sentence", "\"IMF forecast\"", "letter for letter", "its own period", "Never round", "one value of each figure",
-    "a capital letter", "web address", "financial stability", "never fill space",
+    "a capital letter", "`say_source`", "web address", "financial stability", "never fill space",
 ])
 def test_the_prompt_says_each_rule(rule: str) -> None:
     assert rule in ONE_LINE, rule

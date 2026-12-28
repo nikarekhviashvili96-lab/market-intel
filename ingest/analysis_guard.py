@@ -10,7 +10,8 @@ the counts-only public lines and the feedback file are the Digest's and the news
 - a number or a date is that of a figure or a headline the sentence itself names, with its unit and its sign;
 - a movement ("fell", "is rising") is refused without a headline: the writer is given one value of each figure, so
   nothing it was given shows one;
-- a forecast is said with the words "IMF forecast"; a figure with its period; the sentence about the news is the fixed
+- a forecast is said with the words "IMF forecast"; a figure with its period, and with its publisher where the facts ask
+  for it (`say_source`: the page itself shows another publisher's figure); the sentence about the news is the fixed
   one the facts name, letter for letter.
 
 Only a text without a fault is stored. A text whose sole faults are format faults gets one second attempt. A refused
@@ -46,7 +47,7 @@ ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9:._-]{0,63}")  # the facts' own ids are a
 MAX_WORDS = 170
 MIN_WORDS = 100
 MIN_WORDS_LITTLE_NEWS = 60  # with fewer than three headlines the text "may be shorter" (REQ-1810)
-FORMAT_RULES = frozenset({"length", "one sentence", "period"})  # one second attempt; still there → refused
+FORMAT_RULES = frozenset({"length", "one sentence", "period", "source"})  # one second attempt; still there → refused
 
 CAUSE = re.compile(
     r"\b(because|due to|owing to|thanks to|as a result|after|following|led to|leading to|leads to|caused|causing"
@@ -116,7 +117,8 @@ def _figure_texts(figure: Mapping[str, Any]) -> list[str]:
 
 def _names(facts: Mapping[str, Any]) -> list[str]:
     """The names of the figures and of their sources, the longest first."""
-    return sorted({f[key] for f in facts["figures"] for key in ("name", "title", "source")}, key=len, reverse=True)
+    return sorted({f[key] for f in facts["figures"] for key in ("name", "title", "source", "say_source") if key in f},
+                  key=len, reverse=True)
 
 
 def _known_words(facts: Mapping[str, Any]) -> frozenset[str]:
@@ -164,6 +166,9 @@ def _check_figures(v: AnalysisVerdict, where: str, text: str, figures: Sequence[
         value = tokens(_same_units(_shown(figure["value_text"])))
         if value and value[0].digits in said and not _has_period(text, figure):
             v.fail("period", f"{where}: {figure['value_text']} is said without its period, {figure['period_text']}")
+        publisher = figure.get("say_source")
+        if publisher and value and value[0].digits in said and publisher not in text:
+            v.fail("source", f"{where}: {figure['value_text']} is said without its publisher, {publisher}")
 
 
 def _parse(v: AnalysisVerdict, answer: Any) -> list[dict[str, Any]]:

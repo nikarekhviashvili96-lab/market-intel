@@ -9,13 +9,15 @@ import { GEORGIA_CATEGORIES } from "@/lib/news-category";
 import { PORTFOLIOS } from "@/lib/pension";
 import { regionOf } from "@/lib/news-regions";
 
-type Figure = { id: string; digits: number };
+type Figure = { id: string; digits: number; from?: string };
 type Listed = { slug: string; name: string; key: string[]; figures: Figure[]; forecasts: Figure[]; notGiven: string[]; news: string };
 const listed = Object.values(analysis.countries) as Listed[];
 const listedOf = (c: Country) => listed.find((l) => l.slug === c.slug)!;
 /** The pages of PLAN-0015 have no analysis: SPEC-0018 REQ-1810 names the seven pages it is written for. */
 const NOT_WRITTEN = ["euro-area", "japan", "united-kingdom"];
 const WRITTEN = COUNTRIES.filter((c) => !NOT_WRITTEN.includes(c.slug));
+/** Its page shows FRED's figures, which no writer is given: the text has other publishers' (the owner, 2026-12-28). */
+const OTHER_FIGURES = ["united-states"];
 
 const seriesOf = (t: TileSpec): string => {
   if ("base" in t) return t.base;
@@ -36,7 +38,18 @@ describe("the figures a country's analysis is written from", () => {
     expect(sorted(COUNTRIES.map((c) => c.slug).filter((s) => !listed.some((l) => l.slug === s)))).toEqual(NOT_WRITTEN);
   });
 
-  it.each(WRITTEN.map((c) => [c.name, c] as const))("%s: exactly the figures its page shows as stored", (_, c) => {
+  it.each(WRITTEN.filter((c) => OTHER_FIGURES.includes(c.slug)).map((c) => [c.name, c] as const))("%s: none of the page's figures, and each other one with its publisher", (_, c) => {
+    const l = listedOf(c);
+    const page = [...c.keyFigures.tiles, ...[...c.indicators, ...c.more].flatMap((g) => g.tiles)].map(seriesOf);
+    expect(l.name).toBe(c.name);
+    expect(l.notGiven.filter((id) => !page.includes(id))).toEqual([]);
+    expect(c.keyFigures.tiles.map(seriesOf).filter((id) => !l.notGiven.includes(id))).toEqual([]);
+    expect([...l.figures, ...l.forecasts].filter((f) => page.includes(f.id))).toEqual([]);
+    expect(l.figures.filter((f) => !f.from)).toEqual([]);
+    expect(l.key.filter((id) => !l.figures.some((f) => f.id === id))).toEqual([]);
+  });
+
+  it.each(WRITTEN.filter((c) => !OTHER_FIGURES.includes(c.slug)).map((c) => [c.name, c] as const))("%s: exactly the figures its page shows as stored", (_, c) => {
     const l = listedOf(c);
     const everyTile = [...c.keyFigures.tiles, ...[...c.indicators, ...c.more].flatMap((g) => g.tiles)];
     // A policy rate read from a central bank's own page (PLAN-0012 T5) is the owner's alone and joined the page after
@@ -50,6 +63,7 @@ describe("the figures a country's analysis is written from", () => {
     const forecasts = tiles.filter((t) => t.kind === "forecast");
     const other = tiles.filter((t) => t.kind !== "forecast" && !asStored.includes(t));
     expect(l.name).toBe(c.name);
+    expect(l.figures.filter((f) => f.from)).toEqual([]);
     expect(l.key).toEqual(key.map(seriesOf));
     expect(sorted(l.figures.map((f) => f.id))).toEqual(sorted(asStored.map(seriesOf)));
     expect(sorted(l.forecasts.map((f) => f.id))).toEqual(sorted(forecasts.map(seriesOf)));
@@ -65,7 +79,7 @@ describe("the figures a country's analysis is written from", () => {
   it("the news each page's own block draws from", () => {
     for (const c of WRITTEN) {
       const l = listedOf(c);
-      if (!c.news) expect(l.news).toBe("none");
+      if (!c.news) expect(l.news).toBe("official");
       else if ("region" in c.news) {
         expect(l.news).toBe("georgia");
         expect(c.news.only).toEqual(analysis.georgiaNews.topics);
