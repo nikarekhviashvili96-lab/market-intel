@@ -1078,3 +1078,102 @@ test("the letter — the portfolio line: no flagged portfolio — the fixed line
   expect(await line.evaluate((el) => /\d/.test(el.textContent ?? "")), "the fixed line holds no number").toBe(false);
   expect(await savedReturns()).toEqual([]);
 });
+
+// ---- PLAN-0006 T19 (SPEC-0019 REQ-1912, AC-1908): the issue on paper. The PDF is the test browser's own, at A4; its
+// pages are counted from the file itself (one "/Type /Page" object a page — "/Pages", the tree above them, is not one).
+
+const pdfPages = (pdf: Buffer) => pdf.toString("latin1").match(/\/Type\s*\/Page(?![a-zA-Z])/g)?.length ?? 0;
+/** Made-up text of exactly `n` words with the lengths of the subject's own (5.9 letters a word on average), so that a
+ *  line on the paper holds what a real line would. */
+const VOCABULARY = ["the", "regulator", "published", "final", "rules", "on", "capital", "requirements", "for", "large", "banks", "and", "their", "supervisors", "today"];
+const sampleWords = (n: number, end = ".") => `Sample ${Array.from({ length: n - 1 }, (_, i) => VOCABULARY[i % VOCABULARY.length]).join(" ")}${end}`;
+/** AC-1908's item: a title of 15 words, three sentences of 25 words, a "Why it matters" line of 25 words. */
+const printItem = (n: number, extra: Record<string, unknown> = {}) =>
+  item(n, { title: sampleWords(15, ""), summary: [1, 2, 3].map(() => sampleWords(25)).join(" "), why_it_matters: sampleWords(25), ...extra });
+/** AC-1908's issue of 15 items in the four topics: five "In short" sentences of 25 words, five stars, two "Could not be read". */
+const PRINT_15 = {
+  ...BODY,
+  in_short: [1, 2, 3, 4, 5].map((n) => ({ item: `c${n}`, text: sampleWords(25) })),
+  topics: [1, 2, 3, 4].map((topic) => ({
+    topic,
+    name: `Sample topic ${topic}`,
+    items: Array.from({ length: topic === 4 ? 3 : 4 }, (_, i) =>
+      printItem((topic - 1) * 4 + i + 1, { star: i === 0 || (topic === 1 && i === 1), ...(topic === 2 && i === 1 ? { mark: MARK, link: "https://example.test/press/6", rests_on: "page" } : {}) }),
+    ),
+  })),
+  also_worth_knowing: [],
+  counts: { read: 15, not_read: 2, withheld: 0 },
+};
+/** A valid issue of 3 items (REQ-1909): nothing is added to fill the paper. */
+const PRINT_3 = {
+  ...BODY,
+  in_short: [1, 2, 3].map((n) => ({ item: `c${n}`, text: sampleWords(25) })),
+  topics: [
+    { topic: 1, name: "Sample topic 1", items: [printItem(1, { star: true }), printItem(2)] },
+    { topic: 3, name: "Sample topic 3", items: [printItem(3)] },
+  ],
+  also_worth_knowing: [],
+  could_not_be_read: [],
+  counts: { read: 3, not_read: 0, withheld: 0 },
+};
+
+test("print layout: A4 — 4 or 5 pages for 15 items, 1 or 2 for 3; light on white, no header, tab or button, no item split, every address readable", async ({ page }) => {
+  test.setTimeout(180_000);
+  await logIn(page);
+
+  // the counting itself, on a page that is known to be one sheet and on one that is known to be three
+  await page.goto("about:blank");
+  await page.setContent("<p>One sheet.</p>");
+  expect(pdfPages(await page.pdf({ format: "A4" })), "a page of one line is one sheet").toBe(1);
+  await page.setContent('<p>One.</p><p style="break-before: page">Two.</p><p style="break-before: page">Three.</p>');
+  expect(pdfPages(await page.pdf({ format: "A4" })), "two forced breaks are three sheets").toBe(3);
+
+  const cases = [
+    { name: "15", body: PRINT_15, items: 15, unread: 2, sheets: [4, 5] },
+    { name: "3", body: PRINT_3, items: 3, unread: 0, sheets: [1, 2] },
+  ];
+  for (const { name, body, items, unread, sheets } of cases) {
+    const id = await store({ ...december, body });
+    await page.emulateMedia({ media: null });
+    await page.goto(`${LIST}/${id}`);
+    const issue = page.getByTestId("issue");
+    await expect(issue).toBeVisible();
+    await expect(page.getByTestId("issue-item")).toHaveCount(items);
+    // on the screen: the button, by its name, reachable by keyboard
+    const button = page.getByRole("button", { name: "Save as PDF", exact: true });
+    await expect(button).toBeVisible();
+    await button.focus();
+    await expect(button).toBeFocused();
+
+    await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; }); // the paper is light whatever the screen shows
+    const pdf = await page.pdf({ path: `test-results/screens/issue-${name}.pdf`, format: "A4" });
+    const pages = pdfPages(pdf);
+    console.log(`print layout: ${name} items on ${pages} A4 pages`); // the count itself, in the run's log
+    expect(sheets, `${name} items: ${pages} pages`).toContain(pages);
+
+    await page.emulateMedia({ media: "print" });
+    for (const gone of [page.locator("body > header"), page.locator("nav:visible"), page.locator("button:visible"), page.getByRole("link", { name: "All issues" })]) {
+      await expect(gone.locator("visible=true")).toHaveCount(0);
+    }
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(NAME);
+    // the same issue: every part, every story, and what could not be read stands open on the paper
+    await expect(page.getByTestId("issue-in-short").getByRole("listitem")).toHaveCount(body.in_short.length);
+    await expect(page.getByTestId("issue-item").locator("visible=true")).toHaveCount(items);
+    await expect(page.getByTestId("issue-unread").locator("visible=true")).toHaveCount(unread);
+    await expect(page.getByTestId("issue-counts")).toBeVisible();
+    // no story is cut by the edge of a sheet, and no heading is left alone at the foot of one
+    expect(new Set(await page.getByTestId("issue-item").evaluateAll((els) => els.map((el) => getComputedStyle(el).breakInside)))).toEqual(new Set(["avoid"]));
+    expect(new Set(await issue.locator("h2").evaluateAll((els) => els.map((el) => getComputedStyle(el).breakAfter)))).toEqual(new Set(["avoid"]));
+    // every link's address can be read on the paper, after the link's own words
+    const addresses = await issue.locator('a[href^="https://"]').evaluateAll((as) => as.map((a) => [a.getAttribute("href") ?? "", getComputedStyle(a, "::after").content]));
+    expect(addresses).toHaveLength(items + unread);
+    for (const [href, after] of addresses) expect(after, `the address of ${href}`).toContain(href);
+    // white paper, the light ink (#15181E) — in the dark theme too
+    expect(await page.evaluate(() => [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.querySelector('[data-testid="issue-item"] h3 + p')!).color])).toEqual(["rgb(255, 255, 255)", "rgb(21, 24, 30)"]);
+    await page.setViewportSize({ width: 703, height: 1032 }); // the sheet without its margins (A4 at 96 px an inch, 12 mm a side)
+    await page.screenshot({ path: `test-results/screens/issue-print-${name}.png`, fullPage: true });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.emulateMedia({ media: null });
+    await post("/__fake/reset");
+  }
+});
