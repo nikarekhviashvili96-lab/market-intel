@@ -3,7 +3,7 @@ id: fred-replacement
 type: domain
 title: Replacing FRED by the original publishers — a proposal for the owner (D-703)
 status: living
-updated: 2026-12-27
+updated: 2026-12-28
 related:
   - "[[fred]]"
   - "[[economy-central-asia-caucasus-sources]]"
@@ -274,3 +274,135 @@ is; reported). The fix for the four pages is the one code change the owner's ord
 written but not committed:** the builder's worktree had no web dependencies installed, the commit check stops a web
 change without them, and installing was not allowed. Until a pull request from a branch `fred-notice-everywhere` is
 merged, the four pages still lack the notice.
+
+## 7. The Federal Reserve Board's own files — confirmed for a reader (D-717, 2026-12-28)
+
+Preparation only, on the owner's order of 2026-12-27 (night). **Nothing is switched on:** the reader `ingest/board.py`
+is called by no job, no workflow and no registry row. The owner decides after reading.
+
+**How this section was read.** Every page and file below was fetched from `www.federalreserve.gov` by a plain request
+(curl, User-Agent `market-intel/1.0 (personal dashboard)`, one request per address, a pause between them) on
+**2026-12-28 between 02:10 and 02:14 Tbilisi time (2026-12-27 22:10–22:14 UTC)**, saved, and its text read directly —
+**not through the web tool's small model**. The quotations are the pages' own words, copied from the saved text.
+Nothing here is from memory.
+
+### 7.1 The terms
+
+- **Reuse** — <https://www.federalreserve.gov/disclaimer.htm> ("Last Update: August 02, 2024"), under
+  "Copyright/trademark": "Unless otherwise indicated, information on Board's website is in the public domain and may be
+  copied and distributed without permission. Please cite to the Board as the source of the information. For any photo,
+  graphic, or other material that is identified as being associated with a non-Board (such as materials with a copyright
+  or trademark) permission to copy and distribute such photo, graphic, or material must be obtained from the non-Board
+  source."
+- **Storing** — the page is silent: no sentence on storing, caching or archiving. ("Copied and distributed without
+  permission" is the nearest sentence. Whether it covers a nightly store is the owner's reading, not this page's.)
+- **Automated reading** — the disclaimer has no sentence on automated access, robots, scraping or request rates. Its
+  opening notice says: "You are accessing a U.S. government website. To intentionally cause damage to it or to any
+  Federal Reserve electronic facility or data through the knowing transmission of any program, information, code, or
+  command is unlawful." and that the site is "subject to monitoring".
+- **One word to weigh** — the notice on the H.15 and H.10 release pages (below) says the XML format stays "for users
+  who wish to **manually** download Board data from the Board's website". That sentence describes who the files are
+  kept for; it does not forbid a program from fetching them, and no other page read forbids it. It is recorded here so
+  that the owner reads it before the reader is switched on. The reader asks for each file once per run, two requests a
+  run in all.
+- **robots.txt** — <https://www.federalreserve.gov/robots.txt> answered **HTTP 404** (the site's "Page not Found"
+  page). The Board publishes no robots file at that address, so no robots rule refuses `/releases/h15/data/` or
+  `/releases/h10/data/` — and none allows them either.
+- **Not read:** `/website-linking-policies.htm`, `/privacy.htm`, `/vulnerability-disclosure-policy.htm` and the
+  "Technical Q&As" of the releases (linked from the pages read; none was opened).
+
+### 7.2 Which files stay after the Data Download Program is retired
+
+The plan's sentence (§3) is confirmed, on three pages of the Board:
+
+- <https://www.federalreserve.gov/datadownload/Choose.aspx?rel=H15>: "the Board plans to remove the preformatted data
+  package option on March 31, 2027, in preparation for the July 1, 2027, DDP page removal. Users who rely on
+  preformatted data package can access expanded data retrieval functionality through the Federal Reserve Bank of St.
+  Louis's Federal Reserve Economic Data (FRED) or by downloading the XML format on Board statistical release pages."
+- <https://www.federalreserve.gov/releases/h15/> and <https://www.federalreserve.gov/releases/h10/current/>, the same
+  notice on both: "On March 31, 2027, the preformatted data package feature in the Data Download Program (DDP) will be
+  retired in preparation for the July 1, 2027, DDP page removal." … "The XML format is still available on Board
+  statistical release pages for users who wish to manually download Board data from the Board's website."
+
+The files that stay are the ones the release pages' "XML" button links — **not** an address under `/datadownload/`:
+
+| Release | Address | Size on 2026-12-28 | Inside |
+|---|---|---|---|
+| H.15 Selected Interest Rates | `https://www.federalreserve.gov/releases/h15/data/FRB_h15_xml.zip` | 4.3 MB (zip) | `H15_data.xml` (71 MB, 263 series), `H15_struct.xml`, three `.xsd` files |
+| H.10 Foreign Exchange Rates | `https://www.federalreserve.gov/releases/h10/data/FRB_h10_xml.zip` | 2.1 MB (zip) | `H10_data.xml` (27 MB), `H10_struct.xml`, two `.xsd` files |
+
+(The plan's "67.7 MB" is the unpacked size the download page names; the transfer is 4.3 MB.) Both files are SDMX 1.0
+"compact" XML: one `Series` element per series with a `SERIES_NAME` and a `FREQ`, one `Obs` per date with
+`TIME_PERIOD`, `OBS_VALUE` and `OBS_STATUS`. The H.15 page: "The release is posted daily Monday through Friday at
+4:15pm. The release is not posted on holidays or in the event that the Board is closed." (release date on the page:
+December 23, 2026; the file's own stamp: prepared 2026-12-23T16:40:02). The H.10 page: "Release Date: December 21,
+2026" (the file: prepared 2026-12-21T18:33:29) — weekly, as §4 row 4 says.
+
+**Missing values.** The files' code list `CL_OBS_STATUS` (`H15_struct.xml`): "A" = "Normal", "NA" = "Not available",
+"ND" = "No data", "NC" = "Not calculable". A row that is not "A" carries `OBS_VALUE="-9999"`. The reader skips every
+such row; `-9999` must never be stored.
+
+### 7.3 Each of the 16 series
+
+The Board's code is the `SERIES_NAME` in the file; "frequency" is the file's `FREQ` code with its description from
+`H15_struct.xml` ("8" = "Daily", "9" = "Business day"). The descriptions are the file's own annotations.
+
+| Site id | Board's code | File | Frequency | The file's description; unit | First date in the file | Confirmed |
+|---|---|---|---|---|---|---|
+| DGS1MO | `RIFLGFCM01_N.B` | H.15 | 9 Business day | "Market yield on U.S. Treasury securities at 1-month constant maturity, quoted on investment basis"; `Percent:_Per_Year` | 2001-07-31 | yes |
+| DGS3MO | `RIFLGFCM03_N.B` | H.15 | 9 | 3-month, as above | not read | yes |
+| DGS6MO | `RIFLGFCM06_N.B` | H.15 | 9 | 6-month | not read | yes |
+| DGS1 | `RIFLGFCY01_N.B` | H.15 | 9 | 1-year | not read | yes |
+| DGS2 | `RIFLGFCY02_N.B` | H.15 | 9 | 2-year | not read | yes |
+| DGS3 | `RIFLGFCY03_N.B` | H.15 | 9 | 3-year | not read | yes |
+| DGS5 | `RIFLGFCY05_N.B` | H.15 | 9 | 5-year | not read | yes |
+| DGS7 | `RIFLGFCY07_N.B` | H.15 | 9 | 7-year | not read | yes |
+| DGS10 | `RIFLGFCY10_N.B` | H.15 | 9 | "Market yield on U.S. Treasury securities at 10-year constant maturity, quoted on investment basis" | 1962-01-02 | yes |
+| DGS20 | `RIFLGFCY20_N.B` | H.15 | 9 | 20-year (a second series `H0.RIFLGFCY20_N.B` with the same maturity exists in the file, described there only as "20-YEAR U.S. GOVERNMENT CONSTANT MATURITY YIELD"; it is not used) | not read | yes |
+| DGS30 | `RIFLGFCY30_N.B` | H.15 | 9 | 30-year | not read | yes |
+| DFF | `RIFSPFF_N.D` | H.15 | 8 Daily | "Federal funds effective rate"; `Percent:_Per_Year`. A value for every calendar day (1954-07-03 and -04, a weekend, carry values) — the same shape as FRED's "Daily, 7-Day". The business-day series `RIFSPFF_N.B` is **not** used. | 1954-07-01 | yes |
+| DEXUSEU | `RXI$US_N.B.EU` | H.10 | 9 | "EMU Members Euro (USD per EUR)"; the site stores "USD per EUR" | 1999-01-04 | yes |
+| DEXUSUK | `RXI$US_N.B.UK` | H.10 | 9 | "United Kingdom Pound (USD per GBP)"; the site stores "USD per GBP" | 1971-01-04 | yes |
+| DEXJPUS | `RXI_N.B.JA` | H.10 | 9 | "Japan Yen"; the release page: "(Rates in currency units per U.S. dollar except as noted by an asterisk)", and Japan carries no asterisk — yen per dollar; the site stores "JPY per USD" | 1971-01-04 | yes |
+| DFEDTARU | — | — | — | — | — | **NO Board data source — left out** |
+
+**DFEDTARU is left out of the reader.** The H.15 file holds no series of the target range (the word "target" does not
+occur in `H15_data.xml`). The Board shows the range only as a web page's table,
+<https://www.federalreserve.gov/monetarypolicy/openmarket.htm> ("FOMC's target federal funds rate or range, change
+(basis points) and level"; columns "Increase", "Decrease", "Level (%)"; years 2026 back to 2003 and a "Historical
+Archive" page) — the page links no XML, CSV or other data file. On the order for this step no other body (the New York
+Fed) was looked at. It stays with FRED until the owner decides (§4 row 3 prices reading the table).
+
+**That the Board's codes are the series FRED copies is by description, unit and frequency only.** FRED's pages do not
+name the Board's codes, and no value was compared: the comparison (below) was built and tested on small samples but
+**not run**, because it needs FRED's key.
+
+### 7.4 Caution — the Board is not the first publisher of 12 of the 15
+
+The H.15 release page's own footnotes:
+
+- Treasury yields (footnote 9): "Yields on actively traded non-inflation-indexed issues adjusted to constant
+  maturities." … "Source: U.S. Treasury." And: "Yields on Treasury nominal securities at “constant maturity” are
+  interpolated by the U.S. Treasury from the daily yield curve for non-inflation-indexed Treasury securities." …
+  "These market yields are calculated from composites of quotations obtained by the Federal Reserve Bank of New York."
+- Federal funds (footnote 1): "As of March 1, 2016, the daily effective federal funds rate (EFFR) is a volume-weighted
+  median of transaction-level data collected from depository institutions in the Report of Selected Money Market Rates
+  (FR 2420)." The page does not name who computes it (the New York Fed, by its own page, §2).
+
+So the Board's "public domain … Please cite to the Board" covers the Board's page; the eleven yields are the
+Treasury's figures republished, and the Treasury's own reuse terms are still not found (top of this page). The
+disclaimer's "unless otherwise indicated" was not seen applied to these series: neither the release page nor the file
+marks them as copyrighted or as third-party material. The sentence of §3 on the H.10 ("noon buying rates in New York")
+was **not found on the H.10 page today**; the page read today states only the units.
+
+### 7.5 The reader and the dry comparison
+
+- `ingest/board.py` reads the two files (one request each, the readers' 60-second limit and User-Agent) into the
+  site's ids, units and dates. It stores nothing and nothing calls it. The full files of 2026-12-28, fetched once,
+  parse from the disk: 15 series, last days 2026-12-22 (H.15) and 2026-12-18 (H.10). **The module's own request to
+  the Board's live server was not made** (one fetch per file was the limit of this step): it is tested on a stand-in.
+- `python -m ingest.board compare` reads both files and FRED's answers for the 15 series and prints, per series,
+  counts only: days in both, days only at the Board, days only at FRED, days that differ by more than half a unit of
+  the last decimal, the largest difference, the first and the last date. It opens no database connection
+  (`tests/test_board_compare.py` proves the module never loads the storage layer). It needs `FRED_API_KEY` in the
+  environment; **it was not run** — the builder has no key and did not look for one.
