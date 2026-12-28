@@ -185,13 +185,13 @@ def schema(session: str) -> dict[str, Any]:
     return _reading_schema(session)
 
 
-_TYPES = {"object": dict, "array": list, "string": str, "integer": int, "null": type(None)}
+_TYPES = {"object": dict, "array": list, "string": str, "integer": int, "boolean": bool, "null": type(None)}
 
 
 def shape_problems(value: Any, wanted: dict[str, Any], where: str = "answer") -> list[str]:
     """Where a value differs from a schema of this module. The places only: never a word of the answer."""
     types = wanted["type"] if isinstance(wanted["type"], list) else [wanted["type"]]
-    if not any(isinstance(value, _TYPES[t]) and not isinstance(value, bool) for t in types):
+    if not any(isinstance(value, _TYPES[t]) and isinstance(value, bool) == (t == "boolean") for t in types):  # Python's True is an int
         return [f"{where}: not {' or '.join(types)}"]
     if value is None:
         return []
@@ -202,6 +202,8 @@ def shape_problems(value: Any, wanted: dict[str, Any], where: str = "answer") ->
         found.append(f"{where}: length")
     if isinstance(value, int) and value < wanted.get("minimum", value):
         found.append(f"{where}: too small")
+    if isinstance(value, int) and value > wanted.get("maximum", value):
+        found.append(f"{where}: too large")
     if isinstance(value, list):
         if not wanted["minItems"] <= len(value) <= wanted["maxItems"]:
             found.append(f"{where}: number of entries")
