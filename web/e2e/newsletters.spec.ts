@@ -822,7 +822,7 @@ const letterOf = (saturday: string, extra: Record<string, unknown> = {}) => ({
 // answers are proved by web/tests/newsletter-generate.test.ts.
 const WEEKLY_GENERATE = "/api/weekly/generate";
 const LAST_WEEK = {
-  friday: "2026-12-18", start: "2026-12-12", end: "2026-12-18", words: "December 12 – 18, 2026", partial: false, refusal: null, notes: [],
+  friday: "2026-12-18", start: "2026-12-12", end: "2026-12-18", words: "December 12 – 18, 2026", partial: false, refusal: null, notes: [], lastClose: "2026-12-24",
   count: "6 of 6 funds with a close at both ends of the week · 5 posts by AI companies",
   weeks: [{ friday: "2026-12-11", label: "December 5 – 11, 2026", partial: true }, { friday: "2026-12-04", label: "November 28 – December 4, 2026", partial: false }],
 };
@@ -861,8 +861,8 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       // the last finished week is chosen; the form asks for the week only: no kind, no focus, no links, no tick
       await expect(page.getByTestId("generate-period")).toHaveText("December 12 – 18, 2026");
       await expect(page.getByTestId("generate-count")).toHaveText(LAST_WEEK.count);
-      await expect(week.locator("option")).toHaveText(["The last finished week: December 12 – 18, 2026", "December 5 – 11, 2026 (partial)", "November 28 – December 4, 2026"]);
-      await expect(form.locator("input, textarea")).toHaveCount(0);
+      await expect(week.locator("option")).toHaveText(["The last finished week: December 12 – 18, 2026", "December 5 – 11, 2026 (partial)", "November 28 – December 4, 2026", "My own dates"]);
+      await expect(form.locator("input, textarea"), "From and To come with “My own dates” only").toHaveCount(0);
       await expect(press).toBeEnabled();
 
       // a past week marked partial from the data
@@ -902,6 +902,83 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
     });
   });
 }
+
+// PLAN-0011, deviation of 2026-12-28: the third choice. The route is answered here, as above.
+for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`my own dates, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
+
+    test(`the letter — my own dates at ${width} px: wrong dates are said before the server is asked, partial, a start`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const asked: string[] = [];
+      const presses: unknown[] = [];
+      const count = "4 of 6 funds with a close at both ends of the period · 2 posts by AI companies";
+      await page.route((url) => url.pathname === WEEKLY_GENERATE, (route) => {
+        const query = new URL(route.request().url()).searchParams;
+        if (query.get("week") === "own") {
+          asked.push(`${query.get("from")} ${query.get("to")}`);
+          return route.fulfill({ json: { ...LAST_WEEK, friday: null, start: query.get("from"), end: query.get("to"), words: "December 9 – 22, 2026", count, partial: true, notes: ["Partial: only 4 of the 6 funds have a stored close at both ends of the period. The others are named under “Not in this issue”."], weeks: [] } });
+        }
+        if (query.has("week")) return route.fulfill({ json: LAST_WEEK });
+        if (route.request().method() === "GET") return route.fulfill({ json: RUNS });
+        presses.push(route.request().postDataJSON());
+        return route.fulfill({ status: 202, json: { ...RUNS, remaining: 1 } });
+      });
+      await logIn(page);
+      await page.goto(WEEKLY);
+      await page.getByRole("button", { name: "Generate weekly letter" }).click();
+      const form = page.getByTestId("generate-form");
+      const press = form.getByRole("button", { name: "Generate" });
+      await expect(page.getByTestId("generate-count")).toBeVisible();
+      await form.getByRole("combobox", { name: "Week" }).selectOption({ label: "My own dates" });
+      const [from, to] = [form.getByLabel("From", { exact: true }), form.getByLabel("To", { exact: true })];
+      const said = page.getByTestId("generate-choice");
+      await expect(page.getByTestId("generate-rule")).toHaveText("3 to 31 days, both days counted. “To” can be December 24, 2026 at the latest: closes are stored up to that day.");
+      await expect(said).toHaveText("Choose both dates to see what is stored for them.");
+      await expect(press).toBeDisabled();
+      for (const [first, last, words] of [
+        ["2026-12-22", "2026-12-09", "“From” is after “To”."], ["2026-12-21", "2026-12-22", "The period is too short: 2 days. Choose 3 to 31 days."],
+        ["2026-11-01", "2026-12-22", "The period is too long: 52 days. Choose 3 to 31 days."], ["2026-12-09", "2026-12-28", "“To” is too late: closes are stored up to December 24, 2026."],
+      ]) {
+        await from.fill(first);
+        await to.fill(last);
+        await expect(said).toHaveText(words);
+        await expect(press).toBeDisabled();
+      }
+      await to.fill("2026-12-22");
+      await expect(page.getByTestId("generate-period")).toHaveText("December 9 – 22, 2026");
+      await expect(page.getByTestId("generate-count")).toHaveText(count);
+      await expect(said).toContainText("Partial: only 4 of the 6 funds");
+      expect(asked.at(-1)).toBe("2026-12-09 2026-12-22");
+      if (mobile) for (const target of [from, to, press]) expect((await target.boundingBox())!.height, "a target of 44 px on a phone").toBeGreaterThanOrEqual(44);
+      for (const scheme of ["light", "dark"] as const) {
+        await setTheme(page, scheme, "Markets");
+        await scan(page, `my own dates, ${scheme}, ${width} px`);
+        await noSidewaysScroll(page);
+        await page.screenshot({ path: `test-results/screens/weekly-own-dates-${scheme}-${width}.png`, fullPage: true });
+      }
+      await press.click();
+      await expect(form).toHaveCount(0);
+      expect(presses, "the two dates and nothing else").toEqual([{ week: "own", from: "2026-12-09", to: "2026-12-22" }]);
+    });
+  });
+}
+
+test("the letter — my own dates: named by its dates, no week's portfolio figure, and the newest week's letter keeps its place", async ({ page }) => {
+  await flag(DEMO_PORTFOLIO);
+  await store(letterOf("December 19, 2026"));
+  const own = await store(letterOf("x", { title: "Letter — December 9 – 18, 2026", period_start: "2026-12-09", origin: "generated", created_at: "2026-12-22T09:00:00Z", body: { ...WEEK, week: "December 9 – 18, 2026" } }));
+  await logIn(page);
+  await page.goto(`${WEEKLY}/${own}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Letter — December 9 – 18, 2026");
+  await expect(page.getByTestId("weekly-issue").getByRole("heading", { level: 3 })).toHaveText(["The markets in this period", "Your portfolio against its benchmark"]);
+  await expect(page.getByTestId("weekly-portfolio")).toHaveText("No figures for these dates: the portfolio's return is worked out for whole weeks only.");
+  expect(await savedReturns(), "its last day is a Friday, and still no week is saved for it").toEqual([]);
+  await page.goto(WEEKLY);
+  await expect(page.getByTestId("issue-card").first()).toContainText("GeneratedDraftDecember 9 – 18, 2026");
+  await expect(page.getByTestId("issue-card")).toHaveCount(2);
+  expect((await savedReturns()).map((r) => r.week), "the Saturday letter's week is saved, though a newer letter stands above it").toEqual(["2026-12-18"]);
+});
 
 test("the letter — two kinds, two places: each list holds its own kind, newest first, and each letter opens", async ({ page }) => {
   await logIn(page);
