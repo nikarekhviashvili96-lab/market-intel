@@ -1,0 +1,26 @@
+{
+  "standard": "iadi-core-principles",
+  "source": "https://www.iadi.org/uploads/Core-Principles-September-2025.pdf",
+  "version": "September 2025, approved 9 September 2025",
+  "read": "2026-12-28",
+  "requirements": [
+    {"id": "IADI-1", "title": "Public policy objectives"},
+    {"id": "IADI-2", "title": "Mandate and powers"},
+    {"id": "IADI-3", "title": "Governance"},
+    {"id": "IADI-4", "title": "Business continuity management"},
+    {"id": "IADI-5", "title": "Legal protection"},
+    {"id": "IADI-6", "title": "Recoveries"},
+    {"id": "IADI-7", "title": "Membership"},
+    {"id": "IADI-8", "title": "Coverage"},
+    {"id": "IADI-9", "title": "Funding for the deposit insurer"},
+    {"id": "IADI-10", "title": "Public awareness"},
+    {"id": "IADI-11", "title": "Crisis preparedness and management"},
+    {"id": "IADI-12", "title": "Dealing with parties at fault in a failure"},
+    {"id": "IADI-13", "title": "Early detection and timely intervention"},
+    {"id": "IADI-14", "title": "Failure resolution"},
+    {"id": "IADI-15", "title": "Reimbursement"},
+    {"id": "IADI-16", "title": "Use of the deposit insurance fund in resolution"},
+    {"id": "IADI-17", "title": "Financial safety net cooperation, coordination and information sharing"},
+    {"id": "IADI-18", "title": "Cross-border cooperation, coordination and information sharing"}
+  ]
+}

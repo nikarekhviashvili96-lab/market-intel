@@ -73,7 +73,8 @@ def test_the_hand_modes_take_a_saved_overview(mode: str):
     assert prepare.read_request(Connection(OVERVIEW), ID, mode)["mode"] == "overview"
 
 
-def test_a_standard_without_its_checked_list_does_not_start():
+def test_a_standard_without_its_checked_list_does_not_start(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(prepare, "STANDARDS", tmp_path)  # a folder without the list: the real one holds it since T11
     asked = {**OVERVIEW, "mode": "comparison", "standards": ["basel-core-principles"]}
     with pytest.raises(prepare.Stop):
         prepare.read_request(Connection(asked), ID, "comparison")
