@@ -30,6 +30,7 @@ const NOT_A_TOPIC = list(
     "(?:food|blood|milk|power|river|left|right|snow|sand|piggy) banks?", "bank holidays?", "outer banks", "dollar (?:stores?|tree|general)", "euro (?:20\\d\\d|cup|championships?)",
     "[a-z]+-dollar",
     "(?:christmas|farmers['’]?|flea|street|fish|night|super) markets?", "james bond", "harrison ford", "summit of (?:mount )?everest", "everest summit",
+    "cyber (?:monday|week(?:end)?)", "old navy", "salvation army",
   ],
   "gi",
 );

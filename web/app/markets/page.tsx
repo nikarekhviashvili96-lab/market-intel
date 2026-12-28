@@ -21,6 +21,7 @@ import { NEWS_SOURCES, type FeedItem } from "@/lib/load-feed";
 import type { SeriesData } from "@/lib/load-many";
 import { seesTab } from "@/lib/menu-list";
 import { HEADLINES_CREDIT } from "@/lib/registry";
+import { withoutAdverts } from "@/lib/news-adverts";
 import { buildTile, DAILY_IDS, DAILY_WINDOW_DAYS, daysBefore, GEORGIA_KEY_TILES, georgiaKeyWindows, SLOW_IDS, TENORS, tileGroups, US_KEY_TILES } from "@/lib/overview";
 import { shownTitle } from "@/lib/shown-title";
 import { createClient } from "@/lib/supabase/server";
@@ -79,7 +80,7 @@ async function OverviewPage() {
   const groups = tileGroups(loaded.series, loaded.role, now);
   const [top, ...rest] = groups;
   const credits = [...new Set([...loaded.series.values()].map((s) => s.row.credit_line))].sort();
-  const headlines = feed?.kind === "readable" ? feed.items : [];
+  const headlines = feed?.kind === "readable" ? withoutAdverts(feed.items) : [];
   return (
     <>
       <div className="-mt-2">

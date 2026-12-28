@@ -4,6 +4,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Stock_market_charts_illustration.jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
    "small": "ee2dbfd8dd2aaa0e7ee6c1433f05582d2b1c4268312fde01ae66a8618b88222d",
@@ -11,10 +12,11 @@
   }
  },
  "markets-2": {
-  "author": "Mathias Konrath konni",
+  "author": "Mathias Konrath",
   "page": "https://commons.wikimedia.org/wiki/File:Frankfurt_Skyline_at_night_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
    "small": "3767aa29fdd151e79a3bb8e1cf18504e3ded43f62cedf948925fe60e27f9377e",
@@ -22,10 +24,11 @@
   }
  },
  "markets-3": {
-  "author": "Pablo Vargas shelterxcult",
+  "author": "Pablo Vargas",
   "page": "https://commons.wikimedia.org/wiki/File:High-rises_from_above_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
    "small": "a4aa30655bfcc29943cb549cf34bdc5ef02d13a0babdad5d375885b5107ae074",
@@ -37,6 +40,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Shanghai_skyline_unsplash.jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "368cc6310c5398dc9076662d6cca65b3dacef7ceb90334c35d7d560ad569d121",
@@ -44,10 +48,11 @@
   }
  },
  "markets-5": {
-  "author": "Rob Bye robertbye",
+  "author": "Rob Bye",
   "page": "https://commons.wikimedia.org/wiki/File:Cloudy_London_skyline_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "7c5c02e7b431483c5dd3dd2572e8a273733af94f0fa01d1d0563aa4bff477850",
@@ -55,10 +60,11 @@
   }
  },
  "markets-6": {
-  "author": "Nick Hawkins nhawkns",
+  "author": "Nick Hawkins",
   "page": "https://commons.wikimedia.org/wiki/File:Skyscrapers_in_fog_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "d8116b3ffdfcb52c49b82591d1a60dacd3b94f4cc0df5eabd1b71fdf2002145c",
@@ -70,6 +76,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Container_ship_in_Koper_2013.jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
    "small": "902e583c939a5a3bc1568aca582ff82a4271662da13b6b27c02790dd5304e6db",
@@ -81,6 +88,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Large_cargo_port_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
    "small": "fe7add8f652a115fc80ad416c75f15f1fb2e875445acd26dd4fce1f44ab9f412",
@@ -88,10 +96,11 @@
   }
  },
  "economy-3": {
-  "author": "Irina Blok irinablok",
+  "author": "Irina Blok",
   "page": "https://commons.wikimedia.org/wiki/File:Drone_view_of_highway_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "063c868f5465bf7cff08f818d956fc8cca4fc741447e1cc6c5cfc4e16c27fd65",
@@ -99,10 +108,11 @@
   }
  },
  "economy-4": {
-  "author": "Maxim Melnikov bbsody",
+  "author": "Maxim Melnikov",
   "page": "https://commons.wikimedia.org/wiki/File:Train_station_and_tracks_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
    "small": "367e5008cd712028b8b1f69f9ba5ed9f2de982c3d3fbfb6ee0683fac8b61efb8",
@@ -110,10 +120,11 @@
   }
  },
  "economy-5": {
-  "author": "Lee Aik Soon aiksooon",
+  "author": "Lee Aik Soon",
   "page": "https://commons.wikimedia.org/wiki/File:Highway_Architecture_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
    "small": "19eb3dd62c39f87c5272793f2d3ea97a0723256b9066a71e4f24cdbc0749a0b1",
@@ -125,6 +136,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Singapore_freeway_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
    "small": "54ac72c6303284ee04ba0b8d6ce0c26aba440c08c6b5154d2ad882f5ab195c42",
@@ -132,10 +144,11 @@
   }
  },
  "companies-1": {
-  "author": "Breather breather",
+  "author": "Breather",
   "page": "https://commons.wikimedia.org/wiki/File:Neat_conference_room_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "4caa462163b4da06ab16303c25c630075509706c7a6228354848d6a8fcdb504e",
@@ -143,10 +156,11 @@
   }
  },
  "companies-2": {
-  "author": "Echo Grid echogrid",
+  "author": "Echo Grid",
   "page": "https://commons.wikimedia.org/wiki/File:Gray_office_building_facade_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "1527c4d6fda7eeebf240ccc3df3c47f35aaaaa0fda944836268f53fda99e0613",
@@ -158,6 +172,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Curved_architecture_of_a_reflective_building_with_multiple_glass_windows_in_Paris.jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "3c936db8fae21b59f538365e3ac56fe57a402291b3560a27d6b398ef70af63c5",
@@ -165,10 +180,11 @@
   }
  },
  "companies-4": {
-  "author": "Jonathan Simcoe jdsimcoe",
+  "author": "Jonathan Simcoe",
   "page": "https://commons.wikimedia.org/wiki/File:Glass_building_corner_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "cb377c9736de561decabda3244abdac6539532505823c8d451fd459adc6f050b",
@@ -176,10 +192,11 @@
   }
  },
  "companies-5": {
-  "author": "Samuel Zeller samuelzeller",
+  "author": "Samuel Zeller",
   "page": "https://commons.wikimedia.org/wiki/File:Assembly_Line_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
    "small": "64525ba035f8b847e2a97286721f50a82a210d966ba8f5cd0c7fc8745fde1871",
@@ -187,10 +204,11 @@
   }
  },
  "companies-6": {
-  "author": "Nicolas Tissot nft",
+  "author": "Nicolas Tissot",
   "page": "https://commons.wikimedia.org/wiki/File:Reality_and_virtuality_face-to-face_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "255aae3c194c36798ddb223f512e2dbe4b278bed31ab784be5ea4a13f84a3e93",
@@ -202,6 +220,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Cable_racks_at_grid_computing_center,_Fermilab_with_blue_lights.jpg",
   "licence": "Public domain",
   "licence_url": "https://commons.wikimedia.org/wiki/File:Cable_racks_at_grid_computing_center,_Fermilab_with_blue_lights.jpg",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "60d0b82f40fdfc07f83dd2166ecc5ded0ab517691b817a7710f6982a2142fabc",
@@ -213,6 +232,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:07.28_%E7%B8%BD%E7%B5%B1%E5%8F%83%E8%A8%AA%E3%80%8C%E9%A0%86%E5%BE%B7%E5%B7%A5%E6%A5%AD%E5%85%AC%E5%8F%B8%E3%80%8D_(50161358343).jpg",
   "licence": "CC BY 2.0",
   "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "changes": "cropped and retouched",
   "credit_needed": true,
   "sha256": {
    "small": "71c9cba5c454f455ae737ebe7d2fd557bdfbec41c6dc0dbefec02428b47d9919",
@@ -220,10 +240,11 @@
   }
  },
  "technology-3": {
-  "author": "Markus Spiske markusspiske",
+  "author": "Markus Spiske",
   "page": "https://commons.wikimedia.org/wiki/File:Code_on_computer_monitor_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
    "small": "d1ee15f1bc068989888ec3c81567b184ee498fb22fcf42a4e510330ffc3221ba",
@@ -235,6 +256,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:D%C3%ADa_1._Campus_Party_Europa_2010_(4521478114).jpg",
   "licence": "CC BY 2.0",
   "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "changes": "cropped and retouched",
   "credit_needed": true,
   "sha256": {
    "small": "7aa39b8cdd6d5c6278fb9935bb15ba52f156281646ea91fde629f75d4aaae219",
@@ -246,17 +268,19 @@
   "page": "https://commons.wikimedia.org/wiki/File:Floridaserversfront1.jpg",
   "licence": "Public domain",
   "licence_url": "https://commons.wikimedia.org/wiki/File:Floridaserversfront1.jpg",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
-   "small": "0c7eeb0c2c3727f515fac74e8572ca5d5f53a00b1e278cd6b56b28058d2f0c9c",
-   "large": "f8e43a7e836fd8ddd2333eb9266c108bf2c63af85c814e9b83645261f446cc28"
+   "small": "416e062ce2c32cbeb3332ec104404370ca2873af6808554b38e5b8527a3c397d",
+   "large": "e5daa9dfeff6d089a5fd728b1f8a19bdfee702bdcfd245c62ea918f539f5f73a"
   }
  },
  "technology-6": {
-  "author": "Scott Webb scottwebb",
+  "author": "Scott Webb",
   "page": "https://commons.wikimedia.org/wiki/File:Minimal_laptop_keyboard_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
    "small": "8ff676bbc45d58582c76a4e2d51fc2334491b2db6ef3eecbede3d0a64b4a5cb0",
@@ -264,10 +288,11 @@
   }
  },
  "energy-1": {
-  "author": "Jason Blackeye jeisblack",
+  "author": "Jason Blackeye",
   "page": "https://commons.wikimedia.org/wiki/File:Produce_free_power_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "dba2e83327d472782eb1efe962015f99d49a14826652dae8a56233b256d91311",
@@ -275,10 +300,11 @@
   }
  },
  "energy-2": {
-  "author": "Rodion Kutsaev frostroomhead",
+  "author": "Rodion Kutsaev",
   "page": "https://commons.wikimedia.org/wiki/File:Powerlines_In_The_Pasture_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "1a57eb0814c553739297ac254a0db68e65d7fd99362c9114161a00ad10c7d1e0",
@@ -286,10 +312,11 @@
   }
  },
  "energy-3": {
-  "author": "meriç tuna tuna59",
+  "author": "meriç tuna",
   "page": "https://commons.wikimedia.org/wiki/File:Harvesting_the_Wheat_Crop_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "a1f6ebbfdc820d51051d8379e5390556da02f020d0cd512e4f6d48a5936d2f09",
@@ -297,10 +324,11 @@
   }
  },
  "energy-4": {
-  "author": "Viktor Kiryanov vki",
+  "author": "Viktor Kiryanov",
   "page": "https://commons.wikimedia.org/wiki/File:Sunset_above_power_plant_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "adeac9186c229b4f2c13f8204e84c9c7dd7313d21c94a9970561883c83a60109",
@@ -312,6 +340,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Blue_Prairie_Solar_Black_River_Falls,_Wisconsin.jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "19a7c675f7866c24913d7dcec328926b89443dd03ee92323e3ade7038071d748",
@@ -319,10 +348,11 @@
   }
  },
  "energy-6": {
-  "author": "Ana Filipa Neves afilipa",
+  "author": "Ana Filipa Neves",
   "page": "https://commons.wikimedia.org/wiki/File:Dam_Reservoir_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "229fec9f144a6aa6063b396b69a6e4e48fca1c08f7b1a5dcbfd7064b374627b8",
@@ -334,6 +364,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Money-2180330_1920.jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "13e4e729c890a1ceda3a8fdc93d4905a7f05cbbaa847c8c90d12efb2c260b598",
@@ -345,6 +376,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Cleveland-Cleveland_Trust_Company_(OHPTC)_-_16193440688.jpg",
   "licence": "CC BY 2.0",
   "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "changes": "cropped and retouched",
   "credit_needed": true,
   "sha256": {
    "small": "a532ca501b174b2b4d336bdfdd97deb8552499cfe23d4ca500b36116b1292857",
@@ -352,10 +384,11 @@
   }
  },
  "banking-3": {
-  "author": "Fabian Blank blankerwahnsinn",
+  "author": "Fabian Blank",
   "page": "https://commons.wikimedia.org/wiki/File:Cute_piggy_bank_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "0448470abe6bffa090745c8fa0d2dcf6426e806cb9f4009f016dbce990b8d62d",
@@ -363,10 +396,11 @@
   }
  },
  "banking-4": {
-  "author": "Inma Ibáñez inmaa_ic",
+  "author": "Inma Ibáñez",
   "page": "https://commons.wikimedia.org/wiki/File:Columns_Salzburg_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "66ff49694b121c06532cbeda38c9624873e9f3fd30143500e0501dde3d78b0b0",
@@ -374,10 +408,11 @@
   }
  },
  "banking-5": {
-  "author": "Crew crew",
+  "author": "Crew",
   "page": "https://commons.wikimedia.org/wiki/File:Chairs_in_an_elegant_building_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "b228b69dda3a226b9ef87badf0388016c25063efcbac0fffddef0b42b063910a",
@@ -385,10 +420,11 @@
   }
  },
  "banking-6": {
-  "author": "Samuel Zeller samuelzeller",
+  "author": "Samuel Zeller",
   "page": "https://commons.wikimedia.org/wiki/File:Archive_storage_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "72153b2f1d719aeb066b0098765827c6bfbcc740ee171f5f170e63560addd114",
@@ -396,10 +432,11 @@
   }
  },
  "world-1": {
-  "author": "delfi de la Rua delfidelarua7",
+  "author": "delfi de la Rua",
   "page": "https://commons.wikimedia.org/wiki/File:Map_with_colorful_pins_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "99377b6be1cec6fbd07b8d417c82ba3f388cdcc79a036e9f5e7c969163d21fd8",
@@ -411,6 +448,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:BMF_Europasaal.jpg",
   "licence": "CC BY 3.0",
   "licence_url": "https://creativecommons.org/licenses/by/3.0",
+  "changes": "cropped",
   "credit_needed": true,
   "sha256": {
    "small": "185fc7e74f5596621cee50af490597a1af636008098012c5ed3279f9e20c7388",
@@ -422,6 +460,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Bernerhof_Large_Salon.jpg",
   "licence": "CC BY 3.0",
   "licence_url": "https://creativecommons.org/licenses/by/3.0",
+  "changes": "cropped and retouched",
   "credit_needed": true,
   "sha256": {
    "small": "8df38202e0f3c5621e38d3107b62a768f76c407f86947ac9023e53dd1ea60062",
@@ -433,6 +472,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:S%C3%A4yn%C3%A4tsalo_Town_Hall_council_chamber_towards_back.jpg",
   "licence": "CC BY 4.0",
   "licence_url": "https://creativecommons.org/licenses/by/4.0",
+  "changes": "cropped",
   "credit_needed": true,
   "sha256": {
    "small": "e8285c6cc4e936c7d2bdd4cd9e86994f3ded4d114d29fdf117aca00af0e5ca46",
@@ -440,14 +480,15 @@
   }
  },
  "world-5": {
-  "author": "Daniel Olah",
-  "page": "https://commons.wikimedia.org/wiki/File:Hungarian_Parliament_Building_(Unsplash_C_4sByaxyn4).jpg",
+  "author": "Heidi Sandstrom. sandstromfilm",
+  "page": "https://commons.wikimedia.org/wiki/File:Photograph_of_a_compass_being_held_upright.jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
-   "small": "11bd486aa3024c636f127775efac8203f1f35d8b112dd372998c66a34c7ac735",
-   "large": "41664fd2dc6e2702bc62af69286c7b2cc775980bde9f35b13c0a0bf67d6412c4"
+   "small": "5a4b2a139d80f5e29cdc1d89df5114b9dda8e9c06d25d9b78574629fea4447c9",
+   "large": "8c7e0f49e4fd64806ad98ebce1faa1976d169ab1364c0d92e0771c0ce2df1880"
   }
  },
  "world-6": {
@@ -455,6 +496,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Inside_a_building_with_a_dome_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "179369ff9afcc47982b05bbcdc327dc77a56f0f38ccb56eec32de5dc0b7a4877",
@@ -462,10 +504,11 @@
   }
  },
  "conflict-1": {
-  "author": "Galen Crout galen_crout",
+  "author": "Galen Crout",
   "page": "https://commons.wikimedia.org/wiki/File:Satellite_Antenna_Skyward_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "6694f15d93f1fa43b22bb4bdf29eaf6bf058180f84cfc7421e19a93a6e751ed6",
@@ -473,10 +516,11 @@
   }
  },
  "conflict-2": {
-  "author": "Ibrahim Boran ibrahimboran",
+  "author": "Ibrahim Boran",
   "page": "https://commons.wikimedia.org/wiki/File:Road_behind_a_fence_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "16355178933c398d28c0da6b457ac90d1cef733876b91bdb22bdcde6c6c976b7",
@@ -484,10 +528,11 @@
   }
  },
  "conflict-3": {
-  "author": "Rishabh Varshney rishabh",
+  "author": "Rishabh Varshney",
   "page": "https://commons.wikimedia.org/wiki/File:Outdoor_cctv_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "3ca5aba93f7d694a79484ecf7b93eef73eeb306d0493c41e3f77d175515b5292",
@@ -495,10 +540,11 @@
   }
  },
  "conflict-4": {
-  "author": "Jason Blackeye jeisblack",
+  "author": "Jason Blackeye",
   "page": "https://commons.wikimedia.org/wiki/File:Greece_padlocked_fence_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
    "small": "eba240347b1e7e913c394d7ed8272965f4dbe1761e783cde9d7129265f17082a",
@@ -506,10 +552,11 @@
   }
  },
  "conflict-5": {
-  "author": "Tim Mossholder timmossholder",
+  "author": "Tim Mossholder",
   "page": "https://commons.wikimedia.org/wiki/File:Monochrome_ships_on_horizon_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "8a2a3780a9f0f2c90d81b9a78331e0b6581e55b1018a90e79830390280f15c3f",
@@ -517,10 +564,11 @@
   }
  },
  "conflict-6": {
-  "author": "Jesse Collins jtc",
+  "author": "Jesse Collins",
   "page": "https://commons.wikimedia.org/wiki/File:Desert_Journey_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "0c265a4d55e3cd4b7f5ccf1a2c94ce02cbce7fb22615a4487c1082b8e966f3bc",
@@ -528,10 +576,11 @@
   }
  },
  "general-1": {
-  "author": "Liane Metzler liane",
+  "author": "Liane Metzler",
   "page": "https://commons.wikimedia.org/wiki/File:Fog_over_a_bridge_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "bde3c2776ffc466e2f37db4225164022065fc6783dc1927a415285f08475dfdb",
@@ -539,10 +588,11 @@
   }
  },
  "general-2": {
-  "author": "Lauren Livingston laurenlivingston",
+  "author": "Lauren Livingston",
   "page": "https://commons.wikimedia.org/wiki/File:Foggy_Cityscape_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
    "small": "00c6cd3efd9ab707eff2d874dc19acb6112d3799d680f771bd0c0b961e39a2b0",
@@ -550,10 +600,11 @@
   }
  },
  "general-3": {
-  "author": "Mike Wilson mkwlsn",
+  "author": "Mike Wilson",
   "page": "https://commons.wikimedia.org/wiki/File:Impressive_library_collection_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
    "small": "2a76f0dd6b6b58f2ee291bfeb540c0315f7fff69e0382c24f54dbd96bc1bc3c0",
@@ -565,6 +616,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Spiral_staircase_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "21bb275ef440585833b1ca0a5e94137408e99d706ce508f65e11abd4abc92a99",
@@ -572,10 +624,11 @@
   }
  },
  "general-5": {
-  "author": "Freddy Castro readysetfreddy",
+  "author": "Freddy Castro",
   "page": "https://commons.wikimedia.org/wiki/File:Coffee,_notebooks_and_pen_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
    "small": "51204bdb1c13642a1691962697eb47dfd6525bda8001a02863bec8ff523eb61b",
@@ -587,6 +640,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Mestia_mountains.jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "578dadf16c86fb759f6b83c6399113d02286135b0f5b1640f76fac37a44bcee7",
@@ -598,6 +652,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:%D0%93%D1%80%D1%83%D0%B7%D0%B8%D1%8F_-_panoramio_(21).jpg",
   "licence": "CC BY 3.0",
   "licence_url": "https://creativecommons.org/licenses/by/3.0",
+  "changes": "cropped and retouched",
   "credit_needed": true,
   "sha256": {
    "small": "2b73698d4a701cf01d35c58767b6c44aebf2565df02c1ea6ba25b44eb30101a5",
@@ -609,6 +664,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Vineyard_in_Georgia_-_2018.jpg",
   "licence": "CC BY 4.0",
   "licence_url": "https://creativecommons.org/licenses/by/4.0",
+  "changes": "cropped",
   "credit_needed": true,
   "sha256": {
    "small": "c561fbefedb03b4d440c1fef5b02ea6e602f3411aaec44789dff427da45c1e6f",
@@ -620,6 +676,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:%E1%83%94%E1%83%9C%E1%83%92%E1%83%A3%E1%83%A0%E1%83%98%E1%83%A1_%E1%83%B0%E1%83%98%E1%83%93%E1%83%A0%E1%83%9D%E1%83%94%E1%83%9A%E1%83%94%E1%83%A5%E1%83%A2%E1%83%A0%E1%83%9D%E1%83%A1%E1%83%90%E1%83%93%E1%83%92%E1%83%A3%E1%83%A0%E1%83%98.jpg",
   "licence": "Public domain",
   "licence_url": "https://commons.wikimedia.org/wiki/File:%E1%83%94%E1%83%9C%E1%83%92%E1%83%A3%E1%83%A0%E1%83%98%E1%83%A1_%E1%83%B0%E1%83%98%E1%83%93%E1%83%A0%E1%83%9D%E1%83%94%E1%83%9A%E1%83%94%E1%83%A5%E1%83%A2%E1%83%A0%E1%83%9D%E1%83%A1%E1%83%90%E1%83%93%E1%83%92%E1%83%A3%E1%83%A0%E1%83%98.jpg",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "83eb05ef2cf7cd782c7820a52185cfd9eb1b185c782ee8c832394dcbe500ed82",
@@ -627,10 +684,11 @@
   }
  },
  "ge-economy-4": {
-  "author": "Adrian Scoffham adrianpure",
+  "author": "Adrian Scoffham",
   "page": "https://commons.wikimedia.org/wiki/File:Tbilisi,_Georgia_(Unsplash_IO7q_2E2Vk).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
    "small": "8791292e04e126d5058c2198176ed7162b45d48b3bc3df1ee286ab2b76456b49",
@@ -642,6 +700,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Black_Sea_port_at_Batumi,_Georgia.jpg",
   "licence": "CC BY 2.0",
   "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "changes": "cropped",
   "credit_needed": true,
   "sha256": {
    "small": "8a38d19fe1ac04d6c722ae95405058677a95d16863baf8b69ba6df814133e8c8",
@@ -653,6 +712,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Port_of_Batumi,_Georgia.jpg",
   "licence": "CC BY 2.0",
   "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "changes": "cropped and retouched",
   "credit_needed": true,
   "sha256": {
    "small": "87ad8c16604df14ad29974e5c3c93643f616c495e22f7e6417a448b66f485782",
@@ -664,6 +724,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:2024-05-20_A_view_of_Tbilisi_from_a_building_on_Pier_Kobakhidze_street_1.jpg",
   "licence": "CC BY 4.0",
   "licence_url": "https://creativecommons.org/licenses/by/4.0",
+  "changes": "cropped",
   "credit_needed": true,
   "sha256": {
    "small": "73a14af7becf5496a2cdcd9a659756832fd1fabc43d83e2e58913ba2228a2ff9",
@@ -675,6 +736,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:2025-03-29_View_of_Tbilisi_from_Mtatsminda.jpg",
   "licence": "CC BY 4.0",
   "licence_url": "https://creativecommons.org/licenses/by/4.0",
+  "changes": "cropped",
   "credit_needed": true,
   "sha256": {
    "small": "2db55ee2c8bfaa901a9b6adb11a08d84f7dc22984de335a39c90b8b44b577fd0",
@@ -686,6 +748,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Batumi,_Georgia_-_panoramio_(13).jpg",
   "licence": "CC BY 3.0",
   "licence_url": "https://creativecommons.org/licenses/by/3.0",
+  "changes": "cropped",
   "credit_needed": true,
   "sha256": {
    "small": "44a9c08c5ef96180623066b5cc1d7e57d172238d6f8fe93afdc81a3112d7b895",
@@ -697,6 +760,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Batumi_beach_(84).jpg",
   "licence": "CC BY 2.0",
   "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "changes": "cropped",
   "credit_needed": true,
   "sha256": {
    "small": "b8f8121641a157a69af05ddc6a9d2cea54295c8311ef93caa8cdcd968a1b839d",
@@ -708,6 +772,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Argo_Cable_Car,_Batumi_(51154202808).jpg",
   "licence": "CC BY 2.0",
   "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "changes": "cropped",
   "credit_needed": true,
   "sha256": {
    "small": "b3a40dc7a9d12fc2c383c8ed869f38e59f6a1e3afcdf8d33325a1d918e6c4589",
@@ -719,6 +784,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Old_Tbilisi._Feb_2014_05.JPG",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "b81314d1f006373662077406f0a2997d8dd7875ad64e895cccddf2a114daa291",
@@ -730,10 +796,11 @@
   "page": "https://commons.wikimedia.org/wiki/File:Burberry_Boutique,_Tbilisi,_Georgia_(40275876574).jpg",
   "licence": "CC BY 2.0",
   "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "changes": "cropped",
   "credit_needed": true,
   "sha256": {
-   "small": "6e27de61e6ca32a840313412ac148c03c4554e829d5888a701d4fcb5d22d7e62",
-   "large": "1b982a94bf1ae84345b0db766cbb9f6f7b775b5f2d853fd899360c4701590d97"
+   "small": "9d33d63309acd1ac0609d8d635f9b8d796500da8eb5b0f940ae26026acd8673e",
+   "large": "481ec8a13bc0651eaeeb5050a48c6f74269df94575fc9e261ce4907684605364"
   }
  },
  "ge-politics-2": {
@@ -741,6 +808,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Geosupremecourt.jpg",
   "licence": "Public domain",
   "licence_url": "https://commons.wikimedia.org/wiki/File:Geosupremecourt.jpg",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "41c883f8bdfdc0a1261f6f0b928c1116d807f5fc69505147c4f5c98c3e00bab7",
@@ -752,6 +820,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Batumi_marine_station.jpg",
   "licence": "CC BY 3.0",
   "licence_url": "https://creativecommons.org/licenses/by/3.0",
+  "changes": "cropped",
   "credit_needed": true,
   "sha256": {
    "small": "a0871e920ffc60ece1c8aec122f76b6b04b6cf6093117e44409611d1dac0e58c",
@@ -763,6 +832,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Building_in_Rustaveli_str._TbilisiPastatas_Rustaveli_gatv%C4%97je_Tbilisyje.jpg",
   "licence": "CC BY 2.0",
   "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "changes": "cropped and retouched",
   "credit_needed": true,
   "sha256": {
    "small": "32f768427ab30ed2723f79651968fe4447d942eaebfebeca8927d522909e3f7b",
@@ -774,6 +844,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Rike_and_the_Presidential_Palace_in_Tbilisi_2010.jpg",
   "licence": "Public domain",
   "licence_url": "https://commons.wikimedia.org/wiki/File:Rike_and_the_Presidential_Palace_in_Tbilisi_2010.jpg",
+  "changes": "cropped and retouched",
   "credit_needed": false,
   "sha256": {
    "small": "8a9982a8d22c857c31872917ddf07726fa1ff677bb0798337a8c5f0ee2400c67",
@@ -785,6 +856,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:2004_Fountains_in_Tbilisi_-_panoramio.jpg",
   "licence": "CC BY 3.0",
   "licence_url": "https://creativecommons.org/licenses/by/3.0",
+  "changes": "cropped",
   "credit_needed": true,
   "sha256": {
    "small": "23d24fe6e5c823d8db49ba7493f4392971467529d53099d8ac70cee6809a0808",
@@ -796,6 +868,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:Mestia_April_2025.jpg",
   "licence": "CC BY 4.0",
   "licence_url": "https://creativecommons.org/licenses/by/4.0",
+  "changes": "cropped and retouched",
   "credit_needed": true,
   "sha256": {
    "small": "86cf32aab495cbd0fb574862452b504148450dae92888e500a67aa10afb121ea",
@@ -803,10 +876,11 @@
   }
  },
  "ge-general-2": {
-  "author": "Alexey Okhrimenko alexeyok",
+  "author": "Alexey Okhrimenko",
   "page": "https://commons.wikimedia.org/wiki/File:Gudauri_Ski_Resort,_Gudauri,_Georgia_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "ef489023205810c5db055512104d58e9fffe528f9416ff01f3cd26039507c6f4",
@@ -818,6 +892,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:2015-05-03_Signagi.jpg",
   "licence": "CC BY 2.0",
   "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "changes": "cropped",
   "credit_needed": true,
   "sha256": {
    "small": "a9af5eac9d3b23f9e4c672820d6358b76060ba6af063efa86f88c82c361ee334",
@@ -829,6 +904,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:2023-10-04_Sunrise_in_Tbilisi_in_December_02.jpg",
   "licence": "CC BY 4.0",
   "licence_url": "https://creativecommons.org/licenses/by/4.0",
+  "changes": "cropped and retouched",
   "credit_needed": true,
   "sha256": {
    "small": "8ba1f467f04452b8b69a292c0dd32300bef6978267cf80e58af12c5394cf4d01",
@@ -840,6 +916,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:2023-12-02_View_of_Tbilisi_05.jpg",
   "licence": "CC BY 4.0",
   "licence_url": "https://creativecommons.org/licenses/by/4.0",
+  "changes": "cropped",
   "credit_needed": true,
   "sha256": {
    "small": "50e04c2cdcc87d09efcadc542811f148194329537d2c663406ef55aec7f81b04",
@@ -851,6 +928,7 @@
   "page": "https://commons.wikimedia.org/wiki/File:2CR_concludes_AgS19_with_cultural_day_(5678625).jpg",
   "licence": "Public domain",
   "licence_url": "https://commons.wikimedia.org/wiki/File:2CR_concludes_AgS19_with_cultural_day_(5678625).jpg",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
    "small": "7f7eaf0a5156c4e682b2969049a960908bc2a78870c40aa6fbfb7310470114c7",

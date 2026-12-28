@@ -48,12 +48,15 @@ export const GEORGIA_CATEGORIES = [
     name: "Politics",
     color: "var(--chart-1)",
     rules: [
-      /\b(?:parliament(?:ary)?|government|minist(?:er|ry)|prime minister|pm|president|georgian dream|gd|opposition|elections?|protests?|protesters|courts?|eu|european union|nato|sanctions?|sanctioned|laws?|bills?|police|arrest(?:ed|s)?|detain(?:ed|s)?|politic(?:s|al)|party|speaker|fm|kremlin|russia|occupation|human rights|constitutional|diplomat(?:s|ic)?|diplomacy|ambassadors?|embass(?:y|ies)|osce|united nations|council of europe|venice commission|european (?:commission|parliament|council)|foreign (?:affairs|policy)|chairmanship|summits?|treat(?:y|ies)|peace (?:deals?|talks|agreements?|process))\b/i,
+      /\b(?:parliament(?:ary)?|government|minist(?:er|ry)|prime minister|pm|president|georgian dream|gd|opposition|elections?|protests?|protesters|courts?|eu|european union|nato|sanctions?|sanctioned|laws?|bills?|police|arrest(?:ed|s)?|detain(?:ed|s)?|politic(?:s|al)|party|speaker|fm|kremlin|russia|occupation|human rights|constitutional|diplomat(?:s|ic)?|diplomacy|ambassadors?|embass(?:y|ies)|osce|united nations|council of europe|venice commission|european (?:commission|parliament|council)|foreign (?:affairs|policy)|treat(?:y|ies)|peace (?:deals?|talks|agreements?|process))\b/i,
       /\bUN\b/, // written small it is a word of other languages
+      // a summit of states; one of businesses or startups is business news
+      /(?<!\b(?:business|startups?|tech|technology|ai|innovation|banking|hr|marketing) )\bsummits?\b/i,
+      /(?<!(?:ბიზნეს|სტარტაპ|ტექნოლოგი|საბანკო|ინოვაცი)\p{L}*[ -])(?<!\p{L})სამიტ/u,
       ka(["პარლამენტ", "მთავრობ", "მინისტრ", "პრემიერ", "პრეზიდენტ", "ოცნებ", "ოპოზიცი", "არჩევნ", "პროტესტ",
         "სასამართლ", "ევროკავშირ", "ნატო", "სანქცი", "კანონ", "პოლიცი", "დააკავ", "დაკავ", "პოლიტიკ", "პარტი",
         "სპიკერ", "რუსეთ", "ელჩ", "პროკურორ", "ბრალდებ",
-        "ეუთო", "გაერო", "ევროსაბჭო", "ევროკომისი", "ვენეციის კომისი", "საგარეო (?:საქმე|უწყებ|პოლიტიკ)", "თავმჯდომარეობ", "საელჩო", "დიპლომატ", "სამიტ", "სამშვიდობო"]),
+        "ეუთო", "გაერო", "ევროსაბჭო", "ევროკომისი", "ვენეციის კომისი", "საგარეო (?:საქმე|უწყებ|პოლიტიკ)", "საელჩო", "დიპლომატ", "სამშვიდობო"]),
     ],
   },
   {
@@ -63,7 +66,8 @@ export const GEORGIA_CATEGORIES = [
       /\b(?:compan(?:y|ies)|business(?:es)?|ceo|startups?|profits?|revenues?|airlines?|airways|cargo|retail(?:er)?|brands?|mergers?|acquisitions?|markets?|telecom|hotels?|awards?|ai)\b/i,
       // "deal" alone is any agreement ("Georgia backs a four-year deal", 2026-12-28): it is business beside a sum or a
       // word of trade only
-      /\b(?:(?:business|supply|sales?|licen[cs]ing|franchise|sponsorship|takeover|merger|property|distribution|investment) deals?|deals? (?:worth|valued)|(?:[$€₾]\S+|gel|million|billion|mln|bln)(?: \S+){0,3} deals?)\b/i,
+      /\b(?:(?:business|supply|sales?|licen[cs]ing|franchise|sponsorship|takeover|merger|property|distribution|investment) deals?|deals? (?:worth|valued)|(?:gel|million|billion|mln|bln)(?: \S+){0,3} deals?)\b/i,
+      /[$€₾]\s?\d\S*(?: \S+){0,3} deals?\b/i, // no word edge stands before a sign of money
       ka(["კომპანი", "ბიზნეს", "სტარტაპ", "მოგებ", "შემოსავალ", "ბრენდ", "სასტუმრო", "ავიაკომპანი", "ბაზარ"]),
     ],
   },

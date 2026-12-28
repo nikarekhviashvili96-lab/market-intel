@@ -236,7 +236,7 @@ async function Picture() {
         credit ? (
           <>
             Photo: <a href={credit.page} rel="noopener noreferrer" className="underline underline-offset-2">{credit.author}</a>,{" "}
-            <a href={credit.licence_url} rel="noopener noreferrer" className="underline underline-offset-2">{credit.licence}</a>, cropped
+            <a href={credit.licence_url} rel="noopener noreferrer" className="underline underline-offset-2">{credit.licence}</a>, {credit.changes}
           </>
         ) : null
       }

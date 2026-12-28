@@ -97,10 +97,14 @@ function CountryPage({ entry, second = null }: { entry: Country; second?: React.
   );
 }
 
+/** More than the block shows: a story's photo depends on the older ones of its topic (lib/topic-photo.ts), so the last
+ *  ones shown must not be the last ones read. */
+const COUNTRY_NEWS_READ = 60;
+
 /** The entry's one read of stored news: a region's, or one country's; null when it shows none. */
 async function newsOf(entry: Country, supabase: Awaited<ReturnType<typeof createClient>>, now: Date): Promise<StoredNews | null> {
   if (!entry.news) return null;
-  if ("country" in entry.news) return { kind: "readable", items: await cachedCountryNews(supabase, entry.news.country, now, entry.news.shown) };
+  if ("country" in entry.news) return { kind: "readable", items: await cachedCountryNews(supabase, entry.news.country, now, COUNTRY_NEWS_READ) };
   const region = newsRegionOf(entry);
   return region && loadFeed(supabase, "news", region.sources, entry.news.read, region.id);
 }
