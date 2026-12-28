@@ -430,7 +430,7 @@ export default function CountryView({
       {/* "What is happening" (SPEC-0018 step D; PLAN-0014 T7) stays at the top of the page (the owner, 2026-12-25). The
           owner's alone until the viewer's rule is merged (PLAN-0014 §5 line 3): for anyone else nothing of it is drawn
           or sent, whatever was read. */}
-      {analysis && role === "owner" ? <CountryAnalysisCard analysis={analysis} changed={analysis.text ? figuresChanged(analysis.text, series) : false} /> : null}
+      {analysis && role === "owner" ? <CountryAnalysisCard analysis={analysis} changed={analysis.text ? figuresChanged(analysis.text, series, analysis.others) : false} /> : null}
 
       {/* row 1: the key figures side by side, two by two on a phone */}
       <div data-block="key">

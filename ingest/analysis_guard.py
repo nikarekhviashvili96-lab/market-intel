@@ -10,7 +10,8 @@ the counts-only public lines and the feedback file are the Digest's and the news
 - a number or a date is that of a figure or a headline the sentence itself names, with its unit and its sign;
 - a movement ("fell", "is rising") is refused without a headline: the writer is given one value of each figure, so
   nothing it was given shows one;
-- a forecast is said with the words "IMF forecast"; a figure with its period; the sentence about the news is the fixed
+- a forecast is said with the words "IMF forecast"; a figure with its period, and with its publisher where the facts ask
+  for it (`say_source`: the page itself shows another publisher's figure); the sentence about the news is the fixed
   one the facts name, letter for letter.
 
 Only a text without a fault is stored. A text whose sole faults are format faults gets one second attempt. A refused
@@ -46,7 +47,7 @@ ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9:._-]{0,63}")  # the facts' own ids are a
 MAX_WORDS = 170
 MIN_WORDS = 100
 MIN_WORDS_LITTLE_NEWS = 60  # with fewer than three headlines the text "may be shorter" (REQ-1810)
-FORMAT_RULES = frozenset({"length", "one sentence", "period"})  # one second attempt; still there → refused
+FORMAT_RULES = frozenset({"length", "one sentence", "period", "source"})  # one second attempt; still there → refused
 
 CAUSE = re.compile(
     r"\b(because|due to|owing to|thanks to|as a result|after|following|led to|leading to|leads to|caused|causing"
@@ -119,6 +120,19 @@ def _names(facts: Mapping[str, Any]) -> list[str]:
     return sorted({f[key] for f in facts["figures"] for key in ("name", "title", "source")}, key=len, reverse=True)
 
 
+def _publishers(facts: Mapping[str, Any]) -> set[str]:
+    """The names a figure is to be said with: only where the page shows another publisher's figures."""
+    return {f["say_source"] for f in facts["figures"] if "say_source" in f}
+
+
+def _without_attribution(text: str, publishers: Iterable[str]) -> str:
+    """The text without "according to the Federal Reserve": there the publisher is named for its figure and does nothing."""
+    for name in publishers:
+        text = re.sub(rf"\b(?:according to|(?:figures?|data|estimates?) (?:of|from|by)) (?:the )?{re.escape(name)}(?!\w)", " ",
+                      text, flags=re.IGNORECASE)
+    return text
+
+
 def _known_words(facts: Mapping[str, Any]) -> frozenset[str]:
     country = facts["country"]
     return ALWAYS | {w for text in (country["name"], *country["adjectives"], *_names(facts)) for w in _WORD.findall(text)}
@@ -127,7 +141,8 @@ def _known_words(facts: Mapping[str, Any]) -> frozenset[str]:
 # ── the rules ──────────────────────────────────────────────────────────────────────────────────────────────────────
 def _check_without_headline(v: AnalysisVerdict, where: str, text: str, facts: Mapping[str, Any]) -> None:
     """Rule (a): whatever the label says, a sentence that names no headline reports nothing from outside the figures."""
-    blanked = text
+    publishers = _publishers(facts)
+    blanked = _without_attribution(text, publishers)
     for name in _names(facts):  # "Central Bank of Uzbekistan" as a source, not "the central bank"
         blanked = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", " ", blanked)
     if m := RATE_MOVE.search(text) or OUTSIDE.search(blanked):
@@ -139,10 +154,11 @@ def _check_without_headline(v: AnalysisVerdict, where: str, text: str, facts: Ma
     if m := MOVEMENT.search(text):
         v.fail("movement", f"{where}: {m[0]!r}: one value of each figure is given, which shows no movement")
     known = _known_words(facts)
+    openers = OPENERS | {"According"} if publishers else OPENERS
     text = re.sub(r"\bU\.S\.", "US ", text)
     for m in _WORD.finditer(text):
         word, opens = m[0], re.fullmatch(r"\W*|.*[.!?]\s", text[:m.start()])
-        if word != word.lower() and word not in known and not (opens and word in OPENERS):
+        if word != word.lower() and word not in known and not (opens and word in openers):
             v.fail("unknown name", f"{where}: {word!r} is not a word of the facts, and no headline is named")
 
 
@@ -158,12 +174,20 @@ def _has_period(text: str, figure: Mapping[str, Any]) -> bool:
 
 def _check_figures(v: AnalysisVerdict, where: str, text: str, figures: Sequence[Mapping[str, Any]]) -> None:
     said = {t.digits for t in tokens(_same_units(_shown(text)))}
+    own, asked = IMF_FORECAST.sub(" ", text), set()  # the "IMF" of "IMF forecast" is the forecast's, not another figure's
     for figure in figures:
         if figure["forecast"] and not IMF_FORECAST.search(text):
             v.fail("forecast", f"{where}: a forecast without the words \"IMF forecast\"")
         value = tokens(_same_units(_shown(figure["value_text"])))
         if value and value[0].digits in said and not _has_period(text, figure):
             v.fail("period", f"{where}: {figure['value_text']} is said without its period, {figure['period_text']}")
+        publisher = figure.get("say_source")
+        if publisher and value and value[0].digits in said:
+            asked.add(publisher)
+            if publisher not in own:
+                v.fail("source", f"{where}: {figure['value_text']} is said without its publisher, {publisher}")
+    if len(asked) > 1:  # which figure is whose cannot be told by code
+        v.fail("source", f"{where}: figures of more than one publisher; say each publisher's in a sentence of its own")
 
 
 def _parse(v: AnalysisVerdict, answer: Any) -> list[dict[str, Any]]:
