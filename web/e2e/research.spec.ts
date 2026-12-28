@@ -1,5 +1,5 @@
 // PLAN-0016 T6 — Research's pages (SPEC-0025 REQ-2501, REQ-2502, REQ-2514, REQ-2516, REQ-2517; the pages' part of AC-2502 to
-// AC-2505, AC-2519, AC-2521, AC-2522), not yet in the menu. The reports are made up and stored in the fake Supabase as a run
+// AC-2505, AC-2519, AC-2521, AC-2522), and their tab in the menu (the owner's order of 2026-12-28). The reports are made up and stored in the fake Supabase as a run
 // stores one (POST /__fake/research); the body is tests/fixtures/research-overview.json, which the real check makes. No run
 // is started, no model and no outside address is asked, no real database is touched.
 import { readFileSync } from "node:fs";
@@ -10,6 +10,8 @@ import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
 
 const LIST = "/regulatory/research";
 const ROUTE = "/api/research/request";
+const tabs = (page: Page) => page.getByRole("navigation", { name: "Regulatory", exact: true });
+const ROW = ["Radar", "Newsletter", "Research"];
 const BODY = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/research-overview.json"), "utf-8")) as { parts: { heading: string }[] };
 const LIMIT = "The plan's usage limit was reached. Start the report again yourself later.";
 
@@ -49,7 +51,7 @@ test.afterEach(async () => {
   await post("/__fake/reset");
 });
 
-test("the list: New report on top, the cards newest first, a refused one and one not run yet labelled; not in the menu", async ({ page }) => {
+test("the list: New report on top, the cards newest first, a refused one and one not run yet labelled; under its tab", async ({ page }) => {
   const { id } = await store(asked("Firstland", 20), { body: BODY });
   await store(asked("Secondland", 21, { topic: null, own_topic: "Rules for <b>small</b> banks" }), { status: "refused", reason: "plan_limit" });
   const { request } = await store(asked("Thirdland", 22));
@@ -70,13 +72,75 @@ test("the list: New report on top, the cards newest first, a refused one and one
   ]);
   const top = await page.getByRole("button", { name: "New report" }).boundingBox();
   expect(top!.y, "New report stands above the cards").toBeLessThan((await cards.first().boundingBox())!.y);
-  await expect(page.locator(`nav a[href^="${LIST}"]`), "no tab yet (T8)").toHaveCount(0);
+  await expect(tabs(page).getByRole("link"), "the list stands under its tab").toHaveText(ROW);
+  await expect(tabs(page).locator('[aria-current="page"]')).toHaveText(["Research"]);
   await expect(page.getByRole("button", { name: /start|delete/i }), "no Start and no Delete yet (T8)").toHaveCount(0);
   await scan(page, "the list");
   await cards.nth(2).click();
   await page.waitForURL((u) => u.pathname === `${LIST}/${id}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Firstland — Supervision");
+  await expect(tabs(page).getByRole("link"), "one report: the same row").toHaveText(ROW);
+  await expect(tabs(page).locator('[aria-current="page"]'), "one report stands under the Research tab").toHaveText(["Research"]);
 });
+
+// The owner's order of 2026-12-28 (PLAN-0016, deviations): the tab now, before the first report — Regulatory → Radar,
+// Newsletter, Research, the owner's alone. Start and Delete stay in T8.
+for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`the Research tab, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
+
+    test(`the owner's Regulatory row at ${width} px is Radar, Newsletter, Research, and the tab opens the list`, async ({ page }) => {
+      await logIn(page);
+      await page.goto("/regulatory/radar");
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Radar");
+      await expect(tabs(page), "one row of tabs").toHaveCount(1);
+      await expect(tabs(page).getByRole("link")).toHaveText(ROW);
+      await expect(tabs(page).locator('[aria-current="page"]')).toHaveText(["Radar"]);
+      const tab = tabs(page).getByRole("link", { name: "Research" });
+      await expect(tab).toHaveAttribute("href", LIST);
+      await tab.click();
+      await page.waitForURL((u) => u.pathname === LIST);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Research");
+      await expect(tabs(page).getByRole("link")).toHaveText(ROW);
+      await expect(tabs(page).locator('[aria-current="page"]')).toHaveText(["Research"]);
+      await expect(page.locator('nav[aria-label="Sections"]:visible').locator('[aria-current="page"]'), "the current section").toHaveText(["Regulatory"]);
+      // the three segments stand whole inside the one track, each a full tap target on a phone, and nothing scrolls sideways
+      const row = await tabs(page).evaluate((nav) => {
+        const track = nav.querySelector("[data-pill-row]")!.getBoundingClientRect();
+        return [...nav.querySelectorAll("a")].map((a) => {
+          const b = a.getBoundingClientRect();
+          return { name: a.textContent, height: b.height, inside: b.left >= track.left && b.right <= track.right + 1 && b.left >= 0 && b.right <= document.documentElement.clientWidth, whole: a.scrollWidth <= a.clientWidth };
+        });
+      });
+      expect(row).toEqual(ROW.map((name) => ({ name, height: mobile ? 44 : 36, inside: true, whole: true })));
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "sideways").toBeLessThanOrEqual(0);
+      await expect(page.getByRole("button", { name: /start|delete/i }), "no Start and no Delete yet (T8)").toHaveCount(0);
+    });
+
+    test(`a viewer and an account without a role at ${width} px: no Research tab, no row, and its address is not found`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await logIn(page);
+      for (const role of ["viewer", "none"] as const) {
+        await be(role);
+        for (const address of [LIST, `${LIST}/1`]) {
+          const answer = await page.goto(address);
+          await expect(page.getByText("could not be found"), `${role} ${address}`).toBeVisible();
+          expect(await answer!.text(), `${role} ${address}: not to be indexed`).toMatch(/<meta name="robots" content="noindex"/);
+          await expect(tabs(page), `${role} ${address}: no row of tabs`).toHaveCount(0);
+          await expect(page.getByText("Research", { exact: false }), `${role} ${address}: the tab's name is nowhere`).toHaveCount(0);
+          await expect(page.locator(`a[href^="${LIST}"]`), `${role} ${address}: no link to it`).toHaveCount(0);
+        }
+        // a page the reader does see: the menu around it holds nothing of the tab, on screen or in the answer as it left the server
+        await page.goto("/markets");
+        await expect(page.getByTestId("skeleton")).toHaveCount(0, { timeout: 30_000 });
+        await expect(page.locator(`a[href^="${LIST}"]`), `${role} /markets: no link to it`).toHaveCount(0);
+        await expect(page.getByRole("link", { name: "Research", exact: true }), `${role} /markets: no tab`).toHaveCount(0);
+        const body = await (await page.context().request.get("/markets")).text();
+        expect(body.match(/[">](?:Research|Newsletter|Regulatory|Radar)(?=[\\"<])|\/regulatory\/research/g) ?? [], `${role} /markets: no hidden name or address in the answer`).toEqual([]);
+      }
+    });
+  });
+}
 
 test("the report page: fourteen parts, tables, the translation pair, the warning, doubted and removed, method versions", async ({ page }) => {
   test.setTimeout(120_000);

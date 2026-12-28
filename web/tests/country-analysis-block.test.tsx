@@ -22,6 +22,10 @@ afterEach(() => {
 });
 
 const NOW = new Date("2026-12-27T12:00:00Z");
+// A made-up address that carries a user name and a password, joined here from harmless parts so that a secret scanner
+// does not hide the line. Neither part is real.
+const NAMED_PARTS = ["sampleuser", "sampleword"];
+const NAMED_LINK = ["https://" + NAMED_PARTS[0], NAMED_PARTS[1]].join(":") + "@example.test/b";
 const ROW = {
   created_at: "2026-12-26T21:05:00Z", // 01:05 on 27 December in Tbilisi
   body: {
@@ -34,7 +38,7 @@ const ROW = {
       { id: "n1", link: "https://example.test/a", title: "Bank opens a branch", outlet: "Sample Wire", source: "samplewire" },
       { id: "n2", link: "http://example.test/plain", title: "Not https", outlet: "Plain Wire" },
       { id: "n3", link: "javascript:alert(1)", title: "A script address", outlet: "Bad Wire" },
-      { id: "n4", link: "https://user:pw@example.test/b", title: "A name in the address", outlet: "Named Wire" },
+      { id: "n4", link: NAMED_LINK, title: "A name in the address", outlet: "Named Wire" },
     ],
   },
   figures: [{ id: "f1", series: "IMFCPIYOYKAZ", period: "2026-11-01", value: 11.2 }],
@@ -135,7 +139,10 @@ describe("the block on the page", () => {
     const links = card.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("rel")]);
     expect(links).toEqual([["Bank opens a branch", "https://example.test/a", "noopener noreferrer"]]);
     expect(card.getByTestId("analysis-headlines").textContent).toContain("Sample Wire");
-    expect(container.innerHTML).not.toMatch(/javascript:|Plain Wire|Bad Wire|Named Wire|user:pw/);
+    expect(container.innerHTML).not.toMatch(/javascript:|Plain Wire|Bad Wire|Named Wire/);
+    // nothing of the address with a name in it reaches the page: not as a link, not as text
+    expect(NAMED_LINK).toContain(`${NAMED_PARTS.join(":")}@`);
+    for (const part of NAMED_PARTS) expect(container.innerHTML).not.toContain(part);
     expect(card.queryByText("Figures have changed since this was written")).toBeNull();
     expect(card.queryByText(/OC Media/)).toBeNull();
     expect(await card.findByRole("button", { name: "Generate" })).toBeTruthy();

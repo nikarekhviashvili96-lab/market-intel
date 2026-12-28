@@ -595,7 +595,7 @@ async function RatesBlock() {
     <Block id="rates" title="Policy rates and inflation" href="/economy/georgia" link="Economy">
       <div className="flex flex-col gap-3">
         <div className={`grid gap-x-8 gap-y-6 ${RATE_COLUMNS[charts.length] ?? ""}`}>{charts.map(chart)}</div>
-        <p className="type-meta text-ink-3">Five years.</p>
+        <p className="type-meta text-ink-3">Each chart covers the last five years.</p>
       </div>
     </Block>
   );

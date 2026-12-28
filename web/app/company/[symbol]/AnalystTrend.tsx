@@ -12,10 +12,11 @@ const PARTS = [
   ["strongSell", "Strong sell", "var(--rec-strong-sell)"],
 ] as const;
 
-/** "This month" for 0, otherwise the calendar month that many months before `asOf`. */
+/** The calendar month that many months before `asOf`, as the rest of the site writes a month: "Nov 2026" — never
+ *  "Nov 26", which reads as a day. */
 function monthName(monthsAgo: number, asOf: Date): string {
   const d = new Date(Date.UTC(asOf.getUTCFullYear(), asOf.getUTCMonth() - monthsAgo, 1));
-  return d.toLocaleString("en-US", { month: "short", year: monthsAgo === 0 ? undefined : "2-digit", timeZone: "UTC" });
+  return d.toLocaleString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 }
 
 export default function AnalystTrend({ months, asOf }: { months: RecommendationMonth[]; asOf: Date }) {
