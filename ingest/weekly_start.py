@@ -3,7 +3,8 @@
 
     python ingest/weekly_start.py        exit 0: go on; 1: stopped, with one fixed sentence
 
-- ISSUE_REQUEST must have the form of a stored request's id. It is never printed: the log is public.
+- ISSUE_REQUEST must have the form of a stored request's id. Nothing here prints it; GitHub's own step header shows it in
+  the public log, where it says nothing: only the owner and the job can look a request up.
 - No letter is started while the newsletter is being written: from the 2nd 20:00 to the 3rd 12:00 UTC of every month. The
   newsletter comes on each 3rd, so the rule holds each month, not in January alone. web/lib/weekly-generate.ts has the
   same rule for the button; web/tests/weekly-generate.test.ts compares the two.

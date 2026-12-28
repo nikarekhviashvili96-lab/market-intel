@@ -7,8 +7,9 @@
 # that nothing here can hold up, cancel or use up a start of the newsletter. ingest/weekly_start.py refuses a start from
 # the 2nd 20:00 to the 3rd 12:00 UTC, while the newsletter is being written.
 #
-# The repository, its run pages and its logs are public: the owner's choice travels only through the database, the run's
-# name holds no request, full output and the step summary stay off, no file is uploaded, and the log shows counts.
+# The repository, its run pages and its logs are public: the owner's dates travel only through the database, the run's
+# name holds no request, full output and the step summary stay off, no file is uploaded, and the log shows counts. GitHub's
+# own step headers show the request's id and whether the letter is over the owner's own dates, never which dates.
 name: weekly
 run-name: weekly generated
 
