@@ -21,7 +21,7 @@ ACTION = "anthropics/claude-code-action@"
 # held to everything below by itself.
 JOBS = {
     "digest.yml": [("prompt", ("ingest/digest_prompt.md",))],
-    "newsletter.yml": [("prompt", ("ingest/newsletter_prompt.md",)), ("letter", ("ingest/weekly_prompt.md",))],
+    "newsletter.yml": [("prompt", ("ingest/newsletter_prompt.md",)), ("letter", ("ingest/weekly_prompt.md", "ingest/weekly_own_dates.md"))],
     "country-analysis.yml": [("prompt", ("ingest/analysis_prompt.md", "ingest/analysis_probe_prompt.md"))],
 }
 WORKFLOWS = {name: tuple(file for _, files in jobs for file in files) for name, jobs in JOBS.items()}
@@ -97,6 +97,9 @@ def test_a_prompt_is_the_fixed_file_and_fixed_text_only(name: str, place: int) -
         assert lines == ['cat "$prompt"', 'if [ "$MODE" = probe ]; then', 'echo "$GITHUB_WORKSPACE/tests/probe-marker-absolute.txt"',
                          'echo "$RUNNER_TEMP/probe-marker-temp.txt"', "fi"]
         assert set(re.findall(r"prompt=(\S+) ;;", run)) == set(files)
+    elif id_ == "letter":
+        # the weekly kind's fixed file, and for a letter over the owner's own dates a second one, by a fixed word
+        assert lines == [f"cat {files[0]}", f'if [ "$OWN_DATES" = "true" ]; then cat {files[1]}; fi'] and len(files) == 2
     else:
         assert lines == [f"cat {files[0]}"] and len(files) == 1
     assert "@" not in body

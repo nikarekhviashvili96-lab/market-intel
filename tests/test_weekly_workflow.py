@@ -72,6 +72,22 @@ def without_the_facts_path(job: str) -> str:
     return rest.replace(f" && {NOT_FACTS}", "")
 
 
+# the owner's own dates (PLAN-0011, 2026-12-28): the one step that reads the instructions adds a second fixed file when the
+# reading step said so; for every other start it writes the same bytes as before
+OWN_DATES = ("        env:\n          OWN_DATES: ${{ steps.prepare.outputs.own_dates }}\n",
+             '            if [ "$OWN_DATES" = "true" ]; then cat ingest/weekly_own_dates.md; fi\n')
+
+
+def without_the_own_dates(job: str) -> str:
+    """The `weekly` job without those three lines, which stand once and in the step `letter` alone."""
+    (step,) = [step for step in STEPS if "        id: letter\n" in step]
+    for lines in OWN_DATES:
+        assert job.count(lines) == step.count(lines) == 1
+        job = job.replace(lines, "")
+    assert "own_dates" not in job.lower()
+    return job
+
+
 def lines_apart(one: str, other: str) -> list[tuple[str, str]]:
     pairs = itertools.zip_longest(one.rstrip().splitlines(), other.rstrip().splitlines(), fillvalue="")
     return [(a, b) for a, b in pairs if a != b]
@@ -81,7 +97,7 @@ def lines_apart(one: str, other: str) -> list[tuple[str, str]]:
 def test_the_weekly_writer_job_is_the_regulatory_one_line_by_line() -> None:
     """Every step, condition, secret, limit, tool and denied file: one line that differs beyond the kind's own names
     fails here. So the weekly writer can do nothing the regulatory writer cannot."""
-    assert lines_apart(without_names(built_again(WRITE)), without_names(without_the_facts_path(WEEKLY))) == []
+    assert lines_apart(without_names(built_again(WRITE)), without_names(without_the_own_dates(without_the_facts_path(WEEKLY)))) == []
     assert len(STEPS) == 13 + 1 and len(WRITERS) == 2  # the regulatory job's thirteen, and T16's one
 
 
@@ -309,12 +325,13 @@ def test_the_steps_fit_in_the_jobs_time_so_that_the_guard_can_store_a_result() -
     assert reading + sum(writers) + 3 <= 25
 
 
-def test_the_instructions_are_the_weekly_kinds_two_fixed_files() -> None:
+def test_the_instructions_are_the_weekly_kinds_fixed_files() -> None:
     (step,) = [step for step in STEPS if "        id: letter\n" in step]
     body = run_of(step)
     assert "cat ingest/weekly_prompt.md\n" in body and 'open("ingest/weekly_schema.json")' in body
     assert "newsletter_" not in body and body.count("PROMPT_END") == 2
-    assert "PROMPT_END" not in (ROOT / "ingest/weekly_prompt.md").read_text(encoding="utf-8")
+    for name in ("ingest/weekly_prompt.md", "ingest/weekly_own_dates.md"):
+        assert "PROMPT_END" not in (ROOT / name).read_text(encoding="utf-8")
     assert json.loads((ROOT / "ingest/weekly_schema.json").read_text(encoding="utf-8"))["type"] == "object"
     assert WEEKLY.count("${{ steps.letter.outputs.text }}") == 2 and "steps.letter." not in WRITE
 

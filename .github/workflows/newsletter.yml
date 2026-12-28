@@ -369,11 +369,14 @@ jobs:
       - name: "Weekly: the writer's instructions and answer shape"
         id: letter
         if: steps.again.outputs.written != 'true' && inputs.kind != 'weekly-facts'
+        env:
+          OWN_DATES: ${{ steps.prepare.outputs.own_dates }}
         run: |
           {
             echo "schema=$(python -c 'import json; print(json.dumps(json.load(open("ingest/weekly_schema.json")), separators=(",", ":")))')"
             echo "text<<PROMPT_END"
             cat ingest/weekly_prompt.md
+            if [ "$OWN_DATES" = "true" ]; then cat ingest/weekly_own_dates.md; fi
             echo "PROMPT_END"
           } >> "$GITHUB_OUTPUT"
       # The writer's limits, its one tool and the denied files are those of the `write` job, to the letter; a test

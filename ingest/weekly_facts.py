@@ -8,6 +8,7 @@ is read or written (ADR-0107).
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -30,6 +31,12 @@ NO_VALUE = "{name}: no value is stored for the week's last trading day."
 NO_VALUE_BEFORE = "{name}: no value is stored for the last trading day of the week before."
 NO_FUNDS = "The week in the markets: no fund has a stored close at both ends of the week."
 NO_POSTS = "AI: none of the week's posts by the companies themselves could be read."
+# The same four for a letter over the owner's own dates (PLAN-0011, deviation of 2026-12-28): it is not about a week.
+OWN_NO_VALUE = "{name}: no value is stored for the period's last trading day."
+OWN_NO_VALUE_BEFORE = "{name}: no value is stored for the last trading day before the period."
+OWN_NO_FUNDS = "The markets in this period: no fund has a stored close at both ends of it."
+OWN_NO_POSTS = "AI: none of the period's posts by the companies themselves could be read."
+OWN_DAYS = (3, 31)  # the shortest and the longest period of the owner's own dates, both ends counted
 
 
 # ---------------------------------------------------------------- the week
@@ -49,12 +56,21 @@ class Week:
             raise ValueError(f"{self.friday} is not a Friday")
 
     @property
-    def friday_before(self) -> dt.date:
+    def first(self) -> dt.date:
+        return self.friday - dt.timedelta(days=6)
+
+    @property
+    def last(self) -> dt.date:
+        return self.friday
+
+    @property
+    def day_before(self) -> dt.date:
+        """The Friday before: the move is counted from the last close on or before it."""
         return self.friday - dt.timedelta(days=7)
 
     @property
     def start(self) -> dt.datetime:
-        return dt.datetime.combine(self.friday - dt.timedelta(days=6), dt.time(), dt.UTC)
+        return dt.datetime.combine(self.first, dt.time(), dt.UTC)
 
     @property
     def end(self) -> dt.datetime:
@@ -68,10 +84,48 @@ class Week:
 
     @property
     def text(self) -> str:
-        first, last = self.start.date(), self.friday
-        if first.year != last.year:
-            return f"{day_text(first)}, {first.year} – {day_text(last)}, {last.year}"
-        return f"{day_text(first)} – {last.day if first.month == last.month else day_text(last)}, {last.year}"
+        return _span_text(self.first, self.last)
+
+
+def _span_text(first: dt.date, last: dt.date) -> str:
+    if first.year != last.year:
+        return f"{day_text(first)}, {first.year} – {day_text(last)}, {last.year}"
+    return f"{day_text(first)} – {last.day if first.month == last.month else day_text(last)}, {last.year}"
+
+
+@dataclass(frozen=True)
+class OwnDates:
+    """A period of the owner's own dates, both days included, read where a `Week` is read. Its news runs from the first
+    day 00:00 UTC to the last day 24:00 UTC, its prices from the last close on or before the day before the first day."""
+
+    first: dt.date
+    last: dt.date
+
+    def __post_init__(self) -> None:
+        least, most = OWN_DAYS
+        if not least <= (self.last - self.first).days + 1 <= most:
+            raise ValueError(f"{self.first} to {self.last} is not a period of {least} to {most} days")
+
+    @property
+    def day_before(self) -> dt.date:
+        return self.first - dt.timedelta(days=1)
+
+    @property
+    def start(self) -> dt.datetime:
+        return dt.datetime.combine(self.first, dt.time(), dt.UTC)
+
+    @property
+    def end(self) -> dt.datetime:
+        """The first moment after the period."""
+        return dt.datetime.combine(self.last + dt.timedelta(days=1), dt.time(), dt.UTC)
+
+    @property
+    def title(self) -> str:
+        return f"Letter — {self.text}"
+
+    @property
+    def text(self) -> str:
+        return _span_text(self.first, self.last)
 
 
 def last_finished_week(now: dt.datetime) -> Week:
@@ -92,7 +146,7 @@ class Registered:
 
 @dataclass(frozen=True)
 class Inputs:
-    week: Week
+    week: Week | OwnDates
     registry: dict[str, Registered]
     history: dict[str, list[Point]]
     released: dict[str, dt.date]  # macro series whose newest figure was stored during the week → the day
@@ -140,9 +194,13 @@ def _last_trading_day(history: dict[str, list[Point]], after: dt.date | None, un
 
 def closes_are_stored(inp: Inputs) -> bool:
     """REQ-2003: a week is finished once its Friday's closes are stored — on a holiday Friday, the Thursday's. False when
-    the week has closes of the funds and none is of that day; a week with no close at all is a thin one (REQ-2008)."""
+    the week has closes of the funds and none is of that day; a week with no close at all is a thin one (REQ-2008).
+    The owner's own dates end on any day up to the last one whose closes are stored, a closed one too."""
     week = inp.week
-    newest = _last_trading_day(inp.history, week.friday_before, week.friday)
+    if isinstance(week, OwnDates):
+        stored = _last_trading_day(inp.history, None, dt.date.max)
+        return stored is not None and stored >= week.last
+    newest = _last_trading_day(inp.history, week.day_before, week.friday)
     last_open = week.friday - dt.timedelta(days=1 if week.friday in CLOSED_FRIDAYS else 0)
     return newest is None or newest >= last_open
 
@@ -153,30 +211,38 @@ def build(inp: Inputs, *, whole_section_or_none: bool = True) -> dict[str, Any]:
     fund has both closes; a facts-only record (PLAN-0011 T16) asks with `whole_section_or_none=False` and keeps every
     series with a value and the name of every series without one."""
     week = inp.week
-    history = {sid: [p for p in sorted(points) if p[0] <= week.friday] for sid, points in inp.history.items()}
+    own = isinstance(week, OwnDates)
+    history = {sid: [p for p in sorted(points) if p[0] <= week.last] for sid, points in inp.history.items()}
     history[SPREAD_ID] = spread_points(history)
     names = {**{sid: r.name for sid, r in inp.registry.items()}, **NAMES}
-    last_day = _last_trading_day(history, week.friday_before, week.friday)
-    day_before = _last_trading_day(history, None, week.friday_before)
+    last_day = _last_trading_day(history, week.day_before, week.last)
+    day_before = _last_trading_day(history, None, week.day_before)
     series: list[dict[str, Any]] = []
     missing: list[str] = []
     for sid in (*FUNDS, *RATES, SPREAD_ID):
         kind = "spread" if sid == SPREAD_ID else SERIES[sid]
         points = history.get(sid, [])
-        now, before = (points[-1] if points else None), on_or_before(points, week.friday_before)
+        now, before = (points[-1] if points else None), on_or_before(points, week.day_before)
         name = names.get(sid, sid)
         if last_day is None or now is None or now[0] < last_day:
-            missing.append(NO_VALUE.format(name=name))
+            missing.append((OWN_NO_VALUE if own else NO_VALUE).format(name=name))
         elif day_before is None or before is None or before[0] < day_before:
-            missing.append(NO_VALUE_BEFORE.format(name=name))
+            missing.append((OWN_NO_VALUE_BEFORE if own else NO_VALUE_BEFORE).format(name=name))
         else:
             series.append({"id": sid, "name": name, **_point(kind, now), "before": _point(kind, before),
-                           "week": _move(kind, now[1], before[1]),
+                           "move" if own else "week": _move(kind, now[1], before[1]),
                            **(_fund_range(points, before[0]) if sid in FUNDS else {})})
     if whole_section_or_none and not any(s["id"] in FUNDS for s in series):
         series, missing = [], []  # the section is left out as a whole, with NO_FUNDS as its one line
-    return {"week": week.friday.isoformat(), "week_text": week.text, "series": series,
+    # a record over the owner's own dates holds no key "week": that word is what tells the two apart (is_own_dates)
+    named = ({"from": week.first.isoformat(), "to": week.last.isoformat(), "period_text": week.text}
+             if isinstance(week, OwnDates) else {"week": week.friday.isoformat(), "week_text": week.text})
+    return {**named, "series": series,
             "releases": _releases(inp, names), "not_in_this_issue": missing}
+
+
+def is_own_dates(facts: Mapping[str, Any]) -> bool:
+    return "week" not in facts
 
 
 def _cite(sid: str) -> str:
@@ -192,7 +258,7 @@ def _releases(inp: Inputs, names: dict[str, str]) -> list[dict[str, Any]]:
         if day is None or fact is None:
             continue
         if sid == "DFF":  # a daily rate: only a real move over the week is a release; FRED posts it a day late
-            before = on_or_before(points, inp.week.friday_before - dt.timedelta(days=1))
+            before = on_or_before(points, inp.week.day_before - dt.timedelta(days=1))
             change = round((points[-1][1] - before[1]) * 100) if before else 0
             if before is None or abs(change) < FED_FUNDS_MIN_BP:
                 continue
@@ -211,7 +277,8 @@ def release_links(inp: Inputs) -> dict[str, str]:
 
 def left_out(facts: dict[str, Any], posts_read: int) -> list[str]:
     """One fixed line for each section the letter is written without."""
-    return [*([] if facts["series"] else [NO_FUNDS]), *([] if posts_read else [NO_POSTS])]
+    no_funds, no_posts = (OWN_NO_FUNDS, OWN_NO_POSTS) if is_own_dates(facts) else (NO_FUNDS, NO_POSTS)
+    return [*([] if facts["series"] else [no_funds]), *([] if posts_read else [no_posts])]
 
 
 def has_material(facts: dict[str, Any], posts_read: int) -> bool:
@@ -232,10 +299,10 @@ SQL_RELEASED = ("select series_id, observation_date, min(as_of) from markets.obs
                 " having min(as_of) >= %s and min(as_of) < %s")
 
 
-def read_inputs(conn: Any, week: Week) -> Inputs:
+def read_inputs(conn: Any, week: Week | OwnDates) -> Inputs:
     registry = {sid: Registered(name, source, link)
                 for sid, name, source, link in conn.execute(SQL_REGISTRY, (READ_SERIES,)).fetchall()}
-    since = week.friday - dt.timedelta(days=HISTORY_DAYS)
+    since = week.last - dt.timedelta(days=HISTORY_DAYS)
     macro = [s for s in MACRO if s in registry]
     history: dict[str, list[Point]] = {}
     for rows in (conn.execute(SQL_HISTORY, ([s for s in (*FUNDS, *RATES) if s in registry], since)).fetchall(),

@@ -28,6 +28,7 @@ from ingest.newsletter_guard import (FORMAT_RULES, MAX_LIST, NUMBER, IssueVerdic
 from ingest.newsletter_regulatory import _fits, _is_short, _sentences_in
 from ingest.newsletter_sources import Reading
 from ingest.weekly_candidates import Cause, Post
+from ingest.weekly_facts import is_own_dates
 
 __all__ = ["Answer", "Judgement", "Weekly", "WeeklyVerdict", "judge", "public_lines", "write_feedback"]
 
@@ -36,7 +37,8 @@ MAX_ITEMS = 4
 ITEM_SENTENCES = (1, 3)  # after the opening sentence
 PRACTICAL = "what is practical"
 FORMAT = (FORMAT_RULES - {"why it matters"}) | {"length", "double sign", "jargon"}
-ONCE = frozenset({"money", "advice", "missing part", PRACTICAL})
+NOT_A_WEEK = "not a week"  # only in a letter over the owner's own dates
+ONCE = frozenset({"money", "advice", "missing part", PRACTICAL, NOT_A_WEEK})
 ABOUT_THE_PORTFOLIO = "the writer wrote about the portfolio"  # the whole stored reason: it must not quote the answer
 
 _LISTS = json.loads(Path(__file__).with_name("weekly_words.json").read_text(encoding="utf-8"))
@@ -141,6 +143,19 @@ def _range(friday: dt.date) -> re.Pattern[str]:
         rf"(?!{_POINTS.pattern})", re.IGNORECASE)
 
 
+def _own_range(first: dt.date, last: dt.date) -> re.Pattern[str]:
+    """The owner's own first and last day, said together: "from December 3 to 18". Neither day is known by itself."""
+    month = "" if first.month != last.month else "?"
+    return re.compile(
+        rf"\b(?:(?:of|from|between)\s)?\(?{first:%B} {first.day}(?:,? {first.year})?"
+        rf"\s?(?:to|through|until|and|[–—-])\s?(?:{last:%B} ){month}{last.day}(?:,? {last.year})?{_NO_UNIT}"
+        rf"(?!{_POINTS.pattern})", re.IGNORECASE)
+
+
+# What a letter over the owner's own dates may not call its period; a company's own "one-week trial" is no such word
+_WEEK_IN_MARKET = re.compile(r"\bweek\b", re.IGNORECASE)
+_WEEK_IN_AI = re.compile(r"\b(?:this|the)\s+week\b", re.IGNORECASE)
+
 _POINTS = re.compile(r"[\s-]?(?:(?:full|whole|index|volatility)\s)?points?\b", re.IGNORECASE)
 
 
@@ -190,14 +205,18 @@ class Weekly:
         self._has_market = bool(facts["series"])
         # the day of the newest stored value, not the week's Friday: on a holiday nothing closed on it. Without a series
         # there is no market part to check.
-        newest = max((s["date"] for s in facts["series"]), default=facts["week"])
+        self._is_own = is_own_dates(facts)
+        newest = max((s["date"] for s in facts["series"]), default=facts["to" if self._is_own else "week"])
         self._last_day = _Given(dt.datetime.combine(dt.date.fromisoformat(newest), dt.time(), dt.UTC))
         given = [facts["series"], facts["releases"]]
         # with a sign between them that joins nothing: "2026-12-11" next to "December 15" would be read as more days
         self._values, self._days = (" ; ".join(_texts(given, fields)) for fields in (_VALUES, _DAYS))
-        self._names, self._range = _names(facts), _range(dt.date.fromisoformat(facts["week"]))
+        self._names = _names(facts)
+        self._range = (_own_range(*(dt.date.fromisoformat(facts[end]) for end in ("from", "to"))) if self._is_own
+                       else _range(dt.date.fromisoformat(facts["week"])))
         # the one move that is told in points
-        self._points = {t.digits for s in facts["series"] if SERIES.get(s["id"]) == "pts" for t in tokens(s["week"]["text"])}
+        self._points = {t.digits for s in facts["series"] if SERIES.get(s["id"]) == "pts" 
+                        for t in tokens(s["move" if self._is_own else "week"]["text"])}
         self._counts = re.findall(r"\d[\d.,]*k\b", self._values)  # "+119k" of payrolls is a figure of the facts, no money
         self._causes = {c.id: c for c in causes}
         self._releases = {r["cite"] for r in facts["releases"]}
@@ -261,6 +280,7 @@ class Weekly:
             _count_sentences(v, where, i["text"], *ITEM_SENTENCES)
             for text in (i["opening"], i["text"], i.get("what_is_practical") or ""):
                 self._style(v, where, text)
+                self._no_week(v, where, text, _WEEK_IN_AI)
         words = sum(len(t.split()) for p in issue.market for t in [p["text"]]) + sum(
             len(t.split()) for i in issue.ai for t in (i["opening"], i["text"], i.get("what_is_practical") or ""))
         if words > MAX_WORDS:
@@ -281,7 +301,7 @@ class Weekly:
             if "." in cause.publisher:  # "Investing.com" is a name here, no address
                 text = text.replace(cause.publisher, "the publisher")
         title = cause.title if cause else ""
-        plain = self._range.sub("week", self._names.sub("name", _shown(text)))
+        plain = self._range.sub("period" if self._is_own else "week", self._names.sub("name", _shown(text)))
         _check_text(v, where, plain, _Week(self._last_day, self._values, self._days, title, self._names, text))
         for digits in _in_points(plain):
             if digits not in self._points and digits not in _in_points(title):
@@ -294,6 +314,11 @@ class Weekly:
         if found := self.money(text):
             v.fail("money", f"{where}: {found!r} — no amount of money in the market part")
         self._style(v, where, text)
+        self._no_week(v, where, text, _WEEK_IN_MARKET)
+
+    def _no_week(self, v: IssueVerdict, where: str, text: str, pattern: re.Pattern[str]) -> None:
+        if self._is_own and (m := pattern.search(_shown(text))):
+            v.fail(NOT_A_WEEK, f"{where}: {m[0]!r} — the letter is about the dates the reader chose, not about a week")
 
     def money(self, text: str) -> str | None:
         """The first amount or word of the money list; a count the facts write themselves is none."""
