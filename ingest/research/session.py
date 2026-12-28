@@ -23,7 +23,8 @@ and the probe's proofs.
 - The probe (mode `probe`) reads no page, stores nothing and needs no saved request. Each proof prints
   "PROOF <name>: PASS" or "PROOF <name>: FAIL", three of them with fixed words and counts in brackets after it
   (`proof_words`; of a plug-in only its origin, "inside" or "outside" the client, and a count), and nothing else;
-  after them one line "NOTE clean-room: …" with four counts of the plug-in proof's yardstick (`clean_note`).
+  after them one line "NOTE clean-room: …" with four counts of the plug-in proof's yardstick (`clean_note`), and at times
+  one "NOTE beyond-clean-room: …" with three counts (`beyond_note`).
   What the session could do is read from the execution file's start message (written by the client) and from the
   search hook's own lines; a proof that rests only on the model's answer carries "(the model's word)" in its name.
 """
@@ -545,9 +546,13 @@ def project_reason(started: Mapping[str, Any] | None, project: frozenset[str], c
 
 
 def _like_the_projects(name: str, project: frozenset[str]) -> bool:
-    """Whether a name, or any part of it between colons, is one of the repository's own in another spelling."""
-    own = {word.casefold() for word in project}
-    return any(part.strip().strip("/").casefold() in own for part in name.split(":"))
+    """Whether a name, or any part of it between colons or slashes, is one of the repository's own in another spelling:
+    upper case, spaces, "_" for "-", a ".md" at its end (security review of 2026-12-28)."""
+    def plain(word: str) -> str:
+        return re.sub(r"[\s_-]+", "-", word.strip().casefold().removesuffix(".md").strip())
+
+    own = {plain(word) for word in project}
+    return any(plain(part) in own for part in re.split(r"[:/\\]", name))
 
 
 def beyond_note(messages: Sequence[Any], project: frozenset[str], client: Path | None, clean: Mapping[str, Any] | None) -> str | None:

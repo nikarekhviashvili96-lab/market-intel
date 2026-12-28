@@ -518,7 +518,7 @@ def test_the_clean_room_cannot_let_the_repositorys_own_or_a_user_level_name_thro
         hostile = room(**{key: [*ROOM[key], "adr", "user-level"]})  # a clean room that (wrongly) lists them
         assert session.project_reason(session._started(init(plugins=[KEPT], **{key: ["adr"]})), PROJECT, CLIENT, hostile) == reason
         # one of the repository's own names in another spelling, or before a colon, is beyond the clean room and never a mere note
-        for name in ("ADR", " adr ", "/Adr", "adr:x", "x:ADR:y"):
+        for name in ("ADR", " adr ", "/Adr", "adr:x", "x:ADR:y", "x/adr", "x\\adr", "adr.md", "/ adr", "session_close", "Session Close.MD"):
             assert session.project_reason(session._started(init(plugins=[KEPT], **{key: [name]})), PROJECT, CLIENT, ROOM) == f"added {reason}", name
     # the three lists are counted each against its own: a command's name is no skill and no agent
     for key, name, counts in (("skills", "compact", (0, 1, 0)), ("agents", "deep-research", (0, 0, 1)), ("slash_commands", "Explore", (1, 0, 0))):
