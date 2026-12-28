@@ -5,8 +5,10 @@
 // The limits are read from the workflow's own list of runs, as the digest's are (lib/regenerate.ts), so they hold
 // however a run was started. The token goes to api.github.com alone — a redirect is refused, not followed — and is never
 // returned or logged.
+// "Generate" at Markets → Weekly (lib/weekly-generate.ts) uses the exported parts for its own workflow and its own count.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { REPOSITORY } from "./dispatch";
+import type { IssueKind } from "./issues";
 import { addDays, COPY_DAYS, itemsOf, say, utcDay, type Earlier, type StoredItem } from "./newsletter-new-items";
 import { earliestDay, MAX_DAYS, olderLine, pastMonths, periodWords, resolveChoice, type PastMonth } from "./newsletter-period";
 import { chunked, readAllRows, type PageAnswer } from "./paged";
@@ -40,7 +42,7 @@ export function allowance(runs: readonly NewsletterRun[], now: Date): Allowance 
   return pause ? { remaining, nextAt: pause, reason: "cooldown" } : { remaining, nextAt: null, reason: "ok" };
 }
 
-function github(token: string, path: string, body?: unknown): Promise<Response> {
+export function github(token: string, path: string, body?: unknown): Promise<Response> {
   return fetch(`https://api.github.com/repos/${REPOSITORY}/actions/${path}`, {
     method: body === undefined ? "GET" : "POST",
     headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`, "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" },
@@ -51,8 +53,8 @@ function github(token: string, path: string, body?: unknown): Promise<Response> 
   });
 }
 
-async function listRuns(token: string): Promise<NewsletterRun[]> {
-  const res = await github(token, `workflows/${WORKFLOW}/runs?per_page=30`);
+export async function listRuns(token: string, workflow = WORKFLOW): Promise<NewsletterRun[]> {
+  const res = await github(token, `workflows/${workflow}/runs?per_page=30`);
   if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
   const { workflow_runs = [] } = (await res.json()) as { workflow_runs?: Record<string, unknown>[] };
   return workflow_runs.map((r) => ({
@@ -84,11 +86,11 @@ export function phaseOf(steps: readonly Step[]): Phase {
   return step ? phaseOfStep(step.name) : "starting";
 }
 
-async function runPhase(token: string, id: number): Promise<Phase> {
+export async function runPhase(token: string, id: number, job = "write"): Promise<Phase> {
   const res = await github(token, `runs/${id}/jobs`);
   if (!res.ok) return "starting";
   const { jobs = [] } = (await res.json()) as { jobs?: { name: string; steps?: Step[] }[] };
-  return phaseOf(jobs.find((j) => j.name === "write")?.steps ?? []);
+  return phaseOf(jobs.find((j) => j.name === job)?.steps ?? []);
 }
 
 export async function generateState(token: string, now: Date): Promise<GenerateState> {
@@ -103,7 +105,7 @@ type Row = Record<string, unknown>;
 type Query = ReturnType<ReturnType<ReturnType<SupabaseClient["schema"]>["from"]>["select"]>;
 
 /** Every row of one table of the markets schema that `narrow` keeps, in the order it sets (lib/paged.ts). */
-function readMarkets(supabase: SupabaseClient, table: string, columns: string, narrow: (query: Query) => Query): Promise<Row[]> {
+export function readMarkets(supabase: SupabaseClient, table: string, columns: string, narrow: (query: Query) => Query): Promise<Row[]> {
   return readAllRows<Row>((from, to, counted) => {
     const query = supabase.schema("markets").from(table).select(columns, counted ? { count: "exact" } : {}) as unknown as Query;
     return narrow(query).range(from, to) as unknown as PromiseLike<PageAnswer<Row>>;
@@ -183,17 +185,17 @@ export async function readChoice(supabase: SupabaseClient, asked: object, now: D
 /** Stores the owner's request under the owner's own session: the database's rule decides whether it may be stored.
  *  Null when another press stored one moments before — GitHub's list may not show that run yet. Asked before the row is
  *  stored, so that a press that stands down leaves no row to hold the next one, and again after it, for a press made at
- *  the same moment. */
-export async function storeRequest(supabase: SupabaseClient, owner: string, choice: Choice): Promise<string | null> {
+ *  the same moment. Only a press of the same kind counts: a letter asked for a moment ago never holds back a newsletter. */
+export async function storeRequest(supabase: SupabaseClient, owner: string, choice: Pick<Choice, "start" | "end" | "skip">, kind: IssueKind = KIND): Promise<string | null> {
   const requests = () => supabase.schema("markets").from("issue_requests");
   const storedSince = async (from: number) => {
-    const near = await requests().select("id, created_at").eq("created_by", owner).gte("created_at", new Date(from).toISOString());
+    const near = await requests().select("id, created_at").eq("created_by", owner).eq("kind", kind).gte("created_at", new Date(from).toISOString());
     if (near.error) throw new Error("the requests could not be read");
     return near.data as { id: string; created_at: string }[];
   };
   if ((await storedSince(Date.now() - PRESS_MS)).length) return null;
   const stored = await requests()
-    .insert({ kind: KIND, origin: "generated", period_start: choice.start, period_end: choice.end, skip_covered: choice.skip, created_by: owner })
+    .insert({ kind, origin: "generated", period_start: choice.start, period_end: choice.end, skip_covered: choice.skip, created_by: owner })
     .select("id, created_at")
     .single();
   const row = stored.data as { id: string; created_at: string } | null;

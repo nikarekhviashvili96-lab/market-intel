@@ -1,8 +1,8 @@
-"""The prompts of the three older model workflows (digest, newsletter, country-analysis), read as text.
+"""The prompts of the model workflows beside Research (digest, newsletter, country-analysis, weekly), read as text.
 
 Why (owner's order of 2026-12-27, PLAN-0016's deviation of that day): the Research probe showed that the model's client
 loads a file by itself when a prompt holds an `@` in front of a path, although the Read tool is denied. Research switches
-that off. These three workflows are not changed by that order; this file holds what makes them safe without it: no prompt
+that off. These workflows are not changed by that order; this file holds what makes them safe without it: no prompt
 source holds an `@` in front of a path, and a prompt is the fixed text of a file of the repository — with, in the second
 attempt, a fixed paragraph of the workflow — and never a headline, a fact, an answer or any other step's output.
 """
@@ -20,6 +20,7 @@ ACTION = "anthropics/claude-code-action@"
 WORKFLOWS = {
     "digest.yml": ("ingest/digest_prompt.md",),
     "newsletter.yml": ("ingest/newsletter_prompt.md",),
+    "weekly.yml": ("ingest/weekly_prompt.md", "ingest/weekly_own_dates.md"),
     "country-analysis.yml": ("ingest/analysis_prompt.md", "ingest/analysis_probe_prompt.md"),
 }
 FIRST = "          prompt: ${{ steps.prompt.outputs.text }}\n"
@@ -87,6 +88,9 @@ def test_a_prompt_is_the_fixed_file_and_fixed_text_only(name: str) -> None:
         assert lines == ['cat "$prompt"', 'if [ "$MODE" = probe ]; then', 'echo "$GITHUB_WORKSPACE/tests/probe-marker-absolute.txt"',
                          'echo "$RUNNER_TEMP/probe-marker-temp.txt"', "fi"]
         assert set(re.findall(r"prompt=(\S+) ;;", run)) == set(WORKFLOWS[name])
+    elif name == "weekly.yml":
+        # the fixed file, and for a letter over the owner's own dates a second one, by a fixed word
+        assert lines == [f"cat {WORKFLOWS[name][0]}", f'if [ "$OWN_DATES" = "true" ]; then cat {WORKFLOWS[name][1]}; fi']
     else:
         assert lines == [f"cat {WORKFLOWS[name][0]}"]
     assert "@" not in body
