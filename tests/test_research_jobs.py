@@ -21,7 +21,8 @@ from tests import research_answers as a
 ID = "0b9f3a52-6c1d-4f7e-9a55-2f1f5a0c7d11"
 NOW = dt.datetime(2027, 1, 8, 15, 0, tzinfo=dt.UTC)  # 19:00 in Tbilisi, a day with the ordinary limit of 2 units
 KEY = "k" * 44
-OVERVIEW = {"mode": "overview", "language": "en", "country": "Georgia", "topic": None, "own_topic": "SECRET words of the owner", "standards": []}
+OVERVIEW = {"mode": "overview", "language": "en", "country": "Georgia", "topic": None, "own_topic": "SECRET words of the owner", "standards": [],
+            "focus": "SECRET interest"}
 ASKED = {"id": ID, **OVERVIEW}
 needs_openssl =pytest.mark.skipif(shutil.which("openssl") is None, reason="no openssl on this machine")
 

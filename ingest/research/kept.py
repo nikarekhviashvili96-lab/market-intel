@@ -24,10 +24,10 @@ import httpx
 
 from ingest.research import extract, fetch
 from ingest.research import text as t
+from ingest.research.check import MOST_PLACES
 from ingest.research.text import fold
 
 MOST_AROUND = 6_000  # characters of a passage
-MOST_PLACES = 20  # of one quotation that are judged; a page may repeat a sentence thousands of times
 LOOK_BACK = 20_000  # characters before a quotation in which its article's heading is looked for
 _PIECE, _LONGEST_PIECE = 1_000, 5_000  # characters of a line that are folded at once to find a place in it
 
@@ -233,9 +233,10 @@ class Text:
             b = end + space.start() if space else end
         return Passage(a, max(end, a + len(self.text[a:b].rstrip())), heading, True)
 
-    def passage(self, quote: str, read: Sequence[tuple[int, int]] = (), article: str | None = None) -> Passage | None:
+    def passage(self, quote: str, read: Sequence[tuple[int, int]] = (), article: str | None = None,
+                most: int = MOST_AROUND) -> Passage | None:
         """The passage around a quotation, or None when it does not stand in the text. Where it stands more than once: a
-        place inside the pieces its session `read`, then one that `article` heads, then the first."""
+        place inside the pieces its session `read`, then one that `article` heads, then the first. At most `most` characters around it."""
         said = len(fold(quote))
 
         def misses(place: tuple[int, int]) -> tuple[bool, bool]:
@@ -243,7 +244,7 @@ class Text:
             return not any(a <= i and j <= b for a, b in read), article is None or not self._heads(article, i, j, said)
 
         places = self.quote_places(quote, read)
-        return self.around(*min(places, key=misses)) if places else None
+        return self.around(*min(places, key=misses), most) if places else None
 
     def _heads(self, article: str, start: int, end: int, said: int) -> bool:
         """The article heads the quotation at [start, end), which has `said` letters when folded."""

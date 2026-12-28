@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from bisect import bisect_left, bisect_right
 from collections.abc import Iterator
 
 from ingest.research import form
@@ -212,9 +213,9 @@ def article_is(written: str, start: int, end: int, found: list[tuple[int, str]])
     if not named:
         return False
     number = _article(named[0])
-    before = [n for at, n in found if at <= start][-1:]
-    inside = [n for at, n in found if start < at < end]
-    return any(number == n or number.startswith(f"{n}.") for n in before + inside)
+    first = bisect_right(found, start, key=lambda heading: heading[0])  # `found` is in the text's order
+    last = bisect_left(found, end, key=lambda heading: heading[0])
+    return any(number == n or number.startswith(f"{n}.") for _, n in found[max(0, first - 1):max(first, last)])
 
 
 # ── official grades ────────────────────────────────────────────────────────────────────────────────────────────────

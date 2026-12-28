@@ -28,7 +28,7 @@ from typing import Any
 from ingest.research import check, sealed
 
 MODES = {"overview": "overview", "comparison": "comparison", "probe": "overview", "planted": "overview"}  # → the request's mode
-FIELDS = ("mode", "language", "country", "topic", "own_topic", "standards")
+FIELDS = ("mode", "language", "country", "topic", "own_topic", "standards", "focus")
 STANDARDS = Path(__file__).parent / "standards"  # each standard's checked list of requirements (PLAN-0016 T11)
 UNITS_A_DAY = 2  # of a day in Tbilisi
 UNITS_FOR_A_TIME = 6  # the owner's order of 2026-12-28 (PLAN-0016, deviations), up to and including the day below
@@ -40,7 +40,7 @@ _LONGEST_LIST = 5_000_000
 _ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 SQL_REQUEST = (
-    "select mode, language, country, topic, own_topic, standards,"
+    "select mode, language, country, topic, own_topic, standards, focus,"
     " exists (select 1 from markets.research_reports p where p.request_id = r.id)"
     " from markets.research_requests r where r.id = %s"
 )
@@ -53,7 +53,7 @@ SQL_SINGLE = (
 # A probe started without an id (PLAN-0016 T7, deviation of 2026-12-26) carries this fixed request, which is no row of
 # the database and holds nothing of the owner's. It still counts as a unit of the day and keeps the 15 minutes.
 PROBE_REQUEST: dict[str, Any] = {"id": "00000000-0000-0000-0000-000000000000", "mode": "overview", "language": "en", "country": "Nowhere",
-                                 "topic": None, "own_topic": "probe", "standards": []}
+                                 "topic": None, "own_topic": "probe", "standards": [], "focus": None}
 _ONE_UNIT =("research overview", "research probe", "research planted")
 _CLOCKS = dt.timedelta(minutes=5)  # GitHub's clock and the database's may differ by so much
 

@@ -20,7 +20,8 @@ from tests.research_web import Web, page
 
 ID = "0b9f3a52-6c1d-4f7e-9a55-2f1f5a0c7d11"
 KEY = "k" * 44
-REQUEST = {"id": ID, "mode": "overview", "language": "en", "country": "Georgia", "topic": "resolution", "own_topic": "SECRET words", "standards": []}
+REQUEST = {"id": ID, "mode": "overview", "language": "en", "country": "Georgia", "topic": "resolution", "own_topic": "SECRET words", "standards": [],
+           "focus": None}
 LAW = "https://bank.gov.uz/law"
 needs_openssl = pytest.mark.skipif(shutil.which("openssl") is None, reason="no openssl on this machine")
 

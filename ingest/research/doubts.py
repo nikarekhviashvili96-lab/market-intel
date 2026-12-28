@@ -1,0 +1,176 @@
+"""The review of a report made by a research plan (the owner's order of 2026-12-28, point 6): the reviewer gets every
+statement with the whole article or paragraph around each of its quotations, may only doubt, and a doubt goes back once.
+
+- `shares` deals the statements out over the reviewers by question; `pieces` is what one of them, or the session that
+  corrects, is handed. A passage is cut by code from the kept text (kept.Text.passage) and stands once in a piece.
+- `doubted` reads the reviewers' answers, `corrected` the corrections, `settle` decides what stands. A statement stays
+  when nobody doubted it, or when its correction passes the whole check and is not doubted again.
+- What is lost to doubts is counted apart from what the check left out, and is no part of its limit.
+- An operation that names no statement its reviewer was given does nothing and is counted. A reviewer without an answer
+  ends the report: a report is never stored unreviewed. A second look without one costs the corrected statements only.
+"""
+
+from __future__ import annotations
+
+import copy
+import dataclasses
+import json
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from ingest.research import check, findings, form, gaps, kept, roles
+from ingest.research.check import Refused
+
+REASONS = tuple(r for r in form.REVIEW_REASONS if r not in ("missing_topic", "not_reviewed"))
+SCHEMA = form.object_of(doubts=form.list_of(form.object_of(id=form.text_of(5), reason=form.choice(*REASONS), other=form.or_null(form.text_of(5))), 250))
+CORRECT_SCHEMA = form.object_of(corrected=form.list_of(form.object_of(id=form.text_of(5), statement=form.or_null(findings.STATEMENT)), 250))
+MOST_A_PIECE = 12_000  # characters, as of a document's text
+MOST_A_STATEMENT = 8_000  # characters of the passages of one statement together
+CORRECTED, NOT_CORRECTED, FAILED, AGAIN = "corrected", "not corrected", "the correction failed the check", "doubted again"
+_SHOWN = ("id", "text", "level", "article", "press")
+
+
+@dataclass
+class Settled:
+    """What stands after the review, and what became of each doubt."""
+
+    statements: list[dict[str, Any]]
+    doubts: list[dict[str, Any]] = field(default_factory=list)  # {id, session, reason, other, outcome}
+    ignored: int = 0  # operations that named no statement of their session
+
+    def lost(self) -> int:
+        return sum(d["outcome"] != CORRECTED for d in self.doubts)
+
+
+# ── who reviews what ───────────────────────────────────────────────────────────────────────────────────────────────
+def shares(statements: Sequence[Mapping[str, Any]], questions: Sequence[str]) -> dict[str, list[str]]:
+    """Reviewer → the ids of its statements: whole questions, in the plan's order, so that what may contradict stands
+    before the same eyes."""
+    there = [q for q in questions if any(s["question"] == q for s in statements)]
+    return {session: [s["id"] for q in ids for s in statements if s["question"] == q]
+            for session, ids in zip(roles.REVIEWERS, gaps.split(there, len(roles.REVIEWERS)))}
+
+
+def pieces(folder: Path, record: check.Record, statements: Sequence[Mapping[str, Any]], asked: Mapping[str, str],
+           why: Mapping[str, Mapping[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """The statements for a reviewer, with the passages around their quotations; `why` adds the doubt to each."""
+    texts: dict[int, kept.Text] = {}
+    found: list[dict[str, Any]] = [{"passages": [], "statements": []}]
+    size, places = 0, {}
+    for s in statements:
+        cut = []
+        for quote in s["quotes"]:
+            n = quote["document"]
+            if n not in texts:
+                texts[n] = kept.Text(folder, n, record.documents[n].address)
+            read = [(p.start, p.start + len(p.text)) for p in record.parts if p.document == n and p.session in (s["session"], roles.CORRECT)]
+            place = texts[n].passage(quote["text"], read, s["article"], MOST_A_STATEMENT // len(s["quotes"]))
+            cut.append((n, place))
+        entry = {**{name: s[name] for name in _SHOWN}, "question": asked[s["question"]], "grade": s["row"], "quotes": [dict(q) for q in s["quotes"]]}
+        if why is not None:
+            doubt = why[s["id"]]
+            entry["doubt"] = form.REVIEW_REASONS[doubt["reason"]]["en"].format(other=doubt["other"])
+            entry["other_statement"] = doubt.get("other_statement")
+        length = len(json.dumps(entry, ensure_ascii=False)) + sum(p.end - p.start for n, p in cut if p and (n, p.start, p.end) not in places)
+        if found[-1]["statements"] and size + length > MOST_A_PIECE:
+            found.append({"passages": [], "statements": []})
+            size, places = 0, {}
+            length = len(json.dumps(entry, ensure_ascii=False)) + sum(p.end - p.start for _, p in cut if p)
+        for quote, (n, p) in zip(entry["quotes"], cut):
+            quote["passage"] = None
+            if p is not None:
+                key = (n, p.start, p.end)
+                if key not in places:
+                    places[key] = len(places) + 1
+                    found[-1]["passages"].append({"passage": places[key], "document": n, "from": p.start, "under": p.heading, "is_a_piece": p.is_cut,
+                                                  "text": texts[n].text[p.start:p.end]})
+                quote["passage"] = places[key]
+        found[-1]["statements"].append(entry)
+        size += length
+    return found
+
+
+# ── the answers ────────────────────────────────────────────────────────────────────────────────────────────────────
+def _operations(session: str, answer: Any, ids: Sequence[str]) -> tuple[dict[str, dict[str, Any]], int]:
+    """The doubts of one reviewer by statement, the first of each, and how many named none of its statements."""
+    problems = form.shape_problems(answer, SCHEMA)
+    if problems:
+        raise Refused("review_answer", "; ".join(problems[:5]))
+    found: dict[str, dict[str, Any]] = {}
+    ignored = 0
+    for op in answer["doubts"]:
+        if op["id"] not in ids:
+            ignored += 1
+            continue
+        found.setdefault(op["id"], {**op, "session": session, "other": op["other"] if op["other"] in ids and op["other"] != op["id"] else None})
+    return found, ignored
+
+
+def doubted(statements: Sequence[Mapping[str, Any]], questions: Sequence[str], answers: Mapping[str, Any]) -> tuple[dict[str, dict[str, Any]], int]:
+    """Statement → the doubt about it, after the first review."""
+    found: dict[str, dict[str, Any]] = {}
+    ignored = 0
+    for session, ids in shares(statements, questions).items():
+        if answers.get(session) is None:
+            raise Refused("no_answer", session)
+        more, wrong = _operations(session, answers[session], ids)
+        found |= more
+        ignored += wrong
+    return found, ignored
+
+
+def _read_by(record: check.Record, sessions: Sequence[str]) -> check._Read:
+    """What these sessions read, as if one had."""
+    return check._Read(dataclasses.replace(record, parts=[dataclasses.replace(p, session="") for p in record.parts if p.session in sessions]), "")
+
+
+def _same(before: Mapping[str, Any], after: Mapping[str, Any]) -> bool:
+    return all(before[name] == after[name] for name in ("text", "quotes", "article", "level", "row"))
+
+
+def corrected(statements: Sequence[Mapping[str, Any]], doubts: Mapping[str, Mapping[str, Any]], answer: Any,
+              record: check.Record) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
+    """Statement → its correction that passed the whole check, and what became of the others. A correction rests on what
+    the correcting session read or on what the statement's own session had read."""
+    given = {} if answer is None or form.shape_problems(answer, CORRECT_SCHEMA) else {c["id"]: c["statement"] for c in reversed(answer["corrected"])}
+    held: dict[str, dict[str, Any]] = {}
+    outcomes: dict[str, str] = {}
+    read: dict[str, check._Read] = {}  # the statement's session → what it and the correcting one read, laid together once
+    for before in statements:
+        if before["id"] not in doubts:
+            continue
+        new = given.get(before["id"])
+        if new is None:
+            outcomes[before["id"]] = NOT_CORRECTED
+            continue
+        s = {"id": before["id"], "session": before["session"], **copy.deepcopy(new)}
+        if before["session"] not in read:
+            read[before["session"]] = _read_by(record, (before["session"], roles.CORRECT))
+        if not findings.statement_holds(s, read[before["session"]], findings.Found(check.Request("overview"), []),
+                                        [before["question"]]):
+            outcomes[before["id"]] = FAILED
+        elif _same(before, s):
+            outcomes[before["id"]] = NOT_CORRECTED
+        else:
+            held[before["id"]] = s
+    return held, outcomes
+
+
+def settle(statements: Sequence[Mapping[str, Any]], questions: Sequence[str], answers: Mapping[str, Any], record: check.Record) -> Settled:
+    """The statements that stand, in the plan's order."""
+    doubts, ignored = doubted(statements, questions, answers)
+    held, outcomes = corrected(statements, doubts, answers.get(roles.CORRECT), record)
+    second = answers.get(roles.REVIEWER_AGAIN)
+    if held:
+        if second is None or form.shape_problems(second, SCHEMA):
+            outcomes |= dict.fromkeys(held, AGAIN)
+        else:
+            again, wrong = _operations(roles.REVIEWER_AGAIN, second, list(held))
+            outcomes |= {i: AGAIN if i in again else CORRECTED for i in held}
+            ignored += wrong
+    stand = [held.get(s["id"], s) for s in statements if s["id"] not in doubts or outcomes[s["id"]] == CORRECTED]
+    order = {q: n for n, q in enumerate(questions)}
+    stand.sort(key=lambda s: order[s["question"]])  # stable: within a question the order they were given in
+    return Settled([copy.deepcopy(dict(s)) for s in stand], [{**doubts[i], "outcome": outcomes[i]} for i in doubts], ignored)

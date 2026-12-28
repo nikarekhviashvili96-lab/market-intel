@@ -373,7 +373,7 @@ def test_prepare_reads_a_request_with_its_real_sql(s) -> None:
     s.role(JOB)
     assert prepare.read_request(s.conn, str(rid), "overview") == {
         "id": str(rid), "mode": "overview", "language": "en", "country": "Uzbekistan", "topic": "supervision", "own_topic": None,
-        "standards": []}
+        "standards": [], "focus": None}
     with pytest.raises(prepare.Stop, match="no saved request"):
         prepare.read_request(s.conn, str(uuid.uuid4()), "overview")
     with pytest.raises(prepare.Stop, match="the other mode"):
