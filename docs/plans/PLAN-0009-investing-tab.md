@@ -447,4 +447,8 @@ execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
   follow the same names; which tab a headline stands in does not change. Georgia's Politics knows the OSCE and the like,
   and the word "deal" alone is no longer Business. A title is shown without its publisher's name at the end; an item
   whose address or label says it is an advertisement is not shown. Nothing stored changes. Undo: revert the commits of
-  branch `news-topic-photos`.
+  branch `news-topic-photos`. The same order changes Today too ([[PLAN-0008-today-home-page]], SPEC-0023 REQ-2304's
+  "a headline alone, never a stand-in"): the main story always has a picture, the cited item's own unless three stories
+  of its publisher share it, else the large photo of our library for its topic, without a title or a publisher under it
+  and with a credit where the licence asks for one. The six photos of a topic are taken in turn by the day, so none
+  follows itself. The story is chosen by importance as before. One small read more, only for a story with a picture.
