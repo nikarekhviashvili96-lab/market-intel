@@ -5,9 +5,10 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import ReportView from "@/app/components/research/ReportView";
+import ResearchActions from "@/app/components/research/ResearchActions";
 import { RowsSkeleton } from "@/app/components/Skeleton";
 import { parseIssueId } from "@/lib/issues";
-import { loadReport } from "@/lib/research";
+import { loadReport, requestTitle, RESEARCH_PATH } from "@/lib/research";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 
@@ -33,6 +34,7 @@ async function Report({ params }: { params: Params }) {
   return (
     <main className="flex flex-col gap-6">
       <ReportView report={report} />
+      <ResearchActions request={report.request.id} title={requestTitle(report.request)} reported leaveTo={RESEARCH_PATH} />
     </main>
   );
 }
