@@ -36,6 +36,7 @@ import {
   cachedManyInOneAnswer as loadManyInOneAnswer,
   cachedNewsItem as loadNewsItem,
   cachedNewsSince as loadNewsSince,
+  cachedPictureStories as loadPictureStories,
   cachedWatchedSymbols as loadWatchedSymbols,
 } from "@/lib/cached";
 import { companyHref } from "@/lib/company/format";
@@ -46,9 +47,10 @@ import { ISSUE_PLACES, loadIssues, periodText } from "@/lib/issues";
 import { LARI_CARDS, lariCard } from "@/lib/lari";
 import { loadSentiment } from "@/lib/load-digest";
 import { latestSuccess } from "@/lib/load-feed";
-import { isAllowedImage } from "@/lib/logos";
 import { firstTwoSentences, storyCause, wholeHttps } from "@/lib/main-story";
 import { marketWord } from "@/lib/market-hours";
+import { withoutAdverts } from "@/lib/news-adverts";
+import { newsTopic } from "@/lib/news-topic";
 import { signedPct, signOf } from "@/lib/money-format";
 import { biggestMoves, HEADLINE_DAYS, headlineFor, type Mover } from "@/lib/movers";
 import { DAILY_WINDOW_DAYS, daysBefore } from "@/lib/overview";
@@ -57,7 +59,10 @@ import { FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE } from "@/lib/registr
 import { institution, publisherDomain, RADAR_IDS } from "@/lib/radar-institutions";
 import { applyRadar, parseRadar } from "@/lib/radar-query";
 import { roleAnswer } from "@/lib/role";
+import { shownTitle } from "@/lib/shown-title";
+import { isOwnPicture } from "@/lib/story-picture";
 import { createClient } from "@/lib/supabase/server";
+import { creditsOf, largePhoto, photoOfDay, photoTopic } from "@/lib/topic-photo";
 import { cityTimes, digestHeadline, digestPoints, RADAR_READ, RADAR_SHOWN, tbilisiDay, tbilisiLongDate, todayCredits, writtenToday } from "@/lib/today";
 
 /** A row of two cards on a computer, two thirds and one third; one column on a phone. A card whose neighbour is left
@@ -196,24 +201,51 @@ function Block({ id, title, href, link, className, children }: { id: string; tit
 
 // ---------------------------------------------------------------- row 1: the main story
 
-/** The stored news item the newest digest's main story cites, when it has a picture on an allowed host; null when the
- *  story cites none, the item has no such picture, or it cannot be read. Asked once per request by the picture and by
- *  the page's line of sources. */
+/** The main story's picture (D-739): the stored news item its digest cites, when that has a picture of its own — not one
+ *  that three stories of its publisher share, which is a logo — and the photo of our library that stands in without one,
+ *  or if it does not load: of the topic the cited title shows, else the digest's headline. A read that fails counts as
+ *  "no picture of its own". The story itself is chosen before this, by importance. Asked once per request by the picture
+ *  and by the page's line of sources. */
 const storyPicture = cache(async () => {
   const digest = await newestDigest();
-  const cause = digest ? storyCause(digest) : null;
-  if (!cause) return null;
-  const cited = await loadNewsItem(await createClient(), cause.link).catch(() => null);
-  return cited?.image_url && isAllowedImage(cited.image_url) ? cited : null;
+  if (!digest) return null;
+  const cause = storyCause(digest);
+  const photo = photoOfDay(photoTopic("", newsTopic(cause?.title ?? "") ? cause!.title : digestHeadline(digest)), digest.createdAt);
+  if (!cause) return { own: null, photo };
+  const supabase = await createClient();
+  const cited = await loadNewsItem(supabase, cause.link).catch(() => null);
+  const url = cited?.image_url;
+  if (!cited || !url) return { own: null, photo };
+  // the second read only for a picture that could be shown
+  const own = isOwnPicture(url, 1) && isOwnPicture(url, await loadPictureStories(supabase, cited.publisher, url).catch(() => Infinity));
+  return { own: own ? { ...cited, image_url: url } : null, photo };
 });
 
 /** The story's picture arrives by itself (review C3 of pull request 2): the headline and the text never wait for it. */
 async function Picture() {
   const picture = await storyPicture();
   if (!picture) return null;
+  const { own, photo } = picture;
+  // under our own photo no title and no publisher, which would make it look like the event: only its credit, if it asks for one
+  const [credit] = creditsOf([photo]);
   return (
-    <StoryPicture src={picture.image_url!}>
-      <OtherSite link={picture.link}>{picture.title}</OtherSite> · {picture.publisher}
+    <StoryPicture
+      src={own?.image_url ?? null}
+      photo={largePhoto(photo)}
+      credit={
+        credit ? (
+          <>
+            Photo: <a href={credit.page} rel="noopener noreferrer" className="underline underline-offset-2">{credit.author}</a>,{" "}
+            <a href={credit.licence_url} rel="noopener noreferrer" className="underline underline-offset-2">{credit.licence}</a>, cropped
+          </>
+        ) : null
+      }
+    >
+      {own ? (
+        <>
+          <OtherSite link={own.link}>{shownTitle(own.title, own.publisher)}</OtherSite> · {own.publisher}
+        </>
+      ) : null}
     </StoryPicture>
   );
 }
@@ -256,13 +288,10 @@ async function StoryBlock() {
           ) : null}
           <DigestDates digest={digest} />
         </div>
-        {/* the picture stands with the stored news item; a story without one is a headline alone, never a stand-in:
-            a story that cites nothing asks for nothing and has no waiting box either */}
-        {storyCause(digest) ? (
-          <Suspense fallback={<PictureWaiting />}>
-            <Picture />
-          </Suspense>
-        ) : null}
+        {/* the cited item's own picture, or a calm photo for the story's topic (D-739) */}
+        <Suspense fallback={<PictureWaiting />}>
+          <Picture />
+        </Suspense>
       </div>
     </Block>
   );
@@ -377,7 +406,7 @@ const watchlistMovers = cache(async () => {
  *  nothing is read. */
 const moversNews = cache(async () => {
   if ((await readRole()) !== "owner") return [];
-  return loadNewsSince(await createClient(), daysBefore(new Date(), HEADLINE_DAYS)).catch(() => []);
+  return loadNewsSince(await createClient(), daysBefore(new Date(), HEADLINE_DAYS)).then(withoutAdverts, () => []);
 });
 
 /** The two movers with the stored headline that names each, or null; asked once per request by the block and by the
@@ -417,7 +446,7 @@ async function MoversBlock() {
         </p>
         {headline ? (
           <p className="type-body mt-1" data-testid="mover-headline">
-            <OtherSite link={headline.link}>{headline.title}</OtherSite>
+            <OtherSite link={headline.link}>{shownTitle(headline.title, headline.publisher)}</OtherSite>
             <span className="type-meta block text-ink-3">
               {headline.publisher} · <time dateTime={headline.published_at} title={formatDate(headline.published_at.slice(0, 10))}>{timeAgo(headline.published_at, now)}</time>
             </span>
@@ -646,7 +675,7 @@ async function Footer() {
   }
   credits.push(...(movers?.credits ?? []));
   // a stored headline under a mover, or the main story's picture with its title: the headlines' source is named too
-  const named = todayCredits(credits, Boolean(picture || movers?.headlines.up || movers?.headlines.down));
+  const named = todayCredits(credits, Boolean(picture?.own || movers?.headlines.up || movers?.headlines.down));
   return (
     <footer className="type-meta flex flex-col gap-2 text-ink-3 sm:flex-row sm:items-center sm:justify-between" data-testid="today-footer">
       <div className="flex min-w-0 flex-col gap-1">

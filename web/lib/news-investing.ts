@@ -4,10 +4,13 @@
 // page is drawn: nothing stored is changed. The steps are tried in the spec's order and the first match decides.
 import { isAiHeadline } from "./ai-news";
 import words from "./investing-news.json";
-import { CATEGORIES, KINDS } from "./news-category";
+import { KINDS, NO_TOPIC } from "./news-category";
+import { newsTopic, type NewsTopic } from "./news-topic";
+import { plainText, shownTitle } from "./shown-title";
 
 export type InvestingKind = (typeof KINDS)[number]["name"];
-export type GlobalTopic = "Economy & policy" | "Other";
+/** What Global shows of a headline: the topic its words show (lib/news-topic.ts), or none. */
+export type GlobalTopic = NewsTopic | typeof NO_TOPIC.name;
 export type Place =
   | { tab: "global"; topic: GlobalTopic }
   | { tab: "investing"; kind: InvestingKind }
@@ -25,8 +28,14 @@ const MARKET = anyOf(words.market);
 const MOVE = anyOf(words.move);
 const LEFT_OUT = anyOf([...words.left_out, ...words.lifestyle]);
 const FEEDS = new Map<string, string>(Object.entries(words.feeds));
-/** The three topics of News before SPEC-0021, in their fixed order: economy and policy, markets, companies. */
-const [ECONOMY, MARKETS, COMPANIES] = CATEGORIES.map((c) => c.rule);
+// The three topics of News before SPEC-0021, in their fixed order. They say only WHERE a headline stands; the topic Global
+// shows is lib/news-topic.ts's.
+const ECONOMY =
+  /\b(?:fed|fomc|powell|central bank|ecb|boj|bank of (?:england|japan|canada)|rate (?:cut|hike|decision)s?|interest rates?|inflation|cpi|pce|jobs report|payrolls?|unemployment|jobless|gdp|recession|economy|economic|tariffs?|trade (?:war|deal)|treasury secretary|deficit|debt ceiling|white house|congress|budget)\b/i;
+const MARKETS =
+  /\b(?:stocks?|shares|equit(?:y|ies)|s&p|nasdaq|dow|russell|index|indices|futures|yields?|treasur(?:y|ies)|bonds?|dollar|currenc(?:y|ies)|forex|yen|euro|oil|crude|brent|gold|silver|copper|commodit(?:y|ies)|bitcoin|crypto|ether|rally|sell-?off|wall street|investors?|traders?|market)\b/i;
+const COMPANIES =
+  /\b(?:earnings|revenue|profit|quarter(?:ly)?|guidance|ceo|ipo|merger|acquisition|acquires?|deal|buyout|layoffs?|apple|microsoft|nvidia|amazon|alphabet|google|meta|tesla|netflix|openai|boeing|intel|amd|walmart|jpmorgan|goldman|startup|company|companies|inc\.?|corp\.?)\b/i;
 
 /** Steps 1–7: the kind of story, "economy" for step 5, or null for step 8. */
 function step(title: string, specialist: boolean): InvestingKind | "economy" | null {
@@ -50,7 +59,7 @@ export function placeOf(title: string, sourceId: string): Place {
   const found = step(title, feed === "specialist");
   if (found === "economy" || found === null) {
     if (!finnhub) return { tab: "none" };
-    return { tab: "global", topic: found === "economy" ? "Economy & policy" : "Other" };
+    return { tab: "global", topic: newsTopic(title) ?? NO_TOPIC.name };
   }
   return LEFT_OUT.test(title) ? { tab: "left-out" } : { tab: "investing", kind: found };
 }
@@ -60,9 +69,7 @@ type Item = Titled & { link: string; publisher: string };
 
 /** The form two titles are compared in: lower case, without punctuation or a trailing "- Publisher". */
 export function titleKey(title: string, publisher: string): string {
-  const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
-  const own = /^(.*\S)\s+[-–—|]\s+(.+)$/u.exec(title.trim());
-  return plain(own && plain(own[2]) === plain(publisher) ? own[1] : title);
+  return plainText(shownTitle(title, publisher));
 }
 
 /** REQ-2106: of two items with the same title only the older stays, in the place it has in the list. */

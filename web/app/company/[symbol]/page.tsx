@@ -26,6 +26,7 @@ import AnalystTrend from "./AnalystTrend";
 import BackLink from "@/app/components/BackLink";
 import { FinancialBars, PriceChart } from "./lazy-charts";
 import WatchButton from "./WatchButton";
+import { shownTitle } from "@/lib/shown-title";
 
 type Params = Promise<{ symbol: string }>;
 
@@ -360,7 +361,7 @@ function News({ items, now, symbol }: { items: NewsItem[]; now: Date; symbol: st
           {items.map((it) => (
             <li key={it.link} className="flex flex-col gap-1">
               <a href={it.link} target="_blank" rel="noopener noreferrer" className="type-body font-medium decoration-primary/60 underline-offset-2 hover:underline">
-                {it.title}
+                {shownTitle(it.title, it.publisher ?? "")}
               </a>
               <span className="type-meta flex flex-wrap items-center gap-2 text-ink-3">
                 {it.publisher ? <span>{it.publisher}</span> : null}

@@ -12,11 +12,13 @@ import { FAKE_URL, SELL_PORTFOLIO, SELL_PORTFOLIO_NAME, STORY_PICTURE, TEST_EMAI
 
 type Switches = {
   role?: "owner" | "viewer" | "none"; digest?: "sample" | "none" | "today"; radar?: 0 | 1; flag?: string;
-  story?: "plain" | "picture" | "host" | "nocause" | "unsafe"; storyread?: "ok" | "slow" | "fail"; movers?: "none" | "news" | "unsafe"; lari?: "default" | "full" | "stale"; nofund?: 0 | 1; latefund?: 0 | 1;
+  story?: "plain" | "picture" | "host" | "nocause" | "unsafe" | "logo"; storyread?: "ok" | "slow" | "fail"; movers?: "none" | "news" | "unsafe"; lari?: "default" | "full" | "stale"; nofund?: 0 | 1; latefund?: 0 | 1;
   watch?: "lists" | "none" | "rise" | "fall"; rates?: "none" | "pce" | "cpi" | "all"; quiet?: 1;
 };
 const fake = (s: Switches) => fetch(`${FAKE_URL}/__fake/today?${new URLSearchParams(Object.entries(s).map(([k, v]) => [k, String(v)]))}`, { method: "POST" });
 const DEMO = "00000000-0000-4000-8000-0000000000d1";
+/** Our own photo of a topic, the large file of the site (D-739). */
+const TOPIC_PHOTO = /^\/news\/large\/[a-z-]+-[1-6]\.webp$/;
 /** A day with something in every block. */
 const FULL: Switches = { digest: "today", radar: 1, story: "picture", movers: "news", lari: "full", rates: "pce" };
 /** The owner's order of 2026-12-26: row 1 the main story and the lari, row 2 the movers and the chart, row 3 new from
@@ -123,7 +125,7 @@ test("the line of sources names Finnhub and FRED only for what is on the page", 
   const footer = page.getByTestId("today-footer");
   await expect(page.getByTestId("today-movers")).toBeVisible();
   await expect(page.getByTestId("mover-headline")).toHaveCount(0);
-  await expect(page.getByTestId("today-story-picture")).toHaveCount(0);
+  await expect(page.getByTestId("today-story-picture").getByTestId("topic-photo")).toBeVisible(); // our own photo (D-739) is no headline
   await expect(page.locator('[data-chart-of="us"]')).toHaveCount(0);
   await expect(footer).toContainText("Sample: National Bank of Georgia"); // the check itself: the line is there
   await expect(footer).not.toContainText("Finnhub");
@@ -131,13 +133,13 @@ test("the line of sources names Finnhub and FRED only for what is on the page", 
   // the story's picture alone brings the headlines' credit
   await fake({ story: "picture" });
   await openToday(page);
-  await expect(page.getByTestId("today-story-picture")).toBeVisible();
+  await expect(page.getByTestId("today-story-credit")).toBeVisible();
   await expect(page.getByTestId("mover-headline")).toHaveCount(0);
   await expect(footer).toContainText("Headlines: Finnhub");
   // a mover's headline alone brings it too
   await fake({ story: "plain", movers: "news" });
   await openToday(page);
-  await expect(page.getByTestId("today-story-picture")).toHaveCount(0);
+  await expect(page.getByTestId("today-story-credit")).toHaveCount(0);
   await expect(page.getByTestId("mover-headline").first()).toBeVisible();
   await expect(footer).toContainText("Headlines: Finnhub");
   await expect(footer).not.toContainText("FRED");
@@ -244,7 +246,7 @@ test("the main story's headline and text are on the page while the picture's rea
   await logIn(page);
   await expect(async () => {
     await openToday(page);
-    await expect(page.getByTestId("today-story-picture")).toHaveCount(0, { timeout: 1_000 });
+    await expect(page.getByTestId("today-story-picture").getByTestId("topic-photo")).toBeVisible({ timeout: 1_000 });
   }).toPass({ timeout: 40_000 });
   await fake({ storyread: "slow", quiet: 1 });
   await page.goto("/", { waitUntil: "commit" }); // not the whole answer: its last part comes only with the picture
@@ -264,26 +266,33 @@ test("the main story's headline and text are on the page while the picture's rea
   }
 });
 
-test("when the picture's read fails the main story stands with its headline and text, and no picture", async ({ page }) => {
+test("when the picture's read fails the main story stands with its headline and text, and a photo for its topic", async ({ page }) => {
   await fake({ ...FULL, storyread: "fail" });
   await logIn(page);
   await openToday(page);
   await expect(page.getByTestId("today-story-headline")).toContainText("written today");
   await expect(page.getByTestId("today-story-text")).toBeVisible();
-  await expect(page.getByTestId("today-story").locator("img, [data-testid=today-story-picture], [data-testid=today-story-picture-waiting], [data-testid=today-story-credit]")).toHaveCount(0);
+  await expect(page.getByTestId("today-story").locator("[data-testid=today-story-picture-waiting], [data-testid=today-story-credit]")).toHaveCount(0);
+  await expect(page.getByTestId("today-story").locator("img")).toHaveAttribute("src", TOPIC_PHOTO);
   const html = await (await page.context().request.get("/")).text();
   expect(html).toContain('data-testid="today-story-headline"');
 });
 
-for (const [story, why] of [["nocause", "no cited item"], ["plain", "an item without a stored picture"], ["host", "a picture on a host that is not allowed"]] as const) {
-  test(`the main story with ${why}: the headline alone, no picture element and nothing in its place`, async ({ page }) => {
+for (const [story, why] of [["nocause", "no cited item"], ["plain", "an item without a stored picture"], ["host", "a picture on a host that is not allowed"], ["logo", "a logo that three stories of its publisher carry"]] as const) {
+  test(`the main story with ${why}: one of our own photos for its topic, large, hidden from a screen reader, and no item named under it`, async ({ page }) => {
     const asked: string[] = [];
-    page.on("request", (r) => void (/pictures\.example|yimg/.test(decodeURIComponent(r.url())) && asked.push(r.url())));
+    page.on("request", (r) => void (/pictures\.example|yimg|finnhub/.test(decodeURIComponent(r.url())) && asked.push(r.url())));
     await fake({ ...FULL, story });
     await logIn(page);
     await openToday(page);
     await expect(page.getByTestId("today-story-headline")).toBeVisible();
-    await expect(page.getByTestId("today-story").locator("img, svg, picture, [data-testid=today-story-picture], [data-testid=today-story-credit]")).toHaveCount(0);
+    await expect(page.getByTestId("today-story-credit")).toHaveCount(0);
+    const img = page.getByTestId("today-story").locator("img");
+    await expect(img).toHaveCount(1);
+    await expect(img).toHaveAttribute("src", TOPIC_PHOTO);
+    await expect(img).toHaveAttribute("alt", "");
+    await expect(page.getByTestId("today-story-picture").locator("> [aria-hidden=true] img")).toHaveCount(1);
+    await expect.poll(() => img.evaluate((i) => (i as HTMLImageElement).naturalWidth), "it loads, and is the large one").toBe(960);
     expect(asked).toEqual([]);
   });
 }

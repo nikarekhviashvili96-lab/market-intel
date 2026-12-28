@@ -16,10 +16,10 @@ export function onAiTab(item: { source_id: string; title: string }): boolean {
   return item.source_id !== "nvidia" || isAiHeadline(item.title);
 }
 
-// The AI tab's topics, tried in order, the first match wins; a headline that matches none is "Other". Policy comes first
+// The AI tab's topics, tried in order, the first match wins; a headline that matches none has no topic. Policy comes first
 // so a lawsuit against a lab is policy, not a lab story; finance before stocks so "banks deploy AI" is AI in finance.
 // Colours: the dataviz reference palette's first four slots (globals.css --viz-1…4), validated in both themes as
-// adjacent pairs; "Other" is grey and sits between the last and the first slice.
+// adjacent pairs; the grey slice of no topic sits between the last and the first slice.
 export const AI_TOPICS = [
   {
     name: "Policy & regulation",
@@ -42,5 +42,3 @@ export const AI_TOPICS = [
     rule: /\b(?:openai|anthropic|deepmind|google|meta|microsoft|xai|mistral|chatgpt|gpt-?\S*|claude|gemini|llama|grok|copilot|models?|llms?|agents?|agentic|reasoning|benchmarks?|research(?:ers)?|launch(?:es|ed)?|releases?|introduc(?:es|ing)|chatbots?|assistant|codex|alignment|alpha\w+|genie|robots?|robotics|open-?source|ai search|frontier)\b/i,
   },
 ] as const;
-
-export const AI_OTHER = { name: "Other", color: "var(--cat-other)" } as const;

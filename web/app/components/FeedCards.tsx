@@ -1,5 +1,5 @@
-// News and Radar items as cards (owner, 2026-12-08): a picture (News, through the image route) or the publisher's
-// logo, the headline as a link to the publisher's own page (new tab), then the source with its logo, the
+// News and Radar items as cards (owner, 2026-12-08): a picture (News: the story's own through the image route, else our
+// library's photo for its topic, D-739) or the institution's logo (the Radar), the headline as a link to the publisher's own page (new tab), then the source with its logo, the
 // category or theme as a badge, and how long ago it was published. Only stored facts are shown.
 import Link from "next/link";
 import { SourceLogo, Thumbnail } from "./Logo";
@@ -13,23 +13,26 @@ import type { Judgement } from "@/lib/load-digest";
 import type { FeedItem } from "@/lib/load-feed";
 import { wholeHttps } from "@/lib/main-story";
 import { publisherDomain } from "@/lib/radar-institutions";
+import { shownTitle } from "@/lib/shown-title";
+import { smallPhoto } from "@/lib/topic-photo";
 import type { ThemeName } from "@/lib/radar-theme";
 import { cn } from "@/lib/utils";
 
 /** `sentiment`: the AI digest's judgement of a News headline (SPEC-0008), when there is one. */
 /** `label`: the topic beside the outlet; an empty one draws none (country news has no stored topic). */
+/** `photo`: the name of its topic photo (lib/topic-photo.ts withPhotos); an item with one is shown with a picture. */
 /** `theme`: a Radar item's theme (SPEC-0013), shown as its coloured tag in place of the plain label badge. */
-export type CardItem = FeedItem & { label: string; sentiment?: Judgement; theme?: ThemeName };
+export type CardItem = FeedItem & { label: string; photo?: string; sentiment?: Judgement; theme?: ThemeName };
 
-export default function FeedCards({ items, now, label, pictures }: { items: CardItem[]; now: Date; label: string; pictures: boolean }) {
+export default function FeedCards({ items, now, label }: { items: CardItem[]; now: Date; label: string }) {
   return (
     <Card className="gap-0 py-0">
       {/* the card of the owner's order of 2026-12-26: rows parted by a 1 px line, the card's padding at the sides */}
       <ul aria-label={label} className="divide-y divide-[var(--rule)]">
         {items.map((it) => (
           <li key={it.link} className="flex gap-3.5 px-[var(--card-pad)] py-3.5 sm:px-[var(--card-pad-wide)]">
-            {pictures ? (
-              <Thumbnail src={it.image_url} publisher={it.publisher} domain={publisherDomain(it.publisher)} />
+            {it.photo ? (
+              <Thumbnail src={it.image_url} photo={smallPhoto(it.photo)} />
             ) : (
               <SourceLogo name={it.publisher} domain={publisherDomain(it.publisher)} size={36} className="mt-0.5" />
             )}
@@ -43,14 +46,14 @@ export default function FeedCards({ items, now, label, pictures }: { items: Card
                   className="block text-base leading-snug font-medium text-foreground decoration-primary/60 underline-offset-2 hover:underline"
                 >
                   {/* the clamp is on the text, not on the link: a clamped link would cut off its own 44 px tap area (REQ-1624) */}
-                  <span className="line-clamp-3">{it.title}</span>
+                  <span className="line-clamp-3">{shownTitle(it.title, it.publisher)}</span>
                 </a>
               ) : (
-                <span className="line-clamp-3 text-base leading-snug font-medium text-foreground">{it.title}</span>
+                <span className="line-clamp-3 text-base leading-snug font-medium text-foreground">{shownTitle(it.title, it.publisher)}</span>
               )}
               <span className="type-meta flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-2">
                 <span className="flex items-center gap-1.5 font-medium text-foreground/80">
-                  {pictures ? <SourceLogo name={it.publisher} domain={publisherDomain(it.publisher)} size={16} /> : null}
+                  {it.photo ? <SourceLogo name={it.publisher} domain={publisherDomain(it.publisher)} size={16} /> : null}
                   {it.publisher}
                 </span>
                 {it.theme ? (
