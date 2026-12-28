@@ -32,12 +32,12 @@ function Panel({ source, passages, atEnd }: { source: Source; passages: Passage[
       role="dialog"
       aria-label={`Source ${source.number}`}
       tabIndex={-1}
-      className={`absolute inset-x-0 z-20 mt-2 flex max-h-[60vh] scroll-my-4 flex-col gap-2 overflow-y-auto rounded-panel border border-ctl-border bg-card p-4 text-left text-sm leading-relaxed font-normal whitespace-normal text-foreground normal-nums shadow-lg sm:w-[520px] print:hidden ${atEnd ? "sm:left-auto" : "sm:right-auto"}`}
+      className={`absolute inset-x-0 z-20 mt-2 flex max-h-[60vh] scroll-my-4 flex-col gap-2 overflow-y-auto rounded-panel border border-ctl-border bg-card p-4 text-left text-sm leading-relaxed font-normal whitespace-normal text-foreground normal-nums sm:w-[520px] print:hidden ${atEnd ? "sm:left-auto" : "sm:right-auto"}`}
       data-testid="research-source-panel"
     >
       <span className="font-semibold break-words">{source.title}</span>
       {passages.map((p, i) => (
-        <span key={i} className="flex flex-col gap-1.5 border-l-2 border-[var(--tint-border)] pl-3">
+        <span key={i} className="flex flex-col gap-1.5 border-l border-[var(--tint-border)] pl-3">
           {p.article ? <span className="font-semibold break-words">{p.article}</span> : null}
           <span dir="auto" className="[overflow-wrap:anywhere]" data-testid="research-original">
             {p.text}
