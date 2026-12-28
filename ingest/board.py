@@ -1,5 +1,6 @@
 """The Federal Reserve Board's own files — a reader that is NOT switched on (D-717; docs/domain/fred-replacement.md §7,
-read on the Board's pages 2026-12-28). No job, no workflow and no registry row calls it: the owner decides first.
+read on the Board's pages 2026-12-28). No registry row and no scheduled job calls it: the owner decides first. The comparison
+below alone can be started by hand (.github/workflows/ingest.yml, `compare_board`; D-727).
 
 The two files the release pages link under "XML", which stay after the Data Download Program is retired:
 `/releases/h15/data/FRB_h15_xml.zip` (H.15, the Treasury yields and the federal funds rate) and

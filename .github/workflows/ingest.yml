@@ -12,7 +12,7 @@
 name: ingest
 run-name: >-
   ${{ github.event_name == 'workflow_dispatch'
-      && format('ingest {0}{1}', inputs.part || 'all', inputs.compare_fmp_adjusted && ' compare' || inputs.backfill && ' backfill' || '')
+      && format('ingest {0}{1}', inputs.part || 'all', inputs.compare_board && ' compare board' || inputs.compare_fmp_adjusted && ' compare' ||inputs.backfill && ' backfill' || '')
       || format('ingest backup {0}', github.event.schedule) }}
 
 on:
@@ -42,6 +42,10 @@ on:
         description: "Read-only measurement (PLAN-0003 T12): Yahoo's adjusted closes against the stored FMP ones, one line per ticker; stores nothing, owner-only tickers are not named. When ticked, nothing else runs"
         type: boolean
         default: false
+      compare_board:
+        description: "Read-only measurement (D-727): the Federal Reserve Board's own files against FRED's answers for the same 15 series, one line of counts per series; stores nothing and holds no database address. When ticked, nothing else runs"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -51,7 +55,7 @@ permissions:
 # that still lacks its history. Each part has its own group, so a feeds run never waits behind the prices run.
 concurrency:
   group: >-
-    ${{ inputs.backfill && 'ingest-backfill'
+    ${{ inputs.compare_board && 'ingest-compare-board' || inputs.backfill && 'ingest-backfill'
         || format('ingest-{0}', inputs.part || (github.event.schedule == '10 23 * * *' && 'prices' || 'feeds')) }}
   cancel-in-progress: false
 
@@ -92,9 +96,33 @@ jobs:
         # daily prices; 100 for the feeds (their dispatch is 40 minutes before the backup, the one before 160 minutes)
         run: python -m ingest.schedule ingest.yml "ingest $PART" "$([ "$PART" = prices ] && echo 600 || echo 100)"
 
+  # The owner's order of 2026-12-28 (D-727): by hand only. Its one secret is FRED's key — no database address, so it can
+  # store nothing — and it prints counts, never a value of either source.
+  compare-board:
+    if: github.event_name == 'workflow_dispatch' && inputs.compare_board
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: ingest/requirements.txt
+      - name: The project's .venv from the pinned ingest/requirements.txt
+        run: bash scripts/setup_venv.sh
+      - name: The Board's files against FRED, counts only
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+        run: |
+          py="$(bash scripts/venv_python.sh)"
+          "$py" -m ingest.board compare
+
   ingest:
     needs: slot
-    if: needs.slot.outputs.run == 'true'
+    if: needs.slot.outputs.run == 'true' && !inputs.compare_board
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
