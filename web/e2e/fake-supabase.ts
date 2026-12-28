@@ -300,6 +300,31 @@ const RUN_STATUS: Record<string, unknown>[] = [{ source_id: "fred", result: "suc
 // With them one outlet's last run is a failed one. many=1: 201 older headlines more, for the 200 a tab shows.
 let leftOutNews = false;
 let manyNews = false;
+// D-739 (topic photos): a day of pictures, switched on for a test's own length through POST /__fake/news?pictures=1 and off
+// again by any call without it. Half of Finnhub's headlines are a wire's whose items all carry one and the same address (its
+// logo), each title ending in the wire's name; two others have a picture of their own; six more are of topics the samples
+// above lack. Georgia gets the OSCE story, and an advertisement at the address its outlet gives paid posts.
+let newsPictures = false;
+export const WIRE_LOGO = "https://static2.finnhub.io/sample/wire.png";
+export const OWN_PICTURES = ["https://image.cnbcfm.com/sample/one.jpg", "https://image.cnbcfm.com/sample/two.jpg"];
+export const ADVERT_TITLE = "Sample: კანის ტესტი ბანკის აპლიკაციაში – გაიგეთ ერთი სელფით!";
+export const OSCE_TITLE = "Sample: Azerbaijan and Armenia to chair the OSCE as Georgia backs a four-year deal";
+const pictureItems = () => [
+  ...["Oil tanker traffic slows in the strait", "Foreign ministers meet for talks in Vienna", "Ceasefire holds for a second week",
+    "Software makers agree on a common standard", "Airline adds winter routes", "Local museum reopens its east wing"].map((title, i) => ({
+    link: `https://example.test/news/${201 + i}`, title: `Sample: ${title} - Reuters`, publisher: "Reuters", category: "top news", source_id: "finnhub", kind: "news",
+    region: "global", image_url: WIRE_LOGO, published_at: new Date(Date.UTC(2026, 10, 29, 12, 20) - i * 31 * 60_000).toISOString(),
+  })),
+  ...[[OSCE_TITLE, "OC Media", "ocmedia", "https://example.test/georgia/osce"], [ADVERT_TITLE, "Netgazeti", "netgazeti", "https://netgazeti.ge/commercial/1/"]].map(([title, publisher, source_id, link], i) => ({
+    link, title, publisher, category: "News", source_id, kind: "news", region: "georgia", image_url: null, published_at: new Date(Date.now() - 8 * 86_400_000 - i * 3_600_000).toISOString(),
+  })),
+];
+const pictured = (r: Record<string, unknown>): Record<string, unknown> => {
+  if (r.source_id !== "finnhub" || !/^https:\/\/example\.test\/news\/\d+$/.test(String(r.link)) || Number(String(r.link).split("/").at(-1)) > 200) return r;
+  if (r.publisher === "Sample Wire") return { ...r, publisher: "Reuters", title: `${r.title} - Reuters`, image_url: WIRE_LOGO };
+  const own = ["https://example.test/news/5", "https://example.test/news/8"].indexOf(String(r.link));
+  return own < 0 ? r : { ...r, image_url: OWN_PICTURES[own] };
+};
 const manyItems = () => Array.from({ length: 201 }, (_, i) =>
   investingItem("pewire", "Private Equity Wire", `Sample: Fund ${i + 1} closes`, `many-${i + 1}`, new Date(Date.UTC(2026, 10, 20) - i * 3_600_000).toISOString()));
 export const LEFT_OUT_TITLES = ["Sample: 5 dividend stocks to buy now", "Sample: What a market rally means for your portfolio", "Sample: Hedge fund Beta hires a risk chief",
@@ -617,7 +642,7 @@ function staleKeyRows(stale: string, key: string, rows: Record<string, unknown>[
 //        from the FRED source that is not shared. cpi: only the effective rate (4.12) and the CPI, 4 % a year, both shared.
 //   storyread=ok|slow|fail   the read of the one news item the main story cites (the picture's read): slow answers
 //        after eight seconds, fail answers with an error; every other read is as it was.
-type Story = "plain" | "picture" | "host" | "nocause" | "unsafe";
+type Story = "plain" | "picture" | "host" | "nocause" | "unsafe" | "logo"; // logo: the cited item carries the wire's logo (pictures=1)
 let story: Story = "plain";
 let storyRead: "ok" | "slow" | "fail" = "ok";
 const STORY_READ_SLOW_MS = 8_000;
@@ -665,6 +690,7 @@ function storyDigest(row: Record<string, unknown>): Record<string, unknown> {
 }
 function storyItem(row: Record<string, unknown>): Record<string, unknown> {
   if (row.link !== STORY_LINK || story === "plain" || story === "nocause") return row;
+  if (story === "logo") return { ...row, publisher: "Reuters", title: `${row.title} - Reuters`, image_url: WIRE_LOGO };
   if (story === "host") return { ...row, image_url: "https://pictures.example.test/story.jpg" };
   return story === "unsafe" ? { ...row, image_url: STORY_PICTURE, title: UNSAFE_TITLE, link: UNSAFE_LINK } : { ...row, image_url: STORY_PICTURE };
 }
@@ -918,7 +944,7 @@ function readableRows(key: string, rows: Record<string, unknown>[]): Record<stri
   if (economyStaleKey) out = staleKeyRows(economyStaleKey, key, out);
   if (economyUs) out = usRows(key, out);
   if (analysisPictures && key === "markets.country_analyses") out = PICTURE_ANALYSES;
-  if (key === "markets.feed_items") out = [...(radarFresh ? freshRadar() : []), ...(leftOutNews ? leftOutItems() : []), ...(manyNews ? manyItems() : []), ...out, ...(radarExtra ? EXTRA_RADAR : [])];
+  if (key === "markets.feed_items") out = [...(radarFresh ? freshRadar() : []), ...(leftOutNews ? leftOutItems() : []), ...(manyNews ? manyItems() : []), ...(newsPictures ? [...pictureItems(), ...out.map(pictured)] : out), ...(radarExtra ? EXTRA_RADAR : [])];
   if (key === "markets.digests") out = digestMode === "none" ? [] : digestMode === "today" ? [todaysDigest(), ...out] : out;
   out = todayRows(key, out);
   if (fakeRole === "owner") return out;
@@ -1565,6 +1591,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   if (req.method === "POST" && url.pathname === "/__fake/news") {
     leftOutNews = url.searchParams.get("leftout") === "1";
     manyNews = url.searchParams.get("many") === "1";
+    newsPictures = url.searchParams.get("pictures") === "1";
     TABLES["core.run_status"] = leftOutNews ? [...RUN_STATUS, { source_id: "hedgeweek", result: "failed", ended_at: "2026-11-29T12:00:00Z" }] : RUN_STATUS;
     await tellSite(url.searchParams);
     return send(req, res, 204);

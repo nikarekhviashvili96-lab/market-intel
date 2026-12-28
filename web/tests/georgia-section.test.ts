@@ -30,8 +30,8 @@ describe("Georgia news topics", () => {
     ["გალუზინი: რუსეთთან დიალოგის განახლება ჯდება საქართველოს პრაგმატულ კურსში", "Politics"],
     ["PM: GeoSky cargo aircraft arrived in Kutaisi from Prague", "Politics"],
     ["„თეგეტას“ ჯილდომ, რომელიც თანამშრომლებისთვის შეიქმნა, ბრენდის პრიზი მიიღო", "Business"],
-    ["Writer Guram Petriashvili dies", "Other"],
-    ["რა ხდება საავტომობილო გზებზე – დეპარტამენტი მძღოლებს აფრთხილებს", "Other"],
+    ["Writer Guram Petriashvili dies", "No topic"],
+    ["რა ხდება საავტომობილო გზებზე – დეპარტამენტი მძღოლებს აფრთხილებს", "No topic"],
   ])("%s → %s", (headline, topic) => {
     expect(categorize(headline, "georgia")).toBe(topic);
   });
@@ -73,14 +73,14 @@ describe("Georgia news topics", () => {
 
   it("a Georgian stem counts only at the start of a word", () => {
     // "ბანკ" inside another word is not a bank; at a word's start it is
-    expect(categorize("სიახლე მობაილბანკი", "georgia")).toBe("Other");
+    expect(categorize("სიახლე მობაილბანკი", "georgia")).toBe("No topic");
     expect(categorize("ბანკმა განაცხადა", "georgia")).toBe("Banking");
   });
 
-  it("counts in the fixed order with Other last, and Global keeps its own topics", () => {
+  it("counts in the fixed order with those of no topic last, and Global keeps its own topics", () => {
     const counts = categoryCounts(["Writer dies", "Parliament adopts the budget law", "TBC Bank opens a branch"], "georgia");
-    expect(counts.map((c) => c.name)).toEqual(["Economy & finance", "Banking", "Other"]);
-    expect(categorize("Stocks edge higher as yields ease")).toBe("Markets");
+    expect(counts.map((c) => c.name)).toEqual(["Economy & finance", "Banking", "No topic"]);
+    expect(categorize("Stocks edge higher as yields ease")).toBe("Markets & investing");
   });
 });
 
@@ -100,13 +100,13 @@ describe("Georgia's pages show four topics only (owner, 2026-12-20)", () => {
     expect(items).toHaveLength(7); // the input is not changed: nothing is deleted
   });
 
-  it("…and out of the donut's counts: no Other slice, and the counts add up to the items shown", () => {
+  it("…and out of the donut's counts: no slice of no topic, and the counts add up to the items shown", () => {
     const shown = onGeorgiaTopics(items);
     const counts = categoryCounts(shown.map((it) => it.title), "georgia");
     expect(counts.map((c) => [c.name, c.count])).toEqual([
       ["Economy & finance", 1], ["Banking", 1], ["Politics", 1], ["Business", 1],
     ]);
-    expect(categoryCounts(items.map((it) => it.title), "georgia").at(-1)).toMatchObject({ name: "Other", count: 3 });
+    expect(categoryCounts(items.map((it) => it.title), "georgia").at(-1)).toMatchObject({ name: "No topic", count: 3 });
   });
 
   it("the descriptions say so, naming the four", () => {

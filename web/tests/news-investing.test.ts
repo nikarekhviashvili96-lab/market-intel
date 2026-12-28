@@ -11,7 +11,7 @@ const banks: Place = { tab: "investing", kind: "Banks & funds" };
 const markets: Place = { tab: "investing", kind: "Markets" };
 const company: Place = { tab: "investing", kind: "Company news" };
 const economy: Place = { tab: "global", topic: "Economy & policy" };
-const other: Place = { tab: "global", topic: "Other" };
+const other: Place = { tab: "global", topic: "No topic" };
 const ai: Place = { tab: "ai" };
 const out: Place = { tab: "left-out" };
 const none: Place = { tab: "none" };
@@ -44,7 +44,7 @@ const TABLE: [step: string, title: string, finnhub: Place, general: Place, speci
   ["8 anything else", "Local festival draws record crowds", other, none, banks],
   ["8 anything else", "Storm closes roads in the north", other, none, banks],
   ["not a bank", "Central bank keeps its guidance unchanged", economy, none, banks],
-  ["not a bank", "World Bank warns on water scarcity", other, none, banks],
+  ["not a bank", "World Bank warns on water scarcity", economy, none, banks],
   ["not a bank", "Bank of England publishes minutes", economy, none, banks],
   ["not a deal", "Ministers sign trade deal after long talks", economy, none, banks],
   ["not a deal, yet a deal", "Trade deal clears way for merger of two ports", deals, deals, deals],
@@ -139,7 +139,7 @@ describe("the split of the stored items", () => {
       const place = placeOf(it.title, "finnhub").tab;
       expect([inGlobal.has(it.link), inInvesting.has(it.link)], it.title).toEqual([place === "global", place === "investing"]);
     }
-    expect(new Set(split.global.map((it) => it.label))).toEqual(new Set(["Economy & policy", "Other"]));
+    expect(new Set(split.global.map((it) => it.label))).toEqual(new Set(["Economy & policy", "No topic"]));
   });
 
   it("new feeds never reach Global, and their left-out items are counted", () => {

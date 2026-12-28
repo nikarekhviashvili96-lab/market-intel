@@ -400,8 +400,8 @@ describe("the shipped list", () => {
 
   it("a search of app and lib finds no section named Companies", () => {
     expect(CODE.length).toBeGreaterThan(100);
-    // the News topic "Companies" (lib/news-category.ts) is a category of headlines, not a section of the site
-    const found = CODE.filter((f) => /["'`]\/companies\b/.test(f.text) || (f.name !== "lib/news-category.ts" && /["'`>]Companies["'`<]/.test(f.text)));
+    // the News topic "Companies" (lib/news-category.ts, and lib/news-topic.ts since D-739) is a category of headlines, not a section of the site
+    const found = CODE.filter((f) => /["'`]\/companies\b/.test(f.text) || (!["lib/news-category.ts", "lib/news-topic.ts"].includes(f.name) && /["'`>]Companies["'`<]/.test(f.text)));
     expect(found.map((f) => f.name)).toEqual([]);
     expect(names(MENU)).not.toContain("Companies");
   });

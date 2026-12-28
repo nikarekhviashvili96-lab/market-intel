@@ -6,6 +6,7 @@
 import GenerateAnalysis from "./GenerateAnalysis";
 import { CARD, CARD_ROWS } from "./CardBlock";
 import type { CountryAnalysis } from "@/lib/load-country-analysis";
+import { shownTitle } from "@/lib/shown-title";
 
 const LICENCE = "https://creativecommons.org/licenses/by-nc/4.0/";
 const LINK = "inline-flex min-h-11 items-center text-primary underline underline-offset-2";
@@ -45,7 +46,7 @@ export default function CountryAnalysisCard({ analysis, changed }: { analysis: C
               {stored.headlines.map((h) => (
                 <li key={h.href} className="flex flex-wrap items-center justify-between gap-x-3">
                   <a href={h.href} className={`${LINK} type-body`} rel="noopener noreferrer">
-                    {h.title}
+                    {shownTitle(h.title, h.outlet)}
                   </a>
                   <span className="type-meta text-ink-3">{h.outlet}</span>
                 </li>

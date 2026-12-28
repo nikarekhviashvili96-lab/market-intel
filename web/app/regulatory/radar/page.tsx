@@ -106,7 +106,7 @@ async function RadarPage({ searchParams }: { searchParams: SearchParams }) {
             items={r.shown.map((it) => ({ ...it, label: it.theme, theme: it.theme }))}
             now={now}
             label="Regulator publications"
-            pictures={false}
+           
           />
           <Pager page={r.page} pages={r.pages} total={r.matching.length} size={r.pageSize} href={(page) => radarHref({ ...state, page })} />
         </>

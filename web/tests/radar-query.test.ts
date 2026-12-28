@@ -106,11 +106,11 @@ describe("News → AI", () => {
     expect(categorize("JPMorgan rolls out generative AI to its bankers", "ai")).toBe("AI in finance");
     expect(categorize("Microsoft raises AI capex to $120 billion", "ai")).toBe("AI stocks & capex");
     expect(categorize("Google DeepMind launches a new Gemini model", "ai")).toBe("Models & labs");
-    expect(categorize("Why dim software factories are the way forward", "ai")).toBe("Other");
+    expect(categorize("Why dim software factories are the way forward", "ai")).toBe("No topic");
     const names = categoryCounts(
       ["EU fines OpenAI under the AI Act", "Google DeepMind launches a new Gemini model", "Nvidia stock rises", "Something"],
       "ai",
     ).map((c) => c.name);
-    expect(names).toEqual(["Models & labs", "AI stocks & capex", "Policy & regulation", "Other"]);
+    expect(names).toEqual(["Models & labs", "AI stocks & capex", "Policy & regulation", "No topic"]);
   });
 });

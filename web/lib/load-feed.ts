@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { readAllRows } from "./paged";
 import { lastSuccessAnswer, roleAnswer as askRole, sourcesAnswer as askSources } from "./role";
 import type { AppRole } from "./series-data";
+import { LOGO_FROM } from "./story-picture";
 
 export type FeedItem = {
   link: string;
@@ -115,6 +116,14 @@ export async function loadNewsItem(supabase: SupabaseClient, link: string): Prom
   const answer = await supabase.schema("markets").from("feed_items").select(HEADLINE).eq("kind", "news").eq("link", link).limit(1);
   if (answer.error) fail("the cited headline", answer.error);
   return (answer.data as Headline[])[0] ?? null;
+}
+
+/** How many stored News stories of this publisher carry this picture's address — three at most: three say that it is
+ *  no story's own picture (lib/story-picture.ts), and more are not read. */
+export async function loadPictureStories(supabase: SupabaseClient, publisher: string, imageUrl: string): Promise<number> {
+  const answer = await supabase.schema("markets").from("feed_items").select("link").eq("kind", "news").eq("publisher", publisher).eq("image_url", imageUrl).limit(LOGO_FROM);
+  if (answer.error) fail("the picture's stories", answer.error);
+  return new Set((answer.data as { link: string }[]).map((r) => r.link)).size;
 }
 
 /** The newest successful run among some sources (SPEC-0013 REQ-1323), or null. */

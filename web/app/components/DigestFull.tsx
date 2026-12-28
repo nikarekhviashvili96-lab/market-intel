@@ -9,6 +9,7 @@ import { AiNote, causeOf, DigestDates, MarketSentiment, PART, PART_TITLE, Sectio
 import { formatDate, trueMinus } from "@/lib/format";
 import { dataDate, SECTION_KEYS, type Changes, type Digest, type Engine, type SectionText } from "@/lib/load-digest";
 import { cn } from "@/lib/utils";
+import { shownByAddress } from "@/lib/shown-title";
 
 export default function DigestFull({ digest, owner }: { digest: Digest; owner: boolean }) {
   const b = digest.body;
@@ -66,7 +67,7 @@ function CauseLink({ engine, id }: { engine: Engine; id: string | null }) {
       className="inline-flex min-h-6 max-w-full items-baseline gap-1 text-xs text-primary underline-offset-2 hover:underline"
     >
       <span className="shrink-0 text-muted-foreground">Source:</span>
-      <span className="truncate">{cause.title}</span>
+      <span className="truncate">{shownByAddress(cause.title, cause.link)}</span>
       <span aria-hidden="true">↗</span>
     </a>
   );

@@ -26,6 +26,7 @@ import {
   type VixBand,
 } from "@/lib/load-digest";
 import { cn } from "@/lib/utils";
+import { shownByAddress } from "@/lib/shown-title";
 
 /** "Prices: close of Dec 10, 2026 · news to 16:40 · written Dec 11, 16:42 Tbilisi" (one digest per data date) */
 export function DigestDates({ digest }: { digest: Digest }) {
@@ -112,7 +113,7 @@ export function MarketRead({ read, engine }: { read: { text: string; cause_id: s
         {cause ? (
           <a href={cause.link} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-6 max-w-full items-baseline gap-1 text-xs text-primary underline-offset-2 hover:underline">
             <span className="shrink-0 text-muted-foreground">Source:</span>
-            <span className="truncate">{cause.title}</span>
+            <span className="truncate">{shownByAddress(cause.title, cause.link)}</span>
           </a>
         ) : (
           <span />
@@ -192,7 +193,7 @@ export function SectionBox({
           className="-mt-1 inline-flex min-h-6 max-w-full items-baseline gap-1 text-xs text-primary underline-offset-2 hover:underline"
         >
           <span className="shrink-0 text-muted-foreground">Source:</span>
-          <span className="truncate">{cause.title}</span>
+          <span className="truncate">{shownByAddress(cause.title, cause.link)}</span>
           <span aria-hidden="true">↗</span>
         </a>
       ) : null}
@@ -379,11 +380,11 @@ function TopList({ title, items, tone }: { title: string; items: TopHeadline[]; 
                 href={h.link}
                 target="_blank"
                 rel="noopener noreferrer"
-                title={h.title}
+                title={shownByAddress(h.title, h.link)}
                 className="block text-sm leading-snug decoration-primary/60 underline-offset-2 hover:underline"
               >
                 {/* the clamp is on the text, not on the link: a clamped link would cut off its own 44 px tap area (REQ-1624) */}
-                <span className="line-clamp-2">{h.title}</span>
+                <span className="line-clamp-2">{shownByAddress(h.title, h.link)}</span>
               </a>
             </li>
           ))}
