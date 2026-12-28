@@ -24,7 +24,8 @@ order of 2026-12-28, task D-742). The files are the site's own: `web/public/coun
   public domain; the use of a flag may have rules of its own in its country, which its Commons page mentions.
 - **Checksums** (SHA-256) of every file, and the same facts for the pages: `web/lib/country-faces.json`.
   `web/tests/country-faces.test.tsx` compares the files, that list and this one, and reads each SVG for anything that is
-  not a drawing.
+  not a drawing. A flag's line ends are LF, as the repository keeps text (three came with CRLF); nothing else of it changed
+  beyond its row.
 - **To replace a photo:** put the two new files in the same place under the same names, and change its row here and its
   entry in `web/lib/country-faces.json`; `web/e2e/country-faces.spec.ts` measures the title's contrast on it again.
 
