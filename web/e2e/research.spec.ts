@@ -162,6 +162,13 @@ test("the report page: fourteen parts, tables, the translation pair, the warning
   await expect(law.getByTestId("research-warning")).toContainText("only a translation");
   await expect(page.locator("#s8").getByTestId("research-mark")).toHaveText("The reviewer doubts this: the quoted passage does not support it.");
   await expect(page.getByTestId("research-removed")).toContainText("The Bank supervises every company.");
+  // what the check left out: counted on top, and shown only when it is asked for
+  await expect(page.getByTestId("research-check-notice")).toHaveText("The check by code: 17 statements given, 1 left out.");
+  const leftOut = page.getByTestId("research-left-out");
+  await expect(leftOut.getByText("The Bank supervises 4321 banks.")).toBeHidden();
+  await leftOut.locator("summary").click();
+  await expect(leftOut.getByText("The Bank supervises 4321 banks.")).toBeVisible();
+  await expect(leftOut).toContainText("Not reliable, and no part of the report.");
   await expect(page.getByTestId("research-methods")).toContainText("Method: legal analyst, version 1");
 
   const links = await page.getByTestId("research-report").locator('a[href^="http"]').evaluateAll((as) => as.map((a) => [a.getAttribute("href")!.slice(0, 8), a.getAttribute("target"), a.getAttribute("rel")].join(" ")));

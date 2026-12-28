@@ -35,7 +35,8 @@ MAX_REFUSED_MORE = 1_000_000  # the count of refused addresses that are not name
 MAX_TABLES = 20_000  # table stretches of one document: extract.MAX_ENTRIES
 # Characters of the stored body as JSON. The specification names no size for the body; this is about four times the
 # 720,000 characters an Overview's three reading sessions may read (3 × 240,000, ADR-0116 §8) — a body's quotes are words
-# of what was read, and its statements are shorter than their quotes.
+# of what was read, and its statements are shorter than their quotes. In the list of what the check left out a quote may be
+# invented, so there it is cut (check.MAX_LEFT_OUT_QUOTE).
 MAX_BODY = 3_000_000
 SQL_INSERT = (
     "insert into markets.research_reports (request_id, status, reason, model, body, documents)"
@@ -52,6 +53,7 @@ class Row:
     body: dict[str, Any] | None = None
     documents: list[dict[str, Any]] = field(default_factory=list)
     counts: str = ""
+    log: tuple[str, ...] = ()  # what the check counted, for the public log: fixed words and numbers (check.counted)
 
 
 # ── what was read ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -167,7 +169,7 @@ def _report(result: Mapping[str, Any], request: Mapping[str, Any]) -> Row:
                  for n, d in record.documents.items()]
     counts = (f"{read.total} statements given, {report.failed} left out by the check, {len(report.removed)} removed by the review,"
               f" {len(documents)} documents")
-    return Row("ok", None, model, body, documents, counts)
+    return Row("ok", None, model, body, documents, counts, tuple(check.counted(report)))
 
 
 def judge(result: Any, request: Mapping[str, Any], run: str) -> Row:
@@ -176,12 +178,12 @@ def judge(result: Any, request: Mapping[str, Any], run: str) -> Row:
         if (result["request"], result["run"]) != (request["id"], run):
             raise ValueError("the result of another request or run")
         if result["reason"] is not None:
-            if result["reason"] not in ("plan_limit", "no_answer"):
+            if result["reason"] not in form.REFUSALS:  # a draft that was refused hands its own reason on (joined.keep_refusal)
                 raise ValueError("no reason of a run")
             return Row("refused", result["reason"])
         return _report(result, request)
     except check.Refused as exc:
-        return Row("refused", exc.reason if exc.reason in form.REFUSALS else "check_fault")
+        return Row("refused", exc.reason if exc.reason in form.REFUSALS else "check_fault", log=tuple(check.counted(exc.report)) if exc.report else ())
     except (LookupError, TypeError, ValueError, AttributeError, ArithmeticError, RecursionError, fetch.NotRead, httpx.InvalidURL, prepare.Stop):
         return Row("refused", "check_fault")
 
@@ -218,6 +220,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     except Exception as exc:  # noqa: BLE001 — nothing is stored; see `why` for what may be said
         print(f"research: stopped: {prepare.why(exc)}")
         return 1
+    for line in row.log:
+        print(f"research: {line}")
     if row.status == "refused":
         print(f"research: refused: {row.reason}")
         return 1

@@ -263,7 +263,12 @@ def test_step_order_the_check_stands_before_each_draft(tmp_path: Path, monkeypat
     given = [s["id"] for piece in pieces for s in piece["statements"]]
     assert given[:2] == ["s1", "s2"] and len(given) == len(set(given)) > 20 and [p["id"] for p in pieces[0]["parts"]]
     said = capsys.readouterr().out
-    assert said == f"research: the draft for review is ready: {len(given)} statements in {len(pieces)} pieces\n"
+    # the public log: what each session read, then what the check counted
+    assert said.splitlines() == [
+        *(f"research: {name}: documents opened 0, characters read 0" for name in ("law", "sector", "assessments")),
+        f"research: statements given {len(given)}, left out 0",
+        "research: counted apart: table fields not established 0, not-found lines left out 0, links dropped 0",
+        f"research: the draft for review is ready: {len(given)} statements in {len(pieces)} pieces"]
     # the review's removal is applied by code before the editor's draft: the editor gets neither the text nor the quote
     doubt = {"op": "remove", "id": "s1", "reason": "quote_does_not_support", "other": None, "topic": None}
     kept_answers(tmp_path, review={"operations": [doubt]})
@@ -283,12 +288,34 @@ def test_a_long_draft_is_cut_between_whole_statements() -> None:
     assert session._pieces({"withheld": 0}, [])[0] == {"withheld": 0, "statements": []}
 
 
+def test_the_log_says_what_each_session_opened_and_read(tmp_path: Path) -> None:
+    record = reader.Record(tmp_path)
+    record.session("law")["opened"] = [1, 2]
+    record.parts += [("law", 1, 0, 100), ("law", 1, 50, 150), ("law", 2, 0, 10), ("sector", 1, 0, 7), ("review", 1, 0, 500)]
+    record.save()
+    assert session._read_by_each(tmp_path) == ["law: documents opened 2, characters read 160", "sector: documents opened 0, characters read 7",
+                                               "assessments: documents opened 0, characters read 0"]
+
+
 def test_a_draft_that_fails_the_check_is_not_handed_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setattr(reader, "checked", lambda _: a.record())
-    kept_answers(tmp_path, law=a.answer(a.statement("p2", "The Bank supervises banks.", quoted="A quote that stands in no document that was read.")))
+    invented = a.statement("p2", "SECRET words.", quoted="A quote that stands in no document that was read.")
+    kept_answers(tmp_path, law=a.answer(*[invented] * 40))
     assert session.main(["draft", "review", str(tmp_path)]) == 1
     assert not server.draft_file(tmp_path, "review").exists()
-    assert capsys.readouterr().out.startswith("research: the draft did not pass the check (")
+    said = capsys.readouterr().out
+    assert said.endswith("research: rule broken, quotation not read: 40\nresearch: the draft did not pass the check (too_many_failed)\n")
+    assert "left out 40" in said and "SECRET" not in said and "no document" not in said
+    assert json.loads((tmp_path / joined.REFUSAL_FILE).read_text(encoding="utf-8")) == {"reason": "too_many_failed"}
+    # an answer of a wrong form: the place in the form is named, never a word of the answer
+    kept_answers(tmp_path, law={**a.answer(a.power()), "SECRET": 1})
+    assert session.main(["draft", "review", str(tmp_path)]) == 1
+    said = capsys.readouterr().out
+    assert "(shape)\nresearch: where: law: answer: a field that is not in the form\n" in said and "SECRET" not in said
+    kept_answers(tmp_path, review={"operations": [{"op": "mark", "id": "SECRET", "reason": "quote_does_not_support", "other": None, "topic": None}]})
+    assert session.main(["draft", "conclusions", str(tmp_path)]) == 1
+    said = capsys.readouterr().out
+    assert said.endswith("(review_answer)\nresearch: where: operation 0: id\n") and "SECRET" not in said
     assert session.main(["draft", "law", str(tmp_path)]) == 1 and session.main(["draft", "georgian", str(tmp_path)]) == 1
 
 

@@ -17,6 +17,7 @@ from typing import Any
 from ingest.research import form, reader, skills
 
 _LIMIT = re.compile(r"(?:claude (?:ai )?usage limit reached|you['’]ve (?:hit|reached) your (?:[\w-]+ ){0,2}limit)(?!\w)", re.IGNORECASE)
+REFUSAL_FILE = "refused.json"  # why a draft was not made; its folder is the reader's, where no session can write
 _FENCE = re.compile(r"^```(?:json)?\s*|\s*```$")
 
 
@@ -76,6 +77,11 @@ def keep_answer(folder: Path, session: str, found: Mapping[str, Any]) -> None:
 
 
 # ── the result ─────────────────────────────────────────────────────────────────────────────────────────────────────
+def keep_refusal(folder: Path, reason: str) -> None:
+    """Why a draft was not made: no later session runs then, and the page must say this reason, not "no answer"."""
+    (folder / REFUSAL_FILE).write_text(json.dumps({"reason": reason}), encoding="utf-8", newline="\n")
+
+
 def join(folder: Path, request: Mapping[str, Any], run: str) -> dict[str, Any]:
     """The run's one result: every session's answer, what was read, the methods; or only the reason why there is none.
     It names its request and its run (GITHUB_RUN_ID), so that `store` can refuse the result of another. Of the reader's
@@ -88,6 +94,8 @@ def join(folder: Path, request: Mapping[str, Any], run: str) -> dict[str, Any]:
             kept[session] = json.loads(file.read_text(encoding="utf-8"))
     if any(k["limit"] for k in kept.values()):
         return {**whose, "reason": "plan_limit"}
+    if (refusal := folder / REFUSAL_FILE).exists():
+        return {**whose, "reason": json.loads(refusal.read_text(encoding="utf-8"))["reason"]}
     if any(session not in kept or kept[session]["answer"] is None for session in sessions(request)):
         return {**whose, "reason": "no_answer"}
     record, opened = reader.checked(folder), {d["number"]: d["opened_at"] for d in reader.Record(folder).documents}

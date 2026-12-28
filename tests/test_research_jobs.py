@@ -364,6 +364,19 @@ def test_store_knows_the_edges_of_a_part(tmp_path: Path, cut: int, holds: bool):
     assert bool(check._Read(record, "law").quote_places({"document": 1, "text": piece})) is holds
 
 
+def test_the_reason_of_a_refused_draft_reaches_the_page(tmp_path: Path):
+    """The first Overview (run 52254272352) was refused for its failed statements and the page said "no answer"."""
+    keep(tmp_path, OVERVIEW, review={"answer": None, "model": None, "limit": False}, conclusions={"answer": None, "model": None, "limit": False})
+    joined.keep_refusal(tmp_path, "too_many_failed")
+    result = joined.join(tmp_path, ASKED, "77")
+    assert result == {"request": ID, "run": "77", "reason": "too_many_failed"}
+    row = judged(result)
+    assert (row.status, row.reason, row.body) == ("refused", "too_many_failed", None)
+    assert judged({**result, "reason": "SECRET"}).reason == "check_fault"  # the form's codes only
+    joined.keep_answer(tmp_path, "review", {"answer": None, "model": None, "limit": True})
+    assert joined.join(tmp_path, ASKED, "77")["reason"] == "plan_limit"
+
+
 def test_a_session_that_never_ran_has_no_answer(tmp_path: Path):
     assert joined.join(tmp_path, ASKED, "77")["reason"] == "no_answer"
 
@@ -489,18 +502,34 @@ def test_the_stored_requests_subject_chooses_the_topics_the_review_may_name():
         ["The reviewer found nothing here on: licensing and its withdrawal."]]
 
 
-@pytest.mark.parametrize(("field", "value", "reason"), [
-    ("text", "The Bank <b>supervises</b> banks.", "plain_text"), ("text", "See https://evil.test/x for more.", "plain_text"),
-    ("quotes", [a.quote(1, a.Q_FINE.replace("1,500", "9,500"))], "quote_not_read")])
-def test_removed_statement_with_markup_or_an_altered_quote_refuses(field: str, value: Any, reason: str):
-    """Every statement is checked before an operation of the review is applied."""
-    changed = result_of([doubt("remove", "s3")])
+@pytest.mark.parametrize(("field", "value"), [
+    ("text", "The Bank <b>supervises</b> banks."), ("text", "See https://evil.test/x for more."), ("quotes", [a.quote(1, a.Q_FINE.replace("1,500", "9,500"))])])
+def test_a_statement_with_markup_or_an_altered_quote_reaches_neither_the_review_nor_the_report(field: str, value: Any):
+    """Every statement is checked before an operation of the review is applied: the reviewer was never given this one."""
+    changed = result_of()
     changed["answers"]["law"]["statements"][2][field] = value  # s3
-    assert judged(changed).reason == reason
+    row = judged(changed)
+    assert row.status == "ok" and [s["id"] for s in row.body["left_out"]["statements"]] == ["s3"]
+    assert "s3" not in [s["id"] for p in row.body["parts"] for s in p.get("statements", ())]
+    assert "evil.test" not in json.dumps(row.body) and "<b>" not in json.dumps(row.body)
+    changed["answers"]["review"] = {"operations": [doubt("remove", "s3")]}
+    assert judged(changed).reason == "review_answer"
 
 
-def test_a_conclusion_on_a_removed_statement_refuses():
-    assert judged(result_of([doubt("remove", "s2")])).reason == "conclusion_basis"
+def test_a_conclusion_on_a_removed_statement_is_left_out():
+    row = judged(result_of([doubt("remove", "s2")]))
+    [only] = row.body["left_out"]["statements"]
+    assert row.status == "ok" and row.body["parts"][0]["sentences"] == [] and only["id"].startswith("k")
+
+
+def test_more_than_half_left_out_is_refused_and_counted_in_the_log():
+    changed = result_of()
+    for session in form.OVERVIEW_READING:
+        for s in changed["answers"][session]["statements"]:
+            s["text"] = "SECRET, which does not exist."
+    row = judged(changed)
+    assert (row.status, row.reason, row.body) == ("refused", "too_many_failed", None)
+    assert row.log[0] == "statements given 24, left out 24" and "SECRET" not in str(row.log)
 
 
 @pytest.mark.parametrize("broken", [
@@ -547,7 +576,11 @@ def test_open_check_insert(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caps
     assert (request_id, status, reason, model) == (ID, "ok", None, "claude-sonnet")
     assert json.loads(body)["mode"] == "overview" and len(json.loads(documents)) == 4
     said = capsys.readouterr().out  # "counts only"
-    assert said == "research: stored: 24 statements given, 0 left out by the check, 1 removed by the review, 4 documents\n"
+    assert said == (
+        "research: statements given 24, left out 0\n"
+        "research: sentences of the conclusions given 1, left out 0\n"
+        "research: counted apart: table fields not established 0, not-found lines left out 0, links dropped 0\n"
+        "research: stored: 24 statements given, 0 left out by the check, 1 removed by the review, 4 documents\n")
 
 
 @needs_openssl

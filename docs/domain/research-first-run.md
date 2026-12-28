@@ -267,6 +267,12 @@ there.
 - When `store` is green its log ends with `research: stored: … statements given, … left out by the check, … removed by
   the review, … documents`, and the report stands at the top of the list on
   <https://market-intel-gold.vercel.app/regulatory/research>.
+- **What the check left out** (the owner's order of 2026-12-28): when anything was left out, a notice stands on top of
+  the report — "The check by code: … statements given, … left out." At the very end, closed until you open it, stands
+  "Left out by the check": each such statement with the rule it broke. None of it is reliable. A report is refused
+  only when more than half of the statements are left out, or an answer is missing or has a wrong form.
+- **The run's public log** says in fixed words and numbers: for each reading session the documents opened and the
+  characters read (a passage read twice counts once), the statements given and left out, and how many broke each rule.
 - When the run is red, the same list shows the request as "Refused" with one plain reason, or still as "Not run yet"
   when the run stopped before it could store anything.
 

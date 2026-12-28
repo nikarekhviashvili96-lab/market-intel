@@ -237,19 +237,42 @@ def reviewed(folder: Path, request: Mapping[str, Any], with_review: bool) -> che
     return review.apply(given, read)
 
 
+def _read_by_each(folder: Path) -> list[str]:
+    """For each reading session, how many documents it opened and how many characters of them it was handed."""
+    record, lines = reader.Record(folder), []
+    for name in form.OVERVIEW_READING:
+        read: dict[int, set[int]] = {}
+        for session, number, start, end in record.parts:
+            if session == name:
+                read.setdefault(number, set()).update(range(start, end))  # a passage read twice counts once
+        lines.append(f"{name}: documents opened {len(record.session(name)['opened'])}, characters read {sum(map(len, read.values()))}")
+    return lines
+
+
 def draft(session: str, folder_name: str) -> int:
     folder = Path(folder_name)
     request = _request(folder)
     if request["mode"] != "overview" or session not in ("review", "conclusions"):
         raise prepare.Stop("no draft is made for this session")
+    if session == "review":
+        for line in _read_by_each(folder):
+            print(f"research: {line}")
     try:
         report = reviewed(folder, request, with_review=session == "conclusions")
     except check.Refused as exc:
-        print(f"research: the draft did not pass the check ({exc.reason if exc.reason in form.REFUSALS else 'check_fault'})")
+        reason = exc.reason if exc.reason in form.REFUSALS else "check_fault"
+        joined.keep_refusal(folder, reason)
+        for line in check.counted(exc.report) if exc.report else ():
+            print(f"research: {line}")
+        print(f"research: the draft did not pass the check ({reason})")
+        if reason in ("shape", "review_answer"):
+            print(f"research: where: {exc.detail}")  # places of the form and numbers, never a word of the answer
         return 1
     if session == "review":
         material = review.material(report, "overview")
         pieces = _pieces({"parts": material["parts"]}, material["statements"])
+        for line in check.counted(report):
+            print(f"research: {line}")
     else:
         given = review.editor_draft(report)
         pieces = _pieces({"withheld": given["withheld"]}, given["statements"])
@@ -271,6 +294,8 @@ def seal(folder_name: str, out: str) -> int:
     print("research: the result is sealed")
     row = store.judge(result, request, os.environ["GITHUB_RUN_ID"])  # `store` judges again and decides; this is for the log only
     print(f"research: the check on this machine: {row.status}" + (f" ({row.reason})" if row.reason else ""))
+    for line in row.log:
+        print(f"research: {line}")
     return 0
 
 

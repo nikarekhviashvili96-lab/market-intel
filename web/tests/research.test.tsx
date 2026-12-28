@@ -86,6 +86,39 @@ describe("the report page", () => {
     expect(screen.queryByTestId("research-removed"), "nothing removed, no such part").toBeNull();
   });
 
+  it("what the check left out: the count on top, and at the end a closed list that says it is not reliable", () => {
+    show();
+    const notice = screen.getByTestId("research-check-notice");
+    expect(notice.textContent).toBe("The check by code: 17 statements given, 1 left out.");
+    expect(notice.compareDocumentPosition(screen.getByTestId("research-part-p1")) & Node.DOCUMENT_POSITION_FOLLOWING, "above the conclusions").toBeTruthy();
+    const list = screen.getByTestId("research-left-out") as HTMLDetailsElement;
+    expect(list.tagName === "DETAILS" && !list.open, "closed by default").toBe(true);
+    expect(list.parentElement!.lastElementChild, "the last thing on the page").toBe(list);
+    expect(list.querySelector("summary")!.textContent).toBe("Left out by the check (1)");
+    for (const words of ["Not reliable", "The Bank supervises 4321 banks.", "It holds a number that does not stand in the documents or statements it rests on.", "s9 · Who the authority is"]) expect(list.textContent).toContain(words);
+    expect(document.getElementById("s9"), "nothing of the report can lead to it").toBeNull();
+    expect(screen.getAllByText(/4321/), "it stands nowhere else").toHaveLength(1);
+    cleanup();
+    show({ ...BODY, check_notice: null, left_out: null });
+    expect(screen.queryByTestId("research-check-notice")).toBeNull();
+    expect(screen.queryByTestId("research-left-out")).toBeNull();
+  });
+
+  it("a left-out statement is text only, its unknown documents are not named, and its document is no page read", () => {
+    const X = '<img src=x onerror="window.__hit=1">';
+    const entry = { id: "s9", part: `part ${X}`, text: `text ${X}`, fields: [`field ${X}`], quotes: [{ document: null, text: `quote ${X}`, translation: `translation ${X}` }], documents: [5], rules: [`rule ${X}`] };
+    const body = { ...BODY, left_out: { heading: "Left out by the check", note: "Not reliable.", statements: [entry, null, 7, { id: "x y" }] },
+      documents: [...BODY.documents, { number: 5, listed: false, address: "javascript:window.__hit=1", title: "Fifth", label_text: "Official" }] };
+    const { container } = show(body);
+    const list = screen.getByTestId("research-left-out");
+    for (const words of ["part", "text", "field", "quote", "translation", "rule"]) expect(list.textContent).toContain(`${words} ${X}`);
+    expect(container.querySelectorAll("img, script")).toHaveLength(0);
+    expect(within(list).queryAllByRole("link", { hidden: true })).toHaveLength(0);
+    expect(screen.getByTestId("research-facts").textContent).toContain("4 pages read");
+    // the same limits as the report's own statements
+    expect(parseReportBody({ ...body, left_out: { ...body.left_out, statements: Array(2001).fill(entry) } })).toBeNull();
+  });
+
   it("a conclusion leads to the statements it rests on", () => {
     show();
     const links = within(screen.getByTestId("research-part-p1")).getAllByRole("link");
@@ -164,7 +197,7 @@ describe("the report page", () => {
   it("a body with far more statements or quotes than a run can store is refused, however they are spread", () => {
     const { quotes, ...s } = BODY.parts[1].statements[0];
     const spread = (statements: number, quotesEach: number) => ({
-      ...BODY,
+      ...BODY, left_out: null,
       removed: { heading: "Removed", statements: Array(statements / 5).fill({ ...s, quotes: Array(quotesEach).fill(quotes[0]) }) },
       parts: [1, 2, 3, 4].map((n) => ({ id: `p${n}`, heading: "Part", statements: Array(statements / 5).fill({ ...s, quotes: Array(quotesEach).fill(quotes[0]) }) })),
     });
