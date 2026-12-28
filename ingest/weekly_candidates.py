@@ -18,7 +18,7 @@ from ingest import newsletter_terms, weekly_terms
 from ingest.ai_news import is_ai_headline
 from ingest.digest_facts import item_id
 from ingest.newsletter_sources import clean_text
-from ingest.weekly_facts import Week, day_text
+from ingest.weekly_facts import OwnDates, Week, day_text
 
 RADAR_TITLES = 20
 HEADLINES = 40
@@ -159,6 +159,6 @@ SQL_ITEMS = (
 )
 
 
-def load_items(conn: Any, week: Week) -> list[Item]:
+def load_items(conn: Any, week: Week | OwnDates) -> list[Item]:
     return [Item(*row) for row in
             conn.execute(SQL_ITEMS, (week.start, week.end, sorted(weekly_terms.COMPANIES))).fetchall()]

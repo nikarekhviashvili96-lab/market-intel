@@ -1,0 +1,148 @@
+# The Weekly letter, started by hand (SPEC-0020; the owner's order of 2026-12-28, PLAN-0011's deviation of that day). It
+# is started by "Generate weekly letter" at Markets → Weekly, which stores the owner's request — the week, or the owner's
+# own dates — and passes its id here. No schedule: the Saturday letter is a later, separate thing.
+#
+# It is the `write` job of newsletter.yml built again for the weekly kind — ingest/weekly.py `prepare`, Claude through
+# claude-code-action with the owner's subscription token, `guard` — in a file, a group and a count of runs of its own, so
+# that nothing here can hold up, cancel or use up a start of the newsletter. ingest/weekly_start.py refuses a start from
+# the 2nd 20:00 to the 3rd 12:00 UTC, while the newsletter is being written.
+#
+# The repository, its run pages and its logs are public: the owner's choice travels only through the database, the run's
+# name holds no request, full output and the step summary stay off, no file is uploaded, and the log shows counts.
+name: weekly
+run-name: weekly generated
+
+on:
+  workflow_dispatch:
+    inputs:
+      request:
+        description: The id of the request the site stored (start a letter at Markets → Weekly)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  weekly:
+    # The Weekly's own group: a letter never waits for the newsletter's writer, never holds it up and never takes its place
+    concurrency:
+      group: weekly-writer
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Stop when GitHub's debug log is on (the log is public, and it could show source texts)
+        if: runner.debug == '1'
+        run: |
+          echo "weekly: stopped, because debug logging is on; start the run again without it"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        id: python
+        with:
+          python-version: "3.12"
+      # The runner's own Python and the standard library only: nothing is installed, no secret is given and nothing is read
+      # before this answer. A run that waited in the group is asked when its turn comes.
+      - name: May a letter start now? (a stored request, and not while the newsletter is being written)
+        env:
+          ISSUE_REQUEST: ${{ inputs.request }}
+        run: python ingest/weekly_start.py
+      - name: Restore the cached .venv
+        id: venv
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('ingest/requirements.txt') }}
+      - name: The project's .venv from the pinned ingest/requirements.txt
+        if: steps.venv.outputs.cache-hit != 'true'
+        run: bash scripts/setup_venv.sh
+      - name: Reading sources (counts only in the log)
+        id: prepare
+        env:
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          # fixed here: this file writes one kind, always asked for by the owner, and its days stand in the stored request
+          ISSUE_KIND: weekly
+          ISSUE_ORIGIN: generated
+          ISSUE_PERIOD: ""
+          ISSUE_REQUEST: ${{ inputs.request }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.weekly prepare writer "$RUNNER_TEMP/weekly.json"'
+      - name: The writer's instructions and answer shape
+        id: prompt
+        env:
+          OWN_DATES: ${{ steps.prepare.outputs.own_dates }}
+        run: |
+          {
+            echo "schema=$(python -c 'import json; print(json.dumps(json.load(open("ingest/weekly_schema.json")), separators=(",", ":")))')"
+            echo "text<<PROMPT_END"
+            cat ingest/weekly_prompt.md
+            if [ "$OWN_DATES" = "true" ]; then cat ingest/weekly_own_dates.md; fi
+            echo "PROMPT_END"
+          } >> "$GITHUB_OUTPUT"
+      # The limits, the one tool and the denied files of both attempts are those of newsletter.yml's `write` job, to the
+      # letter, and for the reasons written there; tests/test_weekly_workflow.py compares the two jobs line by line.
+      - name: Writing
+        id: writer
+        continue-on-error: true  # no answer → the guard stores the issue as refused and fails the run
+        timeout-minutes: 8
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          prompt: ${{ steps.prompt.outputs.text }}
+          claude_args: >-
+            --model sonnet
+            --max-turns 30
+            --permission-mode default
+            --allowedTools "Read(./writer/index.json),Read(./writer/sources-1.json),Read(./writer/sources-2.json),Read(./writer/sources-3.json),Read(./writer/sources-4.json),Read(./writer/sources-5.json),Read(./writer/sources-6.json),Read(./writer/sources-7.json),Read(./writer/sources-8.json),Read(./writer/sources-9.json),Read(./writer/sources-10.json),Read(./writer/sources-11.json)"
+            --setting-sources user
+            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Task,TodoWrite,Read(//proc/**),Read(/${{ runner.temp }}/**),Read(./.git/**),Read(./.venv/**),Read(./.claude/**),Read(./.githooks/**),Read(./.github/**),Read(./.obsidian/**),Read(./design/**),Read(./docs/**),Read(./evals/**),Read(./ingest/**),Read(./memory/**),Read(./orchestration/**),Read(./research/**),Read(./scripts/**),Read(./supabase/**),Read(./tasks/**),Read(./tests/**),Read(./tools/**),Read(./web/**),Read(./.editorconfig),Read(./.env.example),Read(./.gitattributes),Read(./.gitignore),Read(./AGENTS.md),Read(./CLAUDE.md),Read(./LICENSE),Read(./README.md),Read(./REVIEW.md),Read(./intent.md),Read(./plan.md),Read(./process.md),Read(./progress.md),Read(./pyproject.toml)"
+            --json-schema '${{ steps.prompt.outputs.schema }}'
+      - name: Checking the first answer (format faults only → a second attempt with the list)
+        id: check
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.weekly guard "$RUNNER_TEMP/weekly.json" "${EXECUTION_FILE:-missing}" --feedback writer/feedback.json'
+      - name: Writing, the second attempt with the list of faults
+        id: retry
+        if: ${{ !cancelled() && steps.check.outputs.retry == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 6
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          prompt: |
+            ${{ steps.prompt.outputs.text }}
+
+            Second attempt: your first answer broke the rules listed in ./writer/feedback.json (`problems`; your first
+            answer is `first_answer`). Read that file and the prepared files, fix every listed problem, keep what was
+            right, and answer again in full with the structured output only.
+          claude_args: >-
+            --model sonnet
+            --max-turns 30
+            --permission-mode default
+            --allowedTools "Read(./writer/index.json),Read(./writer/sources-1.json),Read(./writer/sources-2.json),Read(./writer/sources-3.json),Read(./writer/sources-4.json),Read(./writer/sources-5.json),Read(./writer/sources-6.json),Read(./writer/sources-7.json),Read(./writer/sources-8.json),Read(./writer/sources-9.json),Read(./writer/sources-10.json),Read(./writer/sources-11.json),Read(./writer/feedback.json)"
+            --setting-sources user
+            --disallowedTools "Bash,Edit,Write,MultiEdit,NotebookEdit,WebFetch,WebSearch,Glob,Grep,Task,TodoWrite,Read(//proc/**),Read(/${{ runner.temp }}/**),Read(./.git/**),Read(./.venv/**),Read(./.claude/**),Read(./.githooks/**),Read(./.github/**),Read(./.obsidian/**),Read(./design/**),Read(./docs/**),Read(./evals/**),Read(./ingest/**),Read(./memory/**),Read(./orchestration/**),Read(./research/**),Read(./scripts/**),Read(./supabase/**),Read(./tasks/**),Read(./tests/**),Read(./tools/**),Read(./web/**),Read(./.editorconfig),Read(./.env.example),Read(./.gitattributes),Read(./.gitignore),Read(./AGENTS.md),Read(./CLAUDE.md),Read(./LICENSE),Read(./README.md),Read(./REVIEW.md),Read(./intent.md),Read(./plan.md),Read(./process.md),Read(./progress.md),Read(./pyproject.toml)"
+            --json-schema '${{ steps.prompt.outputs.schema }}'
+      - name: Checking every number, date and link, then storing the letter (or storing it as refused and failing)
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        env:
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
+          RETRY_FILE: ${{ steps.retry.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.weekly guard "$RUNNER_TEMP/weekly.json" "${EXECUTION_FILE:-missing}" ${RETRY_FILE:+"$RETRY_FILE"}'
+      - name: Remove the sources and Claude's output from the runner
+        if: always()
+        env:
+          EXECUTION_FILE: ${{ steps.writer.outputs.execution_file }}
+          RETRY_FILE: ${{ steps.retry.outputs.execution_file }}
+        run: rm -f writer/*.json "$RUNNER_TEMP/weekly.json" "$RUNNER_TEMP/weekly-first-answer.json" ${EXECUTION_FILE:+"$EXECUTION_FILE"} ${RETRY_FILE:+"$RETRY_FILE"}
