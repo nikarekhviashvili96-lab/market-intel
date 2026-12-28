@@ -37,6 +37,7 @@ PAGE_TEXTS = ("none_stated", "not_original", "ai_translation", "press_only", "ch
 TABLE_QUOTE = "quote from a table that could not be read"  # the rule's fixed word in `Report.problems`
 # The other rules by which a whole statement is left out; form.RULES holds each in plain words for the page.
 QUOTE_NOT_READ, DOCUMENT_NOT_READ, PLAIN_TEXT = "quotation not read", "document not read", "plain text"
+OTHER_QUESTION = "question of another session"  # of a statement that follows a research plan (findings.py)
 BASIS, LENGTH, NOT_GEORGIAN = "basis of a conclusion", "length of the conclusions", "not Georgian"
 # Refused addresses a report names; the rest are counted. A refusal by terms or by robots rules already read costs no
 # request, so no limit of the reader bounds their number; and the page shows 100 sentences of a part.
@@ -521,6 +522,12 @@ def _name_requirements(statements: Sequence[dict[str, Any]], request: Request) -
             row.update(title=titles[row["id"]], chosen_by_ai=False)
 
 
+def line_rules(line: str) -> list[str]:
+    """The rules a line of "not found" breaks: the report prints it, so it may hold no claim and no grade."""
+    return [rule for rule, breaks in ((PLAIN_TEXT, not t.is_plain(line)), ("absence wording", t.says_absent(line)),
+                                      ("grade in prose", bool(t.grade_words(line, strict=True)))) if breaks]
+
+
 def check_reading(answers: Mapping[str, Any], record: Record, request: Request) -> Report:
     """The reading sessions' answers as one checked report. Every statement gets its id here, by code and before any is
     left out, so that the same answers always give the same ids."""
@@ -542,10 +549,8 @@ def check_reading(answers: Mapping[str, Any], record: Record, request: Request) 
                 report.note(f"links of {session}", [DOCUMENT_NOT_READ])
             elif n not in report.links:
                 report.links.append(n)
-        for x in answer["not_found"]:  # printed in the report too, so it may hold no claim and no grade
-            broken = [rule for rule, breaks in ((PLAIN_TEXT, not t.is_plain(x)), ("absence wording", t.says_absent(x)),
-                                                ("grade in prose", bool(t.grade_words(x, strict=True)))) if breaks]
-            if broken:
+        for x in answer["not_found"]:
+            if broken := line_rules(x):
                 report.lines += 1
                 report.note(f"not found of {session}", broken[:1])
             elif x not in report.not_found:

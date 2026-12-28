@@ -1,0 +1,193 @@
+"""The rounds of a research plan, decided by code (the owner's order of 2026-12-28, points 4 and 5): which session gets which
+questions, what goes out again, and whether there is a third round.
+
+- What the lead researcher wrote is data. It reaches a later session only through `read_request` and `read_draft`, between
+  the run's marks (security review of 2026-12-28, U1), from the files this module writes into the reader's folder.
+- After the first round every question goes out again that has neither an answer that held nor three honest searches
+  (gaps.py), with it what the lead researcher added and the answers it found thin.
+- A third round there is only for main questions that are still open, and only while the job's time and the run's money
+  allow what must follow it.
+- Nothing is printed here; `session.py` prints counts.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+from ingest.research import check, findings, form, gaps, plan, reader, roles, shown
+
+TBILISI = dt.timezone(dt.timedelta(hours=4))
+PLAN, STATE = "plan.json", "rounds.json"
+MOST_THIN = 6  # answered questions the lead researcher may send out again
+MOST_MINUTES = 230  # of the job when a third round starts: the review, the corrections and the editor need the rest
+LEAD_SECOND_SCHEMA = form.object_of(questions=plan.MORE_SCHEMA["properties"]["questions"], thin=form.list_of(form.text_of(4), MOST_THIN))
+_ASKED = ("id", "question", "main", "where", "search_en", "search_local")
+MOST_TITLE = 200
+
+
+def schema(session: str) -> dict[str, Any]:
+    return {roles.LEAD: plan.SCHEMA, roles.LEAD_SECOND: LEAD_SECOND_SCHEMA}.get(session, findings.SCHEMA)
+
+
+# ── the files of a run ─────────────────────────────────────────────────────────────────────────────────────────────
+def _write(file: Path, value: object) -> None:
+    file.write_text(json.dumps(value, ensure_ascii=False), encoding="utf-8", newline="\n")
+
+
+def _read(file: Path) -> Any:
+    return json.loads(file.read_text(encoding="utf-8"))
+
+
+def material_file(folder: Path, session: str) -> Path:
+    """What `read_request` hands a session beside the request's fields."""
+    return folder / f"given-{session}.json"
+
+
+def _today(now: dt.datetime) -> str:
+    return now.astimezone(TBILISI).date().isoformat()
+
+
+def start(folder: Path, now: dt.datetime) -> None:
+    """The run begins: the time its limit counts from, and the date for the lead researcher."""
+    _write(folder / STATE, {"started": now.isoformat(), "given": {}})
+    _write(material_file(folder, roles.LEAD), {"today": _today(now)})
+
+
+def given(folder: Path) -> dict[str, list[str]]:
+    """Session → the questions it was sent, for the sessions that were."""
+    return _read(folder / STATE)["given"]
+
+
+def the_plan(folder: Path) -> plan.Plan:
+    return plan.read(_read(folder / PLAN))
+
+
+def _answer(folder: Path, session: str) -> Any:
+    file = folder / f"answer-{session}.json"
+    return _read(file)["answer"] if file.exists() else None
+
+
+def _send(folder: Path, shares: Mapping[str, Sequence[str]], materials: Mapping[str, Mapping[str, Any]]) -> None:
+    state = _read(folder / STATE)
+    state["given"].update({session: list(ids) for session, ids in shares.items()})
+    for session, material in materials.items():
+        _write(material_file(folder, session), material)
+    _write(folder / STATE, state)
+
+
+# ── the first round ────────────────────────────────────────────────────────────────────────────────────────────────
+def first(folder: Path, now: dt.datetime) -> plan.Plan:
+    """The lead researcher's plan, checked and fixed, and its questions shared among the six reading sessions. A
+    PlanError goes up: without a plan nothing is researched."""
+    made = plan.first(_answer(folder, roles.LEAD))
+    _write(folder / PLAN, made.kept())
+    shares = {session: made.of(n) for n, session in enumerate(roles.READING, 1)}
+    _send(folder, {session: [q["id"] for q in questions] for session, questions in shares.items()},
+          {session: {"today": _today(now), "official_language": made.official_language, "questions": [_asked(q) for q in questions]}
+           for session, questions in shares.items()})
+    return made
+
+
+def _asked(question: Mapping[str, Any]) -> dict[str, Any]:
+    return {name: question[name] for name in _ASKED}
+
+
+# ── after a round ──────────────────────────────────────────────────────────────────────────────────────────────────
+def found_so_far(folder: Path) -> findings.Found:
+    """Every answer so far, after the check."""
+    sent = given(folder)
+    return findings.check_answers({session: _answer(folder, session) for session in sent}, reader.checked(folder), sent)
+
+
+def still_open(folder: Path, found: findings.Found, country: str) -> list[gaps.Gap]:
+    sessions = [gaps.Session(ids, found.named[session], shown.queries(folder, session)) for session, ids in given(folder).items()]
+    return gaps.after(the_plan(folder).questions, found.statements, sessions, country)
+
+
+def never_answered(folder: Path, found: findings.Found) -> bool:
+    """Questions whose every session ended without an answer: the run has no report then."""
+    sent = given(folder)
+    asked = {q for session in roles.READING for q in sent.get(session, ())}  # one of the lead's later questions may fail alone
+    return any(all(found.named[session] is None for session, ids in sent.items() if q in ids) for q in asked)
+
+
+def draft_for_the_lead(folder: Path, country: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+    """What the lead researcher sees after the first round: its plan with what is open, the counts, and the statements
+    that held. No word of a page but what stands in a statement."""
+    found = found_so_far(folder)
+    left = {gap.question: gap for gap in still_open(folder, found, country)}
+    answers = [s["question"] for s in found.statements]
+    questions = [{**_asked(q), "statements": answers.count(q["id"]),
+                  "state": "open" if q["id"] in left else "answered" if q["id"] in answers else "searched, not found"} for q in the_plan(folder).questions]
+    return ({"questions": questions, "statements_left_out": found.failed},
+            [{name: s[name] for name in ("id", "question", "text", "level", "article", "press")} for s in found.statements])
+
+
+def second(folder: Path, country: str, now: dt.datetime) -> dict[str, list[str]]:
+    """The second round: session → its questions. Without an answer of the lead researcher, or with one that is not as
+    agreed, the code's own list goes out alone."""
+    made, found = the_plan(folder), found_so_far(folder)
+    answer, thin = _answer(folder, roles.LEAD_SECOND), []
+    before = len(made.questions)
+    if answer is not None and not form.shape_problems(answer, LEAD_SECOND_SCHEMA):
+        answered = gaps.answered(found.statements)
+        thin = [q["id"] for q in made.questions if q["id"] in answer["thin"] and q["id"] in answered]
+        try:
+            made = plan.more(made, {"questions": answer["questions"]})
+        except plan.PlanError:
+            pass
+        _write(folder / PLAN, made.kept())
+    left = [gap.question for gap in still_open(folder, found, country) if gap.question in {q["id"] for q in made.questions[:before]}]
+    ids = [*left, *(q for q in thin if q not in left), *(q["id"] for q in made.questions[before:])]
+    shares = dict(zip(roles.AGAIN, gaps.split(ids, len(roles.AGAIN))))
+    _send(folder, shares, {session: _material(folder, made, found, country, share, now) for session, share in shares.items()})
+    return shares
+
+
+def third(folder: Path, country: str, now: dt.datetime) -> list[str]:
+    """The questions of the third round: the main ones that are still open, when time and money are left for it."""
+    found = found_so_far(folder)
+    ids = gaps.main_open(still_open(folder, found, country))
+    minutes = (now - dt.datetime.fromisoformat(_read(folder / STATE)["started"])).total_seconds() / 60
+    rest = roles.MOST_USD[roles.THIRD] + roles.AFTER_THE_ROUNDS_USD
+    if not ids or not 0 <= minutes < MOST_MINUTES or spent(folder) + rest > roles.MOST_USD_A_RUN:
+        return []
+    _send(folder, {roles.THIRD: ids}, {roles.THIRD: _material(folder, the_plan(folder), found, country, ids, now)})
+    return ids
+
+
+def spent(folder: Path) -> float:
+    """The list price of the sessions so far. One that ran and did not say its price counts as its most."""
+    total = 0.0
+    for session in roles.ALL:
+        file = folder / f"answer-{session}.json"
+        if file.exists():
+            usd = _read(file).get("usage", {}).get("usd")
+            total += roles.MOST_USD[session] if usd is None else usd
+    return total
+
+
+def _material(folder: Path, made: plan.Plan, found: findings.Found, country: str, ids: Sequence[str], now: dt.datetime) -> dict[str, Any]:
+    """What a session of a later round is given: its questions with what is known of each, and the run's documents."""
+    counted = {gap.question: gap for gap in still_open(folder, found, country)}
+    questions = []
+    for q in made.questions:
+        if q["id"] in ids:
+            gap = counted.get(q["id"])
+            questions.append({**_asked(q), "searches_that_count": gap.searches if gap else 0,
+                              "a_search_in_the_official_language_counts": gap.has_local if gap else False,
+                              "statements_there": [{"id": s["id"], "text": s["text"]} for s in found.statements if s["question"] == q["id"]]})
+    questions.sort(key=lambda q: ids.index(q["id"]))
+    record, documents = reader.Record(folder), reader.checked(folder).documents
+    return {"today": _today(now), "official_language": made.official_language, "questions": questions,
+            "documents": [{"document": d.number, "title": _title(d, found)} for d in documents.values()],
+            "refused": [{"refusal": r["number"], "address": r["asked"]} for r in record.refusals
+                        if r["why"] in reader.RETRIED and len(record.tries.get(r["asked"], [])) == 1]}
+
+
+def _title(document: check.Document, found: findings.Found) -> str:
+    return (found.sources.get(document.number) or {}).get("title") or document.title[:MOST_TITLE]

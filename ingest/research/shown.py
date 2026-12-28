@@ -34,7 +34,7 @@ from pathlib import Path
 
 import httpx
 
-from ingest.research import fetch
+from ingest.research import fetch, roles
 
 NAME = "shown.jsonl"
 SEARCHES = "searches"
@@ -42,6 +42,7 @@ TRIED = "tried"
 QUERIES = "queries.jsonl"  # the searches let through: the session's fixed name and the words
 MAX_QUERY = 400  # characters kept of a search
 SESSIONS = ("probe", "fail", "law", "sector", "assessments")  # the sessions that have WebSearch; a hook is given one of these names
+_KNOWN = (*SESSIONS, *roles.SEARCHING)  # with those the workflow does not start yet
 MOST_CAP = 200  # the client's own default cap; ours is never above it
 REFUSED = "The search limit of this session is reached; go on with what you have."
 BLOCK = 2  # "Exit with code 2 to block the action" (https://code.claude.com/docs/en/hooks, read 2026-12-27)
@@ -141,7 +142,7 @@ def environment(folder: Path) -> list[tuple[str, int, str]]:
 
 
 def hook(given: str, folder: Path, proc: Path = Path("/proc"), pid: int | None = None, session: str | None = None) -> int:
-    if session is not None and session not in SESSIONS:
+    if session is not None and session not in _KNOWN:
         raise ValueError("no session of this name")
     seen = above(proc, os.getpid() if pid is None else pid)
     held = any(is_forbidden(name) for names in (set(os.environ), *seen) for name in names)
@@ -187,7 +188,7 @@ def _take_a_place(folder: Path, session: str, cap: int) -> bool:
 
 def before(folder: Path, session: str, cap: str) -> int:
     """The hook before WebSearch: 0 lets the search through, BLOCK refuses it. A fault goes up, and `main` refuses."""
-    if session not in SESSIONS or not (cap.isascii() and cap.isdecimal()) or not 1 <= int(cap) <= MOST_CAP or not folder.is_dir():
+    if session not in _KNOWN or not (cap.isascii() and cap.isdecimal()) or not 1 <= int(cap) <= MOST_CAP or not folder.is_dir():
         raise ValueError("the hook before a search was not started as the workflow starts it")
     let = searches(folder, session) < int(cap) and _take_a_place(folder, session, int(cap))
     with (folder / TRIED).open("a", encoding="utf-8", newline="\n") as file:

@@ -13,6 +13,7 @@
   code: the sessions of a run follow one another and share it. A document's bytes and text stand beside it. Nothing is
   printed.
 - A review session reads the documents of the whole run and opens none; what it reads is no part a statement can cite.
+  A session of a later round (roles.LATER) reads them too, and may open more; what it reads it can cite.
 - The tool server around the reader is `server.py`.
 """
 
@@ -30,7 +31,7 @@ from typing import Any
 
 import httpx
 
-from ingest.research import check, extract, fetch, form, hosts, kept, robots
+from ingest.research import check, extract, fetch, form, hosts, kept, robots, roles
 from ingest.research.shown import Shown
 from ingest.research.text import whole_at
 
@@ -114,9 +115,10 @@ class Reader:
                  sleep: Callable[[float], None] = time.sleep, clock: Callable[[], float] = time.monotonic,
                  now: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.timezone.utc),
                  extract: Callable[[bytes, str, str | None, float], dict[str, Any]] = extract.extract) -> None:
-        if session not in BUDGETS:
+        if session not in BUDGETS and session not in roles.LIMITS:
             raise ValueError("this session reads no documents")
         self._folder, self._session, self._is_review = folder, session, session in REVIEWS
+        self._reads_all = self._is_review or session in roles.LATER  # the documents of the whole run, by their numbers
         self._client = client or fetch.open_client()
         self._resolve, self._sleep, self._clock, self._extract = resolve, sleep, clock, extract
         self._now = now  # the time of day: a retry may be another session's, in another process
@@ -209,11 +211,11 @@ class Reader:
 
     def _asked(self, document: object, *numbers: object) -> tuple[kept.Text | None, dict[str, Any]]:
         """The document's text, or the answer why there is none. A number of another session was not given to this one,
-        but a review reads the documents of the whole run."""
+        but a review and a session of a later round read the documents of the whole run."""
         if self._left() <= 0:
             return None, {"limit": WHY["budget"], "left": 0}
         found = next((d for d in self._record.documents if type(document) is int and d["number"] == document and not d["unreadable"]
-                      and (self._is_review or document in self._used["opened"])), None)
+                      and (self._reads_all or document in self._used["opened"])), None)
         if found is None:
             return None, self._no("number")
         if any(type(n) is not int or n < 1 for n in numbers):
@@ -227,7 +229,11 @@ class Reader:
         return self._texts[number]
 
     def _left(self) -> int:
-        return BUDGETS[self._session] - self._used["characters"]
+        return self._limits().characters - self._used["characters"]
+
+    def _limits(self) -> roles.Limits:
+        return roles.LIMITS.get(self._session) or roles.Limits(BUDGETS[self._session], fetch.MAX_DOCUMENTS, fetch.MAX_REQUESTS, fetch.SESSION_BYTES,
+                                                               fetch.SESSION_SECONDS)
 
     def _room(self) -> int:
         return min(MOST_A_CALL, self._left())
@@ -277,7 +283,7 @@ class Reader:
         is_front_page = fetch.path(url) == "/" and hosts.is_listed_site(fetch.host(url))
         if not is_front_page and not self.shown.has(url):
             raise fetch.NotRead("not_shown")
-        if self._used["documents"] >= fetch.MAX_DOCUMENTS:
+        if self._used["documents"] >= self._limits().documents:
             raise fetch.LimitReached
         requests = self._used["requests"]
         try:
@@ -337,7 +343,7 @@ class Reader:
 
     def _taken_apart(self, answer: fetch.Answer) -> dict[str, Any] | None:
         """The document's text, made once, within the session's time; None when it cannot be read."""
-        left = fetch.SESSION_SECONDS - self._used["seconds"] - (self._clock() - self._started)
+        left = self._limits().seconds - self._used["seconds"] - (self._clock() - self._started)
         if left <= 0:
             raise fetch.LimitReached
         most = extract.seconds_for(answer.kind)
@@ -480,8 +486,8 @@ class Reader:
 
     def _ask(self, url: httpx.URL, is_robots: bool = False) -> fetch.Answer | fetch.Redirect:
         """One request within the session's limits, after a pause when the site was just asked."""
-        share = fetch.SESSION_BYTES - self._used["bytes"]
-        if self._used["requests"] >= fetch.MAX_REQUESTS or share <= 0:
+        share = self._limits().bytes - self._used["bytes"]
+        if self._used["requests"] >= self._limits().requests or share <= 0:
             raise fetch.LimitReached
         ip = fetch.checked_ip(url, self._resolve)
         site = fetch.site(url)
@@ -489,7 +495,7 @@ class Reader:
             wait = self._last[site] + fetch.PAUSE_SECONDS - self._clock()
             if wait > 0:
                 self._sleep(wait)
-        left = fetch.SESSION_SECONDS - self._used["seconds"] - (self._clock() - self._started)
+        left = self._limits().seconds - self._used["seconds"] - (self._clock() - self._started)
         if left <= 0:
             raise fetch.LimitReached
         request = fetch.Request(self._client, url, ip, share=share, seconds=min(fetch.DOWNLOAD_SECONDS, left),

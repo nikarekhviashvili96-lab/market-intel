@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from ingest.research import form, reader, skills
+from ingest.research import form, reader, roles, skills
 
 _LIMIT = re.compile(r"(?:claude (?:ai )?usage limit reached|you['’]ve (?:hit|reached) your (?:[\w-]+ ){0,2}limit)(?!\w)", re.IGNORECASE)
 REFUSAL_FILE = "refused.json"  # why a draft was not made; its folder is the reader's, where no session can write
@@ -69,9 +69,26 @@ def read_execution(file: Path) -> dict[str, Any]:
     return {"answer": answer, "model": model, "limit": _at_limit(last)}
 
 
+def usage(file: Path) -> dict[str, float | int | None]:
+    """What the session used, from its last result: the list price in US dollars, its turns and its milliseconds; None for
+    what is not there or no number. Numbers only, so they may be printed."""
+    try:
+        messages = json.loads(file.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        messages = []
+    results = [m for m in messages if isinstance(m, dict) and m.get("type") == "result"] if isinstance(messages, list) else []
+    last = results[-1] if results else {}
+
+    def number(value: Any, *kinds: type) -> Any:
+        return value if type(value) in kinds and 0 <= value < 1e9 else None
+
+    return {"usd": number(last.get("total_cost_usd"), int, float), "turns": number(last.get("num_turns"), int),
+            "ms": number(last.get("duration_ms"), int, float)}
+
+
 def keep_answer(folder: Path, session: str, found: Mapping[str, Any]) -> None:
     """Into the reader's folder, which only code writes."""
-    if session not in (*form.OVERVIEW_READING, *form.COMPARISON_READING, *reader.REVIEWS, "conclusions", "georgian"):
+    if session not in (*form.OVERVIEW_READING, *form.COMPARISON_READING, *reader.REVIEWS, "conclusions", "georgian", *roles.ALL):
         raise ValueError("no session of this name")
     (folder / f"answer-{session}.json").write_text(json.dumps(found, ensure_ascii=False), encoding="utf-8", newline="\n")
 

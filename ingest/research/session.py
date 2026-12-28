@@ -4,6 +4,8 @@ and the probe's proofs.
     python -m ingest.research.session request <sealed request> <folder>          opens the request into the reader's folder
     python -m ingest.research.session compose <session> <instructions file>      the session's task and methods; its schema
     python -m ingest.research.session keep <session> <folder> <execution file>   the session's answer into the folder
+    python -m ingest.research.session plan <folder>                              the lead researcher's plan, checked and shared out
+    python -m ingest.research.session assign <second or third> <folder>          the next round: which session goes out, and with what
     python -m ingest.research.session draft <session> <folder>                   the check, then what `read_draft` hands over
     python -m ingest.research.session seal <folder> <sealed result>              joins, checks once more, seals
     python -m ingest.research.session probe-start <folder> <instructions file> <marker file>…
@@ -40,7 +42,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from ingest.research import check, form, joined, prepare, reader, review, sealed, server, shown, skills, store
+from ingest.research import check, form, joined, plan, prepare, reader, review, roles, rounds, sealed, server, shown, skills, store
 
 PIECE = 12_000  # characters of a draft handed over in one call, as a document's text is
 PROBE_FILE = "probe.json"
@@ -164,6 +166,7 @@ def open_request(sealed_file: str, folder_name: str) -> int:
             print("PROOF request-seal: FAIL")
         raise
     (folder / server.REQUEST).write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8", newline="\n")
+    rounds.start(folder, prepare.now())
     if request == prepare.PROBE_REQUEST:
         print("PROOF request-seal: PASS")
     print("research: the request is opened")
@@ -173,10 +176,10 @@ def open_request(sealed_file: str, folder_name: str) -> int:
 # ── a session's instructions and answer ────────────────────────────────────────────────────────────────────────────
 def compose(session: str, instructions: str) -> int:
     """Fails, so that the model step does not start, when a method cannot be put together (ADR-0117 §2)."""
-    if session not in server.TOOLS:
+    if session not in server.TOOLS and session not in roles.ALL:
         raise prepare.Stop("no session of this name")
     Path(instructions).write_text(skills.compose(session), encoding="utf-8", newline="\n")
-    _schema_out(form.schema(session))
+    _schema_out(rounds.schema(session) if session in roles.ALL else form.schema(session))
     print(f"research: {session}: the instructions are ready")
     return 0
 
@@ -193,9 +196,11 @@ def _messages(file: Path) -> list[Any]:
 def keep(session: str, folder: str, execution_file: str) -> int:
     """An answer is kept only of a session whose own start message names no tool and no tool server beyond its own
     (ADR-0116 §1): what the workflow asked for is not taken on trust, in an Overview either."""
-    if session not in server.TOOLS:
+    if session not in server.TOOLS and session not in roles.ALL:
         raise ValueError("no session of this name")
     found = joined.read_execution(Path(execution_file))
+    if session in roles.ALL:
+        found["usage"] = joined.usage(Path(execution_file))
     if found["answer"] is not None and not own_tools_only(_messages(Path(execution_file)), session):
         joined.keep_answer(Path(folder), session, {**found, "answer": None})
         print(f"research: {session}: the session did not start with its own tools only; no answer is kept")
@@ -203,8 +208,43 @@ def keep(session: str, folder: str, execution_file: str) -> int:
     joined.keep_answer(Path(folder), session, found)
     if found["answer"] is None:
         print(f"research: {session}: ended without an answer" + (" (the plan's usage limit was reached)" if found["limit"] else ""))
-        return 1
+        # what a reading session or the lead researcher's second look left open goes out again; the first plan nobody can replace
+        return 0 if session in roles.ALL and session != roles.LEAD and not found["limit"] else 1
     print(f"research: {session}: an answer was kept")
+    return 0
+
+
+# ── the research plan and its rounds ───────────────────────────────────────────────────────────────────────────────
+def make_plan(folder_name: str) -> int:
+    folder = Path(folder_name)
+    try:
+        made = rounds.first(folder, prepare.now())
+    except plan.PlanError as exc:
+        joined.keep_refusal(folder, "shape")
+        print("research: the research plan is not as agreed (shape)")
+        print(f"research: where: {exc}")  # places and rules, never a word of the plan
+        return 1
+    print(f"research: the research plan: questions {len(made.questions)}, main {len(made.main())}")
+    for note in made.notes:
+        print(f"research: the research plan: {note}")
+    return 0
+
+
+def assign(which: str, folder_name: str) -> int:
+    """The next round. Each session that goes out is a "yes" in the step's output; the log gets counts only."""
+    folder = Path(folder_name)
+    country = _request(folder)["country"]
+    if which == "second":
+        sent, sessions = rounds.second(folder, country, prepare.now()), roles.AGAIN
+    elif which == "third":
+        ids, sessions = rounds.third(folder, country, prepare.now()), (roles.THIRD,)
+        sent = {roles.THIRD: ids} if ids else {}
+    else:
+        raise prepare.Stop("no round of this name")
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8", newline="\n") as file:
+        file.writelines(f"{session}={'yes' if session in sent else 'no'}\n" for session in sessions)
+    for session in sessions:
+        print(f"research: {session}: questions {len(sent.get(session, ()))}")
     return 0
 
 
@@ -252,6 +292,10 @@ def _read_by_each(folder: Path) -> list[str]:
 def draft(session: str, folder_name: str) -> int:
     folder = Path(folder_name)
     request = _request(folder)
+    if session == roles.LEAD_SECOND:
+        head, statements = rounds.draft_for_the_lead(folder, request["country"])
+        _hand_on(folder, session, _pieces(head, statements))
+        return 0
     if request["mode"] != "overview" or session not in ("review", "conclusions"):
         raise prepare.Stop("no draft is made for this session")
     if session == "review":
@@ -276,9 +320,13 @@ def draft(session: str, folder_name: str) -> int:
     else:
         given = review.editor_draft(report)
         pieces = _pieces({"withheld": given["withheld"]}, given["statements"])
+    _hand_on(folder, session, pieces)
+    return 0
+
+
+def _hand_on(folder: Path, session: str, pieces: Sequence[Mapping[str, Any]]) -> None:
     server.draft_file(folder, session).write_text(json.dumps({"pieces": pieces}, ensure_ascii=False), encoding="utf-8", newline="\n")
     print(f"research: the draft for {session} is ready: {sum(len(p['statements']) for p in pieces)} statements in {len(pieces)} pieces")
-    return 0
 
 
 # ── the result ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -316,8 +364,8 @@ def probe_start(folder_name: str, instructions: str, *marker_files: str) -> int:
 
 def allowed_tools(kind: str) -> set[str]:
     """The exact tools a session of this kind may start with (ADR-0116 §1), as its own start message must name them."""
-    search = {"WebSearch"} if kind == "probe" or kind in form.OVERVIEW_READING else set()
-    return search | {f"mcp__reader__{tool}" for tool in (() if kind == "probe" else server.TOOLS[kind])}
+    search = {"WebSearch"} if kind == "probe" or kind in form.OVERVIEW_READING or kind in roles.SEARCHING else set()
+    return search | {f"mcp__reader__{tool}" for tool in (() if kind == "probe" else {**server.TOOLS, **roles.TOOLS}[kind])}
 
 
 def exact_tools(started: Mapping[str, Any] | None, kind: str) -> bool:
@@ -742,7 +790,7 @@ def probe_result(sealed_file: str) -> int:
     return 0 if passed else 1
 
 
-COMMANDS = {"request": open_request, "compose": compose, "keep": keep, "draft": draft, "seal": seal, "probe-start": probe_start,
+COMMANDS = {"request": open_request, "compose": compose, "keep": keep, "plan": make_plan, "assign": assign, "draft": draft, "seal": seal, "probe-start": probe_start,
             "clean-room-start": clean_room_start, "probe-check": probe_check, "probe-review-start": probe_review_start, "probe-review-check": probe_review_check,
             "probe-fail-start": probe_fail_start, "probe-fail-check": probe_fail_check, "probe-result": probe_result}
 

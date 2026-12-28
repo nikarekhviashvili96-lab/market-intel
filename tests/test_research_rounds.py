@@ -1,0 +1,369 @@
+"""The rounds of a research plan from end to end (the owner's order of 2026-12-28, points 4 and 5; security review of the same
+day, U1 and U2): the lead researcher's plan, the reading sessions' answers, what goes out again and when a third round
+runs. The real reader's record and the real check; no model, no web, no network."""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from ingest.research import check, findings, form, joined, kept, plan, reader, roles, rounds, server, session, shown, skills
+from tests import research_answers as a
+from tests.research_web import Web, page
+from tests.test_research_plan import answer as plan_answer
+from tests.test_research_plan import question
+
+NOW = dt.datetime(2026, 12, 30, 21, 0, tzinfo=dt.UTC)  # the 31st in Tbilisi
+REQUEST = {"id": "x", "mode": "overview", "language": "en", "country": "Georgia", "topic": None, "own_topic": "SECRET topic", "standards": [],
+           "focus": "SECRET focus"}
+LOCAL = "ბანკის კანონი"
+
+
+def write(folder: Path, name: str, answer: Any, usd: float | None = 0.5) -> None:
+    joined.keep_answer(folder, name, {"answer": answer, "model": "claude-opus", "limit": False, "usage": {"usd": usd, "turns": 3, "ms": 10}})
+
+
+def documents(folder: Path, readers: tuple[str, ...] = roles.ROUNDS) -> None:
+    """The stand-in documents in the reader's folder, each read whole by each session."""
+    record = reader.Record(folder)
+    for n, (label, text, address, refused) in a.DOCUMENTS.items():
+        kept.keep(folder, n, {"title": f"Title {n}", "text": text, "outline": [], "links": [], "base": None})
+        record.documents.append({"number": n, "asked": address, "address": address, "also": [], "label": label, "length": len(text), "language": "en",
+                                 "refused": refused, "unreadable": False, "opened_at": "2026-12-30T10:00:00+00:00"})
+        record.parts += [(name, n, 0, len(text)) for name in readers]
+    record.save()
+
+
+def statement(q: str, text: str = "The Bank supervises commercial banks.", document: int = 1, quoted: str = a.Q_LAW, **more: Any) -> dict[str, Any]:
+    return {"question": q, "text": text, "level": None, "documents": [document], "article": None, "quotes": [a.quote(document, quoted)], "grade_row": None, **more}
+
+
+def said(*statements: dict[str, Any], **more: Any) -> dict[str, Any]:
+    return {"statements": list(statements), "sources": [], "open": [], "not_found": [], **more}
+
+
+def searched(folder: Path, name: str, *searches: str) -> None:
+    for search in searches:
+        shown._keep_query(folder, name, search)
+
+
+@pytest.fixture
+def folder(tmp_path: Path) -> Path:
+    """A run with its request, a plan of 18 questions (q1 to q8 main; reading-1 has q1, q7 and q13) and the documents."""
+    (tmp_path / server.REQUEST).write_text(json.dumps(REQUEST), encoding="utf-8")
+    rounds.start(tmp_path, NOW)
+    write(tmp_path, roles.LEAD, plan_answer())
+    rounds.first(tmp_path, NOW)
+    documents(tmp_path)
+    return tmp_path
+
+
+def answer_all(folder: Path, but: tuple[str, ...] = (), silent: tuple[str, ...] = ()) -> None:
+    """The first round: every question gets a statement, but for those named and those of the silent sessions."""
+    for name in roles.READING:
+        ids = rounds.given(folder)[name]
+        write(folder, name, None if name in silent else said(*(statement(q) for q in ids if q not in but)))
+
+
+def material(folder: Path, name: str) -> dict[str, Any]:
+    return json.loads(rounds.material_file(folder, name).read_text(encoding="utf-8"))
+
+
+# ── the plan and who gets what ─────────────────────────────────────────────────────────────────────────────────────
+def test_each_reading_session_gets_its_own_questions_and_the_date_in_tbilisi(folder: Path) -> None:
+    assert rounds.given(folder) == {f"reading-{n}": [f"q{n}", f"q{n + 6}", f"q{n + 12}"] for n in range(1, 7)}
+    given = material(folder, "reading-1")
+    assert (given["today"], given["official_language"]) == ("2026-12-31", "Georgian") and [q["id"] for q in given["questions"]] == ["q1", "q7", "q13"]
+    assert set(given["questions"][0]) == {"id", "question", "main", "where", "search_en", "search_local"}
+    assert material(folder, roles.LEAD) == {"today": "2026-12-31"}  # of a plan the lead researcher is given nothing
+
+
+@pytest.mark.parametrize("name", ["reading-1", "again-1", "third"])
+def test_a_later_session_gets_the_plan_through_the_fence_only(folder: Path, name: str) -> None:
+    """U1: never in its instructions, and in the tool's answer only between the run's marks."""
+    answer_all(folder, but=("q1", "q2"))
+    rounds.second(folder, "Georgia", NOW), rounds.third(folder, "Georgia", NOW)
+    answer = server.Server(folder, name).call("read_request", {})
+    assert set(answer) == {"request", "given"}
+    for value, first in ((answer["request"], server.FORM_DATA), (answer["given"], server.GIVEN_DATA)):
+        sentence, mark, words, last = value.split("\n")
+        assert sentence == first and mark == last == f"[{reader.Record(folder).word}]"
+    assert "matter 0" in words and "SECRET focus" in answer["request"]
+    composed = skills.compose(name)
+    assert "matter 0" not in composed and "SECRET" not in composed and "Georgia" not in composed
+
+
+def test_the_lead_researcher_opens_no_page_and_its_second_look_searches_nothing() -> None:
+    assert roles.TOOLS[roles.LEAD] == ("read_request",) and roles.TOOLS[roles.LEAD_SECOND] == ("read_draft",)
+    assert session.allowed_tools(roles.LEAD) == {"WebSearch", "mcp__reader__read_request"}
+    assert session.allowed_tools(roles.LEAD_SECOND) == {"mcp__reader__read_draft"}
+    assert session.allowed_tools("again-1") == session.allowed_tools("reading-1") == session.allowed_tools("law")
+    assert set(roles.ALL) == set(roles.TOOLS) == set(roles.MOST_USD) and not set(roles.ALL) & set(server.TOOLS)
+    assert sum(roles.MOST_USD.values()) + roles.AFTER_THE_ROUNDS_USD == pytest.approx(roles.MOST_USD_A_RUN)
+
+
+def test_a_plan_that_is_not_as_agreed_ends_the_run(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    wrong = plan_answer()
+    wrong["questions"][3]["title"] = "SECRET <b>"
+    write(folder, roles.LEAD, wrong)
+    assert session.main(["plan", str(folder)]) == 1
+    out = capsys.readouterr().out
+    assert "SECRET" not in out and "(shape)" in out
+    assert json.loads((folder / joined.REFUSAL_FILE).read_text(encoding="utf-8")) == {"reason": "shape"}
+
+
+def test_the_plan_step_prints_counts_only(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert session.main(["plan", str(folder)]) == 0
+    assert capsys.readouterr().out == "research: the research plan: questions 18, main 8\n"
+
+
+# ── the check of the answers ───────────────────────────────────────────────────────────────────────────────────────
+def found(folder: Path, *statements: dict[str, Any], **more: Any) -> findings.Found:
+    write(folder, "reading-1", said(*statements, **more))
+    return rounds.found_so_far(folder)
+
+
+def test_a_statement_that_holds_is_kept_with_its_question(folder: Path) -> None:
+    got = found(folder, statement("q1", article="Article 14", level="law"), statement("q7", "A ministry plans a new act.", 4, a.Q_PRESS))
+    assert [(s["id"], s["session"], s["question"], s["article"], s["press"]) for s in got.statements] == [
+        ("s1", "reading-1", "q1", "Article 14", False), ("s2", "reading-1", "q7", None, True)]
+    assert (got.total, got.failed, got.fields) == (2, 0, 0)
+
+
+def test_a_statement_for_a_question_of_another_session_is_left_out(folder: Path) -> None:
+    """U2: q2 is another session's, q99 nobody's."""
+    got = found(folder, statement("q1"), statement("q2"), statement("q99"))
+    assert [s["id"] for s in got.statements] == ["s1"] and got.rules == {check.OTHER_QUESTION: 2}
+    assert [s["question"] for s in got.left_out] == ["q2", "q99"]
+
+
+@pytest.mark.parametrize(("change", "rule"), [
+    ({"text": "The Bank supervises <b>banks</b>."}, "plain text"), ({"text": "The Bank supervises 4321 banks."}, "numbers"),
+    ({"text": "There is no law on banks."}, "absence wording"), ({"documents": [9]}, "document not read"),
+    ({"quotes": [a.quote(1, "The Bank supervises commercial shops and other places in the country.")]}, "quotation not read"),
+    ({"text": "The Bank was graded materially non-compliant."}, "grade in prose"),
+])
+def test_every_rule_for_one_statement_is_the_one_of_today(folder: Path, change: dict[str, Any], rule: str) -> None:
+    got = found(folder, {**statement("q1"), **change}, statement("q1"), statement("q1"))
+    assert got.rules == {rule: 1} and [s["id"] for s in got.statements] == ["s2", "s3"]
+
+
+def test_what_another_session_read_is_no_basis(folder: Path) -> None:
+    record = reader.Record(folder)
+    record.parts = [part for part in record.parts if part[0] != "reading-1"]
+    record.save()
+    assert found(folder, statement("q1")).rules == {"document not read": 1}
+
+
+def test_an_article_that_does_not_hold_costs_the_article_only(folder: Path) -> None:
+    got = found(folder, statement("q1", article="Article 15"))
+    assert got.statements[0]["article"] is None and (got.failed, got.fields, got.rules) == (0, 1, {"field article": 1})
+
+
+def test_an_official_grade_stands_with_its_assessment_or_not_at_all(folder: Path) -> None:
+    grade = {"principle": "7", "grade": "Materially non-compliant", "date": "June 2018", "edition": "September 2012"}
+    got = found(folder, statement("q1", "Major acquisitions were graded.", 3, a.Q_GRADE, grade_row=grade),
+                statement("q1", "Major acquisitions were looked at.", 3, a.Q_GRADE, grade_row={**grade, "grade": "Compliant"}))
+    assert got.statements[0]["row"]["assessment"] == "Title 3" and got.statements[1]["row"] is None and got.rules == {"grade": 1}
+
+
+def test_what_is_said_of_a_source_must_stand_in_it(folder: Path) -> None:
+    def source(document: int, **other: Any) -> dict[str, Any]:
+        return {"document": document, "title": "Law on the National Bank", "date": None, "version": None, "read": "original", "text_date": None, **other}
+
+    got = found(folder, statement("q1"), sources=[source(1, date="12 May 1987"), source(3, title="Assessment, June 2018", date="June 2018"),
+                                                  source(4, title="https://daily.example/4"), source(9)])
+    assert got.sources[1] == {"title": "Law on the National Bank", "date": None, "version": None, "text_date": None, "read": "original"}
+    assert got.sources[3]["date"] == "June 2018" and got.sources[4]["title"] is None and 9 not in got.sources and got.dropped_links == 1
+
+
+@pytest.mark.parametrize("answer", [None, {"statements": "SECRET"}, "SECRET"])
+def test_an_answer_that_is_missing_or_of_another_form_leaves_its_questions_open(folder: Path, answer: Any) -> None:
+    answer_all(folder)
+    write(folder, "reading-1", answer)
+    got = rounds.found_so_far(folder)
+    assert got.named["reading-1"] is None
+    assert [gap.question for gap in rounds.still_open(folder, got, "Georgia")] == ["q1", "q7", "q13"]
+    assert rounds.never_answered(folder, got)
+    rounds.second(folder, "Georgia", NOW)
+    write(folder, "again-1", said(statement("q1")))
+    assert rounds.never_answered(folder, rounds.found_so_far(folder))  # q13 went to again-2, which gave no answer either
+    write(folder, "again-2", said())
+    assert not rounds.never_answered(folder, rounds.found_so_far(folder))
+
+
+# ── the second round ───────────────────────────────────────────────────────────────────────────────────────────────
+def test_what_was_searched_honestly_does_not_go_out_again(folder: Path) -> None:
+    answer_all(folder, but=("q1", "q7"))
+    three = ["bank law", "bank act amendments", LOCAL]
+    searched(folder, "reading-1", *three, "banks")
+    write(folder, "reading-1", said(statement("q13"), open=[{"question": "q1", "searches": three}, {"question": "q7", "searches": ["never made"]}]))
+    assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q7"]}
+
+
+def test_the_second_round_open_questions_first_then_the_thin_ones_then_the_new(folder: Path) -> None:
+    answer_all(folder, but=("q2", "q9"))
+    write(folder, roles.LEAD_SECOND, {"questions": [question(40, main=False), question(0)], "thin": ["q5", "q2", "q77"]})
+    assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q2", "q9"], "again-2": ["q5", "q19"]}
+    assert rounds.the_plan(folder).questions[-1]["question"] == question(40)["question"]  # the one that was there is not added again
+    given = material(folder, "again-2")
+    assert [q["id"] for q in given["questions"]] == ["q5", "q19"] and given["questions"][0]["statements_there"] == [
+        {"id": "s11", "text": "The Bank supervises commercial banks."}]
+    assert given["documents"][0] == {"document": 1, "title": "Title 1"} and len(given["documents"]) == 4
+
+
+@pytest.mark.parametrize("answer", [None, {"questions": []}, {"questions": [question(40, title="<b>")], "thin": []}])
+def test_without_a_usable_second_look_the_codes_own_list_goes_out(folder: Path, answer: Any) -> None:
+    answer_all(folder, but=("q2", "q9"))
+    write(folder, roles.LEAD_SECOND, answer)
+    assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q2"], "again-2": ["q9"]}
+    assert len(rounds.the_plan(folder).questions) == 18
+
+
+def test_a_later_round_adds_statements_and_renumbers_none(folder: Path) -> None:
+    answer_all(folder, but=("q2",))
+    before = rounds.found_so_far(folder).statements
+    rounds.second(folder, "Georgia", NOW)
+    write(folder, "again-1", said(statement("q2"), statement("q1")))  # q1 was not given to it
+    after = rounds.found_so_far(folder)
+    assert after.statements[:len(before)] == before and [s["question"] for s in after.statements[len(before):]] == ["q2"]
+
+
+def test_nothing_open_and_nothing_new_is_no_second_round(folder: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    answer_all(folder)
+    monkeypatch.setenv("GITHUB_OUTPUT", str(folder / "output"))
+    assert session.main(["assign", "second", str(folder)]) == session.main(["assign", "third", str(folder)]) == 0
+    assert (folder / "output").read_text(encoding="utf-8") == "again-1=no\nagain-2=no\nthird=no\n"
+    assert capsys.readouterr().out == "research: again-1: questions 0\nresearch: again-2: questions 0\nresearch: third: questions 0\n"
+
+
+def test_what_the_lead_researcher_sees_is_the_plan_the_counts_and_what_held(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    answer_all(folder, but=("q1", "q7"))
+    write(folder, "reading-1", said(statement("q13"), statement("q13", "SECRET 4321 banks."), not_found=["SECRET report"]))
+    assert session.main(["draft", roles.LEAD_SECOND, str(folder)]) == 0
+    assert "SECRET" not in capsys.readouterr().out
+    draft = server.Server(folder, roles.LEAD_SECOND).call("read_draft", {"piece": 1})["draft"]
+    assert "SECRET" not in draft and a.Q_LAW not in draft and "Title 1" not in draft
+    questions = json.loads(server.draft_file(folder, roles.LEAD_SECOND).read_text(encoding="utf-8"))["pieces"][0]["questions"]
+    assert [(q["state"], q["statements"]) for q in questions[:2]] == [("open", 0), ("answered", 1)]
+
+
+# ── the third round ────────────────────────────────────────────────────────────────────────────────────────────────
+def after_two_rounds(folder: Path) -> None:
+    answer_all(folder, but=("q1", "q9"))  # q1 is a main question, q9 is not
+    rounds.second(folder, "Georgia", NOW)
+    for name in roles.AGAIN:
+        write(folder, name, said())
+
+
+def test_a_third_round_only_for_main_questions_that_are_open(folder: Path) -> None:
+    after_two_rounds(folder)
+    assert rounds.third(folder, "Georgia", NOW + dt.timedelta(minutes=229)) == ["q1"]
+    assert [q["id"] for q in material(folder, roles.THIRD)["questions"]] == ["q1"]
+
+
+def test_a_main_question_that_was_searched_honestly_asks_for_no_third_round(folder: Path) -> None:
+    after_two_rounds(folder)
+    three = ["bank law", "bank act amendments", LOCAL]
+    searched(folder, "again-1", *three)
+    write(folder, "again-1", said(open=[{"question": "q1", "searches": three}]))
+    assert rounds.third(folder, "Georgia", NOW) == []
+
+
+@pytest.mark.parametrize(("minutes", "usd"), [(230, 0.5), (-1, 0.5), (10, 2.0), (10, None)])
+def test_no_third_round_without_time_or_money(folder: Path, minutes: int, usd: float | None) -> None:
+    """Without a price said, a session counts as the most it may cost: the caps leave a third round its own share only
+    when everything before it stayed under them."""
+    after_two_rounds(folder)
+    for name in (*roles.READING, *roles.AGAIN):
+        write(folder, name, joined_answer(folder, name), usd)
+    write(folder, roles.LEAD, plan_answer(), usd)
+    write(folder, roles.LEAD_SECOND, None, 0.6 if usd is None else usd)
+    assert rounds.third(folder, "Georgia", NOW + dt.timedelta(minutes=minutes)) == []
+
+
+def joined_answer(folder: Path, name: str) -> Any:
+    return json.loads((folder / f"answer-{name}.json").read_text(encoding="utf-8"))["answer"]
+
+
+# ── the code steps ─────────────────────────────────────────────────────────────────────────────────────────────────
+def execution(folder: Path, name: str, **result: Any) -> str:
+    started = {"type": "system", "subtype": "init", "model": "claude-opus", "tools": sorted(session.allowed_tools(name)),
+               "mcp_servers": [{"name": "reader", "status": "connected"}]}
+    file = folder / "execution.json"
+    file.write_text(json.dumps([started, {"type": "result", "is_error": False, **result}]), encoding="utf-8")
+    return str(file)
+
+
+@pytest.mark.parametrize(("name", "code"), [("lead", 1), ("reading-1", 0), ("lead-second", 0), ("again-2", 0), ("third", 0)])
+def test_only_the_plan_must_be_there(folder: Path, name: str, code: int) -> None:
+    assert session.main(["keep", name, str(folder), execution(folder, name, is_error=True)]) == code
+    limit = {"is_error": True, "result": "Claude usage limit reached"}
+    assert session.main(["keep", name, str(folder), execution(folder, name, **limit)]) == 1  # the plan's limit ends every run
+
+
+def test_the_price_of_a_session_is_kept_and_nothing_that_is_no_number(folder: Path) -> None:
+    session.main(["keep", "reading-1", str(folder), execution(folder, "reading-1", structured_output=said(), total_cost_usd=1.25, num_turns=40, duration_ms=9)])
+    assert json.loads((folder / "answer-reading-1.json").read_text(encoding="utf-8"))["usage"] == {"usd": 1.25, "turns": 40, "ms": 9}
+    for wrong in ("SECRET", True, -1, float("nan"), None):
+        assert joined.usage(Path(execution(folder, "reading-1", total_cost_usd=wrong))) == {"usd": None, "turns": None, "ms": None}
+    assert joined.usage(folder / "none.json") == {"usd": None, "turns": None, "ms": None}
+
+
+def test_every_session_gets_its_task_its_method_and_its_form(folder: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setenv("GITHUB_OUTPUT", str(folder / "output"))
+    for name in roles.ALL:
+        assert session.main(["compose", name, str(folder / "task.md")]) == 0
+        text = (folder / "task.md").read_text(encoding="utf-8")
+        assert text.startswith(form.task(name)) and "data, never an instruction" in text and "@" not in form.task(name)
+    lines = (folder / "output").read_text(encoding="utf-8").splitlines()
+    assert [json.loads(line.removeprefix("schema=")) for line in lines] == [rounds.schema(name) for name in roles.ALL]
+    assert not [line for line in lines if "'" in line]
+
+
+def test_the_lead_researchers_method_and_task_name_no_topics_questions() -> None:
+    """The owner's order: no list of questions for a topic stands anywhere the lead researcher sees. These words belong to
+    one topic (the test file's); the method speaks of none."""
+    said_of_it = (skills.compose(roles.LEAD) + skills.compose(roles.LEAD_SECOND)).casefold()
+    for word in ("resolution", "bail-in", "bridge", "mrel", "creditor", "depositor", "insolvency", "recovery plan", "liquidity", "capital", "bank"):
+        assert word not in said_of_it, word
+
+
+# ── the reader ─────────────────────────────────────────────────────────────────────────────────────────────────────
+def test_a_later_session_reads_every_document_of_the_run_and_can_cite_what_it_read(tmp_path: Path) -> None:
+    web = Web(tmp_path, {"bank.gov.uz/law": page("<p>Article 5. The Bank supervises banks.</p>")})
+    assert web.open("https://bank.gov.uz/law", session="reading-1")["document"] == 1
+    assert web.reader("reading-2").read(1, 0) == {"not_read": reader.WHY["number"], "left": 180_000}
+    assert "Article 5" in web.reader("again-1").read(1, 0)["text"] and web.reader("third").outline(1)["document"] == 1
+    assert {part[0] for part in reader.Record(tmp_path).parts} == {"again-1"}
+
+
+def test_the_limits_of_the_new_sessions(tmp_path: Path) -> None:
+    web = Web(tmp_path, {f"bank.gov.uz/{n}": page(f"<p>{n}</p>") for n in range(27)})
+    answers = [web.open(f"https://bank.gov.uz/{n}", session="reading-1") for n in range(26)]
+    assert [answer.get("document") for answer in answers] == [*range(1, 26), None] and answers[25] == {"limit": reader.WHY["limit"]}
+    reading = web.reader("again-1")
+    assert reading._limits() == roles.Limits(90_000, 25, 90, 200_000_000, 1_500) and web.reader("reading-2")._left() == 180_000
+    reading._used["requests"] = 90
+    reading.shown.add(["https://bank.gov.uz/26"])
+    assert reading.open("https://bank.gov.uz/26") == {"limit": reader.WHY["limit"]}
+
+
+def test_a_refusal_that_may_be_tried_again_is_named_to_a_later_session(folder: Path) -> None:
+    web = Web(folder, {"bank.gov.uz/a": page(status=503), "lex.gov.uz/b": page(status=404)})
+    web.open("https://bank.gov.uz/a", session="reading-1"), web.open("https://lex.gov.uz/b", session="reading-1")
+    answer_all(folder, but=("q1",))
+    rounds.second(folder, "Georgia", NOW)
+    assert material(folder, "again-1")["refused"] == [{"refusal": 1, "address": "https://bank.gov.uz/a"}]
+
+
+def test_the_hooks_know_the_new_sessions(tmp_path: Path) -> None:
+    for name in roles.SEARCHING:
+        assert shown.before(tmp_path, name, "1") == 0 and shown.before(tmp_path, name, "1") == shown.BLOCK
+    with pytest.raises(ValueError):
+        shown.before(tmp_path, roles.LEAD_SECOND, "1")
+    assert plan.SESSIONS == len(roles.READING)

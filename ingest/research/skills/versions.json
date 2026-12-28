@@ -12,6 +12,9 @@
   "skeptical-reviewer": [
     {"version": 1, "sha256": "b1e3f291220ebff459b950c28a32a7cfac1e0bf1a6c273d7d7ee4ad3cdc5c552"}
   ],
+  "lead-researcher": [
+    {"version": 1, "sha256": "144399f53b10c578310170f2abff25f11d0c61ac9d571ab903b1c37f427f023e"}
+  ],
   "editor": [
     {"version": 1, "sha256": "544d9f80995070a911f48831a0e69d249b86feed91a78b2ed4b73075603917ab"}
   ]

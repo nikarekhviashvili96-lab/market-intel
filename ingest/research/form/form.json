@@ -100,6 +100,7 @@
   "rules": {
     "quotation not read": {"en": "Its quotation does not stand, word for word, in what was read.", "ka": "მისი ციტატა წაკითხულ ტექსტში სიტყვასიტყვით არ არის."},
     "document not read": {"en": "It names a document that was not read for it.", "ka": "მიუთითებს დოკუმენტზე, რომელიც მისთვის არ წაკითხულა."},
+    "question of another session": {"en": "It answers a question that its session was not given.", "ka": "პასუხობს კითხვას, რომელიც მის სესიას არ ჰქონია მიცემული."},
     "plain text": {"en": "It holds markup, a web address or hidden characters.", "ka": "შეიცავს ფორმატირების კოდს, ვებმისამართს ან უხილავ სიმბოლოებს."},
     "short quote": {"en": "Its quotation is shorter than 40 characters.", "ka": "მისი ციტატა 40 სიმბოლოზე მოკლეა."},
     "quote from a table that could not be read": {"en": "It quotes a table that could not be read safely.", "ka": "ციტირებულია ცხრილი, რომლის საიმედოდ წაკითხვაც ვერ მოხერხდა."},
