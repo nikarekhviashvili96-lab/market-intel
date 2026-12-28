@@ -33,3 +33,4 @@ title: სპეციფიკაციები — ინდექსი დ�
 | [[SPEC-0022-newsletter-generate-period-and-skip]] | Generate newsletter — three period choices ("Since my last issue", "From - to", one past month) and the tick box "Skip what I already have"; amends SPEC-0019 REQ-1904 without reopening it | review |
 | [[SPEC-0024-economy-euro-area-uk-japan]] | Economy — Euro area, United Kingdom and Japan on the one country template (the owner's pages) | review |
 | [[SPEC-0025-research]] | Research — a report on one country and topic from the public web (Overview or Comparison with standards), owner only, at Regulatory → Research | review |
+| [[SPEC-0026-companies-stage-1]] | Companies, stage 1 — a company's page (summary with no view on the price, Business, Quality and debt, Peers) and the Compare page, for US non-financial companies from SEC filings, with audit checks and five industry playbooks; owner only; documents only until the owner's approvals | draft |

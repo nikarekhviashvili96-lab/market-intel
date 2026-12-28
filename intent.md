@@ -134,7 +134,7 @@ Out of "much later" (§1, "The menu"; §4) since the owner's order of 2026-12-28
 Added by Claude, not in the owner's words — **hypothesis**, 2026-12-28 (the owner can change any of them):
 
 - **Who sees the pages: the owner alone,** in every stage, until the owner says otherwise — the safer option (§7, question 10).
-- **Addresses.** The new pages live under `/companies` (a company's page and `/companies/compare`); the simple stock view of SPEC-0011 at `/company/<symbol>` stays as it is and is not changed by stage 1 (§7, question 23).
+- **Addresses.** The new pages live under `/companies` (a company's page and `/companies/compare`); the simple stock view of SPEC-0011 at `/company/<symbol>` stays as it is and is not changed by stage 1 (§7, question 28).
 - **"US non-financial companies" in stage 1** means companies that file annual and quarterly reports with the SEC under US accounting rules; banks, insurers and other financial companies get a page that says "comes with the banks' method" instead of figures that do not fit (§7, question 26).
 - **A company is added by the owner,** by its ticker; a job reads its filings afterwards. Opening a page reads only the database (§5, principle 1; G6).
 
