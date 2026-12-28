@@ -5,7 +5,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) })); // Start and Delete (T8)
 import ReportView from "@/app/components/research/ReportView";
 import ResearchList from "@/app/components/research/ResearchList";
 import { cardOf, loadCards, loadReport, parseReportBody, parseRequest, REFUSALS, type Report } from "@/lib/research";
@@ -240,6 +242,7 @@ describe("the list", () => {
       "OverviewSampleland — SupervisionThe Bank supervises commercial banks and may withdraw a licence.4 pages read · 2 min read",
     ]);
     expect(shown.map((c) => c.getAttribute("href"))).toEqual([null, null, "/regulatory/research/1"]);
+    expect(screen.getAllByTestId("research-actions").map((a) => a.textContent), "Start only where there is no report").toEqual(["StartDelete", "Delete", "Delete"]);
   });
 
   it("no report yet, and a list that could not be read, are two plain sentences", () => {

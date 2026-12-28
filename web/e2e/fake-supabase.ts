@@ -1704,6 +1704,19 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     TABLES["markets.research_requests"].push(row);
     return send(req, res, 201, String(req.headers.accept ?? "").includes("vnd.pgrst.object") ? row : [row]);
   }
+  // PLAN-0016 T8, "Delete": the owner's alone — for anyone else the row rule leaves no row, and nothing is an error —, and
+  // a request whose report is still there is refused by the report's reference to it
+  const research = /^\/rest\/v1\/(research_requests|research_reports)$/.exec(url.pathname)?.[1];
+  if (req.method === "DELETE" && research && req.headers["content-profile"] === "markets") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
+    const name = `markets.${research}`;
+    const hit = fakeRole === "owner" ? filtered(TABLES[name], url.searchParams) : [];
+    if (research === "research_requests" && TABLES["markets.research_reports"].some((r) => hit.some((h) => h.id === r.request_id))) {
+      return send(req, res, 409, { code: "23503", message: "update or delete on table violates foreign key constraint", details: null, hint: null });
+    }
+    TABLES[name] = TABLES[name].filter((r) => !hit.includes(r));
+    return send(req, res, 200, hit);
+  }
   if (req.method === "POST" && url.pathname === "/__fake/refuse-lot-edit") {
     refuseLotEdit = url.searchParams.get("on") === "1";
     return send(req, res, 204);

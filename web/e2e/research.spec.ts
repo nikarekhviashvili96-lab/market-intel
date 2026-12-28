@@ -74,7 +74,8 @@ test("the list: New report on top, the cards newest first, a refused one and one
   expect(top!.y, "New report stands above the cards").toBeLessThan((await cards.first().boundingBox())!.y);
   await expect(tabs(page).getByRole("link"), "the list stands under its tab").toHaveText(ROW);
   await expect(tabs(page).locator('[aria-current="page"]')).toHaveText(["Research"]);
-  await expect(page.getByRole("button", { name: /start|delete/i }), "no Start and no Delete yet (T8)").toHaveCount(0);
+  const actions = page.getByTestId("research-actions");
+  await expect(actions, "Start stands only under a request that has no report").toHaveText(["StartDelete", "Delete", "Delete"]);
   await scan(page, "the list");
   await cards.nth(2).click();
   await page.waitForURL((u) => u.pathname === `${LIST}/${id}`);
@@ -84,7 +85,7 @@ test("the list: New report on top, the cards newest first, a refused one and one
 });
 
 // The owner's order of 2026-12-28 (PLAN-0016, deviations): the tab now, before the first report — Regulatory → Radar,
-// Newsletter, Research, the owner's alone. Start and Delete stay in T8.
+// Newsletter, Research, the owner's alone.
 for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
   test.describe(`the Research tab, ${width} px`, () => {
     test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
@@ -114,7 +115,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       });
       expect(row).toEqual(ROW.map((name) => ({ name, height: mobile ? 44 : 36, inside: true, whole: true })));
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "sideways").toBeLessThanOrEqual(0);
-      await expect(page.getByRole("button", { name: /start|delete/i }), "no Start and no Delete yet (T8)").toHaveCount(0);
+      await expect(page.getByRole("button", { name: /start|delete/i }), "nothing stored: nothing to start or delete").toHaveCount(0);
     });
 
     test(`a viewer and an account without a role at ${width} px: no Research tab, no row, and its address is not found`, async ({ page }) => {
@@ -234,6 +235,124 @@ test("viewer not found: neither page nor route says a word of Research, and the 
     const answer = await context.request.post(ROUTE, { data: { mode: "overview", language: "en", country: "Sampleland", topic: "aml" } });
     expect([answer.status(), Object.keys((await counts()).detail).filter((shape) => shape.includes("research"))], role).toEqual([404, []]);
   }
+});
+
+// ── T8: Start and Delete ───────────────────────────────────────────────────────────────────────────────────────────
+// The site under test has no GitHub token, so its own route can start nothing. The start checks answer the route in the
+// browser; what the route itself decides is in tests/research-generate.test.ts.
+const START = "/api/research/start";
+const DELETE = "/api/research/delete";
+/** Answers the start route in the browser and keeps what it was asked. */
+async function answerStart(page: Page, look: { status: number; json: object }, press: { status: number; json: object } = { status: 202, json: { started: true } }) {
+  const sent: unknown[] = [];
+  await page.route(`**${START}**`, (route) => {
+    const r = route.request();
+    sent.push(r.method() === "GET" ? new URL(r.url()).search : r.postDataJSON());
+    return route.fulfill(r.method() === "GET" ? look : press);
+  });
+  return sent;
+}
+
+test("start: asked only when pressed, what it uses is shown, and only the confirmation starts it", async ({ page }) => {
+  const { request } = await store(asked("Sampleland", 22));
+  await logIn(page);
+  const sent = await answerStart(page, { status: 200, json: { cost: 1, left: 6, limit: 6, refusal: null } });
+  await page.goto(LIST);
+  const actions = page.getByTestId("research-actions");
+  await expect(actions.getByRole("button")).toHaveText(["Start", "Delete"]);
+  expect(sent, "opening the page asks nothing").toEqual([]);
+  await actions.getByRole("button", { name: "Start" }).click();
+  await expect(page.getByTestId("research-allowance")).toHaveText("This report uses 1 of the 6 units left today. One report runs at a time, and starts are 15 minutes apart. Start it?");
+  await scan(page, "the confirmation of a start");
+  await page.screenshot({ path: "test-results/screens/research-start-light-375.png", fullPage: true });
+  await actions.getByRole("button", { name: "Not now" }).click();
+  expect(sent, "looking starts nothing").toEqual([`?request=${request}`]);
+  await actions.getByRole("button", { name: "Start" }).click();
+  await actions.getByRole("button", { name: "Start report" }).click();
+  await expect(actions).toHaveText("Started. The report is shown here when the run has ended. Open this page again later.");
+  expect(sent.at(-1), "the id and nothing else").toEqual({ request });
+  expect(sent).toHaveLength(3);
+});
+
+test("start refused: the reason in one sentence and no way to start; a site without a token says so", async ({ page }) => {
+  await store(asked("Sampleland", 22));
+  await logIn(page);
+  await page.goto(LIST);
+  const actions = page.getByTestId("research-actions");
+  await actions.getByRole("button", { name: "Start" }).click();
+  await expect(actions.getByRole("alert"), "the route itself").toHaveText("Start is not set up on this site.");
+  const why = "Another Research run is going on. Start this one when it has ended.";
+  await answerStart(page, { status: 200, json: { cost: 1, left: 5, limit: 6, refusal: why } });
+  await actions.getByRole("button", { name: "Start" }).click();
+  await expect(page.getByTestId("research-allowance")).toHaveText(why);
+  await expect(actions.getByRole("button")).toHaveText(["Close"]);
+  await page.unroute(`**${START}**`);
+  // the state changed between the look and the press
+  await answerStart(page, { status: 200, json: { cost: 1, left: 1, limit: 6, refusal: null } }, { status: 429, json: { error: why } });
+  await actions.getByRole("button", { name: "Close" }).click();
+  await actions.getByRole("button", { name: "Start" }).click();
+  await expect(page.getByTestId("research-allowance")).toContainText("uses 1 of the 1 unit left today");
+  await actions.getByRole("button", { name: "Start report" }).click();
+  await expect(actions.getByRole("alert")).toHaveText(why);
+});
+
+test("delete: a report goes with its request after a confirmation, from its page and from the list", async ({ page }) => {
+  test.setTimeout(90_000);
+  const { id } = await store(asked("Firstland", 20), { body: BODY });
+  await store(asked("Secondland", 21), { status: "refused", reason: "plan_limit" });
+  await logIn(page);
+  await page.goto(`${LIST}/${id}`);
+  const actions = page.getByTestId("research-actions");
+  await actions.getByRole("button", { name: "Delete" }).click();
+  await expect(actions).toContainText("Delete this report and its request? This cannot be undone.");
+  await scan(page, "the confirmation of a delete");
+  await actions.getByRole("button", { name: "Keep" }).click();
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 }), "kept").toHaveText("Firstland — Supervision");
+  await actions.getByRole("button", { name: "Delete" }).click();
+  await actions.getByRole("button", { name: "Delete report" }).click();
+  await page.waitForURL((u) => u.pathname === LIST);
+  await expect(page.getByTestId("issue-card")).toHaveCount(1);
+  await expect(page.getByTestId("issue-card")).toContainText("Secondland");
+  expect(await (await page.context().request.get(`${LIST}/${id}`)).text(), "its address").toContain("could not be found");
+
+  await actions.getByRole("button", { name: "Delete" }).click();
+  await actions.getByRole("button", { name: "Delete report" }).click();
+  await expect(page.getByTestId("research-empty"), "the refused one, with its request").toHaveText("No report yet");
+});
+
+test("delete a request that never ran: after a confirmation it is gone and the others stay", async ({ page }) => {
+  await store(asked("Firstland", 20));
+  await store(asked("Secondland", 21));
+  await logIn(page);
+  await page.goto(LIST);
+  const first = page.getByRole("group", { name: "Firstland — Supervision" });
+  await first.getByRole("button", { name: "Delete" }).click();
+  await expect(first).toContainText("Delete this request? This cannot be undone.");
+  // every button is a full tap target on a phone
+  for (const button of await page.getByTestId("research-actions").getByRole("button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await first.getByRole("button", { name: "Delete request" }).click();
+  await expect(page.getByTestId("issue-card")).toHaveCount(1);
+  await expect(page.getByTestId("issue-card")).toContainText("Secondland");
+});
+
+test("a viewer's start and delete are not found, and nothing is read or deleted", async ({ page, context }) => {
+  const { request } = await store(asked("Sampleland", 20));
+  await logIn(page);
+  await page.goto("about:blank");
+  for (const role of ["viewer", "none"] as const) {
+    await be(role);
+    await post("/__fake/counts");
+    const answers = [
+      await context.request.get(`${START}?request=${request}`), await context.request.post(START, { data: { request } }),
+      await context.request.post(DELETE, { data: { request } }), await context.request.get(DELETE),
+    ];
+    for (const answer of answers) expect([answer.status(), await answer.json()], role).toEqual([404, { error: "Not found." }]);
+    expect(Object.keys((await counts()).detail).filter((shape) => shape.includes("research")), role).toEqual([]);
+  }
+  await be("owner");
+  await page.goto(LIST);
+  await expect(page.getByTestId("issue-card"), "still stored").toHaveCount(1);
 });
 
 test("before the tables exist everything fails closed: an empty list, not found, and a request that says it was not saved", async ({ page, context }) => {

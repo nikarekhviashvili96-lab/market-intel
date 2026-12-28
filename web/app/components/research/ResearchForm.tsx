@@ -1,7 +1,7 @@
 "use client";
 
 // "New report" on Regulatory → Research (SPEC-0025 REQ-2502, AC-2502), the owner's alone. The form has one working button,
-// "Save request": it stores what is asked and shows the request's id. Nothing is started: Start comes with PLAN-0016 T8.
+// "Save request": it stores what is asked and shows the request's id. Nothing is started: Start stands under its card.
 // Comparison and Georgian are not offered yet. The route checks every field again.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
