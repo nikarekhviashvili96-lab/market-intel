@@ -3,6 +3,7 @@ waits. Nothing here touches the network."""
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -122,7 +123,8 @@ class Web:
 
     def reader(self, session: str = "law") -> Reader:
         return Reader(self.folder, session, open_client(httpx.MockTransport(self._handle)),  # the real client's settings
-                      resolve=self._resolve, sleep=self._sleep, clock=lambda: self.now, extract=self._extract)
+                      resolve=self._resolve, sleep=self._sleep, clock=lambda: self.now, extract=self._extract,
+                      now=lambda: dt.datetime(2026, 12, 28, tzinfo=dt.timezone.utc) + dt.timedelta(seconds=self.now))
 
     def open(self, address: str, instead_of: int | None = None, session: str = "law") -> dict:
         """Opens an address after it was shown to the run, as a search result would be."""

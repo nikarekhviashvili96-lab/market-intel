@@ -706,6 +706,124 @@ def test_robots_same_body(folder: Path, monkeypatch: pytest.MonkeyPatch) -> None
     assert "bank-files.test/law" not in web.asked
 
 
+# ---------------------------------------------------------------- asked once more, later
+
+
+@pytest.mark.parametrize(("answer", "kind"), [(page(status=503), "site"), (httpx.ReadTimeout("slow"), "site"), (httpx.ConnectError("no"), "failed")])
+def test_a_refusal_and_a_failure_are_asked_once_more_after_two_minutes(folder: Path, answer: httpx.Response | Exception, kind: str) -> None:
+    web = Web(folder, {"bank.gov.uz/law": answer})
+    first = web.open(LAW)
+    assert reader.WHY[kind] in first.values()
+    web.now += 100
+    assert web.open(LAW, session="sector") == first and web.asked == ["bank.gov.uz/law"]  # too early: not asked
+    web.now += 21
+    web.answers["bank.gov.uz/law"] = page()
+    assert web.open(LAW, session="assessments")["document"] == 1  # by any session
+    record = reader.Record(folder)
+    assert len(record.tries[LAW]) == 2 and record.not_read == {}
+    assert reader.checked(folder).refused == ()  # it is no longer "found, but not readable"
+    assert web.open(LAW)["document"] == 1 and web.asked == ["bank.gov.uz/law"] * 2
+
+
+@pytest.mark.parametrize("second", [page(status=403), httpx.ConnectError("no"), page(status=404)])
+def test_the_second_try_is_the_last(folder: Path, second: httpx.Response | Exception) -> None:
+    web = Web(folder, {"bank.gov.uz/law": page(status=503)})
+    web.open(LAW)
+    web.answers["bank.gov.uz/law"] = second
+    for _ in range(4):
+        web.now += 1_000
+        web.open(LAW)
+    assert web.asked == ["bank.gov.uz/law"] * 2
+    [refusal] = reader.Record(folder).refusals  # one refusal, one number
+    assert refusal["number"] == 1 and reader.checked(folder).refused == (LAW,)
+
+
+def test_a_failure_that_becomes_a_refusal_gets_its_number_and_stays(folder: Path) -> None:
+    web = Web(folder, {"bank.gov.uz/law": httpx.ConnectError("no")})
+    web.open(LAW)
+    web.now += 121
+    web.answers["bank.gov.uz/law"] = page(status=403)
+    assert web.open(LAW) == {"refused": 1, "why": reader.WHY["site"]}
+    web.now += 121
+    assert web.open(LAW) == {"refused": 1, "why": reader.WHY["site"]} and len(web.asked) == 2
+
+
+@pytest.mark.parametrize(("answers", "names", "why"), [
+    ({"bank.gov.uz/robots.txt": page("User-agent: *\nDisallow: /", "text/plain")}, {}, "robots"),
+    ({"bank.gov.uz/law": page(status=404)}, {}, "not_found"),
+    ({"bank.gov.uz/law": to("https://www.finma.ch/x")}, {}, "terms"),
+    ({"bank.gov.uz/law": page(content_type="image/png")}, {}, "type"),
+    ({}, {"bank.gov.uz": ["10.0.0.8"]}, "private"),
+    ({}, {"bank.gov.uz": []}, "no_name"),
+])
+def test_nothing_else_is_asked_again(folder: Path, answers: dict, names: dict, why: str) -> None:
+    web = Web(folder, answers, names)
+    first = web.open(LAW)
+    assert reader.WHY[why] in first.values()
+    asked = len(web.all_asked)
+    web.answers, web.names = {"bank.gov.uz/law": page()}, {}
+    web.now += 1_000
+    assert web.open(LAW) == first and len(web.all_asked) == asked
+    assert reader.Record(folder).tries == {}
+
+
+def test_an_address_never_shown_is_not_asked_later(folder: Path) -> None:
+    web = Web(folder, {"bank.gov.uz/law": page()})
+    assert web.reader().open(LAW) == {"not_read": reader.WHY["not_shown"]}
+    web.now += 1_000
+    assert web.reader().open(LAW) == {"not_read": reader.WHY["not_shown"]} and web.requests == []
+
+
+def test_a_robots_file_that_refused_is_asked_once_more_with_the_address(folder: Path) -> None:
+    web = Web(folder, {"bank.gov.uz/robots.txt": page(status=503), "bank.gov.uz/law": page()})
+    assert web.open(LAW)["why"] == reader.WHY["site"]
+    web.now += 121
+    assert web.open("https://bank.gov.uz/2")["why"] == reader.WHY["site"]  # its own first try asks no file again
+    assert web.all_asked == ["bank.gov.uz/robots.txt"]
+    web.answers["bank.gov.uz/robots.txt"] = page("User-agent: *\nDisallow: /2", "text/plain")
+    assert web.open(LAW)["document"] == 1
+    web.now += 121
+    assert web.open("https://bank.gov.uz/2")["why"] == reader.WHY["robots"]  # and its rules hold for the other one's second try
+    assert web.all_asked == ["bank.gov.uz/robots.txt"] * 2 + ["bank.gov.uz/law"]
+
+
+def test_a_robots_file_that_refuses_twice_is_not_asked_a_third_time(folder: Path) -> None:
+    web = Web(folder, {"bank.gov.uz/robots.txt": page(status=503)})
+    for _ in range(4):
+        for n in range(3):
+            assert web.open(f"https://bank.gov.uz/{n}")["why"] == reader.WHY["site"]
+        web.now += 200
+    assert web.all_asked == ["bank.gov.uz/robots.txt"] * 2
+
+
+def test_a_second_try_is_checked_like_the_first(folder: Path) -> None:
+    web = Web(folder, {"bank.gov.uz/law": page(status=503)})
+    web.open(LAW)
+    web.now += 121
+    web.names["bank.gov.uz"] = ["10.0.0.8"]  # the name now leads inside
+    assert web.open(LAW) == {"not_read": reader.WHY["private"]} and web.asked == ["bank.gov.uz/law"]
+
+
+def test_a_limit_met_before_the_site_was_asked_uses_up_no_try(folder: Path) -> None:
+    web = Web(folder, {"bank.gov.uz/law": page(status=503)})
+    web.open(LAW)
+    web.now += 121
+    full = web.reader("sector")
+    full._used["requests"] = fetch.MAX_REQUESTS
+    assert full.open(LAW) == {"limit": reader.WHY["limit"]}
+    web.answers["bank.gov.uz/law"] = page()
+    assert web.open(LAW, session="assessments")["document"] == 1
+
+
+def test_a_refusal_that_was_opened_later_is_stood_for_by_nothing(folder: Path) -> None:
+    web = Web(folder, {"bank.gov.uz/law": page(status=503), "lex.gov.uz/law": page("<p>two</p>")})
+    web.open(LAW)
+    web.now += 121
+    web.answers["bank.gov.uz/law"] = page()
+    web.open(LAW)
+    assert "instead_of" not in web.open(SECOND, instead_of=1)
+
+
 # ---------------------------------------------------------------- limits of a session
 
 
