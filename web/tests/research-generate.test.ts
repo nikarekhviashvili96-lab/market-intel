@@ -93,12 +93,16 @@ describe("the limits (AC-2510), the same as ingest/research/prepare.py", () => {
     expect([usual, forATime, last]).toEqual([[unitsADay("2027-01-03")], [unitsADay("2027-01-02")], [2027, 1, 2]]);
   });
 
-  it("closed from the 2nd 20:00 to the 3rd 12:00 UTC of every month", () => {
-    const hours = ["2027-01-02T19:59:59Z", "2027-01-02T20:00:00Z", "2027-01-03T00:00:00Z", "2027-01-03T11:59:59Z", "2027-01-03T12:00:00Z", "2027-02-02T23:00:00Z", "2027-02-04T01:00:00Z"];
+  it("closed from the 2nd 14:00 to the 3rd 12:00 UTC of every month", () => {
+    const hours = ["2027-01-02T13:59:59Z", "2027-01-02T14:00:00Z", "2027-01-03T00:00:00Z", "2027-01-03T11:59:59Z", "2027-01-03T12:00:00Z", "2027-02-02T23:00:00Z", "2027-02-04T01:00:00Z"];
     expect(hours.map((h) => isQuiet(new Date(h)))).toEqual([false, true, true, true, false, true, false]);
+    // the job's own line, and the same two times in the words the owner sees: Tbilisi is four hours ahead
+    const [, from, to] = /return \(2, (\d+)\) <= \(at\.day, at\.hour\) < \(3, (\d+)\)/.exec(readFileSync(path.join(__dirname, "../../ingest/research/prepare.py"), "utf8"))!.map(Number);
+    expect([from, to]).toEqual([14, 12]);
+    expect(CLOSED).toContain(`from ${from + 4}:00 on the 2nd to ${to + 4}:00 on the 3rd, Tbilisi time`);
   });
 
-  const CLOSED = "Nothing starts between 00:00 and 16:00 on the 3rd, Tbilisi time: the monthly newsletter needs the plan then.";
+  const CLOSED = "Nothing starts from 18:00 on the 2nd to 16:00 on the 3rd, Tbilisi time: the monthly newsletter needs the plan then.";
   const RUNNING = "Another Research run is going on. Start this one when it has ended.";
   const many = (n: number, day: string, name = "overview") => Array.from({ length: n }, (_, i) => run(`${day}T0${i}:00:00Z`, name));
   const cases: [string, string, Run[], string | null, number][] = [
@@ -108,10 +112,10 @@ describe("the limits (AC-2510), the same as ingest/research/prepare.py", () => {
     ["three Comparisons are six units", NOW, many(3, "2026-12-28", "comparison"), "All 6 of today's units are used. New ones come at midnight, Tbilisi time.", 0],
     ["a name nobody knows is two units", NOW, many(2, "2026-12-28", "something"), null, 2],
     ["the day is Tbilisi's: 19:59 UTC of yesterday does not count, 20:00 does", NOW, [run("2026-12-27T19:59:00Z"), run("2026-12-27T20:00:00Z")], null, 5],
-    ["the last day with six: five used", "2027-01-02T15:00:00Z", many(5, "2027-01-02"), null, 1],
+    ["the last day with six: five used", "2027-01-02T13:59:00Z", many(5, "2027-01-02"), null, 1],
     ["the first day with two: one used", "2027-01-03T13:00:00Z", [run("2027-01-03T12:30:00Z")], null, 1],
     ["the first day with two: both used", "2027-01-03T13:00:00Z", [run("2027-01-03T12:10:00Z"), run("2027-01-03T12:30:00Z")], "All 2 of today's units are used. New ones come at midnight, Tbilisi time.", 0],
-    ["closed hours", "2027-01-02T20:00:00Z", [], CLOSED, 2],
+    ["closed hours", "2027-01-02T14:00:00Z", [], CLOSED, 6],
     ["the last closed minute", "2027-01-03T11:59:00Z", [], CLOSED, 2],
     ["14 minutes 59 after the last start", NOW, [run("2026-12-28T11:45:01Z")], "The last Research run started less than 15 minutes ago. Start this one at 16:01 or later.", 5],
     ["15 minutes after the last start", NOW, [run("2026-12-28T11:45:00Z")], null, 5],

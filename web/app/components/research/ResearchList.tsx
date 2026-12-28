@@ -1,6 +1,6 @@
 // The owner's reports and requests, newest first, as the newsletter's small cards (SPEC-0025 REQ-2501, REQ-2517): the
-// mode, "Country — topic", the first point, the size — or "Refused" with its reason, or "Not run yet" with the request's
-// id. Under each card its Start and Delete (T8), outside the card, which is one link. `cards` null: they could not be
+// mode, "Country — topic", the first sentence, the day — or "Refused" with its reason, "Not run yet" with the request's
+// id, or that a report has the first form. Under each card its Start and Delete (T8), outside the card, which is one link. `cards` null: they could not be
 // read. Every stored string is a text node.
 import IssueCard, { CARD_GRID } from "@/app/components/issues/IssueCard";
 import ResearchActions from "./ResearchActions";

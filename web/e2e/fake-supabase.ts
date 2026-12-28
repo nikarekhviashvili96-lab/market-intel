@@ -1371,10 +1371,11 @@ function resetTables() {
 let researchMissing = false;
 /** One request as the table's defaults and checks keep it, or null for a row the database would refuse. */
 function researchRequest(row: Record<string, unknown>): Record<string, unknown> | null {
-  const { country, topic = null, own_topic = null, mode, language = "en", standards = [] } = row;
+  const { country, topic = null, own_topic = null, focus = null, mode, language = "en", standards = [] } = row;
+  if (focus !== null && (typeof focus !== "string" || !focus.trim() || focus.length > 400 || /\p{Cc}/u.test(focus))) return null;
   if (typeof country !== "string" || country.trim().length < 2 || country.length > 100 || (topic === null) === (own_topic === null)) return null;
   const n = TABLES["markets.research_requests"].length + 1;
-  return { id: `00000000-0000-4000-8000-0000000006${String(n).padStart(2, "0")}`, created_at: new Date().toISOString(), created_by: USER.id, ...row, country, topic, own_topic, mode, language, standards };
+  return { id: `00000000-0000-4000-8000-0000000006${String(n).padStart(2, "0")}`, created_at: new Date().toISOString(), created_by: USER.id, ...row, country, topic, own_topic, focus, mode, language, standards };
 }
 // PLAN-0006 T11: the id the fake gives the next stored issue, as the table's identity column does
 let issueSeq = 0;
@@ -1707,6 +1708,13 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   // PLAN-0016 T8, "Delete": the owner's alone — for anyone else the row rule leaves no row, and nothing is an error —, and
   // a request whose report is still there is refused by the report's reference to it
   const research = /^\/rest\/v1\/(research_requests|research_reports)$/.exec(url.pathname)?.[1];
+  // the page names the parts of a stored body it wants (`form:body->form`): the answer holds those and nothing else of it
+  const parts = [...(url.searchParams.get("select") ?? "").matchAll(/(\w+):body->(\w+)/g)];
+  if (req.method === "GET" && research === "research_reports" && parts.length) {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
+    const rows = fakeRole === "owner" ? filtered(TABLES["markets.research_reports"], url.searchParams) : [];
+    return send(req, res, 200, rows.map(({ body, ...row }) => ({ ...row, ...Object.fromEntries(parts.map(([, alias, key]) => [alias, (body as Record<string, unknown> | null)?.[key] ?? null])) })));
+  }
   if (req.method === "DELETE" && research && req.headers["content-profile"] === "markets") {
     if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
     const name = `markets.${research}`;
