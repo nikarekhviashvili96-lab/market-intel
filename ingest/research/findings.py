@@ -48,7 +48,7 @@ class Found(check.Report):
         self.left_out[-1]["question"] = given["question"]
 
 
-def _statement_holds(s: dict[str, Any], read: check._Read, found: Found, questions: Sequence[str]) -> bool:
+def statement_holds(s: dict[str, Any], read: check._Read, found: Found, questions: Sequence[str]) -> bool:
     """Checks one statement in place. False when it is left out."""
     s["documents"] = list(dict.fromkeys([*s["documents"], *(q["document"] for q in s["quotes"])]))
     s["row"] = {"name": None, **grade} if (grade := s.pop("grade_row")) else None
@@ -73,6 +73,8 @@ def _statement_holds(s: dict[str, Any], read: check._Read, found: Found, questio
         return False
     if in_row:
         found.correct(s["id"], in_row, len(in_row))
+    for quote in s["quotes"]:  # a statement may quote two documents, and the article stands in one of them
+        quote["in_article"] = s["article"] is not None and check._article_stands(s["article"], {**s, "quotes": [quote]}, read)
     s["press"] = not check._not_press(s, read)
     return True
 
@@ -106,7 +108,7 @@ def check_answers(answers: Mapping[str, Any], record: check.Record, given: Mappi
         for s in copy.deepcopy(answer["statements"]):
             found.total += 1
             s = {"id": f"s{found.total}", "session": session, **s}
-            if _statement_holds(s, read, found, given[session]):
+            if statement_holds(s, read, found, given[session]):
                 found.statements.append(s)
         for said in answer["sources"]:
             source = _source(said, read, found)
@@ -119,4 +121,17 @@ def check_answers(answers: Mapping[str, Any], record: check.Record, given: Mappi
                 found.note(f"not found of {session}", broken[:1])
             elif line not in found.not_found:
                 found.not_found.append(line)
+    return found
+
+
+def final(answers: Mapping[str, Any], record: check.Record, given: Mapping[str, Sequence[str]]) -> Found:
+    """What the rounds found together, or no report: a question of the plan's first round whose every session failed, more
+    than half of the statements left out, or no statement at all."""
+    found = check_answers(answers, record, given)
+    for q in dict.fromkeys(q for session in roles.READING for q in given.get(session, ())):
+        if all(found.named[session] is None for session, ids in given.items() if q in ids):
+            raise check.Refused("no_answer", "a question", found)
+    found.hold_the_limit()
+    if not found.statements:
+        raise check.Refused("no_answer", "no statement", found)
     return found

@@ -15,6 +15,12 @@
   "lead-researcher": [
     {"version": 1, "sha256": "144399f53b10c578310170f2abff25f11d0c61ac9d571ab903b1c37f427f023e"}
   ],
+  "passage-reviewer": [
+    {"version": 1, "sha256": "5b11b455b855bf5b437b0af5e368f7471d81d3f01daabe2850cc722642348550"}
+  ],
+  "report-editor": [
+    {"version": 1, "sha256": "f7cade0b969a5c97717d31882e613363fc8f6456f3f7e48a7c864b06c3dff621"}
+  ],
   "editor": [
     {"version": 1, "sha256": "544d9f80995070a911f48831a0e69d249b86feed91a78b2ed4b73075603917ab"}
   ]

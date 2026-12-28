@@ -31,7 +31,8 @@ def documents(folder: Path, readers: tuple[str, ...] = roles.ROUNDS) -> None:
     """The stand-in documents in the reader's folder, each read whole by each session."""
     record = reader.Record(folder)
     for n, (label, text, address, refused) in a.DOCUMENTS.items():
-        kept.keep(folder, n, {"title": f"Title {n}", "text": text, "outline": [], "links": [], "base": None})
+        kept.keep(folder, n, {"title": f"Title {n}", "text": text, "outline": [[text.index(line), line] for line in text.split("\n") if line.startswith("Article")],
+                               "links": [], "base": None})
         record.documents.append({"number": n, "asked": address, "address": address, "also": [], "label": label, "length": len(text), "language": "en",
                                  "refused": refused, "unreadable": False, "opened_at": "2026-12-30T10:00:00+00:00"})
         record.parts += [(name, n, 0, len(text)) for name in readers]
@@ -103,7 +104,8 @@ def test_the_lead_researcher_opens_no_page_and_its_second_look_searches_nothing(
     assert session.allowed_tools(roles.LEAD_SECOND) == {"mcp__reader__read_draft"}
     assert session.allowed_tools("again-1") == session.allowed_tools("reading-1") == session.allowed_tools("law")
     assert set(roles.ALL) == set(roles.TOOLS) == set(roles.MOST_USD) and not set(roles.ALL) & set(server.TOOLS)
-    assert sum(roles.MOST_USD.values()) + roles.AFTER_THE_ROUNDS_USD == pytest.approx(roles.MOST_USD_A_RUN)
+    assert sum(roles.MOST_USD.values()) + roles.MEASURE_USD == pytest.approx(roles.MOST_USD_A_RUN)
+    assert roles.AFTER_THE_ROUNDS_USD == pytest.approx(3.75)
 
 
 def test_a_plan_that_is_not_as_agreed_ends_the_run(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:

@@ -11,7 +11,8 @@ import pytest
 
 from ingest.research import form, skills
 
-NAMES = ["legal-analyst", "standards-assessor", "sector-analyst", "skeptical-reviewer", "editor"]
+NAMES = ["legal-analyst", "standards-assessor", "sector-analyst", "skeptical-reviewer", "editor", "lead-researcher",
+         "passage-reviewer", "report-editor"]
 SESSIONS = [*form.OVERVIEW_READING, *form.COMPARISON_READING, "review", "conclusions", "georgian"]
 
 

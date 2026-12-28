@@ -13,7 +13,7 @@
   code: the sessions of a run follow one another and share it. A document's bytes and text stand beside it. Nothing is
   printed.
 - A review session reads the documents of the whole run and opens none; what it reads is no part a statement can cite.
-  A session of a later round (roles.LATER) reads them too, and may open more; what it reads it can cite.
+  A session of a later round, and the one that corrects, (roles.READING_ALL) reads them too, and may open more; what it reads it can cite.
 - The tool server around the reader is `server.py`.
 """
 
@@ -117,8 +117,8 @@ class Reader:
                  extract: Callable[[bytes, str, str | None, float], dict[str, Any]] = extract.extract) -> None:
         if session not in BUDGETS and session not in roles.LIMITS:
             raise ValueError("this session reads no documents")
-        self._folder, self._session, self._is_review = folder, session, session in REVIEWS
-        self._reads_all = self._is_review or session in roles.LATER  # the documents of the whole run, by their numbers
+        self._folder, self._session, self._is_review = folder, session, session in (*REVIEWS, *roles.REVIEWING)
+        self._reads_all = self._is_review or session in roles.READING_ALL  # the documents of the whole run, by their numbers
         self._client = client or fetch.open_client()
         self._resolve, self._sleep, self._clock, self._extract = resolve, sleep, clock, extract
         self._now = now  # the time of day: a retry may be another session's, in another process

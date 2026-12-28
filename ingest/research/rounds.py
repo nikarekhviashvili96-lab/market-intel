@@ -18,7 +18,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from ingest.research import check, findings, form, gaps, plan, reader, roles, shown
+from ingest.research import check, doubts, findings, form, gaps, plan, reader, roles, shown
 
 TBILISI = dt.timezone(dt.timedelta(hours=4))
 PLAN, STATE = "plan.json", "rounds.json"
@@ -30,7 +30,8 @@ MOST_TITLE = 200
 
 
 def schema(session: str) -> dict[str, Any]:
-    return {roles.LEAD: plan.SCHEMA, roles.LEAD_SECOND: LEAD_SECOND_SCHEMA}.get(session, findings.SCHEMA)
+    return {roles.LEAD: plan.SCHEMA, roles.LEAD_SECOND: LEAD_SECOND_SCHEMA, **dict.fromkeys(roles.REVIEWING, doubts.SCHEMA),
+            roles.CORRECT: doubts.CORRECT_SCHEMA}.get(session, findings.SCHEMA)
 
 
 # ── the files of a run ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -64,6 +65,11 @@ def given(folder: Path) -> dict[str, list[str]]:
 
 def the_plan(folder: Path) -> plan.Plan:
     return plan.read(_read(folder / PLAN))
+
+
+def answers(folder: Path) -> dict[str, Any]:
+    """The answer of every session that ran."""
+    return {session: _answer(folder, session) for session in roles.ALL if (folder / f"answer-{session}.json").exists()}
 
 
 def _answer(folder: Path, session: str) -> Any:
@@ -187,6 +193,40 @@ def _material(folder: Path, made: plan.Plan, found: findings.Found, country: str
             "documents": [{"document": d.number, "title": _title(d, found)} for d in documents.values()],
             "refused": [{"refusal": r["number"], "address": r["asked"]} for r in record.refusals
                         if r["why"] in reader.RETRIED and len(record.tries.get(r["asked"], [])) == 1]}
+
+
+# ── the review ─────────────────────────────────────────────────────────────────────────────────────────────────────
+def for_the_review(folder: Path) -> dict[str, list[dict[str, Any]]]:
+    """Reviewer → the pieces of its draft. A Refused goes up."""
+    found, record, asked = _final(folder)
+    known = {s["id"]: s for s in found.statements}
+    return {session: doubts.pieces(folder, record, [known[i] for i in ids], asked) for session, ids in doubts.shares(found.statements, list(asked)).items()}
+
+
+def for_the_corrections(folder: Path, now: dt.datetime) -> list[dict[str, Any]]:
+    """The doubted statements, each with its doubt, for the session that corrects."""
+    found, record, asked = _final(folder)
+    doubted, _ = doubts.doubted(found.statements, list(asked), answers(folder))
+    _write(material_file(folder, roles.CORRECT), {
+        "today": _today(now), "official_language": the_plan(folder).official_language,
+        "documents": [{"document": d.number, "title": _title(d, found)} for d in record.documents.values()]})
+    said = {s["id"]: s["text"] for s in found.statements}
+    why = {i: {**doubt, "other_statement": said.get(doubt["other"])} for i, doubt in doubted.items()}
+    return doubts.pieces(folder, record, [s for s in found.statements if s["id"] in doubted], asked, why)
+
+
+def for_the_second_look(folder: Path) -> list[dict[str, Any]]:
+    """The corrections that passed the check. Of the first doubt the second reviewer is told nothing."""
+    found, record, asked = _final(folder)
+    given = answers(folder)
+    doubted, _ = doubts.doubted(found.statements, list(asked), given)
+    held, _ = doubts.corrected(found.statements, doubted, given.get(roles.CORRECT), record)
+    return doubts.pieces(folder, record, list(held.values()), asked)
+
+
+def _final(folder: Path) -> tuple[findings.Found, check.Record, dict[str, str]]:
+    record = reader.checked(folder)
+    return findings.final(answers(folder), record, given(folder)), record, {q["id"]: q["question"] for q in the_plan(folder).questions}
 
 
 def _title(document: check.Document, found: findings.Found) -> str:

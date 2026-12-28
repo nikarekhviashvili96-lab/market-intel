@@ -38,7 +38,7 @@ import os
 import re
 import secrets
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -208,8 +208,8 @@ def keep(session: str, folder: str, execution_file: str) -> int:
     joined.keep_answer(Path(folder), session, found)
     if found["answer"] is None:
         print(f"research: {session}: ended without an answer" + (" (the plan's usage limit was reached)" if found["limit"] else ""))
-        # what a reading session or the lead researcher's second look left open goes out again; the first plan nobody can replace
-        return 0 if session in roles.ALL and session != roles.LEAD and not found["limit"] else 1
+        # what a reading session left open goes out again, what is not corrected is left out; the others nobody can replace
+        return 0 if session in roles.ALL and session not in roles.NEEDED and not found["limit"] else 1
     print(f"research: {session}: an answer was kept")
     return 0
 
@@ -230,6 +230,12 @@ def make_plan(folder_name: str) -> int:
     return 0
 
 
+def _who_goes_out(sessions: Sequence[str], sent: Collection[str]) -> None:
+    """Each session's "yes" or "no" as an output of the step."""
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8", newline="\n") as file:
+        file.writelines(f"{session}={'yes' if session in sent else 'no'}\n" for session in sessions)
+
+
 def assign(which: str, folder_name: str) -> int:
     """The next round. Each session that goes out is a "yes" in the step's output; the log gets counts only."""
     folder = Path(folder_name)
@@ -241,8 +247,7 @@ def assign(which: str, folder_name: str) -> int:
         sent = {roles.THIRD: ids} if ids else {}
     else:
         raise prepare.Stop("no round of this name")
-    with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8", newline="\n") as file:
-        file.writelines(f"{session}={'yes' if session in sent else 'no'}\n" for session in sessions)
+    _who_goes_out(sessions, sent)
     for session in sessions:
         print(f"research: {session}: questions {len(sent.get(session, ()))}")
     return 0
@@ -296,6 +301,8 @@ def draft(session: str, folder_name: str) -> int:
         head, statements = rounds.draft_for_the_lead(folder, request["country"])
         _hand_on(folder, session, _pieces(head, statements))
         return 0
+    if session in REVIEW_DRAFTS:
+        return _review_draft(session, folder)
     if request["mode"] != "overview" or session not in ("review", "conclusions"):
         raise prepare.Stop("no draft is made for this session")
     if session == "review":
@@ -304,14 +311,7 @@ def draft(session: str, folder_name: str) -> int:
     try:
         report = reviewed(folder, request, with_review=session == "conclusions")
     except check.Refused as exc:
-        reason = exc.reason if exc.reason in form.REFUSALS else "check_fault"
-        joined.keep_refusal(folder, reason)
-        for line in check.counted(exc.report) if exc.report else ():
-            print(f"research: {line}")
-        print(f"research: the draft did not pass the check ({reason})")
-        if reason in ("shape", "review_answer"):
-            print(f"research: where: {exc.detail}")  # places of the form and numbers, never a word of the answer
-        return 1
+        return _no_draft(folder, exc)
     if session == "review":
         material = review.material(report, "overview")
         pieces = _pieces({"parts": material["parts"]}, material["statements"])
@@ -321,6 +321,38 @@ def draft(session: str, folder_name: str) -> int:
         given = review.editor_draft(report)
         pieces = _pieces({"withheld": given["withheld"]}, given["statements"])
     _hand_on(folder, session, pieces)
+    return 0
+
+
+def _no_draft(folder: Path, exc: check.Refused) -> int:
+    reason = exc.reason if exc.reason in form.REFUSALS else "check_fault"
+    joined.keep_refusal(folder, reason)
+    for line in check.counted(exc.report) if exc.report else ():
+        print(f"research: {line}")
+    print(f"research: the draft did not pass the check ({reason})")
+    if reason in ("shape", "review_answer"):
+        print(f"research: where: {exc.detail}")  # places of the form and numbers, never a word of the answer
+    return 1
+
+
+REVIEW_DRAFTS = {"reviewers": roles.REVIEWERS, roles.CORRECT: (roles.CORRECT,), roles.REVIEWER_AGAIN: (roles.REVIEWER_AGAIN,)}
+
+
+def _review_draft(which: str, folder: Path) -> int:
+    """The drafts of the review and its corrections; a session without a statement does not go out."""
+    try:
+        if which == roles.CORRECT:
+            drafts = {which: rounds.for_the_corrections(folder, prepare.now())}
+        elif which == roles.REVIEWER_AGAIN:
+            drafts = {which: rounds.for_the_second_look(folder)}
+        else:
+            drafts = rounds.for_the_review(folder)
+    except check.Refused as exc:
+        return _no_draft(folder, exc)
+    sent = {session: pieces for session, pieces in drafts.items() if pieces[0]["statements"]}
+    for session, pieces in sent.items():
+        _hand_on(folder, session, pieces)
+    _who_goes_out(REVIEW_DRAFTS[which], sent)
     return 0
 
 

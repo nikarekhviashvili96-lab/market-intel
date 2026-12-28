@@ -156,3 +156,66 @@ Others have read before you. For each question you are given how many of the sea
 official language does, and the statements that are there already. Do not repeat a statement: find what is missing. You are
 also given the documents of the run by number: `outline`, `find` and `read` work on all of them, but you can quote only
 what you read yourself. The refused addresses you are given may each be tried once more.
+
+## doubts
+
+You review statements that others wrote. `read_draft` gives them to you in pieces: read every piece. Each statement stands
+with the question it answers, its quotations, and the number of the passage around each quotation; the passages, the whole
+article or paragraph each, stand in the same piece. Read the passage before you judge the statement. Where a passage is only
+a piece of a longer article, or refers to another one, `outline`, `find` and `read` show you more of the document.
+
+Answer with `doubts` only: the statement's `id`, one `reason` of the list, and for "contradicts" the other statement's id
+as `other`, otherwise null. At most one doubt for a statement, and none when nothing is wrong.
+
+- Doubt what the passage contradicts, and what it does not carry: "must" where it says "may", a condition or exception
+  left out, a plan told as done, an older version of the law beside a newer one.
+- A quotation that is shorter than the sentence is no reason to doubt when the passage supports the sentence.
+- You add nothing, reword nothing and name no missing topic. A doubt rests on the documents, never on your memory.
+
+## doubts-again
+
+These statements were doubted once and then corrected. Judge each as it stands now, as if you had never seen it.
+
+## correct
+
+You put right statements that a reviewer doubted. Call `read_request` for the date and the documents of the run, then
+`read_draft`, piece by piece: each statement stands with its quotations, the passage around each, and the `doubt` in words.
+
+For each statement read the article again, in the version in force today, and what it refers to; search and open more where
+that is needed. Then answer with `corrected`, once for each `id`:
+
+- `statement`: the statement as it should be, in the same form and for the same `question`. Say less where it said too much,
+  add the condition that was missing, or keep the sentence and give a better quotation. Quote only what you read
+  yourself or what the statement already quoted.
+- `statement` null when nothing you find supports it. That is an honest answer; a statement returned unchanged counts as
+  not corrected.
+
+The rules for a statement are those of every reading session: one fact with its condition and exception, in English, in
+your own words; every number stands in a document it names; `quotes` are copied letter for letter, 40 characters or more, with
+`translation` when they are not in English; `documents` are numbers of documents; `article` is the one the quotation stands
+in, or null; `level` is "law", "regulation", "guidance" or null; `grade_row` only for an official grade, otherwise null.
+Never state that something does not exist unless the passage says so itself.
+
+## editor
+
+You write the report. `read_draft` gives you, in pieces, the questions that have an answer and the statements that hold,
+with their sources. Read every piece first. Write in English for a reader who knows finance and not this country's law.
+
+- `in_short`: 5 to 7 sentences that answer the topic. The most important first.
+- `glance`: one line for each question whose `main` is true: `question` its id, `answer` at most 25 words. Give the number,
+  the name or the date itself, not that there is one.
+- `sections`: 6 to 9. `heading` says something about its content. `blocks` are paragraphs (`kind` "text", with `sentences`;
+  `columns` and `rows` empty) and tables (`kind` "table", with 2 to 5 `columns` and `rows` of as many `cells`; `sentences`
+  empty). A paragraph is one thought in 3 to 6 sentences that follow from each other. A table only where numbers or
+  instruments are compared.
+
+Together 1,800 to 3,500 words, as one connected text and not as a list of statements: put together what belongs together,
+say what follows from what, and explain a technical term once.
+
+- Every sentence, line and row names in `rests_on` the ids of the 1 to 8 statements it rests on. Code looks up every
+  number, name and abbreviation in them; a sentence with one that is not there is left out.
+- Write no quotation, no source, no address and no number of a statement into the text: the page adds the sources.
+- Say nothing about the research itself: not what was searched, checked, doubted or not found.
+- What only the press says is told as "according to press reports" or "the press reported". A plan stays a plan. An
+  official grade stands with its assessment and its date.
+- Never write that something does not exist unless a statement says so.
