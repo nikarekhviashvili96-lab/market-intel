@@ -7,7 +7,7 @@ import datetime as dt
 import re
 from pathlib import Path
 
-from ingest.__main__ import ALWAYS_FETCHED, PRIVATE, label, select_series, tracked_symbols
+from ingest.__main__ import ALWAYS_FETCHED, select_series, shows_run_line, tracked_symbols
 from ingest.job import run_start
 
 MIGRATION = Path(__file__).parents[1] / "supabase" / "migrations" / "20261228000100_spec0023_magnificent_seven.sql"
@@ -57,4 +57,8 @@ def test_the_registry_rows_are_the_same_seven_for_the_owner_alone_and_nothing_el
     assert [s for s in sql.split(";") if s.strip()] == [sql.rstrip().removesuffix(";")], "one statement"
     assert sql.strip().startswith("insert into core.series (") and sql.strip().endswith("on conflict (id) do nothing;")
     assert "portfolio" not in sql
-    assert label("AAPL", {"AAPL"}) == PRIVATE
+
+
+def test_the_public_log_cannot_show_which_of_the_seven_were_held_before() -> None:
+    """New ones would print ten years, old ones thirty days, in the order of the alphabet: so none prints a line."""
+    assert not any(shows_run_line(sid, SEVEN) for sid in SEVEN)

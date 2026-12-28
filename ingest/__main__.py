@@ -43,8 +43,8 @@ Privacy (REQ-508): this repository is public, so its Actions logs are public. An
 by name — it appears as "a private ticker" — and the site never sends ticker names to the workflow; yfinance's own
 error log is silenced for the same reason. The count lines (SPEC-0015 REQ-1514 a, ADR-0105; PLAN-0003 T10): a public
 ticker's run prints "raw closes stored: N, splits stored: M"; owner-only tickers get one total between them, each
-one's own counts go to its run record (core.job_runs, which only the owner reads), and an owner-only ticker whose
-history was restated or read in full gets no line of its own at all.
+one's own counts go to its run record (core.job_runs, which only the owner reads), and an owner-only ticker gets no
+line of its own unless its run failed.
 
 Environment: `FRED_API_KEY` and `INGEST_DATABASE_URL` (GitHub Secrets; never printed); `FMP_API_KEY` and
 `FINNHUB_API_KEY` are optional — without them the FMP fallback, or the News source, is skipped with a note.
@@ -196,12 +196,13 @@ def soft_lines(asked: list[str], errors: dict[str, list[str]]) -> list[str]:
     return lines
 
 
-def shows_run_line(series_id: str, result: RunResult, owner_only: set[str], full: bool) -> bool:
-    """Whether the public log gets this series' own line (window, rows added, dates stored). An owner-only ticker
-    gets none when its history was restated or read in full: a restatement on a known date would name the ticker by
-    its ex-date, and the size of a full history by its listing date (ADR-0105). Its failure is still reported,
-    without details."""
-    return series_id not in owner_only or not (full or result.restated)
+def shows_run_line(series_id: str, owner_only: set[str]) -> bool:
+    """Whether the public log gets this series' own line (window, rows added, dates stored). An owner-only ticker gets
+    none: a restatement on a known date would name it by its ex-date and a full history by its listing date (ADR-0105);
+    and the lines stand in the order of the tickers, so among the seven names of ALWAYS_FETCHED, which anyone can read
+    here, a line's place and size would say which of them the owner held before. The totals stay (`count_lines`), and a
+    failure is still reported, without details."""
+    return series_id not in owner_only
 
 
 def raw_changed_line(results: list[tuple[str, RunResult]]) -> str | None:
@@ -398,7 +399,7 @@ def main(argv: list[str] | None = None) -> int:
             if is_price and price_results[series_id].source_id:
                 via = f" via {price_results[series_id].source_id}"
             name = label(series_id, owner_only)
-            if shows_run_line(series_id, result, owner_only, in_pass):
+            if shows_run_line(series_id, owner_only):
                 print(
                     f"{name}: {result.result}{via}, window {start} .. {end}, rows added {result.rows_added};"
                     f" {count} dates stored, newest {newest}"
