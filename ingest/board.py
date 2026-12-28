@@ -1,6 +1,7 @@
-"""The Federal Reserve Board's own files — a reader that is NOT switched on (D-717; docs/domain/fred-replacement.md §7,
-read on the Board's pages 2026-12-28). No registry row and no scheduled job calls it: the owner decides first. The comparison
-below alone can be started by hand (.github/workflows/ingest.yml, `compare_board`; D-727).
+"""The Federal Reserve Board's own files (D-717; docs/domain/fred-replacement.md §7, read on the Board's pages 2026-12-28).
+The site's figures still come from FRED: that switch is NOT made, the owner decides first. The daily job reads one series
+here, the federal funds rate, as a series of its own beside FRED's (`FRBFEDFUNDS`, ingest/economy.py; the owner's order
+of 2026-12-28, D-741). The comparison below is started by hand (.github/workflows/ingest.yml, `compare_board`; D-727).
 
 The two files the release pages link under "XML", which stay after the Data Download Program is retired:
 `/releases/h15/data/FRB_h15_xml.zip` (H.15, the Treasury yields and the federal funds rate) and

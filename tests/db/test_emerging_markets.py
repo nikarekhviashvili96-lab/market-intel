@@ -8,6 +8,8 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 
+from tests.db.test_four_economies_series import ROWS as FOUR_ROWS
+
 SHAREABLE = {"imf": True, "wbdata": True, "nbk": True, "cbu": False, "nbkr": False, "cbar": False}
 COUNTRIES = ("KAZ", "UZB", "KGZ", "ARM", "AZE")
 PER_COUNTRY = {
@@ -49,8 +51,9 @@ def test_the_sources_and_their_sharing(s) -> None:
 
 def test_the_series_have_a_unit_a_frequency_a_stale_rule_and_a_credit_line(s) -> None:
     s.admin()
+    # without the 17 rows of the four large economies, which have a file of their own (tests/db/test_four_economies_series.py)
     rows = s.rows("select id, source_id, frequency, stale_after_business_days, units, credit_line, title from core.series"
-                  " where source_id = any(%s)", (list(SHAREABLE),))
+                  " where source_id = any(%s) and not id = any(%s)", (list(SHAREABLE), list(FOUR_ROWS)))
     later = {"IMFCPIYOYGBR": ("imf", "Monthly", 90), "IMFCPIYOYJPN": ("imf", "Monthly", 90)}  # SPEC-0024, on the same source
     assert {r[0]: r[1:4] for r in rows} == {**EXPECTED, **later} and len(rows) == 29 + 2
     for sid, _, _, _, units, credit, title in rows:

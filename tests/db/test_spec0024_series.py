@@ -56,7 +56,8 @@ def test_the_fred_rows_say_what_freds_pages_say(s) -> None:
 def test_the_ecb_row_and_its_own_source(s) -> None:
     assert rows_of(s, ECB_ROWS) == ECB_ROWS
     assert s.rows("select shareable from core.sources where id = 'ecbdata'") == [(False,)]
-    assert s.rows("select id from core.series where source_id = 'ecbdata'") == [("ECBUNEMPEA",)]
+    # ECBDEPOSITRATE came on 2026-12-28 (tests/db/test_four_economies_series.py)
+    assert s.rows("select id from core.series where source_id = 'ecbdata' order by id") == [("ECBDEPOSITRATE",), ("ECBUNEMPEA",)]
 
 
 def test_the_imf_rows(s) -> None:
