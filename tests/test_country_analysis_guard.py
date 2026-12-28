@@ -114,11 +114,35 @@ def test_a_good_text_with_events_passes() -> None:
     assert G.check(answer, facts).problems == []
 
 
-def test_a_good_text_of_the_united_states_says_that_no_country_news_is_stored() -> None:
-    facts = facts_of("us", "Federal Reserve Bank of St. Louis", note=A.NOTE_NO_COUNTRY_NEWS)
-    assert rules(good("the United States", A.NOTE_NO_COUNTRY_NEWS), facts) == []
-    assert rules(good("the United States", None), facts) == ["news note"]
-    answer = good("the United States", A.NOTE_NO_COUNTRY_NEWS)
+def united_states() -> tuple[dict[str, Any], dict[str, Any]]:
+    """Two of its figures are to be said with their publisher, because the page shows FRED's."""
+    facts = facts_of("us", "Board of Governors of the Federal Reserve System - statistical releases")
+    for n, publisher in ((0, "IMF"), (1, "Federal Reserve")):
+        facts["figures"][n]["say_source"] = publisher
+    answer = good("the United States")
+    answer["sentences"][0]["text"] = "Inflation in the United States was 9.8% in November 2026, according to the IMF."
+    answer["sentences"][1]["text"] = "The policy rate is 15.75% as of Dec 1, 2026, by the figures of the Federal Reserve."
+    return answer, facts
+
+
+@pytest.mark.parametrize(("n", "publisher"), [(0, ", according to the IMF"), (1, ", by the figures of the Federal Reserve")])
+def test_a_figure_that_is_not_the_pages_is_said_with_its_publisher(n: int, publisher: str) -> None:
+    answer, facts = united_states()
+    assert G.check(answer, facts).problems == []
+    said = answer["sentences"][n]
+    said["text"] = said["text"].replace(publisher, "")
+    verdict = G.check(answer, facts)
+    assert verdict.rules == ["source"] and not verdict.rejects, "one second attempt, then refused"
+
+
+def test_a_publisher_that_is_no_source_of_the_facts_is_still_an_outside_name() -> None:
+    answer, facts = united_states()
+    answer["sentences"].append(s("The Federal Reserve cares about prices, and so does the FOMC.", "meaning"))
+    assert "outside event" in rules(answer, facts)
+
+
+def test_a_text_of_the_united_states_reports_no_event_without_a_headline() -> None:
+    answer, facts = united_states()
     answer["sentences"].append(s("The Senate passed a budget.", "event"))
     assert "event without a headline" in rules(answer, facts)
 

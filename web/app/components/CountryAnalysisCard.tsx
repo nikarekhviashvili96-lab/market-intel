@@ -5,7 +5,7 @@
 // (lib/load-country-analysis.ts). With no text yet: one line and the button.
 import GenerateAnalysis from "./GenerateAnalysis";
 import { CARD, CARD_ROWS } from "./CardBlock";
-import type { CountryAnalysis } from "@/lib/load-country-analysis";
+import { otherFigures, type CountryAnalysis } from "@/lib/load-country-analysis";
 
 const LICENCE = "https://creativecommons.org/licenses/by-nc/4.0/";
 const LINK = "inline-flex min-h-11 items-center text-primary underline underline-offset-2";
@@ -27,7 +27,7 @@ export default function CountryAnalysisCard({ analysis, changed }: { analysis: C
           </p>
           <div className="type-meta flex flex-col gap-1 text-ink-3">
             <p data-testid="analysis-written">
-              {`Written ${writtenAt(stored.writtenAt)} Tbilisi time by an AI model, from the figures on this page${stored.headlines.length ? " and the headlines below" : ""}.`}
+              {`Written ${writtenAt(stored.writtenAt)} Tbilisi time by an AI model, from ${otherFigures(analysis.code) ? "figures of the publishers it names" : "the figures on this page"}${stored.headlines.length ? " and the headlines below" : ""}.`}
             </p>
             {changed ? <p className="font-semibold text-ink-2">Figures have changed since this was written</p> : null}
             {stored.sources.includes("ocmedia") ? (

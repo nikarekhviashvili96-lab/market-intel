@@ -5,6 +5,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import CountryView from "@/app/economy/CountryView";
+import CountryAnalysisCard from "@/app/components/CountryAnalysisCard";
 import GenerateAnalysis from "@/app/components/GenerateAnalysis";
 import { countryOf } from "@/lib/economy/countries";
 import { analysisCodeOf, figuresChanged, loadCountryAnalysis, storedAnalysis, type CountryAnalysis } from "@/lib/load-country-analysis";
@@ -114,6 +115,45 @@ describe("the stored text as the page reads it", () => {
     asked.length = 0;
     expect(await loadCountryAnalysis(query([ROW]), "testland")).toBeNull();
     expect(asked, "nothing is read for it").toEqual([]);
+  });
+});
+
+describe("a text from figures the page does not show (the United States)", () => {
+  const US_ROW = { ...ROW, figures: [{ id: "f1", series: "IMFCPIYOYUSA", period: "2026-11-01", value: 3.7 }, { id: "f2", series: "IMFWEOGDPFUSA", period: "2027-01-01", value: 2.1 }] };
+  /** Answers the two reads: the text, then the figures' stored values. */
+  const client = (values: unknown, error: unknown = null) => {
+    const tables: string[] = [];
+    const from = (table: string) => {
+      tables.push(table);
+      const answer = table === "country_analyses" ? { data: [US_ROW], error: null } : { data: values, error };
+      const q: Record<string, unknown> = { then: (done: (a: unknown) => unknown) => Promise.resolve(answer).then(done) };
+      for (const step of ["select", "eq", "in", "gte", "not", "order", "limit"]) q[step] = () => q;
+      return q;
+    };
+    return { tables, supabase: { schema: () => ({ from }) } as never };
+  };
+  const value = (series_id: string, observation_date: string, v: number) => ({ series_id, observation_date, value: v });
+  const AS_WRITTEN = [value("IMFWEOGDPFUSA", "2028-01-01", 1.9), value("IMFWEOGDPFUSA", "2027-01-01", 2.1), value("IMFCPIYOYUSA", "2026-11-01", 3.7)];
+
+  it("reads their stored values, and says that figures have changed only when they have", async () => {
+    const { tables, supabase } = client(AS_WRITTEN);
+    const same = (await loadCountryAnalysis(supabase, "united-states"))!;
+    expect(tables).toEqual(["country_analyses", "observations_latest"]);
+    expect(figuresChanged(same.text!, new Map(), same.others)).toBe(false);
+    const newer = (await loadCountryAnalysis(client([value("IMFCPIYOYUSA", "2026-12-01", 3.5), ...AS_WRITTEN]).supabase, "united-states"))!;
+    expect(figuresChanged(newer.text!, new Map(), newer.others)).toBe(true);
+  });
+
+  it("a failed second read leaves the text on the page, without the note", async () => {
+    const read = (await loadCountryAnalysis(client(null, { message: "down" }).supabase, "united-states"))!;
+    expect([read.unread, read.text?.sentences.length, figuresChanged(read.text!, new Map(), read.others)]).toEqual([false, 3, false]);
+  });
+
+  it("does not say that it was written from the figures on this page", () => {
+    answerState(IDLE);
+    const { getByTestId } = render(<CountryAnalysisCard analysis={{ code: "us", text: storedAnalysis(US_ROW), unread: false }} changed={false} />);
+    expect(getByTestId("analysis-written").textContent).toContain("from figures of the publishers it names");
+    expect(getByTestId("analysis-written").textContent).not.toContain("on this page");
   });
 });
 

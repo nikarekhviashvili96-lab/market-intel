@@ -1,5 +1,5 @@
 {
-  "about": "What the analysis \"What is happening\" may be written from (SPEC-0018 REQ-1810, ADR-0114 decision 6). Read by the job (ingest/analysis_facts.py) and by the site; kept equal to the pages' entries by web/tests/country-analysis-figures.test.ts. figures: shown on the page as stored; forecasts: shown as \"IMF forecast\", this year and the next; notGiven: shown only as a change or an amount worked out by the page, so never given; key: the key line, for the 18-month rule.",
+  "about": "What the analysis \"What is happening\" may be written from (SPEC-0018 REQ-1810, ADR-0114 decision 6). Read by the job (ingest/analysis_facts.py) and by the site; kept equal to the pages' entries by web/tests/country-analysis-figures.test.ts. figures: shown on the page as stored; forecasts: shown as \"IMF forecast\", this year and the next; notGiven: shown only as a change or an amount worked out by the page, or from FRED, so never given; key: the key line, for the 18-month rule. A figure with \"from\" is not the page's own: the page shows FRED's, and the text says this one with its publisher (the owner, 2026-12-28).",
   "withheldSources": ["fred", "fred-third-party"],
   "georgiaNews": {
     "sources": ["ocmedia", "jamnews", "netgazeti", "forbesge", "googlenews"],
@@ -125,14 +125,20 @@
       "slug": "united-states",
       "name": "United States",
       "adjectives": ["American"],
-      "key": ["CPIAUCSL", "DFF", "UNRATE", "PAYEMS"],
+      "key": ["IMFCPIYOYUSA", "FRBFEDFUNDS", "WBGDPGROWTHUSA"],
       "figures": [
-        { "id": "DFF", "digits": 2 },
-        { "id": "UNRATE", "digits": 1 }
+        { "id": "FRBFEDFUNDS", "digits": 2, "from": "Federal Reserve" },
+        { "id": "IMFCPIYOYUSA", "digits": 1, "from": "IMF" },
+        { "id": "WBGDPGROWTHUSA", "digits": 1, "from": "World Bank" },
+        { "id": "WBUNEMPUSA", "digits": 1, "from": "World Bank" }
       ],
-      "forecasts": [],
-      "notGiven": ["CPIAUCSL", "PAYEMS"],
-      "news": "none"
+      "forecasts": [
+        { "id": "IMFWEOGDPFUSA", "digits": 1 },
+        { "id": "IMFWEOCPIFUSA", "digits": 1 }
+      ],
+      "notGiven": ["CPIAUCSL", "DFF", "UNRATE", "PAYEMS"],
+      "news": "official",
+      "newsSources": ["fed"]
     }
   }
 }
