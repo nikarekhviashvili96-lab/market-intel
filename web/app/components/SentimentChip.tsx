@@ -2,6 +2,8 @@
 
 // SPEC-0008 REQ-805: a News card's sentiment (Bullish / Neutral / Bearish) with the digest's one-line reason on hover,
 // keyboard focus or tap. The label is written out, so colour is never the only signal.
+// The tap is the shared Tooltip's (components/ui/tooltip.tsx): because the label is a real <button>, a finger's tap
+// opens the reason, and a second tap, a tap elsewhere or Escape closes it (e2e/tap-reasons.spec.ts, touch at 375 px).
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Judgement } from "@/lib/load-digest";
 import { cn } from "@/lib/utils";

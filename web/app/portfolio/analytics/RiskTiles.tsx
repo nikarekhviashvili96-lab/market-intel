@@ -1,6 +1,7 @@
 "use client";
 
-// SPEC-0007 panel 1: the risk tiles. Each tile names its method in a tooltip (hover, or focus by keyboard / tap).
+// SPEC-0007 panel 1: the risk tiles. Each tile names its method in a tooltip (hover, keyboard focus, or a finger's tap
+// on the "i" — the shared Tooltip of components/ui/tooltip.tsx; e2e/tap-reasons.spec.ts).
 // Owner's decision, 2026-12-15: Sharpe, Volatility, Max drawdown and VaR 95% are not repeated here — they are in the
 // top row (KpiStrip.tsx), which also carries their details (risk-free rate, drawdown dates, VaR in dollars).
 import { keepCase } from "@/lib/keep-case";
