@@ -7,7 +7,8 @@
 
 And the ECB Data Portal's statistics (SPEC-0024 REQ-2402; PLAN-0015 T4; docs/domain/fred.md, "The two figures from outside
 FRED", checked 2026-12-25), on a registry source of their own, `ecbdata`: `ECBUNEMPEA`, euro-area unemployment, monthly, in
-percent — the same CSV with `KEY`, `TIME_PERIOD` (YYYY-MM, stored as the first of the month) and `OBS_VALUE`.
+percent — the same CSV with `KEY`, `TIME_PERIOD` (YYYY-MM, stored as the first of the month) and `OBS_VALUE`; and
+`ECBDEPOSITRATE`, the rate of the deposit facility, for every day (D-741; docs/domain/four-large-economies-sources.md).
 """
 
 from __future__ import annotations
@@ -29,11 +30,15 @@ from ingest.job import SourceError, reader_error
 
 ECB_API = "https://data-api.ecb.europa.eu/service/data/EXR"
 SERIES_ID = re.compile(r"^ECBEUR([A-Z]{3})$")
-# registry id on source `ecbdata` → the Data Portal's dataflow and series key; each one is a rate in percent, by month
+# registry id on source `ecbdata` → the Data Portal's dataflow and series key; each one is a rate in percent
 DATA_API = "https://data-api.ecb.europa.eu/service/data"
-DATA_SERIES = {"ECBUNEMPEA": ("LFSI", "M.U2.S.UNEHRT.TOTAL0.15_74.T")}
+DATA_SERIES = {"ECBUNEMPEA": ("LFSI", "M.U2.S.UNEHRT.TOTAL0.15_74.T"), "ECBDEPOSITRATE": ("FM", "D.U2.EUR.4F.KR.DFR.LEV")}
+DAILY = "ECBDEPOSITRATE"  # the others are by month
+_UNIT = {"ECBUNEMPEA": "PC", "ECBDEPOSITRATE": "PCPA"}  # percent; percent per annum
+_RANGE = {"ECBUNEMPEA": (0, 100), "ECBDEPOSITRATE": (-5, 25)}  # the deposit rate was -0.5 until July 2022
 DATA_SECONDS = 20.0  # for all the Data Portal's series of a run together: a soft source holds the run a short time only
 _MONTH = re.compile(r"((?:19|20)\d\d)-(0[1-9]|1[0-2])")
+_DAY = re.compile(r"(?:19|20)\d\d-\d\d-\d\d")
 
 Fetch = Callable[[dt.date, dt.date], ParsedSeries]
 
@@ -75,7 +80,7 @@ def fetch_for(client: httpx.Client, series_id: str) -> Fetch:
 
 
 def parse_data_csv(text: str, series_id: str) -> ParsedSeries:
-    """The Data Portal's CSV for one monthly series → percent, dated the first of the month."""
+    """The Data Portal's CSV for one series → percent, by month dated the first of it, or by day."""
     what = f"ECB {series_id}"
     key = ".".join(DATA_SERIES[series_id])
     try:
@@ -89,18 +94,29 @@ def parse_data_csv(text: str, series_id: str) -> ParsedSeries:
     for rec in records:
         if rec["KEY"] != key:
             raise GeorgiaParseError(f"{what}: a row of another series")
-        if (rec["UNIT"], rec["UNIT_MULT"]) != ("PC", "0"):  # percent, as it stands: the registry row's unit
+        if (rec["UNIT"], rec["UNIT_MULT"]) != (_UNIT[series_id], "0"):  # percent, as it stands: the registry row's unit
             raise GeorgiaParseError(f"{what}: a row in another unit")
-        month = _MONTH.fullmatch(rec["TIME_PERIOD"] or "")
-        if month is None:
-            raise GeorgiaParseError(f"{what}: a period that is not a month")
+        day = _period(rec["TIME_PERIOD"] or "", series_id == DAILY)
+        if day is None:
+            raise GeorgiaParseError(f"{what}: a period that is not a {'day' if series_id == DAILY else 'month'}")
         if not (rec["OBS_VALUE"] or "").strip():
-            continue  # a month without a value
+            continue  # a period without a value
         value = _number(rec["OBS_VALUE"], what)
-        if not 0 <= value <= 100:
+        low, high = _RANGE[series_id]
+        if not low <= value <= high:
             raise GeorgiaParseError(f"{what}: a value that is not a rate")
-        rows.append(Observation(dt.date(int(month.group(1)), int(month.group(2)), 1), _plain(value)))
+        rows.append(Observation(day, _plain(value)))
     return _series(rows, what)
+
+
+def _period(text: str, by_day: bool) -> dt.date | None:
+    if by_day:
+        try:
+            return dt.date.fromisoformat(text) if _DAY.fullmatch(text) else None
+        except ValueError:
+            return None
+    month = _MONTH.fullmatch(text)
+    return dt.date(int(month.group(1)), int(month.group(2)), 1) if month else None
 
 
 def fetch_data(client: httpx.Client, series_id: str) -> Fetch:
@@ -111,7 +127,8 @@ def fetch_data(client: httpx.Client, series_id: str) -> Fetch:
         if series_id not in DATA_SERIES:
             raise SourceError("this ECB Data Portal series has no reader")
         flow, key = DATA_SERIES[series_id]
-        params = {"startPeriod": f"{start:%Y-%m}", "endPeriod": f"{end:%Y-%m}", "format": "csvdata"}
+        form = "%Y-%m-%d" if series_id == DAILY else "%Y-%m"
+        params = {"startPeriod": f"{start:{form}}", "endPeriod": f"{end:{form}}", "format": "csvdata"}
         body = _get(client, f"{DATA_API}/{flow}/{key}", params).content
         try:
             text = body.decode("utf-8-sig")

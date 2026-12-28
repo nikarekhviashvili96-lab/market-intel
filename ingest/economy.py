@@ -18,6 +18,11 @@ and the job ends red (ingest/job.py reader_error).
 - IMF `CPI` for the United Kingdom and Japan (SPEC-0024 REQ-2402; PLAN-0015 T5; docs/domain/fred.md): the same reader on a
   request of their own (CPI_PAIR), so a fault in that answer cannot take the five countries' figures with it; the job
   asks it after every other series of the IMF (`asked_last`).
+- The four large economies (PLAN-0014, deviation of 2026-12-28; docs/domain/four-large-economies-sources.md): the
+  United States, the euro area, the United Kingdom and Japan from the same two sources, for the text "What is
+  happening". Requests of their own again (FOUR), asked last. The IMF names the euro area G163 and has only its
+  harmonised index (HICP) there; the World Bank names it EMU.
+- The federal funds rate from the Federal Reserve Board's own file (ingest/board.py), as a series beside FRED's.
 - The policy rate on the five banks' own web pages: ingest/policy_rate.py (REQ-1820; PLAN-0012), asked for here.
 
 `Economy` is one run's fetcher: the IMF's and the World Bank's answers are asked for once and handed to each series; a
@@ -38,7 +43,7 @@ from typing import Any
 
 import httpx
 
-from ingest import policy_rate
+from ingest import board, policy_rate
 from ingest.bounded import DeadlinePassed, within
 from ingest.fred import FredParseError, Observation, ParsedSeries
 from ingest.georgia import _connect_guard, _note_connect_failure
@@ -53,10 +58,16 @@ SOURCES = {
     "nbkr": "National Bank of the Kyrgyz Republic",
     "cbar": "Central Bank of Azerbaijan",
     "cba": "Central Bank of Armenia",
+    "frbdata": "Federal Reserve Board data",
     **policy_rate.SOURCES,  # each bank's own page with its policy rate is a source beside the bank's rate file
 }
 COUNTRIES = ("KAZ", "UZB", "KGZ", "ARM", "AZE")
 CPI_PAIR = ("GBR", "JPN")  # inflation only
+FOUR = ("USA", "EMU", "GBR", "JPN")  # EMU: the euro area, by the World Bank's code
+_AT_IMF = {"USA": "USA", "EMU": "G163", "GBR": "GBR", "JPN": "JPN"}
+CPI_TWO = {("USA", "CPI"): "USA", ("G163", "HICP"): "EMU"}  # inflation of the two that CPI_PAIR lacks
+BOARD_FUNDS_RATE = "FRBFEDFUNDS"
+BOARD_SECONDS = 60.0  # for the Board's file, 4.3 MB packed and 71 MB unpacked: here it took about 10 s
 REQUEST_SECONDS = 25.0
 READ_SECONDS = 10.0  # for reading one bank's web page once it is here: the real ones take less than 0.1 s
 MAX_BYTES = 8_000_000 # the largest answer seen is about 0.3 MB
@@ -72,6 +83,8 @@ GDP_GROWTH, UNEMPLOYMENT = "NY.GDP.MKTP.KD.ZG", "SL.UEM.TOTL.ZS"
 _ISO = "|".join(COUNTRIES)
 _PER_COUNTRY = re.compile(rf"^(IMFCPIYOY|IMFWEOGDPF|IMFWEOCPIF|WBGDPGROWTH|WBUNEMP)({_ISO})$")
 _PAIR_CPI = re.compile(rf"^IMFCPIYOY({'|'.join(CPI_PAIR)})$")
+_FOUR = re.compile(r"^(?:(IMFCPIYOY)(USA|EMU)|(IMFWEOGDPF|IMFWEOCPIF|WBGDPGROWTH)(USA|EMU|GBR|JPN)|(WBUNEMP)(USA|GBR|JPN))$")
+UNEMPLOYMENT_OF = ("USA", "GBR", "JPN")  # the euro area's own comes from the ECB (ingest/ecb.py)
 # a bank's series → how far its country's clock is ahead of UTC: its rate is dated by the day it applies to there, and at
 # the daily run's 22:30 UTC that day is already the next one
 _RATE_OFFSETS = {"NBKKZTUSD": 5, "CBUUZSUSD": 5, "NBKRKGSUSD": 6, "CBARAZNUSD": 4, "CBAAMDUSD": 4}
@@ -174,10 +187,13 @@ def _year(text: str) -> dt.date | None:
     return dt.date(int(text), 1, 1) if re.fullmatch(r"(19|20)\d\d", text) else None
 
 
-def parse_imf_cpi(body: bytes, countries: tuple[str, ...] = COUNTRIES) -> dict[str, ParsedSeries]:
+def parse_imf_cpi(body: bytes, countries: tuple[str, ...] = COUNTRIES,
+                  named: dict[tuple[str, str], str] | None = None) -> dict[str, ParsedSeries]:
     """The IMF's `CPI` answer → headline inflation on a year, in percent, for each of `countries`, dated the first of the
-    month."""
+    month. `named`: instead of `countries`, the IMF's own country and index type → our code."""
     what = "IMF CPI"
+    if named is not None:
+        return _named_cpi(body, named, what)
 
     def wanted(a: dict[str, str]) -> str | None:
         keys = ("INDEX_TYPE", "COICOP_1999", "TYPE_OF_TRANSFORMATION", "FREQUENCY")
@@ -187,7 +203,18 @@ def parse_imf_cpi(body: bytes, countries: tuple[str, ...] = COUNTRIES) -> dict[s
     return {iso: _series(found.get(iso, {}), f"{what} {iso}") for iso in countries}
 
 
-def parse_imf_weo(body: bytes) -> dict[tuple[str, str], ParsedSeries]:
+def _named_cpi(body: bytes, named: dict[tuple[str, str], str], what: str) -> dict[str, ParsedSeries]:
+    def wanted(a: dict[str, str]) -> str | None:
+        keys = ("COICOP_1999", "TYPE_OF_TRANSFORMATION", "FREQUENCY")
+        if tuple(a.get(k) for k in keys) != ("_T", "YOY_PCH_PA_PT", "M"):
+            return None
+        return named.get((a.get("COUNTRY", ""), a.get("INDEX_TYPE", "")))
+
+    found = _sdmx(_xml(body, what), wanted, _month, what)
+    return {iso: _series(found.get(iso, {}), f"{what} {iso}") for iso in named.values()}
+
+
+def parse_imf_weo(body: bytes, countries: tuple[str, ...] = COUNTRIES) -> dict[tuple[str, str], ParsedSeries]:
     """The IMF's `WEO` answer → the forecasts per (indicator, country): only years after LATEST_ACTUAL_ANNUAL_DATA."""
     what = "IMF WEO"
     root = _xml(body, what)
@@ -207,7 +234,7 @@ def parse_imf_weo(body: bytes) -> dict[tuple[str, str], ParsedSeries]:
     found = _sdmx(root, wanted, _year, what)
     out: dict[tuple[str, str], ParsedSeries] = {}
     for indicator in _WEO_INDICATOR.values():
-        for iso in COUNTRIES:
+        for iso in countries:
             key = (indicator, iso)
             if key not in actual:
                 raise EconomyParseError(f"{what} {indicator} {iso}: the answer does not say which years are actual")
@@ -216,7 +243,7 @@ def parse_imf_weo(body: bytes) -> dict[tuple[str, str], ParsedSeries]:
     return out
 
 
-def parse_world_bank(body: bytes, code: str) -> dict[str, ParsedSeries]:
+def parse_world_bank(body: bytes, code: str, countries: tuple[str, ...] = COUNTRIES) -> dict[str, ParsedSeries]:
     """The World Bank's answer for one indicator → percent per country, dated 1 January of the year."""
     what = f"World Bank {code}"
     payload = _json(body, what)
@@ -224,7 +251,7 @@ def parse_world_bank(body: bytes, code: str) -> dict[str, ParsedSeries]:
         raise EconomyParseError(f"{what}: the answer is not a page of values")
     if payload[0].get("pages") != 1:
         raise EconomyParseError(f"{what}: the answer has more than one page")
-    found: dict[str, dict[dt.date, Decimal]] = {iso: {} for iso in COUNTRIES}
+    found: dict[str, dict[dt.date, Decimal]] = {iso: {} for iso in countries}
     for rec in payload[1]:
         if not isinstance(rec, dict) or not isinstance(rec.get("indicator"), dict) or rec["indicator"].get("id") != code:
             raise EconomyParseError(f"{what}: a row of another indicator")
@@ -368,6 +395,8 @@ class Economy:
         if series_id in _RATE_OFFSETS:
             local = (now + dt.timedelta(hours=_RATE_OFFSETS[series_id])).date()
             return local - dt.timedelta(days=_RATE_DAYS), local
+        if series_id == BOARD_FUNDS_RATE:
+            return history_start(now.date(), "Daily"), now.date()
         start = history_start(now.date(), "Monthly")
         if series_id.startswith("IMFWEO"):
             return start, dt.date(now.year + 10, 12, 31)
@@ -375,15 +404,17 @@ class Economy:
 
     @staticmethod
     def asked_last(series_id: str) -> bool:
-        """The pair's inflation: a host that did not answer in time is not asked again in the run, so its request comes
-        after everything the five countries need from the IMF."""
-        return _PAIR_CPI.match(series_id) is not None
+        """The pair's inflation and the four large economies: a host that did not answer in time is not asked again in
+        the run, so their requests come after everything the five countries need from it."""
+        return _PAIR_CPI.match(series_id) is not None or _FOUR.match(series_id) is not None
 
     def fetch_for(self, series_id: str) -> Fetch:
         per_country = _PER_COUNTRY.match(series_id) or _PAIR_CPI.match(series_id)
+        four = _FOUR.match(series_id)
 
         def fetch(start: dt.date, end: dt.date) -> ParsedSeries:
-            if per_country is None and series_id not in _RATE_OFFSETS and series_id not in policy_rate.BANKS:
+            if (per_country is None and four is None and series_id not in _RATE_OFFSETS and series_id not in policy_rate.BANKS
+                    and series_id != BOARD_FUNDS_RATE):
                 raise SourceError("this economy series has no reader")  # inside the series' run: recorded, a note
             try:
                 if series_id in policy_rate.BANKS:
@@ -392,6 +423,11 @@ class Economy:
                         return within(READ_SECONDS, lambda: policy_rate.read(series_id, page, self.last_policy.get(series_id), end))
                     except DeadlinePassed:
                         raise SourceError(f"refused: the page was not read within {READ_SECONDS:.0f} s") from None
+                if series_id == BOARD_FUNDS_RATE:
+                    return self._board()
+                if four is not None:
+                    kind, iso = (part for part in four.groups() if part)
+                    return self._four(kind, iso, start, end)
                 if per_country is None:
                     return self._bank(series_id, start, end)
                 if per_country.re is _PAIR_CPI:
@@ -409,6 +445,34 @@ class Economy:
         url = f"{IMF_API}/CPI/{'+'.join(CPI_PAIR)}.CPI._T.YOY_PCH_PA_PT.M"
         since = {"startPeriod": f"{start:%Y-%m}"}
         return self._once("cpi-pair", lambda: parse_imf_cpi(self._ask("GET", url, since), CPI_PAIR))[iso]
+
+    def _four(self, kind: str, iso: str, start: dt.date, end: dt.date) -> ParsedSeries:
+        """A figure of a large economy: three answers of the IMF and the World Bank for the four together, and none of
+        them shared with the five countries."""
+        if kind == "IMFCPIYOY":
+            places, kinds = ("+".join(dict.fromkeys(part)) for part in zip(*CPI_TWO))
+            url = f"{IMF_API}/CPI/{places}.{kinds}._T.YOY_PCH_PA_PT.M"
+            since = {"startPeriod": f"{start:%Y-%m}"}
+            return self._once("cpi-two", lambda: parse_imf_cpi(self._ask("GET", url, since), named=CPI_TWO))[iso]
+        if kind in _WEO_INDICATOR:
+            places = tuple(_AT_IMF.values())
+            url = f"{IMF_API}/WEO/{'+'.join(places)}.{'+'.join(_WEO_INDICATOR.values())}.A"
+            since = {"startPeriod": str(end.year - 15)}
+            got = self._once("weo-four", lambda: parse_imf_weo(self._ask("GET", url, since), places))
+            return got[(_WEO_INDICATOR[kind], _AT_IMF[iso])]
+        code, of = (GDP_GROWTH, FOUR) if kind == "WBGDPGROWTH" else (UNEMPLOYMENT, UNEMPLOYMENT_OF)
+        url = f"{WB_API}/{';'.join(of)}/indicator/{code}"
+        params = {"format": "json", "per_page": "1000", "date": f"{start.year}:{end.year}"}
+        return self._once(f"{code}-four", lambda: parse_world_bank(self._ask("GET", url, params), code, of))[iso]
+
+    def _board(self) -> ParsedSeries:
+        """The federal funds rate from the Board's release H.15, one request, at most BOARD_SECONDS in all."""
+        try:
+            return within(BOARD_SECONDS, lambda: board.read_release(self.client, "H15"))["DFF"]
+        except DeadlinePassed:
+            raise SourceError(f"Board H15: no answer within {BOARD_SECONDS:.0f} s") from None
+        except board.BoardFetchError as exc:  # its message is fixed text
+            raise SourceError(str(exc)) from None
 
     def _shared(self, kind: str, iso: str, start: dt.date, end: dt.date) -> ParsedSeries:
         five = "+".join(COUNTRIES)
