@@ -1,0 +1,20 @@
+{
+  "standard": "fsb-key-attributes",
+  "source": "https://www.fsb.org/uploads/P250424-3.pdf",
+  "version": "revised version of 25 April 2024",
+  "read": "2026-12-28",
+  "requirements": [
+    {"id": "KA1", "title": "Scope"},
+    {"id": "KA2", "title": "Resolution authority"},
+    {"id": "KA3", "title": "Resolution powers"},
+    {"id": "KA4", "title": "Set-off, netting, collateralisation, segregation of client assets"},
+    {"id": "KA5", "title": "Safeguards"},
+    {"id": "KA6", "title": "Funding of firms in resolution"},
+    {"id": "KA7", "title": "Legal framework conditions for cross-border cooperation"},
+    {"id": "KA8", "title": "Crisis Management Groups (CMGs)"},
+    {"id": "KA9", "title": "Institution-specific cross-border cooperation agreements"},
+    {"id": "KA10", "title": "Resolvability assessments"},
+    {"id": "KA11", "title": "Recovery and resolution planning"},
+    {"id": "KA12", "title": "Access to information and information sharing"}
+  ]
+}

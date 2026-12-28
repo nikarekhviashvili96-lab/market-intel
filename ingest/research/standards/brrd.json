@@ -1,0 +1,32 @@
+{
+  "standard": "brrd",
+  "source": "https://publications.europa.eu/resource/celex/02014L0059-20260511",
+  "version": "consolidated version of 11 May 2026",
+  "read": "2026-12-28",
+  "requirements": [
+    {"id": "BRRD-1", "title": "Resolution authority: designation, independence, resources (Article 3)"},
+    {"id": "BRRD-2", "title": "Recovery plans, with simplified obligations (Articles 4 to 9)"},
+    {"id": "BRRD-3", "title": "Resolution plans (Articles 10 to 14)"},
+    {"id": "BRRD-4", "title": "Resolvability and the removal of impediments (Articles 15 to 18, with 16a on distributions)"},
+    {"id": "BRRD-5", "title": "Financial support within a group (Articles 19 to 26)"},
+    {"id": "BRRD-6", "title": "Early intervention (Articles 27 to 30)"},
+    {"id": "BRRD-7", "title": "Resolution objectives, conditions and principles (Articles 31 to 34, with 33a on suspending obligations)"},
+    {"id": "BRRD-8", "title": "Special management (Article 35)"},
+    {"id": "BRRD-9", "title": "Valuation (Article 36)"},
+    {"id": "BRRD-10", "title": "Resolution tools: sale of business, bridge institution, asset separation (Articles 37 to 42)"},
+    {"id": "BRRD-11", "title": "Bail-in (Articles 43, 44 and 46 to 55, with 44a on sales to retail clients)"},
+    {"id": "BRRD-12", "title": "MREL, the minimum requirement for own funds and eligible liabilities (Articles 45 to 45m)"},
+    {"id": "BRRD-13", "title": "Government financial stabilisation tools (Articles 56 to 58)"},
+    {"id": "BRRD-14", "title": "Write-down or conversion of capital instruments and eligible liabilities (Articles 59 to 62)"},
+    {"id": "BRRD-15", "title": "Resolution powers, with stays on payments and termination rights (Articles 63 to 72, with 71a)"},
+    {"id": "BRRD-16", "title": "Safeguards for shareholders, creditors and counterparties (Articles 73 to 80)"},
+    {"id": "BRRD-17", "title": "Notification, decision, publication and confidentiality (Articles 81 to 84)"},
+    {"id": "BRRD-18", "title": "Right of appeal and limits on other proceedings (Articles 85 and 86)"},
+    {"id": "BRRD-19", "title": "Cross-border groups and resolution colleges (Articles 87 to 92)"},
+    {"id": "BRRD-20", "title": "Third countries (Articles 93 to 98)"},
+    {"id": "BRRD-21", "title": "Financing arrangements (Articles 99 to 107)"},
+    {"id": "BRRD-22", "title": "Ranking in insolvency, and the use of deposit guarantee schemes (Articles 108 and 109)"},
+    {"id": "BRRD-23", "title": "Penalties (Articles 110 to 114)"},
+    {"id": "BRRD-24", "title": "Cooperation with the European Banking Authority and the Commission (Article 128)"}
+  ]
+}

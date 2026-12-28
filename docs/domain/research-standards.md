@@ -3,7 +3,7 @@ id: research-standards
 type: domain
 title: Research — the standards a report compares with, and how each is assessed officially
 status: living
-updated: 2026-12-25
+updated: 2026-12-28
 related:
   - "[[SPEC-0025-research]]"
   - "[[ADR-0116-research-reads-the-web-behind-code]]"
@@ -13,11 +13,12 @@ related:
 # Standards for Research
 
 Read 2026-12-25 while writing the specialists' methods (`ingest/research/skills/`). "Read in part" means the passages on
-assessment and counts, not the whole document. Plan task T11 still checks each requirement list item by item.
+assessment and counts, not the whole document. The requirement lists of a Comparison were checked on 2026-12-28 and stand
+under "The requirement lists of a Comparison" below.
 
 | Standard | Official text | What was verified | Read |
 |---|---|---|---|
-| FSB Key Attributes | <https://www.fsb.org/uploads/P250424-3.pdf>, version of 25 April 2024 | **12** Key Attributes; their text unchanged since October 2011 (the FSB's page of the 2024 version) | the page; the PDF not read |
+| FSB Key Attributes | <https://www.fsb.org/uploads/P250424-3.pdf>, version of 25 April 2024 | **12** Key Attributes; their text unchanged since October 2011 (the FSB's page of the 2024 version, and the PDF's foreword) | the page 2026-12-25; the PDF 2026-12-28: contents, foreword and the twelve attributes' headings |
 | FSB assessment methodology, banking | <https://www.fsb.org/uploads/Key-Attributes-Assessment-Methodology-for-the-Banking-Sector.pdf>, 19 October 2016 | essential criteria only, explanatory notes hold no criteria, four grades and "not applicable" | in part; no later edition found |
 | Basel Core Principles with methodology | <https://www.bis.org/committees/bcbs/basel-framework/BCP/standard.pdf>, version effective 25 April 2024 | **29** principles; essential and additional criteria; four grades and "not applicable"; graded on essential criteria unless the country chooses otherwise; ROSCs carry no grades | in part |
 | IADI Core Principles | <https://www.iadi.org/uploads/Core-Principles-September-2025.pdf>, approved 9 September 2025 | **18** principles; essential criteria; additional criteria not assessed | in part |
@@ -74,6 +75,71 @@ Read at <https://eur-lex.europa.eu/eli/dir/2026/806/oj/eng>, at
 
 Deadlines for the European Banking Authority stand inside the amended articles themselves and are not listed here. EUR-Lex
 has a consolidated version dated 12 May 2028, marked "This version will apply in the future": it is not the text in force.
+
+## The requirement lists of a Comparison
+
+Checked for PLAN-0016 T11. Each list is a file in `ingest/research/standards/`; a standard without a file cannot be compared
+with. The titles come from the official document itself, read on the day named here, never from memory.
+
+| List | Address read | Version | Read | Requirements | What was checked, and how |
+|---|---|---|---|---|---|
+| `brrd` | <https://publications.europa.eu/resource/celex/02014L0059-20260511> | consolidated version of 11 May 2026 | 2026-12-28 | **24** | see below |
+| `fsb-key-attributes` | <https://www.fsb.org/uploads/P250424-3.pdf> | revised version of 25 April 2024 | 2026-12-28 | **12** | number and title of each attribute, the same in the contents, the foreword and the heading of its text; the document says that the twelve texts of October 2011 are unchanged |
+| `basel-core-principles` | <https://www.bis.org/committees/bcbs/basel-framework/BCP/standard.pdf> | version effective as of 25 April 2024 | 2026-12-28 | **29** | number and title of each principle as the heading of its text in chapter BCP40; the file says it was made that day from the Basel Framework's data. The two sample tables of chapter BCP99 leave out no. 14, "Corporate governance", and print "Home-host relationships" as 14; in BCP40 it is 13, and BCP40 is followed |
+| `iadi-core-principles` | <https://www.iadi.org/uploads/Core-Principles-September-2025.pdf> | September 2025, approved 9 September 2025 | 2026-12-28 | **18** | number and title of each principle, the same in the contents and in the heading of its text (no. 17 is spelled "safety-net" in the contents and "safety net" in its heading; the heading is followed) |
+
+**BRRD, how it was checked.** EUR-Lex answered a plain download with an empty page that day, so the same text was taken from the EU
+Publications Office, whose page is whole (Article 1 to the Annex) and carries the mark "02014L0059 — EN — 11.05.2026 —
+011.001". The Office's own list of versions shows none between 11 May 2026 and the future one of 12 May 2028, so this is the
+text in force on the day of reading. Read: the heading of every article and of the Annex's three sections; the opening of
+every article from 3 to 114 (about the first 330 characters) against the group it stands in; Article 128 whole. Not read
+this time: the rest of each article. All 24 groups hold: each article exists in this text and deals with what its group
+says. The groups and their short titles are ours, made from the articles' headings; the directive has no such list.
+
+### The BRRD list, for the owner to read
+
+| No. | Requirement | Articles |
+|---|---|---|
+| 1 | Resolution authority: designation, independence, resources | 3 |
+| 2 | Recovery plans, with simplified obligations | 4 to 9 |
+| 3 | Resolution plans | 10 to 14 |
+| 4 | Resolvability and the removal of impediments | 15 to 18, with 16a on distributions |
+| 5 | Financial support within a group | 19 to 26 |
+| 6 | Early intervention | 27 to 30 |
+| 7 | Resolution objectives, conditions and principles | 31 to 34, with 33a on suspending obligations |
+| 8 | Special management | 35 |
+| 9 | Valuation | 36 |
+| 10 | Resolution tools: sale of business, bridge institution, asset separation | 37 to 42 |
+| 11 | Bail-in | 43, 44 and 46 to 55, with 44a on sales to retail clients |
+| 12 | MREL, the minimum requirement for own funds and eligible liabilities | 45 to 45m |
+| 13 | Government financial stabilisation tools | 56 to 58 |
+| 14 | Write-down or conversion of capital instruments and eligible liabilities | 59 to 62 |
+| 15 | Resolution powers, with stays on payments and termination rights | 63 to 72, with 71a |
+| 16 | Safeguards for shareholders, creditors and counterparties | 73 to 80 |
+| 17 | Notification, decision, publication and confidentiality | 81 to 84 |
+| 18 | Right of appeal and limits on other proceedings | 85 and 86 |
+| 19 | Cross-border groups and resolution colleges | 87 to 92 |
+| 20 | Third countries | 93 to 98 |
+| 21 | Financing arrangements | 99 to 107 |
+| 22 | Ranking in insolvency, and the use of deposit guarantee schemes | 108 and 109 |
+| 23 | Penalties | 110 to 114 |
+| 24 | Cooperation with the European Banking Authority and the Commission | 128 |
+
+Four things to look at while reading it:
+
+1. **Scope is not a row.** Article 1 (which institutions the directive covers) and Article 2 (definitions) stand in no group,
+   while the FSB's list begins with "Scope". A country's law that covers fewer institutions would not show here.
+2. **No. 13 is a choice, not a duty.** Articles 56 to 58 say that member states "may" provide these tools. A law without them
+   lacks nothing the directive demands. The first paragraph of Article 85 (approval by a court beforehand, in no. 18) is a
+   "may" too.
+3. **Nos. 19 and 24 speak of cooperation inside the EU** (resolution colleges, the European Banking Authority, the
+   Commission). For a country outside the EU they will mostly read "not in place" by their nature.
+4. **Two articles sit in one group but serve another too:** Article 4 (no. 2) also simplifies resolution plans (no. 3), and
+   Article 37 (no. 10) holds the general principles of every tool, bail-in (no. 11) included.
+
+In no group: Articles 1 and 2; 115 (delegated acts); 117 to 119, 121 and 124 to 126 (changes to other acts; 116, 120, 122 and
+123 are repealed); 127 (a committee of the European Banking Authority); 128a (sending published information to the European
+single access point, from 10 January 2030); 129 to 132 (review, transposition, entry into force, addressees).
 
 Not read, and not to be stated as fact: the World Bank's financial data collections (the site
 refused); an official description of IMF detailed assessment reports other than the Basel annex (BCP99); the December 2025
