@@ -100,6 +100,9 @@
   "rules": {
     "quotation not read": {"en": "Its quotation does not stand, word for word, in what was read.", "ka": "მისი ციტატა წაკითხულ ტექსტში სიტყვასიტყვით არ არის."},
     "document not read": {"en": "It names a document that was not read for it.", "ka": "მიუთითებს დოკუმენტზე, რომელიც მისთვის არ წაკითხულა."},
+    "names": {"en": "It names somebody or something that its statements do not name.", "ka": "ასახელებს იმას, რასაც მისი დებულებები არ ასახელებს."},
+    "press not said": {"en": "It rests on the press alone and does not say so.", "ka": "მხოლოდ პრესას ეყრდნობა და ამას არ ამბობს."},
+    "table shape": {"en": "Its table does not have the agreed columns.", "ka": "მის ცხრილს შეთანხმებული სვეტები არ აქვს."},
     "question of another session": {"en": "It answers a question that its session was not given.", "ka": "პასუხობს კითხვას, რომელიც მის სესიას არ ჰქონია მიცემული."},
     "plain text": {"en": "It holds markup, a web address or hidden characters.", "ka": "შეიცავს ფორმატირების კოდს, ვებმისამართს ან უხილავ სიმბოლოებს."},
     "short quote": {"en": "Its quotation is shorter than 40 characters.", "ka": "მისი ციტატა 40 სიმბოლოზე მოკლეა."},

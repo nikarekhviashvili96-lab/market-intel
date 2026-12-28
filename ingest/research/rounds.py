@@ -18,7 +18,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from ingest.research import check, doubts, findings, form, gaps, plan, reader, roles, shown
+from ingest.research import check, doubts, findings, form, gaps, plan, reader, report, roles, shown
 
 TBILISI = dt.timezone(dt.timedelta(hours=4))
 PLAN, STATE = "plan.json", "rounds.json"
@@ -31,7 +31,7 @@ MOST_TITLE = 200
 
 def schema(session: str) -> dict[str, Any]:
     return {roles.LEAD: plan.SCHEMA, roles.LEAD_SECOND: LEAD_SECOND_SCHEMA, **dict.fromkeys(roles.REVIEWING, doubts.SCHEMA),
-            roles.CORRECT: doubts.CORRECT_SCHEMA}.get(session, findings.SCHEMA)
+            roles.CORRECT: doubts.CORRECT_SCHEMA, roles.EDITOR: report.SCHEMA}.get(session, findings.SCHEMA)
 
 
 # ── the files of a run ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -222,6 +222,15 @@ def for_the_second_look(folder: Path) -> list[dict[str, Any]]:
     doubted, _ = doubts.doubted(found.statements, list(asked), given)
     held, _ = doubts.corrected(found.statements, doubted, given.get(roles.CORRECT), record)
     return doubts.pieces(folder, record, list(held.values()), asked)
+
+
+def for_the_editor(folder: Path) -> tuple[dict[str, Any], list[dict[str, Any]], findings.Found, doubts.Settled]:
+    """What the editor gets: a head and the statements that stand; and what was counted, for the log."""
+    found, record, asked = _final(folder)
+    settled = doubts.settle(found.statements, list(asked), answers(folder), record)
+    if not settled.statements:
+        raise check.Refused("no_answer", "no statement stands", found)
+    return (*report.editor_draft(found, settled, the_plan(folder).questions), found, settled)
 
 
 def _final(folder: Path) -> tuple[findings.Found, check.Record, dict[str, str]]:

@@ -31,6 +31,8 @@ def documents(folder: Path, readers: tuple[str, ...] = roles.ROUNDS) -> None:
     """The stand-in documents in the reader's folder, each read whole by each session."""
     record = reader.Record(folder)
     for n, (label, text, address, refused) in a.DOCUMENTS.items():
+        address = {1: "https://bank.gov.uz/1", 2: "https://lex.gov.uz/2", 3: "https://www.imf.org/3"}.get(n, address)
+        refused = refused and "https://bank.gov.uz/2"
         kept.keep(folder, n, {"title": f"Title {n}", "text": text, "outline": [[text.index(line), line] for line in text.split("\n") if line.startswith("Article")],
                                "links": [], "base": None})
         record.documents.append({"number": n, "asked": address, "address": address, "also": [], "label": label, "length": len(text), "language": "en",

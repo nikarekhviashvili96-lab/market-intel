@@ -10,11 +10,11 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from ingest.research import form, reader, roles, skills
+from ingest.research import form, reader, roles, rounds, shown, skills
 
 _LIMIT = re.compile(r"(?:claude (?:ai )?usage limit reached|you['’]ve (?:hit|reached) your (?:[\w-]+ ){0,2}limit)(?!\w)", re.IGNORECASE)
 REFUSAL_FILE = "refused.json"  # why a draft was not made; its folder is the reader's, where no session can write
@@ -34,8 +34,12 @@ def sessions(request: Mapping[str, Any]) -> tuple[str, ...]:
 
 def methods(request: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Name, version and hash of each session's methods, from this checkout."""
+    return methods_of(sessions(request))
+
+
+def methods_of(ran: Iterable[str]) -> list[dict[str, Any]]:
     return [{"session": session, "name": s.name, "version": s.version, "sha256": s.sha256}
-            for session in sessions(request) for s in skills.used("review" if session in reader.REVIEWS else session)]
+            for session in ran for s in skills.used("review" if session in reader.REVIEWS else session)]
 
 
 # ── one session's answer ───────────────────────────────────────────────────────────────────────────────────────────
@@ -104,6 +108,8 @@ def join(folder: Path, request: Mapping[str, Any], run: str) -> dict[str, Any]:
     It names its request and its run (GITHUB_RUN_ID), so that `store` can refuse the result of another. Of the reader's
     record only what the check needs goes in: not the sites' robots rules, nor the addresses that were asked."""
     whose = {"request": request["id"], "run": run}
+    if (folder / f"answer-{roles.LEAD}.json").exists():
+        return whose | _planned(folder)
     kept = {}
     for session in sessions(request):
         file = folder / f"answer-{session}.json"
@@ -115,13 +121,32 @@ def join(folder: Path, request: Mapping[str, Any], run: str) -> dict[str, Any]:
         return {**whose, "reason": json.loads(refusal.read_text(encoding="utf-8"))["reason"]}
     if any(session not in kept or kept[session]["answer"] is None for session in sessions(request)):
         return {**whose, "reason": "no_answer"}
+    return {**whose, "reason": None, **_answered(kept), "methods": methods(request), **_what_was_read(folder)}
+
+
+def _planned(folder: Path) -> dict[str, Any]:
+    """The same of a run with a research plan: only the sessions that ran, with the plan, who was given which questions,
+    the words of the searches and the use. `store` holds the check of what is missing."""
+    kept = {session: json.loads(file.read_text(encoding="utf-8")) for session in roles.ALL if (file := folder / f"answer-{session}.json").exists()}
+    if any(k["limit"] for k in kept.values()):
+        return {"reason": "plan_limit"}
+    if (refusal := folder / REFUSAL_FILE).exists():
+        return {"reason": json.loads(refusal.read_text(encoding="utf-8"))["reason"]}
+    if not (folder / rounds.PLAN).exists() or kept.get(roles.EDITOR, {}).get("answer") is None:
+        return {"reason": "no_answer"}
+    return {
+        "reason": None, **_answered(kept), "methods": methods_of(kept), "plan": rounds.the_plan(folder).kept(), "given": rounds.given(folder),
+        "queries": {session: shown.queries(folder, session) for session in kept if session in roles.SEARCHING},
+        "usage": {session: k["usage"] for session, k in kept.items()}, **_what_was_read(folder)}
+
+
+def _answered(kept: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]:
+    return {"answers": {session: k["answer"] for session, k in kept.items()}, "model": ", ".join(sorted({k["model"] for k in kept.values() if k["model"]}))}
+
+
+def _what_was_read(folder: Path) -> dict[str, Any]:
     record, opened = reader.checked(folder), {d["number"]: d["opened_at"] for d in reader.Record(folder).documents}
     return {
-        **whose,
-        "reason": None,
-        "answers": {session: k["answer"] for session, k in kept.items()},
-        "model": ", ".join(sorted({k["model"] for k in kept.values() if k["model"]})),
-        "methods": methods(request),
         "documents": [{"number": d.number, "address": d.address, "title": d.title, "label": d.label, "length": d.length,
                        "language": d.language, "refused": d.refused, "opened_at": opened[d.number], "tables": [list(table) for table in d.tables]}
                       for d in record.documents.values()],

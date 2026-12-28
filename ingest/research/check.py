@@ -38,6 +38,7 @@ TABLE_QUOTE = "quote from a table that could not be read"  # the rule's fixed wo
 # The other rules by which a whole statement is left out; form.RULES holds each in plain words for the page.
 QUOTE_NOT_READ, DOCUMENT_NOT_READ, PLAIN_TEXT = "quotation not read", "document not read", "plain text"
 OTHER_QUESTION = "question of another session"  # of a statement that follows a research plan (findings.py)
+OTHER_NAME, PRESS_NOT_SAID, TABLE_SHAPE = "names", "press not said", "table shape"  # of the editor's text (report.py)
 BASIS, LENGTH, NOT_GEORGIAN = "basis of a conclusion", "length of the conclusions", "not Georgian"
 # Refused addresses a report names; the rest are counted. A refusal by terms or by robots rules already read costs no
 # request, so no limit of the reader bounds their number; and the page shows 100 sentences of a part.

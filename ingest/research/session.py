@@ -301,6 +301,8 @@ def draft(session: str, folder_name: str) -> int:
         head, statements = rounds.draft_for_the_lead(folder, request["country"])
         _hand_on(folder, session, _pieces(head, statements))
         return 0
+    if session == roles.EDITOR:
+        return _editor_draft(folder)
     if session in REVIEW_DRAFTS:
         return _review_draft(session, folder)
     if request["mode"] != "overview" or session not in ("review", "conclusions"):
@@ -353,6 +355,17 @@ def _review_draft(which: str, folder: Path) -> int:
     for session, pieces in sent.items():
         _hand_on(folder, session, pieces)
     _who_goes_out(REVIEW_DRAFTS[which], sent)
+    return 0
+
+
+def _editor_draft(folder: Path) -> int:
+    try:
+        head, statements, found, settled = rounds.for_the_editor(folder)
+    except check.Refused as exc:
+        return _no_draft(folder, exc)
+    for line in (*check.counted(found), f"doubted {len(settled.doubts)}, lost to doubts {settled.lost()}, operations ignored {settled.ignored}"):
+        print(f"research: {line}")
+    _hand_on(folder, roles.EDITOR, _pieces(head, statements))
     return 0
 
 
