@@ -16,14 +16,18 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 ACTION = "anthropics/claude-code-action@"
-# each workflow and the files its prompt step may `cat`
-WORKFLOWS = {
-    "digest.yml": ("ingest/digest_prompt.md",),
-    "newsletter.yml": ("ingest/newsletter_prompt.md",),
-    "country-analysis.yml": ("ingest/analysis_prompt.md", "ingest/analysis_probe_prompt.md"),
+# each workflow's writer jobs in the file's order: the id of the job's prompt step and the files that step may `cat`.
+# The newsletter's file has two writer jobs since PLAN-0011 T9, the regulatory kind's and the weekly kind's; each is
+# held to everything below by itself.
+JOBS = {
+    "digest.yml": [("prompt", ("ingest/digest_prompt.md",))],
+    "newsletter.yml": [("prompt", ("ingest/newsletter_prompt.md",)), ("letter", ("ingest/weekly_prompt.md",))],
+    "country-analysis.yml": [("prompt", ("ingest/analysis_prompt.md", "ingest/analysis_probe_prompt.md"))],
 }
-FIRST = "          prompt: ${{ steps.prompt.outputs.text }}\n"
-SECOND = "          prompt: |\n            ${{ steps.prompt.outputs.text }}\n\n            Second attempt: your first answer broke the rules listed in "
+WORKFLOWS = {name: tuple(file for _, files in jobs for file in files) for name, jobs in JOBS.items()}
+CASES = [(name, place) for name, jobs in JOBS.items() for place in range(len(jobs))]
+FIRST = "          prompt: ${{{{ steps.{id}.outputs.text }}}}\n"
+SECOND = "          prompt: |\n            ${{{{ steps.{id}.outputs.text }}}}\n\n            Second attempt: your first answer broke the rules listed in "
 # an `@` in front of what the client could read as a file or a folder: a path, a name with a dot or a slash, `~`
 MENTION = re.compile(r"(?<![\w.])@(?=[\w.~/\\$\"'{-])")
 
@@ -58,26 +62,32 @@ def test_no_prompt_source_holds_a_file_mention(name: str) -> None:
             assert not MENTION.search(prompt_of(step)), name
 
 
-@pytest.mark.parametrize("name", WORKFLOWS)
-def test_a_prompt_is_the_fixed_file_and_fixed_text_only(name: str) -> None:
+@pytest.mark.parametrize("name, place", CASES)
+def test_a_prompt_is_the_fixed_file_and_fixed_text_only(name: str, place: int) -> None:
     steps = steps_of(name)
-    model = [step for step in steps if ACTION in step]
+    every = [step for step in steps if ACTION in step]
+    assert len(every) == 2 * len(JOBS[name])  # two model steps in each writer job, and none anywhere else
+    id_, files = JOBS[name][place]
+    assert len({id_ for id_, _ in JOBS[name]}) == len(JOBS[name])  # each job's prompt step has an id of its own
+    model = every[2 * place:2 * place + 2]
     assert len(model) == 2 and [bool(re.search(r"^        id: (writer|retry)$", step, re.MULTILINE)) for step in model] == [True, True]
     first, second = model
-    assert FIRST in first and SECOND in second
+    assert FIRST.format(id=id_) in first and SECOND.format(id=id_) in second
     for step in model:
         prompt = prompt_of(step)
         # the one output of the prompt step and nothing else: no fact, no headline, no answer, no other step's output
-        assert re.findall(r"\$\{\{([^}]*)\}\}", prompt) == [" steps.prompt.outputs.text "], name
+        assert re.findall(r"\$\{\{([^}]*)\}\}", prompt) == [f" steps.{id_}.outputs.text "], name
         assert "prompt_file" not in step and "--system-prompt" not in step and "--append-system-prompt" not in step
         # what else of a step's output reaches the session: the answer's shape, made from a file of the repository
-        assert set(re.findall(r"steps\.(\w+)\.outputs\.(\w+)", step.split("        with:\n")[1])) == {("prompt", "text"), ("prompt", "schema")}
+        assert set(re.findall(r"steps\.(\w+)\.outputs\.(\w+)", step.split("        with:\n")[1])) == {(id_, "text"), (id_, "schema")}
     # the second attempt's own paragraph is fixed text: it names files by a plain relative path, without `@`
-    rest = prompt_of(second).split("${{ steps.prompt.outputs.text }}\n", 1)[1]
+    rest = prompt_of(second).split(f"${{{{ steps.{id_}.outputs.text }}}}\n", 1)[1]
     assert "${{" not in rest and "@" not in rest and rest.strip().startswith("Second attempt:")
     assert rest.strip().endswith("structured output only.")
     # the prompt step itself: it writes `text` from the fixed files only
-    (source,) = [step for step in steps if re.search(r"^        id: prompt$", step, re.MULTILINE)]
+    sources = [step for step in steps if re.search(rf"^        id: {id_}$", step, re.MULTILINE)]
+    assert len(sources) == sum(id_ == other for other, _ in JOBS[name]) == 1
+    (source,) = sources
     run = source.split("        run: |\n")[1]
     assert "${{" not in run and 'echo "text<<PROMPT_END"' in run and run.count("PROMPT_END") == 2
     body = run.split('echo "text<<PROMPT_END"\n')[1].split('echo "PROMPT_END"')[0]
@@ -86,7 +96,7 @@ def test_a_prompt_is_the_fixed_file_and_fixed_text_only(name: str) -> None:
         # one of the two fixed files, chosen by a fixed word; in probe mode two fixed paths of the runner beside it
         assert lines == ['cat "$prompt"', 'if [ "$MODE" = probe ]; then', 'echo "$GITHUB_WORKSPACE/tests/probe-marker-absolute.txt"',
                          'echo "$RUNNER_TEMP/probe-marker-temp.txt"', "fi"]
-        assert set(re.findall(r"prompt=(\S+) ;;", run)) == set(WORKFLOWS[name])
+        assert set(re.findall(r"prompt=(\S+) ;;", run)) == set(files)
     else:
-        assert lines == [f"cat {WORKFLOWS[name][0]}"]
+        assert lines == [f"cat {files[0]}"] and len(files) == 1
     assert "@" not in body
