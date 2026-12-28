@@ -5,8 +5,8 @@
 import { AssetCards } from "@/app/components/AssetViews";
 import RegenerateButton from "@/app/components/RegenerateButton";
 import { CARD } from "@/app/components/CardBlock";
-import { AiNote, Arrow, causeOf, DigestDates, MarketSentiment, PART, PART_TITLE, SectionBox, WatchNext } from "@/app/components/DigestCard";
-import { formatDate, signedNumber, trueMinus } from "@/lib/format";
+import { AiNote, causeOf, DigestDates, MarketSentiment, PART, PART_TITLE, SectionBox, WatchNext } from "@/app/components/DigestCard";
+import { formatDate, trueMinus } from "@/lib/format";
 import { dataDate, SECTION_KEYS, type Changes, type Digest, type Engine, type SectionText } from "@/lib/load-digest";
 import { cn } from "@/lib/utils";
 
@@ -84,23 +84,9 @@ function OurRead({ read, engine }: { read: SectionText; engine: Engine }) {
   );
 }
 
-function Delta({ delta }: { delta: number | null }) {
-  if (delta === null) return null;
-  if (delta === 0) return <span className="text-xs text-muted-foreground">unchanged</span>;
-  const up = delta > 0;
-  return (
-    <span className={cn("inline-flex items-center gap-1 text-xs font-medium tabular-nums", up ? "text-up" : "text-down-text")}>
-      <Arrow direction={up ? "up" : "down"} />
-      {signedNumber(delta)}
-    </span>
-  );
-}
-
-const signed = (n: number | null) => (n === null ? "—" : signedNumber(n));
-
 function ChangesBox({ c }: { c: Changes }) {
+  // `c.net`, the news' net score then and now, is stored and not shown (the owner's order of 2026-12-28)
   const rows = [
-    { name: "Net news sentiment", from: signed(c.net.prev), to: signed(c.net.now), extra: <Delta delta={c.net.delta} />, cap: false },
     {
       name: "VIX band",
       from: `${c.vix_band.prev ?? "—"}${c.vix_band.prev_level ? ` (${c.vix_band.prev_level})` : ""}`,
@@ -115,7 +101,7 @@ function ChangesBox({ c }: { c: Changes }) {
       <h3 className={PART_TITLE}>
         What changed since the last digest <span className="font-normal text-ink-2">(close of {formatDate(c.since_close_date)})</span>
       </h3>
-      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {rows.map((r) => (
           <div key={r.name} className="flex min-w-0 flex-col gap-0.5">
             <dt className="text-xs text-muted-foreground">{r.name}</dt>
