@@ -1,0 +1,239 @@
+---
+id: PLAN-0017
+type: plan
+title: Companies, stage 1 — build plan for SPEC-0026 (the sources proved first; tables, reader and checks; measures; the company's page; playbooks; peers; Compare; the agents' half last)
+status: draft
+created: 2026-12-28
+updated: 2026-12-28
+spec: "[[SPEC-0026-companies-stage-1]]"
+adrs:
+  - "[[ADR-0119-company-figures-one-store-for-three-ways-in]]"
+---
+
+# PLAN-0017: Companies, stage 1
+
+**No code before `/approve intent`, `/approve adr 0119`, `/approve spec 0026` and `/approve plan 0017`** — the owner,
+2026-12-28: "Do not build before my approvals." This plan is written on the owner's order of that day while its
+specification is still a draft; it cannot be approved before the specification is. Until then it is a document only.
+
+## 1. Approach
+
+As [[ADR-0119-company-figures-one-store-for-three-ways-in]]: one set of tables for every way in; the Python job reads,
+checks, calculates and stores; the pages show stored rows and calculate nothing.
+
+The order is chosen so that the riskiest unknowns are met first and cheaply. First the sources are **proved on real
+companies** (T0) — several things the specification needs were not verified ([[companies-sources]] §1: segments, the
+industry code, each figure's filing and date, the names of the lease, interest and share-pay lines). Then the code
+that judges — the definitions and the audit checks — on recorded filings, with the owner's control numbers (T1, T2);
+only then the tables (T3), the reader and the job (T4), and the pages (T5 to T9). The **first half** (T0 to T10) uses
+no AI model. The **second half** (T11 to T15) — the agents' sentences and the measures taken from a filing's text —
+does not start before the owner has read the first Research report and given the methods their final form
+([[intent]] §7, question 1).
+
+Companies adds its own files (`ingest/companies/`, `web/app/companies/`, its own tests, its own migration, its own
+workflow file). It edits nothing of the newsletter, the Digest, Research, the daily job's sources or
+`/company/<symbol>`. No file is deleted by this plan.
+
+**The freeze.** The owner's rule of 2026-12-28: "The freeze starts 1 January 12:00 UTC." Nothing of this plan is
+merged between then and the owner's word after the newsletter of 3 January; a migration and a workflow file least of
+all.
+
+**Open questions:** one list, in [[intent]] §7, "Companies — open questions"; cited here as Q-numbers and not
+repeated.
+
+## 2. Tasks
+
+Every task writes its failing test first and is one commit or a few small ones on its own branch. Pull requests, in
+order: **A** = T0 (the record only); **B** = T1, T2; **C** = T3 (the migration, alone); **D** = T4; **E** = T5;
+**F** = T6; **G** = T7; **H** = T8; **I** = T9; then the pilot T10. Second half, each its own pull request: T11
+(a decision record), T12, T13, T14, T15. Each pull request is merged only on green, and those marked "the owner's
+yes" only after it.
+
+### First half — code only, no AI model
+
+- [ ] T0 — **Prove the sources on three real companies** (one software, one retailer with many leases, one
+  industrial with several segments; the owner may name them). **Stops until the owner has set the contact line**
+  (Q11) as a repository variable from his own window; nothing is asked of the SEC before that. A small script, run by
+  hand outside CI at well under the SEC's limit, saves the answers as recorded test files and answers in
+  [[companies-sources]], with the quoted evidence: do a company's figures carry segments; does its record carry an
+  industry code; does each figure carry its filing, form, period and filing date; which names carry operating lease
+  liabilities, operating lease cost, interest expense and share-based pay; the full sentences of the SEC's pages that
+  were returned only in part; the licence file of Anthropic's financial skills. For each thing that is not there, the
+  task ends with a question to the owner and the options (another SEC source, or the reason shown in the cell), and
+  the block that needs it waits for the answer (REQ-2602, REQ-2603, REQ-2606, REQ-2607, REQ-2611; the risks of spec
+  §8) — verify: every "not verified" line of [[companies-sources]] §1 to §3 and §6 is replaced by a dated, quoted
+  answer; the owner reads the half-page result
+- [ ] T1 — **The registries and the calculations**, `ingest/companies/` — the registry of lines and the registry of
+  measures as versioned files (one definition each, the kinds of company it fits), the mapping file from the SEC's
+  names to our lines, and the calculation code: five fiscal years, the last twelve months, growth, margins, cash flow
+  against profit, return on operating assets, net debt, cover, the lease-adjusted figures, the named one-off items,
+  "Where the cash went", the measures of Peers and of each Compare angle (spec §4a), restated and amended values, the
+  fixed reasons for an empty result. **Before it starts the owner answers Q2 to Q8 (a "yes" accepts the
+  recommendations) and gives the control numbers (Q27)** (REQ-2603, REQ-2606 to REQ-2608, REQ-2615, REQ-2616,
+  REQ-2623, REQ-2624; AC-2604, AC-2607 to AC-2609, AC-2615, AC-2618, AC-2623; M-2601) — verify:
+  `tests/test_companies_measures.py` (each formula on fixed inputs with a result worked by hand),
+  `tests/test_companies_registry.py`, on the recorded files of T0; the printed list "control number — our number —
+  match" shown to the owner
+- [ ] T2 — **The audit checks**, `ingest/companies/audit.py`: the balance sheet balances; the cash flow ties, inside
+  the statement and to the two balance sheets' cash; every subtotal equals its parts; the tolerance; "not checked,
+  because …" when a part is missing, never counted as passed; the made-up failing sets; "audit check failed" carried
+  to the measures (REQ-2604; AC-2605) — verify: `tests/test_companies_audit.py`; the printed result for the three
+  real companies shown to the owner (the first thing of Companies he can see)
+- [ ] T3 — **The migration** — the `companies` schema and its tables as the decision record says, row-level security,
+  the grants (the ingest role writes; the owner reads; the site's role writes only the owner's choices; no role
+  deletes; the AI role nothing). **The owner's yes, asked when this task starts: merging applies it to the live
+  database for good.** A dashboard step for the owner if the schema must be exposed to the site's data service, as
+  [[ADR-0101-data-and-access-model]] describes for its schemas — he is given the exact clicks, never asked for a
+  password, a key or SQL (REQ-2601, REQ-2620, REQ-2623; AC-2601, AC-2622) — verify:
+  `tests/db/test_companies_access.py` (a viewer and no-role read 0 rows and write nothing; no role can delete or
+  update a figure, document, measure or check; the three shapes of document load into the same tables and the same
+  checks run); `critic-security`
+- [ ] T4 — **The SEC reader and the job** — `ingest/companies/sec.py` (the declared contact line from the variable,
+  no start when it is empty, at most 2 requests a second, only the companies on the site, a refusal or silence ends
+  the run softly and stops no other job) and `ingest/companies/job.py` (add a company, read, map, check, calculate,
+  store; twice gives no duplicate; at most 10 companies a day; an unknown ticker and a company already there are
+  answered in a plain sentence; a financial company or other accounting rules are marked and not calculated). Its
+  own workflow file `companies.yml`, started by hand — **a new workflow file: the owner's yes, asked when this task
+  starts**; no secret beyond the ingest database address the daily job already has; no install (REQ-2602, REQ-2622,
+  REQ-2625; AC-2602, AC-2603, AC-2625) — verify: `tests/test_companies_sec.py`, `tests/test_companies_job.py` with a
+  stand-in for the SEC, `tests/test_companies_workflow.py`; one run by hand for the three companies of T0, the
+  stored rows counted; `critic-security`
+- [ ] T5 — **The company's page and the list**, `web/app/companies/`, not in the menu: the list of companies at
+  `/companies`; the summary put together by code with its check (no price, no multiple, none of the forbidden
+  words), Business, Quality and debt without the industry measures, "Where the cash went" with its table, the failed
+  or not-run check named, "restated", every figure's source and date, "More detail", the stage-2 line, the bank's
+  page, "not found" for a viewer; 375 and 1440 px, both looks, 44 px (REQ-2601, REQ-2603 to REQ-2608, REQ-2617,
+  REQ-2621, REQ-2622, REQ-2625; AC-2601, AC-2604 to AC-2609, AC-2616, AC-2617, AC-2619, AC-2624, AC-2625; M-2603)
+  — verify: `web/e2e/companies.spec.ts`, `web/e2e/outside-calls.spec.ts`, the site's layout tests; **the owner opens
+  the page of one of the three companies** on the preview address, on his phone
+- [ ] T6 — **The playbooks** — five files in `ingest/companies/playbooks/` (software; retail; semiconductors and
+  hardware; industrials and aerospace; consumer staples), each measure with its formula, source of the figure,
+  levels with their source, "when it misleads", "what to look at next" and its kind; the loader that refuses an
+  incomplete file; the proposal of the industry with its reason, the second playbook, the owner's change; the three
+  to five calculated industry measures in Quality and debt with the sentence code puts together from the company's
+  own figures. **The owner reads each file before it is used; his changes make a new version.** No level is written
+  from memory: each names its source or is left out (Q19, Q20) (REQ-2609 first half, REQ-2610, REQ-2611; AC-2610 to
+  AC-2612) — verify: `tests/test_companies_playbooks.py`, `web/e2e/companies.spec.ts` ("industry measures", "change
+  the industry"); the owner's word on each of the five files
+- [ ] T7 — **Peers** — the code's proposal (the same playbook, nearest in revenue), the owner's confirmation and
+  replacement stored by the site, the table of four to six companies and the six measures of spec §4a, "N more
+  needed", "Compare with peers" (REQ-2613 first half; AC-2613) — verify: `web/e2e/companies.spec.ts` ("peers"),
+  `tests/db/test_companies_access.py` (the site's role writes only the owner's choices)
+- [ ] T8 — **Compare**, `web/app/companies/compare/`: two to four companies, the seven angles with the measures of
+  spec §4a, one table and one chart each, the best figure marked by more than colour, one colour per company
+  everywhere, the choice, the angle and the period in the address, the warnings on year ends and on different
+  fiscal years, the reasons in empty cells, "does not fit this kind of company", price over time from 100 and market
+  multiples from the stored closes, "Industry" only on a shared playbook. If a chart needs a package the site does
+  not have: **an install is the owner's yes** — none is planned (REQ-2614, REQ-2615, REQ-2621; AC-2614 to AC-2617,
+  AC-2624) — verify: `web/e2e/companies-compare.spec.ts` (the address round trip included), the layout tests; the
+  owner opens a comparison, copies the address and opens it again
+- [ ] T9 — **"Add a company" on the site** for the owner, on the list page: the ticker box, the start of
+  `companies.yml` with the site's existing start token, the day's limit, a plain sentence while the job runs, when
+  it failed, for an unknown ticker and for a company already there (REQ-2602, REQ-2625; AC-2602, AC-2625) — verify:
+  `web/e2e/companies.spec.ts` ("add"), `tests/test_companies_workflow.py`; the owner adds one company himself
+- [ ] T10 — **The pilot.** The owner adds his first ten companies (peers with them, Q30). Each failed audit check is
+  looked at and explained to him: a fault of our mapping is fixed with a test; a fault in the filing stays shown. His
+  corrections to the page are a step of the work. Then he decides: the menu entry (Q24) and what happens to the
+  figures of `/company/<symbol>` (Q28) (M-2602) — verify: the list of the ten with their check results, written
+  under Deviations; the owner's word
+
+### Second half — the agents (waits for the owner)
+
+**Starts only when:** the owner has read the first Research report; he has given the methods their final form (Q1);
+and the decision record of T11 is accepted.
+
+- [ ] T11 — **A decision record to write before anything of this half** (named in
+  [[ADR-0119-company-figures-one-store-for-three-ways-in]] §5): where the sessions run and behind which code — the
+  proposal is the arrangement Research uses ([[ADR-0116-research-reads-the-web-behind-code]]) with no web search at
+  all, since the filing's text is fetched by our own reader from the SEC only — its caps (turns, characters, time,
+  runs a day), which secrets it needs (a new secret is a question to the owner), and what one run uses of the
+  owner's plan — verify: the record with status `proposed`; `critic-security`; the owner's `/approve adr`
+- [ ] T12 — **The three methods** — financial analyst, peer analyst, skeptic — as versioned files, each written from
+  the Anthropic skills that fit (after T0 has read their licence, with the notice it asks) and from the owner's
+  rules; the code that puts a method into a session's instructions and refuses to start without it; a method gives
+  no tool. **The owner is shown the three in short plain words; they stay drafts, and nothing runs, until his final
+  word** (REQ-2618; AC-2620) — verify: `tests/test_companies_methods.py`; the owner's word
+- [ ] T13 — **The guard and the filing text** — fetching a filing's text from the SEC by our reader; the facts file
+  code prepares; the guard (a number not among the facts; a quote not word for word in the text; a stated measure
+  whose value does not stand in its own quote; a stated measure or a further one-off item without a quote; the
+  forbidden words of the summary; markup; a planted instruction); the skeptic's remove-or-mark list applied by code
+  (REQ-2607 second half, REQ-2609 second half, REQ-2612, REQ-2617 second half, REQ-2618, REQ-2619; AC-2621,
+  AC-2626; M-2604) — verify: `tests/test_companies_guard.py` on recorded and planted cases, with stand-ins and no
+  model; `critic-security`
+- [ ] T14 — **The workflow and Generate** — as T11 decides: a new workflow file or a new job (**the owner's yes**),
+  the limits, one run at a time, the last good text kept (REQ-2618) — verify: `tests/test_companies_workflow.py`;
+  the first run by the owner, its use of his plan read and written under Deviations
+- [ ] T15 — **The pages show the agents' text** — the analyst's summary and sentences, measures "stated by the
+  company" with quote and link, "not published by the company", the peer analyst's reasons, the analyst's own
+  proposals under "More detail" and nowhere else, the skeptic's marks, each method's name and version (REQ-2609,
+  REQ-2612, REQ-2613, REQ-2618; AC-2610, AC-2620, AC-2621, AC-2626) — verify: `web/e2e/companies.spec.ts` ("stated
+  by the company", "refused text not shown", "analyst's proposal", "method versions"); the owner opens five quotes
+  by hand
+
+## 2a. What needs the owner's yes, and when it is asked
+
+| What | Task | Why it is his |
+|---|---|---|
+| The four approvals, in order: `/approve intent`, `/approve adr 0119`, `/approve spec 0026`, `/approve plan 0017` | before T0 | nothing is built before them |
+| The contact line declared to the SEC, set by him as a repository variable, never through the agent (Q11) | T0 | the SEC asks for it; the repository is public |
+| The definitions (Q2 to Q8) and the control numbers (Q27) | T1 | his method; his numbers |
+| The migration to the live database | T3 | permanent; protected |
+| The new workflow file `companies.yml` | T4 | protected |
+| Any install | none planned (T8 if a chart needs one) | protected |
+| Each of the five playbook files | T6 | his word is the source of a level marked "the owner's judgement" |
+| The menu entry and the old company page | T10 | not ordered yet |
+| The methods' final form; the decision record of T11; a second workflow file or job; any new secret | T11 to T14 | his open point |
+
+Never asked of him: a password, a key, SQL, or his own valuation files.
+
+## 3. Gates, tests and evals
+
+- Must be green before every merge: `bash .claude/hooks/py.sh tools/gates/gate.py`, and CI.
+- New test files, all on recorded answers and stand-ins, none calling the SEC or a model in CI:
+  `tests/test_companies_measures.py`, `tests/test_companies_registry.py`, `tests/test_companies_audit.py`,
+  `tests/test_companies_sec.py`, `tests/test_companies_job.py`, `tests/test_companies_workflow.py`,
+  `tests/test_companies_playbooks.py`, `tests/db/test_companies_access.py`, `web/e2e/companies.spec.ts`,
+  `web/e2e/companies-compare.spec.ts`; second half: `tests/test_companies_methods.py`,
+  `tests/test_companies_guard.py`.
+- Each new hard rule gets its failing case in the same change (L-013): a made-up set that does not balance; a check
+  that cannot run counted as passed; a measure with two definitions; a shown figure without a source; a blank cell;
+  a fifth company in Compare; two different fiscal years in one row without the warning; a request above the rate;
+  an empty contact line; a delete by any role; a summary with a price word; (second half) a number outside the
+  facts, an altered quote, a stated value that is not in its quote, a planted instruction.
+- No gate is switched off or loosened. If the unit or database gate needs these files registered in a protected
+  file, that is asked once, in T1.
+- These prove the code only. Whether the SEC's data are what we think is proved by T0 and the pilot; whether a model
+  behaves is proved only by the second half's first run.
+
+## 4. Orchestration
+
+Code loop ([[ADR-0005-maker-checker-orchestration]]) only if enabled; otherwise one reviewer pass per pull request,
+with `critic-security` on T3, T4, T11, T13 and T14 and `critic-correctness` on T1 and T2.
+
+## 5. Risks and rollback
+
+| Risk | Mitigation | Rollback |
+|---|---|---|
+| The SEC's company figures carry no segments, or no filing date per figure | T0, before anything is built on it | Stop at T0 with a question to the owner; nothing merged but a record |
+| A definition is built that the owner does not accept | Q2 to Q8 before T1; one registry row each, versioned | Change the row; the job recalculates; old results stay with the old version |
+| The migration | Additive: a new schema, nothing existing is touched; tested on the test database first | It is permanent; the pages can be reverted and the tables left empty; a later additive migration corrects a shape |
+| The SEC blocks the reader | 2 requests a second, the declared line, only companies on the site, 10 a day | Disable `companies.yml` in GitHub; stored figures stay |
+| A wrong mapping gives a wrong figure with a right-looking source | Audit checks; control numbers; the pilot's ten companies | Fix the mapping file with a test; recalculate |
+| A page fault | Tests; owner only; not in the menu | `git revert` of that pull request; the tables stay |
+| The second half meets the plan's limits or a steered session | T11's caps; the guard; Generate only | Disable its workflow; the pages fall back to the code's summary |
+| Work collides with the freeze or with other open pull requests | Own files only; nothing merged in the freeze | Wait; nothing to undo |
+
+## 6. Done when
+
+**First half:** T0 to T10 are ticked; every gate is green; `verifier` → `VERDICT: pass`; the owner has opened a
+company's page and a comparison on his phone, his control numbers match, and he has said what the menu shows.
+**Second half:** T11 to T15 are ticked the same way, and the owner has opened five quotes by hand.
+
+## Change history
+
+- 2026-12-28 — first version, with SPEC-0026 and intent 0.9, on the owner's order of that day. A draft on a draft
+  specification: it is approved last.
+
+## გადახრები
+
+(Deviations — none yet; nothing is built.)

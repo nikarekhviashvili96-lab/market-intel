@@ -30,3 +30,4 @@ title: ფუნქციების გეგმები — ინდექ�
 | [[PLAN-0014-emerging-markets-analysis]] | "What is happening" with Generate — build plan for SPEC-0018 step D | [[SPEC-0018-economy-emerging-markets]] | draft |
 | [[PLAN-0015-economy-euro-area-uk-japan]] | Economy — Euro area, United Kingdom and Japan: three country pages, 18 registry rows, two small readers | [[SPEC-0024-economy-euro-area-uk-japan]] | draft |
 | [[PLAN-0016-research]] | Research — the check and the page reader first, then storage, the workflow, the site; Overview, then Comparison | [[SPEC-0025-research]] | draft |
+| [[PLAN-0017-companies-stage-1]] | Companies, stage 1 — the sources proved first, then the tables, the reader and the checks, the measures, the pages, Compare; the agents' half last, after the owner's word on the methods | [[SPEC-0026-companies-stage-1]] | draft |
