@@ -4,7 +4,6 @@
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import path from "node:path";
-import { shortName } from "../lib/company/parse";
 import { majorUnits } from "../lib/fx";
 import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
@@ -629,14 +628,13 @@ function staleKeyRows(stale: string, key: string, rows: Record<string, unknown>[
 //        without a picture). picture: the Market read cites headline 12, which has a picture on an allowed host, while
 //        a section cites headline 4. host: the same with the picture on a host that is not allowed. nocause: nothing is
 //        cited. unsafe: headline 12's title holds markup and its link is a javascript: address; the picture is allowed.
-//   movers=none|news|unsafe   none: no headline names a watchlist company. news: each demo company is named by three
-//        stored headlines — two hours, one day and four days ago. unsafe: by one with markup and a javascript: link.
+//   seven=all|gaps|none   the seven companies of "Magnificent 7". all: each has its closes. gaps: Tesla's newest close is
+//        missing (its last one is a day older), Nvidia's closes stopped two weeks ago, Meta has none. none: no close at all.
 //   lari=default|full|stale   full: the euro's rate is stored too, and the dollar has a rate that applies from the day
 //        after tomorrow. stale: the dollar's rate stopped arriving two weeks ago and its registry row calls that late.
 //   nofund=1|0   the bond fund (TLT) has no stored close.
 //   latefund=1|0 the bond fund's closes stopped two weeks ago and its registry row calls that late.
-//   watch=lists|none|rise|fall   none: the owner's lists hold no ticker. rise / fall: every listed ticker's newest close
-//        is above / below the one before it.
+//   watch=lists|none   none: the owner's lists hold no ticker.
 //   rates=none|pce|cpi|all   all: both of the next two, so every series the block can read is stored. The two US lines of "Policy rates and inflation" (Georgia's are always stored). pce: the
 //        Federal Reserve's target rate (4.75, then 4.25 for the last hundred days) and the PCE index, 3 % a year, both
 //        from the FRED source that is not shared. cpi: only the effective rate (4.12) and the CPI, 4 % a year, both shared.
@@ -646,11 +644,11 @@ type Story = "plain" | "picture" | "host" | "nocause" | "unsafe" | "logo"; // lo
 let story: Story = "plain";
 let storyRead: "ok" | "slow" | "fail" = "ok";
 const STORY_READ_SLOW_MS = 8_000;
-let moversNews: "none" | "news" | "unsafe" = "none";
+let seven: "all" | "gaps" | "none" = "all";
 let lari: "default" | "full" | "stale" = "default";
 let noFund = false;
 let lateFund = false;
-let watch: "lists" | "none" | "rise" | "fall" = "lists";
+let watch: "lists" | "none" = "lists";
 let rates: "none" | "pce" | "cpi" | "all" = "none";
 const RATES_ROW = (id: string, source_id: string, units: string, frequency: string) => ({ ...US_ROW(id, id, units, "", frequency), source_id, credit_line: `Sample: ${source_id}` });
 function ratesSeries(): Record<string, unknown>[] {
@@ -694,44 +692,41 @@ function storyItem(row: Record<string, unknown>): Record<string, unknown> {
   if (story === "host") return { ...row, image_url: "https://pictures.example.test/story.jpg" };
   return story === "unsafe" ? { ...row, image_url: STORY_PICTURE, title: UNSAFE_TITLE, link: UNSAFE_LINK } : { ...row, image_url: STORY_PICTURE };
 }
-function moverItems(): Record<string, unknown>[] {
-  if (moversNews === "none") return [];
-  const at = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
-  return DEMO_TICKERS.flatMap(([ticker, name]) => {
-    const item = (n: number, hours: number, title: string, link = `https://example.test/movers/${ticker}-${n}`) => ({
-      link, title, publisher: "Sample Wire", category: "company", source_id: "finnhub", kind: "news", region: "global", image_url: null, published_at: at(hours),
-    });
-    const short = shortName(name);
-    return moversNews === "unsafe"
-      ? [item(1, 2, `${UNSAFE_TITLE} about ${short}`, `javascript:alert("${ticker}")`)]
-      : [item(1, 26, `Sample: older story about ${short}`), item(2, 2, `Sample: newest story about ${short}`), item(3, 100, `Sample: last week's story about ${short}`)];
-  });
-}
-/** Every demo ticker's newest close set to the one before it plus this share, one step apart per ticker. */
-function oneWay(rows: Record<string, unknown>[], share: number): Record<string, unknown>[] {
-  const newest = new Map<unknown, unknown>();
-  DEMO_TICKERS.forEach(([ticker], i) => {
-    const own = rows.filter((r) => r.series_id === ticker).sort((a, b) => (String(a.observation_date) < String(b.observation_date) ? -1 : 1));
-    const [before, last] = own.slice(-2);
-    if (last) newest.set(last, { ...last, value: Number(before.value) * (1 + share * (i + 1)) });
-  });
-  return rows.map((r) => (newest.get(r) as Record<string, unknown>) ?? r);
+/** The six of the seven that are no demo ticker (MSFT is): in the registry as the migration of 2026-12-28 writes them. */
+const SEVEN_EXTRA: [string, string, string, number][] = [
+  ["AAPL", "Apple Inc.", "apple.com", 231], ["GOOGL", "Alphabet Inc.", "abc.xyz", 176], ["AMZN", "Amazon.com, Inc.", "aboutamazon.com", 205],
+  ["META", "Meta Platforms, Inc.", "meta.com", 1580], ["NVDA", "NVIDIA Corporation", "nvidia.com", 139], ["TSLA", "Tesla, Inc.", "tesla.com", 342],
+];
+const SEVEN_ROWS = SEVEN_EXTRA.map(([id, title, site]) => ({
+  id, source_id: "yahoo", title, short_title: id, units: "USD, adjusted close", unit_symbol: "", frequency: "Daily", stale_after_business_days: 2,
+  credit_line: "Sample: Yahoo Finance", currency: "USD", exchange: "NasdaqGS", instrument_type: "EQUITY", website: `https://www.${site}`, fund_family: null,
+}));
+const SEVEN_OBSERVATIONS = SEVEN_EXTRA.flatMap(([id, , , start], i) =>
+  demoCloses(start, 0, i + 20).slice(-70).map((p) => ({ series_id: id, observation_date: p.date, value: p.value, as_of: "2026-11-29T03:00:00Z" })));
+function sevenCloses(rows: Record<string, unknown>[]): Record<string, unknown>[] {
+  const there = new Set(rows.map((r) => r.series_id));
+  const all = [...rows, ...SEVEN_OBSERVATIONS.filter((r) => !there.has(r.series_id))];
+  if (seven === "all") return all;
+  const ids = new Set<unknown>(["MSFT", ...SEVEN_EXTRA.map(([id]) => id)]);
+  if (seven === "none") return all.filter((r) => !ids.has(r.series_id));
+  const newest = SEVEN_OBSERVATIONS.at(-1)!.observation_date;
+  return all.filter((r) => r.series_id !== "META" && (r.series_id !== "TSLA" || r.observation_date !== newest) && (r.series_id !== "NVDA" || String(r.observation_date) < daysAgo(14)));
 }
 function todayRows(key: string, stored: Record<string, unknown>[]): Record<string, unknown>[] {
   const own = new Set(ratesSeries().map((r) => r.id)); // the switch's rows stand in for the samples' own of the same series
-  const rows =
-    key === "core.series" ? [...stored.filter((r) => !own.has(r.id)), ...ratesSeries()]
+  const rows: Record<string, unknown>[] =
+    key === "core.series" ? [...stored.filter((r) => !own.has(r.id)), ...ratesSeries(), ...SEVEN_ROWS.filter((r) => !stored.some((s) => s.id === r.id))]
     : key === "markets.observations_latest" ? [...stored.filter((r) => !own.has(r.series_id)), ...ratesObservations()]
     : stored;
   if (key === "core.series" && lari === "stale") return rows.map((r) => (r.id === "NBGGELUSD" ? { ...r, stale_after_business_days: 2 } : r));
   if (key === "core.series" && lateFund) return rows.map((r) => (r.id === "TLT" ? { ...r, stale_after_business_days: 2 } : r));
   if (key === "portfolio.watchlist" && watch === "none") return [];
-  if (key === "markets.feed_items") return [...(story === "unsafe" ? unsafeRadar() : []), ...moverItems(), ...rows.map(storyItem)];
+  if (key === "markets.feed_items") return [...(story === "unsafe" ? unsafeRadar() : []), ...rows.map(storyItem)];
   if (key === "markets.digests") return rows.map(storyDigest);
   if (key !== "markets.observations_latest") return rows;
   let out = rows;
   if (lateFund) out = out.filter((r) => r.series_id !== "TLT" || String(r.observation_date) < daysAgo(14));
-  if (watch === "rise" || watch === "fall") out = oneWay(out, watch === "rise" ? 0.01 : -0.01);
+  out = sevenCloses(out);
   if (noFund) out = out.filter((r) => r.series_id !== "TLT");
   if (lari === "stale") out = out.filter((r) => r.series_id !== "NBGGELUSD" || String(r.observation_date) < daysAgo(14));
   if (lari === "full") out = [...out, ...obs("NBGGELEUR", FX_OBSERVATIONS.filter((o) => o.series_id === "NBGGELUSD").map((o) => ({ date: o.observation_date, value: Math.round(o.value * 11_000) / 10_000 }))), ...obs("NBGGELUSD", [{ date: daysAgo(-2), value: 9.9999 }])];
@@ -1576,7 +1571,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (p.has("radar")) radarFresh = p.get("radar") === "1";
     if (p.has("story")) story = p.get("story") as Story;
     if (p.has("storyread")) storyRead = p.get("storyread") as typeof storyRead;
-    if (p.has("movers")) moversNews = p.get("movers") as typeof moversNews;
+    if (p.has("seven")) seven = p.get("seven") as typeof seven;
     if (p.has("lari")) lari = p.get("lari") as typeof lari;
     if (p.has("nofund")) noFund = p.get("nofund") === "1";
     if (p.has("latefund")) lateFund = p.get("latefund") === "1";

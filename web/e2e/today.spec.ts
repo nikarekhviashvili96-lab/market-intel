@@ -1,5 +1,5 @@
 // SPEC-0023 — the home page "Today" at /, in the layout of the owner's order of 2026-12-26: the date as the title with
-// the three cities' times, the main story with the lari beside it, the watchlist's movers with the chart "How the
+// the three cities' times, the main story with the lari beside it, "Magnificent 7" with the chart "How the
 // markets compare" beside them, new from regulators, then "From the digest", policy rates and inflation and the newsletter;
 // the portfolio block, the five market tiles, the quick links and the tick "Show on Today" are gone. Every figure is
 // compared with the page it links to or with the sample data; a viewer's answer holds nothing of the owner's.
@@ -12,8 +12,8 @@ import { FAKE_URL, SELL_PORTFOLIO, SELL_PORTFOLIO_NAME, STORY_PICTURE, TEST_EMAI
 
 type Switches = {
   role?: "owner" | "viewer" | "none"; digest?: "sample" | "none" | "today"; radar?: 0 | 1; flag?: string;
-  story?: "plain" | "picture" | "host" | "nocause" | "unsafe" | "logo"; storyread?: "ok" | "slow" | "fail"; movers?: "none" | "news" | "unsafe"; lari?: "default" | "full" | "stale"; nofund?: 0 | 1; latefund?: 0 | 1;
-  watch?: "lists" | "none" | "rise" | "fall"; rates?: "none" | "pce" | "cpi" | "all"; quiet?: 1;
+  story?: "plain" | "picture" | "host" | "nocause" | "unsafe" | "logo"; storyread?: "ok" | "slow" | "fail"; seven?: "all" | "gaps" | "none"; lari?: "default" | "full" | "stale"; nofund?: 0 | 1; latefund?: 0 | 1;
+  watch?: "lists" | "none"; rates?: "none" | "pce" | "cpi" | "all"; quiet?: 1;
 };
 const fake = (s: Switches) => fetch(`${FAKE_URL}/__fake/today?${new URLSearchParams(Object.entries(s).map(([k, v]) => [k, String(v)]))}`, { method: "POST" });
 /** News items with pictures and a wire's logo (D-739); off for every other test. */
@@ -22,11 +22,11 @@ const DEMO = "00000000-0000-4000-8000-0000000000d1";
 /** Our own photo of a topic, the large file of the site (D-739). */
 const TOPIC_PHOTO = /^\/news\/large\/[a-z-]+-[1-6]\.webp$/;
 /** A day with something in every block. */
-const FULL: Switches = { digest: "today", radar: 1, story: "picture", movers: "news", lari: "full", rates: "pce" };
-/** The owner's order of 2026-12-26: row 1 the main story and the lari, row 2 the movers and the chart, row 3 new from
+const FULL: Switches = { digest: "today", radar: 1, story: "picture", lari: "full", rates: "pce" };
+/** The owner's order of 2026-12-26: row 1 the main story and the lari, row 2 Magnificent 7 (since the order of 2026-12-28, in the movers' place) and the chart, row 3 new from
  *  regulators, then the blocks of the second pull request (the newsletter card, when there is an issue, comes last). */
-const BLOCKS = ["story", "lari", "movers", "compare", "radar", "points", "rates"];
-const GONE = ["portfolio", "markets", "links", "digest", "day-change"];
+const BLOCKS = ["story", "lari", "seven", "compare", "radar", "points", "rates"];
+const GONE = ["movers", "portfolio", "markets", "links", "digest", "day-change"];
 
 test.beforeEach(async ({ page }) => {
   // the pictures come from outside hosts through the image route: a grey one stands in, nothing leaves the machine
@@ -36,7 +36,7 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(async () => {
   await pictures(0);
-  await fake({ role: "owner", digest: "sample", radar: 0, flag: "none", story: "plain", storyread: "ok", movers: "none", lari: "default", nofund: 0, latefund: 0, watch: "lists", rates: "none" });
+  await fake({ role: "owner", digest: "sample", radar: 0, flag: "none", story: "plain", storyread: "ok", seven: "all", lari: "default", nofund: 0, latefund: 0, watch: "lists", rates: "none" });
 });
 
 async function logIn(page: Page) {
@@ -105,7 +105,7 @@ test("the owner sees the blocks in the owner's order, and nothing of the old pag
   for (const id of GONE) await expect(page.getByTestId(`today-${id}`), id).toHaveCount(0);
   const html = await (await page.context().request.get("/")).text();
   for (const word of ["Demo portfolio", SELL_PORTFOLIO_NAME, "Day change", "Quick links", "key-figure"]) expect(html, word).not.toContain(word);
-  for (const [id, href] of [["story", "/markets/digest"], ["movers", "/portfolio"], ["points", "/markets/digest"], ["compare", "/markets"], ["rates", "/economy/georgia"], ["radar", "/regulatory/radar"]]) {
+  for (const [id, href] of [["story", "/markets/digest"], ["points", "/markets/digest"], ["compare", "/markets"], ["rates", "/economy/georgia"], ["radar", "/regulatory/radar"]]) {
     await expect(page.getByTestId(`today-${id}-link`), id).toHaveAttribute("href", href);
   }
   // review C1: the US lines come from a FRED source, so the page carries FRED's notice, the acceptance sentence and
@@ -115,19 +115,17 @@ test("the owner sees the blocks in the owner's order, and nothing of the old pag
   await expect(footer).toContainText("This product uses the FRED® API but is not endorsed or certified by the Federal Reserve Bank of St. Louis.");
   await expect(footer).toContainText("By using this site you accept the FRED Terms of Use.");
   await expect(footer.getByRole("link", { name: "FRED Terms of Use" })).toHaveAttribute("href", "https://fred.stlouisfed.org/docs/api/terms_of_use.html");
-  // review C2: a stored headline stands under a mover and the story has its picture, so the headlines' source is named
-  await expect(page.getByTestId("mover-headline").first()).toBeVisible();
+  // review C2: the story has its picture, so the headlines' source is named; the seven's prices name theirs
+  await expect(page.getByTestId("today-sources")).toContainText("Sample: Yahoo Finance");
   await expect(page.getByTestId("today-sources")).toContainText("Headlines: Finnhub (finnhub.io); each headline belongs to its publisher");
 });
 
 test("the line of sources names Finnhub and FRED only for what is on the page", async ({ page }) => {
-  // no stored headline under a mover, no story picture, no US series: neither credit
-  await fake({ digest: "today", radar: 1, story: "plain", movers: "none", rates: "none" });
+  // no story picture, no US series: neither credit
+  await fake({ digest: "today", radar: 1, story: "plain", rates: "none" });
   await logIn(page);
   await openToday(page);
   const footer = page.getByTestId("today-footer");
-  await expect(page.getByTestId("today-movers")).toBeVisible();
-  await expect(page.getByTestId("mover-headline")).toHaveCount(0);
   await expect(page.getByTestId("today-story-picture").getByTestId("topic-photo")).toBeVisible(); // our own photo (D-739) is no headline
   await expect(page.locator('[data-chart-of="us"]')).toHaveCount(0);
   await expect(footer).toContainText("Sample: National Bank of Georgia"); // the check itself: the line is there
@@ -137,13 +135,6 @@ test("the line of sources names Finnhub and FRED only for what is on the page", 
   await fake({ story: "picture" });
   await openToday(page);
   await expect(page.getByTestId("today-story-credit")).toBeVisible();
-  await expect(page.getByTestId("mover-headline")).toHaveCount(0);
-  await expect(footer).toContainText("Headlines: Finnhub");
-  // a mover's headline alone brings it too
-  await fake({ story: "plain", movers: "news" });
-  await openToday(page);
-  await expect(page.getByTestId("today-story-credit")).toHaveCount(0);
-  await expect(page.getByTestId("mover-headline").first()).toBeVisible();
   await expect(footer).toContainText("Headlines: Finnhub");
   await expect(footer).not.toContainText("FRED");
   // the shared FRED source's series (the effective rate, the CPI) bring FRED's notice
@@ -304,7 +295,7 @@ for (const [story, why] of [["nocause", "no cited item"], ["plain", "an item wit
 test("text from other sites stays text: markup is shown as written, a link that is not https is no link", async ({ page }) => {
   let dialogs = 0;
   page.on("dialog", (d) => ((dialogs += 1), void d.dismiss()));
-  await fake({ ...FULL, story: "unsafe", movers: "unsafe" });
+  await fake({ ...FULL, story: "unsafe" });
   const issue = { title: `${UNSAFE_TITLE} review`, period_start: "2026-11-01", period_end: "2026-11-30", body: { counts: { read: 0, not_read: 0 } } };
   await fetch(`${FAKE_URL}/__fake/issues`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(issue) });
   await logIn(page);
@@ -324,9 +315,6 @@ test("text from other sites stays text: markup is shown as written, a link that 
   const credit = page.getByTestId("today-story-credit");
   await expect(credit).toContainText(UNSAFE_TITLE);
   await expect(credit.locator("a, b, img")).toHaveCount(0);
-  const news = page.getByTestId("mover-headline");
-  await expect(news.first()).toContainText(UNSAFE_TITLE);
-  await expect(news.locator("a, b, img")).toHaveCount(0);
   expect(await page.locator('main a[href^="javascript"]').count()).toBe(0);
   expect(dialogs).toBe(0);
 });
@@ -378,67 +366,98 @@ test("from the digest: its four short points in its own words and order, the cit
   await expect(page.getByTestId("watch-next").locator("p").first()).toHaveText(next);
 });
 
-// ---------------------------------------------------------------- block 5, the watchlist's movers
+// ---------------------------------------------------------------- block 5, Magnificent 7 (the owner's order of 2026-12-28)
 
-test("the movers are the Watchlist page's own figures, each with a real headline and no other sentence", async ({ page }) => {
-  await fake({ ...FULL });
+const pctOf = (t: string) => Number(t.replace("−", "-").replace(/[^\d.-]/g, ""));
+
+test("Magnificent 7: seven rows by the day's change, the Watchlist's own figures, each row one link, whatever the watchlists hold", async ({ page }) => {
   await logIn(page);
+  await fetch(`${FAKE_URL}/__fake/counts`, { method: "POST" });
   await openToday(page);
-  const shown: { symbol: string; close: string; pct: string; text: string }[] = [];
-  for (const side of ["up", "down"]) {
-    const card = page.getByTestId(`mover-${side}`);
-    if (!(await card.count())) continue; // a day on which every sample ticker rose, or fell
-    const name = squeeze(await card.getByTestId("mover-name").innerText());
-    const news = card.getByTestId("mover-headline");
-    await expect(news.locator("a")).toHaveText(/^Sample: newest story about /);
-    await expect(news.locator("a")).toHaveAttribute("target", "_blank");
-    await expect(news.locator("a")).toHaveAttribute("rel", "noopener noreferrer");
-    const item = { symbol: (await card.getAttribute("data-symbol"))!, close: squeeze(await card.getByTestId("mover-close").innerText()), pct: squeeze(await card.getByTestId("mover-pct").innerText()), text: "" };
-    await expect(card.getByRole("link").first()).toHaveAttribute("href", `/company/${item.symbol}`);
-    // nothing but the ticker, the name, the figures, the date and the stored headline with its publisher and age
-    let rest = squeeze(await card.innerText());
-    for (const part of [squeeze(await news.innerText()), name, item.symbol, item.close, item.pct]) rest = rest.replace(part, "");
-    expect(squeeze(rest)).toMatch(/^Biggest (rise|fall)\W*Close of [A-Z][a-z]{2} \d{1,2}, \d{4}$/);
-    shown.push(item);
-  }
-  expect(shown.length).toBeGreaterThan(0);
-  const pctOf = (t: string) => Number(t.replace("−", "-").replace(/[^\d.-]/g, ""));
-  // the Watchlist: the same close and percent on the ticker's row, and no row of any list moved more
-  await page.goto("/portfolio");
-  const rows = page.locator('[data-testid="watchlist"] tbody tr');
-  await expect(rows.first()).toBeVisible({ timeout: 20_000 });
-  const all = await texts(rows);
-  const moves = all.map((t) => pctOf(/([+−]?\d+\.\d{2})%/.exec(t)![1]));
-  for (const s of shown) {
-    const row = all.find((t) => t.includes(`${s.symbol} `))!;
-    expect(row, s.symbol).toContain(s.close);
-    expect(row, s.symbol).toContain(s.pct);
-    expect(pctOf(s.pct)).toBe(pctOf(s.pct) > 0 ? Math.max(...moves) : Math.min(...moves));
-  }
-});
+  const counts = (await (await fetch(`${FAKE_URL}/__fake/counts`)).json()) as { yahoo: number };
+  expect(counts.yahoo, "no price is asked from outside when the page opens").toBe(0);
+  const rows = page.getByTestId("seven-row");
+  await expect(rows).toHaveCount(7);
+  const shown = await texts(rows);
+  for (const name of ["Apple AAPL", "Microsoft MSFT", "Alphabet GOOGL", "Amazon AMZN", "Meta META", "Nvidia NVDA", "Tesla TSLA"]) expect(shown.filter((t) => t.includes(name)), name).toHaveLength(1);
+  const moves = (await texts(rows.getByTestId("seven-pct"))).map(pctOf);
+  expect(moves).toHaveLength(7);
+  expect(moves, "the biggest rise on top").toEqual([...moves].sort((a, b) => b - a));
+  for (const row of await rows.all()) await expect(row.getByRole("link")).toHaveAttribute("href", `/company/${await row.getAttribute("data-symbol")}`);
+  // the day once, in the head, with the average of the seven
+  expect(squeeze(await page.getByTestId("seven-head").innerText())).toMatch(/^Close of [A-Z][a-z]{2} \d{1,2}, \d{4} Average [+−]?\d+\.\d{2}%$/);
+  expect(Math.abs(pctOf(await page.getByTestId("seven-average").innerText()) - moves.reduce((a, b) => a + b, 0) / 7)).toBeLessThan(0.011);
+  await expect(page.getByTestId("today-seven").locator("time")).toHaveCount(1);
 
-test("a mover without a stored headline shows none, and says nothing about it", async ({ page }) => {
-  await logIn(page);
-  await openToday(page);
-  await expect(page.getByTestId("today-movers")).toBeVisible();
-  await expect(page.getByTestId("mover-headline")).toHaveCount(0);
-});
-
-test("with no ticker on any list there is no movers block; with no faller, or no riser, only the other card", async ({ page }) => {
+  // no ticker on any list: the same seven rows
   await fake({ watch: "none" });
+  await openToday(page);
+  await expect(page.getByTestId("today-seven")).toBeVisible();
+  expect(await texts(rows)).toEqual(shown);
+  await fake({ watch: "lists" });
+
+  // the Watchlist's own close and percent of the one that stands there too
+  const mine = page.locator('[data-testid="seven-row"][data-symbol="MSFT"]');
+  const [close, pct] = [squeeze(await mine.getByTestId("seven-close").innerText()), squeeze(await mine.getByTestId("seven-pct").innerText())];
+  await page.goto("/portfolio");
+  const listed = page.locator('[data-testid="watchlist"] tbody tr').filter({ hasText: "MSFT" });
+  await expect(listed).toContainText(close, { timeout: 20_000 });
+  await expect(listed).toContainText(pct);
+});
+
+test("Magnificent 7: an older close says its day, a stale or missing price is a dash, and the average says of how many", async ({ page }) => {
+  await fake({ ...FULL, seven: "gaps" });
   await logIn(page);
   await openToday(page);
-  expect(await order(page)).toEqual(BLOCKS.filter((b) => b !== "movers"));
-  for (const [watch, there, gone, sign] of [["rise", "up", "down", "+"], ["fall", "down", "up", "−"]] as const) {
-    await fake({ watch });
-    await openToday(page);
-    expect(await order(page)).toEqual(BLOCKS);
-    await expect(page.getByTestId(`mover-${there}`)).toHaveCount(1);
-    expect(squeeze(await page.getByTestId(`mover-${there}`).getByTestId("mover-pct").innerText()).startsWith(sign)).toBe(true);
-    await expect(page.getByTestId(`mover-${gone}`), `${watch}: no card for the other side`).toHaveCount(0);
-    await expect(page.locator('[data-testid="today-movers"] li')).toHaveCount(1);
+  const row = (symbol: string) => page.locator(`[data-testid="seven-row"][data-symbol="${symbol}"]`);
+  await expect(page.getByTestId("seven-row")).toHaveCount(7);
+  await expect(page.getByTestId("seven-head")).toContainText(/Average of 4/);
+  await expect(row("TSLA").getByTestId("seven-older")).toHaveText(/^close of [A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+  await expect(row("TSLA").getByTestId("seven-close")).toHaveText(/^\$/);
+  await expect(row("NVDA").getByTestId("seven-older")).toHaveText(/^no close since /);
+  for (const symbol of ["NVDA", "META"]) {
+    await expect(row(symbol).getByTestId("seven-close")).toHaveText("—");
+    await expect(row(symbol)).not.toContainText(/[$%]/);
   }
+  // the day's changes first, then the older one, then those without a price
+  expect((await page.getByTestId("seven-row").evaluateAll((els) => els.map((e) => e.getAttribute("data-symbol")))).slice(4)).toEqual(["TSLA", "META", "NVDA"]);
+  // not one close stored: no card, and the chart takes the row
+  await fake({ seven: "none" });
+  await openToday(page);
+  expect(await order(page)).toEqual(BLOCKS.filter((b) => b !== "seven"));
 });
+
+for (const state of ["all", "gaps"] as const) {
+  test(`Magnificent 7 (${state}) ends level with the chart beside it, its rows equal and the card full; on a phone the rows are compact`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await fake({ ...FULL, seven: state });
+    await logIn(page);
+    for (const width of [1024, 1280, 1440, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      await openToday(page);
+      await expect(page.locator('[data-testid="today-compare"] .recharts-line')).toHaveCount(4, { timeout: 20_000 });
+      const at = await page.evaluate(() => {
+        const box = (e: Element) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, height: r.height }; };
+        const card = document.querySelector('[data-testid="today-seven"]')!;
+        const chart = document.querySelector('[data-testid="today-compare"]')!;
+        const cut = [...card.querySelectorAll("[data-testid=seven-row] a span, p, h2")].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline" && !e.querySelector("svg") && !e.closest('[aria-hidden="true"]')).map((e) => e.textContent);
+        return { card: box(card), chart: box(chart), chartEnd: box(chart.lastElementChild!).bottom, pad: parseFloat(getComputedStyle(card).paddingBottom), rows: [...card.querySelectorAll('[data-testid="seven-row"]')].map(box), links: [...card.querySelectorAll('[data-testid="seven-row"] a')].map(box), cut };
+      });
+      expect(at.cut, `${width}: nothing is cut`).toEqual([]);
+      const heights = at.rows.map((r) => r.height);
+      for (const l of at.links) expect(l.height, `${width}: a row's link`).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(at.card.bottom - at.pad - 1 - at.rows.at(-1)!.bottom), `${width}: the rows end where the card's padding begins`).toBeLessThanOrEqual(1);
+      if (width === 375) {
+        if (state === "all") expect(Math.max(...heights), "compact on a phone").toBeLessThanOrEqual(56);
+        continue;
+      }
+      expect(Math.abs(at.card.top - at.chart.top), `${width}: one row`).toBeLessThanOrEqual(1);
+      expect(Math.abs(at.card.bottom - at.chart.bottom), `${width}: both cards end level`).toBeLessThanOrEqual(1);
+      expect(Math.max(...heights) - Math.min(...heights), `${width}: equal rows, ${heights.join(" ")}`).toBeLessThanOrEqual(1.5);
+      expect(at.chart.bottom - at.pad - 1 - at.chartEnd, `${width}: no empty space under the chart`).toBeLessThanOrEqual(8);
+    }
+  });
+}
 
 // ---------------------------------------------------------------- block 7, the chart
 
@@ -609,7 +628,7 @@ test("a viewer sees no block of the owner's and nothing from a source that is no
   const html = answer.replaceAll("Sample: Geostat", ""); // the one sample credit a viewer may read
   const HIDDEN = [
     "policy rate", "federal funds", "PCE", "NBGPOLICYRATE", "DFEDTARU", "fred-third-party", "FRED", "St. Louis", "Finnhub",
-    "Sample", "NBGGEL", "National Bank of Georgia", "lari-card", "US dollar", "MSFT", "BGEO", "VOO", "mover-", "TLT", "BNO", "Yahoo",
+    "Sample", "NBGGEL", "National Bank of Georgia", "lari-card", "US dollar", "MSFT", "BGEO", "VOO", "seven-", "Magnificent", "AAPL", "Nvidia", "TLT", "BNO", "Yahoo",
     "How the markets compare", "Demo portfolio", "Full digest", "Market mood", "Market read", "From the digest", "Watch next", "digest-point",
   ];
   for (const word of HIDDEN) expect(html, word).not.toContain(word);
@@ -622,7 +641,7 @@ test("a viewer sees no block of the owner's and nothing from a source that is no
   await openToday(page);
   expect(await order(page)).toEqual(BLOCKS);
   const mine = await (await page.context().request.get("/")).text();
-  for (const word of ["NBGGELUSD", "lari-card", "mover-", "Full digest"]) expect(mine, `the check itself: the owner's answer holds ${word}`).toContain(word);
+  for (const word of ["NBGGELUSD", "lari-card", "seven-", "Magnificent", "AAPL", "Nvidia", "Full digest"]) expect(mine, `the check itself: the owner's answer holds ${word}`).toContain(word);
   // and the other way round
   await fake({ role: "viewer", quiet: 1 });
   await openToday(page);
@@ -744,7 +763,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         // the rows (AC-2301, AC-2302)
         const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
         expect(await order(page)).toEqual(ALL);
-        const [story, lari, movers, compare, radar, points, rates, newsletter] = await Promise.all(ALL.map((id) => box(`today-${id}`)));
+        const [story, lari, seven, compare, radar, points, rates, newsletter] = await Promise.all(ALL.map((id) => box(`today-${id}`)));
         const frame = (await page.locator("main").boundingBox())!;
         const near = (a: number, b: number, what: string) => expect(Math.abs(a - b), `${what}: ${a} against ${b}`).toBeLessThanOrEqual(6);
         if (width === 1440) {
@@ -756,12 +775,12 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
           expect(lari.x).toBeGreaterThan(story.x);
           near((await box("today-date")).y + (await box("today-date")).height / 2, (await box("today-times")).y + (await box("today-times")).height / 2, "the times stand in the title's row");
           expect((await box("today-times")).x, "the times on the right").toBeGreaterThan((await box("today-date")).x + (await box("today-date")).width);
-          // row 2: the movers one third, the chart two thirds
-          near(movers.y, compare.y, "row 2 is one row");
-          near(movers.width, third, "the movers are one third");
+          // row 2: Magnificent 7 one third, the chart two thirds
+          near(seven.y, compare.y, "row 2 is one row");
+          near(seven.width, third, "Magnificent 7 is one third");
           near(compare.width, 2 * third, "the chart is two thirds");
-          expect(compare.x).toBeGreaterThan(movers.x);
-          expect(movers.y).toBeGreaterThan(story.y + story.height);
+          expect(compare.x).toBeGreaterThan(seven.x);
+          expect(seven.y).toBeGreaterThan(story.y + story.height);
           // row 3: new from regulators, the whole width, its items in two columns
           near(radar.width, frame.width, "row 3 takes the whole width");
           expect(radar.y).toBeGreaterThan(compare.y + compare.height - 1);
@@ -774,7 +793,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
           near(newsletter.width, frame.width, "the newsletter card takes the whole width");
         } else {
           // a phone: one column in the same order
-          const boxes = [story, lari, movers, compare, radar, points, rates, newsletter];
+          const boxes = [story, lari, seven, compare, radar, points, rates, newsletter];
           for (const [i, b] of boxes.entries()) {
             near(b.x, frame.x, `${ALL[i]} starts at the column's edge`);
             near(b.width, frame.width, `${ALL[i]} takes the column's width`);
@@ -839,7 +858,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
           expect(r.rate!.x, `lari row ${i + 1}: the rate after the small line`).toBeGreaterThanOrEqual(r.line!.right - 1);
         }
         if (width === 1440) near(lari.x - (story.x + story.width), 16, "16 px between the cards of a row");
-        // the colour of a change: none on the lari rows and on rates and inflation; green or red on the movers
+        // the colour of a change: none on the lari rows and on rates and inflation; green or red on the seven
         const colours = await page.locator("main").evaluate((main) => {
           const probe = document.createElement("i");
           main.append(probe);
@@ -847,13 +866,13 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
           probe.remove();
           const hits = (id: string) =>
             [...main.querySelectorAll(`[data-testid="${id}"] *`)].flatMap((e) => { const s = getComputedStyle(e); return [s.color, s.backgroundColor, s.fill, s.stroke].filter((c) => signs.includes(c)).map((c) => `${e.tagName} ${c}`); });
-          return { lari: hits("today-lari"), rates: hits("today-rates"), newsletter: hits("today-newsletter"), movers: hits("today-movers").length, seen: main.querySelectorAll('[data-testid="today-rates"] *').length };
+          return { lari: hits("today-lari"), rates: hits("today-rates"), newsletter: hits("today-newsletter"), seven: hits("today-seven").length, seen: main.querySelectorAll('[data-testid="today-rates"] *').length };
         });
         expect(colours.seen).toBeGreaterThan(40);
         expect(colours.lari, `${scheme}: the lari rows`).toEqual([]);
         expect(colours.rates, `${scheme}: policy rates and inflation`).toEqual([]);
         expect(colours.newsletter, `${scheme}: the newsletter card`).toEqual([]);
-        expect(colours.movers, `${scheme}: the movers keep their green or red`).toBeGreaterThan(0);
+        expect(colours.seven, `${scheme}: the seven keep their green or red`).toBeGreaterThan(0);
         // the sources: one small line, the page's last part
         expect(await page.locator("main > :last-child").getAttribute("data-testid")).toBe("today-footer");
         const scan = await new AxeBuilder({ page }).include("main").analyze();

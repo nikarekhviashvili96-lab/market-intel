@@ -404,11 +404,9 @@ describe("Today's numbers come from the same functions as the pages it links to 
   });
 
   it("Today computes nothing itself: no module that does arithmetic on values is imported, and none is written", () => {
-    // "fx" stands for its rate arithmetic; the page takes only its one format, localMoney, which the Watchlist uses too
-    expect(imported(today, "@/lib/fx")).toEqual(["localMoney"]);
     const calculators = ["transforms", "portfolio-math", "multi-currency", "chart-math", "fx", "observations"];
     for (const source of [today, helpers, loader]) {
-      const values = [...source.matchAll(/import\s+(type\s+)?\{[^}]*\}\s+from\s+"([^"]+)"/g)].filter((m) => !m[1] && !(source === today && m[2] === "@/lib/fx")).map((m) => m[2]);
+      const values = [...source.matchAll(/import\s+(type\s+)?\{[^}]*\}\s+from\s+"([^"]+)"/g)].filter((m) => !m[1]).map((m) => m[2]);
       for (const c of calculators) expect(values.filter((v) => v.endsWith(`/${c}`))).toEqual([]);
       expect(source).not.toMatch(/Math\.|toFixed|Number\(|parseFloat/);
     }

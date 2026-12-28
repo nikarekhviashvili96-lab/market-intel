@@ -3,7 +3,8 @@
 // times on the right. Row 1: main story two thirds, the lari one third, as three rows (name, change in words, small
 // line, rate). Row 2: watchlist's movers one third, how the markets compare two thirds. Row 3: new from regulators,
 // two columns. The blocks of the second pull request follow in the same card style." Those are "From the digest",
-// policy rates and inflation and the newsletter card. On a phone: one column in the same order. Sources stand in one
+// policy rates and inflation and the newsletter card. Since the order of 2026-12-28 "Magnificent 7" stands in the place
+// of the watchlist's movers. On a phone: one column in the same order. Sources stand in one
 // small line at the end, built for the reader. "Market mood" waits for the owner's look at its test (PLAN-0008 T11):
 // the page holds no place for it. Read per request as the logged-in user through row-level security, so a reader sees
 // in a block only what the page it links to would show them, and a block with nothing readable is left out: a viewer
@@ -17,6 +18,7 @@ import { CARD_ROWS, CardBlock } from "@/app/components/CardBlock";
 import CompareChart from "@/app/components/CompareChart";
 import { AiNote, DigestDates, WatchNext } from "@/app/components/DigestCard";
 import { LinesChart } from "@/app/components/lazy-charts";
+import MagnificentSeven from "@/app/components/MagnificentSeven";
 import { SourceLogo } from "@/app/components/Logo";
 import { NoData } from "@/app/components/Page";
 import { NoAccessCard } from "@/app/components/SectionCard";
@@ -28,31 +30,25 @@ import StoryPicture from "@/app/components/StoryPicture";
 import Updated from "@/app/components/Updated";
 import { Badge } from "@/components/ui/badge";
 import { easternDate, isStale } from "@/lib/business-days";
-import { badgeOf, tickerTone } from "@/lib/change-tone";
 import {
   cachedDigests as loadDigests,
   cachedFeed as loadFeed,
   cachedMany as loadMany,
   cachedManyInOneAnswer as loadManyInOneAnswer,
   cachedNewsItem as loadNewsItem,
-  cachedNewsSince as loadNewsSince,
   cachedPictureStories as loadPictureStories,
-  cachedWatchedSymbols as loadWatchedSymbols,
 } from "@/lib/cached";
-import { companyHref } from "@/lib/company/format";
 import { COMPARE_FUNDS } from "@/lib/compare-funds";
 import { formatDate, timeAgo, trueMinus } from "@/lib/format";
-import { localMoney } from "@/lib/fx";
 import { ISSUE_PLACES, loadIssues, periodText } from "@/lib/issues";
 import { LARI_CARDS, lariCard } from "@/lib/lari";
 import { loadSentiment } from "@/lib/load-digest";
 import { latestSuccess } from "@/lib/load-feed";
+import { logoProfileOf } from "@/lib/logos";
+import { SEVEN, SEVEN_WINDOW_DAYS, sevenCard } from "@/lib/magnificent-seven";
 import { firstTwoSentences, storyCause, wholeHttps } from "@/lib/main-story";
 import { marketWord } from "@/lib/market-hours";
-import { withoutAdverts } from "@/lib/news-adverts";
 import { newsTopic } from "@/lib/news-topic";
-import { signedPct, signOf } from "@/lib/money-format";
-import { biggestMoves, HEADLINE_DAYS, headlineFor, type Mover } from "@/lib/movers";
 import { DAILY_WINDOW_DAYS, daysBefore } from "@/lib/overview";
 import { policyRates, RATE_IDS, ratesSince, type RateChart } from "@/lib/policy-rates";
 import { FRED_API_NOTICE, FRED_TERMS_URL, TERMS_ACCEPTANCE } from "@/lib/registry";
@@ -97,8 +93,8 @@ export default function Today() {
         </Suspense>
       </div>
       <div className={ROW}>
-        <Suspense fallback={<div className={ONE_THIRD}><CardSkeleton label="movers" className="h-96" /></div>}>
-          <MoversBlock />
+        <Suspense fallback={<div className={ONE_THIRD}><CardSkeleton label="the seven companies" className="h-96" /></div>}>
+          <SevenBlock />
         </Suspense>
         <Suspense fallback={<div className={TWO_THIRDS}><CardSkeleton label="chart" className="h-96" /></div>}>
           <CompareBlock />
@@ -369,99 +365,32 @@ async function LariBlock() {
   );
 }
 
-// ---------------------------------------------------------------- row 2: the watchlist's movers
+// ---------------------------------------------------------------- row 2: Magnificent 7
 
-/** Enough days for a ticker's last two closes; one without a close in them is stale and takes no part anyway. */
-const MOVERS_WINDOW_DAYS = 45;
-
-/** The day's biggest rise and fall of the owner's watchlists, asked once per request by the block and by the page's
- *  line of sources. The watchlists are the owner's: for anyone else nothing is read at all. */
-const watchlistMovers = cache(async () => {
+/** The seven companies' stored closes, asked once per request by the block and by the page's line of sources. Their
+ *  source's terms let the owner alone see them: for anyone else nothing is read at all. */
+const sevenCompanies = cache(async () => {
   if ((await readRole()) !== "owner") return null;
-  const supabase = await createClient();
   const now = new Date();
-  const symbols = await loadWatchedSymbols(supabase);
-  if (!symbols.length) return null;
-  const loaded = await loadMany(supabase, [{ ids: symbols, since: daysBefore(now, MOVERS_WINDOW_DAYS) }]);
+  const loaded = await loadMany(await createClient(), [{ ids: SEVEN.map((s) => s.symbol), since: daysBefore(now, SEVEN_WINDOW_DAYS) }]);
   if (loaded.kind === "no-role") return null;
-  const { up, down } = biggestMoves(
-    [...loaded.series.values()].map(({ row, points }) => ({
-      symbol: row.id,
-      name: row.title,
-      fundFamily: row.fund_family ?? null,
-      staleAfter: row.stale_after_business_days,
-      currency: row.currency ?? "USD",
-      isIndex: row.instrument_type === "INDEX",
-      points,
-    })),
-    now,
-  );
-  if (!up && !down) return null;
-  const credits = [up, down].flatMap((m) => (m ? [loaded.series.get(m.symbol)?.row.credit_line ?? ""] : [])).filter(Boolean);
-  return { up, down, credits, now };
-});
-
-/** The stored headlines of the last days, for the movers: their window depends on the clock alone, so they are read
- *  beside the movers, not after them (review C4 of pull request 2). The watchlist is the owner's: for anyone else
- *  nothing is read. */
-const moversNews = cache(async () => {
-  if ((await readRole()) !== "owner") return [];
-  return loadNewsSince(await createClient(), daysBefore(new Date(), HEADLINE_DAYS)).then(withoutAdverts, () => []);
-});
-
-/** The two movers with the stored headline that names each, or null; asked once per request by the block and by the
- *  page's line of sources. */
-const moversWithNews = cache(async () => {
-  const [movers, news] = await Promise.all([watchlistMovers(), moversNews()]);
-  if (!movers) return null;
-  const { up, down, now } = movers;
-  return { ...movers, headlines: { up: up ? headlineFor(up, news, now) : null, down: down ? headlineFor(down, news, now) : null } };
-});
-
-async function MoversBlock() {
-  const movers = await moversWithNews();
-  if (!movers) return null;
-  const { up, down, now, headlines } = movers;
-  const row = (side: "up" | "down", m: Mover | null) => {
-    if (!m) return null;
-    const headline = headlines[side];
-    return (
-      <li className="flex min-w-0 flex-col gap-1" data-testid={`mover-${side}`} data-symbol={m.symbol}>
-        <h3 className="type-meta text-ink-2">{side === "up" ? "Biggest rise" : "Biggest fall"}</h3>
-        <p className="flex flex-wrap items-baseline gap-x-2">
-          <Link href={companyHref(m.symbol)} className={`${TARGET} text-lg font-semibold decoration-primary/60 underline-offset-2 hover:underline`}>
-            {m.symbol}
-          </Link>
-          <span className="type-body min-w-0 text-ink-2" data-testid="mover-name">{m.name}</span>
-        </p>
-        {/* green and red only for the price of a thing one can own (the order's colour rule): an index of the watchlist is grey, with its sign */}
-        <p className="type-body flex flex-wrap items-center gap-2 tabular-nums">
-          <Badge variant={badgeOf(tickerTone(m.isIndex), signOf(m.pct))} className="text-sm" data-testid="mover-pct" data-tone={tickerTone(m.isIndex)}>{signedPct(m.pct)}</Badge>
-          <span data-testid="mover-close">
-            {m.isIndex ? m.close.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : localMoney(m.close, m.currency ?? "USD")}
-          </span>
-        </p>
-        <p className="type-meta text-ink-3">
-          Close of <time dateTime={m.date}>{formatDate(m.date)}</time>
-        </p>
-        {headline ? (
-          <p className="type-body mt-1" data-testid="mover-headline">
-            <OtherSite link={headline.link}>{shownTitle(headline.title, headline.publisher)}</OtherSite>
-            <span className="type-meta block text-ink-3">
-              {headline.publisher} · <time dateTime={headline.published_at} title={formatDate(headline.published_at.slice(0, 10))}>{timeAgo(headline.published_at, now)}</time>
-            </span>
-          </p>
-        ) : null}
-      </li>
-    );
+  const series = [...loaded.series.values()];
+  const card = sevenCard(new Map(series.map(({ row, points }) => [row.id, { points, staleAfter: row.stale_after_business_days }])), now);
+  if (!card) return null;
+  return {
+    card,
+    logos: new Map(series.map(({ row }) => [row.id, logoProfileOf(row)])),
+    credits: series.flatMap(({ row, points }) => (points.length ? [row.credit_line] : [])),
   };
+});
+
+async function SevenBlock() {
+  const seven = await sevenCompanies();
+  if (!seven) return null;
   return (
-    // beside the taller chart the two rows share the card's height, so no empty area gathers under them
-    <Block id="movers" title="Your watchlist's movers" href="/portfolio" link="Watchlist" className={`${ONE_THIRD} lg:flex lg:flex-col`}>
-      <ul className={`${CARD_ROWS} lg:flex-1 lg:[&>li]:flex-1`}>
-        {row("up", up)}
-        {row("down", down)}
-      </ul>
+    // its title stands on one line with the chart's, whose head holds a link and is 44 px high
+    <Block id="seven" title="Magnificent 7" className={`${ONE_THIRD} lg:flex lg:flex-col lg:[&>div:first-child]:min-h-11 lg:[&>div:first-child]:items-center lg:[&>div:first-child]:pb-[3px]`}>
+      <MagnificentSeven card={seven.card} logos={seven.logos} />
     </Block>
   );
 }
@@ -659,7 +588,7 @@ async function NewsletterBlock() {
 async function Footer() {
   const role = await readRole();
   if (role === null) return null;
-  const [loaded, funds, movers, picture] = await Promise.all([storedSeries(), compareFunds(), moversWithNews(), storyPicture()]);
+  const [loaded, funds, seven, picture] = await Promise.all([storedSeries(), compareFunds(), sevenCompanies(), storyPicture()]);
   const credits: string[] = [];
   let fred = false;
   if (loaded.kind !== "no-role") {
@@ -673,9 +602,9 @@ async function Footer() {
     credits.push(...rates.credits);
     fred = rates.fred;
   }
-  credits.push(...(movers?.credits ?? []));
-  // a stored headline under a mover, or the main story's picture with its title: the headlines' source is named too
-  const named = todayCredits(credits, Boolean(picture?.own || movers?.headlines.up || movers?.headlines.down));
+  credits.push(...(seven?.credits ?? []));
+  // the main story's picture with its title: the headlines' source is named too
+  const named = todayCredits(credits, Boolean(picture?.own));
   return (
     <footer className="type-meta flex flex-col gap-2 text-ink-3 sm:flex-row sm:items-center sm:justify-between" data-testid="today-footer">
       <div className="flex min-w-0 flex-col gap-1">

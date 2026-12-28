@@ -60,7 +60,7 @@ beforeEach(() => {
   asked.length = 0;
 });
 
-describe("the tickers on the owner's lists (the movers of Today)", () => {
+describe("the tickers on the owner's lists (the forms of Analytics)", () => {
   /** The owner's client whose reads of portfolio.watchlist answer these, one after another. */
   function lists(answers: { data: { symbol: string }[] | null; error: { message: string } | null }[]) {
     const asked: string[] = [];
