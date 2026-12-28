@@ -141,7 +141,7 @@ test("Analytics → Performance on a phone: the date under a period's name stand
   try {
     await page.goto(`/portfolio/analytics?p=${DEMO}&tab=performance`, { waitUntil: "load" });
     await arrived(page);
-    const dates = page.locator('th[scope="row"] > span').filter({ hasText: /^from \d{4}-\d{2}-\d{2}$/ });
+    const dates = page.locator('th[scope="row"] > span').filter({ hasText: /^from [A-Z][a-z]{2} \d{1,2}, \d{4}$/ }); // "from Dec 25, 2025" since the second look (D-719)
     await expect(dates.first()).toBeVisible({ timeout: 30_000 });
     const lines = await dates.evaluateAll((els) => els.map((el) => `${el.textContent}: ${Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight))} line(s)`));
     expect(lines.length, "periods with a start date").toBeGreaterThan(2);
