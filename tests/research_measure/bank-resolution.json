@@ -1,123 +1,114 @@
 {
   "topic": "resolution",
-  "version": 1,
   "title": "Bank resolution",
-  "groups": [
-    {"session": "reading-1", "methods": ["legal-analyst"]},
-    {"session": "reading-2", "methods": ["legal-analyst"]},
-    {"session": "reading-3", "methods": ["legal-analyst"]},
-    {"session": "reading-4", "methods": ["legal-analyst", "sector-analyst"]},
-    {"session": "reading-5", "methods": ["legal-analyst", "sector-analyst"]},
-    {"session": "reading-6", "methods": ["sector-analyst", "standards-assessor"]}
-  ],
   "questions": [
-    {"id": "authority", "session": "reading-1", "title": "Resolution authority and its governance", "ask": "Which body is the resolution authority, and how is it governed?", "points": [
+    {"id": "authority", "title": "Resolution authority and its governance", "ask": "Which body is the resolution authority, and how is it governed?", "points": [
       {"id": "body-and-law", "ask": "Which body is it, and which law and article give it this task?"},
       {"id": "decision-makers", "ask": "Who inside it takes resolution decisions, and how are these people appointed and removed?"},
       {"id": "independence", "ask": "How is resolution kept apart from supervision, and to whom does the authority answer?"}
     ]},
-    {"id": "other-authorities", "session": "reading-1", "title": "Other authorities and the crisis committee", "ask": "Which other authorities have a role, and is there an interagency committee for financial crises?", "points": [
+    {"id": "other-authorities", "title": "Other authorities and the crisis committee", "ask": "Which other authorities have a role, and is there an interagency committee for financial crises?", "points": [
       {"id": "roles", "ask": "What do the finance ministry, the supervisor, the deposit insurer and the courts do in resolution?"},
       {"id": "committee", "ask": "Is there an interagency committee, on what legal basis, and what may it decide?"},
       {"id": "members-and-chair", "ask": "Who are its members, and who chairs it?"}
     ]},
-    {"id": "triggers", "session": "reading-1", "title": "Triggers and conditions", "ask": "When may a bank be put into resolution?", "points": [
+    {"id": "triggers", "title": "Triggers and conditions", "ask": "When may a bank be put into resolution?", "points": [
       {"id": "conditions", "ask": "Which conditions must be met, and must all of them be met together?"},
       {"id": "who-establishes", "ask": "Who establishes that they are met, and after consulting whom?"},
       {"id": "start-of-process", "ask": "How does the process formally begin, and what happens to the licence, the managers and the shareholders' rights?"}
     ]},
-    {"id": "purposes", "session": "reading-1", "title": "Purposes and the public interest test", "ask": "What is resolution for, under the law?", "points": [
+    {"id": "purposes", "title": "Purposes and the public interest test", "ask": "What is resolution for, under the law?", "points": [
       {"id": "purposes", "ask": "Which purposes or objectives does the law name?"},
       {"id": "public-interest-test", "ask": "Is a public interest test written in the law, in which words, and who applies it?"},
       {"id": "against-liquidation", "ask": "When is a bank liquidated instead of resolved?"}
     ]},
-    {"id": "tools", "session": "reading-2", "title": "Resolution tools", "ask": "Which resolution tools does the law give, and how does each work?", "points": [
+    {"id": "tools", "title": "Resolution tools", "ask": "Which resolution tools does the law give, and how does each work?", "points": [
       {"id": "list-of-tools", "ask": "Which tools does the law name, each with its article?"},
       {"id": "sale", "ask": "How does a sale of the bank or of its business work?"},
       {"id": "asset-separation", "ask": "Can assets be separated into another vehicle, and how?"},
       {"id": "public-support", "ask": "May the state take part or give temporary support, and on what conditions?"}
     ]},
-    {"id": "bridge-bank", "session": "reading-2", "title": "Bridge bank", "ask": "How does a bridge bank work?", "points": [
+    {"id": "bridge-bank", "title": "Bridge bank", "ask": "How does a bridge bank work?", "points": [
       {"id": "founder", "ask": "Who founds it?"},
       {"id": "owner", "ask": "Who owns it?"},
       {"id": "supervisor", "ask": "Who licenses and supervises it?"},
       {"id": "duration", "ask": "How long may it exist, and how does it end?"}
     ]},
-    {"id": "write-down", "session": "reading-2", "title": "Write-down, conversion and the order of losses", "ask": "Who bears the losses, and in what order?", "points": [
+    {"id": "write-down", "title": "Write-down, conversion and the order of losses", "ask": "Who bears the losses, and in what order?", "points": [
       {"id": "power", "ask": "May the authority write down or convert capital instruments and other liabilities, and under which article?"},
       {"id": "order", "ask": "In what order do shareholders and creditors bear losses?"},
       {"id": "excluded", "ask": "Which liabilities are excluded?"},
       {"id": "ranking", "ask": "How are creditors, and depositors among them, ranked in insolvency?"}
     ]},
-    {"id": "safeguards", "session": "reading-3", "title": "Safeguards and valuation", "ask": "What protects owners and creditors in resolution?", "points": [
+    {"id": "safeguards", "title": "Safeguards and valuation", "ask": "What protects owners and creditors in resolution?", "points": [
       {"id": "no-creditor-worse-off", "ask": "Is there a rule that no creditor may be worse off than in liquidation, and how is compensation paid and by whom?"},
       {"id": "valuation", "ask": "Who values the bank, when and by which rules?"},
       {"id": "protected-arrangements", "ask": "Which arrangements, such as netting and collateral, are protected in a partial transfer?"}
     ]},
-    {"id": "stays", "session": "reading-3", "title": "Moratorium and stays", "ask": "Can payments and contract rights be suspended?", "points": [
+    {"id": "stays", "title": "Moratorium and stays", "ask": "Can payments and contract rights be suspended?", "points": [
       {"id": "payments", "ask": "May payments and enforcement be suspended, by whom and for how long?"},
       {"id": "termination-rights", "ask": "May early termination rights be stayed, and for how long?"},
       {"id": "exceptions", "ask": "What is exempt, for example insured deposits or payment systems?"}
     ]},
-    {"id": "special-manager", "session": "reading-3", "title": "Special manager", "ask": "Can the authority put its own manager in charge of a bank?", "points": [
+    {"id": "special-manager", "title": "Special manager", "ask": "Can the authority put its own manager in charge of a bank?", "points": [
       {"id": "appointment", "ask": "Who appoints a special or temporary manager, and when?"},
       {"id": "powers", "ask": "What powers and duties does this manager have?"},
       {"id": "term", "ask": "For how long, and to whom does the manager report?"}
     ]},
-    {"id": "appeal", "session": "reading-3", "title": "Appeal and liability", "ask": "Can resolution decisions be challenged, and who is liable?", "points": [
+    {"id": "appeal", "title": "Appeal and liability", "ask": "Can resolution decisions be challenged, and who is liable?", "points": [
       {"id": "court", "ask": "Before which court, within what time and by whom can a decision be challenged?"},
       {"id": "effect", "ask": "Does a challenge suspend the decision, and can a court reverse it or only award compensation?"},
       {"id": "liability", "ask": "How are the authority, its staff and a special manager protected from liability, and how are a failed bank's managers held liable?"}
     ]},
-    {"id": "planning", "session": "reading-4", "title": "Recovery and resolution planning", "ask": "Who plans for a bank's failure, and how?", "points": [
+    {"id": "planning", "title": "Recovery and resolution planning", "ask": "Who plans for a bank's failure, and how?", "points": [
       {"id": "recovery-plans", "ask": "Which banks must write recovery plans, how often, and who reviews them?"},
       {"id": "resolution-plans", "ask": "Who writes resolution plans, for which banks, and how often?"},
       {"id": "resolvability", "ask": "Is resolvability assessed, and can the authority order obstacles to be removed?"}
     ]},
-    {"id": "mrel", "session": "reading-4", "title": "MREL", "ask": "Is there a minimum requirement for own funds and eligible liabilities (MREL) or its like?", "points": [
+    {"id": "mrel", "title": "MREL", "ask": "Is there a minimum requirement for own funds and eligible liabilities (MREL) or its like?", "points": [
       {"id": "scope", "ask": "To which banks does it apply?"},
       {"id": "level", "ask": "At what level, and measured against what?"},
       {"id": "dates", "ask": "From what date, with which intermediate steps?"},
       {"id": "eligible", "ask": "Which liabilities count?"}
     ]},
-    {"id": "resolution-fund", "session": "reading-4", "title": "Resolution fund", "ask": "How is resolution paid for?", "points": [
+    {"id": "resolution-fund", "title": "Resolution fund", "ask": "How is resolution paid for?", "points": [
       {"id": "payers", "ask": "Is there a resolution fund, who manages it and who pays into it?"},
       {"id": "build-up", "ask": "How is it built up: in advance or afterwards, at what rate and since when?"},
       {"id": "target", "ask": "What is its target size, by what date, and what is its present size?"},
       {"id": "uses", "ask": "What may it be used for, and on what conditions or limits?"},
       {"id": "shortfall", "ask": "What happens when it is not enough?"}
     ]},
-    {"id": "emergency-liquidity", "session": "reading-5", "title": "Emergency liquidity", "ask": "How does a bank get emergency liquidity?", "points": [
+    {"id": "emergency-liquidity", "title": "Emergency liquidity", "ask": "How does a bank get emergency liquidity?", "points": [
       {"id": "lender", "ask": "Who gives it, and under which law and rules?"},
       {"id": "conditions", "ask": "On what conditions, for how long and at what price?"},
       {"id": "collateral", "ask": "What collateral is taken?"},
       {"id": "guarantee", "ask": "Is a state guarantee foreseen, and when?"},
       {"id": "solvent-and-insolvent", "ask": "How do the rules differ for a solvent and for an insolvent bank, and for a bank in resolution?"}
     ]},
-    {"id": "deposit-insurance", "session": "reading-5", "title": "Deposit insurance", "ask": "How are deposits insured, and what does the insurer do in resolution?", "points": [
+    {"id": "deposit-insurance", "title": "Deposit insurance", "ask": "How are deposits insured, and what does the insurer do in resolution?", "points": [
       {"id": "limit", "ask": "What is the coverage limit now, and since what date?"},
       {"id": "adopted-changes", "ask": "Is a change of the limit already adopted for a later date, and what is it?"},
       {"id": "covered", "ask": "Whose deposits are covered, and how fast are they paid out?"},
       {"id": "fund", "ask": "How is the deposit insurance fund financed, and how large is it?"},
       {"id": "role-in-resolution", "ask": "What may the insurer pay for in resolution, against its role in liquidation?"}
     ]},
-    {"id": "latest-changes", "session": "reading-6", "title": "Latest changes", "ask": "What has changed in the last 24 months?", "points": [
+    {"id": "latest-changes", "title": "Latest changes", "ask": "What has changed in the last 24 months?", "points": [
       {"id": "laws", "ask": "Which amendments of the laws were adopted, each with its date and the date it applies from?"},
       {"id": "regulations", "ask": "Which regulations and decisions did the authorities issue, each with its date?"},
       {"id": "announcements", "ask": "What did the authorities themselves announce on the topic?"}
     ]},
-    {"id": "cases", "session": "reading-6", "title": "Real cases", "ask": "Have the powers been used?", "points": [
+    {"id": "cases", "title": "Real cases", "ask": "Have the powers been used?", "points": [
       {"id": "resolutions", "ask": "Which banks were resolved, put under a special manager or lost their licence, when and how?"},
       {"id": "outcome", "ask": "What happened to depositors, creditors and public money?"},
       {"id": "litigation", "ask": "Which court cases followed?"}
     ]},
-    {"id": "international-findings", "session": "reading-6", "title": "What the IMF, the World Bank and the FSB found", "ask": "What did international bodies find about this topic in this country?", "points": [
+    {"id": "international-findings", "title": "What the IMF, the World Bank and the FSB found", "ask": "What did international bodies find about this topic in this country?", "points": [
       {"id": "imf", "ask": "What did the IMF find and recommend, in which document and when?"},
       {"id": "world-bank", "ask": "What did the World Bank find and recommend, in which document and when?"},
       {"id": "fsb-and-others", "ask": "What did the FSB, or another international body, find?"},
       {"id": "followed", "ask": "Which recommendations have been carried out since?"}
     ]},
-    {"id": "plans", "session": "reading-6", "title": "What is planned", "ask": "What is planned on this topic?", "points": [
+    {"id": "plans", "title": "What is planned", "ask": "What is planned on this topic?", "points": [
       {"id": "drafts", "ask": "Which draft laws and rules are under way, and at what stage?"},
       {"id": "dates", "ask": "Which dates have been announced?"}
     ]}
