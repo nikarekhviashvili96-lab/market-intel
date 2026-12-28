@@ -199,8 +199,8 @@ Nothing was stored and nothing needs to be undone.
 
 ## 2. Save the request
 
-1. Open <https://market-intel-gold.vercel.app/regulatory/research> signed in as the owner. The page is in no menu yet;
-   type the address.
+1. Open <https://market-intel-gold.vercel.app/regulatory/research> signed in as the owner, or open
+   it from the menu: Regulatory → Research (the third tab, shown to the owner only, since 2026-12-28).
 2. Fill the form:
    - **Country:** `Georgia`
    - **Topic:** choose `Resolution` from the list (this is bank resolution; leave the own-words box empty)
