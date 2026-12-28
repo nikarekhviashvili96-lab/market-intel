@@ -33,7 +33,7 @@ succeeded 7 days ago or more — see `weekly_check_line` for when it does not ru
 price series, whether Yahoo serves it and how far Yahoo's adjusted closes are from the stored FMP ones; stores nothing.
 
 Tracked tickers keep 10 years in the daily run too and get their quote fields; an owner-only ticker no longer tracked
-is not fetched.
+is not fetched — but for the seven companies of the page Today (ALWAYS_FETCHED), which every run counts as tracked.
 
 Logo profiles (owner, 2026-12-12): every run — the daily one and a backfill — keeps each shown price series' website and
 fund family on its registry row (core.series), from this run's quotes and, for a row still without one, from Yahoo
@@ -107,9 +107,16 @@ PRIVATE = "a private ticker"
 Row = tuple[str, str, bool, "dt.date | None"]
 
 
+# "Magnificent 7" on the page Today (the owner's order of 2026-12-28; PLAN-0008's deviation of that day): fetched like a
+# tracked ticker whether or not a watchlist or a portfolio holds them; their registry rows are in the migration
+# 20261228000100. A public list: it says nothing about what the owner watches or holds.
+ALWAYS_FETCHED = frozenset({"AAPL", "MSFT", "GOOGL", "AMZN", "META", "NVDA", "TSLA"})
+
+
 def tracked_symbols(conn: psycopg.Connection) -> set[str]:
-    """The tickers in the owner's Watchlist and portfolios — names only (portfolio.tracked_symbols)."""
-    return {r[0] for r in conn.execute("select symbol from portfolio.tracked_symbols").fetchall()}
+    """The tickers in the owner's Watchlist and portfolios — names only (portfolio.tracked_symbols) — and the seven of
+    ALWAYS_FETCHED."""
+    return {r[0] for r in conn.execute("select symbol from portfolio.tracked_symbols").fetchall()} | ALWAYS_FETCHED
 
 
 def needs_history(today: dt.date, source: str, oldest: dt.date | None) -> bool:
