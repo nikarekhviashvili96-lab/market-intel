@@ -163,15 +163,15 @@ def test_even_the_tables_owner_cannot_change_delete_or_truncate(s) -> None:
 # ---------------------------------------------------------------- what a row must hold
 
 
-@pytest.mark.parametrize("country", ["kz", "uz", "kg", "am", "az", "ge", "us"])
-def test_each_of_the_seven_countries_is_stored(s, country: str) -> None:
+@pytest.mark.parametrize("country", ["kz", "uz", "kg", "am", "az", "ge", "us", "ea", "gb", "jp"])
+def test_each_of_the_ten_countries_is_stored(s, country: str) -> None:
     s.role("ingest_writer")
     aid = s.rows(ANALYSIS, analysis(country))[0][0]
     assert s.rows("select country, created_at is not null from markets.country_analyses where id = %s", (aid,)) == [
         (country, True)]
 
 
-@pytest.mark.parametrize("country", ["tj", "KZ", "", "kazakhstan"])
+@pytest.mark.parametrize("country", ["tj", "KZ", "", "kazakhstan", "eu", "uk", "de"])
 def test_an_unknown_country_is_refused(s, country: str) -> None:
     s.role("ingest_writer")
     s.refused(ANALYSIS, analysis(country), error=psycopg.errors.CheckViolation)

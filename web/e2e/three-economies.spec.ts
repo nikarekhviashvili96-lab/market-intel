@@ -80,7 +80,7 @@ test("the owner: four key figures with their periods and labels, the exchange ra
     // no news for these three: the template's one line; nothing folded, nothing empty
     await expect(main.getByText("No country news in the last 30 days"), p.slug).toBeVisible();
     for (const words of ["More data", "Not in the registry", "No data", "not available to viewers"]) await expect(main.getByText(words), `${p.slug}: ${words}`).toHaveCount(0);
-    expect(await main.locator("[data-block], footer").evaluateAll((els) => els.map((e) => e.getAttribute("data-block") ?? e.tagName)), p.slug).toEqual(["key", "data", "news", "calendar", "FOOTER"]);
+    expect(await main.locator("[data-block], footer").evaluateAll((els) => els.map((e) => e.getAttribute("data-block") ?? e.tagName)), p.slug).toEqual(["analysis", "key", "data", "news", "calendar", "FOOTER"]);
 
     // the sources in one small line: each source's credit line once, then FRED's notice and its terms
     const sources = main.getByTestId("sources");
