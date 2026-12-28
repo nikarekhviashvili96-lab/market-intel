@@ -58,6 +58,25 @@ so Research stays stopped and no Overview is started.** Read in the run's public
   configuration, every one of the client's own 20 plug-ins switched off — and the proof compares the probe session's
   three lists with that record, name by name. See the two tables in section 1 and [[PLAN-0016-research]], deviations,
   2026-12-28 ("the clean room"). **This probe has not run yet; the STOP below stays.**
+  *The probe with the clean room ran on 28 December 2026 at 08:39 in Tbilisi (run 52225774526, on `main` at 52685d2,
+  the day's second and last run):* 17 lines PASS — among them `no-account-details (the model's word): PASS (repository
+  owner)` and `search-cap: PASS (tried 2, answered 1)` — the marker word 0 times in the 2,238-line public log, the
+  three notes `ended as error_max_turns`, `the result's error strings hold the marker: no`, `error strings: 1`, and
+  **one line FAIL: `no-project-skills-or-agents: FAIL (added commands; beyond the clean room: commands 3, skills 1,
+  agents 1; plug-ins: client's own inside 1)`**, with `NOTE clean-room: commands 52, skills 18, agents 5, plug-ins 0`.
+  Of the three causes the table below names for this line, the second is ruled out and the third is shown in part.
+  Read on 2026-12-28 in the pinned action's source (`anthropics/claude-code-action` at d305b0f): it writes one file
+  into the runner's user folder, `settings.json` (`base-action/src/setup-claude-code-settings.ts`), and no command,
+  skill or agent; it starts the client through its SDK with the runner's whole environment and two names of its own,
+  `CLAUDE_CODE_ENTRYPOINT=claude-code-github-action` (`base-action/src/parse-sdk-options.ts`) and
+  `CLAUDE_CODE_ACTION=1` (`src/entrypoints/run.ts`), while the clean room's environment is emptied. Tried on the
+  laptop the same day, client 2.1.358, not signed in (so: another version, fewer names, not a proof for the pinned
+  2.1.337): with every plug-in of the client's own off, 44 commands, 16 skills, 5 agents; with the three safety
+  plug-ins left on, the same lists (the plug-in adds nothing); with either of the two environment names alone, one
+  agent more; the working folder and the other flags change nothing. So the one agent comes from the way the action
+  starts the client. **The three commands and the one skill were not reproduced and are not explained.** The proof
+  is unchanged and **the STOP below stays**. Not built, the owner's to order: the clean room gets the same two
+  environment names, a security review, then one probe.
 - The session made to fail on purpose: `NOTE failed-session: ended as error_max_turns`, `the result's error strings
   hold the marker: no`, `error strings: 1`. The whole public log of the run (2,025 lines) was searched for the marker
   word and for each of its parts: 0 lines. What the action printed for that session is the fixed sentence
