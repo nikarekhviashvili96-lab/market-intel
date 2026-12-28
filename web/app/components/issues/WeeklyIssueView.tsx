@@ -8,11 +8,12 @@
 // through on two pages with room to spare, in a wider font too: a source runs on after its text, and "Could not be read"
 // stands in two columns.
 import Link from "next/link";
-import PrintButton from "@/app/portfolio/analytics/factsheet/PrintButton";
+import SavePdfButton from "@/app/components/issues/SavePdfButton";
 import { Badge } from "@/components/ui/badge";
 import { issueStarted, SOURCE_LINK } from "@/lib/issue-look";
 import { ISSUE_PLACES } from "@/lib/issues";
 import { PORTFOLIO_HEADING, weeklyMinutes, type PortfolioSection, type SourceLine, type WeeklyItem, type WeeklyRow } from "@/lib/weekly-issue";
+import { isOwnPeriod } from "@/lib/weekly-own-dates";
 
 const PRINT_CSS = `
 @media print {
@@ -99,10 +100,11 @@ export default function WeeklyIssueView({ issue, portfolio = null }: { issue: We
           <Link href={path} className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-2 sm:min-h-0">
             All letters
           </Link>
-          <PrintButton />
+          <SavePdfButton />
         </div>
         <h1 className="type-page-title break-words">{issue.title}</h1>
-        {body.week ? (
+        {/* a letter over the owner's own dates has them in its title */}
+        {body.week && !issue.title.endsWith(body.week) ? (
           <p className="text-base break-words text-ink-2" data-testid="weekly-week">
             {body.week}
           </p>
@@ -115,7 +117,7 @@ export default function WeeklyIssueView({ issue, portfolio = null }: { issue: We
       {body.market.length || portfolio ? (
         <section className={`${PART} gap-4`} data-testid="weekly-part-one">
           <h2 data-part-title className="type-card-title">Part one — Investment</h2>
-          {body.market.length ? <h3 className="text-sm leading-snug font-semibold text-ink-2">The week in the markets</h3> : null}
+          {body.market.length ? <h3 className="text-sm leading-snug font-semibold text-ink-2">{isOwnPeriod(issue) ? "The markets in this period" : "The week in the markets"}</h3> : null}
           {body.market.map((p, i) => (
             <div key={i} className="flex flex-col gap-1" data-testid="weekly-paragraph">
               <p className={TEXT}>{p.text}</p>

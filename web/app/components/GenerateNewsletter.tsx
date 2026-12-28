@@ -26,12 +26,14 @@ const STEPS: { key: Phase | "done"; label: string }[] = [
 ];
 
 /** No colour fade: half-way through a change of theme a button's text would be unreadable (as lib/nav.ts SEGMENT). */
-const STILL = "transition-none";
+export const STILL = "transition-none";
 
 type Kind = "since" | "range" | "month";
-type Answer<T> = { status: number; body: (T & { error?: undefined }) | { error: string } };
+export type Answer<T> = { status: number; body: (T & { error?: undefined }) | { error: string } };
 
-async function ask<T>(address: string, init?: RequestInit): Promise<Answer<T>> {
+// `ask`, `Running` and `RunLink` are also what "Generate" at Markets → Weekly is made of (GenerateWeekly.tsx), which asks
+// its own route with them.
+export async function ask<T>(address: string, init?: RequestInit): Promise<Answer<T>> {
   const res = await fetch(address, { cache: "no-store", ...init }).catch(() => null);
   const body = res ? await res.json().catch(() => null) : null;
   return { status: res?.status ?? 0, body: body ?? { error: "The site could not be reached." } };
@@ -48,7 +50,7 @@ function runsLeft(s: GenerateState): string {
 }
 
 /** A run that is going: its steps, the current one in bold, the time passed and the run's own page. */
-function Running({ since, url, phase, now }: { since: number; url: string | null; phase: Phase; now: number }) {
+export function Running({ since, url, phase, now }: { since: number; url: string | null; phase: Phase; now: number }) {
   const current = phase === "retry" ? "writing" : phase;
   return (
     <p className="flex min-h-11 flex-wrap items-center gap-x-2 text-sm text-muted-foreground" data-testid="generate-steps" role="status">
@@ -69,7 +71,7 @@ function Running({ since, url, phase, now }: { since: number; url: string | null
   );
 }
 
-function RunLink({ url, children }: { url: string; children: string }) {
+export function RunLink({ url, children }: { url: string; children: string }) {
   return (
     <a href={url} target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">
       {children}
