@@ -224,6 +224,7 @@ class Reader:
             answer |= {"from": start, "to": end}
         if first_link - 1 + len(lines) < len(links):
             answer["next_link"] = first_link + len(lines)
+        self._record.may_write()  # the next session may open what is noted here
         self.shown.add(address for _, address, _ in shown[:len(lines)])
         piece = text.text[start:end] if first_link == 1 else ""
         if piece:

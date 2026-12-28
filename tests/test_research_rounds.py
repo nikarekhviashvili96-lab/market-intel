@@ -457,7 +457,8 @@ def test_a_page_of_one_word_and_thousands_of_headings_is_judged_in_time() -> Non
 def test_a_reader_that_outlives_its_session_writes_nothing(tmp_path: Path) -> None:
     """U1: a step that is cut off may leave its reader running beside the next session's. `keep` ends it, by a mark."""
     slow = page("<p>A slow page.</p>")
-    old = Web(tmp_path, {"bank.gov.uz/1": page("<p>One.</p>"), "bank.gov.uz/3": page("<p>Three.</p>")})
+    old = Web(tmp_path, {"bank.gov.uz/1": page('<p>One. <a href="https://bank.gov.uz/new">A link not handed over yet</a></p>'),
+                         "bank.gov.uz/3": page("<p>Three.</p>")})
     outlived = server.Server(tmp_path, "reading-1")
     outlived._reader = old.reader("reading-1")
     outlived._reader.shown.add(["https://bank.gov.uz/1", "https://bank.gov.uz/3", "https://bank.gov.uz/slow"])
