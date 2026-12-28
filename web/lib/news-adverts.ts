@@ -11,9 +11,11 @@ const PAID_PATH = /\/(?:sponsored(?:-(?:content|posts?))?|sponsor-content|partne
 const NETGAZETI_PAID = /^\/commercial\//i;
 
 // A label, not a word of the story ("Parliament bans gambling advertising" is news): at the start before a colon or a
-// bar, at the end after a dash or a bar, or in brackets.
-const LABEL = "(?:advertorial|sponsored(?: content| post)?|promoted content|promo|paid (?:post|content)|partner content|რეკლამა|პრომო|პარტნიორის კონტენტი)";
-const LABELLED = new RegExp(`^\\s*${LABEL}\\s*[:|]|\\s[|–—-]\\s*${LABEL}\\s*$|[([]\\s*${LABEL}\\s*[)\\]]`, "iu");
+// bar, at the end after a dash or a bar, or in brackets. "რეკლამა" after a dash is none: a Georgian title says "is" with a
+// dash ("the casinos' main tool – advertising").
+const AFTER_A_DASH = "advertorial|sponsored(?: content| post)?|promoted content|promo|paid (?:post|content)|partner content|პრომო|პარტნიორის კონტენტი";
+const LABEL = `(?:${AFTER_A_DASH}|რეკლამა)`;
+const LABELLED = new RegExp(`^\\s*${LABEL}\\s*[:|]|\\s[|]\\s*${LABEL}\\s*$|\\s[–—-]\\s*(?:${AFTER_A_DASH})\\s*$|[([]\\s*${LABEL}\\s*[)\\]]`, "iu");
 /** "(R)" marks a paid text in the Georgian press; in an English title it is a Republican. */
 const GEORGIAN_R = /^\s*\(R\).*[ა-ჰ]|[ა-ჰ].*\(R\)\s*$/u;
 

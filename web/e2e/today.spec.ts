@@ -16,6 +16,8 @@ type Switches = {
   watch?: "lists" | "none" | "rise" | "fall"; rates?: "none" | "pce" | "cpi" | "all"; quiet?: 1;
 };
 const fake = (s: Switches) => fetch(`${FAKE_URL}/__fake/today?${new URLSearchParams(Object.entries(s).map(([k, v]) => [k, String(v)]))}`, { method: "POST" });
+/** News items with pictures and a wire's logo (D-739); off for every other test. */
+const pictures = (on: 0 | 1) => fetch(`${FAKE_URL}/__fake/news?pictures=${on}`, { method: "POST" });
 const DEMO = "00000000-0000-4000-8000-0000000000d1";
 /** Our own photo of a topic, the large file of the site (D-739). */
 const TOPIC_PHOTO = /^\/news\/large\/[a-z-]+-[1-6]\.webp$/;
@@ -33,6 +35,7 @@ test.beforeEach(async ({ page }) => {
   );
 });
 test.afterEach(async () => {
+  await pictures(0);
   await fake({ role: "owner", digest: "sample", radar: 0, flag: "none", story: "plain", storyread: "ok", movers: "none", lari: "default", nofund: 0, latefund: 0, watch: "lists", rates: "none" });
 });
 
@@ -282,6 +285,7 @@ for (const [story, why] of [["nocause", "no cited item"], ["plain", "an item wit
   test(`the main story with ${why}: one of our own photos for its topic, large, hidden from a screen reader, and no item named under it`, async ({ page }) => {
     const asked: string[] = [];
     page.on("request", (r) => void (/pictures\.example|yimg|finnhub/.test(decodeURIComponent(r.url())) && asked.push(r.url())));
+    if (story === "logo") await pictures(1); // the other stories that carry it
     await fake({ ...FULL, story });
     await logIn(page);
     await openToday(page);

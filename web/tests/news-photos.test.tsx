@@ -69,6 +69,9 @@ describe("the topic photo of a list", () => {
     expect(withPhotos(items, topicOf)).toEqual(all);
     expect(withPhotos(items.slice(25), topicOf).map((it) => it.photo)).toEqual(all.slice(25).map((it) => it.photo));
   });
+  it("stays when the oldest stories leave the read: a country's page reads 60 and shows 8", () => {
+    for (let end = 60; end < 120; end++) expect(withPhotos(items.slice(0, end), topicOf).slice(0, 8).map((it) => it.photo)).toEqual(all.slice(0, 8).map((it) => it.photo));
+  });
   it("uses all six of a topic, and keeps the order and the items", () => {
     expect(new Set(all.filter((it) => it.photo.startsWith("companies-")).map((it) => it.photo)).size).toBe(PER_TOPIC);
     expect(all.map((it) => it.link)).toEqual(items.map((it) => it.link));

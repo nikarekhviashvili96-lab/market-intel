@@ -9,7 +9,7 @@ import { creditsOf, PER_TOPIC, PHOTO_TOPICS, type PhotoTopic } from "@/lib/topic
 
 describe("the library", () => {
   const PUBLIC = path.resolve(__dirname, "../public/news");
-  const list = photos as Record<string, { author: string; page: string; licence: string; licence_url: string; credit_needed: boolean; sha256: { small: string; large: string } }>;
+  const list = photos as Record<string, { author: string; page: string; licence: string; licence_url: string; changes: string; credit_needed: boolean; sha256: { small: string; large: string } }>;
   const names = PHOTO_TOPICS.flatMap((t: PhotoTopic) => Array.from({ length: PER_TOPIC }, (_, i) => `${t}-${i + 1}`)).sort();
   const doc = () => readFileSync(path.resolve(__dirname, "../../docs/domain/news-photos.md"), "utf-8").split("\n").filter((l) => /^\| `/.test(l));
 
@@ -32,6 +32,7 @@ describe("the library", () => {
       expect(licence, n).toMatch(/^(?:CC0(?: 1\.0)?|Public domain.*|CC BY [234]\.\d(?: \w+)?)$/i);
       expect(credit_needed, n).toBe(/^CC BY/i.test(licence));
       expect(creditsOf([n]).length, n).toBe(credit_needed ? 1 : 0);
+      expect(list[n].changes, n).toMatch(/^cropped(?: and retouched)?$/);
     }
   });
   it("no two photos are one file, and none is heavy", () => {

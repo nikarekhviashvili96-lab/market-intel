@@ -36,7 +36,7 @@ const SAMPLES: [NewsTopic | null, string[]][] = [
   [null, [
     "Local festival draws record crowds this weekend", "Museum reopens after a long repair", "Storm closes roads in the north", "Swimmer wins gold medal", "Silver medallist retires", "Every cloud has a silver lining", "Nurses strike for a third day", "Union calls a strike at the port",
     "Tennis court reopens after repairs", "The power of a good night's sleep", "Commuters fed up with late trains", "Culture war over a school play", "World War II plane found in a lake", "Family remembers a heart attack scare", "Solar eclipse draws crowds", "The potato chips that divide a nation",
-    "Christmas market opens in the old town", "Actor Harrison Ford turns a page", "Climbers reach the summit of Everest", "Euro 2028 draw announced", "Dollar store thief caught", "Snow bank blocks a road", "Un film for the holidays", "War of words between two chefs", "Cooks compete with olive oil",
+    "Cyber Monday spending hits a record", "Old Navy names a new designer", "Salvation Army opens a shelter", "Christmas market opens in the old town", "Actor Harrison Ford turns a page", "Climbers reach the summit of Everest", "Euro 2028 draw announced", "Dollar store thief caught", "Snow bank blocks a road", "Un film for the holidays", "War of words between two chefs", "Cooks compete with olive oil",
   ]],
 ];
 
@@ -116,6 +116,12 @@ const GEORGIA: [string, string, string][] = [
   ["Airline company opens a new route", "Business", "Business"],
   ["კომპანიამ ახალი ქარხანა გახსნა", "Business", "Business"],
   ["სასტუმროს ქსელი ბათუმში ფართოვდება", "Business", "Business"],
+  ["Silknet signs $40m deal with Ericsson", "Business", "Business"],
+  ["Silknet in €15m deal", "Business", "Business"],
+  ["₾40mln deal for a bridge", "Business", "Business"],
+  // a summit of businesses is business
+  ["Startup summit opens in Tbilisi", "Business", "Business"],
+  ["ბიზნეს სამიტი თბილისში გაიმართა", "Business", "Business"],
   // any other agreement shows no topic by the word alone, and is then not in Georgia's list
   ["Theatre and film studio reach a deal", "Business", "No topic"],
   ["Chairman of the board steps down", "No topic", "No topic"],
@@ -146,12 +152,14 @@ describe("an advertisement", () => {
     ["a label in brackets", "A better kitchen (Promoted content)", story],
     ["a Georgian label", "რეკლამა: ახალი სამზარეულო", story],
     ["another", "ახალი სამზარეულო – პრომო", story],
+    ["a Georgian label after a bar", "ახალი სამზარეულო | რეკლამა", story],
     ["the (R) of the Georgian press", "ახალი სამზარეულო (R)", story],
   ])("%s is one", (_why, title, link) => expect(isAdvert({ title, link })).toBe(true));
 
   it.each([
     ["news about advertising", "Parliament bans gambling advertising", "https://netgazeti.ge/news/1/"],
     ["news about advertising, in Georgian", "რეკლამა აიკრძალება ტელევიზიით", "https://netgazeti.ge/news/2/"],
+    ["a Georgian title that says is with a dash", "კაზინოების მთავარი იარაღი – რეკლამა", "https://netgazeti.ge/news/3/"],
     ["commercial property elsewhere", "Office rents rise", "https://example.test/commercial/office-rents"],
     ["a Republican", "Governor Jane Doe (R)", story],
     ["a word of the story", "Team sponsored by a bank wins the cup", story],

@@ -87,15 +87,16 @@ export function photoOfDay(topic: PhotoTopic, writtenAt: string): string {
 export const smallPhoto = (photo: string) => `/news/small/${photo}.webp`;
 export const largePhoto = (photo: string) => `/news/large/${photo}.webp`;
 
-export type PhotoCredit = { author: string; page: string; licence: string; licence_url: string };
+export type PhotoCredit = { author: string; page: string; licence: string; licence_url: string; changes: string };
 
-/** The credits the licences of these photos ask for, each author and licence once. */
+/** The credits the licences of these photos ask for, each photo once: "cropped", or "cropped and retouched" where small
+ *  marks were blurred or the colour was softened. */
 export function creditsOf(names: Iterable<string>): PhotoCredit[] {
   const list = photos as Record<string, PhotoCredit & { credit_needed: boolean }>;
   const found = new Map<string, PhotoCredit>();
   for (const n of names) {
     const p = list[n];
-    if (p?.credit_needed) found.set(p.page, { author: p.author, page: p.page, licence: p.licence, licence_url: p.licence_url });
+    if (p?.credit_needed) found.set(p.page, { author: p.author, page: p.page, licence: p.licence, licence_url: p.licence_url, changes: p.changes });
   }
   return [...found.values()];
 }

@@ -72,7 +72,7 @@ small file (336 × 224) is in `web/public/news/small/`, the large one (960 × 54
 | `world-2` | An empty conference hall with microphones | Andreas Praefcke | <https://commons.wikimedia.org/wiki/File:BMF_Europasaal.jpg> | CC BY 3.0 | 2007-04 |
 | `world-3` | A large empty round table in a reception hall | Sandstein | <https://commons.wikimedia.org/wiki/File:Bernerhof_Large_Salon.jpg> | CC BY 3.0 | 2008-09-13 |
 | `world-4` | An empty council chamber | Antti Leppänen | <https://commons.wikimedia.org/wiki/File:S%C3%A4yn%C3%A4tsalo_Town_Hall_council_chamber_towards_back.jpg> | CC BY 4.0 | 2024-07-06 |
-| `world-5` | The outline of a parliament building on a river at sunset | Daniel Olah | <https://commons.wikimedia.org/wiki/File:Hungarian_Parliament_Building_(Unsplash_C_4sByaxyn4).jpg> | CC0 1.0 | 2017-06-01 |
+| `world-5` | A hand holding a compass in front of hills | Heidi Sandstrom. sandstromfilm | <https://commons.wikimedia.org/wiki/File:Photograph_of_a_compass_being_held_upright.jpg> | CC0 1.0 | 2016-08-06 |
 | `world-6` | A glass dome from inside | chuttersnap | <https://commons.wikimedia.org/wiki/File:Inside_a_building_with_a_dome_(Unsplash).jpg> | CC0 1.0 | 2017-03-27 |
 | `conflict-1` | A large dish antenna before dark hills | Galen Crout galen_crout | <https://commons.wikimedia.org/wiki/File:Satellite_Antenna_Skyward_(Unsplash).jpg> | CC0 1.0 | 2016-12-14 |
 | `conflict-2` | A wire fence, a road out of focus behind it | Ibrahim Boran ibrahimboran | <https://commons.wikimedia.org/wiki/File:Road_behind_a_fence_(Unsplash).jpg> | CC0 1.0 | 2016-10-27 |
