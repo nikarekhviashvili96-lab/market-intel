@@ -80,12 +80,12 @@ def _unknown_name(text: str, known: set[str]) -> bool:
 # ── the statements a sentence may rest on ──────────────────────────────────────────────────────────────────────────
 @dataclass
 class Basis:
-    """What the check looks up: the statements that stand, the request, the plan and the sources' titles."""
+    """What the check looks up: the statements that stand, the request and the sources' titles."""
 
     statements: dict[str, dict[str, Any]]
     sources: Mapping[int, Mapping[str, Any]]  # document → what a session said of it, as checked
     documents: Mapping[int, check.Document]
-    always: set[str]  # words of the request and of the plan
+    always: set[str]  # words of the request, and the country's official language
 
     def said(self, s: Mapping[str, Any]) -> list[str]:
         """Everything a sentence may repeat of a statement."""
@@ -226,7 +226,7 @@ def edited(report: Report, answer: Any, basis: Basis) -> Report:
 def basis_of(found: findings.Found, settled: doubts.Settled, made: plan.Plan, record: check.Record, request: Mapping[str, Any]) -> Basis:
     asked = [request["country"], *(request.get(name) or "" for name in ("topic", "own_topic", "focus")), made.official_language,
              f"{request['country']}n"]  # Georgia and Georgian; where it fits no country it is no word
-    asked += [x for q in made.questions for x in (q["question"], q["title"], *q["search_en"])]
+    # The plan's own words are not here: the model that wrote it had seen outside text (security review of 2026-12-28, S5)
     return Basis({s["id"]: s for s in settled.statements}, found.sources, record.documents, _words(asked))
 
 

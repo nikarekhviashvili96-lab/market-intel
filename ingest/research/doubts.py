@@ -137,6 +137,7 @@ def corrected(statements: Sequence[Mapping[str, Any]], doubts: Mapping[str, Mapp
     given = {} if answer is None or form.shape_problems(answer, CORRECT_SCHEMA) else {c["id"]: c["statement"] for c in reversed(answer["corrected"])}
     held: dict[str, dict[str, Any]] = {}
     outcomes: dict[str, str] = {}
+    read: dict[str, check._Read] = {}  # the statement's session → what it and the correcting one read, laid together once
     for before in statements:
         if before["id"] not in doubts:
             continue
@@ -145,7 +146,9 @@ def corrected(statements: Sequence[Mapping[str, Any]], doubts: Mapping[str, Mapp
             outcomes[before["id"]] = NOT_CORRECTED
             continue
         s = {"id": before["id"], "session": before["session"], **copy.deepcopy(new)}
-        if not findings.statement_holds(s, _read_by(record, (before["session"], roles.CORRECT)), findings.Found(check.Request("overview"), []),
+        if before["session"] not in read:
+            read[before["session"]] = _read_by(record, (before["session"], roles.CORRECT))
+        if not findings.statement_holds(s, read[before["session"]], findings.Found(check.Request("overview"), []),
                                         [before["question"]]):
             outcomes[before["id"]] = FAILED
         elif _same(before, s):

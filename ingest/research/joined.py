@@ -54,7 +54,7 @@ def read_execution(file: Path) -> dict[str, Any]:
     nothing = {"answer": None, "model": None, "limit": False}
     try:
         messages = json.loads(file.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return nothing
     messages = [m for m in messages if isinstance(m, dict)] if isinstance(messages, list) else []
     model = next((m["model"] for m in messages if m.get("type") == "system" and isinstance(m.get("model"), str)), None)
@@ -68,7 +68,7 @@ def read_execution(file: Path) -> dict[str, Any]:
         if answer is None and isinstance(last.get("result"), str):
             try:
                 answer = json.loads(_FENCE.sub("", last["result"].strip()))
-            except ValueError:
+            except (ValueError, RecursionError):
                 answer = None
     return {"answer": answer, "model": model, "limit": _at_limit(last)}
 
@@ -90,11 +90,18 @@ def usage(file: Path) -> dict[str, float | int | None]:
             "ms": number(last.get("duration_ms"), int, float)}
 
 
-def keep_answer(folder: Path, session: str, found: Mapping[str, Any]) -> None:
-    """Into the reader's folder, which only code writes."""
+def keep_answer(folder: Path, session: str, found: Mapping[str, Any]) -> Mapping[str, Any]:
+    """Into the reader's folder, which only code writes; what was kept comes back. An answer that cannot be written as text
+    (half a character, a nesting without end) is no answer; the session's use stays counted."""
     if session not in (*form.OVERVIEW_READING, *form.COMPARISON_READING, *reader.REVIEWS, "conclusions", "georgian", *roles.ALL):
         raise ValueError("no session of this name")
-    (folder / f"answer-{session}.json").write_text(json.dumps(found, ensure_ascii=False), encoding="utf-8", newline="\n")
+    try:
+        written = json.dumps(found, ensure_ascii=False).encode("utf-8")  # before the file is opened: a fault leaves none
+    except (ValueError, RecursionError):
+        found = {**found, "answer": None}
+        written = json.dumps(found, ensure_ascii=False).encode("utf-8")
+    (folder / f"answer-{session}.json").write_bytes(written)
+    return found
 
 
 # ── the result ─────────────────────────────────────────────────────────────────────────────────────────────────────

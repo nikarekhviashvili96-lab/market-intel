@@ -253,3 +253,14 @@ def test_the_article_belongs_to_the_quotation_it_heads(ready: Path) -> None:
 
 def test_every_reason_has_its_words() -> None:
     assert all(form.REVIEW_REASONS[reason]["en"].format(other="s1") for reason in doubts.REASONS) and "missing_topic" not in doubts.REASONS
+
+
+def test_what_a_session_read_is_laid_together_once(ready: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """S6: it was done again for every doubted statement."""
+    found, record, asked = rounds._final(ready)
+    laid: list[Any] = []
+    build = doubts._read_by
+    monkeypatch.setattr(doubts, "_read_by", lambda *given: laid.append(given[1]) or build(*given))
+    better = {"corrected": [{"id": s["id"], "statement": statement(s["question"], "The Bank supervises banks.")} for s in found.statements]}
+    held, _ = doubts.corrected(found.statements, {s["id"]: doubt(s["id"]) for s in found.statements}, better, record)
+    assert len(held) == len(found.statements) and len(laid) == len(set(laid)) == len({s["session"] for s in found.statements}) < len(held)

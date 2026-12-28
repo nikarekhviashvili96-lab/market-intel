@@ -105,7 +105,7 @@ def test_a_sentence_that_breaks_a_rule_is_left_out_and_the_report_stays(ready: P
 @pytest.mark.parametrize(("text", "rests_on"), [
     (FINE, ["s1"]), ("According to press reports, a ministry plans a new act in 2027.", ["s2"]), ("A ministry reportedly plans it for 2027.", ["s2"]),
     ("The plan of a ministry is new, and the Bank supervises banks.", ["s2", "s3"]),  # not the press alone
-    ("In Georgia the Georgian Bank supervises banks from January on.", ["s3"]),  # the request, the plan and the months
+    ("In Georgia the Georgian Bank supervises banks from January on.", ["s3"]),  # the request and the months
     ("Supervision is the task of one body: The Bank. Banks pay for it.", ["s3"]), ("The Bank's law is the Law on the National Bank.", ["s3"]),
 ])
 def test_a_sentence_that_holds(ready: Path, text: str, rests_on: list[str]) -> None:
@@ -124,6 +124,17 @@ def test_a_doubted_statement_carries_no_sentence(ready: Path) -> None:
     reviewed(ready, doubt("s1"))
     found = judged(ready, edited(text_block(sentence(FINE, "s1"), sentence())))
     assert kept_texts(found) == [PLAIN] and not found.glance
+
+
+@pytest.mark.parametrize("field", ["question", "title", "search_en"])
+def test_a_name_the_plan_brought_in_is_not_free(ready: Path, field: str) -> None:
+    """S5: the model that wrote the plan had seen outside text."""
+    made = json.loads((ready / rounds.PLAN).read_text(encoding="utf-8"))
+    for q in made["questions"]:
+        q[field] = ["Fund Acme law"] * len(q[field]) if field == "search_en" else f"{q[field][:80]} of Acme"
+    (ready / rounds.PLAN).write_text(json.dumps(made), encoding="utf-8")
+    found = judged(ready, edited(text_block(sentence("The Bank supervises Acme.", "s3"), sentence())))
+    assert kept_texts(found) == [PLAIN] and found.rules == {check.OTHER_NAME: 1}
 
 
 # ── tables, headings, the glance ───────────────────────────────────────────────────────────────────────────────────
@@ -300,3 +311,33 @@ def test_an_overview_of_the_first_form_is_still_made(tmp_path: Path) -> None:
     assert joined.join(tmp_path, REQUEST, "77")["reason"] == "no_answer"
     assert joined.sessions(REQUEST) == ("law", "sector", "assessments", "review", "conclusions")
     assert form.schema("conclusions") != report.SCHEMA and doubts.SCHEMA != form.schema("review")
+
+
+def strings(value: Any) -> list[str]:
+    if isinstance(value, dict):
+        return [x for name, entry in value.items() for x in (name, *strings(entry))]
+    return [x for entry in value for x in strings(entry)] if isinstance(value, list) else [value] if isinstance(value, str) else []
+
+
+@pytest.mark.parametrize("bad", ["\x00", "\x1f", "\ud800", "\u202e"])
+def test_the_stored_body_holds_no_character_the_database_refuses(ready: Path, bad: str) -> None:
+    """S2: a question's id is the session's word, and one "\\u0000" makes PostgreSQL refuse the whole report."""
+    wrong = statement("q1", f"The Bank{bad} acts.", article=f"Article{bad} 1", quoted=f"{a.Q_LAW}{bad}")
+    answers = rounds.answers(ready)
+    first = answers["reading-1"]
+    first["statements"] += [{**statement("q1"), "question": f"q{bad}"}, wrong]
+    first["sources"].append({"document": 2, "title": f"A law{bad}", "date": f"2024{bad}", "version": f"v{bad}", "read": "original", "text_date": f"2024{bad}"})
+    first["open"].append({"question": f"q{bad}", "searches": [f"law{bad}"]})
+    first["not_found"].append(f"A fund{bad}")
+    answers["reviewer-1"]["doubts"].append({**doubt("s1"), "id": f"s{bad}", "other": f"s{bad}"})
+    text = answers["editor"]
+    text["in_short"].append(sentence(f"The Bank{bad}."))
+    text["glance"].append({"question": f"q{bad}", "answer": f"The Bank{bad}", "rests_on": [f"s{bad}"]})
+    text["sections"][1]["heading"] = f"Banks{bad}"
+    text["sections"][0]["blocks"][0]["sentences"].append(sentence(PLAIN, "s3", f"s{bad}"))
+    found = result(ready)
+    found["answers"] = answers
+    stored = row(found)
+    assert stored.status == "ok" and stored.body is not None and stored.body["record"]["counts"]["statements_left_out"] == 2
+    assert not [x for x in strings([stored.body, stored.documents]) if bad in x]
+    assert None in [s["question"] for s in stored.body["record"]["left_out"]]

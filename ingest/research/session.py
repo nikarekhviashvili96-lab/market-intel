@@ -205,7 +205,7 @@ def keep(session: str, folder: str, execution_file: str) -> int:
         joined.keep_answer(Path(folder), session, {**found, "answer": None})
         print(f"research: {session}: the session did not start with its own tools only; no answer is kept")
         return 1
-    joined.keep_answer(Path(folder), session, found)
+    found = joined.keep_answer(Path(folder), session, found)
     if found["answer"] is None:
         print(f"research: {session}: ended without an answer" + (" (the plan's usage limit was reached)" if found["limit"] else ""))
         # what a reading session left open goes out again, what is not corrected is left out; the others nobody can replace

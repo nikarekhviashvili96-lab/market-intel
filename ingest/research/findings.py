@@ -45,7 +45,7 @@ class Found(check.Report):
 
     def fail(self, given: Mapping[str, Any], rules: Sequence[str]) -> None:
         super().fail(given, rules)
-        self.left_out[-1]["question"] = given["question"]
+        self.left_out[-1]["question"] = given["question"] if t.is_plain(given["question"]) else None  # it is stored
 
 
 def statement_holds(s: dict[str, Any], read: check._Read, found: Found, questions: Sequence[str]) -> bool:

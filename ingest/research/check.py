@@ -24,7 +24,7 @@ from bisect import bisect_left, bisect_right
 from collections import Counter
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from itertools import accumulate
+from itertools import accumulate, islice
 from typing import Any
 
 from ingest.research import form
@@ -43,6 +43,7 @@ BASIS, LENGTH, NOT_GEORGIAN = "basis of a conclusion", "length of the conclusion
 # Refused addresses a report names; the rest are counted. A refusal by terms or by robots rules already read costs no
 # request, so no limit of the reader bounds their number; and the page shows 100 sentences of a part.
 MAX_REFUSED = 50
+MOST_PLACES = 20  # of one quotation that are judged
 MAX_LEFT_OUT_QUOTE = 800  # characters kept of a quotation in the list "Left out by the check"
 _OPTIONAL = {"p4": ("article",), "p5": ("article",), "c2": ("article",)}
 
@@ -211,7 +212,8 @@ class _Run:
         return found if "\n".join(folded) == self.folded else None
 
     def places(self, quote: str) -> list[tuple[int, int]]:
-        return list(t.places(quote, self.flat))
+        """At most MOST_PLACES of them, the first ones: a page may repeat a sentence thousands of times."""
+        return list(islice(t.places(quote, self.flat), MOST_PLACES))
 
 
 class _Read:
@@ -256,7 +258,7 @@ class _Read:
 
     def quote_places(self, quote: Mapping[str, Any]) -> list[tuple[_Run, int, int]]:
         wanted = t.flat(t.fold(quote["text"]))
-        return [(run, i, j) for run in self.runs.get(quote["document"], ()) for i, j in run.places(wanted)]
+        return [(run, i, j) for run in self.runs.get(quote["document"], ()) for i, j in run.places(wanted)][:MOST_PLACES]
 
     def is_clear(self, quote: Mapping[str, Any]) -> bool:
         """The quotation stands whole outside every table stretch: it neither lies in one nor runs into or out of one."""

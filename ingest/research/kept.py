@@ -24,10 +24,10 @@ import httpx
 
 from ingest.research import extract, fetch
 from ingest.research import text as t
+from ingest.research.check import MOST_PLACES
 from ingest.research.text import fold
 
 MOST_AROUND = 6_000  # characters of a passage
-MOST_PLACES = 20  # of one quotation that are judged; a page may repeat a sentence thousands of times
 LOOK_BACK = 20_000  # characters before a quotation in which its article's heading is looked for
 _PIECE, _LONGEST_PIECE = 1_000, 5_000  # characters of a line that are folded at once to find a place in it
 

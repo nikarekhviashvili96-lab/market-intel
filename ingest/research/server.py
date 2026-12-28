@@ -68,8 +68,7 @@ class Server:
     def _fenced(self, said: str, words: str) -> str:
         # one word for the whole run: a session that reads documents shares its reader's, the others take the kept one
         word = self._reading().word if self._session in reader.BUDGETS or self._session in roles.LIMITS else reader.Record(self._folder).word
-        mark = f"[{word}]"
-        return f"{said}\n{mark}\n{words}\n{mark}"
+        return reader.fenced(said, words, word)
 
     def _reading(self) -> reader.Reader:
         if self._reader is None:

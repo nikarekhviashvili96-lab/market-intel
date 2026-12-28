@@ -107,6 +107,14 @@ class Record:
         os.replace(new, self._file)
 
 
+def fenced(said: str, words: str, word: str) -> str:
+    """Words between the run's two marks, after what is `said` of them. The word of the marks is taken out of them, so that
+    nothing handed on can end the marked piece early."""
+    while word in words:  # again, for taking it out may join two halves of it
+        words = words.replace(word, "")
+    return f"{said}\n[{word}]\n{words}\n[{word}]"
+
+
 class Reader:
     """One session's reader. A real run gives neither client, names nor clock; the tests give stand-ins."""
 
@@ -243,11 +251,10 @@ class Reader:
 
     def _hand_over(self, answer: dict[str, Any], words: dict[str, str], parts: Sequence[tuple[int, int, int]] = ()) -> dict[str, Any]:
         """The answer with a document's words between the marks, counted and recorded before it leaves."""
-        mark = f"[{self._record.word}]"
         for name, said in words.items():
             if said:
                 self._used["characters"] += len(said)
-                answer[name] = f"{DATA}\n{mark}\n{said}\n{mark}"
+                answer[name] = fenced(DATA, said, self._record.word)
         if not self._is_review:
             self._record.parts += [(self._session, *part) for part in parts]
         self._record.save()
