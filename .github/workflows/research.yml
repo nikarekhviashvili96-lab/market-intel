@@ -11,7 +11,8 @@
 # The mode `probe` is the default, so a bare press never starts a report: it reads no page, needs no saved request,
 # stores nothing and prints only "PROOF <name>: PASS" or "FAIL", for three proofs with fixed words and counts in
 # brackets (of a plug-in: its origin, inside or outside the client, a count — never a name or a path), one line
-# "NOTE clean-room: …" with four counts, and three "NOTE failed-session: …" lines in fixed words
+# "NOTE clean-room: …" with four counts, at times one "NOTE beyond-clean-room: …" with three counts, and three
+# "NOTE failed-session: …" lines in fixed words
 # (ingest/research/session.py). The probe also starts the client once by itself, in a new empty folder (the clean
 # room): the one step outside the model steps that holds the model's token, and it holds nothing else.
 #
@@ -191,8 +192,10 @@ jobs:
       # can be: a folder made new here (never the checkout), a new empty home and a new configuration folder that holds
       # one file, written by our code — every one of the client's own 20 plug-ins switched off. Its environment is
       # emptied but for the model's token (the one secret this step holds: the session must be signed in as the
-      # probe's is, or it would list fewer names), the path, the two new folders and the switch that stops the client
-      # updating itself. The same flags as the probe's session, word for word (the same built-in tool, the same refused
+      # probe's is, or it would list fewer names), the path, the two new folders, the switch that stops the client
+      # updating itself and, since the owner's order of 2026-12-28, the two names the pinned action itself gives the
+      # client (CLAUDE_CODE_ENTRYPOINT, CLAUDE_CODE_ACTION, with its values): the client lists names by them, so
+      # without them the counts were not true. The same flags as the probe's session, word for word (the same built-in tool, the same refused
       # ones, so that the lists cannot differ for a flag's sake), but no tool is allowed — there is no `--allowedTools`,
       # and without a person to ask the client refuses a tool that is not allowed — and one turn at most. What it
       # writes goes to a file in the runner's temp folder and is never printed; the file gets its final name only when
@@ -218,7 +221,7 @@ jobs:
             for name in $(compgen -e); do
               if [ "$name" != CLAUDE_CODE_OAUTH_TOKEN ]; then unset "$name"; fi
             done
-            export PATH=/usr/bin:/bin HOME="$room/home" CLAUDE_CONFIG_DIR="$room/config" DISABLE_AUTOUPDATER=1
+            export PATH=/usr/bin:/bin HOME="$room/home" CLAUDE_CONFIG_DIR="$room/config" DISABLE_AUTOUPDATER=1 CLAUDE_CODE_ENTRYPOINT=claude-code-github-action CLAUDE_CODE_ACTION=1
             exec timeout 180 "$client" -p "This is a check of a start record, not a task. Call no tool. Reply with the one word ok." --output-format stream-json --verbose --model sonnet --max-turns 1 --max-budget-usd 0.25 --permission-mode default --setting-sources user --strict-mcp-config --tools "WebSearch" --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL" > "$room/out.jsonl" 2> /dev/null < /dev/null
           ); then
             mv "$room/out.jsonl" "$RUNNER_TEMP/research-clean-room.jsonl"
@@ -229,7 +232,9 @@ jobs:
       # src/entrypoints/run.ts at the pinned commit); the proofs resolve it and count a plug-in's folder as inside the
       # client only when it lies in the folder of that program. Only fixed words and counts of a plug-in are printed.
       # The third argument is the clean room's file: when the probe's session lists a plug-in of the client itself, its
-      # commands and the two other lists may hold only names the clean room lists too; no file, no pass.
+      # commands and the two other lists are compared with it; no file, no pass. A name the clean room does not list is
+      # a "NOTE beyond-clean-room" with three counts when the session holds exactly its allowed tools (so no Skill,
+      # Agent or Task tool to use it with) and the name is none of this repository's; otherwise the proof fails.
       - name: Probe — the proofs (PASS or FAIL only)
         if: ${{ !cancelled() && inputs.mode == 'probe' && steps.compose_probe.outcome == 'success' }}
         env:

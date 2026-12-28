@@ -31,6 +31,8 @@ MODES = {"overview": "overview", "comparison": "comparison", "probe": "overview"
 FIELDS = ("mode", "language", "country", "topic", "own_topic", "standards")
 STANDARDS = Path(__file__).parent / "standards"  # each standard's checked list of requirements (PLAN-0016 T11)
 UNITS_A_DAY = 2  # of a day in Tbilisi
+UNITS_FOR_A_TIME = 6  # the owner's order of 2026-12-28 (PLAN-0016, deviations), up to and including the day below
+LAST_DAY_OF_SIX = dt.date(2027, 1, 2)  # in Tbilisi; from the next day UNITS_A_DAY holds again by itself
 APART = dt.timedelta(minutes=15)
 TBILISI = dt.timezone(dt.timedelta(hours=4))
 LOOK_BACK = dt.timedelta(days=3)  # a run lasts at most some hours; a waiting one is seen as well
@@ -143,8 +145,13 @@ def is_quiet(at: dt.datetime) -> bool:
     return (2, 20) <= (at.day, at.hour) < (3, 12)
 
 
+def units_a_day(day: dt.date) -> int:
+    """How many units a day in Tbilisi has: 6 up to and including 2 January 2027, 2 on every later day."""
+    return UNITS_FOR_A_TIME if day <= LAST_DAY_OF_SIX else UNITS_A_DAY
+
+
 def hold_the_limits(runs: Sequence[Any], units: int, single: Sequence[dt.datetime], at: dt.datetime, own_number: int) -> None:
-    """Stops unless this start, worth `units`, fits: one run at a time, 15 minutes apart, 2 units a Tbilisi day.
+    """Stops unless this start, worth `units`, fits: one run at a time, 15 minutes apart, `units_a_day` units a Tbilisi day.
 
     Every earlier start of the day counts, a failed one too. The list names only the mode, so a Comparison counts as two
     units unless a report shows that it had one standard (`single`: when each such report of today was stored); a name we
@@ -175,8 +182,9 @@ def hold_the_limits(runs: Sequence[Any], units: int, single: Sequence[dt.datetim
             raise Stop("the list of runs has another shape") from None
     todays = [stored for stored in single if any(started <= stored for started in comparisons)
               and not any(started <= stored <= ended for started, ended in earlier)]
-    if used - min(len(todays), len(comparisons)) > UNITS_A_DAY:
-        raise Stop("the day's limit of 2 Research units is reached")
+    limit = units_a_day(today)
+    if used - min(len(todays), len(comparisons)) > limit:
+        raise Stop(f"the day's limit of {limit} Research units is reached")
 
 
 def day_start(at: dt.datetime) -> dt.datetime:

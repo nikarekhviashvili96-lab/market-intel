@@ -19,7 +19,7 @@ from ingest.research import form, joined, prepare, sealed, skills, store
 from tests import research_answers as a
 
 ID = "0b9f3a52-6c1d-4f7e-9a55-2f1f5a0c7d11"
-NOW = dt.datetime(2026, 12, 25, 15, 0, tzinfo=dt.UTC)  # 19:00 in Tbilisi
+NOW = dt.datetime(2027, 1, 8, 15, 0, tzinfo=dt.UTC)  # 19:00 in Tbilisi, a day with the ordinary limit of 2 units
 KEY = "k" * 44
 OVERVIEW = {"mode": "overview", "language": "en", "country": "Georgia", "topic": None, "own_topic": "SECRET words of the owner", "standards": []}
 ASKED = {"id": ID, **OVERVIEW}
@@ -112,6 +112,35 @@ def test_the_days_limit(runs: list[Any], units: int, single: Any, may: bool):
     else:
         with pytest.raises(prepare.Stop):
             prepare.hold_the_limits(runs, units, single, NOW, own_number=10)
+
+
+@pytest.mark.parametrize(("at", "limit"), [
+    (dt.datetime(2026, 12, 28, 8, 0, tzinfo=dt.UTC), 6),
+    (dt.datetime(2027, 1, 2, 19, 59, tzinfo=dt.UTC), 6),  # 23:59 in Tbilisi on 2 January, the last day with 6
+    (dt.datetime(2027, 1, 3, 12, 0, tzinfo=dt.UTC), 2),  # the first start that is possible on 3 January, the first day with 2
+    (dt.datetime(2027, 1, 4, 8, 0, tzinfo=dt.UTC), 2), (dt.datetime(2027, 12, 28, 8, 0, tzinfo=dt.UTC), 2),
+])
+def test_six_units_a_day_up_to_2_january_and_then_two_by_itself(at: dt.datetime, limit: int):
+    """The owner's order of 2026-12-28 (PLAN-0016, deviations): for a time, by the date in the code."""
+    def earlier(count: int) -> list[dict[str, Any]]:  # 20 minutes apart, the last one 20 minutes ago
+        starts = [at - dt.timedelta(minutes=20 * (n + 1)) for n in range(count)]
+        return [run(number=n + 1, created_at=f"{start:%Y-%m-%dT%H:%M:%SZ}", updated_at=f"{start:%Y-%m-%dT%H:%M:%SZ}") for n, start in enumerate(starts)]
+
+    assert prepare.units_a_day(at.astimezone(prepare.TBILISI).date()) == limit
+    prepare.hold_the_limits(earlier(limit - 1), 1, [], at, own_number=10)
+    with pytest.raises(prepare.Stop, match=f"the day's limit of {limit} Research units is reached"):
+        prepare.hold_the_limits(earlier(limit), 1, [], at, own_number=10)
+    # the other limits are what they were, on a day with 6 too
+    for held in ([run(created_at=f"{at - dt.timedelta(minutes=14):%Y-%m-%dT%H:%M:%SZ}")],  # under 15 minutes
+                 [run(status="in_progress", created_at=f"{at - dt.timedelta(hours=1):%Y-%m-%dT%H:%M:%SZ}")]):  # one run at a time
+        with pytest.raises(prepare.Stop):
+            prepare.hold_the_limits(held, 1, [], at, own_number=10)
+
+
+def test_the_day_of_the_limit_is_a_day_in_tbilisi():
+    midnight = dt.datetime(2027, 1, 2, 20, 0, tzinfo=dt.UTC)  # 00:00 on 3 January in Tbilisi
+    assert prepare.units_a_day((midnight - dt.timedelta(seconds=1)).astimezone(prepare.TBILISI).date()) == 6
+    assert prepare.units_a_day(midnight.astimezone(prepare.TBILISI).date()) == 2 == prepare.UNITS_A_DAY
 
 
 @pytest.mark.parametrize(("day", "hour", "may"), [(2, 19, True), (2, 20, False), (3, 0, False), (3, 11, False), (3, 12, True), (4, 3, True)])

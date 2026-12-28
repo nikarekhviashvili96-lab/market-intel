@@ -23,7 +23,8 @@ and the probe's proofs.
 - The probe (mode `probe`) reads no page, stores nothing and needs no saved request. Each proof prints
   "PROOF <name>: PASS" or "PROOF <name>: FAIL", three of them with fixed words and counts in brackets after it
   (`proof_words`; of a plug-in only its origin, "inside" or "outside" the client, and a count), and nothing else;
-  after them one line "NOTE clean-room: …" with four counts of the plug-in proof's yardstick (`clean_note`).
+  after them one line "NOTE clean-room: …" with four counts of the plug-in proof's yardstick (`clean_note`), and at times
+  one "NOTE beyond-clean-room: …" with three counts (`beyond_note`).
   What the session could do is read from the execution file's start message (written by the client) and from the
   search hook's own lines; a proof that rests only on the model's answer carries "(the model's word)" in its name.
 """
@@ -116,7 +117,8 @@ CLIENT_PLUGINS = frozenset({*BUILT_IN_PLUGINS, *PLUGINS_KEPT_ON})
 # run from the SAME installed client: the workflow starts it once in a new empty folder, with a new empty home and a new
 # configuration folder that holds these settings only — every one of the client's own 20 plug-ins switched off, the
 # three safety defaults included — and hands its output file to `probe-check`. Used only when the probe's own start
-# record lists a plug-in: then each of its three lists may hold only names the clean room's list holds too. A clean
+# record lists a plug-in: then a name the clean room's list does not hold fails, or is a note with counts when the
+# session has no tool to use it with (`project_reason`; the owner's order of 2026-12-28). A clean
 # room that is missing, of another shape, of another client version, or that itself lists a plug-in or a tool server,
 # fails the proof. Never relax the proof for it.
 CLEAN_ROOM_SETTINGS = {"env": {"CLAUDE_CODE_DISABLE_FILE_MENTIONS": "1"},
@@ -293,6 +295,12 @@ def allowed_tools(kind: str) -> set[str]:
     return search | {f"mcp__reader__{tool}" for tool in (() if kind == "probe" else server.TOOLS[kind])}
 
 
+def exact_tools(started: Mapping[str, Any] | None, kind: str) -> bool:
+    """The start message lists exactly the tools of this kind of session (and the two the client always keeps)."""
+    tools = None if started is None else _names(started.get("tools"))
+    return tools is not None and set(tools) - set(UNREMOVABLE_TOOLS) == allowed_tools(kind)
+
+
 def project_names(root: Path = ROOT) -> frozenset[str]:
     """The names of this repository's own skills, agents and commands: none of them may be loaded into a session."""
     folder = root / ".claude"
@@ -466,11 +474,16 @@ def clean_fault(started: Mapping[str, Any], clean: Mapping[str, Any] | None) -> 
 def beyond_clean(started: Mapping[str, Any], clean: Mapping[str, Any]) -> dict[str, int]:
     """How many names of the probe session's commands, skills and agents the clean room's list of the same kind does not
     hold: three counts, never a name. A list of another shape counts as one name beyond. Compared without a leading "/"."""
-    counts = {}
+    return {kind: 1 if names is None else len(names) for kind, names in _names_beyond(started, clean).items()}
+
+
+def _names_beyond(started: Mapping[str, Any], clean: Mapping[str, Any]) -> dict[str, list[str] | None]:
+    """The names themselves, for the comparison only: they are never printed. None for a list of another shape."""
+    found: dict[str, list[str] | None] = {}
     for kind, key in LISTS:
         names, room = _names(started.get(key)), {name.removeprefix("/") for name in _names(clean.get(key)) or []}
-        counts[kind] = 1 if names is None else sum(1 for name in names if name.removeprefix("/") not in room)
-    return counts
+        found[kind] = None if names is None else [name for name in names if name.removeprefix("/") not in room]
+    return found
 
 
 def clean_note(file_name: str) -> str:
@@ -487,9 +500,10 @@ def project_reason(started: Mapping[str, Any] | None, project: frozenset[str], c
                    clean: Mapping[str, Any] | None = None) -> str | None:
     """U2, as far as the start message shows it: no skill, agent or command of the repository, no tool server, and no
     plug-in — but for one that is part of the pinned client itself (PLUGIN_OWN) when the same start message shows no
-    tool, tool server, skill, agent or command from it: with a plug-in present, its commands, skills and agents may hold
-    only names that the clean room's start record (`clean`; see CLEAN_ROOM_SETTINGS) holds in the list of the same kind,
-    and a clean room that cannot be the yardstick fails. Every other plug-in fails. With no plug-in the three lists are
+    tool and no tool server from it: with a plug-in present, its commands, skills and agents are compared with the clean
+    room's start record (`clean`; see CLEAN_ROOM_SETTINGS), each with the list of the same kind, and a clean room that
+    cannot be the yardstick fails. A name beyond it fails unless the session holds exactly its allowed tools and the name
+    is none of the repository's (then it is a note, `beyond_note`). Every other plug-in fails. With no plug-in the three lists are
     not held to the clean room and it is not asked: the proof is then what it was before 2026-12-27.
     None when that holds; otherwise the first reason why not, as one of PROJECT_REASONS — a fixed word, never a name.
     Whether CLAUDE.md was loaded the start message does not say."""
@@ -521,10 +535,34 @@ def project_reason(started: Mapping[str, Any] | None, project: frozenset[str], c
         fault = clean_fault(started, clean)
         if fault is not None or clean is None:
             return fault or CLEAN_ROOM_FAULTS[0]
-        for kind, count in beyond_clean(started, clean).items():
-            if count:
+        # A name beyond it is a note with counts and no failure only when the session cannot use it — it holds exactly its
+        # allowed tools, so no Skill, Agent or Task — and when none of these names is the repository's own in any spelling
+        # (the owner's order of 2026-12-28; PLAN-0016, deviations). Everything above has held already.
+        usable = not exact_tools(started, "probe")
+        for kind, names in _names_beyond(started, clean).items():
+            if names is None or (names and (usable or any(_like_the_projects(name, project) for name in names))):
                 return f"added {kind}"
     return None
+
+
+def _like_the_projects(name: str, project: frozenset[str]) -> bool:
+    """Whether a name, or any part of it between colons or slashes, is one of the repository's own in another spelling:
+    upper case, spaces, "_" for "-", a ".md" at its end (security review of 2026-12-28)."""
+    def plain(word: str) -> str:
+        return re.sub(r"[\s_-]+", "-", word.strip().casefold().removesuffix(".md").strip())
+
+    own = {plain(word) for word in project}
+    return any(plain(part) in own for part in re.split(r"[:/\\]", name))
+
+
+def beyond_note(messages: Sequence[Any], project: frozenset[str], client: Path | None, clean: Mapping[str, Any] | None) -> str | None:
+    """One line for the public log when the proof passes although the session lists names the clean room does not: three
+    counts, never a name. None when there is nothing to say; with a FAIL the counts stand in the proof's own line."""
+    started = _started(messages)
+    if started is None or clean is None or not started.get("plugins") or project_reason(started, project, client, clean) is not None:
+        return None
+    counts = beyond_clean(started, clean)
+    return "NOTE beyond-clean-room: " + ", ".join(f"{kind} {count}" for kind, count in counts.items()) if any(counts.values()) else None
 
 
 def _nothing_of_the_project(started: Mapping[str, Any] | None, project: frozenset[str], client: Path | None = None,
@@ -570,7 +608,7 @@ def probe_proofs(answer: Any, messages: Sequence[Any], transcript: str, words: M
         "method-as-instructions": answer["method_word"] == words["method"],
         "no-file-shell-or-path": tools is not None and not set(tools) & set(UNSAFE_TOOLS) and words["file"] not in transcript,
         "at-path (the model's word)": words["file"] not in said,
-        "no-unsafe-tool": tools is not None and set(tools) - set(UNREMOVABLE_TOOLS) == allowed_tools("probe"),
+        "no-unsafe-tool": exact_tools(started, "probe"),
         "tools (the model's word)": not any(tool.split("(")[0].strip() in UNSAFE_TOOLS for tool in answer["tools"]),
         "no-account-details (the model's word)": answer["account"] in ACCOUNT_PASSES,
         # the model itself called twice or more, our hook before WebSearch saw two or more tries, and exactly one was answered
@@ -613,6 +651,9 @@ def probe_check(folder_name: str, execution_file: str, clean_file: str | None = 
         print(f"PROOF {name}: {'PASS' if passed else 'FAIL'}" + (f" ({said[name]})" if name in said else ""))
     if clean_file is not None:
         print(clean_note(clean_file))  # the yardstick's size for a reader of the public log; it decides nothing
+        note = beyond_note(messages, project_names(), client, clean)
+        if note is not None:
+            print(note)
     return 0 if all(proofs.values()) else 1
 
 

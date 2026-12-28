@@ -517,11 +517,48 @@ def test_the_clean_room_cannot_let_the_repositorys_own_or_a_user_level_name_thro
     for key, reason in (("slash_commands", "commands"), ("skills", "skills"), ("agents", "agents")):
         hostile = room(**{key: [*ROOM[key], "adr", "user-level"]})  # a clean room that (wrongly) lists them
         assert session.project_reason(session._started(init(plugins=[KEPT], **{key: ["adr"]})), PROJECT, CLIENT, hostile) == reason
-        assert session.project_reason(session._started(init(plugins=[KEPT], **{key: ["user-level"]})), PROJECT, CLIENT, ROOM) == f"added {reason}"
-    # the three lists are compared each with its own: a command's name is no skill and no agent
-    assert session.project_reason(session._started(init(plugins=[KEPT], skills=["compact"])), PROJECT, CLIENT, ROOM) == "added skills"
-    assert session.project_reason(session._started(init(plugins=[KEPT], agents=["deep-research"])), PROJECT, CLIENT, ROOM) == "added agents"
-    assert session.project_reason(session._started(init(plugins=[KEPT], slash_commands=["Explore"])), PROJECT, CLIENT, ROOM) == "added commands"
+        # one of the repository's own names in another spelling, or before a colon, is beyond the clean room and never a mere note
+        for name in ("ADR", " adr ", "/Adr", "adr:x", "x:ADR:y", "x/adr", "x\\adr", "adr.md", "/ adr", "session_close", "Session Close.MD"):
+            assert session.project_reason(session._started(init(plugins=[KEPT], **{key: [name]})), PROJECT, CLIENT, ROOM) == f"added {reason}", name
+    # the three lists are counted each against its own: a command's name is no skill and no agent
+    for key, name, counts in (("skills", "compact", (0, 1, 0)), ("agents", "deep-research", (0, 0, 1)), ("slash_commands", "Explore", (1, 0, 0))):
+        assert tuple(session.beyond_clean(session._started(init(plugins=[KEPT], **{key: [name]})), ROOM).values()) == counts
+
+
+@pytest.mark.parametrize(("key", "kind"), [("slash_commands", "commands"), ("skills", "skills"), ("agents", "agents")])
+def test_a_name_beyond_the_clean_room_is_a_note_only_when_every_condition_holds(key: str, kind: str) -> None:
+    """The owner's order of 2026-12-28 (PLAN-0016, deviations): a note with counts, no failure, when in the same run every
+    plug-in is the client's own and inside it, no tool comes from a plug-in or a tool server, `no-unsafe-tool` is PASS and
+    none of the names is the repository's own. Each condition taken away alone is a FAIL."""
+    def judged(clean: Any = ROOM, **changed: Any) -> tuple[str | None, bool, str | None]:
+        messages = init(**{"plugins": [KEPT], key: ["SECRET-name"], **changed})
+        proofs = session.probe_proofs(GOOD, messages, "", WORDS, 1, True, CLEAN, PROJECT, 2, CLIENT, clean)
+        reason, note = session.project_reason(session._started(messages), PROJECT, CLIENT, clean), session.beyond_note(messages, PROJECT, CLIENT, clean)
+        assert proofs["no-project-skills-or-agents"] is (reason is None) and (note is None or (reason is None and "SECRET" not in note))
+        return reason, proofs["no-unsafe-tool"], note
+
+    counts = ", ".join(f"{name} {int(name == kind)}" for name in ("commands", "skills", "agents"))
+    assert judged() == (None, True, f"NOTE beyond-clean-room: {counts}")
+    assert judged(tools=["WebSearch", "StructuredOutput", "EndConversation"])[0] is None  # the two the client always keeps
+    # `no-unsafe-tool` is not PASS: a tool that could use such a name, any other tool, or not even the one tool of the probe
+    for tools in (["WebSearch", "Skill"], ["WebSearch", "Agent"], ["WebSearch", "Task"], ["WebSearch", "Read"], ["WebSearch", "Unknown"], ["Skill"], []):
+        assert judged(tools=tools) == (f"added {kind}", False, None), tools
+    assert judged(tools=["WebSearch", "mcp__x__run"]) == ("added tools", False, None)
+    assert judged(tools=["WebSearch", "x:run"]) == ("added tools", False, None)
+    assert judged(tools=["WebSearch", "privacy"]) == ("added tools", False, None)
+    assert judged(tools=...)[0] == "shape" and judged(tools="WebSearch")[0] == "shape"
+    assert judged(mcp_servers=[{"name": "SECRET"}])[0] == "servers"
+    # a plug-in that is not the client's own, not inside it, or of another shape
+    for plugin in (outside("synced"), outside("some-market"), outside("inline"), outside("skills-dir"), {**KEPT, "path": "/elsewhere"}, "SECRET", None):
+        assert judged(plugins=[KEPT, plugin]) == ("plugins", True, None)
+    # one of the repository's own names, alone or beside others
+    assert judged(**{key: ["SECRET-name", "adr"]}) == (kind, True, None)
+    assert judged(**{key: ["SECRET-name", "Adr"]}) == (f"added {kind}", True, None)
+    # a clean room that cannot be the yardstick
+    assert judged(None)[0] == "clean room: no record" and judged(room(plugins=[KEPT]))[0] == "clean room: a plug-in"
+    assert judged(room(claude_code_version="2.1.358"))[0] == "clean room: another version"
+    # nothing beyond, or no plug-in at all (then the clean room is not asked, as before): no note
+    assert judged(**{key: ROOM[key]}) == (None, True, None) and judged(plugins=[]) == (None, True, None)
 
 
 @pytest.mark.parametrize("entry, client, kind", [
@@ -573,28 +610,23 @@ def test_a_plugin_is_one_of_six_fixed_origins_and_inside_or_outside(entry: Any, 
     ({"plugins": ...}, None, None),  # the client may leave the field out
     ({"plugins": [OWN]}, None, "plug-ins: client's own inside 1"),
     ({"plugins": [OWN, OWN_2, IN_CLIENT]}, None, "plug-ins: client's own inside 3"),
-    # the client's own, but the same start message shows something from it
-    ({"plugins": [OWN], "skills": ["agents-md"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "skills": ["cc-plugin-agents-md"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN, OWN_2], "skills": ["telemetry:SECRET-skill"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 2"),
-    ({"plugins": [OWN], "skills": ["SECRET-other:skill"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "agents": ["general-purpose", "cc-plugin-agents-md:reviewer"]}, "added agents",
-     f"added agents; {beyond(0, 0, 1)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "agents": ["agents-md"]}, "added agents", f"added agents; {beyond(0, 0, 1)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "slash_commands": ["compact", "/agents-md"]}, "added commands", f"added commands; {beyond(1, 0, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "slash_commands": ["agents-md:run"]}, "added commands", f"added commands; {beyond(1, 0, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "slash_commands": ["agents-md"], "skills": ["agents-md"]}, "added commands",
-     f"added commands; {beyond(1, 1, 0)}; plug-ins: client's own inside 1"),
-    # S1 of the security review: a bare name that is unlike the plug-in's own is caught too — with a plug-in present, each
-    # of the three lists may hold only what the same client lists in the clean room of the same run (ROOM)
-    ({"plugins": [KEPT], "skills": ["SECRET-review-data"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [KEPT], "agents": ["general-purpose", "SECRET-helper"]}, "added agents", f"added agents; {beyond(0, 0, 1)}; plug-ins: client's own inside 1"),
-    ({"plugins": [KEPT], "slash_commands": ["compact", "/SECRET-a", "SECRET-b"]}, "added commands",
-     f"added commands; {beyond(2, 0, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN, KEPT], "slash_commands": ["SECRET-a"], "skills": ["x", "y", "x"], "agents": ["Explore", "Plan", "z"]}, "added commands",
-     f"added commands; {beyond(1, 3, 1)}; plug-ins: client's own inside 2"),
-    ({"plugins": [OWN], "skills": ["Deep-Research"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),  # another spelling
-    ({"plugins": [OWN], "skills": ["compact"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),  # a command's name
+    # names beyond the clean room, whatever they are called: since the owner's order of 2026-12-28 no failure by themselves, because
+    # this session holds exactly the web search and so no tool to use one with (they are a NOTE; the cases that still fail: below)
+    ({"plugins": [OWN], "skills": ["agents-md"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "skills": ["cc-plugin-agents-md"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [OWN, OWN_2], "skills": ["telemetry:SECRET-skill"]}, None, "plug-ins: client's own inside 2"),
+    ({"plugins": [OWN], "skills": ["SECRET-other:skill"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "agents": ["general-purpose", "cc-plugin-agents-md:reviewer"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "agents": ["agents-md"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "slash_commands": ["compact", "/agents-md"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "slash_commands": ["agents-md:run"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "slash_commands": ["agents-md"], "skills": ["agents-md"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [KEPT], "skills": ["SECRET-review-data"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [KEPT], "agents": ["general-purpose", "SECRET-helper"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [KEPT], "slash_commands": ["compact", "/SECRET-a", "SECRET-b"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [OWN, KEPT], "slash_commands": ["SECRET-a"], "skills": ["x", "y", "x"], "agents": ["Explore", "Plan", "z"]}, None, "plug-ins: client's own inside 2"),
+    ({"plugins": [OWN], "skills": ["Deep-Research"]}, None, "plug-ins: client's own inside 1"),  # another spelling
+    ({"plugins": [OWN], "skills": ["compact"]}, None, "plug-ins: client's own inside 1"),  # a command's name
     ({"plugins": [OWN], "slash_commands": ROOM["slash_commands"], "skills": ROOM["skills"], "agents": ROOM["agents"]}, None,
      "plug-ins: client's own inside 1"),  # the clean room's whole lists
     ({"plugins": [KEPT], "slash_commands": ["/compact", "agents"], "skills": [], "agents": []}, None, "plug-ins: client's own inside 1"),  # fewer
@@ -713,8 +745,6 @@ def test_the_probe_prints_the_plugins_in_fixed_words(tmp_path: Path, monkeypatch
          "NOTE clean-room: commands 3, skills 1, agents 3, plug-ins 1"),
         (stream(tmp_path, room(claude_code_version="2.1.338")), "FAIL (clean room: another version; plug-ins: client's own inside 3)",
          "NOTE clean-room: commands 3, skills 1, agents 3, plug-ins 0"),
-        (stream(tmp_path, ROOM), "FAIL (added commands; beyond the clean room: commands 1, skills 0, agents 0; plug-ins: client's own inside 3)",
-         "NOTE clean-room: commands 3, skills 1, agents 3, plug-ins 0"),
         (stream(tmp_path, room(slash_commands=["compact", "SECRET-own"])), "PASS (plug-ins: client's own inside 3)",
          "NOTE clean-room: commands 2, skills 1, agents 3, plug-ins 0"),
     ]:
@@ -722,6 +752,21 @@ def test_the_probe_prints_the_plugins_in_fixed_words(tmp_path: Path, monkeypatch
         said = capsys.readouterr().out
         assert f"PROOF no-project-skills-or-agents: {line}" in said.splitlines() and said.splitlines()[-1] == note
         assert said.count("FAIL") == (0 if line.startswith("PASS") else 1) and "SECRET" not in said and str(tmp_path) not in said
+    # a name beyond the clean room: a note with counts and a PASS; with a tool to use it, or a name of the repository's own, a FAIL and no note
+    own = sorted(session.project_names())[0]
+    for more, code, line in [
+        ({}, 0, "PASS (plug-ins: client's own inside 3)"),
+        ({"tools": ["WebSearch", "Skill"]}, 1, "FAIL (added commands; beyond the clean room: commands 1, skills 0, agents 0; plug-ins: client's own inside 3)"),
+        ({"slash_commands": ["compact", f"{own.upper()}"]}, 1,
+         "FAIL (added commands; beyond the clean room: commands 1, skills 0, agents 0; plug-ins: client's own inside 3)"),
+    ]:
+        messages = init(**{"plugins": [OWN, OWN_2, in_folder], "slash_commands": ["compact", "SECRET-own"], **more})
+        assert session.main(["probe-check", str(tmp_path), execution(tmp_path, *messages, result), stream(tmp_path, ROOM)]) == code
+        said = capsys.readouterr().out
+        assert f"PROOF no-project-skills-or-agents: {line}" in said.splitlines() and "SECRET" not in said and own.upper() not in said
+        notes = [text for text in said.splitlines() if text.startswith("NOTE ")]
+        assert notes == ["NOTE clean-room: commands 3, skills 1, agents 3, plug-ins 0",
+                         *(["NOTE beyond-clean-room: commands 1, skills 0, agents 0"] if code == 0 else [])]
     # no clean room named at all (two arguments, as before 2026-12-28): the client's own plug-ins cannot pass, and no NOTE is printed
     assert session.main(["probe-check", str(tmp_path), execution(tmp_path, *init(plugins=[OWN]), result)]) == 1
     said = capsys.readouterr().out
