@@ -9,9 +9,16 @@
 // markup stays text. The only addresses are the ones lib/issues.ts let through (whole https: URLs); a title whose
 // link did not pass is shown without a link. Every link to a source opens in a new tab (lib/issue-look.ts SOURCE_LINK).
 import Link from "next/link";
+import SavePdfButton from "@/app/components/issues/SavePdfButton";
 import { SourceLogo } from "@/app/components/Logo";
 import { choiceLines, issueFacts, issueHead, issueLogo, SOURCE_LINK, topicAnchor, topicPills, unreadCount } from "@/lib/issue-look";
 import { ISSUE_PLACES, itemDate, periodText, type IssueItem, type IssueRow, type MountedKind, type UnreadItem } from "@/lib/issues";
+
+// On paper (REQ-1912, AC-1908; PLAN-0006 T19) — part of this frame, whatever the kind: A4; the site's header, the tabs,
+// the topics' pills and every button are left out; a story is never cut by the edge of a sheet and a heading is never
+// left alone at the foot of one; a link's address stands after its words; what could not be read stands open.
+// The rules are in app/globals.css, for a page that holds `data-issue` — this component writes no style element, so that
+// nothing but text nodes and the frame's own elements ever comes out of it (tests/issues.test.tsx "stored markup").
 
 const OUTSIDE = "text-primary underline underline-offset-2";
 /** A part's title: the card title of the owner's order of 2026-12-26 (16/600), the same in both themes. */
@@ -113,11 +120,14 @@ export default function IssueView({ kind, issue }: { kind: MountedKind; issue: I
   const pills = topicPills(body);
   const hasLogo = [...body.topics.flatMap((t) => t.items), ...body.also].some((item) => item.institution);
   return (
-    <article className="flex max-w-[960px] flex-col gap-[var(--card-gap)]" data-testid="issue">
+    <article className="flex max-w-[960px] flex-col gap-[var(--card-gap)]" data-issue data-testid="issue">
       <header className="flex flex-col gap-1.5">
-        <Link href={place.path} className="inline-flex min-h-11 w-fit items-center text-sm text-primary underline underline-offset-2 sm:min-h-0">
-          All issues
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+          <Link href={place.path} className="inline-flex min-h-11 w-fit items-center text-sm text-primary underline underline-offset-2 sm:min-h-0">
+            All issues
+          </Link>
+          <SavePdfButton />
+        </div>
         <h1 className="type-page-title break-words">{head.title}</h1>
         {head.subtitle ? (
           <p className="text-base break-words text-ink-2" data-testid="issue-period">

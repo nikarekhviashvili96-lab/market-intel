@@ -552,13 +552,15 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
 }
 
 /*
- * The factsheet (REQ-1616) and the Weekly letter (SPEC-0020) on paper: printing is always the light theme on white,
- * whatever the screen shows. These are DESIGN.md's light tokens, restated for print on a page that holds one of the two,
+ * The factsheet (REQ-1616), the Weekly letter (SPEC-0020) and an issue (SPEC-0019 REQ-1912) on paper: printing is always the light theme on white,
+ * whatever the screen shows. These are DESIGN.md's light tokens, restated for print on a page that holds one of the three,
  * so a dark token (light-grey text, dark panels) never reaches the printer.
  */
 @media print {
-  :root:has([data-factsheet], [data-letter]),
-  :root[data-theme="dark"]:has([data-factsheet], [data-letter]) {
+  :root:has([data-factsheet], [data-letter], [data-issue]),
+  :root[data-theme="dark"]:has([data-factsheet], [data-letter], [data-issue]) {
+    --tint: rgba(43, 90, 158, 0.10);
+    --tint-border: rgba(43, 90, 158, 0.40);
     --bg: #ffffff;
     --panel: #ffffff;
     --bar: #ffffff;
@@ -604,5 +606,125 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
   }
   [data-factsheet] table > tbody > tr {
     background: transparent;
+  }
+}
+
+/*
+ * An issue on paper (SPEC-0019 REQ-1912, AC-1908; PLAN-0006 T19) — part of the shared issue frame
+ * (app/components/issues/IssueView.tsx, `data-issue`), whatever the kind. A4; the site's header, the tabs, the topics'
+ * pills and every button are left out; the parts are flat, in the paper sizes of the Weekly letter (9.6 pt text), so
+ * that a full issue of 15 stories fills 4 to 5 sheets; a story is never cut by the edge of a sheet and a heading is
+ * never left alone at the foot of one; a link's address stands after its words; what could not be read stands open.
+ * The sheet's size and margins are a named page, so no other page's printing changes.
+ */
+@page issue {
+  size: A4;
+  margin: 12mm;
+}
+@media print {
+  :root:has([data-issue]) body {
+    background: var(--bg) !important;
+  }
+  :root:has([data-issue]) body > div {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  :root:has([data-issue]) :is(body > header, nav, footer) {
+    display: none !important;
+  }
+  :root:has([data-issue]) body > div {
+    page: issue;
+  }
+  [data-issue] {
+    max-width: none !important;
+    gap: 12px !important;
+  }
+  [data-issue] > header {
+    gap: 2px;
+  }
+  [data-issue] h1 {
+    font-size: 18pt;
+  }
+  [data-issue] h2,
+  [data-issue] summary {
+    font-size: 12pt;
+  }
+  [data-issue] h3 {
+    font-size: 10.5pt;
+    line-height: 1.3;
+  }
+  [data-issue] section {
+    gap: 6px;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  [data-issue] section p,
+  [data-issue] section li {
+    font-size: 9.6pt;
+    line-height: 1.35;
+  }
+  [data-issue] section li {
+    padding-block: 4px;
+  }
+  [data-issue] section > div > div {
+    padding-block: 6px;
+  }
+  [data-issue] [data-testid="issue-item"] {
+    grid-template-columns: 130px minmax(0, 1fr);
+    column-gap: 16px;
+  }
+  [data-issue] [data-testid="issue-item"] > div {
+    gap: 4px;
+  }
+  [data-issue] [data-testid="issue-item-source"] p {
+    font-size: 8pt;
+  }
+  [data-issue] [data-testid="issue-why"] {
+    padding: 3px 8px;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  [data-issue] details {
+    border: 0 !important;
+    background: transparent !important;
+  }
+  [data-issue] details::details-content {
+    display: block;
+    content-visibility: visible;
+  }
+  [data-issue] summary {
+    padding: 0 !important;
+    list-style: none;
+  }
+  [data-issue] summary::-webkit-details-marker {
+    display: none;
+  }
+  [data-issue] details ul {
+    padding: 0 !important;
+    border: 0 !important;
+  }
+  [data-issue] details li {
+    padding-block: 4px;
+    gap: 1px;
+  }
+  [data-issue] details li p {
+    font-size: 8pt;
+    line-height: 1.35;
+  }
+  [data-issue] article,
+  [data-issue] li {
+    break-inside: avoid;
+  }
+  [data-issue] h2,
+  [data-issue] h3,
+  [data-issue] summary {
+    break-after: avoid;
+  }
+  [data-issue] a[href^="https:"]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.8em;
+    font-weight: 400;
+    overflow-wrap: anywhere;
   }
 }
