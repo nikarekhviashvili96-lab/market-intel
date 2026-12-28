@@ -1,0 +1,232 @@
+{
+ "georgia": {
+  "code": "ge",
+  "photo": {
+   "shows": "Tbilisi with the Sameba cathedral",
+   "author": "Nicolas de Camaret",
+   "page": "https://commons.wikimedia.org/wiki/File:2014-07-22_Cityscape_of_Tbilisi.jpg",
+   "licence": "CC BY 2.0",
+   "licence_url": "https://creativecommons.org/licenses/by/2.0",
+   "date": "2014-07-22",
+   "changes": "cropped",
+   "credit_needed": true,
+   "sha256": {
+    "wide": "849f800b67174f5ddb8db30cb01bcd1c547601d8bf9bdb8d40a14cde2bcca27a",
+    "narrow": "cddab1048ad17837970a8364d5df0e8e2c54e51442b45ff6bd625c8f0c385279"
+   }
+  },
+  "flag": {
+   "ratio": 1.5,
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Georgia.svg",
+   "licence": "Public domain",
+   "sha256": "0be14c9858af6deb6b913b42a091ee99b01405accc89acce3b88446422b2c951"
+  }
+ },
+ "united-states": {
+  "code": "us",
+  "photo": {
+   "shows": "The Tidal Basin in Washington with the Washington Monument and the Jefferson Memorial",
+   "author": "Eric C. Gutierrez",
+   "page": "https://commons.wikimedia.org/wiki/File:Tidal_Basin_in_Spring.jpg",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0",
+   "date": "2015-04-17",
+   "changes": "cropped",
+   "credit_needed": true,
+   "sha256": {
+    "wide": "e5c6db8a5bb236370303b9c7896518c9e9088baca461a23735f8ff17c04db2ed",
+    "narrow": "b45b36951ca4bfb250ccf25e7b408487563a9de5e4cb9daf90c29a7dba2bffca"
+   }
+  },
+  "flag": {
+   "ratio": 1.9,
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_United_States.svg",
+   "licence": "Public domain",
+   "sha256": "48f0d3e4a7bf2d5c0c8d09cd975696acb2f3af601aaca80c537933ad9ec166ec"
+  }
+ },
+ "euro-area": {
+  "code": "ea",
+  "photo": {
+   "shows": "Frankfurt: the skyline over the river Main",
+   "author": "Flocci Nivis",
+   "page": "https://commons.wikimedia.org/wiki/File:20230103_Skylines_of_Frankfurt_am_Main_02.jpg",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0",
+   "date": "2023-01-03",
+   "changes": "cropped",
+   "credit_needed": true,
+   "sha256": {
+    "wide": "1e5e226260f942a4b66ec4cbc404f60a2e305b3a8443884c0057eb76c410e1be",
+    "narrow": "8fde46a92c82410b7370e98a80eb8091f7e6624521c28849ac76c8a574b6f657"
+   }
+  },
+  "flag": {
+   "ratio": 1.5,
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Europe.svg",
+   "licence": "Public domain",
+   "sha256": "c15c9ce1d754dec3d2ba61d5e9456888f85cad9014e3b9231933fe599f10494a"
+  }
+ },
+ "united-kingdom": {
+  "code": "gb",
+  "photo": {
+   "shows": "London: Westminster Bridge and the clock tower at dusk",
+   "author": "Thomas Kelley",
+   "page": "https://commons.wikimedia.org/wiki/File:Westminster_Bridge_seen_from_the_south_2016-unsplash.jpg",
+   "licence": "CC0 1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "date": "2016-09-15",
+   "changes": "cropped",
+   "credit_needed": false,
+   "sha256": {
+    "wide": "f306ae7986c6f614c2bb59ae32c4a414a18246c2f54278e22d9de9b247508c67",
+    "narrow": "45c37d8dbef7aa2987ec5c4a5d22ee5034c0d0d47a8d7c52727f67d5278c85cc"
+   }
+  },
+  "flag": {
+   "ratio": 1.667,
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_the_United_Kingdom_(3-5).svg",
+   "licence": "Public domain",
+   "sha256": "b93bb15033d6c2219f290121d40c0a741765bd4b077ebcf5a5b0d917ff725a28"
+  }
+ },
+ "japan": {
+  "code": "jp",
+  "photo": {
+   "shows": "Tokyo with Tokyo Tower at dusk",
+   "author": "Kazuend",
+   "page": "https://commons.wikimedia.org/wiki/File:Shiba-koen,_aerial_view_on_Tokyo_Tower_at_dusk_(Unsplash).jpg",
+   "licence": "CC0 1.0",
+   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "date": "2015-07-14",
+   "changes": "cropped",
+   "credit_needed": false,
+   "sha256": {
+    "wide": "bf6a2dd45771d3bca0b17c31d78862bee860728e27d1917f2d4573fa5f2a619e",
+    "narrow": "cdcc3faf4a6ea3b08fd01b616e33391a20cccf969ebc5200afecc1988405b7dc"
+   }
+  },
+  "flag": {
+   "ratio": 1.5,
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Japan.svg",
+   "licence": "Public domain",
+   "sha256": "35e785339e19d1ec1987cb9c3d8e66fc97f29a287db0b0b590b8dfdd96d4766b"
+  }
+ },
+ "kazakhstan": {
+  "code": "kz",
+  "photo": {
+   "shows": "Astana: the city centre over the river Ishim",
+   "author": "Ken and Nyetta",
+   "page": "https://commons.wikimedia.org/wiki/File:Central_Downtown_Astana_pamorama.jpg",
+   "licence": "CC BY 2.0",
+   "licence_url": "https://creativecommons.org/licenses/by/2.0",
+   "date": "2011-10-09",
+   "changes": "cropped",
+   "credit_needed": true,
+   "sha256": {
+    "wide": "cfcaaf3af086a7be8c23f8e7356e915d19c91a19b430ddcf3f91957210d9b24d",
+    "narrow": "213d4ba7ea92938e5cab63ec405cdf1e355f20aace018499aa70674d87a2f992"
+   }
+  },
+  "flag": {
+   "ratio": 2,
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Kazakhstan.svg",
+   "licence": "Public domain",
+   "sha256": "239fc735b23d72a6ca444a344f5f88c917ce69c4fdc8c6db85445da82953a336"
+  }
+ },
+ "uzbekistan": {
+  "code": "uz",
+  "photo": {
+   "shows": "Samarkand: the Registan square in the evening",
+   "author": "miketnorton",
+   "page": "https://commons.wikimedia.org/wiki/File:Samarkand_Madrasas.jpg",
+   "licence": "CC BY 2.0",
+   "licence_url": "https://creativecommons.org/licenses/by/2.0",
+   "date": "2016-08-08",
+   "changes": "cropped",
+   "credit_needed": true,
+   "sha256": {
+    "wide": "d0121ec346f0c99f9c6dcb7b72a938f6f81fd0fd215c154988801b8551a6032e",
+    "narrow": "ae937f00dba884448020b538e7f07aef7b33d572fe71cccc78dc30cd3d7c3998"
+   }
+  },
+  "flag": {
+   "ratio": 2,
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Uzbekistan.svg",
+   "licence": "Public domain",
+   "sha256": "0d3896a8497bbc77320977236f689e563454f58c2757ed020a82f6ed33989994"
+  }
+ },
+ "kyrgyzstan": {
+  "code": "kg",
+  "photo": {
+   "shows": "Bishkek with the snowy mountains of the Ala-Too range",
+   "author": "Almutamid",
+   "page": "https://commons.wikimedia.org/wiki/File:Bishkek.jpg",
+   "licence": "Public domain",
+   "licence_url": "https://commons.wikimedia.org/wiki/File:Bishkek.jpg",
+   "date": "2008-04",
+   "changes": "cropped",
+   "credit_needed": false,
+   "sha256": {
+    "wide": "3aec8eefd8e663c6c38ecc60910e9248dc7d2b1a40754f8ecca74294fd2214e5",
+    "narrow": "ae46b62058c0e5851ea629fc2ac63fdc8ed191aaf7ae62f27ef593dd771fa25b"
+   }
+  },
+  "flag": {
+   "ratio": 1.667,
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Kyrgyzstan.svg",
+   "licence": "Public domain",
+   "sha256": "d6baff517bb0b83b0a6e8b8e650534b8420da5940dd758646e239e7429f7e29e"
+  }
+ },
+ "armenia": {
+  "code": "am",
+  "photo": {
+   "shows": "Yerevan with Mount Ararat",
+   "author": "Սէրուժ Ուրիշեան (Serouj Ourishian)",
+   "page": "https://commons.wikimedia.org/wiki/File:Mount_Ararat_and_the_Yerevan_skyline_in_spring_(50mm).jpg",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0",
+   "date": "2016-04-18",
+   "changes": "cropped",
+   "credit_needed": true,
+   "sha256": {
+    "wide": "11deb9850531c7ff011b2e991fe2816331dd98942d7e99c97ae5b3cee0d3b7d8",
+    "narrow": "a74e501eb593988456f191d611701c79d8dc262a76fcfed8fcd2b9f493dcdf36"
+   }
+  },
+  "flag": {
+   "ratio": 2,
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Armenia.svg",
+   "licence": "Public domain",
+   "sha256": "1eb2190d967efac59bb4f18f699b465f76dc3128593011e59243450cd593f846"
+  }
+ },
+ "azerbaijan": {
+  "code": "az",
+  "photo": {
+   "shows": "Baku: the city and the bay in the evening light",
+   "author": "Teuchterlad",
+   "page": "https://commons.wikimedia.org/wiki/File:Baku_Panorama_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "licence_url": "https://creativecommons.org/licenses/by/3.0",
+   "date": "2007-01-03",
+   "changes": "cropped",
+   "credit_needed": true,
+   "sha256": {
+    "wide": "95634cebef404f378339eac7429474a1b3c05f1e24bf0bce63651ab2a34d21cb",
+    "narrow": "618d03f0d83fa0313e93f289beb121f1a0f3fc5f0a546ceed05a19c66e6193e1"
+   }
+  },
+  "flag": {
+   "ratio": 2,
+   "page": "https://commons.wikimedia.org/wiki/File:Flag_of_Azerbaijan.svg",
+   "licence": "Public domain",
+   "sha256": "f16a9688b22090aaeac332332410a67ce073b9556bc9192771231ad713d5dacd"
+  }
+ }
+}

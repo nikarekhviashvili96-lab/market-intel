@@ -226,8 +226,10 @@ for (const [width, height] of [[1440, 900], [375, 812]] as const) {
   });
 }
 
-// "Economy's countries stand in one row to the right of the page title ... Emerging Markets keeps its second row."
-test("the countries stand in the title's row at 1440 px, to its right; a group's own row stands under it; on a phone the row follows the title", async ({ browser }) => {
+// The countries' row and, under it, a group's own ("Emerging Markets keeps its second row", 2026-12-26). At the title's right
+// until 2026-12-28; since the title stands on a photo and "Never a photo or a flag behind figures, tables, charts or text"
+// (the owner's order of that day, D-742) the row stands under the band at every width.
+test("the countries stand in one row under the title's photo band; a group's own row stands under it", async ({ browser }) => {
   test.setTimeout(180_000);
   for (const [width, height] of [[1440, 900], [375, 812]] as const) {
     const context = await browser.newContext({ viewport: { width, height }, isMobile: width < 640, hasTouch: width < 640 });
@@ -242,18 +244,18 @@ test("the countries stand in the title's row at 1440 px, to its right; a group's
       await expect(page.getByRole("main").locator("header p"), `${where}: no description under the title`).toHaveCount(0);
       const title = (await page.getByRole("main").getByRole("heading", { level: 1 }).boundingBox())!;
       const tabs = (await row.boundingBox())!;
-      if (width >= 640) {
-        expect(tabs.x, `${where}: to the right of the title`).toBeGreaterThan(title.x + title.width);
-        expect(tabs.y + tabs.height / 2, `${where}: in the title's row`).toBeGreaterThan(title.y);
-        expect(tabs.y + tabs.height / 2, `${where}: in the title's row`).toBeLessThan(title.y + title.height);
-      } else {
-        expect(tabs.y, `${where}: the row follows the title`).toBeGreaterThanOrEqual(title.y + title.height - 1);
+      const band = (await page.getByTestId("country-band").boundingBox())!;
+      expect(title.y + title.height, `${where}: the title stands on the band`).toBeLessThanOrEqual(band.y + band.height);
+      expect(tabs.y, `${where}: the row stands under the band`).toBeGreaterThanOrEqual(band.y + band.height);
+      expect(tabs.y - band.y - band.height, `${where}: right under it`).toBeLessThanOrEqual(16);
+      expect(tabs.height, `${where}: one row`).toBeLessThanOrEqual(52);
+      if (width < 640) {
         for (const link of await row.getByRole("link").all()) expect((await link.boundingBox())!.height, `${where}: a 44 px target`).toBeGreaterThanOrEqual(44);
       }
       const second = page.getByRole("main").getByRole("navigation", { name: "Emerging Markets", exact: true });
       if (address.endsWith("kazakhstan")) {
         await expect(second, where).toBeVisible();
-        expect((await second.boundingBox())!.y, `${where}: the second row stands under the title's row`).toBeGreaterThanOrEqual(Math.max(title.y + title.height, tabs.y + tabs.height) - 1);
+        expect((await second.boundingBox())!.y, `${where}: the second row stands under the first`).toBeGreaterThanOrEqual(tabs.y + tabs.height - 1);
       } else await expect(second, where).toHaveCount(0);
       const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(sideways, `${where}: sideways scroll`).toBeLessThanOrEqual(0);

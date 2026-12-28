@@ -416,9 +416,9 @@ test.describe("the menu at 375 px", () => {
       if (section !== null && TABS[section].length > 1 && TABS[section].some(([a]) => a === address)) {
         const row = (await tabRow(page, section).boundingBox())!;
         expect(row.y, `${address}: the section's tabs are at the top, under the header`).toBeGreaterThanOrEqual(m.headerBottom);
-        // (Economy's countries stand in the page title's row since the owner's order of 2026-12-26; on a phone that
-        // row follows the title, so one title's height comes between the header and it)
-        expect(row.y - m.headerBottom, `${address}: the section's tabs are at the top, under the header`).toBeLessThan(section === "Economy" ? 90 : 60);
+        // (Economy's countries stand under the title's photo band since the owner's order of 2026-12-28, D-742: the
+        // band's 120 px and a gap of 8 come between the header and the row)
+        expect(row.y - m.headerBottom, `${address}: the section's tabs are at the top, under the header`).toBeLessThan(section === "Economy" ? 130 : 60);
       }
       await endIsClear(page, address);
       if (["/", "/news/ai"].includes(address)) {

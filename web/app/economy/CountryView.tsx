@@ -13,7 +13,7 @@ import { FigureCard, FigureRow } from "@/app/components/EconomyFigure";
 import FeedCards, { type CardItem } from "@/app/components/FeedCards";
 import { BarsLineChart, LinesChart } from "@/app/components/lazy-charts";
 import { NoData } from "@/app/components/Page";
-import PhotoCredits from "@/app/components/PhotoCredits";
+import PhotoCredits, { BandCredit } from "@/app/components/PhotoCredits";
 import { CardSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import { KEY_LINE, type CaptionPart, type ChartSpec, type Country, type GroupSpec, type LineSpec, type NewsSpec, type PolicyRateSpec, type TileSpec } from "@/lib/economy/countries";
 import { policyDate, policyStale } from "@/lib/economy/policy-rate";
@@ -499,6 +499,7 @@ export default function CountryView({
           {sources.map((c) => (
             <p key={c}>{c}.</p>
           ))}
+          <BandCredit slug={entry.slug} />
           <PhotoCredits photos={headlines.flatMap((it) => it.photo ?? [])} />
           {entry.credits.fred ? (
             <>
