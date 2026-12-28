@@ -31,7 +31,7 @@ TOOLS: dict[str, tuple[str, ...]] = {
     "review": ("read_draft", "outline", "find", "read"),
     "conclusions": ("read_draft",),
 }
-_TOOLS = {**TOOLS, **roles.TOOLS}  # with those of the sessions the workflow does not start yet
+_TOOLS = {**TOOLS, **roles.TOOLS}  # the first are of the report's first form, which no workflow starts any more
 FAULT = "The request failed."
 NO_TOOL = "This session has no such tool."
 NO_PIECE = "There is no piece of this number."

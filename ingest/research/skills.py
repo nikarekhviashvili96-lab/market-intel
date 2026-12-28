@@ -29,6 +29,7 @@ SESSION_SKILLS: dict[str, tuple[str, ...]] = {
     **dict.fromkeys(roles.REVIEWING, ("passage-reviewer",)),
     roles.CORRECT: ("legal-analyst",),
     roles.EDITOR: ("report-editor",),
+    roles.MEASURE: (),  # its task says all of it
     # one task for all of them: which kind of source answers a question, no session knows before it has read
     **dict.fromkeys(roles.ROUNDS, ("legal-analyst", "sector-analyst", "standards-assessor")),
 }

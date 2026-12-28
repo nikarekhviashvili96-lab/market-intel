@@ -72,10 +72,10 @@ const tbilisiDay = (at: number | Date) => new Intl.DateTimeFormat("en-CA", { tim
 /** How many units a day in Tbilisi (YYYY-MM-DD) has. */
 export const unitsADay = (day: string): number => (day <= LAST_DAY_OF_SIX ? UNITS_FOR_A_TIME : UNITS_A_DAY);
 
-/** From the 2nd 20:00 to the 3rd 12:00 UTC the newsletter needs the plan's limits. */
+/** From the 2nd 14:00 to the 3rd 12:00 UTC the newsletter needs the plan's limits; a run may take six hours. */
 export function isQuiet(at: Date): boolean {
   const [day, hour] = [at.getUTCDate(), at.getUTCHours()];
-  return (day === 2 && hour >= 20) || (day === 3 && hour < 12);
+  return (day === 2 && hour >= 14) || (day === 3 && hour < 12);
 }
 
 /** May a report worth `cost` units start now? Every earlier start of the day counts, a probe and a failed one too. A run's
@@ -88,7 +88,7 @@ export function startState(runs: readonly Run[], cost: number, now: Date): Start
   const last = Math.max(0, ...runs.map((r) => r.startedAt));
   const more = "New ones come at midnight, Tbilisi time.";
   let refusal: string | null = null;
-  if (isQuiet(now)) refusal = "Nothing starts between 00:00 and 16:00 on the 3rd, Tbilisi time: the monthly newsletter needs the plan then.";
+  if (isQuiet(now)) refusal = "Nothing starts from 18:00 on the 2nd to 16:00 on the 3rd, Tbilisi time: the monthly newsletter needs the plan then.";
   else if (runs.some((r) => r.going)) refusal = "Another Research run is going on. Start this one when it has ended.";
   else if (left === 0) refusal = `All ${limit} of today's units are used. ${more}`;
   else if (cost > left) refusal = `This report needs ${cost} units and ${left} is left today. ${more}`;

@@ -1,0 +1,1083 @@
+{
+ "form": 2,
+ "mode": "overview",
+ "language": "en",
+ "in_short": [
+  {
+   "text": "Meridia has a full resolution regime: the Central Bank is the resolution authority, and a board that is separate from supervision takes the decisions.",
+   "rests_on": [
+    "s1",
+    "s2"
+   ],
+   "cites": [
+    1,
+    2
+   ]
+  },
+  {
+   "text": "A bank enters resolution when it is failing, no private solution is in sight and the public interest test in the law is met.",
+   "rests_on": [
+    "s4",
+    "s5"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "text": "Four tools are available, and covered deposits are always outside the bail-in.",
+   "rests_on": [
+    "s6",
+    "s9"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "text": "The four systemic banks must hold loss-absorbing funds of 18% of risk-weighted assets from January 2027 and 22% from January 2029.",
+   "rests_on": [
+    "s13",
+    "s14"
+   ],
+   "cites": [
+    3,
+    4
+   ]
+  },
+  {
+   "text": "The Resolution Fund is paid by the banks, but at the end of 2025 it held 0.6% of covered deposits against a target of 1.5%.",
+   "rests_on": [
+    "s15",
+    "s17"
+   ],
+   "cites": [
+    4,
+    5
+   ]
+  },
+  {
+   "text": "The regime has been used once, for Banque du Littoral in 2024, and the court let the decision stand.",
+   "rests_on": [
+    "s22",
+    "s23"
+   ],
+   "cites": [
+    6,
+    7
+   ]
+  }
+ ],
+ "glance": [
+  {
+   "question": "Resolution authority",
+   "answer": "Central Bank of Meridia, through a separate five-member board",
+   "rests_on": [
+    "s1",
+    "s2"
+   ],
+   "cites": [
+    1,
+    2
+   ]
+  },
+  {
+   "question": "Conditions",
+   "answer": "Failing or likely to fail, no private solution, public interest",
+   "rests_on": [
+    "s4"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "question": "Resolution tools",
+   "answer": "Sale of business, bridge institution, asset separation, bail-in",
+   "rests_on": [
+    "s6"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "question": "Order of losses",
+   "answer": "Shareholders, own-funds instruments, then other creditors",
+   "rests_on": [
+    "s8"
+   ],
+   "cites": [
+    1
+   ]
+  },
+  {
+   "question": "Loss-absorbing funds",
+   "answer": "18% from January 2027, 22% from January 2029, systemic banks only",
+   "rests_on": [
+    "s13"
+   ],
+   "cites": [
+    3
+   ]
+  },
+  {
+   "question": "Resolution Fund",
+   "answer": "1.5% of covered deposits by the end of 2030; 0.6% at the end of 2025",
+   "rests_on": [
+    "s15",
+    "s17"
+   ],
+   "cites": [
+    4,
+    5
+   ]
+  },
+  {
+   "question": "Emergency liquidity",
+   "answer": "Solvent banks against collateral; in resolution only with a state guarantee",
+   "rests_on": [
+    "s18",
+    "s19"
+   ],
+   "cites": [
+    8
+   ]
+  },
+  {
+   "question": "Deposit guarantee",
+   "answer": "60,000 crowns; 80,000 crowns from January 2028",
+   "rests_on": [
+    "s20"
+   ],
+   "cites": [
+    9
+   ]
+  },
+  {
+   "question": "Appeal",
+   "answer": "Administrative court within thirty days, without suspending the decision",
+   "rests_on": [
+    "s24"
+   ],
+   "cites": [
+    1
+   ]
+  }
+ ],
+ "sections": [
+  {
+   "heading": "Who decides when a bank fails",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "The Central Bank of Meridia is both the supervisor and the resolution authority, and the law keeps the two roles apart.",
+       "rests_on": [
+        "s1"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "text": "Decisions on resolution are taken by a board of five members, on which the deputy governor in charge of supervision does not sit.",
+       "rests_on": [
+        "s2"
+       ],
+       "cites": [
+        2
+       ]
+      },
+      {
+       "text": "The International Monetary Fund found this separation real in daily work, but judged a staff of nine too small for four systemic banks and their plans.",
+       "rests_on": [
+        "s25"
+       ],
+       "cites": [
+        10
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "Other authorities meet in the Financial Stability Committee, which the Minister of Finance chairs and to which the Central Bank and the Deposit Guarantee Fund belong.",
+       "rests_on": [
+        "s3"
+       ],
+       "cites": [
+        11
+       ]
+      },
+      {
+       "text": "The committee is a place to coordinate; the decision to open a resolution stays with the Central Bank under the law.",
+       "rests_on": [
+        "s1",
+        "s3"
+       ],
+       "cites": [
+        1,
+        11
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "When resolution replaces liquidation",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "Three conditions must be met together: the bank is failing or likely to fail, no private measure can prevent this in reasonable time, and the public interest requires action.",
+       "rests_on": [
+        "s4"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "text": "The last condition is written into the law as a comparison: it is met when an ordinary liquidation would not reach the objectives of resolution to the same extent.",
+       "rests_on": [
+        "s5"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "text": "A bank that does not pass this test is wound up, and its covered depositors are paid by the guarantee scheme.",
+       "rests_on": [
+        "s5",
+        "s31"
+       ],
+       "cites": [
+        1,
+        9
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "Planning is meant to settle the question before a crisis.",
+       "rests_on": [
+        "s30"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "text": "Systemic banks submit a recovery plan every year, and the Central Bank writes a resolution plan for each of them and revises it at least every two years.",
+       "rests_on": [
+        "s30"
+       ],
+       "cites": [
+        1
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Four tools, and who owns a bridge bank",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "The law gives the authority four tools, which it may use alone or together.",
+       "rests_on": [
+        "s6"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "text": "The bridge institution is the one regulated in most detail: the Central Bank founds it, the Resolution Fund owns all of it, and it is supervised like any other bank.",
+       "rests_on": [
+        "s7"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "text": "It must be sold or wound up within two years, with one possible extension of a year.",
+       "rests_on": [
+        "s7"
+       ],
+       "cites": [
+        1
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "table",
+     "columns": [
+      "Tool",
+      "What happens",
+      "Limit in the law"
+     ],
+     "rows": [
+      {
+       "cells": [
+        "Bridge institution",
+        "Sound business moves to a new bank owned by the Resolution Fund",
+        "Two years, once extendable by one"
+       ],
+       "rests_on": [
+        "s7"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "cells": [
+        "Bail-in",
+        "Creditors’ claims are written down or turned into shares",
+        "Not for covered deposits, secured claims or interbank claims under seven days"
+       ],
+       "rests_on": [
+        "s8",
+        "s9"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "cells": [
+        "Suspension of payments",
+        "Payments and deliveries stop for a short time",
+        "End of the second business day after publication"
+       ],
+       "rests_on": [
+        "s12"
+       ],
+       "cites": [
+        1
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Who bears the losses, and what protects them",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "Shareholders lose first, holders of own-funds instruments next, and other creditors follow in the order that applies in a liquidation.",
+       "rests_on": [
+        "s8"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "text": "Covered deposits, secured liabilities and interbank liabilities of less than seven days are left out.",
+       "rests_on": [
+        "s9"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "text": "This order puts into law the aim of the international standard that a bank can be resolved without relying on public money.",
+       "rests_on": [
+        "s8",
+        "s27"
+       ],
+       "cites": [
+        1,
+        12
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "The main safeguard is that nobody may lose more than in an ordinary liquidation.",
+       "rests_on": [
+        "s10"
+       ],
+       "cites": [
+        1
+       ]
+      },
+      {
+       "text": "An independent valuation is made before the decision; in an emergency a provisional one is enough, and it must contain a buffer for further losses.",
+       "rests_on": [
+        "s11"
+       ],
+       "cites": [
+        13
+       ]
+      },
+      {
+       "text": "A decision can be challenged in the administrative court within thirty days, but the appeal does not stop it.",
+       "rests_on": [
+        "s24"
+       ],
+       "cites": [
+        1
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Loss-absorbing funds: two steps to 22%",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "The requirement for own funds and eligible liabilities applies only to systemically important banks.",
+       "rests_on": [
+        "s13"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "text": "There are four of them, and together they hold 71% of the assets of the sector.",
+       "rests_on": [
+        "s14"
+       ],
+       "cites": [
+        4
+       ]
+      },
+      {
+       "text": "According to press reports, these banks have asked for a delay of two years for the second step.",
+       "rests_on": [
+        "s29"
+       ],
+       "cites": [
+        14
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "table",
+     "columns": [
+      "From",
+      "Share of risk-weighted assets"
+     ],
+     "rows": [
+      {
+       "cells": [
+        "1 January 2027",
+        "18%"
+       ],
+       "rests_on": [
+        "s13"
+       ],
+       "cites": [
+        3
+       ]
+      },
+      {
+       "cells": [
+        "1 January 2029",
+        "22%"
+       ],
+       "rests_on": [
+        "s13"
+       ],
+       "cites": [
+        3
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "The Resolution Fund is less than half full",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "All banks pay a yearly contribution into the Fund until it reaches 1.5% of covered deposits, at the latest at the end of 2030.",
+       "rests_on": [
+        "s15"
+       ],
+       "cites": [
+        5
+       ]
+      },
+      {
+       "text": "At the end of 2025 it stood at 0.6%, so that most of the way is still ahead.",
+       "rests_on": [
+        "s17"
+       ],
+       "cites": [
+        4
+       ]
+      },
+      {
+       "text": "When the money is not enough, extraordinary contributions of up to three times the yearly amount come first, and only then a repayable loan from the Ministry of Finance.",
+       "rests_on": [
+        "s16"
+       ],
+       "cites": [
+        5
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "Liquidity in a crisis and the role of deposit insurance",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "The Central Bank lends to a solvent bank against sufficient collateral for up to three months, and may renew this once.",
+       "rests_on": [
+        "s18"
+       ],
+       "cites": [
+        8
+       ]
+      },
+      {
+       "text": "For a bank in resolution the rule is stricter: it receives liquidity only when the Ministry of Finance guarantees the repayment.",
+       "rests_on": [
+        "s19"
+       ],
+       "cites": [
+        8
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "Deposits are guaranteed up to 60,000 crowns per depositor and bank, and a change already adopted raises this to 80,000 crowns from January 2028.",
+       "rests_on": [
+        "s20"
+       ],
+       "cites": [
+        9
+       ]
+      },
+      {
+       "text": "In a resolution the Guarantee Fund pays no more than it would have paid, after recoveries, in a liquidation.",
+       "rests_on": [
+        "s21"
+       ],
+       "cites": [
+        9
+       ]
+      },
+      {
+       "text": "The World Bank advised shortening the payout from twenty to seven working days; the law still says twenty.",
+       "rests_on": [
+        "s26",
+        "s31"
+       ],
+       "cites": [
+        9,
+        15
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "heading": "One real case, and what is planned",
+   "blocks": [
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "The regime was used for the first time in June 2024, when the deposits and sound assets of Banque du Littoral went to a bridge institution and its shares were cancelled.",
+       "rests_on": [
+        "s22"
+       ],
+       "cites": [
+        6
+       ]
+      },
+      {
+       "text": "The shareholders went to court; in January 2026 it refused to annul the decision and sent the question of compensation to the independent valuer.",
+       "rests_on": [
+        "s23"
+       ],
+       "cites": [
+        7
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "text",
+     "sentences": [
+      {
+       "text": "A draft law of December 2026 would extend the planning duty to all banks and lengthen the stay on termination rights to five business days.",
+       "rests_on": [
+        "s28"
+       ],
+       "cites": [
+        16
+       ]
+      },
+      {
+       "text": "It is a proposal before parliament and not yet law.",
+       "rests_on": [
+        "s28"
+       ],
+       "cites": [
+        16
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "evidence": {
+  "s1": [
+   {
+    "source": 1,
+    "article": "Article 4",
+    "text": "La Banque centrale de Meridia est l’autorité de résolution. Elle exerce cette fonction par un comité de résolution distinct des services de surveillance.",
+    "translation": "The Central Bank of Meridia is the resolution authority. It performs this function through a resolution board that is separate from the supervisory departments."
+   }
+  ],
+  "s2": [
+   {
+    "source": 2,
+    "article": "Article 31",
+    "text": "Le comité de résolution se compose de cinq membres. Le vice-gouverneur chargé de la surveillance n’y siège pas.",
+    "translation": "The resolution board has five members. The deputy governor in charge of supervision does not sit on it."
+   }
+  ],
+  "s4": [
+   {
+    "source": 1,
+    "article": "Article 18",
+    "text": "Une procédure de résolution est ouverte lorsque la banque est défaillante ou susceptible de l’être, qu’aucune mesure privée ne peut empêcher la défaillance dans un délai raisonnable et que l’intérêt public l’exige.",
+    "translation": "Resolution is opened when the bank is failing or likely to fail, no private measure can prevent the failure within a reasonable time, and the public interest requires it."
+   }
+  ],
+  "s5": [
+   {
+    "source": 1,
+    "article": "Article 19",
+    "text": "L’intérêt public est établi lorsque la liquidation ordinaire ne permettrait pas d’atteindre les objectifs de la résolution dans la même mesure.",
+    "translation": "The public interest is established when ordinary liquidation would not achieve the objectives of resolution to the same extent."
+   }
+  ],
+  "s6": [
+   {
+    "source": 1,
+    "article": "Article 27",
+    "text": "Les instruments de résolution sont la cession des activités, l’établissement-relais, la séparation des actifs et le renflouement interne.",
+    "translation": "The resolution tools are the sale of business, the bridge institution, the separation of assets and the bail-in."
+   }
+  ],
+  "s9": [
+   {
+    "source": 1,
+    "article": "Article 34",
+    "text": "Sont exclus du renflouement interne les dépôts garantis, les engagements assortis de sûretés et les engagements interbancaires d’une durée initiale inférieure à sept jours.",
+    "translation": "Covered deposits, secured liabilities and interbank liabilities with an original maturity of less than seven days are excluded from bail-in."
+   }
+  ],
+  "s13": [
+   {
+    "source": 3,
+    "article": "Paragraph 3",
+    "text": "L’exigence s’applique aux banques d’importance systémique. Elle est fixée à 18 % des actifs pondérés à compter du 1er janvier 2027 et à 22 % à compter du 1er janvier 2029.",
+    "translation": "The requirement applies to systemically important banks. It is set at 18% of risk-weighted assets from 1 January 2027 and at 22% from 1 January 2029."
+   }
+  ],
+  "s14": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "Quatre banques sont classées d’importance systémique ; elles détiennent ensemble 71 % des actifs du secteur.",
+    "translation": "Four banks are classified as systemically important; together they hold 71% of the sector’s assets."
+   }
+  ],
+  "s15": [
+   {
+    "source": 5,
+    "article": "Article 2",
+    "text": "Le Fonds est constitué de contributions annuelles de toutes les banques. Son niveau cible est de 1,5 % des dépôts garantis, à atteindre au plus tard le 31 décembre 2030.",
+    "translation": "The Fund is built from yearly contributions of all banks. Its target level is 1.5% of covered deposits, to be reached by 31 December 2030."
+   }
+  ],
+  "s17": [
+   {
+    "source": 4,
+    "article": null,
+    "text": "À la fin de l’année 2025, les moyens du Fonds s’élevaient à 0,6 % des dépôts garantis.",
+    "translation": "At the end of 2025 the Fund’s means stood at 0.6% of covered deposits."
+   }
+  ],
+  "s22": [
+   {
+    "source": 6,
+    "article": null,
+    "text": "Les dépôts et les actifs sains de la Banque du Littoral sont transférés à un établissement-relais. Les actions sont annulées.",
+    "translation": "The deposits and the sound assets of Banque du Littoral are transferred to a bridge institution. The shares are cancelled."
+   }
+  ],
+  "s23": [
+   {
+    "source": 7,
+    "article": null,
+    "text": "Le tribunal rejette la demande d’annulation. Il renvoie la question de l’indemnisation à l’évaluateur indépendant.",
+    "translation": "The court rejects the request for annulment. It refers the question of compensation to the independent valuer."
+   }
+  ],
+  "s8": [
+   {
+    "source": 1,
+    "article": "Article 33",
+    "text": "Les pertes sont supportées d’abord par les actionnaires, puis par les titulaires d’instruments de fonds propres, puis par les autres créanciers selon l’ordre de la liquidation.",
+    "translation": "Losses are borne first by the shareholders, then by the holders of own-funds instruments, then by the other creditors in the order of liquidation."
+   }
+  ],
+  "s18": [
+   {
+    "source": 8,
+    "article": "Section 2",
+    "text": "L’aide d’urgence est accordée à une banque solvable, contre des garanties suffisantes, pour une durée de trois mois au plus, renouvelable une fois.",
+    "translation": "Emergency assistance is granted to a solvent bank, against sufficient collateral, for at most three months, renewable once."
+   }
+  ],
+  "s19": [
+   {
+    "source": 8,
+    "article": "Section 6",
+    "text": "Une banque en résolution ne reçoit une aide de liquidité que si le ministère des Finances en garantit le remboursement.",
+    "translation": "A bank in resolution receives liquidity assistance only if the Ministry of Finance guarantees its repayment."
+   }
+  ],
+  "s20": [
+   {
+    "source": 9,
+    "article": "Article 8",
+    "text": "Les dépôts sont garantis à hauteur de 60 000 couronnes par déposant et par banque. Ce montant est porté à 80 000 couronnes à compter du 1er janvier 2028.",
+    "translation": "Deposits are guaranteed up to 60,000 crowns per depositor and bank. This amount rises to 80,000 crowns from 1 January 2028."
+   }
+  ],
+  "s24": [
+   {
+    "source": 1,
+    "article": "Article 52",
+    "text": "La décision de résolution peut être contestée devant le tribunal administratif dans un délai de trente jours. Le recours n’est pas suspensif.",
+    "translation": "A resolution decision may be challenged before the administrative court within thirty days. The appeal does not suspend it."
+   }
+  ],
+  "s25": [
+   {
+    "source": 10,
+    "article": null,
+    "text": "The resolution function is operationally separate, but its staff of nine is not sufficient for four systemic banks and their plans.",
+    "translation": null
+   }
+  ],
+  "s3": [
+   {
+    "source": 11,
+    "article": null,
+    "text": "Le Comité de stabilité financière réunit le ministère des Finances, la Banque centrale et le Fonds de garantie des dépôts sous la présidence du ministre des Finances.",
+    "translation": "The Financial Stability Committee brings together the Ministry of Finance, the Central Bank and the Deposit Guarantee Fund, chaired by the Minister of Finance."
+   }
+  ],
+  "s31": [
+   {
+    "source": 9,
+    "article": "Article 11",
+    "text": "Le remboursement commence au plus tard le vingtième jour ouvrable suivant le retrait de l’agrément.",
+    "translation": "Payout begins no later than the twentieth working day after the licence is withdrawn."
+   }
+  ],
+  "s30": [
+   {
+    "source": 1,
+    "article": "Article 9",
+    "text": "Les banques d’importance systémique remettent chaque année un plan de redressement. La Banque centrale établit pour chacune un plan de résolution et le révise au moins tous les deux ans.",
+    "translation": "Systemically important banks submit a recovery plan every year. The Central Bank draws up a resolution plan for each and revises it at least every two years."
+   }
+  ],
+  "s7": [
+   {
+    "source": 1,
+    "article": "Article 29",
+    "text": "L’établissement-relais est fondé par la Banque centrale, détenu en totalité par le Fonds de résolution et surveillé comme toute autre banque. Il est vendu ou liquidé dans un délai de deux ans, prolongeable une fois d’un an.",
+    "translation": "The bridge institution is founded by the Central Bank, wholly owned by the Resolution Fund and supervised like any other bank. It is sold or wound up within two years, which may be extended once by one year."
+   }
+  ],
+  "s12": [
+   {
+    "source": 1,
+    "article": "Article 41",
+    "text": "La Banque centrale peut suspendre les obligations de paiement ou de livraison jusqu’à la fin du deuxième jour ouvrable suivant la publication de la décision.",
+    "translation": "The Central Bank may suspend payment or delivery obligations until the end of the second business day after the decision is published."
+   }
+  ],
+  "s27": [
+   {
+    "source": 12,
+    "article": "Key Attribute 6",
+    "text": "Jurisdictions should have statutory or other policies in place so that authorities are not constrained to rely on public ownership or bail-out funds as a means of resolving firms.",
+    "translation": null
+   }
+  ],
+  "s10": [
+   {
+    "source": 1,
+    "article": "Article 36",
+    "text": "Aucun actionnaire ni créancier ne supporte une perte supérieure à celle qu’il aurait subie dans une liquidation ordinaire.",
+    "translation": "No shareholder or creditor bears a greater loss than it would have borne in an ordinary liquidation."
+   }
+  ],
+  "s11": [
+   {
+    "source": 13,
+    "article": "Paragraph 5",
+    "text": "Une évaluation indépendante est réalisée avant la décision. En cas d’urgence, une évaluation provisoire est admise et comprend une réserve pour pertes supplémentaires.",
+    "translation": "An independent valuation is made before the decision. In an emergency a provisional valuation is allowed and includes a buffer for additional losses."
+   }
+  ],
+  "s29": [
+   {
+    "source": 14,
+    "article": null,
+    "text": "Quatre grandes banques demandent un report de deux ans de l’exigence de 22 %, selon leur association.",
+    "translation": "Four large banks ask for a two-year delay of the 22% requirement, according to their association."
+   }
+  ],
+  "s16": [
+   {
+    "source": 5,
+    "article": "Article 7",
+    "text": "Si les moyens du Fonds ne suffisent pas, des contributions extraordinaires sont levées, dans la limite de trois fois la contribution annuelle ; le ministère des Finances peut ensuite accorder un prêt remboursable.",
+    "translation": "If the Fund’s means are not enough, extraordinary contributions are raised, up to three times the yearly contribution; the Ministry of Finance may then grant a repayable loan."
+   }
+  ],
+  "s21": [
+   {
+    "source": 9,
+    "article": "Article 15",
+    "text": "En résolution, le Fonds de garantie contribue dans la limite de ce qu’il aurait versé en cas de liquidation, déduction faite des recouvrements.",
+    "translation": "In resolution the Guarantee Fund contributes up to what it would have paid in a liquidation, less recoveries."
+   }
+  ],
+  "s26": [
+   {
+    "source": 15,
+    "article": null,
+    "text": "The authorities should shorten the payout period from twenty to seven working days and test it every year.",
+    "translation": null
+   }
+  ],
+  "s28": [
+   {
+    "source": 16,
+    "article": "Article 1",
+    "text": "Le projet étend l’obligation de planification à toutes les banques et porte la suspension des droits de résiliation à cinq jours ouvrables.",
+    "translation": "The draft extends the planning duty to all banks and lengthens the stay on termination rights to five business days."
+   }
+  ]
+ },
+ "sources": [
+  {
+   "n": 1,
+   "title": "Law on the Recovery and Resolution of Banks, consolidated text",
+   "publisher": "Official",
+   "date": "1 July 2026",
+   "address": "https://lois.gouv.meridia.example/banques/resolution"
+  },
+  {
+   "n": 2,
+   "title": "Organic Law on the Central Bank of Meridia",
+   "publisher": "Official",
+   "date": "14 March 2024",
+   "address": "https://lois.gouv.meridia.example/banque-centrale"
+  },
+  {
+   "n": 3,
+   "title": "Regulation 12 on own funds and eligible liabilities",
+   "publisher": "Official",
+   "date": "3 February 2026",
+   "address": "https://www.bcm.meridia.example/reglements/12"
+  },
+  {
+   "n": 4,
+   "title": "Annual report of the Central Bank of Meridia for 2025",
+   "publisher": "Official",
+   "date": "30 April 2026",
+   "address": "https://www.bcm.meridia.example/rapport-annuel-2025"
+  },
+  {
+   "n": 5,
+   "title": "Decree on the Bank Resolution Fund",
+   "publisher": "Official",
+   "date": "11 September 2025",
+   "address": "https://lois.gouv.meridia.example/decrets/fonds-de-resolution"
+  },
+  {
+   "n": 6,
+   "title": "Decision on the resolution of Banque du Littoral",
+   "publisher": "Official",
+   "date": "8 June 2024",
+   "address": "https://www.bcm.meridia.example/decisions/littoral"
+  },
+  {
+   "n": 7,
+   "title": "Administrative Court, judgment in the case of the shareholders of Banque du Littoral",
+   "publisher": "Official",
+   "date": "22 January 2026",
+   "address": "https://www.justice.meridia.example/jugements/littoral"
+  },
+  {
+   "n": 8,
+   "title": "Rules on emergency liquidity assistance",
+   "publisher": "Official",
+   "date": "5 May 2025",
+   "address": "https://www.bcm.meridia.example/regles/liquidite-urgence"
+  },
+  {
+   "n": 9,
+   "title": "Law on the Deposit Guarantee",
+   "publisher": "Official",
+   "date": "1 January 2026",
+   "address": "https://lois.gouv.meridia.example/garantie-des-depots"
+  },
+  {
+   "n": 10,
+   "title": "Meridia: Financial Sector Assessment Program, technical note on bank resolution",
+   "publisher": "International body",
+   "date": "September 2025",
+   "address": "https://www.fund.example/meridia/resolution-note"
+  },
+  {
+   "n": 11,
+   "title": "Memorandum of the Financial Stability Committee",
+   "publisher": "Official",
+   "date": "17 October 2024",
+   "address": "https://www.stabilite.meridia.example/memorandum"
+  },
+  {
+   "n": 12,
+   "title": "Key Attributes of Effective Resolution Regimes for Financial Institutions",
+   "publisher": "International body",
+   "date": null,
+   "address": "https://www.stability-board.example/key-attributes"
+  },
+  {
+   "n": 13,
+   "title": "Regulation 9 on valuation before and after resolution",
+   "publisher": "Official",
+   "date": "20 November 2025",
+   "address": "https://www.bcm.meridia.example/reglements/9"
+  },
+  {
+   "n": 14,
+   "title": "Meridian banks ask for more time to build loss-absorbing debt",
+   "publisher": "Press",
+   "date": "9 December 2026",
+   "address": "https://www.courrier.example/economie/banques-mrel"
+  },
+  {
+   "n": 15,
+   "title": "Meridia: review of the deposit insurance system",
+   "publisher": "International body",
+   "date": "March 2025",
+   "address": "https://www.worldbank.example/meridia/deposit-insurance"
+  },
+  {
+   "n": 16,
+   "title": "Draft amendments to the Law on the Recovery and Resolution of Banks",
+   "publisher": "Official",
+   "date": "2 December 2026",
+   "address": "https://www.parlement.meridia.example/projets/resolution-2027"
+  }
+ ],
+ "not_covered": "Not covered: Special manager; Liability of the authority’s staff.",
+ "methods": [
+  {
+   "name": "report-editor",
+   "version": 1,
+   "sha256": "0"
+  }
+ ],
+ "review": [],
+ "record": {
+  "counts": {
+   "documents": 4321,
+   "words": 1234
+  },
+  "plan": {
+   "official_language": "French",
+   "questions": [],
+   "notes": []
+  },
+  "statements": [
+   {
+    "id": "s99",
+    "text": "RECORD ONLY: a statement of the record."
+   }
+  ],
+  "left_out": [
+   {
+    "id": "s98",
+    "text": "RECORD ONLY: left out by the check."
+   }
+  ],
+  "doubts": [
+   {
+    "id": "s97",
+    "reason": "RECORD ONLY: a doubt."
+   }
+  ],
+  "refused": [
+   "https://refused.example/record-only"
+  ],
+  "unreadable": [],
+  "not_found": [
+   "RECORD ONLY: not found."
+  ],
+  "sessions": [],
+  "measure": null
+ }
+}

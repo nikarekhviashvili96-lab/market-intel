@@ -80,11 +80,26 @@ WHY = {
 }
 
 
-class Record:
-    """What the reader keeps of a run, in one file of its folder."""
+class SessionEnded(Exception):
+    """The step of this reader's session is over, and another session may be writing now."""
 
-    def __init__(self, folder: Path) -> None:
+
+def _ended(folder: Path, session: str) -> Path:
+    return folder / f"ended-{session}"
+
+
+def end(folder: Path, session: str) -> None:
+    """From here on no reader of this session writes, should one have outlived a step that was cut off. Two of them would
+    write over each other's record."""
+    _ended(folder, session).touch()
+
+
+class Record:
+    """What the reader keeps of a run, in one file of its folder. `session`: whose reader writes it."""
+
+    def __init__(self, folder: Path, session: str | None = None) -> None:
         self._file = folder / RECORD
+        self._ended = _ended(folder, session) if session else None
         kept = json.loads(self._file.read_text(encoding="utf-8")) if self._file.exists() else {}
         self.documents: list[dict[str, Any]] = kept.get("documents", [])
         self.refusals: list[dict[str, Any]] = kept.get("refusals", [])
@@ -99,9 +114,14 @@ class Record:
     def session(self, name: str) -> dict[str, Any]:
         return self._sessions.setdefault(name, {"requests": 0, "documents": 0, "bytes": 0, "seconds": 0.0, "characters": 0, "opened": []})
 
+    def may_write(self) -> None:
+        if self._ended and self._ended.exists():
+            raise SessionEnded
+
     def save(self) -> None:
         kept = {"documents": self.documents, "refusals": self.refusals, "not_read": self.not_read, "robots": self.robots,
                 "tries": self.tries, "closed": self.closed, "parts": self.parts, "word": self.word, "sessions": self._sessions}
+        self.may_write()
         new = self._file.with_suffix(".new")
         new.write_text(json.dumps(kept, ensure_ascii=False), encoding="utf-8", newline="\n")
         os.replace(new, self._file)
@@ -133,7 +153,7 @@ class Reader:
         self._texts: dict[int, kept.Text] = {}
         self._last: dict[str, float] = {}  # site → when its last request ended
         self._started = 0.0  # when the call in hand began
-        self._record = Record(folder)
+        self._record = Record(folder, session)
         self._used = self._record.session(session)
         self.shown = Shown(folder)
 
@@ -204,6 +224,7 @@ class Reader:
             answer |= {"from": start, "to": end}
         if first_link - 1 + len(lines) < len(links):
             answer["next_link"] = first_link + len(lines)
+        self._record.may_write()  # the next session may open what is noted here
         self.shown.add(address for _, address, _ in shown[:len(lines)])
         piece = text.text[start:end] if first_link == 1 else ""
         if piece:
@@ -265,6 +286,7 @@ class Reader:
         """A document number for an address; `instead_of` names the refusal of an official address this one stands for."""
         if self._is_review:
             return {"not_read": WHY["review"]}
+        self._record.may_write()  # nor does it ask a site for anything
         self._started = self._clock()
         try:
             return self._open(address, instead_of)
@@ -333,6 +355,7 @@ class Reader:
     def _keep(self, asked: str, url: httpx.URL, answer: fetch.Answer) -> dict[str, Any]:
         number = len(self._record.documents) + 1
         found = self._taken_apart(answer)
+        self._record.may_write()  # the number may be another session's by now
         (self._folder / f"document-{number}").write_bytes(answer.body)
         if found is not None:
             kept.keep(self._folder, number, found)

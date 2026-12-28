@@ -1,6 +1,7 @@
 // PLAN-0016 T6 — Research's pages (SPEC-0025 REQ-2501, REQ-2502, REQ-2514, REQ-2516, REQ-2517; the pages' part of AC-2502 to
 // AC-2505, AC-2519, AC-2521, AC-2522), and their tab in the menu (the owner's order of 2026-12-28). The reports are made up and stored in the fake Supabase as a run
-// stores one (POST /__fake/research); the body is tests/fixtures/research-overview.json, which the real check makes. No run
+// stores one (POST /__fake/research); the body is tests/fixtures/research-report.json,
+// a full report of form 2 about a country that does not exist. No run
 // is started, no model and no outside address is asked, no real database is touched.
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -12,7 +13,8 @@ const LIST = "/regulatory/research";
 const ROUTE = "/api/research/request";
 const tabs = (page: Page) => page.getByRole("navigation", { name: "Regulatory", exact: true });
 const ROW = ["Radar", "Newsletter", "Research"];
-const BODY = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/research-overview.json"), "utf-8")) as { parts: { heading: string }[] };
+const BODY = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/research-report.json"), "utf-8")) as { sections: { heading: string }[]; in_short: { text: string }[]; not_covered: string };
+const FIRST_FORM = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/research-overview.json"), "utf-8")) as object;
 const LIMIT = "The plan's usage limit was reached. Start the report again yourself later.";
 
 const post = (address: string, body?: unknown) =>
@@ -68,7 +70,7 @@ test("the list: New report on top, the cards newest first, a refused one and one
   await expect(cards).toHaveText([
     `OverviewNot run yetThirdland — SupervisionRequest ${request}Asked December 22, 2026`,
     `OverviewRefusedSecondland — Rules for <b>small</b> banks${LIMIT}Asked December 21, 2026`,
-    "OverviewFirstland — SupervisionThe Bank supervises commercial banks and may withdraw a licence.4 pages read · 2 min read",
+    `OverviewFirstland — Supervision${BODY.in_short[0].text}Made December 20, 2026`,
   ]);
   const top = await page.getByRole("button", { name: "New report" }).boundingBox();
   expect(top!.y, "New report stands above the cards").toBeLessThan((await cards.first().boundingBox())!.y);
@@ -143,46 +145,150 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
   });
 }
 
-test("the report page: fourteen parts, tables, the translation pair, the warning, doubted and removed, method versions", async ({ page }) => {
-  test.setTimeout(120_000);
-  const { id } = await store(asked("Sampleland", 20), { body: BODY });
+const NO_BAR = 'nav[aria-label="Sections"] { visibility: hidden !important; }';
+
+/** The page in both themes; `whole`: from top to end, without a phone's fixed menu bar, which would stand across the text. */
+async function pictures(page: Page, name: string, width: number, whole = true) {
+  const style = whole && width < 640 ? NO_BAR : "";
+  if (whole) await page.evaluate(() => { for (const el of document.querySelectorAll("main *")) if (el.scrollLeft) el.scrollLeft = 0; }); // tables as a reader first meets them
+  for (const scheme of ["light", "dark"]) {
+    await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, scheme);
+    await page.screenshot({ path: `test-results/screens/research-${name}-${scheme}-${width}.png`, fullPage: whole, style, animations: "disabled" });
+  }
+  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+}
+const panel = (page: Page) => page.getByTestId("research-source-panel");
+
+for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`the report, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 });
+
+    test(`a clean report at ${width} px: its parts and nothing else, a number opens the quotation`, async ({ page }) => {
+      test.setTimeout(120_000);
+      const { id } = await store(asked("Meridia", 20, { topic: "resolution" }), { body: BODY });
+      await logIn(page);
+      const outside: string[] = [];
+      page.on("request", (r) => outside.push(r.url()));
+      await page.goto(`${LIST}/${id}`);
+      const report = page.getByTestId("research-report");
+      await expect(page.getByRole("heading", { level: 2 })).toHaveText(["In short", "At a glance", ...BODY.sections.map((x) => x.heading), "Sources"]);
+      await expect(page.getByTestId("research-date")).toHaveText("December 20, 2026");
+      await expect(page.getByRole("table")).toHaveCount(3);
+      await expect(report.locator("> :last-child")).toHaveText(BODY.not_covered);
+      const links = await report.locator('a[href^="http"]').evaluateAll((as) => as.map((x) => [x.getAttribute("href")!.slice(0, 8), x.getAttribute("target"), x.getAttribute("rel")].join(" ")));
+      expect(new Set(links)).toEqual(new Set(["https:// _blank noopener noreferrer"]));
+      // the answer as it left the server holds nothing of the record, the methods or an id
+      const sent = await (await page.context().request.get(`${LIST}/${id}`)).text();
+      expect(sent).toContain("The regime has been used once");
+      expect(sent).not.toMatch(/RECORD ONLY|record-only|report-editor|rests_on|not_found|left_out/);
+      await scan(page, `the report at ${width} px`);
+
+      // the number: a line does not grow for it, a finger has 44 px, and a tap on a number is that number's
+      const numbers = page.getByTestId("research-in-short").getByRole("button");
+      const rows = await page.getByTestId("research-section").locator("p").first().evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
+      expect(Math.abs(rows - Math.round(rows)), "every line has the same height").toBeLessThan(0.05);
+      const all = report.getByRole("button", { name: /^\[\d+\]/ });
+      const areas = await all.evaluateAll((els) => els.map((el) => {
+        const c = getComputedStyle(el, "::after");
+        return { alone: el.closest('[data-testid="research-cites"]')!.querySelectorAll("button").length === 1, wide: parseFloat(c.width), high: parseFloat(c.height) };
+      }));
+      expect(areas.filter((x) => x.high < (mobile ? 44 : 24) || x.wide < (mobile ? (x.alone ? 44 : 30) : x.alone ? 24 : 18)), "areas too small").toEqual([]);
+      const wrong: string[] = [];
+      for (const one of await all.all()) {
+        await (mobile ? one.tap() : one.click());
+        if ((await one.getAttribute("aria-expanded")) !== "true") wrong.push((await one.getAttribute("aria-label"))!);
+        await page.keyboard.press("Escape");
+      }
+      expect(wrong, "numbers whose tap opened something else").toEqual([]);
+
+      const press = (i: number) => (mobile ? numbers.nth(i).tap() : numbers.nth(i).click());
+      await numbers.first().scrollIntoViewIfNeeded();
+      await press(0);
+      await expect(panel(page)).toHaveCount(1);
+      await expect(panel(page).getByTestId("research-original")).toContainText("La Banque centrale de Meridia est l’autorité de résolution.");
+      await expect(panel(page).getByTestId("research-translation")).toContainText("The Central Bank of Meridia is the resolution authority.");
+      await expect(panel(page)).toContainText("Article 4");
+      await expect(panel(page).getByRole("link", { name: "Open the document" })).toHaveAttribute("href", "https://lois.gouv.meridia.example/banques/resolution");
+      const box = (await panel(page).boundingBox())!;
+      expect(box.x, "whole on the screen").toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      await scan(page, `an open source at ${width} px`);
+      await pictures(page, "source", width, false);
+      await press(1);
+      await expect(panel(page), "one is open at a time").toHaveCount(1);
+      await expect(panel(page)).toContainText("Organic Law on the Central Bank of Meridia");
+      await page.keyboard.press("Escape");
+      await expect(panel(page)).toHaveCount(0);
+      await expect(numbers.nth(1)).toBeFocused();
+      // by keyboard: open, on to its link, and past it
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Tab");
+      await expect(panel(page).getByRole("link")).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(panel(page), "the keyboard moved on").toHaveCount(0);
+      // in a table the panel is not cut by the table's own frame
+      const inTable = page.getByRole("table").last().getByRole("button").last();
+      await inTable.scrollIntoViewIfNeeded();
+      await (mobile ? inTable.tap() : inTable.click());
+      const open = await panel(page).evaluate((el) => {
+        const b = el.getBoundingClientRect();
+        return { left: b.left, right: b.right, whole: [[b.left + 8, b.top + 8], [b.right - 8, b.bottom - 8]].map(([x, y]) => el.contains(document.elementFromPoint(x, y))) };
+      });
+      expect(open.whole, "both corners can be seen").toEqual([true, true]);
+      expect(open.left).toBeGreaterThanOrEqual(0);
+      expect(open.right).toBeLessThanOrEqual(width);
+      await (mobile ? page.getByRole("heading", { level: 1 }).tap() : page.getByRole("heading", { level: 1 }).click());
+      await expect(panel(page), "a tap outside").toHaveCount(0);
+      await pictures(page, "report", width);
+      const site = new URL(page.url()).origin;
+      expect(outside.filter((url) => /^https?:/.test(url) && !url.startsWith(site) && !url.startsWith(FAKE_URL)), "no address outside the site").toEqual([]);
+    });
+  });
+}
+
+test("on paper as the newsletter: A4, light, no button or menu, plain numbers, no address", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, isMobile: false, hasTouch: false, deviceScaleFactor: 2 });
+  const { id } = await store(asked("Meridia", 20, { topic: "resolution" }), { body: BODY });
   await logIn(page);
-  const outside: string[] = [];
-  page.on("request", (r) => outside.push(r.url()));
   await page.goto(`${LIST}/${id}`);
-  await expect(page.getByRole("heading", { level: 2 })).toHaveText([...BODY.parts.map((p) => p.heading), "What was removed by the review"]);
-  expect(BODY.parts).toHaveLength(14);
-  await expect(page.getByRole("table")).toHaveCount(5);
-  await expect(page.locator("#s1 tr").first()).toHaveText("Withdraw a licenceArticle 15");
-  await expect(page.locator("#s2 tr").first(), "could not be established").toHaveText("Supervise bankscould not be established");
-  await expect(page.getByTestId("research-notes")).toContainText("This is an analysis, not a legal opinion.");
-  await expect(page.getByTestId("research-part-p14"), "the read-instead note").toContainText("https://bank.example/2 refused; the text was read at https://lex.example/2.");
-  const law = page.locator("#s5");
-  await expect(law.getByTestId("research-original")).toContainText("Минимальный размер уставного капитала");
-  await expect(law.getByTestId("research-translation")).toContainText("The least capital of a bank is 100 billion soums");
-  await expect(law.getByTestId("research-warning")).toContainText("only a translation");
-  await expect(page.locator("#s8").getByTestId("research-mark")).toHaveText("The reviewer doubts this: the quoted passage does not support it.");
-  await expect(page.getByTestId("research-removed")).toContainText("The Bank supervises every company.");
-  // what the check left out: counted on top, and shown only when it is asked for
-  await expect(page.getByTestId("research-check-notice")).toHaveText("The check by code: 17 statements given, 1 left out.");
-  const leftOut = page.getByTestId("research-left-out");
-  await expect(leftOut.getByText("The Bank supervises 4321 banks.")).toBeHidden();
-  await leftOut.locator("summary").click();
-  await expect(leftOut.getByText("The Bank supervises 4321 banks.")).toBeVisible();
-  await expect(leftOut).toContainText("Not reliable, and no part of the report.");
-  await expect(page.getByTestId("research-methods")).toContainText("Method: legal analyst, version 1");
+  await expect(page.getByRole("button", { name: "Save as PDF", exact: true })).toBeVisible();
+  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; }); // the paper is light whatever the screen shows
+  const pdf = await page.pdf({ path: "test-results/screens/research-report.pdf", format: "A4" });
+  const sheets = pdf.toString("latin1").match(/\/Type\s*\/Page(?![a-zA-Z])/g)?.length ?? 0;
+  console.log(`research on paper: ${sheets} A4 pages`);
+  expect(sheets).toBeGreaterThanOrEqual(2);
+  expect(sheets, "a report of 1,000 words").toBeLessThanOrEqual(5);
+  await page.emulateMedia({ media: "print" });
+  for (const gone of [page.locator("body > header"), page.locator("nav"), page.getByRole("button", { name: /save|delete/i }), page.getByRole("link", { name: "All reports" })]) await expect(gone.locator("visible=true")).toHaveCount(0);
+  const look = await page.getByTestId("research-report").evaluate((el) => ({
+    paper: getComputedStyle(document.body).backgroundColor,
+    ink: getComputedStyle(el.querySelector("section p")!).color,
+    addresses: [...new Set([...el.querySelectorAll('a[href^="https:"]')].map((x) => getComputedStyle(x, "::after").content))],
+    numbers: [...new Set([...el.querySelectorAll('[data-testid="research-section"] p button')].map((x) => [getComputedStyle(x).color, getComputedStyle(x).backgroundColor, getComputedStyle(x).borderTopWidth].join(" ")))],
+    rows: [...new Set([...el.querySelectorAll("tr")].map((x) => getComputedStyle(x).breakInside))],
+  }));
+  expect(look).toEqual({ paper: "rgb(255, 255, 255)", ink: "rgb(21, 24, 30)", addresses: ["none"], numbers: ["rgb(21, 24, 30) rgba(0, 0, 0, 0) 0px"], rows: ["avoid"] });
+  await page.setViewportSize({ width: 703, height: 1032 }); // the sheet without its margins, as for the newsletter
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), "nothing wider than the sheet").toBeLessThanOrEqual(703);
+  await page.screenshot({ path: "test-results/screens/research-report-print.png", animations: "disabled" });
+  await page.close();
+});
 
-  const links = await page.getByTestId("research-report").locator('a[href^="http"]').evaluateAll((as) => as.map((a) => [a.getAttribute("href")!.slice(0, 8), a.getAttribute("target"), a.getAttribute("rel")].join(" ")));
-  expect(new Set(links)).toEqual(new Set(["https:// _blank noopener noreferrer"]));
-  await scan(page, "the report at 375 px");
-
-  await page.setViewportSize({ width: 1440, height: 900 });
-  const pair = { left: (await law.getByTestId("research-original").boundingBox())!, right: (await law.getByTestId("research-translation").boundingBox())! };
-  expect(pair.left.x + pair.left.width, "the translation stands beside the original").toBeLessThanOrEqual(pair.right.x);
-  await scan(page, "the report at 1440 px");
-  await page.screenshot({ path: "test-results/screens/research-report-light-1440.png", fullPage: true });
-  const site = new URL(page.url()).origin;
-  expect(outside.filter((url) => /^https?:/.test(url) && !url.startsWith(site) && !url.startsWith(FAKE_URL)), "no address outside the site").toEqual([]);
+test("a report of the first form: its card says so, it has no page, and Delete works", async ({ page }) => {
+  const { id } = await store(asked("Sampleland", 20), { body: FIRST_FORM });
+  await logIn(page);
+  await page.goto(LIST);
+  const card = page.getByTestId("issue-card");
+  await expect(card).toHaveText("OverviewSampleland — SupervisionMade with the first form of the report; not shown any more. You can delete it.Made December 20, 2026");
+  await expect(card, "the page has replaced its placeholder").toBeVisible();
+  expect(await card.evaluate((el) => el.tagName), "no link").toBe("DIV");
+  expect(await page.getByTestId("issue-card-point").evaluate((el) => el.scrollHeight - el.clientHeight), "the sentence stands whole").toBeLessThanOrEqual(1);
+  await page.screenshot({ path: "test-results/screens/research-first-form-light-375.png" });
+  expect(await (await page.context().request.get(`${LIST}/${id}`)).text()).toContain("could not be found");
+  await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete report" }).click();
+  await expect(page.getByTestId("research-empty")).toHaveText("No report yet");
 });
 
 test("the form: English selected, Comparison and Georgian not offered, one button that saves the request and shows its id", async ({ page }) => {
@@ -209,10 +315,15 @@ test("the form: English selected, Comparison and Georgian not offered, one butto
   await expect(form.getByRole("alert"), "an answered complaint goes").toHaveCount(0);
   await form.getByRole("combobox", { name: "Topic" }).selectOption({ label: "In my own words" });
   await form.getByLabel("Topic in your own words").fill("Rules for small banks");
+  await form.getByLabel("What interests me most").fill("Which banks are small ones?\nWho decides it?");
   await scan(page, "the form");
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.screenshot({ path: "test-results/screens/research-form-light-375.png", fullPage: true, style: NO_BAR, animations: "disabled" });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.screenshot({ path: "test-results/screens/research-form-light-1440.png", fullPage: true });
-  await form.getByRole("button", { name: "Save request" }).click();
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+  await page.screenshot({ path: "test-results/screens/research-form-light-1440.png", fullPage: true, animations: "disabled" });
+  const [saved] = await Promise.all([page.waitForRequest((r) => r.url().endsWith(ROUTE)), form.getByRole("button", { name: "Save request" }).click()]);
+  expect(saved.postDataJSON()).toMatchObject({ topic: null, own_topic: "Rules for small banks", focus: "Which banks are small ones? Who decides it?" });
   await expect(page.getByTestId("research-saved")).toHaveText("Saved, not started. Request id: 00000000-0000-4000-8000-000000000601");
   await expect(page.getByTestId("issue-card")).toHaveText([/^OverviewNot run yetSampleland — Rules for small banksRequest 00000000-0000-4000-8000-000000000601/]);
 });
@@ -229,7 +340,7 @@ test("viewer not found: neither page nor route says a word of Research, and the 
       const body = await (await context.request.get(address)).text();
       expect(Object.keys((await counts()).detail).filter((shape) => shape.includes("research")), `${role} ${address}: no read`).toEqual([]);
       expect(body, `${role} ${address}`).toContain("could not be found");
-      for (const word of ["Research", "New report", "Sampleland", "The Bank supervises"]) expect(body, `${role} ${address}: "${word}"`).not.toContain(word);
+      for (const word of ["Research", "New report", "Sampleland", "Meridia"]) expect(body, `${role} ${address}: "${word}"`).not.toContain(word);
     }
     await post("/__fake/counts");
     const answer = await context.request.post(ROUTE, { data: { mode: "overview", language: "en", country: "Sampleland", topic: "aml" } });
