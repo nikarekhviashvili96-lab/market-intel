@@ -81,7 +81,7 @@ def test_the_reviewers_drafts_go_through_the_fence_and_print_counts_only(ready: 
                                                                        capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setenv("GITHUB_OUTPUT", str(ready / "output"))
     assert session.main(["draft", "reviewers", str(ready)]) == 0
-    assert (ready / "output").read_text(encoding="utf-8") == "reviewer-1=yes\nreviewer-2=yes\nreviewer-3=yes\n"
+    assert (ready / "output").read_text(encoding="utf-8") == "reviewer_1=yes\nreviewer_2=yes\nreviewer_3=yes\n"
     assert capsys.readouterr().out.splitlines() == [f"research: the draft for reviewer-{n} is ready: 6 statements in 1 pieces" for n in (1, 2, 3)]
     draft = server.Server(ready, "reviewer-1").call("read_draft", {})["draft"]
     sentence, mark, words, last = draft.split("\n")
@@ -206,7 +206,7 @@ def test_the_correcting_session_gets_the_doubt_in_words_the_date_and_the_documen
     monkeypatch.setattr(prepare, "now", lambda: NOW)
     reviewed(ready, doubt("s1", "contradicts", "s4"))
     assert session.main(["draft", "correct", str(ready)]) == 0 and session.main(["draft", "reviewer-again", str(ready)]) == 0
-    assert (ready / "output").read_text(encoding="utf-8") == "correct=yes\nreviewer-again=no\n"
+    assert (ready / "output").read_text(encoding="utf-8") == "correct=yes\nreviewer_again=no\n"
     assert POWER not in capsys.readouterr().out
     tools = server.Server(ready, roles.CORRECT)
     assert "2026-12-31" in tools.call("read_request", {})["given"] and len(material(ready, roles.CORRECT)["documents"]) == 4
@@ -220,7 +220,7 @@ def test_nothing_doubted_is_no_correction(ready: Path, monkeypatch: pytest.Monke
     monkeypatch.setenv("GITHUB_OUTPUT", str(ready / "output"))
     reviewed(ready)
     assert session.main(["draft", "correct", str(ready)]) == session.main(["draft", "reviewer-again", str(ready)]) == 0
-    assert (ready / "output").read_text(encoding="utf-8") == "correct=no\nreviewer-again=no\n"
+    assert (ready / "output").read_text(encoding="utf-8") == "correct=no\nreviewer_again=no\n"
 
 
 # ── what ends the rounds ───────────────────────────────────────────────────────────────────────────────────────────

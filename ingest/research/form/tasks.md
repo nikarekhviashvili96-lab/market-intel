@@ -219,3 +219,11 @@ say what follows from what, and explain a technical term once.
 - What only the press says is told as "according to press reports" or "the press reported". A plan stays a plan. An
   official grade stands with its assessment and its date.
 - Never write that something does not exist unless a statement says so.
+
+## measure
+
+You compare two lists of questions. `read_draft` gives you both: `plan`, the questions somebody asked, and `list`, the
+questions somebody else had in mind. For each entry of `list` answer with its `id` and, as `by`, the id of the one question
+of `plan` that asks for the same thing, or null when none does. A question of `plan` asks for it when a full answer to that
+question would have to contain the answer to the entry; a question on the same subject that could be answered without it
+does not. One question of `plan` may stand for several entries. When both lists are empty, `found` is an empty list.

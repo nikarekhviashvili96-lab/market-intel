@@ -94,7 +94,8 @@ _OTHER = ("review", "conclusions", "georgian")
 _PLANNED = {roles.LEAD: ("common", "lead"), roles.LEAD_SECOND: ("common", "lead-second"), **dict.fromkeys(roles.READING, ("common", "questions")),
             **dict.fromkeys(roles.LATER, ("common", "questions", "later")),
             **dict.fromkeys(roles.REVIEWERS, ("common", "doubts")), roles.REVIEWER_AGAIN: ("common", "doubts", "doubts-again"),
-            roles.CORRECT: ("common", "correct"), roles.EDITOR: ("common", "editor")}
+            roles.CORRECT: ("common", "correct"), roles.EDITOR: ("common", "editor"),
+            roles.MEASURE: ("common", "measure")}
 _ROW_FIELDS = ("article", "value", "date", "principle", "grade", "edition")
 
 # TOPICS is the general list; a subject's own list stands under "subjects" in the same file and is read with `topics`.

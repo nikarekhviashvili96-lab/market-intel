@@ -7,6 +7,8 @@ and the probe's proofs.
     python -m ingest.research.session plan <folder>                              the lead researcher's plan, checked and shared out
     python -m ingest.research.session assign <second or third> <folder>          the next round: which session goes out, and with what
     python -m ingest.research.session draft <session> <folder>                   the check, then what `read_draft` hands over
+    python -m ingest.research.session measure-draft <folder> <the owner's questions>   and
+    python -m ingest.research.session measured <folder>                          how many of them the plan has (measure.py)
     python -m ingest.research.session seal <folder> <sealed result>              joins, checks once more, seals
     python -m ingest.research.session probe-start <folder> <instructions file> <marker file>…
     python -m ingest.research.session clean-room-start <new empty folder>        the clean room's settings (see CLEAN_ROOM_SETTINGS)
@@ -42,15 +44,15 @@ from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from ingest.research import check, form, joined, plan, prepare, reader, review, roles, rounds, sealed, server, shown, skills, store
+from ingest.research import check, form, joined, measure, plan, prepare, reader, review, roles, rounds, sealed, server, shown, skills, store
 
 PIECE = 12_000  # characters of a draft handed over in one call, as a document's text is
 PROBE_FILE = "probe.json"
 PROBE_TEXT = b"research probe: a fixed text, sealed on the research machine and opened by store"
 PROBE_SEARCHES = 1  # the cap the probe's session runs with; it is asked for two searches
 PROBE_SESSION = "probe"  # the name the workflow gives the two search hooks of the probe's session
-PROBE_METHOD = "law"  # the session whose real instructions the probe's session gets, with one line more
-PROBE_REVIEW = "review"  # the session whose flags and instructions the probe's second session runs with
+PROBE_METHOD = "reading-1"  # the session whose real instructions the probe's session gets, with one line more
+PROBE_REVIEW = "reviewer-1"  # the session whose flags and instructions the probe's second session runs with
 PROBE_REVIEW_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["done"],
                        "properties": {"done": {"type": "string", "enum": ["yes"]}}}
 ROOT = Path(__file__).resolve().parents[2]
@@ -176,10 +178,10 @@ def open_request(sealed_file: str, folder_name: str) -> int:
 # ── a session's instructions and answer ────────────────────────────────────────────────────────────────────────────
 def compose(session: str, instructions: str) -> int:
     """Fails, so that the model step does not start, when a method cannot be put together (ADR-0117 §2)."""
-    if session not in server.TOOLS and session not in roles.ALL:
+    if session not in server.TOOLS and session not in roles.TOOLS:
         raise prepare.Stop("no session of this name")
     Path(instructions).write_text(skills.compose(session), encoding="utf-8", newline="\n")
-    _schema_out(rounds.schema(session) if session in roles.ALL else form.schema(session))
+    _schema_out(measure.SCHEMA if session == roles.MEASURE else rounds.schema(session) if session in roles.ALL else form.schema(session))
     print(f"research: {session}: the instructions are ready")
     return 0
 
@@ -196,10 +198,10 @@ def _messages(file: Path) -> list[Any]:
 def keep(session: str, folder: str, execution_file: str) -> int:
     """An answer is kept only of a session whose own start message names no tool and no tool server beyond its own
     (ADR-0116 §1): what the workflow asked for is not taken on trust, in an Overview either."""
-    if session not in server.TOOLS and session not in roles.ALL:
+    if session not in server.TOOLS and session not in roles.TOOLS:
         raise ValueError("no session of this name")
     found = joined.read_execution(Path(execution_file))
-    if session in roles.ALL:
+    if session in roles.TOOLS:
         found["usage"] = joined.usage(Path(execution_file))
     if found["answer"] is not None and not own_tools_only(_messages(Path(execution_file)), session):
         joined.keep_answer(Path(folder), session, {**found, "answer": None})
@@ -209,6 +211,8 @@ def keep(session: str, folder: str, execution_file: str) -> int:
     if found["answer"] is None:
         print(f"research: {session}: ended without an answer" + (" (the plan's usage limit was reached)" if found["limit"] else ""))
         # what a reading session left open goes out again, what is not corrected is left out; the others nobody can replace
+        if session == roles.MEASURE:
+            return 0  # the report is written
         return 0 if session in roles.ALL and session not in roles.NEEDED and not found["limit"] else 1
     print(f"research: {session}: an answer was kept")
     return 0
@@ -233,7 +237,7 @@ def make_plan(folder_name: str) -> int:
 def _who_goes_out(sessions: Sequence[str], sent: Collection[str]) -> None:
     """Each session's "yes" or "no" as an output of the step."""
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8", newline="\n") as file:
-        file.writelines(f"{session}={'yes' if session in sent else 'no'}\n" for session in sessions)
+        file.writelines(f"{session.replace('-', '_')}={'yes' if session in sent else 'no'}\n" for session in sessions)
 
 
 def assign(which: str, folder_name: str) -> int:
@@ -372,6 +376,27 @@ def _editor_draft(folder: Path) -> int:
 def _hand_on(folder: Path, session: str, pieces: Sequence[Mapping[str, Any]]) -> None:
     server.draft_file(folder, session).write_text(json.dumps({"pieces": pieces}, ensure_ascii=False), encoding="utf-8", newline="\n")
     print(f"research: the draft for {session} is ready: {sum(len(p['statements']) for p in pieces)} statements in {len(pieces)} pieces")
+
+
+# ── the measure ────────────────────────────────────────────────────────────────────────────────────────────────────
+def measure_draft(folder_name: str, asked_file: str) -> int:
+    """The plan beside the owner's own questions, for the measuring session. The log says the same for every topic."""
+    measure.draft(Path(folder_name), Path(asked_file))
+    print("research: the draft for measure is ready")
+    return 0
+
+
+def measured(folder_name: str) -> int:
+    """Counts what was found. Only the probe, whose request is a public text, prints it."""
+    outcome = measure.keep(Path(folder_name))
+    if _mode() != "probe":
+        print("research: the measure is done")
+    elif outcome is None:
+        print("NOTE measure: not measured")
+    else:
+        print(f"NOTE measure: questions found {outcome['questions_found']} of {outcome['questions']}, points found {outcome['points_found']} of {outcome['points']}")
+        print(f"NOTE measure: not found: {', '.join(outcome['missing']) or 'none'}")  # ids of a public file
+    return 0
 
 
 # ── the result ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -835,7 +860,7 @@ def probe_result(sealed_file: str) -> int:
     return 0 if passed else 1
 
 
-COMMANDS = {"request": open_request, "compose": compose, "keep": keep, "plan": make_plan, "assign": assign, "draft": draft, "seal": seal, "probe-start": probe_start,
+COMMANDS = {"measure-draft": measure_draft, "measured": measured, "request": open_request, "compose": compose, "keep": keep, "plan": make_plan, "assign": assign, "draft": draft, "seal": seal, "probe-start": probe_start,
             "clean-room-start": clean_room_start, "probe-check": probe_check, "probe-review-start": probe_review_start, "probe-review-check": probe_review_check,
             "probe-fail-start": probe_fail_start, "probe-fail-check": probe_fail_check, "probe-result": probe_result}
 

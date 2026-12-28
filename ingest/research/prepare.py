@@ -52,8 +52,8 @@ SQL_SINGLE = (
 )
 # A probe started without an id (PLAN-0016 T7, deviation of 2026-12-26) carries this fixed request, which is no row of
 # the database and holds nothing of the owner's. It still counts as a unit of the day and keeps the 15 minutes.
-PROBE_REQUEST: dict[str, Any] = {"id": "00000000-0000-0000-0000-000000000000", "mode": "overview", "language": "en", "country": "Nowhere",
-                                 "topic": None, "own_topic": "probe", "standards": [], "focus": None}
+PROBE_REQUEST: dict[str, Any] = {"id": "00000000-0000-0000-0000-000000000000", "mode": "overview", "language": "en", "country": "Georgia",
+                                 "topic": "resolution", "own_topic": None, "standards": [], "focus": None}
 _ONE_UNIT =("research overview", "research probe", "research planted")
 _CLOCKS = dt.timedelta(minutes=5)  # GitHub's clock and the database's may differ by so much
 
@@ -141,8 +141,8 @@ def other_runs(repository: str, since: dt.datetime, token: str) -> list[Any]:
 
 
 def is_quiet(at: dt.datetime) -> bool:
-    """From the 2nd 20:00 to the 3rd 12:00 UTC the newsletter needs the plan's limits."""
-    return (2, 20) <= (at.day, at.hour) < (3, 12)
+    """From the 2nd 14:00 to the 3rd 12:00 UTC the newsletter needs the plan's limits; a run may take six hours."""
+    return (2, 14) <= (at.day, at.hour) < (3, 12)
 
 
 def units_a_day(day: dt.date) -> int:
@@ -158,7 +158,7 @@ def hold_the_limits(runs: Sequence[Any], units: int, single: Sequence[dt.datetim
     do not know counts as two. A report that a run started before today may have stored, over midnight, says nothing of
     today's runs. Only starts before this one count: of two at the same minute the later one stops."""
     if is_quiet(at):
-        raise Stop("no Research run starts between the 2nd 20:00 and the 3rd 12:00 UTC")
+        raise Stop("no Research run starts between the 2nd 14:00 and the 3rd 12:00 UTC")
     today, used = at.astimezone(TBILISI).date(), units
     comparisons: list[dt.datetime] = []  # today's starts
     earlier: list[tuple[dt.datetime, dt.datetime]] = []  # start and end of those before today that may be Comparisons

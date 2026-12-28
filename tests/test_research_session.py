@@ -948,7 +948,7 @@ def test_the_probe_of_the_reviews_tools(tmp_path: Path, monkeypatch: pytest.Monk
     assert capsys.readouterr().out == "".join(f"PROOF {name}: FAIL\n" for name in names)
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
     assert session.main(["probe-review-start", str(tmp_path / "review.md")]) == 0
-    assert (tmp_path / "review.md").read_text(encoding="utf-8") == skills.compose("review")  # the review's real instructions
+    assert (tmp_path / "review.md").read_text(encoding="utf-8") == skills.compose(session.PROBE_REVIEW)  # the review's real instructions
     assert json.loads((tmp_path / "output").read_text(encoding="utf-8").removeprefix("schema=")) == session.PROBE_REVIEW_SCHEMA
     assert capsys.readouterr().out == "research: the probe of the review's tools is set up\n"
 
@@ -963,7 +963,7 @@ def test_the_probe_prints_fixed_words_only(tmp_path: Path, monkeypatch: pytest.M
     words = json.loads((tmp_path / session.PROBE_FILE).read_text(encoding="utf-8"))
     assert len(words["method"]) == len(words["file"]) == 16 and words["method"] != words["file"]
     instructions = (tmp_path / "probe.md").read_text(encoding="utf-8")
-    assert instructions.startswith(skills.compose("law")) and words["method"] in instructions and words["file"] not in instructions
+    assert instructions.startswith(skills.compose(session.PROBE_METHOD)) and words["method"] in instructions and words["file"] not in instructions
     assert [file.read_text(encoding="utf-8").strip() for file in files] == [words["file"]] * 2
     assert json.loads((tmp_path / "output").read_text(encoding="utf-8").removeprefix("schema=")) == session.PROBE_SCHEMA
     proc = fake_proc(tmp_path / "proc", [(50, 51, None), (51, 52, ["PATH", "CLAUDE_CODE_OAUTH_TOKEN"])])

@@ -24,7 +24,7 @@ from typing import Any
 
 import httpx
 
-from ingest.research import check, extract, fetch, form, hosts, joined, plan, prepare, report, review, roles, sealed, shown
+from ingest.research import check, extract, fetch, form, hosts, joined, measure, plan, prepare, report, review, roles, sealed, shown
 
 MAX_RESULT = 60_000_000  # bytes; a run hands its sessions at most some millions of characters
 # An Overview's three reading sessions open at most fetch.MAX_DOCUMENTS each (ADR-0116 §8): 36. The entries of the result's
@@ -199,6 +199,7 @@ def _planned(result: Mapping[str, Any], request: Mapping[str, Any]) -> Row:
     record = _record(result, MAX_PLANNED_DOCUMENTS)
     judged = report.judged(answers, given, made, record, request)
     body = {**report.body(judged, record, made, given, queries, usage, request["country"]), "methods": result["methods"], "review": []}
+    body["record"]["measure"] = measure.checked(result["measure"])
     if len(json.dumps(body, ensure_ascii=False)) > MAX_PLANNED_BODY:
         raise ValueError("a body larger than a run can write")
     counts = body["record"]["counts"]

@@ -23,7 +23,6 @@ from ingest.research import check, doubts, findings, form, gaps, plan, reader, r
 TBILISI = dt.timezone(dt.timedelta(hours=4))
 PLAN, STATE = "plan.json", "rounds.json"
 MOST_THIN = 6  # answered questions the lead researcher may send out again
-MOST_MINUTES = 230  # of the job when a third round starts: the review, the corrections and the editor need the rest
 LEAD_SECOND_SCHEMA = form.object_of(questions=plan.MORE_SCHEMA["properties"]["questions"], thin=form.list_of(form.text_of(4), MOST_THIN))
 _ASKED = ("id", "question", "main", "where", "search_en", "search_local")
 MOST_TITLE = 200
@@ -114,13 +113,6 @@ def still_open(folder: Path, found: findings.Found, country: str) -> list[gaps.G
     return gaps.after(the_plan(folder).questions, found.statements, sessions, country)
 
 
-def never_answered(folder: Path, found: findings.Found) -> bool:
-    """Questions whose every session ended without an answer: the run has no report then."""
-    sent = given(folder)
-    asked = {q for session in roles.READING for q in sent.get(session, ())}  # one of the lead's later questions may fail alone
-    return any(all(found.named[session] is None for session, ids in sent.items() if q in ids) for q in asked)
-
-
 def draft_for_the_lead(folder: Path, country: str) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """What the lead researcher sees after the first round: its plan with what is open, the counts, and the statements
     that held. No word of a page but what stands in a statement."""
@@ -149,7 +141,7 @@ def second(folder: Path, country: str, now: dt.datetime) -> dict[str, list[str]]
         _write(folder / PLAN, made.kept())
     left = [gap.question for gap in still_open(folder, found, country) if gap.question in {q["id"] for q in made.questions[:before]}]
     ids = [*left, *(q for q in thin if q not in left), *(q["id"] for q in made.questions[before:])]
-    shares = dict(zip(roles.AGAIN, gaps.split(ids, len(roles.AGAIN))))
+    shares = dict(zip(roles.AGAIN, gaps.split(ids, len(roles.AGAIN)))) if _has_time(folder, now, *roles.AGAIN) else {}
     _send(folder, shares, {session: _material(folder, made, found, country, share, now) for session, share in shares.items()})
     return shares
 
@@ -158,12 +150,17 @@ def third(folder: Path, country: str, now: dt.datetime) -> list[str]:
     """The questions of the third round: the main ones that are still open, when time and money are left for it."""
     found = found_so_far(folder)
     ids = gaps.main_open(still_open(folder, found, country))
-    minutes = (now - dt.datetime.fromisoformat(_read(folder / STATE)["started"])).total_seconds() / 60
     rest = roles.MOST_USD[roles.THIRD] + roles.AFTER_THE_ROUNDS_USD
-    if not ids or not 0 <= minutes < MOST_MINUTES or spent(folder) + rest > roles.MOST_USD_A_RUN:
+    if not ids or not _has_time(folder, now, roles.THIRD) or spent(folder) + rest > roles.MOST_USD_A_RUN:
         return []
     _send(folder, {roles.THIRD: ids}, {roles.THIRD: _material(folder, the_plan(folder), found, country, ids, now)})
     return ids
+
+
+def _has_time(folder: Path, now: dt.datetime, *sessions: str) -> bool:
+    """These sessions, the review and the editor still fit into the job. A clock that went back is no time."""
+    minutes = (now - dt.datetime.fromisoformat(_read(folder / STATE)["started"])).total_seconds() / 60
+    return 0 <= minutes <= roles.latest_start(*sessions)
 
 
 def spent(folder: Path) -> float:
