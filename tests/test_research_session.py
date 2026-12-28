@@ -1038,6 +1038,43 @@ def test_our_own_hook_before_a_search_holds_the_cap_for_each_session(tmp_path: P
         shown.hook(answered, tmp_path, tmp_path / "none", 1, session="georgian")  # the session's name is one of the fixed ones
 
 
+def searched(monkeypatch: pytest.MonkeyPatch, folder: Path, given: object, session: str = "law", cap: str = "9") -> int:
+    monkeypatch.setattr("sys.stdin", io.StringIO(given if isinstance(given, str) else json.dumps(given)))
+    return shown.main(["before", str(folder), session, cap])
+
+
+def test_the_words_of_a_search_that_is_let_through_are_kept_and_never_printed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                              capsys: pytest.CaptureFixture[str]) -> None:
+    """The owner's order of 2026-12-28, point 5: code counts the searches behind a question from this record."""
+    assert shown.queries(tmp_path, "law") == []
+    said = ["SECRET  words\n\u2028of one", "ბანკის რეზოლუცია", "x" * 900]
+    for words in said:
+        assert searched(monkeypatch, tmp_path, {"tool_name": "WebSearch", "tool_input": {"query": words}}, cap="3") == 0
+    assert searched(monkeypatch, tmp_path, {"tool_input": {"query": "one too many"}}, cap="3") == shown.BLOCK
+    assert searched(monkeypatch, tmp_path, {"tool_input": {"query": "another session's"}}, "sector") == 0
+    assert shown.queries(tmp_path, "law") == ["SECRET words of one", "ბანკის რეზოლუცია", "x" * shown.MAX_QUERY]
+    assert shown.queries(tmp_path, "sector") == ["another session's"]
+    assert capsys.readouterr() == ("", shown.REFUSED + "\n")  # of the one that was refused
+    with (tmp_path / shown.QUERIES).open("a", encoding="utf-8") as file:
+        file.write('["law", "half a li')  # still being written
+    assert len(shown.queries(tmp_path, "law")) == 3
+    assert "SECRET" not in "".join((tmp_path / name).read_text(encoding="utf-8") for name in (shown.TRIED,))
+
+
+@pytest.mark.parametrize("given", ["", "not json", "[]", "{}", {"tool_input": None}, {"tool_input": {}}, {"tool_input": {"query": 5}},
+                                   {"tool_input": {"query": ["SECRET"]}}, {"tool_input": {"query": " \n"}}, "[" * 100_000], ids=lambda g: str(g)[:30])
+def test_a_search_whose_words_cannot_be_read_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+                                                        given: object) -> None:
+    assert searched(monkeypatch, tmp_path, given) == shown.BLOCK
+    assert capsys.readouterr() == ("", shown.REFUSED + "\n") and shown.queries(tmp_path, "law") == []
+
+
+def test_a_search_whose_words_cannot_be_kept_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / shown.QUERIES).mkdir()  # no file can be written there
+    assert searched(monkeypatch, tmp_path, {"tool_input": {"query": "SECRET words"}}) == shown.BLOCK
+    assert capsys.readouterr() == ("", shown.REFUSED + "\n")
+
+
 @pytest.mark.parametrize("arguments", [
     ["{folder}", "law"], ["{folder}"], [], ["{folder}", "law", "2", "more"],
     ["{folder}", "georgian", "2"], ["{folder}", "../law", "2"], ["{folder}", "law", "0"], ["{folder}", "law", "-1"], ["{folder}", "law", "two"],
