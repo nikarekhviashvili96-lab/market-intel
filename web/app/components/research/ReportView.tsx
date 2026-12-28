@@ -201,6 +201,56 @@ function PartView({ part, body }: { part: Part; body: ReportBody }) {
   );
 }
 
+/** What the check did not accept, closed until it is asked for and never dressed as a statement of the report. */
+function LeftOutList({ list, body }: { list: NonNullable<ReportBody["leftOut"]>; body: ReportBody }) {
+  return (
+    <details className={`${CARD} min-w-0`} data-testid="research-left-out">
+      <summary className={`type-card-title flex min-h-11 cursor-pointer items-center ${body.language === "ka" ? "keep-case" : ""}`}>
+        {list.heading} ({list.statements.length})
+      </summary>
+      <p className="pt-2 text-sm font-medium text-warn">{list.note}</p>
+      <div className="flex flex-col divide-y">
+        {list.statements.map((s) => (
+          // no anchor: no sentence of the report may lead here
+          <div key={s.id} className="flex min-w-0 flex-col gap-2 py-4 last:pb-0">
+            {s.rules.map((rule) => (
+              <p key={rule} className="text-sm font-medium">
+                {rule}
+              </p>
+            ))}
+            {s.text ? <p className={`${TEXT} text-ink-2 [overflow-wrap:anywhere]`}>{s.text}</p> : null}
+            {s.fields.map((field) => (
+              <p key={field} className={`${TEXT} text-ink-2 [overflow-wrap:anywhere]`}>
+                {field}
+              </p>
+            ))}
+            {s.quotes.map((q, i) => (
+              <div key={i} className={`grid gap-x-6 gap-y-2 border-l pl-3 ${q.translation ? "sm:grid-cols-2" : ""}`}>
+                <blockquote className={`${TEXT} text-ink-2 [overflow-wrap:anywhere]`}>{q.text}</blockquote>
+                {q.translation ? (
+                  <p className={`${TEXT} text-ink-2 [overflow-wrap:anywhere]`}>
+                    <span className="font-semibold">{body.texts.ai_translation}: </span>
+                    {q.translation}
+                  </p>
+                ) : null}
+              </div>
+            ))}
+            <p className={`${QUIET} break-words`}>
+              {[s.id, s.part].filter((x) => x !== null).join(" · ")}
+              {s.sources.length ? (
+                <>
+                  {" · "}
+                  <Sources sources={s.sources} />
+                </>
+              ) : null}
+            </p>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
 export default function ReportView({ report }: { report: Report }) {
   const { body, request } = report;
   const facts = [MODES[request.mode], dayOf(report.createdAt), ...reportFacts(body)].filter((f) => f !== null);
@@ -229,6 +279,11 @@ export default function ReportView({ report }: { report: Report }) {
           </p>
         ) : null}
       </header>
+      {body.checkNotice ? (
+        <p className={`${CARD} text-sm font-semibold`} data-testid="research-check-notice">
+          {body.checkNotice}
+        </p>
+      ) : null}
       {body.notice ? (
         <p className={`${CARD} text-sm font-semibold`} data-testid="research-notice">
           {body.notice}
@@ -251,6 +306,7 @@ export default function ReportView({ report }: { report: Report }) {
           </div>
         </section>
       ) : null}
+      {body.leftOut?.statements.length ? <LeftOutList list={body.leftOut} body={body} /> : null}
     </article>
   );
 }

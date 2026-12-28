@@ -77,15 +77,25 @@ so Research stays stopped and no Overview is started.** Read in the run's public
   starts the client. **The three commands and the one skill were not reproduced and are not explained.** The proof
   is unchanged and **the STOP below stays**. *Ordered by the owner the same day and built:* the clean room
   gets the same two environment names, and a name beyond it is a note with counts instead of a FAIL when the session
-  has no tool to use it with (the tables below; [[PLAN-0016-research]], deviations, 2026-12-28). **That probe has not
-  run yet; the STOP below stays.**
+  has no tool to use it with (the tables below; [[PLAN-0016-research]], deviations, 2026-12-28). **That probe ran
+  on 28 December 2026 at 11:55 in Tbilisi (run 52251867399, on `main` at e33dabb): 18 lines PASS, none FAIL.** Among
+  them `no-unsafe-tool: PASS` and `no-project-skills-or-agents: PASS (plug-ins: client's own inside 1)`; the notes:
+  `clean-room: commands 52, skills 18, agents 6, plug-ins 0`, `beyond-clean-room: commands 3, skills 2, agents 0`,
+  `ended as error_max_turns`, `the result's error strings hold the marker: no`, `error strings: 1`. With the two
+  environment names the clean room lists the one agent too; the three commands and now two skills are still not
+  explained, and the session has no tool to use them with. The marker word stands 0 times in the 2,143-line public log.
 - The session made to fail on purpose: `NOTE failed-session: ended as error_max_turns`, `the result's error strings
   hold the marker: no`, `error strings: 1`. The whole public log of the run (2,025 lines) was searched for the marker
   word and for each of its parts: 0 lines. What the action printed for that session is the fixed sentence
   "Execution failed: Reached maximum number of turns (1)" and the same inside "Action failed with error: …". This
   shows one kind of failure only (too few turns); a session that fails in another way was not tried.
 
-> **STOP — do not start the first Overview yet (2026-12-27).** The program that runs the model inside GitHub (the
+> **The STOP is lifted for the owner's FIRST Overview only (2026-12-28, the owner's order of that day).** Its two
+> conditions held in run 52251867399: every PROOF line PASS, and the error strings of the session made to fail do not
+> hold the marker. The owner starts that Overview; no agent does. After it the STOP below holds again until the owner
+> says otherwise. What stays unknown: how a session fails in any way other than its turn limit.
+>
+> **STOP — for every Overview after the first (2026-12-27; it held for the first too until 2026-12-28).** The program that runs the model inside GitHub (the
 > pinned `claude-code-action`) was read in its own source. With full output off it prints no text of a session that
 > ends well: only fixed words, counts and the model's name. But **when a session fails, it prints error text that the
 > model's client hands it** (`Execution failed: …`, `Action failed with error: …`), and neither its source nor the
@@ -238,7 +248,7 @@ What you type as country and topic goes to a web search as typed; the form says 
 
 ## 3. Start the first Overview
 
-**Not yet: see the STOP at the top of this page.** When it is lifted: one command, with the id from step 2 in place of `<id>`:
+**Open for the first Overview since 2026-12-28; see the top of this page.** One command, with the id from step 2 in place of `<id>`:
 
 ```bash
 gh workflow run research.yml -f mode=overview -f request=<id>
@@ -257,6 +267,12 @@ there.
 - When `store` is green its log ends with `research: stored: … statements given, … left out by the check, … removed by
   the review, … documents`, and the report stands at the top of the list on
   <https://market-intel-gold.vercel.app/regulatory/research>.
+- **What the check left out** (the owner's order of 2026-12-28): when anything was left out, a notice stands on top of
+  the report — "The check by code: … statements given, … left out." At the very end, closed until you open it, stands
+  "Left out by the check": each such statement with the rule it broke. None of it is reliable. A report is refused
+  only when more than half of the statements are left out, or an answer is missing or has a wrong form.
+- **The run's public log** says in fixed words and numbers: for each reading session the documents opened and the
+  characters read (a passage read twice counts once), the statements given and left out, and how many broke each rule.
 - When the run is red, the same list shows the request as "Refused" with one plain reason, or still as "Not run yet"
   when the run stopped before it could store anything.
 

@@ -25,7 +25,7 @@ export const REFUSALS: Record<string, string> = {
   plain_text: "An answer held markup, a web address or hidden characters.",
   document_not_read: "A statement named a document that was not read for it.",
   quote_not_read: "A quotation does not stand in what was read.",
-  too_many_failed: "More than 1 in 10 statements failed the check.",
+  too_many_failed: "More than half of the statements failed the check.",
   conclusion_length: "The conclusions are too long.",
   conclusion_basis: "The conclusions do not rest on statements that passed.",
   comparison_rows: "The comparison does not have each requirement exactly once.",
@@ -64,12 +64,18 @@ export type Part = {
   missing: string[];
   documents: Source[];
 };
+/** One entry of "Left out by the check": what a session gave and the check did not accept, with the rules it broke. */
+export type LeftOut = { id: string; part: string | null; text: string | null; fields: string[]; quotes: Quote[]; sources: Source[]; rules: string[] };
 export type ReportBody = {
   language: "en" | "ka";
   parts: Part[];
   notes: string[];
+  /** How many statements were given and how many the check left out. */
+  checkNotice: string | null;
   notice: string | null;
   removed: { heading: string; statements: (Statement & { sentence: string | null })[] } | null;
+  leftOut: { heading: string; note: string; statements: LeftOut[] } | null;
+  /** What the report itself rests on; a document only a left-out statement names is not one of them. */
   sources: Source[];
   methods: { name: string; version: number }[];
   marks: Record<string, string>;
@@ -92,7 +98,8 @@ export const NOT_ESTABLISHED = "could not be established";
 
 // A body that is not the run's must not make the page huge: above these totals, over all parts and the removed list, it is
 // no report. A run stores far less (ingest/research/form/__init__.py): a Comparison with two standards has six sessions of at
-// most 80 statements with at most 4 quotes each, so 480 and 1,920, or 960 and 3,840 if every one were also removed.
+// most 80 statements with at most 4 quotes each, so 480 and 1,920, or 960 and 3,840 if every one were also removed. A statement
+// the check left out stands in its own list instead of its part (a comparison's fallen row in both, without its quotes).
 const MAX_STATEMENTS = 2000;
 const MAX_QUOTES = 8000;
 const MAX_ENTRIES = 100;
@@ -126,7 +133,7 @@ function honest(s: Record<string, unknown>, known: Known): boolean {
 
 /** Every statement of the body is honest, and there are not more of them than a run could store. */
 function acceptable(raw: Record<string, unknown>, known: Known): boolean {
-  const holders = [...many(raw.parts), raw.removed].filter(isRecord);
+  const holders = [...many(raw.parts), raw.removed, raw.left_out].filter(isRecord);
   const lists = holders.map((h) => (Array.isArray(h.statements) ? (h.statements as unknown[]) : []));
   if (lists.reduce((n, l) => n + l.length, 0) > MAX_STATEMENTS) return false;
   const statements = lists.flat().filter(isRecord);
@@ -165,6 +172,12 @@ const readStatements = (raw: unknown, known: Known) =>
     .map((s) => readStatement(s, known))
     .filter(present);
 
+function readLeftOut(raw: unknown, known: Known): LeftOut | null {
+  const s = readStatement(raw, known);
+  if (!s || !isRecord(raw)) return null;
+  return { id: s.id, part: text(raw.part), text: s.text, fields: strings(raw.fields), quotes: s.quotes, sources: s.sources, rules: strings(raw.rules) };
+}
+
 function readPart(raw: unknown, known: Known): Part | null {
   if (!isRecord(raw)) return null;
   const [id, heading] = [text(raw.id), text(raw.heading)];
@@ -200,6 +213,8 @@ export function parseReportBody(raw: unknown): ReportBody | null {
     .filter(present);
   if (!parts.length) return null;
   const removed = isRecord(raw.removed) ? raw.removed : null;
+  const leftOut = isRecord(raw.left_out) ? raw.left_out : null;
+  const unlisted = new Set(many(raw.documents, MAX_STATEMENTS).flatMap((d) => (isRecord(d) && d.listed === false ? [d.number] : [])));
   const methods = many(raw.methods)
     .map((m) => (isRecord(m) && text(m.name) && typeof m.version === "number" ? { name: text(m.name)!.replaceAll("-", " "), version: m.version } : null))
     .filter(present);
@@ -208,6 +223,7 @@ export function parseReportBody(raw: unknown): ReportBody | null {
     language: raw.language === "ka" ? "ka" : "en",
     parts,
     notes: strings(raw.notes),
+    checkNotice: text(raw.check_notice),
     notice: text(raw.notice),
     removed: removed
       ? {
@@ -220,7 +236,16 @@ export function parseReportBody(raw: unknown): ReportBody | null {
             .filter(present),
         }
       : null,
-    sources,
+    leftOut: leftOut
+      ? {
+          heading: text(leftOut.heading) ?? "Left out by the check",
+          note: text(leftOut.note) ?? "Not reliable, and no part of the report.",
+          statements: many(leftOut.statements, MAX_STATEMENTS)
+            .map((s) => readLeftOut(s, known))
+            .filter(present),
+        }
+      : null,
+    sources: sources.filter((s) => !unlisted.has(s.number)),
     // several sessions use one method: it is named once
     methods: methods.filter((m, i) => methods.findIndex((o) => o.name === m.name && o.version === m.version) === i),
     marks: isRecord(raw.marks) ? Object.fromEntries(Object.entries(raw.marks).flatMap(([k, v]) => (text(v) ? [[k, text(v)!]] : []))) : {},

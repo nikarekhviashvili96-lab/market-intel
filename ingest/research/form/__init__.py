@@ -26,6 +26,7 @@ LABELS: dict[str, dict[str, str]] = _FORM["labels"]
 TEXTS: dict[str, dict[str, str]] = _FORM["texts"]
 REVIEW_REASONS: dict[str, dict[str, str]] = _FORM["review_reasons"]
 REFUSALS: dict[str, dict[str, str]] = _FORM["refusals"]
+RULES: dict[str, dict[str, str]] = _FORM["rules"]  # the check's own names of its rules → plain words
 GLOSSARY: list[dict[str, str]] = _read("glossary.json")
 GRADES: dict[str, Any] = _read("grades.json")
 # What the form stores as a request's topic (web/lib/research-request.ts; a test holds the two lists together).
