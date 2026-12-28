@@ -1,7 +1,9 @@
 // The owner's reports and requests, newest first, as the newsletter's small cards (SPEC-0025 REQ-2501, REQ-2517): the
 // mode, "Country — topic", the first point, the size — or "Refused" with its reason, or "Not run yet" with the request's
-// id. `cards` null: they could not be read. Every stored string is a text node.
+// id. Under each card its Start and Delete (T8), outside the card, which is one link. `cards` null: they could not be
+// read. Every stored string is a text node.
 import IssueCard, { CARD_GRID } from "@/app/components/issues/IssueCard";
+import ResearchActions from "./ResearchActions";
 import type { Card } from "@/lib/research";
 
 export default function ResearchList({ cards }: { cards: Card[] | null }) {
@@ -14,9 +16,12 @@ export default function ResearchList({ cards }: { cards: Card[] | null }) {
   }
   return (
     <ul className={CARD_GRID} data-testid="research-list">
-      {cards.map(({ key, ...card }) => (
-        <li key={key} className="min-w-0">
-          <IssueCard {...card} />
+      {cards.map(({ key, reported, ...card }) => (
+        <li key={key} className="flex min-w-0 flex-col gap-1.5">
+          <div className="flex-1">
+            <IssueCard {...card} />
+          </div>
+          <ResearchActions request={key} title={card.title} reported={reported} />
         </li>
       ))}
     </ul>

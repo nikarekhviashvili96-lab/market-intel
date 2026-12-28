@@ -77,7 +77,8 @@ export type ReportBody = {
 };
 export type Request = { id: string; createdAt: string | null; mode: Mode; country: string; topic: string };
 export type Report = { id: number; createdAt: string | null; request: Request; body: ReportBody };
-export type Card = { key: string; href: string | null; label: string; state: string | null; title: string; point: string | null; facts: string[] };
+/** `key` is the request's id; `reported` is false while it has no report, good or refused. */
+export type Card = { key: string; reported: boolean; href: string | null; label: string; state: string | null; title: string; point: string | null; facts: string[] };
 
 /** The sentences the page puts at a statement, when a stored body brings none: the form's own in English. */
 const TEXTS = {
@@ -256,7 +257,7 @@ export const dayOf = (iso: string | null) => (iso ? DATE.format(new Date(iso)) :
 /** One card of the list. A request without a report says so and shows its id; a refused one shows its reason; neither
  *  has a page to open. */
 export function cardOf(request: Request, stored: Record<string, unknown> | undefined): Card {
-  const head = { key: request.id, label: MODES[request.mode], title: requestTitle(request) };
+  const head = { key: request.id, reported: stored !== undefined, label: MODES[request.mode], title: requestTitle(request) };
   const day = dayOf(request.createdAt);
   const asked = day ? [`Asked ${day}`] : [];
   if (!stored) return { ...head, href: null, state: "Not run yet", point: `Request ${request.id}`, facts: asked };
