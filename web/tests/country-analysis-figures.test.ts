@@ -13,11 +13,13 @@ type Figure = { id: string; digits: number; from?: string };
 type Listed = { slug: string; name: string; key: string[]; figures: Figure[]; forecasts: Figure[]; notGiven: string[]; news: string };
 const listed = Object.values(analysis.countries) as Listed[];
 const listedOf = (c: Country) => listed.find((l) => l.slug === c.slug)!;
-/** The pages of PLAN-0015 have no analysis: SPEC-0018 REQ-1810 names the seven pages it is written for. */
-const NOT_WRITTEN = ["euro-area", "japan", "united-kingdom"];
-const WRITTEN = COUNTRIES.filter((c) => !NOT_WRITTEN.includes(c.slug));
-/** Its page shows FRED's figures, which no writer is given: the text has other publishers' (the owner, 2026-12-28). */
-const OTHER_FIGURES = ["united-states"];
+const WRITTEN = COUNTRIES;
+/** Their pages show FRED's figures, which no writer is given: the text has other publishers' (the owner, 2026-12-28). A
+ *  figure of such a page that is not FRED's may be given too, and is said with its publisher like the rest. */
+const OTHER_FIGURES = ["united-states", "euro-area", "united-kingdom", "japan"];
+const OWN_AND_GIVEN: Record<string, string[]> = {
+  "united-states": [], "euro-area": ["ECBUNEMPEA"], "united-kingdom": ["IMFCPIYOYGBR"], japan: ["IMFCPIYOYJPN"],
+};
 
 const seriesOf = (t: TileSpec): string => {
   if ("base" in t) return t.base;
@@ -31,20 +33,21 @@ const digitsOf = (id: string, digits?: number) =>
   /(USD|EUR)$/.test(id) ? headlineOf(id, "one per other", "", digits).digits : headlineOf(id, "Percent", "%").digits;
 
 describe("the figures a country's analysis is written from", () => {
-  it("names the seven country pages, each once", () => {
-    expect(Object.keys(analysis.countries)).toEqual(["kz", "uz", "kg", "am", "az", "ge", "us"]);
+  it("names the ten country pages, each once", () => {
+    expect(Object.keys(analysis.countries)).toEqual(["kz", "uz", "kg", "am", "az", "ge", "us", "ea", "gb", "jp"]);
     expect(sorted(listed.map((l) => l.slug))).toEqual(sorted(WRITTEN.map((c) => c.slug)));
-    // every other page is named here, so a new country page must either get its list or be added on purpose
-    expect(sorted(COUNTRIES.map((c) => c.slug).filter((s) => !listed.some((l) => l.slug === s)))).toEqual(NOT_WRITTEN);
   });
 
-  it.each(WRITTEN.filter((c) => OTHER_FIGURES.includes(c.slug)).map((c) => [c.name, c] as const))("%s: none of the page's figures, and each other one with its publisher", (_, c) => {
+  it.each(WRITTEN.filter((c) => OTHER_FIGURES.includes(c.slug)).map((c) => [c.name, c] as const))("%s: none of FRED's figures, and each given one with its publisher", (_, c) => {
     const l = listedOf(c);
     const page = [...c.keyFigures.tiles, ...[...c.indicators, ...c.more].flatMap((g) => g.tiles)].map(seriesOf);
     expect(l.name).toBe(c.name);
     expect(l.notGiven.filter((id) => !page.includes(id))).toEqual([]);
-    expect(c.keyFigures.tiles.map(seriesOf).filter((id) => !l.notGiven.includes(id))).toEqual([]);
-    expect([...l.figures, ...l.forecasts].filter((f) => page.includes(f.id))).toEqual([]);
+    const own = [...l.figures, ...l.forecasts].map((f) => f.id).filter((id) => page.includes(id));
+    expect(own).toEqual(OWN_AND_GIVEN[c.slug]);
+    // every figure of the page is either given or named as not given, so FRED's is never forgotten
+    expect(page.filter((id) => !own.includes(id) && !l.notGiven.includes(id) && (c.slug !== "united-states" || c.keyFigures.tiles.map(seriesOf).includes(id)))).toEqual([]);
+    expect(l.notGiven.filter((id) => own.includes(id))).toEqual([]);
     expect(l.figures.filter((f) => !f.from)).toEqual([]);
     expect(l.key.filter((id) => !l.figures.some((f) => f.id === id))).toEqual([]);
   });

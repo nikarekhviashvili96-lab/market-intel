@@ -160,6 +160,29 @@ def test_a_publisher_is_named_for_its_figure_only_never_as_one_that_acts(text: s
     assert "outside event" in rules(answer, facts)
 
 
+EURO = [("ECBDEPOSITRATE", "ECB deposit facility rate", "Key ECB Interest Rate: Deposit Facility", "2.00%", "Dec 27, 2026",
+         "European Central Bank - Data Portal statistics", "ECB"),
+        ("IMFCPIYOYEMU", "Euro area CPI, YoY", "Harmonised Index of Consumer Prices of the Euro Area", "2.1%", "Nov 2026",
+         "International Monetary Fund", "IMF")]
+
+
+@pytest.mark.parametrize(("text", "wrong"), [
+    ("The ECB deposit facility rate was 2.00% on Dec 27, 2026, according to the ECB.", []),
+    ("According to the ECB, the deposit facility rate in the euro area was 2.00% on Dec 27, 2026.", []),
+    ("The ECB deposit facility rate was 2.00% on Dec 27, 2026.", []),  # its own name says whose it is
+    ("The deposit facility rate was 2.00% on Dec 27, 2026.", ["source"]),
+    ("The ECB kept the deposit facility rate at 2.00% on Dec 27, 2026, according to the ECB.", ["outside event"]),
+    ("The Bank of England keeps the rate at 2.00% as of Dec 27, 2026, according to the ECB.", ["unknown name"]),
+])
+def test_the_ecbs_own_rate_is_said_by_its_name_with_the_ecb_as_its_publisher(text: str, wrong: list[str]) -> None:
+    facts = {"country": {"name": "Euro area", "adjectives": ["European"]}, "news": [], "news_note": None, "figures": [
+        {"id": i, "name": name, "title": title, "units": "Percent", "value_text": value, "period_text": period, "frequency": "daily",
+         "source": source, "forecast": False, "say_source": say} for i, name, title, value, period, source, say in EURO]}
+    long = "The level of prices matters for what households in the euro area can buy with their income, and for what banks earn."
+    answer = {"sentences": [s(text, figures=("ECBDEPOSITRATE",)), *[s(long, "meaning") for _ in range(5)]]}
+    assert [r for r in rules(answer, facts) if r != "length"] == wrong
+
+
 def test_a_sentence_may_begin_with_according_only_where_a_publisher_is_to_be_said() -> None:
     answer, facts = united_states()
     answer["sentences"][0]["text"] = "According to the IMF, inflation in the United States was 9.8% in November 2026."

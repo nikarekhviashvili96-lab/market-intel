@@ -35,6 +35,9 @@ on:
           - az
           - ge
           - us
+          - ea
+          - gb
+          - jp
       # A start that names no mode is the probe: a bare press under Actions can never spend a real run. The site's
       # Generate names `generate` itself (web/lib/country-generate.ts).
       mode:
@@ -99,7 +102,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           COUNTRY: ${{ inputs.country }}
         run: |
-          case "$COUNTRY" in kz|uz|kg|am|az|ge|us) ;; *) echo "limits: the country is not one of the fixed list"; exit 2 ;; esac
+          case "$COUNTRY" in kz|uz|kg|am|az|ge|us|ea|gb|jp) ;; *) echo "limits: the country is not one of the fixed list"; exit 2 ;; esac
           "$(bash scripts/venv_python.sh)" -m ingest.analysis_limits "$COUNTRY"
       - name: News and the Radar only (prices stay at the last close)
         if: steps.mode.outputs.mode == 'generate'
@@ -115,7 +118,7 @@ jobs:
           INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
           COUNTRY: ${{ inputs.country }}
         run: |
-          case "$COUNTRY" in kz|uz|kg|am|az|ge|us) ;; *) echo "facts: the country is not one of the fixed list"; exit 2 ;; esac
+          case "$COUNTRY" in kz|uz|kg|am|az|ge|us|ea|gb|jp) ;; *) echo "facts: the country is not one of the fixed list"; exit 2 ;; esac
           "$(bash scripts/venv_python.sh)" -m ingest.analysis_facts "$COUNTRY" facts.json "$RUNNER_TEMP/keep.json"
       # Probe mode only (PLAN-0014 T5; ingest/analysis_probe.py). In place of the facts: a harmless facts.json with a
       # control value, and a random value on three routes the writer must not reach — a file in each of two denied

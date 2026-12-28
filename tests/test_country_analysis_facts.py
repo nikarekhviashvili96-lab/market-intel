@@ -7,6 +7,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -168,6 +169,47 @@ def test_the_united_states_gets_other_publishers_figures_each_with_the_name_to_s
                     "IMFWEOGDPFUSA:2026": ("2.2%", "2026", None)}, "nothing of FRED's"
     assert built.facts["news_note"] == A.NOTE_NONE_STORED
     assert not any("say_source" in f for f in build("kz", KZ).facts["figures"]), "the pages with figures of their own are as before"
+
+
+def registry(id_: str) -> str:
+    """The series' source, as the migrations have it."""
+    for path in sorted((Path(__file__).parents[1] / "supabase/migrations").glob("*.sql")):
+        if m := re.search(rf"\('{id_}', '(\w+)'", path.read_text(encoding="utf-8")):
+            return m[1]
+    raise AssertionError(id_)
+
+
+@pytest.mark.parametrize(("country", "said"), [
+    ("ea", {"ECBDEPOSITRATE": "ECB", "IMFCPIYOYEMU": "IMF", "WBGDPGROWTHEMU": "World Bank", "ECBUNEMPEA": "ECB"}),
+    ("gb", {"IMFCPIYOYGBR": "IMF", "WBGDPGROWTHGBR": "World Bank", "WBUNEMPGBR": "World Bank"}),
+    ("jp", {"IMFCPIYOYJPN": "IMF", "WBGDPGROWTHJPN": "World Bank", "WBUNEMPJPN": "World Bank"}),
+])
+def test_the_three_other_large_economies_get_figures_outside_fred_each_with_its_publisher(country: str, said: dict[str, str]) -> None:
+    page, sources = A.COUNTRIES[country], {"IMF": "imf", "World Bank": "wbdata", "ECB": "ecbdata"}
+    assert {f["id"]: f["from"] for f in page["figures"]} == said
+    assert {id_: registry(id_) for id_ in said} == {id_: sources[name] for id_, name in said.items()}, "the name said is the source's"
+    assert {registry(f["id"]) for f in page["forecasts"]} == {"imf"}
+    freds = [row(id_, "2026-11-01", 2.0, source="fred") for id_ in page["notGiven"]]
+    rows = [*freds, *(row(id_, "2026-11-01", 2.0, source=registry(id_)) for id_ in said)]
+    built = build(country, rows)
+    assert {f["id"]: f["say_source"] for f in built.facts["figures"]} == said, "nothing of FRED's"
+    assert build(country, freds).refused == A.REFUSED_NO_FIGURE
+
+
+def test_the_news_of_the_three_are_of_authorities_whose_terms_allow_it() -> None:
+    ecb = [replace(item(s, t, region="global"), link=f"https://{h}/{n}") for n, (s, t, h) in enumerate([
+        ("ecb", "Monetary policy decisions", "www.ecb.europa.eu"), ("ecb", "ECB selects design for new euro banknotes", "www.ecb.europa.eu"),
+        ("ecb", "ECB adopts opinions on appointment of its future President and two Executive Board members", "www.ecb.europa.eu"),
+        ("eba", "EU/EEA banks maintain strong profitability as lending growth continues at pace", "www.eba.europa.eu"),
+        ("srb", "Bank capital in resolution", "www.srb.europa.eu"), ("fed", "Federal Reserve issues FOMC statement", "www.federalreserve.gov")])]
+    rows = [row("IMFCPIYOYEMU", "2026-11-01", 2.1, source="imf")]
+    assert {n["title"] for n in build("ea", rows, ecb).facts["news"]} == {
+        "Monetary policy decisions", "EU/EEA banks maintain strong profitability as lending growth continues at pace"}
+    boe = [replace(item("boe", "Monetary policy summary and minutes", region="global"), link="https://www.bankofengland.co.uk/1")]
+    british = build("gb", [row("IMFCPIYOYGBR", "2026-11-01", 3.4, source="imf")], boe)
+    assert british.facts["news"] == [] and british.facts["news_note"] == A.NOTE_NONE_USED and british.keep["withheld"] == 1
+    japanese = build("jp", [row("IMFCPIYOYJPN", "2026-11-01", 2.9, source="imf")], [*ecb, *boe])
+    assert japanese.facts["news"] == [] and japanese.facts["news_note"] == A.NOTE_NONE_STORED
 
 
 # titles of the Federal Reserve's public feed, read on 2026-12-28
