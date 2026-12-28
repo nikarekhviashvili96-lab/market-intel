@@ -170,7 +170,12 @@ EURO = [("ECBDEPOSITRATE", "ECB deposit facility rate", "Key ECB Interest Rate: 
     ("The ECB deposit facility rate was 2.00% on Dec 27, 2026, according to the ECB.", []),
     ("According to the ECB, the deposit facility rate in the euro area was 2.00% on Dec 27, 2026.", []),
     ("The ECB deposit facility rate was 2.00% on Dec 27, 2026.", []),  # its own name says whose it is
+    ("The ECB's deposit facility rate was 2.00% on Dec 27, 2026, according to the ECB.", []),
     ("The deposit facility rate was 2.00% on Dec 27, 2026.", ["source"]),
+    ("According to the IMF, the ECB deposit facility rate was 2.00% on Dec 27, 2026.", ["source"]),
+    ("The ECB deposit facility rate was 2.00% on Dec 27, 2026, according to the IMF.", ["source"]),
+    ("The ECB deposit facility rate was cut to 2.00% on Dec 27, 2026, according to the ECB.", ["movement"]),
+    ("The ECB deposit facility rate was left unchanged at 2.00% on Dec 27, 2026.", ["movement"]),
     ("The ECB kept the deposit facility rate at 2.00% on Dec 27, 2026, according to the ECB.", ["outside event"]),
     ("The Bank of England keeps the rate at 2.00% as of Dec 27, 2026, according to the ECB.", ["unknown name"]),
 ])
