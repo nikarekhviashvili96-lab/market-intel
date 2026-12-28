@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from ingest.research import form, joined, measure, plan, roles, rounds, server, session, skills
+from ingest.research import form, joined, measure, plan, prepare, roles, rounds, server, session, skills
 from tests.test_research_plan import answer, later
 from tests.test_research_rounds import REQUEST, folder, write  # noqa: F401 — `folder` is a fixture
 
@@ -44,26 +44,56 @@ def test_without_a_usable_answer_it_was_not_measured(said: Any) -> None:
     assert measure.count([], found(), plan.first(answer())) is None
 
 
-def test_the_probe_prints_the_counts_and_an_overview_the_same_words_for_every_topic(ready: Path, monkeypatch: pytest.MonkeyPatch,
-                                                                                    capsys: pytest.CaptureFixture[str]) -> None:
-    assert session.main(["measure-draft", str(ready), str(ready / "list.json")]) == 0
-    draft = server.Server(ready, roles.MEASURE).call("read_draft", {})["draft"]
-    assert "Which body?" in draft and "matter 0" in draft and server.DRAFT_DATA in draft
+def asked(folder: Path, request: dict[str, Any]) -> dict[str, Any]:  # noqa: F811
+    """What the measuring session is handed for this request."""
+    (folder / server.REQUEST).write_text(json.dumps(request), encoding="utf-8")
+    assert session.main(["measure-draft", str(folder), str(folder / "list.json")]) == 0
+    draft = server.Server(folder, roles.MEASURE).call("read_draft", {})["draft"]
+    assert draft.startswith(server.DRAFT_DATA)
+    return json.loads(draft.split("\n")[2])
+
+
+def test_only_the_probes_own_request_prints_the_counts(ready: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """S1: a probe of a saved request printed what its topic is."""
+    asked(ready, prepare.PROBE_REQUEST)
     write(ready, roles.MEASURE, found(authority="q1"), 0.05)
-    assert session.main(["measured", str(ready)]) == 0
-    in_an_overview = capsys.readouterr().out
     monkeypatch.setenv("RESEARCH_MODE", "probe")
+    capsys.readouterr()
     assert session.main(["measured", str(ready)]) == 0
     assert capsys.readouterr().out == ("NOTE measure: questions found 1 of 2, points found 0 of 3\n"
                                        "NOTE measure: not found: authority/law, authority/head, fund, fund/size\n")
     assert measure.checked(json.loads((ready / measure.OUTCOME).read_text(encoding="utf-8")))["usd"] == 0.05  # type: ignore[index]
-    monkeypatch.delenv("RESEARCH_MODE")
-    (ready / server.REQUEST).write_text(json.dumps(REQUEST), encoding="utf-8")  # another topic
-    assert session.main(["measure-draft", str(ready), str(ready / "list.json")]) == 0
-    draft = server.Server(ready, roles.MEASURE).call("read_draft", {})["draft"]
-    assert "Which body?" not in draft and "matter" not in draft
-    assert session.main(["measured", str(ready)]) == 0
-    assert capsys.readouterr().out == in_an_overview
+    for mode, request in (("probe", {**prepare.PROBE_REQUEST, "id": "x"}), ("overview", prepare.PROBE_REQUEST), ("probe", REQUEST)):
+        monkeypatch.setenv("RESEARCH_MODE", mode)
+        (ready / server.REQUEST).write_text(json.dumps(request), encoding="utf-8")
+        assert session.main(["measured", str(ready)]) == 0
+        assert capsys.readouterr().out == "research: the measure is done\n"
+
+
+def test_every_topic_gives_the_measuring_session_the_same_work(ready: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """S2: with empty lists for every other topic the length of the step, which is public, told the topic."""
+    saved = {**REQUEST, "topic": "resolution", "own_topic": None}
+    of_the_list = asked(ready, saved)
+    of_another = asked(ready, REQUEST)
+    assert of_the_list == of_another and [entry["id"] for entry in of_another["list"]] == IDS and len(of_another["plan"]) == 18
+    said_, kept_ = [], []
+    for request in (saved, REQUEST):
+        asked(ready, request)
+        write(ready, roles.MEASURE, found(authority="q1"), 0.05)
+        capsys.readouterr()
+        assert session.main(["measured", str(ready)]) == 0
+        said_.append(capsys.readouterr().out)
+        kept_.append((ready / measure.OUTCOME).exists())
+        (ready / measure.OUTCOME).unlink(missing_ok=True)
+    assert said_[0] == said_[1] and kept_ == [True, False]  # the answer for another topic is thrown away
+
+
+def test_the_session_must_answer_every_entry_of_the_owners_list() -> None:
+    entries = measure.entries(json.loads((Path(__file__).parent / "research_measure" / "bank-resolution.json").read_text(encoding="utf-8")))
+    assert len(entries) == measure.ENTRIES == len({entry["id"] for entry in entries})
+    whole = {"found": [{"id": entry["id"], "by": None} for entry in entries]}
+    assert not form.shape_problems(whole, measure.SCHEMA) and form.shape_problems({"found": whole["found"][1:]}, measure.SCHEMA)
+    assert "every entry" in form.task(roles.MEASURE)
 
 
 def test_the_measure_never_harms_a_report(ready: Path) -> None:

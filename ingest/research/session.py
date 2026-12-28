@@ -161,7 +161,8 @@ def open_request(sealed_file: str, folder_name: str) -> int:
         request = json.loads(sealed.open_request(Path(sealed_file).read_bytes(), os.environ.get("RESEARCH_REQUEST_KEY", "")))
         if not isinstance(request, dict) or set(request) != {"id", *prepare.FIELDS}:
             raise prepare.Stop("the request has another shape")
-        if request["id"] == prepare.PROBE_REQUEST["id"] and (request != prepare.PROBE_REQUEST or _mode() != "probe"):
+        is_probe = _mode() == "probe"  # and then no request of the owner's is opened at all
+        if (is_probe or request["id"] == prepare.PROBE_REQUEST["id"]) and (request != prepare.PROBE_REQUEST or not is_probe):
             raise prepare.Stop("the probe's request is not the fixed one")
     except Exception:
         if _mode() == "probe":
@@ -200,6 +201,7 @@ def keep(session: str, folder: str, execution_file: str) -> int:
     (ADR-0116 §1): what the workflow asked for is not taken on trust, in an Overview either."""
     if session not in server.TOOLS and session not in roles.TOOLS:
         raise ValueError("no session of this name")
+    reader.end(Path(folder), session)  # before all else: its reader may still run, when the step was cut off
     found = joined.read_execution(Path(execution_file))
     if session in roles.TOOLS:
         found["usage"] = joined.usage(Path(execution_file))
@@ -387,9 +389,10 @@ def measure_draft(folder_name: str, asked_file: str) -> int:
 
 
 def measured(folder_name: str) -> int:
-    """Counts what was found. Only the probe, whose request is a public text, prints it."""
-    outcome = measure.keep(Path(folder_name))
-    if _mode() != "probe":
+    """Counts what was found. It is printed only when the probe's own request, a public text, is what was asked."""
+    folder = Path(folder_name)
+    outcome = measure.keep(folder)
+    if _mode() != "probe" or _request(folder) != prepare.PROBE_REQUEST:
         print("research: the measure is done")
     elif outcome is None:
         print("NOTE measure: not measured")

@@ -141,7 +141,7 @@ def second(folder: Path, country: str, now: dt.datetime) -> dict[str, list[str]]
         _write(folder / PLAN, made.kept())
     left = [gap.question for gap in still_open(folder, found, country) if gap.question in {q["id"] for q in made.questions[:before]}]
     ids = [*left, *(q for q in thin if q not in left), *(q["id"] for q in made.questions[before:])]
-    shares = dict(zip(roles.AGAIN, gaps.split(ids, len(roles.AGAIN)))) if _has_time(folder, now, *roles.AGAIN) else {}
+    shares = dict(zip(roles.AGAIN, gaps.split(ids, len(roles.AGAIN)))) if _has_room(folder, now, *roles.AGAIN) else {}
     _send(folder, shares, {session: _material(folder, made, found, country, share, now) for session, share in shares.items()})
     return shares
 
@@ -150,17 +150,18 @@ def third(folder: Path, country: str, now: dt.datetime) -> list[str]:
     """The questions of the third round: the main ones that are still open, when time and money are left for it."""
     found = found_so_far(folder)
     ids = gaps.main_open(still_open(folder, found, country))
-    rest = roles.MOST_USD[roles.THIRD] + roles.AFTER_THE_ROUNDS_USD
-    if not ids or not _has_time(folder, now, roles.THIRD) or spent(folder) + rest > roles.MOST_USD_A_RUN:
+    if not ids or not _has_room(folder, now, roles.THIRD):
         return []
     _send(folder, {roles.THIRD: ids}, {roles.THIRD: _material(folder, the_plan(folder), found, country, ids, now)})
     return ids
 
 
-def _has_time(folder: Path, now: dt.datetime, *sessions: str) -> bool:
-    """These sessions, the review and the editor still fit into the job. A clock that went back is no time."""
+def _has_room(folder: Path, now: dt.datetime, *sessions: str) -> bool:
+    """These sessions, the review and the editor still fit into the job and into the run's money, each at its cap. A clock
+    that went back is no time."""
     minutes = (now - dt.datetime.fromisoformat(_read(folder / STATE)["started"])).total_seconds() / 60
-    return 0 <= minutes <= roles.latest_start(*sessions)
+    money = spent(folder) + sum(roles.MOST_USD[name] for name in sessions) + roles.AFTER_THE_ROUNDS_USD
+    return 0 <= minutes <= roles.latest_start(*sessions) and round(money, 6) <= roles.MOST_USD_A_RUN  # not by a sum's last digit
 
 
 def spent(folder: Path) -> float:

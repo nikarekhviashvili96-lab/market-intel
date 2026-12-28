@@ -194,9 +194,11 @@ def day_start(at: dt.datetime) -> dt.datetime:
 def _prepared(env: Mapping[str, str]) -> bytes:
     if env.get("GITHUB_RUN_ATTEMPT") != "1":
         raise Stop("a Research run is never run again: save a new request")
+    if env.get("RESEARCH_MODE") == "probe" and env.get("RESEARCH_REQUEST_ID"):
+        raise Stop("a probe takes no saved request")  # its log says how good the plan is, and so what the request is about
     at = now()
     runs = other_runs(env["GITHUB_REPOSITORY"], at - LOOK_BACK, env.get("GH_TOKEN", ""))
-    if env.get("RESEARCH_MODE") == "probe" and not env.get("RESEARCH_REQUEST_ID"):
+    if env.get("RESEARCH_MODE") == "probe":
         request, single = dict(PROBE_REQUEST), []  # nothing of the owner's is read: the database is not asked
     else:
         with connect() as conn:

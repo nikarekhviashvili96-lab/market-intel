@@ -86,6 +86,9 @@ jobs:
           if [ "$RESEARCH_MODE" = overview ] && [ -z "$RESEARCH_REQUEST_ID" ]; then
             echo "research: stopped: an overview needs a saved request's id"; exit 1
           fi
+          if [ "$RESEARCH_MODE" = probe ] && [ -n "$RESEARCH_REQUEST_ID" ]; then
+            echo "research: stopped: a probe takes no saved request"; exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false

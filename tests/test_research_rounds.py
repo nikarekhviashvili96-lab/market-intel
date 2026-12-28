@@ -244,6 +244,16 @@ def test_a_second_round_that_would_cost_the_report_its_time_does_not_start(folde
     assert rounds.second(folder, "Georgia", NOW + dt.timedelta(minutes=late)) == {"again-1": ["q2"]}
 
 
+@pytest.mark.parametrize(("usd", "starts"), [(2.0, True), (None, True), (2.4, False)])
+def test_a_second_round_that_would_cost_the_report_its_money_does_not_start(folder: Path, usd: float | None, starts: bool) -> None:
+    """S3: it asked for time only. At every session's cap it still fits; a session may end a little above its cap."""
+    answer_all(folder, but=("q2",))
+    for name in (roles.LEAD, *roles.READING):
+        kept_ = json.loads((folder / f"answer-{name}.json").read_text(encoding="utf-8"))
+        write(folder, name, kept_["answer"], usd)
+    assert rounds.second(folder, "Georgia", NOW) == ({"again-1": ["q2"]} if starts else {})
+
+
 def test_a_later_round_adds_statements_and_renumbers_none(folder: Path) -> None:
     answer_all(folder, but=("q2",))
     before = rounds.found_so_far(folder).statements
@@ -442,3 +452,30 @@ def test_a_page_of_one_word_and_thousands_of_headings_is_judged_in_time() -> Non
     got = findings.check_answers(given, record, {"reading-1": ["q1"]})
     assert len(got.statements) == 20 and all(s["article"] is None for s in got.statements)
     assert time.monotonic() - started < 20
+
+
+def test_a_reader_that_outlives_its_session_writes_nothing(tmp_path: Path) -> None:
+    """U1: a step that is cut off may leave its reader running beside the next session's. `keep` ends it, by a mark."""
+    slow = page("<p>A slow page.</p>")
+    old = Web(tmp_path, {"bank.gov.uz/1": page("<p>One.</p>"), "bank.gov.uz/3": page("<p>Three.</p>")})
+    outlived = server.Server(tmp_path, "reading-1")
+    outlived._reader = old.reader("reading-1")
+    outlived._reader.shown.add(["https://bank.gov.uz/1", "https://bank.gov.uz/3", "https://bank.gov.uz/slow"])
+    assert outlived.call("open", {"address": "https://bank.gov.uz/1"})["document"] == 1
+
+    def cut_off(_: Any) -> Any:  # the step ends, and the next session opens a page, while this download goes on
+        assert session.main(["keep", "reading-1", str(tmp_path), str(tmp_path / "none.json")]) == 0
+        web = Web(tmp_path, {"bank.gov.uz/2": page("<p>Two.</p>")})
+        assert web.open("https://bank.gov.uz/2", session="reading-2")["document"] == 2
+        return slow
+
+    old.answers["bank.gov.uz/slow"] = cut_off
+    assert outlived.call("open", {"address": "https://bank.gov.uz/slow"}) == {"not_read": server.FAULT}
+    before = {file.name: file.read_bytes() for file in tmp_path.iterdir()}
+    asked = list(old.asked)
+    assert outlived.call("open", {"address": "https://bank.gov.uz/3"}) == {"not_read": server.FAULT} and old.asked == asked  # no site is asked
+    assert outlived.call("read", {"document": 1, "start": 0}) == {"not_read": server.FAULT}
+    assert {file.name: file.read_bytes() for file in tmp_path.iterdir()} == before
+    record = reader.Record(tmp_path)
+    assert [d["address"] for d in record.documents] == ["https://bank.gov.uz/1", "https://bank.gov.uz/2"]
+    assert "Two." in kept.Text(tmp_path, 2, "https://bank.gov.uz/2").text and record.session("reading-2")["documents"] == 1

@@ -142,7 +142,8 @@ ID = "0b9f3a52-6c1d-4f7e-9a55-2f1f5a0c7d11"
 
 @pytest.mark.skipif(_bash() is None, reason="no bash on this machine")
 @pytest.mark.parametrize("mode, request_id, passes", [
-    ("probe", "", True), ("probe", ID, True), ("overview", ID, True),
+    ("probe", "", True), ("overview", ID, True),
+    ("probe", ID, False),  # its log would say what the saved request is about
     ("overview", "", False), ("planted", ID, False), ("", "", False), ("probe\noverview", "", False), ("probe\n", "", False),
     ("overview", ID + "\n" + ID, False),  # a value of several lines, each of them an id
     ("overview", ID + "\n$(id)", False), ("overview", "x\n" + ID, False), ("overview", ID + "\n", False),
