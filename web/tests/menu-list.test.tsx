@@ -183,7 +183,7 @@ describe("the shipped list", () => {
       ["News", "/news", [["/news/global", "Global"], ["/news/investing", "Investing"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]]],
       ["Markets", "/markets", [["/markets", "Overview"], ["/markets/digest", "Digest"], ["/markets/weekly", "Weekly"]]],
       ["Economy", "/economy", [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"], ["/economy/euro-area", "Euro area"], ["/economy/united-kingdom", "United Kingdom"], ["/economy/japan", "Japan"], ["/economy/emerging-markets", "Emerging Markets", ["/economy/kazakhstan", "/economy/uzbekistan", "/economy/kyrgyzstan", "/economy/armenia", "/economy/azerbaijan"]]]],
-      ["Regulatory", "/regulatory", [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"]]],
+      ["Regulatory", "/regulatory", [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"], ["/regulatory/research", "Research"]]],
       ["Portfolio", "/portfolio", [["/portfolio", "Watchlist"], ["/portfolio/portfolios", "Portfolios"], ["/portfolio/analytics", "Analytics"]]],
     ]);
   });
@@ -465,10 +465,27 @@ describe("the current section of an address", () => {
     expect(MENU.flatMap((s) => s.tabs).filter((t) => /newsletter/i.test(t.name + t.href))).toEqual([
       { href: "/regulatory/newsletter", name: "Newsletter", sees: "owner", why: "page", sources: [] },
     ]);
-    expect(MENU.find((s) => s.name === "Regulatory")?.tabs.map((t) => t.name)).toEqual(["Radar", "Newsletter"]);
+    expect(MENU.find((s) => s.name === "Regulatory")?.tabs.map((t) => t.name)).toEqual(["Radar", "Newsletter", "Research"]);
     // a viewer, an account without a role and the part every page holds before the role is known: no word of it
     for (const seen of [menuOf("viewer"), menuOf(null), menuOf("someone"), [...SHARED_MENU]]) expect(JSON.stringify(seen)).not.toMatch(/newsletter|regulatory/i);
     expect(["owner", "viewer", null].map((role) => seesTab("/regulatory/newsletter", role))).toEqual([true, false, false]);
+  });
+
+  // the owner's order of 2026-12-28 (PLAN-0016, deviations): the tab now, before the first report; Start and Delete stay in T8
+  it("Research's two pages belong to Regulatory, whose third tab is Research — the owner's alone", () => {
+    const owner = menuOf("owner");
+    expect(["/regulatory/research", "/regulatory/research/7"].map((a) => sectionAt(a, owner)?.name ?? null)).toEqual(["Regulatory", "Regulatory"]);
+    expect(MENU.flatMap((s) => s.tabs).filter((t) => /research/i.test(t.name + t.href))).toEqual([
+      { href: "/regulatory/research", name: "Research", sees: "owner", why: "page", sources: [] },
+    ]);
+    // the open tab: on the list and on one report's own page, and not on an address that only begins the same
+    const row = tabRow(owner.find((s) => s.name === "Regulatory")!);
+    expect(row).toEqual([["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"], ["/regulatory/research", "Research"]]);
+    expect(["/regulatory/research", "/regulatory/research/7", "/regulatory/researches", "/regulatory/newsletter/7"].map((a) => currentTab(a, row))).toEqual(["/regulatory/research", "/regulatory/research", null, "/regulatory/newsletter"]);
+    // a viewer, an account without a role and the part every page holds before the role is known: no word of it
+    for (const seen of [menuOf("viewer"), menuOf(null), menuOf("someone"), [...SHARED_MENU]]) expect(JSON.stringify(seen)).not.toMatch(/research|regulatory/i);
+    expect(["owner", "viewer", null, "someone"].map((role) => seesTab("/regulatory/research", role))).toEqual([true, false, false, false]);
+    expect(firstTab("/regulatory", "owner"), "the section still opens on the Radar").toBe("/regulatory/radar");
   });
 });
 
@@ -499,12 +516,12 @@ describe("who sees what of the menu", () => {
 
   it("what is handed on for a role holds the marks and the sources of no entry, and nothing hidden from it", () => {
     const text = JSON.stringify(menuOf("viewer"));
-    for (const word of ["Digest", "Weekly", "News", "Radar", "Regulatory", "Newsletter", "Portfolio", "sees", "sources", "finnhub"]) expect(text, word).not.toContain(word);
+    for (const word of ["Digest", "Weekly", "News", "Radar", "Regulatory", "Newsletter", "Research", "Portfolio", "sees", "sources", "finnhub"]) expect(text, word).not.toContain(word);
   });
 
   it("a section with one visible tab has no tab row", () => {
     const row = (role: string, name: string) => tabRow(menuOf(role).find((s) => s.name === name)!).map(([, label]) => label);
-    expect(row("owner", "Regulatory")).toEqual(["Radar", "Newsletter"]);
+    expect(row("owner", "Regulatory")).toEqual(["Radar", "Newsletter", "Research"]);
     expect(row("viewer", "Markets")).toEqual([]);
     expect(row("owner", "Markets")).toEqual(["Overview", "Digest", "Weekly"]);
     expect(row("viewer", "Economy")).toEqual(["Georgia", "United States", "Emerging Markets"]);

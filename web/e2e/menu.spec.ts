@@ -181,7 +181,7 @@ const TABS: Record<string, [string, string][]> = {
   Markets: [["/markets", "Overview"], ["/markets/digest", "Digest"], ["/markets/weekly", "Weekly"]],
   Economy: [["/economy/georgia", "Georgia"], ["/economy/united-states", "United States"], ["/economy/euro-area", "Euro area"], ["/economy/united-kingdom", "United Kingdom"], ["/economy/japan", "Japan"], ["/economy/emerging-markets", "Emerging Markets"]],
   News: [["/news/global", "Global"], ["/news/investing", "Investing"], ["/news/ai", "AI"], ["/news/georgia", "Georgia"]],
-  Regulatory: [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"]],
+  Regulatory: [["/regulatory/radar", "Radar"], ["/regulatory/newsletter", "Newsletter"], ["/regulatory/research", "Research"]], // Research: the owner's order of 2026-12-28
   Portfolio: [["/portfolio", "Watchlist"], ["/portfolio/portfolios", "Portfolios"], ["/portfolio/analytics", "Analytics"]],
 };
 /** Entries whose pages do not exist yet. */
@@ -199,7 +199,7 @@ async function settled(page: Page, address: string) {
 /** What a page's raw answer says of the sections a viewer does not see: their names as a text or a value of their own,
  *  and addresses of theirs. Both in the HTML and in the data React reads from it (where a quote is written \"). */
 const hiddenIn = (text: string) => [
-  ...(text.match(/[">](?:News|Regulatory|Portfolio|Digest|Weekly|Radar|Newsletter|Watchlist|Portfolios|Analytics)(?=[\\"<])/g) ?? []),
+  ...(text.match(/[">](?:News|Regulatory|Portfolio|Digest|Weekly|Radar|Newsletter|Research|Watchlist|Portfolios|Analytics)(?=[\\"<])/g) ?? []),
   ...(text.match(/"\/(?:news|regulatory|portfolio|company|markets\/digest|markets\/weekly)(?=[/"\\?])/g) ?? []),
 ];
 

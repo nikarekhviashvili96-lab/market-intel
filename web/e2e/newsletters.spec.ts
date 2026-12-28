@@ -88,7 +88,7 @@ async function setTheme(page: Page, scheme: "light" | "dark") {
       return a.getAnimations().length;
     });
   }, scheme);
-  expect(fading, `${scheme}: the two tabs, and no colour of theirs on its way`).toEqual([0, 0]);
+  expect(fading, `${scheme}: the three tabs, and no colour of theirs on its way`).toEqual([0, 0, 0]);
   await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
 }
 
@@ -146,10 +146,11 @@ test("who sees what: the owner — the tab, the list and the issue; a viewer and
 
   await logIn(page);
 
-  // the owner: the two tabs on the Radar (point 1) — no text link any more —, the list, the issue
+  // the owner: the tabs on the Radar (point 1) — no text link any more —, the list, the issue. (Research is the third
+  // tab since the owner's order of 2026-12-28; its own checks are in e2e/research.spec.ts.)
   await page.goto("/regulatory/radar");
   await expect(page.getByTestId("radar-count")).toBeVisible({ timeout: 20_000 });
-  await expect(tabs(page).getByRole("link")).toHaveText(["Radar", "Newsletter"]);
+  await expect(tabs(page).getByRole("link")).toHaveText(["Radar", "Newsletter", "Research"]);
   await expect(tabs(page).locator('[aria-current="page"]')).toHaveText(["Radar"]);
   await expect(page.getByTestId("newsletter-link")).toHaveCount(0);
   await expect(page.locator(`main a[href="${LIST}"]`), "the Radar page itself has no link to the newsletter").toHaveCount(0);
@@ -185,7 +186,7 @@ test("who sees what: the owner — the tab, the list and the issue; a viewer and
       }
       expect(Object.keys(counts.detail).filter((shape) => shape.includes("issues")), `${role}, ${address}: the issues are not even asked for`).toEqual([]);
       // PLAN-0005 T6: the section's menu around the page gives a viewer nothing of the newsletter or of Regulatory either
-      expect(body.match(/[">](?:Newsletter|Regulatory|Radar)(?=[\\"<])/g) ?? [], `${role}, ${address}: no hidden name in the answer`).toEqual([]);
+      expect(body.match(/[">](?:Newsletter|Research|Regulatory|Radar)(?=[\\"<])/g) ?? [], `${role}, ${address}: no hidden name in the answer`).toEqual([]);
       // PLAN-0006 T20 (review S2): the word "newsletter", in any letter case, is nowhere in the answer but in the address
       // the reader typed themselves — not in a loading label streamed before the role is known, not in a name, not in
       // a link. Every place it stands is listed with the letters around it, so a failure shows where.
@@ -471,9 +472,9 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       }
       await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
 
-      // by keyboard: after the section's tabs comes "Generate newsletter", then the first card, with the site's focus
-      // ring; Enter opens it
-      await tabs(page).getByRole("link", { name: "Newsletter" }).focus();
+      // by keyboard: after the section's tabs (the last of them is Research) comes "Generate newsletter", then the
+      // first card, with the site's focus ring; Enter opens it
+      await tabs(page).getByRole("link").last().focus();
       await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: "Generate newsletter" })).toBeFocused();
       await page.keyboard.press("Tab");
@@ -647,7 +648,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
   test.describe(`the menu on the newsletter pages, ${width} px`, () => {
     test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile });
 
-    test(`Regulatory is the current section at ${width} px, and its row of tabs is Radar and Newsletter`, async ({ page }) => {
+    test(`Regulatory is the current section at ${width} px, and its row of tabs is Radar, Newsletter and Research`, async ({ page }) => {
       const id = await store(december);
       await logIn(page);
       for (const address of [LIST, `${LIST}/${id}`]) {
@@ -659,7 +660,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
         await expect(shown.locator('[aria-current="page"]'), `${address}: the current section`).toHaveText(["Regulatory"]);
         // the row of tabs: one joined segmented control (a track with its segments inside), "Newsletter" raised
         await expect(tabs(page), `${address}: one row of tabs`).toHaveCount(1);
-        await expect(tabs(page).getByRole("link"), `${address}: the two tabs`).toHaveText(["Radar", "Newsletter"]);
+        await expect(tabs(page).getByRole("link"), `${address}: the three tabs`).toHaveText(["Radar", "Newsletter", "Research"]);
         await expect(tabs(page).locator('[aria-current="page"]'), `${address}: the open tab`).toHaveText(["Newsletter"]);
         const control = await tabs(page).evaluate((nav) => {
           const track = nav.querySelector("[data-pill-row]")!;
