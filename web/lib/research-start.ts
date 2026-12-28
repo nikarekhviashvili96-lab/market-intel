@@ -4,7 +4,8 @@
 // none of them has units, closed hours, or a list that must be whole (lib/newsletter-generate.ts, lib/country-generate.ts,
 // lib/regenerate.ts); the token's reader and the repository's name are theirs.
 // The limits are those of ingest/research/prepare.py (`hold_the_limits`), which holds them again in the run and decides;
-// here they are never looser. The token goes to api.github.com alone — a redirect is refused, not followed — and is never
+// here they are the same rules, read from GitHub's run list. One gap: GitHub lists a new run some seconds after its start;
+// a second press, or a delete, in those seconds can pass here, and the job stops the second run. The token goes to api.github.com alone — a redirect is refused, not followed — and is never
 // returned or logged.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { REPOSITORY } from "./dispatch";

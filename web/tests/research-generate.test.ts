@@ -84,6 +84,15 @@ describe("the limits (AC-2510), the same as ingest/research/prepare.py", () => {
     expect(["2026-12-28", "2027-01-02", "2027-01-03", "2027-02-01"].map(unitsADay)).toEqual([6, 6, 2, 2]);
   });
 
+  it("the three numbers stand in the job's own code: the site is never looser than the job", () => {
+    const job = readFileSync(path.join(__dirname, "../../ingest/research/prepare.py"), "utf8");
+    const read = (pattern: RegExp) => pattern.exec(job)?.slice(1).map(Number);
+    const usual = read(/^UNITS_A_DAY = (\d+)\b/m);
+    const forATime = read(/^UNITS_FOR_A_TIME = (\d+)\b/m);
+    const last = read(/^LAST_DAY_OF_SIX = dt\.date\((\d+), (\d+), (\d+)\)/m);
+    expect([usual, forATime, last]).toEqual([[unitsADay("2027-01-03")], [unitsADay("2027-01-02")], [2027, 1, 2]]);
+  });
+
   it("closed from the 2nd 20:00 to the 3rd 12:00 UTC of every month", () => {
     const hours = ["2027-01-02T19:59:59Z", "2027-01-02T20:00:00Z", "2027-01-03T00:00:00Z", "2027-01-03T11:59:59Z", "2027-01-03T12:00:00Z", "2027-02-02T23:00:00Z", "2027-02-04T01:00:00Z"];
     expect(hours.map((h) => isQuiet(new Date(h)))).toEqual([false, true, true, true, false, true, false]);
