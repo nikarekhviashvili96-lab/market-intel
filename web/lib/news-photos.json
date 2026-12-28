@@ -1,1 +1,860 @@
-{}
+{
+ "markets-1": {
+  "author": "Unknown author",
+  "page": "https://commons.wikimedia.org/wiki/File:Stock_market_charts_illustration.jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "ee2dbfd8dd2aaa0e7ee6c1433f05582d2b1c4268312fde01ae66a8618b88222d",
+   "large": "01cc8ffefa09cf775c80ff1501021bb8fcb21454093dfeb73e021628c5995b91"
+  }
+ },
+ "markets-2": {
+  "author": "Mathias Konrath konni",
+  "page": "https://commons.wikimedia.org/wiki/File:Frankfurt_Skyline_at_night_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "3767aa29fdd151e79a3bb8e1cf18504e3ded43f62cedf948925fe60e27f9377e",
+   "large": "62555e049c72410fa15efd4332e3c41e9fc211892580797f727d9fa0df006341"
+  }
+ },
+ "markets-3": {
+  "author": "Pablo Vargas shelterxcult",
+  "page": "https://commons.wikimedia.org/wiki/File:High-rises_from_above_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "a4aa30655bfcc29943cb549cf34bdc5ef02d13a0babdad5d375885b5107ae074",
+   "large": "e719edbf2001d05e95b70f0dcd1c77dceba0b507f7cc367841b6267cba9a8937"
+  }
+ },
+ "markets-4": {
+  "author": "Adi Constantin",
+  "page": "https://commons.wikimedia.org/wiki/File:Shanghai_skyline_unsplash.jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "368cc6310c5398dc9076662d6cca65b3dacef7ceb90334c35d7d560ad569d121",
+   "large": "632ae0cb4c90fa71f38098ec785aca1714d459e0de4084fa9143d10ca385560b"
+  }
+ },
+ "markets-5": {
+  "author": "Rob Bye robertbye",
+  "page": "https://commons.wikimedia.org/wiki/File:Cloudy_London_skyline_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "7c5c02e7b431483c5dd3dd2572e8a273733af94f0fa01d1d0563aa4bff477850",
+   "large": "2ebb222cf06423b37ca0d50f6515da924353bf7afeb573b3a7122e1894334b58"
+  }
+ },
+ "markets-6": {
+  "author": "Nick Hawkins nhawkns",
+  "page": "https://commons.wikimedia.org/wiki/File:Skyscrapers_in_fog_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "d8116b3ffdfcb52c49b82591d1a60dacd3b94f4cc0df5eabd1b71fdf2002145c",
+   "large": "7104cb822900afedb52693ab7c03eb456bbd7ae814d1eed043064ec17dc10c93"
+  }
+ },
+ "economy-1": {
+  "author": "Martin Dörsch",
+  "page": "https://commons.wikimedia.org/wiki/File:Container_ship_in_Koper_2013.jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "902e583c939a5a3bc1568aca582ff82a4271662da13b6b27c02790dd5304e6db",
+   "large": "f20ea9395a37bcccdecccdfcb5cfe3a376ff1a6736e73906305a98382796f41b"
+  }
+ },
+ "economy-2": {
+  "author": "chuttersnap",
+  "page": "https://commons.wikimedia.org/wiki/File:Large_cargo_port_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "fe7add8f652a115fc80ad416c75f15f1fb2e875445acd26dd4fce1f44ab9f412",
+   "large": "137c105d8f13d213ff5f134763bce32476c8561fea89d2ea03b77253cd81625a"
+  }
+ },
+ "economy-3": {
+  "author": "Irina Blok irinablok",
+  "page": "https://commons.wikimedia.org/wiki/File:Drone_view_of_highway_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "063c868f5465bf7cff08f818d956fc8cca4fc741447e1cc6c5cfc4e16c27fd65",
+   "large": "ddf0004fb98dbb5aff378f315d7f6bbf606589a223f163d3249b374c874dc0a2"
+  }
+ },
+ "economy-4": {
+  "author": "Maxim Melnikov bbsody",
+  "page": "https://commons.wikimedia.org/wiki/File:Train_station_and_tracks_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "367e5008cd712028b8b1f69f9ba5ed9f2de982c3d3fbfb6ee0683fac8b61efb8",
+   "large": "2830761a5f86e57d98bcfb52da0348ac30b0e63a7aa0bcc89ea7f6595b30db26"
+  }
+ },
+ "economy-5": {
+  "author": "Lee Aik Soon aiksooon",
+  "page": "https://commons.wikimedia.org/wiki/File:Highway_Architecture_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "19eb3dd62c39f87c5272793f2d3ea97a0723256b9066a71e4f24cdbc0749a0b1",
+   "large": "a91e6db2fe1c153fa944aabee920b3485929b95007ea3626305d463ddc7b41f2"
+  }
+ },
+ "economy-6": {
+  "author": "chuttersnap",
+  "page": "https://commons.wikimedia.org/wiki/File:Singapore_freeway_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "54ac72c6303284ee04ba0b8d6ce0c26aba440c08c6b5154d2ad882f5ab195c42",
+   "large": "1da2f93f7694c5caf9d37f00f55deb6b880a6e47c319193f3372b1e060dfd2cd"
+  }
+ },
+ "companies-1": {
+  "author": "Breather breather",
+  "page": "https://commons.wikimedia.org/wiki/File:Neat_conference_room_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "4caa462163b4da06ab16303c25c630075509706c7a6228354848d6a8fcdb504e",
+   "large": "573700cfd187604b09c08e1507d6491af7ee4f4b5b814dc3689d230254ff372d"
+  }
+ },
+ "companies-2": {
+  "author": "Echo Grid echogrid",
+  "page": "https://commons.wikimedia.org/wiki/File:Gray_office_building_facade_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "1527c4d6fda7eeebf240ccc3df3c47f35aaaaa0fda944836268f53fda99e0613",
+   "large": "05610f686aeef8de605b30d08b0ecf02360ff0a6256f02066f9f63fdcea71427"
+  }
+ },
+ "companies-3": {
+  "author": "Etienne Boulanger etiennezou",
+  "page": "https://commons.wikimedia.org/wiki/File:Curved_architecture_of_a_reflective_building_with_multiple_glass_windows_in_Paris.jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "3c936db8fae21b59f538365e3ac56fe57a402291b3560a27d6b398ef70af63c5",
+   "large": "e088cb72718dd993e1db5c44676fc80dde74ac846f63bbd742d5735f6791d24b"
+  }
+ },
+ "companies-4": {
+  "author": "Jonathan Simcoe jdsimcoe",
+  "page": "https://commons.wikimedia.org/wiki/File:Glass_building_corner_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "cb377c9736de561decabda3244abdac6539532505823c8d451fd459adc6f050b",
+   "large": "3c9db282a60c62b73001d628c6e997f6b2e4390f2e2905d39800925ade7ea11d"
+  }
+ },
+ "companies-5": {
+  "author": "Samuel Zeller samuelzeller",
+  "page": "https://commons.wikimedia.org/wiki/File:Assembly_Line_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "64525ba035f8b847e2a97286721f50a82a210d966ba8f5cd0c7fc8745fde1871",
+   "large": "576c334c82893656dd6ff448dd96730f37767323fdd7073495bad837f6d332a3"
+  }
+ },
+ "companies-6": {
+  "author": "Nicolas Tissot nft",
+  "page": "https://commons.wikimedia.org/wiki/File:Reality_and_virtuality_face-to-face_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "255aae3c194c36798ddb223f512e2dbe4b278bed31ab784be5ea4a13f84a3e93",
+   "large": "9d0cc33396943d1c3b847b349eafdaa205902e005942c99d906e3dda3f044dbc"
+  }
+ },
+ "technology-1": {
+  "author": "ENERGY.GOV",
+  "page": "https://commons.wikimedia.org/wiki/File:Cable_racks_at_grid_computing_center,_Fermilab_with_blue_lights.jpg",
+  "licence": "Public domain",
+  "licence_url": "https://commons.wikimedia.org/wiki/File:Cable_racks_at_grid_computing_center,_Fermilab_with_blue_lights.jpg",
+  "credit_needed": false,
+  "sha256": {
+   "small": "60d0b82f40fdfc07f83dd2166ecc5ded0ab517691b817a7710f6982a2142fabc",
+   "large": "9e1c212a35022056ed0cdfc94201ac9b13d104fd32a9b3fd860c3b5ea88ae6a3"
+  }
+ },
+ "technology-2": {
+  "author": "總統府",
+  "page": "https://commons.wikimedia.org/wiki/File:07.28_%E7%B8%BD%E7%B5%B1%E5%8F%83%E8%A8%AA%E3%80%8C%E9%A0%86%E5%BE%B7%E5%B7%A5%E6%A5%AD%E5%85%AC%E5%8F%B8%E3%80%8D_(50161358343).jpg",
+  "licence": "CC BY 2.0",
+  "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "71c9cba5c454f455ae737ebe7d2fd557bdfbec41c6dc0dbefec02428b47d9919",
+   "large": "3d821875bdd5f26541b121d13515e53845c9a74ed4b7e516a384881747a8e3fb"
+  }
+ },
+ "technology-3": {
+  "author": "Markus Spiske markusspiske",
+  "page": "https://commons.wikimedia.org/wiki/File:Code_on_computer_monitor_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "d1ee15f1bc068989888ec3c81567b184ee498fb22fcf42a4e510330ffc3221ba",
+   "large": "2f593221cef05c1284b07d8c5ed4d3acc864f22cda48c7047e6b242e8daa1212"
+  }
+ },
+ "technology-4": {
+  "author": "Campus Party Europa 2010",
+  "page": "https://commons.wikimedia.org/wiki/File:D%C3%ADa_1._Campus_Party_Europa_2010_(4521478114).jpg",
+  "licence": "CC BY 2.0",
+  "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "7aa39b8cdd6d5c6278fb9935bb15ba52f156281646ea91fde629f75d4aaae219",
+   "large": "074e7a4a9f530ecbdae7875bacee1919dc1ea233bf31f817868c1bb4b48fcc50"
+  }
+ },
+ "technology-5": {
+  "author": "SolarKennedy (assumed by Commons)",
+  "page": "https://commons.wikimedia.org/wiki/File:Floridaserversfront1.jpg",
+  "licence": "Public domain",
+  "licence_url": "https://commons.wikimedia.org/wiki/File:Floridaserversfront1.jpg",
+  "credit_needed": false,
+  "sha256": {
+   "small": "0c7eeb0c2c3727f515fac74e8572ca5d5f53a00b1e278cd6b56b28058d2f0c9c",
+   "large": "f8e43a7e836fd8ddd2333eb9266c108bf2c63af85c814e9b83645261f446cc28"
+  }
+ },
+ "technology-6": {
+  "author": "Scott Webb scottwebb",
+  "page": "https://commons.wikimedia.org/wiki/File:Minimal_laptop_keyboard_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "8ff676bbc45d58582c76a4e2d51fc2334491b2db6ef3eecbede3d0a64b4a5cb0",
+   "large": "264e5a0b1cf41068e0eea264df778350b95d9ddeaf72407a48ba871c17f955e1"
+  }
+ },
+ "energy-1": {
+  "author": "Jason Blackeye jeisblack",
+  "page": "https://commons.wikimedia.org/wiki/File:Produce_free_power_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "dba2e83327d472782eb1efe962015f99d49a14826652dae8a56233b256d91311",
+   "large": "165a3ca1b254360ba2c7a14277b9a1c3dcd979f9bd017f98a80c31bfc25273d4"
+  }
+ },
+ "energy-2": {
+  "author": "Rodion Kutsaev frostroomhead",
+  "page": "https://commons.wikimedia.org/wiki/File:Powerlines_In_The_Pasture_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "1a57eb0814c553739297ac254a0db68e65d7fd99362c9114161a00ad10c7d1e0",
+   "large": "27d37a99ac2e71b115bea59f78131350e04d6005ebf94fc15cd8cde7663994a3"
+  }
+ },
+ "energy-3": {
+  "author": "meriç tuna tuna59",
+  "page": "https://commons.wikimedia.org/wiki/File:Harvesting_the_Wheat_Crop_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "a1f6ebbfdc820d51051d8379e5390556da02f020d0cd512e4f6d48a5936d2f09",
+   "large": "e5b3a1bf6450340519dbdaf34ea7806947e09b60440e6bfc438586b423dc47f6"
+  }
+ },
+ "energy-4": {
+  "author": "Viktor Kiryanov vki",
+  "page": "https://commons.wikimedia.org/wiki/File:Sunset_above_power_plant_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "adeac9186c229b4f2c13f8204e84c9c7dd7313d21c94a9970561883c83a60109",
+   "large": "6c70f2ce2981ab9b26a171a5109ba298d128f333664cd914b2160a3384c6a431"
+  }
+ },
+ "energy-5": {
+  "author": "Wikideas1",
+  "page": "https://commons.wikimedia.org/wiki/File:Blue_Prairie_Solar_Black_River_Falls,_Wisconsin.jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "19a7c675f7866c24913d7dcec328926b89443dd03ee92323e3ade7038071d748",
+   "large": "6a9917a3dd4060ea24918261f9d12c75e647974616ec0e3dbcb6bad15712f7d0"
+  }
+ },
+ "energy-6": {
+  "author": "Ana Filipa Neves afilipa",
+  "page": "https://commons.wikimedia.org/wiki/File:Dam_Reservoir_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "229fec9f144a6aa6063b396b69a6e4e48fca1c08f7b1a5dcbfd7064b374627b8",
+   "large": "454a3938265858757986b0c859ff0e454f111a2790c74bf8ea0fced18db4ebbc"
+  }
+ },
+ "banking-1": {
+  "author": "kschneider2991",
+  "page": "https://commons.wikimedia.org/wiki/File:Money-2180330_1920.jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "13e4e729c890a1ceda3a8fdc93d4905a7f05cbbaa847c8c90d12efb2c260b598",
+   "large": "bb831b0b19d4f7f187b38c59a5941c5a5de435a0b8042e0a9763e031e90cf484"
+  }
+ },
+ "banking-2": {
+  "author": "Ohio Redevelopment Projects - ODSA",
+  "page": "https://commons.wikimedia.org/wiki/File:Cleveland-Cleveland_Trust_Company_(OHPTC)_-_16193440688.jpg",
+  "licence": "CC BY 2.0",
+  "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "a532ca501b174b2b4d336bdfdd97deb8552499cfe23d4ca500b36116b1292857",
+   "large": "b14ac90f762dfee9999ca2d800eadb8eee920ca31e19e6a495e2733d36202234"
+  }
+ },
+ "banking-3": {
+  "author": "Fabian Blank blankerwahnsinn",
+  "page": "https://commons.wikimedia.org/wiki/File:Cute_piggy_bank_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "0448470abe6bffa090745c8fa0d2dcf6426e806cb9f4009f016dbce990b8d62d",
+   "large": "a7eb6dfbd55bb5157dfd9c2b4949bfc351cf4b72e4fece4e45ec5e129c7a1db3"
+  }
+ },
+ "banking-4": {
+  "author": "Inma Ibáñez inmaa_ic",
+  "page": "https://commons.wikimedia.org/wiki/File:Columns_Salzburg_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "66ff49694b121c06532cbeda38c9624873e9f3fd30143500e0501dde3d78b0b0",
+   "large": "3af6f93d8d76233583cdc62dc5f39708b78bed3ce2e86b28f0d525f5ec1afde5"
+  }
+ },
+ "banking-5": {
+  "author": "Crew crew",
+  "page": "https://commons.wikimedia.org/wiki/File:Chairs_in_an_elegant_building_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "b228b69dda3a226b9ef87badf0388016c25063efcbac0fffddef0b42b063910a",
+   "large": "a327cd0090f42df534efb3a6ff625f2db51ad7c6aed689431c8057c502f4dac0"
+  }
+ },
+ "banking-6": {
+  "author": "Samuel Zeller samuelzeller",
+  "page": "https://commons.wikimedia.org/wiki/File:Archive_storage_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "72153b2f1d719aeb066b0098765827c6bfbcc740ee171f5f170e63560addd114",
+   "large": "af84973a2c6dba63a85bf774f4c48b617d4b66f3a167becedf360a2c08f7d291"
+  }
+ },
+ "world-1": {
+  "author": "delfi de la Rua delfidelarua7",
+  "page": "https://commons.wikimedia.org/wiki/File:Map_with_colorful_pins_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "99377b6be1cec6fbd07b8d417c82ba3f388cdcc79a036e9f5e7c969163d21fd8",
+   "large": "258b51997fc22ab91bd318860ecd5d4c52d5ed45db56776adc86e0c6503076ca"
+  }
+ },
+ "world-2": {
+  "author": "Andreas Praefcke",
+  "page": "https://commons.wikimedia.org/wiki/File:BMF_Europasaal.jpg",
+  "licence": "CC BY 3.0",
+  "licence_url": "https://creativecommons.org/licenses/by/3.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "185fc7e74f5596621cee50af490597a1af636008098012c5ed3279f9e20c7388",
+   "large": "25ed4832274dd1fc0665ddf92b5d16938a8dc451c65ecd9a53a7861f9fdac055"
+  }
+ },
+ "world-3": {
+  "author": "Sandstein",
+  "page": "https://commons.wikimedia.org/wiki/File:Bernerhof_Large_Salon.jpg",
+  "licence": "CC BY 3.0",
+  "licence_url": "https://creativecommons.org/licenses/by/3.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "8df38202e0f3c5621e38d3107b62a768f76c407f86947ac9023e53dd1ea60062",
+   "large": "2f4fe0c23c105b1442f285bff8e46918bb98433bad888f2688b6bda17b6c0458"
+  }
+ },
+ "world-4": {
+  "author": "Antti Leppänen",
+  "page": "https://commons.wikimedia.org/wiki/File:S%C3%A4yn%C3%A4tsalo_Town_Hall_council_chamber_towards_back.jpg",
+  "licence": "CC BY 4.0",
+  "licence_url": "https://creativecommons.org/licenses/by/4.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "e8285c6cc4e936c7d2bdd4cd9e86994f3ded4d114d29fdf117aca00af0e5ca46",
+   "large": "fde20162106abd875a210326041bd35a38aa6bd13180d7d1be9802f497ffe1bb"
+  }
+ },
+ "world-5": {
+  "author": "Daniel Olah",
+  "page": "https://commons.wikimedia.org/wiki/File:Hungarian_Parliament_Building_(Unsplash_C_4sByaxyn4).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "11bd486aa3024c636f127775efac8203f1f35d8b112dd372998c66a34c7ac735",
+   "large": "41664fd2dc6e2702bc62af69286c7b2cc775980bde9f35b13c0a0bf67d6412c4"
+  }
+ },
+ "world-6": {
+  "author": "chuttersnap",
+  "page": "https://commons.wikimedia.org/wiki/File:Inside_a_building_with_a_dome_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "179369ff9afcc47982b05bbcdc327dc77a56f0f38ccb56eec32de5dc0b7a4877",
+   "large": "fba46e3474ecc4ff781ded4046665578600932e42ae3f3ba972a800e2868785d"
+  }
+ },
+ "conflict-1": {
+  "author": "Galen Crout galen_crout",
+  "page": "https://commons.wikimedia.org/wiki/File:Satellite_Antenna_Skyward_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "6694f15d93f1fa43b22bb4bdf29eaf6bf058180f84cfc7421e19a93a6e751ed6",
+   "large": "80072202c90a2e4a3eb2040193977318cf918bd6fe0af5f524bd8ea5bbee650d"
+  }
+ },
+ "conflict-2": {
+  "author": "Ibrahim Boran ibrahimboran",
+  "page": "https://commons.wikimedia.org/wiki/File:Road_behind_a_fence_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "16355178933c398d28c0da6b457ac90d1cef733876b91bdb22bdcde6c6c976b7",
+   "large": "fb67dbdb98e7cea78bb941332611adf2c11e4544add14d4a473ec6e6d7be4161"
+  }
+ },
+ "conflict-3": {
+  "author": "Rishabh Varshney rishabh",
+  "page": "https://commons.wikimedia.org/wiki/File:Outdoor_cctv_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "3ca5aba93f7d694a79484ecf7b93eef73eeb306d0493c41e3f77d175515b5292",
+   "large": "470479a366a5f8be95089553a4f2eb64e378f5a79f06a50f9cb3ac89ca5662c9"
+  }
+ },
+ "conflict-4": {
+  "author": "Jason Blackeye jeisblack",
+  "page": "https://commons.wikimedia.org/wiki/File:Greece_padlocked_fence_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "eba240347b1e7e913c394d7ed8272965f4dbe1761e783cde9d7129265f17082a",
+   "large": "2044fa9c12397129b7f4330d059686e222a551cd8ac5cb1ccfb4911fce0d5e30"
+  }
+ },
+ "conflict-5": {
+  "author": "Tim Mossholder timmossholder",
+  "page": "https://commons.wikimedia.org/wiki/File:Monochrome_ships_on_horizon_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "8a2a3780a9f0f2c90d81b9a78331e0b6581e55b1018a90e79830390280f15c3f",
+   "large": "56b5c726f0c957621dbbbad0085d4d0c1c7a652d3aa13eb9442ec1bc3cc3b13e"
+  }
+ },
+ "conflict-6": {
+  "author": "Jesse Collins jtc",
+  "page": "https://commons.wikimedia.org/wiki/File:Desert_Journey_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "0c265a4d55e3cd4b7f5ccf1a2c94ce02cbce7fb22615a4487c1082b8e966f3bc",
+   "large": "412dea60a3a37b21e3942e7758a5593135a8cdd328971a1cca1c01bca15a7118"
+  }
+ },
+ "general-1": {
+  "author": "Liane Metzler liane",
+  "page": "https://commons.wikimedia.org/wiki/File:Fog_over_a_bridge_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "bde3c2776ffc466e2f37db4225164022065fc6783dc1927a415285f08475dfdb",
+   "large": "3f91156752838598e14800974d6efc15848eae56031cf5c81425842dd10d4295"
+  }
+ },
+ "general-2": {
+  "author": "Lauren Livingston laurenlivingston",
+  "page": "https://commons.wikimedia.org/wiki/File:Foggy_Cityscape_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "00c6cd3efd9ab707eff2d874dc19acb6112d3799d680f771bd0c0b961e39a2b0",
+   "large": "6b38331b11bfc23f7379c6b9cdfa39eb40c2567f9d1fa49c6a8b9671d2504222"
+  }
+ },
+ "general-3": {
+  "author": "Mike Wilson mkwlsn",
+  "page": "https://commons.wikimedia.org/wiki/File:Impressive_library_collection_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "2a76f0dd6b6b58f2ee291bfeb540c0315f7fff69e0382c24f54dbd96bc1bc3c0",
+   "large": "c85bc0d48fe63860787b0c1514dc0b6fa52df06e483aa953e558ecb14e68220f"
+  }
+ },
+ "general-4": {
+  "author": "chuttersnap",
+  "page": "https://commons.wikimedia.org/wiki/File:Spiral_staircase_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "21bb275ef440585833b1ca0a5e94137408e99d706ce508f65e11abd4abc92a99",
+   "large": "d615c609d018e02da08e05c68e14f0657018ea0f56fe5f5c64980ec11b26fbd0"
+  }
+ },
+ "general-5": {
+  "author": "Freddy Castro readysetfreddy",
+  "page": "https://commons.wikimedia.org/wiki/File:Coffee,_notebooks_and_pen_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "51204bdb1c13642a1691962697eb47dfd6525bda8001a02863bec8ff523eb61b",
+   "large": "9c3190f76d1ca0489d2ee43e5790f649ed9de2fbd09fb2881953e3a825b090f9"
+  }
+ },
+ "general-6": {
+  "author": "Jordan Sanchez",
+  "page": "https://commons.wikimedia.org/wiki/File:Mestia_mountains.jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "578dadf16c86fb759f6b83c6399113d02286135b0f5b1640f76fac37a44bcee7",
+   "large": "5dc2684cf15632e64c434375cf4c22438ec7b03d2d3043a5779143c0e9b2772e"
+  }
+ },
+ "ge-economy-1": {
+  "author": "Андрей Бобровский",
+  "page": "https://commons.wikimedia.org/wiki/File:%D0%93%D1%80%D1%83%D0%B7%D0%B8%D1%8F_-_panoramio_(21).jpg",
+  "licence": "CC BY 3.0",
+  "licence_url": "https://creativecommons.org/licenses/by/3.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "2b73698d4a701cf01d35c58767b6c44aebf2565df02c1ea6ba25b44eb30101a5",
+   "large": "129d53f4d796e5fbec6faeeca0c86a4f275fadbb92d3f01811c18f04350c8478"
+  }
+ },
+ "ge-economy-2": {
+  "author": "ArcoVanDutch",
+  "page": "https://commons.wikimedia.org/wiki/File:Vineyard_in_Georgia_-_2018.jpg",
+  "licence": "CC BY 4.0",
+  "licence_url": "https://creativecommons.org/licenses/by/4.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "c561fbefedb03b4d440c1fef5b02ea6e602f3411aaec44789dff427da45c1e6f",
+   "large": "1dfe1b575fc7e855801282d17fed7f4f67b37de5c6a705b884980249bb7639c4"
+  }
+ },
+ "ge-economy-3": {
+  "author": "Lika2672 at Georgian Wikipedia",
+  "page": "https://commons.wikimedia.org/wiki/File:%E1%83%94%E1%83%9C%E1%83%92%E1%83%A3%E1%83%A0%E1%83%98%E1%83%A1_%E1%83%B0%E1%83%98%E1%83%93%E1%83%A0%E1%83%9D%E1%83%94%E1%83%9A%E1%83%94%E1%83%A5%E1%83%A2%E1%83%A0%E1%83%9D%E1%83%A1%E1%83%90%E1%83%93%E1%83%92%E1%83%A3%E1%83%A0%E1%83%98.jpg",
+  "licence": "Public domain",
+  "licence_url": "https://commons.wikimedia.org/wiki/File:%E1%83%94%E1%83%9C%E1%83%92%E1%83%A3%E1%83%A0%E1%83%98%E1%83%A1_%E1%83%B0%E1%83%98%E1%83%93%E1%83%A0%E1%83%9D%E1%83%94%E1%83%9A%E1%83%94%E1%83%A5%E1%83%A2%E1%83%A0%E1%83%9D%E1%83%A1%E1%83%90%E1%83%93%E1%83%92%E1%83%A3%E1%83%A0%E1%83%98.jpg",
+  "credit_needed": false,
+  "sha256": {
+   "small": "83eb05ef2cf7cd782c7820a52185cfd9eb1b185c782ee8c832394dcbe500ed82",
+   "large": "3e91c51bd321a188a9161a8df45c1c09d28776191da7e7a233e71b29f92e1c36"
+  }
+ },
+ "ge-economy-4": {
+  "author": "Adrian Scoffham adrianpure",
+  "page": "https://commons.wikimedia.org/wiki/File:Tbilisi,_Georgia_(Unsplash_IO7q_2E2Vk).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "8791292e04e126d5058c2198176ed7162b45d48b3bc3df1ee286ab2b76456b49",
+   "large": "b434c9963c48615c4350d8f8be9803211e8dba969eee723333fcf20b8132ebfe"
+  }
+ },
+ "ge-economy-5": {
+  "author": "Andrew Milligan sumo",
+  "page": "https://commons.wikimedia.org/wiki/File:Black_Sea_port_at_Batumi,_Georgia.jpg",
+  "licence": "CC BY 2.0",
+  "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "8a38d19fe1ac04d6c722ae95405058677a95d16863baf8b69ba6df814133e8c8",
+   "large": "aa6c959923998d60dc9e7226ed949dfa24b15c8761a04763574896721aae27c0"
+  }
+ },
+ "ge-economy-6": {
+  "author": "Khuroshvili Ilya from Moscow, Russia",
+  "page": "https://commons.wikimedia.org/wiki/File:Port_of_Batumi,_Georgia.jpg",
+  "licence": "CC BY 2.0",
+  "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "87ad8c16604df14ad29974e5c3c93643f616c495e22f7e6417a448b66f485782",
+   "large": "37f962b94f64b2f44e4b71fba3df00de005ce371040e5360311c3bc902d6bf09"
+  }
+ },
+ "ge-banking-1": {
+  "author": "Alexkom000",
+  "page": "https://commons.wikimedia.org/wiki/File:2024-05-20_A_view_of_Tbilisi_from_a_building_on_Pier_Kobakhidze_street_1.jpg",
+  "licence": "CC BY 4.0",
+  "licence_url": "https://creativecommons.org/licenses/by/4.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "73a14af7becf5496a2cdcd9a659756832fd1fabc43d83e2e58913ba2228a2ff9",
+   "large": "d24c01669aac474e83aa52a6b5a3a948f7e6226fcf21c00ed343c0efd6ef1e7d"
+  }
+ },
+ "ge-banking-2": {
+  "author": "Alexkom000",
+  "page": "https://commons.wikimedia.org/wiki/File:2025-03-29_View_of_Tbilisi_from_Mtatsminda.jpg",
+  "licence": "CC BY 4.0",
+  "licence_url": "https://creativecommons.org/licenses/by/4.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "2db55ee2c8bfaa901a9b6adb11a08d84f7dc22984de335a39c90b8b44b577fd0",
+   "large": "863eb72f75220c25bcd79cae01c57017565f4f8624328944c6946955f50fd798"
+  }
+ },
+ "ge-banking-3": {
+  "author": "Dalibor Z. Chvatal",
+  "page": "https://commons.wikimedia.org/wiki/File:Batumi,_Georgia_-_panoramio_(13).jpg",
+  "licence": "CC BY 3.0",
+  "licence_url": "https://creativecommons.org/licenses/by/3.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "44a9c08c5ef96180623066b5cc1d7e57d172238d6f8fe93afdc81a3112d7b895",
+   "large": "6f036807c15cfb019ea491ad08e206b28581d01e7b1f7f7e42d4aae49657599c"
+  }
+ },
+ "ge-banking-4": {
+  "author": "tomasz przechlewski from Sopot, Poland",
+  "page": "https://commons.wikimedia.org/wiki/File:Batumi_beach_(84).jpg",
+  "licence": "CC BY 2.0",
+  "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "b8f8121641a157a69af05ddc6a9d2cea54295c8311ef93caa8cdcd968a1b839d",
+   "large": "66ee883dc0f5fe16a2cd253b97bc3a362dd5ee3644c1931bbdc0b81f3ef89b82"
+  }
+ },
+ "ge-banking-5": {
+  "author": "Andrew Milligan sumo",
+  "page": "https://commons.wikimedia.org/wiki/File:Argo_Cable_Car,_Batumi_(51154202808).jpg",
+  "licence": "CC BY 2.0",
+  "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "b3a40dc7a9d12fc2c383c8ed869f38e59f6a1e3afcdf8d33325a1d918e6c4589",
+   "large": "20f625f22c8ead9192dc99a1e64e08ea5be34aa97ec6ed54631eab6b48946250"
+  }
+ },
+ "ge-banking-6": {
+  "author": "Kober",
+  "page": "https://commons.wikimedia.org/wiki/File:Old_Tbilisi._Feb_2014_05.JPG",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "b81314d1f006373662077406f0a2997d8dd7875ad64e895cccddf2a114daa291",
+   "large": "f121990a6a1bdd10836c829a0ad76ec1c1c232cfa877eb5939db8c9f25d26799"
+  }
+ },
+ "ge-politics-1": {
+  "author": "Andrew Milligan sumo",
+  "page": "https://commons.wikimedia.org/wiki/File:Burberry_Boutique,_Tbilisi,_Georgia_(40275876574).jpg",
+  "licence": "CC BY 2.0",
+  "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "6e27de61e6ca32a840313412ac148c03c4554e829d5888a701d4fcb5d22d7e62",
+   "large": "1b982a94bf1ae84345b0db766cbb9f6f7b775b5f2d853fd899360c4701590d97"
+  }
+ },
+ "ge-politics-2": {
+  "author": "Alsandro",
+  "page": "https://commons.wikimedia.org/wiki/File:Geosupremecourt.jpg",
+  "licence": "Public domain",
+  "licence_url": "https://commons.wikimedia.org/wiki/File:Geosupremecourt.jpg",
+  "credit_needed": false,
+  "sha256": {
+   "small": "41c883f8bdfdc0a1261f6f0b928c1116d807f5fc69505147c4f5c98c3e00bab7",
+   "large": "7d7fcf3009e8da2b2b8c4183fcc59c05e8b80ede65ba3bcfb46d971ef84f1c03"
+  }
+ },
+ "ge-politics-3": {
+  "author": "Viggen",
+  "page": "https://commons.wikimedia.org/wiki/File:Batumi_marine_station.jpg",
+  "licence": "CC BY 3.0",
+  "licence_url": "https://creativecommons.org/licenses/by/3.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "a0871e920ffc60ece1c8aec122f76b6b04b6cf6093117e44409611d1dac0e58c",
+   "large": "f72c7e3acfc22f4f66f5add2ab31a24feeac391a741a1263cf7484bfbcd7164a"
+  }
+ },
+ "ge-politics-4": {
+  "author": "Gytis",
+  "page": "https://commons.wikimedia.org/wiki/File:Building_in_Rustaveli_str._TbilisiPastatas_Rustaveli_gatv%C4%97je_Tbilisyje.jpg",
+  "licence": "CC BY 2.0",
+  "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "32f768427ab30ed2723f79651968fe4447d942eaebfebeca8927d522909e3f7b",
+   "large": "1e9f652e7d308dedf435ee89396f73314c1a89a6ef72a55f76fb31655a209389"
+  }
+ },
+ "ge-politics-5": {
+  "author": "Kober",
+  "page": "https://commons.wikimedia.org/wiki/File:Rike_and_the_Presidential_Palace_in_Tbilisi_2010.jpg",
+  "licence": "Public domain",
+  "licence_url": "https://commons.wikimedia.org/wiki/File:Rike_and_the_Presidential_Palace_in_Tbilisi_2010.jpg",
+  "credit_needed": false,
+  "sha256": {
+   "small": "8a9982a8d22c857c31872917ddf07726fa1ff677bb0798337a8c5f0ee2400c67",
+   "large": "020c8fd4a3e0c3f5f221d0823ca04ce07dcacbb1937a9c608c70110ea335d02b"
+  }
+ },
+ "ge-politics-6": {
+  "author": "ufukonen",
+  "page": "https://commons.wikimedia.org/wiki/File:2004_Fountains_in_Tbilisi_-_panoramio.jpg",
+  "licence": "CC BY 3.0",
+  "licence_url": "https://creativecommons.org/licenses/by/3.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "23d24fe6e5c823d8db49ba7493f4392971467529d53099d8ac70cee6809a0808",
+   "large": "861e16d024e31e5f42192581ec7333a59f25e8d339e4f835b54d9ceec524b420"
+  }
+ },
+ "ge-general-1": {
+  "author": "Anne Sande",
+  "page": "https://commons.wikimedia.org/wiki/File:Mestia_April_2025.jpg",
+  "licence": "CC BY 4.0",
+  "licence_url": "https://creativecommons.org/licenses/by/4.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "86cf32aab495cbd0fb574862452b504148450dae92888e500a67aa10afb121ea",
+   "large": "e4a6935b00fc0944cb51d4018a47aa98d34c15d91b8f990806c6555000023868"
+  }
+ },
+ "ge-general-2": {
+  "author": "Alexey Okhrimenko alexeyok",
+  "page": "https://commons.wikimedia.org/wiki/File:Gudauri_Ski_Resort,_Gudauri,_Georgia_(Unsplash).jpg",
+  "licence": "CC0 1.0",
+  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "credit_needed": false,
+  "sha256": {
+   "small": "ef489023205810c5db055512104d58e9fffe528f9416ff01f3cd26039507c6f4",
+   "large": "b58062722e45be69e7ce34fb95889212866f2d240c603f73d967e21abdad13b5"
+  }
+ },
+ "ge-general-3": {
+  "author": "Max Dawncat",
+  "page": "https://commons.wikimedia.org/wiki/File:2015-05-03_Signagi.jpg",
+  "licence": "CC BY 2.0",
+  "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "a9af5eac9d3b23f9e4c672820d6358b76060ba6af063efa86f88c82c361ee334",
+   "large": "28d1d6a6c8689146401ae0eaef3df1fd24235748d14fd2ac8310d614b5ea2d9d"
+  }
+ },
+ "ge-general-4": {
+  "author": "Alexkom000",
+  "page": "https://commons.wikimedia.org/wiki/File:2023-10-04_Sunrise_in_Tbilisi_in_December_02.jpg",
+  "licence": "CC BY 4.0",
+  "licence_url": "https://creativecommons.org/licenses/by/4.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "8ba1f467f04452b8b69a292c0dd32300bef6978267cf80e58af12c5394cf4d01",
+   "large": "547f88f6a6452e35fa39b4514cd4bc0008280dcc8078c02ea0aee69b0148ea10"
+  }
+ },
+ "ge-general-5": {
+  "author": "Alexkom000",
+  "page": "https://commons.wikimedia.org/wiki/File:2023-12-02_View_of_Tbilisi_05.jpg",
+  "licence": "CC BY 4.0",
+  "licence_url": "https://creativecommons.org/licenses/by/4.0",
+  "credit_needed": true,
+  "sha256": {
+   "small": "50e04c2cdcc87d09efcadc542811f148194329537d2c663406ef55aec7f81b04",
+   "large": "06e7ff77b61a8adeaaee287eede0781fb2036f17d43a4c65848c29331546d378"
+  }
+ },
+ "ge-general-6": {
+  "author": "U.S. Army photo by Sgt. LaShic Patterson",
+  "page": "https://commons.wikimedia.org/wiki/File:2CR_concludes_AgS19_with_cultural_day_(5678625).jpg",
+  "licence": "Public domain",
+  "licence_url": "https://commons.wikimedia.org/wiki/File:2CR_concludes_AgS19_with_cultural_day_(5678625).jpg",
+  "credit_needed": false,
+  "sha256": {
+   "small": "7f7eaf0a5156c4e682b2969049a960908bc2a78870c40aa6fbfb7310470114c7",
+   "large": "a3907bba67b87ef35bfe9275be10ecf757aa9a8d25f5b825d4443fb51c73bdee"
+  }
+ }
+}

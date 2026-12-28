@@ -440,3 +440,11 @@ execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
   in one tab; Global's chips), the menu tests name the fourth tab, green on #212. T10: the viewer's case in
   `web/e2e/news-radar.spec.ts` and `seesTab` in `web/tests/news-investing.test.ts`. **Left open:** T3 — the owner
   sends the numbers on the chips of Global and Investing (the agent has no login).
+- 2026-12-28 — **the owner's order of that day on news pictures (D-739) changes what the News lists and the country
+  pages show.** Every item has a picture: its own, unless three stories of its publisher share the address, else a
+  photo of our library for its topic ([[news-photos]]); never initials or a publisher's logo in its place. SPEC-0021's
+  topic "Other" of Global ends: a title shows one of eight topics (`web/lib/news-topic.ts`) or no badge, and the chips
+  follow the same names; which tab a headline stands in does not change. Georgia's Politics knows the OSCE and the like,
+  and the word "deal" alone is no longer Business. A title is shown without its publisher's name at the end; an item
+  whose address or label says it is an advertisement is not shown. Nothing stored changes. Undo: revert the commits of
+  branch `news-topic-photos`.
