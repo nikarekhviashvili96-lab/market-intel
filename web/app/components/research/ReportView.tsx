@@ -16,11 +16,11 @@ import Cites, { EvidenceFrame } from "./Cites";
 const CARD = `${PANEL} ${PAD} flex min-w-0 flex-col`;
 
 function Said({ sentence }: { sentence: Sentence }) {
+  const last = sentence.text.lastIndexOf(" ") + 1;
   return (
     <>
-      {sentence.text}
-      {"\u00a0"}
-      <Cites cites={sentence.cites} />
+      {sentence.text.slice(0, last)}
+      <Cites cites={sentence.cites} word={sentence.text.slice(last)} />
     </>
   );
 }
@@ -31,8 +31,7 @@ const WIDTH: Record<number, string> = { 2: "", 3: "min-w-[440px]", 4: "min-w-[60
 function Table({ label, columns, rows }: { label: string; columns: string[]; rows: { cells: string[]; cites: Cite[] }[] }) {
   return (
     <ScrollHint className="rounded-ctl border">
-      {/* running text, not columns of figures: a table's own figures would widen every "." and "," */}
-      <table aria-label={label} className={`w-full text-left text-sm normal-nums print:min-w-0 ${WIDTH[columns.length]}`}>
+      <table aria-label={label} className={`w-full text-left text-sm print:min-w-0 ${WIDTH[columns.length]}`}>
         <thead className="border-b text-xs text-muted-foreground">
           <tr>
             {[...columns, "Source"].map((column, i) => (
@@ -42,7 +41,8 @@ function Table({ label, columns, rows }: { label: string; columns: string[]; row
             ))}
           </tr>
         </thead>
-        <tbody>
+        {/* running text, not columns of figures: a table's own figures would widen every "." and "," */}
+        <tbody className="normal-nums">
           {rows.map((row, r) => (
             <tr key={r} className="border-b align-top last:border-b-0">
               {row.cells.map((cell, i) =>
@@ -56,7 +56,7 @@ function Table({ label, columns, rows }: { label: string; columns: string[]; row
                   </td>
                 ),
               )}
-              <td className="w-px px-4 py-3">
+              <td className="w-20 min-w-20 px-3 py-3 whitespace-nowrap">
                 <Cites cites={row.cites} atEnd />
               </td>
             </tr>

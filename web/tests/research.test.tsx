@@ -53,6 +53,9 @@ describe("the report page", () => {
 
   it("nothing else: every word on the page is a text of the reader's part, or one of the page's few fixed words", () => {
     show();
+    // a sentence's last word stands with its first number: put back, each sentence is one text again
+    for (const word of screen.getAllByTestId("research-word")) word.closest("[data-testid=research-cites]")!.previousSibling!.textContent += word.textContent!.trimEnd();
+    for (const word of screen.getAllByTestId("research-word")) word.remove();
     const nodes: string[] = [];
     const walk = document.createTreeWalker(screen.getByTestId("research-report"), NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) nodes.push(walk.currentNode.textContent!.trim());
@@ -135,6 +138,22 @@ describe("a number in the text", () => {
     expect(panels()[0].querySelectorAll("p, div, blockquote")).toHaveLength(0);
     fireEvent.click(one);
     expect(panels()).toHaveLength(0);
+  });
+
+  it("closing it leaves the page whole where the browser's scrollIntoView answers with a promise (Chrome of 2026)", () => {
+    const scroll = vi.fn(() => Promise.resolve());
+    Element.prototype.scrollIntoView = scroll as unknown as Element["scrollIntoView"];
+    try {
+      show();
+      const [one] = numbers("research-in-short");
+      fireEvent.click(one);
+      fireEvent.click(one);
+      expect(scroll).toHaveBeenCalledOnce();
+      expect(panels()).toHaveLength(0);
+      expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Meridia — Resolution");
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
   });
 
   it("an English quotation has no translation; two passages of one document stand in one panel", () => {
