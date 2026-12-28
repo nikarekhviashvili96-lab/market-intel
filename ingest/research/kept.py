@@ -15,7 +15,7 @@ import unicodedata
 from bisect import bisect_left, bisect_right
 from collections.abc import Sequence
 from dataclasses import dataclass
-from functools import cached_property
+from functools import cached_property, lru_cache
 from itertools import accumulate
 from pathlib import Path
 from typing import Any
@@ -27,6 +27,9 @@ from ingest.research import text as t
 from ingest.research.text import fold
 
 MOST_AROUND = 6_000  # characters of a passage
+MOST_PLACES = 20  # of one quotation that are judged; a page may repeat a sentence thousands of times
+LOOK_BACK = 20_000  # characters before a quotation in which its article's heading is looked for
+_PIECE, _LONGEST_PIECE = 1_000, 5_000  # characters of a line that are folded at once to find a place in it
 
 _LONGEST_FORM = 4  # letters one letter may become: "ﬁ" two, "…" three; a rare one that becomes 18 stays as it is
 
@@ -36,6 +39,15 @@ def _folded(c: str) -> str:
         return " "
     form = fold(unicodedata.normalize("NFKC", fold(c).casefold()))
     return form if 0 < len(form) <= _LONGEST_FORM else c
+
+
+@lru_cache(maxsize=20_000)
+def _stands_alone(c: str) -> bool:
+    """A letter, a digit or an ASCII mark that no neighbour changes when a text is folded: a line may be cut before it."""
+    if c.isascii():
+        return c.isprintable() and c != " "
+    forms = unicodedata.normalize("NFKC", c)
+    return all(unicodedata.category(f) in ("Lu", "Ll", "Lo", "Nd") and not "\u1100" <= f <= "\u11ff" for f in forms)
 
 
 def _table(text: str) -> dict[int, str]:
@@ -63,6 +75,7 @@ class Text:
         self.tables: list[tuple[int, int]] = [(start, end) for start, end in found.get("tables", ())]
         if found["base"]:
             self._base = _joined(self._base, found["base"]) or self._base
+        self._cut: dict[int, tuple[list[int], list[int]]] = {}  # line → its pieces
 
     def links(self, start: int, end: int) -> list[tuple[int, str, str]]:
         """Place, address and words of the links of a piece that lead to a plain https address."""
@@ -128,26 +141,73 @@ class Text:
             place += len(line) + 1
         return " ".join(folded), there, here
 
+    def _pieces(self, n: int) -> tuple[list[int], list[int]]:
+        """Where the pieces of a line begin, in the folded line and in the line itself; made once for a line. A piece is
+        cut where folding it alone gives what folding the line gives; after _LONGEST_PIECE anywhere, and then a place may
+        be a few letters off."""
+        if n not in self._cut:
+            start = self._lines[2][n]
+            line = self.text[start:self._line_end(start)]
+            there, here, at = [0], [0], _PIECE
+            while at < len(line):
+                last = here[-1]
+                if at - last < _LONGEST_PIECE and not (_stands_alone(line[at]) and (line[at - 1].isspace() or _stands_alone(line[at - 1]))):
+                    at += 1
+                    continue
+                said = there[-1] + len(fold(line[last:at]))
+                there.append(said + (said > 0 and line[at - 1].isspace()))
+                here.append(at)
+                at += _PIECE
+            self._cut[n] = there, here
+        return self._cut[n]
+
     def _in_text(self, folded: int, is_end: bool) -> int:
         """The place in the text of a place in the folded one."""
-        _, there, here = self._lines
-        n = bisect_right(there, folded - is_end) - 1
-        line, wanted = self.text[here[n]:self._line_end(here[n])], folded - there[n]
+        _, lines_there, lines_here = self._lines
+        n = bisect_right(lines_there, folded - is_end) - 1
+        there, here = self._pieces(n)
+        wanted = folded - lines_there[n]
+        p = max(0, bisect_right(there, wanted - is_end) - 1)
+        start = lines_here[n] + here[p]
+        piece = self.text[start:lines_here[n] + here[p + 1] if p + 1 < len(here) else self._line_end(start)]
 
         def reached(length: int) -> int:
-            return len(fold(line[:length]))
+            return there[p] + len(fold(piece[:length]))
 
-        if is_end:  # the shortest beginning of the line that holds the piece whole
-            return here[n] + bisect_left(range(len(line)), wanted, key=reached)
-        return here[n] + bisect_right(range(len(line)), wanted, key=reached) - 1  # the longest one before the piece
+        if is_end:  # the shortest beginning of the line that holds the quotation whole
+            return start + bisect_left(range(len(piece)), wanted, key=reached)
+        return start + max(0, bisect_right(range(len(piece)), wanted, key=reached) - 1)  # the longest one before it
+
+    def _in_folded(self, place: int) -> int:
+        """The place in the folded text that a place in the text has reached."""
+        _, lines_there, lines_here = self._lines
+        n = bisect_right(lines_here, place) - 1
+        if n < 0:
+            return 0
+        there, here = self._pieces(n)
+        within = place - lines_here[n]
+        p = bisect_right(here, within) - 1
+        return lines_there[n] + there[p] + len(fold(self.text[lines_here[n] + here[p]:min(place, self._line_end(lines_here[n]))]))
 
     def _line_end(self, start: int) -> int:
         end = self.text.find("\n", start)
         return end if end >= 0 else len(self.text)
 
-    def quote_places(self, quote: str) -> list[tuple[int, int]]:
-        """Where a quotation stands in the text, found as the check finds it: letter forms, spaces and line ends aside."""
-        return [(self._in_text(i, False), self._in_text(j, True)) for i, j in t.places(t.flat(fold(quote)), self._lines[0])]
+    def quote_places(self, quote: str, read: Sequence[tuple[int, int]] = ()) -> list[tuple[int, int]]:
+        """Where a quotation stands in the text, found as the check finds it: letter forms, spaces and line ends aside. At
+        most MOST_PLACES of them: first those inside the pieces `read`, then the others, each in the text's order."""
+        pieces = sorted((self._in_folded(a), self._in_folded(b)) for a, b in read)
+        reach = list(accumulate((end for _, end in pieces), max))  # how far the pieces that begin by then go
+        inside: list[tuple[int, int]] = []
+        others: list[tuple[int, int]] = []
+        for i, j in t.places(t.flat(fold(quote)), self._lines[0]):
+            n = bisect_right(pieces, i, key=_place_of)
+            kind = inside if n and reach[n - 1] >= j else others
+            if len(kind) < MOST_PLACES:
+                kind.append((i, j))
+            if len(inside if pieces else others) == MOST_PLACES:
+                break
+        return [(self._in_text(i, False), self._in_text(j, True)) for i, j in (inside + others)[:MOST_PLACES]]
 
     def around(self, start: int, end: int, most: int = MOST_AROUND) -> Passage:
         """From the heading before [start, end) to the next one after it; where that is longer than `most`, the piece of
@@ -176,20 +236,26 @@ class Text:
     def passage(self, quote: str, read: Sequence[tuple[int, int]] = (), article: str | None = None) -> Passage | None:
         """The passage around a quotation, or None when it does not stand in the text. Where it stands more than once: a
         place inside the pieces its session `read`, then one that `article` heads, then the first."""
+        said = len(fold(quote))
+
         def misses(place: tuple[int, int]) -> tuple[bool, bool]:
             i, j = place
-            whole = self.around(i, j, len(self.text))
-            above = fold(self.text[whole.start:i])
-            at = len(above) + 1 if above else 0
-            headed = article is not None and t.article_is(article, at, at + j - i, t.headings(fold(self.text[whole.start:j])))
-            return not any(a <= i and j <= b for a, b in read), not headed
+            return not any(a <= i and j <= b for a, b in read), article is None or not self._heads(article, i, j, said)
 
-        places = self.quote_places(quote)
+        places = self.quote_places(quote, read)
         return self.around(*min(places, key=misses)) if places else None
 
+    def _heads(self, article: str, start: int, end: int, said: int) -> bool:
+        """The article heads the quotation at [start, end), which has `said` letters when folded."""
+        first = max(self.around(start, end, len(self.text)).start, start - LOOK_BACK)
+        is_in_a_line = first > 0 and self.text[first - 1] != "\n"
+        above = fold(("- " if is_in_a_line else "") + self.text[first:end])  # what begins inside a line is no heading
+        at = len(above) - said
+        return t.article_is(article, at, len(above), t.headings(above))
 
-def _place_of(link: list[Any]) -> int:
-    return link[0]
+
+def _place_of(entry: Sequence[Any]) -> int:
+    return entry[0]
 
 
 def _joined(base: httpx.URL, address: str) -> httpx.URL | None:

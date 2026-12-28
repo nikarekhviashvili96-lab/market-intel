@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 import pytest
@@ -42,7 +43,20 @@ def test_three_different_searches_one_in_the_official_language_close_a_question(
 
 def test_a_long_search_is_known_by_the_piece_the_record_keeps() -> None:
     long = " ".join(f"word{n}" for n in range(100))
-    assert gaps.behind([named("q1", long)], [long[:400]], ["q1"]) == {"q1": [long]}
+    assert gaps.behind([named("q1", long)], [long[:400]], ["q1"]) == {"q1": [long[:400]]}  # what was searched, not what was said
+
+
+def test_a_searchs_language_is_told_from_the_record_never_from_the_session() -> None:
+    record = ["bank resolution fund", "resolution fund target size", "resolution fund payers"]
+    said = [record[0] + " " * 400 + LOCAL * 5, *record[1:]]
+    assert gaps.after(asked("q1"), [], [Session(["q1"], [named("q1", *said)], record)], "Georgia") == [Gap("q1", True, 3, False)]
+
+
+@pytest.mark.parametrize("long", ["a" * 200_000, "a:" * 100_000, ":" * 200_000, "." * 200_000, "ab." * 70_000 + "1"])
+def test_a_long_run_without_spaces_is_judged_at_once(long: str) -> None:
+    begun = time.monotonic()
+    gaps.is_local(long, "Georgia"), gaps.is_local(long, "Serbia")
+    assert time.monotonic() - begun < 10
 
 
 def test_a_search_counts_for_one_question_only() -> None:

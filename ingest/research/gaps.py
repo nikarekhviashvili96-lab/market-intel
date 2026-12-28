@@ -50,7 +50,7 @@ _ENGLISH = re.compile(
     r"law|laws|legislation|regulations?|regulatory|authority|authorities|banks|banking|resolution|insurance|deposits?|depositors?|recovery|planning"
     r"|requirements?|amendments?|amended|adopted|draft|framework|assessment|review|emergency|liquidity|assistance|lender|losses|creditors?"
     r"|supervision|supervisory|committee|court|appeal|bridge|funds?|coverage|size|act|central|crisis|management|world|international|financial|stability|system|sector|news|latest|guarantee|report|annual|national|of|in|on|for|to|by|how|who|what", re.IGNORECASE)
-_NO_WORDS = re.compile(r"\S*[^\s:]:[^\s:]\S*|\S+\.[^\W\d_]\S*")  # "site:nbg.gov.ge" and a host's name are of no language
+_NO_WORD = re.compile(r"[^:]:[^:]|.\.[^\W\d_]")  # in "site:nbg.gov.ge" and in a host's name, which are of no language
 
 
 def _country(name: str) -> str:
@@ -65,7 +65,7 @@ def needs_local_search(country: str) -> bool:
 
 def is_local(search: str, country: str) -> bool:
     """The search is in the country's official language, as far as code can tell."""
-    said = _NO_WORDS.sub(" ", unicodedata.normalize("NFKC", search))
+    said = " ".join(piece for piece in unicodedata.normalize("NFKC", search).split() if not _NO_WORD.search(piece))
     scripts = _SCRIPT_OF.get(_country(country))
     letters = [c for c in said if c.isalpha()]
     if scripts:  # half of the letters: "MREL" and "IMF" stand in searches of every language
@@ -86,16 +86,16 @@ def _key(search: str) -> frozenset[str]:
 
 
 def behind(named: Iterable[Mapping[str, Any]], record: Sequence[str], questions: Iterable[str]) -> dict[str, list[str]]:
-    """Question → the different searches that count for it. `named`: a session's `open`, {question, searches}; `record`: the
+    """Question → the different searches that count for it, as the record has them: a session's own words only point at one,
+    for what it says could hold more than was searched. `named`: a session's `open`, {question, searches}; `record`: the
     searches of that same session; `questions`: those still without an answer. A search counts for one question only, the
     first that names it."""
-    free = {_key(search) for search in record} - {frozenset()}
+    free = {key: search for search in reversed(record) if (key := _key(search))}
     found: dict[str, list[str]] = {question: [] for question in questions}
     for entry in named:
         for search in entry["searches"]:
             if entry["question"] in found and _key(search) in free:
-                free.remove(_key(search))
-                found[entry["question"]].append(search)
+                found[entry["question"]].append(free.pop(_key(search)))
     return found
 
 

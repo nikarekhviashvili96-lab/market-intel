@@ -270,8 +270,8 @@ class Reader:
             return self._opened(document, instead_of)
         refusal = next((r for r in self._record.refusals if r["asked"] == asked), None)
         again = self._is_due(self._record.tries.get(asked, []))
-        if refusal and not again:
-            return self._refusal(refusal)
+        if not again and (kept_one := refusal or self._refusal_at(asked)):
+            return self._refusal(kept_one)
         if asked in self._record.not_read and not again:
             raise fetch.NotRead(self._record.not_read[asked])
         is_front_page = fetch.path(url) == "/" and hosts.is_listed_site(fetch.host(url))
@@ -302,6 +302,10 @@ class Reader:
             self._note_try(asked)
             self._record.not_read.pop(asked, None)
         return self._opened(document, instead_of)
+
+    def _refusal_at(self, address: str) -> dict[str, Any] | None:
+        """The refusal of an address that was tried, by whatever address it was reached."""
+        return next((r for r in self._record.refusals if address in (r["asked"], r["address"])), None) if address in self._record.tries else None
 
     def _is_due(self, tries: Sequence[str]) -> bool:
         """Tried exactly once, and RETRY_SECONDS ago or more. No time known: never."""
@@ -375,21 +379,55 @@ class Reader:
     # ── on the way to a document ───────────────────────────────────────────────────────────────────────────────────
     def _follow(self, url: httpx.URL, asked: str, again: bool) -> dict[str, Any]:
         """The document the address leads to, fetched only when the run does not have it yet. Every address on the way is
-        checked like the first, at a second try too."""
+        checked like the first, at a second try too; and one that refused or failed before is asked again only when it
+        is due itself, whichever address leads to it."""
         for _ in range(fetch.MAX_REDIRECTS + 1):
             if document := self._known(str(url)):
                 document["also"].append(asked)
                 return document
-            try:
-                self._check_owner(url)
-                self._check_robots(url, again)
-                answer = self._ask(url)
-            except fetch.Refused as exc:
-                raise _RefusedAt(url, exc) from None
+            answer = self._step(url, again) if str(url) == asked else self._step_on(url, again)
             if isinstance(answer, fetch.Answer):
                 return self._keep(asked, url, answer)
             url = fetch.plain(answer.address)
         raise fetch.NotRead("redirects")
+
+    def _step(self, url: httpx.URL, again: bool) -> fetch.Answer | fetch.Redirect:
+        """One address on the way, asked."""
+        try:
+            self._check_owner(url)
+            self._check_robots(url, again)
+            return self._ask(url)
+        except fetch.Refused as exc:
+            raise _RefusedAt(url, exc) from None
+
+    def _step_on(self, url: httpx.URL, again: bool) -> fetch.Answer | fetch.Redirect:
+        """An address another one led to: what is known of it holds, and its try counts as its own."""
+        address = str(url)
+        is_due = self._is_due(self._record.tries.get(address, []))
+        if not is_due:
+            if refusal := self._refusal_at(address):
+                raise _RefusedAt(httpx.URL(refusal["address"]), fetch.Refused(refusal["why"], refusal["status"]))
+            if address in self._record.not_read:
+                raise fetch.NotRead(self._record.not_read[address])
+        requests = self._used["requests"]
+        try:
+            answer = self._step(url, again or is_due)
+        except fetch.LimitReached:
+            if is_due and self._used["requests"] > requests:
+                self._note_try(address)
+            raise
+        except fetch.NotRead as exc:
+            if is_due or exc.why in RETRIED:
+                self._note_try(address)
+            if isinstance(exc, _RefusedAt):
+                self._record.not_read.pop(address, None)
+            else:
+                self._record.not_read[address] = exc.why
+            raise
+        if is_due:
+            self._note_try(address)
+            self._record.not_read.pop(address, None)
+        return answer
 
     def _check_owner(self, url: httpx.URL) -> None:
         if hosts.is_forbidden(fetch.host(url)):

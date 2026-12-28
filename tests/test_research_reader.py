@@ -824,6 +824,40 @@ def test_a_refusal_that_was_opened_later_is_stood_for_by_nothing(folder: Path) -
     assert "instead_of" not in web.open(SECOND, instead_of=1)
 
 
+def test_an_address_behind_a_redirect_is_asked_twice_in_all_and_after_the_wait(folder: Path) -> None:
+    """Security review of 2026-12-28, S3: another address that leads to it is no way to a third try, nor around the wait."""
+    ways = {f"way.test/{n}": to(LAW) for n in range(6)}
+    web = Web(folder, {"bank.gov.uz/law": page(status=503), **ways})
+    kept = web.open(LAW)
+    assert web.open("https://way.test/0") == {"refused": 2, "why": kept["why"]}  # too early
+    assert web.asked.count("bank.gov.uz/law") == 1
+    web.now += 121
+    web.open("https://way.test/1")  # its second try, whoever leads there
+    assert web.asked.count("bank.gov.uz/law") == 2 and len(reader.Record(folder).tries[LAW]) == 2
+    for n in (2, 0):
+        web.now += 1_000
+        assert web.open(f"https://way.test/{n}")["why"] == kept["why"]
+    assert web.open(LAW) == kept and web.asked.count("bank.gov.uz/law") == 2
+
+
+@pytest.mark.parametrize("answer", [page(status=503), httpx.ConnectError("no")])
+def test_a_try_through_a_redirect_counts_for_the_address_itself(folder: Path, answer: httpx.Response | Exception) -> None:
+    web = Web(folder, {"bank.gov.uz/law": answer, "way.test/0": to(LAW)})
+    first = web.open("https://way.test/0")
+    assert web.open(LAW) == first and web.asked == ["way.test/0", "bank.gov.uz/law"]
+    web.now += 121
+    web.answers["bank.gov.uz/law"] = page()
+    assert web.open("https://way.test/0")["document"] == 1 and web.open(LAW)["document"] == 1
+    record = reader.Record(folder)
+    assert (len(record.tries[LAW]), record.not_read, reader.checked(folder).refused) == (2, {}, ())
+
+
+def test_a_page_that_is_not_there_is_not_asked_again_through_a_redirect(folder: Path) -> None:
+    web = Web(folder, {"bank.gov.uz/law": page(status=404), "way.test/0": to(LAW)})
+    assert web.open(LAW) == web.open("https://way.test/0") == {"not_read": reader.WHY["not_found"]}
+    assert web.asked == ["bank.gov.uz/law", "way.test/0"]
+
+
 # ---------------------------------------------------------------- limits of a session
 
 

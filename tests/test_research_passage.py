@@ -3,6 +3,7 @@ text."""
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import pytest
@@ -96,3 +97,46 @@ def test_with_the_outline_the_reader_makes(tmp_path: Path) -> None:
     text = kept.Text(tmp_path, 1, "https://bank.gov.uz/law")
     found = text.passage(FEES, article="5")
     assert said(text, found).split("\n")[0] == "Chapter II" and said(text, found).endswith("More of it.")
+
+
+# ── the work is bounded, whatever a page holds (security review of 2026-12-28, S1) ──────────────────────────────────
+@pytest.mark.parametrize(("page", "quote"), [
+    ("Article 5 " + (FEES + ". ") * 60_000, FEES),  # one line of three million characters
+    ("Article 5\n" + (FEES + ".\n") * 60_000, FEES),
+    ("银行可以收费。" * 420_000, "银行可以收费。"),  # no space anywhere
+    ("…" * 200_000 + " " + FEES + ". " + "…" * 200_000, FEES),  # nor a letter to cut at
+], ids=["one line", "many lines", "no spaces", "only marks"])
+def test_a_page_that_repeats_the_quotation_costs_seconds_not_hours(tmp_path: Path, page: str, quote: str) -> None:
+    text = text_of(tmp_path, page, ())
+    begun = time.monotonic()
+    found = text.passage(quote, read=[(n, n + 9_000) for n in range(0, 2_000_000, 4_000)], article="7")
+    assert found is not None and quote in said(text, found) and len(said(text, found)) <= kept.MOST_AROUND
+    assert time.monotonic() - begun < 60  # measured: under 5 on the build machine
+
+
+def test_at_most_twenty_places_are_judged_and_those_that_were_read_first(tmp_path: Path) -> None:
+    page = "\n".join(f"Article {n}\n{FEES}." for n in range(1, 101))
+    text = text_of(tmp_path, page, tuple(f"Article {n}" for n in range(1, 101)))
+    at = page.index("Article 60\n")
+    assert said(text, text.passage(FEES, article="15")).startswith("Article 15\n")
+    assert said(text, text.passage(FEES, article="90")).startswith("Article 1\n")  # too far down to be judged
+    assert said(text, text.passage(FEES, read=[(at, at + 500)], article="62")).startswith("Article 62\n")
+    assert len(text.quote_places(FEES)) == kept.MOST_PLACES == 20
+
+
+def test_an_articles_heading_far_above_is_not_looked_for(tmp_path: Path) -> None:
+    far = "Article 6. Appeals\n" + "It says more.\n" * 3_000 + FEES + ".\n"  # more than LOOK_BACK characters
+    text = text_of(tmp_path, FEES + ".\n" + far, ("Article 6. Appeals",))
+    assert text.passage(FEES, article="6").start == 0  # type: ignore[union-attr]
+    # and where the look back begins inside a line, that is no line of its own
+    line = "x" * (kept.LOOK_BACK - len("article 6 ")) + "article 6 "
+    text = text_of(tmp_path, FEES + ".\n" + "y" * 100 + line + FEES + ".", ())
+    assert text.passage(FEES, article="6").start == 0  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize("filler", ["word ", "a  b", "x, ", "15¹ ", "ﬁ", "e\u0301 ", "각", "\u1100\u1161", "ｶﾞ", "\u200b a", " \u200b", "¨ ", "… ", "\r", "\x85 z", "é "])
+def test_a_place_in_a_long_line_is_exact(tmp_path: Path, filler: str) -> None:
+    before = filler * 1_500
+    text = text_of(tmp_path, before + " The ﬁne is 5 % … a day " + filler * 700 + " end", ())
+    [(start, end)] = text.quote_places("The fine is 5 % ... a day")
+    assert text.text[start:end] == "The ﬁne is 5 % … a day"
