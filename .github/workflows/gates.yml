@@ -4,6 +4,8 @@
 # knowledge graph, syntax, line endings, tasks and budget, and (owner, 2026-12-13) the site's browser checks with
 # Playwright's Chromium — the `e2e` gate, the page JavaScript budget among them. Owner, 2026-11-28: one system only (the Windows/macOS/3.13
 # matrix left CI); owner, 2026-11-29: the full gates are CI's, a local commit runs the fast subset.
+# Owner, 2026-12-29: the browser checks run on two machines, one half each — the first half inside the `e2e` gate of the
+# job `system`, the second in the job `browser` with the same script; the limit of each half stays 25 minutes.
 # The job named `gates` is the required status check of main's branch protection. A gitleaks download that fails or
 # does not match stops the job; a GITLEAKS_BIN that names no file makes the secrets gate INCONCLUSIVE.
 name: gates
@@ -128,20 +130,44 @@ jobs:
         shell: bash
         env:
           PYTHONUTF8: "1"
+          E2E_HALF: "1/2"  # the other half: the job `browser` below
         run: |
           "${GITLEAKS_BIN:?the gitleaks step set no GITLEAKS_BIN}" version
           export ENGINE_PYTHON="$(command -v python)"
           "$ENGINE_PYTHON" --version
           bash .claude/hooks/py.sh tools/gates/gate.py
 
+  browser:
+    name: the second half of the browser checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1  # v7.1.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: The site's packages from the pinned web/package-lock.json, and Chromium for the browser checks
+        shell: bash
+        run: bash scripts/setup_web.sh --browsers
+      - name: The second half of the browser checks
+        shell: bash
+        env:
+          E2E_HALF: "2/2"
+        run: bash scripts/e2e.sh
+
   gates:
     if: always()
-    needs: system
+    needs: [system, browser]
     runs-on: ubuntu-latest
     steps:
-      - name: The system job passed
+      - name: The system job and the second half of the browser checks passed
         env:
           RESULT: ${{ needs.system.result }}
+          BROWSER: ${{ needs.browser.result }}
         run: |
-          echo "systems: $RESULT"
-          test "$RESULT" = "success"
+          echo "systems: $RESULT; second half of the browser checks: $BROWSER"
+          test "$RESULT" = "success" && test "$BROWSER" = "success"
