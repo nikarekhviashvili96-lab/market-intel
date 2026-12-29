@@ -73,6 +73,16 @@ async function photoOf(page: Page): Promise<{ contrast: number; lastRow: number 
   return { contrast, lastRow };
 }
 
+/** Nothing when the page is no wider than the screen; else by how much, and the elements past its right edge. */
+const sticksOut = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.documentElement;
+    const by = root.scrollWidth - root.clientWidth;
+    if (by <= 0) return [];
+    const past = [...document.querySelectorAll("body *")].filter((e) => e.getBoundingClientRect().right > root.clientWidth);
+    return [`${by} px`, ...past.slice(0, 12).map((e) => `${e.tagName} ${e.getAttribute("class") ?? ""} ${Math.round(e.getBoundingClientRect().right)}`)];
+  });
+
 /** A length as the browser means it: it may say 119.99999618 for 120. */
 const px = (v: number) => Math.round(v * 100) / 100;
 
@@ -119,7 +129,8 @@ for (const sizes of DEVICES) {
           return [...main.querySelectorAll("nav, [data-block], section")].filter((e) => e.getBoundingClientRect().top < bottom).length;
         });
         expect(under, `${where}: every other block starts under the band`).toBe(0);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${where}: no sideways scroll`).toBeLessThanOrEqual(0);
+        // the rows of tabs settle a moment after the width changes; what still sticks out then is named, and the next page is read
+        await expect.soft.poll(() => sticksOut(page), { message: `${where}: no sideways scroll`, timeout: 5_000 }).toEqual([]);
 
         // the flags: which, one height, by their own proportion, silent
         const flagsOf = (scope: string) =>
