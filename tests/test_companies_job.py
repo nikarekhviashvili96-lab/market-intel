@@ -151,6 +151,36 @@ def test_a_restated_figure_is_marked_and_the_first_one_stays(world: World) -> No
     assert sorted(revenue) == [790, 800]
 
 
+def test_an_amended_report_replaces_only_what_it_carries_and_is_marked(world: World) -> None:
+    facts = filings()
+    put(facts, {"revenue": 990}, "2025-01-01", "2025-12-31", "0000000001-26-000003", "2026-03-01", "10-K/A")
+    world.sec.company(11, facts=facts)
+    world.run()
+    assert [(row["form"], row["is_amendment"]) for row in world.db.tables["documents"]] == [
+        ("10-K", False), ("10-K", False), ("10-K/A", True), ("10-Q", False)]
+    [revenue], [debt] = world.results("revenue_shown"), world.results("net_debt")
+    assert (revenue["value"], revenue["restated"], debt["value"]) == (990 * MILLION, True, 200 * MILLION)
+
+
+def test_a_failed_check_marks_the_measures_that_rest_on_it_and_changes_no_figure(world: World) -> None:
+    world.sec.company(11, facts=filings(total_assets=1400))
+    assert world.run() == 0
+    [assets], [margin] = world.results("net_operating_assets"), world.results("operating_margin", year=2024)  # another year
+    assert audit.BALANCE in assets["failed_checks"] and assets["value"] is not None and margin["failed_checks"] == []
+    assert [row["difference"] for row in world.db.tables["checks"] if (row["name"], row["status"]) == (audit.BALANCE, audit.FAILED)] == [-100 * MILLION]
+
+
+def test_a_stored_stand_in_never_replaces_the_figure_itself(world: World) -> None:
+    facts = filings()
+    facts["facts"]["us-gaap"]["PreferredStockValue"] = {"units": {"USD": [
+        {"end": "2025-12-31", "val": 1_000_000, "accn": "0000000001-26-000002", "form": "10-Q", "filed": "2026-05-01"}]}}
+    world.sec.company(11, facts=facts)
+    world.db.closes["INV"] = Close(day("2026-05-29"), Decimal(120))
+    world.run()
+    [value] = world.results("enterprise_value")
+    assert value["value"] == 1450 * MILLION  # 10 × 120, net debt 200, outside owners 30, preferred shares 20 (not their par value of 1)
+
+
 def test_a_stored_report_that_reads_differently_later_is_kept_and_the_owner_is_told(world: World) -> None:
     world.run()
     before = world.db.count("readings")
@@ -344,10 +374,12 @@ def test_one_companys_bad_data_leaves_nothing_of_it_and_the_next_is_read(world: 
     assert [row["cik"] for row in world.db.tables["companies"]] == ["12"] and world.db.tables["readings"][0]["company_id"] is None
 
 
-def test_a_list_of_tickers_in_another_shape_is_asked_once(world: World) -> None:
-    world.sec.answers[sec.TICKERS] = {"fields": ["cik"], "data": [[11]]}
+@pytest.mark.parametrize("answer, first", [({"fields": ["cik"], "data": [[11]]}, job.NO_LIST),
+                                           (b"<html>", "The SEC's answer could not be used: the answer is not JSON.")])
+def test_a_list_of_tickers_that_cannot_be_used_is_asked_once(world: World, answer: Any, first: str) -> None:
+    world.sec.answers[sec.TICKERS] = answer
     world.db.ask("TWO")
-    assert world.run() == 0 and world.sec.asked == [sec.TICKERS] and world.db.ends() == [("failed", job.NO_LIST)] * 2
+    assert world.run() == 0 and world.sec.asked == [sec.TICKERS] and world.db.ends() == [("failed", first), ("failed", job.NO_LIST)]
 
 
 @pytest.mark.parametrize("table", ["companies", "documents", "figures", "checks", "measures", "measure_figures"])
