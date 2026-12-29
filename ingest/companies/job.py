@@ -2,7 +2,7 @@
 
 It takes the companies the owner asked for that have no finished reading and, when COMPANIES_REFRESH is "true", also those already
 on the site. For each it asks the SEC two things, the company's record and its figures, and stores the figures, the audit
-checks and the measures in ONE transaction: a company is stored whole or not at all. How it went is a row of
+checks, the measures and the proposed playbook in ONE transaction: a company is stored whole or not at all. How it went is a row of
 companies.readings, in a plain sentence the owner reads on the site.
 
 A refusal or silence of the SEC ends the asking, not the run: the companies left are marked "could not be refreshed", and the
@@ -27,7 +27,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from ingest.companies import audit, measures, registry, sec
+from ingest.companies import audit, industries, measures, playbooks, registry, sec
 from ingest.companies.figures import (
     CORE, Column, Document, Figure, Figures, TooMuch, TwoValues, accounting_rules, from_sec, is_stand_in, until)
 from ingest.companies.prove import names as names_only
@@ -90,6 +90,7 @@ class Job:
     def __init__(self, store: Store, reader: sec.Reader, found: registry.Registry, names: registry.Mapping,
                  now: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)) -> None:
         self.store, self.reader, self.registry, self.names, self.now = store, reader, found, names, now
+        self.industries = industries.load(found)  # a playbook that is not whole stops the run before the SEC is asked
         self.numbers: dict[str, int] | None = None  # ticker → the SEC's number, asked once in a run
         self.faults: Counter[str] = Counter()  # the kinds of our own failures
 
@@ -183,8 +184,20 @@ class Job:
                 self.store.add("company_details", [{"company_id": company, **details}])
             detail = self.figures(company, found, hashlib.sha256(body).hexdigest(), details["ticker"]) if found else (
                 BANKS if details["kind"] == "financial" else NOT_COVERED)
+            self.propose(company, details, found)
             self.say(one, started, STORED, " ".join(filter(None, (detail, left_out(late)))) or None, company)
         return STORED
+
+    def propose(self, company: uuid.UUID, details: Row, found: Figures | None) -> None:
+        """Stores the proposal of a playbook when it says something new (REQ-2611). "None fits" is a proposal too: it takes an older one
+        back, for no row can be deleted. Where the owner has chosen, nothing is written."""
+        there = self.store.industry(company)
+        financial = details["kind"] == "financial"
+        if there and there.by_owner or financial and there is None:
+            return
+        one = industries.Proposal(playbooks.NONE, None, industries.BANKS) if financial else self.industries.propose(details["industry_code"], found)
+        if there is None or (there.playbook, there.second, there.reason) != (one.playbook, one.second, one.reason):
+            self.store.add("industries", [{"company_id": company, "playbook": one.playbook, "second_playbook": one.second, "reason": one.reason}])
 
     def number(self, ticker: str) -> int | None:
         if self.numbers is None:

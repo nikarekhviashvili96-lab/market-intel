@@ -71,6 +71,17 @@ WORKED = {
     "ev_to_revenue": "1.45",  # 1450 / 1000
     "price_to_earnings": "9.230769231",  # 1200 / 130
     "free_cash_flow_yield": "0.1",  # 120 / 1200
+    "rule_of_40": "0.37",  # 0.25 + 0.12
+    "rule_of_40_after_share_pay": "0.33",  # 0.25 + (120 - 40) / 1000
+    "research_share": "0.08",  # 80 / 1000
+    "inventory_share": "0.15",  # 150 / 1000
+    "inventory_against_revenue": "-0.05",  # 150 / 125 = 1.2; 1000 / 800 = 1.25
+    "operating_lease_cost_share": "0.03",  # 30 / 1000
+    "capital_expenditure_share": "0.075",  # 75 / 1000
+    "capital_expenditure_to_depreciation": "1.5",  # 75 / 50
+    "customer_advances_share": "0.06",  # 60 / 1000
+    "advertising_share": "0.025",  # 25 / 1000
+    "dividends_to_free_cash_flow": "0.416666667",  # 50 / 120
 }
 ONE_OFFS = {"restructuring": 7, "goodwill_impairment": 8, "asset_impairment": 9, "disposal_gain": -3, "business_gain": 6, "litigation": 4}
 

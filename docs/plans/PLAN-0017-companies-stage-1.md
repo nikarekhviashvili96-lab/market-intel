@@ -470,3 +470,51 @@ After the figures review of 2026-12-29 (its points C1 to C6); where a line below
   and agree. One difference was found and explained: Boeing's tax rate of 2024 is the statutory one because of a changed valuation allowance that the
   control numbers do not print.
 - 2026-12-29 — T1, as built and unchanged: a company with more cash than debt has a negative net debt to EBITDA, and it is never marked "best".
+
+T6, first half (the five files, their loader, the sentence and the proposal, in Python; nothing on a page yet), choices of the builder
+of 2026-12-29. Built on invented figures; the database tests had not run when this was written:
+
+- 2026-12-29 — T6: **a level is only the span of published group figures.** The one source found is New York University's data by
+  US industry group ([[companies-sources]] §8). It gives groups added up, not thresholds, so each level is called "normal" and
+  runs from the lowest to the highest of the related groups. No good and no weak level is given anywhere. The Rule of 40 has none: for
+  the 40 itself only blogs and calculators were found.
+- 2026-12-29 — T6: **a published level must stand in its own quote**: the loader refuses a number that the quoted words do not hold.
+- 2026-12-29 — T6: **the formula has one home**, `measures.json`; a playbook repeats its words for the reader and any other wording is
+  refused. Eleven measures were added there, under the new place "industry", and four lines: research and development, advertising,
+  inventory, customer advances (due within a year only). Their names in the SEC's data are from memory, like the rest.
+- 2026-12-29 — T6: **the measures** (calculated) are five each for software, retail, and semiconductors and hardware, four each for
+  industrials and aerospace and for consumer staples. All are shares in percent: a "times" figure reads as a multiple, which the check
+  refuses. Seven more measures wait, with their reason, for the second half, because only a filing's text gives them.
+- 2026-12-29 — T6: "when it misleads" and "what to look at next" are **the builder's own words, with no source**, for the owner to read.
+- 2026-12-29 — T6: **the sentence speaks of the last fiscal year** and compares it with the earliest of the five years that has a value,
+  as both are shown, after rounding. It is not stored (T3); `tests/fixtures/companies_sentences.json` holds the worked cases
+  that a page in another language must give word for word.
+- 2026-12-29 — T6: **final** needs the day the owner read the file (`read_by_owner`); that alone is no new version, any other change is.
+- 2026-12-29 — T6: **the proposal** rests on the SEC's industry code (`industries.json`, from memory until T0's run). Carmakers go to
+  industrials and aerospace; restaurants, medicines, utilities and all others get none, and the list says so. A financial company gets none.
+- 2026-12-29 — T6: **a second playbook** needs a segment with a quarter of revenue whose name holds a word of another industry. The
+  SEC reader gives no segments today, so until that changes no second one is proposed; the owner can choose one.
+- 2026-12-29 — T6, replaces the sentence of T4 that the job does not write the industry proposal: it does, in the company's own
+  transaction, and only when it differs from the newest one. Once the owner has chosen, it writes none.
+
+After the correctness review of T6 on 2026-12-29 (its points C1 to C6); where a line below differs from one above, it replaces it:
+
+- 2026-12-29 — T6 (C1): **there is no level at all** until the owner gives one, as his judgement with his date. The published figures are a
+  **reference**, a kind of its own in the file: "for comparison: the total of the US group … was … (January 2026)". The sentence says the
+  company's figure, its direction and at most that; it never says how the company stands beside it. The loader refuses a
+  published figure as a level, and the words within, below, above, normal, good, weak, typical and average in a sentence and in the advice
+  on reading.
+- 2026-12-29 — T6 (C2), a choice of the builder: **a company sees only the figures of its own group.** Each row of industry codes names the groups
+  that hold at least half of the US companies with these codes in the source's own list ([[companies-sources]] §8). Where none does, or
+  where the owner chose another playbook, there is no reference and the reason is said. Car, parts, electrical, telecom and four more groups were added.
+- 2026-12-29 — T6 (C3, C6): "when it misleads" of the retail margin and inventory share names revenue from services without goods; that of
+  customer advances says that a maker with long orders lists advances for later years as current too.
+- 2026-12-29 — T6 (C4): **"none" is a proposal too**: when no playbook fits, the job stores a row with the playbook `none` and the reason, which the live table
+  allows. As the newest row it takes an older proposal back, also when a company turns out to be a financial one. Never over the owner's choice.
+  The sentence in the list of readings is gone. Whoever reads `industries_current` (the page, Peers, Compare) must treat `none` as no playbook.
+- 2026-12-29 — T6 (C5): special machinery (3559) and instruments that test electronics (3825) go to semiconductors and hardware; online information
+  services (7375) to software; batteries and lighting to industrials; metal cans to none.
+- 2026-12-29 — T6, from T0's run: the codes 7372, 5331 and 3721 and the field names are seen; the other codes stay from memory. Boeing names its
+  inventory `InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings`: added as a second way. All four of our lines are found where the
+  company reports them; Walmart has no current customer advances and no research, Boeing no advertising.
+- 2026-12-29 — T6: the five files are version 2.

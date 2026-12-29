@@ -1,0 +1,162 @@
+{
+ "playbook": "retail",
+ "version": 2,
+ "status": "draft",
+ "title": "Retail",
+ "companies": "Shops and online shops that buy goods and pass them on to the public. Restaurants are not among them.",
+ "measures": [
+  {
+   "id": "gross_margin",
+   "kind": "calculated from the filings",
+   "formula": "Revenue less the cost of revenue, divided by revenue.",
+   "lines": [
+    "cost_of_revenue",
+    "revenue"
+   ],
+   "comes_from": "Calculated by us from the company's annual and quarterly reports: cost of revenue, revenue.",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "reference": {
+    "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group",
+    "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+    "date": "2026-12-29",
+    "as_of": "January 2026",
+    "column": "Gross Margin",
+    "groups": [
+     {
+      "group": "Retail (Automotive)",
+      "firms": 34,
+      "cell": "21.96%"
+     },
+     {
+      "group": "Retail (Building Supply)",
+      "firms": 14,
+      "cell": "34.22%"
+     },
+     {
+      "group": "Retail (General)",
+      "firms": 23,
+      "cell": "33.18%"
+     },
+     {
+      "group": "Retail (Grocery and Food)",
+      "firms": 15,
+      "cell": "26.31%"
+     },
+     {
+      "group": "Retail (Special Lines)",
+      "firms": 94,
+      "cell": "35.30%"
+     }
+    ]
+   },
+   "misleads": "A grocer and a clothes shop differ by their nature: compare like with like. Revenue from services that need no goods, such as membership fees, advertising or web services, lifts it. Some count the cost of transport and of the shops in it, others do not.",
+   "next": "Its direction together with inventory: a falling margin with rising stock can mean price cuts.",
+   "sentence": "After the direct cost of its goods and services, {value} of revenue was left in {year}"
+  },
+  {
+   "id": "inventory_share",
+   "kind": "calculated from the filings",
+   "formula": "Inventory at the end of the period divided by the revenue of the period.",
+   "lines": [
+    "inventory",
+    "revenue"
+   ],
+   "comes_from": "Calculated by us from the company's annual and quarterly reports: inventory, revenue.",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "reference": {
+    "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group",
+    "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/wcdata.html",
+    "date": "2026-12-29",
+    "as_of": "January 2026",
+    "column": "Inventory/Sales",
+    "groups": [
+     {
+      "group": "Retail (Automotive)",
+      "firms": 34,
+      "cell": "16.62%"
+     },
+     {
+      "group": "Retail (Building Supply)",
+      "firms": 14,
+      "cell": "16.81%"
+     },
+     {
+      "group": "Retail (General)",
+      "firms": 23,
+      "cell": "8.67%"
+     },
+     {
+      "group": "Retail (Grocery and Food)",
+      "firms": 15,
+      "cell": "5.49%"
+     },
+     {
+      "group": "Retail (Special Lines)",
+      "firms": 94,
+      "cell": "18.76%"
+     }
+    ]
+   },
+   "misleads": "It is counted on one day. Revenue from services that need no goods, such as membership fees, advertising or web services, lowers the share. A year that ends after the holidays shows less stock than the shops carry in autumn.",
+   "next": "The growth of inventory less the growth of revenue, and any write-down of stock.",
+   "sentence": "Inventory equalled {value} of a year's revenue at the end of {year}"
+  },
+  {
+   "id": "inventory_against_revenue",
+   "kind": "calculated from the filings",
+   "formula": "How much inventory grew over one year, less how much revenue grew.",
+   "lines": [
+    "inventory",
+    "revenue"
+   ],
+   "comes_from": "Calculated by us from the company's annual and quarterly reports: inventory, revenue.",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "no_reference": "no reference: no published figure found that is counted as ours is",
+   "misleads": "New shops are filled before they earn. After a year of empty shelves, stock grows only to fill them again.",
+   "next": "Gross margin of the following year: too much stock may have to go at lower prices.",
+   "sentence": "Inventory growth less revenue growth, a plus when stock grew faster than revenue, was {value} in {year}"
+  },
+  {
+   "id": "operating_lease_cost_share",
+   "kind": "calculated from the filings",
+   "formula": "Operating lease cost divided by revenue.",
+   "lines": [
+    "operating_lease_cost",
+    "revenue"
+   ],
+   "comes_from": "Calculated by us from the company's annual and quarterly reports: operating lease cost, revenue.",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "no_reference": "no reference: no published figure found that is counted as ours is",
+   "misleads": "A company that owns its shops shows little rent, but it carries the buildings and often debt. Rent that depends on sales may stand outside this line.",
+   "next": "Net debt adjusted for leases, which sets renting and owning side by side.",
+   "sentence": "Rent under operating leases took {value} of revenue in {year}"
+  },
+  {
+   "id": "capital_expenditure_share",
+   "kind": "calculated from the filings",
+   "formula": "Capital expenditure divided by revenue.",
+   "lines": [
+    "capital_expenditure",
+    "revenue"
+   ],
+   "comes_from": "Calculated by us from the company's annual and quarterly reports: capital expenditure, revenue.",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "no_reference": "no reference: no published figure found that is counted as ours is",
+   "misleads": "Warehouses and technology come in waves, so one year says little.",
+   "next": "How many shops were opened, and whether revenue followed.",
+   "sentence": "Spending on buildings and equipment took {value} of revenue in {year}"
+  },
+  {
+   "id": "comparable_sales_growth",
+   "kind": "stated by the company",
+   "label": "Growth of comparable sales",
+   "unit": "percent",
+   "formula": "Growth of sales in shops that were already open a year before, as the company defines it.",
+   "comes_from": "A filing's text, in the company's own words; the data we read does not hold it.",
+   "waits": "Not read yet: figures taken from a filing's text come with the second half of stage 1.",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "misleads": "Each company chooses which shops count, and whether online sales and fuel are in it.",
+   "next": "How much came from more visits and how much from higher prices."
+  }
+ ]
+}
