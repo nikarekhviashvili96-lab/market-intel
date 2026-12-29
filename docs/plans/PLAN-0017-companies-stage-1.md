@@ -260,4 +260,42 @@ said what the menu shows.
 
 ## გადახრები
 
-(Deviations — none yet; nothing is built.)
+Built on 2026-12-29 on invented figures only: T1 and T2 without the control numbers and without the three real
+companies, which wait for T0's run. Each line below is a choice where the specification left something open; the owner's
+word changes any of them (a new version of the row).
+
+- 2026-12-29 — T1, a choice of the builder: **a line the filing does not have empties the measure**, with the reason "not
+  reported by the company"; only non-controlling interests and preferred shares may be absent (the owner: "where the
+  filing has them"), and the cell's note says so. A company with no short-term investments therefore has no net debt, no
+  return on operating assets and no enterprise value until the owner decides otherwise.
+- 2026-12-29 — T1, a choice of the builder: **an eighth reason for an empty cell**, "no meaningful value, because it would
+  divide by zero or by a loss". None of the seven of REQ-2615 is true of growth after a year of loss, of net debt over a
+  negative EBITDA or of a price over a loss. It is a proposal; the specification is not changed.
+- 2026-12-29 — T1, a choice of the builder: **liabilities that carry no interest** are total liabilities less borrowings
+  (finance leases among them), and for the lease-adjusted figure less operating lease liabilities too. Pension and other
+  long-term obligations are so deducted from net operating assets as carrying no interest.
+- 2026-12-29 — T1, a choice of the builder: **"distorted by a one-off"** is tested item by item: the year's rate against the
+  rate without the item, the item taken out together with tax at the statutory rate, so that one taxed as usual moves
+  nothing. Tax items the filing separates are a change of law or rate, a changed valuation allowance and settlements. A
+  year with an income before tax of exactly zero uses the statutory rate too.
+- 2026-12-29 — T1, a choice of the builder: **growth over five years** is compounded over the four steps between the five
+  years shown.
+- 2026-12-29 — T1, a choice of the builder: **cash flow against profit** is operating cash flow divided by net income;
+  **price to earnings** and **free cash flow yield** use the market value of all shares; "the shares outstanding at the
+  stored close" are the last count reported up to that day. A share split between that count and the close is not seen.
+- 2026-12-29 — T1, a choice of the builder: **"Investment"** in "Where the cash went" is the statement's own investing total,
+  purchases of companies and of securities included; debt raised and debt repaid stand apart.
+- 2026-12-29 — T1, a choice of the builder: **"best"** is the lowest for enterprise value to EBITDA and to revenue, price to
+  earnings, net debt to EBITDA and the share of share-based pay, and the highest elsewhere.
+- 2026-12-29 — T1, a choice of the builder: **a fiscal year is named after the calendar year it ends in** (one of 52 or 53
+  weeks that ends in the first days of January belongs to the year before); no measure fits a financial company yet;
+  another value under another name of the source counts as the last reported one but is not called "restated".
+- 2026-12-29 — T1 and T2, a choice of the builder: **a value that rests on a failed check** stays on the company's page with
+  its mark (REQ-2604) and is an empty cell in Compare with that reason (REQ-2615).
+- 2026-12-29 — T2, a choice of the builder: **the subtotals checked** are those whose parts are complete by their meaning:
+  gross profit, net income with non-controlling interests, total assets, total liabilities, total equity. Which single
+  lines make up the current assets differs by company, so that sum is not checked. The unit of the tolerance is read from
+  the amounts of the check (millions, tenths of a million, thousands or one). Liabilities we worked out from the printed
+  total are not used to prove the balance; the assets are then compared with that total.
+- 2026-12-29 — T1: every name of the SEC's data in `ingest/companies/us_gaap.json` was written from memory and is marked
+  "unproven" there; T0's run corrects it.
