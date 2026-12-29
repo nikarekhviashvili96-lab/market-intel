@@ -276,15 +276,15 @@
   }
  },
  "technology-6": {
-  "author": "Scott Webb",
-  "page": "https://commons.wikimedia.org/wiki/File:Minimal_laptop_keyboard_(Unsplash).jpg",
-  "licence": "CC0 1.0",
-  "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-  "changes": "cropped and retouched",
-  "credit_needed": false,
+  "author": "Rob Bulmahn",
+  "page": "https://commons.wikimedia.org/wiki/File:IMaGe_31072R_%E2%80%93_Silicon_Wafer_20120926.jpg",
+  "licence": "CC BY 2.0",
+  "licence_url": "https://creativecommons.org/licenses/by/2.0",
+  "changes": "cropped",
+  "credit_needed": true,
   "sha256": {
-   "small": "8ff676bbc45d58582c76a4e2d51fc2334491b2db6ef3eecbede3d0a64b4a5cb0",
-   "large": "264e5a0b1cf41068e0eea264df778350b95d9ddeaf72407a48ba871c17f955e1"
+   "small": "fdc532f4cac11c55093c7dfface7cbf409330f8e33ebd5ecdbe735211403d703",
+   "large": "510e14bbfb05b572e3c3031013874dac0a5046f4392bfd46bf7262e9333aaccf"
   }
  },
  "energy-1": {
@@ -384,15 +384,15 @@
   }
  },
  "banking-3": {
-  "author": "Fabian Blank",
-  "page": "https://commons.wikimedia.org/wiki/File:Cute_piggy_bank_(Unsplash).jpg",
+  "author": "Fixedsun",
+  "page": "https://commons.wikimedia.org/wiki/File:Safe_Deposit_Boxes.png",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
   "changes": "cropped",
   "credit_needed": false,
   "sha256": {
-   "small": "0448470abe6bffa090745c8fa0d2dcf6426e806cb9f4009f016dbce990b8d62d",
-   "large": "a7eb6dfbd55bb5157dfd9c2b4949bfc351cf4b72e4fece4e45ec5e129c7a1db3"
+   "small": "da67b05ba0637284fae1ae7e92386c6ee60685b985f12fb09e50716e8e718041",
+   "large": "c446d134d726f28082501b82fb471b9fe9343dda2655bf7d4e7420d2b4c16fd3"
   }
  },
  "banking-4": {
@@ -624,15 +624,15 @@
   }
  },
  "general-5": {
-  "author": "Freddy Castro",
-  "page": "https://commons.wikimedia.org/wiki/File:Coffee,_notebooks_and_pen_(Unsplash).jpg",
+  "author": "Andrew Neel",
+  "page": "https://commons.wikimedia.org/wiki/File:THE_REMEDY_IS_TRAVEL_(Unsplash).jpg",
   "licence": "CC0 1.0",
   "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-  "changes": "cropped and retouched",
+  "changes": "cropped",
   "credit_needed": false,
   "sha256": {
-   "small": "51204bdb1c13642a1691962697eb47dfd6525bda8001a02863bec8ff523eb61b",
-   "large": "9c3190f76d1ca0489d2ee43e5790f649ed9de2fbd09fb2881953e3a825b090f9"
+   "small": "a2cb2cf615019bf45fdb7f4793d567aa8ee3e649f25b30af73790ba5e035723c",
+   "large": "6ba54c25448b9eda57db16f793bc7cc4d2598e66c276b6741c766a50e155ec01"
   }
  },
  "general-6": {

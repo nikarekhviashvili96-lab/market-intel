@@ -3,7 +3,7 @@ id: news-photos
 type: domain
 title: The site's own topic photos for news — each file's page, author, licence and date
 status: living
-updated: 2026-12-28
+updated: 2026-12-29
 related:
   - "[[news-and-radar-sources]]"
   - "[[logos]]"
@@ -16,8 +16,8 @@ for each of eight topics, six general ones, and a Georgian set of 24 for News �
 small file (336 × 224) is in `web/public/news/small/`, the large one (960 × 540, Today's main story) in
 `web/public/news/large/`, both under the name in the first column.
 
-- **Source.** Every photo was downloaded once, on 2026-12-28, from the Wikimedia Commons page in its row; licence, author
-  and date are as that page gave them on that day. None is from a news site. "(Unsplash)" in an address: the photo was
+- **Source.** Every photo was downloaded once, on 2026-12-28 (`banking-3`, `general-5` and `technology-6` on 2026-12-29), from the Wikimedia Commons
+  page in its row; licence, author and date are as that page gave them on that day. None is from a news site. "(Unsplash)" in an address: the photo was
   published on Unsplash under CC0 before that site changed its licence in June 2017, as its Commons page records.
 - **Licences.** Public domain and CC0 1.0 ask for nothing. CC BY
   ([2.0](https://creativecommons.org/licenses/by/2.0), [3.0](https://creativecommons.org/licenses/by/3.0),
@@ -55,7 +55,7 @@ small file (336 × 224) is in `web/public/news/small/`, the large one (960 × 54
 | `technology-3` | Lines of program code on a screen, out of focus | Markus Spiske markusspiske | <https://commons.wikimedia.org/wiki/File:Code_on_computer_monitor_(Unsplash).jpg> | CC0 1.0 | 2017-02-14 |
 | `technology-4` | Orange network cables in a switch | Campus Party Europa 2010 | <https://commons.wikimedia.org/wiki/File:D%C3%ADa_1._Campus_Party_Europa_2010_(4521478114).jpg> | CC BY 2.0 | 2010-04-14 |
 | `technology-5` | Server racks | SolarKennedy (assumed by Commons) | <https://commons.wikimedia.org/wiki/File:Floridaserversfront1.jpg> | Public domain | 2005-09-27 |
-| `technology-6` | A laptop on a marble table | Scott Webb scottwebb | <https://commons.wikimedia.org/wiki/File:Minimal_laptop_keyboard_(Unsplash).jpg> | CC0 1.0 | 2017-01-22 |
+| `technology-6` | A silicon wafer of chips on a light table | Rob Bulmahn | <https://commons.wikimedia.org/wiki/File:IMaGe_31072R_%E2%80%93_Silicon_Wafer_20120926.jpg> | CC BY 2.0 | 2012-09-26 |
 | `energy-1` | Wind turbines on snowy hills | Jason Blackeye jeisblack | <https://commons.wikimedia.org/wiki/File:Produce_free_power_(Unsplash).jpg> | CC0 1.0 | 2017-02-23 |
 | `energy-2` | Power lines over a field | Rodion Kutsaev frostroomhead | <https://commons.wikimedia.org/wiki/File:Powerlines_In_The_Pasture_(Unsplash).jpg> | CC0 1.0 | 2015-08-06 |
 | `energy-3` | Ripe wheat with a harvester far behind | meriç tuna tuna59 | <https://commons.wikimedia.org/wiki/File:Harvesting_the_Wheat_Crop_(Unsplash).jpg> | CC0 1.0 | 2017-01-08 |
@@ -64,7 +64,7 @@ small file (336 × 224) is in `web/public/news/small/`, the large one (960 × 54
 | `energy-6` | An intake tower at a dam and its lake | Ana Filipa Neves afilipa | <https://commons.wikimedia.org/wiki/File:Dam_Reservoir_(Unsplash).jpg> | CC0 1.0 | 2014-11-11 |
 | `banking-1` | Stacks of coins, each higher than the last | kschneider2991 | <https://commons.wikimedia.org/wiki/File:Money-2180330_1920.jpg> | CC0 1.0 | 2017-03-27 |
 | `banking-2` | An open round vault door | Ohio Redevelopment Projects - ODSA | <https://commons.wikimedia.org/wiki/File:Cleveland-Cleveland_Trust_Company_(OHPTC)_-_16193440688.jpg> | CC BY 2.0 | 2015-01-23 |
-| `banking-3` | A pink piggy bank | Fabian Blank blankerwahnsinn | <https://commons.wikimedia.org/wiki/File:Cute_piggy_bank_(Unsplash).jpg> | CC0 1.0 | 2016-03-29 |
+| `banking-3` | Numbered safe-deposit boxes in a bank vault | Fixedsun | <https://commons.wikimedia.org/wiki/File:Safe_Deposit_Boxes.png> | CC0 1.0 | 2024-10-19 |
 | `banking-4` | Stone columns seen from below | Inma Ibáñez inmaa_ic | <https://commons.wikimedia.org/wiki/File:Columns_Salzburg_(Unsplash).jpg> | CC0 1.0 | 2015-07-24 |
 | `banking-5` | A historic hall with arches and a painted ceiling | Crew crew | <https://commons.wikimedia.org/wiki/File:Chairs_in_an_elegant_building_(Unsplash).jpg> | CC0 1.0 | 2016-04-26 |
 | `banking-6` | Shelves with files and boxes in an archive | Samuel Zeller samuelzeller | <https://commons.wikimedia.org/wiki/File:Archive_storage_(Unsplash).jpg> | CC0 1.0 | 2016-08-02 |
@@ -84,7 +84,7 @@ small file (336 × 224) is in `web/public/news/small/`, the large one (960 × 54
 | `general-2` | A sea of houses under fog | Lauren Livingston laurenlivingston | <https://commons.wikimedia.org/wiki/File:Foggy_Cityscape_(Unsplash).jpg> | CC0 1.0 | 2014-12-21 |
 | `general-3` | An old library hall with lamps | Mike Wilson mkwlsn | <https://commons.wikimedia.org/wiki/File:Impressive_library_collection_(Unsplash).jpg> | CC0 1.0 | 2016-07-04 |
 | `general-4` | A spiral staircase from above | chuttersnap | <https://commons.wikimedia.org/wiki/File:Spiral_staircase_(Unsplash).jpg> | CC0 1.0 | 2016-12-23 |
-| `general-5` | Notebooks, a pen and coffee on a wooden table | Freddy Castro readysetfreddy | <https://commons.wikimedia.org/wiki/File:Coffee,_notebooks_and_pen_(Unsplash).jpg> | CC0 1.0 | 2016-09-06 |
+| `general-5` | A globe in front of white window shutters | Andrew Neel andrewtneel | <https://commons.wikimedia.org/wiki/File:THE_REMEDY_IS_TRAVEL_(Unsplash).jpg> | CC0 1.0 | 2017-01-01 |
 | `general-6` | Mountains under clouds | Jordan Sanchez | <https://commons.wikimedia.org/wiki/File:Mestia_mountains.jpg> | CC0 1.0 | 2016-03-07 |
 | `ge-economy-1` | Port cranes in Batumi | Андрей Бобровский | <https://commons.wikimedia.org/wiki/File:%D0%93%D1%80%D1%83%D0%B7%D0%B8%D1%8F_-_panoramio_(21).jpg> | CC BY 3.0 | 2011-05-30 |
 | `ge-economy-2` | Grapes in a vineyard in Tsinandali, Kakheti | ArcoVanDutch | <https://commons.wikimedia.org/wiki/File:Vineyard_in_Georgia_-_2018.jpg> | CC BY 4.0 | 2018-09-01 |

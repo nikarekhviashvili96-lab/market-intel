@@ -209,17 +209,17 @@
  "azerbaijan": {
   "code": "az",
   "photo": {
-   "shows": "Baku: the city and the bay in the evening light",
-   "author": "Teuchterlad",
-   "page": "https://commons.wikimedia.org/wiki/File:Baku_Panorama_-_panoramio.jpg",
-   "licence": "CC BY 3.0",
-   "licence_url": "https://creativecommons.org/licenses/by/3.0",
-   "date": "2007-01-03",
+   "shows": "Baku: the Flame Towers above the city and the bay, seen from the hill",
+   "author": "Press Service of the President of the Republic of Azerbaijan",
+   "page": "https://commons.wikimedia.org/wiki/File:Baku_Botanical_Garden_19.jpg",
+   "licence": "CC BY 4.0",
+   "licence_url": "https://creativecommons.org/licenses/by/4.0",
+   "date": "2024-11-28",
    "changes": "cropped",
    "credit_needed": true,
    "sha256": {
-    "wide": "95634cebef404f378339eac7429474a1b3c05f1e24bf0bce63651ab2a34d21cb",
-    "narrow": "618d03f0d83fa0313e93f289beb121f1a0f3fc5f0a546ceed05a19c66e6193e1"
+    "wide": "ad306511ca9a80b8c78a733e8491758bc1e885b3300f449d2ea87063d683e713",
+    "narrow": "6bd0711c9530dede27afe05249885e63bc152f773c732c1fb6a8135b63acf237"
    }
   },
   "flag": {

@@ -22,8 +22,9 @@
 //
 // The full measurement of the last run: test-results/tap-targets.json.
 import { mkdirSync, writeFileSync } from "node:fs";
-import { expect, test, type Page } from "@playwright/test";
-import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { expect, test } from "@playwright/test";
+import { FAKE_URL } from "./fake-supabase";
+import { logIn } from "./session";
 
 const DEMO = "00000000-0000-4000-8000-0000000000d1";
 const ANALYTICS = `/portfolio/analytics?p=${DEMO}`;
@@ -172,13 +173,6 @@ async function measure(): Promise<Measured> {
   return { ...out, small: [...new Set(out.small)], overlaps: [...new Set(out.overlaps)] };
 }
 
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 const post = (path: string) => fetch(`${FAKE_URL}${path}`, { method: "POST" });
 
 // Pictures for the eye, only on request (TAP_SHOTS=1): three phone pages, each as it is drawn and once more with every

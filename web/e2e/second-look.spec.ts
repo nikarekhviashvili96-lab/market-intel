@@ -15,7 +15,8 @@
 //   LOOK2=1 LOOK2_OUT=<folder outside test-results> ./node_modules/.bin/playwright test second-look -g "group A"
 import { mkdirSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL } from "./fake-supabase";
+import { logIn } from "./session";
 
 const OUT = process.env.LOOK2_OUT || "test-results/second-look";
 const DEMO = "00000000-0000-4000-8000-0000000000d1";
@@ -121,13 +122,6 @@ function read(): Read {
 
 const SELECTOR = 'button, select, input:not([type="hidden"]), textarea, summary, [role="button"], [role="tab"], [role="switch"], [role="checkbox"], [role="menuitem"], [role="radio"]';
 
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 const post = (path: string) => fetch(`${FAKE_URL}${path}`, { method: "POST" });
 
 async function open(page: Page, path: string) {
