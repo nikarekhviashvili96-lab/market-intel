@@ -22,12 +22,14 @@ Y2025: dict[str, Any] = {
     "total_assets": 1500, "current_assets": 600, "non_current_assets": 900, "cash": 120, "cash_flow_cash": 120, "cash_and_investments": 200, "goodwill": 150,
     "total_liabilities": 900, "current_liabilities": 300, "non_current_liabilities": 600, "borrowings": 400, "operating_lease_liabilities": 100,
     "lease_discount_rate": "0.04", "equity_all": 600, "equity": 570, "non_controlling_interests": 30, "liabilities_and_equity": 1500, "preferred_shares": 20,
+    "research_development": 80, "advertising": 25, "inventory": 150, "customer_advances": 60,
 }
 Y2024: dict[str, Any] = {
     **Y2025, "revenue": 800, "cost_of_revenue": 500, "gross_profit": 300, "operating_income": 160, "operating_cash_flow": 160, "capital_expenditure": 60,
     "investing_cash_flow": -90, "financing_cash_flow": -50, "exchange_rate_effect": 0, "change_in_cash": 20, "cash": 90, "cash_flow_cash": 90,
     "total_assets": 1300, "current_assets": 500, "non_current_assets": 800, "cash_and_investments": 150, "total_liabilities": 800, "current_liabilities": 300,
     "non_current_liabilities": 500, "borrowings": 350, "operating_lease_liabilities": 80, "equity_all": 500, "equity": 470, "liabilities_and_equity": 1300,
+    "inventory": 125,
 }
 
 

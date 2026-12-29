@@ -1,0 +1,36 @@
+{
+ "version": 1,
+ "proof": "from memory until T0's run",
+ "about": "Which playbook the code proposes (REQ-2611). `codes`: the SEC's industry codes (SIC), from and to, what they are and the playbook; the first row that holds a code counts, and playbook null means that none of the five fits although a wider row below holds the code. UNPROVEN: every code and its name was written from memory on 2026-12-29, as were the names of the SEC's data; T0's run shows the codes of the first companies, and this file is the one place to correct. `segment_words`: words in the name of a company's segment that tell its playbook, for the second one; our own choice.",
+ "codes": [
+  {"from": "7370", "to": "7374", "name": "software, data processing and online services", "playbook": "software"},
+
+  {"from": "5800", "to": "5899", "name": "restaurants", "playbook": null},
+  {"from": "5200", "to": "5999", "name": "retail trade", "playbook": "retail"},
+
+  {"from": "3570", "to": "3579", "name": "computers and office equipment", "playbook": "semiconductors-and-hardware"},
+  {"from": "3660", "to": "3669", "name": "telephone, radio and network equipment", "playbook": "semiconductors-and-hardware"},
+  {"from": "3670", "to": "3679", "name": "semiconductors and electronic components", "playbook": "semiconductors-and-hardware"},
+
+  {"from": "3400", "to": "3499", "name": "metal products", "playbook": "industrials-and-aerospace"},
+  {"from": "3500", "to": "3599", "name": "industrial machinery", "playbook": "industrials-and-aerospace"},
+  {"from": "3600", "to": "3629", "name": "electrical equipment for industry", "playbook": "industrials-and-aerospace"},
+  {"from": "3710", "to": "3719", "name": "motor vehicles and their parts", "playbook": "industrials-and-aerospace"},
+  {"from": "3720", "to": "3729", "name": "aircraft and their parts", "playbook": "industrials-and-aerospace"},
+  {"from": "3730", "to": "3749", "name": "ships and railway equipment", "playbook": "industrials-and-aerospace"},
+  {"from": "3760", "to": "3769", "name": "missiles and space vehicles", "playbook": "industrials-and-aerospace"},
+  {"from": "3812", "to": "3812", "name": "navigation and defence instruments", "playbook": "industrials-and-aerospace"},
+
+  {"from": "2000", "to": "2099", "name": "food and drinks", "playbook": "consumer-staples"},
+  {"from": "2100", "to": "2199", "name": "tobacco", "playbook": "consumer-staples"},
+  {"from": "2676", "to": "2676", "name": "paper products for hygiene", "playbook": "consumer-staples"},
+  {"from": "2840", "to": "2844", "name": "soap, cleaning and care products", "playbook": "consumer-staples"}
+ ],
+ "segment_words": {
+  "software": ["cloud", "software", "web services"],
+  "retail": ["retail", "store", "stores"],
+  "semiconductors-and-hardware": ["semiconductor", "semiconductors", "chips", "hardware", "devices"],
+  "industrials-and-aerospace": ["aerospace", "aviation", "aircraft", "airplanes", "defense", "defence", "industrial", "machinery"],
+  "consumer-staples": ["food", "foods", "beverage", "beverages", "household"]
+ }
+}

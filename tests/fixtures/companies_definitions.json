@@ -77,5 +77,16 @@
  "ev_to_ebitda@4": "1fc348527927",
  "ev_to_revenue@4": "d33c7a9f9c51",
  "price_to_earnings@3": "d19602a9e180",
- "free_cash_flow_yield@3": "7476eb5743b4"
+ "free_cash_flow_yield@3": "7476eb5743b4",
+ "rule_of_40@1": "522b2d7bb543",
+ "rule_of_40_after_share_pay@1": "59862be3af79",
+ "research_share@1": "306ccfe216fc",
+ "inventory_share@1": "2b30a2854dc2",
+ "inventory_against_revenue@1": "0581c58fe497",
+ "operating_lease_cost_share@1": "dc5f6d9ed83c",
+ "capital_expenditure_share@1": "712a61dba636",
+ "capital_expenditure_to_depreciation@1": "c39b8b31d10a",
+ "customer_advances_share@1": "a46d0b5ee70f",
+ "advertising_share@1": "80b49c04b1d4",
+ "dividends_to_free_cash_flow@1": "7d6a0840a44f"
 }

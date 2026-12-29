@@ -38,6 +38,16 @@ class Stored:
     mapping_version: int
 
 
+@dataclass(frozen=True)
+class Industry:
+    """The playbooks of a company as they stand: the owner's choice, or the code's proposal with its reason."""
+
+    playbook: str
+    second: str | None
+    reason: str | None
+    by_owner: bool
+
+
 class Store:
     def __init__(self, conn: Any) -> None:
         self.conn = conn  # autocommit: every transaction() is one of its own
@@ -93,6 +103,12 @@ class Store:
     def details(self, company: uuid.UUID, columns: Sequence[str]) -> Row | None:
         found = self._read(f"select {', '.join(columns)} from companies.company_details where company_id = %s order by as_of desc, id desc limit 1", company)
         return dict(zip(columns, found[0], strict=True)) if found else None
+
+    def industry(self, company: uuid.UUID) -> Industry | None:
+        """In the order of the view industries_current: a choice of the owner wins over every proposal, a later one too."""
+        found = self._read("select playbook, second_playbook, reason, created_by is not null from companies.industries where company_id = %s"
+                           " order by (created_by is not null) desc, created_at desc, id desc limit 1", company)
+        return Industry(*found[0]) if found else None
 
     def documents(self, company: uuid.UUID) -> dict[str, Stored]:
         """By the SEC's number of the filing."""
