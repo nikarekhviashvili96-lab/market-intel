@@ -19,8 +19,8 @@ from tests.companies_made_up import MILLION, REGISTRY, Y2025, company, day, docu
 from tests.test_companies_measures import COVER, FY2025, half_years, near
 
 NAMES = registry.mapping(REGISTRY.lines)
-YES = replace(NAMES, absent_is_none=True)  # as if the owner had said yes to question 1
-FLOWS = {tag for line in REGISTRY.lines.values() if line.period == "flow" for tag in NAMES.tags(NAMES.ways[line.id])}
+FLOWS = {tag for line in REGISTRY.lines.values() if line.period == "flow" for tag in NAMES.tags(NAMES.ways[line.id])} | {
+    *NAMES.shown_by["preferred_shares"][1]}
 CORE = {"Revenues": 1000, "OperatingIncomeLoss": 200, "NetIncomeLoss": 130, "NetCashProvidedByUsedInOperatingActivities": 195,
         "DepreciationAndAmortization": 50, "Assets": 1500, "CashCashEquivalentsAndShortTermInvestments": 200}
 CLOSE = Close(day("2026-03-02"), Decimal(120))
@@ -71,6 +71,21 @@ def test_a_balance_sheet_amount_of_preferred_shares_says_so_in_enterprise_value(
     assert owed.value == 2100 * MILLION and not any("par value" in note for note in owed.notes)  # 1400 + 700
 
 
+def test_preferred_shares_known_only_by_their_dividends_are_not_none() -> None:
+    whole = {"DebtAndCapitalLeaseObligations": 400, "dei:EntityCommonStockSharesOutstanding": 10}
+    for tag in ("DividendsPreferredStock", "DividendsPreferredStockCash", "PreferredStockDividendsIncomeStatementImpact"):
+        cell = of("enterprise_value", annual(**{tag: 5}, **whole))
+        assert (cell.value, cell.reason) == (None, M.NOT_REPORTED) and "only the dividends (part of: preferred shares), 2025-12-31" in cell.detail
+        assert of("enterprise_value", annual(**{tag: 5}, PreferredStockLiquidationPreferenceValue=700, **whole)).value == 2100 * MILLION
+        none = of("enterprise_value", annual(**{tag: 0}, **whole))
+        assert none.value == 1400 * MILLION and "the filing has no line for preferred shares" in none.notes
+
+
+def test_shares_are_counted_from_the_cover_only() -> None:
+    cell = of("market_value", annual(CommonStockSharesOutstanding=10))  # some companies file their issued shares under this name
+    assert (cell.value, cell.reason) == (None, M.NOT_REPORTED)
+
+
 def test_a_later_report_with_only_the_par_value_does_not_replace_what_is_owed() -> None:
     first = filing({**CORE, "PreferredStockLiquidationPreferenceValue": 700})
     later = filing({"PreferredStockValue": 6}, filed="2026-05-01", form="10-Q", number=2)
@@ -98,7 +113,7 @@ def test_a_total_that_may_hold_goodwill_names_what_is_missing() -> None:
 
 
 def test_gains_on_assets_and_on_a_business_are_two_items() -> None:
-    found = annual(GainLossOnDispositionOfAssets1=5, GainLossOnSaleOfBusiness=90, IncomeTaxExpenseBenefit=0,
+    found = annual(GainLossOnDispositionOfAssets=5, GainLossOnSaleOfBusiness=90, IncomeTaxExpenseBenefit=0,
                    IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest=180)
     assert of("one_off_disposals", found).value == 5 * MILLION and of("one_off_business_sale", found).value == 90 * MILLION
     assert of("one_off_disposals", annual(GainLossOnSaleOfBusiness=90)).reason == M.NOT_REPORTED
@@ -233,7 +248,7 @@ def test_a_moved_fiscal_year_is_read_and_gives_no_stale_twelve_months() -> None:
 
 
 # ── C8: borrowings, their parts, and finance leases ────────────────────────────────────────────────────────────────
-ADDED = "do not say whether the debt lines already hold them"
+ADDED = "finance leases"
 
 
 @pytest.mark.parametrize("tags, value, unsure", [
@@ -252,10 +267,9 @@ ADDED = "do not say whether the debt lines already hold them"
       "LongTermDebtAndCapitalLeaseObligations": 350}, 400, False),
 ])
 def test_borrowings_and_finance_leases(tags: dict[str, int], value: int, unsure: bool) -> None:
-    for names in (NAMES, YES):
-        found = annual(names, **tags)
-        assert amount("borrowings", found) == value
-        assert any(ADDED in note for note in of("net_debt", found).notes) == unsure
+    found = annual(**tags)
+    assert amount("borrowings", found) == value
+    assert any(ADDED in note for note in of("net_debt", found).notes) == unsure
 
 
 LONG = {"LongTermDebtCurrent": 30, "LongTermDebtNoncurrent": 300}
@@ -272,56 +286,101 @@ def test_an_absent_part_is_named_and_not_counted_as_none(tags: dict[str, int], m
     assert (cell.value, cell.reason) == (None, M.NOT_REPORTED) and cell.detail == f"{missing} (part of: borrowings), 2025-12-31"
 
 
+# a balance sheet whose lines are all named: current liabilities 330 = 30 + 200 + 60 + 40, all liabilities 690 = 330 + 300 + 60
+NAMED = {**LONG, "AccountsPayableCurrent": 200, "ContractWithCustomerLiabilityCurrent": 60, "EmployeeRelatedLiabilitiesCurrent": 40, "LiabilitiesCurrent": 330,
+         "DeferredIncomeTaxLiabilitiesNet": 60, "Liabilities": 690}
+LEASES = {**NAMED, "FinanceLeaseLiability": 50}
+NONE = "and its balance sheet adds up without it: counted as none"
+
+
 @pytest.mark.parametrize("tags, value, absent", [
-    ({**LONG, "FinanceLeaseLiability": 50}, 380, ["short-term debt"]), ({**LONG, "ShortTermBorrowings": 20}, 350, ["finance leases"]),
-    (LONG, 330, ["short-term debt", "finance leases"]),
+    (LEASES, 380, ["short-term debt"]),
+    (NAMED, 330, ["short-term debt", "finance leases"]),
+    ({**LEASES, "OtherLiabilitiesCurrent": 25, "LiabilitiesCurrent": 355}, 380, ["short-term debt"]),
+    # a note beside the sheet: the employees' part is inside the accrued line, and the sum holds without it
+    ({**LEASES, "AccruedLiabilitiesCurrent": 40}, 380, ["short-term debt"]),
 ])
-def test_after_the_owners_yes_an_absent_part_is_none_and_named(tags: dict[str, int], value: int, absent: list[str]) -> None:
-    found = annual(YES, **tags)
+def test_a_missing_part_is_none_where_the_balance_sheet_adds_up_without_it(tags: dict[str, int], value: int, absent: list[str]) -> None:
+    found = annual(**tags)
     notes = of("net_debt", found).notes
-    assert amount("borrowings", found) == value and all(any(f"the filing names no {part}: counted as none" in note for note in notes) for part in absent)
+    assert amount("borrowings", found) == value and all(any(f"the filing names no {part}, {NONE}" in note for note in notes) for part in absent)
+
+
+@pytest.mark.parametrize("tags, missing", [
+    # 20 of short-term debt under a name of the company's own: the sum is short by it; also by one million; and without a subtotal
+    ({**LEASES, "LiabilitiesCurrent": 350, "Liabilities": 710}, "short-term debt"),
+    ({**LEASES, "LoansFromFriends": 20, "LiabilitiesCurrent": 350}, "short-term debt"),
+    ({**LEASES, "LiabilitiesCurrent": 331}, "short-term debt"),
+    ({**LEASES, "LiabilitiesCurrent": 329}, "short-term debt"),
+    ({tag: value for tag, value in LEASES.items() if tag != "LiabilitiesCurrent"}, "short-term debt"),
+    # finance leases: every line of all liabilities must be named, and none of them may hold them unnamed
+    ({**NAMED, "ShortTermBorrowings": 0, "Liabilities": 740}, "finance leases"),
+    ({**NAMED, "ShortTermBorrowings": 0, "LiabilitiesCurrent": 340, "Liabilities": 700}, "finance leases"),
+    ({**NAMED, "ShortTermBorrowings": 0, "OtherLiabilitiesNoncurrent": 50, "Liabilities": 740}, "finance leases"),
+    ({**NAMED, "ShortTermBorrowings": 0, "OtherLiabilitiesCurrent": 25, "LiabilitiesCurrent": 355, "Liabilities": 715}, "finance leases"),
+    ({**NAMED, "ShortTermBorrowings": 0, "AccruedLiabilitiesCurrent": 40}, "finance leases"),
+])
+def test_a_missing_part_stays_missing_where_the_sum_proves_nothing(tags: dict[str, int], missing: str) -> None:
+    cell = of("net_debt", annual(**tags))
+    assert (cell.value, cell.reason) == (None, M.NOT_REPORTED) and cell.detail.startswith(f"{missing} (part of: borrowings)")
 
 
 @pytest.mark.parametrize("tags", [
-    {"LongTermDebtNoncurrent": 300, "ShortTermBorrowings": 20, "FinanceLeaseLiability": 50},  # debt due within a year is not on the owner's list
-    {**LONG, "ShortTermBorrowings": 20, "FinanceLeaseLiabilityCurrent": 10},  # there are finance leases, only their total is not known
+    {**NAMED, "FinanceLeaseLiabilityCurrent": 40},  # there are finance leases, only their total is not known
     {"DebtCurrent": 50, "LongTermDebt": 330, "FinanceLeaseLiability": 50},  # the short-term debt stands under another name
+    {**LEASES, "OtherShortTermBorrowings": 20},
     {"FinanceLeaseLiability": 50},
 ])
-def test_also_after_the_yes_a_part_that_is_there_is_not_none(tags: dict[str, int]) -> None:
-    assert amount("borrowings", annual(YES, **tags)) is None
+def test_a_part_that_is_there_is_never_none(tags: dict[str, int]) -> None:
+    assert amount("borrowings", annual(**tags)) is None
 
 
 def test_a_way_without_a_gap_comes_before_a_part_counted_as_none() -> None:
-    tags = {"LongTermDebt": 330, "FinanceLeaseLiability": 50, "DebtLongtermAndShorttermCombinedAmount": 350}
-    assert amount("borrowings", annual(YES, **tags)) == amount("borrowings", annual(**tags)) == 400  # 350 + 50, not 330 + 50
+    assert amount("borrowings", annual(**LEASES, LongTermDebt=330, DebtLongtermAndShorttermCombinedAmount=350)) == 400  # 350 + 50, not 330 + 50
 
 
-def test_short_term_investments_and_the_switch() -> None:
+def test_short_term_investments_and_current_assets_that_add_up() -> None:
     plain = {tag: value for tag, value in CORE.items() if tag != "CashCashEquivalentsAndShortTermInvestments"}
-    tags = {**plain, "CashAndCashEquivalentsAtCarryingValue": 120, "DebtAndCapitalLeaseObligations": 400}
-    empty = of("net_debt", read(filing(tags)))
-    assert empty.detail == "short-term investments (part of: cash and short-term investments), 2025-12-31"
-    said = of("net_debt", read(filing(tags), names=YES))
-    assert said.value == 280 * MILLION and said.notes == ("the filing names no short-term investments: counted as none",)
+    tags = {**plain, "CashAndCashEquivalentsAtCarryingValue": 120, "DebtAndCapitalLeaseObligations": 400, "InventoryNet": 70, "ReceivablesNetCurrent": 30}
+    said = of("net_debt", read(filing({**tags, "AssetsCurrent": 220})))
+    assert said.value == 280 * MILLION and said.notes == (f"the filing names no short-term investments, {NONE}",)
+    for more in ({}, {"AssetsCurrent": 300}, {"AssetsCurrent": 300, "TreasuryBillsWeBought": 80}):  # no subtotal, a sum that is short, a name of its own
+        empty = of("net_debt", read(filing({**tags, **more})))
+        assert (empty.value, empty.detail) == (None, "short-term investments (part of: cash and short-term investments), 2025-12-31")
     for tag in ("ShortTermInvestments", "MarketableSecuritiesCurrent"):
-        for names in (NAMES, YES):
-            assert of("net_debt", read(filing({**tags, tag: 80}), names=names)).value == 200 * MILLION
+        assert of("net_debt", read(filing({**tags, tag: 80, "AssetsCurrent": 220}))).value == 200 * MILLION
 
 
-def test_the_switch_is_off() -> None:
-    assert NAMES.absent_is_none is False  # the owner's question 1 is open
-    assert {name for name, part in NAMES.parts.items() if part.may_be_absent} == {
-        "short_term_investments", "short_term_debt", "finance_leases", "finance_leases_later"}
+def test_only_the_lines_the_owner_named_can_count_as_none() -> None:
+    assert {name for name, part in NAMES.parts.items() if part.adds_up} == {"short_term_investments", "short_term_debt", "finance_leases", "finance_leases_later"}
+    later = {tag: value for tag, value in LEASES.items() if tag != "LongTermDebtCurrent"}
+    assert amount("borrowings", annual(**{**later, "LiabilitiesCurrent": 300})) is None  # debt due within a year is not one of them
 
 
 # ── interest that is not printed as one line ───────────────────────────────────────────────────────────────────────
 def test_cover_uses_the_interest_on_debt_and_on_finance_leases() -> None:
     assert of("cover", annual(InterestExpenseDebt=16, FinanceLeaseInterestExpense=4)).value == 10  # 200 / (16 + 4)
     assert of("cover", annual(InterestExpense=20, InterestExpenseDebt=16, FinanceLeaseInterestExpense=4)).value == 10
-    for names in (NAMES, YES):
-        cell = of("cover", annual(names, InterestExpenseDebt=16))
+    for more in ({}, NAMED):
+        cell = of("cover", annual(InterestExpenseDebt=16, **more))
         assert (cell.value, cell.reason) == (None, M.NOT_REPORTED) and cell.detail.startswith("interest on finance leases (part of: interest expense)")
+
+
+def test_interest_expense_is_the_net_interest_before_the_interest_income() -> None:
+    lease_note = {"InterestExpenseDebt": 16, "FinanceLeaseInterestExpense": 3}
+    assert of("cover", annual(InvestmentIncomeInterest=5, InterestIncomeExpenseNonoperatingNet=-15, **lease_note)).value == 10  # 200 / (15 + 5)
+    assert amount("interest_expense", annual(InvestmentIncomeInterest=30, InterestIncomeExpenseNonoperatingNet=10)) == 20  # more income than expense
+    assert amount("interest_expense", annual(InterestExpense=21, InvestmentIncomeInterest=5, InterestIncomeExpenseNonoperatingNet=-15)) == 21
+    assert amount("interest_expense", annual(InvestmentIncomeInterest=5, InterestIncomeExpenseNonoperatingNet=9)) is None  # the net holds more than interest
+
+
+def test_depreciation_and_amortisation_are_added_only_without_a_total_and_said() -> None:
+    parts = {"Depreciation": 30, "AmortizationOfIntangibleAssets": 10}
+    assert amount("depreciation_amortisation", annual(**parts)) == 50 and not of("ebitda", annual(**parts)).notes
+    without = {tag: value for tag, value in CORE.items() if tag != "DepreciationAndAmortization"}
+    added = of("ebitda", read(filing({**without, **parts})))
+    assert added.value == 240 * MILLION and "names no total of depreciation and amortisation" in added.notes[0]
+    assert of("ebitda", read(filing({**without, "Depreciation": 30}))).value is None
 
 
 # ── a redeemable interest that stands outside equity ───────────────────────────────────────────────────────────────
@@ -450,13 +509,12 @@ def test_n2_a_part_given_only_as_a_total_empties_the_twelve_months_cell() -> Non
 
 
 def test_n3_a_part_counted_as_none_never_replaces_a_whole_figure() -> None:
-    debt = {"ShortTermBorrowings": 20, "LongTermDebt": 330}
-    first = filing({**CORE, **debt, "FinanceLeaseLiability": 50})
-    later = filing(debt, filed="2026-05-01", form="10-Q", number=2)
-    for found in (read(first, later, names=YES), read(later, first, names=YES)):
+    first = filing({**CORE, **LEASES, "ShortTermBorrowings": 20, "LiabilitiesCurrent": 350})
+    later = filing(LEASES, filed="2026-05-01", form="10-Q", number=2)
+    for found in (read(first, later), read(later, first)):
         assert amount("borrowings", found) == 400 and not of("net_debt", found).restated
         assert not any("counted as none" in note for note in of("net_debt", found).notes)
-    assert amount("borrowings", read(later, names=YES)) == 350  # alone it is all there is
+    assert amount("borrowings", read(later)) == 380  # alone it is all there is
 
 
 def test_n4_a_restated_figure_is_shown_also_when_it_carries_a_note() -> None:

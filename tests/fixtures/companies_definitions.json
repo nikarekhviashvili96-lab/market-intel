@@ -67,5 +67,9 @@
  "return_on_operating_assets@3": "1065f094ff26",
  "return_on_operating_assets_leases@3": "d98a61944c58",
  "return_without_goodwill@3": "d555271dfbf7",
- "one_off_impairment@3": "bc4f0e1e4279"
+ "one_off_impairment@3": "bc4f0e1e4279",
+ "one_off_disposals@3": "f2555b8008af",
+ "enterprise_value@3": "a8465d307437",
+ "ev_to_ebitda@3": "02632a891141",
+ "ev_to_revenue@3": "01e69b220160"
 }

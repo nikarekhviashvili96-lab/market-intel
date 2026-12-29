@@ -169,20 +169,32 @@ def test_a_part_is_whole_and_known(tmp_path: Path) -> None:
         del found["parts"]["short_term_debt"]["name"]
 
     def unsaid(found: dict[str, Any]) -> None:
-        found["absent_parts_count_as_none"] = "no"
+        found["parts"]["short_term_debt"]["adds_up"] = ["LiabilitiesNow"]
+
+    def unmarked(found: dict[str, Any]) -> None:
+        found["lines"]["goodwill"].append("GoodwillGross")
+
+    def both(found: dict[str, Any]) -> None:
+        found["unproven"].append("Goodwill")
+
+    def unused(found: dict[str, Any]) -> None:
+        found["unproven"].append("SalesRevenueNet")
 
     def lost_note(found: dict[str, Any]) -> None:
         found["notes"]["PreferredStok"] = "a note nobody would ever see"
 
     for change, said in ((named, "names an unknown part: something_else"), (nameless, "'short_term_debt' is not whole"),
-                         (unsaid, "does not say whether an absent part counts as none"), (lost_note, "a note for a tag no line uses: PreferredStok")):
+                         (unsaid, "'short_term_debt' names an unknown subtotal: LiabilitiesNow"),
+                         (unmarked, "neither proven nor unproven, or both, or not used: GoodwillGross"), (both, "or both, or not used: Goodwill"),
+                         (unused, "or not used: SalesRevenueNet"), (lost_note, "a note for a tag no line uses: PreferredStok")):
         with pytest.raises(RegistryError, match=said):
             registry.mapping(REGISTRY.lines, files(tmp_path, "us_gaap.json", change) / "us_gaap.json")
 
 
-def test_every_line_has_a_way_and_the_names_are_marked_unproven() -> None:
+def test_every_line_has_a_way_and_the_names_say_where_they_were_seen() -> None:
     names = registry.mapping(REGISTRY.lines)
-    assert set(names.ways) == set(REGISTRY.lines) and names.proof == "unproven"  # until T0's run has shown them
+    assert set(names.ways) == set(REGISTRY.lines) and "run 52543776715" in names.proof
+    assert names.sums["AssetsCurrent"].lines[1] == ("AccountsReceivableNetCurrent", "ReceivablesNetCurrent")
     assert names.ways["total_liabilities"][0] == ((1, "Liabilities"),) and names.ways["total_liabilities"][-1][1] == (-1, "StockholdersEquity")
 
 
