@@ -18,7 +18,7 @@ Y2025: dict[str, Any] = {
     "revenue": 1000, "cost_of_revenue": 600, "gross_profit": 400, "operating_income": 200, "depreciation_amortisation": 50, "operating_lease_cost": 30,
     "interest_expense": 20, "pretax_income": 180, "income_tax": 45, "net_income_all": 135, "net_income_outside": 5, "net_income": 130, "share_based_pay": 40,
     "operating_cash_flow": 195, "investing_cash_flow": -100, "financing_cash_flow": -60, "exchange_rate_effect": -5, "change_in_cash": 30,
-    "capital_expenditure": 75, "debt_raised": 90, "debt_repaid": 40, "dividends": 50, "buybacks": 60,
+    "capital_expenditure": 75, "debt_raised": 90, "debt_repaid": 40, "net_short_term_borrowing": 10, "dividends": 50, "buybacks": 60,
     "total_assets": 1500, "current_assets": 600, "non_current_assets": 900, "cash": 120, "cash_flow_cash": 120, "cash_and_investments": 200, "goodwill": 150,
     "total_liabilities": 900, "current_liabilities": 300, "non_current_liabilities": 600, "borrowings": 400, "operating_lease_liabilities": 100,
     "lease_discount_rate": "0.04", "equity_all": 600, "equity": 570, "non_controlling_interests": 30, "liabilities_and_equity": 1500, "preferred_shares": 20,

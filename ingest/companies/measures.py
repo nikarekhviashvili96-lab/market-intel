@@ -98,12 +98,13 @@ def calculate(registry: Registry, company: Company, measure_id: str, column: Col
         if company.kind not in measure.fits:
             raise _Empty(DOES_NOT_FIT, "")
         if column is None:
-            raise _Empty(NOT_ENOUGH, "no annual report is stored")
+            raise _Empty(NOT_ENOUGH, "the stored reports do not give this period")
         with localcontext(prec=34):
             value = working.value(measure.tree, column)
     except _Empty as empty:
         reason, detail = empty.reason, empty.detail
-    checks = {id(check): check for used in working.used.values() for check in company.failed.get((used.last.document.id, used.last.end), ())}
+    checks = {id(check): check for used in working.used.values() for document in used.documents
+              for check in company.failed.get((document.id, used.last.end), ())}
     return Result(measure.id, measure.version, column, value, reason, detail, tuple(dict.fromkeys(working.notes)), tuple(working.used.values()),
                   tuple(checks.values()))
 
@@ -135,6 +136,9 @@ class _Working:
                         return first - second
                     case ast.Mult():
                         return first * second
+                if isinstance(right, ast.Call) and right.func.id == "average":
+                    for of_day in (True, False):
+                        self.above_zero(self.value(right.args[0], column, opening=of_day), right, or_zero=True)
                 return first / self.above_zero(second, right)
             case ast.Call(func=ast.Name(id=name), args=args):
                 return self.call(name, args, column)
@@ -156,27 +160,34 @@ class _Working:
                 return (self.above_zero(last, args[0]) / self.above_zero(first, args[0])) ** (Decimal(1) / steps) - 1
             case "if_filed":
                 line = self.registry.lines[ast.unparse(args[0])]
-                if self.figures.get(line.id, None, column.at) is None and self.figures.has_period(None, column.at):
+                try:
+                    return self.line(line, column)
+                except _Empty as empty:
+                    if empty.reason != NOT_REPORTED:
+                        raise
                     self.notes.append(f"the filing has no line for {line.name.lower()}")
                     return Decimal(0)
-                return self.line(line, column)
             case "tax_rate":
                 return self.tax_rate(column)
             case "latest":
-                line, close = self.registry.lines[ast.unparse(args[0])], self.close()
+                line, close = self.registry.lines[ast.unparse(args[0])], self.close(column)
                 found = self.figures.latest(line.id, close.day)
                 if found is None:
                     raise _Empty(NOT_REPORTED, line.name)
+                if found.last.end < column.at:
+                    raise _Empty(NOT_REPORTED, f"{line.name}: the last count, of {found.last.end}, is older than the balance sheet of {column.at}")
                 self.use(found)
+                self.notes.append(f"{line.name.lower()} as of {found.last.end}")
                 return found.last.value
             case "close":
-                return self.close().value
+                return self.close(column).value
         raise TypeError(f"an expression calls {name}")
 
-    def close(self) -> Close:
-        if self.company.close is None:
-            raise _Empty(NO_PRICE, "")
-        return self.company.close
+    def close(self, column: Column) -> Close:
+        close = self.company.close
+        if close is None or close.day < column.at:
+            raise _Empty(NO_PRICE, f"the last stored close, of {close.day}, is older than the balance sheet of {column.at}" if close else "")
+        return close
 
     def prior(self, column: Column) -> Column:
         before = self.figures.prior(column)
@@ -184,9 +195,9 @@ class _Working:
             raise _Empty(NOT_ENOUGH, f"the year before {column.start:%Y-%m-%d} is not stored")
         return before
 
-    def above_zero(self, value: Decimal, node: ast.expr) -> Decimal:
+    def above_zero(self, value: Decimal, node: ast.expr, or_zero: bool = False) -> Decimal:
         """What is divided by. A ratio to a loss or to nothing would read as its opposite."""
-        if value <= 0:
+        if value < 0 or value == 0 and not or_zero:
             named = [self.registry.measures[name].label if name in self.registry.measures else self.registry.lines[name].name
                      for name in ([node.id] if isinstance(node, ast.Name) else [n.id for n in ast.walk(node) if isinstance(n, ast.Name)])
                      if name in self.registry.measures or name in self.registry.lines]
@@ -195,6 +206,8 @@ class _Working:
 
     def use(self, reported: Reported) -> None:
         self.used[(reported.last.line, reported.last.start, reported.last.end)] = reported
+        if reported.last.note:
+            self.notes.append(reported.last.note)
 
     # ── a line ──
     def line(self, line: Line, column: Column, opening: bool = False) -> Decimal:
@@ -207,10 +220,31 @@ class _Working:
         """The stored figures a line is made of in this column, each with its sign."""
         if line.period == "date":
             return [(1, self.stored(line, None, column.opening if opening else column.at))]
-        parts = [(1, self.stored(line, column.start, column.end))]
-        if column.to_date:
-            parts += [(1, self.stored(line, column.end + _DAY, column.to_date)), (-1, self.stored(line, column.start, column.before))]
-        return parts
+        if not column.to_date:
+            return [(1, self.stored(line, column.start, column.end))]
+        periods = [(1, column.start, column.end), (1, column.end + _DAY, column.to_date), (-1, column.start, column.before)]
+        if line.one_off:
+            return self.where_named(line, periods)
+        return [(sign, self.stored(line, start, end)) for sign, start, end in periods]
+
+    def where_named(self, line: Line, periods: list[tuple[int, dt.date, dt.date | None]]) -> list[tuple[int, Reported]]:
+        """A one-off item over the last twelve months: a report names it only where there was one, so it is taken from the
+        reports that do, and the note names the others. Without the year, the part of that year is not taken off either."""
+        found, absent = [], []
+        for sign, start, end in periods:
+            try:
+                found.append((sign, self.stored(line, start, end)))
+            except _Empty as empty:
+                if empty.reason != NOT_REPORTED:
+                    raise
+                absent.append((start, end, empty))
+        if any(end == periods[0][2] for _, end, _ in absent):
+            found = [(sign, reported) for sign, reported in found if sign > 0]
+        if not found:
+            raise absent[0][2]
+        if absent:
+            self.notes.append(f"{line.name.lower()} is not named for {' and '.join(f'{start} to {end}' for start, end, _ in absent)}, and counted without it")
+        return found
 
     def stored(self, line: Line, start: dt.date | None, end: dt.date | None) -> Reported:
         if end is None:
@@ -220,6 +254,8 @@ class _Working:
             when = f"{start:%Y-%m-%d} to {end:%Y-%m-%d}" if start else f"{end:%Y-%m-%d}"
             if self.segment and not self.figures.segments:
                 raise _Empty(NO_SEGMENTS, "")
+            if missing := self.figures.missing(line.id, start, end):
+                raise _Empty(NOT_REPORTED, f"{' and '.join(missing)} (part of: {line.name.lower()}), {when}")
             raise _Empty(NOT_REPORTED if self.figures.has_period(start, end) else NOT_ENOUGH, f"{line.name}, {when}")
         return found
 
@@ -245,8 +281,6 @@ class _Working:
         try:
             parts = self.parts(line, column)
         except _Empty:
-            if self.figures.get(line.id, column.start, column.end):
-                self.notes.append(f"{line.name.lower()} is not reported for every part of this period and was not weighed in the tax rate")
             return False
         amount = sum((sign * reported.last.value for sign, reported in parts), Decimal(0))
         if line.one_off == "tax":

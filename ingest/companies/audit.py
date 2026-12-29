@@ -142,7 +142,7 @@ def run(figures: Figures, lines: dict[str, Line]) -> list[Check]:
         if figure.segment is None and figure.line != "shares_outstanding":  # the cover's count stands at a later day
             of.setdefault(figure.document, []).append(figure)
     checks = []
-    for document in sorted(of, key=lambda document: (document.filed, document.id)):
+    for document in sorted(of, key=_order):
         statements = _Statements(document, of[document], lines)
         checks += [statements.check(BALANCE, *period) for period in statements.periods("total_assets")]
         for name in (CASH_FLOWS, CASH_HELD):
@@ -152,10 +152,22 @@ def run(figures: Figures, lines: dict[str, Line]) -> list[Check]:
     return checks
 
 
+def _order(document: Document) -> tuple[dt.date, bool, str]:
+    return document.filed, document.amends, document.id
+
+
 def failed(checks: Iterable[Check]) -> dict[tuple[str, dt.date], list[Check]]:
-    """(document, last day of the period) → its failed checks: what rests on a figure of that document and period is marked."""
+    """(document, last day of the period) → its failed checks: what rests on a figure of that document and period is marked.
+    A failure is over only when a later document ran the same check for the same period and passed it."""
+    checks = list(checks)
+    passed: dict[tuple[str, dt.date | None, dt.date], tuple[dt.date, bool, str]] = {}
+    for check in checks:
+        if check.status == PASSED:
+            key = (check.name, check.start, check.end)
+            passed[key] = max(passed.get(key, _order(check.document)), _order(check.document))
     found: dict[tuple[str, dt.date], list[Check]] = {}
     for check in checks:
-        if check.status == FAILED:
+        later = passed.get((check.name, check.start, check.end))
+        if check.status == FAILED and not (later and later > _order(check.document)):
             found.setdefault((check.document.id, check.end), []).append(check)
     return found

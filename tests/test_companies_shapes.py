@@ -1,0 +1,399 @@
+"""PLAN-0017 T1 and T2, the points of the correctness review of 2026-12-29: INVENTED filings read THROUGH us_gaap.json, so that a wrong
+choice of tag fails here. The shapes follow what three printed annual reports show; no amount is a real one (in millions)."""
+
+from __future__ import annotations
+
+import datetime as dt
+import random
+from dataclasses import replace
+from decimal import Decimal
+from typing import Any
+
+import pytest
+
+from ingest.companies import audit, registry
+from ingest.companies import measures as M
+from ingest.companies.figures import Column, Figures, from_sec
+from ingest.companies.measures import Close, Company, Result, calculate
+from tests.companies_made_up import MILLION, REGISTRY, Y2025, company, day, document, figures, five_years, opening, year
+from tests.test_companies_measures import COVER, FY2025, half_years, near
+
+NAMES = registry.mapping(REGISTRY.lines)
+YES = replace(NAMES, absent_is_none=True)  # as if the owner had said yes to question 1
+FLOWS = {tag for line in REGISTRY.lines.values() if line.period == "flow" for tag in NAMES.tags(NAMES.ways[line.id])}
+CORE = {"Revenues": 1000, "OperatingIncomeLoss": 200, "NetIncomeLoss": 130, "NetCashProvidedByUsedInOperatingActivities": 195,
+        "DepreciationAndAmortization": 50, "Assets": 1500, "CashCashEquivalentsAndShortTermInvestments": 200}
+CLOSE = Close(day("2026-03-02"), Decimal(120))
+Filing = dict[str, Any]
+
+
+def filing(tags: dict[str, int], start: str = "2025-01-01", end: str = "2025-12-31", filed: str = "2026-02-01", form: str = "10-K", number: str = "a") -> Filing:
+    return {"tags": tags, "start": start, "end": end, "about": {"accn": number, "form": form, "filed": filed}}
+
+
+def read(*filings: Filing, names: registry.Mapping = NAMES) -> Figures:
+    facts: dict[str, dict[str, Any]] = {"us-gaap": {}, "dei": {}}
+    for one in filings:
+        for tag, value in one["tags"].items():
+            space, _, name = tag.rpartition(":")
+            row = {"end": one["end"], "val": value * 1_000_000, **one["about"], **({"start": one["start"]} if tag in FLOWS else {})}
+            unit = "shares" if "SharesOutstanding" in tag else "USD"
+            facts[space or "us-gaap"].setdefault(name, {"units": {unit: []}})["units"][unit].append(row)
+    return from_sec({"facts": facts}, 11, REGISTRY.lines, names)
+
+
+def annual(names: registry.Mapping = NAMES, **tags: int) -> Figures:
+    return read(filing({**CORE, **tags}), names=names)
+
+
+def of(measure: str, found: Figures, column: Column = FY2025, close: Close | None = CLOSE) -> Result:
+    return calculate(REGISTRY, Company("ordinary", found, close, audit.failed(audit.run(found, REGISTRY.lines))), measure, column)
+
+
+def amount(line: str, found: Figures) -> Decimal | None:
+    """A line of the year or of its last day, in millions."""
+    period = (FY2025.start if REGISTRY.lines[line].period == "flow" else None, FY2025.end)
+    reported = found.get(line, *period)
+    return reported.last.value / MILLION if reported else None
+
+
+# ── C1: preferred shares ───────────────────────────────────────────────────────────────────────────────────────────
+def test_preferred_shares_are_taken_at_what_their_holders_are_owed() -> None:
+    found = annual(PreferredStockValue=6, PreferredStockLiquidationPreferenceValue=700)
+    assert amount("preferred_shares", found) == 700 and not found.get("preferred_shares", None, FY2025.end).last.note
+
+
+def test_a_balance_sheet_amount_of_preferred_shares_says_so_in_enterprise_value() -> None:
+    whole = {"DebtAndCapitalLeaseObligations": 400, "dei:EntityCommonStockSharesOutstanding": 10}
+    par = of("enterprise_value", annual(PreferredStockValue=6, **whole))
+    assert par.value == 1406 * MILLION and any("often par value only" in note for note in par.notes)  # 10 × 120 + 400 - 200 + 6
+    owed = of("enterprise_value", annual(PreferredStockValue=6, PreferredStockLiquidationPreferenceValue=700, **whole))
+    assert owed.value == 2100 * MILLION and not any("par value" in note for note in owed.notes)  # 1400 + 700
+
+
+def test_a_later_report_with_only_the_par_value_does_not_replace_what_is_owed() -> None:
+    first = filing({**CORE, "PreferredStockLiquidationPreferenceValue": 700})
+    later = filing({"PreferredStockValue": 6}, filed="2026-05-01", form="10-Q", number="b")
+    assert amount("preferred_shares", read(first, later)) == amount("preferred_shares", read(later, first)) == 700
+
+
+# ── C2, C6: one-off items, none counted twice ──────────────────────────────────────────────────────────────────────
+@pytest.mark.parametrize("tags, goodwill, others", [
+    ({"AssetImpairmentCharges": 230, "GoodwillImpairmentLoss": 200}, 200, 30),
+    ({"AssetImpairmentCharges": 200, "GoodwillImpairmentLoss": 200}, 200, 0),
+    ({"ImpairmentOfLongLivedAssetsHeldForUse": 20, "ImpairmentOfIntangibleAssetsExcludingGoodwill": 10, "GoodwillImpairmentLoss": 200}, 200, 30),
+    ({"ImpairmentOfIntangibleAssetsExcludingGoodwill": 10}, None, 10),
+    ({"AssetImpairmentCharges": 30, "GoodwillImpairmentLoss": 200}, 200, None),  # the total is below its part: it does not hold it, and what it holds is not known
+    ({"AssetImpairmentCharges": 230}, None, None),  # whether goodwill is in it is not known
+    ({"RestructuringCostsAndAssetImpairmentCharges": 80}, None, None),
+])
+def test_an_impairment_is_never_in_two_items(tags: dict[str, int], goodwill: int | None, others: int | None) -> None:
+    found = annual(**tags)
+    assert (amount("goodwill_impairment", found), amount("asset_impairment", found), amount("restructuring", found)) == (goodwill, others, None)
+
+
+def test_a_total_that_may_hold_goodwill_names_what_is_missing() -> None:
+    cell = of("one_off_impairment", annual(AssetImpairmentCharges=230))
+    assert cell.reason == M.NOT_REPORTED and cell.detail.startswith("impairment of goodwill, apart from the total of all impairments (part of: ")
+
+
+def test_gains_on_assets_and_on_a_business_are_two_items() -> None:
+    found = annual(GainLossOnDispositionOfAssets1=5, GainLossOnSaleOfBusiness=90, IncomeTaxExpenseBenefit=0,
+                   IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest=180)
+    assert of("one_off_disposals", found).value == 5 * MILLION and of("one_off_business_sale", found).value == 90 * MILLION
+    assert of("one_off_disposals", annual(GainLossOnSaleOfBusiness=90)).reason == M.NOT_REPORTED
+
+
+def test_the_tax_rule_sees_both_gains() -> None:
+    for line, name in (("disposal_gain", "disposals of assets"), ("business_gain", "the sale of a business")):  # 10.5 % against 0 % without 90
+        found = calculate(REGISTRY, company(five_years({"income_tax": "18.9", line: 90})), "tax_rate_used", FY2025)
+        assert found.value == Decimal("0.21") and name in found.notes[0]
+
+
+# ── C3: a one-off item in the last twelve months ───────────────────────────────────────────────────────────────────
+def with_one_off(**amounts: int | None) -> tuple[Company, Column]:
+    """The half years of test_the_last_twelve_months, with impairments of goodwill in some of the three reports."""
+    found = [*five_years({"goodwill_impairment": amounts.get("year")}), *half_years()]
+    for name, start, end in (("half-2026", "2026-01-01", "2026-06-30"), ("half-2025", "2025-01-01", "2025-06-30")):
+        of_report = next(figure.document for figure in found if figure.document.id == name)
+        found += figures(of_report, start, end, {"goodwill_impairment": amounts.get(name.replace("-", "_"))})
+    whole = company(found)
+    last = whole.figures.last_twelve_months()
+    assert last is not None and last.is_last_twelve_months
+    return whole, last
+
+
+def test_a_one_off_of_the_last_half_year_alone_is_weighed() -> None:
+    whole, last = with_one_off(half_2026=300)
+    # 60 / 200 = 30 %; without it (60 + 300 × 0.21) / (200 + 300) = 123 / 500 = 24.6 %: 5.4 points, so 21 %; 240 × 0.79 / 825
+    found = calculate(REGISTRY, whole, "return_on_operating_assets", last)
+    assert near(found.value, "0.229818182") and any("a one-off item: impairment of goodwill" in note for note in found.notes)
+    absent = "impairment of goodwill is not named for 2025-01-01 to 2025-12-31 and 2025-01-01 to 2025-06-30, and counted without it"
+    assert absent in found.notes
+    cell = calculate(REGISTRY, whole, "one_off_goodwill", last)
+    assert cell.value == 300 * MILLION and cell.notes == (absent,)
+
+
+@pytest.mark.parametrize("amounts, value", [
+    ({"year": 100, "half_2025": 40}, 60), ({"year": 100}, 100), ({"year": 100, "half_2026": 7, "half_2025": 40}, 67),
+    ({"half_2026": 7, "half_2025": 40}, 7),  # the year does not name what its own first half did: 7 - 40 would be a gain that never was
+    ({"half_2025": 40}, None), ({}, None),
+])
+def test_a_one_off_over_twelve_months_comes_from_the_reports_that_name_it(amounts: dict[str, int], value: int | None) -> None:
+    whole, last = with_one_off(**amounts)
+    cell = calculate(REGISTRY, whole, "one_off_goodwill", last)
+    assert cell.value == (None if value is None else value * MILLION) and cell.reason == ("" if value else M.NOT_REPORTED)
+
+
+def test_any_other_line_still_needs_all_three_parts() -> None:
+    found = [figure for figure in [*five_years(), *half_years()] if (figure.line, figure.start) != ("operating_income", day("2026-01-01"))]
+    whole = company(found)
+    assert calculate(REGISTRY, whole, "operating_margin", whole.figures.last_twelve_months()).reason == M.NOT_REPORTED
+
+
+# ── C4: the age of a share count and of a close ────────────────────────────────────────────────────────────────────
+def test_a_share_count_older_than_the_balance_sheet_is_refused() -> None:
+    old = replace(COVER, end=day("2019-10-18"))
+    refused = calculate(REGISTRY, company([*five_years(), old], CLOSE), "price_to_earnings", FY2025)
+    assert (refused.value, refused.reason) == (None, M.NOT_REPORTED) and "2019-10-18" in refused.detail and "2025-12-31" in refused.detail
+    taken = calculate(REGISTRY, company([*five_years(), old, COVER], CLOSE), "price_to_earnings", FY2025)
+    assert taken.value and "shares outstanding as of 2026-01-20" in taken.notes
+    on_the_day = replace(COVER, end=FY2025.end)
+    assert calculate(REGISTRY, company([*five_years(), on_the_day], CLOSE), "market_value", FY2025).value == 1200 * MILLION
+
+
+def test_the_count_of_the_year_end_is_too_old_for_the_next_half_year() -> None:
+    whole = company([*five_years(), *half_years(), COVER], Close(day("2026-09-01"), Decimal(120)))
+    refused = calculate(REGISTRY, whole, "market_value", whole.figures.last_twelve_months())
+    assert refused.reason == M.NOT_REPORTED and "2026-06-30" in refused.detail
+
+
+def test_a_close_older_than_the_balance_sheet_is_no_price() -> None:
+    before = calculate(REGISTRY, company([*five_years(), COVER], Close(day("2025-11-03"), Decimal(120))), "market_value", FY2025)
+    assert before.reason == M.NO_PRICE and "2025-11-03" in before.detail
+
+
+# ── C5: a failed check and a later report ──────────────────────────────────────────────────────────────────────────
+def marked(later: dict[str, Any] | None, filed: str = "2026-05-01") -> tuple[str, ...]:
+    """Net debt at the end of 2025, whose own report does not balance (900 + 600 against 1510), after a later report."""
+    found = [*five_years({"total_assets": 1510, "non_current_assets": 910})]
+    if later is not None:
+        found += opening(2026, later, document("quarter-2026", filed, "quarterly"))
+    whole = company(found, failed=audit.failed(audit.run(Figures(found), REGISTRY.lines)))
+    result = calculate(REGISTRY, whole, "net_debt", FY2025)
+    assert result.value == 200 * MILLION
+    return tuple(check.name for check in result.failed_checks)
+
+
+def test_the_mark_of_a_failed_check_outlives_a_report_that_only_repeats_the_figure() -> None:
+    wrong = {"total_assets": 1510, "borrowings": 400, "cash_and_investments": 200}
+    assert marked(None) == (audit.BALANCE,)
+    assert marked(wrong) == (audit.BALANCE,)  # the later report cannot run the check
+    assert marked({**wrong, "total_liabilities": 900, "equity_all": 600}) == (audit.BALANCE,) * 2  # it runs it and fails too
+    assert marked({**wrong, "total_assets": 1500, "total_liabilities": 900, "equity_all": 600}) == ()  # it runs it and passes
+    assert marked({**wrong, "total_assets": 1500, "total_liabilities": 900, "equity_all": 600}, filed="2026-01-15") == (audit.BALANCE,)  # an earlier one
+
+
+def test_another_check_or_another_period_that_passes_clears_nothing() -> None:
+    assert marked({"total_assets": 1510, "current_assets": 600, "non_current_assets": 910, "borrowings": 400, "cash_and_investments": 200}) == (audit.BALANCE,)
+
+
+# ── C7, C9: which periods are the company's own ────────────────────────────────────────────────────────────────────
+def test_one_stray_figure_over_twelve_months_makes_no_fiscal_year() -> None:
+    whole = five_years()
+    of_2025 = whole[-1].document
+    stray = [*figures(of_2025, "2025-04-01", "2026-03-31", {"revenue": 1200}),  # as if a purchase had been owned from April
+             *figures(of_2025, "2024-07-01", "2025-06-30", {"interest_expense": 20, "depreciation_amortisation": 50}),
+             *figures(of_2025, "2026-01-01", "2026-02-10", {"buybacks": 9})]  # a payment after the year's end
+    found = Figures([*whole, *stray])
+    assert found.years == Figures(whole).years and found.last_twelve_months() == FY2025
+
+
+def test_of_two_starts_the_year_is_the_one_most_core_flows_share() -> None:
+    whole = five_years()
+    odd = figures(whole[-1].document, "2025-01-05", "2025-12-31", {"revenue": 990, "net_income": 1})
+    assert Figures([*whole, *odd]).years == Figures([*odd, *whole]).years == Figures(whole).years
+
+
+def test_a_half_year_that_does_not_touch_the_last_stored_year_gives_no_twelve_months() -> None:
+    gap = [figure for figure in [*five_years(), *half_years()] if figure.document.id != "annual-2025"]
+    whole = company(gap)
+    assert whole.figures.years[-1].fiscal_year == 2024 and whole.figures.last_twelve_months() is None
+    assert [column.is_last_twelve_months for column in whole.figures.columns()] == [False] * 4
+    row = M.compare(REGISTRY, {"A": whole, "B": company(five_years())}, "profitability", True).rows["operating_margin"]
+    assert (row[0].value, row[0].reason) == (None, M.NOT_ENOUGH) and row[1].value
+
+
+def test_a_moved_fiscal_year_is_read_and_gives_no_stale_twelve_months() -> None:
+    first = filing(CORE)
+    for form in ("10-KT", "10-KT/A"):
+        moved = read(first, filing({**CORE, "Revenues": 240}, "2026-01-01", "2026-03-31", "2026-06-01", form, "t"))
+        assert [column.end for column in moved.years] == [FY2025.end] and moved.last_twelve_months() is None
+        assert moved.get("revenue", day("2026-01-01"), day("2026-03-31")).last.document.amends == form.endswith("/A")
+
+
+# ── C8: borrowings, their parts, and finance leases ────────────────────────────────────────────────────────────────
+ADDED = "do not say whether the debt lines already hold them"
+
+
+@pytest.mark.parametrize("tags, value, unsure", [
+    ({"DebtAndCapitalLeaseObligations": 400}, 400, False),
+    # the debt lines hold the finance leases by their name: the lease figure beside them is not added again
+    ({"DebtCurrent": 50, "LongTermDebtAndCapitalLeaseObligations": 350, "FinanceLeaseLiability": 30}, 400, False),
+    ({"ShortTermBorrowings": 20, "LongTermDebtAndCapitalLeaseObligationsCurrent": 30, "LongTermDebtAndCapitalLeaseObligations": 350,
+      "FinanceLeaseLiabilityCurrent": 5, "FinanceLeaseLiabilityNoncurrent": 25}, 400, False),
+    # the finance leases stand elsewhere, inside other liabilities: added, and said
+    ({"CommercialPaper": 20, "LongTermDebtCurrent": 30, "LongTermDebtNoncurrent": 300, "FinanceLeaseLiability": 50}, 400, True),
+    ({"ShortTermBorrowings": 20, "LongTermDebt": 330, "FinanceLeaseLiabilityCurrent": 10, "FinanceLeaseLiabilityNoncurrent": 40}, 400, True),
+    ({"DebtCurrent": 50, "LongTermDebtNoncurrent": 310, "FinanceLeaseLiabilityNoncurrent": 40}, 400, True),
+    ({"DebtLongtermAndShorttermCombinedAmount": 350, "FinanceLeaseLiability": 50}, 400, True),
+    # both kinds of names stand: the one that is sure is taken
+    ({"ShortTermBorrowings": 20, "LongTermDebt": 350, "FinanceLeaseLiability": 30, "LongTermDebtAndCapitalLeaseObligationsCurrent": 30,
+      "LongTermDebtAndCapitalLeaseObligations": 350}, 400, False),
+])
+def test_borrowings_and_finance_leases(tags: dict[str, int], value: int, unsure: bool) -> None:
+    for names in (NAMES, YES):
+        found = annual(names, **tags)
+        assert amount("borrowings", found) == value
+        assert any(ADDED in note for note in of("net_debt", found).notes) == unsure
+
+
+LONG = {"LongTermDebtCurrent": 30, "LongTermDebtNoncurrent": 300}
+
+
+@pytest.mark.parametrize("tags, missing", [
+    ({**LONG, "FinanceLeaseLiability": 50}, "short-term debt"),
+    ({**LONG, "ShortTermBorrowings": 20}, "finance leases"),
+    (LONG, "short-term debt and finance leases"),
+    ({"LongTermDebtNoncurrent": 300, "ShortTermBorrowings": 20, "FinanceLeaseLiability": 50}, "long-term debt due within a year"),
+])
+def test_an_absent_part_is_named_and_not_counted_as_none(tags: dict[str, int], missing: str) -> None:
+    cell = of("net_debt", annual(**tags))
+    assert (cell.value, cell.reason) == (None, M.NOT_REPORTED) and cell.detail == f"{missing} (part of: borrowings), 2025-12-31"
+
+
+@pytest.mark.parametrize("tags, value, absent", [
+    ({**LONG, "FinanceLeaseLiability": 50}, 380, ["short-term debt"]), ({**LONG, "ShortTermBorrowings": 20}, 350, ["finance leases"]),
+    (LONG, 330, ["short-term debt", "finance leases"]),
+])
+def test_after_the_owners_yes_an_absent_part_is_none_and_named(tags: dict[str, int], value: int, absent: list[str]) -> None:
+    found = annual(YES, **tags)
+    notes = of("net_debt", found).notes
+    assert amount("borrowings", found) == value and all(any(f"the filing names no {part}: counted as none" in note for note in notes) for part in absent)
+
+
+@pytest.mark.parametrize("tags", [
+    {"LongTermDebtNoncurrent": 300, "ShortTermBorrowings": 20, "FinanceLeaseLiability": 50},  # debt due within a year is not on the owner's list
+    {**LONG, "ShortTermBorrowings": 20, "FinanceLeaseLiabilityCurrent": 10},  # there are finance leases, only their total is not known
+    {"DebtCurrent": 50, "LongTermDebt": 330, "FinanceLeaseLiability": 50},  # the short-term debt stands under another name
+    {"FinanceLeaseLiability": 50},
+])
+def test_also_after_the_yes_a_part_that_is_there_is_not_none(tags: dict[str, int]) -> None:
+    assert amount("borrowings", annual(YES, **tags)) is None
+
+
+def test_a_way_without_a_gap_comes_before_a_part_counted_as_none() -> None:
+    tags = {"LongTermDebt": 330, "FinanceLeaseLiability": 50, "DebtLongtermAndShorttermCombinedAmount": 350}
+    assert amount("borrowings", annual(YES, **tags)) == amount("borrowings", annual(**tags)) == 400  # 350 + 50, not 330 + 50
+
+
+def test_short_term_investments_and_the_switch() -> None:
+    plain = {tag: value for tag, value in CORE.items() if tag != "CashCashEquivalentsAndShortTermInvestments"}
+    tags = {**plain, "CashAndCashEquivalentsAtCarryingValue": 120, "DebtAndCapitalLeaseObligations": 400}
+    empty = of("net_debt", read(filing(tags)))
+    assert empty.detail == "short-term investments (part of: cash and short-term investments), 2025-12-31"
+    said = of("net_debt", read(filing(tags), names=YES))
+    assert said.value == 280 * MILLION and said.notes == ("the filing names no short-term investments: counted as none",)
+    for tag in ("ShortTermInvestments", "MarketableSecuritiesCurrent"):
+        for names in (NAMES, YES):
+            assert of("net_debt", read(filing({**tags, tag: 80}), names=names)).value == 200 * MILLION
+
+
+def test_the_switch_is_off() -> None:
+    assert NAMES.absent_is_none is False  # the owner's question 1 is open
+    assert {name for name, part in NAMES.parts.items() if part.may_be_absent} == {
+        "short_term_investments", "short_term_debt", "finance_leases", "finance_leases_later"}
+
+
+# ── interest that is not printed as one line ───────────────────────────────────────────────────────────────────────
+def test_cover_uses_the_interest_on_debt_and_on_finance_leases() -> None:
+    assert of("cover", annual(InterestExpenseDebt=16, FinanceLeaseInterestExpense=4)).value == 10  # 200 / (16 + 4)
+    assert of("cover", annual(InterestExpense=20, InterestExpenseDebt=16, FinanceLeaseInterestExpense=4)).value == 10
+    for names in (NAMES, YES):
+        cell = of("cover", annual(names, InterestExpenseDebt=16))
+        assert (cell.value, cell.reason) == (None, M.NOT_REPORTED) and cell.detail.startswith("interest on finance leases (part of: interest expense)")
+
+
+# ── a redeemable interest that stands outside equity ───────────────────────────────────────────────────────────────
+OUTSIDE = {"LiabilitiesAndStockholdersEquity": 1500, "StockholdersEquity": 570, "MinorityInterest": 25, "RedeemableNoncontrollingInterestEquityCarryingAmount": 5}
+
+
+@pytest.mark.parametrize("equity", [
+    OUTSIDE, {**OUTSIDE, "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest": 595},
+    {**{tag: value for tag, value in OUTSIDE.items() if not tag.startswith("Redeemable")},
+     "TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests": 5},
+])
+def test_liabilities_that_are_not_printed_leave_out_every_outside_interest(equity: dict[str, int]) -> None:
+    found = annual(**equity)
+    assert amount("total_liabilities", found) == 900 and amount("redeemable_interests", found) == 5  # 1500 - 570 - 25 - 5
+
+
+def test_the_balance_check_and_enterprise_value_see_the_redeemable_interest() -> None:
+    def balance(**tags: int) -> audit.Check:
+        return next(check for check in audit.run(annual(**{**OUTSIDE, "Liabilities": 900, **tags}), REGISTRY.lines) if check.name == audit.BALANCE)
+
+    assert balance().status == audit.PASSED and balance(RedeemableNoncontrollingInterestEquityCarryingAmount=9).difference == -4 * MILLION
+    found = of("enterprise_value", annual(**OUTSIDE, **{"DebtAndCapitalLeaseObligations": 400, "dei:EntityCommonStockSharesOutstanding": 10}))
+    assert found.value == 1430 * MILLION  # 1200 + 400 - 200 + 25 + 5
+
+
+# ── a year recast by the next report ───────────────────────────────────────────────────────────────────────────────
+def test_a_recast_depreciation_is_shown_as_restated_with_both_values() -> None:
+    first = filing({**CORE, "DepreciationAndAmortization": 60})
+    later = filing({"DepreciationAndAmortization": 50}, filed="2027-02-01", number="b")
+    found = of("ebitda", read(later, first))
+    assert found.value == 250 * MILLION and found.restated
+    [recast] = [reported for reported in found.figures if reported.restated]
+    assert (recast.first.value, recast.last.value, recast.last.document.filed) == (60 * MILLION, 50 * MILLION, day("2027-02-01"))
+
+
+# ── negative equity, negative bases ────────────────────────────────────────────────────────────────────────────────
+def test_negative_equity_balances_and_a_negative_base_gives_the_reason() -> None:
+    found = [*year(2024, Y2025), *year(2025, {**Y2025, "total_liabilities": 1540, "equity_all": -40, "equity": -70})]
+    balance = [check for check in audit.run(Figures(found), REGISTRY.lines) if check.name == audit.BALANCE]
+    assert {check.status for check in balance} == {audit.PASSED}  # 1540 - 40 = 1500
+    # net operating assets: 800 at the start and 1500 - 200 - (1540 - 400) = 160 at the end; 150 / 480
+    assert near(calculate(REGISTRY, company(found), "return_on_operating_assets", FY2025).value, "0.3125")
+
+
+@pytest.mark.parametrize("start, end", [(1300, 300), (100, 2600), (100, 300)])
+def test_an_average_with_a_negative_end_is_no_base(start: int, end: int) -> None:
+    """Total assets that leave net operating assets of 600 or -600 at the start, and of -400 or 1900 at the end."""
+    found = [*year(2024, {**Y2025, "total_assets": start}), *year(2025, {**Y2025, "total_assets": end})]
+    result = calculate(REGISTRY, company(found), "return_on_operating_assets", FY2025)
+    assert (result.value, result.reason) == (None, M.NO_MEANING) and result.detail == "Net operating assets, plain is zero or negative"
+
+
+# ── C10: the picture adds up ───────────────────────────────────────────────────────────────────────────────────────
+def test_debt_raised_repaid_and_commercial_paper_through_the_mapping() -> None:
+    found = annual(ProceedsFromIssuanceOfLongTermDebt=90, RepaymentsOfLongTermDebt=40, ProceedsFromRepaymentsOfCommercialPaper=-10)
+    assert [of(name, found).value for name in ("cash_from_debt", "cash_to_debt", "cash_short_term_debt")] == [90 * MILLION, -40 * MILLION, -10 * MILLION]
+
+
+def test_where_the_cash_went_adds_up_whatever_the_filing_leaves_out() -> None:
+    chance = random.Random(10)
+    named = ["debt_raised", "debt_repaid", "net_short_term_borrowing", "dividends", "buybacks"]
+    for _ in range(40):
+        out = {line for line in named if chance.random() < 0.4}
+        half_out = {(line, day("2025-01-01"), day("2025-06-30")) for line in named if chance.random() < 0.2}
+        whole = company([figure for figure in [*five_years(), *half_years()] if figure.line not in out and (figure.line, figure.start, figure.end) not in half_out])
+        for column in whole.figures.columns():
+            cells = {measure.id: calculate(REGISTRY, whole, measure.id, column) for measure in REGISTRY.at("where the cash went")}
+            total = cells.pop("cash_change").value
+            assert total is not None and sum(cell.value for cell in cells.values() if cell.value is not None) == total
+            for line in out:
+                assert f"the filing has no line for {REGISTRY.lines[line].name.lower()}" in cells["cash_everything_else"].notes
+
+
+def test_dates_are_dates() -> None:
+    assert all(isinstance(figure.end, dt.date) for figure in annual().all)

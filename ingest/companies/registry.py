@@ -245,7 +245,18 @@ def load(folder: Path = FOLDER) -> Registry:
 
 
 # ── the names a source uses ────────────────────────────────────────────────────────────────────────────────────────
-Way = tuple[tuple[int, str], ...]  # (1, "Assets"), (-1, "Goodwill"): the tags of one way to a line, with their signs
+Way = tuple[tuple[int, str], ...]  # (1, "Assets"), (-1, "Goodwill"): the tags or named parts of one way to a line, with their signs
+
+
+@dataclass(frozen=True)
+class Part:
+    """A named piece of a line, for example the short-term debt in the borrowings."""
+
+    name: str
+    ways: tuple[Way, ...]
+    may_be_absent: bool = False  # counts as none where the filing does not name it, once Mapping.absent_is_none is on
+    unless: tuple[str, ...] = ()  # tags that show the piece is there under another name
+    note: str = ""  # what must be said beside a figure it is a piece of
 
 
 @dataclass(frozen=True)
@@ -253,6 +264,13 @@ class Mapping:
     version: int
     proof: str  # "unproven", or where and when the names were seen in real filings
     ways: dict[str, tuple[Way, ...]]
+    parts: dict[str, Part]
+    notes: dict[str, str]  # tag → what must be said beside a figure taken from it
+    absent_is_none: bool  # the owner's question 1 of PLAN-0017; the one switch, in the file
+
+    def tags(self, ways: tuple[Way, ...]) -> set[str]:
+        """Every tag the ways can lead to."""
+        return {tag for way in ways for _, name in way for tag in (self.tags(self.parts[name].ways) if name in self.parts else {name})}
 
 
 def mapping(lines: dict[str, Line], path: Path = FOLDER / "us_gaap.json") -> Mapping:
@@ -261,17 +279,32 @@ def mapping(lines: dict[str, Line], path: Path = FOLDER / "us_gaap.json") -> Map
         raise RegistryError(f"{path.name} does not say whether its names are proven")
     if wrong := set(found["lines"]) ^ set(lines):
         raise RegistryError(f"{path.name} and the lines differ: {', '.join(sorted(wrong))}")
-    ways = {}
-    for line, texts in found["lines"].items():
-        ways[line] = tuple(_way(text, line) for text in texts)
-        if not texts or len(set(texts)) != len(texts):
-            raise RegistryError(f"{path.name}: {line!r} has no way, or one twice")
-    return Mapping(found["version"], found["proof"], ways)
+    parts: dict[str, Part] = {}
+    for part, row in found.get("parts", {}).items():
+        if set(row) - {"name", "ways", "may_be_absent", "unless", "note"} or not row.get("name") or not _ID.fullmatch(part):
+            raise RegistryError(f"{path.name}: the part {part!r} is not whole")
+        parts[part] = Part(row["name"], _ways(row.get("ways"), part, parts), row.get("may_be_absent") is True, tuple(row.get("unless", ())), row.get("note", ""))
+    ways = {line: _ways(texts, line, parts) for line, texts in found["lines"].items()}
+    if type(found.get("absent_parts_count_as_none")) is not bool:
+        raise RegistryError(f"{path.name} does not say whether an absent part counts as none")
+    names = Mapping(found["version"], found["proof"], ways, parts, found.get("notes", {}), found["absent_parts_count_as_none"])
+    if unknown := set(names.notes) - set().union(*map(names.tags, ways.values())):
+        raise RegistryError(f"{path.name}: a note for a tag no line uses: {', '.join(sorted(unknown))}")
+    return names
+
+
+def _ways(texts: Any, line: str, parts: dict[str, Part]) -> tuple[Way, ...]:
+    if not texts or len(set(texts)) != len(texts):
+        raise RegistryError(f"{line!r} has no way, or one twice")
+    ways = tuple(_way(text, line) for text in texts)
+    if unknown := {name for way in ways for _, name in way if _ID.fullmatch(name)} - set(parts):
+        raise RegistryError(f"{line!r} names an unknown part: {', '.join(sorted(unknown))}")
+    return ways
 
 
 def _way(text: str, line: str) -> Way:
     parts = text.split(" ")
     tags, signs = parts[0::2], ["+", *parts[1::2]]
-    if len(tags) != len(signs) or not all(map(_TAG.fullmatch, tags)) or not set(signs) <= {"+", "-"} or len(set(tags)) != len(tags):
+    if len(tags) != len(signs) or not all(_TAG.fullmatch(tag) or _ID.fullmatch(tag) for tag in tags) or not set(signs) <= {"+", "-"} or len(set(tags)) != len(tags):
         raise RegistryError(f"{line!r}: the way {text!r} cannot be read")
     return tuple((1 if sign == "+" else -1, tag) for sign, tag in zip(signs, tags, strict=True))

@@ -299,3 +299,38 @@ word changes any of them (a new version of the row).
   total are not used to prove the balance; the assets are then compared with that total.
 - 2026-12-29 — T1: every name of the SEC's data in `ingest/companies/us_gaap.json` was written from memory and is marked
   "unproven" there; T0's run corrects it.
+
+After the correctness review of 2026-12-29 (its points C1 to C10); where a line below differs from one above, it replaces it:
+
+- 2026-12-29 — T1, a choice of the builder (C1): **preferred shares** are taken at their liquidation preference; where a
+  filing gives only the balance-sheet amount, that is used and the note says so. In general a figure that needs such a
+  note never replaces one that does not, even from a newer filing.
+- 2026-12-29 — T1, a choice of the builder (C2, C6): **impairment of other assets** is the total less goodwill when the
+  filing gives both, or the lines without goodwill; a total alone gives an empty cell that says why. The combined line
+  "restructuring and asset impairment" is not read at all, so such an item is not seen until the names are proven. **Gains on
+  assets** and **on the sale of a business** are two items; whether a company's gain on assets already holds the gain on
+  a business is for T0's run to show.
+- 2026-12-29 — T1, a choice of the builder (C3): over the last twelve months **a one-off item** is taken from the reports that
+  name it, and the note names the others. When the full year does not name it, the first part of that year is not taken off:
+  the difference would be an item that never was.
+- 2026-12-29 — T1, a choice of the builder (C4): **a share count** older than the period's balance sheet is refused ("not
+  reported by the company", with both dates); so is a stored close older than it ("no stored price"). The note gives the
+  count's date.
+- 2026-12-29 — T2, a choice of the builder (C5): **a failed check** marks every report's figure with the same value, and
+  ends only when a later report runs the same check for the same period and passes.
+- 2026-12-29 — T1, a choice of the builder (C7, C9): **a period is the company's own** when more than half of revenue, net income
+  and operating cash flow (of those it reports) share it. When the newest report does not begin where the last stored year
+  ends, there are no last twelve months ("not enough history").
+- 2026-12-29 — T1, a choice of the builder (C8): **finance leases and debt.** Where the name of the debt line says it holds the
+  leases, nothing is added. Where it does not say so, the lease figure is added and the note says that it may be counted
+  twice. T0's run must show, for each company, under which names its debt lines stand and whether the printed total
+  equals them with or without the lease figure.
+- 2026-12-29 — T1, prepared for the owner's question 1 (C8): the switch `absent_parts_count_as_none` in `us_gaap.json`, **off**.
+  On, it counts as none, with a note: short-term investments, short-term debt and finance leases that a filing does not
+  name. Debt due within a year and interest on finance leases are not covered by it.
+- 2026-12-29 — T1, a choice of the builder: **interest expense** is the printed total, or interest on debt plus interest on
+  finance leases; one of the two alone gives an empty cell that names the other. An **average with a negative opening or
+  closing value** is not divided by, even when the average itself is positive.
+- 2026-12-29 — T1, a choice of the builder (C10): **"Where the cash went"** has three more rows than REQ-2608 names: short-term
+  borrowing net, "Everything else, net" and the change in cash, so that it adds up. A row the filing does not name stays
+  empty, its amount is in "Everything else", and the note there says so.

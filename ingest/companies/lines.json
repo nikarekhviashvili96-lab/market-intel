@@ -1,12 +1,12 @@
 {
- "version": 1,
+ "version": 2,
  "about": "Our names for the lines of a company's statements (ADR-0119 §1), whatever the way in. period: flow (over a period) or date (stands at a day). one_off: a named one-off item of intent §7 question 7; charge lowers the profit when positive, gain raises it, tax is a tax item that raises the tax when positive. How a source names each line is in us_gaap.json, never here.",
  "lines": [
   {"id": "revenue", "name": "Revenue", "meaning": "What the company earned from its customers in the period.", "unit": "money", "statement": "income", "period": "flow"},
   {"id": "cost_of_revenue", "name": "Cost of revenue", "meaning": "What the goods and services it sold cost it.", "unit": "money", "statement": "income", "period": "flow"},
   {"id": "gross_profit", "name": "Gross profit", "meaning": "Revenue less the cost of revenue, as the company reports it.", "unit": "money", "statement": "income", "period": "flow"},
   {"id": "operating_income", "name": "Operating income", "meaning": "Profit from the business before interest and tax, as the company reports it.", "unit": "money", "statement": "income", "period": "flow"},
-  {"id": "interest_expense", "name": "Interest expense", "meaning": "What its borrowings cost it in the period.", "unit": "money", "statement": "income", "period": "flow"},
+  {"id": "interest_expense", "name": "Interest expense", "meaning": "What its borrowings cost it in the period, finance leases included.", "unit": "money", "statement": "income", "period": "flow"},
   {"id": "pretax_income", "name": "Income before tax", "meaning": "Profit after interest and before income tax.", "unit": "money", "statement": "income", "period": "flow"},
   {"id": "income_tax", "name": "Income tax", "meaning": "The income tax charged against the period's profit.", "unit": "money", "statement": "income", "period": "flow"},
   {"id": "net_income_all", "name": "Net income including non-controlling interests", "meaning": "Profit after tax, before the share of outside owners of subsidiaries is taken off.", "unit": "money", "statement": "income", "period": "flow"},
@@ -17,8 +17,9 @@
   {"id": "operating_lease_cost", "name": "Operating lease cost", "meaning": "The period's cost of what the company rents under operating leases.", "unit": "money", "statement": "notes", "period": "flow"},
   {"id": "restructuring", "name": "Restructuring", "meaning": "The cost of closing or reorganising parts of the business.", "unit": "money", "statement": "income", "period": "flow", "one_off": "charge"},
   {"id": "goodwill_impairment", "name": "Impairment of goodwill", "meaning": "Goodwill of earlier purchases written down.", "unit": "money", "statement": "income", "period": "flow", "one_off": "charge"},
-  {"id": "asset_impairment", "name": "Impairment of other assets", "meaning": "Other assets written down.", "unit": "money", "statement": "income", "period": "flow", "one_off": "charge"},
-  {"id": "disposal_gain", "name": "Gain or loss on disposals", "meaning": "What was gained (or, with a minus, lost) on selling assets or businesses.", "unit": "money", "statement": "income", "period": "flow", "one_off": "gain"},
+  {"id": "asset_impairment", "name": "Impairment of other assets", "meaning": "Other assets written down, goodwill left out.", "unit": "money", "statement": "income", "period": "flow", "one_off": "charge"},
+  {"id": "disposal_gain", "name": "Gain or loss on disposals of assets", "meaning": "What was gained (or, with a minus, lost) on selling assets.", "unit": "money", "statement": "income", "period": "flow", "one_off": "gain"},
+  {"id": "business_gain", "name": "Gain or loss on the sale of a business", "meaning": "What was gained (or, with a minus, lost) on selling a business.", "unit": "money", "statement": "income", "period": "flow", "one_off": "gain"},
   {"id": "litigation", "name": "Litigation", "meaning": "The cost of lawsuits and settlements.", "unit": "money", "statement": "income", "period": "flow", "one_off": "charge"},
   {"id": "tax_law_change", "name": "Tax effect of a change in the law or the rate", "meaning": "Tax charged or released once because the tax law or rate changed.", "unit": "money", "statement": "notes", "period": "flow", "one_off": "tax"},
   {"id": "tax_allowance_change", "name": "Tax effect of a changed valuation allowance", "meaning": "Tax charged or released because the company changed its view of what its tax assets are worth.", "unit": "money", "statement": "notes", "period": "flow", "one_off": "tax"},
@@ -39,7 +40,7 @@
   {"id": "lease_discount_rate", "name": "Discount rate of operating leases", "meaning": "The average rate the company itself states for its operating leases, 0.04 for 4 percent.", "unit": "rate", "statement": "notes", "period": "date"},
   {"id": "redeemable_interests", "name": "Redeemable non-controlling interests", "meaning": "Outside owners' shares in subsidiaries that stand between liabilities and equity.", "unit": "money", "statement": "balance sheet", "period": "date"},
   {"id": "non_controlling_interests", "name": "Non-controlling interests", "meaning": "Outside owners' shares in subsidiaries, inside equity.", "unit": "money", "statement": "balance sheet", "period": "date"},
-  {"id": "preferred_shares", "name": "Preferred shares", "meaning": "Shares that are paid before the ordinary ones.", "unit": "money", "statement": "balance sheet", "period": "date"},
+  {"id": "preferred_shares", "name": "Preferred shares", "meaning": "Shares that are paid before the ordinary ones, at what their holders are owed first (the liquidation preference) where the filing gives it.", "unit": "money", "statement": "balance sheet", "period": "date"},
   {"id": "equity", "name": "Shareholders' equity", "meaning": "What belongs to the company's own shareholders.", "unit": "money", "statement": "balance sheet", "period": "date"},
   {"id": "equity_all", "name": "Total equity", "meaning": "Equity with the non-controlling interests.", "unit": "money", "statement": "balance sheet", "period": "date"},
   {"id": "liabilities_and_equity", "name": "Total liabilities and equity", "meaning": "The printed total of the balance sheet's second side.", "unit": "money", "statement": "balance sheet", "period": "date"},
@@ -54,6 +55,7 @@
   {"id": "capital_expenditure", "name": "Capital expenditure", "meaning": "Cash paid for property, plant and equipment, as a positive number.", "unit": "money", "statement": "cash flow", "period": "flow"},
   {"id": "debt_raised", "name": "Debt raised", "meaning": "Cash from new borrowings, as a positive number.", "unit": "money", "statement": "cash flow", "period": "flow"},
   {"id": "debt_repaid", "name": "Debt repaid", "meaning": "Cash paid back to lenders, as a positive number.", "unit": "money", "statement": "cash flow", "period": "flow"},
+  {"id": "net_short_term_borrowing", "name": "Short-term borrowing, net", "meaning": "Cash from commercial paper and other short-term debt less what was paid back; a minus is cash that went out.", "unit": "money", "statement": "cash flow", "period": "flow"},
   {"id": "dividends", "name": "Dividends paid", "meaning": "Cash paid to shareholders as dividends, as a positive number.", "unit": "money", "statement": "cash flow", "period": "flow"},
   {"id": "buybacks", "name": "Shares bought back", "meaning": "Cash paid for the company's own shares, as a positive number.", "unit": "money", "statement": "cash flow", "period": "flow"}
  ]
