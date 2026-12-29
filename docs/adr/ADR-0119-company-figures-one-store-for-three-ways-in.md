@@ -2,7 +2,7 @@
 id: ADR-0119
 type: adr
 title: Company figures — one set of tables in a `companies` schema for all three ways in (the SEC, filings.xbrl.org, an uploaded PDF); every figure carries its document, its place in it and its date; measures are calculated by the Python job and stored
-status: proposed
+status: accepted
 date: 2026-12-28
 deciders: owner (`/approve`); proposed by Claude
 related:
