@@ -76,7 +76,8 @@ def test_preferred_shares_known_only_by_their_dividends_are_not_none() -> None:
     for tag in ("DividendsPreferredStock", "DividendsPreferredStockCash", "PreferredStockDividendsIncomeStatementImpact"):
         cell = of("enterprise_value", annual(**{tag: 5}, **whole))
         assert (cell.value, cell.reason) == (None, M.NOT_REPORTED) and "only the dividends (part of: preferred shares), 2025-12-31" in cell.detail
-        assert of("enterprise_value", annual(**{tag: 5}, PreferredStockLiquidationPreferenceValue=700, **whole)).value == 2100 * MILLION
+        given = annual(**{tag: 5}, PreferredStockLiquidationPreferenceValue=700, **whole)
+        assert of("enterprise_value", given).value == 2100 * MILLION and not any(gap.line == "preferred_shares" for gap in given.gaps)
         none = of("enterprise_value", annual(**{tag: 0}, **whole))
         assert none.value == 1400 * MILLION and "the filing has no line for preferred shares" in none.notes
 
@@ -329,10 +330,20 @@ def test_a_missing_part_stays_missing_where_the_sum_proves_nothing(tags: dict[st
     {**NAMED, "FinanceLeaseLiabilityCurrent": 40},  # there are finance leases, only their total is not known
     {"DebtCurrent": 50, "LongTermDebt": 330, "FinanceLeaseLiability": 50},  # the short-term debt stands under another name
     {**LEASES, "OtherShortTermBorrowings": 20},
+    {**LEASES, "DebtCurrent": 30},  # also where the sum holds: a total of the short debt is there, and it is not known what is in it
     {"FinanceLeaseLiability": 50},
 ])
 def test_a_part_that_is_there_is_never_none(tags: dict[str, int]) -> None:
     assert amount("borrowings", annual(**tags)) is None
+
+
+def test_leases_due_later_are_none_only_where_all_liabilities_add_up() -> None:
+    tags = {tag: value for tag, value in NAMED.items() if tag != "LongTermDebtCurrent"}
+    tags |= {"DebtCurrent": 30, "LongTermDebtCurrent": 30}
+    found = annual(**tags)
+    assert amount("borrowings", found) == 330 and "no finance leases due later than in a year" in "".join(of("net_debt", found).notes)
+    assert amount("borrowings", annual(**{**tags, "OtherLiabilitiesNoncurrent": 50, "Liabilities": 740})) is None  # they may lie in there
+    assert amount("borrowings", annual(**{**tags, "Liabilities": 740})) is None
 
 
 def test_a_way_without_a_gap_comes_before_a_part_counted_as_none() -> None:
