@@ -1,0 +1,21 @@
+// "Add a company" (SPEC-0026 REQ-2602, REQ-2625; PLAN-0017 T9): what the box in the browser and the site's server both need. Plain
+// words and one rule; nothing here reads or starts anything.
+
+/** How long a company asked for counts as on its way; so long the list looks again by itself. The run may take 30 minutes at most
+ *  (companies.yml), and reads a company in a few. */
+export const OPEN_MS = 15 * 60_000;
+export const OPEN_MINUTES = OPEN_MS / 60_000;
+
+/** The table's own rule for a ticker (companies.additions); the letters as they are typed, small ones too. */
+const TYPED = /^[a-z0-9][a-z0-9.-]{0,14}$/i;
+export const BAD_TICKER = "Type a ticker of at most 15 letters, digits, dots or hyphens, for example MSFT or BRK.B.";
+
+/** Outside input: the ticker as the table takes it, or null. */
+export function cleanTicker(raw: unknown): string | null {
+  const text = typeof raw === "string" ? raw.trim() : "";
+  return TYPED.test(text) ? text.toUpperCase() : null;
+}
+
+export type CompanyLink = { href: string; name: string };
+/** The line under the box. `left`: the milliseconds the list still looks again by itself; null when nothing is on its way. */
+export type Said = { text: string; link: CompanyLink | null; bad: boolean; left: number | null };

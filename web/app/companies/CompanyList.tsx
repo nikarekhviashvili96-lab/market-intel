@@ -1,6 +1,6 @@
 // The list of companies (SPEC-0026 REQ-2625): one row a company with its name, ticker, industry and the day of its latest report,
 // and what is still open — one asked for and not read yet, a ticker the SEC does not know, a reading that failed and why.
-// The box to add a company comes with PLAN-0017 T9.
+// The box to add one stands above it (AddCompany.tsx).
 import Link from "next/link";
 import { CARD } from "@/app/components/CardBlock";
 import { listRows } from "@/lib/companies/list";
@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils";
 
 const LOOK = "flex flex-col gap-1 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:gap-6";
 
-export default function CompanyList({ listed }: { listed: Listed | null }) {
-  const rows = listed ? listRows(listed) : [];
+export default function CompanyList({ listed, now }: { listed: Listed | null; now: Date }) {
+  const rows = listed ? listRows(listed, now) : [];
   if (!rows.length) {
     return (
       <p className={cn(CARD, "type-body text-center text-ink-2")} data-testid="companies-empty">

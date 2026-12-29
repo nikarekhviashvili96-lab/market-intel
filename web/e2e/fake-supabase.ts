@@ -1389,8 +1389,15 @@ function resetTables() {
   TABLES["portfolio.sales"] = [...PRISTINE.sales];
   TABLES["portfolio.weekly_returns"] = [];
   for (const table of ["issues", "issue_requests", "issue_sources", "research_requests", "research_reports"]) TABLES[`markets.${table}`] = [];
+  for (const [table, rows] of Object.entries(companiesTables())) TABLES[`companies.${table}`] = rows;
   issueSeq = 0;
   researchMissing = false;
+}
+/** PLAN-0017 T9: a wish as the table's defaults and its check keep it, or null for a row the database would refuse. */
+function companyWish(ticker: unknown, created_at = new Date().toISOString()): Record<string, unknown> | null {
+  if (typeof ticker !== "string" || !/^[A-Z0-9][A-Z0-9.-]{0,14}$/.test(ticker)) return null;
+  const n = TABLES["companies.additions"].length + 1;
+  return { id: `00000000-0000-4000-8000-0000000009${String(n).padStart(2, "0")}`, created_at, ticker };
 }
 // PLAN-0016 T6: with `missing=1` Research's two tables answer as the live data API does before T3's migration.
 let researchMissing = false;
@@ -1717,6 +1724,28 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     const id = TABLES["markets.research_reports"].length + 1;
     TABLES["markets.research_reports"].push({ status: "ok", reason: null, model: "sample", body: null, documents: [], created_at: row.created_at, ...report, id, request_id: row.id });
     return send(req, res, 200, { request: row.id, id });
+  }
+  // PLAN-0017 T9: what stands in the tables of Companies, as the site and the job leave it, the newest first as the site asks: a
+  // wish ({wish: ticker, minutes: how long ago}), the job's answer to the newest wish ({reading}), a company ({company}). The site's
+  // own insert is answered below. /__fake/reset puts the sample back.
+  if (req.method === "POST" && url.pathname === "/__fake/companies") {
+    const { wish, minutes = 0, reading, company } = (await readBody(req)) as { wish?: string; minutes?: number; reading?: Record<string, unknown>; company?: Record<string, unknown> };
+    const [additions, readings] = [TABLES["companies.additions"], TABLES["companies.readings"]];
+    if (wish) additions.unshift(companyWish(wish, new Date(Date.now() - minutes * 60_000).toISOString())!);
+    if (company) TABLES["companies.company_list"].push(company);
+    const at = new Date().toISOString();
+    if (reading) readings.unshift({ id: 9_000 + readings.length, addition_id: additions[0].id, company_id: null, started_at: at, ended_at: at, detail: null, ...reading });
+    return send(req, res, 200, { additions: additions.map((r) => r.ticker) });
+  }
+  // "Add": only the owner's insert, under the owner's own name and of these two columns, reaches the table (grants and row rule)
+  if (req.method === "POST" && url.pathname === "/rest/v1/additions" && req.headers["content-profile"] === "companies") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied" });
+    const asked = await readBody(req);
+    if (fakeRole !== "owner" || asked.created_by !== USER.id || Object.keys(asked).some((k) => k !== "ticker" && k !== "created_by")) return send(req, res, 403, { code: "42501", message: "new row violates row-level security policy" });
+    const row = companyWish(asked.ticker);
+    if (!row) return send(req, res, 400, { code: "23514", message: "new row violates a check constraint" });
+    TABLES["companies.additions"].unshift(row);
+    return send(req, res, 201, String(req.headers.accept ?? "").includes("vnd.pgrst.object") ? row : [row]);
   }
   if (researchMissing && /^\/rest\/v1\/research_/.test(url.pathname)) {
     return send(req, res, 404, { code: "PGRST205", message: "Could not find the table in the schema cache", details: null, hint: null });

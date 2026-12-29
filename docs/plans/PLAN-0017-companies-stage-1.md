@@ -550,3 +550,26 @@ when the lines or measures change); no real company and no real database has bee
 - 2026-12-29 — T5: **the invented sample** is made again with one command (`python -m tests.companies_site_sample`), and
   `tests/test_companies_site_sample.py` is red while it is out of date.
 - 2026-12-29 — T5: on a phone the one table with six columns ("All measures") **scrolls inside its own box**; no other table does at 375 px.
+
+T9, "Add a company" on the list page (`web/app/api/companies/add/`, `web/app/companies/AddCompany.tsx`, `web/lib/companies/add.ts` and
+`ask.ts`), choices of the builder of 2026-12-29. Tested with a stand-in for the database and for GitHub; no run was started from the site
+and no real company has been added:
+
+- 2026-12-29 — T9: **a wish can never be deleted** (the table only adds), so everything that can refuse a press is asked before the wish is
+  stored: the company already there, the day's limit, the last two minutes, the site's start token, and GitHub's list of runs.
+- 2026-12-29 — T9: **one press in two minutes, for any ticker, and none while a run is going**: the second one is refused with a sentence and stores
+  nothing, as at Research. A run reads its wishes once at its start, so a wish stored during it could be missed. Two presses in the
+  same second store both wishes and start one run, which reads both.
+- 2026-12-29 — T9: **the ticker is never sent to GitHub**: the site sends the mode "read" alone, and the job finds the wish in the table.
+- 2026-12-29 — T9: **whether the SEC knows a ticker is told by the job**, not by the site, which asks the SEC nothing. So an unknown ticker does leave a wish
+  in `additions`, and a line in the list, but no company; a company already on the site leaves no row at all.
+- 2026-12-29 — T9: **ten a day** is counted as the job counts it (companies stored since midnight in Tbilisi). The job decides again.
+- 2026-12-29 — T9: **a company asked for a second time is a new wish**, when the first one has no company yet. The job may then meet two wishes for one
+  company; the second is answered "already on the site".
+- 2026-12-29 — T9: **the list looks again by itself every 15 seconds, for 15 minutes after the press**, only while it is in view, and reads the
+  database alone. After that it says "No answer came". The site does not ask GitHub how a run ended, so it says that the reading did not
+  start or failed, and not which. The line under the box speaks of the company asked for last for one hour.
+- 2026-12-29 — T9: **when GitHub refuses the start** the wish stays; the sentence says so, and that Add can be pressed again in two minutes.
+- 2026-12-29 — T9: **no "Refresh" button** for a stored company: the specification asks for none. The workflow's own tick "refresh", by hand in
+  GitHub, stays the way to read stored companies again.
+- 2026-12-29 — T9: the browser check of the list now expects "No answer came" for the sample's old wish; a company's own page keeps "Waiting to be read".

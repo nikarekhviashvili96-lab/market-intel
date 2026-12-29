@@ -121,3 +121,13 @@ def test_only_the_proofs_folder_is_kept_and_for_seven_days() -> None:
 def test_read_ends_with_the_reading_and_keeps_nothing() -> None:
     assert STEPS["read"][-1] == READ and READ.rstrip().endswith("""run: '"$(bash scripts/venv_python.sh)" -m ingest.companies.job'""")
     assert "artifact" not in JOB["read"] and len(STEPS["read"]) == 6
+
+
+def test_what_the_site_sends_is_what_the_workflow_takes() -> None:
+    """PLAN-0017 T9: "Add" starts this file, on main, in the mode "read" and with no other input — above all no ticker."""
+    site = (ROOT / "web" / "lib" / "companies" / "add.ts").read_text(encoding="utf-8")
+    assert re.findall(r'^const WORKFLOW = "(.+)";$', site, re.MULTILINE) == ["companies.yml"]
+    assert re.findall(r"/dispatches`, (.+)\);$", site, re.MULTILINE) == ['{ ref: "main", inputs: { mode: "read" } }']
+    assert site.count("github(token, ") == 1  # there is no second start
+    taken = re.findall(r"^      (\w+):", HEAD.split("    inputs:\n")[1], re.MULTILINE)
+    assert "mode" in taken and "read" in MODES

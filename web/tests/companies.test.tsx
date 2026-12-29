@@ -13,6 +13,7 @@ import { checkSummary, summarySentences, writeSummary, type SummaryFacts } from 
 import { buildPage, LINE_ORDER, MEASURE_ORDER, PICTURE, type Row } from "@/lib/companies/view";
 import { long, longMoney, plainDays, short, SHORT_REASONS } from "@/lib/companies/words";
 
+const NOW = new Date("2026-12-29T18:00:00Z"); // more than a day after the sample's wishes
 const ROOT = path.resolve(__dirname, "../..");
 const registry = (name: string) => JSON.parse(readFileSync(path.join(ROOT, "ingest/companies", name), "utf8")) as { measures: { id: string; label: string }[]; lines: { id: string }[] };
 const tables = companiesTables();
@@ -327,37 +328,37 @@ describe("numbers and days", () => {
 describe("the list (AC-2625)", () => {
   const listed = (): Listed => ({ companies: tables.company_list, readings: tables.readings, wishes: tables.additions, industries: [] }) as unknown as Listed;
   it("the companies, then what is still open with its plain sentence", () => {
-    expect(listRows(listed()).map((r) => [r.name, r.href, r.state, r.note])).toEqual([
+    expect(listRows(listed(), NOW).map((r) => [r.name, r.href, r.state, r.note])).toEqual([
       ["Invented Tools Company", "/companies/ZZTOOL", "Latest report filed Nov 5, 2026", null],
       ["Invented Savings Bank", "/companies/ZZBANK", "Comes with the banks’ method", null],
       ["ZZNONE", null, "Unknown ticker", "The SEC's list has no company with this ticker."],
-      ["ZZWAIT", null, "Waiting to be read", null],
+      ["ZZWAIT", null, "No answer came", "The reading did not start, or it failed before it reached this company. Add it again to start a new one."],
     ]);
   });
   it("a reading that failed says when and why, and that the stored figures stay (AC-2603)", () => {
     const failed = { addition_id: null, company_id: listed().companies[0].id, ended_at: "2026-12-29T06:00:00Z", outcome: "could not be refreshed", detail: "Nothing new was read." };
-    expect(listRows({ ...listed(), readings: [failed, ...listed().readings] })[0].note).toBe("Could not be refreshed on Dec 29, 2026; what was stored before is shown. Nothing new was read.");
+    expect(listRows({ ...listed(), readings: [failed, ...listed().readings] }, NOW)[0].note).toBe("Could not be refreshed on Dec 29, 2026; what was stored before is shown. Nothing new was read.");
     expect(readingNote({ ...failed, outcome: "stored", detail: "The SEC now gives other figures for 2 of the reports already stored; the figures stored first were kept." })).toMatch(/^The SEC now gives/);
   });
   it("asking again for a company that is there is no failed refresh (C1)", () => {
     const [company] = listed().companies;
     const again = { addition_id: "z", company_id: company.id, ended_at: "2026-12-29T06:00:00Z", outcome: "already on the site", detail: "This company is already on the site." };
-    expect(listRows({ ...listed(), readings: [again, ...listed().readings] })[0].note).toBeNull();
+    expect(listRows({ ...listed(), readings: [again, ...listed().readings] }, NOW)[0].note).toBeNull();
     const failed = { ...again, addition_id: null, ended_at: "2026-12-28T06:00:00Z", outcome: "failed", detail: "Nothing new was read." };
-    expect(listRows({ ...listed(), readings: [again, failed, ...listed().readings] })[0].note, "the failure behind it is still told").toContain("Could not be refreshed on Dec 28, 2026");
+    expect(listRows({ ...listed(), readings: [again, failed, ...listed().readings] }, NOW)[0].note, "the failure behind it is still told").toContain("Could not be refreshed on Dec 28, 2026");
   });
   it("an older wish does not come back when the newest one for its ticker was answered (C4)", () => {
     const wishes = [{ id: "new", ticker: "OLDNAME", created_at: "2026-12-28T10:00:00Z" }, { id: "old", ticker: "OLDNAME", created_at: "2026-12-27T10:00:00Z" }];
     const readings = [{ addition_id: "new", company_id: listed().companies[0].id, ended_at: "2026-12-28T11:00:00Z", outcome: "already on the site", detail: null }];
-    expect(listRows({ ...listed(), readings, wishes })).toHaveLength(2);
+    expect(listRows({ ...listed(), readings, wishes }, NOW)).toHaveLength(2);
   });
   it("two wishes for one ticker are one row, the newest; one that is on the site is none", () => {
     const wishes = [{ id: "b", ticker: "ZZ.A", created_at: "2026-12-28T10:00:00Z" }, { id: "a", ticker: "ZZ-A", created_at: "2026-12-27T10:00:00Z" }, { id: "c", ticker: "ZZTOOL", created_at: "2026-12-28T10:00:00Z" }];
-    expect(listRows({ ...listed(), readings: [], wishes }).slice(2).map((r) => [r.id, r.name])).toEqual([["b", "ZZ.A"]]);
+    expect(listRows({ ...listed(), readings: [], wishes }, NOW).slice(2).map((r) => [r.id, r.name])).toEqual([["b", "ZZ.A"]]);
   });
   it("empty and unread are two sentences", () => {
-    expect(renderToStaticMarkup(<CompanyList listed={{ companies: [], readings: [], wishes: [], industries: [] }} />)).toContain("No company yet.");
-    expect(renderToStaticMarkup(<CompanyList listed={null} />)).toContain("could not be read");
+    expect(renderToStaticMarkup(<CompanyList listed={{ companies: [], readings: [], wishes: [], industries: [] }} now={NOW} />)).toContain("No company yet.");
+    expect(renderToStaticMarkup(<CompanyList listed={null} now={NOW} />)).toContain("could not be read");
   });
   it("a bank and a company under other rules get their sentence (REQ-2622)", () => {
     expect(noFiguresBecause({ kind: "financial", accounting_rules: "us_gaap" })).toContain("comes with the banks’ method");
@@ -387,7 +388,7 @@ describe("the address and the reads", () => {
     const listed = (await loadList(api({ ...tables, readings: [...tables.readings, failed, ...other] })))!;
     expect(listed.readings).toHaveLength(tables.readings.length + 2_501);
     expect(listed.readings[0].ended_at, "the newest first").toBe(other.at(-1)!.ended_at);
-    expect(listRows(listed).find((r) => r.id === TOOL.id)!.note).toContain("Could not be refreshed on Dec 30, 2026");
+    expect(listRows(listed, NOW).find((r) => r.id === TOOL.id)!.note).toContain("Could not be refreshed on Dec 30, 2026");
   });
   it("the page passes over the answer to a second wish when it takes the newest reading (C1)", async () => {
     const again = { id: 901, addition_id: null, company_id: TOOL.id, ended_at: "2026-12-30T06:00:00Z", outcome: "already on the site", detail: "This company is already on the site." };
