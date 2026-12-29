@@ -288,6 +288,7 @@ describe("the list", () => {
       "The work stopped before the report was ready. December 25, 2026", `${REFUSALS.plan_limit} December 25, 2026`, "Made with the first form of the report, which is no longer shown. December 25, 2026",
     ]);
     expect(fold.querySelectorAll("button")).toHaveLength(3);
+    expect(fold.querySelector("summary svg"), "a sign that it opens").not.toBeNull();
     expect(document.body.textContent, "no request's id in words").not.toContain("Request");
     cleanup();
     render(<ResearchList entries={[entryOf(at("e"), refused), entryOf(at("d"), undefined)]} />);

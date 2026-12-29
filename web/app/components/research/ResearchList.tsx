@@ -54,8 +54,13 @@ export default function ResearchList({ entries }: { entries: Entry[] | null }) {
         </p>
       )}
       {folded.length ? (
-        <details className="text-sm" data-testid="research-fold">
-          <summary className="flex min-h-11 w-fit cursor-pointer items-center px-1 text-xs text-muted-foreground hover:text-foreground sm:min-h-8">{foldLine(folded)}</summary>
+        <details className="group text-sm" data-testid="research-fold">
+          <summary className="flex min-h-11 w-fit cursor-pointer items-center gap-2 px-1 text-xs text-muted-foreground hover:text-foreground sm:min-h-8">
+            {foldLine(folded)}
+            <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3 shrink-0 group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+              <path d="m2 4.5 4 4 4-4" />
+            </svg>
+          </summary>
           <ul className="flex flex-col divide-y border-t">
             {folded.map((e) => (
               <li key={e.request.id} className="flex flex-col gap-1 px-1 py-3">

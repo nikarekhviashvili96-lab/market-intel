@@ -156,8 +156,10 @@ export async function readStage(token: string, run: number): Promise<Stage | nul
   }
 }
 
-/** Starts the workflow for one saved request, on the default branch. */
+/** Starts the workflow for one saved request, on the default branch. False: GitHub refused. Throws when it is not known
+ *  whether it started: no answer, or an error of GitHub's own. */
 export async function startResearch(token: string, request: string): Promise<boolean> {
   const res = await github(token, `workflows/${WORKFLOW}/dispatches`, { ref: "main", inputs: { mode: "overview", request } });
+  if (res.status >= 500) throw new Error(`GitHub answered ${res.status}`);
   return res.status === 204 || res.status === 200;
 }

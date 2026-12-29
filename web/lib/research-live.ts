@@ -29,6 +29,20 @@ export type Now =
 /** `asked` false: GitHub's list of runs was not read for this answer. */
 export type ResearchState = StartState & { now: Now; usual: number; asked: boolean };
 
+/** The newest overview run that started after the request was stored. */
+const runOf = (createdAt: string, runs: readonly Run[]) =>
+  runs.filter((r) => r.name === OVERVIEW && r.startedAt >= Date.parse(createdAt) - CLOCKS_MS).sort((a, b) => b.startedAt - a.startedAt).at(0);
+
+const FINISHING = "The last run is just finishing. The next report can start in a moment.";
+/** May a report start now? As startState, but a run that has already given its result and only tidies up is not called
+ *  "another report". */
+export function heldState(entry: Entry | null, runs: readonly Run[], now: Date): StartState {
+  const held = startState(runs, now);
+  const given = entry?.outcome === "finished" || entry?.outcome === "failed";
+  const own = given && entry.request.createdAt ? runOf(entry.request.createdAt, runs) : undefined;
+  return own?.going && runs.every((r) => r === own || !r.going) ? { ...held, refusal: FINISHING } : held;
+}
+
 /** What stands on top, and the run it is about when one is going. `runs` null: not known. */
 export function nowOf(entry: Entry | null, runs: readonly Run[] | null, now: Date): { now: Now; run: Run | null } {
   const only = (what: Now) => ({ now: what, run: null });
@@ -44,7 +58,7 @@ export function nowOf(entry: Entry | null, runs: readonly Run[] | null, now: Dat
   if (createdAt === null || age >= LISTED_MS) return failed(STOPPED);
   const going = (stage: Stage | null, startedAt = createdAt): Now => ({ kind: "running", title, since: startedAt, stage });
   if (runs === null) return age < LONGEST_MS ? only(going(null)) : failed(STOPPED);
-  const run = runs.filter((r) => r.name === OVERVIEW && r.startedAt >= Date.parse(createdAt) - CLOCKS_MS).sort((a, b) => b.startedAt - a.startedAt).at(0);
+  const run = runOf(createdAt, runs);
   if (!run) return age < PRESS_MS ? only(going("planning")) : failed(NEVER_STARTED);
   return run.going ? { now: going(null, new Date(run.startedAt).toISOString()), run } : failed(STOPPED);
 }
@@ -73,5 +87,5 @@ export async function researchState(supabase: SupabaseClient, token: string | nu
   if (!token || !runs) return { ...storedState(entry, now), refusal: token ? NO_LIST : NOT_SET_UP };
   const found = nowOf(entry, runs, now);
   if (found.run && found.now.kind === "running") found.now.stage = await readStage(token, found.run.id);
-  return { ...startState(runs, now), now: found.now, usual: usualMinutes(runs, made), asked: true };
+  return { ...heldState(entry, runs, now), now: found.now, usual: usualMinutes(runs, made), asked: true };
 }

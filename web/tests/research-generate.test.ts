@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 type Row = Record<string, unknown>;
 let role: { data: string | null; error: object | null };
 let tables: Record<string, Row[]>;
-let broken: string[]; // "select research_reports", "delete research_requests": what the database refuses
+let broken: string[]; // "select research_reports", "delete research_requests": what the database refuses; "once delete …" the first time only
 let kept: string | null; // a table whose rows row-level security keeps: a refused delete answers no error and no row
 let asked: string[];
 let user: { id: string } | null;
@@ -38,7 +38,9 @@ function from(table: string) {
     limit: (n: number) => { most = n; return api; },
     then: (done: (a: unknown) => unknown, failed?: (e: unknown) => unknown) => {
       asked.push(`${verb} ${table}`);
-      if (broken.includes(`${verb} ${table}`)) return Promise.resolve({ data: null, error: { message: "secret words of the database" } }).then(done, failed);
+      const once = broken.indexOf(`once ${verb} ${table}`);
+      if (once >= 0) broken.splice(once, 1);
+      if (once >= 0 || broken.includes(`${verb} ${table}`)) return Promise.resolve({ data: null, error: { message: "secret words of the database" } }).then(done, failed);
       const newest = [...tables[table]].sort((a, b) => Date.parse(String(b.created_at)) - Date.parse(String(a.created_at)));
       const hit = verb === "delete" && kept === table ? [] : newest.filter(keep).slice(0, most);
       if (verb === "delete") tables[table] = tables[table].filter((row) => !hit.includes(row));
@@ -252,19 +254,33 @@ describe("one press", () => {
   });
 
   it("GitHub refuses: the row just stored goes again and it is said plainly, never with the token", async () => {
-    for (const status of [401, 403, 404, 422, 500]) {
+    for (const status of [401, 403, 404, 422]) {
       github([], status);
       expect(await press()).toEqual([502, { error: "GitHub did not accept the start, so nothing was started. Try again in a few minutes." }]);
       expect(tables.research_requests.map((r) => r.id)).toEqual([ID, OTHER]);
     }
   });
 
-  it("GitHub does not answer: it may have started, so the row stays and the words say that it is not known", async () => {
-    github([], new Error(`network ${TOKEN}`));
-    const [status, said] = await press();
-    expect([status, said.unsure]).toEqual([202, expect.stringContaining("not yet known whether the work has started")]);
-    expect(JSON.stringify(said)).not.toContain(TOKEN);
+  it("GitHub refuses and the row does not go: asked once more, and if it still stays that is said", async () => {
+    github([], 422);
+    broken = ["once delete research_requests"];
+    expect(await press()).toEqual([502, { error: "GitHub did not accept the start, so nothing was started. Try again in a few minutes." }]);
+    expect(tables.research_requests).toHaveLength(2);
+    broken = ["delete research_requests"];
+    expect(await press()).toEqual([502, { error: "GitHub did not accept the start, so nothing was started. The request is still stored: in two minutes it stands here as an attempt that never started, with Try again and Delete." }]);
     expect(tables.research_requests).toHaveLength(3);
+    expect(asked.filter((a) => a.startsWith("delete"))).toHaveLength(4);
+  });
+
+  it("GitHub does not answer, or with an error of its own: it may have started, so the row stays and the words say that it is not known", async () => {
+    for (const answer of [new Error(`network ${TOKEN}`), 500, 502, 503]) {
+      tables.research_requests = [];
+      github([], answer);
+      const [status, said] = await press();
+      expect([status, said.unsure]).toEqual([202, expect.stringContaining("not yet known whether the work has started")]);
+      expect(JSON.stringify(said)).not.toContain(TOKEN);
+      expect(tables.research_requests).toHaveLength(1);
+    }
   });
 
   it("a request that could not be stored starts nothing, in plain words", async () => {
@@ -314,6 +330,28 @@ describe("the state on top of the page", () => {
     const report = JSON.parse(readFileSync(path.join(__dirname, "fixtures/research-report.json"), "utf8")) as Row;
     tables.research_reports = [{ id: 4, request_id: NEW, status: "ok", created_at: "2026-12-28T11:59:00Z", ...report }];
     expect((await look())[1]).toMatchObject({ now: { kind: "ready", title: "Oldland — Payments", href: "/regulatory/research/4" } });
+  });
+
+  it("while that run tidies up nothing says that another report is being made, on the page or at a press", async () => {
+    const FINISHING = "The last run is just finishing. The next report can start in a moment.";
+    const OTHER_RUN = "Another report is being made. You can start the next one when that one has ended, usually within 45 minutes.";
+    const report = JSON.parse(readFileSync(path.join(__dirname, "fixtures/research-report.json"), "utf8")) as Row;
+    github([going]);
+    for (const row of [{ status: "refused", reason: "plan_limit", created_at: NOW }, { ...report, status: "ok", created_at: "2026-12-28T11:59:00Z" }]) {
+      tables.research_reports = [{ id: 4, request_id: NEW, ...row }];
+      expect((await look())[1]).toMatchObject({ refusal: FINISHING, nextAt: null });
+      expect(await press()).toEqual([429, { error: FINISHING }]);
+    }
+    expect([starts(), tables.research_requests.length]).toEqual([[], 3]);
+    // a run from before the request is not the one that gave this result; a test run says its own words
+    github([run("2026-12-28T11:00:00Z", "overview", "in_progress")]);
+    expect((await look())[1]).toMatchObject({ refusal: OTHER_RUN });
+    github([run("2026-12-28T11:30:05Z", "probe", "in_progress")]);
+    expect((await look())[1].refusal).toContain("A test run is going on.");
+    // no report yet: it is being made
+    tables.research_reports = [];
+    github([going]);
+    expect(await press()).toEqual([429, { error: OTHER_RUN }]);
   });
 
   it("the runs are read before the rows, so a run seen as ended has its report in the answer", async () => {

@@ -1,7 +1,7 @@
 "use client";
 
 // Delete on Research (SPEC-0025 REQ-2509; PLAN-0016 T8 and its deviations of 2026-12-29), the owner's alone: at the end of a
-// report, and inside the closed line of attempts that did not finish. Confirmed first, in the words of the portfolio's own
+// report, on the newest attempt when it failed, and inside the closed line of the earlier ones. Confirmed first, in the words of the portfolio's own
 // confirmation; the server decides again.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -20,9 +20,10 @@ type Props = {
   what: "report" | "attempt";
   /** Where to go once it is deleted; without it the page is read again. */
   leaveTo?: string;
+  onDeleted?: () => void;
 };
 
-export default function DeleteResearch({ request, title, what, leaveTo }: Props) {
+export default function DeleteResearch({ request, title, what, leaveTo, onDeleted }: Props) {
   const router = useRouter();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,6 +38,7 @@ export default function DeleteResearch({ request, title, what, leaveTo }: Props)
       return setProblem(body.error ?? "It could not be deleted.");
     }
     if (leaveTo) router.push(leaveTo);
+    onDeleted?.();
     router.refresh();
   }
   const show = (next: boolean) => {

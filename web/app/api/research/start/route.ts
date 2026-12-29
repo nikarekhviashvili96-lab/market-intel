@@ -8,7 +8,8 @@ import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isRecord } from "@/lib/issues";
 import { dispatchToken } from "@/lib/regenerate";
-import { NO_LIST, NOT_SET_UP } from "@/lib/research-live";
+import { loadNewest } from "@/lib/research";
+import { heldState, NO_LIST, NOT_SET_UP } from "@/lib/research-live";
 import { isTopic, readRequest, TOPICS, type NewRequest } from "@/lib/research-request";
 import { deleteSaved, idIn, listRuns, startResearch, startState, storeOnce } from "@/lib/research-start";
 import { roleAnswer } from "@/lib/role";
@@ -47,8 +48,12 @@ export async function POST(request: Request) {
   if (!token) return no(503, NOT_SET_UP);
   const runs = await listRuns(token, new Date()).catch(() => null);
   if (!runs) return no(502, NO_LIST);
-  const { refusal } = startState(runs, new Date());
-  if (refusal) return no(429, refusal);
+  const now = new Date();
+  const { refusal } = startState(runs, now);
+  if (refusal) {
+    const newest = await loadNewest(supabase).catch(() => null); // only for the words: is it the last run tidying up?
+    return no(429, heldState(newest?.entry ?? null, runs, now).refusal ?? refusal);
+  }
 
   let id;
   try {
@@ -63,10 +68,11 @@ export async function POST(request: Request) {
   try {
     accepted = await startResearch(token, id);
   } catch {
-    // it may have started: the request stays, and the card finds out
+    // no answer or an error of GitHub's own: it may have started, so the request stays, and the card finds out
     return NextResponse.json({ started: true, unsure: "GitHub did not answer, so it is not yet known whether the work has started. This card will tell in two minutes." }, { status: 202 });
   }
   if (accepted) return NextResponse.json({ started: true }, { status: 202 });
-  await deleteSaved(supabase, id, false);
-  return no(502, "GitHub did not accept the start, so nothing was started. Try again in a few minutes.");
+  const gone = async () => (await deleteSaved(supabase, id, false)) === "done";
+  const left = (await gone()) || (await gone()) ? "Try again in a few minutes." : "The request is still stored: in two minutes it stands here as an attempt that never started, with Try again and Delete.";
+  return no(502, `GitHub did not accept the start, so nothing was started. ${left}`);
 }

@@ -322,6 +322,15 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await pictures(page, "report-middle", width);
       await page.getByTestId("research-sources").evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 100, behavior: "instant" }));
       await expect(list.locator("[aria-current]"), "it follows the reader").toHaveText(["Sources"]);
+      if (!mobile) {
+        // a window so tall that the page ends before the last heading comes up
+        await page.setViewportSize({ width, height: 2000 });
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+        await expect(list.locator("[aria-current]")).toHaveText(["In short"]);
+        await list.getByRole("link", { name: "Sources" }).click();
+        await expect(list.locator("[aria-current]"), "in a tall window").toHaveText(["Sources"]);
+        await page.setViewportSize({ width, height });
+      }
       const site = new URL(page.url()).origin;
       expect(outside.filter((url) => /^https?:/.test(url) && !url.startsWith(site) && !url.startsWith(FAKE_URL)), "no address outside the site").toEqual([]);
     });
@@ -494,7 +503,9 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       const at = await site(page, failed);
       await page.goto(LIST);
       const card = page.getByTestId("research-failed");
-      await expect(card).toHaveText(`Georgia — Resolution${failed.now.reason}Try againStarts the same report anew.`);
+      await expect(card).toHaveText(`Georgia — Resolution${failed.now.reason}Try againStarts the same report anew.Delete`);
+      const [again, away] = await Promise.all(["Try again", "Delete"].map(async (name) => (await card.getByRole("button", { name }).boundingBox())!));
+      expect(away.y, "Delete lies below Try again").toBeGreaterThanOrEqual(again.y + again.height);
       await expect(page.getByTestId("research-form"), "the form is open").toBeVisible();
       await expect(page.getByTestId("research-fold").locator("summary"), "the newest attempt is not in it").toHaveText("2 earlier attempts did not finish");
       await scan(page, `a failed attempt at ${width} px`);
@@ -575,6 +586,24 @@ test("delete: a report goes with its request after a confirmation, from its own 
   await expect(page.getByTestId("issue-card")).toHaveCount(1);
   await expect(page.getByTestId("issue-card")).toContainText("Secondland");
   expect(await (await page.context().request.get(`${LIST}/${id}`)).text(), "its address").toContain("could not be found");
+});
+
+test("delete: the only attempt, which failed, goes from its own card and leaves the empty page", async ({ page }) => {
+  await store(asked("Sampleland", 20), { status: "refused", reason: "no_answer" });
+  await logIn(page);
+  await page.goto(LIST);
+  const card = page.getByTestId("research-failed");
+  await expect(card).toContainText("Sampleland — Supervision");
+  await card.getByRole("button", { name: "Delete" }).click();
+  await expect(card).toContainText("Delete this attempt? This cannot be undone.");
+  await scan(page, "the confirmation on a failed attempt");
+  await card.getByRole("button", { name: "Delete attempt" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByTestId("research-form")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("research-empty")).toHaveText("Your reports will appear here.");
+  await expect(card).toHaveCount(0);
+  await expect(page.getByTestId("research-fold")).toHaveCount(0);
 });
 
 test("a viewer's start and delete are not found, and nothing is read or deleted", async ({ page, context }) => {

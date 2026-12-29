@@ -16,27 +16,23 @@ export default function SectionList({ parts }: { parts: Part[] }) {
   const [current, setCurrent] = useState(parts[0].id);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLElement | null>(null);
+  const jumped = useRef<string | null>(null);
 
   useEffect(() => {
-    if (typeof IntersectionObserver !== "function") return;
-    let watch: IntersectionObserver;
+    const top = (id: string) => document.getElementById(id)?.getBoundingClientRect().top ?? Infinity;
     const look = () => {
-      watch?.disconnect();
-      // a strip one pixel high: whatever section crosses it is the one being read
-      watch = new IntersectionObserver((seen) => {
-        const now = seen.find((entry) => entry.isIntersecting);
-        if (now) setCurrent(now.target.id);
-        else if ((document.getElementById(parts[0].id)?.getBoundingClientRect().top ?? 0) > LINE) setCurrent(parts[0].id); // back at the title
-      }, { rootMargin: `-${LINE}px 0px -${Math.max(0, window.innerHeight - LINE - 1)}px 0px` });
-      for (const { id } of parts) {
-        const part = document.getElementById(id);
-        if (part) watch.observe(part);
-      }
+      const atEnd = window.scrollY > 0 && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+      // at the page's end the last headings cannot come up to the line: the one jumped to is marked, else the last
+      if (atEnd) return setCurrent(jumped.current && top(jumped.current) > LINE ? jumped.current : parts[parts.length - 1].id);
+      jumped.current = null;
+      setCurrent((parts.findLast(({ id }) => top(id) <= LINE) ?? parts[0]).id);
     };
-    look();
+    const first = requestAnimationFrame(look); // the page may open in its middle
+    window.addEventListener("scroll", look, { passive: true });
     window.addEventListener("resize", look);
     return () => {
-      watch.disconnect();
+      cancelAnimationFrame(first);
+      window.removeEventListener("scroll", look);
       window.removeEventListener("resize", look);
     };
   }, [parts]);
@@ -91,6 +87,7 @@ export default function SectionList({ parts }: { parts: Part[] }) {
                   aria-current={here ? "location" : undefined}
                   onClick={() => {
                     setOpen(false);
+                    jumped.current = part.id;
                     setCurrent(part.id);
                   }}
                   className={cn(

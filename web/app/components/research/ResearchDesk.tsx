@@ -13,10 +13,11 @@ import { buttonClass } from "@/app/portfolio/ui";
 import type { Now, ResearchState } from "@/lib/research-live";
 import { STAGES, type Stage } from "@/lib/research-stages";
 import { cn } from "@/lib/utils";
+import DeleteResearch from "./DeleteResearch";
 import ResearchForm, { type Asked } from "./ResearchForm";
 
 const POLL_MS = 20_000;
-/** While the page lies behind another one, and while something else keeps a report from starting. */
+/** While the page lies behind another one. */
 const SLOW_MS = 120_000;
 /** Asked a little after the moment the server named, so that its clock has passed it too. */
 const AFTER_MS = 5_000;
@@ -102,7 +103,7 @@ function Ready({ now }: { now: Extract<Now, { kind: "ready" }> }) {
   );
 }
 
-function Failed({ now, refusal, busy, onAgain }: { now: Extract<Now, { kind: "failed" }>; refusal: string | null; busy: boolean; onAgain: () => Promise<string | null> }) {
+function Failed({ now, refusal, busy, onAgain, onDeleted }: { now: Extract<Now, { kind: "failed" }>; refusal: string | null; busy: boolean; onAgain: () => Promise<string | null>; onDeleted: () => void }) {
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const line = useId();
@@ -129,6 +130,9 @@ function Failed({ now, refusal, busy, onAgain }: { now: Extract<Now, { kind: "fa
           {problem ?? refusal ?? "Starts the same report anew."}
         </p>
       </div>
+      <div className="-my-2 text-muted-foreground">
+        <DeleteResearch request={now.request} title={now.title} what="attempt" onDeleted={onDeleted} />
+      </div>
     </section>
   );
 }
@@ -139,6 +143,7 @@ export default function ResearchDesk({ initial }: { initial: ResearchState }) {
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const pressing = useRef(false);
+  const latest = useRef(0); // the newest look, press or delete: an answer to an older look is no longer true
   const kind = useRef(initial.now.kind);
 
   /** The list under the desk is the server's: it is read again when what stands on top becomes something else. */
@@ -150,9 +155,10 @@ export default function ResearchDesk({ initial }: { initial: ResearchState }) {
   }, [router]);
 
   const look = useCallback(async () => {
-    if (pressing.current) return; // an answer from before the press would take the new card away again
-    const { body } = await ask<ResearchState>("/api/research/state");
     if (pressing.current) return;
+    const mine = ++latest.current;
+    const { body } = await ask<ResearchState>("/api/research/state");
+    if (mine !== latest.current) return;
     if (body.error !== undefined) return setNote(NO_WORD);
     show(body);
     setNote(body.now.kind === "running" && (!body.asked || body.now.stage === null) ? NO_WORD : null);
@@ -178,20 +184,26 @@ export default function ResearchDesk({ initial }: { initial: ResearchState }) {
     let live = true;
     const wait = () => {
       if (!live) return;
-      const pause = running && document.visibilityState === "visible" ? POLL_MS : SLOW_MS;
-      const due = !running && nextAt ? Math.max(0, Date.parse(nextAt) - Date.now()) + AFTER_MS : pause;
-      timer = setTimeout(() => void look().then(wait), Math.min(due, 24 * 60 * 60_000));
+      clearTimeout(timer);
+      const pause = document.visibilityState === "visible" ? POLL_MS : SLOW_MS;
+      // the server named the moment: wait for it. Once it has passed, a look that fails or a clock that runs ahead is no
+      // reason to hurry
+      const left = !running && nextAt ? Date.parse(nextAt) - Date.now() : 0;
+      timer = setTimeout(() => void look().then(wait), left > 0 ? Math.min(left + AFTER_MS, 24 * 60 * 60_000) : pause);
     };
     wait();
+    document.addEventListener("visibilitychange", wait); // the other pace from now on
     return () => {
       live = false;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", wait);
     };
   }, [running, refusal, nextAt, look]);
 
   /** One press: the server stores and starts, and the card stands there at once. Gives the sentence of a press refused. */
   async function start(sent: Asked | { again: string }, title: string): Promise<string | null> {
     pressing.current = true;
+    latest.current++;
     setBusy(true);
     const { status, body } = await ask<{ unsure?: string }>("/api/research/start", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(sent) });
     pressing.current = false;
@@ -201,15 +213,22 @@ export default function ResearchDesk({ initial }: { initial: ResearchState }) {
       setNote(body.error === undefined ? (body.unsure ?? null) : null);
       return null;
     }
-    void look(); // it may be another tab's start, or a limit reached meanwhile
-    return body.error ?? "The site could not be reached.";
+    const why = body.error ?? "The site could not be reached.";
+    // it may be another tab's start, or a limit reached meanwhile; should a card take the button's place, it says why too
+    void look().then(() => setNote(why));
+    return why;
+  }
+
+  function deleted() {
+    show({ ...state, now: { kind: "form" } });
+    void look(); // an older attempt may be the newest one now
   }
 
   if (running) return <Running now={now} usual={usual} note={note} />;
   return (
     <>
       {now.kind === "ready" ? <Ready now={now} /> : null}
-      {now.kind === "failed" ? <Failed key={now.request} now={now} refusal={refusal} busy={busy} onAgain={() => start({ again: now.request }, now.title)} /> : null}
+      {now.kind === "failed" ? <Failed key={now.request} now={now} refusal={refusal} busy={busy} onAgain={() => start({ again: now.request }, now.title)} onDeleted={deleted} /> : null}
       <ResearchForm refusal={refusal} usual={usual} busy={busy} onStart={(asked) => start(asked, `${asked.country.trim()} — ${asked.topic.trim()}`)} />
     </>
   );
