@@ -1,11 +1,17 @@
-// Start of a saved Research request (SPEC-0025 REQ-2501, REQ-2508; AC-2501, AC-2510; PLAN-0016 T8), the owner's alone: the
-// role is asked of the database before anything else, and anyone else gets "not found", as on the pages.
-//   GET ?request=<id>   asked when the owner presses Start: what it uses, what is left today, or why it cannot start
-//   POST {request}      asked when he confirms: the same checks again, then one start
-// The mode is the saved request's own, read from the database; the browser cannot name one.
+// "Start research" and "Try again" (SPEC-0025 REQ-2501, REQ-2502, REQ-2508; PLAN-0016 T8 and its deviations of 2026-12-29),
+// the owner's alone: the role is asked of the database before anything else, and anyone else gets "not found", as on the
+// pages. One press does it all: the request is checked, the limits are held, and only then is it stored and the run started.
+//   {country, topic, focus}   the form
+//   {again: <id>}             the same request once more, read from the database, as a new one
+// A press that a limit refuses stores nothing. The browser cannot name a mode.
 import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { isRecord } from "@/lib/issues";
 import { dispatchToken } from "@/lib/regenerate";
-import { askedId, listRuns, readSaved, requestId, startResearch, startState, type StartState } from "@/lib/research-start";
+import { loadNewest } from "@/lib/research";
+import { heldState, NO_LIST, NOT_SET_UP } from "@/lib/research-live";
+import { isTopic, readRequest, TOPICS, type NewRequest } from "@/lib/research-request";
+import { deleteSaved, idIn, listRuns, startResearch, startState, storeOnce } from "@/lib/research-start";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 
@@ -13,50 +19,60 @@ const no = (status: number, error: string) => NextResponse.json({ error }, { sta
 const notFound = () => no(404, "Not found.");
 
 // The framework's own answer to another method (405, with the list of methods) would tell a stranger that the route is here.
-export { notFound as DELETE, notFound as HEAD, notFound as OPTIONS, notFound as PATCH, notFound as PUT };
+export { notFound as DELETE, notFound as GET, notFound as HEAD, notFound as OPTIONS, notFound as PATCH, notFound as PUT };
 
-type Ready = { token: string; mode: "overview" | "comparison"; id: string; state: StartState };
-
-/** Everything that must hold before a start, or the answer that says what does not. */
-async function ready(readId: () => string | null | Promise<string | null>): Promise<Ready | NextResponse> {
-  const supabase = await createClient();
-  const role = await roleAnswer(supabase);
-  if (role.error || role.data !== "owner") return notFound();
-  const id = await readId();
-  if (!id) return no(400, "The request could not be read.");
-  let saved;
-  try {
-    saved = await readSaved(supabase, id);
-  } catch {
-    return no(502, "The saved request could not be read.");
+/** The request a press asks for, or the answer that says what is wrong with it. */
+async function askedOf(supabase: SupabaseClient, sent: unknown): Promise<NewRequest | NextResponse> {
+  let fields = sent;
+  if (isRecord(sent) && Object.hasOwn(sent, "again")) {
+    const id = idIn(sent, "again");
+    if (!id) return no(400, "The request could not be read.");
+    const stored = await supabase.schema("markets").from("research_requests").select("country, topic, own_topic, focus").eq("id", id).limit(1);
+    if (stored.error) return no(502, "The earlier request could not be read.");
+    const row = stored.data.at(0);
+    if (!row) return no(404, "This request is no longer stored.");
+    fields = { country: row.country, topic: isTopic(row.topic) ? TOPICS[row.topic] : row.own_topic, focus: row.focus };
   }
-  if (!saved) return no(404, "This request is no longer stored.");
-  if (saved.reported) return no(409, "This request already has its report. Save a new request.");
-  const { mode } = saved;
-  if (mode !== "overview" && mode !== "comparison") return no(409, "This request is not for a report, so it cannot start.");
-  const token = dispatchToken();
-  if (!token) return no(503, "Start is not set up on this site.");
-  try {
-    const now = new Date();
-    return { token, mode, id, state: startState(await listRuns(token, now), saved.units, now) };
-  } catch {
-    return no(502, "The list of runs could not be read from GitHub, so nothing can start.");
-  }
-}
-
-export async function GET(request: Request) {
-  const found = await ready(() => requestId(new URL(request.url).searchParams.get("request")));
-  return found instanceof NextResponse ? found : NextResponse.json(found.state);
+  const asked = readRequest(fields);
+  return "error" in asked ? no(400, asked.error) : asked;
 }
 
 export async function POST(request: Request) {
-  const found = await ready(async () => askedId(await request.json().catch(() => null)));
-  if (found instanceof NextResponse) return found;
-  if (found.state.refusal) return no(429, found.state.refusal);
-  try {
-    if (!(await startResearch(found.token, found.mode, found.id))) return no(502, "GitHub did not accept the start. Nothing was started.");
-  } catch {
-    return no(502, "GitHub did not answer, so it is not known whether the run started. Look again in a minute.");
+  const supabase = await createClient();
+  const role = await roleAnswer(supabase);
+  if (role.error || role.data !== "owner") return notFound();
+  const asked = await askedOf(supabase, await request.json().catch(() => null));
+  if (asked instanceof NextResponse) return asked;
+
+  const token = dispatchToken();
+  if (!token) return no(503, NOT_SET_UP);
+  const runs = await listRuns(token, new Date()).catch(() => null);
+  if (!runs) return no(502, NO_LIST);
+  const now = new Date();
+  const { refusal } = startState(runs, now);
+  if (refusal) {
+    const newest = await loadNewest(supabase).catch(() => null); // only for the words: is it the last run tidying up?
+    return no(429, heldState(newest?.entry ?? null, runs, now).refusal ?? refusal);
   }
-  return NextResponse.json({ started: true }, { status: 202 });
+
+  let id;
+  try {
+    const owner = (await supabase.auth.getUser()).data.user?.id;
+    if (!owner) return no(401, "Log in first.");
+    id = await storeOnce(supabase, owner, asked);
+  } catch {
+    return no(502, "The request could not be saved, so nothing was started. Try again in a few minutes.");
+  }
+  if (!id) return no(409, "A report was started a moment ago.");
+  let accepted;
+  try {
+    accepted = await startResearch(token, id);
+  } catch {
+    // no answer or an error of GitHub's own: it may have started, so the request stays, and the card finds out
+    return NextResponse.json({ started: true, unsure: "GitHub did not answer, so it is not yet known whether the work has started. This card will tell in two minutes." }, { status: 202 });
+  }
+  if (accepted) return NextResponse.json({ started: true }, { status: 202 });
+  const gone = async () => (await deleteSaved(supabase, id, false)) === "done";
+  const left = (await gone()) || (await gone()) ? "Try again in a few minutes." : "The request is still stored: in two minutes it stands here as an attempt that never started, with Try again and Delete.";
+  return no(502, `GitHub did not accept the start, so nothing was started. ${left}`);
 }

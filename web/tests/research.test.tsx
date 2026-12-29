@@ -8,10 +8,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) })); // Start and Delete (T8)
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, refresh: () => {} }) })); // Delete (T8)
 import ReportView from "@/app/components/research/ReportView";
 import ResearchList from "@/app/components/research/ResearchList";
-import { cardOf, loadCards, loadReport, parseReportBody, parseRequest, REFUSALS, REPORT_COLUMNS, type Report } from "@/lib/research";
+import { entryOf, loadEntries, loadReport, parseReportBody, parseRequest, REFUSALS, REPORT_COLUMNS, type Report } from "@/lib/research";
 import { FOCUS_MAX, readRequest, TOPICS } from "@/lib/research-request";
 
 afterEach(cleanup);
@@ -41,7 +41,8 @@ describe("the report page", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Meridia — Resolution");
     expect(screen.getByTestId("research-date").textContent).toBe("December 25, 2026");
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["In short", "At a glance", ...BODY.sections.map((s: Json) => s.heading), "Sources"]);
-    expect(within(screen.getByTestId("research-in-short")).getAllByRole("listitem")).toHaveLength(BODY.in_short.length);
+    expect(within(screen.getByTestId("research-in-short")).queryAllByRole("listitem")).toHaveLength(0);
+    expect(screen.getByTestId("research-in-short").querySelectorAll("p"), "one connected paragraph").toHaveLength(1);
     const last = screen.getByTestId("research-report").lastElementChild!;
     expect(last.textContent).toBe("Not covered: Special manager; Liability of the authority’s staff.");
     expect(screen.getAllByText(/not covered/i)).toHaveLength(1);
@@ -53,17 +54,21 @@ describe("the report page", () => {
 
   it("nothing else: every word on the page is a text of the reader's part, or one of the page's few fixed words", () => {
     show();
-    // a sentence's last word stands with its first number: put back, each sentence is one text again
-    for (const word of screen.getAllByTestId("research-word")) word.closest("[data-testid=research-cites]")!.previousSibling!.textContent += word.textContent!.trimEnd();
-    for (const word of screen.getAllByTestId("research-word")) word.remove();
+    // a sentence's last word stands with its numbers: put back, each sentence is one text again
+    for (const word of screen.getAllByTestId("research-word")) {
+      const cites = word.closest("[data-testid=research-cites]")!;
+      cites.parentElement!.insertBefore(document.createTextNode(`${cites.previousSibling?.textContent ?? ""}${word.textContent}`), cites);
+      if (cites.previousSibling!.previousSibling?.nodeType === Node.TEXT_NODE) cites.previousSibling!.previousSibling!.remove();
+      word.remove();
+    }
     const nodes: string[] = [];
     const walk = document.createTreeWalker(screen.getByTestId("research-report"), NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) nodes.push(walk.currentNode.textContent!.trim());
     const texts = (v: unknown): string[] => (typeof v === "string" ? [v] : v && typeof v === "object" ? Object.entries(v).flatMap(([key, x]) => (key === "rests_on" || key === "address" || key === "kind" ? [] : texts(x))) : []);
     const known = new Set(["in_short", "glance", "sections", "sources", "not_covered"].flatMap((name) => texts(BODY[name])));
     for (const s of BODY.sources) known.add([s.publisher, s.date].filter(Boolean).join(" · "));
-    const more = nodes.filter((words) => words && !known.has(words) && !/^(\[|\d+|\]|\[\d+\])$/.test(words));
-    expect([...new Set(more)]).toEqual(["All reports", "Save as PDF", "Meridia — Resolution", "December 25, 2026", "In short", "At a glance", "Question", "Answer", "Source", "Sources"]);
+    const more = nodes.filter((words) => words && !known.has(words) && !/^\d+(, \d+)*$/.test(words));
+    expect([...new Set(more)]).toEqual(["Meridia — Resolution", "December 25, 2026", "In short", "At a glance", "Question", "Answer", "Sources"]);
   });
 
   it("nothing of the record, the methods, the review or a statement's id is read into the page's data", () => {
@@ -75,15 +80,15 @@ describe("the report page", () => {
     expect(REPORT_COLUMNS).toBe("id, request_id, created_at, status, reason, form:body->form, in_short:body->in_short, glance:body->glance, sections:body->sections, evidence:body->evidence, sources:body->sources, not_covered:body->not_covered");
   });
 
-  it("a paragraph is one text of linked sentences; a table and the glance have their columns and the numbers beside them", () => {
+  it("a paragraph is one text of linked sentences; a table and the glance have their columns, the numbers at the end of the last", () => {
     show();
     const first = screen.getAllByTestId("research-section")[0];
     const paragraphs = [...first.querySelectorAll("p")];
     expect(paragraphs).toHaveLength(2);
-    expect(paragraphs[1].textContent).toBe("Other authorities meet in the Financial Stability Committee, which the Minister of Finance chairs and to which the Central Bank and the Deposit Guarantee Fund belong.\u00a0[11] The committee is a place to coordinate; the decision to open a resolution stays with the Central Bank under the law.\u00a0[1][11]");
+    expect(paragraphs[1].textContent).toBe("Other authorities meet in the Financial Stability Committee, which the Minister of Finance chairs and to which the Central Bank and the Deposit Guarantee Fund belong.11 The committee is a place to coordinate; the decision to open a resolution stays with the Central Bank under the law.1, 11");
     const tables = screen.getAllByRole("table");
-    expect(tables.map((t) => [...t.querySelectorAll("thead th")].map((h) => h.textContent))).toEqual([["Question", "Answer", "Source"], ["Tool", "What happens", "Limit in the law", "Source"], ["From", "Share of risk-weighted assets", "Source"]]);
-    expect([...tables[0].querySelectorAll("tbody tr:nth-child(5) > *")].map((c) => c.textContent)).toEqual(["Loss-absorbing funds", "18% from January 2027, 22% from January 2029, systemic banks only", "[3]"]);
+    expect(tables.map((t) => [...t.querySelectorAll("thead th")].map((h) => h.textContent))).toEqual([["Question", "Answer"], ["Tool", "What happens", "Limit in the law"], ["From", "Share of risk-weighted assets"]]);
+    expect([...tables[0].querySelectorAll("tbody tr:nth-child(5) > *")].map((c) => c.textContent)).toEqual(["Loss-absorbing funds", "18% from January 2027, 22% from January 2029, systemic banks only3"]);
   });
 
   it("the sources: one list with readable titles as links, never an address to read", () => {
@@ -91,7 +96,7 @@ describe("the report page", () => {
     const list = within(screen.getByTestId("research-sources"));
     expect(list.getAllByRole("listitem")).toHaveLength(16);
     expect(list.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("target"), a.getAttribute("rel")])).toEqual(BODY.sources.map((s: Json) => [s.title, s.address, "_blank", "noopener noreferrer"]));
-    expect(list.getAllByRole("listitem")[0].textContent).toBe("[1]Law on the Recovery and Resolution of Banks, consolidated textOfficial · 1 July 2026");
+    expect(list.getAllByRole("listitem")[0].textContent).toBe("1Law on the Recovery and Resolution of Banks, consolidated textOfficial · 1 July 2026");
     expect(document.body.textContent).not.toMatch(/https?:|www\./);
   });
 
@@ -111,32 +116,37 @@ describe("the report page", () => {
       evidence: { s1: [{ source: 1, article: `article ${X}`, text: `quote ${X}`, translation: `translation ${X}` }] },
       sources: [{ n: 1, title: `title ${X}`, publisher: "Press", date: `date ${X}`, address: "javascript:window.__hit=1" }], not_covered: `not covered ${X}`,
     });
-    fireEvent.click(screen.getAllByRole("button", { name: /^\[1\]/ })[0]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Source 1" })[0]);
     for (const words of ["short", "question", "answer", "heading", "text", "column", "cell", "article", "quote", "translation", "title", "date", "not covered"]) expect(container.textContent).toContain(`${words} ${X}`);
     expect(container.querySelectorAll("img, script, iframe, form")).toHaveLength(0);
-    expect([...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/regulatory/research"]);
+    expect([...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/regulatory/research", "#in-short", "#at-a-glance", "#section-1", "#sources"]);
   });
 });
 
 describe("a number in the text", () => {
   const numbers = (part: string) => within(screen.getByTestId(part)).getAllByRole("button");
   const panels = () => screen.queryAllByTestId("research-source-panel");
+  const tap = (el: Element) => { fireEvent.pointerDown(el); fireEvent.click(el); }; // as a finger or a mouse does
 
   it("is a button that opens the document, the article, the quotation and its translation, and the link; again closes it", () => {
     show();
-    const [one] = numbers("research-in-short");
-    expect([one.tagName, one.textContent, one.getAttribute("aria-expanded")]).toEqual(["BUTTON", "[1]", "false"]);
+    const [both, one] = numbers("research-in-short");
+    expect([both.textContent, both.getAttribute("aria-label")], "two sources are one group and one button").toEqual(["1, 2", "Sources 1, 2"]);
+    expect([one.tagName, one.textContent, one.getAttribute("aria-label"), one.getAttribute("aria-expanded")]).toEqual(["BUTTON", "1", "Source 1", "false"]);
     expect(panels()).toHaveLength(0);
     fireEvent.click(one);
     expect(one.getAttribute("aria-expanded")).toBe("true");
+    expect(panels()[0].textContent).toMatch(/^1 Law on the Recovery and Resolution of Banks, consolidated textArticle 18[\s\S]*Unofficial translation by AI: [\s\S]*Open the document$/);
+    tap(both);
+    expect(panels()).toHaveLength(1);
     const panel = within(panels()[0]);
-    expect(panels()[0].textContent).toBe(
-      "Law on the Recovery and Resolution of Banks, consolidated textArticle 4La Banque centrale de Meridia est l’autorité de résolution. Elle exerce cette fonction par un comité de résolution distinct des services de surveillance."
+    expect(panels()[0].textContent).toContain("Article 4La Banque centrale de Meridia est l’autorité de résolution. Elle exerce cette fonction par un comité de résolution distinct des services de surveillance."
       + "Unofficial translation by AI: The Central Bank of Meridia is the resolution authority. It performs this function through a resolution board that is separate from the supervisory departments.Open the document");
-    expect(panel.getByRole("link").getAttribute("href")).toBe("https://lois.gouv.meridia.example/banques/resolution");
+    expect(panels()[0].textContent, "the second source stands under it").toContain("2 Organic Law on the Central Bank of Meridia");
+    expect(panel.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual([BODY.sources[0].address, BODY.sources[1].address]);
     expect(panels()[0].closest("p, li"), "it stands in the text, so it may hold no block").not.toBeNull();
     expect(panels()[0].querySelectorAll("p, div, blockquote")).toHaveLength(0);
-    fireEvent.click(one);
+    fireEvent.click(both);
     expect(panels()).toHaveLength(0);
   });
 
@@ -158,11 +168,11 @@ describe("a number in the text", () => {
 
   it("an English quotation has no translation; two passages of one document stand in one panel", () => {
     show();
-    const imf = screen.getByText(/judged a staff of nine/).querySelector("button")!;
+    const imf = screen.getByText(/judged a staff of nine/).closest("p > span")!.querySelector("button")!;
     fireEvent.click(imf);
     expect(within(panels()[0]).queryByTestId("research-translation")).toBeNull();
     fireEvent.click(imf);
-    fireEvent.click(screen.getByText(/A bank enters resolution when/).querySelector("button")!);
+    fireEvent.click(screen.getByText(/A bank enters resolution when/, { selector: "p > span" }).querySelector("button")!);
     expect(within(panels()[0]).getAllByTestId("research-original")).toHaveLength(2);
     expect(panels()[0].textContent).toMatch(/Article 18.*Article 19/);
   });
@@ -170,8 +180,8 @@ describe("a number in the text", () => {
   it("one is open at a time; Escape gives the focus back, a tap outside and the keyboard moving on close it", () => {
     show();
     const [one, two] = numbers("research-in-short");
-    fireEvent.click(one);
-    fireEvent.click(two);
+    tap(one);
+    tap(two);
     expect(panels()).toHaveLength(1);
     expect([one, two].map((b) => b.getAttribute("aria-expanded"))).toEqual(["false", "true"]);
     fireEvent.keyDown(document.body, { key: "a" });
@@ -187,7 +197,7 @@ describe("a number in the text", () => {
     expect(panels()).toHaveLength(0);
 
     fireEvent.click(one);
-    fireEvent.focusIn(within(panels()[0]).getByRole("link"));
+    fireEvent.focusIn(within(panels()[0]).getAllByRole("link")[1]);
     expect(panels(), "the keyboard reaches its link").toHaveLength(1);
     const other = numbers("research-glance")[0];
     fireEvent.focusIn(other);
@@ -257,41 +267,59 @@ describe("a stored body is read strictly", () => {
 
 describe("the list", () => {
   const request = parseRequest(ASKED)!;
+  const made = { created_at: "2026-12-26T12:00:00Z", status: "ok" };
+  const refused = { id: 3, status: "refused", reason: "plan_limit" };
+  const at = (id: string, more: object = {}) => ({ ...request, id, ...more });
 
-  it("a report's card is a link with the first sentence of In short; a refused one, one not run yet and one of the first form open nothing", () => {
-    const made = { created_at: "2026-12-26T12:00:00Z", status: "ok" };
-    const cards = [
-      cardOf({ ...request, id: "d" }, undefined), cardOf({ ...request, id: "c" }, { id: 3, status: "refused", reason: "plan_limit" }),
-      cardOf({ ...request, id: "b" }, { id: 2, ...made, form: null }), cardOf({ ...request, id: "a" }, { id: 1, ...made, ...BODY }),
-    ];
-    render(<ResearchList cards={cards} />);
-    const shown = screen.getAllByTestId("issue-card");
-    expect(shown.map((c) => c.textContent)).toEqual([
-      "OverviewNot run yetMeridia — ResolutionRequest dAsked December 25, 2026",
-      "OverviewRefusedMeridia — ResolutionThe plan's usage limit was reached. Start the report again yourself later.Asked December 25, 2026",
-      "OverviewMeridia — ResolutionMade with the first form of the report; not shown any more. You can delete it.Made December 26, 2026",
-      `OverviewMeridia — Resolution${BODY.in_short[0].text}Made December 26, 2026`,
+  it("finished reports only: the flag, the country, the topic, the first sentence and the day, and the whole card opens it", () => {
+    render(<ResearchList entries={[entryOf(at("d"), undefined), entryOf(at("c", { country: "the United Kingdom" }), { id: 7, ...made, ...BODY }), entryOf(at("b"), refused), entryOf(at("a"), { id: 1, ...made, ...BODY })]} />);
+    const cards = screen.getAllByTestId("issue-card");
+    expect(cards.map((c) => c.textContent)).toEqual([`the United KingdomResolution${BODY.in_short[0].text}December 26, 2026`, `MeridiaResolution${BODY.in_short[0].text}December 26, 2026`]);
+    expect(cards.map((c) => c.getAttribute("href"))).toEqual(["/regulatory/research/7", "/regulatory/research/1"]);
+    expect(cards.map((c) => c.querySelector("img")?.getAttribute("src") ?? null), "a country without a flag has none").toEqual(["/flags/gb.svg", null]);
+    expect(within(screen.getByTestId("research-list")).queryAllByRole("button"), "Delete is inside the report").toHaveLength(0);
+  });
+
+  it("what did not finish is one closed line with its reasons and Delete; the newest attempt is not in it, for it stands on top", () => {
+    render(<ResearchList entries={[entryOf(at("e"), refused), entryOf(at("d"), undefined), entryOf(at("c"), refused), entryOf(at("b"), { id: 2, ...made, form: null })]} />);
+    const fold = screen.getByTestId("research-fold");
+    expect([fold.tagName, fold.hasAttribute("open"), fold.querySelector("summary")!.textContent]).toEqual(["DETAILS", false, "2 earlier attempts did not finish, 1 earlier report is no longer shown"]);
+    expect([...fold.querySelectorAll("li > p:nth-child(2)")].map((p) => p.textContent)).toEqual([
+      "The work stopped before the report was ready. December 25, 2026", `${REFUSALS.plan_limit} December 25, 2026`, "Made with the first form of the report, which is no longer shown. December 25, 2026",
     ]);
-    expect(shown.map((c) => c.getAttribute("href"))).toEqual([null, null, null, "/regulatory/research/1"]);
-    expect(screen.getAllByTestId("research-actions").map((a) => a.textContent), "Start only where there is no report").toEqual(["StartDelete", "Delete", "Delete", "Delete"]);
+    expect(fold.querySelectorAll("button")).toHaveLength(3);
+    expect(fold.querySelector("summary svg"), "a sign that it opens").not.toBeNull();
+    expect(document.body.textContent, "no request's id in words").not.toContain("Request");
+    cleanup();
+    render(<ResearchList entries={[entryOf(at("e"), refused), entryOf(at("d"), undefined)]} />);
+    expect(screen.getByTestId("research-fold").querySelector("summary")!.textContent).toBe("1 earlier attempt did not finish");
+    cleanup();
+    render(<ResearchList entries={[entryOf(at("e"), refused)]} />);
+    expect(screen.queryByTestId("research-fold")).toBeNull();
+    cleanup();
+    render(<ResearchList entries={[entryOf(at("b"), { id: 2, ...made, form: null })]} />);
+    expect(screen.getByTestId("research-fold").querySelector("summary")!.textContent, "the newest one of the first form too").toBe("1 earlier report is no longer shown");
   });
 
   it("a stored report that does not hold says so and opens nothing", () => {
-    expect(cardOf(request, { id: 3, status: "ok", ...BODY, evidence: {} })).toMatchObject({ href: null, point: "The stored report could not be shown." });
-    expect(cardOf(request, { id: 3, status: "ok", form: 3 })).toMatchObject({ href: null, point: "The stored report could not be shown." });
-    expect(cardOf(request, { id: 3, status: "ok", ...BODY, in_short: [] })).toMatchObject({ href: "/regulatory/research/3", point: null });
+    expect(entryOf(request, { id: 3, status: "ok", ...BODY, evidence: {} })).toMatchObject({ outcome: "failed", href: null, reason: "A report was written, but it cannot be shown." });
+    expect(entryOf(request, { id: 3, status: "ok", form: 3 })).toMatchObject({ outcome: "failed", href: null });
+    expect(entryOf(request, { id: 3, status: "ok", ...BODY, in_short: [] })).toMatchObject({ outcome: "finished", href: "/regulatory/research/3", point: null });
+    expect(entryOf(request, { id: 3, status: "refused", reason: "constructor" }).reason).toBe("The work stopped before the report was ready.");
   });
 
   it("no report yet, and a list that could not be read, are two plain sentences", () => {
-    render(<ResearchList cards={[]} />);
-    expect(screen.getByTestId("research-empty").textContent).toBe("No report yet");
+    render(<ResearchList entries={[]} />);
+    expect(screen.getByTestId("research-empty").textContent).toBe("Your reports will appear here.");
     cleanup();
-    render(<ResearchList cards={null} />);
+    render(<ResearchList entries={null} />);
     expect(screen.getByTestId("research-empty").textContent).toBe("No report can be shown: the stored reports could not be read.");
   });
 
-  it("the reasons are the form's own, one for one", () => {
-    expect(REFUSALS).toEqual(Object.fromEntries(Object.entries(FORM.refusals as Record<string, { en: string }>).map(([code, text]) => [code, text.en])));
+  it("every reason a run can store has its plain sentence, and there is no other; the usage limit is named", () => {
+    expect(Object.keys(REFUSALS).sort()).toEqual(Object.keys(FORM.refusals).sort());
+    for (const words of Object.values(REFUSALS)) expect(words).toMatch(/^[A-Z][^_]{20,110}\.$/);
+    expect(REFUSALS.plan_limit).toContain("The plan's usage limit was reached");
   });
 
   it("a read that fails or throws is no list and no report, never an error's text", async () => {
@@ -301,24 +329,25 @@ describe("the list", () => {
       return { schema: () => ({ from: () => query }) } as unknown as SupabaseClient;
     };
     for (const end of [() => Promise.resolve({ data: null, error: { message: "relation does not exist" } }), () => Promise.reject(new Error("network"))]) {
-      expect(await loadCards(answering(end))).toBeNull();
+      expect(await loadEntries(answering(end))).toBeNull();
       expect(await loadReport(answering(end), 1)).toBeNull();
     }
-    expect(await loadCards(answering(() => Promise.resolve({ data: [], error: null })))).toEqual([]);
+    expect(await loadEntries(answering(() => Promise.resolve({ data: [], error: null })))).toEqual([]);
   });
 });
 
 describe("what the form may ask (AC-2502)", () => {
-  const good = { mode: "overview", language: "en", country: " Sampleland ", topic: "aml", own_topic: "" };
+  const good = { country: " Sampleland ", topic: "aml", focus: "" };
 
-  it("a listed topic, or the owner's own words", () => {
+  it("one topic field: a name of the list in any case is stored by its code, anything else in the owner's own words", () => {
     expect(readRequest(good)).toEqual({ mode: "overview", language: "en", country: "Sampleland", topic: "aml", own_topic: null, focus: null, standards: [] });
-    expect(readRequest({ ...good, topic: "own", own_topic: " Shadow banks " })).toMatchObject({ topic: null, own_topic: "Shadow banks" });
+    for (const [code, name] of Object.entries(TOPICS)) for (const typed of [name, name.toUpperCase(), ` ${name.toLowerCase()} `]) expect(readRequest({ ...good, topic: typed })).toMatchObject({ topic: code, own_topic: null });
+    for (const own of ["Shadow banks", "Crypto custody", "deposit-insurance", "constructor"]) expect(readRequest({ ...good, topic: ` ${own} ` })).toMatchObject({ topic: null, own_topic: own });
     expect(Object.keys(TOPICS)).toEqual(["resolution", "supervision", "deposit-insurance", "emergency-liquidity", "crypto", "payments", "aml"]);
   });
 
   it("What interests me most: for a listed topic and for own words, on one line; empty is none", () => {
-    for (const topic of [{}, { topic: "own", own_topic: "Shadow banks" }]) {
+    for (const topic of [{}, { topic: "Shadow banks" }]) {
       expect(readRequest({ ...good, ...topic, focus: "  Who pays into the fund?\nHow large is it? " })).toMatchObject({ focus: "Who pays into the fund? How large is it?" });
       for (const focus of ["", " \n ", undefined, null, 5]) expect(readRequest({ ...good, ...topic, focus })).toMatchObject({ focus: null });
       expect(readRequest({ ...good, ...topic, focus: "x".repeat(400) })).toMatchObject({ focus: "x".repeat(400) });
@@ -335,12 +364,11 @@ describe("what the form may ask (AC-2502)", () => {
     expect(said({ country: "A" })).toContain("2 to 100");
     expect(said({ country: "A".repeat(101) })).toContain("2 to 100");
     expect(said({ country: "A\nB" })).toContain("one line");
-    expect(said({ topic: "own", own_topic: "" })).toContain("Choose a topic");
-    expect(said({ topic: "constructor" })).toContain("Choose a topic");
-    expect(said({ topic: "own", own_topic: "x".repeat(301) })).toBe("The topic may have at most 300 characters.");
-    expect(said({ topic: "own", own_topic: "x".repeat(300) })).toBeUndefined();
-    expect(said({ mode: "comparison" })).toBe("Only an Overview can be asked for now.");
-    expect(said({ language: "ka" })).toBe("Only a report in English can be asked for now.");
+    for (const topic of ["", "  ", undefined, 5]) expect(said({ topic })).toBe("Write a topic, or choose one from the list.");
+    expect(said({ topic: "x".repeat(301) })).toBe("The topic may have at most 300 characters.");
+    expect(said({ topic: "x".repeat(300) })).toBeUndefined();
+    expect(said({ topic: "a\nb" })).toContain("one line");
+    for (const more of [{ mode: "comparison" }, { mode: "overview" }, { language: "ka" }, { own_topic: "x" }]) expect(said(more), "nobody is asked for these").toBe("The request could not be read.");
     for (const raw of [null, "x", [], 5]) expect((readRequest(raw) as { error: string }).error).toBe("The request could not be read.");
   });
 });

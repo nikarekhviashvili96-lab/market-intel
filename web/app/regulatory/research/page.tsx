@@ -1,16 +1,16 @@
-// Regulatory → Research, /regulatory/research (SPEC-0025 REQ-2501, REQ-2502; PLAN-0016 T6): the owner's reports and
-// requests, newest first, with "New report" on top. In the menu as the owner's third Regulatory tab since the owner's order of 2026-12-28
-// (lib/menu.json; PLAN-0016, deviations); each card has its Start and Delete (T8). Owner only, decided on the server as the
-// newsletter is: the role is asked first, and anyone else gets "not found" before a request or a report is read. Read on
-// every request under the owner's own session. As long as the tables are not on the live database (T3) the list says
-// that nothing could be read.
+// Regulatory → Research, /regulatory/research (SPEC-0025 REQ-2501, REQ-2502; PLAN-0016 T6, T8 and its deviations of
+// 2026-12-29): the form on top, or the report that is being made in its place, and under it the finished reports. In the menu
+// as the owner's third Regulatory tab (lib/menu.json). Owner only, decided on the server as the newsletter is: the role is
+// asked first, and anyone else gets "not found" before a request or a report is read. Read on every request under the
+// owner's own session; how far a run is, the card asks by itself once the page stands.
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageTitle } from "@/app/components/PageTitle";
-import ResearchForm from "@/app/components/research/ResearchForm";
+import ResearchDesk from "@/app/components/research/ResearchDesk";
 import ResearchList from "@/app/components/research/ResearchList";
 import { RowsSkeleton } from "@/app/components/Skeleton";
-import { loadCards } from "@/lib/research";
+import { loadEntries } from "@/lib/research";
+import { storedState } from "@/lib/research-live";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 
@@ -27,12 +27,12 @@ async function Reports() {
   const supabase = await createClient();
   const role = await roleAnswer(supabase);
   if (role.error || role.data !== "owner") notFound();
-  const cards = await loadCards(supabase);
+  const entries = await loadEntries(supabase);
   return (
     <main className="flex flex-col gap-[var(--card-gap)]">
       <PageTitle title="Research" />
-      <ResearchForm />
-      <ResearchList cards={cards} />
+      <ResearchDesk initial={storedState(entries?.at(0) ?? null, new Date())} />
+      <ResearchList entries={entries} />
     </main>
   );
 }

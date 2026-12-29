@@ -1,121 +1,102 @@
 "use client";
 
-// "New report" on Regulatory → Research (SPEC-0025 REQ-2502, AC-2502), the owner's alone. The form has one working button,
-// "Save request": it stores what is asked and shows the request's id. Nothing is started: Start stands under its card.
-// Comparison and Georgian are not offered yet. The route checks every field again.
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+// The form on top of Regulatory → Research (SPEC-0025 REQ-2502, AC-2502; the owner's order of 2026-12-29, points 1 and 2),
+// the owner's alone: a country, a topic, what interests him most, and one button that starts the report at once. The mode
+// and the language have one value each and are not asked for. When nothing can start, the button's own line says why and
+// when it can. The server checks every field and every limit again.
+import { useId, useState } from "react";
 import PendingButton from "@/app/components/PendingButton";
 import { buttonClass, Field, inputClass } from "@/app/portfolio/ui";
-import { COUNTRY_MAX, FOCUS_MAX, OWN_TOPIC_MAX, readRequest, TOPICS } from "@/lib/research-request";
+import { COUNTRY_MAX, FOCUS_MAX, readRequest } from "@/lib/research-request";
 import { cn } from "@/lib/utils";
+import TopicField from "./TopicField";
 
-const ROUTE = "/api/research/request";
-const OWN = "own";
-/** No colour fade: half-way through a change of theme a button's text would be unreadable (as lib/nav.ts SEGMENT). */
-const STILL = "transition-none";
-const NOT_SAVED = "The request could not be saved. Nothing was stored and nothing was started.";
-const CONTROL = cn(inputClass, "min-h-11 sm:min-h-0");
+const CONTROL = cn(inputClass, "min-h-11 font-normal text-foreground sm:min-h-0");
+/** They fill the topic and start nothing. */
+const EXAMPLES = ["Stablecoins", "Open banking", "Cyber risk", "Consumer credit"];
 
-/** A choice with one value for now. */
-function Only({ legend, name, label }: { legend: string; name: string; label: string }) {
-  return (
-    <fieldset className="flex flex-col gap-1">
-      <legend className="pb-1 text-xs font-semibold text-muted-foreground">{legend}</legend>
-      <label className="flex min-h-11 w-fit items-center gap-2.5 text-sm sm:min-h-8">
-        <input type="radio" name={name} defaultChecked className="size-4 accent-[var(--accent)]" />
-        {label}
-      </label>
-    </fieldset>
-  );
-}
+export type Asked = { country: string; topic: string; focus: string };
+type Props = {
+  /** Why nothing can start now, and when it can. */
+  refusal: string | null;
+  usual: number;
+  busy: boolean;
+  /** Starts the report; the sentence that says why it did not, or null. */
+  onStart: (asked: Asked) => Promise<string | null>;
+};
 
-function Form({ onSaved }: { onSaved: (id: string) => void }) {
+export default function ResearchForm({ refusal, usual, busy, onStart }: Props) {
   const [country, setCountry] = useState("");
-  const [topic, setTopic] = useState("resolution");
-  const [own, setOwn] = useState("");
+  const [topic, setTopic] = useState("");
   const [focus, setFocus] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const line = useId();
 
-  async function save(event: React.FormEvent) {
+  async function start(event: React.FormEvent) {
     event.preventDefault();
-    const request = readRequest({ mode: "overview", language: "en", country, topic, own_topic: own, focus });
-    if ("error" in request) return setProblem(request.error);
-    setSaving(true);
+    const asked = { country, topic, focus };
+    const read = readRequest(asked);
+    if ("error" in read) return setProblem(read.error);
     setProblem(null);
-    const res = await fetch(ROUTE, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(request) }).catch(() => null);
-    const answer = (await res?.json().catch(() => null)) as { id?: string; error?: string } | null;
-    setSaving(false);
-    if (res?.status === 201 && answer?.id) onSaved(answer.id);
-    else setProblem(answer?.error ?? NOT_SAVED);
+    setSending(true); // the button answers at once and cannot be sent twice; the server holds a second press too
+    const why = await onStart(asked);
+    setSending(false);
+    setProblem(why);
   }
+  /** A sentence about a field goes as soon as a field is changed. */
+  const change = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    setProblem(null);
+  };
 
   return (
-    // a sentence about a field goes as soon as a field is changed
-    <form onSubmit={save} onChange={() => setProblem(null)} noValidate aria-label="New report" className="flex max-w-2xl flex-col gap-4 rounded-panel border bg-card p-[var(--card-pad)] shadow-none sm:p-[var(--card-pad-wide)]" data-testid="research-form">
-      <Field label="Country">
-        <input value={country} onChange={(e) => setCountry(e.target.value)} maxLength={COUNTRY_MAX} autoComplete="off" aria-required className={CONTROL} />
-      </Field>
-      <div className="flex flex-col gap-3">
-        <Field label="Topic">
-          <select value={topic} onChange={(e) => setTopic(e.target.value)} className={CONTROL}>
-            {Object.entries(TOPICS).map(([code, name]) => (
-              <option key={code} value={code}>
-                {name}
-              </option>
-            ))}
-            <option value={OWN}>In my own words</option>
-          </select>
+    <form onSubmit={start} noValidate aria-label="New report" className="flex flex-col gap-4 rounded-panel border bg-card p-[var(--card-pad)] shadow-none sm:p-[var(--card-pad-wide)]" data-testid="research-form">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <Field label="Country">
+          <input value={country} onChange={(e) => change(setCountry)(e.target.value)} maxLength={COUNTRY_MAX} autoComplete="off" aria-required placeholder="Any country" className={CONTROL} />
         </Field>
-        {topic === OWN ? (
-          <Field label="Topic in your own words">
-            <input value={own} onChange={(e) => setOwn(e.target.value)} maxLength={OWN_TOPIC_MAX} autoComplete="off" aria-required className={CONTROL} />
-          </Field>
-        ) : null}
-        <Field label="What interests me most (optional)">
-          <textarea value={focus} onChange={(e) => setFocus(e.target.value)} maxLength={FOCUS_MAX} rows={3} autoComplete="off" className={cn(inputClass, "h-auto resize-y py-2 leading-snug")} />
-        </Field>
-        <p className="text-xs text-muted-foreground">What you type here is sent to a web search when the report is made. Write nothing private or internal.</p>
+        <TopicField value={topic} onValue={change(setTopic)} className={CONTROL} />
       </div>
-      <Only legend="Mode" name="mode" label="Overview" />
-      <Only legend="Report language" name="language" label="English" />
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <PendingButton pending={saving} pendingText="Saving…" className={buttonClass("primary", STILL)}>
-          Save request
+      <div role="group" aria-label="Example topics" className="flex flex-wrap items-center gap-x-2 gap-y-3 text-xs text-muted-foreground sm:gap-y-2">
+        <span>For example</span>
+        {EXAMPLES.map((example) => (
+          <button key={example} type="button" onClick={() => change(setTopic)(example)} className="min-h-9 rounded-full border bg-soft px-3 text-foreground transition-none hover:border-[var(--ctl-border-hover)] sm:min-h-7">
+            {example}
+          </button>
+        ))}
+      </div>
+      <Field label="What interests me most (optional)">
+        <textarea
+          value={focus}
+          onChange={(e) => {
+            change(setFocus)(e.target.value);
+            // one line that grows with what is written: its own height first, then the text's, with the two edges
+            e.target.style.height = "auto";
+            e.target.style.height = `${e.target.scrollHeight + 2}px`;
+          }}
+          maxLength={FOCUS_MAX}
+          rows={1}
+          autoComplete="off"
+          placeholder="A question the report must answer"
+          className={cn(CONTROL, "h-auto resize-none overflow-hidden py-[9px] leading-snug")}
+        />
+      </Field>
+      <div className="flex flex-col gap-x-4 gap-y-2 sm:flex-row sm:items-center">
+        <PendingButton pending={sending} pendingText="Starting…" disabled={busy || refusal !== null} aria-describedby={line} className={buttonClass("primary", "transition-none")}>
+          Start research
         </PendingButton>
         {problem ? (
-          <p role="alert" className="text-sm text-down-text">
+          <p id={line} role="alert" className="text-sm text-down-text">
             {problem}
           </p>
-        ) : null}
+        ) : (
+          <p id={line} className={cn("text-sm", refusal ? "text-foreground" : "text-muted-foreground")} data-testid="research-when">
+            {refusal ?? `Usually ready in about ${usual} minutes. You can leave the page.`}
+          </p>
+        )}
       </div>
+      <p className="text-xs text-muted-foreground">What you type is sent to a web search. Write nothing private.</p>
     </form>
-  );
-}
-
-export default function ResearchForm() {
-  const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [saved, setSaved] = useState<string | null>(null);
-
-  function done(id: string) {
-    setSaved(id);
-    setOpen(false);
-    router.refresh(); // the list below shows it as "Not run yet"
-  }
-
-  return (
-    <section aria-label="New report" className="flex flex-col gap-3">
-      <PendingButton type="button" pending={false} pendingText="" onClick={() => setOpen(!open)} aria-expanded={open} className={buttonClass("outline", `${STILL} w-fit`)}>
-        New report
-      </PendingButton>
-      {saved ? (
-        <p role="status" className="text-sm [overflow-wrap:anywhere]" data-testid="research-saved">
-          Saved, not started. Request id: {saved}
-        </p>
-      ) : null}
-      {open ? <Form onSaved={done} /> : null}
-    </section>
   );
 }

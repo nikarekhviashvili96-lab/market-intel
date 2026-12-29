@@ -1,8 +1,10 @@
-// PLAN-0016 T6 — Research's pages (SPEC-0025 REQ-2501, REQ-2502, REQ-2514, REQ-2516, REQ-2517; the pages' part of AC-2502 to
-// AC-2505, AC-2519, AC-2521, AC-2522), and their tab in the menu (the owner's order of 2026-12-28). The reports are made up and stored in the fake Supabase as a run
-// stores one (POST /__fake/research); the body is tests/fixtures/research-report.json,
-// a full report of form 2 about a country that does not exist. No run
-// is started, no model and no outside address is asked, no real database is touched.
+// PLAN-0016 T6 and T8 with the owner's order of 2026-12-29 — Research's pages (SPEC-0025 REQ-2501, REQ-2502, REQ-2509,
+// REQ-2514, REQ-2516, REQ-2517; the pages' part of AC-2502 to AC-2505, AC-2513, AC-2519, AC-2521, AC-2522), and their tab in
+// the menu. The reports are made up and stored in the fake Supabase as a run stores one (POST /__fake/research); the body is
+// tests/fixtures/research-report.json, a full report of form 2 about a country that does not exist. No run is started, no
+// model and no outside address is asked, no real database is touched. The site under test has no GitHub token, so its own
+// route can start nothing: the state and the start are answered in the browser; what the routes themselves decide is in
+// tests/research-generate.test.ts.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
@@ -11,12 +13,14 @@ import { FAKE_URL } from "./fake-supabase";
 import { logIn } from "./session";
 
 const LIST = "/regulatory/research";
-const ROUTE = "/api/research/request";
+const START = "/api/research/start";
+const STATE = "/api/research/state";
+const DELETE = "/api/research/delete";
 const tabs = (page: Page) => page.getByRole("navigation", { name: "Regulatory", exact: true });
 const ROW = ["Radar", "Newsletter", "Research"];
 const BODY = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/research-report.json"), "utf-8")) as { sections: { heading: string }[]; in_short: { text: string }[]; not_covered: string };
 const FIRST_FORM = JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/research-overview.json"), "utf-8")) as object;
-const LIMIT = "The plan's usage limit was reached. Start the report again yourself later.";
+const LIMIT = "The plan's usage limit was reached before the report was ready. It can work again later.";
 
 const post = (address: string, body?: unknown) =>
   fetch(`${FAKE_URL}${address}`, { method: "POST", ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) });
@@ -27,7 +31,26 @@ type Counts = { yahoo: number; nbg: number; french: number; detail: Record<strin
 const counts = async () => (await (await fetch(`${FAKE_URL}/__fake/counts`)).json()) as Counts;
 
 
-/** Both themes: the accessibility scan and no sideways scroll of the page. */
+/** What the site's server would say with a token: nothing is held and the form stands there, unless told otherwise. */
+const FREE = { now: { kind: "form" }, refusal: null, nextAt: null, usual: 45, asked: true };
+type State = Omit<typeof FREE, "now" | "refusal"> & { now: object; refusal: string | null };
+/** Answers the two routes in the browser; `state` may be changed between two looks, and `sent` keeps every press. */
+async function site(page: Page, first: Partial<State> = {}, press: { status: number; json: object } = { status: 202, json: { started: true } }) {
+  const at = { state: { ...FREE, ...first } as State, press, sent: [] as unknown[], looks: 0 };
+  await page.route(`**${STATE}`, (route) => {
+    at.looks++;
+    return route.fulfill({ json: at.state });
+  });
+  await page.route(`**${START}`, (route) => {
+    at.sent.push(route.request().postDataJSON());
+    return route.fulfill(at.press);
+  });
+  return at;
+}
+/** The page asks its state again when it comes back into view. */
+const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+
+/** Both themes: the accessibility scan and no sideways scroll of the page, on a phone at 320 px as well. */
 async function scan(page: Page, what: string) {
   for (const scheme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, scheme);
@@ -36,6 +59,11 @@ async function scan(page: Page, what: string) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${what}, ${scheme}: sideways`).toBeLessThanOrEqual(0);
   }
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+  const size = page.viewportSize()!;
+  if (size.width !== 375) return;
+  await page.setViewportSize({ width: 320, height: size.height }); // the narrowest phone
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), `${what}: sideways at 320 px`).toBeLessThanOrEqual(320);
+  await page.setViewportSize(size);
 }
 
 test.beforeEach(async () => {
@@ -47,10 +75,11 @@ test.afterEach(async () => {
   await post("/__fake/reset");
 });
 
-test("the list: New report on top, the cards newest first, a refused one and one not run yet labelled; under its tab", async ({ page }) => {
-  const { id } = await store(asked("Firstland", 20), { body: BODY });
+test("the list: the form on top, finished reports only, newest first; what did not finish is one closed line", async ({ page }) => {
+  const { id } = await store(asked("Georgia", 20), { body: BODY });
   await store(asked("Secondland", 21, { topic: null, own_topic: "Rules for <b>small</b> banks" }), { status: "refused", reason: "plan_limit" });
-  const { request } = await store(asked("Thirdland", 22));
+  await store(asked("Thirdland", 22));
+  await store(asked("Fourthland", 23), { body: BODY });
   await logIn(page);
   await page.goto("about:blank");
   await post("/__fake/counts");
@@ -58,24 +87,34 @@ test("the list: New report on top, the cards newest first, a refused one and one
   const c = await counts();
   expect([c.yahoo, c.nbg, c.french], "opening the list asks nothing outside").toEqual([0, 0, 0]);
 
+  await site(page);
   await page.goto(LIST);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Research");
   const cards = page.getByTestId("issue-card");
-  await expect(cards).toHaveText([
-    `OverviewNot run yetThirdland — SupervisionRequest ${request}Asked December 22, 2026`,
-    `OverviewRefusedSecondland — Rules for <b>small</b> banks${LIMIT}Asked December 21, 2026`,
-    `OverviewFirstland — Supervision${BODY.in_short[0].text}Made December 20, 2026`,
-  ]);
-  const top = await page.getByRole("button", { name: "New report" }).boundingBox();
-  expect(top!.y, "New report stands above the cards").toBeLessThan((await cards.first().boundingBox())!.y);
+  await expect(cards).toHaveText([`FourthlandSupervision${BODY.in_short[0].text}December 23, 2026`, `GeorgiaSupervision${BODY.in_short[0].text}December 20, 2026`]);
+  await expect(cards.getByTestId("flag"), "a flag where the site has one").toHaveCount(1);
+  expect((await page.getByTestId("research-form").boundingBox())!.y, "the form stands above the cards").toBeLessThan((await cards.first().boundingBox())!.y);
   await expect(tabs(page).getByRole("link"), "the list stands under its tab").toHaveText(ROW);
   await expect(tabs(page).locator('[aria-current="page"]')).toHaveText(["Research"]);
-  const actions = page.getByTestId("research-actions");
-  await expect(actions, "Start stands only under a request that has no report").toHaveText(["StartDelete", "Delete", "Delete"]);
+  await expect(page.getByRole("button", { name: "Delete" }), "no Delete to be seen").toHaveCount(0);
   await scan(page, "the list");
-  await cards.nth(2).click();
+
+  const fold = page.getByTestId("research-fold");
+  await expect(fold.getByText("The work stopped")).toBeHidden();
+  await fold.getByText("2 earlier attempts did not finish").click();
+  await expect(fold.getByRole("listitem")).toHaveText([/^Thirdland — SupervisionThe work stopped before the report was ready\. December 22, 2026Delete$/, `Secondland — Rules for <b>small</b> banks${LIMIT} December 21, 2026Delete`]);
+  await scan(page, "the open fold");
+  // every button is a full tap target on a phone
+  for (const button of await fold.getByRole("button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  const third = page.getByRole("group", { name: "Thirdland — Supervision" });
+  await third.getByRole("button", { name: "Delete" }).click();
+  await expect(third).toContainText("Delete this attempt? This cannot be undone.");
+  await third.getByRole("button", { name: "Delete attempt" }).click();
+  await expect(fold.locator("summary"), "gone, and the other stays").toHaveText("1 earlier attempt did not finish");
+
+  await cards.nth(1).click();
   await page.waitForURL((u) => u.pathname === `${LIST}/${id}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Firstland — Supervision");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Georgia — Supervision");
   await expect(tabs(page).getByRole("link"), "one report: the same row").toHaveText(ROW);
   await expect(tabs(page).locator('[aria-current="page"]'), "one report stands under the Research tab").toHaveText(["Research"]);
 });
@@ -111,7 +150,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       });
       expect(row).toEqual(ROW.map((name) => ({ name, height: mobile ? 44 : 36, inside: true, whole: true })));
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), "sideways").toBeLessThanOrEqual(0);
-      await expect(page.getByRole("button", { name: /start|delete/i }), "nothing stored: nothing to start or delete").toHaveCount(0);
+      await expect(page.getByRole("button", { name: /delete|try again/i }), "nothing stored: nothing to delete or to try again").toHaveCount(0);
     });
 
     test(`a viewer and an account without a role at ${width} px: no Research tab, no row, and its address is not found`, async ({ page }) => {
@@ -142,9 +181,8 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
 const NO_BAR = 'nav[aria-label="Sections"] { visibility: hidden !important; }';
 
 /** The page in both themes; `whole`: from top to end, without a phone's fixed menu bar, which would stand across the text. */
-async function pictures(page: Page, name: string, width: number, whole = true) {
+async function pictures(page: Page, name: string, width: number, whole = false) {
   const style = whole && width < 640 ? NO_BAR : "";
-  if (whole) await page.evaluate(() => { for (const el of document.querySelectorAll("main *")) if (el.scrollLeft) el.scrollLeft = 0; }); // tables as a reader first meets them
   for (const scheme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, scheme);
     await page.screenshot({ path: `test-results/screens/research-${name}-${scheme}-${width}.png`, fullPage: whole, style, animations: "disabled" });
@@ -157,7 +195,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
   test.describe(`the report, ${width} px`, () => {
     test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 });
 
-    test(`a clean report at ${width} px: its parts and nothing else, a number opens the quotation`, async ({ page }) => {
+    test(`a clean report at ${width} px: its parts and nothing else, the numbers open the quotations, the sections stand beside it`, async ({ page }) => {
       test.setTimeout(120_000);
       const { id } = await store(asked("Meridia", 20, { topic: "resolution" }), { body: BODY });
       await logIn(page);
@@ -181,12 +219,14 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       const numbers = page.getByTestId("research-in-short").getByRole("button");
       const rows = await page.getByTestId("research-section").locator("p").first().evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight));
       expect(Math.abs(rows - Math.round(rows)), "every line has the same height").toBeLessThan(0.05);
-      const all = report.getByRole("button", { name: /^\[\d+\]/ });
+      const all = report.getByRole("button", { name: /^Sources? \d/ });
       const areas = await all.evaluateAll((els) => els.map((el) => {
         const c = getComputedStyle(el, "::after");
-        return { alone: el.closest('[data-testid="research-cites"]')!.querySelectorAll("button").length === 1, wide: parseFloat(c.width), high: parseFloat(c.height) };
+        const word = [...el.previousElementSibling!.getClientRects()].at(-1)!;
+        return { wide: parseFloat(c.width), high: parseFloat(c.height), gap: Math.abs(el.getBoundingClientRect().left - word.right) };
       }));
-      expect(areas.filter((x) => x.high < (mobile ? 44 : 24) || x.wide < (mobile ? (x.alone ? 44 : 30) : x.alone ? 24 : 18)), "areas too small").toEqual([]);
+      expect(areas.filter((x) => Math.min(x.high, x.wide) < (mobile ? 44 : 24) - 0.1), "areas too small").toEqual([]);
+      expect(areas.filter((x) => x.gap > 4), "right at the word: no gap, never on a line of their own").toEqual([]);
       const wrong: string[] = [];
       for (const one of await all.all()) {
         await (mobile ? one.tap() : one.click());
@@ -199,25 +239,32 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await numbers.first().scrollIntoViewIfNeeded();
       await press(0);
       await expect(panel(page)).toHaveCount(1);
-      await expect(panel(page).getByTestId("research-original")).toContainText("La Banque centrale de Meridia est l’autorité de résolution.");
-      await expect(panel(page).getByTestId("research-translation")).toContainText("The Central Bank of Meridia is the resolution authority.");
+      await expect(panel(page).getByTestId("research-original").first()).toContainText("La Banque centrale de Meridia est l’autorité de résolution.");
+      await expect(panel(page).getByTestId("research-translation").first()).toContainText("The Central Bank of Meridia is the resolution authority.");
       await expect(panel(page)).toContainText("Article 4");
-      await expect(panel(page).getByRole("link", { name: "Open the document" })).toHaveAttribute("href", "https://lois.gouv.meridia.example/banques/resolution");
+      await expect(panel(page), "both sources of the sentence").toContainText("Organic Law on the Central Bank of Meridia");
+      await expect(panel(page).getByRole("link", { name: "Open the document" }).first()).toHaveAttribute("href", "https://lois.gouv.meridia.example/banques/resolution");
       const box = (await panel(page).boundingBox())!;
       expect(box.x, "whole on the screen").toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(width);
       await scan(page, `an open source at ${width} px`);
-      await pictures(page, "source", width, false);
+      await pictures(page, "source", width);
+      await page.keyboard.press("Escape");
       await press(1);
+      await expect(panel(page)).toHaveCount(1);
+      await press(0); // it stands above the open panel
       await expect(panel(page), "one is open at a time").toHaveCount(1);
       await expect(panel(page)).toContainText("Organic Law on the Central Bank of Meridia");
+      await page.keyboard.press("Escape");
+      await press(1);
+      await expect(panel(page)).not.toContainText("Organic Law on the Central Bank of Meridia");
       await page.keyboard.press("Escape");
       await expect(panel(page)).toHaveCount(0);
       await expect(numbers.nth(1)).toBeFocused();
       // by keyboard: open, on to its link, and past it
       await page.keyboard.press("Enter");
       await page.keyboard.press("Tab");
-      await expect(panel(page).getByRole("link")).toBeFocused();
+      await expect(panel(page).getByRole("link").first()).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(panel(page), "the keyboard moved on").toHaveCount(0);
       // in a table the panel is not cut by the table's own frame
@@ -233,7 +280,57 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       expect(open.right).toBeLessThanOrEqual(width);
       await (mobile ? page.getByRole("heading", { level: 1 }).tap() : page.getByRole("heading", { level: 1 }).click());
       await expect(panel(page), "a tap outside").toHaveCount(0);
-      await pictures(page, "report", width);
+
+      // the sections: beside the text and in view on a computer, one button on a phone; a jump lands in the open
+      const list = page.getByTestId("research-sections");
+      const button = list.getByRole("button", { name: "Sections" });
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      await expect(list.locator("[aria-current]"), "at the title: the first one").toHaveText(["In short"]);
+      await pictures(page, "report-top", width);
+      if (mobile) {
+        await expect(list.getByRole("link").first()).toBeHidden();
+        await button.tap();
+        await scan(page, "the open list of sections");
+        await pictures(page, "sections-open", width);
+        await page.keyboard.press("Escape");
+        await expect(button).toBeFocused();
+        await expect(button).toHaveAttribute("aria-expanded", "false");
+        await button.tap();
+      } else {
+        const line = await report.locator("section p").first().evaluate((p) => {
+          const words = document.createRange();
+          words.selectNodeContents(p);
+          return (p.textContent!.length / p.getBoundingClientRect().height) * parseFloat(getComputedStyle(p).lineHeight);
+        });
+        console.log(`research: ${line.toFixed(0)} characters a line`);
+        expect(line, "a comfortable column").toBeGreaterThan(60);
+        expect(line).toBeLessThan(80);
+        await expect(button).toBeHidden();
+      }
+      await expect(list.getByRole("link")).toHaveText(["In short", "At a glance", ...BODY.sections.map((x) => x.heading), "Sources"]);
+      const middle = BODY.sections[4].heading;
+      const jump = list.getByRole("link", { name: middle });
+      await (mobile ? jump.tap() : jump.click());
+      const heading = page.getByRole("heading", { level: 2, name: middle });
+      await expect(heading).toBeInViewport();
+      const cover = mobile ? (await button.boundingBox())! : (await page.locator("body > header").boundingBox())!;
+      await expect.poll(async () => (await heading.boundingBox())!.y, { message: "below what is fixed on top" }).toBeGreaterThanOrEqual(cover.y + cover.height);
+      await expect(list.locator("[aria-current]")).toHaveText([middle]);
+      if (mobile) await expect(list.getByRole("link").first(), "the list has closed").toBeHidden();
+      else await expect(list.getByRole("link").first(), "the list stays in view").toBeInViewport();
+      if (!mobile) await page.mouse.move(5, 400); // the pointer rests on no section
+      await pictures(page, "report-middle", width);
+      await page.getByTestId("research-sources").evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 100, behavior: "instant" }));
+      await expect(list.locator("[aria-current]"), "it follows the reader").toHaveText(["Sources"]);
+      if (!mobile) {
+        // a window so tall that the page ends before the last heading comes up
+        await page.setViewportSize({ width, height: 2000 });
+        await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+        await expect(list.locator("[aria-current]")).toHaveText(["In short"]);
+        await list.getByRole("link", { name: "Sources" }).click();
+        await expect(list.locator("[aria-current]"), "in a tall window").toHaveText(["Sources"]);
+        await page.setViewportSize({ width, height });
+      }
       const site = new URL(page.url()).origin;
       expect(outside.filter((url) => /^https?:/.test(url) && !url.startsWith(site) && !url.startsWith(FAKE_URL)), "no address outside the site").toEqual([]);
     });
@@ -254,7 +351,7 @@ test("on paper as the newsletter: A4, light, no button or menu, plain numbers, n
   expect(sheets).toBeGreaterThanOrEqual(2);
   expect(sheets, "a report of 1,000 words").toBeLessThanOrEqual(5);
   await page.emulateMedia({ media: "print" });
-  for (const gone of [page.locator("body > header"), page.locator("nav"), page.getByRole("button", { name: /save|delete/i }), page.getByRole("link", { name: "All reports" })]) await expect(gone.locator("visible=true")).toHaveCount(0);
+  for (const gone of [page.locator("body > header"), page.locator("nav"), page.getByRole("button", { name: /save|delete|sections/i }), page.getByRole("link", { name: "All reports" })]) await expect(gone.locator("visible=true")).toHaveCount(0);
   const look = await page.getByTestId("research-report").evaluate((el) => ({
     paper: getComputedStyle(document.body).backgroundColor,
     ink: getComputedStyle(el.querySelector("section p")!).color,
@@ -269,57 +366,185 @@ test("on paper as the newsletter: A4, light, no button or menu, plain numbers, n
   await page.close();
 });
 
-test("a report of the first form: its card says so, it has no page, and Delete works", async ({ page }) => {
+test("a report of the first form: it has no page, stands in the closed line, and Delete works", async ({ page }) => {
   const { id } = await store(asked("Sampleland", 20), { body: FIRST_FORM });
   await logIn(page);
+  await site(page);
   await page.goto(LIST);
-  const card = page.getByTestId("issue-card");
-  await expect(card).toHaveText("OverviewSampleland — SupervisionMade with the first form of the report; not shown any more. You can delete it.Made December 20, 2026");
-  await expect(card, "the page has replaced its placeholder").toBeVisible();
-  expect(await card.evaluate((el) => el.tagName), "no link").toBe("DIV");
-  expect(await page.getByTestId("issue-card-point").evaluate((el) => el.scrollHeight - el.clientHeight), "the sentence stands whole").toBeLessThanOrEqual(1);
-  await page.screenshot({ path: "test-results/screens/research-first-form-light-375.png" });
+  await expect(page.getByTestId("issue-card")).toHaveCount(0);
+  await expect(page.getByTestId("research-form")).toBeVisible();
+  const fold = page.getByTestId("research-fold");
+  await fold.getByText("1 earlier report is no longer shown").click();
+  await expect(fold).toContainText("Made with the first form of the report, which is no longer shown.");
   expect(await (await page.context().request.get(`${LIST}/${id}`)).text()).toContain("could not be found");
-  await page.getByRole("button", { name: "Delete" }).click();
-  await page.getByRole("button", { name: "Delete report" }).click();
-  await expect(page.getByTestId("research-empty")).toHaveText("No report yet");
+  await fold.getByRole("button", { name: "Delete" }).click();
+  await fold.getByRole("button", { name: "Delete report" }).click();
+  await expect(fold).toHaveCount(0);
 });
 
-test("the form: English selected, Comparison and Georgian not offered, one button that saves the request and shows its id", async ({ page }) => {
+for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`from the form to the report, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: mobile, hasTouch: mobile, deviceScaleFactor: mobile ? 2 : 1 });
+
+    test(`one press at ${width} px: the form, the live card, the report`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await logIn(page);
+      const at = await site(page);
+      await page.goto(LIST);
+      const form = page.getByTestId("research-form");
+      await expect(page.getByTestId("research-empty")).toHaveText("Your reports will appear here.");
+      await expect(page.getByTestId("research-when")).toHaveText("Usually ready in about 45 minutes. You can leave the page.");
+      await expect(form.getByRole("button", { name: /research|save|start/i }), "one button").toHaveText(["Start research"]);
+      await expect(form, "a choice with one option is not shown").not.toContainText(/mode|language|overview|english/i);
+      await expect(form).toContainText("What you type is sent to a web search. Write nothing private.");
+      const [country, topic, focus] = [form.getByLabel("Country"), form.getByRole("combobox", { name: "Topic" }), form.getByLabel("What interests me most")];
+      const boxes = await Promise.all([country, topic].map(async (x) => (await x.boundingBox())!));
+      expect(Math.abs(boxes[0].y - boxes[1].y) < 2, "side by side on a computer, one under the other on a phone").toBe(!mobile);
+      if (!mobile) {
+        const button = (await form.getByRole("button", { name: "Start research" }).boundingBox())!;
+        expect(button.y + button.height, "compact: the button is in the first view").toBeLessThan(560);
+      }
+      await pictures(page, "form", width);
+
+      // an empty country: nothing is sent
+      await form.getByRole("button", { name: "Start research" }).click();
+      await expect(form.getByRole("alert")).toHaveText("Name a country.");
+      expect(at.sent).toEqual([]);
+      await country.fill("Georgia");
+      await expect(form.getByRole("alert"), "an answered complaint goes").toHaveCount(0);
+
+      // the topic: an example fills it and starts nothing; the list by keyboard and by touch; anything can be typed
+      await form.getByRole("button", { name: "Open banking" }).click();
+      await expect(topic).toHaveValue("Open banking");
+      await topic.fill("");
+      const names = form.getByRole("option");
+      await expect(names).toHaveText(["Resolution", "Supervision", "Deposit insurance", "Emergency liquidity", "Crypto", "Payments", "AML"]);
+      await scan(page, `the open list of topics at ${width} px`);
+      await pictures(page, "topics", width);
+      await topic.pressSequentially("su");
+      await expect(names).toHaveText(["Supervision", "Deposit insurance"]);
+      await page.keyboard.press("ArrowDown");
+      await page.keyboard.press("ArrowDown");
+      await expect(topic).toHaveAttribute("aria-activedescendant", (await names.nth(1).getAttribute("id"))!);
+      await page.keyboard.press("Enter");
+      await expect(topic).toHaveValue("Deposit insurance");
+      await expect(names).toHaveCount(0);
+      expect(at.sent, "Enter in the list takes a name and sends nothing").toEqual([]);
+      await topic.fill("Resol");
+      await (mobile ? names.first().tap() : names.first().click());
+      await expect(topic).toHaveValue("Resolution");
+      await topic.fill("How banks are resolved");
+      await expect(form.getByRole("listbox")).toBeHidden();
+      const one = (await focus.boundingBox())!.height;
+      await focus.fill("Who decides that a bank has failed, on what conditions, and which tools has the National Bank used so far? Who pays into the resolution fund, how much stands in it today, and what happens when it is empty and a bank fails?");
+      expect((await focus.boundingBox())!.height, "one line that grows").toBeGreaterThan(one);
+      await scan(page, `the form at ${width} px`);
+      await pictures(page, "form-filled", width);
+
+      // one press: the live card stands in the form's place
+      await form.getByRole("button", { name: "Start research" }).click();
+      const card = page.getByTestId("research-running");
+      await expect(card.getByRole("heading")).toHaveText("Georgia — How banks are resolved");
+      expect(at.sent).toEqual([{ country: "Georgia", topic: "How banks are resolved", focus: expect.stringContaining("Who decides") }]);
+      await expect(form).toHaveCount(0);
+      const steps = page.getByTestId("research-steps").getByRole("listitem");
+      await expect(steps).toHaveText(["Planning", "Reading", "Second round", "Checking", "Writing", "Ready"]);
+      await expect(card.locator('[aria-current="step"]')).toHaveText("Planning");
+
+      // the state is the server's: the run reads, the owner leaves and comes back, GitHub does not answer once
+      const since = new Date(Date.now() - 12 * 60_000 - 5_000).toISOString();
+      const now = (stage: string | null) => ({ kind: "running", title: "Georgia — How banks are resolved", since, stage });
+      at.state = { ...FREE, now: now("reading"), refusal: "Another report is being made." };
+      await store(asked("Georgia", 29, { topic: null, own_topic: "How banks are resolved", created_at: since }));
+      await page.reload();
+      await expect(steps).toHaveText(["Planning (done)", "Reading", "Second round", "Checking", "Writing", "Ready"]);
+      await expect(page.getByTestId("research-time")).toHaveText("12 min so far, usually about 45");
+      await expect(page.locator("body")).not.toContainText("00000000-0000");
+      await scan(page, `the live card at ${width} px`);
+      await pictures(page, "running", width);
+      at.state = { ...at.state, now: now(null), asked: false };
+      await comeBack(page);
+      await expect(page.getByTestId("research-note")).toContainText("could not be read just now");
+      await expect(card.locator('[aria-current="step"]'), "the last known step stays").toHaveText("Reading");
+      at.state = { ...at.state, now: now("checking"), asked: true };
+      await comeBack(page);
+      await expect(card.locator('[aria-current="step"]')).toHaveText("Checking");
+      await expect(page.getByTestId("research-note")).toHaveCount(0);
+
+      // ready: one tap opens it, and the form is open again
+      const { id } = await store(asked("Georgia", 29, { topic: "resolution", created_at: new Date().toISOString() }), { body: BODY });
+      await store(asked("Kazakhstan", 19, { topic: "payments" }), { body: BODY });
+      await store(asked("Meridia", 18, { topic: null, own_topic: "Who pays when a bank fails" }), { body: BODY });
+      at.state = { ...FREE, now: { kind: "ready", title: "Georgia — Resolution", href: `${LIST}/${id}` } };
+      await comeBack(page);
+      const ready = page.getByTestId("research-ready");
+      await expect(ready).toContainText("Your report is ready.");
+      await expect(form).toBeVisible();
+      await expect(page.getByTestId("issue-card"), "the list is read again by itself").toHaveCount(3);
+      await scan(page, `the ready card at ${width} px`);
+      await pictures(page, "ready", width);
+      at.state = FREE;
+      await page.reload(); // the state of the server's own first answer: ready still, then the form alone
+      await expect(ready).toHaveCount(0);
+      await pictures(page, "list", width, true);
+      at.state = { ...FREE, now: { kind: "ready", title: "Georgia — Resolution", href: `${LIST}/${id}` } };
+      await comeBack(page);
+      await ready.getByRole("link", { name: "Open the report" }).click();
+      await page.waitForURL((u) => u.pathname === `${LIST}/${id}`);
+    });
+
+    test(`it failed at ${width} px: the reason, one button, and the same request goes again`, async ({ page }) => {
+      await store(asked("Armenia", 18), { body: BODY });
+      await store(asked("Uzbekistan", 19));
+      await store(asked("Uzbekistan", 20), { status: "refused", reason: "plan_limit" });
+      const { request } = await store(asked("Georgia", 21, { topic: "resolution" }), { status: "refused", reason: "no_answer" });
+      await logIn(page);
+      const failed = { now: { kind: "failed", request, title: "Georgia — Resolution", reason: "One part of the work stopped before it was finished, so there was no complete report to show." } };
+      const at = await site(page, failed);
+      await page.goto(LIST);
+      const card = page.getByTestId("research-failed");
+      await expect(card).toHaveText(`Georgia — Resolution${failed.now.reason}Try againStarts the same report anew.Delete`);
+      const [again, away] = await Promise.all(["Try again", "Delete"].map(async (name) => (await card.getByRole("button", { name }).boundingBox())!));
+      expect(away.y, "Delete lies below Try again").toBeGreaterThanOrEqual(again.y + again.height);
+      await expect(page.getByTestId("research-form"), "the form is open").toBeVisible();
+      await expect(page.getByTestId("research-fold").locator("summary"), "the newest attempt is not in it").toHaveText("2 earlier attempts did not finish");
+      await scan(page, `a failed attempt at ${width} px`);
+      await pictures(page, "failed", width, true);
+
+      // nothing can start: both buttons are off and say when
+      at.state = { ...at.state, refusal: "Today's reports are used up. The next can start after midnight." };
+      await comeBack(page);
+      await expect(page.getByTestId("research-when")).toHaveText("Today's reports are used up. The next can start after midnight.");
+      for (const name of ["Start research", "Try again"]) await expect(page.getByRole("button", { name })).toBeDisabled();
+      await scan(page, `nothing can start at ${width} px`);
+      await pictures(page, "held", width);
+      at.state = { ...FREE, ...failed };
+      await comeBack(page);
+
+      // refused at the press, then accepted
+      at.press = { status: 429, json: { error: "Two reports start at least 15 minutes apart. The next can start at 16:01." } };
+      await card.getByRole("button", { name: "Try again" }).click();
+      await expect(card.getByRole("alert")).toHaveText("Two reports start at least 15 minutes apart. The next can start at 16:01.");
+      at.press = { status: 202, json: { started: true, unsure: "GitHub did not answer, so it is not yet known whether the work has started." } };
+      await card.getByRole("button", { name: "Try again" }).click();
+      await expect(page.getByTestId("research-running").getByRole("heading")).toHaveText("Georgia — Resolution");
+      await expect(page.getByTestId("research-note")).toContainText("not yet known");
+      expect(at.sent, "the same request, nothing filled in").toEqual([{ again: request }, { again: request }]);
+    });
+  });
+}
+
+test("a site that cannot start says so at the button, and its own routes agree", async ({ page }) => {
   await logIn(page);
   await page.goto(LIST);
-  await expect(page.getByTestId("research-empty")).toHaveText("No report yet");
-  await page.getByRole("button", { name: "New report" }).click();
-  const form = page.getByTestId("research-form");
-  await expect(form.getByRole("radio", { name: "English" })).toBeChecked();
-  await expect(form.getByRole("radio", { name: "Overview" })).toBeChecked();
-  await expect(form.getByRole("radio")).toHaveCount(2);
-  await expect(form).not.toContainText("Georgian");
-  await expect(form).toContainText("is sent to a web search");
-  await expect(form.getByRole("button")).toHaveText(["Save request"]);
-  await expect(form.getByRole("combobox", { name: "Topic" }).locator("option")).toHaveText(["Resolution", "Supervision", "Deposit insurance", "Emergency liquidity", "Crypto", "Payments", "AML", "In my own words"]);
-
-  // an empty country: nothing is sent, and the route refuses it too
-  await form.getByRole("button", { name: "Save request" }).click();
-  await expect(form.getByRole("alert")).toHaveText("Name a country.");
-  const direct = await page.context().request.post(ROUTE, { data: { mode: "overview", language: "en", country: "", topic: "aml" } });
-  expect([direct.status(), await direct.json()]).toEqual([400, { error: "Name a country." }]);
-
-  await form.getByLabel("Country").fill("Sampleland");
-  await expect(form.getByRole("alert"), "an answered complaint goes").toHaveCount(0);
-  await form.getByRole("combobox", { name: "Topic" }).selectOption({ label: "In my own words" });
-  await form.getByLabel("Topic in your own words").fill("Rules for small banks");
-  await form.getByLabel("What interests me most").fill("Which banks are small ones?\nWho decides it?");
-  await scan(page, "the form");
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-  await page.screenshot({ path: "test-results/screens/research-form-light-375.png", fullPage: true, style: NO_BAR, animations: "disabled" });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
-  await page.screenshot({ path: "test-results/screens/research-form-light-1440.png", fullPage: true, animations: "disabled" });
-  const [saved] = await Promise.all([page.waitForRequest((r) => r.url().endsWith(ROUTE)), form.getByRole("button", { name: "Save request" }).click()]);
-  expect(saved.postDataJSON()).toMatchObject({ topic: null, own_topic: "Rules for small banks", focus: "Which banks are small ones? Who decides it?" });
-  await expect(page.getByTestId("research-saved")).toHaveText("Saved, not started. Request id: 00000000-0000-4000-8000-000000000601");
-  await expect(page.getByTestId("issue-card")).toHaveText([/^OverviewNot run yetSampleland — Rules for small banksRequest 00000000-0000-4000-8000-000000000601/]);
+  await expect(page.getByTestId("research-when"), "the route itself").toHaveText("Start is not set up on this site.");
+  await expect(page.getByRole("button", { name: "Start research" })).toBeDisabled();
+  const direct = async (data: object) => { const r = await page.context().request.post(START, { data }); return [r.status(), await r.json()]; };
+  expect(await direct({ country: "", topic: "aml" })).toEqual([400, { error: "Name a country." }]);
+  expect(await direct({ country: "Sampleland", topic: "aml", mode: "probe" })).toEqual([400, { error: "The request could not be read." }]);
+  expect(await direct({ country: "Sampleland", topic: "aml" })).toEqual([503, { error: "Start is not set up on this site." }]);
+  await page.reload();
+  await expect(page.getByTestId("research-empty"), "nothing was stored").toHaveText("Your reports will appear here.");
 });
 
 test("viewer not found: neither page nor route says a word of Research, and the tables are not even asked", async ({ page, context }) => {
@@ -334,82 +559,23 @@ test("viewer not found: neither page nor route says a word of Research, and the 
       const body = await (await context.request.get(address)).text();
       expect(Object.keys((await counts()).detail).filter((shape) => shape.includes("research")), `${role} ${address}: no read`).toEqual([]);
       expect(body, `${role} ${address}`).toContain("could not be found");
-      for (const word of ["Research", "New report", "Sampleland", "Meridia"]) expect(body, `${role} ${address}: "${word}"`).not.toContain(word);
+      for (const word of ["Research", "New report", "Start research", "Sampleland", "Meridia"]) expect(body, `${role} ${address}: "${word}"`).not.toContain(word);
     }
     await post("/__fake/counts");
-    const answer = await context.request.post(ROUTE, { data: { mode: "overview", language: "en", country: "Sampleland", topic: "aml" } });
+    const answer = await context.request.post(START, { data: { country: "Sampleland", topic: "aml" } });
     expect([answer.status(), Object.keys((await counts()).detail).filter((shape) => shape.includes("research"))], role).toEqual([404, []]);
   }
 });
 
-// ── T8: Start and Delete ───────────────────────────────────────────────────────────────────────────────────────────
-// The site under test has no GitHub token, so its own route can start nothing. The start checks answer the route in the
-// browser; what the route itself decides is in tests/research-generate.test.ts.
-const START = "/api/research/start";
-const DELETE = "/api/research/delete";
-/** Answers the start route in the browser and keeps what it was asked. */
-async function answerStart(page: Page, look: { status: number; json: object }, press: { status: number; json: object } = { status: 202, json: { started: true } }) {
-  const sent: unknown[] = [];
-  await page.route(`**${START}**`, (route) => {
-    const r = route.request();
-    sent.push(r.method() === "GET" ? new URL(r.url()).search : r.postDataJSON());
-    return route.fulfill(r.method() === "GET" ? look : press);
-  });
-  return sent;
-}
-
-test("start: asked only when pressed, what it uses is shown, and only the confirmation starts it", async ({ page }) => {
-  const { request } = await store(asked("Sampleland", 22));
-  await logIn(page);
-  const sent = await answerStart(page, { status: 200, json: { cost: 1, left: 6, limit: 6, refusal: null } });
-  await page.goto(LIST);
-  const actions = page.getByTestId("research-actions");
-  await expect(actions.getByRole("button")).toHaveText(["Start", "Delete"]);
-  expect(sent, "opening the page asks nothing").toEqual([]);
-  await actions.getByRole("button", { name: "Start" }).click();
-  await expect(page.getByTestId("research-allowance")).toHaveText("This report uses 1 of the 6 units left today. One report runs at a time, and starts are 15 minutes apart. Start it?");
-  await scan(page, "the confirmation of a start");
-  await page.screenshot({ path: "test-results/screens/research-start-light-375.png", fullPage: true });
-  await actions.getByRole("button", { name: "Not now" }).click();
-  expect(sent, "looking starts nothing").toEqual([`?request=${request}`]);
-  await actions.getByRole("button", { name: "Start" }).click();
-  await actions.getByRole("button", { name: "Start report" }).click();
-  await expect(actions).toHaveText("Started. The report is shown here when the run has ended. Open this page again later.");
-  expect(sent.at(-1), "the id and nothing else").toEqual({ request });
-  expect(sent).toHaveLength(3);
-});
-
-test("start refused: the reason in one sentence and no way to start; a site without a token says so", async ({ page }) => {
-  await store(asked("Sampleland", 22));
-  await logIn(page);
-  await page.goto(LIST);
-  const actions = page.getByTestId("research-actions");
-  await actions.getByRole("button", { name: "Start" }).click();
-  await expect(actions.getByRole("alert"), "the route itself").toHaveText("Start is not set up on this site.");
-  const why = "Another Research run is going on. Start this one when it has ended.";
-  await answerStart(page, { status: 200, json: { cost: 1, left: 5, limit: 6, refusal: why } });
-  await actions.getByRole("button", { name: "Start" }).click();
-  await expect(page.getByTestId("research-allowance")).toHaveText(why);
-  await expect(actions.getByRole("button")).toHaveText(["Close"]);
-  await page.unroute(`**${START}**`);
-  // the state changed between the look and the press
-  await answerStart(page, { status: 200, json: { cost: 1, left: 1, limit: 6, refusal: null } }, { status: 429, json: { error: why } });
-  await actions.getByRole("button", { name: "Close" }).click();
-  await actions.getByRole("button", { name: "Start" }).click();
-  await expect(page.getByTestId("research-allowance")).toContainText("uses 1 of the 1 unit left today");
-  await actions.getByRole("button", { name: "Start report" }).click();
-  await expect(actions.getByRole("alert")).toHaveText(why);
-});
-
-test("delete: a report goes with its request after a confirmation, from its page and from the list", async ({ page }) => {
+test("delete: a report goes with its request after a confirmation, from its own page", async ({ page }) => {
   test.setTimeout(90_000);
   const { id } = await store(asked("Firstland", 20), { body: BODY });
-  await store(asked("Secondland", 21), { status: "refused", reason: "plan_limit" });
+  await store(asked("Secondland", 21), { body: BODY });
   await logIn(page);
   await page.goto(`${LIST}/${id}`);
-  const actions = page.getByTestId("research-actions");
+  const actions = page.getByTestId("research-delete");
   await actions.getByRole("button", { name: "Delete" }).click();
-  await expect(actions).toContainText("Delete this report and its request? This cannot be undone.");
+  await expect(actions).toContainText("Delete this report? This cannot be undone.");
   await scan(page, "the confirmation of a delete");
   await actions.getByRole("button", { name: "Keep" }).click();
   await page.reload();
@@ -420,25 +586,24 @@ test("delete: a report goes with its request after a confirmation, from its page
   await expect(page.getByTestId("issue-card")).toHaveCount(1);
   await expect(page.getByTestId("issue-card")).toContainText("Secondland");
   expect(await (await page.context().request.get(`${LIST}/${id}`)).text(), "its address").toContain("could not be found");
-
-  await actions.getByRole("button", { name: "Delete" }).click();
-  await actions.getByRole("button", { name: "Delete report" }).click();
-  await expect(page.getByTestId("research-empty"), "the refused one, with its request").toHaveText("No report yet");
 });
 
-test("delete a request that never ran: after a confirmation it is gone and the others stay", async ({ page }) => {
-  await store(asked("Firstland", 20));
-  await store(asked("Secondland", 21));
+test("delete: the only attempt, which failed, goes from its own card and leaves the empty page", async ({ page }) => {
+  await store(asked("Sampleland", 20), { status: "refused", reason: "no_answer" });
   await logIn(page);
   await page.goto(LIST);
-  const first = page.getByRole("group", { name: "Firstland — Supervision" });
-  await first.getByRole("button", { name: "Delete" }).click();
-  await expect(first).toContainText("Delete this request? This cannot be undone.");
-  // every button is a full tap target on a phone
-  for (const button of await page.getByTestId("research-actions").getByRole("button").all()) expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  await first.getByRole("button", { name: "Delete request" }).click();
-  await expect(page.getByTestId("issue-card")).toHaveCount(1);
-  await expect(page.getByTestId("issue-card")).toContainText("Secondland");
+  const card = page.getByTestId("research-failed");
+  await expect(card).toContainText("Sampleland — Supervision");
+  await card.getByRole("button", { name: "Delete" }).click();
+  await expect(card).toContainText("Delete this attempt? This cannot be undone.");
+  await scan(page, "the confirmation on a failed attempt");
+  await card.getByRole("button", { name: "Delete attempt" }).click();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByTestId("research-form")).toBeVisible();
+  await page.reload();
+  await expect(page.getByTestId("research-empty")).toHaveText("Your reports will appear here.");
+  await expect(card).toHaveCount(0);
+  await expect(page.getByTestId("research-fold")).toHaveCount(0);
 });
 
 test("a viewer's start and delete are not found, and nothing is read or deleted", async ({ page, context }) => {
@@ -449,7 +614,7 @@ test("a viewer's start and delete are not found, and nothing is read or deleted"
     await be(role);
     await post("/__fake/counts");
     const answers = [
-      await context.request.get(`${START}?request=${request}`), await context.request.post(START, { data: { request } }),
+      await context.request.get(STATE), await context.request.post(START, { data: { again: request } }),
       await context.request.post(DELETE, { data: { request } }), await context.request.get(DELETE),
     ];
     for (const answer of answers) expect([answer.status(), await answer.json()], role).toEqual([404, { error: "Not found." }]);
@@ -457,20 +622,18 @@ test("a viewer's start and delete are not found, and nothing is read or deleted"
   }
   await be("owner");
   await page.goto(LIST);
-  await expect(page.getByTestId("issue-card"), "still stored").toHaveCount(1);
+  await expect(page.getByTestId("research-failed"), "still stored").toContainText("Sampleland");
 });
 
-test("before the tables exist everything fails closed: an empty list, not found, and a request that says it was not saved", async ({ page, context }) => {
+test("before the tables exist everything fails closed: an empty list, not found, and a form that starts nothing", async ({ page, context }) => {
   await store(asked("Sampleland", 20), { body: BODY });
   await post("/__fake/research?missing=1");
   await logIn(page);
   await page.goto(LIST);
   await expect(page.getByTestId("research-empty")).toHaveText("No report can be shown: the stored reports could not be read.");
-  await page.getByRole("button", { name: "New report" }).click();
-  await page.getByLabel("Country").fill("Sampleland");
-  await page.getByRole("button", { name: "Save request" }).click();
-  await expect(page.getByTestId("research-form").getByRole("alert")).toHaveText("The request could not be saved. Nothing was stored and nothing was started.");
-  await expect(page.getByTestId("research-saved")).toHaveCount(0);
+  await expect(page.getByTestId("research-form")).toBeVisible();
+  const state = await context.request.get(STATE);
+  expect([state.status(), await state.json()]).toEqual([502, { error: "The stored requests could not be read." }]);
   for (const address of [`${LIST}/1`, `${LIST}/999`, `${LIST}/abc`, `${LIST}/1%20or%201=1`]) {
     const body = await (await context.request.get(address)).text();
     expect(body, address).toContain("could not be found");

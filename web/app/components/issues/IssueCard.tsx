@@ -13,15 +13,17 @@ export const CARD_GRID = "grid auto-rows-fr grid-cols-1 gap-[var(--card-gap)] md
 type Props = {
   /** null: there is nothing to open, and the card is no link. */
   href: string | null;
-  label: string | null;
+  label: React.ReactNode;
   /** The quiet word on the right: "Draft", "Refused"; null for none. */
   state: string | null;
   title: string;
   point: string | null | undefined;
   facts: string[];
+  /** Room for a point that is one whole sentence: four lines in the place of two. */
+  roomy?: boolean;
 };
 
-export default function IssueCard({ href, label, state, title, point, facts }: Props) {
+export default function IssueCard({ href, label, state, title, point, facts, roomy = false }: Props) {
   // no colour transition: half-way through a change of theme the text would be unreadable (as lib/nav.ts SEGMENT)
   const card = (
     <Card className="h-full gap-2 p-[var(--card-pad)] shadow-none group-hover:border-[var(--ctl-border-hover)] sm:p-[var(--card-pad-wide)]">
@@ -35,7 +37,7 @@ export default function IssueCard({ href, label, state, title, point, facts }: P
       </span>
       <h2 className="type-card-title break-words">{title}</h2>
       {point ? (
-        <p className="line-clamp-2 text-sm leading-snug break-words text-ink-2" data-testid="issue-card-point">
+        <p className={`${roomy ? "line-clamp-4" : "line-clamp-2"} text-sm leading-snug break-words text-ink-2`} data-testid="issue-card-point">
           {point}
         </p>
       ) : null}
