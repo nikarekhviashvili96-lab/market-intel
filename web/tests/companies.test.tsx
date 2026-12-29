@@ -9,7 +9,7 @@ import CompanyList from "@/app/companies/CompanyList";
 import { companiesTables } from "@/e2e/companies-sample";
 import { listRows, noFiguresBecause, readingNote } from "@/lib/companies/list";
 import { loadCompany, loadList, parseCompany, type Listed, type MeasureRow, type Stored } from "@/lib/companies/load";
-import { checkSummary, summarySentences, type SummaryFacts } from "@/lib/companies/summary";
+import { checkSummary, summarySentences, writeSummary, type SummaryFacts } from "@/lib/companies/summary";
 import { buildPage, LINE_ORDER, MEASURE_ORDER, PICTURE, type Row } from "@/lib/companies/view";
 import { long, longMoney, plainDays, short, SHORT_REASONS } from "@/lib/companies/words";
 
@@ -27,6 +27,30 @@ function tool(): Stored {
     company, rests, reading: null, documents: of("documents", company.id), figures: of("figures_current", company.id), checks: of("checks_current", company.id),
     measures: of("measures_current", company.id), definitions: tables.measure_definitions, lines: tables.lines,
   }) as unknown as Stored;
+}
+/** A data API over these rows that answers at most 1,000 at a time, as the real one does (supabase/config.toml, max_rows). */
+function api(rowsOf: Record<string, Record<string, unknown>[]>) {
+  const from = (table: string) => {
+    const tests: ((r: Record<string, unknown>) => boolean)[] = [];
+    const orders: [string, number][] = [];
+    let [start, end, counted] = [0, Infinity, false];
+    const compare = (a: unknown, b: unknown) => (typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b)));
+    const query = {
+      select: (_: string, how?: { count?: string }) => ((counted = how?.count === "exact"), query),
+      eq: (c: string, v: unknown) => (tests.push((r) => r[c] === v), query),
+      neq: (c: string, v: unknown) => (tests.push((r) => r[c] !== v), query),
+      in: (c: string, v: unknown[]) => (tests.push((r) => v.includes(r[c])), query),
+      order: (c: string, how?: { ascending?: boolean }) => (orders.push([c, how?.ascending === false ? -1 : 1]), query),
+      limit: (n: number) => ((end = start + n - 1), query),
+      range: (a: number, b: number) => (([start, end] = [a, b]), query),
+      then: (done: (answer: unknown) => unknown) => {
+        const all = rowsOf[table].filter((r) => tests.every((t) => t(r))).sort((a, b) => orders.reduce((found, [c, way]) => found || way * compare(a[c], b[c]), 0));
+        return Promise.resolve({ data: all.slice(start, Math.min(end + 1, start + 1000)), error: null, count: counted ? all.length : null }).then(done);
+      },
+    };
+    return query;
+  };
+  return { schema: () => ({ from }) } as never;
 }
 const page = buildPage(tool());
 const html = renderToStaticMarkup(<CompanyView page={page} />);
@@ -99,6 +123,26 @@ describe("the stored rows on the page", () => {
     expect(dom(html).querySelector('[data-testid="checks"]')!.textContent).toContain(`${page.checks.passed} checks passed and 5 checks could not run`);
   });
 
+  it("a figure is marked when any report that gives this same value has the failed check, as in the job (C10)", () => {
+    const stored = tool();
+    // the 2025 failure stays only in the older of the two reports that give the figures of 2025; the newer one did not run it
+    const [older, newer] = page.checks.failed[0].reports.map((n) => stored.documents.find((d) => d.link === page.reports[n].href)!.id).reverse();
+    for (const c of stored.checks) if (c.document_id === newer && c.status === "failed") c.status = "not checked";
+    expect(stored.checks.filter((c) => c.status === "failed").map((c) => c.document_id)).toEqual([older]);
+    const assets = row(buildPage(stored).more.statements.find((s) => s.name === "balance sheet")!.rows, "total_assets");
+    expect(assets.cells[3].failed).toEqual(["the balance sheet balances"]);
+    // revenue was restated: the older report gives another value, so its failure does not touch the shown one
+    expect(row(buildPage(stored).more.statements.find((s) => s.name === "income")!.rows, "revenue").cells[3].failed).toEqual([]);
+  });
+
+  it("a failure at a quarter's end is in the summary too (C3)", () => {
+    const stored = tool();
+    for (const c of stored.checks) if (c.status === "failed") c.status = "passed";
+    const quarter = stored.documents.find((d) => d.kind === "quarterly")!;
+    Object.assign(stored.checks.find((c) => c.document_id === quarter.id && c.period_end === quarter.period_end && c.name === "the balance sheet balances")!, { status: "failed", difference: 5_000_000 });
+    expect(buildPage(stored).summary!.at(-1)).toBe("An audit check failed for the period to Sep 30, 2026, “the balance sheet balances”: read the figures with care.");
+  });
+
   it("a failure is over only when a later report ran the same check for the same days and passed", () => {
     const stored = tool();
     const failures = stored.checks.filter((c) => c.status === "failed");
@@ -156,6 +200,12 @@ describe("the stored rows on the page", () => {
     expect(page.more.measures.map((r) => r.id)).not.toContain("market_value");
     expect(html).toContain(`With the stored close of ${priced.day}`);
     expect(priced.day).toMatch(/, 20\d\d$/);
+    const older = tool(); // an older year keeps the close it was calculated with (C2)
+    for (const m of older.measures) if (m.close_day !== null && m.basis === "fiscal year") m.close_day = "2025-03-04";
+    expect(buildPage(older).more.priced!.day).toBe(priced.day);
+    const newest = tool();
+    for (const m of newest.measures) if (m.close_day !== null && m.basis === "last twelve months") m.close_day = "2027-01-05";
+    expect(buildPage(newest).more.priced!.day).toBe("Jan 5, 2027");
     const stored = tool();
     for (const m of stored.measures.filter((one) => one.close_day !== null)) Object.assign(m, { close_day: null, close_price: null, value: null, reason: "no stored price" });
     const without = buildPage(stored);
@@ -209,9 +259,9 @@ describe("the summary (REQ-2617, AC-2619)", () => {
   it("every sentence form passes its own check, with at most three sentences", () => {
     const growths = [line(0.1, 0.1, 0.1, 0.1, 0.1), line(null, null, null, null, 0.2), line(0, 0, 0, 0, 0), line(0.1, 0.1, 0.1, 0.05, -0.31), line(0.1, 0.1, 0.1, -0.05, 3.2), line(null, null, null, null, null)];
     const margins = [line(0.1, 0.2, 0.3, 0.2, 0.2), line(0.1, 0.2, 0.3, 0.2, 0.4), line(0.1, 0.2, 0.3, 0.2, -0.05), line(0.1, 0.1, 0.1, 0.1, 0.1), line(null, null, null, 0.1, 0.2), line(null, null, 0.3, 0.1, 0.2), line(null, null, null, null, null)];
-    const debts = [line(1, 1, 1, 1, 2.35e9), line(1, 1, 1, 1, -4e8), line(1, 1, 1, 1, 0), line(1, 1, 1, 1, null), line(1, 1, 1, 1, 320_000)];
-    const failures: SummaryFacts["failed"][] = [[], [{ name: "the parts of total equity add up", year: 2026 }], [{ name: "the balance sheet balances", year: 2026 }, { name: "the cash flows add up to the change in cash", year: 2024 }]];
-    const revenues = [facts().revenue, line(1, 1, 1, 1, null), line(1, 1, 1, 1, 450_000)];
+    const debts = [line(1, 1, 1, 1, 2.35e9), line(1, 1, 1, 1, -4e8), line(1, 1, 1, 1, 0), line(1, 1, 1, 1, null), line(1, 1, 1, 1, 320_000), line(1, 1, 1, 1, -320_000)];
+    const failures: SummaryFacts["failed"][] = [[], [{ name: "the parts of total equity add up", when: "fiscal 2026" }], [{ name: "the balance sheet balances", when: "the period to Sep 30, 2026" }, { name: "the cash flows add up to the change in cash", when: "fiscal 2024" }]];
+    const revenues = [facts().revenue, line(1, 1, 1, 1, null), line(1, 1, 1, 1, 450_000), line(1, 1, 1, 1, 0)];
     const shapes = new Set<string>();
     for (const revenue of revenues) for (const growth of growths) for (const margin of margins) for (const netDebt of debts) for (const failed of failures) {
       const sentences = summarySentences({ revenue, growth, margin, netDebt, failed });
@@ -223,8 +273,26 @@ describe("the summary (REQ-2617, AC-2619)", () => {
     expect(shapes.size).toBeGreaterThanOrEqual(25);
   });
 
+  it("a year without revenue has words of its own, and the failed check stays (C5)", () => {
+    const none = summarySentences(facts({ revenue: line(1, 1, 1, 1, 0), growth: line(0.1, 0.1, 0.1, 0.1, -1), margin: line(null, null, null, null, null), failed: [{ name: "the balance sheet balances", when: "fiscal 2026" }] }));
+    expect(none).toEqual(["The reports give a revenue of zero for fiscal 2026.", "An audit check failed for fiscal 2026, “the balance sheet balances”: read the figures with care."]);
+  });
+  it("a refused sentence is left out and never takes the failed check with it (C5)", () => {
+    const failure = "An audit check failed for fiscal 2026, “the balance sheet balances”: read the figures with care.";
+    expect(writeSummary(["It is cheap.", "Operating margin was 10.0%.", failure])).toEqual(["Operating margin was 10.0%.", failure]);
+    expect(writeSummary(["It is cheap."])).toBeNull();
+    // a check whose own name is refused is still told
+    expect(writeSummary(["It is cheap.", "An audit check failed for fiscal 2026, “the price adds up”: read the figures with care."])).toEqual(["An audit check failed: read the figures with care."]);
+  });
+  it("the sentence on debt says when it was so (C6)", () => {
+    expect(summarySentences(facts()).at(-1)).toBe("At the end of fiscal 2026 it had $800 million of debt after taking off its cash and short-term investments.");
+    expect(summarySentences(facts({ netDebt: line(1, 1, 1, 1, -4e8) })).at(-1)).toBe("At the end of fiscal 2026 it had more cash and short-term investments than debt, by $400 million.");
+    expect(summarySentences(facts({ netDebt: line(1, 1, 1, 1, 320_000) })).at(-1)).toContain("it had less than $1 million of debt after");
+    expect(summarySentences(facts({ netDebt: line(1, 1, 1, 1, 0) })).at(-1)).toBe("At the end of fiscal 2026 its debt and its cash and short-term investments were equal.");
+  });
+
   it("the name of every audit check passes too", () => {
-    for (const name of new Set(tables.checks_current.map((c) => String(c.name)))) expect(checkSummary(summarySentences(facts({ failed: [{ name, year: 2026 }] }))), name).toBeNull();
+    for (const name of new Set(tables.checks_current.map((c) => String(c.name)))) expect(checkSummary(summarySentences(facts({ failed: [{ name, when: "fiscal 2026" }] }))), name).toBeNull();
   });
 
   it.each([
@@ -241,13 +309,13 @@ describe("the summary (REQ-2617, AC-2619)", () => {
   });
   it("a text that does not pass is not shown", () => {
     const shown = renderToStaticMarkup(<CompanyView page={{ ...page, summary: null }} />);
-    expect(shown).toContain("did not pass its check");
+    expect(shown).toContain("passed its check");
     expect(shown).not.toContain("Revenue grew");
   });
 });
 
 describe("numbers and days", () => {
-  it.each([[10_240_000_000, "10.24bn", "$10.24 billion"], [-720_000_000, "−720M", "−$720 million"], [0, "0", "$0"], [999_700_000, "1.00bn", "$1.00 billion"], [681_000_000_000, "681.0bn", "$681.0 billion"], [2_500_000, "2.5M", "$2.5 million"], [4_000, "0.004M", "$0.004 million"], [1_250_000_000_000, "1.25trn", "$1.25 trillion"]])("%d", (value, inCell, inText) => {
+  it.each([[10_240_000_000, "10.24bn", "$10.24 billion"], [-720_000_000, "−720M", "−$720 million"], [0, "0", "$0"], [999_700_000, "1.00bn", "$1.00 billion"], [681_000_000_000, "681.0bn", "$681.0 billion"], [2_500_000, "2.5M", "$2.5 million"], [4_000, "4,000", "$4,000"], [450, "450", "$450"], [-450_000, "−450,000", "−$450,000"], [999_700, "1.0M", "$1.0 million"], [1_250_000_000_000, "1.25trn", "$1.25 trillion"]])("%d", (value, inCell, inText) => {
     expect([short(value, "money"), longMoney(value)]).toEqual([inCell, inText]);
   });
   it("a share, a ratio and a day in a note", () => {
@@ -271,6 +339,18 @@ describe("the list (AC-2625)", () => {
     expect(listRows({ ...listed(), readings: [failed, ...listed().readings] })[0].note).toBe("Could not be refreshed on Dec 29, 2026; what was stored before is shown. Nothing new was read.");
     expect(readingNote({ ...failed, outcome: "stored", detail: "The SEC now gives other figures for 2 of the reports already stored; the figures stored first were kept." })).toMatch(/^The SEC now gives/);
   });
+  it("asking again for a company that is there is no failed refresh (C1)", () => {
+    const [company] = listed().companies;
+    const again = { addition_id: "z", company_id: company.id, ended_at: "2026-12-29T06:00:00Z", outcome: "already on the site", detail: "This company is already on the site." };
+    expect(listRows({ ...listed(), readings: [again, ...listed().readings] })[0].note).toBeNull();
+    const failed = { ...again, addition_id: null, ended_at: "2026-12-28T06:00:00Z", outcome: "failed", detail: "Nothing new was read." };
+    expect(listRows({ ...listed(), readings: [again, failed, ...listed().readings] })[0].note, "the failure behind it is still told").toContain("Could not be refreshed on Dec 28, 2026");
+  });
+  it("an older wish does not come back when the newest one for its ticker was answered (C4)", () => {
+    const wishes = [{ id: "new", ticker: "OLDNAME", created_at: "2026-12-28T10:00:00Z" }, { id: "old", ticker: "OLDNAME", created_at: "2026-12-27T10:00:00Z" }];
+    const readings = [{ addition_id: "new", company_id: listed().companies[0].id, ended_at: "2026-12-28T11:00:00Z", outcome: "already on the site", detail: null }];
+    expect(listRows({ ...listed(), readings, wishes })).toHaveLength(2);
+  });
   it("two wishes for one ticker are one row, the newest; one that is on the site is none", () => {
     const wishes = [{ id: "b", ticker: "ZZ.A", created_at: "2026-12-28T10:00:00Z" }, { id: "a", ticker: "ZZ-A", created_at: "2026-12-27T10:00:00Z" }, { id: "c", ticker: "ZZTOOL", created_at: "2026-12-28T10:00:00Z" }];
     expect(listRows({ ...listed(), readings: [], wishes }).slice(2).map((r) => [r.id, r.name])).toEqual([["b", "ZZ.A"]]);
@@ -291,6 +371,39 @@ describe("the address and the reads", () => {
     expect(parseCompany("brk.b")).toEqual({ ticker: "BRK-B" });
     expect(parseCompany("00000000-0000-4000-8000-00000000000A")).toEqual({ id: "00000000-0000-4000-8000-00000000000a" });
     for (const bad of ["", "a b", "x,y", "%", "..", "ticker=eq.1", "A".repeat(16), "%27"]) expect(parseCompany(bad), bad).toBeNull();
+  });
+  const TOOL = tables.company_list.find((c) => c.ticker === "ZZTOOL")!;
+  it("all of a company's figures are read, however many, though one answer holds at most 1,000 rows (C9)", async () => {
+    const figures = Array.from({ length: 3_000 }, (_, i) => ({ ...tables.figures_current[0], id: i + 1, company_id: TOOL.id }));
+    const links = figures.map((f) => ({ measure_id: tables.measures_current[0].id, figure_id: f.id, company_id: TOOL.id }));
+    const found = await loadCompany(api({ ...tables, figures_current: figures, measure_figures: links }), { ticker: "ZZTOOL" });
+    if (found.is !== "company") throw new Error(found.is);
+    expect(found.stored.figures.map((f) => f.id)).toEqual(figures.map((f) => f.id));
+    expect(found.stored.rests.get(Number(tables.measures_current[0].id))).toHaveLength(3_000);
+  });
+  it("the list reads every reading: an old company's failure is not lost behind 1,000 newer rows (C8)", async () => {
+    const other = Array.from({ length: 2_500 }, (_, i) => ({ id: 1_000 + i, addition_id: null, company_id: tables.company_list[1].id, ended_at: new Date(Date.UTC(2027, 0, 1, 0, i)).toISOString(), outcome: "stored", detail: null }));
+    const failed = { id: 900, addition_id: null, company_id: TOOL.id, ended_at: "2026-12-30T06:00:00Z", outcome: "failed", detail: "Nothing new was read." };
+    const listed = (await loadList(api({ ...tables, readings: [...tables.readings, failed, ...other] })))!;
+    expect(listed.readings).toHaveLength(tables.readings.length + 2_501);
+    expect(listed.readings[0].ended_at, "the newest first").toBe(other.at(-1)!.ended_at);
+    expect(listRows(listed).find((r) => r.id === TOOL.id)!.note).toContain("Could not be refreshed on Dec 30, 2026");
+  });
+  it("the page passes over the answer to a second wish when it takes the newest reading (C1)", async () => {
+    const again = { id: 901, addition_id: null, company_id: TOOL.id, ended_at: "2026-12-30T06:00:00Z", outcome: "already on the site", detail: "This company is already on the site." };
+    const found = await loadCompany(api({ ...tables, readings: [...tables.readings, again] }), { ticker: "ZZTOOL" });
+    expect(found.is === "company" && found.stored.reading?.outcome).toBe("stored");
+  });
+  it("a wish that was answered leads to its company, under its old ticker or that of another share class (C4)", async () => {
+    const wish = { id: "00000000-0000-4000-8000-00000000abcd", ticker: "ZZ.OLD", created_at: "2026-12-20T10:00:00Z" };
+    const later = { ...wish, id: "00000000-0000-4000-8000-00000000abce", created_at: "2026-12-29T10:00:00Z" };
+    const answered = { id: 902, addition_id: wish.id, company_id: TOOL.id, ended_at: "2026-12-20T11:00:00Z", outcome: "already on the site", detail: null };
+    for (const additions of [[wish], [wish, later]]) {
+      const found = await loadCompany(api({ ...tables, additions, readings: [...tables.readings, answered] }), { ticker: "ZZ-OLD" });
+      expect(found.is === "company" && found.stored.company.name).toBe("Invented Tools Company");
+    }
+    const waiting = await loadCompany(api({ ...tables, additions: [wish] }), { ticker: "ZZ-OLD" });
+    expect(waiting).toMatchObject({ is: "waiting", ticker: "ZZ.OLD", reading: null });
   });
   it("a database that refuses (the schema not yet opened to the site) is said, never thrown", async () => {
     const refuse: unknown = new Proxy(() => {}, { get: (_, name) => (name === "then" ? (done: (a: unknown) => void) => done({ data: null, error: { code: "PGRST106", message: "secret text" } }) : refuse), apply: () => refuse });

@@ -44,7 +44,7 @@ export default function CompanyView({ page }: { page: Page }) {
     <ExplainFrame reports={reports}>
       <div className={CARD_GRID}>
         <CardBlock title="In short" data-testid="summary">
-          {page.summary?.length ? <p className="max-w-3xl text-[15px] leading-relaxed">{page.summary.join(" ")}</p> : <p className="type-body text-ink-2">No summary: the text put together from the figures did not pass its check.</p>}
+          {page.summary?.length ? <p className="max-w-3xl text-[15px] leading-relaxed">{page.summary.join(" ")}</p> : <p className="type-body text-ink-2">No summary: no sentence put together from the figures passed its check.</p>}
         </CardBlock>
 
         <SectionCard label="Business" title="Business" caption="Tap a name to read what it means, how it was worked out and where the figures stand.">
@@ -191,7 +191,7 @@ function More({ page: { more, reports, years, twelve } }: { page: Page }) {
           </div>
           {more.priced ? (
             <div className="flex flex-col gap-1" data-testid="more-priced">
-              <h3 className={SUB}>With the stored close of {more.priced.day}</h3>
+              <h3 className={SUB}>With the stored close{more.priced.day ? ` of ${more.priced.day}` : ""}</h3>
               <YearTable label="With the stored close" rows={more.priced.rows} periods={[more.priced.period]} />
               <FailedNote rows={more.priced.rows} />
             </div>

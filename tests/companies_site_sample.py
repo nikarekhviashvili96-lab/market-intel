@@ -2,8 +2,8 @@
 
 Runs the real job (ingest/companies/job.py) on an invented SEC and writes what the tables would then hold to
 web/tests/fixtures/companies-sample.json, so that the pages are tested on rows as the job makes them. No company, number or filing
-in it is a real one. Started by hand after a change of the registry or of the job; the file is read by web/e2e/fake-supabase.ts and
-by the site's unit tests.
+in it is a real one. Run this one command again after a change of the lines, the measures, the checks or the job:
+tests/test_companies_site_sample.py is red until then. The file is read by web/e2e/fake-supabase.ts and by the site's unit tests.
 """
 
 from __future__ import annotations
@@ -14,8 +14,10 @@ import uuid
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 from ingest.companies import job
+from ingest.companies.figures import Figures, from_sec
 from ingest.companies.measures import Close
 from tests.companies_made_up import REGISTRY
 from tests.companies_stand_ins import NAMES, Facts, Memory, Sec, put
@@ -103,13 +105,23 @@ def tools() -> Facts:
     return facts
 
 
-def main() -> None:
+def in_order(*asked: Any) -> Figures:
+    """The job's own reading, its figures in one fixed order: the reader goes through sets, whose order Python changes at every
+    start, and the rows' numbers follow it."""
+    found = from_sec(*asked)
+    return Figures(sorted(found.all, key=lambda f: (f.document.id, f.line, f.start or f.end, f.end)),
+                   sorted(found.gaps, key=lambda g: (g.document.id, g.line, g.start or g.end, g.end)))
+
+
+def made() -> str:
+    """The text of the file, the same every time for the same code."""
     sec, db = Sec(), Memory()
     sec.company(990001, "ZZTOOL", tools(), name="Invented Tools Company", sic="3420", fiscalYearEnd="0630")
     sec.company(990002, "ZZBANK", name="Invented Savings Bank", sic="6022")
     db.closes["ZZTOOL"] = Close(dt.date(2026, 12, 24), Decimal("61.40"))
     db.ask("ZZTOOL", "ZZBANK", "ZZNONE")
-    assert job.Job(db, sec.reader(), REGISTRY, NAMES, lambda: NOW).run(False) == 0
+    with patch.object(job, "from_sec", in_order):
+        assert job.Job(db, sec.reader(), REGISTRY, NAMES, lambda: NOW).run(False) == 0
     db.ask("ZZWAIT")
 
     numbers: dict[uuid.UUID, str] = {}
@@ -135,8 +147,13 @@ def main() -> None:
     out["company_list"] = {"columns": ("id", "cik", *job.DETAILS, "latest_filed"), "rows": listed}
     text = ",\n".join(f' {json.dumps(name)}: {{"columns": {json.dumps(table["columns"])}, "rows": [\n  '
                       + ",\n  ".join(json.dumps(row, ensure_ascii=False, separators=(",", ":")) for row in table["rows"]) + "]}" for name, table in out.items())
-    OUT.write_text("{\n" + text + "\n}\n", encoding="utf-8", newline="\n")
-    print({name: len(table["rows"]) for name, table in out.items()}, OUT.stat().st_size)
+    return "{\n" + text + "\n}\n"
+
+
+def main() -> None:
+    text = made()
+    OUT.write_text(text, encoding="utf-8", newline="\n")
+    print({name: len(table["rows"]) for name, table in json.loads(text).items()}, len(text))
 
 
 if __name__ == "__main__":

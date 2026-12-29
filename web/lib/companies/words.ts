@@ -11,27 +11,29 @@ const STEPS = [
   [1e6, "M", "million"],
 ] as const;
 
-/** An amount cut to its own size: at least two figures that say something, never a zero for what is not one. */
+/** An amount cut to its own size: at least two figures that say something; under a million it is written out whole, so that a small
+ *  one never reads as zero. */
 function sized(value: number): [text: string, short: string, long: string] {
   const size = Math.abs(value);
   // 999.7 million is written 1.00 billion, so the step is chosen after the rounding
-  const step = STEPS.find(([unit]) => size >= unit * 0.9995) ?? STEPS[2];
+  const step = STEPS.find(([unit]) => size >= unit * 0.9995);
+  if (!step) return [formatValue(value, "", size > 0 && size < 1 ? 2 : 0), "", ""];
   const scaled = value / step[0];
-  const digits = step[1] === "M" ? (size >= 9.95e6 ? 0 : size >= 0.05e6 || value === 0 ? 1 : 3) : Math.abs(scaled) >= 99.95 ? 1 : 2;
-  return [formatValue(scaled, "", value === 0 ? 0 : digits), step[1], step[2]];
+  const digits = step[1] === "M" ? (size >= 9.95e6 ? 0 : 1) : Math.abs(scaled) >= 99.95 ? 1 : 2;
+  return [formatValue(scaled, "", digits), step[1], step[2]];
 }
 
-/** In a table's cell: "10.24bn", "−720M", "0". */
+/** In a table's cell: "10.24bn", "−720M", "450,000", "0". */
 export function shortMoney(value: number): string {
   const [text, short] = sized(value);
-  return value === 0 ? "0" : `${text}${short}`;
+  return `${text}${short}`;
 }
 
 /** In a sentence: "$10.24 billion", "−$720 million". */
 export function longMoney(value: number, currency: string | null = "USD"): string {
   const [text, , long] = sized(value);
   const [sign, number] = text.startsWith("−") ? ["−", text.slice(1)] : ["", text];
-  return `${sign}${currency === "USD" ? "$" : `${currency} `}${number}${value === 0 ? "" : ` ${long}`}`;
+  return `${sign}${currency === "USD" ? "$" : `${currency} `}${number}${long && ` ${long}`}`;
 }
 
 export const percent = (fraction: number): string => formatValue(fraction * 100, "%", 1);

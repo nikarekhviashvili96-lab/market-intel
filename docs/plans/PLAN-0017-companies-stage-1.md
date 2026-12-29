@@ -430,4 +430,10 @@ when the lines or measures change); no real company and no real database has bee
   the registry files.
 - 2026-12-29 — T5: **an older test changed**: `web/tests/menu-list.test.tsx` forbade the name and address of Companies anywhere on the
   site. Now the section's own two folders may hold them; every other file, and the menu, still may not.
+- 2026-12-29 — T5, after the correctness review (C1 to C10), replaces the lines above where they differ: **the summary** names every check
+  that stands as failed, a quarter's too; a sentence its check refuses is left out by itself, and the failed check is told in any
+  case; an amount under a million is there "less than $1 million", because whole dollars read as a price. **Elsewhere** an amount under
+  a million is written in whole dollars. A ticker the owner once asked for leads to its company after a renaming too.
+- 2026-12-29 — T5: **the invented sample** is made again with one command (`python -m tests.companies_site_sample`), and
+  `tests/test_companies_site_sample.py` is red while it is out of date.
 - 2026-12-29 — T5: on a phone the one table with six columns ("All measures") **scrolls inside its own box**; no other table does at 375 px.
