@@ -2,6 +2,11 @@
 T6). The first comes from the industry code of the company's SEC record, through industries.json; the second, where the figures
 have segments, from another segment that makes at least a quarter of revenue and whose name tells its industry. The owner's
 choice is his own row and is never written here.
+
+When none fits, that is a proposal too, with the playbook "none" and its reason: a row can never be changed or deleted, so only a
+newer one can take an older proposal back. Whoever reads the rows treats "none" as no playbook.
+
+The same code tells which groups of the published references may stand beside the company; outside them there is no reference.
 """
 
 from __future__ import annotations
@@ -17,6 +22,8 @@ from ingest.companies.registry import Registry, RegistryError, read
 from ingest.companies.sentences import percent
 
 FILE = Path(__file__).resolve().parent / "industries.json"
+OUTSIDE = f"{playbooks.NO_REFERENCE}the industry code does not place the company in one of the groups quoted here"
+BANKS = "A financial company: it comes with the banks' method, and none of the five playbooks is for it."
 SECOND_FROM = Decimal("0.25")  # of revenue
 _CODE = re.compile(r"[0-9]{4}")
 
@@ -34,6 +41,7 @@ class Codes:
     last: str
     name: str
     playbook: str | None
+    groups: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -42,11 +50,24 @@ class Industries:
     codes: tuple[Codes, ...]
     words: dict[str, str]  # a word in a segment's name → its playbook
 
-    def propose(self, code: str, figures: Figures | None) -> Proposal | None:
-        """None when no playbook fits. Only for an ordinary company: a financial one gets none of the five."""
-        of = next((row for row in self.codes if row.first <= code.zfill(4) <= row.last), None)
+    def of_code(self, code: str) -> Codes | None:
+        return next((row for row in self.codes if row.first <= code.zfill(4) <= row.last), None)
+
+    def reference(self, code: str, measure: playbooks.PlaybookMeasure) -> tuple[str, str]:
+        """The reference that may stand beside a company with this code, in words, or "" and the reason why there is none."""
+        if measure.reference is None:
+            return "", measure.no_reference
+        of = self.of_code(code)
+        if of is None or not of.groups or not set(of.groups) <= set(measure.reference.groups):
+            return "", OUTSIDE
+        return playbooks.compared(measure.reference, of.groups), ""
+
+    def propose(self, code: str, figures: Figures | None) -> Proposal:
+        """For an ordinary company; a financial one gets none of the five."""
+        of = self.of_code(code)
         if of is None or of.playbook is None:
-            return None
+            named = f" ({of.name})" if of else ""
+            return Proposal(playbooks.NONE, None, f"The SEC lists the company under industry code {code.zfill(4)}{named}, which none of the five playbooks fits.")
         reason = f"The SEC lists the company under industry code {code.zfill(4)} ({of.name}), which fits the playbook “{self.books[of.playbook].title}”"
         second = self.second(of.playbook, figures) if figures else None
         if second is None:
@@ -83,13 +104,18 @@ def load(registry: Registry, path: Path = FILE, folder: Path = playbooks.FOLDER)
         raise RegistryError(f"{path.name} does not say whether its codes are proven")
     codes: list[Codes] = []
     for row in found["codes"]:
-        if set(row) != {"from", "to", "name", "playbook"} or not _CODE.fullmatch(row["from"]) or not _CODE.fullmatch(row["to"]) or row["from"] > row["to"] or not row["name"].strip():
+        if set(row) != {"from", "to", "name", "playbook", "groups"} or not isinstance(row["groups"], list):
+            raise RegistryError(f"{path.name}: the codes {row.get('from')} to {row.get('to')} are not whole")
+        if not _CODE.fullmatch(row["from"]) or not _CODE.fullmatch(row["to"]) or row["from"] > row["to"] or not row["name"].strip():
             raise RegistryError(f"{path.name}: the codes {row.get('from')} to {row.get('to')} are not whole")
         if row["playbook"] is not None and row["playbook"] not in books:
             raise RegistryError(f"{path.name}: there is no playbook {row['playbook']!r}")
         if any(before.first <= row["from"] and row["to"] <= before.last for before in codes):
             raise RegistryError(f"{path.name}: the codes {row['from']} to {row['to']} can never count, a row above holds them")
-        codes.append(Codes(row["from"], row["to"], row["name"], row["playbook"]))
+        quoted = [set(measure.reference.groups) for measure in (books[row["playbook"]].measures if row["playbook"] else ()) if measure.reference]
+        if row["groups"] and (len(set(row["groups"])) != len(row["groups"]) or not quoted or any(not set(row["groups"]) <= groups for groups in quoted)):
+            raise RegistryError(f"{path.name}: the codes {row['from']} to {row['to']} name a group its playbook does not quote")
+        codes.append(Codes(row["from"], row["to"], row["name"], row["playbook"], tuple(row["groups"])))
     if unnamed := set(books) - {row.playbook for row in codes}:
         raise RegistryError(f"{path.name}: no code leads to {', '.join(sorted(unnamed))}")
     words: dict[str, str] = {}

@@ -1,6 +1,6 @@
 {
  "playbook": "software",
- "version": 1,
+ "version": 2,
  "status": "draft",
  "title": "Software",
  "companies": "Companies that earn most of their revenue from programs and online services, whether by subscription, by licence or by use.",
@@ -15,7 +15,8 @@
     "revenue"
    ],
    "comes_from": "Calculated by us from the company's annual and quarterly reports: capital expenditure, operating cash flow, revenue.",
-   "no_level": "no level: no source found",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "no_reference": "no reference: no published figure found that is counted as ours is",
    "misleads": "A purchase of another company lifts growth for a year. A large yearly bill paid early lifts cash. Free cash flow leaves out pay in shares, which is a real cost to the owners.",
    "next": "The same sum after share-based pay, and how much of the growth came from purchases of companies.",
    "sentence": "Growth and free cash flow margin added together came to {value} in {year}"
@@ -31,7 +32,8 @@
     "share_based_pay"
    ],
    "comes_from": "Calculated by us from the company's annual and quarterly reports: capital expenditure, operating cash flow, revenue, share-based pay.",
-   "no_level": "no level: no source found",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "no_reference": "no reference: no published figure found that is counted as ours is",
    "misleads": "The charge for pay in shares follows the share price on the day the shares were granted, so it can move when the business has not.",
    "next": "The gap to the plain Rule of 40: the wider it is, the more of the cash flow rests on paying people in shares.",
    "sentence": "Growth and free cash flow margin after share-based pay, added together, came to {value} in {year}"
@@ -45,21 +47,31 @@
     "share_based_pay"
    ],
    "comes_from": "Calculated by us from the company's annual and quarterly reports: revenue, share-based pay.",
-   "levels": [
-    {
-     "level": "normal",
-     "from": "0.075",
-     "to": "0.1487",
-     "whom": "US software companies by group (January 2026)",
-     "source": {
-      "kind": "published",
-      "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group, January 2026",
-      "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
-      "date": "2026-12-29",
-      "quote": "Stock-Based Compensation/Sales: Software (Entertainment) (77 firms) 7.50%; Software (Internet) (29 firms) 14.87%; Software (System & Application) (309 firms) 7.83%"
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "reference": {
+    "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group",
+    "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+    "date": "2026-12-29",
+    "as_of": "January 2026",
+    "column": "Stock-Based Compensation/Sales",
+    "groups": [
+     {
+      "group": "Software (Entertainment)",
+      "firms": 77,
+      "cell": "7.50%"
+     },
+     {
+      "group": "Software (Internet)",
+      "firms": 29,
+      "cell": "14.87%"
+     },
+     {
+      "group": "Software (System & Application)",
+      "firms": 309,
+      "cell": "7.83%"
      }
-    }
-   ],
+    ]
+   },
    "misleads": "It falls when revenue grows fast, even if just as many shares are handed out. Companies that pay in cash show little of it.",
    "next": "Whether buybacks only make up for the new shares: compare them in \"Where the cash went\".",
    "sentence": "Pay in shares took {value} of revenue in {year}"
@@ -73,21 +85,31 @@
     "revenue"
    ],
    "comes_from": "Calculated by us from the company's annual and quarterly reports: research and development, revenue.",
-   "levels": [
-    {
-     "level": "normal",
-     "from": "0.1598",
-     "to": "0.1976",
-     "whom": "US software companies by group (January 2026)",
-     "source": {
-      "kind": "published",
-      "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group, January 2026",
-      "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
-      "date": "2026-12-29",
-      "quote": "R&D/Sales: Software (Entertainment) (77 firms) 18.61%; Software (Internet) (29 firms) 19.76%; Software (System & Application) (309 firms) 15.98%"
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "reference": {
+    "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group",
+    "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+    "date": "2026-12-29",
+    "as_of": "January 2026",
+    "column": "R&D/Sales",
+    "groups": [
+     {
+      "group": "Software (Entertainment)",
+      "firms": 77,
+      "cell": "18.61%"
+     },
+     {
+      "group": "Software (Internet)",
+      "firms": 29,
+      "cell": "19.76%"
+     },
+     {
+      "group": "Software (System & Application)",
+      "firms": 309,
+      "cell": "15.98%"
      }
-    }
-   ],
+    ]
+   },
    "misleads": "Some companies record part of their development as an asset, which makes this share look smaller. A young company's share is high because its revenue is still small.",
    "next": "Whether revenue growth follows the spending two or three years later.",
    "sentence": "Research and development took {value} of revenue in {year}"
@@ -101,21 +123,31 @@
     "revenue"
    ],
    "comes_from": "Calculated by us from the company's annual and quarterly reports: cost of revenue, revenue.",
-   "levels": [
-    {
-     "level": "normal",
-     "from": "0.6258",
-     "to": "0.7172",
-     "whom": "US software companies by group (January 2026)",
-     "source": {
-      "kind": "published",
-      "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group, January 2026",
-      "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
-      "date": "2026-12-29",
-      "quote": "Gross Margin: Software (Entertainment) (77 firms) 66.45%; Software (Internet) (29 firms) 62.58%; Software (System & Application) (309 firms) 71.72%"
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "reference": {
+    "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group",
+    "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+    "date": "2026-12-29",
+    "as_of": "January 2026",
+    "column": "Gross Margin",
+    "groups": [
+     {
+      "group": "Software (Entertainment)",
+      "firms": 77,
+      "cell": "66.45%"
+     },
+     {
+      "group": "Software (Internet)",
+      "firms": 29,
+      "cell": "62.58%"
+     },
+     {
+      "group": "Software (System & Application)",
+      "firms": 309,
+      "cell": "71.72%"
      }
-    }
-   ],
+    ]
+   },
    "misleads": "Companies draw the line between direct cost and other cost differently. Running customers' data in rented data centres lowers it.",
    "next": "Its direction over five years, and what the company says about the cost of its data centres.",
    "sentence": "After the direct cost of its goods and services, {value} of revenue was left in {year}"
@@ -128,7 +160,7 @@
    "formula": "What last year's customers pay this year, with additions, reductions and departures, divided by what they paid last year.",
    "comes_from": "A filing's text, in the company's own words; the data we read does not hold it.",
    "waits": "Not read yet: figures taken from a filing's text come with the second half of stage 1.",
-   "no_level": "no level: no source found",
+   "no_level": "no level: no source gives one, and the owner has set none",
    "misleads": "Each company defines it in its own way, and some leave out small customers.",
    "next": "How the company defines it, and whether the definition changed."
   },
@@ -140,9 +172,9 @@
    "formula": "What customers have signed for and the company has not yet recorded as revenue.",
    "comes_from": "A filing's text, in the company's own words; the data we read does not hold it.",
    "waits": "Not read yet: figures taken from a filing's text come with the second half of stage 1.",
-   "no_level": "no level: no source found",
+   "no_level": "no level: no source gives one, and the owner has set none",
    "misleads": "Longer contracts raise it with no new customers.",
-   "next": "The part due within a year, and its growth beside that of revenue."
+   "next": "The part due in the coming year, and its growth beside that of revenue."
   }
  ]
 }

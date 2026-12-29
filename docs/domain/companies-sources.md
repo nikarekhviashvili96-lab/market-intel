@@ -241,8 +241,8 @@ not in it.
 
 ## 8. Figures by industry: Aswath Damodaran, New York University, Stern School of Business
 
-Read on **2026-12-29** as the pages themselves, not through a tool's summary; the source of every level in the five
-industry playbooks (`ingest/companies/playbooks/`).
+Read on **2026-12-29** as the pages themselves, not through a tool's summary; the source of every reference (a
+figure shown for comparison only) in the five industry playbooks (`ingest/companies/playbooks/`).
 
 - The pages: `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html` and `…/datafile/wcdata.html`. Each
   says "Data used is as of January 2026"; the first is titled "Margins by Sector (US)". A row is an industry group with its
@@ -256,14 +256,20 @@ industry playbooks (`ingest/companies/playbooks/`).
 - What a figure is: the whole group added up, not a typical company. The same post: "to compute aggregated values of
   variable, and use these aggregated values to compute the representative statistics". A few very large companies
   therefore weigh most.
-- What it is not: the two pages name no good, normal or weak level. That the playbooks call the span between the lowest and
-  the highest of the related groups "normal" is **our reading**, for the owner to accept or refuse.
-- In the playbooks the quoted words are a column's heading, the groups' names, their numbers of firms and their cells;
-  the punctuation between them is ours.
+- What it is not: a level. The two pages name no good, normal or weak one, so the playbooks use the figures as a reference
+  only. A level read out of them would be the owner's judgement, with his date.
+- In the playbooks each figure stands with its column's heading, its group's name and number of firms, as printed.
+- Which companies are in a group: the page links a list, `https://pages.stern.nyu.edu/~adamodar/pc/datasets/indname.xlsx`
+  (downloaded the same day, not kept in the repository), with a "SIC Code" and an "Industry Group" for each of 5,994 US
+  companies. By it a row of industry codes in `ingest/companies/industries.json` names the groups that hold at least half of
+  its US companies: 7372 "Software (System & Application)" (116 of 173), 5331 and the codes beside it "Retail (General)" (11 of
+  13), 3711 and beside it "Auto & Truck" (22 of 30), 3720 to 3729 "Aerospace/Defense" (27 of 33). Fewer than half, and the row names none: 3559
+  (special machinery) has 10 of 21 in "Semiconductor Equip". A few rows rest on very few companies (3715 on one).
 - Left out on purpose: capital expenditure against depreciation (`…/datafile/capex.html` gives a negative amount for one
   group of retailers, so it is not the figure we calculate) and "Lease Expense/Sales" (which leases it holds is not said).
 
-**Not verified:** that his R&D, inventory and share-based pay hold exactly what our lines hold; his raw data come from
+**Not verified:** that the codes of his list are always those of the SEC's records (Applied Materials stands there under 3559);
+that his R&D, inventory and share-based pay hold exactly what our lines hold; his raw data come from
 commercial data services.
 
 ## What this file does not hold

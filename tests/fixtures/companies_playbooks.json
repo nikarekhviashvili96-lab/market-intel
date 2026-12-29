@@ -3,5 +3,10 @@
  "industrials-and-aerospace@1": "98353a285f15",
  "retail@1": "82c892b609f8",
  "semiconductors-and-hardware@1": "c2a254640c07",
- "software@1": "3b840b436de0"
+ "software@1": "3b840b436de0",
+ "consumer-staples@2": "26385e32df19",
+ "industrials-and-aerospace@2": "549851c5d739",
+ "retail@2": "894952534377",
+ "semiconductors-and-hardware@2": "8bd715fe0e2c",
+ "software@2": "33f9ee10dac5"
 }

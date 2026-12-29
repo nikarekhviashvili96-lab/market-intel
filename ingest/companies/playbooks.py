@@ -5,8 +5,10 @@ A measure is of one of two kinds. "calculated from the filings": it is a row of 
 that row's; the file repeats the formula for its reader, and a different wording is refused as a second definition. "stated by the
 company": a filing's text gives it, which the second half of stage 1 reads; until then it carries `waits`, the reason why it is empty.
 
-A level names its source or is not there: then `no_level` says so. Of a published source the quoted words must hold the level's own
-numbers. A file is a draft until the owner has read it; "final" needs the day he did.
+A published figure of an industry is a REFERENCE: the totals of the source's groups, word for word as its table has them, shown for
+comparison only and never as a level (what is good, normal or weak): the source gives none. A level is the owner's judgement, or our
+own calculation once there is one; without either `no_level` says so. Which groups may stand beside a company is told by its
+industry code (industries.py). A file is a draft until the owner has read it; "final" needs the day he did.
 """
 
 from __future__ import annotations
@@ -27,9 +29,9 @@ FOLDER = Path(__file__).resolve().parent / "playbooks"
 CALCULATED, STATED = "calculated from the filings", "stated by the company"
 DRAFT, FINAL = "draft", "final"
 LEVELS = ("good", "normal", "weak")
-PUBLISHED, OURS, JUDGEMENT = "published", "our own calculation", "the owner's judgement"  # intent §7 question 20
-_SOURCE = {PUBLISHED: ("name", "link", "quote"), OURS: ("companies",), JUDGEMENT: ()}  # each has its date too
-NO_LEVEL = "no level: "
+OURS, JUDGEMENT = "our own calculation", "the owner's judgement"  # intent §7 question 20; a published figure is a reference
+NO_LEVEL, NO_REFERENCE = "no level: ", "no reference: "
+NONE = "none"  # what a company's row names when no playbook fits; so no playbook may have this name
 FEWEST, MOST = 3, 5  # calculated measures of a playbook (REQ-2609)
 _NAME = re.compile(r"[a-z][a-z0-9-]{0,49}")
 _ID = re.compile(r"[a-z][a-z0-9_]*")
@@ -49,6 +51,18 @@ class Level:
 
 
 @dataclass(frozen=True)
+class Reference:
+    """One column of a published table: a figure for each group of companies, added up by the source."""
+
+    name: str
+    link: str
+    date: str  # the day it was read
+    as_of: str
+    column: str
+    groups: dict[str, tuple[int, str]]  # the group → its number of firms, and its cell as printed: "7.50%"
+
+
+@dataclass(frozen=True)
 class PlaybookMeasure:
     id: str
     kind: str
@@ -59,6 +73,8 @@ class PlaybookMeasure:
     comes_from: str
     levels: tuple[Level, ...]
     no_level: str
+    reference: Reference | None
+    no_reference: str
     misleads: str
     next: str
     sentence: str  # the form of its sentence; "" for what a filing's text gives
@@ -133,19 +149,12 @@ def _level(row: Any, where: str) -> Level:
         raise PlaybookError(f"{where}: from is above to")
     source = row["source"]
     kind = source.get("kind") if isinstance(source, dict) else None
-    if kind not in _SOURCE:
-        raise PlaybookError(f"{where} has no source of one of the three kinds")
-    texts = tuple(name for name in _SOURCE[kind] if name != "companies")
-    _need(source, f"{where}, its source", ("kind", "date", *texts), tuple(set(_SOURCE[kind]) - set(texts)))
+    if kind not in (OURS, JUDGEMENT):
+        raise PlaybookError(f"{where}: its source is not {OURS} or {JUDGEMENT}; a published figure is a reference, never a level")
+    _need(source, f"{where}, its source", ("kind", "date"), ("companies",) if kind == OURS else ())
     _day(source["date"], f"{where}, its source")
     if kind == OURS and (type(source["companies"]) is not int or source["companies"] < 1):
         raise PlaybookError(f"{where}, its source: companies is no number of companies")
-    if kind == PUBLISHED:
-        if not re.fullmatch(r"https://\S+", source["link"]):
-            raise PlaybookError(f"{where}, its source: link is no address")
-        quoted = {Decimal(number) for number in re.findall(r"(-?\d+(?:\.\d+)?)%", source["quote"])}
-        if any(value is not None and value * 100 not in quoted for value in (low, high)):
-            raise PlaybookError(f"{where}: the quoted words do not hold its numbers")
     return Level(row["level"], low, high, row["whom"], source)
 
 
@@ -163,6 +172,38 @@ def _levels(row: dict[str, Any], where: str) -> tuple[Level, ...]:
         if max(bottom if level.low is None else level.low for level in (one, other)) < min(top if level.high is None else level.high for level in (one, other)):
             raise PlaybookError(f"{where}: the levels {one.name!r} and {other.name!r} overlap")
     return levels
+
+
+def _reference(row: dict[str, Any], where: str) -> Reference | None:
+    said, found = row.get("no_reference"), row.get("reference")
+    if bool(found) == bool(said):
+        raise PlaybookError(f"{where} needs a reference, or no_reference with the reason, and not both")
+    if said:
+        if not isinstance(said, str) or not said.startswith(NO_REFERENCE) or not said.removeprefix(NO_REFERENCE).strip():
+            raise PlaybookError(f"{where}: no_reference does not say why")
+        return None
+    where = f"{where}, its reference"
+    _need(found, where, ("name", "link", "date", "as_of", "column"), ("groups",))
+    _day(found["date"], where)
+    if not re.fullmatch(r"https://\S+", found["link"]):
+        raise PlaybookError(f"{where}: link is no address")
+    groups: dict[str, tuple[int, str]] = {}
+    for one in found["groups"]:
+        _need(one, f"{where}, a group", ("group", "cell"), ("firms",))
+        if type(one["firms"]) is not int or not re.fullmatch(r"-?[0-9]+\.[0-9]+%", one["cell"]) or one["group"] in groups:
+            raise PlaybookError(f"{where}: the group {one['group']!r} is not as a table prints it, or stands twice")
+        groups[one["group"]] = one["firms"], one["cell"]
+    return Reference(found["name"], found["link"], found["date"], found["as_of"], found["column"], groups)
+
+
+def compared(reference: Reference, groups: tuple[str, ...]) -> str:
+    """The published totals of these groups in words, for the end of a sentence: figures only, no word on how the company stands."""
+    cells = sorted(Decimal(reference.groups[group][1].removesuffix("%")) for group in groups)
+    lowest, highest = (sentences.percent(cell / 100) for cell in (cells[0], cells[-1]))
+    names = [f"“{group}”" for group in groups]
+    if len(groups) == 1:
+        return f"for comparison: the total of the US group {names[0]} was {lowest} ({reference.as_of})"
+    return f"for comparison: the totals of the {len(groups)} US groups {', '.join(names[:-1])} and {names[-1]} ran from {lowest} to {highest} ({reference.as_of})"
 
 
 def _calculated(row: dict[str, Any], registry: Registry, where: str) -> tuple[str, str]:
@@ -189,7 +230,8 @@ def _measure(row: Any, registry: Registry, book: str) -> PlaybookMeasure:
         raise PlaybookError(f"{where} lacks kind, or it is not one of the two")
     texts = ("id", "kind", "formula", "comes_from", "misleads", "next")
     calculated = row["kind"] == CALCULATED
-    _need(row, where, (*texts, "sentence") if calculated else (*texts, "label", "unit", "waits"), ("lines",) if calculated else (), ("levels", "no_level"))
+    _need(row, where, (*texts, "sentence") if calculated else (*texts, "label", "unit", "waits"), ("lines",) if calculated else (),
+          ("levels", "no_level", *(("reference", "no_reference") if calculated else ())))
     if not _ID.fullmatch(row["id"]):
         raise PlaybookError(f"{where} has no proper id")
     if calculated:
@@ -200,27 +242,24 @@ def _measure(row: Any, registry: Registry, book: str) -> PlaybookMeasure:
             raise PlaybookError(f"{where} has a second definition: it is a measure of measures.json")
         if unit not in MEASURE_UNITS:
             raise PlaybookError(f"{where}: unit {unit!r} is not one of {', '.join(MEASURE_UNITS)}")
-    levels = _levels(row, where)
+    levels, reference = _levels(row, where), _reference(row, where) if calculated else None
+    for field in ("misleads", "next"):
+        if word := sentences.VERDICT.search(row[field]):
+            raise PlaybookError(f"{where}: {field} holds the word of a level, {word[0]!r}")
     if calculated:  # whatever the sentence can come to say must pass its check
-        for value in _tries(levels):
+        for value in (Decimal("0.05"), Decimal("0.1"), Decimal(-1)):
             try:
-                sentences.sentence(row["sentence"], [(2024, Decimal("0.1")), (2025, value)], levels)
+                sentences.sentence(row["sentence"], [(2024, Decimal("0.1")), (2025, value)], compared(reference, tuple(reference.groups)) if reference else "")
             except ValueError as exc:
                 raise PlaybookError(f"{where}: {exc}") from None
     return PlaybookMeasure(row["id"], row["kind"], label, unit, row["formula"], tuple(row.get("lines", ())), row["comes_from"], levels,
-                           row.get("no_level", ""), row["misleads"], row["next"], row.get("sentence", ""), row.get("waits", ""))
-
-
-def _tries(levels: tuple[Level, ...]) -> list[Decimal]:
-    """A value in every level, one below and one above all of them."""
-    ends = [end for level in levels for end in (level.low, level.high) if end is not None]
-    return [*ends, min(ends, default=Decimal(0)) - 1, max(ends, default=Decimal(0)) + 1]
+                           row.get("no_level", ""), reference, row.get("no_reference", ""), row["misleads"], row["next"], row.get("sentence", ""), row.get("waits", ""))
 
 
 def playbook(path: Path, registry: Registry) -> Playbook:
     found, name = read(path), path.stem
     _need(found, name, ("playbook", "status", "title", "companies"), ("version", "measures"), ("read_by_owner",))
-    if found["playbook"] != name or not _NAME.fullmatch(name):
+    if found["playbook"] != name or not _NAME.fullmatch(name) or name == NONE:
         raise PlaybookError(f"{name}: the file and the playbook in it have different names")
     if found["status"] not in (DRAFT, FINAL):
         raise PlaybookError(f"{name}: status {found['status']!r} is not {DRAFT} or {FINAL}")
