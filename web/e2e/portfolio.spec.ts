@@ -2,17 +2,11 @@
 // holdings): Watchlist and Portfolios at 375 and 1440 px, no sideways page scroll, the total row at 100%, and a
 // screenshot of each for the PR.
 import { expect, test, type Page } from "@playwright/test";
-import { FAKE_URL, SELL_DEMO, SELL_PORTFOLIO, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL, SELL_DEMO, SELL_PORTFOLIO } from "./fake-supabase";
+import { logIn } from "./session";
 
 const SCREENS = "test-results/screens";
 
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 
 async function noSidewaysScroll(page: Page) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

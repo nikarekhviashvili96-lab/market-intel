@@ -8,7 +8,8 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { leave, open } from "./economy-record";
-import { EMERGING_NEWS, EMERGING_NOT_SHOWN, EMERGING_OUTLET_NAMES, EMERGING_OWNER_ONLY, FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { EMERGING_NEWS, EMERGING_NOT_SHOWN, EMERGING_OUTLET_NAMES, EMERGING_OWNER_ONLY, FAKE_URL } from "./fake-supabase";
+import { logIn } from "./session";
 
 const address = (name: string) => `/economy/${name.toLowerCase()}`;
 const WITH_PAGE = ["Kazakhstan", "Uzbekistan", "Kyrgyzstan", "Armenia", "Azerbaijan"]; // the owner's, in the row's order
@@ -16,13 +17,6 @@ const FIVE = WITH_PAGE;
 const SHOTS = path.resolve(__dirname, "../../docs/screens/em-figures");
 
 const post = (p: string) => fetch(`${FAKE_URL}${p}`, { method: "POST" });
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 const NOT_FOUND = "could not be found";
 const tiles = (page: Page, where: string) =>
   page.locator(`${where} [data-testid="tile"]`).evaluateAll((els) =>
@@ -220,13 +214,13 @@ const GROUP = "/economy/emerging-markets";
 const tabRow = (page: Page) => page.getByRole("navigation", { name: "Economy", exact: true });
 const countryRow = (page: Page) => page.getByRole("navigation", { name: "Emerging Markets", exact: true });
 
-test("the country row: the owner's countries in order, the open one marked; the tab is open on each; the addresses lead there for now", async ({ page, context }) => {
+test("the country row: the owner's countries in order, the open one marked; the tab is open on each; the addresses lead there for now", async ({ page, context, baseURL }) => {
   test.setTimeout(180_000);
   await logIn(page);
   for (const [from, to] of [["/economy", "/economy/georgia"], [GROUP, "/economy/kazakhstan"]] as const) {
     const answer = await context.request.get(from, { maxRedirects: 0 });
     expect(answer.status(), `${from}: a temporary redirect`).toBe(307);
-    expect(new URL(answer.headers().location, page.url()).pathname, from).toBe(to);
+    expect(new URL(answer.headers().location, baseURL).pathname, from).toBe(to);
   }
   // a click on the tab, as a reader does it
   await open(page, "/economy/georgia");

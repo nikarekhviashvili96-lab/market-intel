@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL } from "./fake-supabase";
+import { logIn } from "./session";
 
 const LIST = "/regulatory/research";
 const ROUTE = "/api/research/request";
@@ -23,13 +24,6 @@ const asked = (country: string, day: number, more: object = {}) => ({ mode: "ove
 type Counts = { yahoo: number; nbg: number; french: number; detail: Record<string, number> };
 const counts = async () => (await (await fetch(`${FAKE_URL}/__fake/counts`)).json()) as Counts;
 
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 
 /** Both themes: the accessibility scan and no sideways scroll of the page. */
 async function scan(page: Page, what: string) {

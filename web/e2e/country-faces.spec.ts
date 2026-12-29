@@ -12,17 +12,11 @@ import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { COUNTRIES } from "../lib/economy/countries";
 import { leave, open } from "./economy-record";
-import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL } from "./fake-supabase";
+import { logIn } from "./session";
 
 const SHOTS = path.resolve(__dirname, "../../docs/screens/country-faces");
 const post = (p: string) => fetch(`${FAKE_URL}${p}`, { method: "POST" });
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 /** Each page is loaded once a device and measured at both its widths: the photo's file is the same for the two, and the
  *  browser checks have one time limit together. The first width is the one the page is opened at. */
 const DEVICES = [[[375, 812], [320, 640]], [[1440, 900], [768, 1024]]] as const;
@@ -44,8 +38,10 @@ test.afterEach(leave);
 const light = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
 const luminance = (r: number, g: number, b: number) => 0.2126 * light(r) + 0.7152 * light(g) + 0.0722 * light(b);
 
-/** The contrast of the title's colour with the worst pixel under its words: the page is drawn without the words. */
-async function worstContrast(page: Page): Promise<number> {
+/** Both measurements of a photo, from one picture of the band drawn without the title's words:
+ *  - the contrast of the title's colour with the worst pixel under its words;
+ *  - how far the band's last row of pixels is from the page's background, in levels of 255: the photo fades out. */
+async function photoOf(page: Page): Promise<{ contrast: number; lastRow: number }> {
   const title = page.locator("main h1");
   const { box, colour } = await title.evaluate((h1) => {
     const range = document.createRange();
@@ -53,29 +49,32 @@ async function worstContrast(page: Page): Promise<number> {
     const r = range.getBoundingClientRect();
     return { box: { x: Math.floor(r.x), y: Math.floor(r.y), width: Math.ceil(r.width) + 1, height: Math.ceil(r.height) }, colour: getComputedStyle(h1).color.match(/\d+/g)!.map(Number) };
   });
-  await title.evaluate((h1) => h1.style.setProperty("opacity", "0"));
-  const { data, info } = await sharp(await page.screenshot({ clip: box, animations: "disabled" })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  await title.evaluate((h1) => h1.style.removeProperty("opacity"));
-  const ink = luminance(colour[0], colour[1], colour[2]);
-  let worst = Infinity;
-  for (let i = 0; i < data.length; i += info.channels) {
-    const l = luminance(data[i], data[i + 1], data[i + 2]);
-    worst = Math.min(worst, (Math.max(ink, l) + 0.05) / (Math.min(ink, l) + 0.05));
-  }
-  return worst;
-}
-
-/** How far the band's last row of pixels is from the page's background, in levels of 255: the photo fades out. */
-async function lastRow(page: Page): Promise<number> {
   const { ground, ...clip } = await page.getByTestId("country-band").evaluate((b) => {
     const r = b.getBoundingClientRect();
-    return { x: Math.ceil(r.x), y: Math.floor(r.bottom) - 1, width: Math.floor(r.width) - 1, height: 1, ground: getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.map(Number) };
+    const [x, y] = [Math.ceil(r.x), Math.floor(r.y)];
+    return { x, y, width: Math.floor(r.width) - 1, height: Math.floor(r.bottom + 0.01) - y, ground: getComputedStyle(document.body).backgroundColor.match(/\d+/g)!.map(Number) };
   });
+  expect(box.x >= clip.x && box.y >= clip.y && box.x + box.width <= clip.x + clip.width && box.y + box.height <= clip.y + clip.height, "the title's words lie inside the picture").toBe(true);
+  await title.evaluate((h1) => h1.style.setProperty("opacity", "0"));
   const { data, info } = await sharp(await page.screenshot({ clip, animations: "disabled" })).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  let most = 0;
-  for (let i = 0; i < data.length; i += info.channels) for (const n of [0, 1, 2]) most = Math.max(most, Math.abs(data[i + n] - ground[n]));
-  return most;
+  await title.evaluate((h1) => h1.style.removeProperty("opacity"));
+  const scale = info.width / clip.width; // a phone draws two pixels for one
+  const ink = luminance(colour[0], colour[1], colour[2]);
+  let contrast = Infinity;
+  for (let y = (box.y - clip.y) * scale; y < (box.y - clip.y + box.height) * scale; y++) {
+    for (let x = (box.x - clip.x) * scale; x < (box.x - clip.x + box.width) * scale; x++) {
+      const i = (y * info.width + x) * info.channels;
+      const l = luminance(data[i], data[i + 1], data[i + 2]);
+      contrast = Math.min(contrast, (Math.max(ink, l) + 0.05) / (Math.min(ink, l) + 0.05));
+    }
+  }
+  let lastRow = 0;
+  for (let i = (info.height - scale) * info.width * info.channels; i < data.length; i += info.channels) for (const n of [0, 1, 2]) lastRow = Math.max(lastRow, Math.abs(data[i + n] - ground[n]));
+  return { contrast, lastRow };
 }
+
+/** A length as the browser means it: it may say 119.99999618 for 120. */
+const px = (v: number) => Math.round(v * 100) / 100;
 
 for (const sizes of DEVICES) {
   test(`the ten pages at ${sizes.map(([w]) => w).join(" and ")} px: the title on its photo, the band, the flags, the first screen`, async ({ browser }) => {
@@ -110,7 +109,7 @@ for (const sizes of DEVICES) {
         // the band: its height, one file and the right one, nothing of the page on it but the title
         const band = page.getByTestId("country-band");
         const at = (await band.boundingBox())!;
-        expect(at.height, `${where}: the band's height`).toBe(BAND[width]);
+        expect(px(at.height), `${where}: the band's height`).toBe(BAND[width]);
         expect(at.width, `${where}: no wider than the screen`).toBeLessThanOrEqual(width);
         expect(loaded.filter((u) => u.startsWith("/country/")), `${where}: one photo, the screen's own`).toEqual([`/country/${code}-${phone ? "narrow" : "wide"}.webp`]);
         expect(await band.locator("picture img").evaluate((i) => (i as HTMLImageElement).naturalWidth), `${where}: the photo is drawn`).toBeGreaterThan(0);
@@ -133,7 +132,7 @@ for (const sizes of DEVICES) {
         );
         expect(flags, `${where}: flags nowhere else`).toHaveLength(1 + 5 + (c.group ? 5 : 0));
         for (const f of flags) {
-          expect([f.height, f.alt, f.hidden], where).toEqual([f.inBand ? 20 : 14, "", "true"]);
+          expect([px(f.height), f.alt, f.hidden], where).toEqual([f.inBand ? 20 : 14, "", "true"]);
           expect(f.off, `${where}: the flag's own proportion`).toBeLessThan(1);
           expect(f.edge, `${where}: the thin edge that keeps a white part visible`).toBe("1px solid");
         }
@@ -147,9 +146,10 @@ for (const sizes of DEVICES) {
         const contrast: Record<string, number> = {};
         for (const theme of ["light", "dark"] as const) {
           await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
-          contrast[theme] = Math.round((await worstContrast(page)) * 100) / 100;
+          const photo = await photoOf(page);
+          contrast[theme] = Math.round(photo.contrast * 100) / 100;
           expect.soft(contrast[theme], `${where}, ${theme}: the title against the worst pixel under it`).toBeGreaterThanOrEqual(4.5);
-          expect(await lastRow(page), `${where}, ${theme}: the photo ends in the page's own colour`).toBeLessThanOrEqual(6);
+          expect(photo.lastRow, `${where}, ${theme}: the photo ends in the page's own colour`).toBeLessThanOrEqual(6);
           if (process.env.FACES_SHOTS && before !== undefined) {
             mkdirSync(SHOTS, { recursive: true });
             await page.screenshot({ path: path.join(SHOTS, `${c.slug}-${width}-${theme}.png`), animations: "disabled" });
