@@ -2,8 +2,8 @@
 
 Runs the real job (ingest/companies/job.py) on an invented SEC and writes what the tables would then hold to
 web/tests/fixtures/companies-sample.json, so that the pages are tested on rows as the job makes them. No company, number or filing
-in it is a real one. Started by hand after a change of the registry or of the job; the file is read by web/e2e/fake-supabase.ts and
-by the site's unit tests.
+in it is a real one. Run this one command again after a change of the lines, the measures, the checks or the job:
+tests/test_companies_site_sample.py is red until then. The file is read by web/e2e/fake-supabase.ts and by the site's unit tests.
 """
 
 from __future__ import annotations
@@ -14,8 +14,10 @@ import uuid
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 from ingest.companies import job
+from ingest.companies.figures import Figures, from_sec
 from ingest.companies.measures import Close
 from tests.companies_made_up import REGISTRY
 from tests.companies_stand_ins import NAMES, Facts, Memory, Sec, put
@@ -51,6 +53,7 @@ def year_of(year: int) -> tuple[dict[str, Any], dict[str, Any]]:
         "depreciation_amortisation": 310 + 22 * n, "share_based_pay": 95 + 14 * n, "operating_lease_cost": 120 + 9 * n,
         "operating_cash_flow": cash_flow, "capital_expenditure": 390 + 35 * n, "investing_cash_flow": -[520, 610, 1480, 455, 590, 720][n],
         "debt_raised": [300, 0, 900, 250, 0, 400][n], "debt_repaid": [250, 150, 200, 600, 350, 300][n], "buybacks": [200, 220, 150, 100, 310, 480][n],
+        "weighted_shares": 412 - 4 * n,  # the cover's count is held against it
     }
     if year > 2022:
         flows["dividends"] = 180 + 12 * n
@@ -92,7 +95,7 @@ def tools() -> Facts:
     quarter = ("0000990001-26-000044", "2026-11-05", "10-Q")
     for of, share, borrowed in ((2026, 0.262, 2310), (2025, 0.251, 2240)):
         flows, held = year_of(of)
-        flows = {name: round(value * share) for name, value in flows.items() if name != "litigation"}
+        flows = {name: round(value * share) for name, value in flows.items() if name != "litigation"} | {"weighted_shares": flows["weighted_shares"]}
         flows["change_in_cash"] = flows["operating_cash_flow"] + flows["investing_cash_flow"] + flows["financing_cash_flow"]
         cash = held["cash"] + flows["change_in_cash"]
         held |= {"cash": cash, "cash_flow_cash": cash, "cash_and_investments": cash + 260, "borrowings": borrowed}
@@ -103,13 +106,23 @@ def tools() -> Facts:
     return facts
 
 
-def main() -> None:
+def in_order(*asked: Any) -> Figures:
+    """The job's own reading, its figures in one fixed order: the reader goes through sets, whose order Python changes at every
+    start, and the rows' numbers follow it."""
+    found = from_sec(*asked)
+    return Figures(sorted(found.all, key=lambda f: (f.document.id, f.line, f.start or f.end, f.end)),
+                   sorted(found.gaps, key=lambda g: (g.document.id, g.line, g.start or g.end, g.end)))
+
+
+def made() -> str:
+    """The text of the file, the same every time for the same code."""
     sec, db = Sec(), Memory()
     sec.company(990001, "ZZTOOL", tools(), name="Invented Tools Company", sic="3420", fiscalYearEnd="0630")
     sec.company(990002, "ZZBANK", name="Invented Savings Bank", sic="6022")
     db.closes["ZZTOOL"] = Close(dt.date(2026, 12, 24), Decimal("61.40"))
     db.ask("ZZTOOL", "ZZBANK", "ZZNONE")
-    assert job.Job(db, sec.reader(), REGISTRY, NAMES, lambda: NOW).run(False) == 0
+    with patch.object(job, "from_sec", in_order):
+        assert job.Job(db, sec.reader(), REGISTRY, NAMES, lambda: NOW).run(False) == 0
     db.ask("ZZWAIT")
 
     numbers: dict[uuid.UUID, str] = {}
@@ -135,8 +148,13 @@ def main() -> None:
     out["company_list"] = {"columns": ("id", "cik", *job.DETAILS, "latest_filed"), "rows": listed}
     text = ",\n".join(f' {json.dumps(name)}: {{"columns": {json.dumps(table["columns"])}, "rows": [\n  '
                       + ",\n  ".join(json.dumps(row, ensure_ascii=False, separators=(",", ":")) for row in table["rows"]) + "]}" for name, table in out.items())
-    OUT.write_text("{\n" + text + "\n}\n", encoding="utf-8", newline="\n")
-    print({name: len(table["rows"]) for name, table in out.items()}, OUT.stat().st_size)
+    return "{\n" + text + "\n}\n"
+
+
+def main() -> None:
+    text = made()
+    OUT.write_text(text, encoding="utf-8", newline="\n")
+    print({name: len(table["rows"]) for name, table in json.loads(text).items()}, len(text))
 
 
 if __name__ == "__main__":

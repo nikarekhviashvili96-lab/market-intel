@@ -14,7 +14,7 @@ import { FailedNote, PeriodTable, YearTable } from "./Tables";
 function Sources({ rows, reports }: { rows: Row[]; reports: Report[] }) {
   const used = [...new Set(rows.flatMap((row) => row.details.flatMap((d) => d.reports)))].sort((a, b) => a - b);
   return used.length ? (
-    <div className="type-meta mt-3 flex flex-wrap items-center gap-x-4 text-ink-3 max-sm:flex-col max-sm:items-start max-sm:px-3" data-testid="company-sources">
+    <div className="type-meta mt-3 flex flex-wrap items-center gap-x-4 text-ink-3 max-sm:flex-col max-sm:gap-y-1 max-sm:items-start max-sm:px-3" data-testid="company-sources">
       <span>{used.length === 1 ? "Source:" : "Sources:"}</span>
       {used.map((i) => (
         <ReportLine key={i} report={reports[i]} />
@@ -44,7 +44,7 @@ export default function CompanyView({ page }: { page: Page }) {
     <ExplainFrame reports={reports}>
       <div className={CARD_GRID}>
         <CardBlock title="In short" data-testid="summary">
-          {page.summary?.length ? <p className="max-w-3xl text-[15px] leading-relaxed">{page.summary.join(" ")}</p> : <p className="type-body text-ink-2">No summary: the text put together from the figures did not pass its check.</p>}
+          {page.summary?.length ? <p className="max-w-3xl text-[15px] leading-relaxed">{page.summary.join(" ")}</p> : <p className="type-body text-ink-2">No summary: no sentence put together from the figures passed its check.</p>}
         </CardBlock>
 
         <SectionCard label="Business" title="Business" caption="Tap a name to read what it means, how it was worked out and where the figures stand.">
@@ -135,7 +135,7 @@ function Checks({ page: { checks, reports } }: { page: Page }) {
                   Failed: {c.name}, {c.day}
                 </span>
                 <span>A difference of {c.difference}.</span>
-                <span className="type-meta flex flex-wrap gap-x-4">
+                <span className="type-meta flex flex-wrap gap-x-4 max-sm:gap-y-1">
                   {c.reports.map((i) => (
                     <ReportLine key={i} report={reports[i]} />
                   ))}
@@ -189,6 +189,13 @@ function More({ page: { more, reports, years, twelve } }: { page: Page }) {
             <YearTable label="All measures" rows={more.measures} periods={all} />
             <FailedNote rows={more.measures} />
           </div>
+          {more.priced ? (
+            <div className="flex flex-col gap-1" data-testid="more-priced">
+              <h3 className={SUB}>With the stored close{more.priced.day ? ` of ${more.priced.day}` : ""}</h3>
+              <YearTable label="With the stored close" rows={more.priced.rows} periods={[more.priced.period]} />
+              <FailedNote rows={more.priced.rows} />
+            </div>
+          ) : null}
         </Fold>
         <Fold title="The statements" data-testid="more-statements">
           {more.statements.map((s) => (
@@ -251,7 +258,7 @@ function More({ page: { more, reports, years, twelve } }: { page: Page }) {
         </Fold>
         <Fold title="What the measures mean" data-testid="more-definitions">
           <dl className="type-body flex flex-col gap-3 max-sm:px-3">
-            {more.measures.map((m) => (
+            {[...more.measures, ...(more.priced?.rows ?? [])].map((m) => (
               <div key={m.id}>
                 <dt className="font-semibold">{m.label}</dt>
                 <dd className="text-ink-2">{m.words}</dd>

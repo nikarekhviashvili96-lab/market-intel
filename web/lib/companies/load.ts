@@ -18,6 +18,8 @@ export type CompanyRow = {
   latest_filed: string | null;
 };
 export type Reading = { addition_id: string | null; company_id: string | null; ended_at: string; outcome: string; detail: string | null };
+/** The outcome of a wish for a company that was there already: it says nothing of the company's figures. */
+export const ALREADY = "already on the site";
 export type Wish = { id: string; ticker: string; created_at: string };
 export type Industry = { company_id: string; playbook: string };
 export type DocumentRow = { id: string; link: string | null; form: string; kind: "annual" | "quarterly"; is_amendment: boolean; period_start: string | null; period_end: string; filed: string };
@@ -63,6 +65,7 @@ export type Found = { is: "company"; stored: Stored } | { is: "waiting"; ticker:
 
 const COMPANY = "id, name, ticker, year_end_month, kind, financial_kind, accounting_rules, latest_filed";
 const READING = "addition_id, company_id, ended_at, outcome, detail";
+const WISH = "id, ticker, created_at";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TICKER = /^[A-Z0-9][A-Z0-9.-]{0,14}$/;
 
@@ -89,10 +92,11 @@ async function rows<T>(ask: PromiseLike<{ data: unknown; error: unknown }>): Pro
   if (error || !Array.isArray(data)) throw new Error("a read of Companies failed");
   return data as T[];
 }
+/** Every row of a read, however many: one answer holds at most 1,000. `order` ends with what tells two rows apart; "-" is newest first. */
 const every = <T,>(db: Db, table: string, columns: string, order: string[], narrow: (query: ReturnType<ReturnType<Db["from"]>["select"]>) => ReturnType<ReturnType<Db["from"]>["select"]>): Promise<T[]> =>
   readAllRows<T>((from, to, counted) => {
     let query = narrow(db.from(table).select(columns, counted ? { count: "exact" } : undefined));
-    for (const column of order) query = query.order(column) as typeof query;
+    for (const column of order) query = (column.startsWith("-") ? query.order(column.slice(1), { ascending: false }) : query.order(column)) as typeof query;
     return query.range(from, to) as unknown as PromiseLike<{ data: T[] | null; error: { message: string } | null; count?: number | null }>;
   }, table);
 
@@ -103,10 +107,10 @@ export async function loadList(supabase: SupabaseClient): Promise<Listed | null>
   const db = schema(supabase);
   try {
     const [companies, readings, wishes, industries] = await Promise.all([
-      rows<CompanyRow>(db.from("company_list").select(COMPANY).order("name")),
-      rows<Reading>(db.from("readings").select(READING).order("ended_at", { ascending: false }).limit(1000)),
-      rows<Wish>(db.from("additions").select("id, ticker, created_at").order("created_at", { ascending: false }).limit(1000)),
-      rows<Industry>(db.from("industries_current").select("company_id, playbook")),
+      every<CompanyRow>(db, "company_list", COMPANY, ["name", "id"], (query) => query),
+      every<Reading>(db, "readings", READING, ["-ended_at", "-id"], (query) => query),
+      every<Wish>(db, "additions", WISH, ["-created_at", "id"], (query) => query),
+      every<Industry>(db, "industries_current", "company_id, playbook", ["company_id"], (query) => query),
     ]);
     return { companies, readings, wishes, industries };
   } catch {
@@ -123,9 +127,14 @@ export async function loadCompany(supabase: SupabaseClient, wanted: { id: string
     const company = found.sort((a, b) => (b.latest_filed ?? "").localeCompare(a.latest_filed ?? ""))[0];
     if (company) return { is: "company", stored: await loadStored(db, company) };
     if ("id" in wanted) return { is: "nothing" };
-    const wishes = await rows<Wish>(db.from("additions").select("id, ticker, created_at").in("ticker", [...new Set([wanted.ticker, wanted.ticker.replaceAll("-", ".")])]).order("created_at", { ascending: false }).limit(1));
+    const wishes = await every<Wish>(db, "additions", WISH, ["-created_at", "id"], (query) => query.in("ticker", [...new Set([wanted.ticker, wanted.ticker.replaceAll("-", ".")])]));
     if (!wishes[0]) return { is: "nothing" };
-    const [reading = null] = await rows<Reading>(db.from("readings").select(READING).eq("addition_id", wishes[0].id).order("ended_at", { ascending: false }).limit(1));
+    const answers = (await Promise.all(chunked(wishes.map((w) => w.id), 150).map((ids) => every<Reading>(db, "readings", READING, ["-ended_at", "-id"], (query) => query.in("addition_id", ids))))).flat();
+    // a company renamed since, or asked for by the ticker of another share class: the answer to the wish names it
+    const named = answers.find((r) => r.company_id !== null && (r.outcome === "stored" || r.outcome === ALREADY))?.company_id;
+    const [renamed] = named ? await rows<CompanyRow>(db.from("company_list").select(COMPANY).eq("id", named)) : [];
+    if (renamed) return { is: "company", stored: await loadStored(db, renamed) };
+    const reading = answers.find((r) => r.addition_id === wishes[0].id) ?? null;
     return { is: "waiting", ticker: wishes[0].ticker, asked: wishes[0].created_at, reading };
   } catch {
     return { is: "unread" };
@@ -133,7 +142,7 @@ export async function loadCompany(supabase: SupabaseClient, wanted: { id: string
 }
 
 async function loadStored(db: Db, company: CompanyRow): Promise<Stored> {
-  const [reading = null] = await rows<Reading>(db.from("readings").select(READING).eq("company_id", company.id).order("ended_at", { ascending: false }).limit(1));
+  const [reading = null] = await rows<Reading>(db.from("readings").select(READING).eq("company_id", company.id).neq("outcome", ALREADY).order("ended_at", { ascending: false }).order("id", { ascending: false }).limit(1));
   const empty = { company, reading, documents: [], figures: [], checks: [], measures: [], rests: new Map(), definitions: [], lines: [] };
   if (company.kind !== "ordinary" || company.accounting_rules !== "us_gaap") return empty; // nothing is stored for it, and nothing would fit
   const of = <T,>(table: string, columns: string, order: string[]) => every<T>(db, table, columns, order, (query) => query.eq("company_id", company.id));

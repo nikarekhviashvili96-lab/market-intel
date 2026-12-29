@@ -3,33 +3,36 @@
 import { safeLink } from "@/lib/issues";
 import { formatDate, formatAxisDate } from "@/lib/format";
 import type { CheckRow, Definition, DocumentRow, FigureRow, LineRow, MeasureRow, Stored } from "./load";
-import { checkSummary, summarySentences, type Point } from "./summary";
+import { summarySentences, writeSummary, type Point } from "./summary";
 import { long, longMoney, NOT_CALCULATED, plainDays, short, SHORT_REASONS, upper, type Unit } from "./words";
 
 /** The order of the registry files ingest/companies/measures.json and lines.json, which the tables do not keep. Names, words and
  *  units are never written here (AC-2618). tests/companies.test.tsx holds both lists to the files; what is not in them stands last. */
 export const MEASURE_ORDER = [
-  "revenue_shown", "revenue_growth", "operating_margin", "revenue_growth_five_years", "operating_income_growth", "free_cash_flow_growth", "gross_margin", "ebitda", "ebitda_leases",
-  "ebitda_margin", "ebitda_margin_leases", "net_margin", "cash_against_profit", "free_cash_flow", "free_cash_flow_margin", "share_based_pay_share", "tax_rate_used", "net_operating_assets",
-  "net_operating_assets_leases", "return_on_operating_assets", "lease_interest", "return_on_operating_assets_leases", "return_without_goodwill", "net_debt", "net_debt_leases",
-  "net_debt_to_ebitda", "net_debt_to_ebitda_leases", "cover", "one_off_restructuring", "one_off_goodwill", "one_off_impairment", "one_off_disposals", "one_off_business_sale",
-  "one_off_litigation", "cash_from_business", "cash_to_investment", "cash_from_debt", "cash_to_debt", "cash_short_term_debt", "cash_to_dividends", "cash_to_buybacks",
-  "cash_everything_else", "cash_change", "market_value", "enterprise_value", "ev_to_ebitda", "ev_to_revenue", "price_to_earnings", "free_cash_flow_yield",
+  "revenue_shown", "revenue_growth", "operating_margin", "revenue_growth_five_years", "operating_income_growth", "free_cash_flow_growth", "gross_margin", "ebitda",
+  "ebitda_leases", "ebitda_margin", "ebitda_margin_leases", "net_margin", "cash_against_profit", "free_cash_flow", "free_cash_flow_margin", "share_based_pay_share",
+  "tax_rate_used", "net_operating_assets", "net_operating_assets_leases", "return_on_operating_assets", "lease_interest", "return_on_operating_assets_leases",
+  "return_without_goodwill", "net_debt", "net_debt_leases", "net_debt_to_ebitda", "net_debt_to_ebitda_leases", "cover", "one_off_restructuring", "one_off_goodwill",
+  "one_off_impairment", "one_off_disposals", "one_off_business_sale", "one_off_litigation", "cash_from_business", "cash_to_investment", "cash_from_debt", "cash_to_debt",
+  "cash_short_term_debt", "cash_to_dividends", "cash_to_buybacks", "cash_everything_else", "cash_change", "market_value", "enterprise_value", "ev_to_ebitda", "ev_to_revenue",
+  "price_to_earnings", "free_cash_flow_yield", "rule_of_40", "rule_of_40_after_share_pay", "research_share", "inventory_share", "inventory_against_revenue",
+  "operating_lease_cost_share", "capital_expenditure_share", "capital_expenditure_to_depreciation", "customer_advances_share", "advertising_share", "dividends_to_free_cash_flow",
 ];
 export const LINE_ORDER = [
   "revenue", "cost_of_revenue", "gross_profit", "operating_income", "interest_expense", "pretax_income", "income_tax", "net_income_all", "net_income_outside", "net_income",
-  "depreciation_amortisation", "share_based_pay", "operating_lease_cost", "restructuring", "goodwill_impairment", "asset_impairment", "all_impairments", "disposal_gain", "business_gain",
-  "litigation", "tax_law_change", "tax_allowance_change", "tax_settlement", "cash", "restricted_cash", "cash_and_investments", "current_assets", "non_current_assets", "goodwill",
-  "total_assets", "current_liabilities", "non_current_liabilities", "total_liabilities", "borrowings", "operating_lease_liabilities", "lease_discount_rate", "redeemable_interests",
-  "non_controlling_interests", "preferred_shares", "equity", "equity_all", "liabilities_and_equity", "shares_outstanding", "operating_cash_flow", "investing_cash_flow",
-  "financing_cash_flow", "exchange_rate_effect", "change_in_cash", "cash_flow_cash", "capital_expenditure", "debt_raised", "debt_repaid", "net_short_term_borrowing", "dividends", "buybacks",
+  "depreciation_amortisation", "share_based_pay", "research_development", "advertising", "operating_lease_cost", "restructuring", "goodwill_impairment", "asset_impairment",
+  "all_impairments", "disposal_gain", "business_gain", "litigation", "tax_law_change", "tax_allowance_change", "tax_settlement", "cash", "restricted_cash",
+  "cash_and_investments", "inventory", "current_assets", "non_current_assets", "goodwill", "total_assets", "current_liabilities", "customer_advances", "non_current_liabilities",
+  "total_liabilities", "borrowings", "operating_lease_liabilities", "lease_discount_rate", "redeemable_interests", "non_controlling_interests", "preferred_shares", "equity",
+  "equity_all", "liabilities_and_equity", "cash_held_for_sale", "weighted_shares", "shares_outstanding", "operating_cash_flow", "investing_cash_flow", "financing_cash_flow",
+  "exchange_rate_effect", "change_in_cash", "cash_flow_cash", "capital_expenditure", "debt_raised", "debt_repaid", "net_short_term_borrowing", "dividends", "buybacks",
 ];
 /** The rows of "Where the cash went" that the picture draws (REQ-2608); the others make the table add up. */
 export const PICTURE = ["cash_from_business", "cash_to_investment", "cash_from_debt", "cash_to_debt", "cash_to_dividends", "cash_to_buybacks"];
 
 export type Period = { key: string; year: number | null; head: string; name: string; start: string | null; end: string };
-/** What stands behind one value: the figures it rests on, their reports, and all that must be said beside it. */
-/** The newest period comes first in `details`. */
+/** What stands behind one value: the figures it rests on, their reports, and all that must be said beside it. A row's details
+ *  begin with the newest period. */
 export type Detail = { period: string; text: string; empty: boolean; from: [line: string, value: string][]; reports: number[]; notes: string[] };
 export type Cell = { text: string; full: string; value: number | null; reason: string | null; restated: boolean; failed: string[] };
 export type Row = { id: string; label: string; words: string; cells: Cell[]; details: Detail[] };
@@ -51,6 +54,8 @@ export type Page = {
   checks: { report: number | null; passed: number; failed: FailedCheck[]; notRun: { name: string; because: string }[] };
   more: {
     measures: Row[];
+    /** What rests on the stored close, for the newest period only: one close beside five years would read as five closes. */
+    priced: { day: string | null; period: Period; rows: Row[] } | null;
     statements: { name: string; rows: Row[] }[];
     absent: string[];
     restated: { what: string; first: string; firstReport: number; last: string; lastReport: number }[];
@@ -168,14 +173,17 @@ export function buildPage(stored: Stored): Page {
   const annual = documents.filter((d) => d.kind === "annual" && !d.is_amendment).sort((a, b) => b.period_end.localeCompare(a.period_end) || newest(b, a))[0];
   const ofAnnual = stored.checks.filter((c) => c.document_id === annual?.id && c.period_end === annual.period_end);
 
-  // ── the summary: failed checks only of the years it speaks of
+  // ── the summary: every check that stands as failed, a quarter's too (REQ-2617)
   const points = (id: string): Point[] => years.map((p) => ({ year: p.year!, value: cellOf.get(`${id}||${p.year}`)?.value ?? null }));
   const sentences = summarySentences({
     revenue: points("revenue_shown"),
     growth: points("revenue_growth"),
     margin: points("operating_margin"),
     netDebt: points("net_debt"),
-    failed: group(open, (c) => `${c.name}|${c.period_end}`).flatMap(([c]) => years.filter((p) => p.end === c.period_end).map((p) => ({ name: c.name, year: p.year! }))),
+    failed: group(open, (c) => `${c.name}|${c.period_end}`).map(([c]) => {
+      const year = years.find((p) => p.end === c.period_end)?.year;
+      return { name: c.name, when: year ? `fiscal ${year}` : `the period to ${formatDate(c.period_end)}` };
+    }),
   });
 
   // ── the full statements: each line as last reported
@@ -193,7 +201,10 @@ export function buildPage(stored: Stored): Page {
       cells: found.map((same, i): Cell => {
         const f = same?.at(-1);
         if (!f) return { text: SHORT_REASONS[missing(years[i])], full: missing(years[i]), value: null, reason: missing(years[i]), restated: false, failed: [] };
-        return { text: short(f.value, f.unit), full: long(f.value, f.unit, f.currency), value: f.value, reason: null, restated: same![0].value !== f.value, failed: open.filter((c) => c.document_id === f.document_id && c.period_end === f.period_end).map((c) => c.name) };
+        // as measures.py `calculate`: a failed check in any report that gives this same value marks it
+        const giving = new Set(same!.filter((one) => one.value === f.value).map((one) => one.document_id));
+        const marks = [...new Set(open.filter((c) => giving.has(c.document_id) && c.period_end === f.period_end).map((c) => c.name))];
+        return { text: short(f.value, f.unit), full: long(f.value, f.unit, f.currency), value: f.value, reason: null, restated: same![0].value !== f.value, failed: marks };
       }),
       details: found.map((same, i): Detail => {
         const f = same?.at(-1);
@@ -207,9 +218,16 @@ export function buildPage(stored: Stored): Page {
   const rowOfLine = ordered.map((line) => ({ line, row: statementRow(line) }));
   const standing = rowOfLine.filter(({ row }) => row.cells.some((c) => c.reason === null));
 
+  // ── what stands under "More detail" as measures; the market multiples belong to Compare
+  const further = shown((d) => !d.places.every((p) => p === "market multiples" || p === "where the cash went"));
+  const priced = further.filter((d) => whole.some((m) => m.measure_id === d.id && m.close_day !== null));
+  const now = twelve ?? last;
+  // the close of the period shown: an older year may have been calculated with another one
+  const closes = new Set(priced.flatMap((d) => cellOf.get(`${d.id}||${now?.year ?? "twelve"}`)?.close_day ?? []));
+
   return {
     years, twelve, reports,
-    summary: checkSummary(sentences) ? null : sentences,
+    summary: writeSummary(sentences),
     business: rowsOf(at("business"), all),
     segments: segments.map((name) => ({ name, rows: rowsOf(at("business"), all, name) })),
     quality: rowsOf(quality.filter((d) => !isDebt(d) && !isOneOff(d)), near),
@@ -226,8 +244,9 @@ export function buildPage(stored: Stored): Page {
       notRun: ofAnnual.filter((c) => c.status === "not checked").map((c) => ({ name: c.name, because: c.because ?? "" })),
     },
     more: {
-      // what needs a stored price belongs to Compare; the page's own blocks stand here again over all years
-      measures: rowsOf(shown((d) => !d.places.every((p) => p === "market multiples" || p === "where the cash went")), all),
+      // the page's own blocks stand here again, over all years
+      measures: rowsOf(further.filter((d) => !priced.includes(d)), all),
+      priced: priced.length && now ? { day: closes.size === 1 ? formatDate([...closes][0]) : null, period: now, rows: rowsOf(priced, [now]) } : null,
       statements: group(standing, ({ line }) => line.statement).map((same) => ({ name: same[0].line.statement, rows: same.map(({ row }) => row) })),
       absent: rowOfLine.filter((one) => !standing.includes(one)).map(({ line }) => line.name),
       restated: byLine.filter((same) => same[0].value !== same.at(-1)!.value).sort((a, b) => b[0].period_end.localeCompare(a[0].period_end) || place(LINE_ORDER, a[0].line_id) - place(LINE_ORDER, b[0].line_id)).map((same) => {

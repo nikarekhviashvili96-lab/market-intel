@@ -518,3 +518,35 @@ After the correctness review of T6 on 2026-12-29 (its points C1 to C6); where a 
   inventory `InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings`: added as a second way. All four of our lines are found where the
   company reports them; Walmart has no current customer advances and no research, Boeing no advertising.
 - 2026-12-29 — T6: the five files are version 2.
+
+
+T5, the list and the company's page (`web/app/companies/`, `web/lib/companies/`), choices of the builder of 2026-12-29. Built and looked
+at on three invented companies, written by the real job on an invented SEC (`tests/companies_site_sample.py`, to be run again by hand
+when the lines or measures change); no real company and no real database has been behind these pages:
+
+- 2026-12-29 — T5: **the pages read without the site's cache**, as Research does, so a finished run is seen at the next open.
+- 2026-12-29 — T5: **a tap on a row's name**, not on each cell, opens the measure's words, and for each period its value or the reason,
+  the figures behind it, and the reports with their dates and links. The reports stand as links under each block too.
+- 2026-12-29 — T5: **a narrow cell holds a short form of the reason** ("not reported", "too little history"); the whole one is read out
+  and stands in the window. A row empty for one reason in every period says it once, in full.
+- 2026-12-29 — T5: **a value that rests on a failed check** carries †, and a line under the table names the check.
+- 2026-12-29 — T5: **Quality and debt shows the last fiscal year and the one before**; all five years and the last twelve months stand
+  under "More detail". The twelve months are a column only where they are another period than the year.
+- 2026-12-29 — T5: **the picture of the cash** is six small ones on one scale (bars up: came in; down: went out), above the table.
+- 2026-12-29 — T5: **the market multiples are not on this page**; they are Compare's (T8). The market value and the enterprise value stand
+  under "More detail" once, for the newest period, with the day of the close: one close beside five years would read as five closes.
+- 2026-12-29 — T5: **in the summary** a failed check takes the place of the sentence on debt (three sentences at most), and the company's
+  name is never in it, because a name may hold a word the check refuses. A text the check refuses is not shown, and the page says so.
+- 2026-12-29 — T5: **not there yet, and said so on the page**: the industry ("not set yet", T6) and the peers (one sentence, T7). The box
+  to add a company is T9's. A company asked for and not on the site stands in the list with its state and, where the job gave one, its reason.
+- 2026-12-29 — T5: the order of the lines and measures is not stored in the tables, so the site keeps it, and a test holds it to
+  the registry files.
+- 2026-12-29 — T5: **an older test changed**: `web/tests/menu-list.test.tsx` forbade the name and address of Companies anywhere on the
+  site. Now the section's own two folders may hold them; every other file, and the menu, still may not.
+- 2026-12-29 — T5, after the correctness review (C1 to C10), replaces the lines above where they differ: **the summary** names every check
+  that stands as failed, a quarter's too; a sentence its check refuses is left out by itself, and the failed check is told in any
+  case; an amount under a million is there "less than $1 million", because whole dollars read as a price. **Elsewhere** an amount under
+  a million is written in whole dollars. A ticker the owner once asked for leads to its company after a renaming too.
+- 2026-12-29 — T5: **the invented sample** is made again with one command (`python -m tests.companies_site_sample`), and
+  `tests/test_companies_site_sample.py` is red while it is out of date.
+- 2026-12-29 — T5: on a phone the one table with six columns ("All measures") **scrolls inside its own box**; no other table does at 375 px.

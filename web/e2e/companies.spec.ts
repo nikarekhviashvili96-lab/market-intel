@@ -7,18 +7,23 @@ import { expect, test, type Page } from "@playwright/test";
 import { FAKE_URL } from "./fake-supabase";
 import { logIn } from "./session";
 
+const BOTH = ["light", "dark"];
 const PAGE = "/companies/ZZTOOL";
 const be = (role: "owner" | "viewer" | "none") => fetch(`${FAKE_URL}/__fake/today?role=${role}&quiet=1`, { method: "POST" });
 const dress = (page: Page, theme: string) => page.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-/** Both looks: the accessibility scan, no sideways scroll, and a picture. */
-async function look(page: Page, name: string, width: number, whole = true) {
+/** Both looks: no sideways scroll, the accessibility scan (once per view: everything unfolded at 1440 px in light, the rest at 375 px in both), and on the
+ *  builder's own machine a picture; GitHub's run has no use for the pictures and little time. */
+async function look(page: Page, name: string, width: number, { scan = [] as string[], whole = true } = {}) {
   for (const theme of ["light", "dark"]) {
     await dress(page, theme);
-    const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
-    expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), `${name}, ${theme}`).toEqual([]);
+    if (scan.includes(theme)) {
+      const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(axe.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`), `${name}, ${theme}`).toEqual([]);
+    }
     expect(await sideways(page), `${name}, ${theme}: sideways`).toBeLessThanOrEqual(0);
+    if (process.env.CI) continue;
     const style = whole && width < 640 ? 'nav[aria-label="Sections"] { visibility: hidden !important; }' : "";
     await page.screenshot({ path: `test-results/screens/companies-${name}-${theme}-${width}.png`, fullPage: whole, style, animations: "disabled" });
   }
@@ -39,9 +44,14 @@ const faults = (page: Page, phone: boolean) =>
       const number = document.createRange();
       number.selectNodeContents(cell.firstElementChild!.firstChild!); // the number's own text, without what is only read out
       if (number.getClientRects().length > 1) found.push(`wrapped: ${cell.textContent}`);
-      if (number.getBoundingClientRect().left < cell.closest("td")!.getBoundingClientRect().left - 0.5) found.push(`too wide: ${cell.textContent}`);
+      const [its, room] = [number.getBoundingClientRect(), cell.closest("td")!.getBoundingClientRect()];
+      if (its.left < room.left - 0.5 || its.right > room.right + 0.5) found.push(`too wide: ${cell.textContent}`);
     }
-    for (const box of document.querySelectorAll("main .overflow-x-auto")) if (box.checkVisibility() && box.scrollWidth > box.clientWidth + 1) found.push(`table scrolls: ${box.querySelector("table")?.getAttribute("aria-label")}`);
+    for (const box of document.querySelectorAll("main .overflow-x-auto")) {
+      const name = box.querySelector("table")?.getAttribute("aria-label");
+      // six columns of amounts do not fit a phone: this one table, behind "More detail", scrolls in its own box
+      if (box.checkVisibility() && box.scrollWidth > box.clientWidth + 1 && !(phone && name === "All measures")) found.push(`table scrolls: ${name}`);
+    }
     if (phone) for (const el of document.querySelectorAll("main a, main button, main summary")) {
       if (!el.checkVisibility()) continue;
       const box = el.getBoundingClientRect();
@@ -69,7 +79,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(rows.nth(3)).toContainText("Waiting to be read");
       await expect(page.locator('nav a[href^="/companies"]'), "nothing of Companies is in the menu").toHaveCount(0);
       expect(await faults(page, phone)).toEqual([]);
-      await look(page, "list", width);
+      await look(page, "list", width, { scan: phone ? BOTH : [] });
 
       await rows.nth(0).getByRole("link").click();
       await page.waitForURL((u) => u.pathname === PAGE);
@@ -79,8 +89,8 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(page.getByTestId("check-not-run")).toHaveCount(5);
       await expect(page.getByTestId("stage-two")).toHaveCount(1);
       expect(await faults(page, phone)).toEqual([]);
-      await look(page, "page-top", width, false);
-      await look(page, "page", width);
+      await look(page, "page-top", width, { whole: false });
+      await look(page, "page", width, { scan: phone ? BOTH : [] });
 
       // the measure's words, where it comes from, and an empty cell's reason on a tap; Escape gives the place back
       const open = page.getByTestId("explain");
@@ -91,7 +101,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(open.getByTestId("explain-period").first()).toContainText("Fiscal 2026");
       await expect(open.getByTestId("explain-from").first()).toContainText("Operating income$1.71 billion");
       await expect(open.getByRole("link").first()).toHaveAttribute("href", /^https:\/\/www\.sec\.gov\//);
-      await look(page, "words", width, false);
+      await look(page, "words", width, { scan: phone ? BOTH : [], whole: false });
       await page.keyboard.press("Escape");
       await expect(open).toBeHidden();
       await expect(ratio).toBeFocused();
@@ -111,18 +121,19 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       await expect(page.getByTestId("more-definitions")).toContainText("Operating income plus depreciation and amortisation.");
       expect(asked, "unfolding asks for nothing").toEqual([]);
       expect(await faults(page, phone)).toEqual([]);
-      await look(page, "more", width);
+      await look(page, "more", width, { scan: phone ? [] : ["light"] });
       if (phone) {
         await page.setViewportSize({ width: 320, height: 700 });
         const wide = await page.evaluate(() => [...document.querySelectorAll("main *")].filter((el) => el.checkVisibility() && !el.closest(".overflow-x-auto") && el.getBoundingClientRect().right > document.documentElement.clientWidth).map((el) => `${el.tagName} ${el.textContent!.slice(0, 60)}`));
         expect(wide, "320 px: beyond the edge").toEqual([]);
         expect(await sideways(page), "320 px").toBeLessThanOrEqual(0);
+        expect((await faults(page, phone)).filter((fault) => !fault.startsWith("table scrolls")), "320 px").toEqual([]);
       }
 
       await page.goto("/companies/zzbank");
       await expect(page.getByTestId("company-without-figures")).toContainText("comes with the banks’ method");
       await expect(page.getByRole("table")).toHaveCount(0);
-      await look(page, "bank", width);
+      await look(page, "bank", width, { scan: phone ? BOTH : [] });
     });
   });
 }

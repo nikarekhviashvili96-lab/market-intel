@@ -48,6 +48,8 @@ const OWNER_PAGES = [
   "/series/DGS10",
   "/company/MSFT",
   "/company/BGEO.L",
+  "/companies",
+  "/companies/ZZTOOL",
   "/portfolio",
   "/portfolio/portfolios",
   "/portfolio/portfolios?lots=MSFT",

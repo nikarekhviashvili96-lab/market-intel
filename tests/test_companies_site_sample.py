@@ -1,0 +1,10 @@
+"""PLAN-0017 T5: the invented companies the site's tests show are what the job makes of them today."""
+
+from __future__ import annotations
+
+from tests import companies_site_sample as sample
+
+
+def test_the_sites_sample_is_up_to_date() -> None:
+    stored = sample.OUT.read_text(encoding="utf-8")
+    assert stored == sample.made(), "out of date: run  python -m tests.companies_site_sample  and look at what changed on the pages"
