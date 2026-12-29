@@ -147,11 +147,12 @@ def editor_draft(found: findings.Found, settled: doubts.Settled, questions: Sequ
 
     def source(n: int) -> dict[str, Any]:
         said = found.sources.get(n) or {}
-        return {name: said.get(name) for name in ("title", "date", "version")}
+        return {"source": n, **{name: said.get(name) for name in ("title", "date", "version")}}
 
-    return ({"questions": [{name: q[name] for name in ("id", "question", "title", "main")} for q in questions if q["id"] in there]},
+    return ({"questions": [{name: q[name] for name in ("id", "question", "title", "main")} for q in questions if q["id"] in there],
+             "sources": [source(n) for n in sorted({n for s in settled.statements for n in s["documents"]})]},
             [{**{name: s[name] for name in ("id", "question", "text", "level", "article", "press")}, "grade": s["row"],
-              "sources": [source(n) for n in s["documents"]],
+              "sources": list(s["documents"]),
               "passages": [q["translation"] or q["text"] for q in s["quotes"]]} for s in settled.statements])
 
 

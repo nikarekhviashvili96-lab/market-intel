@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from ingest.research import check, doubts, findings, form, joined, prepare, reader, roles, rounds, server, session, skills
+from ingest.research import check, doubts, findings, form, joined, kept, prepare, reader, roles, rounds, server, session, skills
 from tests import research_answers as a
 from tests.research_web import Web, page
 from tests.test_research_rounds import NOW, answer_all, folder, material, said, statement, write  # noqa: F401 — `folder` is a fixture
@@ -75,6 +75,142 @@ def test_a_long_draft_goes_out_in_pieces_each_with_its_own_passages(ready: Path)
     for piece in pieces:
         assert len(json.dumps(piece, ensure_ascii=False)) < 1.2 * doubts.MOST_A_PIECE
         assert {q["passage"] for s in piece["statements"] for q in s["quotes"]} <= {p["passage"] for p in piece["passages"]}
+
+
+def handed(folder: Path, name: str, piece: int) -> str:
+    """One answer of `read_draft`, letter for letter as the client gets it."""
+    asked = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "read_draft", "arguments": {"piece": piece}}}
+    answer = server.Server(folder, name).answer(asked)
+    assert answer is not None
+    return str(answer["result"]["content"][0]["text"])
+
+
+def long_law(folder: Path, articles: int = 12, sentences: int = 60) -> list[str]:
+    """Document 1 becomes a law of long articles in Georgian letters, about 5,000 characters each; the first sentence of
+    each article comes back."""
+    firsts: list[str] = []
+    text, outline = "", []
+    for n in range(1, articles + 1):
+        first = f"The Bank keeps rule {'abcdefghijklmnop'[n - 1] * 5} of its own for every commercial bank."
+        letters = ("აბგდევზთიკლმნოპჟრსტუფქღყშჩცძწჭხჯჰ"[(n + k) % 33] * 40 for k in range(sentences))
+        outline.append([len(text), f"Article {n}. Rule"])
+        text += f"Article {n}. Rule\n{first}\n" + "".join(f'ეროვნული ბანკი "ზედამხედველობს" ბანკებს {word}.\n' for word in letters)
+        firsts.append(first)
+    outline.append([len(text), "Supervision"])
+    text += f"Supervision\n{a.Q_LAW}\n"  # what the other sessions quote
+    file = kept._file(folder, 1)
+    before = json.loads(file.read_text(encoding="utf-8"))
+    file.write_text(json.dumps({**before, "text": text, "outline": outline, "links": [], "tables": []}), encoding="utf-8")
+    record = reader.Record(folder)
+    record.parts = [(name, number, 0, len(text)) if number == 1 else (name, number, start, end) for name, number, start, end in record.parts]
+    record.save()
+    return firsts
+
+
+def on_each(firsts: list[str], times: int) -> dict[str, Any]:
+    """Statements on every article, and then on every article again."""
+    return said(*(statement("q1", first, quoted=first, article=f"Article {n}") for _ in range(times) for n, first in enumerate(firsts, 1)))
+
+
+def test_no_answer_of_a_draft_is_longer_than_the_client_hands_on(ready: Path) -> None:
+    """The client keeps an answer above 25,000 tokens, or 50,000 characters, from the session: it writes it into a file, and
+    a reviewer can open none. A letter that is not Latin may be a token of its own."""
+    write(ready, "reading-1", on_each(long_law(ready), 2))
+    pieces = rounds.for_the_review(ready)["reviewer-1"]
+    session._hand_on(ready, "reviewer-1", pieces)
+    lengths = [len(handed(ready, "reviewer-1", n)) for n in range(1, len(pieces) + 1)]
+    assert sum(len(p["statements"]) for p in pieces) >= 24 and 1 < len(pieces) <= 5 and max(lengths) < 25_000
+    listed = server.Server(ready, "reviewer-1").answer({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+    assert listed is not None
+    declared = {tool["name"]: tool.get("_meta") for tool in listed["result"]["tools"]}
+    # one statement alone may be longer than a piece: the tool says so itself, or the client would keep it from the session
+    assert declared.pop("read_draft") == {"anthropic/maxResultSizeChars": server.MOST_AN_ANSWER} and 50_000 < server.MOST_AN_ANSWER <= 500_000
+    assert set(declared.values()) == {None}
+
+
+def test_statements_on_one_article_share_its_passage_whatever_order_they_came_in(ready: Path) -> None:
+    write(ready, "reading-1", on_each(long_law(ready), 2))
+    pieces = rounds.for_the_review(ready)["reviewer-1"]
+    articles = [p["text"] for piece in pieces for p in piece["passages"] if "ბანკი" in p["text"]]
+    assert len(articles) == len(set(articles)) == 12  # each article once in the whole draft
+    asked = [s["question"] for piece in pieces for s in piece["statements"]]
+    assert asked == sorted(asked, key=asked.index)  # a question's statements stay together
+    for piece in pieces:
+        there = {p["passage"]: p["text"] for p in piece["passages"]}
+        assert all(q["text"] in there[q["passage"]] for s in piece["statements"] for q in s["quotes"] if q["document"] == 1 and s["question"] == "q1")
+
+
+def test_two_cut_passages_of_one_long_article_are_one(ready: Path) -> None:
+    [first] = long_law(ready, 1, 400)
+    text = kept.Text(ready, 1, "https://bank.example/").text
+    lines = text.split("\n")
+    near = [first, lines[20], lines[35]]
+    write(ready, "reading-1", said(*(statement("q1", first, quoted=quote) for quote in near)))
+    piece = rounds.for_the_review(ready)["reviewer-1"][0]
+    mine = [p for p in piece["passages"] if "ბანკი" in p["text"]]
+    assert len(mine) == 1 and mine[0]["is_a_piece"] and all(quote in mine[0]["text"] for quote in near)
+    assert mine[0]["text"] == text[mine[0]["from"]:mine[0]["from"] + len(mine[0]["text"])]
+
+
+@pytest.mark.parametrize(("spans", "merged"), [
+    ([(0, 100, False), (50, 200, True)], (0, 200, True)),  # the end is the cut one's
+    ([(0, 100, True), (50, 200, False)], (0, 200, True)),  # the beginning is
+    ([(0, 200, False), (50, 100, True)], (0, 200, False)), ([(0, 100, True), (0, 200, False)], (0, 200, False)),  # the whole one holds it
+    ([(0, 100, True), (50, 200, True)], (0, 200, True)), ([(0, 200, True), (50, 100, True)], (0, 200, True)),
+])
+def test_what_is_joined_is_a_piece_when_one_of_its_ends_is_cut(spans: list[tuple[int, int, bool]], merged: tuple[int, int, bool]) -> None:
+    """Review of #340, C2: a reviewer opens the document where a passage says that it is a piece."""
+    cut: list[tuple[int, kept.Passage | None]] = [(1, kept.Passage(start, end, "", is_cut)) for start, end, is_cut in spans]
+    [(_, found)] = doubts._together([({}, cut)])
+    assert (found.start, found.end, found.is_cut) == merged
+
+
+def test_the_correcting_session_gets_less_of_a_long_article_for_it_reads_again(ready: Path) -> None:
+    [first] = long_law(ready, 1, 400)
+    write(ready, "reading-1", said(statement("q1", first, quoted=first)))
+    [s] = [s for s in rounds.found_so_far(ready).statements if s["text"] == first]
+    before = rounds.for_the_review(ready)["reviewer-1"][0]["passages"][0]
+    reviewed(ready, doubt(s["id"]))
+    [piece] = rounds.for_the_corrections(ready, NOW)
+    given = piece["passages"][0]
+    assert first in given["text"] and given["is_a_piece"] and len(given["text"]) <= doubts.MOST_TO_CORRECT < len(before["text"]) <= doubts.MOST_A_STATEMENT
+
+
+# ── an even share ──────────────────────────────────────────────────────────────────────────────────────────────────
+def uneven(folder: Path) -> None:
+    """q1, q2 and q3 have nine statements each, every other question one."""
+    for name, question in (("reading-1", "q1"), ("reading-2", "q2"), ("reading-3", "q3")):
+        given = json.loads((folder / f"answer-{name}.json").read_text(encoding="utf-8"))["answer"]
+        write(folder, name, {**given, "statements": given["statements"] + [statement(question)] * 8})
+
+
+def test_the_shares_are_even_by_what_is_to_be_read_and_keep_questions_whole(ready: Path) -> None:
+    uneven(ready)
+    found, _, asked = rounds._final(ready)
+    shares = doubts.shares(found.statements, list(asked))
+    assert [len(ids) for ids in shares.values()] == [18, 12, 12]  # by the number of questions it was 30, 6 and 6
+    of = {s["id"]: s["question"] for s in found.statements}
+    questions = [list(dict.fromkeys(of[i] for i in ids)) for ids in shares.values()]
+    assert [q for share in questions for q in share] == list(asked)  # whole, and in the plan's order
+
+
+def test_a_statement_with_more_quotations_weighs_more() -> None:
+    given = [{"id": f"s{n}", "question": f"q{n}", "quotes": [{}] * quotes} for n, quotes in enumerate((4, 1, 1, 1), 1)]
+    assert doubts.shares(given, ["q1", "q2", "q3", "q4"]) == {"reviewer-1": ["s1"], "reviewer-2": ["s2", "s3"], "reviewer-3": ["s4"]}
+
+
+def test_the_machine_that_stores_deals_the_same_shares_without_the_texts(ready: Path) -> None:
+    uneven(ready)
+    found, record, asked = rounds._final(ready)
+    before = doubts.shares(found.statements, list(asked))
+    reviewed(ready, *(doubt(ids[-1]) for ids in before.values()))
+    here = settled(ready)
+    result = json.loads(json.dumps({"answers": rounds.answers(ready), "given": rounds.given(ready)}))
+    for file in ready.glob("document-*.json"):
+        file.unlink()
+    there = findings.final(result["answers"], record, result["given"])
+    assert doubts.shares(there.statements, list(asked)) == before
+    assert doubts.settle(there.statements, list(asked), result["answers"], record) == here and len(here.doubts) == 3 and here.ignored == 0
 
 
 def test_the_reviewers_drafts_go_through_the_fence_and_print_counts_only(ready: Path, monkeypatch: pytest.MonkeyPatch,

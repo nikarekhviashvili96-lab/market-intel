@@ -127,7 +127,7 @@ def draft_for_the_lead(folder: Path, country: str) -> tuple[dict[str, Any], list
 
 def second(folder: Path, country: str, now: dt.datetime) -> dict[str, list[str]]:
     """The second round: session → its questions. Without an answer of the lead researcher, or with one that is not as
-    agreed, the code's own list goes out alone."""
+    agreed, the code's own list goes out alone. Time and money are asked for the sessions that go out and no other."""
     made, found = the_plan(folder), found_so_far(folder)
     answer, thin = _answer(folder, roles.LEAD_SECOND), []
     before = len(made.questions)
@@ -141,7 +141,12 @@ def second(folder: Path, country: str, now: dt.datetime) -> dict[str, list[str]]
         _write(folder / PLAN, made.kept())
     left = [gap.question for gap in still_open(folder, found, country) if gap.question in {q["id"] for q in made.questions[:before]}]
     ids = [*left, *(q for q in thin if q not in left), *(q["id"] for q in made.questions[before:])]
-    shares = dict(zip(roles.AGAIN, gaps.split(ids, len(roles.AGAIN)))) if _has_room(folder, now, *roles.AGAIN) else {}
+    shares = dict(zip(roles.AGAIN, gaps.split(ids, len(roles.AGAIN))))
+    if not _has_room(folder, now, *shares):
+        # a question nobody answered for costs the whole report (findings.final): one session for those, when one fits
+        first = findings.unheard(found, given(folder))
+        most = max(len(first), len(shares.get(roles.AGAIN[0], ())))
+        shares = {roles.AGAIN[0]: [*first, *(q for q in ids if q not in first)][:most]} if first and _has_room(folder, now, roles.AGAIN[0]) else {}
     _send(folder, shares, {session: _material(folder, made, found, country, share, now) for session, share in shares.items()})
     return shares
 
@@ -210,7 +215,7 @@ def for_the_corrections(folder: Path, now: dt.datetime) -> list[dict[str, Any]]:
         "documents": [{"document": d.number, "title": _title(d, found)} for d in record.documents.values()]})
     said = {s["id"]: s["text"] for s in found.statements}
     why = {i: {**doubt, "other_statement": said.get(doubt["other"])} for i, doubt in doubted.items()}
-    return doubts.pieces(folder, record, [s for s in found.statements if s["id"] in doubted], asked, why)
+    return doubts.pieces(folder, record, [s for s in found.statements if s["id"] in doubted], asked, why, doubts.MOST_TO_CORRECT)
 
 
 def for_the_second_look(folder: Path) -> list[dict[str, Any]]:

@@ -116,7 +116,7 @@ def test_the_lead_researcher_opens_no_page_and_its_second_look_searches_nothing(
     assert session.allowed_tools("again-1") == session.allowed_tools("reading-1") == session.allowed_tools("law")
     assert {*roles.ALL, roles.MEASURE} == set(roles.TOOLS) == set(roles.MOST_USD) == set(roles.TURNS) == set(roles.MINUTES) and not set(roles.ALL) & set(server.TOOLS)
     assert sum(roles.MOST_USD.values()) == pytest.approx(roles.MOST_USD_A_RUN)
-    assert roles.AFTER_THE_ROUNDS_USD == pytest.approx(3.75)
+    assert roles.AFTER_THE_ROUNDS_USD == pytest.approx(4.50)
 
 
 def test_a_plan_that_is_not_as_agreed_ends_the_run(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -239,12 +239,16 @@ def test_without_a_usable_second_look_the_codes_own_list_goes_out(folder: Path, 
 
 def test_a_second_round_that_would_cost_the_report_its_time_does_not_start(folder: Path) -> None:
     answer_all(folder, but=("q2",))
-    late = roles.latest_start(*roles.AGAIN)
+    late = roles.latest_start("again-1")  # one question is one session, and only that one needs its time
     assert rounds.second(folder, "Georgia", NOW + dt.timedelta(minutes=late + 1)) == {}
     assert rounds.second(folder, "Georgia", NOW + dt.timedelta(minutes=late)) == {"again-1": ["q2"]}
+    answer_all(folder, but=("q2", "q9"))
+    late = roles.latest_start(*roles.AGAIN)
+    assert rounds.second(folder, "Georgia", NOW + dt.timedelta(minutes=late + 1)) == {}
+    assert rounds.second(folder, "Georgia", NOW + dt.timedelta(minutes=late)) == {"again-1": ["q2"], "again-2": ["q9"]}
 
 
-@pytest.mark.parametrize(("usd", "starts"), [(2.0, True), (None, True), (2.4, False)])
+@pytest.mark.parametrize(("usd", "starts"), [(2.0, True), (2.05, True), (None, True), (2.1, False), (2.4, False)])
 def test_a_second_round_that_would_cost_the_report_its_money_does_not_start(folder: Path, usd: float | None, starts: bool) -> None:
     """S3: it asked for time only. At every session's cap it still fits; a session may end a little above its cap."""
     answer_all(folder, but=("q2",))
@@ -252,6 +256,42 @@ def test_a_second_round_that_would_cost_the_report_its_money_does_not_start(fold
         kept_ = json.loads((folder / f"answer-{name}.json").read_text(encoding="utf-8"))
         write(folder, name, kept_["answer"], usd)
     assert rounds.second(folder, "Georgia", NOW) == ({"again-1": ["q2"]} if starts else {})
+
+
+def priced(folder: Path, lead: float, second: float, reading: float) -> None:
+    for name, usd in ((roles.LEAD, lead), (roles.LEAD_SECOND, second), *((name, reading) for name in roles.READING)):
+        write(folder, name, joined_answer(folder, name) if name != roles.LEAD_SECOND else None, usd)
+
+
+def test_a_silent_reading_gets_its_second_try_when_only_one_session_fits(folder: Path) -> None:
+    """Review of #340, C1: 13.32 spent, reading-2 (q2, q8, q14) silent. Two sessions do not fit, one does; without it there
+    is no report at all."""
+    answer_all(folder, but=("q1", "q3", "q4", "q5"), silent=("reading-2",))
+    priced(folder, 0.23, 0.25, 2.14)
+    assert rounds.spent(folder) == pytest.approx(13.32)
+    assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q2", "q8", "q14", "q1"]}  # as many as one of two would have had
+    assert [q["id"] for q in material(folder, "again-1")["questions"]] == ["q2", "q8", "q14", "q1"]
+    write(folder, "again-1", said(statement("q2")))
+    assert not is_never_answered(folder)
+
+
+def test_every_question_of_a_silent_reading_goes_out_with_the_one_session(folder: Path) -> None:
+    answer_all(folder, silent=("reading-2",))
+    priced(folder, 0.23, 0.25, 2.14)
+    assert rounds.second(folder, "Georgia", NOW) == {"again-1": ["q2", "q8", "q14"]}
+
+
+def test_a_silent_reading_lifts_no_ceiling(folder: Path) -> None:
+    answer_all(folder, silent=("reading-2",))
+    priced(folder, 0.23, 0.25, 2.33)  # 14.46: with one session, the review and the text it would be 20.06
+    assert rounds.second(folder, "Georgia", NOW) == {}
+    assert set(rounds.given(folder)) == set(roles.READING)
+
+
+def test_without_a_silent_reading_a_round_of_two_that_does_not_fit_stays_away(folder: Path) -> None:
+    answer_all(folder, but=("q2", "q9"))
+    priced(folder, 0.23, 0.25, 2.14)
+    assert rounds.second(folder, "Georgia", NOW) == {}
 
 
 def test_a_later_round_adds_statements_and_renumbers_none(folder: Path) -> None:

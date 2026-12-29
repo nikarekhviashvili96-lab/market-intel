@@ -159,9 +159,10 @@ what you read yourself. The refused addresses you are given may each be tried on
 
 ## doubts
 
-You review statements that others wrote. `read_draft` gives them to you in pieces: read every piece. Each statement stands
-with the question it answers, its quotations, and the number of the passage around each quotation; the passages, the whole
-article or paragraph each, stand in the same piece. Read the passage before you judge the statement. Where a passage is only
+You review statements that others wrote. `read_draft` gives them to you in pieces, and its first answer says how many there
+are: read every piece, and ask for several at once, up to five in one turn. Each statement stands with the question it
+answers, its quotations, and the number of the passage around each quotation; the passages, the whole article or paragraph
+each, stand in the same piece. Read the passage before you judge the statement. Where a passage is only
 a piece of a longer article, or refers to another one, `outline`, `find` and `read` show you more of the document.
 
 Answer with `doubts` only: the statement's `id`, one `reason` of the list, and for "contradicts" the other statement's id
@@ -179,7 +180,8 @@ These statements were doubted once and then corrected. Judge each as it stands n
 ## correct
 
 You put right statements that a reviewer doubted. Call `read_request` for the date and the documents of the run, then
-`read_draft`, piece by piece: each statement stands with its quotations, the passage around each, and the `doubt` in words.
+`read_draft`, every piece, several at once and up to five in one turn: each statement stands with its quotations, a passage
+around each, which may be only a piece of its article, and the `doubt` in words.
 
 For each statement read the article again, in the version in force today, and what it refers to; search and open more where
 that is needed. Then answer with `corrected`, once for each `id`:
@@ -199,7 +201,8 @@ Never state that something does not exist unless the passage says so itself.
 ## editor
 
 You write the report. `read_draft` gives you, in pieces, the questions that have an answer and the statements that hold,
-with their sources. Read every piece first. Write in English for a reader who knows finance and not this country's law.
+with the numbers of their `sources`; the first piece says once what each source is. Read every piece first, several at once
+and up to five in one turn. Write in English for a reader who knows finance and not this country's law.
 
 - `in_short`: 5 to 7 sentences that answer the topic. The most important first.
 - `glance`: one line for each question whose `main` is true: `question` its id, `answer` at most 25 words. Give the number,
