@@ -148,7 +148,7 @@ def test_what_is_not_known_of_a_named_body_stands_under_not_covered(ready: Path)
 def test_a_body_the_editor_did_not_list_is_found_by_its_name(ready: Path) -> None:  # noqa: F811
     write(ready, roles.EDITOR, edited(text_block(sentence("The law is the Law on the National Bank."), sentence())))
     body = row(result(ready)).body
-    assert body is not None and body["not_covered"].endswith("National Bank: who creates it, who owns it, who supervises it.")
+    assert body is not None and body["not_covered"].endswith("; National Bank: who creates it, who owns it, who supervises it.")
 
 
 # ── 3. only, never, the first, no other ────────────────────────────────────────────────────────────────────────────
@@ -231,6 +231,14 @@ def test_an_idea_with_a_passage_of_the_law_is_the_laws(ready: Path) -> None:  # 
     text = "The law gives the Bank a capital requirement to enforce."
     got = judged(ready, edited(text_block(sentence(text, "s4")), standard_ideas=[{"idea": "capital requirements", "standard": "Core Principles", "rests_on": ["s1", "s4"]}]))
     assert kept_texts(got) == [text]
+
+
+@pytest.mark.parametrize(("text", "says"), [
+    ("The law provides for a fast track.", True), ("Under the law, fast tracks exist.", True), ("The law read does not name a fast track.", False),
+    ("The law has a similar tool, but the fast track is the standard's idea.", False), ("The standard asks for a fast track; the law is silent.", False),
+])
+def test_when_a_text_says_that_the_law_has_an_idea(text: str, says: bool) -> None:
+    assert claims.says_law_has(text, "fast track") is says
 
 
 @pytest.mark.parametrize("mark", ["in place", "partly", "not in place"])

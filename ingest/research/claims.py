@@ -144,5 +144,6 @@ def names_idea(text: str, idea: str) -> bool:
 
 
 def says_law_has(text: str, idea: str) -> bool:
-    """A sentence of the text tells the idea as something of the law."""
-    return any(names_idea(said, idea) and _LAW_SAYS.search(said) and not _DENIES.search(said) for said in _sentences(text))
+    """A part of a sentence tells the idea as something of the law; "the law has another tool, but ..." is two parts."""
+    parts = (part for said in _sentences(text) for part in re.split(r";|,\s+(?=(?:but|while|whereas|and)\b)", said))
+    return any(names_idea(part, idea) and _LAW_SAYS.search(part) and not _DENIES.search(part) for part in parts)

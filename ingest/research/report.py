@@ -420,7 +420,7 @@ def _behind(report: Report) -> dict[str, list[str]]:
         if t.is_plain(name) and t.flat(t.fold(name)).casefold() in text.casefold():
             found[name] = b
     for m in _BODY.finditer(text):
-        name = re.sub(r"^The\s+", "", m[0])
+        name = re.sub(r"^The\s+", "", re.split(r"\s(?:of|on|for)\s+the\s+", m[0])[-1])  # "Board of the Example Agency": the agency
         if " " in name and not _NOT_OF_THE_COUNTRY.search(name) and not any(name.casefold() in other.casefold() or other.casefold() in name.casefold() for other in found):
             found[name] = {"name": name, **{what: [] for what in plan.TELLS}}
     return {name: missing for name, b in found.items()
