@@ -8,6 +8,7 @@
 // without its source or its quotation above all — refuses the whole body. Nothing throws, an address becomes a link only
 // through safeLink, and every string is shown as a text node.
 //
+// The list shows finished reports only; what came to nothing is folded away (the owner's order of 2026-12-29).
 // Not in the cross-request cache, on purpose, as the issues are not. A read that fails never shows an error's text: the
 // list says that nothing could be read, a report is "not found".
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -15,27 +16,29 @@ import { isRecord, parseIssueId, present, safeLink, text } from "./issues";
 import { isTopic, TOPICS } from "./research-request";
 
 export const RESEARCH_PATH = "/regulatory/research";
-export const MODES = { overview: "Overview", comparison: "Comparison" } as const;
-export type Mode = keyof typeof MODES;
 
-/** Why there is no report, in plain words: the English sentences of ingest/research/form/form.json "refusals"
- *  (tests/research.test.tsx holds the two lists together). */
+/** Why there is no report, for a reader: one plain sentence for each code of ingest/research/form/form.json "refusals"
+ *  (tests/research.test.tsx holds the two lists of codes together). */
 export const REFUSALS: Record<string, string> = {
-  no_answer: "A part of the run ended without an answer.",
-  shape: "An answer did not have the agreed form.",
-  plain_text: "An answer held markup, a web address or hidden characters.",
-  document_not_read: "A statement named a document that was not read for it.",
-  quote_not_read: "A quotation does not stand in what was read.",
-  too_many_failed: "More than half of the statements failed the check.",
-  conclusion_length: "The conclusions are too long.",
-  conclusion_basis: "The conclusions do not rest on statements that passed.",
-  comparison_rows: "The comparison does not have each requirement exactly once.",
-  georgian: "The Georgian text is not complete or not mostly Georgian.",
-  review_answer: "The reviewer's answer held something it may not hold.",
-  method_differs: "The method used is not the one kept in the repository.",
-  plan_limit: "The plan's usage limit was reached. Start the report again yourself later.",
-  check_fault: "The check itself failed, so nothing was accepted.",
+  no_answer: "One part of the work stopped before it was finished, so there was no complete report to show.",
+  shape: "One part of the work came back incomplete, so there was no report to show.",
+  plain_text: "The draft held something other than plain text, so it was not accepted.",
+  document_not_read: "The draft named a document that had not been read, so it was not accepted.",
+  quote_not_read: "The draft quoted words that do not stand in its sources, so it was not accepted.",
+  too_many_failed: "More than half of what was found could not be proved from the sources, so no report was written.",
+  conclusion_length: "The summary came out too long, so the report was not accepted.",
+  conclusion_basis: "The summary said more than the sources prove, so the report was not accepted.",
+  comparison_rows: "The comparison was not complete, so the report was not accepted.",
+  georgian: "The Georgian text was not complete, so the report was not accepted.",
+  review_answer: "The check of the draft came back in a form that cannot be used, so there was no report to show.",
+  method_differs: "The way of working had been changed in the meantime, so the run stopped.",
+  plan_limit: "The plan's usage limit was reached before the report was ready. It can work again later.",
+  check_fault: "Something went wrong while the report was being checked, so nothing was accepted.",
 };
+export const STOPPED = "The work stopped before the report was ready.";
+export const NEVER_STARTED = "The work never started.";
+const NOT_SHOWABLE = "A report was written, but it cannot be shown.";
+const FIRST_FORM = "Made with the first form of the report, which is no longer shown.";
 
 /** A quotation as it was read, and its translation by the AI when it is not English. */
 export type Passage = { article: string | null; text: string; translation: string | null };
@@ -53,10 +56,12 @@ export type ReportBody = {
   sources: Source[];
   notCovered: string | null;
 };
-export type Request = { id: string; createdAt: string | null; mode: Mode; country: string; topic: string };
+export type Request = { id: string; createdAt: string | null; country: string; topic: string };
 export type Report = { id: number; createdAt: string | null; request: Request; body: ReportBody };
-/** `key` is the request's id; `reported` is false while it has no report, good or refused. */
-export type Card = { key: string; reported: boolean; href: string | null; label: string; state: string | null; title: string; point: string | null; facts: string[] };
+/** What became of a request. "none": it has no report, good or refused; it may still be on its way. */
+export type Outcome = "none" | "finished" | "failed" | "first-form";
+/** A request with what became of it; `reason` is set for "failed" and "first-form", the last three for "finished". */
+export type Entry = { request: Request; outcome: Outcome; reason: string | null; madeAt: string | null; href: string | null; point: string | null };
 
 const time = (v: unknown): string | null => (typeof v === "string" && Number.isFinite(Date.parse(v)) ? v : null);
 
@@ -160,8 +165,7 @@ export function parseRequest(raw: unknown): Request | null {
   if (!isRecord(raw)) return null;
   const [id, country, own] = [text(raw.id), text(raw.country), text(raw.own_topic)];
   const topic = isTopic(raw.topic) ? TOPICS[raw.topic] : own;
-  if (!id || !country || !topic || (raw.mode !== "overview" && raw.mode !== "comparison")) return null;
-  return { id, createdAt: time(raw.created_at), mode: raw.mode, country, topic };
+  return id && country && topic ? { id, createdAt: time(raw.created_at), country, topic } : null;
 }
 
 export const requestTitle = (r: Request) => `${r.country} — ${r.topic}`;
@@ -170,28 +174,23 @@ const DATE = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", y
 /** The Tbilisi day a stored time falls on. */
 export const dayOf = (iso: string | null) => (iso ? DATE.format(new Date(iso)) : null);
 
-const FIRST_FORM = "Made with the first form of the report; not shown any more. You can delete it.";
-
-/** One card of the list. A request without a report says so and shows its id; a refused one shows its reason; one of the
- *  first form says that it is not shown any more. None of these has a page to open. `stored` is a row of REPORT_COLUMNS. */
-export function cardOf(request: Request, stored: Record<string, unknown> | undefined): Card {
-  const head = { key: request.id, reported: stored !== undefined, label: MODES[request.mode], title: requestTitle(request) };
-  const on = (what: string, iso: string | null) => (iso ? [`${what} ${dayOf(iso)}`] : []);
-  const asked = on("Asked", request.createdAt);
-  if (!stored) return { ...head, href: null, state: "Not run yet", point: `Request ${request.id}`, facts: asked };
+/** `stored` is the request's row of REPORT_COLUMNS, when it has one. A stored report that does not hold whole counts as an
+ *  attempt that failed: there is nothing to open. */
+export function entryOf(request: Request, stored: Record<string, unknown> | undefined): Entry {
+  const nothing = { request, reason: null, madeAt: null, href: null, point: null };
+  if (!stored) return { ...nothing, outcome: "none" };
   if (stored.status !== "ok") {
-    const reason = typeof stored.reason === "string" && Object.hasOwn(REFUSALS, stored.reason) ? REFUSALS[stored.reason] : "The stored report could not be shown.";
-    return { ...head, href: null, state: stored.status === "refused" ? "Refused" : null, point: reason, facts: asked };
+    const known = typeof stored.reason === "string" && Object.hasOwn(REFUSALS, stored.reason);
+    return { ...nothing, outcome: "failed", reason: known ? REFUSALS[stored.reason as string] : STOPPED };
   }
-  const made = on("Made", time(stored.created_at));
-  if (stored.form === null || stored.form === undefined) return { ...head, href: null, state: null, point: FIRST_FORM, facts: made };
+  if (stored.form === null || stored.form === undefined) return { ...nothing, outcome: "first-form", reason: FIRST_FORM };
   const id = parseIssueId(String(stored.id));
   const body = parseReportBody(stored);
-  if (!body || id === null) return { ...head, href: null, state: null, point: "The stored report could not be shown.", facts: made };
-  return { ...head, href: `${RESEARCH_PATH}/${id}`, state: null, point: body.inShort.at(0)?.text ?? null, facts: made };
+  if (!body || id === null) return { ...nothing, outcome: "failed", reason: NOT_SHOWABLE };
+  return { ...nothing, outcome: "finished", madeAt: time(stored.created_at), href: `${RESEARCH_PATH}/${id}`, point: body.inShort.at(0)?.text ?? null };
 }
 
-const REQUEST_COLUMNS = "id, created_at, mode, country, topic, own_topic";
+const REQUEST_COLUMNS = "id, created_at, country, topic, own_topic";
 /** The parts of a stored body that a page may show. Everything else of it stays in the database. */
 const PAGE_PARTS = ["form", "in_short", "glance", "sections", "evidence", "sources", "not_covered"];
 export const REPORT_COLUMNS = ["id", "request_id", "created_at", "status", "reason", ...PAGE_PARTS.map((part) => `${part}:body->${part}`)].join(", ");
@@ -202,9 +201,10 @@ type Answer = { data: unknown; error: unknown };
 const rowsOf = (a: Answer): Record<string, unknown>[] => (Array.isArray(a.data) ? a.data.filter(isRecord) : []);
 const table = (supabase: SupabaseClient, name: "research_requests" | "research_reports") => supabase.schema("markets").from(name);
 
-/** Every request with its report, newest request first, or null when they could not be read — as long as the tables are
- *  not on the live database (PLAN-0016 T3) that is always so. */
-export async function loadCards(supabase: SupabaseClient): Promise<Card[] | null> {
+const at = (r: Request) => (r.createdAt ? Date.parse(r.createdAt) : 0);
+
+/** Every request with what became of it, newest first, or null when they could not be read. */
+export async function loadEntries(supabase: SupabaseClient): Promise<Entry[] | null> {
   try {
     const [requests, reports] = (await Promise.all([
       table(supabase, "research_requests").select(REQUEST_COLUMNS).order("created_at", { ascending: false }).limit(LIST_LIMIT),
@@ -212,11 +212,26 @@ export async function loadCards(supabase: SupabaseClient): Promise<Card[] | null
     ])) as Answer[];
     if (requests.error || reports.error) return null;
     const byRequest = new Map(rowsOf(reports).map((r) => [r.request_id, r]));
-    const at = (r: Request) => (r.createdAt ? Date.parse(r.createdAt) : 0);
-    return rowsOf(requests).map(parseRequest).filter(present).sort((a, b) => at(b) - at(a)).map((r) => cardOf(r, byRequest.get(r.id)));
+    return rowsOf(requests).map(parseRequest).filter(present).sort((a, b) => at(b) - at(a)).map((r) => entryOf(r, byRequest.get(r.id)));
   } catch {
     return null;
   }
+}
+
+/** The newest request alone, for the card that asks every some seconds; null when nothing is stored. Throws when it cannot
+ *  be read. `made`: when the newest reports of today's form were stored, for the usual time. */
+export async function loadNewest(supabase: SupabaseClient): Promise<{ entry: Entry | null; made: number[] }> {
+  const [requests, reports] = (await Promise.all([
+    table(supabase, "research_requests").select(REQUEST_COLUMNS).order("created_at", { ascending: false }).limit(1),
+    table(supabase, "research_reports").select("created_at, form:body->form").eq("status", "ok").order("created_at", { ascending: false }).limit(20),
+  ])) as Answer[];
+  if (requests.error || reports.error) throw new Error("the requests could not be read");
+  const made = rowsOf(reports).filter((r) => r.form === 2).map((r) => Date.parse(String(r.created_at)));
+  const request = parseRequest(rowsOf(requests).at(0));
+  if (!request) return { entry: null, made };
+  const own = (await table(supabase, "research_reports").select(REPORT_COLUMNS).eq("request_id", request.id).limit(1)) as Answer;
+  if (own.error) throw new Error("the report could not be read");
+  return { entry: entryOf(request, rowsOf(own).at(0)), made };
 }
 
 /** One finished report by its id (already checked by parseIssueId), or null: refused, broken, of nobody, or not read. */

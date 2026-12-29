@@ -4,8 +4,8 @@
 // "not found". Read on every request, never kept.
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import DeleteResearch from "@/app/components/research/DeleteResearch";
 import ReportView from "@/app/components/research/ReportView";
-import ResearchActions from "@/app/components/research/ResearchActions";
 import { RowsSkeleton } from "@/app/components/Skeleton";
 import { parseIssueId } from "@/lib/issues";
 import { loadReport, requestTitle, RESEARCH_PATH } from "@/lib/research";
@@ -32,11 +32,10 @@ async function Report({ params }: { params: Params }) {
   const report = await loadReport(supabase, id);
   if (!report) notFound();
   return (
-    <main className="flex flex-col gap-6">
-      <ReportView report={report} />
-      <div className="print:hidden">
-        <ResearchActions request={report.request.id} title={requestTitle(report.request)} reported leaveTo={RESEARCH_PATH} />
-      </div>
+    <main>
+      <ReportView report={report}>
+        <DeleteResearch request={report.request.id} title={requestTitle(report.request)} what="report" leaveTo={RESEARCH_PATH} />
+      </ReportView>
     </main>
   );
 }

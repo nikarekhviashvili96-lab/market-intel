@@ -15,6 +15,14 @@ export const flagOf = (slug: string): Flag | undefined => {
   return face && { code: face.code, ratio: face.flag.ratio };
 };
 
+const OTHER_NAMES: Record<string, string | undefined> = { usa: "united-states", us: "united-states", "united-states-of-america": "united-states", uk: "united-kingdom", "great-britain": "united-kingdom", "kyrgyz-republic": "kyrgyzstan", eurozone: "euro-area" };
+/** The flag of a country whose name somebody typed; most countries have none here. */
+export function flagOfName(name: string): Flag | undefined {
+  const slug = name.trim().toLowerCase().replace(/^the\s+/, "").replace(/\./g, "").replace(/\s+/g, "-");
+  const known = Object.hasOwn(OTHER_NAMES, slug) ? OTHER_NAMES[slug] : slug;
+  return known && Object.hasOwn(FACES, known) ? flagOf(known) : undefined;
+}
+
 /** The flags of a row of tabs, by address: a country's page has one, any other address none. */
 export const flagsOf = (tabs: readonly (readonly [href: string, ...unknown[]])[]): Record<string, Flag> =>
   Object.fromEntries(
