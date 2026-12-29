@@ -17,7 +17,7 @@ export type Topic = keyof typeof TOPICS;
 export const isTopic = (v: unknown): v is Topic => typeof v === "string" && Object.hasOwn(TOPICS, v);
 
 export const COUNTRY_MAX = 100;
-export const OWN_TOPIC_MAX = 300;
+export const TOPIC_MAX = 300;
 export const FOCUS_MAX = 400;
 
 /** One row of `markets.research_requests` as the form can ask for it. */
@@ -26,21 +26,24 @@ export type NewRequest = { mode: "overview"; language: "en"; country: string; to
 const CONTROL = /[\p{Cc}\p{Zl}\p{Zp}]/u;
 const typed = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 
-/** The request to store, or the plain sentence that says what is wrong with a field. */
+const listed = (words: string) => (Object.keys(TOPICS) as Topic[]).find((code) => TOPICS[code].toLowerCase() === words.toLowerCase()) ?? null;
+const FIELDS = ["country", "topic", "focus"];
+
+/** The request to store, or the plain sentence that says what is wrong with a field. The topic is one text: a name of the
+ *  list, in any case of its letters, is stored by its code, anything else in the owner's own words. The mode and the
+ *  language have one value each for now, so nobody is asked for them and a request that names one is refused. */
 export function readRequest(raw: unknown): NewRequest | { error: string } {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { error: "The request could not be read." };
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw) || Object.keys(raw).some((name) => !FIELDS.includes(name))) return { error: "The request could not be read." };
   const asked = raw as Record<string, unknown>;
   const country = typed(asked.country);
-  const own = typed(asked.own_topic);
+  const words = typed(asked.topic);
   const focus = typed(asked.focus).replace(/\s+/g, " "); // two sentences on two lines are stored on one
-  if (asked.mode !== "overview") return { error: "Only an Overview can be asked for now." };
-  if (asked.language !== "en") return { error: "Only a report in English can be asked for now." };
   if (!country) return { error: "Name a country." };
   if (country.length < 2 || country.length > COUNTRY_MAX) return { error: `The country's name must have 2 to ${COUNTRY_MAX} characters.` };
-  const listed = isTopic(asked.topic) ? asked.topic : null;
-  if (!listed && !own) return { error: "Choose a topic, or write one in your own words." };
-  if (!listed && own.length > OWN_TOPIC_MAX) return { error: `The topic may have at most ${OWN_TOPIC_MAX} characters.` };
+  if (!words) return { error: "Write a topic, or choose one from the list." };
+  if (words.length > TOPIC_MAX) return { error: `The topic may have at most ${TOPIC_MAX} characters.` };
   if (focus.length > FOCUS_MAX) return { error: `"What interests me most" may have at most ${FOCUS_MAX} characters.` };
-  if (CONTROL.test(country) || CONTROL.test(focus) || (!listed && CONTROL.test(own))) return { error: "The text holds a character that cannot be stored. Write it on one line." };
-  return { mode: "overview", language: "en", country, topic: listed, own_topic: listed ? null : own, focus: focus || null, standards: [] };
+  if (CONTROL.test(country) || CONTROL.test(words) || CONTROL.test(focus)) return { error: "The text holds a character that cannot be stored. Write it on one line." };
+  const topic = listed(words);
+  return { mode: "overview", language: "en", country, topic, own_topic: topic ? null : words, focus: focus || null, standards: [] };
 }

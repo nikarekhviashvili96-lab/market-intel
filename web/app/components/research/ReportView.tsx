@@ -1,21 +1,28 @@
-// One stored Research report as a reader gets it (the owner's order of 2026-12-28, points 2 and 3; PLAN-0016, deviations):
-// the title and the date, "In short", "At a glance", the sections, the sources, and at the very end what is not covered.
-// Nothing about how it was made. It has the newsletter's frame, look and paper (components/issues/IssueView.tsx,
-// `data-issue` in globals.css); the paper prints a source's title without its address (`data-quiet-links`).
+// One stored Research report as a reader gets it (the owner's orders of 2026-12-28, points 2 and 3, and 2026-12-29, point 6;
+// PLAN-0016, deviations): the title and the date, "In short" as one paragraph, "At a glance", the sections, the sources, and
+// at the very end what is not covered. Nothing about how it was made. It is one sheet with the text in a column of a
+// comfortable width; on a wide screen the list of its sections stands beside it, on a narrow one it is a button on top
+// (SectionList.tsx). It has the newsletter's paper (`data-issue` in globals.css); the paper prints a source's title without
+// its address (`data-quiet-links`).
 //
 // Everything here came from storage, most of it from a model and from other sites: all of it is a text node, and the only
 // addresses are the ones safeLink let through. Every link to a source opens in a new tab (lib/issue-look.ts SOURCE_LINK).
 import Link from "next/link";
-import { PAD, PANEL, PANEL_TITLE, Title } from "@/app/components/issues/IssueView";
+import { Title } from "@/app/components/issues/IssueView";
 import SavePdfButton from "@/app/components/issues/SavePdfButton";
 import ScrollHint from "@/app/components/ScrollHint";
 import { keepCase } from "@/lib/keep-case";
 import { dayOf, requestTitle, RESEARCH_PATH, type Block, type Cite, type Report, type Sentence } from "@/lib/research";
 import Cites, { EvidenceFrame } from "./Cites";
+import SectionList from "./SectionList";
 
-const CARD = `${PANEL} ${PAD} flex min-w-0 flex-col`;
+const TITLE = "text-[19px] leading-snug font-bold tracking-[-0.01em] break-words sm:text-[21px]";
+/** 65 to 75 characters a line on a computer. */
+const TEXT = "max-w-[620px] text-base leading-[1.65] break-words sm:text-[17px]";
+/** What a jump to a section leaves above it: the site's header, and on a narrow screen the button of the sections. */
+const PART = "flex min-w-0 scroll-mt-32 flex-col gap-3 lg:scroll-mt-24";
 
-function Said({ sentence }: { sentence: Sentence }) {
+function Said({ sentence }: { sentence: Pick<Sentence, "text" | "cites"> }) {
   const last = sentence.text.lastIndexOf(" ") + 1;
   return (
     <>
@@ -25,53 +32,10 @@ function Said({ sentence }: { sentence: Sentence }) {
   );
 }
 
-/** Three to five columns do not fit a phone: the table keeps a readable width and scrolls inside its own frame. */
-const WIDTH: Record<number, string> = { 2: "", 3: "min-w-[440px]", 4: "min-w-[600px]", 5: "min-w-[720px]" };
-
-function Table({ label, columns, rows }: { label: string; columns: string[]; rows: { cells: string[]; cites: Cite[] }[] }) {
+function Paragraph({ sentences }: { sentences: Sentence[] }) {
   return (
-    <ScrollHint className="rounded-ctl border">
-      <table aria-label={label} className={`w-full text-left text-sm print:min-w-0 ${WIDTH[columns.length]}`}>
-        <thead className="border-b text-xs text-muted-foreground">
-          <tr>
-            {[...columns, "Source"].map((column, i) => (
-              <th key={i} scope="col" className="px-3 py-2 font-semibold break-words">
-                {column}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        {/* running text, not columns of figures: a table's own figures would widen every "." and "," */}
-        <tbody className="normal-nums">
-          {rows.map((row, r) => (
-            <tr key={r} className="border-b align-top last:border-b-0">
-              {row.cells.map((cell, i) =>
-                i === 0 ? (
-                  <th key={i} scope="row" className="px-3 py-3 font-semibold break-words">
-                    {cell}
-                  </th>
-                ) : (
-                  <td key={i} className="px-3 py-3 break-words">
-                    {cell}
-                  </td>
-                ),
-              )}
-              <td className="w-20 min-w-20 px-3 py-3 whitespace-nowrap">
-                <Cites cites={row.cites} atEnd />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </ScrollHint>
-  );
-}
-
-function BlockView({ block, heading }: { block: Block; heading: string }) {
-  if (block.kind === "table") return <Table label={heading} columns={block.columns} rows={block.rows} />;
-  return (
-    <p className="text-sm leading-relaxed break-words">
-      {block.sentences.map((sentence, i) => (
+    <p className={TEXT}>
+      {sentences.map((sentence, i) => (
         <span key={i}>
           {i ? " " : null}
           <Said sentence={sentence} />
@@ -81,72 +45,125 @@ function BlockView({ block, heading }: { block: Block; heading: string }) {
   );
 }
 
-export default function ReportView({ report }: { report: Report }) {
+/** Three to five columns do not fit a phone: the table keeps a readable width and scrolls inside its own frame. */
+const WIDTH: Record<number, string> = { 2: "", 3: "min-w-[440px]", 4: "min-w-[600px]", 5: "min-w-[720px]" };
+
+/** The numbers of a row stand at the end of its last cell. */
+function Table({ label, columns, rows }: { label: string; columns: string[]; rows: { cells: string[]; cites: Cite[] }[] }) {
+  return (
+    <ScrollHint className="rounded-ctl border">
+      <table aria-label={label} className={`w-full text-left text-sm print:min-w-0 ${WIDTH[columns.length]}`}>
+        <thead className="border-b bg-soft text-xs text-muted-foreground">
+          <tr>
+            {columns.map((column, i) => (
+              <th key={i} scope="col" className="px-3 py-2 font-semibold break-words sm:px-4">
+                {column}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        {/* running text, not columns of figures: a table's own figures would widen every "." and "," */}
+        <tbody className="leading-snug normal-nums">
+          {rows.map((row, r) => (
+            <tr key={r} className="border-b align-top last:border-b-0">
+              {row.cells.map((cell, i) =>
+                i === 0 ? (
+                  <th key={i} scope="row" className={`px-3 py-3 font-semibold break-words sm:px-4 ${columns.length === 2 ? "w-[36%]" : ""}`}>
+                    {cell}
+                  </th>
+                ) : (
+                  <td key={i} className="px-3 py-3 break-words sm:px-4">
+                    {i === row.cells.length - 1 ? <Said sentence={{ text: cell, cites: row.cites }} /> : cell}
+                  </td>
+                ),
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ScrollHint>
+  );
+}
+
+const BlockView = ({ block, heading }: { block: Block; heading: string }) =>
+  block.kind === "table" ? <Table label={heading} columns={block.columns} rows={block.rows} /> : <Paragraph sentences={block.sentences} />;
+
+export default function ReportView({ report, children }: { report: Report; children?: React.ReactNode }) {
   const { body, request } = report;
   const day = dayOf(report.createdAt);
+  const parts = [
+    ...(body.inShort.length ? [{ id: "in-short", label: "In short" }] : []),
+    ...(body.glance.length ? [{ id: "at-a-glance", label: "At a glance" }] : []),
+    ...body.sections.map((section, i) => ({ id: `section-${i + 1}`, label: section.heading })),
+    { id: "sources", label: "Sources" },
+  ];
   return (
     <EvidenceFrame sources={body.sources} passages={body.passages}>
-      <article className="relative flex max-w-[800px] flex-col gap-[var(--card-gap)]" data-issue data-quiet-links data-testid="research-report" lang="en">
-        <header className="flex flex-col gap-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-            <Link href={RESEARCH_PATH} className="inline-flex min-h-11 w-fit items-center text-sm text-primary underline underline-offset-2 sm:min-h-0">
-              All reports
-            </Link>
-            <SavePdfButton />
-          </div>
-          <h1 className="type-page-title break-words">{requestTitle(request)}</h1>
-          {day ? (
-            <p className="text-xs text-muted-foreground" data-testid="research-date">
-              {day}
-            </p>
+      <div className="flex flex-col gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_240px] lg:items-start lg:gap-x-10 print:block">
+        <div className="flex flex-wrap items-center justify-between gap-2 lg:col-span-2 print:hidden">
+          <Link href={RESEARCH_PATH} className="inline-flex min-h-11 w-fit items-center text-sm text-primary underline underline-offset-2 sm:min-h-0">
+            All reports
+          </Link>
+          <SavePdfButton />
+        </div>
+        <SectionList parts={parts} />
+        <article
+          className="relative flex min-w-0 flex-col gap-9 sm:rounded-panel sm:border sm:bg-card sm:p-8 lg:col-start-1 lg:row-start-2 lg:p-12 print:border-0 print:bg-transparent print:p-0"
+          data-issue
+          data-quiet-links
+          data-testid="research-report"
+          lang="en"
+        >
+          <header className="flex flex-col gap-1.5">
+            <h1 className="type-page-title break-words">{requestTitle(request)}</h1>
+            {day ? (
+              <p className="text-xs text-muted-foreground" data-testid="research-date">
+                {day}
+              </p>
+            ) : null}
+          </header>
+          {body.inShort.length ? (
+            <section id="in-short" className={PART} data-testid="research-in-short">
+              <h2 className={TITLE}>In short</h2>
+              <Paragraph sentences={body.inShort} />
+            </section>
           ) : null}
-        </header>
-        {body.inShort.length ? (
-          <section className={`${CARD} gap-1`} data-testid="research-in-short">
-            <h2 className={PANEL_TITLE}>In short</h2>
-            <ul className="flex flex-col divide-y text-sm leading-relaxed">
-              {body.inShort.map((sentence, i) => (
-                <li key={i} className="py-2.5 break-words last:pb-0">
-                  <Said sentence={sentence} />
+          {body.glance.length ? (
+            <section id="at-a-glance" className={PART} data-testid="research-glance">
+              <h2 className={TITLE}>At a glance</h2>
+              <Table label="At a glance" columns={["Question", "Answer"]} rows={body.glance.map((line) => ({ cells: [line.question, line.answer], cites: line.cites }))} />
+            </section>
+          ) : null}
+          {body.sections.map((section, i) => (
+            <section key={i} id={`section-${i + 1}`} className={PART} data-testid="research-section">
+              <h2 className={`${TITLE} ${keepCase(section.heading)}`}>{section.heading}</h2>
+              {section.blocks.map((block, b) => (
+                <BlockView key={b} block={block} heading={section.heading} />
+              ))}
+            </section>
+          ))}
+          <section id="sources" className={PART} data-testid="research-sources">
+            <h2 className={TITLE}>Sources</h2>
+            <ul className="flex flex-col gap-3 text-sm leading-snug print:gap-0">
+              {body.sources.map((source) => (
+                <li key={source.number} className="flex gap-2">
+                  <span className="min-w-6 shrink-0 text-muted-foreground tabular-nums">{source.number}</span>
+                  <span className="min-w-0 break-words">
+                    <Title title={source.title} href={source.href} />
+                    <span className="block text-xs text-muted-foreground">{[source.publisher, source.date].filter((x) => x !== null).join(" · ")}</span>
+                  </span>
                 </li>
               ))}
             </ul>
           </section>
-        ) : null}
-        {body.glance.length ? (
-          <section className={`${CARD} gap-3`} data-testid="research-glance">
-            <h2 className={PANEL_TITLE}>At a glance</h2>
-            <Table label="At a glance" columns={["Question", "Answer"]} rows={body.glance.map((line) => ({ cells: [line.question, line.answer], cites: line.cites }))} />
-          </section>
-        ) : null}
-        {body.sections.map((section, i) => (
-          <section key={i} className={`${CARD} gap-3`} data-testid="research-section">
-            <h2 className={`${PANEL_TITLE} break-words ${keepCase(section.heading)}`}>{section.heading}</h2>
-            {section.blocks.map((block, b) => (
-              <BlockView key={b} block={block} heading={section.heading} />
-            ))}
-          </section>
-        ))}
-        <section className={`${CARD} gap-1`} data-testid="research-sources">
-          <h2 className={PANEL_TITLE}>Sources</h2>
-          <ul className="flex flex-col divide-y text-sm leading-relaxed">
-            {body.sources.map((source) => (
-              <li key={source.number} className="flex gap-2.5 py-2.5 last:pb-0">
-                <span className="min-w-7 shrink-0 text-muted-foreground">[{source.number}]</span>
-                <span className="min-w-0 break-words">
-                  <Title title={source.title} href={source.href} />
-                  <span className="block text-xs text-muted-foreground">{[source.publisher, source.date].filter((x) => x !== null).join(" · ")}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-        {body.notCovered ? (
-          <p className="text-sm break-words text-ink-2" data-testid="research-not-covered">
-            {body.notCovered}
-          </p>
-        ) : null}
-      </article>
+          {body.notCovered ? (
+            <p className="max-w-[620px] text-sm break-words text-ink-2" data-testid="research-not-covered">
+              {body.notCovered}
+            </p>
+          ) : null}
+        </article>
+        {children ? <div className="lg:col-start-1 print:hidden">{children}</div> : null}
+      </div>
     </EvidenceFrame>
   );
 }
