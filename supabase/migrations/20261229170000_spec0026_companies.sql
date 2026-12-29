@@ -277,7 +277,7 @@ begin
   return null;
 end
 $$;
-revoke all on function companies.measure_has_its_figures() from public;
+revoke all on function companies.measure_has_its_figures() from public, service_role;
 create constraint trigger measures_have_their_figures after insert on companies.measures
   deferrable initially deferred for each row execute function companies.measure_has_its_figures();
 
@@ -352,9 +352,10 @@ order by i.company_id, (i.created_by is not null) desc, i.created_at desc, i.id 
 create view companies.peers_current with (security_invoker = true) as
 select p.* from companies.peers p
 join (
-  select distinct on (x.company_id) x.company_id, x.created_at from companies.peers x
+  select distinct on (x.company_id) x.company_id, x.created_at, x.created_by from companies.peers x
   order by x.company_id, (x.created_by is not null) desc, x.created_at desc
-) newest on newest.company_id = p.company_id and newest.created_at = p.created_at;
+) newest on newest.company_id = p.company_id and newest.created_at = p.created_at
+  and newest.created_by is not distinct from p.created_by;  -- a proposal of the same moment is not part of the owner's set
 
 -- ---------------------------------------------------------------- append-only, row-level security and the owner's reading, on every table
 
@@ -377,9 +378,9 @@ $$;
 
 -- ---------------------------------------------------------------- rights: first everything off, then the named ones only
 
-revoke all on schema companies from public, anon, authenticated, ai_reader, ingest_writer;
-revoke all on all tables in schema companies from public, anon, authenticated, ai_reader, ingest_writer;
-revoke all on all sequences in schema companies from public, anon, authenticated, ai_reader, ingest_writer;
+revoke all on schema companies from public, anon, authenticated, service_role, ai_reader, ingest_writer;
+revoke all on all tables in schema companies from public, anon, authenticated, service_role, ai_reader, ingest_writer;
+revoke all on all sequences in schema companies from public, anon, authenticated, service_role, ai_reader, ingest_writer;
 grant usage on schema companies to authenticated, ingest_writer;
 
 grant select on all tables in schema companies to authenticated;  -- the views too; the row rules let only the owner through
@@ -396,17 +397,25 @@ create policy insert_owner on companies.peers for insert to authenticated
   with check ((select core.app_role()) = 'owner' and created_by = (select auth.uid()));
 
 -- The job. The ids are identity columns, so an insert needs no right on a sequence. It reads what the owner asked for and
--- cannot write a choice in his name; it has no right on document_events.
+-- cannot write a choice in his name; it has no right on document_events. What the database gives a row itself (its number,
+-- its time, who chose) the job may not give: a row dated by hand could stand before a newer one, or inside another set.
+-- It gives three times only: the start and end of its run (readings) and the day an uploaded file came (documents).
 grant select (id, created_at, ticker) on companies.additions to ingest_writer;
 create policy read_job on companies.additions for select to ingest_writer using (true);
 
 do $$
 declare
   name text;
+  given text;
 begin
   foreach name in array array['companies', 'company_details', 'readings', 'lines', 'measure_definitions', 'documents', 'figures',
                               'checks', 'measures', 'measure_figures', 'industries', 'peers'] loop
-    execute format('grant select, insert on companies.%I to ingest_writer', name);
+    select string_agg(quote_ident(a.attname), ', ' order by a.attnum) into strict given from pg_attribute a
+    where a.attrelid = ('companies.' || quote_ident(name))::regclass and a.attnum > 0 and not a.attisdropped and a.attgenerated = ''
+      and a.attname not in ('added_at', 'as_of', 'read_at', 'checked_at', 'calculated_at', 'created_at', 'created_by')
+      and (a.attname <> 'id' or name in ('lines', 'measure_definitions'));  -- there the id is the word of the registry
+    execute format('grant select on companies.%I to ingest_writer', name);
+    execute format('grant insert (%s) on companies.%I to ingest_writer', given, name);
     execute format('create policy read_job on companies.%I for select to ingest_writer using (true)', name);
     execute format('create policy insert_job on companies.%I for insert to ingest_writer with check (%s)', name,
                    case when name in ('industries', 'peers') then 'created_by is null' else 'true' end);

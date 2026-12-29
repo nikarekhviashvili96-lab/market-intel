@@ -70,8 +70,9 @@ def test_the_blocks_reach_only_the_new_schema_and_give_only_select_and_insert() 
     blocks = [one for one in statements(CODE) if one.startswith("do $$")]
     assert len(blocks) == 3
     done = [text for block in blocks for text in re.findall(r"format\('((?:[^']|'')*)'", block)]
-    assert len(done) == 7 and all(" companies.%I" in text for text in done)
-    assert [text for text in done if text.startswith("grant")] == ["grant select, insert on companies.%I to ingest_writer"]
+    assert len(done) == 8 and all(" companies.%I" in text for text in done)
+    assert [text for text in done if text.startswith("grant")] == [
+        "grant select on companies.%I to ingest_writer", "grant insert (%s) on companies.%I to ingest_writer"]
     assert not re.search(r"\b(drop|delete from|disable|update companies|insert into)\b", " ".join(blocks))
 
 

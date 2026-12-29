@@ -373,3 +373,10 @@ written: no database runs on the laptop, and GitHub's check runs them only on a 
   and applied**: open the project → Project Settings → Data API → Exposed schemas → add `companies`, leave the others as they are →
   Save. (The path is the one used for `portfolio` in November; today's names of the buttons were not checked.) T5 adds the same
   word to `supabase/config.toml`, for the test database.
+- 2026-12-29 — T3, after the security review (S1): **the job can neither date nor number a row** (three times excepted: the start and
+  end of its run, the day a file was uploaded), so no proposal can take the time of the owner's choice; and the view of the
+  peers shows only rows of the one who made the newest set. The owner's choice wins over every proposal, a later one too.
+- 2026-12-29 — T3, after the security review (S2), **a duty of the later migration that opens `document_events`**: from then on the
+  database must refuse a new figure for a document and mapping version the owner has already confirmed.
+- 2026-12-29 — T3, after the security review (U1): Supabase's `service_role` is named in the revokes. The older schemas do not name
+  it; nothing in this plan uses it ([[ADR-0101-data-and-access-model]]: neither the job nor the site), so the narrower text was taken.
