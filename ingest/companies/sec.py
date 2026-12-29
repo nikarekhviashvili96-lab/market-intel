@@ -1,0 +1,185 @@
+"""The SEC reader (SPEC-0026 REQ-2602; PLAN-0017 T0; docs/domain/companies-sources.md §1 and §2).
+
+The SEC asks a script to declare who it is in its User-Agent and allows 10 requests a second. This reader declares the
+line of the environment variable SEC_CONTACT, starts nothing without it and makes at most 2 requests in any one second.
+The repository, its logs and its artifacts are public, so the line itself appears in no message, log or file: every
+error here is one of a few fixed sentences, and what httpx says of a failure is dropped, not passed on.
+
+It asks only for the addresses of ALLOWED and follows no redirect. "Not there" (404) concerns one address; a refusal,
+a server's failure or silence stops this reader for good: every later question raises the same Stopped and sends nothing.
+
+The addresses of the ticker list and of the two data services were written down before the first request and are not in
+the domain note yet: ingest/companies/prove.py checks them on real answers.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import os
+import re
+import time
+import zlib
+from collections.abc import Callable
+from decimal import Decimal
+from http.cookiejar import CookieJar, DefaultCookiePolicy
+from typing import Any
+from urllib.parse import unquote
+
+import httpx
+
+from ingest.bounded import DeadlinePassed, within
+
+VARIABLE = "SEC_CONTACT"
+MAX_CONTACT = 200  # characters
+PAUSE = 0.6  # seconds between the starts of two requests: at most 2 in any one second
+SECONDS = 60.0  # one request, from its start to its last byte
+MAX_BYTES = 60_000_000  # one answer, unpacked
+
+TICKERS = "https://www.sec.gov/files/company_tickers.json"
+PAGES = {  # the pages the domain note quotes
+    "services": "https://www.sec.gov/search-filings/edgar-application-programming-interfaces",
+    "data-sets": "https://www.sec.gov/data-research/sec-markets-data/financial-statement-data-sets",
+    "developers": "https://www.sec.gov/about/developer-resources",
+    "access": "https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data",
+    "questions": "https://www.sec.gov/about/webmaster-frequently-asked-questions",
+    "privacy": "https://www.sec.gov/privacy",
+}
+ALLOWED = tuple(map(re.compile, (
+    *map(re.escape, (TICKERS, *PAGES.values())),
+    r"https://data\.sec\.gov/submissions/CIK[0-9]{10}\.json",
+    r"https://data\.sec\.gov/api/xbrl/companyfacts/CIK[0-9]{10}\.json",
+)))
+_EMAIL = re.compile(r"[^\s@<>()\[\],;:\"']+@[^\s@<>()\[\],;:\"']+")
+_ESCAPED = re.compile(r"\\u([0-9a-fA-F]{4})")
+
+
+class NoContact(Exception):
+    """The contact line is missing or cannot be sent; no request was made."""
+
+
+class NotRead(Exception):
+    """This one address gave nothing to use; the others may be asked."""
+
+
+class NotThere(NotRead):
+    """404."""
+
+
+class Stopped(Exception):
+    """The SEC refused, failed or was silent: nothing more is asked in this run."""
+
+
+# ── the contact line ───────────────────────────────────────────────────────────────────────────────────────────────
+def contact_line() -> str:
+    return checked(os.environ.get(VARIABLE, ""))
+
+
+def checked(line: str) -> str:
+    """The line as it is, or NoContact with a reason that does not repeat it."""
+    if not line.strip():
+        raise NoContact(f"{VARIABLE} is empty")
+    if not (line.isascii() and line.isprintable()):
+        raise NoContact(f"{VARIABLE} holds a line break or a character that is not plain ASCII")
+    if not _EMAIL.search(line):
+        raise NoContact(f"{VARIABLE} holds no email address")
+    if len(line) > MAX_CONTACT:
+        raise NoContact(f"{VARIABLE} is longer than {MAX_CONTACT} characters")
+    return line
+
+
+# ── the addresses ──────────────────────────────────────────────────────────────────────────────────────────────────
+def submissions(cik: int) -> str:
+    return f"https://data.sec.gov/submissions/CIK{cik:010d}.json"
+
+
+def company_facts(cik: int) -> str:
+    return f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
+
+
+# ── the reader ─────────────────────────────────────────────────────────────────────────────────────────────────────
+class Reader:
+    """One for a run. Only the tests give a transport, a clock, a sleep or another time limit."""
+
+    def __init__(self, contact: str, *, transport: httpx.BaseTransport | None = None, clock: Callable[[], float] = time.monotonic,
+                 sleep: Callable[[float], None] = time.sleep, seconds: float = SECONDS) -> None:
+        self._contact = checked(contact)
+        self._clock, self._sleep, self._seconds = clock, sleep, seconds
+        self._last: float | None = None  # when the last request started
+        self._stopped: str | None = None
+        self._client = httpx.Client(headers={"User-Agent": self._contact, "Accept-Encoding": "gzip"}, timeout=seconds, verify=True,
+                                    trust_env=False, follow_redirects=False, cookies=CookieJar(DefaultCookiePolicy(allowed_domains=[])),
+                                    transport=transport)
+
+    def get(self, address: str) -> bytes:
+        """The answer's bytes, unpacked."""
+        if not any(form.fullmatch(address) for form in ALLOWED):
+            raise NotRead("the address is not one this reader may ask")
+        if self._stopped:
+            raise Stopped(self._stopped)
+        self._wait()
+        failure: Exception
+        try:
+            return within(self._seconds, lambda: self._ask(address))
+        except (NotRead, Stopped) as exc:
+            failure = exc
+        except (DeadlinePassed, httpx.TimeoutException):
+            failure = Stopped("the SEC did not answer in time")
+        except Exception:  # noqa: BLE001 — its text could repeat what was sent
+            failure = Stopped("the connection to the SEC failed")
+        if isinstance(failure, Stopped):
+            self._stopped = str(failure)
+        raise failure  # outside the `except`, so that the first error does not travel with it
+
+    def holds_contact(self, data: bytes) -> bool:
+        """Whether the contact line or its email address stands in `data`, also when written with escapes."""
+        text = data.decode("utf-8", "replace")
+        opened = unquote(html.unescape(_ESCAPED.sub(lambda m: chr(int(m[1], 16)), text)))
+        wanted = [self._contact.strip().casefold(), *(found.casefold() for found in _EMAIL.findall(self._contact))]
+        return any(word in form for form in (text.casefold(), opened.casefold()) for word in wanted)
+
+    def _wait(self) -> None:
+        if self._last is not None:
+            while (left := self._last + PAUSE - self._clock()) > 1e-6:
+                self._sleep(left)
+        self._last = self._clock()
+
+    def _ask(self, address: str) -> bytes:
+        with self._client.stream("GET", address) as response:
+            status = response.status_code
+            if status == 404:
+                raise NotThere("the SEC has nothing at this address")
+            if status in (401, 403, 429):
+                raise Stopped(f"the SEC refused the request (HTTP {status})")
+            if 300 <= status < 400:
+                raise NotRead("the address has moved, and no redirect is followed")
+            if status != 200:
+                raise Stopped(f"the SEC's server failed (HTTP {status})")
+            return _unpacked(response)
+
+
+def _unpacked(response: httpx.Response) -> bytes:
+    """The body, counted while it is unpacked: a few kilobytes can unpack to gigabytes."""
+    encoding = response.headers.get("Content-Encoding", "identity").strip().lower()
+    if encoding not in ("identity", "gzip"):
+        raise NotRead("the answer is packed in a way this reader does not open")
+    opener = zlib.decompressobj(wbits=31) if encoding == "gzip" else None
+    body = bytearray()
+    for chunk in response.iter_raw():
+        try:
+            body += opener.decompress(chunk, MAX_BYTES + 1 - len(body)) if opener else chunk
+        except zlib.error:
+            raise NotRead("the packed answer is damaged") from None
+        if len(body) > MAX_BYTES:
+            raise NotRead("the answer is larger than this reader takes")
+    if opener and not opener.eof:
+        raise NotRead("the packed answer is cut short")
+    return bytes(body)
+
+
+def parsed(body: bytes) -> Any:
+    """The JSON of an answer, numbers with a point as Decimal: a figure stays as it was sent."""
+    try:
+        return json.loads(body, parse_float=Decimal)
+    except (ValueError, RecursionError):
+        raise NotRead("the answer is not JSON") from None
