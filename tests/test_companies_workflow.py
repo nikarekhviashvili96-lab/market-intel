@@ -75,9 +75,9 @@ def test_no_rerun_and_no_debug_log_before_anything_else() -> None:
 
 
 def test_no_expression_stands_in_a_shell_text_and_no_step_goes_on_after_a_failure() -> None:
-    for step in STEPS:
-        for shell in re.findall(r"^        run: (.*(?:\n {10}.*)*)", step, re.MULTILINE):
-            assert "${{" not in shell
+    shells = re.findall(r"^(?:      - |        )run: (.*(?:\n {10}.*)*)", WORKFLOW, re.MULTILINE)
+    assert len(shells) == len(re.findall(r"\brun\s*:", WORKFLOW)) == 4  # none is written in a way this test does not see
+    assert not any("${{" in shell for shell in shells)
     assert "continue-on-error" not in WORKFLOW and "if:" not in ASK
 
 

@@ -5,8 +5,10 @@
 # Only the one step that asks the SEC holds it, and the code refuses to start when it is empty.
 #
 # The repository, its run pages and its logs are public, and so is an artifact to anyone signed in to GitHub. The log
-# holds fixed words, counts and names of tags (ingest/companies/prove.py); a file that holds the contact line is not
-# saved. GitHub hides a secret in its logs, but not in a file, and not in another spelling: the code checks both.
+# holds fixed words, counts and names of tags (ingest/companies/prove.py). GitHub hides a secret in its logs only, and
+# only in its own spelling, so the code looks before it saves or prints: for the line's email address, for its name of
+# several words, and for a longer single word of it, as they stand, with the usual escapes, and in base64. What is not
+# plain UTF-8 text is not saved. A short or everyday word of the line, or another way of hiding it, is not found.
 #
 # A run is never run again: "Re-run" would ask the SEC the same questions once more under an old start, and the last
 # answers would replace the first; a new start is one press. It also stops when GitHub's debug log is on, because that

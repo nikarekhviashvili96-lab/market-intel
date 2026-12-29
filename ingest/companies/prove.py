@@ -252,6 +252,7 @@ class Proof:
 
     def fetch(self, address: str, name: str) -> bytes:
         body = self.reader.get(address)
+        sec.text_of(body)  # anything else is not saved: it could not be searched for the contact line
         self.save(name, body)
         return body
 

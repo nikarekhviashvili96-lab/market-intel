@@ -8,12 +8,13 @@ error here is one of a few fixed sentences, and what httpx says of a failure is 
 It asks only for the addresses of ALLOWED and follows no redirect. "Not there" (404) concerns one address; a refusal,
 a server's failure or silence stops this reader for good: every later question raises the same Stopped and sends nothing.
 
-The addresses of the ticker list and of the two data services were written down before the first request and are not in
-the domain note yet: ingest/companies/prove.py checks them on real answers.
+FROM MEMORY, NOT FROM A PAGE WE READ: the addresses of the ticker list and of the two data services, and the names of the
+fields in their answers (here and in ingest/companies/prove.py). The first run of the proof shows whether they are right.
 """
 
 from __future__ import annotations
 
+import base64
 import html
 import json
 import os
@@ -51,7 +52,12 @@ ALLOWED = tuple(map(re.compile, (
     r"https://data\.sec\.gov/api/xbrl/companyfacts/CIK[0-9]{10}\.json",
 )))
 _EMAIL = re.compile(r"[^\s@<>()\[\],;:\"']+@[^\s@<>()\[\],;:\"']+")
-_ESCAPED = re.compile(r"\\u([0-9a-fA-F]{4})")
+_ESCAPED = re.compile(r"\\+(?:u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|[nrt])")
+_ROUNDS = 6  # an escape inside an escape inside an escape …
+_LONG_WORD = 8  # a single word of the line is looked for from this length on
+_LONG_NAME = 5  # a name of several words, with its spaces
+_ON_ANY_PAGE = {"webmaster", "postmaster", "administrator", "research", "information", "companies", "investor", "investors", "financial",
+                "securities", "analysis", "analytics", "developer", "developers", "technical", "business", "marketing", "education"}
 
 
 class NoContact(Exception):
@@ -104,6 +110,7 @@ class Reader:
     def __init__(self, contact: str, *, transport: httpx.BaseTransport | None = None, clock: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], None] = time.sleep, seconds: float = SECONDS) -> None:
         self._contact = checked(contact)
+        self._words, self._packed = _looks(self._contact)
         self._clock, self._sleep, self._seconds = clock, sleep, seconds
         self._last: float | None = None  # when the last request started
         self._stopped: str | None = None
@@ -132,11 +139,21 @@ class Reader:
         raise failure  # outside the `except`, so that the first error does not travel with it
 
     def holds_contact(self, data: bytes) -> bool:
-        """Whether the contact line or its email address stands in `data`, also when written with escapes."""
-        text = data.decode("utf-8", "replace")
-        opened = unquote(html.unescape(_ESCAPED.sub(lambda m: chr(int(m[1], 16)), text)))
-        wanted = [self._contact.strip().casefold(), *(found.casefold() for found in _EMAIL.findall(self._contact))]
-        return any(word in form for form in (text.casefold(), opened.casefold()) for word in wanted)
+        """Whether the line's email address, its name, or the part before the "@" stands in `data`, also when written with
+        escapes or in base64. What cannot be judged — no plain text, or escapes without an end — counts as holding it."""
+        try:
+            text = text_of(data)
+        except NotRead:
+            return True
+        for _ in range(_ROUNDS):
+            folded = text.casefold()
+            if any(word.search(folded) for word in self._words) or any(form in text for form in self._packed):
+                return True
+            opened = unquote(html.unescape(_ESCAPED.sub(_letter, text)))
+            if opened == text:
+                return False
+            text = opened
+        return True
 
     def _wait(self) -> None:
         if self._last is not None:
@@ -156,6 +173,43 @@ class Reader:
             if status != 200:
                 raise Stopped(f"the SEC's server failed (HTTP {status})")
             return _unpacked(response)
+
+
+def _letter(escape: re.Match[str]) -> str:
+    code = escape[1] or escape[2]
+    return chr(int(code, 16)) if code else " "  # \n, \r and \t
+
+
+def _looks(contact: str) -> tuple[list[re.Pattern[str]], set[str]]:
+    """What to look for: patterns for a text in small letters, and pieces of base64. A short word, or one any page may
+    hold, is left out: it would refuse an answer that has nothing to do with the line."""
+    emails = _EMAIL.findall(contact)
+    name = re.findall(r"[^\s<>()\[\],;:\"']+", _EMAIL.sub(" ", contact))
+    single = [email.partition("@")[0] for email in emails] + (name if len(name) == 1 else [])
+    parts = [[word] for word in single if len(word) >= _LONG_WORD and word.casefold() not in _ON_ANY_PAGE]
+    if len(name) > 1 and len(" ".join(name)) >= _LONG_NAME:
+        parts.append(name)
+    words = [re.compile(re.escape(email.casefold())) for email in emails]
+    words += [re.compile(r"(?<![a-z0-9])" + r"[\s+_]+".join(re.escape(word.casefold()) for word in part) + r"(?![a-z0-9])") for part in parts]
+    packed: set[str] = set()
+    for text in {form for found in (*emails, *map(" ".join, parts)) for form in (found, found.lower())}:
+        for offset in range(3):  # where it may begin in a group of three bytes; only the letters no neighbour changes
+            raw = bytes(offset) + text.encode()
+            piece = base64.b64encode(raw).decode()[(0, 2, 3)[offset]:len(raw) * 8 // 6]
+            if len(piece) >= _LONG_WORD:
+                packed |= {piece, piece.replace("+", "-").replace("/", "_")}
+    return words, packed
+
+
+def text_of(body: bytes) -> str:
+    """An answer as text. The SEC's are UTF-8; another encoding or a packed body could hide what is looked for in it."""
+    try:
+        text = body.decode("utf-8")
+    except UnicodeDecodeError:
+        text = "\0"
+    if "\0" in text:
+        raise NotRead("the answer is not plain UTF-8 text")
+    return text
 
 
 def _unpacked(response: httpx.Response) -> bytes:

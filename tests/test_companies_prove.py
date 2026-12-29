@@ -140,6 +140,20 @@ def test_an_answer_that_holds_the_line_is_not_saved_and_ends_the_run(run: Run, t
         assert b"nvented.example" not in file.read_bytes().lower()
 
 
+def test_the_name_alone_is_not_saved_either(run: Run, tmp_path: Path) -> None:
+    code, out, _ = run(answers(**{sec.submissions(11): '{"seen": "Invented Reader"}'}))
+    assert code == 1 and "holds the contact line" in out.splitlines()[-1] and not (tmp_path / "proof" / "record-MSFT.json").exists()
+
+
+@pytest.mark.parametrize("body", [f"<p>{EMAIL}</p>".encode("utf-16"), b"\x1f\x8b packed", b"caf\xe9"])
+def test_an_answer_that_is_not_plain_text_is_not_saved_and_the_rest_goes_on(run: Run, tmp_path: Path, body: bytes) -> None:
+    given = answers(**{sec.PAGES["access"]: body})
+    code, out, asked = run(given)
+    assert code == 1 and len(asked) == len(given)
+    assert line(out, "page access") == "NOT ANSWERED: the answer is not plain UTF-8 text"
+    assert not (tmp_path / "proof" / "page-access.html").exists()
+
+
 def test_a_line_that_holds_it_is_not_printed(capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
     with pytest.raises(prove.HoldsContact):
         prove.Proof(sec.Reader(CONTACT), tmp_path).say(f"PROOF x: {EMAIL}")

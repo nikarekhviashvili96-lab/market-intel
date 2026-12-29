@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import base64
 import gzip
 import logging
 import socket
@@ -11,6 +12,7 @@ import traceback
 import tracemalloc
 from collections.abc import Callable
 from decimal import Decimal
+from typing import Any
 
 import httpcore
 import httpx
@@ -151,6 +153,19 @@ def test_over_a_real_connection_the_line_is_sent_once_and_logged_nowhere(caplog:
     wire = b"".join(sent)
     assert wire.startswith(b"GET /submissions/CIK0000000001.json HTTP/1.1\r\n") and wire.count(EMAIL.encode()) == 1
     assert "httpcore" in {record.name.partition(".")[0] for record in caplog.records} and EMAIL not in caplog.text
+
+
+def test_how_the_connection_is_opened(monkeypatch: pytest.MonkeyPatch) -> None:
+    given: dict[str, Any] = {}
+    monkeypatch.setattr(sec.httpx, "Client", lambda **more: given.update(more))
+    sec.Reader(CONTACT)
+    assert given["verify"] is True and given["trust_env"] is False and given["follow_redirects"] is False
+    assert given["cookies"]._policy.allowed_domains() == () and given["transport"] is None
+    assert given["timeout"] == sec.SECONDS and set(given) == {"headers", "timeout", "verify", "trust_env", "follow_redirects", "cookies", "transport"}
+
+
+def test_the_limits_are_not_raised_unseen() -> None:
+    assert 0 < sec.MAX_BYTES <= 60_000_000 and 0 < sec.SECONDS <= 60 and sec.PAUSE > 0.5
 
 
 # ── how often ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -312,11 +327,50 @@ def test_json_keeps_a_figure_as_it_was_sent() -> None:
 # ── does something hold the line? ──────────────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("text", [
     CONTACT, CONTACT.upper(), f"<p>{EMAIL}</p>", "robot&#64;invented.example", "robot&commat;invented&#x2e;example",
-    "robot\\u0040invented.example", "robot%40invented.example",
+    "robot\\u0040invented.example", "robot%40invented.example", "robot\\x40invented.example", "robot\\\\u0040invented.example",
+    "robot&amp;#64;invented.example", "robot%2540invented.example", "robot%26%2364%3Binvented.example",
+    *(base64.b64encode(b"." * offset + EMAIL.encode() + b" more").decode() for offset in range(3)),
+    base64.b64encode(CONTACT.encode()).decode(), base64.urlsafe_b64encode(b"??>" + EMAIL.encode()).decode(),
+    "Invented Reader", "invented\n  READER", "Invented&nbsp;Reader", "Invented+Reader", "Invented%20Reader", "\\nInvented\\nReader\\n",
+    base64.b64encode(b"by Invented Reader.").decode(),
 ])
 def test_the_line_is_recognised(text: str) -> None:
     assert Sec().reader.holds_contact(f"before {text} after".encode())
 
 
+@pytest.mark.parametrize("data", [
+    CONTACT.encode("utf-16"), CONTACT.encode("utf-16-le"), CONTACT.encode("utf-32-be"), gzip.compress(CONTACT.encode()), b"caf\xe9", b"a\x00b",
+    b"%" + b"25" * 200 + b"41",
+], ids=["utf-16", "utf-16-le", "utf-32-be", "gzip", "latin-1", "nul", "packed-too-deep"])
+def test_what_cannot_be_read_as_text_counts_as_holding_the_line(data: bytes) -> None:
+    assert Sec().reader.holds_contact(data)
+
+
+@pytest.mark.parametrize("data", [CONTACT.encode("utf-16"), gzip.compress(b"{}"), b"caf\xe9", b"a\x00b"])
+def test_an_answer_that_is_not_plain_text_is_refused_by_name(data: bytes) -> None:
+    with pytest.raises(sec.NotRead, match="^the answer is not plain UTF-8 text$"):
+        sec.text_of(data)
+
+
+@pytest.mark.parametrize("line, text, holds", [
+    ("Invented Reader zqxjvkwp77@invented.example", "seen: ZQXJVKWP77.", True),  # the part before the "@", standing alone
+    ("Invented Reader zqxjvkwp77@invented.example", "azqxjvkwp77 zqxjvkwp778", False),  # inside a longer word it is another word
+    ("Zqxjvkwpian ab@invented.example", "for zqxjvkwpian only", True),  # a name of one word
+    ("A ab@invented.example", "A company and a report", False),
+    ("Data ab@invented.example", "data and Data", False),
+    ("Research webmaster@invented.example", "Research: write to webmaster@sec.example", False),  # words any page may hold
+    ("Invented Reader robot@invented.example", "an invented story for the reader; a robot reads", False),
+])
+def test_a_part_of_the_line_is_recognised_but_no_common_word(line: str, text: str, holds: bool) -> None:
+    assert sec.Reader(line, transport=httpx.MockTransport(lambda _: reply())).holds_contact(text.encode()) is holds
+
+
+def test_base64_is_known_in_both_its_alphabets() -> None:
+    email = "a~?o~?o~@invented.example"
+    reader = sec.Reader(f"Invented Reader {email}", transport=httpx.MockTransport(lambda _: reply()))
+    plain, other = base64.b64encode(email.encode()), base64.urlsafe_b64encode(email.encode())
+    assert plain != other and reader.holds_contact(plain) and reader.holds_contact(other)
+
+
 def test_other_text_is_not_the_line() -> None:
-    assert not Sec().reader.holds_contact(b"An invented reader wrote to webmaster@sec.example \xff\x00")
+    assert not Sec().reader.holds_contact(b"A reader of an invented story wrote to webmaster@sec.example, 100% sure &amp; caf\xc3\xa9")
