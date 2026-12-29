@@ -1,0 +1,347 @@
+"""The calculations of Companies (SPEC-0026 REQ-2603, REQ-2606 to REQ-2608, REQ-2615, REQ-2616 and §4a; PLAN-0017 T1): pure
+functions over stored figures. Each measure is the expression of its row in measures.json and nothing else.
+
+Nothing missing is ever counted as zero: a measure without one of its figures is empty and carries a reason of REASONS. The
+one exception is written into the row itself, if_filed(), for the lines the owner named "where the filing has them". Numbers
+are Decimal; a percent is kept as a fraction (0.21); nothing is rounded here.
+"""
+
+from __future__ import annotations
+
+import ast
+import calendar
+import datetime as dt
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from decimal import Decimal, localcontext
+
+from ingest.companies.audit import Check
+from ingest.companies.figures import Column, Document, Figures, Reported
+from ingest.companies.registry import Line, Measure, Registry
+
+NOT_REPORTED = "not reported by the company"
+NOT_PUBLISHED = "not published by the company"
+DOES_NOT_FIT = "does not fit this kind of company"
+CHECK_FAILED = "audit check failed"
+NOT_ENOUGH = "not enough history"
+NO_PRICE = "no stored price"
+NO_SEGMENTS = "segments not available in structured data"
+# Not in the list of REQ-2615: a proposal to the owner (PLAN-0017, deviations). None of the seven is true of a division by a loss.
+NO_MEANING = "no meaningful value, because it would divide by zero or by a loss"
+REASONS = (NOT_REPORTED, NOT_PUBLISHED, DOES_NOT_FIT, CHECK_FAILED, NOT_ENOUGH, NO_PRICE, NO_SEGMENTS, NO_MEANING)
+
+STATUTORY = "us_statutory_tax_rate"
+HIGHEST_RATE = Decimal("0.35")  # above it the year's own rate is not used (intent §7 question 2)
+MOVED_BY = Decimal("0.05")  # more than five percentage points
+MOST_COMPARED = 4
+_DAY = dt.timedelta(days=1)
+
+
+@dataclass(frozen=True)
+class Close:
+    """A stored closing price."""
+
+    day: dt.date
+    value: Decimal
+
+
+@dataclass(frozen=True)
+class Company:
+    kind: str  # one of registry.KINDS
+    figures: Figures
+    close: Close | None = None
+    failed: Mapping[tuple[str, dt.date], Sequence[Check]] = field(default_factory=dict)  # audit.failed()
+
+
+@dataclass(frozen=True)
+class Result:
+    """One measure for one column: a value, or the reason why there is none."""
+
+    measure: str
+    version: int
+    column: Column | None
+    value: Decimal | None
+    reason: str = ""
+    detail: str = ""  # which line, which period
+    notes: tuple[str, ...] = ()
+    figures: tuple[Reported, ...] = ()  # what it rests on
+    failed_checks: tuple[Check, ...] = ()  # not empty: the value is marked "audit check failed"
+
+    @property
+    def restated(self) -> bool:
+        return any(reported.restated for reported in self.figures)
+
+    @property
+    def amendments(self) -> list[Document]:
+        """The amended reports a value rests on, to be named with their dates."""
+        return list(dict.fromkeys(reported.last.document for reported in self.figures if reported.last.document.amends))
+
+    def compared(self) -> Result:
+        """As Compare shows it (REQ-2615): a value that rests on a failed check is an empty cell there, with that reason."""
+        if self.value is None or not self.failed_checks:
+            return self
+        return Result(self.measure, self.version, self.column, None, CHECK_FAILED, self.failed_checks[0].name, self.notes, self.figures, self.failed_checks)
+
+
+class _Empty(Exception):
+    def __init__(self, reason: str, detail: str) -> None:
+        super().__init__(reason)
+        self.reason, self.detail = reason, detail
+
+
+# ── one measure ────────────────────────────────────────────────────────────────────────────────────────────────────
+def calculate(registry: Registry, company: Company, measure_id: str, column: Column | None, segment: str | None = None) -> Result:
+    measure = registry.measures[measure_id]
+    working = _Working(registry, company, segment)
+    value, reason, detail = None, "", ""
+    try:
+        if company.kind not in measure.fits:
+            raise _Empty(DOES_NOT_FIT, "")
+        if column is None:
+            raise _Empty(NOT_ENOUGH, "no annual report is stored")
+        with localcontext(prec=34):
+            value = working.value(measure.tree, column)
+    except _Empty as empty:
+        reason, detail = empty.reason, empty.detail
+    checks = {id(check): check for used in working.used.values() for check in company.failed.get((used.last.document.id, used.last.end), ())}
+    return Result(measure.id, measure.version, column, value, reason, detail, tuple(dict.fromkeys(working.notes)), tuple(working.used.values()),
+                  tuple(checks.values()))
+
+
+class _Working:
+    """The way from the figures to one value; it keeps what was used and what must be said beside it."""
+
+    def __init__(self, registry: Registry, company: Company, segment: str | None) -> None:
+        self.registry, self.company, self.figures, self.segment = registry, company, company.figures, segment
+        self.used: dict[tuple[str, dt.date | None, dt.date], Reported] = {}
+        self.notes: list[str] = []
+
+    def value(self, node: ast.expr, column: Column, opening: bool = False) -> Decimal:
+        match node:
+            case ast.Constant(value=number):
+                return Decimal(number)
+            case ast.UnaryOp(operand=inner):
+                return -self.value(inner, column, opening)
+            case ast.Name(id=name) if name in self.registry.measures:
+                return self.value(self.registry.measures[name].tree, column, opening)
+            case ast.Name(id=name):
+                return self.line(self.registry.lines[name], column, opening)
+            case ast.BinOp(left=left, op=op, right=right):
+                first, second = self.value(left, column, opening), self.value(right, column, opening)
+                match op:
+                    case ast.Add():
+                        return first + second
+                    case ast.Sub():
+                        return first - second
+                    case ast.Mult():
+                        return first * second
+                return first / self.above_zero(second, right)
+            case ast.Call(func=ast.Name(id=name), args=args):
+                return self.call(name, args, column)
+        raise TypeError(f"an expression holds {ast.dump(node)}")  # the registry lets nothing else in
+
+    def call(self, name: str, args: list[ast.expr], column: Column) -> Decimal:
+        match name:
+            case "opening":
+                return self.value(args[0], column, opening=True)
+            case "average":
+                return (self.value(args[0], column, opening=True) + self.value(args[0], column)) / 2
+            case "prior":
+                return self.value(args[0], self.prior(column))
+            case "average_growth":
+                steps, then = ast.literal_eval(args[1]), column
+                for _ in range(steps):
+                    then = self.prior(then)
+                first, last = self.value(args[0], then), self.value(args[0], column)
+                return (self.above_zero(last, args[0]) / self.above_zero(first, args[0])) ** (Decimal(1) / steps) - 1
+            case "if_filed":
+                line = self.registry.lines[ast.unparse(args[0])]
+                if self.figures.get(line.id, None, column.at) is None and self.figures.has_period(None, column.at):
+                    self.notes.append(f"the filing has no line for {line.name.lower()}")
+                    return Decimal(0)
+                return self.line(line, column)
+            case "tax_rate":
+                return self.tax_rate(column)
+            case "latest":
+                line, close = self.registry.lines[ast.unparse(args[0])], self.close()
+                found = self.figures.latest(line.id, close.day)
+                if found is None:
+                    raise _Empty(NOT_REPORTED, line.name)
+                self.use(found)
+                return found.last.value
+            case "close":
+                return self.close().value
+        raise TypeError(f"an expression calls {name}")
+
+    def close(self) -> Close:
+        if self.company.close is None:
+            raise _Empty(NO_PRICE, "")
+        return self.company.close
+
+    def prior(self, column: Column) -> Column:
+        before = self.figures.prior(column)
+        if before is None:
+            raise _Empty(NOT_ENOUGH, f"the year before {column.start:%Y-%m-%d} is not stored")
+        return before
+
+    def above_zero(self, value: Decimal, node: ast.expr) -> Decimal:
+        """What is divided by. A ratio to a loss or to nothing would read as its opposite."""
+        if value <= 0:
+            named = [self.registry.measures[name].label if name in self.registry.measures else self.registry.lines[name].name
+                     for name in ([node.id] if isinstance(node, ast.Name) else [n.id for n in ast.walk(node) if isinstance(n, ast.Name)])
+                     if name in self.registry.measures or name in self.registry.lines]
+            raise _Empty(NO_MEANING, f"{' and '.join(named)} is zero or negative")
+        return value
+
+    def use(self, reported: Reported) -> None:
+        self.used[(reported.last.line, reported.last.start, reported.last.end)] = reported
+
+    # ── a line ──
+    def line(self, line: Line, column: Column, opening: bool = False) -> Decimal:
+        parts = self.parts(line, column, opening)
+        for _, reported in parts:
+            self.use(reported)
+        return sum((sign * reported.last.value for sign, reported in parts), Decimal(0))
+
+    def parts(self, line: Line, column: Column, opening: bool = False) -> list[tuple[int, Reported]]:
+        """The stored figures a line is made of in this column, each with its sign."""
+        if line.period == "date":
+            return [(1, self.stored(line, None, column.opening if opening else column.at))]
+        parts = [(1, self.stored(line, column.start, column.end))]
+        if column.to_date:
+            parts += [(1, self.stored(line, column.end + _DAY, column.to_date)), (-1, self.stored(line, column.start, column.before))]
+        return parts
+
+    def stored(self, line: Line, start: dt.date | None, end: dt.date | None) -> Reported:
+        if end is None:
+            raise _Empty(NOT_ENOUGH, "the same part of the year before is not stored")
+        found = self.figures.get(line.id, start, end, self.segment)
+        if found is None:
+            when = f"{start:%Y-%m-%d} to {end:%Y-%m-%d}" if start else f"{end:%Y-%m-%d}"
+            if self.segment and not self.figures.segments:
+                raise _Empty(NO_SEGMENTS, "")
+            raise _Empty(NOT_REPORTED if self.figures.has_period(start, end) else NOT_ENOUGH, f"{line.name}, {when}")
+        return found
+
+    # ── the tax rate (intent §7 question 2) ──
+    def tax_rate(self, column: Column) -> Decimal:
+        lines = self.registry.lines
+        tax, before_tax = self.line(lines["income_tax"], column), self.line(lines["pretax_income"], column)
+        if before_tax == 0:
+            return self.statutory(column, "income before tax is zero")
+        rate = tax / before_tax
+        if rate < 0:
+            return self.statutory(column, "the year's own rate is negative")
+        if rate > HIGHEST_RATE:
+            return self.statutory(column, "the year's own rate is above 35%")
+        for line in lines.values():
+            if line.one_off and self.moves_the_rate(line, column, tax, before_tax):
+                return self.statutory(column, f"the year's own rate is moved by more than five points by a one-off item: {line.name.lower()}")
+        return rate
+
+    def moves_the_rate(self, line: Line, column: Column, tax: Decimal, before_tax: Decimal) -> bool:
+        """Whether the year's rate differs by more than five points from what it would be without this item. A cost or a
+        gain is taken out together with tax at the statutory rate, so an item taxed as usual moves nothing."""
+        try:
+            parts = self.parts(line, column)
+        except _Empty:
+            if self.figures.get(line.id, column.start, column.end):
+                self.notes.append(f"{line.name.lower()} is not reported for every part of this period and was not weighed in the tax rate")
+            return False
+        amount = sum((sign * reported.last.value for sign, reported in parts), Decimal(0))
+        if line.one_off == "tax":
+            tax_without, before_without = tax - amount, before_tax
+        else:
+            cost = amount if line.one_off == "charge" else -amount
+            tax_without, before_without = tax + cost * self.known_rate(column), before_tax + cost
+        moved = before_without == 0 or abs(tax / before_tax - tax_without / before_without) > MOVED_BY
+        if moved:
+            for _, reported in parts:
+                self.use(reported)
+        return moved
+
+    def known_rate(self, column: Column) -> Decimal:
+        constant = self.registry.constants[STATUTORY]
+        if column.start < constant.since:
+            raise _Empty(NOT_ENOUGH, f"the US statutory tax rate is recorded for years beginning {constant.since:%Y-%m-%d} or later")
+        return constant.value
+
+    def statutory(self, column: Column, because: str) -> Decimal:
+        rate = self.known_rate(column)
+        self.notes.append(f"US statutory tax rate of {rate * 100:f}% used, because {because}".replace(".00%", "%"))
+        return rate
+
+
+# ── tables ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+def table(registry: Registry, company: Company, place: str, columns: Sequence[Column], segment: str | None = None) -> dict[str, list[Result]]:
+    """The measures of a block or an angle, each over the columns."""
+    return {measure.id: [calculate(registry, company, measure.id, column, segment) for column in columns] for measure in registry.at(place)}
+
+
+@dataclass(frozen=True)
+class Business:
+    """REQ-2606: the company, and each segment; without segments the reason that is shown."""
+
+    columns: list[Column]
+    total: dict[str, list[Result]]
+    segments: dict[str, dict[str, list[Result]]]
+    reason: str
+
+
+def business(registry: Registry, company: Company) -> Business:
+    columns = company.figures.columns()
+    return Business(columns, table(registry, company, "business", columns),
+                    {segment: table(registry, company, "business", columns, segment) for segment in company.figures.segments},
+                    "" if company.figures.segments else NO_SEGMENTS)
+
+
+def best(measure: Measure, results: Sequence[Result]) -> list[int]:
+    """The places of the best value in a row, more than one when they are equal; none without a better direction."""
+    values = [result.value for result in results if result.value is not None]
+    if measure.better == "none" or len(values) < 2:
+        return []
+    top = max(values) if measure.better == "high" else min(values)
+    return [n for n, result in enumerate(results) if result.value == top]
+
+
+@dataclass(frozen=True)
+class Comparison:
+    names: list[str]
+    columns: list[Column | None]
+    warnings: list[str]
+    rows: dict[str, list[Result]]
+    best: dict[str, list[int]]
+
+
+def compare(registry: Registry, companies: Mapping[str, Company], angle: str, last_twelve_months: bool) -> Comparison:
+    """REQ-2615: one period for all, the warnings, and a reason in every empty cell."""
+    if not 2 <= len(companies) <= MOST_COMPARED:
+        raise ValueError(f"Compare takes two to {MOST_COMPARED} companies")
+    names, all_of = list(companies), list(companies.values())
+    columns = [company.figures.last_twelve_months() if last_twelve_months else next(iter(company.figures.years[-1:]), None) for company in all_of]
+    rows = {measure.id: [calculate(registry, company, measure.id, column).compared() for company, column in zip(all_of, columns, strict=True)]
+            for measure in registry.at(angle)}
+    return Comparison(names, columns, warnings(dict(zip(names, columns, strict=True))), rows,
+                      {name: best(registry.measures[name], row) for name, row in rows.items()})
+
+
+def warnings(columns: Mapping[str, Column | None]) -> list[str]:
+    known = {name: column for name, column in columns.items() if column}
+    said = []
+    if len({column.end_month for column in known.values()}) > 1:
+        said.append("The fiscal years end in different months: " + ", ".join(f"{name} in {calendar.month_name[c.end_month]}" for name, c in known.items()) + ".")
+    if len({column.fiscal_year for column in known.values()}) > 1:
+        said.append("The latest fiscal years are not the same: " + ", ".join(f"{name} {column.fiscal_year}" for name, column in known.items()) + ".")
+    return said
+
+
+def price_over_time(closes: Mapping[str, Sequence[Close]]) -> dict[str, list[Close]]:
+    """Every line starts at 100 on the first day for which all companies with stored closes have one; a company without any
+    gets an empty line (its reason is "no stored price")."""
+    by_day = {name: {close.day: close.value for close in line} for name, line in closes.items()}
+    shared = set.intersection(*(set(days) for days in by_day.values() if days)) if any(by_day.values()) else set()
+    if not shared:
+        return {name: [] for name in closes}
+    first = min(shared)
+    return {name: [Close(day, 100 * value / days[first]) for day, value in sorted(days.items()) if day >= first] if days else []
+            for name, days in by_day.items()}
