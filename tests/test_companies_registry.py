@@ -134,6 +134,14 @@ def test_lines_are_defined_once_and_whole(tmp_path: Path) -> None:
             registry.load(files(tmp_path, "lines.json", change))
 
 
+def test_the_total_of_a_line_is_a_line(tmp_path: Path) -> None:
+    def lost(found: dict[str, Any]) -> None:
+        next(row for row in found["lines"] if row["id"] == "asset_impairment")["total"] = "no_such_line"
+
+    with pytest.raises(RegistryError, match="its total 'no_such_line' is no line"):
+        registry.load(files(tmp_path, "lines.json", lost))
+
+
 # ── versions ───────────────────────────────────────────────────────────────────────────────────────────────────────
 def test_a_changed_definition_has_a_new_version() -> None:
     """ADR-0119: a result changes only with a new version of its definition. When this fails, raise the measure's version (and

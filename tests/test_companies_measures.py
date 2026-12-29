@@ -247,10 +247,10 @@ def test_the_order_of_reading_changes_nothing_and_no_figure_is_lost() -> None:
         assert (reported.first.value, reported.last.value) == (800 * MILLION, 805 * MILLION) and len(kept.all) == len(found)
 
 
-def test_another_name_of_the_source_is_not_called_restated() -> None:
+def test_another_value_under_another_name_of_the_source_is_restated_too() -> None:
     renamed = Figure("revenue", 990 * MILLION, day("2025-12-31"), document("next", "2027-02-01"), "Another_name", day("2025-01-01"))
     found = of("revenue_shown", [*five_years(), renamed])
-    assert found.value == 990 * MILLION and not found.restated
+    assert found.value == 990 * MILLION and found.restated
 
 
 def test_one_document_with_two_values_for_one_period_is_refused() -> None:

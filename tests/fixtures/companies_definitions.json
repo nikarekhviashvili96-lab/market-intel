@@ -62,5 +62,10 @@
  "ev_to_ebitda@2": "f62f75e5d699",
  "ev_to_revenue@2": "d046a5577828",
  "price_to_earnings@2": "c07ddfd6d488",
- "free_cash_flow_yield@2": "6cb5caa5dee7"
+ "free_cash_flow_yield@2": "6cb5caa5dee7",
+ "tax_rate_used@3": "efb790a3ef47",
+ "return_on_operating_assets@3": "1065f094ff26",
+ "return_on_operating_assets_leases@3": "d98a61944c58",
+ "return_without_goodwill@3": "d555271dfbf7",
+ "one_off_impairment@3": "bc4f0e1e4279"
 }

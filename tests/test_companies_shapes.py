@@ -397,3 +397,80 @@ def test_where_the_cash_went_adds_up_whatever_the_filing_leaves_out() -> None:
 
 def test_dates_are_dates() -> None:
     assert all(isinstance(figure.end, dt.date) for figure in annual().all)
+
+
+# ── the second look of the review (N1 to N4) ───────────────────────────────────────────────────────────────────────
+TAXED = {**CORE, "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest": 180}
+WEIGHED = "impairment of other assets was weighed in the tax rate as the total of all impairments"
+
+
+def half(tags: dict[str, int], end_year: int) -> Filing:
+    return filing({**TAXED, "IncomeTaxExpenseBenefit": 45, **tags}, f"{end_year}-01-01", f"{end_year}-06-30", f"{end_year}-08-01", "10-Q", f"h{end_year}")
+
+
+def test_n1_an_impairment_given_only_as_a_total_is_weighed_in_the_tax_rule() -> None:
+    # 58.8 / 180 = 32.7 %; without the item (58.8 + 230 × 0.21) / (180 + 230) = 107.1 / 410 = 26.1 %: 6.5 points, so 21 %
+    found = read(filing({**TAXED, "AssetImpairmentCharges": 230}))
+    found = Figures([*found.all, *figures(found.all[0].document, "2025-01-01", "2025-12-31", {"income_tax": "58.8"})], found.gaps)
+    rate = of("tax_rate_used", found)
+    assert rate.value == Decimal("0.21") and any("a one-off item: impairment of other assets" in note for note in rate.notes)
+    assert any(WEIGHED in note for note in rate.notes) and of("one_off_impairment", found).value is None
+    # the return on the balance sheets of the made-up company: 200 × 0.79 / 750 = 21.1 %, not 18.0 %
+    whole = [figure for figure in five_years({"income_tax": "58.8"}) if figure.document.id != "annual-2025"]
+    of_2025 = [replace(figure, document=found.all[0].document) for figure in year(2025, {**Y2025, "income_tax": "58.8"})]
+    total = [figure for figure in found.all if figure.line == "all_impairments"]
+    both = Company("ordinary", Figures([*whole, *of_2025, *total], found.gaps))
+    assert near(calculate(REGISTRY, both, "return_on_operating_assets", FY2025).value, "0.210666667")
+
+
+def test_n1_the_total_is_weighed_over_the_last_twelve_months_too() -> None:
+    # tax 45 + 60 - 45 = 60, before tax 180 + 200 - 180 = 200: 30 %; without the 300 of 2026 (60 + 63) / 500 = 24.6 %
+    pretax = "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest"
+    found = read(filing({**TAXED, "IncomeTaxExpenseBenefit": 45}), half({}, 2025), half({"IncomeTaxExpenseBenefit": 60, pretax: 200, "AssetImpairmentCharges": 300}, 2026))
+    last = found.last_twelve_months()
+    assert last is not None and last.is_last_twelve_months
+    rate = of("tax_rate_used", found, last)
+    assert rate.value == Decimal("0.21") and any(WEIGHED in note for note in rate.notes)
+
+
+def test_n1_a_total_that_cannot_be_weighed_is_said() -> None:
+    """The year gives its parts and no total, the first half of the year before only a total: no sum of like with like."""
+    found = read(filing({**TAXED, "IncomeTaxExpenseBenefit": 45, "ImpairmentOfLongLivedAssetsHeldForUse": 10}), half({"AssetImpairmentCharges": 40}, 2025), half({}, 2026))
+    rate = of("tax_rate_used", found, found.last_twelve_months())
+    assert rate.value == Decimal("0.25") and any("impairment of other assets could not be weighed in the tax rate" in note for note in rate.notes)
+
+
+def test_n2_a_part_given_only_as_a_total_empties_the_twelve_months_cell() -> None:
+    # the year: 300 - 200 = 100; its first half: 40 in total, goodwill not named. 100 would leave the 40 in without a word
+    found = read(filing({**TAXED, "AssetImpairmentCharges": 300, "GoodwillImpairmentLoss": 200}), half({"AssetImpairmentCharges": 40}, 2025), half({}, 2026))
+    assert of("one_off_impairment", found).value == 100 * MILLION
+    cell = of("one_off_impairment", found, found.last_twelve_months())
+    assert (cell.value, cell.reason, cell.notes) == (None, M.NOT_REPORTED, ())
+    assert cell.detail == "impairment of goodwill, apart from the total of all impairments (part of: impairment of other assets), 2025-01-01 to 2025-06-30"
+
+
+def test_n3_a_part_counted_as_none_never_replaces_a_whole_figure() -> None:
+    debt = {"ShortTermBorrowings": 20, "LongTermDebt": 330}
+    first = filing({**CORE, **debt, "FinanceLeaseLiability": 50})
+    later = filing(debt, filed="2026-05-01", form="10-Q", number="b")
+    for found in (read(first, later, names=YES), read(later, first, names=YES)):
+        assert amount("borrowings", found) == 400 and not of("net_debt", found).restated
+        assert not any("counted as none" in note for note in of("net_debt", found).notes)
+    assert amount("borrowings", read(later, names=YES)) == 350  # alone it is all there is
+
+
+def test_n4_a_restated_figure_is_shown_also_when_it_carries_a_note() -> None:
+    first = filing({**CORE, "DebtAndCapitalLeaseObligations": 400})
+    later = filing({"ShortTermBorrowings": 20, "LongTermDebt": 380, "FinanceLeaseLiability": 60}, filed="2027-02-01", number="b")
+    found = read(first, later)
+    debt = of("net_debt", found)
+    assert amount("borrowings", found) == 460 and debt.value == 260 * MILLION and debt.restated and any(ADDED in note for note in debt.notes)
+    [changed] = [reported for reported in debt.figures if reported.restated]
+    assert (changed.first.value, changed.last.value) == (400 * MILLION, 460 * MILLION)
+
+
+def test_n4_the_better_name_for_preferred_shares_is_no_restatement() -> None:
+    first = filing({**CORE, "PreferredStockValue": 6})
+    later = filing({"PreferredStockLiquidationPreferenceValue": 700}, filed="2026-05-01", form="10-Q", number="b")
+    reported = read(first, later).get("preferred_shares", None, FY2025.end)
+    assert reported is not None and reported.last.value == 700 * MILLION and not reported.restated

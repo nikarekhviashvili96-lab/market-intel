@@ -44,6 +44,7 @@ class Figure:
     start: dt.date | None = None  # none for what stands at a day
     segment: str | None = None
     note: str = ""  # what must be said beside it
+    stand_in: bool = False  # preferred shares at their balance-sheet amount, or a part counted as none
 
     def __post_init__(self) -> None:
         if not isinstance(self.value, Decimal) or not self.value.is_finite():
@@ -67,8 +68,8 @@ class Gap:
 
 @dataclass(frozen=True)
 class Reported:
-    """One line at one period: as last reported, and as first reported. A figure with a note is weaker than one without: it
-    is the last only when there is no other."""
+    """One line at one period: as last reported, and as first reported. The newest filing wins (intent §7 question 9); a stand-in
+    counts only where no filing gives the figure itself."""
 
     last: Figure
     first: Figure
@@ -76,8 +77,8 @@ class Reported:
 
     @property
     def restated(self) -> bool:
-        """The company changed the figure. (Another value under another name of the source is not called restated.)"""
-        return self.last.value != self.first.value and self.last.place == self.first.place
+        """A later report gives another value, under the same name of the source or another."""
+        return self.last.value != self.first.value
 
 
 @dataclass(frozen=True)
@@ -139,7 +140,8 @@ class Figures:
         found = self._by.get((line, segment, start, end))
         if not found:
             return None
-        last = ([figure for figure in found if not figure.note] or found)[-1]
+        found = [figure for figure in found if not figure.stand_in] or found
+        last = found[-1]
         return Reported(last, found[0], tuple(figure.document for figure in found if figure.value == last.value))
 
     def missing(self, line: str, start: dt.date | None, end: dt.date) -> tuple[str, ...]:
@@ -232,7 +234,7 @@ def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Map
                 got = _Reading({tag: at[(start, end)] for tag, at in stand.items() if (start, end) in at}, names).line(line.id)
                 if isinstance(got, _Taken):
                     place = " ".join(f"{'+' if sign > 0 else '-'} {tag}" for sign, tag in got.tags).removeprefix("+ ")
-                    found.append(Figure(line.id, got.value, end, document, place, start, note="; ".join(got.notes)))
+                    found.append(Figure(line.id, got.value, end, document, place, start, note="; ".join(got.notes), stand_in=got.stand_in))
                 elif got.names:
                     gaps.append(Gap(line.id, start, end, document, got.names))
     return Figures(found, gaps)
@@ -243,6 +245,7 @@ class _Taken:
     value: Decimal
     tags: tuple[tuple[int, str], ...]
     notes: tuple[str, ...] = ()
+    stand_in: bool = False
 
 
 @dataclass(frozen=True)
@@ -269,7 +272,7 @@ class _Reading:
         return min(nearest, key=lambda got: len(got.names), default=_Lacking((), False))
 
     def way(self, way: Way, lenient: bool) -> _Taken | _Lacking:
-        value, some = Decimal(0), False
+        value, some, stand_in = Decimal(0), False, False
         tags: list[tuple[int, str]] = []
         notes: list[str] = []
         missing: list[str] = []
@@ -279,6 +282,7 @@ class _Reading:
                 value += sign * got.value
                 tags += [(sign * inner, tag) for inner, tag in got.tags]
                 notes += got.notes
+                stand_in |= got.stand_in
                 some |= bool(got.tags)
             else:
                 missing += got.names
@@ -287,20 +291,20 @@ class _Reading:
             return _Lacking(tuple(missing), some)
         if value < 0 and any(sign < 0 for sign, _ in way):  # more taken off than was there: the part was not in the total
             return _Lacking(("",), some)
-        return _Taken(value, tuple(tags), tuple(notes))
+        return _Taken(value, tuple(tags), tuple(notes), stand_in)
 
     def term(self, name: str, lenient: bool) -> _Taken | _Lacking:
         if name not in self.names.parts:
             note = (self.names.notes[name],) if name in self.names.notes else ()
-            return _Taken(self.stand[name], ((1, name),), note) if name in self.stand else _Lacking(("",), False)
+            return _Taken(self.stand[name], ((1, name),), note, bool(note)) if name in self.stand else _Lacking(("",), False)
         part, lacking = self.names.parts[name], []
         for way in part.ways:
             got = self.way(way, lenient)
             if isinstance(got, _Taken):
-                return _Taken(got.value, got.tags, (*got.notes, part.note)) if part.note else got
+                return _Taken(got.value, got.tags, (*got.notes, part.note), got.stand_in) if part.note else got
             lacking.append(got)
         if lenient and part.may_be_absent and not (self.names.tags(part.ways) | set(part.unless)) & set(self.stand):
-            return _Taken(Decimal(0), (), (f"the filing names no {part.name}: counted as none",))
+            return _Taken(Decimal(0), (), (f"the filing names no {part.name}: counted as none",), True)
         inner = next((got for got in lacking if got.some and all(got.names)), None)
         return inner or _Lacking((part.name,), any(got.some for got in lacking))
 

@@ -334,3 +334,15 @@ After the correctness review of 2026-12-29 (its points C1 to C10); where a line 
 - 2026-12-29 — T1, a choice of the builder (C10): **"Where the cash went"** has three more rows than REQ-2608 names: short-term
   borrowing net, "Everything else, net" and the change in cash, so that it adds up. A row the filing does not name stays
   empty, its amount is in "Everything else", and the note there says so.
+
+After the second look of the review on 2026-12-29 (its points N1 to N4); these replace the lines above where they differ:
+
+- 2026-12-29 — T1 (N4, N3), replaces the sentence of C1 "in general a figure that needs such a note never replaces one that
+  does not" and the one that another name of the source is "not called restated": **the newest filing wins** (the owner's
+  question 9) and a changed value is marked "restated", under whatever name it stands. Only a stand-in never replaces the
+  figure itself: preferred shares at their balance-sheet amount, and a figure in which a part was counted as none (only
+  with the owner's switch on).
+- 2026-12-29 — T1, a choice of the builder (N1): where a filing gives impairments **only as one total**, the tax rule weighs the
+  whole total and the note says so; where not even that can be done over the twelve months, the note says it was not weighed.
+- 2026-12-29 — T1 (N2): over the last twelve months an item that one report gives **only inside a total** leaves the cell empty,
+  with the missing part named; "not named" is said only where the report has nothing of it.

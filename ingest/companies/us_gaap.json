@@ -1,7 +1,7 @@
 {
- "version": 2,
+ "version": 3,
  "proof": "unproven",
- "about": "How the SEC's structured data (US accounting rules) name our lines. UNPROVEN: every tag name here was written from memory on 2026-12-29 and none was seen in a filing; the first run of ingest/companies/prove.py shows which exist, and this file is the one place to correct. For a line, the first way whose tags all stand in one filing for one period is taken; a way of several tags is added up, and the figure says so. A plain name is a us-gaap tag, dei: is named in full. A name in small letters is one of `parts`: a named piece with its own ways (and only parts above it), so that an empty cell can say which piece is missing. A remainder below zero is not taken: the part was not in the total. `notes`, and the note of a part: what must be said beside a figure that uses it; a figure without a note is preferred to one with a note, whichever is newer.",
+ "about": "How the SEC's structured data (US accounting rules) name our lines. UNPROVEN: every tag name here was written from memory on 2026-12-29 and none was seen in a filing; the first run of ingest/companies/prove.py shows which exist, and this file is the one place to correct. For a line, the first way whose tags all stand in one filing for one period is taken; a way of several tags is added up, and the figure says so. A plain name is a us-gaap tag, dei: is named in full. A name in small letters is one of `parts`: a named piece with its own ways (and only parts above it), so that an empty cell can say which piece is missing. A remainder below zero is not taken: the part was not in the total. `notes`, and the note of a part: what must be said beside a figure that uses it. A figure from a tag of `notes`, or with a part counted as none, is only a stand-in: it is used where no filing gives the figure itself, however old that one is.",
  "about_absent_parts": "THE OWNER'S QUESTION 1 (PLAN-0017): may a part a filing does not name count as none? false: no, the figure is empty and names the part. true: a part with may_be_absent counts as none where no tag of its own or of `unless` stands in the filing for that day, and the note names it.",
  "absent_parts_count_as_none": false,
  "notes": {
@@ -38,6 +38,7 @@
   "restructuring": ["RestructuringCharges"],
   "goodwill_impairment": ["GoodwillImpairmentLoss"],
   "asset_impairment": ["AssetImpairmentCharges - goodwill_written_down", "ImpairmentOfLongLivedAssetsHeldForUse + ImpairmentOfIntangibleAssetsExcludingGoodwill", "ImpairmentOfLongLivedAssetsHeldForUse", "ImpairmentOfIntangibleAssetsExcludingGoodwill"],
+  "all_impairments": ["AssetImpairmentCharges"],
   "disposal_gain": ["GainLossOnDispositionOfAssets1", "GainLossOnSaleOfPropertyPlantEquipment"],
   "business_gain": ["GainLossOnSaleOfBusiness"],
   "litigation": ["LitigationSettlementExpense"],

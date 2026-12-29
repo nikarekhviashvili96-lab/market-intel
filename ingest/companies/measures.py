@@ -84,9 +84,9 @@ class Result:
 
 
 class _Empty(Exception):
-    def __init__(self, reason: str, detail: str) -> None:
+    def __init__(self, reason: str, detail: str, part_missing: bool = False) -> None:
         super().__init__(reason)
-        self.reason, self.detail = reason, detail
+        self.reason, self.detail, self.part_missing = reason, detail, part_missing
 
 
 # ── one measure ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -223,19 +223,20 @@ class _Working:
         if not column.to_date:
             return [(1, self.stored(line, column.start, column.end))]
         periods = [(1, column.start, column.end), (1, column.end + _DAY, column.to_date), (-1, column.start, column.before)]
-        if line.one_off:
+        if line.one_off or line.id in {other.total for other in self.registry.lines.values()}:
             return self.where_named(line, periods)
         return [(sign, self.stored(line, start, end)) for sign, start, end in periods]
 
     def where_named(self, line: Line, periods: list[tuple[int, dt.date, dt.date | None]]) -> list[tuple[int, Reported]]:
         """A one-off item over the last twelve months: a report names it only where there was one, so it is taken from the
-        reports that do, and the note names the others. Without the year, the part of that year is not taken off either."""
+        reports that do, and the note names the others. Without the year, the part of that year is not taken off either.
+        A report that gives it only inside a total does name it: then there is no figure."""
         found, absent = [], []
         for sign, start, end in periods:
             try:
                 found.append((sign, self.stored(line, start, end)))
             except _Empty as empty:
-                if empty.reason != NOT_REPORTED:
+                if empty.reason != NOT_REPORTED or empty.part_missing:
                     raise
                 absent.append((start, end, empty))
         if any(end == periods[0][2] for _, end, _ in absent):
@@ -255,7 +256,7 @@ class _Working:
             if self.segment and not self.figures.segments:
                 raise _Empty(NO_SEGMENTS, "")
             if missing := self.figures.missing(line.id, start, end):
-                raise _Empty(NOT_REPORTED, f"{' and '.join(missing)} (part of: {line.name.lower()}), {when}")
+                raise _Empty(NOT_REPORTED, f"{' and '.join(missing)} (part of: {line.name.lower()}), {when}", part_missing=True)
             raise _Empty(NOT_REPORTED if self.figures.has_period(start, end) else NOT_ENOUGH, f"{line.name}, {when}")
         return found
 
@@ -280,8 +281,17 @@ class _Working:
         gain is taken out together with tax at the statutory rate, so an item taxed as usual moves nothing."""
         try:
             parts = self.parts(line, column)
-        except _Empty:
-            return False
+        except _Empty as empty:
+            total = self.registry.lines[line.total] if line.total else None
+            try:
+                if total is None:
+                    return False
+                parts = self.parts(total, column)  # where the item stands only inside its total, all of that is a one-off
+            except _Empty:
+                if empty.part_missing:
+                    self.notes.append(f"{line.name.lower()} could not be weighed in the tax rate: not reported is {empty.detail}")
+                return False
+            self.notes.append(f"{line.name.lower()} was weighed in the tax rate as {total.name[0].lower()}{total.name[1:]}")
         amount = sum((sign * reported.last.value for sign, reported in parts), Decimal(0))
         if line.one_off == "tax":
             tax_without, before_without = tax - amount, before_tax

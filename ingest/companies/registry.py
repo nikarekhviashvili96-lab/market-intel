@@ -40,6 +40,7 @@ class Line:
     statement: str
     period: str  # "flow" or "date"
     one_off: str | None = None
+    total: str | None = None  # the line the tax rule weighs where a filing gives this one-off item only inside that total
 
 
 @dataclass(frozen=True)
@@ -127,7 +128,7 @@ def _one_of(row: dict[str, Any], field: str, allowed: tuple[str, ...]) -> None:
 def lines_of(found: dict[str, Any]) -> dict[str, Line]:
     lines: dict[str, Line] = {}
     for row in found["lines"]:
-        _row(row, ("name", "meaning", "unit", "statement", "period"), ("one_off",))
+        _row(row, ("name", "meaning", "unit", "statement", "period"), ("one_off", "total"))
         _one_of(row, "unit", LINE_UNITS)
         _one_of(row, "period", ("flow", "date"))
         if "one_off" in row:
@@ -135,6 +136,9 @@ def lines_of(found: dict[str, Any]) -> dict[str, Line]:
         if row["id"] in lines or row["name"] in {line.name for line in lines.values()}:
             raise RegistryError(f"the line {row['id']!r} is defined twice")
         lines[row["id"]] = Line(**row)
+    for line in lines.values():
+        if line.total and (line.total not in lines or not line.one_off):
+            raise RegistryError(f"the line {line.id!r}: its total {line.total!r} is no line, or it is no one-off item")
     return lines
 
 

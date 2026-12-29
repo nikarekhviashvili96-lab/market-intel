@@ -1,6 +1,6 @@
 {
- "version": 2,
- "about": "Our names for the lines of a company's statements (ADR-0119 §1), whatever the way in. period: flow (over a period) or date (stands at a day). one_off: a named one-off item of intent §7 question 7; charge lowers the profit when positive, gain raises it, tax is a tax item that raises the tax when positive. How a source names each line is in us_gaap.json, never here.",
+ "version": 3,
+ "about": "Our names for the lines of a company's statements (ADR-0119 §1), whatever the way in. period: flow (over a period) or date (stands at a day). one_off: a named one-off item of intent §7 question 7; charge lowers the profit when positive, gain raises it, tax is a tax item that raises the tax when positive. total: the line the tax rule weighs instead where a filing gives this item only inside that total. How a source names each line is in us_gaap.json, never here.",
  "lines": [
   {"id": "revenue", "name": "Revenue", "meaning": "What the company earned from its customers in the period.", "unit": "money", "statement": "income", "period": "flow"},
   {"id": "cost_of_revenue", "name": "Cost of revenue", "meaning": "What the goods and services it sold cost it.", "unit": "money", "statement": "income", "period": "flow"},
@@ -17,7 +17,8 @@
   {"id": "operating_lease_cost", "name": "Operating lease cost", "meaning": "The period's cost of what the company rents under operating leases.", "unit": "money", "statement": "notes", "period": "flow"},
   {"id": "restructuring", "name": "Restructuring", "meaning": "The cost of closing or reorganising parts of the business.", "unit": "money", "statement": "income", "period": "flow", "one_off": "charge"},
   {"id": "goodwill_impairment", "name": "Impairment of goodwill", "meaning": "Goodwill of earlier purchases written down.", "unit": "money", "statement": "income", "period": "flow", "one_off": "charge"},
-  {"id": "asset_impairment", "name": "Impairment of other assets", "meaning": "Other assets written down, goodwill left out.", "unit": "money", "statement": "income", "period": "flow", "one_off": "charge"},
+  {"id": "asset_impairment", "name": "Impairment of other assets", "meaning": "Other assets written down, goodwill left out.", "unit": "money", "statement": "income", "period": "flow", "one_off": "charge", "total": "all_impairments"},
+  {"id": "all_impairments", "name": "The total of all impairments", "meaning": "Everything written down in the period as one total, goodwill perhaps in it.", "unit": "money", "statement": "income", "period": "flow"},
   {"id": "disposal_gain", "name": "Gain or loss on disposals of assets", "meaning": "What was gained (or, with a minus, lost) on selling assets.", "unit": "money", "statement": "income", "period": "flow", "one_off": "gain"},
   {"id": "business_gain", "name": "Gain or loss on the sale of a business", "meaning": "What was gained (or, with a minus, lost) on selling a business.", "unit": "money", "statement": "income", "period": "flow", "one_off": "gain"},
   {"id": "litigation", "name": "Litigation", "meaning": "The cost of lawsuits and settlements.", "unit": "money", "statement": "income", "period": "flow", "one_off": "charge"},
