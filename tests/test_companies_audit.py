@@ -152,6 +152,19 @@ def test_the_change_in_cash_may_miss_by_exactly_the_cash_held_for_sale(by: int, 
     assert ("held for sale" in found.because) == (status == PASSED and abs(by) == 41)  # a check that passes this way says so
 
 
+@pytest.mark.parametrize("restricted, apart, status, said", [
+    (8, 41, PASSED, ""),  # 169 = 120 + 8 + 41
+    (8, 39, FAILED, ""), (8, None, NOT_CHECKED, "Cash of a business held for sale at its end is not in this document"),
+    (None, 41, NOT_CHECKED, "Restricted cash at its end is not in this document"),
+])
+def test_a_statement_whose_cash_holds_the_business_for_sale_is_compared_with_that_line_too(restricted: int | None, apart: int | None, status: str, said: str) -> None:
+    """The name of the statement's cash says what it counts: restricted cash, and the cash of a business held for sale."""
+    place = "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsIncludingDisposalGroupAndDiscontinuedOperations"
+    plain = report({"cash_flow_cash": None, "restricted_cash": restricted, "cash_held_for_sale": apart, "change_in_cash": 79, "investing_cash_flow": -51}).all
+    found = checks(Figures([*plain, Figure("cash_flow_cash", 169 * MILLION, END, plain[0].document, place)]))[CASH_HELD]
+    assert (found.status, found.because) == (status, said) and found.difference == {PASSED: 0, FAILED: 2 * MILLION, NOT_CHECKED: None}[status]
+
+
 def test_cash_held_for_sale_explains_no_other_check() -> None:
     found = checks(report({"cash_flow_cash": 161, "change_in_cash": 71, "investing_cash_flow": -59, "cash_held_for_sale": 41}))
     assert found[CASH_HELD].status == FAILED and found[CASH_HELD].difference == 41 * MILLION  # 161 against the balance sheet's 120

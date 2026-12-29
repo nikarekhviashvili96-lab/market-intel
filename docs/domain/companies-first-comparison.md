@@ -167,6 +167,31 @@ from a loss there is no meaningful growth, and our cell says that.
 
 The market measures (market value, enterprise value and its multiples, price to earnings, free cash flow yield) need a stored price and were not compared.
 
+### The returns on operating assets, and Boeing's second year, by hand
+
+Added on 29 December (the figures review, point C6). Each cell: ours / worked out by hand from the printed figures, once by a second formula in the
+test and once on a calculator. Net operating assets are total assets less cash and short-term investments, less the liabilities that carry no interest.
+
+| | Microsoft, year to 2026-06-30 | Walmart, year to 2026-01-31 | Boeing, year to 2025-12-31 | Boeing, year to 2024-12-31 |
+|---|---:|---:|---:|---:|
+| Net operating assets, opening and closing | 338,237 and 472,432 | 134,445 and 146,976 | 23,668 and 30,155 | 19,114 and 23,668 |
+| Tax rate used | 19.40% / 19.40% (32,185 of 165,934) | 24.43% / 24.43% (7,199 of 29,469) | 21% / 21% | 21% / 3.12% at first, see below |
+| Return on operating assets, plain | 30.87% / 30.87% | 16.02% / 16.02% | 12.57% / 12.57% | -39.54% / -39.54% |
+| Average operating lease liability, and its rate | 22,393 at 3.7% | 14,948 at 6.7% | not printed | 1,954 at 3.43% |
+| Return on operating assets, adjusted for leases | 29.41% / 29.41% | 14.97% / 14.97% | 11.86% / not printed | -36.01% / -36.01% |
+| Revenue growth over one year | 17.8% / 17.8% | 4.7% / 4.7% | 34.5% / 34.5% | -14.5% / -14.5% |
+
+- **Boeing 2025, the tax rate.** 397 of tax on 2,635 is 15.1%. Without the gain of 9,672 on disposals, taxed at 21%, it would be 23.2%: the gain
+  moves the rate by more than five points, so the rule takes the statutory 21%. The hand calculation follows the same rule and agrees.
+- **Boeing 2024, the tax rate: a difference, explained and not tuned away.** By hand from the printed figures the rate is 381 of 12,210, or 3.12%,
+  and the plain return would be -48.5% (adjusted -44.2%). Ours uses 21%. The cause: the SEC's data holds 3,145 for a changed valuation allowance,
+  from Boeing's tax note, which the control numbers do not print. Without it the rate is 28.9%, more than five points away, so the rule takes 21%.
+  The rule worked as written; the hand calculation lacked a figure. With 21% the two agree.
+- **Boeing 2024 over 2023, the other measures:** 13 of the 18 agree with the second formula. Three are empty on purpose where the formula gives a
+  number: growth of operating income (from a loss), cash flow against a net loss, and net debt to a negative EBITDA. Two are not printed
+  (dividends and buybacks).
+- **The last twelve months could not be checked against print:** the control numbers hold no quarterly report.
+
 ## The checks of the audit
 
 On all reports filed since 29 December 2019 (28 of each company). Each cell: passed / failed / could not be made, because the
@@ -176,18 +201,40 @@ document lacks a line that the check needs.
 |---|---|---|---|
 | the balance sheet balances | 56 / 0 / 0 | 77 / 0 / 7 | 56 / 0 / 0 |
 | the cash flows add up to the change in cash | 91 / 0 / 0 | 62 / 0 / 1 | 61 / 0 / 2 |
-| the cash of the cash flow statement is the cash of the balance sheets | 28 / 0 / 63 | 0 / 3 / 60 | 33 / 1 / 29 |
+| the cash of the cash flow statement is the cash of the balance sheets | 28 / 0 / 63 | 0 / 0 / 63 | 34 / 0 / 29 |
 | the parts of gross profit add up | 91 / 0 / 8 | 0 / 0 / 28 | 91 / 0 / 0 |
 | the parts of net income including non-controlling interests add up | 0 / 0 / 28 | 91 / 0 / 35 | 75 / 0 / 16 |
 | the parts of total assets add up | 0 / 0 / 56 | 0 / 0 / 84 | 0 / 0 / 56 |
 | the parts of total liabilities add up | 0 / 0 / 56 | 0 / 0 / 77 | 0 / 0 / 56 |
 | the parts of total equity add up | 0 / 0 / 28 | 77 / 0 / 77 | 54 / 0 / 88 |
-| all | 266 / 0 / 239 | 307 / 3 / 369 | 370 / 1 / 247 |
+| all | 266 / 0 / 239 | 307 / 0 / 372 | 371 / 0 / 247 |
 
-**Four checks fail, all four for one cause.** They compare the cash of the cash flow statement with that of the balance sheet. When
-a company is selling a business, that business's cash stands on a line of its own. The amounts are in the data under that
-name: 1,848 million at Walmart on 31 January 2021 (three quarterly reports of 2021), 41 million at Boeing (its report of
-27 October 2026). The figures themselves are right. The check was left as it is; the repair, if wanted, is to let it read that line.
+**No check fails now.** In the first run four failed (Walmart 307 / 3 / 369, Boeing 370 / 1 / 247), all four in the check that compares the
+cash of the cash flow statement with that of the balance sheet, and all four because a business was being sold: its cash stands
+on a line of its own. The figures themselves were right. Two rules were added on 29 December (the figures review, points C1 and C2); each
+holds for any company:
+
+- **Boeing, the report of 27 October 2026 (0001628280-26-067508).** Opening cash 11,663 and closing cash 9,541 both equal the balance
+  sheet's cash plus restricted cash. But 11,663 plus the change of -2,081 misses 9,541 by 41, and the same report files exactly 41 as
+  "cash of a business held for sale" on 31 December 2025. The rule: where opening cash plus the change misses the closing cash by
+  exactly that line, at the opening or the closing day and in the same document, the check passes and says so. Without such a line nothing
+  changes, and a difference of 40 beside a line of 41 still fails. Before this rule the failure emptied every last-twelve-months cell of
+  Boeing in Compare.
+- **Walmart, the three quarterly reports of 2021 (0000104169-21-000042, -000058, -000072).** A sentence here said that 1,848 stands in these
+  three reports under the name of that line. That was wrong. Walmart's file has no such name at all. The 1,848 stands once, on 31 January
+  2021, in the annual report 0000104169-21-000033, under a second name for the statement's cash: the cash "including disposal group and
+  discontinued operations". In the three quarterly reports that second name carries the statement's whole cash (17,788 at the opening, against
+  17,741 on the balance sheet), and the usual name is absent. Our code did not know the second name, took the balance sheet's cash in its
+  place, and then compared it with a change in cash that counts restricted cash as well: two unlike things, 1,847, 1,845 and 1,840 apart.
+  The rule: the second name is read as the statement's cash; because it says that it counts restricted cash and the cash of a business
+  held for sale, the balance sheet's cash is compared with both added. Walmart files no amount of restricted cash, so the three checks are
+  now "could not be made", like Walmart's 60 others of this kind, and no longer "failed". **This check has never been made for Walmart:**
+  0 of 63.
+- **What the three failures touched:** one cell. Walmart's revenue growth over five years in the last-twelve-months column goes back to the
+  first nine months of fiscal 2022, a figure of the third of these reports, and Compare would have shown it empty. No other shown column rested
+  on them. It is not touched now.
+- Walmart's cut in the tests holds no report of 2021, so the second name is tested on invented figures and was run once on the SEC's whole
+  answer; Boeing's 41 is in the cut and in the test.
 
 **What is rarely checked:** the parts of total assets and of total liabilities. None of the three files a total of its non-current assets or
 non-current liabilities under the names we know.
@@ -213,6 +260,23 @@ printed subtotal, to the dollar. A line filed under an unusual name leaves the s
 - **It is careful to a fault.** Boeing has a line for customer financing that is not on our list. If Boeing did not name its short-term
   investments, 7 of its 10 sheets would not add up and the cell would stay empty.
 
+### Which company will show an empty debt block
+
+The rule is the owner's and was not changed. In plain words, borrowings, net debt, both net-debt multiples, net operating assets, the returns
+on them and enterprise value are all empty for a company of which all three are true:
+
+1. its debt lines are filed under names that leave finance leases out (the usual "long-term debt" names do, by the SEC's definition);
+2. its filing names no finance lease amount at all, under none of the three names we know;
+3. its balance sheet has an "other" or an "accrued" line among the liabilities: beside one, the sum cannot prove that no finance lease lies inside.
+
+Almost every balance sheet has such a line, so in practice the first two decide. That is a company with no finance leases, or with ones it does not
+name. Microsoft, Walmart and Boeing all name theirs, so none of the three is such a company; how many of the next seven are is not known
+until they are loaded.
+
+**A proposal for the owner, not built:** in that case show the debt that IS named, as a stand-in, with the note "finance leases are not named in
+this filing" in the cell, instead of an empty cell. A stand-in is already marked as one and is never taken where a filing gives the figure itself.
+The other choice stays as it is: the whole block empty with its reason.
+
 ## Segments
 
 **The SEC's service carries no figure by segment:** 0 of 33,058 figures of Microsoft, 0 of 25,528 of Walmart and 0 of 34,924 of Boeing. This is by
@@ -228,7 +292,7 @@ design: its page says a fact must "Apply to the entire filing entity". Three way
 
 ## What was corrected in the list of names
 
-Of the 134 names in `ingest/companies/us_gaap.json`, 111 were seen in the reports of at least one of the three and are marked with the day and the
+Of the 139 names in `ingest/companies/us_gaap.json` (version 5), 116 were seen in the reports of at least one of the three and are marked with the day and the
 companies; 23 are marked unproven and stay only because another company may use them. Corrected, each for a reason that holds for any company:
 
 | What | Why |
@@ -242,6 +306,20 @@ companies; 23 are marked unproven and stay only because another company may use 
 | Depreciation plus amortisation where no total is filed, with a note | Microsoft, above |
 | Finance leases: the doubt in the note is gone | by the SEC's own definition the names of the long-term debt lines "Excludes capital lease obligations" |
 | Dropped: `SalesRevenueNet` | none of the three has filed it since December 2019 |
+| New line: cash of a business held for sale, read only by the audit check | Boeing's 41, above |
+| A second name for the cash of the cash flow statement | Walmart's three quarterly reports of 2021, above |
+| New line: weighted average shares, read only to test the cover's count | below |
+
+## One class of shares must not pass for the whole company
+
+A company with several classes of shares gives the count on its cover class by class, and the SEC's service carries no figure by class. What arrives
+under the plain name may then be nothing, an old count, or one class. The rule added on 29 December (point C5): the cover's count is taken only when it
+lies between three quarters and five quarters of the weighted average shares of the same report. Outside that, or where the report gives no
+weighted average, no figure is made, and market value and what is made of it are empty with the reason "a count of the shares of the whole company",
+with both numbers. An older count is never shown in the place of a newer one that was refused.
+
+In the 84 reports of the three companies the cover's count lies between 0.98 and 1.16 of the weighted average, so none is refused. The 1.16 is Boeing's
+annual report for 2024: it sold 112.5 million new shares late in that year. Market value and the five measures made of it have a new version.
 
 ## The questions left from the reviews
 
@@ -256,5 +334,22 @@ companies; 23 are marked unproven and stay only because another company may use 
 ## Not verified
 
 - Boeing's year 2025 against its annual report: the printed numbers come from its results release. Its operating leases of 2025 (2,267, cost 601, rate 3.97%) are not printed there.
-- The last twelve months, and the quarterly reports, against print. Only fiscal years were compared.
+- The last twelve months, and the quarterly reports, against print. Only fiscal years were compared: the control numbers hold no quarterly report.
 - The 23 unproven names, and any company but these three.
+- **Two limits of the test on the real filings** (`tests/test_companies_real.py`). First: Walmart's "cash and short-term investments" is compared with the
+  printed cash alone, because Walmart prints no short-term investments; that our figure counts them as none is the rule being tested, so here the rule is
+  compared with itself. Second: the test that hides a company's short-term debt or investments and expects the sum to come out short hides only the
+  lines on our own list; a line under a name we do not know is not hidden, and the test says nothing about it.
+- **Lease-adjusted EBITDA may count the amortisation of operating lease assets twice** (point C4). It adds the operating lease cost to EBITDA. That is
+  right when depreciation and amortisation hold no operating leases, as at these three. Some companies file, under the same standard name, a cash-flow
+  line that already includes the amortisation of operating lease assets; Amazon is believed to (from memory, not looked up). Then the lease-adjusted
+  figures are too high by that amount. The SEC's data cannot show it: the name is the same, the company's own label for the line is not in this
+  service, and none of the three files the amortisation of operating lease assets as a figure of its own (Microsoft and Walmart file only that of
+  finance leases: 5,403 and 888). So no rule was built, and no cell carries a note for it. To look at when the pilot's companies are loaded: Amazon
+  first, then Apple, Alphabet, Meta and Nvidia, each by reading the label of its depreciation line in the cash flow statement. Until then lease-adjusted
+  EBITDA, its margin and net debt to it are unverified for every company but these three.
+- **The share rule lets a large class through.** A class that holds more than three quarters of all shares passes for the whole company. And a
+  company that sells or buys back more than a quarter of its shares between the period and the cover's day is refused though its count is right.
+  No company with several classes was loaded; Alphabet and Meta are the first of the pilot.
+- **Walmart's cash of the cash flow statement is never checked** against the balance sheet (0 of 63): it files no amount of restricted cash.
+- Boeing's lease-adjusted return for 2025 (11.86%) and the returns of the last twelve months against print.
