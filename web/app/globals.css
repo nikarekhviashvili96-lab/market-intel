@@ -660,6 +660,7 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
     background: transparent !important;
   }
   [data-issue] section p,
+  [data-issue] section :is(th, td),
   [data-issue] section li {
     font-size: 9.6pt;
     line-height: 1.35;
@@ -713,6 +714,7 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
     line-height: 1.35;
   }
   [data-issue] article,
+  [data-issue] tr,
   [data-issue] li {
     break-inside: avoid;
   }
@@ -721,7 +723,8 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
   [data-issue] summary {
     break-after: avoid;
   }
-  [data-issue] a[href^="https:"]::after {
+  /* a Research report has one list of sources with readable titles, never a raw address (order of 2026-12-28) */
+  [data-issue]:not([data-quiet-links]) a[href^="https:"]::after {
     content: " (" attr(href) ")";
     font-size: 0.8em;
     font-weight: 400;

@@ -141,6 +141,8 @@ def test_the_request_is_opened_into_the_folder_and_nothing_of_it_is_said(tmp_pat
     (prepare.PROBE_REQUEST, "probe", "PROOF request-seal: PASS\nresearch: the request is opened\n"),
     ({**prepare.PROBE_REQUEST, "own_topic": "other"}, "probe", "PROOF request-seal: FAIL\nresearch: stopped: the probe's request is not the fixed one\n"),
     (prepare.PROBE_REQUEST, "overview", "research: stopped: the probe's request is not the fixed one\n"),
+    ({**prepare.PROBE_REQUEST, "id": "0b9f3a52-6c1d-4f7e-9a55-2f1f5a0c7d11"}, "probe",
+     "PROOF request-seal: FAIL\nresearch: stopped: the probe's request is not the fixed one\n"),
 ])
 def test_the_probes_request(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], sealed_request: dict[str, Any],
                             mode: str, said: str) -> None:
@@ -166,6 +168,11 @@ def test_a_probe_without_an_id_asks_no_database(tmp_path: Path, monkeypatch: pyt
     assert prepare.main([str(tmp_path / "request")]) == 0
     assert json.loads(sealed.open_request((tmp_path / "request").read_bytes(), KEY)) == prepare.PROBE_REQUEST
     assert capsys.readouterr().out == "research: the request is ready\n"
+    # a saved request never runs as a probe: its log would say what the request is about
+    monkeypatch.setenv("RESEARCH_REQUEST_ID", "0b9f3a52-6c1d-4f7e-9a55-2f1f5a0c7d11")
+    assert prepare.main([str(tmp_path / "request")]) == 1
+    assert capsys.readouterr().out == "research: stopped: a probe takes no saved request\n"
+    monkeypatch.setenv("RESEARCH_REQUEST_ID", "")
     # the other modes and the limits are as before: an Overview without an id stops, and a going run stops a probe
     monkeypatch.setenv("RESEARCH_MODE", "overview")
     assert prepare.main([str(tmp_path / "request")]) == 1
@@ -948,7 +955,7 @@ def test_the_probe_of_the_reviews_tools(tmp_path: Path, monkeypatch: pytest.Monk
     assert capsys.readouterr().out == "".join(f"PROOF {name}: FAIL\n" for name in names)
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
     assert session.main(["probe-review-start", str(tmp_path / "review.md")]) == 0
-    assert (tmp_path / "review.md").read_text(encoding="utf-8") == skills.compose("review")  # the review's real instructions
+    assert (tmp_path / "review.md").read_text(encoding="utf-8") == skills.compose(session.PROBE_REVIEW)  # the review's real instructions
     assert json.loads((tmp_path / "output").read_text(encoding="utf-8").removeprefix("schema=")) == session.PROBE_REVIEW_SCHEMA
     assert capsys.readouterr().out == "research: the probe of the review's tools is set up\n"
 
@@ -963,7 +970,7 @@ def test_the_probe_prints_fixed_words_only(tmp_path: Path, monkeypatch: pytest.M
     words = json.loads((tmp_path / session.PROBE_FILE).read_text(encoding="utf-8"))
     assert len(words["method"]) == len(words["file"]) == 16 and words["method"] != words["file"]
     instructions = (tmp_path / "probe.md").read_text(encoding="utf-8")
-    assert instructions.startswith(skills.compose("law")) and words["method"] in instructions and words["file"] not in instructions
+    assert instructions.startswith(skills.compose(session.PROBE_METHOD)) and words["method"] in instructions and words["file"] not in instructions
     assert [file.read_text(encoding="utf-8").strip() for file in files] == [words["file"]] * 2
     assert json.loads((tmp_path / "output").read_text(encoding="utf-8").removeprefix("schema=")) == session.PROBE_SCHEMA
     proc = fake_proc(tmp_path / "proc", [(50, 51, None), (51, 52, ["PATH", "CLAUDE_CODE_OAUTH_TOKEN"])])

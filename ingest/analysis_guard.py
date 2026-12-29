@@ -58,7 +58,7 @@ RATE_MOVE = re.compile(r"\brate (?:cut|hike)s?\b", re.IGNORECASE)
 MOVEMENT = re.compile(
     r"\b(rose|risen|fell|fallen|increased|decreased|declined|dropped|climbed|jumped|surged|soared|plunged|slipped|eased"
     r"|slowed|accelerated|weakened|strengthened|improved|worsened|deteriorated|recovered|doubled|tripled|halved"
-    r"|picked up|cooled"
+    r"|picked up|cooled|(?:is|are|was|were|been) (?:cut|raised|lowered|hiked|kept|held|left unchanged)"
     r"|(?:is|are|was|were|been|keeps?|kept) (?:still |now |also )?(?:rising|falling|increasing|decreasing|declining"
     r"|dropping|climbing|easing|slowing|accelerating|weakening|strengthening|improving|worsening|cooling))\b",
     re.IGNORECASE)
@@ -125,6 +125,15 @@ def _publishers(facts: Mapping[str, Any]) -> set[str]:
     return {f["say_source"] for f in facts["figures"] if "say_source" in f}
 
 
+def _without_names(text: str, names: Iterable[str]) -> str:
+    """The text without the names of figures and sources, also where a name's first word has an "'s"."""
+    for name in names:
+        first, _, rest = name.partition(" ")
+        whole = rf"{re.escape(first)}(?:['’]s)?\s{re.escape(rest)}" if rest else re.escape(name)
+        text = re.sub(rf"(?<!\w){whole}(?!\w)", " ", text)
+    return text
+
+
 def _without_attribution(text: str, publishers: Iterable[str]) -> str:
     """The text without "according to the Federal Reserve": there the publisher is named for its figure and does nothing."""
     for name in publishers:
@@ -142,9 +151,8 @@ def _known_words(facts: Mapping[str, Any]) -> frozenset[str]:
 def _check_without_headline(v: AnalysisVerdict, where: str, text: str, facts: Mapping[str, Any]) -> None:
     """Rule (a): whatever the label says, a sentence that names no headline reports nothing from outside the figures."""
     publishers = _publishers(facts)
-    blanked = _without_attribution(text, publishers)
-    for name in _names(facts):  # "Central Bank of Uzbekistan" as a source, not "the central bank"
-        blanked = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", " ", blanked)
+    # "Central Bank of Uzbekistan" as a source, not "the central bank"
+    blanked = _without_names(_without_attribution(text, publishers), _names(facts))
     if m := RATE_MOVE.search(text) or OUTSIDE.search(blanked):
         v.fail("outside event", f"{where}: {m[0]!r} without a headline")
     if m := CAUSE.search(text) or CONNECTORS.search(blanked):
@@ -172,7 +180,8 @@ def _has_period(text: str, figure: Mapping[str, Any]) -> bool:
     return period.split()[-1] in re.findall(r"\d{4}", text)
 
 
-def _check_figures(v: AnalysisVerdict, where: str, text: str, figures: Sequence[Mapping[str, Any]]) -> None:
+def _check_figures(v: AnalysisVerdict, where: str, text: str, figures: Sequence[Mapping[str, Any]],
+                   publishers: Iterable[str]) -> None:
     said = {t.digits for t in tokens(_same_units(_shown(text)))}
     own, asked = IMF_FORECAST.sub(" ", text), set()  # the "IMF" of "IMF forecast" is the forecast's, not another figure's
     for figure in figures:
@@ -186,7 +195,10 @@ def _check_figures(v: AnalysisVerdict, where: str, text: str, figures: Sequence[
             asked.add(publisher)
             if publisher not in own:
                 v.fail("source", f"{where}: {figure['value_text']} is said without its publisher, {publisher}")
-    if len(asked) > 1:  # which figure is whose cannot be told by code
+    beside = _without_names(own, [f["name"] for f in figures])  # "ECB deposit facility rate" names the ECB, and no one else
+    if asked and (others := sorted(p for p in publishers if p not in asked and re.search(rf"(?<!\w){re.escape(p)}(?!\w)", beside))):
+        v.fail("source", f"{where}: names {others[0]} beside a figure of {sorted(asked)[0]}")
+    elif len(asked) > 1:  # which figure is whose cannot be told by code
         v.fail("source", f"{where}: figures of more than one publisher; say each publisher's in a sentence of its own")
 
 
@@ -242,7 +254,7 @@ def check(answer: Any, facts: Mapping[str, Any]) -> AnalysisVerdict:
             _check_without_headline(v, where, text, facts)
         _check_text(v, where, text, _Given([*(t for f in named for t in _figure_texts(f)),
                                             *(t for i in from_news for t in (i["title"], i["date_text"]))]))
-        _check_figures(v, where, text, named)
+        _check_figures(v, where, text, named, _publishers(facts))
     if notes != (1 if facts["news_note"] else 0):
         v.fail("news note", f"the text must hold exactly this sentence, once: {facts['news_note']!r}"
                if facts["news_note"] else "there is enough news: the text holds no note")

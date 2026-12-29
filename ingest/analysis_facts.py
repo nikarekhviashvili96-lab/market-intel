@@ -5,8 +5,8 @@
   page shows only as a change or an amount it works out is not given. No number is computed here.
 - The headlines are those the page's own news block draws from, of the last 30 days, at most 30, and only of feeds
   marked "yes" (`WRITER_MAY_READ`; the record: section 5 of docs/domain/economy-central-asia-caucasus-sources.md).
-- A page whose own figures come from FRED and that has no news block (the United States; the owner's order of
-  2026-12-28, PLAN-0014's deviation) gets figures of other publishers, each to be said with its publisher ("from"), and
+- A page whose own figures come from FRED and that has no news block (the United States, the euro area, the United
+  Kingdom, Japan; the owner's order of 2026-12-28, PLAN-0014's deviations) gets figures of other publishers, each to be said with its publisher ("from"), and
   the headlines of its own authorities among the Radar's items ("newsSources"): only an authority whose terms are
   marked "yes" for a writer (ingest/newsletter_terms.py), on its own site, and only what `official` lets through.
 - Before any call to the writer the run is refused when no figure may be given, or when the newest key figure is older

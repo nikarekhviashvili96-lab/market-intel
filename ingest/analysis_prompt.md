@@ -6,7 +6,8 @@ financial stability. It has 100 to 170 words in all; aim for 120 to 150. When `n
 shorter, at least 60 words: never fill space.
 
 What facts.json holds:
-- `country`: its `name` and the `adjectives` you may use for it.
+- `country`: its `name` and the `adjectives` you may use for it. "Euro area" is a group of countries: write "the euro
+  area" in a sentence, never "the country".
 - `figures`: each with its `id`, `name`, `title`, `units`, `value_text`, `period_text`, `frequency` and `source`;
   `forecast` is true for a forecast of the IMF; `say_source`, where it is there, is the publisher's name to say.
 - `news`: headlines of the last 30 days, each with its `id`, `title`, `outlet` and `date_text`; it may be empty.
@@ -29,7 +30,8 @@ Numbers and dates:
 - A figure that has `say_source` is said with that name, letter for letter, in the same sentence ("according to the
   World Bank"): the page beside your text shows another publisher's figure. A sentence says figures of one publisher
   only, names it in the words "according to", and says nothing else of it: a publisher does not act. Only where a figure
-  has `say_source` may a sentence also begin with "According".
+  has `say_source` may a sentence also begin with "According". Where a figure's `name` holds the publisher's name
+  ("ECB deposit facility rate"), write that whole name for the figure, or the name without the publisher.
 - You are given one value of each figure. It shows no movement, so never say that a figure rose, fell, eased, slowed,
   improved or is rising or falling; say how high or low it is.
 - A number or a date of an event is the one in the title or the `date_text` of the headline the sentence names.

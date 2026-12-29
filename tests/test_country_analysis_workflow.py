@@ -67,7 +67,7 @@ def test_its_two_inputs_are_the_country_and_the_mode_each_of_a_fixed_list() -> N
     assert re.findall(r"^      (\w+):", inputs, re.MULTILINE) == ["country", "mode"]
     country, mode = inputs.split("      mode:\n")
     assert "required: true" in country and "type: choice" in country and "default" not in country
-    assert re.findall(r"^          - (\w+)$", country, re.MULTILINE) == COUNTRIES == ["kz", "uz", "kg", "am", "az", "ge", "us"]
+    assert re.findall(r"^          - (\w+)$", country, re.MULTILINE) == COUNTRIES == ["kz", "uz", "kg", "am", "az", "ge", "us", "ea", "gb", "jp"]
     assert "type: choice" in mode and re.findall(r"^          - (\w+)$", mode, re.MULTILINE) == ["probe", "generate"]
 
 

@@ -34,7 +34,9 @@ async function Report({ params }: { params: Params }) {
   return (
     <main className="flex flex-col gap-6">
       <ReportView report={report} />
-      <ResearchActions request={report.request.id} title={requestTitle(report.request)} reported leaveTo={RESEARCH_PATH} />
+      <div className="print:hidden">
+        <ResearchActions request={report.request.id} title={requestTitle(report.request)} reported leaveTo={RESEARCH_PATH} />
+      </div>
     </main>
   );
 }

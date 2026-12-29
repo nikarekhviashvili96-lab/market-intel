@@ -115,9 +115,15 @@ def test_the_days_limit(runs: list[Any], units: int, single: Any, may: bool):
             prepare.hold_the_limits(runs, units, single, NOW, own_number=10)
 
 
+@pytest.mark.parametrize(("day", "hour", "is_quiet"), [(2, 13, False), (2, 14, True), (2, 23, True), (3, 11, True), (3, 12, False), (4, 1, False)])
+def test_no_start_when_the_newsletter_may_need_the_plan(day: int, hour: int, is_quiet: bool):
+    """A run may take six hours: the last one starts at 13:59 UTC and is over before 20:00."""
+    assert prepare.is_quiet(dt.datetime(2027, 1, day, hour, 59 if hour == 13 else 0, tzinfo=dt.UTC)) is is_quiet
+
+
 @pytest.mark.parametrize(("at", "limit"), [
     (dt.datetime(2026, 12, 28, 8, 0, tzinfo=dt.UTC), 6),
-    (dt.datetime(2027, 1, 2, 19, 59, tzinfo=dt.UTC), 6),  # 23:59 in Tbilisi on 2 January, the last day with 6
+    (dt.datetime(2027, 1, 2, 13, 59, tzinfo=dt.UTC), 6),  # the last start that is possible on 2 January, the last day with 6
     (dt.datetime(2027, 1, 3, 12, 0, tzinfo=dt.UTC), 2),  # the first start that is possible on 3 January, the first day with 2
     (dt.datetime(2027, 1, 4, 8, 0, tzinfo=dt.UTC), 2), (dt.datetime(2027, 12, 28, 8, 0, tzinfo=dt.UTC), 2),
 ])
@@ -144,7 +150,7 @@ def test_the_day_of_the_limit_is_a_day_in_tbilisi():
     assert prepare.units_a_day(midnight.astimezone(prepare.TBILISI).date()) == 2 == prepare.UNITS_A_DAY
 
 
-@pytest.mark.parametrize(("day", "hour", "may"), [(2, 19, True), (2, 20, False), (3, 0, False), (3, 11, False), (3, 12, True), (4, 3, True)])
+@pytest.mark.parametrize(("day", "hour", "may"), [(2, 13, True), (2, 14, False), (2, 20, False), (3, 0, False), (3, 11, False), (3, 12, True), (4, 3, True)])
 def test_no_run_around_the_third(day: int, hour: int, may: bool):
     now = dt.datetime(2027, 1, day, hour, 30 if hour == 11 else 0, tzinfo=dt.UTC)
     if may:

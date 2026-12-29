@@ -33,7 +33,16 @@ beforeEach(() => Object.assign(fake, { role: { data: "owner", error: null }, use
 describe("POST /api/research/request", () => {
   it("stores the checked row as the owner's, whatever else was sent, and answers its id", async () => {
     expect(await send({ ...ASKED, created_by: "somebody", id: "mine", standards: ["brrd"] })).toEqual([201, { id: "r-1" }]);
-    expect(fake.inserted).toEqual([["markets", "research_requests", { mode: "overview", language: "en", country: "Sampleland", topic: "aml", own_topic: null, standards: [], created_by: "u-1" }]]);
+    expect(fake.inserted).toEqual([["markets", "research_requests", { mode: "overview", language: "en", country: "Sampleland", topic: "aml", own_topic: null, focus: null, standards: [], created_by: "u-1" }]]);
+  });
+
+  it("What interests me most goes into its column, for a listed topic and for own words; one too long is refused here", async () => {
+    const focus = "Who pays into the fund, and what happens when it is empty?";
+    expect(await send({ ...ASKED, focus })).toEqual([201, { id: "r-1" }]);
+    expect(await send({ ...ASKED, topic: "own", own_topic: "Shadow banks", focus })).toEqual([201, { id: "r-1" }]);
+    expect(fake.inserted.map((row) => (row as [string, string, object])[2])).toEqual([expect.objectContaining({ topic: "aml", own_topic: null, focus }), expect.objectContaining({ topic: null, own_topic: "Shadow banks", focus })]);
+    expect(await send({ ...ASKED, focus: "x".repeat(401) })).toEqual([400, { error: '"What interests me most" may have at most 400 characters.' }]);
+    expect(fake.inserted).toHaveLength(2);
   });
 
   it("a viewer, a stranger and a role that could not be read get not found, and nothing is written", async () => {
