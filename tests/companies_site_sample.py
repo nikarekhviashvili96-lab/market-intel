@@ -36,7 +36,7 @@ COLUMNS = {
     "lines": ("id", "version", "name", "meaning", "unit", "statement", "period"),
     "readings": ("id", "addition_id", "company_id", "started_at", "ended_at", "outcome", "detail"),
     "additions": ("id", "created_at", "ticker"),
-    "industries_current": ("company_id", "playbook"),
+    "industries_current": ("company_id", "playbook", "second_playbook", "reason", "created_by"),
 }
 
 
@@ -50,7 +50,7 @@ def year_of(year: int) -> tuple[dict[str, Any], dict[str, Any]]:
     flows: dict[str, Any] = {
         "revenue": revenue, "cost_of_revenue": round(revenue * 0.61), "gross_profit": revenue - round(revenue * 0.61), "operating_income": operating,
         "interest_expense": 90 + 6 * n, "pretax_income": pretax, "income_tax": pretax - net, "net_income": net,
-        "depreciation_amortisation": 310 + 22 * n, "share_based_pay": 95 + 14 * n, "operating_lease_cost": 120 + 9 * n,
+        "depreciation_amortisation": 310 + 22 * n, "share_based_pay": 95 + 14 * n, "research_development": 118 + 11 * n, "operating_lease_cost": 120 + 9 * n,
         "operating_cash_flow": cash_flow, "capital_expenditure": 390 + 35 * n, "investing_cash_flow": -[520, 610, 1480, 455, 590, 720][n],
         "debt_raised": [300, 0, 900, 250, 0, 400][n], "debt_repaid": [250, 150, 200, 600, 350, 300][n], "buybacks": [200, 220, 150, 100, 310, 480][n],
         "weighted_shares": 412 - 4 * n,  # the cover's count is held against it
@@ -68,7 +68,7 @@ def year_of(year: int) -> tuple[dict[str, Any], dict[str, Any]]:
     owed = debt + 1900 + 130 * n
     held: dict[str, Any] = {
         "cash": cash, "cash_flow_cash": cash, "cash_and_investments": cash + 260, "goodwill": 1450 if year < 2024 else 1305, "total_assets": assets,
-        "total_liabilities": owed, "current_assets": 3600 + 150 * n, "current_liabilities": 1700 + 90 * n, "borrowings": debt,
+        "inventory": [1180, 1290, 1420, 1530, 1610, 1700][n], "total_liabilities": owed, "current_assets": 3600 + 150 * n, "current_liabilities": 1700 + 90 * n, "borrowings": debt,
         "operating_lease_liabilities": 610 + 35 * n, "equity": assets - owed}
     if year >= 2024:
         held["lease_discount_rate"] = "0.047"
@@ -117,7 +117,7 @@ def in_order(*asked: Any) -> Figures:
 def made() -> str:
     """The text of the file, the same every time for the same code."""
     sec, db = Sec(), Memory()
-    sec.company(990001, "ZZTOOL", tools(), name="Invented Tools Company", sic="3420", fiscalYearEnd="0630")
+    sec.company(990001, "ZZTOOL", tools(), name="Invented Tools Company", sic="3490", fiscalYearEnd="0630")
     sec.company(990002, "ZZBANK", name="Invented Savings Bank", sic="6022")
     db.closes["ZZTOOL"] = Close(dt.date(2026, 12, 24), Decimal("61.40"))
     db.ask("ZZTOOL", "ZZBANK", "ZZNONE")
@@ -137,7 +137,7 @@ def made() -> str:
     asked = {row["id"]: row for row in db.tables["additions"]}
     for n, row in enumerate(asked.values()):
         row["created_at"] = NOW - dt.timedelta(hours=1) + dt.timedelta(minutes=n)
-    tables = {name.removesuffix("_current"): rows for name, rows in db.tables.items()} | {"industries": []}
+    tables = {name.removesuffix("_current"): rows for name, rows in db.tables.items()}
     out: dict[str, Any] = {name: {"columns": columns, "rows": [[plain(row.get(one)) for one in columns] for row in tables[name.removesuffix("_current")]]}
                            for name, columns in COLUMNS.items()}
     listed = []

@@ -15,6 +15,7 @@ export type CompanyRow = {
   kind: "ordinary" | "financial";
   financial_kind: string | null;
   accounting_rules: "us_gaap" | "ifrs" | "other";
+  industry_code: string;
   latest_filed: string | null;
 };
 export type Reading = { addition_id: string | null; company_id: string | null; ended_at: string; outcome: string; detail: string | null };
@@ -22,6 +23,8 @@ export type Reading = { addition_id: string | null; company_id: string | null; e
 export const ALREADY = "already on the site";
 export type Wish = { id: string; ticker: string; created_at: string };
 export type Industry = { company_id: string; playbook: string };
+/** The playbook that stands for a company: the owner's choice (`created_by`), or else the newest proposal with its reason. */
+export type IndustryRow = Industry & { second_playbook: string | null; reason: string | null; created_by: string | null };
 export type DocumentRow = { id: string; link: string | null; form: string; kind: "annual" | "quarterly"; is_amendment: boolean; period_start: string | null; period_end: string; filed: string };
 export type FigureRow = { id: number; document_id: string; line_id: string; segment: string | null; period_start: string | null; period_end: string; value: number; unit: Unit; currency: string | null; note: string | null };
 export type CheckRow = { document_id: string; name: string; period_start: string | null; period_end: string; status: "passed" | "failed" | "not checked"; difference: number | null; because: string | null };
@@ -51,6 +54,7 @@ export type LineRow = { id: string; version: number; name: string; meaning: stri
 export type Stored = {
   company: CompanyRow;
   reading: Reading | null;
+  industry: IndustryRow | null;
   documents: DocumentRow[];
   figures: FigureRow[];
   checks: CheckRow[];
@@ -63,10 +67,10 @@ export type Stored = {
 /** What an address leads to: a company, one that waits for its reading, nothing — or "unread", when the database did not answer. */
 export type Found = { is: "company"; stored: Stored } | { is: "waiting"; ticker: string; asked: string; reading: Reading | null } | { is: "nothing" } | { is: "unread" };
 
-const COMPANY = "id, name, ticker, year_end_month, kind, financial_kind, accounting_rules, latest_filed";
+const COMPANY = "id, name, ticker, year_end_month, kind, financial_kind, accounting_rules, industry_code, latest_filed";
 const READING = "addition_id, company_id, ended_at, outcome, detail";
 const WISH = "id, ticker, created_at";
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const TICKER = /^[A-Z0-9][A-Z0-9.-]{0,14}$/;
 
 /** The SEC and the stored rows write BRK-B where a person may write BRK.B. */
@@ -143,20 +147,21 @@ export async function loadCompany(supabase: SupabaseClient, wanted: { id: string
 
 async function loadStored(db: Db, company: CompanyRow): Promise<Stored> {
   const [reading = null] = await rows<Reading>(db.from("readings").select(READING).eq("company_id", company.id).neq("outcome", ALREADY).order("ended_at", { ascending: false }).order("id", { ascending: false }).limit(1));
-  const empty = { company, reading, documents: [], figures: [], checks: [], measures: [], rests: new Map(), definitions: [], lines: [] };
+  const empty = { company, reading, industry: null, documents: [], figures: [], checks: [], measures: [], rests: new Map(), definitions: [], lines: [] };
   if (company.kind !== "ordinary" || company.accounting_rules !== "us_gaap") return empty; // nothing is stored for it, and nothing would fit
   const of = <T,>(table: string, columns: string, order: string[]) => every<T>(db, table, columns, order, (query) => query.eq("company_id", company.id));
-  const [documents, figures, checks, measures, definitions, lines] = await Promise.all([
+  const [documents, figures, checks, measures, definitions, lines, [industry = null]] = await Promise.all([
     of<DocumentRow>("documents", "id, link, form, kind, is_amendment, period_start, period_end, filed", ["filed", "id"]),
     of<FigureRow>("figures_current", "id, document_id, line_id, segment, period_start, period_end, value, unit, currency, note", ["id"]),
     of<CheckRow>("checks_current", "document_id, name, period_start, period_end, status, difference, because", ["id"]),
     of<MeasureRow>("measures_current", "id, measure_id, measure_version, unit, segment, basis, fiscal_year, period_start, period_end, value, currency, reason, detail, notes, restated, failed_checks, close_day, close_price", ["id"]),
     every<Definition>(db, "measure_definitions", "id, version, label, words, unit, places", ["id", "version"], (query) => query),
     every<LineRow>(db, "lines", "id, version, name, meaning, unit, statement, period", ["version", "id"], (query) => query),
+    of<IndustryRow>("industries_current", "company_id, playbook, second_playbook, reason, created_by", ["company_id"]),
   ]);
   const rests = new Map<number, number[]>();
   const links = await Promise.all(chunked(measures.map((m) => m.id), 150).map((ids) =>
     every<{ measure_id: number; figure_id: number }>(db, "measure_figures", "measure_id, figure_id", ["measure_id", "figure_id"], (query) => query.in("measure_id", ids))));
   for (const { measure_id, figure_id } of links.flat()) rests.set(measure_id, [...(rests.get(measure_id) ?? []), figure_id]);
-  return { ...empty, documents, figures, checks, measures, rests, definitions, lines };
+  return { ...empty, industry, documents, figures, checks, measures, rests, definitions, lines };
 }

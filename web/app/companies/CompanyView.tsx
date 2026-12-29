@@ -7,6 +7,7 @@ import { PICTURE, type Page, type Report, type Row } from "@/lib/companies/view"
 import { lower, upper } from "@/lib/companies/words";
 import { cn } from "@/lib/utils";
 import { ExplainFrame, ReportLine } from "./Explain";
+import { IndustryBlock, PlaybookText } from "./Industry";
 import { CashPicture, RevenueBars } from "./Pictures";
 import { FailedNote, PeriodTable, YearTable } from "./Tables";
 
@@ -39,7 +40,7 @@ export default function CompanyView({ page }: { page: Page }) {
     );
   }
   const revenue = page.business.find((row) => row.id === "revenue_shown");
-  const quality = [...page.quality, ...page.debt, ...page.oneOffs.named];
+  const quality = [...page.quality, ...page.debt, ...page.oneOffs.named, ...page.industry.books.flatMap((one) => one.measures.map(({ row }) => row))];
   return (
     <ExplainFrame reports={reports}>
       <div className={CARD_GRID}>
@@ -89,6 +90,7 @@ export default function CompanyView({ page }: { page: Page }) {
               </p>
             ))}
           </div>
+          <IndustryBlock page={page} />
           <FailedNote rows={quality} />
           <Sources rows={quality} reports={reports} />
         </SectionCard>
@@ -175,7 +177,7 @@ function Fold({ title, children, ...rest }: { title: string; children: React.Rea
 const TEXT = "type-body text-ink-2 max-sm:px-3";
 
 /** What is stored and not needed at a first look; unfolding it asks nothing of anybody. */
-function More({ page: { more, reports, years, twelve } }: { page: Page }) {
+function More({ page: { industry, more, reports, years, twelve } }: { page: Page }) {
   const all = twelve ? [...years, twelve] : years;
   return (
     <details className={cn(CARD, "group/more")} data-testid="more">
@@ -266,6 +268,13 @@ function More({ page: { more, reports, years, twelve } }: { page: Page }) {
             ))}
           </dl>
         </Fold>
+        {industry.books.length ? (
+          <Fold title={industry.books.length > 1 ? "The industry playbooks" : "The industry playbook"} data-testid="more-playbook">
+            {industry.books.map(({ book }) => (
+              <PlaybookText key={book.playbook} book={book} labels={new Map(more.measures.map((m) => [m.id, m.label]))} />
+            ))}
+          </Fold>
+        ) : null}
         <Fold title="What the checks cannot prove" data-testid="more-limits">
           <p className={TEXT}>
             That the company marked its own figures rightly in the data it files, and that our reading of a rarely used line is right for every company. The audit checks and your own look at the report behind a figure are the defence.

@@ -138,6 +138,95 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
   });
 }
 
+/** The part "Industry" by itself, in both looks, for the eye (only on the builder's own machine). */
+async function part(page: Page, id: string, name: string, width: number) {
+  if (process.env.CI) return;
+  for (const theme of BOTH) {
+    await dress(page, theme);
+    await page.getByTestId(id).screenshot({ path: `test-results/screens/companies-${name}-${theme}-${width}.png`, animations: "disabled" });
+  }
+  await dress(page, "light");
+}
+
+for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`playbooks, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
+    test.afterEach(() => fetch(`${FAKE_URL}/__fake/reset?quiet=1`, { method: "POST" }));
+
+    test(`industry measures at ${width} px: the proposal with its reason, and each measure with its sentence`, async ({ page }) => {
+      await logIn(page);
+      await page.goto(PAGE);
+      const block = page.getByTestId("industry");
+      await expect(block.getByTestId("industry-which")).toContainText("Proposed from the SEC’s industry code, because the SEC lists the company under industry code 3490");
+      const table = page.getByRole("table", { name: "Industry: Industrials and aerospace" });
+      await expect(table.locator("[data-under]")).toHaveCount(4);
+      await expect(table).toContainText("Inventory equalled 16.6% of a year's revenue at the end of fiscal 2026, up from 16.5% in fiscal 2022; for comparison: the total of the US group “Machinery” was 16.6% (January 2026).");
+      await table.getByRole("button", { name: "Inventory as a share of revenue" }).click();
+      // in the order of our lines: revenue stands before inventory
+      await expect(page.getByTestId("explain").getByTestId("explain-from").first()).toHaveText("Worked out from:Revenue$10.24 billionInventory$1.70 billion");
+      await page.keyboard.press("Escape");
+      expect(await faults(page, phone)).toEqual([]);
+      await part(page, "industry", "industry", width);
+    });
+
+    test(`change the industry at ${width} px: his choice stays after a reload; a viewer's press writes nothing`, async ({ page }) => {
+      await logIn(page);
+      await page.goto(PAGE);
+      const which = page.getByTestId("industry-which");
+      const box = page.getByTestId("industry-choice");
+      const change = page.getByRole("button", { name: "Change the industry" });
+      await change.click();
+      await expect(box.getByRole("group", { name: "Playbook", exact: true }).getByRole("radio")).toHaveCount(6);
+      await box.getByRole("radio", { name: /^Retail/ }).check();
+      await box.getByText("A second playbook").click();
+      await box.getByRole("group", { name: "Second playbook" }).getByRole("radio", { name: "Software" }).check();
+      const small = await box.evaluate((el) => [...el.querySelectorAll("label, button, summary")].filter((one) => one.checkVisibility() && one.getBoundingClientRect().height < 43.5).map((one) => one.textContent));
+      if (phone) expect(small, "44 px to the finger").toEqual([]);
+      const axe = await new AxeBuilder({ page }).include('[data-testid="industry-choice"]').withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+      expect(axe.violations.map((v) => v.id)).toEqual([]);
+      await part(page, "industry-choice", "industry-choice", width);
+      await box.getByRole("button", { name: "Save" }).click();
+      await expect(box).toBeHidden();
+      await expect(which).toContainText("Your choice.");
+      await page.reload();
+      await expect(which).toContainText(/Retail.*and Software.*Your choice\./);
+      await expect(page.getByRole("table", { name: "Industry: Retail" })).toBeVisible();
+      await part(page, "industry", "industry-two", width);
+
+      await change.click();
+      await box.getByRole("radio", { name: "No playbook" }).check();
+      await be("viewer");
+      await box.getByRole("button", { name: "Save" }).click();
+      await expect(box.getByRole("alert")).toHaveText("Not saved: only the site's owner can do this.");
+      await be("owner");
+      await page.reload();
+      await expect(which).toContainText("Retail");
+      await change.click();
+      await box.getByRole("radio", { name: "No playbook" }).check();
+      await box.getByRole("button", { name: "Save" }).click();
+      await expect(which).toHaveText("No playbook fitsYour choice.");
+      await expect(page.getByTestId("draft")).toHaveCount(0);
+      await expect(page.getByTestId("more-playbook")).toHaveCount(0);
+    });
+
+    test(`draft at ${width} px: the mark beside what a playbook gives, and the whole playbook under More detail`, async ({ page }) => {
+      await logIn(page);
+      await page.goto(PAGE);
+      await expect(page.getByTestId("industry").getByTestId("draft")).toHaveCount(6);
+      await page.getByTestId("more").locator("> summary").click();
+      const fold = page.getByTestId("more-playbook");
+      await fold.locator("> summary").click();
+      await expect(fold.getByTestId("draft")).toHaveText("draft");
+      await expect(fold.getByTestId("playbook-measure")).toHaveCount(6);
+      await expect(fold).toContainText("Aircraft under construction stay in stock for years.");
+      await expect(fold).toContainText("Not read yet: figures taken from a filing's text come with the second half of stage 1.");
+      expect(await faults(page, phone)).toEqual([]);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await part(page, "more-playbook", "playbook", width);
+    });
+  });
+}
+
 test("a viewer, an account without a role and nobody: not found or the login, and no word of a company in the answer; an unknown address; one that waits", async ({ page, playwright, baseURL }) => {
   await logIn(page);
   await page.goto("/companies/ZZWAIT");

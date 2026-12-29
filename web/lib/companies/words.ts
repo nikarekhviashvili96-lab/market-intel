@@ -1,7 +1,7 @@
 // How the Companies pages write a stored number, a day and a report (SPEC-0026 REQ-2603, REQ-2616, REQ-2621). Formatting only: a
 // stored value is rounded for the eye and given its unit, never combined with another one. The measures' names and definitions
 // are not here: they come from the stored registry (companies.measure_definitions).
-import { formatDate, formatValue } from "@/lib/format";
+import { formatDate, formatValue, trueMinus } from "@/lib/format";
 
 export type Unit = "money" | "percent" | "times" | "shares" | "rate";
 
@@ -36,7 +36,14 @@ export function longMoney(value: number, currency: string | null = "USD"): strin
   return `${sign}${currency === "USD" ? "$" : `${currency} `}${number}${long && ` ${long}`}`;
 }
 
-export const percent = (fraction: number): string => formatValue(fraction * 100, "%", 1);
+const TENTHS = new Intl.NumberFormat("en-US", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "negative" });
+/** A share in percent, rounded half up from the stored decimal itself and not from its product with 100, as Python writes it in
+ *  ingest/companies/sentences.py: a sentence and the cell above it never differ. `rounded` is what the text says, as a number. */
+export function exactPercent(fraction: number | string): { text: string; rounded: number } {
+  const text = TENTHS.format(String(fraction) as `${number}`);
+  return { text: trueMinus(text), rounded: Number(text.replace(/[,%]/g, "")) };
+}
+export const percent = (fraction: number): string => exactPercent(fraction).text;
 
 export function short(value: number, unit: Unit): string {
   if (unit === "money") return shortMoney(value);

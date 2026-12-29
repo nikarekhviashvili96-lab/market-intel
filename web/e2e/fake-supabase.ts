@@ -1373,7 +1373,7 @@ function companyChart(symbol: string, params: URLSearchParams): unknown | null {
 const FAKE_NBG: Record<string, [number, number]> = { USD: [2.7, 1], EUR: [3.15, 1], GBP: [3.6, 1] };
 
 // the tables the add flow writes, as they start; POST /__fake/reset puts them back between tests
-const PRISTINE = { series: [...TABLES["core.series"]], watchlist: [...TABLES["portfolio.watchlist"]], sales: [...TABLES["portfolio.sales"]] };
+const PRISTINE = { series: [...TABLES["core.series"]], watchlist: [...TABLES["portfolio.watchlist"]], sales: [...TABLES["portfolio.sales"]], industries: [...TABLES["companies.industries_current"]] };
 /** PLAN-0003 T24: `portfolio.set_today_portfolio(p_portfolio)` as the database runs it — the flag leaves every other
  *  portfolio and lands on this one; null only clears it. false: not one of the account's portfolios (nothing changes). */
 function flagForToday(id: string | null): boolean {
@@ -1388,6 +1388,7 @@ function resetTables() {
   TABLES["portfolio.watchlist"] = [...PRISTINE.watchlist];
   TABLES["portfolio.sales"] = [...PRISTINE.sales];
   TABLES["portfolio.weekly_returns"] = [];
+  TABLES["companies.industries_current"] = [...PRISTINE.industries];
   for (const table of ["issues", "issue_requests", "issue_sources", "research_requests", "research_reports"]) TABLES[`markets.${table}`] = [];
   issueSeq = 0;
   researchMissing = false;
@@ -1892,6 +1893,19 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (refusal) return send(req, res, 400, { ...(REFUSED_CHECK as object), message: refusal });
     TABLES["portfolio.sales"] = after;
     return send(req, res, req.method === "POST" ? 201 : 204);
+  }
+
+  // PLAN-0017 T6: the owner's choice of a playbook, as companies.industries and its rule decide it: his alone and in his own name, with
+  // no reason and no time given; the view industries_current then shows it in place of the proposal
+  if (req.method === "POST" && url.pathname === "/rest/v1/industries" && req.headers["content-profile"] === "companies") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied for table industries", details: null, hint: null });
+    const row = await readBody(req);
+    if (fakeRole !== "owner" || row.created_by !== USER.id || Object.keys(row).some((k) => !["company_id", "created_by", "playbook", "second_playbook"].includes(k))) {
+      return send(req, res, 403, { code: "42501", message: 'new row violates row-level security policy for table "industries"', details: null, hint: null });
+    }
+    const name = "companies.industries_current";
+    TABLES[name] = [...TABLES[name].filter((r) => r.company_id !== row.company_id), { second_playbook: null, ...row, reason: null }];
+    return send(req, res, 201);
   }
 
   // PLAN-0011 T8 (SPEC-0020 REQ-2004, ADR-0107): the insert of one week's two percentages, as the table and its

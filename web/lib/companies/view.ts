@@ -3,6 +3,7 @@
 import { safeLink } from "@/lib/issues";
 import { formatDate, formatAxisDate } from "@/lib/format";
 import type { CheckRow, Definition, DocumentRow, FigureRow, LineRow, MeasureRow, Stored } from "./load";
+import { calculated, isDraft, playbookOf, referenceOf, sentence, type Playbook, type PlaybookMeasure } from "./playbooks";
 import { summarySentences, writeSummary, type Point } from "./summary";
 import { long, longMoney, NOT_CALCULATED, plainDays, short, SHORT_REASONS, upper, type Unit } from "./words";
 
@@ -39,7 +40,25 @@ export type Row = { id: string; label: string; words: string; cells: Cell[]; det
 export type Report = { text: string; filed: string; amended: boolean; href: string | null };
 export type FailedCheck = { name: string; day: string; difference: string; reports: number[] };
 
+/** One playbook of the company, with its measures: each a row, its sentence (null where the last year is empty) and its kind. */
+export type IndustryBook = { book: Playbook; draft: boolean; measures: { row: Row; kind: string; sentence: string | null }[] };
+export type Industry = {
+  /** The company's playbook, and a second one; none when no playbook fits. */
+  books: IndustryBook[];
+  /** The owner's own choice; else a proposal. */
+  chosen: boolean;
+  /** The names as stored, for the control that changes them. */
+  playbook: string | null;
+  second: string | null;
+  reason: string | null;
+  noLevel: string[];
+  noReference: { reason: string; labels: string[] }[];
+  sources: { name: string; link: string | null; read: string; labels: string[] }[];
+};
+
 export type Page = {
+  /** What the owner's choice is stored for. */
+  company: string;
   years: Period[];
   twelve: Period | null;
   reports: Report[];
@@ -50,6 +69,7 @@ export type Page = {
   quality: Row[];
   debt: Row[];
   oneOffs: { named: Row[]; none: { reason: string; labels: string[] }[] };
+  industry: Industry;
   cash: Row[];
   checks: { report: number | null; passed: number; failed: FailedCheck[]; notRun: { name: string; because: string }[] };
   more: {
@@ -112,7 +132,9 @@ export function buildPage(stored: Stored): Page {
 
   const detailOf = (m: MeasureRow | undefined, period: Period): Detail => {
     if (!m) return { period: period.name, text: upper(NOT_CALCULATED), empty: true, from: [], reports: [], notes: [] };
-    const used = (stored.rests.get(m.id) ?? []).flatMap((id) => figures.get(id) ?? []);
+    // in the order of our lines, one line's newest period first, whatever order they are stored in
+    const used = (stored.rests.get(m.id) ?? []).flatMap((id) => figures.get(id) ?? [])
+      .sort((a, b) => place(LINE_ORDER, a.line_id) - place(LINE_ORDER, b.line_id) || a.line_id.localeCompare(b.line_id) || b.period_end.localeCompare(a.period_end) || (b.period_start ?? "").localeCompare(a.period_start ?? "") || a.id - b.id);
     const from = used.map((f): [string, string] => {
       const several = used.some((other) => other !== f && other.line_id === f.line_id); // one line at two periods: each says which
       const when = !several ? "" : f.period_start ? ` (${formatDate(f.period_start)} to ${formatDate(f.period_end)})` : ` (${formatDate(f.period_end)})`;
@@ -156,6 +178,41 @@ export function buildPage(stored: Stored): Page {
   const oneOffs = rowsOf(quality.filter(isOneOff), near);
   const nothing = oneOffs.filter((row) => row.cells.every((c) => c.reason !== null));
   const segments = [...new Set(stored.measures.flatMap((m) => m.segment ?? []))].sort();
+
+  // ── the industry measures of the company's playbooks (REQ-2609 to REQ-2611)
+  const { industry } = stored;
+  const books = [industry?.playbook ?? null, industry?.second_playbook ?? null].flatMap((name) => playbookOf(name) ?? []);
+  const rowOfMeasure = (measure: PlaybookMeasure): Row => {
+    const definition = versions.find((d) => d.id === measure.id);
+    if (definition) return rowsOf([definition], near)[0];
+    const cell: Cell = { text: NOT_CALCULATED, full: NOT_CALCULATED, value: null, reason: NOT_CALCULATED, restated: false, failed: [] };
+    return { id: measure.id, label: measure.formula, words: measure.formula, cells: near.map(() => cell), details: near.map((p) => detailOf(undefined, p)) };
+  };
+  // a measure that stands in both of a company's playbooks is shown once, under the first
+  const taken = books.flatMap((book, i) => calculated(book).filter((m) => !books.slice(0, i).some((before) => before.measures.some((o) => o.id === m.id))).map((measure) => ({
+    book, measure, row: rowOfMeasure(measure), reference: referenceOf(stored.company.industry_code, measure),
+  })));
+  const labelsOf = (same: typeof taken): string[] => same.map(({ row }) => row.label);
+  const industryBlock: Industry = {
+    books: books.map((book) => ({
+      book, draft: isDraft(book),
+      measures: taken.filter((one) => one.book === book).map(({ measure, row, reference }) => ({
+        row, kind: measure.kind,
+        sentence: sentence(measure.sentence!, years.map((p) => [p.year!, cellOf.get(`${measure.id}||${p.year}`)?.value ?? null]), reference.text),
+      })),
+    })),
+    chosen: Boolean(industry?.created_by),
+    playbook: industry?.playbook ?? null,
+    second: industry?.second_playbook ?? null,
+    reason: industry?.reason ?? null,
+    noLevel: [...new Set(taken.flatMap(({ measure }) => measure.no_level ?? []))],
+    noReference: group(taken.filter(({ reference }) => reference.none), ({ reference }) => reference.none).map((same) => ({ reason: same[0].reference.none, labels: labelsOf(same) })),
+    // only of what is said: where the last year is empty there is no sentence and so no comparison
+    sources: group(taken.filter(({ reference, row }) => reference.text && row.cells[0]?.value !== null), ({ measure }) => measure.reference!.link).map((same) => {
+      const from = same[0].measure.reference!;
+      return { name: from.name, link: safeLink(from.link), read: formatDate(from.date), labels: labelsOf(same) };
+    }),
+  };
 
   // ── the audit checks
   const isOpen = (c: CheckRow): boolean => {
@@ -226,6 +283,7 @@ export function buildPage(stored: Stored): Page {
   const closes = new Set(priced.flatMap((d) => cellOf.get(`${d.id}||${now?.year ?? "twelve"}`)?.close_day ?? []));
 
   return {
+    company: stored.company.id,
     years, twelve, reports,
     summary: writeSummary(sentences),
     business: rowsOf(at("business"), all),
@@ -236,6 +294,7 @@ export function buildPage(stored: Stored): Page {
       named: oneOffs.filter((row) => !nothing.includes(row)),
       none: group(nothing, (row) => row.cells[0].full).map((same) => ({ reason: same[0].cells[0].full, labels: same.map((row) => row.label.replace(/^One-off: /, "")) })),
     },
+    industry: industryBlock,
     cash: rowsOf(at("where the cash went"), years),
     checks: {
       report: annual ? placeOf.get(annual.id)! : null,

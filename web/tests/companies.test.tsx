@@ -25,7 +25,7 @@ function tool(): Stored {
   for (const link of of<{ measure_id: number; figure_id: number }>("measure_figures", company.id)) rests.set(link.measure_id, [...(rests.get(link.measure_id) ?? []), link.figure_id]);
   return structuredClone({
     company, rests, reading: null, documents: of("documents", company.id), figures: of("figures_current", company.id), checks: of("checks_current", company.id),
-    measures: of("measures_current", company.id), definitions: tables.measure_definitions, lines: tables.lines,
+    measures: of("measures_current", company.id), definitions: tables.measure_definitions, lines: tables.lines, industry: of("industries_current", company.id)[0],
   }) as unknown as Stored;
 }
 /** A data API over these rows that answers at most 1,000 at a time, as the real one does (supabase/config.toml, max_rows). */
@@ -177,7 +177,7 @@ describe("the stored rows on the page", () => {
   });
 
   it("no cell of any table is blank, a bare dash or a zero that is none (AC-2616)", () => {
-    const cells = [...dom(html).querySelectorAll("table td")];
+    const cells = [...dom(html).querySelectorAll("table td:not([data-under])")]; // a sentence under a row is no cell of a figure
     expect(cells.length).toBeGreaterThan(400);
     for (const cell of cells) {
       const said = cell.querySelector("[data-reason], [data-value]");
@@ -393,6 +393,11 @@ describe("the address and the reads", () => {
     const again = { id: 901, addition_id: null, company_id: TOOL.id, ended_at: "2026-12-30T06:00:00Z", outcome: "already on the site", detail: "This company is already on the site." };
     const found = await loadCompany(api({ ...tables, readings: [...tables.readings, again] }), { ticker: "ZZTOOL" });
     expect(found.is === "company" && found.stored.reading?.outcome).toBe("stored");
+  });
+  it("the company's playbook comes with it, and that the owner chose it", async () => {
+    const his = { company_id: TOOL.id, playbook: "retail", second_playbook: null, reason: null, created_by: "00000000-0000-4000-8000-00000000abcd" };
+    const found = await loadCompany(api({ ...tables, industries_current: [{ ...his, company_id: tables.company_list[1].id, playbook: "software" }, his] }), { ticker: "ZZTOOL" });
+    expect(found.is === "company" && [found.stored.industry, found.stored.company.industry_code]).toEqual([his, "3490"]);
   });
   it("a wish that was answered leads to its company, under its old ticker or that of another share class (C4)", async () => {
     const wish = { id: "00000000-0000-4000-8000-00000000abcd", ticker: "ZZ.OLD", created_at: "2026-12-20T10:00:00Z" };

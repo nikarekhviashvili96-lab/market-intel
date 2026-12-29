@@ -1,6 +1,7 @@
 // The tables of a company's page (SPEC-0026 REQ-2603, REQ-2604, REQ-2615, REQ-2621). A cell holds a stored value, or the reason why
 // there is none in a few words: never blank, never a zero, never a bare dash. "restated" stands in the cell; a value that rests on a
 // failed audit check carries † and the line under the table names the check.
+import { Fragment } from "react";
 import ScrollHint from "@/app/components/ScrollHint";
 import type { Cell, Period, Row } from "@/lib/companies/view";
 import { cn } from "@/lib/utils";
@@ -44,8 +45,8 @@ export function FailedNote({ rows }: { rows: Row[] }) {
 const HEAD = "type-meta font-semibold text-ink-2";
 
 /** One measure a row, the periods side by side. With more than two periods the name takes a line of its own on a phone, so that
- *  every value has room. The roles are written out, because a grid row is no table row to every screen reader. */
-export function YearTable({ label, rows, periods }: { label: string; rows: Row[]; periods: Period[] }) {
+ *  every value has room. `under`: words that stand below a row, over its whole width. The roles are written out, because a grid row is no table row to every screen reader. */
+export function YearTable({ label, rows, periods, under }: { label: string; rows: Row[]; periods: Period[]; under?: React.ReactNode[] }) {
   const wide = periods.length > 2;
   // on a phone every column is as wide as the longest number of the table (13 px figures, 7.8 px each, and the †), so that numbers
   // never run into each other; when the columns then need more than the card has, the table scrolls in its own box
@@ -68,27 +69,36 @@ export function YearTable({ label, rows, periods }: { label: string; rows: Row[]
           </tr>
         </thead>
         <tbody role="rowgroup">
-          {rows.map((row) => {
+          {rows.map((row, n) => {
             const same = row.cells.length > 1 && row.cells.every((c) => c.reason !== null && c.reason === row.cells[0].reason);
             return (
-              <tr key={row.id} role="row" data-row={row.id} className={cn("border-b last:border-b-0", line)}>
-                <th role="rowheader" scope="row" className={cn("py-0.5 text-left font-normal", wide && "max-sm:col-span-full")}>
-                  <ExplainButton label={row.label} words={row.words} details={row.details} />
-                </th>
-                {same ? (
-                  <td role="cell" colSpan={periods.length} className={cn("py-2 pl-2 text-right sm:pl-4", wide && "max-sm:col-span-full max-sm:pt-0 max-sm:pl-0 max-sm:text-left")}>
-                    <span className="type-meta font-sans text-ink-3" data-reason={row.cells[0].reason}>
-                      {row.cells[0].full}
-                    </span>
-                  </td>
-                ) : (
-                  row.cells.map((cell, i) => (
-                    <td key={i} role="cell" className={cn("py-2 text-right align-middle tabular-nums sm:pl-4", wide ? "pl-0.5 max-sm:pt-0" : "pl-2")}>
-                      <Value cell={cell} />
+              <Fragment key={row.id}>
+                <tr role="row" data-row={row.id} className={cn(!under && "border-b last:border-b-0", line)}>
+                  <th role="rowheader" scope="row" className={cn("py-0.5 text-left font-normal", wide && "max-sm:col-span-full")}>
+                    <ExplainButton label={row.label} words={row.words} details={row.details} />
+                  </th>
+                  {same ? (
+                    <td role="cell" colSpan={periods.length} className={cn("py-2 pl-2 text-right sm:pl-4", wide && "max-sm:col-span-full max-sm:pt-0 max-sm:pl-0 max-sm:text-left")}>
+                      <span className="type-meta font-sans text-ink-3" data-reason={row.cells[0].reason}>
+                        {row.cells[0].full}
+                      </span>
                     </td>
-                  ))
-                )}
-              </tr>
+                  ) : (
+                    row.cells.map((cell, i) => (
+                      <td key={i} role="cell" className={cn("py-2 text-right align-middle tabular-nums sm:pl-4", wide ? "pl-0.5 max-sm:pt-0" : "pl-2")}>
+                        <Value cell={cell} />
+                      </td>
+                    ))
+                  )}
+                </tr>
+                {under ? (
+                  <tr role="row" className="border-b last:border-b-0">
+                    <td role="cell" colSpan={periods.length + 1} className="pb-3 text-left" data-under={row.id}>
+                      {under[n]}
+                    </td>
+                  </tr>
+                ) : null}
+              </Fragment>
             );
           })}
         </tbody>

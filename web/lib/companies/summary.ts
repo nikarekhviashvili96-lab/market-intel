@@ -72,10 +72,14 @@ export function summarySentences(facts: SummaryFacts): string[] {
   return [changed(facts, year), standing(facts, year), failure(facts) ?? debt(facts, year)].filter((s) => s !== null);
 }
 
-const FORBIDDEN: [RegExp, string][] = [
+/** The words of a view on the price; the sentences of the playbooks may not hold them either. */
+export const VIEWS_ON_PRICE: readonly (readonly [RegExp, string])[] = [
   [/\b(cheap|expensive|under-?valu|over-?valu|buy|bought|sell|sold|hold|held|upside|downside|target)\w*/i, "a word of a view on the price"],
   [/\b(price[sd]?|pricing|valu(?:e[sd]?|ation|ations|ing)|multiples?|worth|market cap\w*|per share|earnings yield|quot(?:e|ed|es))\b/i, "a price or a value"],
   [/\b(p\/?e|ev|ev\/\w+)\b|\d\s?[x×](?![\w])|\d\s+times\b|\btimes\s+(?:earnings|revenue|sales|ebitda|profit)/i, "a multiple"],
+];
+const FORBIDDEN: readonly (readonly [RegExp, string])[] = [
+  ...VIEWS_ON_PRICE,
   [/[$€£₾]\s?[\d.,]*\d(?!\s?(?:million|billion|trillion)\b)(?![\d.,]*\d)/, "an amount that reads as a price"],
 ];
 
