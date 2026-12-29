@@ -60,9 +60,11 @@ WORKED = {
     "net_debt_to_ebitda": "0.8",  # 200 / 250
     "net_debt_to_ebitda_leases": "1.071428571",  # 300 / 280
     "cover": "10",  # 200 / 20
-    "one_off_restructuring": "7", "one_off_goodwill": "8", "one_off_impairment": "9", "one_off_disposals": "-3", "one_off_litigation": "4",
+    "one_off_restructuring": "7", "one_off_goodwill": "8", "one_off_impairment": "9", "one_off_disposals": "-3",
+    "one_off_business_sale": "6", "one_off_litigation": "4",
     "cash_from_business": "195", "cash_to_investment": "-100", "cash_from_debt": "90", "cash_to_debt": "-40", "cash_to_dividends": "-50",
-    "cash_to_buybacks": "-60",
+    "cash_to_buybacks": "-60", "cash_short_term_debt": "10", "cash_change": "30",
+    "cash_everything_else": "-15",  # 30 - (195 - 100 + 90 - 40 + 10 - 50 - 60) = 30 - 45
     "market_value": "1200",  # 10 shares × 120
     "enterprise_value": "1450",  # 1200 + 200 + 30 + 20; the 100 of operating leases are not in it
     "ev_to_ebitda": "5.8",  # 1450 / 250
@@ -70,7 +72,7 @@ WORKED = {
     "price_to_earnings": "9.230769231",  # 1200 / 130
     "free_cash_flow_yield": "0.1",  # 120 / 1200
 }
-ONE_OFFS = {"restructuring": 7, "goodwill_impairment": 8, "asset_impairment": 9, "disposal_gain": -3, "litigation": 4}
+ONE_OFFS = {"restructuring": 7, "goodwill_impairment": 8, "asset_impairment": 9, "disposal_gain": -3, "business_gain": 6, "litigation": 4}
 
 
 def test_every_measure_is_worked_by_hand() -> None:
@@ -140,6 +142,7 @@ def test_the_statutory_rate_is_not_used_for_a_year_it_was_not_read_for() -> None
 
 # ── nothing missing is a zero ──────────────────────────────────────────────────────────────────────────────────────
 OPTIONAL = {"non_controlling_interests", "redeemable_interests", "preferred_shares"}  # the owner: "where the filing has them"
+IN_THE_REST = {"debt_raised", "debt_repaid", "net_short_term_borrowing", "dividends", "buybacks"}  # not named by the filing: it is in "Everything else"
 
 
 def lines_under(measure: str) -> set[str]:
@@ -151,7 +154,7 @@ def lines_under(measure: str) -> set[str]:
 
 @pytest.mark.parametrize("measure", WORKED)
 def test_a_missing_line_empties_the_measure(measure: str) -> None:
-    for line in lines_under(measure) - OPTIONAL:
+    for line in lines_under(measure) - OPTIONAL - (IN_THE_REST if measure == "cash_everything_else" else set()):
         whole = [*five_years(ONE_OFFS), COVER]
         found = of(measure, [figure for figure in whole if figure.line != line], close=CLOSE)
         assert (found.value, found.reason) == (None, M.NOT_REPORTED), line
@@ -408,7 +411,7 @@ def fact(value: Any, end: str, start: str | None = "2025-01-01", **more: Any) ->
 def taken(**tags: list[dict[str, Any]]) -> list[Figure]:
     units = {"OperatingLeaseWeightedAverageDiscountRatePercent": "pure"}
     facts = {"facts": {"us-gaap": {tag: {"units": {units.get(tag, "USD"): rows}} for tag, rows in tags.items()}}}
-    return from_sec(facts, 11, REGISTRY.lines, registry.mapping(REGISTRY.lines))
+    return list(from_sec(facts, 11, REGISTRY.lines, registry.mapping(REGISTRY.lines)).all)
 
 
 def test_a_line_is_taken_the_first_way_whose_tags_all_stand_in_one_document() -> None:
@@ -434,7 +437,7 @@ def test_a_figure_carries_its_document_place_and_dates() -> None:
                                    {"start": "x"}])
 def test_a_figure_without_its_date_form_or_number_is_not_taken(wrong: dict[str, Any]) -> None:
     assert taken(Revenues=[{**fact(7, "2025-12-31"), **wrong}]) == []
-    assert set(FORMS) == {"10-K", "10-K/A", "10-Q", "10-Q/A"}
+    assert set(FORMS) == {"10-K", "10-K/A", "10-KT", "10-KT/A", "10-Q", "10-Q/A"}
 
 
 def test_two_values_of_one_tag_in_one_document_are_refused() -> None:

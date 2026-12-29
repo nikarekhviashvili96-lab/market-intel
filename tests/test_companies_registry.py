@@ -44,7 +44,8 @@ def row(found: dict[str, Any], wanted: str) -> dict[str, Any]:
                              "Return on operating assets, plain"]),
     ("debt", ["Net debt", "Net debt to EBITDA", "Net debt to EBITDA, adjusted for leases", "Operating income to interest expense"]),
     ("market multiples", ["Enterprise value to EBITDA", "Enterprise value to revenue", "Price to earnings", "Free cash flow yield"]),
-    ("where the cash went", ["Operating cash flow", "Investment", "Debt raised", "Debt repaid", "Dividends", "Buybacks"]),
+    ("where the cash went", ["Operating cash flow", "Investment", "Debt raised", "Debt repaid", "Short-term borrowing, net", "Dividends", "Buybacks",
+                             "Everything else, net", "Change in cash"]),
 ])
 def test_each_place_holds_the_measures_of_the_specification(place: str, labels: list[str]) -> None:
     assert [measure.label for measure in REGISTRY.at(place)] == labels
@@ -54,7 +55,7 @@ def test_quality_and_debt_shows_leases_beside_the_plain_figures() -> None:
     shown = {measure.id for measure in REGISTRY.at("quality and debt")}
     for plain in ("ebitda_margin", "net_debt", "net_debt_to_ebitda", "return_on_operating_assets"):
         assert {plain, f"{plain}_leases"} <= shown and "adjusted for leases" in REGISTRY.measures[f"{plain}_leases"].label
-    assert {"cash_against_profit", "cover"} <= shown and sum(name.startswith("one_off_") for name in shown) == 5
+    assert {"cash_against_profit", "cover"} <= shown and sum(name.startswith("one_off_") for name in shown) == 6
 
 
 def test_revenue_and_net_debt_have_no_better_direction() -> None:
@@ -152,6 +153,25 @@ def test_the_fingerprint_sees_a_change_further_down(tmp_path: Path) -> None:
 
 
 # ── the names of the SEC's data ────────────────────────────────────────────────────────────────────────────────────
+def test_a_part_is_whole_and_known(tmp_path: Path) -> None:
+    def named(found: dict[str, Any]) -> None:
+        found["lines"]["goodwill"] = ["something_else"]
+
+    def nameless(found: dict[str, Any]) -> None:
+        del found["parts"]["short_term_debt"]["name"]
+
+    def unsaid(found: dict[str, Any]) -> None:
+        found["absent_parts_count_as_none"] = "no"
+
+    def lost_note(found: dict[str, Any]) -> None:
+        found["notes"]["PreferredStok"] = "a note nobody would ever see"
+
+    for change, said in ((named, "names an unknown part: something_else"), (nameless, "'short_term_debt' is not whole"),
+                         (unsaid, "does not say whether an absent part counts as none"), (lost_note, "a note for a tag no line uses: PreferredStok")):
+        with pytest.raises(RegistryError, match=said):
+            registry.mapping(REGISTRY.lines, files(tmp_path, "us_gaap.json", change) / "us_gaap.json")
+
+
 def test_every_line_has_a_way_and_the_names_are_marked_unproven() -> None:
     names = registry.mapping(REGISTRY.lines)
     assert set(names.ways) == set(REGISTRY.lines) and names.proof == "unproven"  # until T0's run has shown them
