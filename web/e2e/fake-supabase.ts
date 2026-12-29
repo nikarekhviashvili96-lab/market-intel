@@ -8,6 +8,7 @@ import { majorUnits } from "../lib/fx";
 import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
 import { heldOn } from "../lib/wm/basis";
+import { companiesTables } from "./companies-sample";
 
 // Both ports come from the environment (E2E_FAKE_PORT, E2E_SITE_PORT) with these defaults, so that two runs of the
 // browser checks on one machine do not meet.
@@ -1204,6 +1205,9 @@ export const TABLES: Record<string, Record<string, unknown>[]> = {
   // SPEC-0018 step D / ADR-0114 (PLAN-0014 T7): the stored texts of "What is happening" — the owner's alone, as
   // row-level security answers (readableRows: nothing for a viewer or an account without a role)
   "markets.country_analyses": SAMPLE_ANALYSES,
+  // SPEC-0026 / ADR-0119 (PLAN-0017 T5): three invented companies, as the job stores them; the owner's alone, as row-level
+  // security answers (readableRows: nothing for a viewer or an account without a role)
+  ...Object.fromEntries(Object.entries(companiesTables()).map(([table, rows]) => [`companies.${table}`, rows])),
   "markets.quotes_latest": quotesOf(),
   // SPEC-0006: General holds the seven demo tickers, a second sample list holds two of them
   "portfolio.watchlists": [

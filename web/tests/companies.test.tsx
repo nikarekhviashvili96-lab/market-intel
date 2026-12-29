@@ -1,0 +1,288 @@
+// PLAN-0017 T5 (SPEC-0026 REQ-2603 to REQ-2608, REQ-2615 to REQ-2617, REQ-2622, REQ-2625; AC-2604 to AC-2609, AC-2616 to AC-2619):
+// the pages of Companies on the INVENTED companies of tests/fixtures/companies-sample.json. No company here is a real one.
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import CompanyView from "@/app/companies/CompanyView";
+import CompanyList from "@/app/companies/CompanyList";
+import { companiesTables } from "@/e2e/companies-sample";
+import { listRows, noFiguresBecause, readingNote } from "@/lib/companies/list";
+import { loadCompany, loadList, parseCompany, type Listed, type MeasureRow, type Stored } from "@/lib/companies/load";
+import { checkSummary, summarySentences, type SummaryFacts } from "@/lib/companies/summary";
+import { buildPage, LINE_ORDER, MEASURE_ORDER, PICTURE, type Row } from "@/lib/companies/view";
+import { long, longMoney, plainDays, short, SHORT_REASONS } from "@/lib/companies/words";
+
+const ROOT = path.resolve(__dirname, "../..");
+const registry = (name: string) => JSON.parse(readFileSync(path.join(ROOT, "ingest/companies", name), "utf8")) as { measures: { id: string; label: string }[]; lines: { id: string }[] };
+const tables = companiesTables();
+const of = <T,>(name: string, company: string) => tables[name].filter((row) => row.company_id === company) as T[];
+
+/** ZZTOOL as the loader hands it over; a fresh copy each time, so that a test may change it. */
+function tool(): Stored {
+  const company = tables.company_list.find((c) => c.ticker === "ZZTOOL") as unknown as Stored["company"];
+  const rests = new Map<number, number[]>();
+  for (const link of of<{ measure_id: number; figure_id: number }>("measure_figures", company.id)) rests.set(link.measure_id, [...(rests.get(link.measure_id) ?? []), link.figure_id]);
+  return structuredClone({
+    company, rests, reading: null, documents: of("documents", company.id), figures: of("figures_current", company.id), checks: of("checks_current", company.id),
+    measures: of("measures_current", company.id), definitions: tables.measure_definitions, lines: tables.lines,
+  }) as unknown as Stored;
+}
+const page = buildPage(tool());
+const html = renderToStaticMarkup(<CompanyView page={page} />);
+const dom = (markup: string) => new DOMParser().parseFromString(markup, "text/html");
+const row = (rows: Row[], id: string) => rows.find((r) => r.id === id)!;
+const texts = (r: Row) => r.cells.map((c) => c.text);
+
+describe("the stored rows on the page", () => {
+  it("five fiscal years and the last twelve months, which differ from the last year", () => {
+    expect(page.years.map((p) => p.head)).toEqual(["2022", "2023", "2024", "2025", "2026"]);
+    expect(page.years.at(-1)!.name).toBe("Fiscal 2026, ended Jun 30, 2026");
+    expect(page.twelve!.head).toBe("12 months to Sep 2026");
+    expect(texts(row(page.business, "revenue_shown"))).toEqual(["7.81bn", "8.46bn", "8.29bn", "9.18bn", "10.24bn", "10.62bn"]);
+    expect(texts(row(page.business, "revenue_growth"))).toEqual(["9.7%", "8.3%", "−2.0%", "10.7%", "11.5%", "too little history"]);
+  });
+
+  it("the last twelve months that are the fiscal year itself are no column of their own", () => {
+    const stored = tool();
+    for (const m of stored.measures) if (m.basis === "last twelve months") m.period_end = "2026-06-30";
+    expect(buildPage(stored).twelve).toBeNull();
+  });
+
+  it("every shown value is a stored one, and every one that has a value names its figures and a report with a link", () => {
+    const stored = tool();
+    const values = new Set([...stored.measures.map((m) => m.value), ...stored.figures.map((f) => f.value)]);
+    const rows = [...page.business, ...page.quality, ...page.debt, ...page.oneOffs.named, ...page.cash, ...page.more.measures, ...page.more.statements.flatMap((s) => s.rows)];
+    expect(rows.length).toBeGreaterThan(80);
+    const names = page.years.map((p) => p.name).reverse();
+    for (const r of rows) {
+      expect(r.details.map((d) => d.period), `${r.id}: the newest first`).toEqual(page.twelve && r.cells.length === 6 ? [page.twelve.name, ...names] : names.slice(0, r.cells.length));
+      r.cells.forEach((cell) => {
+        const detail = r.details.find((d) => d.text === cell.full && d.reports.length) ?? null;
+        if (cell.reason !== null) return expect(SHORT_REASONS, `${r.id}: ${cell.reason}`).toHaveProperty([cell.reason]);
+        expect(values.has(cell.value), `${r.id}: ${cell.value}`).toBe(true);
+        expect(detail, `${r.id}: no source`).not.toBeNull();
+        for (const n of detail!.reports) expect(page.reports[n].href, r.id).toMatch(/^https:\/\/www\.sec\.gov\//);
+        for (const n of detail!.reports) expect(page.reports[n].filed, r.id).toMatch(/^[A-Z][a-z]{2} \d{1,2}, 20\d\d$/);
+      });
+    }
+  });
+
+  it("an amended report is named as one, with its date (AC-2604)", () => {
+    expect(page.reports.filter((r) => r.amended)).toEqual([{ text: "Annual report to Jun 30, 2024 (10-K/A)", filed: "Nov 20, 2024", amended: true, href: expect.stringMatching(/^https:/) }]);
+    expect(html).toContain("an amended report, filed Nov 20, 2024");
+  });
+
+  it("a restated value is the last reported one, is marked, and the first one stands under More detail (AC-2604)", () => {
+    const revenue = row(page.business, "revenue_shown").cells[3];
+    expect([revenue.text, revenue.restated]).toEqual(["9.18bn", true]);
+    const found = page.more.restated.find((r) => r.what === "Revenue, Jul 1, 2024 to Jun 30, 2025")!;
+    expect([found.first, found.last]).toEqual(["$9.11 billion", "$9.18 billion"]);
+    expect([page.reports[found.firstReport].filed, page.reports[found.lastReport].filed]).toEqual(["Aug 14, 2025", "Aug 14, 2026"]);
+    const statement = row(page.more.statements.find((s) => s.name === "income")!.rows, "revenue");
+    expect([statement.cells[3].text, statement.cells[3].restated, statement.cells[2].restated]).toEqual(["9.18bn", true, false]);
+  });
+
+  it("a figure that only stands in for another never replaces it, as in the job", () => {
+    const stored = tool();
+    const newest = stored.figures.filter((f) => f.line_id === "revenue" && f.period_end === "2026-06-30").at(-1)!;
+    stored.figures.push({ ...newest, id: 999_999, value: 1, note: "the filing names no such part: counted as none", document_id: stored.documents.at(-1)!.id });
+    expect(row(buildPage(stored).more.statements[0].rows, "revenue").cells[4].text).toBe("10.24bn");
+  });
+
+  it("the failed check is named with its difference and marks the values that rest on it; checks not run are said and not counted (AC-2605)", () => {
+    expect(page.checks.failed).toEqual([{ name: "the balance sheet balances", day: "Jun 30, 2025", difference: "$12 million", reports: expect.any(Array) }]);
+    expect(page.checks.failed[0].reports).toHaveLength(2);
+    expect(row(page.business, "revenue_shown").cells[3].failed).toEqual(["the balance sheet balances"]);
+    expect(page.checks.notRun).toHaveLength(5);
+    expect(page.checks.notRun[0].because).toMatch(/ is not in this document$/);
+    expect(dom(html).querySelector('[data-testid="checks"]')!.textContent).toContain(`${page.checks.passed} checks passed and 5 checks could not run`);
+  });
+
+  it("a failure is over only when a later report ran the same check for the same days and passed", () => {
+    const stored = tool();
+    const failures = stored.checks.filter((c) => c.status === "failed");
+    failures.at(-1)!.status = "passed"; // of the two reports, the later one
+    expect(buildPage(stored).checks.failed).toEqual([]);
+    failures.at(-1)!.status = "failed";
+    failures[0].status = "passed";
+    expect(buildPage(stored).checks.failed).toHaveLength(1);
+  });
+
+  it("the picture of the cash and the table under it hold the same figures (AC-2609)", () => {
+    const doc = dom(html);
+    const drawn = PICTURE.map((id) => [...doc.querySelectorAll(`[data-picture="${id}"] [data-bar]`)].map((bar) => bar.getAttribute("data-value")).filter((v) => v !== "0"));
+    const table = doc.querySelector('table[aria-label="Where the cash went"]')!;
+    const written = PICTURE.map((id) => [...table.querySelectorAll(`[data-row="${id}"] [data-value]`)].map((cell) => cell.getAttribute("data-value")).filter((v) => v !== "0"));
+    expect(drawn).toEqual(written);
+    expect(drawn.flat().length).toBeGreaterThan(20);
+    expect(doc.querySelector('[data-picture="cash_to_dividends"]')!.textContent).toContain("2022: not reported by the company");
+  });
+
+  it("segments: rows of their own when they are stored, the sentence when they are not (AC-2607)", () => {
+    expect(html).toContain("segments not available in structured data");
+    const stored = tool();
+    const parts = stored.measures.filter((m) => m.basis === "fiscal year" && ["revenue_shown", "operating_margin"].includes(m.measure_id));
+    stored.measures.push(...parts.map((m): MeasureRow => ({ ...m, id: m.id + 100_000, segment: "Hand tools", value: m.measure_id === "revenue_shown" ? 4_000_000_000 : 0.2 })));
+    const with_ = buildPage(stored);
+    expect(with_.segments.map((s) => [s.name, texts(s.rows[0])[0]])).toEqual([["Hand tools", "4.00bn"]]);
+    expect(texts(row(with_.business, "revenue_shown"))[0], "the total stays the total").toBe("7.81bn");
+    const shown = renderToStaticMarkup(<CompanyView page={with_} />);
+    expect(shown).toContain("Hand tools");
+    expect(shown).not.toContain("segments not available");
+  });
+
+  it("no cell of any table is blank, a bare dash or a zero that is none (AC-2616)", () => {
+    const cells = [...dom(html).querySelectorAll("table td")];
+    expect(cells.length).toBeGreaterThan(400);
+    for (const cell of cells) {
+      const said = cell.querySelector("[data-reason], [data-value]");
+      expect(said, cell.outerHTML).not.toBeNull();
+      expect(cell.textContent!.trim(), cell.outerHTML).not.toMatch(/^[-–—−]?$/);
+      const reason = said!.getAttribute("data-reason");
+      if (reason) expect(cell.textContent, cell.outerHTML).toContain(reason);
+    }
+  });
+
+  it("the blocks stand in the specification's order, the stage-2 line once (AC-2606)", () => {
+    const heads = [...dom(html).querySelectorAll("h2, [data-testid=stage-two], [data-testid=more] > summary > :first-child")].map((el) => el.textContent!.trim());
+    expect(heads).toEqual(["In short", "Business", "Quality and debt", "Where the cash went", "Audit checks", "Conclusion and valuation come in stage 2.", "Peers", "More detail"]);
+    expect(html.match(/Conclusion and valuation come in stage 2/g)).toHaveLength(1);
+  });
+
+  it("both returns on operating assets are named for what they are, and what needs a price is not on the page", () => {
+    expect(page.quality.map((r) => r.label)).toEqual(expect.arrayContaining(["Return on operating assets, plain", "Return on operating assets, adjusted for leases"]));
+    expect(page.more.measures.map((r) => r.id)).not.toEqual(expect.arrayContaining(["price_to_earnings"]));
+  });
+
+  it("a company without one whole year says so", () => {
+    expect(renderToStaticMarkup(<CompanyView page={buildPage({ ...tool(), measures: [], figures: [], checks: [], documents: [] })} />)).toContain("nothing to show yet");
+  });
+});
+
+describe("one definition, in the registry", () => {
+  it("the page's order is the order of the registry files", () => {
+    expect(MEASURE_ORDER).toEqual(registry("measures.json").measures.map((m) => m.id));
+    expect(LINE_ORDER).toEqual(registry("lines.json").lines.map((l) => l.id));
+  });
+  it("no label of a measure is written in the code of the pages (AC-2618)", () => {
+    const files = ["app/companies", "app/companies/[company]", "lib/companies"].flatMap((dir) => readdirSync(path.join(ROOT, "web", dir)).filter((f) => /\.tsx?$/.test(f)).map((f) => path.join(ROOT, "web", dir, f)));
+    expect(files.length).toBeGreaterThan(8);
+    const labels = registry("measures.json").measures.map((m) => m.label);
+    for (const file of files) for (const label of labels) expect(readFileSync(file, "utf8").match(new RegExp(`[">]${label.replace(/[()]/g, "\\$&")}["<]`)), `${file}: ${label}`).toBeNull();
+  });
+  it("the reasons are those of the job", () => {
+    const python = readFileSync(path.join(ROOT, "ingest/companies/measures.py"), "utf8");
+    const names = python.match(/^REASONS = \(([^)]*)\)/m)![1].split(", ");
+    expect(Object.keys(SHORT_REASONS)).toEqual(names.map((name) => python.match(new RegExp(`^${name} = "([^"]*)"`, "m"))![1]));
+  });
+});
+
+describe("the summary (REQ-2617, AC-2619)", () => {
+  const YEARS = [2022, 2023, 2024, 2025, 2026];
+  const line = (...values: (number | null)[]) => values.map((value, i) => ({ year: YEARS[YEARS.length - values.length + i], value }));
+  const facts = (more: Partial<SummaryFacts> = {}): SummaryFacts => ({
+    revenue: line(7.8e9, 8.4e9, 8.3e9, 9.2e9, 10.2e9), growth: line(0.1, 0.08, -0.02, 0.107, 0.115), margin: line(0.145, 0.152, 0.122, 0.155, 0.167), netDebt: line(1e9, 1e9, 1e9, 1e9, 8e8), failed: [], ...more,
+  });
+
+  it("of the invented company", () => {
+    expect(page.summary).toEqual([
+      "Revenue grew 11.5% to $10.24 billion in fiscal 2026, after growing 10.7% the year before.",
+      "Operating margin was 16.7%, the highest of the five years shown.",
+      "An audit check failed for fiscal 2025, “the balance sheet balances”: read the figures with care.",
+    ]);
+  });
+
+  it("every sentence form passes its own check, with at most three sentences", () => {
+    const growths = [line(0.1, 0.1, 0.1, 0.1, 0.1), line(null, null, null, null, 0.2), line(0, 0, 0, 0, 0), line(0.1, 0.1, 0.1, 0.05, -0.31), line(0.1, 0.1, 0.1, -0.05, 3.2), line(null, null, null, null, null)];
+    const margins = [line(0.1, 0.2, 0.3, 0.2, 0.2), line(0.1, 0.2, 0.3, 0.2, 0.4), line(0.1, 0.2, 0.3, 0.2, -0.05), line(0.1, 0.1, 0.1, 0.1, 0.1), line(null, null, null, 0.1, 0.2), line(null, null, 0.3, 0.1, 0.2), line(null, null, null, null, null)];
+    const debts = [line(1, 1, 1, 1, 2.35e9), line(1, 1, 1, 1, -4e8), line(1, 1, 1, 1, 0), line(1, 1, 1, 1, null), line(1, 1, 1, 1, 320_000)];
+    const failures: SummaryFacts["failed"][] = [[], [{ name: "the parts of total equity add up", year: 2026 }], [{ name: "the balance sheet balances", year: 2026 }, { name: "the cash flows add up to the change in cash", year: 2024 }]];
+    const revenues = [facts().revenue, line(1, 1, 1, 1, null), line(1, 1, 1, 1, 450_000)];
+    const shapes = new Set<string>();
+    for (const revenue of revenues) for (const growth of growths) for (const margin of margins) for (const netDebt of debts) for (const failed of failures) {
+      const sentences = summarySentences({ revenue, growth, margin, netDebt, failed });
+      expect(checkSummary(sentences), sentences.join(" ")).toBeNull();
+      expect(sentences.length).toBeGreaterThan(0);
+      expect(sentences.length).toBeLessThanOrEqual(3);
+      sentences.forEach((s) => shapes.add(s));
+    }
+    expect(shapes.size).toBeGreaterThanOrEqual(25);
+  });
+
+  it("the name of every audit check passes too", () => {
+    for (const name of new Set(tables.checks_current.map((c) => String(c.name)))) expect(checkSummary(summarySentences(facts({ failed: [{ name, year: 2026 }] }))), name).toBeNull();
+  });
+
+  it.each([
+    "The share is cheap.", "It looks expensive now.", "It is undervalued.", "An over-valued company.", "Buy it.", "Investors should sell.", "A reason to hold.", "There is upside.",
+    "Our target is higher.", "The price rose.", "It is worth more.", "Its value is higher.", "The valuation is low.", "It trades at 12× earnings.", "It stands at 14.5x.", "It costs 20 times earnings.",
+    "The P/E is low.", "EV/EBITDA fell.", "A low multiple.", "It closed at $61.40.", "It stands at $1,204.", "Earnings of $3 per share.",
+  ])("refuses: %s", (sentence) => {
+    expect(checkSummary([sentence])).not.toBeNull();
+  });
+  it("refuses a fourth sentence, however the text is cut", () => {
+    expect(checkSummary(["One.", "Two.", "Three.", "Four."])).toBe("more than three sentences");
+    expect(checkSummary(["One. Two. Three. Four."])).toBe("more than three sentences");
+    expect(checkSummary(["Revenue grew 11.5% to $10.24 billion.", "Two.", "Three."])).toBeNull();
+  });
+  it("a text that does not pass is not shown", () => {
+    const shown = renderToStaticMarkup(<CompanyView page={{ ...page, summary: null }} />);
+    expect(shown).toContain("did not pass its check");
+    expect(shown).not.toContain("Revenue grew");
+  });
+});
+
+describe("numbers and days", () => {
+  it.each([[10_240_000_000, "10.24bn", "$10.24 billion"], [-720_000_000, "−720M", "−$720 million"], [0, "0", "$0"], [999_700_000, "1.00bn", "$1.00 billion"], [681_000_000_000, "681.0bn", "$681.0 billion"], [2_500_000, "2.5M", "$2.5 million"], [4_000, "0.004M", "$0.004 million"], [1_250_000_000_000, "1.25trn", "$1.25 trillion"]])("%d", (value, inCell, inText) => {
+    expect([short(value, "money"), longMoney(value)]).toEqual([inCell, inText]);
+  });
+  it("a share, a ratio and a day in a note", () => {
+    expect([short(0.1669, "percent"), short(1.128, "times"), short(14.25, "times"), long(1.128, "times", null), long(388_000_000, "shares", null)]).toEqual(["16.7%", "1.13×", "14.3×", "1.13 times", "388 million shares"]);
+    expect(plainDays("Restructuring, 2025-07-01 to 2026-06-30")).toBe("Restructuring, Jul 1, 2025 to Jun 30, 2026");
+  });
+});
+
+describe("the list (AC-2625)", () => {
+  const listed = (): Listed => ({ companies: tables.company_list, readings: tables.readings, wishes: tables.additions, industries: [] }) as unknown as Listed;
+  it("the companies, then what is still open with its plain sentence", () => {
+    expect(listRows(listed()).map((r) => [r.name, r.href, r.state, r.note])).toEqual([
+      ["Invented Tools Company", "/companies/ZZTOOL", "Latest report filed Nov 5, 2026", null],
+      ["Invented Savings Bank", "/companies/ZZBANK", "Comes with the banks’ method", null],
+      ["ZZNONE", null, "Unknown ticker", "The SEC's list has no company with this ticker."],
+      ["ZZWAIT", null, "Waiting to be read", null],
+    ]);
+  });
+  it("a reading that failed says when and why, and that the stored figures stay (AC-2603)", () => {
+    const failed = { addition_id: null, company_id: listed().companies[0].id, ended_at: "2026-12-29T06:00:00Z", outcome: "could not be refreshed", detail: "Nothing new was read." };
+    expect(listRows({ ...listed(), readings: [failed, ...listed().readings] })[0].note).toBe("Could not be refreshed on Dec 29, 2026; what was stored before is shown. Nothing new was read.");
+    expect(readingNote({ ...failed, outcome: "stored", detail: "The SEC now gives other figures for 2 of the reports already stored; the figures stored first were kept." })).toMatch(/^The SEC now gives/);
+  });
+  it("two wishes for one ticker are one row, the newest; one that is on the site is none", () => {
+    const wishes = [{ id: "b", ticker: "ZZ.A", created_at: "2026-12-28T10:00:00Z" }, { id: "a", ticker: "ZZ-A", created_at: "2026-12-27T10:00:00Z" }, { id: "c", ticker: "ZZTOOL", created_at: "2026-12-28T10:00:00Z" }];
+    expect(listRows({ ...listed(), readings: [], wishes }).slice(2).map((r) => [r.id, r.name])).toEqual([["b", "ZZ.A"]]);
+  });
+  it("empty and unread are two sentences", () => {
+    expect(renderToStaticMarkup(<CompanyList listed={{ companies: [], readings: [], wishes: [], industries: [] }} />)).toContain("No company yet.");
+    expect(renderToStaticMarkup(<CompanyList listed={null} />)).toContain("could not be read");
+  });
+  it("a bank and a company under other rules get their sentence (REQ-2622)", () => {
+    expect(noFiguresBecause({ kind: "financial", accounting_rules: "us_gaap" })).toContain("comes with the banks’ method");
+    expect(noFiguresBecause({ kind: "ordinary", accounting_rules: "ifrs" })).toContain("Not covered yet");
+    expect(noFiguresBecause({ kind: "ordinary", accounting_rules: "us_gaap" })).toBeNull();
+  });
+});
+
+describe("the address and the reads", () => {
+  it("an id or a ticker, nothing else", () => {
+    expect(parseCompany("brk.b")).toEqual({ ticker: "BRK-B" });
+    expect(parseCompany("00000000-0000-4000-8000-00000000000A")).toEqual({ id: "00000000-0000-4000-8000-00000000000a" });
+    for (const bad of ["", "a b", "x,y", "%", "..", "ticker=eq.1", "A".repeat(16), "%27"]) expect(parseCompany(bad), bad).toBeNull();
+  });
+  it("a database that refuses (the schema not yet opened to the site) is said, never thrown", async () => {
+    const refuse: unknown = new Proxy(() => {}, { get: (_, name) => (name === "then" ? (done: (a: unknown) => void) => done({ data: null, error: { code: "PGRST106", message: "secret text" } }) : refuse), apply: () => refuse });
+    const supabase = { schema: () => refuse } as never;
+    expect(await loadList(supabase)).toBeNull();
+    expect(await loadCompany(supabase, { ticker: "ZZTOOL" })).toEqual({ is: "unread" });
+  });
+});

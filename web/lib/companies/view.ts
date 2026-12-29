@@ -1,0 +1,250 @@
+// What a company's page shows, chosen from the stored rows (SPEC-0026 REQ-2603 to REQ-2608, REQ-2615, REQ-2616). It selects, orders
+// and writes out; it calculates no figure: every number is one stored value, rounded for the eye by ./words.
+import { safeLink } from "@/lib/issues";
+import { formatDate, formatAxisDate } from "@/lib/format";
+import type { CheckRow, Definition, DocumentRow, FigureRow, LineRow, MeasureRow, Stored } from "./load";
+import { checkSummary, summarySentences, type Point } from "./summary";
+import { long, longMoney, NOT_CALCULATED, plainDays, short, SHORT_REASONS, upper, type Unit } from "./words";
+
+/** The order of the registry files ingest/companies/measures.json and lines.json, which the tables do not keep. Names, words and
+ *  units are never written here (AC-2618). tests/companies.test.tsx holds both lists to the files; what is not in them stands last. */
+export const MEASURE_ORDER = [
+  "revenue_shown", "revenue_growth", "operating_margin", "revenue_growth_five_years", "operating_income_growth", "free_cash_flow_growth", "gross_margin", "ebitda", "ebitda_leases",
+  "ebitda_margin", "ebitda_margin_leases", "net_margin", "cash_against_profit", "free_cash_flow", "free_cash_flow_margin", "share_based_pay_share", "tax_rate_used", "net_operating_assets",
+  "net_operating_assets_leases", "return_on_operating_assets", "lease_interest", "return_on_operating_assets_leases", "return_without_goodwill", "net_debt", "net_debt_leases",
+  "net_debt_to_ebitda", "net_debt_to_ebitda_leases", "cover", "one_off_restructuring", "one_off_goodwill", "one_off_impairment", "one_off_disposals", "one_off_business_sale",
+  "one_off_litigation", "cash_from_business", "cash_to_investment", "cash_from_debt", "cash_to_debt", "cash_short_term_debt", "cash_to_dividends", "cash_to_buybacks",
+  "cash_everything_else", "cash_change", "market_value", "enterprise_value", "ev_to_ebitda", "ev_to_revenue", "price_to_earnings", "free_cash_flow_yield",
+];
+export const LINE_ORDER = [
+  "revenue", "cost_of_revenue", "gross_profit", "operating_income", "interest_expense", "pretax_income", "income_tax", "net_income_all", "net_income_outside", "net_income",
+  "depreciation_amortisation", "share_based_pay", "operating_lease_cost", "restructuring", "goodwill_impairment", "asset_impairment", "all_impairments", "disposal_gain", "business_gain",
+  "litigation", "tax_law_change", "tax_allowance_change", "tax_settlement", "cash", "restricted_cash", "cash_and_investments", "current_assets", "non_current_assets", "goodwill",
+  "total_assets", "current_liabilities", "non_current_liabilities", "total_liabilities", "borrowings", "operating_lease_liabilities", "lease_discount_rate", "redeemable_interests",
+  "non_controlling_interests", "preferred_shares", "equity", "equity_all", "liabilities_and_equity", "shares_outstanding", "operating_cash_flow", "investing_cash_flow",
+  "financing_cash_flow", "exchange_rate_effect", "change_in_cash", "cash_flow_cash", "capital_expenditure", "debt_raised", "debt_repaid", "net_short_term_borrowing", "dividends", "buybacks",
+];
+/** The rows of "Where the cash went" that the picture draws (REQ-2608); the others make the table add up. */
+export const PICTURE = ["cash_from_business", "cash_to_investment", "cash_from_debt", "cash_to_debt", "cash_to_dividends", "cash_to_buybacks"];
+
+export type Period = { key: string; year: number | null; head: string; name: string; start: string | null; end: string };
+/** What stands behind one value: the figures it rests on, their reports, and all that must be said beside it. */
+/** The newest period comes first in `details`. */
+export type Detail = { period: string; text: string; empty: boolean; from: [line: string, value: string][]; reports: number[]; notes: string[] };
+export type Cell = { text: string; full: string; value: number | null; reason: string | null; restated: boolean; failed: string[] };
+export type Row = { id: string; label: string; words: string; cells: Cell[]; details: Detail[] };
+export type Report = { text: string; filed: string; amended: boolean; href: string | null };
+export type FailedCheck = { name: string; day: string; difference: string; reports: number[] };
+
+export type Page = {
+  years: Period[];
+  twelve: Period | null;
+  reports: Report[];
+  /** null: the check refused the text, so none is shown. */
+  summary: string[] | null;
+  business: Row[];
+  segments: { name: string; rows: Row[] }[];
+  quality: Row[];
+  debt: Row[];
+  oneOffs: { named: Row[]; none: { reason: string; labels: string[] }[] };
+  cash: Row[];
+  checks: { report: number | null; passed: number; failed: FailedCheck[]; notRun: { name: string; because: string }[] };
+  more: {
+    measures: Row[];
+    statements: { name: string; rows: Row[] }[];
+    absent: string[];
+    restated: { what: string; first: string; firstReport: number; last: string; lastReport: number }[];
+    checks: { report: number; passed: string[]; failed: string[]; notRun: { because: string; names: string[] }[] }[];
+  };
+};
+
+const place = (order: string[], id: string): number => (order.indexOf(id) + 1 || order.length + 1) - 1;
+const group = <T,>(items: readonly T[], key: (item: T) => string): T[][] => {
+  const found = new Map<string, T[]>();
+  for (const item of items) found.set(key(item), [...(found.get(key(item)) ?? []), item]);
+  return [...found.values()];
+};
+const newest = (a: DocumentRow, b: DocumentRow): number => a.filed.localeCompare(b.filed) || Number(a.is_amendment) - Number(b.is_amendment) || (a.link ?? "").localeCompare(b.link ?? "");
+/** As ingest/companies/figures.py `stand_in`: such a figure counts only where no report gives the figure itself. */
+const isStandIn = (figure: FigureRow): boolean => /counted as none|balance-sheet amount/.test(figure.note ?? "");
+
+export function buildPage(stored: Stored): Page {
+  // ── the reports, the newest first; everything else names one by its place here
+  const documents = [...stored.documents].sort((a, b) => newest(b, a));
+  const placeOf = new Map(documents.map((d, i) => [d.id, i]));
+  const reports = documents.map((d): Report => ({
+    text: `${upper(d.kind)} report to ${formatDate(d.period_end)} (${d.form})`,
+    filed: formatDate(d.filed),
+    amended: d.is_amendment,
+    href: safeLink(d.link),
+  }));
+  const reportOf = (figure: FigureRow): number => placeOf.get(figure.document_id) ?? -1;
+  const byAge = (a: FigureRow, b: FigureRow): number => reportOf(b) - reportOf(a); // the oldest report first
+
+  // ── the periods
+  const whole = stored.measures.filter((m) => m.segment === null);
+  const years = [...new Map(whole.flatMap((m) => (m.basis === "fiscal year" && m.fiscal_year !== null && m.period_end !== null ? [[m.fiscal_year, m] as const] : []))).values()]
+    .sort((a, b) => a.fiscal_year! - b.fiscal_year!)
+    .slice(-5)
+    .map((m): Period => ({ key: String(m.fiscal_year), year: m.fiscal_year, head: String(m.fiscal_year), name: `Fiscal ${m.fiscal_year}, ended ${formatDate(m.period_end!)}`, start: m.period_start, end: m.period_end! }));
+  const last = years.at(-1);
+  // only when they are another period than the last year (REQ-2606)
+  const later = whole.find((m) => m.basis === "last twelve months" && m.period_end !== null && m.period_end !== last?.end);
+  const twelve: Period | null = later ? { key: "twelve", year: null, head: `12 months to ${formatAxisDate(later.period_end!)}`, name: `Last twelve months, to ${formatDate(later.period_end!)}`, start: later.period_start, end: later.period_end! } : null;
+  const all = twelve ? [...years, twelve] : years;
+
+  // ── one measure over some periods
+  const definitions = new Map(stored.definitions.map((d) => [`${d.id} ${d.version}`, d]));
+  const cellOf = new Map(stored.measures.map((m) => [`${m.measure_id}|${m.segment ?? ""}|${m.basis === "fiscal year" ? m.fiscal_year : "twelve"}`, m]));
+  const figures = new Map(stored.figures.map((f) => [f.id, f]));
+  const lines = new Map([...stored.lines].sort((a, b) => a.version - b.version).map((l) => [l.id, l]));
+  const lineName = (id: string): string => lines.get(id)?.name ?? id;
+
+  const versions = group(stored.definitions, (d) => d.id).map((same) => same.reduce((a, b) => (b.version > a.version ? b : a)));
+  const shown = (wanted: (d: Definition) => boolean): Definition[] =>
+    versions.filter((d) => wanted(d) && whole.some((m) => m.measure_id === d.id)).sort((a, b) => place(MEASURE_ORDER, a.id) - place(MEASURE_ORDER, b.id) || a.id.localeCompare(b.id));
+  const at = (name: string): Definition[] => shown((d) => d.places.includes(name));
+
+  const detailOf = (m: MeasureRow | undefined, period: Period): Detail => {
+    if (!m) return { period: period.name, text: upper(NOT_CALCULATED), empty: true, from: [], reports: [], notes: [] };
+    const used = (stored.rests.get(m.id) ?? []).flatMap((id) => figures.get(id) ?? []);
+    const from = used.map((f): [string, string] => {
+      const several = used.some((other) => other !== f && other.line_id === f.line_id); // one line at two periods: each says which
+      const when = !several ? "" : f.period_start ? ` (${formatDate(f.period_start)} to ${formatDate(f.period_end)})` : ` (${formatDate(f.period_end)})`;
+      return [`${lineName(f.line_id)}${when}`, long(f.value, f.unit, f.currency)];
+    });
+    return {
+      period: period.name,
+      text: m.value === null ? `${upper(m.reason ?? NOT_CALCULATED)}${m.detail ? ` — ${plainDays(m.detail)}` : ""}` : long(m.value, m.unit, m.currency),
+      empty: m.value === null,
+      from: m.value === null ? [] : from,
+      reports: m.value === null ? [] : [...new Set(used.map(reportOf))].filter((i) => i >= 0).sort((a, b) => a - b),
+      notes: [
+        ...(m.restated ? ["Restated: a later report gave another figure; the first one stands under “More detail”."] : []),
+        ...m.failed_checks.map((name) => `Audit check failed: ${name}.`),
+        ...m.notes.map((note) => `${upper(plainDays(note))}.`),
+        ...(m.close_day && m.close_price !== null ? [`Uses the stored close of ${formatDate(m.close_day)}.`] : []),
+      ],
+    };
+  };
+  const measureCell = (m: MeasureRow | undefined): Cell => {
+    if (!m || m.value === null) {
+      const reason = m?.reason ?? NOT_CALCULATED;
+      return { text: SHORT_REASONS[reason] ?? reason, full: reason, value: null, reason, restated: false, failed: [] };
+    }
+    return { text: short(m.value, m.unit), full: long(m.value, m.unit, m.currency), value: m.value, reason: null, restated: m.restated, failed: m.failed_checks };
+  };
+  const rowsOf = (wanted: Definition[], periods: Period[], segment = ""): Row[] =>
+    wanted.map((d) => {
+      const stands = periods.map((p) => cellOf.get(`${d.id}|${segment}|${p.year ?? "twelve"}`));
+      // the words are those of the version the newest value was made with
+      const made = stands.findLast((m) => m !== undefined);
+      const said = (made && definitions.get(`${d.id} ${made.measure_version}`)) ?? d;
+      return { id: d.id, label: said.label, words: said.words, cells: stands.map(measureCell), details: periods.map((p, i) => ({ end: p.end, detail: detailOf(stands[i], p) })).sort((a, b) => b.end.localeCompare(a.end)).map((one) => one.detail) };
+    });
+
+  // ── the blocks
+  const near = years.slice(-2).reverse(); // the last year, and the one before beside it
+  const quality = at("quality and debt");
+  const isDebt = (d: Definition) => /^(net_debt|cover)/.test(d.id);
+  const isOneOff = (d: Definition) => d.id.startsWith("one_off_");
+  const oneOffs = rowsOf(quality.filter(isOneOff), near);
+  const nothing = oneOffs.filter((row) => row.cells.every((c) => c.reason !== null));
+  const segments = [...new Set(stored.measures.flatMap((m) => m.segment ?? []))].sort();
+
+  // ── the audit checks
+  const isOpen = (c: CheckRow): boolean => {
+    // as ingest/companies/audit.py `failed`: over only when a later report ran the same check for the same period and passed
+    const report = placeOf.get(c.document_id) ?? 0;
+    return c.status === "failed" && !stored.checks.some((o) => o.status === "passed" && o.name === c.name && o.period_start === c.period_start && o.period_end === c.period_end && (placeOf.get(o.document_id) ?? Infinity) < report);
+  };
+  const open = stored.checks.filter(isOpen).sort((a, b) => b.period_end.localeCompare(a.period_end) || (placeOf.get(a.document_id) ?? 0) - (placeOf.get(b.document_id) ?? 0));
+  const failed = group(open, (c) => `${c.name}|${c.period_start}|${c.period_end}`).map((same): FailedCheck => ({
+    name: same[0].name,
+    day: formatDate(same[0].period_end),
+    difference: same[0].difference === null ? "" : longMoney(Math.abs(same[0].difference)),
+    reports: same.flatMap((c) => placeOf.get(c.document_id) ?? []),
+  }));
+  const annual = documents.filter((d) => d.kind === "annual" && !d.is_amendment).sort((a, b) => b.period_end.localeCompare(a.period_end) || newest(b, a))[0];
+  const ofAnnual = stored.checks.filter((c) => c.document_id === annual?.id && c.period_end === annual.period_end);
+
+  // ── the summary: failed checks only of the years it speaks of
+  const points = (id: string): Point[] => years.map((p) => ({ year: p.year!, value: cellOf.get(`${id}||${p.year}`)?.value ?? null }));
+  const sentences = summarySentences({
+    revenue: points("revenue_shown"),
+    growth: points("revenue_growth"),
+    margin: points("operating_margin"),
+    netDebt: points("net_debt"),
+    failed: group(open, (c) => `${c.name}|${c.period_end}`).flatMap(([c]) => years.filter((p) => p.end === c.period_end).map((p) => ({ name: c.name, year: p.year! }))),
+  });
+
+  // ── the full statements: each line as last reported
+  const byLine = group(stored.figures.filter((f) => f.segment === null), (f) => `${f.line_id}|${f.period_start}|${f.period_end}`).map((same) => {
+    const own = same.filter((f) => !isStandIn(f));
+    return (own.length ? own : same).sort(byAge);
+  });
+  const reported = new Map(byLine.map((same) => [`${same[0].line_id}|${same[0].period_start}|${same[0].period_end}`, same]));
+  const known = new Set(stored.figures.flatMap((f) => [`${f.period_start}|${f.period_end}`]));
+  const statementRow = (line: LineRow): Row => {
+    const found = years.map((p) => reported.get(`${line.id}|${line.period === "flow" ? p.start : null}|${p.end}`));
+    const missing = (p: Period) => (known.has(`${line.period === "flow" ? p.start : null}|${p.end}`) ? "not reported by the company" : "not enough history");
+    return {
+      id: line.id, label: line.name, words: line.meaning,
+      cells: found.map((same, i): Cell => {
+        const f = same?.at(-1);
+        if (!f) return { text: SHORT_REASONS[missing(years[i])], full: missing(years[i]), value: null, reason: missing(years[i]), restated: false, failed: [] };
+        return { text: short(f.value, f.unit), full: long(f.value, f.unit, f.currency), value: f.value, reason: null, restated: same![0].value !== f.value, failed: open.filter((c) => c.document_id === f.document_id && c.period_end === f.period_end).map((c) => c.name) };
+      }),
+      details: found.map((same, i): Detail => {
+        const f = same?.at(-1);
+        if (!same || !f) return { period: years[i].name, text: upper(missing(years[i])), empty: true, from: [], reports: [], notes: [] };
+        const notes = [...(same[0].value !== f.value ? [`Restated: first reported as ${long(same[0].value, f.unit, f.currency)} in the report filed ${reports[reportOf(same[0])]?.filed}.`] : []), ...(f.note ? [`${upper(plainDays(f.note))}.`] : [])];
+        return { period: years[i].name, text: long(f.value, f.unit, f.currency), empty: false, from: [], reports: [reportOf(f)].filter((n) => n >= 0), notes };
+      }).reverse(),
+    };
+  };
+  const ordered = [...lines.values()].filter((l) => l.statement !== "cover").sort((a, b) => place(LINE_ORDER, a.id) - place(LINE_ORDER, b.id) || a.id.localeCompare(b.id));
+  const rowOfLine = ordered.map((line) => ({ line, row: statementRow(line) }));
+  const standing = rowOfLine.filter(({ row }) => row.cells.some((c) => c.reason === null));
+
+  return {
+    years, twelve, reports,
+    summary: checkSummary(sentences) ? null : sentences,
+    business: rowsOf(at("business"), all),
+    segments: segments.map((name) => ({ name, rows: rowsOf(at("business"), all, name) })),
+    quality: rowsOf(quality.filter((d) => !isDebt(d) && !isOneOff(d)), near),
+    debt: rowsOf(quality.filter(isDebt), near),
+    oneOffs: {
+      named: oneOffs.filter((row) => !nothing.includes(row)),
+      none: group(nothing, (row) => row.cells[0].full).map((same) => ({ reason: same[0].cells[0].full, labels: same.map((row) => row.label.replace(/^One-off: /, "")) })),
+    },
+    cash: rowsOf(at("where the cash went"), years),
+    checks: {
+      report: annual ? placeOf.get(annual.id)! : null,
+      passed: ofAnnual.filter((c) => c.status === "passed").length,
+      failed,
+      notRun: ofAnnual.filter((c) => c.status === "not checked").map((c) => ({ name: c.name, because: c.because ?? "" })),
+    },
+    more: {
+      // what needs a stored price belongs to Compare; the page's own blocks stand here again over all years
+      measures: rowsOf(shown((d) => !d.places.every((p) => p === "market multiples" || p === "where the cash went")), all),
+      statements: group(standing, ({ line }) => line.statement).map((same) => ({ name: same[0].line.statement, rows: same.map(({ row }) => row) })),
+      absent: rowOfLine.filter((one) => !standing.includes(one)).map(({ line }) => line.name),
+      restated: byLine.filter((same) => same[0].value !== same.at(-1)!.value).sort((a, b) => b[0].period_end.localeCompare(a[0].period_end) || place(LINE_ORDER, a[0].line_id) - place(LINE_ORDER, b[0].line_id)).map((same) => {
+        const [first, now] = [same[0], same.at(-1)!];
+        const write = (f: FigureRow) => long(f.value, f.unit as Unit, f.currency);
+        return { what: `${lineName(first.line_id)}, ${first.period_start ? `${formatDate(first.period_start)} to ` : ""}${formatDate(first.period_end)}`, first: write(first), firstReport: reportOf(first), last: write(now), lastReport: reportOf(now) };
+      }),
+      checks: documents.map((d, i) => {
+        const mine = stored.checks.filter((c) => c.document_id === d.id);
+        const say = (c: CheckRow) => `${c.name} (${formatDate(c.period_end)})`;
+        return {
+          report: i,
+          passed: mine.filter((c) => c.status === "passed").map(say),
+          failed: mine.filter((c) => c.status === "failed").map((c) => `${say(c)}: a difference of ${longMoney(Math.abs(c.difference ?? 0))}${isOpen(c) ? "" : "; a later report passed it"}`),
+          notRun: group(mine.filter((c) => c.status === "not checked"), (c) => c.because ?? "").map((same) => ({ because: same[0].because ?? "", names: same.map(say) })),
+        };
+      }).filter((one) => one.passed.length + one.failed.length + one.notRun.length > 0),
+    },
+  };
+}
