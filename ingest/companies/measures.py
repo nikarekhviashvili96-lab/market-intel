@@ -172,6 +172,9 @@ class _Working:
             case "latest":
                 line, close = self.registry.lines[ast.unparse(args[0])], self.close(column)
                 found = self.figures.latest(line.id, close.day)
+                refused = self.figures.not_taken(line.id, close.day)
+                if refused and (found is None or refused.end > found.last.end):  # a newer count was given and not taken: an older one is not shown in its place
+                    raise _Empty(NOT_REPORTED, f"{' and '.join(refused.missing)} (part of: {line.name.lower()}), {refused.end:%Y-%m-%d}", part_missing=True)
                 if found is None:
                     raise _Empty(NOT_REPORTED, line.name)
                 if found.last.end < column.at:

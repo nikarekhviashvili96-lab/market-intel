@@ -23,6 +23,12 @@ FOREIGN_FORMS = ("20-F", "20-F/A", "40-F", "40-F/A")  # the annual reports of co
 CORE = ("revenue", "net_income", "operating_cash_flow")  # the flows every report has: they say which periods are its own
 UNITS = {"money": "USD", "shares": "shares", "rate": "pure"}
 COUNTED_AS_NONE = "counted as none"
+COVER, WEIGHTED = "shares_outstanding", "weighted_shares"
+NO_WHOLE_COUNT = "a count of the shares of the whole company"  # what is missing where the cover's count is not taken
+# The cover's count against the weighted average of the same report: taken between three quarters and five quarters of it. In the 84 reports of
+# Microsoft, Walmart and Boeing filed since 2019-12-29 it lies between 0.98 and 1.16 (1.16: Boeing sold 112.5 million new shares late in 2024).
+# A class that holds more than three quarters of all shares passes; docs/domain/companies-first-comparison.md says so under "Not verified".
+SHARES_NEAR = (Decimal("0.75"), Decimal("1.25"))
 # What one reading may bring at most: stored rows can never be deleted. Reckoned for a large company over seven years: one annual and
 # three quarterly reports a year are about 29, with amendments some 40; each gives our 34 lines over a period for at most four periods
 # and our 21 lines at a day for three days, about 200 figures, so about 6,000 in all; a sum of dollars has at most 13 digits.
@@ -162,6 +168,11 @@ class Figures:
         gaps = [gap for gap in self.gaps if (gap.line, gap.start, gap.end) == (line, start, end)]
         return max(gaps, key=lambda gap: (gap.document.filed, gap.document.amends, gap.document.id)).missing if gaps else ()
 
+    def not_taken(self, line: str, day: dt.date) -> Gap | None:
+        """The newest figure of a line at a day, up to `day`, that a document gave and that was not taken, with its reason."""
+        gaps = [gap for gap in self.gaps if gap.line == line and gap.start is None and gap.end <= day]
+        return max(gaps, key=lambda gap: (gap.end, gap.document.filed, gap.document.amends, gap.document.id), default=None)
+
     def has_period(self, start: dt.date | None, end: dt.date) -> bool:
         """Whether anything at all is stored for it."""
         return (start, end) in self._periods if start else end in self._days
@@ -299,6 +310,7 @@ def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Map
                 raise TwoValues(name)
     found, gaps = [], []
     for document in documents.values():
+        first = len(found)
         for line in lines.values():
             stand = values.get((document.id, UNITS[line.unit]), {})
             for start, end in {period for tag in names.tags(names.ways[line.id]) for period in stand.get(tag, {})}:
@@ -312,8 +324,30 @@ def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Map
                     gaps.append(Gap(line.id, start, end, document, got.names))
                 if len(found) + len(gaps) > MOST_FIGURES:
                     raise TooMuch
+        found[first:], one_class = _whole_company(found[first:])
+        gaps += one_class
         gaps += _shown(document, values, found, names)
     return Figures(found, gaps)
+
+
+def _whole_company(own: list[Figure]) -> tuple[list[Figure], list[Gap]]:
+    """The figures of one document without a cover count of shares that may be one class of several. A company with several classes
+    gives the cover's count class by class, and this source carries no figure by class: what arrives under the plain name may then be
+    one class. So the count is taken only when it is near the weighted shares of the same report, in the newest and shortest period
+    it gives them for; otherwise no figure is made, and the reason is kept."""
+    weighted = max((figure for figure in own if figure.line == WEIGHTED and figure.start), key=lambda figure: (figure.end, figure.start), default=None)
+    gaps = []
+    for cover in own:
+        if cover.line != COVER:
+            continue
+        if weighted is None:
+            gaps.append(Gap(COVER, None, cover.end, cover.document, (f"{NO_WHOLE_COUNT}: the report gives no weighted average of the shares to hold the cover's count against",)))
+        elif not SHARES_NEAR[0] * weighted.value <= cover.value <= SHARES_NEAR[1] * weighted.value:
+            gaps.append(Gap(COVER, None, cover.end, cover.document, (
+                f"{NO_WHOLE_COUNT}: the cover's {cover.value:,f} is not within a quarter of the report's weighted average of {weighted.value:,f}, "
+                "so it may be one class of several",)))
+    refused = {gap.end for gap in gaps}
+    return [figure for figure in own if not (figure.line == COVER and figure.end in refused)], gaps
 
 
 def _shown(document: Document, values: dict[tuple[str, str], dict[str, dict[tuple[dt.date | None, dt.date], Decimal]]], found: list[Figure],
