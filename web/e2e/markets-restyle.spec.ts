@@ -1,16 +1,9 @@
 // SPEC-0016 Phase 3 (Markets pages restyled): AC-1632 (Overview blocks), AC-1641 (Radar), AC-1616 / REQ-1617 (no sideways
 // scroll of a page or a table's panel, no number wrapped, every Markets page, both themes, both widths), REQ-1618 (every
 // chart series has a text label) and AC-1612 (a Georgian headline is drawn in a Noto Georgian face).
-import { expect, test, type Page } from "@playwright/test";
-import { TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { expect, test } from "@playwright/test";
+import { logIn } from "./session";
 
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 
 test.describe("Overview blocks (AC-1632)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });

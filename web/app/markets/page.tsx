@@ -21,7 +21,9 @@ import { NEWS_SOURCES, type FeedItem } from "@/lib/load-feed";
 import type { SeriesData } from "@/lib/load-many";
 import { seesTab } from "@/lib/menu-list";
 import { HEADLINES_CREDIT } from "@/lib/registry";
+import { withoutAdverts } from "@/lib/news-adverts";
 import { buildTile, DAILY_IDS, DAILY_WINDOW_DAYS, daysBefore, GEORGIA_KEY_TILES, georgiaKeyWindows, SLOW_IDS, TENORS, tileGroups, US_KEY_TILES } from "@/lib/overview";
+import { shownTitle } from "@/lib/shown-title";
 import { createClient } from "@/lib/supabase/server";
 import { curveDates as curveDatesOf, monthsBefore } from "@/lib/transforms";
 import KeyFigures from "@/app/components/KeyFigures";
@@ -78,7 +80,7 @@ async function OverviewPage() {
   const groups = tileGroups(loaded.series, loaded.role, now);
   const [top, ...rest] = groups;
   const credits = [...new Set([...loaded.series.values()].map((s) => s.row.credit_line))].sort();
-  const headlines = feed?.kind === "readable" ? feed.items : [];
+  const headlines = feed?.kind === "readable" ? withoutAdverts(feed.items) : [];
   return (
     <>
       <div className="-mt-2">
@@ -156,11 +158,11 @@ function Headlines({ items, now, all }: { items: FeedItem[]; now: Date; all: str
                 href={it.link}
                 target="_blank"
                 rel="noopener noreferrer"
-                title={it.title}
+                title={shownTitle(it.title, it.publisher)}
                 className="type-body block font-medium decoration-primary/60 underline-offset-2 hover:underline"
               >
                 {/* the clamp is on the text, not on the link: a clamped link would cut off its own 44 px tap area (REQ-1624) */}
-                <span className="line-clamp-2">{it.title}</span>
+                <span className="line-clamp-2">{shownTitle(it.title, it.publisher)}</span>
               </a>
               <span className="type-meta text-ink-3">
                 {it.publisher} · <time dateTime={it.published_at}>{timeAgo(it.published_at, now)}</time>

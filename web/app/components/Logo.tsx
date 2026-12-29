@@ -84,8 +84,9 @@ export function SourceLogo({ name, size = 20, className, domain }: { name: strin
   return <Circle key={srcs.join(" ")} label={sourceInitials(name)} srcs={srcs} size={size} optimized={Boolean(domain)} className={className} />;
 }
 
-/** A headline's picture through the image route, the publisher's logo when there is none or it fails (News cards). */
-export function Thumbnail({ src, publisher, domain }: { src: string | null; publisher: string; domain?: string | null }) {
+/** A headline's picture (News cards): the story's own through the image route; without one, or when it fails to load, the
+ *  photo of our library (`photo`, a file of the site). Never a logo or initials (D-739). */
+export function Thumbnail({ src, photo }: { src: string | null; photo: string }) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const show = isAllowedImage(src) && !failed;
@@ -102,7 +103,7 @@ export function Thumbnail({ src, publisher, domain }: { src: string | null; publ
           className={cn("object-cover transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0")}
         />
       ) : (
-        <SourceLogo name={publisher} domain={domain} size={32} />
+        <Image src={photo} alt="" width={336} height={224} unoptimized className="size-full object-cover dark:brightness-90" data-testid="topic-photo" />
       )}
     </span>
   );

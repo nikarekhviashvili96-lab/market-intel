@@ -4,7 +4,7 @@
 // here (the daily job stores the items). Layout (D-040, owner 2026-12-08): the feed on the left; on the right a Market
 // Snapshot (the tracked ETFs' 1-day change) and the headlines by category as a donut. The category comes from keyword
 // rules on the headline (lib/news-category.ts), not from a model. Cards and category chips (owner, 2026-12-08): a
-// picture or the publisher's logo on each card; chips filter by category (?c=<name>), each with its count. SPEC-0008: a
+// picture on each card, the story's own or our library's photo for its topic (D-739); chips filter by category (?c=<name>), each with its count. SPEC-0008: a
 // card judged by the AI digest carries its sentiment chip (reason on hover); the donut shows category or sentiment
 // (?d=sentiment). SPEC-0012: a tab per region, in the section's row (layout.tsx) — Georgia shows its
 // outlets' headlines with their own four topics, the same cards, chips and donut, and the count per outlet in place of
@@ -27,20 +27,24 @@ import { SignalMark } from "@/app/components/SignalMark";
 import { CardSkeleton, PillsSkeleton, RowsSkeleton } from "@/app/components/Skeleton";
 import SourcesLine from "@/app/components/SourcesLine";
 import Pager from "@/app/components/Pager";
+import PhotoCredits from "@/app/components/PhotoCredits";
 import Updated from "@/app/components/Updated";
 import { Badge } from "@/components/ui/badge";
 import { isAiHeadline, onAiTab } from "@/lib/ai-news";
 import { formatValue } from "@/lib/format";
 import { loadSentiment, sentimentCounts } from "@/lib/load-digest";
 import { cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
-import { latestSuccess, type LoadedFeed, type SourceInfo } from "@/lib/load-feed";
+import { latestSuccess, type FeedItem, type LoadedFeed, type SourceInfo } from "@/lib/load-feed";
 import type { SeriesData } from "@/lib/load-many";
-import { categorizeItem, labelCounts, onGeorgiaTopics, type CategoryName } from "@/lib/news-category";
+import { categorizeItem, donutSlices, labelCounts, NO_TOPIC, onGeorgiaTopics, type CategoryName } from "@/lib/news-category";
+import { withoutAdverts } from "@/lib/news-adverts";
 import { splitNews } from "@/lib/news-investing";
 import { newsHref, regionOf, REGIONS, type RegionDef } from "@/lib/news-regions";
 import { ETFS, signed, signOf } from "@/lib/overview";
 import { pageCount, pageOf, pageSlice, PAGE_SIZE } from "@/lib/pager";
+import { withOwnPictures } from "@/lib/story-picture";
 import { createClient } from "@/lib/supabase/server";
+import { photoTopic, withPhotos } from "@/lib/topic-photo";
 
 /** `labels`: each item's topic when the read already knows it; `leftOut`: Global's and Investing's count (SPEC-0021). */
 type NewsRead = LoadedFeed & { labels?: CategoryName[]; leftOut?: number };
@@ -100,18 +104,24 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
   if (read.kind === "no-role") return <NoAccessCard note={region.description} />; // the region's sentence stays for an account with no role yet
   // Georgia shows its four topics only (owner, 2026-12-20): an item of no topic is left out here, after the read, so
   // the list, the chips, the donut and the outlets' counts all leave it out, for the owner and a viewer alike
-  const loaded = region.id === "georgia" ? { ...read, items: onGeorgiaTopics(read.items) } : read;
+  const loaded = region.id === "georgia" ? { ...read, items: onGeorgiaTopics(shownItems(read.items)) } : read;
   const run = latestRun([...loaded.sources.values()]);
   const updated = latestSuccess(loaded.sources.values());
   const labels = read.labels ?? loaded.items.map((it) => categorizeItem(it, region.id));
   const slices = labelCounts(labels, region.id);
   // owner only, through row-level security; without it (or if it cannot be read) the cards carry no chip
   const judged = await loadSentiment(supabase, loaded.items.map((it) => it.link)).catch(() => new Map());
-  const all = loaded.items.map((it, i) => ({ ...it, label: labels[i], sentiment: judged.get(it.link) }));
+  // the photos are chosen over the whole list, before the filter and the pages: neither can change one. An AI story whose
+  // title shows no topic is still about technology.
+  const all = withPhotos(
+    loaded.items.map((it, i) => ({ ...it, label: labels[i] === NO_TOPIC.name ? ("" as const) : labels[i], sentiment: judged.get(it.link) })),
+    (it) => (region.id === "ai" && !it.label ? "technology" : photoTopic(it.label, it.title, region.id === "georgia")),
+  );
   const moods = sentimentCounts(loaded.items.map((it) => it.link), judged);
   const keep = (c: string | null, mode: "category" | "sentiment", page = 1) => newsHref(region.id, c, mode, page);
   const mode = bySentiment && judged.size ? "sentiment" : "category";
-  const chosen = slices.find((c) => c.name === asked)?.name ?? null; // anything else: all categories
+  const topics = slices.filter((c) => c.name !== NO_TOPIC.name); // no topic: under All only
+  const chosen = topics.find((c) => c.name === asked)?.name ?? null; // anything else: all categories
   const items = chosen ? all.filter((it) => it.label === chosen) : all;
   const pages = pageCount(items.length);
   const page = pageOf(askedPage, pages);
@@ -135,7 +145,7 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
                 label="Category"
                 chips={[
                   { href: keep(null, mode), text: "All", count: all.length, current: chosen === null },
-                  ...slices.map((c) => ({
+                  ...topics.map((c) => ({
                     href: keep(c.name, mode),
                     text: c.name,
                     count: c.count,
@@ -143,7 +153,7 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
                   })),
                 ]}
               />
-              <FeedCards items={pageSlice(items, page)} now={now} label={LIST_LABEL[region.id] ?? "Market news"} pictures />
+              <FeedCards items={pageSlice(items, page)} now={now} label={LIST_LABEL[region.id] ?? "Market news"} />
               <Pager page={page} pages={pages} total={items.length} size={PAGE_SIZE} href={(n) => keep(chosen, mode, n)} />
               {read.leftOut !== undefined ? (
                 <p data-testid="left-out" className="type-meta text-ink-3">
@@ -179,7 +189,7 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
               {mode === "sentiment" ? (
                 <Donut slices={moods} label={`The ${loaded.items.length} latest headlines by the AI digest's sentiment`} />
               ) : (
-                <Donut slices={slices} label={`The ${loaded.items.length} latest headlines by category`} />
+                <Donut slices={donutSlices(slices)} label={`The ${loaded.items.length} latest headlines by category`} />
               )}
             </div>
           ) : null}
@@ -188,12 +198,17 @@ async function NewsPage({ region, searchParams }: { region: RegionDef; searchPar
       <SourcesLine credits={unnamed ? [] : [region.credit, ...priceCredits]} fred={false}>
         {/* what stood under the page title: which news the region shows, and its rules */}
         <p data-testid="news-about">{region.description}</p>
+        <PhotoCredits photos={pageSlice(items, page).map((it) => it.photo)} />
       </SourcesLine>
     </>
   );
 }
 
 type Client = Awaited<ReturnType<typeof createClient>>;
+
+/** What was read, as it may be shown (D-739): a picture only where it is the story's own — judged over all that was read,
+ *  before the split into tabs — and no advertisement. */
+const shownItems = <T extends FeedItem>(items: readonly T[], read: readonly FeedItem[] = items) => withoutAdverts(withOwnPictures(items, read));
 
 const loadFinnhub = (supabase: Client) => loadFeed(supabase, "news", ["finnhub"], FINNHUB_LIMIT, "global");
 
@@ -207,7 +222,7 @@ async function loadSplit(supabase: Client, tab: "global" | "investing", now: Dat
     loadFeed(supabase, "news", regionOf("investing").sources, NEWS_LIMIT, "investing"),
   ]);
   if (finnhub.kind === "no-role" || feeds.kind === "no-role") return { kind: "no-role" };
-  const split = splitNews(finnhub.items, feeds.items, now);
+  const split = splitNews(shownItems([...finnhub.items, ...feeds.items]), [], now);
   const items = split[tab].slice(0, NEWS_LIMIT);
   const sources = tab === "global" ? finnhub.sources : new Map([...feeds.sources, ...finnhub.sources]);
   return { kind: "readable", role: finnhub.role, items, labels: items.map((it) => it.label), leftOut: split.leftOut, sources };
@@ -222,7 +237,7 @@ async function loadAi(supabase: Client, sources: readonly string[]): Promise<Loa
   ]);
   if (own.kind === "no-role" || finnhub.kind === "no-role") return { kind: "no-role" };
   const seen = new Set<string>();
-  const items = [...own.items.filter(onAiTab), ...finnhub.items.filter((it) => isAiHeadline(it.title))]
+  const items = shownItems([...own.items.filter(onAiTab), ...finnhub.items.filter((it) => isAiHeadline(it.title))], [...own.items, ...finnhub.items])
     .sort((a, b) => b.published_at.localeCompare(a.published_at))
     .filter((it) => !seen.has(it.link) && seen.add(it.link))
     .slice(0, NEWS_LIMIT);

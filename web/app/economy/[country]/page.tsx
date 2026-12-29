@@ -6,12 +6,15 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { SectionTabs } from "@/app/components/AppNav";
+import FlagMark from "@/app/components/FlagMark";
 import { TabRow } from "@/app/components/Menu";
 import { NoAccessCard } from "@/app/components/SectionCard";
 import { PageTitle } from "@/app/components/PageTitle";
+import { BandCredit } from "@/app/components/PhotoCredits";
 import { SignalMark } from "@/app/components/SignalMark";
 import { TilesSkeleton } from "@/app/components/Skeleton";
 import { cachedCountryNews, cachedFeed as loadFeed, cachedMany as loadMany } from "@/lib/cached";
+import { bandOf, flagOf, flagsOf } from "@/lib/country-faces";
 import { COUNTRIES, countryOf, GROUP_NAMES, type Country, type CountryGroup } from "@/lib/economy/countries";
 import { listedCountries } from "@/lib/economy/listed";
 import { policyOf } from "@/lib/economy/policy-rate";
@@ -75,20 +78,24 @@ async function GroupCountry({ entry, group }: { entry: Country; group: CountryGr
   if (listed.kind === "readable" && !listed.countries.includes(entry)) notFound();
   // the row of the reader's countries under the section's tabs; one country needs none (REQ-1803)
   const row = listed.kind === "readable" && listed.countries.length > 1 ? listed.countries : [];
-  return (
-    <>
-      <CountryPage entry={entry} second={row.length ? <SectionTabs label={GROUP_NAMES[group]} tabs={row.map((c) => [`/economy/${c.slug}`, c.name])} /> : null} />
-    </>
-  );
+  const tabs = row.map((c) => [`/economy/${c.slug}`, c.name] as const);
+  return <CountryPage entry={entry} second={tabs.length ? <SectionTabs label={GROUP_NAMES[group]} tabs={tabs} flags={flagsOf(tabs)} /> : null} />;
 }
 
-/** The page's head (the owner's order of 2026-12-26): the title with the section's countries "in one row to the right
- *  of the page title" — on a phone the row follows the title — and no description under it. `second`: a group's own
- *  row of countries, which "keeps its second row", under the head. */
+/** The page's head: the title with the country's flag on its photo band (the owner's order of 2026-12-28, D-742), the
+ *  section's countries in one row under the band — "Never a photo … behind … text", so no longer at the title's right —
+ *  and no description. `second`: a group's own row of countries, which "keeps its second row", under the head. */
 function CountryPage({ entry, second = null }: { entry: Country; second?: React.ReactNode }) {
+  const flag = flagOf(entry.slug);
+  const mark = (
+    <>
+      <SignalMark size={28} section={entry.mark} label={entry.heading} className="shrink-0" />
+      {flag ? <FlagMark flag={flag} height={20} /> : null}
+    </>
+  );
   return (
     <main className="flex flex-col gap-[var(--card-gap)]">
-      <PageTitle title={entry.heading} mark={<SignalMark size={28} section={entry.mark} label={entry.heading} className="shrink-0" />} right={<TabRow section="/economy" />} />
+      <PageTitle title={entry.heading} mark={mark} band={bandOf(entry.slug)} right={<TabRow section="/economy" />} />
       {second}
       <Suspense fallback={<CountrySkeleton entry={entry} />}>
         <Blocks entry={entry} />
@@ -97,10 +104,14 @@ function CountryPage({ entry, second = null }: { entry: Country; second?: React.
   );
 }
 
+/** More than the block shows: a story's photo depends on the older ones of its topic (lib/topic-photo.ts), so the last
+ *  ones shown must not be the last ones read. */
+const COUNTRY_NEWS_READ = 60;
+
 /** The entry's one read of stored news: a region's, or one country's; null when it shows none. */
 async function newsOf(entry: Country, supabase: Awaited<ReturnType<typeof createClient>>, now: Date): Promise<StoredNews | null> {
   if (!entry.news) return null;
-  if ("country" in entry.news) return { kind: "readable", items: await cachedCountryNews(supabase, entry.news.country, now, entry.news.shown) };
+  if ("country" in entry.news) return { kind: "readable", items: await cachedCountryNews(supabase, entry.news.country, now, COUNTRY_NEWS_READ) };
   const region = newsRegionOf(entry);
   return region && loadFeed(supabase, "news", region.sources, entry.news.read, region.id);
 }
@@ -119,7 +130,17 @@ async function Blocks({ entry }: { entry: Country }) {
     newsOf(entry, supabase, now),
     policy ? policyReadOf(supabase, policy.source) : null,
   ]);
-  if (loaded.kind === "no-role") return <NoAccessCard />;
+  if (loaded.kind === "no-role") {
+    return (
+      <>
+        <NoAccessCard />
+        {/* the photo is there for everyone who has the page, and so is its credit */}
+        <div className="type-meta text-ink-3">
+          <BandCredit slug={entry.slug} />
+        </div>
+      </>
+    );
+  }
   // "What is happening" (PLAN-0014 T7): one read, not kept between requests, under the reader's own rights — and only
   // once the database has said the reader is the owner (PLAN-0014 §5 line 3). A viewer's page does not ask for it, and
   // row-level security would answer a viewer nothing.

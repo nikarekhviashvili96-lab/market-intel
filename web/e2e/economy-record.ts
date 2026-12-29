@@ -78,7 +78,10 @@ export async function collect(page: Page): Promise<PageRecord> {
     // has none, and its words depend on what is stored and on the Generate control's state. It is read by its own
     // checks (e2e/economy.spec.ts "who sees the analysis" and the two after it); everything outside it is still
     // compared whole.
-    const inMenu = (el: Element) => el.closest("header nav") !== null || el.closest('[data-block="analysis"]') !== null;
+    // Nor are the credits of the pictures (the owner's orders of 2026-12-28: topic photos, D-739, and the photo at the top,
+    // D-742): the old pages had no picture of ours, so the record cannot know them; they have checks of their own.
+    const PICTURE_CREDITS = '[data-testid="photo-credits"], [data-testid="band-credit"]';
+    const inMenu = (el: Element) => el.closest("header nav") !== null || el.closest(`[data-block="analysis"], ${PICTURE_CREDITS}`) !== null;
     // The source a figure of the key line or of the exchange-rate card names. Until 2026-12-26 it was the caption a
     // reader saw beside the tile (an attribute a reader cannot see did not count). Since the owner's order of 2026-12-26 ("sources go in one small line at the end of the page") no caption stands
     // beside such a figure: the group is read from the figure's own mark, and it counts only when a reader can still
@@ -134,7 +137,10 @@ export async function collect(page: Page): Promise<PageRecord> {
           return {
             title: text(a),
             href: a?.getAttribute("href") ?? "",
-            publisher: text(meta?.children[0]),
+            // since D-739 the photo has the place of the outlet's mark (its logo, or its initials), and the mark stands
+            // before the outlet's name, in the same element: the mark alone (data-logo) is left out here — its initials
+            // are still compared among the page's texts
+            publisher: sq([...(meta?.children[0]?.childNodes ?? [])].filter((n) => !(n instanceof Element && n.matches("[data-logo]"))).map((n) => n.textContent).join("")),
             topic: text(meta?.children[1]),
             published: time?.getAttribute("datetime") ?? "",
           };
@@ -155,7 +161,7 @@ export async function collect(page: Page): Promise<PageRecord> {
       figures,
       charts,
       lists,
-      credits: all(main, "footer p").map(text),
+      credits: all(main, "footer p").filter((p) => !inMenu(p)).map(text),
       seriesLinks: [...new Set(all(main, 'a[href^="/series/"]').map((a) => a.getAttribute("href") ?? ""))].sort(),
       links: all(main, "a[href]").filter((a) => !inMenu(a)).map((a) => a.getAttribute("href") ?? "").sort(),
       texts,

@@ -7,11 +7,15 @@
 // that scrolls sideways inside itself on a phone. No sections on the login and password-setting pages.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import FlagMark from "./FlagMark";
 import PillRow from "./PillRow";
 import { BAR_ROOM, type MenuPlace, SECTION_LOOK, currentTab, sectionAt, SEGMENT, SEGMENT_TRACK, type SeenSection, type SeenTab, under } from "@/lib/nav";
+import type { Flag } from "@/lib/country-faces";
 import SignOutButton from "./SignOutButton";
 
 type Tabs = readonly SeenTab[];
+/** The flags that stand before a tab's name, by its address (a country's; lib/country-faces.ts flagsOf). */
+type Flags = Readonly<Record<string, Flag>>;
 
 const WITHOUT_NAV = ["/login", "/auth"];
 
@@ -61,11 +65,11 @@ export function NavList({ sections, path, place }: { sections: readonly SeenSect
 
 /** A section's tab row, its tabs handed over by the server (Menu.tsx): the current tab is the one whose address is
  *  the page's (Overview is /markets itself), or the one the page lies below (lib/nav.ts currentTab). */
-export function SectionTabs({ label, tabs }: { label: string; tabs: Tabs }) {
-  return <SectionTabList path={usePathname()} label={label} tabs={tabs} />;
+export function SectionTabs({ label, tabs, flags }: { label: string; tabs: Tabs; flags?: Flags }) {
+  return <SectionTabList path={usePathname()} label={label} tabs={tabs} flags={flags} />;
 }
 
-export function SectionTabList({ path, label, tabs }: { path: string | null; label: string; tabs: Tabs }) {
+export function SectionTabList({ path, label, tabs, flags = {} }: { path: string | null; label: string; tabs: Tabs; flags?: Flags }) {
   const current = currentTab(path, tabs);
   return (
     <nav aria-label={label}>
@@ -73,6 +77,7 @@ export function SectionTabList({ path, label, tabs }: { path: string | null; lab
         {tabs.map(([href, label]) => (
           <li key={href} className="flex shrink-0">
             <Link href={href} aria-current={href === current ? "page" : undefined} className={SEGMENT}>
+              {flags[href] ? <FlagMark flag={flags[href]} height={14} /> : null}
               {label}
             </Link>
           </li>

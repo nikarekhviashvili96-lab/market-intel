@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
     deviceSizes: [256, 384],
     formats: ["image/webp"],
   },
+  // our own pictures — topic photos (web/public/news, D-739), the country pages' photos and flags (D-742): kept a day by
+  // the browser, so a page does not ask for each again
+  headers: async () => ["/news/:size(small|large)/:file*", "/country/:file*", "/flags/:file*"].map((source) => ({ source, headers: [{ key: "Cache-Control", value: "public, max-age=86400" }] })),
   // Old addresses lead to the new ones: the one list is lib/redirects.ts. "/" is the home page, Today (SPEC-0016
   // REQ-1631); /series/<id> is unchanged. Answered before the sign-in check (proxy.ts).
   redirects: async () => REDIRECTS,

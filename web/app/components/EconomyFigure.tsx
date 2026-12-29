@@ -17,12 +17,13 @@ import { cn } from "@/lib/utils";
 
 const ARROW = { 1: "▲", 0: "", [-1]: "▼" } as const;
 
-/** A change in words: its label, then an arrow and the signed value — in neutral grey whatever the sign. */
+/** A change in words: its label, then an arrow and the signed value — in neutral grey whatever the sign. On a narrow phone
+ *  the value may move under its label: the arrow is drawn in the font of the device, and some are wider than ours. */
 function NeutralChange({ change, tone }: { change: Change; tone: FigureTone }) {
   const sign = change.sign ?? 0;
   return (
-    <span data-testid="economy-change" data-sign={sign} data-tone={tone} className="inline-flex items-baseline gap-1 whitespace-nowrap">
-      <span className="text-ink-3">
+    <span data-testid="economy-change" data-sign={sign} data-tone={tone} className="inline-flex max-w-full flex-wrap items-baseline gap-x-1">
+      <span className="whitespace-nowrap text-ink-3">
         {change.short ? (
           <>
             <span className="sm:hidden">{change.short}</span>
@@ -32,7 +33,7 @@ function NeutralChange({ change, tone }: { change: Change; tone: FigureTone }) {
           change.label
         )}
       </span>
-      <span className={cn("inline-flex items-baseline gap-1 font-medium tabular-nums", changeTone(tone, sign))}>
+      <span className={cn("inline-flex items-baseline gap-1 font-medium whitespace-nowrap tabular-nums", changeTone(tone, sign))}>
         {sign !== 0 ? (
           <span aria-hidden="true" className="text-[0.75em]">
             {ARROW[sign]}

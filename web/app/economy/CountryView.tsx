@@ -13,6 +13,7 @@ import { FigureCard, FigureRow } from "@/app/components/EconomyFigure";
 import FeedCards, { type CardItem } from "@/app/components/FeedCards";
 import { BarsLineChart, LinesChart } from "@/app/components/lazy-charts";
 import { NoData } from "@/app/components/Page";
+import PhotoCredits, { BandCredit } from "@/app/components/PhotoCredits";
 import { CardSkeleton, RowsSkeleton, TilesSkeleton } from "@/app/components/Skeleton";
 import { KEY_LINE, type CaptionPart, type ChartSpec, type Country, type GroupSpec, type LineSpec, type NewsSpec, type PolicyRateSpec, type TileSpec } from "@/lib/economy/countries";
 import { policyDate, policyStale } from "@/lib/economy/policy-rate";
@@ -25,10 +26,13 @@ import { newsFrom } from "@/lib/load-country-news";
 import type { FeedItem } from "@/lib/load-feed";
 import type { SeriesData } from "@/lib/load-many";
 import { firstTab } from "@/lib/menu-list";
-import { categorize, OTHER } from "@/lib/news-category";
+import { withoutAdverts } from "@/lib/news-adverts";
+import { categorize, NO_TOPIC } from "@/lib/news-category";
 import { newsHref, REGIONS } from "@/lib/news-regions";
 import type { Point } from "@/lib/observations";
 import { buildTile, type Tile } from "@/lib/overview";
+import { withOwnPictures } from "@/lib/story-picture";
+import { photoTopic, withPhotos } from "@/lib/topic-photo";
 import { netAssetsTile, participantsTile, PORTFOLIOS, portfolioTile, weekly } from "@/lib/pension";
 import { difference, monthlyAverage, monthlyStep, monthsBefore, rowsByDate, yoy } from "@/lib/transforms";
 
@@ -61,18 +65,18 @@ export type StoredNews = { kind: "no-role" } | { kind: "readable"; items: FeedIt
 
 /** The headlines the block shows: of the last 30 days, the newest first, as many as the entry says. A region's carry
  *  their topic, and those of none — or of one the entry does not show — are left out; one country's were chosen when
- *  they were stored (lib/load-country-news.ts) and carry none. */
+ *  they were stored (lib/load-country-news.ts) and carry none. Each has its own picture or a photo for its topic, a
+ *  country with a set of its own from that set (D-739); an advertisement is not shown. */
 function headlinesOf(spec: NewsSpec | null, news: StoredNews | null, now: Date): CardItem[] {
   if (!spec || news?.kind !== "readable") return [];
   const from = newsFrom(now).getTime();
-  const recent = news.items.filter((it) => Date.parse(it.published_at) >= from);
-  if ("country" in spec) return recent.map((it) => ({ ...it, label: "" })).slice(0, spec.shown);
-  return recent
-    .flatMap((it) => {
-      const topic = categorize(it.title, spec.topics);
-      return topic === OTHER.name || (spec.only && !spec.only.includes(topic)) ? [] : [{ ...it, label: topic }];
-    })
-    .slice(0, spec.shown);
+  const recent = withoutAdverts(withOwnPictures(news.items)).filter((it) => Date.parse(it.published_at) >= from);
+  if ("country" in spec) return withPhotos(recent.map((it) => ({ ...it, label: "" })), (it) => photoTopic("", it.title)).slice(0, spec.shown);
+  const ofTopic = recent.flatMap((it) => {
+    const topic = categorize(it.title, spec.topics);
+    return topic === NO_TOPIC.name || (spec.only && !spec.only.includes(topic)) ? [] : [{ ...it, label: topic }];
+  });
+  return withPhotos(ofTopic, (it) => photoTopic(it.label, it.title)).slice(0, spec.shown);
 }
 
 /** The one line of a block with no news, the same for every country (SPEC-0018 §3); `all`: where its link leads. */
@@ -454,7 +458,7 @@ export default function CountryView({
         {!spec ? (
           <NoNews all={allNews} />
         ) : "country" in spec ? (
-          <section aria-label={spec.label}>{headlines.length ? <FeedCards items={headlines} now={now} label={spec.label} pictures={false} /> : <NoNews all={allNews} />}</section>
+          <section aria-label={spec.label}>{headlines.length ? <FeedCards items={headlines} now={now} label={spec.label} /> : <NoNews all={allNews} />}</section>
         ) : region ? (
           <section aria-label={spec.label} className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between gap-3">
@@ -475,7 +479,7 @@ export default function CountryView({
               </Link>
             </div>
             {/* its own link to all of its news stands above, so the empty line has none */}
-            {headlines.length ? <FeedCards items={headlines} now={now} label={spec.heading} pictures={false} /> : <NoNews all={null} />}
+            {headlines.length ? <FeedCards items={headlines} now={now} label={spec.heading} /> : <NoNews all={null} />}
           </section>
         ) : null}
       </div>
@@ -495,6 +499,8 @@ export default function CountryView({
           {sources.map((c) => (
             <p key={c}>{c}.</p>
           ))}
+          <BandCredit slug={entry.slug} />
+          <PhotoCredits photos={headlines.flatMap((it) => it.photo ?? [])} />
           {entry.credits.fred ? (
             <>
               <p>{FRED_API_NOTICE}</p>

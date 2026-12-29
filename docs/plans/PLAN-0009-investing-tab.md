@@ -440,3 +440,15 @@ execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
   in one tab; Global's chips), the menu tests name the fourth tab, green on #212. T10: the viewer's case in
   `web/e2e/news-radar.spec.ts` and `seesTab` in `web/tests/news-investing.test.ts`. **Left open:** T3 — the owner
   sends the numbers on the chips of Global and Investing (the agent has no login).
+- 2026-12-28 — **the owner's order of that day on news pictures (D-739) changes what the News lists and the country
+  pages show.** Every item has a picture: its own, unless three stories of its publisher share the address, else a
+  photo of our library for its topic ([[news-photos]]); never initials or a publisher's logo in its place. SPEC-0021's
+  topic "Other" of Global ends: a title shows one of eight topics (`web/lib/news-topic.ts`) or no badge, and the chips
+  follow the same names; which tab a headline stands in does not change. Georgia's Politics knows the OSCE and the like,
+  and the word "deal" alone is no longer Business. A title is shown without its publisher's name at the end; an item
+  whose address or label says it is an advertisement is not shown. Nothing stored changes. Undo: revert the commits of
+  branch `news-topic-photos`. The same order changes Today too ([[PLAN-0008-today-home-page]], SPEC-0023 REQ-2304's
+  "a headline alone, never a stand-in"): the main story always has a picture, the cited item's own unless three stories
+  of its publisher share it, else the large photo of our library for its topic, without a title or a publisher under it
+  and with a credit where the licence asks for one. The six photos of a topic are taken in turn by the day, so none
+  follows itself. The story is chosen by importance as before. One small read more, only for a story with a picture.

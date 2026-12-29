@@ -4,6 +4,7 @@
 // role is known the page holds what both roles share. Hiding an entry protects nothing: the database decides (ADR-0101).
 import { Suspense } from "react";
 import AppNav, { NavList, SectionTabList, SectionTabs } from "./AppNav";
+import { flagsOf } from "@/lib/country-faces";
 import { menuOf, SHARED_MENU } from "@/lib/menu-list";
 import { type MenuPlace, SEGMENT_ROW_HEIGHT, tabRow, type SeenSection } from "@/lib/nav";
 import { roleAnswer } from "@/lib/role";
@@ -69,6 +70,9 @@ function Row({ section, menu, live = false, waiting = false }: { section: string
     return s && tabRow(s).length ? s : null;
   };
   const seen = rowOf(menu);
-  if (seen) return live ? <SectionTabs label={seen.name} tabs={seen.tabs} /> : <SectionTabList path={null} label={seen.name} tabs={seen.tabs} />;
+  if (seen) {
+    const row = { label: seen.name, tabs: seen.tabs, flags: flagsOf(seen.tabs) };
+    return live ? <SectionTabs {...row} /> : <SectionTabList path={null} {...row} />;
+  }
   return waiting && rowOf(menuOf("owner")) ? <div aria-hidden="true" className={SEGMENT_ROW_HEIGHT} /> : null;
 }

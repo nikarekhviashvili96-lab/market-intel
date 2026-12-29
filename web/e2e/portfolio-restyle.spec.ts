@@ -3,18 +3,12 @@
 // password page, both themes, both widths), REQ-1618 (every chart series has a text label, at most five colours plus
 // Other, nothing told apart by colour alone), REQ-1642 (no uppercase style on a mixed-case label) and REQ-1616 (the
 // factsheet prints on white paper whatever the theme).
-import { expect, test, type Page } from "@playwright/test";
-import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { expect, test } from "@playwright/test";
+import { FAKE_URL } from "./fake-supabase";
+import { logIn } from "./session";
 
 const DEMO = "00000000-0000-4000-8000-0000000000d1";
 
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 
 const PAGES = [
   "/portfolio",

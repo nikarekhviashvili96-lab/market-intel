@@ -1,5 +1,11 @@
 > 2026-12-26 — from 2026-12-26 the owner's order in [OWNER-ORDER-2026-12-26.md](OWNER-ORDER-2026-12-26.md) replaces the rules below where they differ; this file is rewritten with task D-182.
 
+> 2026-12-28 — the owner's order of that day (D-742) for the country pages of Economy, and for no other page: a photo band
+> behind the title (200 px high, 120 px on a phone), under a veil of `bg` that keeps the title at 4.5:1 or better on its
+> worst pixel; a flag beside the country's name (20 px high in the title, 14 px in a tab, 1 px edge of `ink` at 24 %);
+> the countries' row under the band, no longer at the title's right. Never a photo or a flag behind other text, figures,
+> tables or charts. In code: `country-band` and `flag-mark` in `web/app/globals.css`.
+
 # Warm Desk: design spec for NR Intelligence OS
 
 > **From 2026-12-26 the owner's order of that day replaces this file's rules where they differ:**

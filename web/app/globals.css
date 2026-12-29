@@ -731,3 +731,87 @@ html[data-ov-georgia="closed"] [data-ov-block="georgia"] [data-ov-chevron] {
     overflow-wrap: anywhere;
   }
 }
+
+/*
+ * The face of a country page (the owner's order of 2026-12-28, D-742; components/PageTitle.tsx, FlagMark.tsx). The band
+ * goes from edge to edge of the page frame and starts right under the header: it takes the page's own top padding, so
+ * that the page below moves down by less than its height (120 px on a phone, 200 px from 640 px up). The title stands at its foot. The
+ * veil is the page's background colour in both themes: whole at the bottom, where the photo ends without an edge,
+ * strong under the title, nothing above it and to its right. How strong is measured, not guessed:
+ * e2e/country-faces.spec.ts reads the pixels under each title (4.5:1 on the worst one).
+ */
+.country-band {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  height: 120px;
+  margin: -1.5rem -1rem 0;
+  padding: 0 1rem 2px;
+  --veil: linear-gradient(to top, var(--bg), color-mix(in srgb, var(--bg) 84%, transparent) 14px, color-mix(in srgb, var(--bg) 68%, transparent) 38px, color-mix(in srgb, var(--bg) 28%, transparent) 58px, transparent 86px);
+}
+.country-band img:not(.flag-mark) {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0; /* a wide band is a little lower than the file: the tops of the towers and mountains stay */
+}
+.country-band::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--veil);
+}
+/* the narrowest phones: "United Kingdom" stays on one line; a second line would stand above the strong part of the veil */
+@media (max-width: 359px) {
+  .country-band h1 {
+    font-size: 22px;
+  }
+}
+[data-theme="dark"] .country-band img:not(.flag-mark) {
+  filter: brightness(0.88);
+}
+@media (min-width: 640px) {
+  .country-band {
+    height: 200px;
+    margin: -2rem -1.5rem 0;
+    padding: 0 1.5rem 14px;
+    --veil-foot: linear-gradient(to top, var(--bg), color-mix(in srgb, var(--bg) 62%, transparent) 16px, color-mix(in srgb, var(--bg) 28%, transparent) 48px, color-mix(in srgb, var(--bg) 8%, transparent) 76px, transparent 104px);
+    --veil-title: radial-gradient(ellipse 620px 170px at 144px 100%, color-mix(in srgb, var(--bg) 66%, transparent), color-mix(in srgb, var(--bg) 56%, transparent) 42%, color-mix(in srgb, var(--bg) 24%, transparent) 70%, transparent);
+    --veil: var(--veil-foot), var(--veil-title);
+  }
+}
+@media (min-width: 1024px) {
+  .country-band {
+    margin-inline: calc(-1 * var(--page-pad));
+    padding-inline: var(--page-pad);
+  }
+}
+/* a screen wider than the page: the photo ends at both sides as it ends at the bottom, without an edge */
+@media (min-width: 1200px) {
+  .country-band {
+    --veil: var(--veil-foot), var(--veil-title), linear-gradient(to right, var(--bg), transparent var(--page-pad), transparent calc(100% - var(--page-pad)), var(--bg));
+  }
+}
+.flag-mark {
+  flex: none;
+  border-radius: 2px;
+  outline: 1px solid color-mix(in srgb, var(--ink) 24%, transparent);
+  outline-offset: -1px;
+}
+@media print {
+  .country-band {
+    height: auto;
+    margin: 0;
+    padding: 0;
+  }
+  .country-band picture,
+  .country-band::after {
+    display: none;
+  }
+}

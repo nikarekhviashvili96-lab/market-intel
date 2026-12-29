@@ -4,17 +4,11 @@
 // 1440 px, light and dark: no sideways scroll, no axe violation, and screenshots under test-results/screens.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { FAKE_URL, LEFT_OUT_TITLES, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { ADVERT_TITLE, FAKE_URL, LEFT_OUT_TITLES, OSCE_TITLE, OWN_PICTURES } from "./fake-supabase";
+import { logIn } from "./session";
 
 const SCREENS = "test-results/screens";
 
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 
 async function checks(page: Page, what: string) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -179,15 +173,77 @@ test("each headline is in one News tab only, and one card stands for one title (
   expect(all).not.toContain(plain("Sample: Ten new games to stream this week"));
 });
 
-test("Global holds two topics; an old bookmark with a topic that left it opens all its headlines (SPEC-0021 AC-2111)", async ({ page }) => {
+test("Global shows its headlines' own topics and none called Other; an old bookmark with a topic that left it opens all its headlines (SPEC-0021 AC-2111)", async ({ page }) => {
   await logIn(page);
-  for (const address of ["/news/global", "/news/global?c=Markets", "/news/global?c=Companies"]) { // the oldest address keeps its topic: e2e/menu.spec.ts
+  for (const address of ["/news/global", "/news/global?c=Markets", "/news/global?c=Companies", "/news/global?c=Other"]) { // the oldest address keeps its topic: e2e/menu.spec.ts
     await page.goto(address);
     await expect(page.getByRole("list", { name: "Market news" }).locator("> li"), address).toHaveCount(10, { timeout: 30_000 });
     const chips = page.getByRole("navigation", { name: "Category" }).getByRole("link");
-    expect((await chips.allInnerTexts()).map((t) => t.replace(/[\s\d]+$/, "")), address).toEqual(["All", "Economy & policy", "Other"]);
+    expect((await chips.allInnerTexts()).map((t) => t.replace(/[\s\d]+$/, "")), address).toEqual(["All", "Economy & policy", "World & politics"]);
     await expect(chips.first(), address).toHaveAttribute("aria-current", "page");
   }
+});
+
+// D-739, the owner's order of 2026-12-28: one rule for the picture of every item, no logo, no neighbours alike
+test.describe("pictures of the News lists", () => {
+  test.beforeEach(() => fetch(`${FAKE_URL}/__fake/news?pictures=1`, { method: "POST" }));
+  test.afterEach(() => fetch(`${FAKE_URL}/__fake/news?pictures=0`, { method: "POST" }));
+
+  /** The picture of each card of a list: its address on the site, the picture route's outside address read out of it. */
+  const picturesOf = (page: Page, list: string) =>
+    page.getByRole("list", { name: list }).locator("> li > [aria-hidden=true] img").evaluateAll((all) =>
+      all.map((i) => {
+        const src = new URL(i.getAttribute("src")!, location.href);
+        return src.pathname === "/_next/image" ? src.searchParams.get("url")! : src.pathname;
+      }),
+    );
+
+  test("Global: a story's own picture or a photo of the site, never the wire's logo, no two neighbours alike, the same after a reload", async ({ page }) => {
+    const outside: string[] = [];
+    page.on("request", (r) => {
+      const url = decodeURIComponent(r.url());
+      if (/finnhub\.io/.test(url)) outside.push(url);
+    });
+    // no network here: a stand-in for what the picture route would answer for the stories' own pictures
+    await page.route("**/_next/image?*", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64"/>' }));
+    await logIn(page);
+    await page.goto("/news/global");
+    const cards = page.getByRole("list", { name: "Market news" }).locator("> li");
+    await expect(cards).toHaveCount(10);
+    const first = await picturesOf(page, "Market news");
+    expect(first.length, "every card has one").toBe(10);
+    for (const src of first) expect(OWN_PICTURES.includes(src) || /^\/news\/small\/[a-z-]+-[1-6]\.webp$/.test(src), src).toBe(true);
+    expect(first.filter((src, i) => i && src === first[i - 1])).toEqual([]);
+    expect(first.some((src) => OWN_PICTURES.includes(src)), "one of the page's stories has its own").toBe(true);
+    for (const text of await cards.allInnerTexts()) expect(text).not.toMatch(/ - Reuters|\bOther\b/);
+    await page.reload();
+    await expect(cards).toHaveCount(10);
+    expect(await picturesOf(page, "Market news")).toEqual(first);
+    await page.goto("/news/global?page=2");
+    await expect(cards.first()).toBeVisible();
+    expect((await picturesOf(page, "Market news"))[0], "nor across a page's end").not.toBe(first[9]);
+    expect(outside, "the logo is not asked for").toEqual([]);
+    // a photo below the first screen waits; one on the screen loads, from the site, and is kept by the browser
+    const photo = page.getByTestId("topic-photo").first();
+    await photo.scrollIntoViewIfNeeded();
+    await expect.poll(() => photo.evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(336);
+    await expect(photo).toHaveAttribute("loading", "lazy");
+    const answer = await page.request.get((await photo.getAttribute("src"))!);
+    expect(answer.headers()["cache-control"]).toBe("public, max-age=86400");
+  });
+
+  test("Georgia: its own photos, the OSCE under Politics, and no advertisement", async ({ page }) => {
+    await logIn(page);
+    await page.goto("/news/georgia");
+    const osce = page.getByRole("listitem").filter({ hasText: OSCE_TITLE });
+    await expect(osce).toHaveCount(1);
+    await expect(osce).toContainText("Politics");
+    await expect(page.getByText(ADVERT_TITLE)).toHaveCount(0);
+    const list = (await page.getByRole("list").filter({ has: page.getByText(OSCE_TITLE) }).last().getAttribute("aria-label"))!;
+    const shown = await picturesOf(page, list);
+    expect(shown.length).toBeGreaterThan(3);
+    for (const src of shown) expect(src).toMatch(/^\/news\/small\/ge-(?:economy|banking|politics)-[1-6]\.webp$/);
+  });
 });
 
 test.describe("switched samples", () => {

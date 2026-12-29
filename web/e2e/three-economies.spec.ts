@@ -87,7 +87,9 @@ test("the owner: four key figures with their periods and labels, the exchange ra
     const lines = await sources.locator("p").allTextContents();
     const credits = p.slug === "euro-area" ? ["Sample: European Central Bank - Data Portal statistics.", "Sample: FRED (third-party series)."] : ["Sample: FRED (third-party series).", "Sample: International Monetary Fund."];
     expect(lines.slice(0, 2), `${p.slug}: the credit lines`).toEqual(credits);
-    expect(lines.length, `${p.slug}: two credit lines, FRED's notice, the terms`).toBe(4);
+    // (and one for the photo at the top where its licence asks for it: D-742)
+    expect(lines.filter((l) => l.startsWith("Photo at the top of the page, cropped: ")).length, `${p.slug}: the photo's credit`).toBe(p.slug === "euro-area" ? 1 : 0);
+    expect(lines.length, `${p.slug}: two credit lines, FRED's notice, the terms, the photo's`).toBe(p.slug === "euro-area" ? 5 : 4);
     await expect(sources.getByRole("link", { name: "FRED Terms of Use" }), p.slug).toBeVisible();
 
     const axe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();

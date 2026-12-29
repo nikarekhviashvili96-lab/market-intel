@@ -18,7 +18,8 @@
 //   "stored markup"      a stored body full of markup and script addresses is shown as text and runs nothing.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { DEMO_PORTFOLIO, E2E_SITE_URL, FAKE_URL, SELL_PORTFOLIO, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { DEMO_PORTFOLIO, E2E_SITE_URL, FAKE_URL, SELL_PORTFOLIO } from "./fake-supabase";
+import { logIn } from "./session";
 
 const LIST = "/regulatory/newsletter";
 const NAME = "International Regulatory Review";
@@ -92,13 +93,6 @@ async function setTheme(page: Page, scheme: "light" | "dark") {
   await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
 }
 
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 
 const GENERATE = "/api/newsletter/generate";
 const RUNS = { remaining: 2, reason: "ok", nextAt: null, latest: null, phase: null };
