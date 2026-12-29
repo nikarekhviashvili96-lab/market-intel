@@ -62,11 +62,13 @@ test("the company page reads Yahoo once per cache window; every other page opens
   });
   const { id } = (await stored.json()) as { id: number };
   const NEWSLETTER = ["/regulatory/newsletter", `/regulatory/newsletter/${id}`];
+  // PLAN-0017 T5 (SPEC-0026 M-2603): the list of companies, an ordinary company and a bank — the database only
+  const COMPANIES = ["/companies", "/companies/ZZTOOL", "/companies/ZZBANK"];
 
   // PLAN-0007 T3 (SPEC-0022 REQ-2208): what the Generate form asks when it opens and at every choice — the database only
   const FORM = ["choice=since&skip=1", "choice=range&from=2026-11-24&to=2026-11-28&skip=0", "choice=month&month=2026-11&skip=1"].map((q) => `/api/newsletter/generate?${q}`);
 
-  for (const path of [...NO_OUTSIDE_CALLS, ...NEWSLETTER, ...FORM]) {
+  for (const path of [...NO_OUTSIDE_CALLS, ...NEWSLETTER, ...COMPANIES, ...FORM]) {
     const c = await countsFor(page, path);
     expect(c.rest, `${path} read its data`).toBeGreaterThan(0);
     expect(outside(c), `${path}: outside calls on open`).toBe(0);
