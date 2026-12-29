@@ -67,5 +67,15 @@
  "return_on_operating_assets@3": "1065f094ff26",
  "return_on_operating_assets_leases@3": "d98a61944c58",
  "return_without_goodwill@3": "d555271dfbf7",
- "one_off_impairment@3": "bc4f0e1e4279"
+ "one_off_impairment@3": "bc4f0e1e4279",
+ "one_off_disposals@3": "f2555b8008af",
+ "enterprise_value@3": "a8465d307437",
+ "ev_to_ebitda@3": "02632a891141",
+ "ev_to_revenue@3": "01e69b220160",
+ "market_value@3": "06541cae7bc6",
+ "enterprise_value@4": "7a6cd08fd2b0",
+ "ev_to_ebitda@4": "1fc348527927",
+ "ev_to_revenue@4": "d33c7a9f9c51",
+ "price_to_earnings@3": "d19602a9e180",
+ "free_cash_flow_yield@3": "7476eb5743b4"
 }

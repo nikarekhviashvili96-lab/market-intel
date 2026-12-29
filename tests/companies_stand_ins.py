@@ -51,9 +51,10 @@ def filings(quarter: bool = True, **changed: Any) -> Facts:
     before = {line: value for line, value in Y2024.items() if REGISTRY.lines[line].period == "date"}
     put(facts, before, "", "2024-12-31", "0000000001-26-000001", "2026-02-01", "10-K")
     put(facts, {"shares_outstanding": 10}, "", "2026-01-25", "0000000001-26-000001", "2026-02-01", "10-K")
+    put(facts, {"weighted_shares": 10}, "2025-01-01", "2025-12-31", "0000000001-26-000001", "2026-02-01", "10-K")  # the cover's count is held against it
     if quarter:
         later = ("0000000001-26-000002", "2026-05-01", "10-Q")
-        put(facts, QUARTER, "2026-01-01", "2026-03-31", *later)
+        put(facts, {**QUARTER, "weighted_shares": 10}, "2026-01-01", "2026-03-31", *later)
         put(facts, QUARTER_BEFORE, "2025-01-01", "2025-03-31", *later)
         put(facts, {"total_assets": 1600, "shares_outstanding": 10}, "", "2026-03-31", *later)
     return facts

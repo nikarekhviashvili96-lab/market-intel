@@ -418,3 +418,55 @@ invented SEC; the database tests had not run when this was written, and no real 
   figure with another one is not read.
 - 2026-12-29 — T4, after the security review (S6): **the sentence about contradicting figures names the line only when the SEC's word has
   the form of a name**. Lines our mapping does not use are no longer looked at, so a contradiction in one of them refuses no company.
+
+**The owner's decisions of 2026-12-29** (his answers of that evening; they replace the lines above where they differ, and end the "proposal" and "choice
+of the builder" of the points they name):
+
+- 2026-12-29 — T1, **the owner's decision on question 1: a line missing in a filing** (short-term investments, short-term debt, finance leases)
+  **counts as none only when the balance sheet still adds up without it**, with a note in the cell; otherwise the cell stays empty with its
+  reason. It replaces the switch `absent_parts_count_as_none`, which is gone. Built so: the printed subtotal must equal the lines we know, to the
+  dollar. Short-term investments are tested by current assets, short-term debt by current liabilities, finance leases by current and by all
+  liabilities. An "other" line in the sum is accepted for the first two. For finance leases it proves nothing (Microsoft's lie there), so
+  beside an "other" or an "accrued" line the cell stays empty.
+- 2026-12-29 — T1, **the owner's decision on the other points of T1, as built:** the eighth reason for an empty cell; pensions count as liabilities without
+  interest; growth over five years is four steps; "Investment" holds the purchases of companies and of securities; "Where the cash went" keeps its
+  three added rows.
+- 2026-12-29 — T1, **the owner's decision: the lowest multiple is the best, but a negative multiple is never "best".** It holds for every measure in "times",
+  net debt to EBITDA too: a company with more cash than debt has a negative one there and is not marked.
+
+T1 on the SEC's real answers (run 52543776715), 2026-12-29; the results stand in [[companies-first-comparison]]:
+
+- 2026-12-29 — T1: **the names are proven or marked** one by one in `ingest/companies/us_gaap.json` (version 4), and the file does not load when one is neither.
+- 2026-12-29 — T1, a choice of the builder: **interest expense** may also be the net interest before the interest income, both from the income statement;
+  that way comes before interest on debt plus interest from the lease note.
+- 2026-12-29 — T1, a choice of the builder: **depreciation and amortisation** are added from their two parts where no total is filed, with a note; such a sum never
+  replaces a filed total.
+- 2026-12-29 — T1, a choice of the builder: **preferred shares of which only the dividends are filed** are a missing amount, not none: enterprise value and
+  its multiples are empty with that reason (version 3 of them). A line filed only in part is never taken as "no line".
+- 2026-12-29 — T1: **shares outstanding** come from the cover page only; **finance leases** are added without the old doubt where the debt line's name leaves them out
+  by the SEC's own definition (replaces the note of C8).
+- 2026-12-29 — T2, open: the check of the cash flow statement's cash **fails where cash stands in a business held for sale** (four reports of the three companies);
+  the figures are right, and the check was not changed.
+
+After the figures review of 2026-12-29 (its points C1 to C6); where a line below differs from one above, it replaces it. The results stand in
+[[companies-first-comparison]]:
+
+- 2026-12-29 — T2 (C1), replaces the line "T2, open" above: **the check of the cash flow statement's cash passes where opening cash plus the change misses
+  the closing cash by exactly the cash of a business held for sale**, a line the same document files at the opening or the closing day (new line
+  `cash_held_for_sale`; rules version 2). The check says so when it passes this way. Without the line nothing changes; any other difference fails as before.
+- 2026-12-29 — T2 (C2), a choice of the builder: **a second name for the cash of the cash flow statement**, the one "including disposal group and
+  discontinued operations", is read; because the name says what it counts, the balance sheet's cash is then compared with restricted cash and the cash held
+  for sale both added, and a document that lacks one of them is "not checked". Walmart's three failures of 2021 become "not checked". The sentence of the
+  comparison that placed 1,848 in those three reports was wrong and is corrected there.
+- 2026-12-29 — T1 (C5), a choice of the builder: **the cover's count of shares is taken only within a quarter of the weighted average shares of the same
+  report** (new line `weighted_shares`); otherwise there is no count, with its reason, and a newer count that was refused is never replaced by an older one.
+  Market value, enterprise value, its two multiples, price to earnings and free cash flow yield have a new version. The limit, a quarter, was read from
+  the 84 reports of the three companies (0.98 to 1.16) and is a choice; a class holding more than three quarters of all shares passes.
+- 2026-12-29 — T1 (C4), open: **lease-adjusted EBITDA may count the amortisation of operating lease assets twice** where a company's depreciation line already
+  holds it. The SEC's data cannot show this, so nothing was built; it stands under "Not verified" with the companies to look at.
+- 2026-12-29 — T1 (C3), a proposal for the owner, not built: where finance leases are not named and the sum cannot prove their absence, **show the named debt
+  as a stand-in with the note "finance leases are not named in this filing"** instead of an empty debt block. The owner's rule is unchanged until he decides.
+- 2026-12-29 — T1 (C6): the returns on operating assets, plain and adjusted for leases, and Boeing's year 2024 were worked out by hand from the printed figures
+  and agree. One difference was found and explained: Boeing's tax rate of 2024 is the statutory one because of a changed valuation allowance that the
+  control numbers do not print.
+- 2026-12-29 — T1, as built and unchanged: a company with more cash than debt has a negative net debt to EBITDA, and it is never marked "best".

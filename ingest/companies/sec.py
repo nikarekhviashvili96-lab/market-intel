@@ -46,7 +46,7 @@ PAGES = {  # the pages the domain note quotes
     "developers": "https://www.sec.gov/about/developer-resources",
     "access": "https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data",
     "questions": "https://www.sec.gov/about/webmaster-frequently-asked-questions",
-    "privacy": "https://www.sec.gov/privacy",
+    "privacy": "https://www.sec.gov/about/privacy-information",  # where the five other pages link to; the older address did not answer on 2026-12-29
 }
 ALLOWED = tuple(map(re.compile, (
     *map(re.escape, (TICKERS, *PAGES.values())),

@@ -163,7 +163,7 @@ class _Working:
                 try:
                     return self.line(line, column)
                 except _Empty as empty:
-                    if empty.reason != NOT_REPORTED:
+                    if empty.reason != NOT_REPORTED or empty.part_missing:  # a line that is there without its whole amount is not none
                         raise
                     self.notes.append(f"the filing has no line for {line.name.lower()}")
                     return Decimal(0)
@@ -172,6 +172,9 @@ class _Working:
             case "latest":
                 line, close = self.registry.lines[ast.unparse(args[0])], self.close(column)
                 found = self.figures.latest(line.id, close.day)
+                refused = self.figures.not_taken(line.id, close.day)
+                if refused and (found is None or refused.end > found.last.end):  # a newer count was given and not taken: an older one is not shown in its place
+                    raise _Empty(NOT_REPORTED, f"{' and '.join(refused.missing)} (part of: {line.name.lower()}), {refused.end:%Y-%m-%d}", part_missing=True)
                 if found is None:
                     raise _Empty(NOT_REPORTED, line.name)
                 if found.last.end < column.at:
@@ -340,8 +343,9 @@ def business(registry: Registry, company: Company) -> Business:
 
 
 def best(measure: Measure, results: Sequence[Result]) -> list[int]:
-    """The places of the best value in a row, more than one when they are equal; none without a better direction."""
-    values = [result.value for result in results if result.value is not None]
+    """The places of the best value in a row, more than one when they are equal; none without a better direction. Of multiples the
+    lowest is the best, but a negative one never is (the owner, 2026-12-29)."""
+    values = [result.value for result in results if result.value is not None and not (measure.unit == "times" and result.value < 0)]
     if measure.better == "none" or len(values) < 2:
         return []
     top = max(values) if measure.better == "high" else min(values)
