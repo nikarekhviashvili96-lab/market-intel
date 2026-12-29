@@ -38,4 +38,15 @@ fi
 # One stream, in the order written: gate.py shows the last 15 lines of the standard output followed by the error
 # output, and the test server's error lines (15 and more) pushed the failed checks' own lines (D-086,
 # web/e2e/failure-lines.ts) out of sight — the red runs of 2026-12-23 named no check.
-timeout 1500 npm run --silent e2e 2>&1
+#
+# Two halves (the owner, 2026-12-29): the whole suite had come to 24 of its 25 minutes, so GitHub's check runs it on two
+# machines, E2E_HALF=1/2 on the one and 2/2 on the other (.github/workflows/gates.yml; its last job needs both, and
+# tests/test_browser_halves.py holds the pair together). Playwright itself deals the files out, so every check is in
+# exactly one half. Without E2E_HALF the whole suite runs, as before; any other value is a failure, never a smaller run.
+half=()
+case "${E2E_HALF:-}" in
+  "") ;;
+  1/2 | 2/2) half=(-- "--shard=$E2E_HALF") ;;
+  *) echo "e2e: E2E_HALF is '$E2E_HALF'; only 1/2 and 2/2 are known, so no browser check ran" >&2; exit 2 ;;
+esac
+timeout 1500 npm run --silent e2e ${half[@]+"${half[@]}"} 2>&1
