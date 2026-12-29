@@ -1,8 +1,12 @@
-# Companies (SPEC-0026; PLAN-0017 T0): the proof of the SEC's data on Microsoft, Walmart and Boeing. Started by hand only
-# (Actions → companies → Run workflow); no schedule, no database, no AI model. T4 adds a second mode to this file.
+# Companies (SPEC-0026; PLAN-0017 T0, T4). Started by hand only (Actions → companies → Run workflow); no schedule, no AI
+# model. Two modes, a job each:
+#   prove — the proof of the SEC's data on Microsoft, Walmart and Boeing; no database, the answers are a file to download
+#   read  — reads the companies the owner asked for and stores their figures, checks and measures; with `refresh` ticked,
+#           the companies already on the site too. No company is named here, in the inputs or in the log.
 #
-# It holds one secret, SEC_CONTACT: the line that tells the SEC who is asking, which its pages ask every script to send.
-# Only the one step that asks the SEC holds it, and the code refuses to start when it is empty.
+# Both hold SEC_CONTACT, the line that tells the SEC who is asking, which its pages ask every script to send; "read" also
+# holds INGEST_DATABASE_URL, the address the daily job writes through. Each is given to the one step that needs it, and the
+# code refuses to start when one is empty. The site's cache is not told after "read": no page keeps a row of Companies.
 #
 # The repository, its run pages and its logs are public, and so is an artifact to anyone signed in to GitHub. The log
 # holds fixed words, counts and names of tags (ingest/companies/prove.py). GitHub hides a secret in its logs only, and
@@ -12,7 +16,8 @@
 #
 # A run is never run again: "Re-run" would ask the SEC the same questions once more under an old start, and the last
 # answers would replace the first; a new start is one press. It also stops when GitHub's debug log is on, because that
-# public log shows more of a step than these comments promise.
+# public log shows more of a step than these comments promise. The log of "read" holds fixed words and counts only
+# (ingest/companies/job.py): never a company, a figure, an address or the text of an error.
 name: companies
 run-name: companies ${{ inputs.mode }}
 
@@ -20,10 +25,14 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: prove asks the SEC about three companies and stores nothing on the site
+        description: prove asks the SEC about three companies and stores nothing on the site; read stores the companies asked for on the site
         type: choice
-        options: [prove]
+        options: [prove, read]
         default: prove
+      refresh:
+        description: "Only with read: also read again the companies already on the site"
+        type: boolean
+        default: false
 
 cache-mode: none
 
@@ -72,3 +81,33 @@ jobs:
           path: ${{ runner.temp }}/companies-proof
           retention-days: 7
           if-no-files-found: warn
+
+  read:
+    if: inputs.mode == 'read'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Stop when this is a run again (a Companies run is never run again)
+        if: github.run_attempt != 1
+        run: |
+          echo "companies: stopped, because a Companies run is never run again; start a new one"
+          exit 1
+      - name: Stop when GitHub's debug log is on (the log is public)
+        if: runner.debug == '1'
+        run: |
+          echo "companies: stopped, because debug logging is on; start a new run without it"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: The project's .venv from the pinned ingest/requirements.txt
+        run: bash scripts/setup_venv.sh
+      - name: Read the companies and store them (a refusal of the SEC ends the asking, not the run)
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+          INGEST_DATABASE_URL: ${{ secrets.INGEST_DATABASE_URL }}
+          COMPANIES_REFRESH: ${{ inputs.refresh }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.companies.job'

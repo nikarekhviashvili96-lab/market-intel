@@ -380,3 +380,41 @@ written: no database runs on the laptop, and GitHub's check runs them only on a 
   database must refuse a new figure for a document and mapping version the owner has already confirmed.
 - 2026-12-29 — T3, after the security review (U1): Supabase's `service_role` is named in the revokes. The older schemas do not name
   it; nothing in this plan uses it ([[ADR-0101-data-and-access-model]]: neither the job nor the site), so the narrower text was taken.
+
+T4, the job (`ingest/companies/job.py`, its SQL in `store.py`) and the mode "read", choices of the builder of 2026-12-29. Built on an
+invented SEC; the database tests had not run when this was written, and no real company has been read:
+
+- 2026-12-29 — T4: **the last seven years of reports** are read, by their filing date: five years and those their growth needs. A
+  stored row can never be deleted, so the older ones are not stored without a use; they can be read later.
+- 2026-12-29 — T4: **a report is read once per version of our mapping.** When the SEC later gives other figures for a stored report,
+  the first ones stay and the company's line in the list says for how many reports this is so.
+- 2026-12-29 — T4: **ten a day** counts the companies added since midnight in Tbilisi; a new reading of one that is there does not
+  count. The eleventh waits, is told so once a day, and is read by a run of a later day. One that failed is tried again by the next run.
+- 2026-12-29 — T4: **which company is financial** is told by its industry code: 60 bank, 63 insurer, 61, 62, 64 and 67 other (not
+  6794, patent owners); real estate operators (65) are ordinary. The codes are from memory until T0's run. A company without a
+  code is refused with a sentence, so that no bank is ever calculated as an ordinary company.
+- 2026-12-29 — T4: **a financial company, or one under other accounting rules, is added with its name and no filing**, so the list has
+  no "latest filing" date for it (REQ-2625). The newest report decides the rules; a 20-F or 40-F is "not covered yet" even in US rules.
+- 2026-12-29 — T4: **the stored close** is the newest quoted close of `markets.price_basis`, in US dollars only: it holds finished days
+  and prices only. A ticker without such rows gets "no stored price", also where the site has only an adjusted close.
+- 2026-12-29 — T4: **the last twelve months are always stored**, with a note where they equal the fiscal year; otherwise an old quarter
+  would stay the newest after the year's report. A result is stored again only when it differs from the newest one.
+- 2026-12-29 — T4: **the fingerprint of a filing** is that of the SEC's whole answer it was first read from (all reports of a company come
+  in one answer), so the reports of one reading share it.
+- 2026-12-29 — T4: **a refusal of the SEC, and bad data of one company, leave the run green** and stand in the list; a fault of our code or
+  of the database turns it red. A line or measure changed without a new version stops the run before the SEC is asked.
+- 2026-12-29 — T4: **the site's cache is not told** after a run: its fixed list of tags has none for Companies, and the call needs a third
+  secret. T5 reads these rows without the cache, as Research does, or adds a tag and this step. The industry proposal is T6's,
+  the peers' T7's; the job writes neither.
+- 2026-12-29 — T4, after the security review (S1): **a company with more than seven years can hold is refused whole**, before anything is
+  stored: over 100 reports, 30,000 figures (parts named as missing count too), 5,000 checks, or a value with more than 15 digits
+  before the point or 12 after it. Reckoned, not measured: about 29 reports in seven years, some 40 with amendments; about 200 figures
+  a report at most, 6,000 to 8,000 in all; about 1,000 checks; a sum in dollars has at most 13 digits. T0's run shows whether this holds.
+- 2026-12-29 — T4, after the security review (S2): **both answers of the SEC must name the company asked for**; one that names another
+  company, or none, is refused. The field's name (`cik`) is from memory until T0's run.
+- 2026-12-29 — T4, after the security review (S3): **a report dated later than tomorrow (UTC) is left out**, and the company's line in the
+  list says how many were. One that is only a day ahead is read, since the day begins earlier in Tbilisi.
+- 2026-12-29 — T4, after the security review (S5): **a filing's number is taken only in the SEC's own form** (10, 2 and 6 digits); a
+  figure with another one is not read.
+- 2026-12-29 — T4, after the security review (S6): **the sentence about contradicting figures names the line only when the SEC's word has
+  the form of a name**. Lines our mapping does not use are no longer looked at, so a contradiction in one of them refuses no company.

@@ -1,0 +1,360 @@
+"""The job of Companies (SPEC-0026 REQ-2602, REQ-2603, REQ-2622, REQ-2625; ADR-0119; PLAN-0017 T4): python -m ingest.companies.job
+
+It takes the companies the owner asked for that have no finished reading and, when COMPANIES_REFRESH is "true", also those already
+on the site. For each it asks the SEC two things, the company's record and its figures, and stores the figures, the audit
+checks and the measures in ONE transaction: a company is stored whole or not at all. How it went is a row of
+companies.readings, in a plain sentence the owner reads on the site.
+
+A refusal or silence of the SEC ends the asking, not the run: the companies left are marked "could not be refreshed", and the
+exit code is 0. One company's bad data ends only that company's reading. The exit code is 1 when a setting is missing, a
+definition changed without a new version, or this code or the database failed.
+
+THE LOG IS PUBLIC: fixed words, counts and the kind of a fault; never a company, a ticker, a figure or the text of an error.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import json
+import logging
+import os
+import re
+import sys
+import uuid
+from collections import Counter
+from collections.abc import Callable, Sequence
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from ingest.companies import audit, measures, registry, sec
+from ingest.companies.figures import (
+    CORE, Column, Document, Figure, Figures, TooMuch, TwoValues, accounting_rules, from_sec, is_stand_in, until)
+from ingest.companies.prove import names as names_only
+from ingest.companies.store import Asked, Row, Store
+
+MOST_A_DAY = 10  # companies added (REQ-2602); a new reading of one that is there does not count
+MOST_CHECKS = 5_000  # of one reading: eight kinds over at most four periods of some 30 reports are about 1,000
+HISTORY = dt.timedelta(days=7 * 366)  # reports filed longer ago are not read: five years, and the years their growth needs
+TBILISI = ZoneInfo("Asia/Tbilisi")
+CURRENCY = "USD"
+STORED, UNKNOWN, ALREADY, LIMIT, NOT_REFRESHED, FAILED = (
+    "stored", "unknown ticker", "already on the site", "day limit reached", "could not be refreshed", "failed")
+FISCAL_YEAR, TWELVE_MONTHS = "fiscal year", "last twelve months"
+SAME_AS_YEAR = "the same as the fiscal year: no quarterly report has followed it yet"
+
+NO_SUCH_TICKER = "The SEC's list has no company with this ticker."
+IS_THERE = "This company is already on the site."
+ENOUGH_TODAY = f"{MOST_A_DAY} companies were already added today; this one waits for a run on another day."
+BANKS = "A financial company: it comes with the banks' method, and no figures are stored."
+NOT_COVERED = "Not covered yet: the company does not file annual and quarterly reports under US accounting rules."
+NO_LIST = "The SEC's list of tickers could not be used, so the company could not be looked up."
+NO_FIGURES = "The SEC has no figures in structured form for this company."
+NO_REPORT = "The SEC's figures hold no annual or quarterly report of the last seven years in US dollars."
+NOT_ABOUT_IT = "The SEC's answer names another company, or none; nothing of it was used."
+TOO_MUCH = "The SEC's figures hold more, or longer numbers, than seven years of a large company's reports can; nothing of them was stored."
+CONTRADICTION = "The SEC's figures contradict themselves: one report gives two values for one line and period."
+NO_INDUSTRY = "The SEC's record names no industry code, so it cannot be told whether this is a financial company."
+NO_YEAR_END = "The SEC's record does not say when the fiscal year ends."
+OTHER_SHAPE = "The SEC's figures have another shape than the one expected."
+OUR_FAULT = "The reading failed through a fault of the site, not of the company; nothing of it was stored."
+
+# SIC codes of finance: the first two digits → what it is. From memory, like every name of the SEC's data until T0's run. Real
+# estate operators (65) are ordinary companies here.
+FINANCIAL = {"60": "bank", "63": "insurer", "61": "other", "62": "other", "64": "other", "67": "other"}
+NOT_FINANCIAL = ("6794",)  # patent owners and lessors
+DETAILS = ("name", "ticker", "year_end_month", "kind", "financial_kind", "accounting_rules", "industry_code")
+_TICKER = re.compile(r"[A-Z0-9][A-Z0-9.-]{0,14}")  # as the tables take it
+
+
+class Refused(Exception):
+    """This company cannot be read; the text is one of our own sentences, for the owner."""
+
+
+class Stop(Exception):
+    """The run does not go on; the text is one of our own fixed sentences, so the public log may hold it."""
+
+
+def financial_kind(industry_code: str) -> str | None:
+    code = industry_code.zfill(4)
+    return None if code in NOT_FINANCIAL else FINANCIAL.get(code[:2])
+
+
+def fingerprint(*of: Any) -> str:
+    return hashlib.sha256(json.dumps(of, default=str).encode()).hexdigest()
+
+
+class Job:
+    """One run. Only the tests give another clock."""
+
+    def __init__(self, store: Store, reader: sec.Reader, found: registry.Registry, names: registry.Mapping,
+                 now: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)) -> None:
+        self.store, self.reader, self.registry, self.names, self.now = store, reader, found, names, now
+        self.numbers: dict[str, int] | None = None  # ticker → the SEC's number, asked once in a run
+        self.faults: Counter[str] = Counter()  # the kinds of our own failures
+
+    def run(self, refresh: bool) -> int:
+        self.definitions()
+        waiting, there = self.store.waiting(), self.store.on_the_site() if refresh else []
+        print(f"companies: asked for {len(waiting)}, to be read again {len(there)}", flush=True)
+        ends: Counter[str] = Counter()
+        silent = ""  # why the SEC is asked nothing more
+        for one in [*waiting, *there]:
+            started = self.now()
+            try:
+                if silent:
+                    raise sec.Stopped(silent)
+                end = self.read(one, started)
+            except sec.Stopped as exc:
+                silent, end = str(exc), NOT_REFRESHED
+                self.say(one, started, end, f"Nothing new was read: {exc}. What was stored before stays.")
+            except (Refused, sec.NotRead) as exc:
+                end = FAILED
+                self.say(one, started, end, str(exc) if isinstance(exc, Refused) else f"The SEC's answer could not be used: {exc}.")
+            except Exception as exc:  # noqa: BLE001 — the next company is still read; its text could hold anything
+                end = FAILED
+                self.faults[type(exc).__name__] += 1
+                self.say(one, started, end, OUR_FAULT)
+            ends[end] += 1
+        for end, count in sorted(ends.items()):
+            print(f"companies: {end}: {count}")
+        if silent:
+            print(f"companies: the SEC was asked nothing more: {silent}")
+        for kind, count in sorted(self.faults.items()):
+            print(f"companies: a fault of this code or of the database ({kind}): {count}")
+        return 1 if self.faults else 0
+
+    def say(self, one: Asked, started: dt.datetime, outcome: str, detail: str | None = None, company: uuid.UUID | None = None) -> None:
+        self.store.add("readings", [{"addition_id": one.addition, "company_id": company or one.company, "started_at": started,
+                                     "ended_at": max(self.now(), started), "outcome": outcome, "detail": detail[:1000] if detail else None}])
+
+    # ── the registries ──
+    def definitions(self) -> None:
+        """Every line and measure of the files, each version once. A row that says something else under the same version stops the
+        run: one version would then have two definitions (REQ-2616)."""
+        version = self.registry.version[0]
+        lines = [{"id": line.id, "version": version, "name": line.name, "meaning": line.meaning, "unit": line.unit, "statement": line.statement,
+                  "period": line.period, "one_off": line.one_off} for line in self.registry.lines.values()]
+        rows = [{"id": one.id, "version": one.version, "label": one.label, "words": one.words, "expression": one.expression, "unit": one.unit,
+                 "fits": list(one.fits), "places": list(one.places), "better": one.better, "source": one.source,
+                 "fingerprint": self.registry.fingerprint(one.id)} for one in self.registry.measures.values()]
+        with self.store.transaction():
+            for table, wanted in (("lines", lines), ("measure_definitions", rows)):
+                self.store.add(table, wanted, once=True)
+                stored = [row for number in {row["version"] for row in wanted} for row in self.store.rows(table, list(wanted[0]), "version", number)]
+                if any(row not in stored for row in wanted):
+                    raise Stop("a line or a measure changed without a new version")
+
+    # ── one company ──
+    def read(self, one: Asked, started: dt.datetime) -> str:
+        """Reads and stores one company and says how it ended; what is refused or fails is raised, and nothing of it is stored."""
+        ticker, cik = one.ticker.replace(".", "-"), one.cik  # the SEC and the stored prices write BRK-B
+        if cik is None:
+            cik = self.number(ticker)
+            there = self.store.company_of(cik) if cik else None
+            midnight = self.now().astimezone(TBILISI).replace(hour=0, minute=0, second=0, microsecond=0)
+            if cik is None or there:
+                end, detail = (ALREADY, IS_THERE) if there else (UNKNOWN, NO_SUCH_TICKER)
+                self.say(one, started, end, detail, there)
+                return end
+            if self.store.added_since(midnight) >= MOST_A_DAY:
+                assert one.addition
+                if not self.store.refused_since(one.addition, midnight):
+                    self.say(one, started, LIMIT, ENOUGH_TODAY)
+                return LIMIT
+        about = sec.parsed(self.reader.get(sec.submissions(cik)))
+        if not sec.is_about(about, cik):
+            raise Refused(NOT_ABOUT_IT)
+        record = sec.record_of(about)
+        try:
+            body = self.reader.get(sec.company_facts(cik))
+        except sec.NotThere:
+            raise Refused(NO_FIGURES) from None
+        facts = sec.parsed(body)
+        if not sec.is_about(facts, cik):
+            raise Refused(NOT_ABOUT_IT)
+        details, found, late = self.understood(record, facts, cik, ticker, one)
+        with self.store.transaction():
+            company = one.company
+            if company is None:
+                # "US" is the register that gave the number, not where the company sits
+                [(company,)] = self.store.add("companies", [{"addition_id": one.addition, "country": "US", "cik": str(cik)}], "id")
+            if self.store.details(company, DETAILS) != details:
+                self.store.add("company_details", [{"company_id": company, **details}])
+            detail = self.figures(company, found, hashlib.sha256(body).hexdigest(), details["ticker"]) if found else (
+                BANKS if details["kind"] == "financial" else NOT_COVERED)
+            self.say(one, started, STORED, " ".join(filter(None, (detail, left_out(late)))) or None, company)
+        return STORED
+
+    def number(self, ticker: str) -> int | None:
+        if self.numbers is None:
+            self.numbers = {}
+            self.numbers = sec.ticker_numbers(sec.parsed(self.reader.get(sec.TICKERS)))
+        if not self.numbers:
+            raise Refused(NO_LIST)
+        return self.numbers.get(ticker)
+
+    def understood(self, record: sec.Record, facts: Any, cik: int, ticker: str, one: Asked) -> tuple[Row, Figures | None, int]:
+        """What the company is, its figures where stage 1 calculates with them (REQ-2622), and how many reports were left out for their date."""
+        if not record.industry_code:
+            raise Refused(NO_INDUSTRY)
+        financial = financial_kind(record.industry_code)
+        today = self.now().date()  # in UTC; no place where a report is filed or read is more than a day ahead of it
+        found = None
+        try:
+            facts, late = until(facts, today + dt.timedelta(days=1))
+            rules = accounting_rules(facts)
+            if rules is None:
+                raise Refused(" ".join(filter(None, (NO_REPORT, left_out(late)))))
+            if rules == "us_gaap" and not financial:
+                found = from_sec(facts, cik, self.registry.lines, self.names, today - HISTORY)
+        except (KeyError, TypeError, AttributeError):
+            raise Refused(OTHER_SHAPE) from None
+        except TwoValues as exc:  # which is right cannot be told
+            raise Refused(contradiction(exc.name)) from None
+        except TooMuch:
+            raise Refused(TOO_MUCH) from None
+        if found is not None and not any(self.registry.lines[figure.line].unit == "money" for figure in found.all):
+            raise Refused(NO_REPORT)
+        if found is not None and len(audit.run(found, self.registry.lines)) > MOST_CHECKS:
+            raise Refused(TOO_MUCH)
+        month = record.year_end_month or (found.years[-1].end_month if found and found.years else None)
+        if month is None:
+            raise Refused(NO_YEAR_END)
+        if one.company and ticker not in record.tickers:  # it was renamed; a ticker the owner has just typed is his word
+            ticker = next((name for name in record.tickers if _TICKER.fullmatch(name)), ticker)
+        return dict(zip(DETAILS, (record.name, ticker or None, month, "financial" if financial else "ordinary", financial, rules, record.industry_code),
+                        strict=True)), found, late
+
+    # ── its figures ──
+    def figures(self, company: uuid.UUID, found: Figures, print_: str, ticker: str | None) -> str | None:
+        """Stores what is new, then checks and calculates on the figures as they are stored. Gives back what the owner must know."""
+        of: dict[Document, list[Figure]] = {}
+        for figure in found.all:
+            of.setdefault(figure.document, []).append(figure)
+        stored, version = self.store.documents(company), self.names.version
+        new = sorted((document for document in of if document.id not in stored), key=lambda document: (document.filed, document.id))
+        ids = dict(self.store.add("documents", [self.document(company, document, of[document], print_) for document in new], "source_id, id"))
+        ids |= {number: document.id for number, document in stored.items() if document.mapping_version < version}  # read under an older mapping
+        self.store.add("figures", [{
+            "company_id": company, "document_id": ids[figure.document.id], "way": "sec", "mapping_version": version, "line_id": figure.line,
+            "line_version": self.registry.version[0], "segment": figure.segment, "period_start": figure.start, "period_end": figure.end, "value": figure.value,
+            "unit": (unit := self.registry.lines[figure.line].unit), "currency": CURRENCY if unit == "money" else None, "kind": "structured",
+            "place": figure.place, "note": figure.note or None} for figure in found.all if figure.document.id in ids])
+
+        numbers, kept = {}, {}
+        for number, source, kind, filed, link, amends, form, line, value, start, end, segment, place, note in self.store.figures(company):
+            document = Document(source, kind, filed, link, amends, form=form)
+            figure = Figure(line, value, end, document, place, start, segment, note or "", is_stand_in(place, note or "", self.names))
+            numbers[figure] = number
+            kept.setdefault(source, set()).add(figure)
+        differ = sum(kept.get(document.id) != set(read) for document, read in of.items())
+        whole = Figures(numbers, [gap for gap in found.gaps if gap.document.id in kept])
+        checks = self.check(company, whole)
+        self.measure(company, measures.Company("ordinary", whole, self.store.close(ticker) if ticker else None, audit.failed(checks)), numbers)
+        return (f"The SEC now gives other figures for {differ} of the reports already stored; the figures stored first were kept." if differ else None)
+
+    def document(self, company: uuid.UUID, document: Document, found: Sequence[Figure], print_: str) -> Row:
+        start, end = own_period(found)
+        return {"company_id": company, "way": document.way, "source_id": document.id, "link": document.link, "form": document.form, "kind": document.kind,
+                "is_amendment": document.amends, "period_start": start, "period_end": end, "filed": document.filed, "accounting_rules": "us_gaap",
+                "currency": CURRENCY, "fingerprint": print_}
+
+    def check(self, company: uuid.UUID, figures: Figures) -> list[audit.Check]:
+        checks, stored = audit.run(figures, self.registry.lines), self.store.documents(company)
+        self.store.add("checks", [{
+            "company_id": company, "document_id": stored[check.document.id].id, "mapping_version": stored[check.document.id].mapping_version,
+            "rules_version": audit.RULES_VERSION, "name": check.name, "period_start": check.start, "period_end": check.end, "status": check.status,
+            "difference": check.difference, "because": check.because or None} for check in checks], once=True)
+        return checks
+
+    def measure(self, company: uuid.UUID, about: measures.Company, numbers: dict[Figure, int]) -> None:
+        """Every measure for five fiscal years and the last twelve months. A result that says what the newest stored one says is
+        not stored again; its fingerprint holds the one before it, so that a result that comes back is the newest again."""
+        twelve = about.figures.last_twelve_months()
+        columns: list[tuple[str, Column | None]] = [*((FISCAL_YEAR, year) for year in about.figures.years[-5:]), (TWELVE_MONTHS, twelve)]
+        before = self.store.results(company)
+        rows, rests = [], {}
+        for basis, column in columns:
+            for one in self.registry.measures.values():
+                result = measures.calculate(self.registry, about, one.id, column)
+                used = sorted({numbers[reported.last] for reported in result.figures})
+                row = {"measure_id": one.id, "measure_version": one.version, "unit": one.unit, "basis": basis,
+                       "fiscal_year": column.fiscal_year if column else None, "period_start": first_day(column), "period_end": column.at if column else None,
+                       "value": result.value, "currency": CURRENCY if one.unit == "money" and result.value is not None else None,
+                       "reason": result.reason or None, "detail": result.detail or None, "restated": result.restated,
+                       "notes": [*result.notes, *([SAME_AS_YEAR] if column and basis == TWELVE_MONTHS and not column.is_last_twelve_months else [])],
+                       "failed_checks": list(dict.fromkeys(check.name for check in result.failed_checks))}
+                close = about.close if result.value is not None and self.uses_close(one.id) else None
+                row |= {"close_day": close.day if close else None, "close_price": close.value if close else None}
+                chain = before.get((one.id, basis, row["fiscal_year"] if basis == FISCAL_YEAR else None), [])
+                if chain and chain[-1] == fingerprint(row, used, chain[-2:-1]):
+                    continue
+                row["fingerprint"] = fingerprint(row, used, chain[-1:])
+                rows.append({"company_id": company, **row})
+                rests[row["fingerprint"]] = used
+        stored = self.store.add("measures", rows, "id, fingerprint")
+        self.store.add("measure_figures", [{"measure_id": measure, "figure_id": figure, "company_id": company}
+                                           for measure, print_ in stored for figure in rests[print_]])
+
+    def uses_close(self, measure: str) -> bool:
+        tree = self.registry.measures[measure].tree
+        return registry.calls(tree, "close") or any(self.uses_close(name) for name in registry.names_in(tree) if name in self.registry.measures)
+
+
+def left_out(late: int) -> str:
+    return f"Reports left out because their filing date is still to come: {late}." if late else ""
+
+
+def contradiction(name: str) -> str:
+    """The source's word for the line only in the form of a name: it comes from outside and is shown to the owner."""
+    return f"{CONTRADICTION.removesuffix('.')} ({name})." if names_only([name]) else CONTRADICTION
+
+
+def first_day(column: Column | None) -> dt.date | None:
+    """Of the twelve months themselves, not of the fiscal year they are worked out from."""
+    if column is None:
+        return None
+    return column.before + dt.timedelta(days=1) if column.to_date and column.before else column.start
+
+
+def own_period(found: Sequence[Figure]) -> tuple[dt.date | None, dt.date]:
+    """The period one report is about: the longest that ends last among its main flows; without any, among what it has."""
+    within = [figure for figure in found if figure.end <= figure.document.filed]
+    flows = [figure for figure in within if figure.start]
+    chosen = [figure for figure in flows if figure.line in CORE] or flows or [figure for figure in within if figure.line != "shares_outstanding"] or within
+    if not chosen:
+        raise Refused("One of the reports holds only figures of days after it was filed.")
+    end = max(figure.end for figure in chosen)
+    return min((figure.start for figure in chosen if figure.start and figure.end == end), default=None), end
+
+
+# ── the start ──────────────────────────────────────────────────────────────────────────────────────────────────────
+def connect(url: str) -> Any:
+    import psycopg
+
+    return psycopg.connect(url, autocommit=True, connect_timeout=20)
+
+
+def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")  # type: ignore[union-attr]  # L-001
+    logging.getLogger("psycopg").setLevel(logging.CRITICAL + 1)  # it writes the text of a failed rollback to stderr by itself
+    try:
+        reader = sec.Reader(sec.contact_line())
+        url = os.environ.get("INGEST_DATABASE_URL", "").strip()
+        if not url:
+            raise Stop("INGEST_DATABASE_URL is not set")
+        found = registry.load()
+        names = registry.mapping(found.lines)
+        with connect(url) as conn:
+            return Job(Store(conn), reader, found, names).run(os.environ.get("COMPANIES_REFRESH") == "true")
+    except (sec.NoContact, Stop) as exc:
+        print(f"companies: stopped, nothing was read: {exc}")
+    except Exception as exc:  # noqa: BLE001 — its text could hold the database's address, and the log is public
+        print(f"companies: stopped by a fault of this code or of the database ({type(exc).__name__})")
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

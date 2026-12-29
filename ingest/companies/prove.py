@@ -102,9 +102,7 @@ Figure = tuple[str, dict[str, Any]]  # its tag as "us-gaap:Assets", and the figu
 
 def ciks(tickers: Any) -> dict[str, int]:
     """Ticker → the SEC's number, for our companies found in the list."""
-    rows = tickers.values() if isinstance(tickers, dict) else tickers if isinstance(tickers, list) else ()
-    return {row["ticker"]: row["cik_str"] for row in rows
-            if isinstance(row, dict) and row.get("ticker") in COMPANIES and type(row.get("cik_str")) is int}
+    return {ticker: cik for ticker, cik in sec.ticker_numbers(tickers).items() if ticker in COMPANIES}
 
 
 def figures(facts: Any) -> list[Figure]:

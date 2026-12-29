@@ -15,6 +15,7 @@ from decimal import Decimal
 from ingest.companies.figures import Document, Figure, Figures
 from ingest.companies.registry import Line
 
+RULES_VERSION = 1  # raised when a check itself changes: every report is then checked again (companies.checks.rules_version)
 PASSED, FAILED, NOT_CHECKED = "passed", "failed", "not checked"
 BALANCE = "the balance sheet balances"
 CASH_FLOWS = "the cash flows add up to the change in cash"

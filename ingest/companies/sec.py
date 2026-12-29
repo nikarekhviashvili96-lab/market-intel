@@ -9,7 +9,8 @@ It asks only for the addresses of ALLOWED and follows no redirect. "Not there" (
 a server's failure or silence stops this reader for good: every later question raises the same Stopped and sends nothing.
 
 FROM MEMORY, NOT FROM A PAGE WE READ: the addresses of the ticker list and of the two data services, and the names of the
-fields in their answers (here and in ingest/companies/prove.py). The first run of the proof shows whether they are right.
+fields in their answers: of the ticker list and of a company's record in the last part of this file, of the figures in
+ingest/companies/figures.py; the proof's own questions are in ingest/companies/prove.py. Its first run shows whether they are right.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ import re
 import time
 import zlib
 from collections.abc import Callable
+from dataclasses import dataclass
 from decimal import Decimal
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 from typing import Any
@@ -237,3 +239,51 @@ def parsed(body: bytes) -> Any:
         return json.loads(body, parse_float=Decimal)
     except (ValueError, RecursionError):
         raise NotRead("the answer is not JSON") from None
+
+
+# ── what the answers hold: every name of a field here is from memory ────────────────────────────────────────────────
+@dataclass(frozen=True)
+class Record:
+    """What the SEC says of a company itself."""
+
+    name: str
+    tickers: tuple[str, ...]
+    industry_code: str  # its SIC code; empty when the record carries none
+    year_end_month: int | None
+
+
+def ticker_numbers(answer: Any) -> dict[str, int]:
+    """Ticker → the SEC's number, from its ticker list; nothing when the list has another shape."""
+    rows = answer.values() if isinstance(answer, dict) else answer if isinstance(answer, list) else ()
+    return {row["ticker"]: row["cik_str"] for row in rows
+            if isinstance(row, dict) and isinstance(row.get("ticker"), str) and type(row.get("cik_str")) is int and 0 < row["cik_str"] < 10**10}
+
+
+def is_about(answer: Any, cik: int) -> bool:
+    """Whether an answer names the number that was asked for; one that names none is about nobody."""
+    number = answer.get("cik") if isinstance(answer, dict) else None
+    if isinstance(number, str) and re.fullmatch(r"[0-9]{1,10}", number):  # the record writes it as a text, with leading zeros
+        number = int(number)
+    return type(number) is int and number == cik
+
+
+def record_of(answer: Any) -> Record:
+    if not isinstance(answer, dict) or not isinstance(answer.get("name"), str) or not (name := _plain(answer["name"])):
+        raise NotRead("the company's record has another shape than the one expected")
+    tickers = answer.get("tickers")
+    code = str(answer.get("sic") or "").strip()
+    return Record(name[:300], tuple(one for one in tickers if isinstance(one, str)) if isinstance(tickers, list) else (),
+                  code if re.fullmatch(r"[0-9]{3,4}", code) else "", _year_end(answer.get("fiscalYearEnd")))
+
+
+def _plain(text: str) -> str:
+    return " ".join("".join(letter if letter.isprintable() else " " for letter in text).split())
+
+
+def _year_end(text: Any) -> int | None:
+    """The month of "0630"; a year of 52 or 53 weeks that ends in a month's first seven days belongs to the month before,
+    as in figures.Column."""
+    if not isinstance(text, str) or not re.fullmatch(r"(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])", text):
+        return None
+    month = int(text[:2])
+    return month if int(text[2:]) > 7 else (month - 2) % 12 + 1
