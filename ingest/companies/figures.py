@@ -1,8 +1,8 @@
 """A company's figures as reported (ADR-0119 §1; SPEC-0026 REQ-2603; PLAN-0017 T1): each with its document, its place in it, its
 period and its date, and the choice between two reports of one figure — the newest filing wins, the first value stays.
 
-`from_sec` turns the SEC's company facts into these figures through the mapping file. The names of the SEC's fields are from
-memory, as in ingest/companies/prove.py, until its first run.
+`from_sec` turns the SEC's company facts into these figures through the mapping file. The names of the SEC's fields were seen in
+its answers of 2026-12-29 (docs/domain/companies-sources.md).
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from decimal import Decimal
+from itertools import combinations
 from typing import Any
 
 from ingest.companies.registry import Line, Mapping, Way
@@ -281,7 +282,8 @@ def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Map
     stand there for the same period; a figure without a filing date, a form or a number is not taken at all. Where every way
     lacks something, no figure is made, and the parts that are missing are kept by name. Reports filed before `since` are left out.
     TooMuch when there is more of anything than the ceilings above."""
-    known = set().union(*map(names.tags, names.ways.values()))
+    of_lines = set().union(*map(names.tags, names.ways.values()))
+    known = of_lines | names.beside
     documents: dict[str, Document] = {}
     values: dict[tuple[str, str], dict[str, dict[tuple[dt.date | None, dt.date], Decimal]]] = {}  # (document, unit) → tag → period → value
     for space, tag, unit, row in _rows(facts):
@@ -310,7 +312,18 @@ def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Map
                     gaps.append(Gap(line.id, start, end, document, got.names))
                 if len(found) + len(gaps) > MOST_FIGURES:
                     raise TooMuch
+        gaps += _shown(document, values, found, names)
     return Figures(found, gaps)
+
+
+def _shown(document: Document, values: dict[tuple[str, str], dict[str, dict[tuple[dt.date | None, dt.date], Decimal]]], found: list[Figure],
+           names: Mapping) -> Iterator[Gap]:
+    """The lines of which this document gives no amount and yet shows that they are there."""
+    stand = values.get((document.id, UNITS["money"]), {})
+    for line, (missing, tags) in names.shown_by.items():
+        given = {figure.end for figure in found if figure.document == document and figure.line == line}
+        for end in sorted({end for tag in tags for (_, end), value in stand.get(tag, {}).items() if value} - given):
+            yield Gap(line, None, end, document, (missing,))
 
 
 @dataclass(frozen=True)
@@ -335,7 +348,7 @@ class _Reading:
 
     def line(self, line: str) -> _Taken | _Lacking:
         lacking = []
-        for lenient in (False, True) if self.names.absent_is_none else (False,):  # a way without a gap always comes first
+        for lenient in (False, True):  # a way without a gap always comes first
             for way in self.names.ways[line]:
                 got = self.way(way, lenient)
                 if isinstance(got, _Taken):
@@ -376,10 +389,19 @@ class _Reading:
             if isinstance(got, _Taken):
                 return _Taken(got.value, got.tags, (*got.notes, part.note), got.stand_in) if part.note else got
             lacking.append(got)
-        if lenient and part.may_be_absent and not (self.names.tags(part.ways) | set(part.unless)) & set(self.stand):
-            return _Taken(Decimal(0), (), (f"the filing names no {part.name}: {COUNTED_AS_NONE}",), True)
+        if lenient and part.adds_up and not (self.names.tags(part.ways) | {*part.unless, *part.not_beside}) & set(self.stand) and all(map(self.adds_up, part.adds_up)):
+            return _Taken(Decimal(0), (), (f"the filing names no {part.name}, and its balance sheet adds up without it: {COUNTED_AS_NONE}",), True)
         inner = next((got for got in lacking if got.some and all(got.names)), None)
         return inner or _Lacking((part.name,), any(got.some for got in lacking))
+
+    def adds_up(self, total: str) -> bool:
+        """Whether the subtotal equals its named lines, to the dollar. One filed under a name we do not know leaves them short."""
+        if total not in self.stand:
+            return False
+        lines = [next((self.stand[name] for name in names if name in self.stand), Decimal(0)) for names in self.names.sums[total].lines]
+        perhaps = [self.stand[name] for name in self.names.sums[total].perhaps if self.stand.get(name)]
+        left = self.stand[total] - sum(lines)
+        return any(sum(some) == left for many in range(len(perhaps) + 1) for some in combinations(perhaps, many))
 
 
 def _of_a_size(value: Decimal) -> bool:

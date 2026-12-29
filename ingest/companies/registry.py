@@ -262,19 +262,35 @@ class Part:
 
     name: str
     ways: tuple[Way, ...]
-    may_be_absent: bool = False  # counts as none where the filing does not name it, once Mapping.absent_is_none is on
+    adds_up: tuple[str, ...] = ()  # the subtotals that must add up without it before it counts as none; no name: it never does
+    not_beside: tuple[str, ...] = ()  # lines that may hold it unnamed, beside which the sums prove nothing
     unless: tuple[str, ...] = ()  # tags that show the piece is there under another name
     note: str = ""  # what must be said beside a figure it is a piece of
 
 
 @dataclass(frozen=True)
+class Sum:
+    """A printed subtotal of the balance sheet and the lines it is made of (the owner's decision of 2026-12-29)."""
+
+    lines: tuple[tuple[str, ...], ...]  # of each the first name that stands in the filing
+    perhaps: tuple[str, ...]  # a line of the sheet at one company, only a note at another
+
+
+@dataclass(frozen=True)
 class Mapping:
     version: int
-    proof: str  # "unproven", or where and when the names were seen in real filings
+    proof: str  # where and when the names were seen in real filings
     ways: dict[str, tuple[Way, ...]]
     parts: dict[str, Part]
     notes: dict[str, str]  # tag → what must be said beside a figure taken from it
-    absent_is_none: bool  # the owner's question 1 of PLAN-0017; the one switch, in the file
+    sums: dict[str, Sum]  # by the subtotal's own tag
+    shown_by: dict[str, tuple[str, tuple[str, ...]]]  # line → what is missing, and the tags over a period that show the line is there
+
+    @property
+    def beside(self) -> set[str]:
+        """The tags that make no figure, and only say something about one."""
+        return {tag for total, one in self.sums.items() for tag in (total, *one.perhaps, *(name for names in one.lines for name in names))} | {
+            tag for part in self.parts.values() for tag in (*part.unless, *part.not_beside)} | {tag for _, tags in self.shown_by.values() for tag in tags}
 
     def tags(self, ways: tuple[Way, ...]) -> set[str]:
         """Every tag the ways can lead to."""
@@ -287,17 +303,23 @@ def mapping(lines: dict[str, Line], path: Path = FOLDER / "us_gaap.json") -> Map
         raise RegistryError(f"{path.name} does not say whether its names are proven")
     if wrong := set(found["lines"]) ^ set(lines):
         raise RegistryError(f"{path.name} and the lines differ: {', '.join(sorted(wrong))}")
+    sums = {total: Sum(tuple(tuple(names.split(" | ")) for names in row["lines"]), tuple(row["perhaps"])) for total, row in found.get("sums", {}).items()}
     parts: dict[str, Part] = {}
     for part, row in found.get("parts", {}).items():
-        if set(row) - {"name", "ways", "may_be_absent", "unless", "note"} or not row.get("name") or not _ID.fullmatch(part):
+        if set(row) - {"name", "ways", "adds_up", "not_beside", "unless", "note"} or not row.get("name") or not _ID.fullmatch(part):
             raise RegistryError(f"{path.name}: the part {part!r} is not whole")
-        parts[part] = Part(row["name"], _ways(row.get("ways"), part, parts), row.get("may_be_absent") is True, tuple(row.get("unless", ())), row.get("note", ""))
+        parts[part] = Part(row["name"], _ways(row.get("ways"), part, parts), tuple(row.get("adds_up", ())), tuple(row.get("not_beside", ())),
+                           tuple(row.get("unless", ())), row.get("note", ""))
+        if unknown := set(parts[part].adds_up) - set(sums):
+            raise RegistryError(f"{path.name}: {part!r} names an unknown subtotal: {', '.join(sorted(unknown))}")
     ways = {line: _ways(texts, line, parts) for line, texts in found["lines"].items()}
-    if type(found.get("absent_parts_count_as_none")) is not bool:
-        raise RegistryError(f"{path.name} does not say whether an absent part counts as none")
-    names = Mapping(found["version"], found["proof"], ways, parts, found.get("notes", {}), found["absent_parts_count_as_none"])
+    shown_by = {line: (row["missing"], tuple(row["tags"])) for line, row in found.get("shown_by", {}).items()}
+    names = Mapping(found["version"], found["proof"], ways, parts, found.get("notes", {}), sums, shown_by)
     if unknown := set(names.notes) - set().union(*map(names.tags, ways.values())):
         raise RegistryError(f"{path.name}: a note for a tag no line uses: {', '.join(sorted(unknown))}")
+    proven, unproven, used = set(found.get("proven", {})), set(found.get("unproven", ())), set().union(names.beside, *map(names.tags, ways.values()))
+    if wrong := (proven ^ unproven) ^ used | proven & unproven:
+        raise RegistryError(f"{path.name}: neither proven nor unproven, or both, or not used: {', '.join(sorted(wrong))}")
     return names
 
 

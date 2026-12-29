@@ -109,8 +109,10 @@ def test_the_stored_figures_are_read_back_as_they_were_read_from_the_sec(world: 
 
 def test_a_part_counted_as_none_is_known_as_a_stand_in_from_its_note() -> None:
     facts: dict[str, Any] = {"facts": {}}
-    put(facts, {"cash": 5}, "", "2025-12-31", "0000000011-26-000009", "2026-02-01", "10-K")
-    for figure in from_sec(facts, 1, REGISTRY.lines, replace(NAMES, absent_is_none=True)).all:
+    put(facts, {"cash": 5, "current_assets": 5}, "", "2025-12-31", "0000000011-26-000009", "2026-02-01", "10-K")
+    read = from_sec(facts, 1, REGISTRY.lines, NAMES).all
+    assert any("counted as none" in figure.note for figure in read)
+    for figure in read:
         assert job.is_stand_in(figure.place, figure.note, NAMES) == figure.stand_in, figure.line
 
 

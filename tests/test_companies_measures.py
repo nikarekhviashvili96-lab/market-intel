@@ -379,6 +379,17 @@ def test_the_best_of_a_row_is_marked_as_the_registry_says() -> None:
     assert alone.best["cover"] == [] and alone.best["net_debt_to_ebitda"] == [0, 1]
 
 
+def test_a_negative_multiple_is_never_the_best() -> None:
+    def row(measure: str, *values: str | None) -> list[int]:
+        about = REGISTRY.measures[measure]
+        return M.best(about, [M.Result(measure, about.version, None, None if value is None else Decimal(value)) for value in values])
+
+    assert row("price_to_earnings", "-4", "20", "15") == [2] and row("net_debt_to_ebitda", "-1.2", "0.8", "2") == [1]
+    assert row("cover", "-3", "-9") == [] and row("ev_to_ebitda", "-4", "20") == []  # one value alone is not the best of anything
+    assert row("ev_to_ebitda", "0", "3") == [0]
+    assert row("operating_margin", "-0.2", "-0.1") == [1]  # no multiple: the smaller loss is better
+
+
 def test_compare_takes_two_to_four_and_the_period_is_one_for_all() -> None:
     one = company([*five_years(), *half_years()])
     for wrong in (1, 5):

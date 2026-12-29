@@ -163,7 +163,7 @@ class _Working:
                 try:
                     return self.line(line, column)
                 except _Empty as empty:
-                    if empty.reason != NOT_REPORTED:
+                    if empty.reason != NOT_REPORTED or empty.part_missing:  # a line that is there without its whole amount is not none
                         raise
                     self.notes.append(f"the filing has no line for {line.name.lower()}")
                     return Decimal(0)
@@ -340,8 +340,9 @@ def business(registry: Registry, company: Company) -> Business:
 
 
 def best(measure: Measure, results: Sequence[Result]) -> list[int]:
-    """The places of the best value in a row, more than one when they are equal; none without a better direction."""
-    values = [result.value for result in results if result.value is not None]
+    """The places of the best value in a row, more than one when they are equal; none without a better direction. Of multiples the
+    lowest is the best, but a negative one never is (the owner, 2026-12-29)."""
+    values = [result.value for result in results if result.value is not None and not (measure.unit == "times" and result.value < 0)]
     if measure.better == "none" or len(values) < 2:
         return []
     top = max(values) if measure.better == "high" else min(values)
