@@ -98,18 +98,21 @@ export function IndustryBlock({ page: { company, industry, years } }: { page: Pa
           ))}
           {sources.map(({ name, link, read, labels }) => (
             <p key={labels.join()}>
-              Compared with, for {labels.join("; ")}:{" "}
+              The comparison for {labels.join("; ")} was read on {read}:{" "}
               {link ? (
                 <a href={link} {...SOURCE_LINK} className={LINK}>
                   {name}
                 </a>
               ) : (
-                name
+                `${name}.`
               )}
-              , read {read}.
             </p>
           ))}
-          <Draft on={draft} />
+          {draft ? (
+            <p>
+              <Draft on />
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -123,7 +126,7 @@ function Measure({ measure, label }: { measure: PlaybookMeasure; label: string }
   const parts: [string, React.ReactNode][] = [
     ...(measure.sentence ? [["What it says", said(measure.sentence)] as [string, string]] : []),
     ["Formula", measure.formula],
-    ["Where it comes from", `${upper(measure.kind)}. ${measure.comes_from}`],
+    ["Where it comes from", measure.sentence ? measure.comes_from : `${upper(measure.kind)}. ${measure.comes_from}`],
     ...(measure.waits ? [["Why it is empty", measure.waits] as [string, string]] : []),
     ["When it misleads", measure.misleads],
     ["What to look at next", measure.next],
@@ -145,15 +148,14 @@ function Measure({ measure, label }: { measure: PlaybookMeasure; label: string }
           <div>
             <dt className="type-meta text-ink-3">For comparison</dt>
             <dd>
-              Totals of US groups, {reference.as_of}: {reference.groups.map((one) => `“${one.group}” ${one.cell}`).join("; ")}. Source:{" "}
+              Totals of US groups, {reference.as_of}: {reference.groups.map((one) => `“${one.group}” ${one.cell}`).join("; ")}. A company sees only the groups of its own industry code. Read on {formatDate(reference.date)}:{" "}
               {link ? (
                 <a href={link} {...SOURCE_LINK} className={LINK}>
                   {reference.name}
                 </a>
               ) : (
-                reference.name
+                `${reference.name}.`
               )}
-              , read {formatDate(reference.date)}. A company sees only the groups of its own industry code.
             </dd>
           </div>
         ) : null}

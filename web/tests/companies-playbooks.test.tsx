@@ -120,11 +120,11 @@ describe("the industry on the page", () => {
   });
   it("under them once: no level, why there is no comparison, and the source of each comparison with its link and day", () => {
     const notes = part(doc, "industry-notes")!;
-    expect([...notes.querySelectorAll("p")].map((p) => p.textContent)).toEqual([
+    expect([...notes.querySelectorAll("p")].map((p) => p.textContent).slice(0, -1), "and the mark").toEqual([
       "No level: no source gives one, and the owner has set none.",
       "No reference: no published figure found that is counted as ours is. This holds for: Customer advances as a share of revenue; Capital expenditure as a share of depreciation.",
-      "Compared with, for Inventory as a share of revenue: Aswath Damodaran, New York University, Stern School of Business: data by US industry group, read Dec 29, 2026.",
-      "Compared with, for Research and development as a share of revenue: Aswath Damodaran, New York University, Stern School of Business: data by US industry group, read Dec 29, 2026.",
+      "The comparison for Inventory as a share of revenue was read on Dec 29, 2026: Aswath Damodaran, New York University, Stern School of Business: data by US industry group",
+      "The comparison for Research and development as a share of revenue was read on Dec 29, 2026: Aswath Damodaran, New York University, Stern School of Business: data by US industry group",
     ]);
     expect([...notes.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["wcdata", "margin"].map((name) => `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/${name}.html`));
   });

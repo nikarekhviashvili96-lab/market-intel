@@ -550,3 +550,27 @@ when the lines or measures change); no real company and no real database has bee
 - 2026-12-29 — T5: **the invented sample** is made again with one command (`python -m tests.companies_site_sample`), and
   `tests/test_companies_site_sample.py` is red while it is out of date.
 - 2026-12-29 — T5: on a phone the one table with six columns ("All measures") **scrolls inside its own box**; no other table does at 375 px.
+
+T6, second half (the playbooks on the company's page: `web/app/companies/Industry.tsx`, `IndustryChoice.tsx`, `actions.ts`,
+`web/lib/companies/playbooks.ts`), choices of the builder of 2026-12-29. Built and looked at on the invented company only; where a line
+differs from one of T5 above, it replaces it:
+
+- 2026-12-29 — T6: **the industry stands in Quality and debt**, last: the playbook, why it was proposed or "Your choice", and the button
+  "Change". It is no longer "not set yet" on the page. The list page still writes a proposal of `none` as the word "none".
+- 2026-12-29 — T6: **the owner's choice** opens in a window with the five playbooks, each with the companies it is for, and "No playbook"; a
+  second playbook is behind one more tap. It is a new row in his name; the role, the value and that the company is no bank are checked on
+  the server, and the database's own rule stands behind that. It cannot be handed back to the system: rows are never deleted.
+- 2026-12-29 — T6: **with two playbooks** a measure that stands in both is shown once, under the first.
+- 2026-12-29 — T6: **said once under the table, not at each measure**: that there is no level, why some have no comparison, and the source of
+  each comparison with its link and the day it was read.
+- 2026-12-29 — T6: **"draft"** stands beside the playbook's title, at each measure, at those notes, and on the playbook under "More detail".
+  It hangs on the file's status alone. There the owner reads the playbook of this company; the other four stand on companies that have them.
+- 2026-12-29 — T6: **a playbook has no field "meaning"**; what a measure means is read from its sentence with the figure left open
+  ("What it says: … took …% of revenue in the fiscal year").
+- 2026-12-29 — T6: **no playbook has a level, so the page has no place for one**; a test is red when the first one comes.
+- 2026-12-29 — T6: **percentages are rounded from the stored decimal itself**, everywhere on these pages, as Python does; before, a half could
+  fall the other way in a cell than in the sentence under it.
+- 2026-12-29 — T6: **the site's copy of the playbooks** (`web/lib/companies/playbooks/`, `industries.json`) is held equal to `ingest/companies/`
+  by a test; a changed file is copied by hand.
+- 2026-12-29 — T6: "Worked out from" lists the figures in the order of our lines, one line's newest period first.
+- 2026-12-29 — T6: **the invented company** now has inventory and research, and the industry code 3490, so that a comparison can be seen.

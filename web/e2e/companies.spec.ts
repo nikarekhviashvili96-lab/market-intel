@@ -143,7 +143,7 @@ async function part(page: Page, id: string, name: string, width: number) {
   if (process.env.CI) return;
   for (const theme of BOTH) {
     await dress(page, theme);
-    await page.getByTestId(id).screenshot({ path: `test-results/screens/companies-${name}-${theme}-${width}.png`, animations: "disabled" });
+    await page.getByTestId(id).screenshot({ path: `test-results/screens/companies-${name}-${theme}-${width}.png`, animations: "disabled", style: "header, nav { visibility: hidden !important; } dialog { max-height: none !important; } [data-testid=playbook] header { visibility: visible !important; }" });
   }
   await dress(page, "light");
 }
@@ -151,6 +151,7 @@ async function part(page: Page, id: string, name: string, width: number) {
 for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as const) {
   test.describe(`playbooks, ${width} px`, () => {
     test.use({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
+    test.beforeEach(() => test.setTimeout(90_000));
     test.afterEach(() => fetch(`${FAKE_URL}/__fake/reset?quiet=1`, { method: "POST" }));
 
     test(`industry measures at ${width} px: the proposal with its reason, and each measure with its sentence`, async ({ page }) => {

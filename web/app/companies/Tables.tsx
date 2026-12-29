@@ -92,8 +92,8 @@ export function YearTable({ label, rows, periods, under }: { label: string; rows
                   )}
                 </tr>
                 {under ? (
-                  <tr role="row" className="border-b last:border-b-0">
-                    <td role="cell" colSpan={periods.length + 1} className="pb-3 text-left" data-under={row.id}>
+                  <tr role="row" className="border-b last:border-b-0" style={{ background: "transparent" }}>
+                    <td role="cell" colSpan={periods.length + 1} className="pt-1 pb-3 text-left font-sans normal-nums" data-under={row.id}>
                       {under[n]}
                     </td>
                   </tr>

@@ -80,8 +80,13 @@ function Choice({ company, playbook, second, options, none, title, close }: Prop
         {radio("playbook", none, "No playbook", null, first, () => choose(none))}
       </fieldset>
       {first !== null && first !== none ? (
-        <details open={second !== null} className="border-t">
-          <summary className="flex min-h-11 cursor-pointer items-center font-semibold">A second playbook, for a company of two businesses</summary>
+        <details open={second !== null} className="group/second border-t">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-semibold [&::-webkit-details-marker]:hidden">
+            <span aria-hidden="true" className="inline-block w-3 text-ink-2 group-open/second:rotate-90">
+              ›
+            </span>
+            A second playbook
+          </summary>
           <fieldset className="flex flex-col divide-y divide-[var(--rule)]">
             <legend className="sr-only">Second playbook</legend>
             {radio("second", null, "No second one", null, other, () => setOther(null))}
