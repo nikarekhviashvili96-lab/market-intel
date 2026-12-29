@@ -50,6 +50,7 @@ QUOTED = {  # the domain note's sentences, in its words
         "API aggregates one fact for each reporting entity that is last filed",
         "The APIs are updated in real-time as filings are disseminated.",
         "the xbrl APIs are updated with a typical processing delay of under a minute.",
+        "Apply to the entire filing entity",
         "data.sec.gov does not support Cross Origin Resource Scripting (CORS).",
         "Automated access must comply with SEC.gov's Privacy and Security Policy, as described in the Developer FAQs.",
     ),
@@ -73,7 +74,8 @@ QUOTED = {  # the domain note's sentences, in its words
     "questions": (
         "Please declare your user agent in request headers:",
         "Note that our current maximum access rate is 10 requests per second.",
-        "All Government-created content on sec.gov and EDGAR public filing content are free to access and reuse.",
+        "All Government-created content on sec.gov and EDGAR public filing content are free to access and reuse. See Website Dissemination for our permissions policy.",
+        "Very little. Examples include stock art photos used to illustrate various sec.gov pages.",
     ),
     "privacy": (
         "limit users to a total of no more than 10 requests per second",

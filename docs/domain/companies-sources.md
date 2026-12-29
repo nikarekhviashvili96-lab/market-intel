@@ -55,17 +55,26 @@ Read at `https://www.sec.gov/data-research/sec-markets-data/financial-statement-
 - Its warning: "we cannot guarantee the accuracy of the data sets." "they are not a substitute for such filings."
   "Investors should review the full Commission filings before making any investment decision."
 
-**Not verified (questions the plan's first task answers on real companies):**
+**Answered on 2026-12-29 on three real companies** (run 52543776715 of the proof, `ingest/companies/prove.py`: Microsoft, Walmart, Boeing;
+five pages were saved whole, and the sentences of sections 1 to 3 that the proof looks for, `QUOTED` in that file, were found in them word for word):
 
-- Whether the company-facts service carries figures **by segment** (figures the company tags with a segment), or only
-  company totals. The page read does not say. If it does not, which SEC source does (the "Financial Statement and
-  Notes" data sets were not read).
-- Whether a company's record carries an **industry code**, and which. The page names "current name, former name, and
-  stock exchanges and ticker symbols" and says "such as".
-- Whether each figure carries the filing it came from, its form, its period and its filing date — needed for "every
-  figure shows its source and date", for restated figures and for amended filings. Not stated on the page read.
-- Which names the filings' structured data use for operating lease liabilities, operating lease cost, interest
-  expense and share-based pay, and how many companies report each. Nothing was read about it.
+- **Segments are not carried.** 0 of 33,058 figures of Microsoft, 0 of 25,528 of Walmart and 0 of 34,924 of Boeing name a segment. The
+  service's page gives the reason: a fact must "Use a non-custom taxonomy (e.g. us-gaap, ifrs-full, dei, or srt)" and "Apply to the entire filing
+  entity". So a figure a company files only under a name of its own, or only for a part of itself, is missing too. The owner's options
+  and our recommendation: [[companies-first-comparison]], "Segments". The page of the data sets says of them: "a new field 'segments' has been
+  added" (December 2024), and that they hold "the numeric data from the primary financial statements"; the data sets themselves were not opened.
+- **A company's record carries an industry code**: the fields `sic` and `sicDescription`. Microsoft 7372, Walmart 5331, Boeing 3721.
+- **Each figure carries its filing, form, period and filing date.** Its fields are `accn` (the filing's number), `form`, `start` and `end`
+  (only `end` for an amount at a day), `filed`, `fy`, `fp`, `frame` and `val`.
+- **The company's number, `cik`**, stands in both answers: as text with leading zeros in the record ("0000789019"), as a number in the figures (789019).
+- **The names for leases, interest and share-based pay**, seen at these companies in annual or quarterly reports: `OperatingLeaseLiability` with its parts
+  `…Current` and `…Noncurrent`; `OperatingLeaseCost`; `OperatingLeaseWeightedAverageDiscountRatePercent`; `ShareBasedCompensation`; interest expense
+  under a different name at each: `InterestExpenseNonoperating` (Microsoft), `InterestExpenseDebt` (Walmart, on debt only), `InterestAndDebtExpense`
+  (Boeing). Which company files which of our names: `proven` in `ingest/companies/us_gaap.json`.
+
+**Not verified:**
+
+- How many companies report each name: three were read.
 - The accounting standard's own text on leases (what an operating lease liability and an operating lease cost are)
   was not read; the lease adjustment in intent §7 question 5 is a proposal, not a recorded fact.
 
@@ -98,8 +107,13 @@ Read at `https://www.sec.gov/privacy` (the part "Internet Security Policy"):
 - "limit users to a total of no more than 10 requests per second" … "regardless of the number of machines used to
   submit requests". "We reserve the right to block IP addresses that submit excessive requests."
 - After a block: "Once the rate of requests has dropped below the threshold for 10 minutes" (the sentence was returned
-  in part; how access resumes is to be read in full by the plan's first task).
+  in part).
 - "this policy may change as the SEC manages SEC.gov".
+
+**Still open, 2026-12-29: how access resumes after a block.** The page has moved: run 52543776715 did not get it at the address above, and the
+other five pages link to `https://www.sec.gov/about/privacy-information`. That address now stands in the code and has not been read. None of the five
+saved pages has the sentence, in these words or in others; for an "Access Denied" message the webmaster's page says to write to the SEC, with
+"the text of the error message" and the "IP address". Our reader does not depend on the answer: when it is refused it asks nothing more in that run.
 
 What follows for us — a decision of the specification, not a fact: the reader declares a name and a contact address in
 every request, stays far below 10 requests a second, and asks only for what it needs. **Which contact line the site
@@ -110,15 +124,20 @@ repository.
 
 Read at `https://www.sec.gov/about/webmaster-frequently-asked-questions`:
 
-- "All Government-created content on sec.gov and EDGAR public filing content are free to access and reuse."
+- "All Government-created content on sec.gov and EDGAR public filing content are free to access and reuse. See Website Dissemination for our
+  permissions policy." To "Is any of the content not free to reuse?" the page answers: "Very little. Examples include stock art photos used to
+  illustrate various sec.gov pages." (both read whole in the page saved on 2026-12-29)
 
 Read at `https://www.sec.gov/privacy` (the part "Website Dissemination"):
 
 - "is considered public information and may be copied or further distributed by users of the web site without the
   SEC's permission". "Please consider appropriate citation to the SEC as the source."
 
-**Not verified:** the beginning of that sentence — what exactly "is considered public information" — was not returned;
-the plan's first task reads the whole sentence. A company's own text inside a filing (its descriptions, its wording)
+**What is public information, 2026-12-29:** answered in other words by the webmaster's page above: the government's own content and "EDGAR public filing
+content", which is what our figures are.
+
+**Not verified:** the beginning of the older sentence — what exactly "is considered public information" — since the page has moved
+(section 2). A company's own text inside a filing (its descriptions, its wording)
 is the company's writing: the FAQ's sentence covers "EDGAR public filing content", but whether long passages may be
 shown to others was not looked into. The specification quotes short passages only and shows the pages to the owner
 alone.
