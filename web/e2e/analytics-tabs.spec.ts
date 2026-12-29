@@ -7,7 +7,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { FAKE_URL, ONE_LOT_PORTFOLIO, SELL_PORTFOLIO, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL, ONE_LOT_PORTFOLIO, SELL_PORTFOLIO } from "./fake-supabase";
+import { logIn } from "./session";
 
 const DEMO = "00000000-0000-4000-8000-0000000000d1";
 const ANALYTICS = `/portfolio/analytics?p=${DEMO}`;
@@ -30,14 +31,6 @@ const hrefOf = (key: Key) => (key === "overview" ? ANALYTICS : `${ANALYTICS}&tab
 const clickedSearch = (key: Key) => `?p=${DEMO}&w=3Y${key === "overview" ? "" : `&tab=${key}`}`;
 const card = (page: Page, key: Key) => page.locator(`main section[aria-label="${tabOf(key)[2]}"]`).first();
 const tabLink = (page: Page, key: Key) => page.locator('nav[aria-label="Analytics view"] a', { hasText: new RegExp(`^${tabOf(key)[1]}$`) });
-
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 
 /** Requests to the site itself that are not its static files: what "asking the server" means here. */
 function serverRequests(page: Page) {

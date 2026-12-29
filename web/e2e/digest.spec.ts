@@ -3,19 +3,11 @@
 // digest page (context, Our read, changes, What the market thinks, risks, trends, no archive and no dated address — the owner's order of 2026-12-27; light and dark), a News sentiment chip with its reason, the donut by category and by sentiment, at 375
 // and 1440 px with no sideways scroll, and a screenshot of each for the PR.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { logIn } from "./session";
 
 const SCREENS = "test-results/screens";
 // the sample VIX of the 2026-11-20 close (e2e/fake-supabase.ts VIXES[8])
 const VIX_ON_20TH = "18.90";
-
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 
 /** An element screenshot scrolls the page: keep the sticky top bar from covering the card's first line. */
 async function unstickHeader(page: Page) {

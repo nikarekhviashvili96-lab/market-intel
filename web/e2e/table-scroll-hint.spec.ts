@@ -5,7 +5,7 @@
 // 2. Holdings at 1440 px: the small note of "Total gain" stands on a line of its own under the value, and the table
 //    still fits its card's width.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { logIn } from "./session";
 
 const DEMO = "00000000-0000-4000-8000-0000000000d1";
 
@@ -17,14 +17,6 @@ const TABLES: [string, string, string][] = [
   ["Watchlist", "/portfolio", '[data-testid="watchlist"]'],
   ["Holdings", `/portfolio/portfolios?p=${DEMO}`, '[data-testid="holdings"]'],
 ];
-
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 /** The box the table scrolls in: its nearest ancestor that scrolls sideways. [what is hidden to the right, its right edge] */

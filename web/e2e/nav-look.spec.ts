@@ -6,19 +6,12 @@
 //  f) the header's Signal mark runs its thinking animation while a page is loading (see the second half of this file).
 // It also takes the pictures of one Markets page, one Portfolio page and Analytics at 375 and 1440 px in both themes.
 import { expect, test, type Page } from "@playwright/test";
-import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL } from "./fake-supabase";
+import { logIn } from "./session";
 
 const SHOTS = ".tmp/night/n1b/screens";
 const DEMO = "00000000-0000-4000-8000-0000000000d1";
 const ANALYTICS = `/portfolio/analytics?p=${DEMO}`;
-
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 
 async function open(page: Page, path: string, ready: string) {
   await page.goto(path, { waitUntil: "load" });

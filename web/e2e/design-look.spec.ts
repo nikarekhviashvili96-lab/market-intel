@@ -8,17 +8,11 @@
 //   5. no name of a point of the risk and return chart is cut by the chart's edge (Analytics, 1440 px)
 // The pictures of the whole site are taken by e2e/design-look-shots.spec.ts, on request.
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL } from "./fake-supabase";
+import { logIn } from "./session";
 
 const DEMO = "00000000-0000-4000-8000-0000000000d1";
 
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 const post = (path: string) => fetch(`${FAKE_URL}${path}`, { method: "POST" });
 
 // the first page of a run is opened on a server that has just started
