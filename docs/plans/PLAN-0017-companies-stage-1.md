@@ -346,3 +346,30 @@ After the second look of the review on 2026-12-29 (its points N1 to N4); these r
   whole total and the note says so; where not even that can be done over the twelve months, the note says it was not weighed.
 - 2026-12-29 — T1 (N2): over the last twelve months an item that one report gives **only inside a total** leaves the cell empty,
   with the missing part named; "not named" is said only where the report has nothing of it.
+
+T3, the tables (`supabase/migrations/20261229170000_spec0026_companies.sql`), choices of the builder of 2026-12-29 where the
+decision record left something open: the narrower right, the simpler table. The database tests had not run when this was
+written: no database runs on the laptop, and GitHub's check runs them only on a pull request.
+
+- 2026-12-29 — T3: **nobody changes or deletes any row**, the owner's choices and the owner of the tables included; what
+  changed is a new row, and six views show the newest. A company's name, ticker, year end and kind therefore stand in a table
+  of their own (`company_details`), beside the numbers its sources know it by (`companies`).
+- 2026-12-29 — T3: **when our mapping of names is corrected**, the job stores all figures of a document again under the next
+  mapping version; the older ones stay and are no longer shown.
+- 2026-12-29 — T3: **a value must name the figures it rests on**, or the database refuses it when the job's transaction ends; an
+  empty cell must carry a reason of the fixed list, the proposed eighth among them. The page number is required for an uploaded
+  PDF, a quote for what a company states in a filing's text.
+- 2026-12-29 — T3: **the owner's confirmation of a PDF and the deletion of its file** are rows of their own (`document_events`), for
+  one extraction of the document, not figure by figure. No role may write them yet: stage 1 builds no upload, and that later
+  step needs a small migration that gives the right.
+- 2026-12-29 — T3: **adding a company** is a row the owner writes (`additions`), and how each run ended is a row the job writes
+  (`readings`), so that the list can say "waiting", "unknown ticker" or why a run failed. The decision record names neither
+  table. The limit of ten a day is the job's to hold (T4), not the database's.
+- 2026-12-29 — T3: **not stored**: the playbook files (a company's row names the file only) and the summary and sentences that
+  code puts together. Tables for the agents' texts wait for the decision of T11.
+- 2026-12-29 — T3, for T4: the rows of one peer set are added by one statement; a measure's fingerprint covers all it rests on,
+  so that the same result is stored once. A company with none of the three numbers is not protected from being added twice.
+- 2026-12-29 — T3, **a step for the owner in Supabase, needed before T5's page can read, and only after the migration is merged
+  and applied**: open the project → Project Settings → Data API → Exposed schemas → add `companies`, leave the others as they are →
+  Save. (The path is the one used for `portfolio` in November; today's names of the buttons were not checked.) T5 adds the same
+  word to `supabase/config.toml`, for the test database.
