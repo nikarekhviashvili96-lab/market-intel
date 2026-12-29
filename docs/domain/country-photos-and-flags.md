@@ -3,7 +3,7 @@ id: country-photos-and-flags
 type: domain
 title: The photo and the flag of each country page — each file's page, author, licence and date
 status: living
-updated: 2026-12-28
+updated: 2026-12-29
 related:
   - "[[news-photos]]"
   - "[[logos]]"
@@ -15,8 +15,8 @@ Each of the ten country pages of Economy has a photo band behind its title and a
 order of 2026-12-28, task D-742). The files are the site's own: `web/public/country/<code>-wide.webp` (2000 × 400, from
 640 px of screen width up), `<code>-narrow.webp` (828 × 264, a phone) and `web/public/flags/<code>.svg`.
 
-- **Source.** Every file was downloaded once, on 2026-12-28, from the Wikimedia Commons page in its row; licence, author
-  and date are as that page gave them on that day. "(Unsplash)" in an address, or `unsplash` in it: the photo was
+- **Source.** Every file was downloaded once, on 2026-12-28 (Azerbaijan's photo on 2026-12-29), from the Wikimedia Commons
+  page in its row; licence, author and date are as that page gave them on that day. "(Unsplash)" in an address, or `unsplash` in it: the photo was
   published on Unsplash under CC0 before that site changed its licence in June 2017, as its Commons page records.
 - **Licences.** Public domain and CC0 1.0 ask for nothing. CC BY allows this use without a fee when the author, the
   licence with its link and the change are named: the page that shows such a photo names them in its line of sources
@@ -42,7 +42,7 @@ order of 2026-12-28, task D-742). The files are the site's own: `web/public/coun
 | `uz` | uzbekistan | Samarkand: the Registan square in the evening | <https://commons.wikimedia.org/wiki/File:Samarkand_Madrasas.jpg> | miketnorton | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0) | 2016-08-08 | cropped, made smaller |
 | `kg` | kyrgyzstan | Bishkek with the snowy mountains of the Ala-Too range | <https://commons.wikimedia.org/wiki/File:Bishkek.jpg> | Almutamid | Public domain | 2008-04 | cropped, made smaller |
 | `am` | armenia | Yerevan with Mount Ararat | <https://commons.wikimedia.org/wiki/File:Mount_Ararat_and_the_Yerevan_skyline_in_spring_(50mm).jpg> | Սէրուժ Ուրիշեան (Serouj Ourishian) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | 2016-04-18 | cropped, made smaller |
-| `az` | azerbaijan | Baku: the city and the bay in the evening light | <https://commons.wikimedia.org/wiki/File:Baku_Panorama_-_panoramio.jpg> | Teuchterlad | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0) | 2007-01-03 | cropped, made smaller |
+| `az` | azerbaijan | Baku: the Flame Towers above the city and the bay, seen from the hill | <https://commons.wikimedia.org/wiki/File:Baku_Botanical_Garden_19.jpg> | Press Service of the President of the Republic of Azerbaijan | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | 2024-11-28 | cropped, made smaller |
 
 ## Flags
 
