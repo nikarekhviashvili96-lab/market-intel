@@ -85,3 +85,4 @@ status: living
 | 2026-12-29 14:05 +0400 | intent | draft → accepted | intent.md | — |
 | 2026-12-29 14:06 +0400 | ADR-0119 | proposed → accepted | docs/adr/ADR-0119-company-figures-one-store-for-three-ways-in.md | — |
 | 2026-12-29 14:06 +0400 | SPEC-0026 | draft → approved | docs/specs/SPEC-0026-companies-stage-1.md | — |
+| 2026-12-29 14:06 +0400 | PLAN-0017 | draft → approved | docs/plans/PLAN-0017-companies-stage-1.md | — |

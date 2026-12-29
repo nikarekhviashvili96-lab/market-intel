@@ -2,9 +2,9 @@
 id: PLAN-0017
 type: plan
 title: Companies, stage 1 — build plan for SPEC-0026 (the sources proved first; tables, reader and checks; measures; the company's page; playbooks; peers; Compare; the agents' half last)
-status: draft
+status: approved
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 spec: "[[SPEC-0026-companies-stage-1]]"
 adrs:
   - "[[ADR-0119-company-figures-one-store-for-three-ways-in]]"
