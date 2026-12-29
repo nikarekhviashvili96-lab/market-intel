@@ -28,6 +28,14 @@ _EXCLUSIVE = {
                         re.IGNORECASE),
     "none": re.compile(r"\bnone\b(?!\s+(?:the\s+less|other|else))|\bno\s+single\b|\bnot\s+(?:a\s+single|one\s+(?:of|has|was|is))\b|\bnobody\b(?!\s+else)|\bno\s+one\b(?!\s+else)", re.IGNORECASE),
 }
+# What a source may say it with is wider than what counts as a claim: "only by the court" and "no bank may" are sources
+_SAID_BY = {
+    "only": re.compile(r"\b(?:only|sole(?:ly)?|exclusive(?:ly)?|alone|unique(?:ly)?|except|nobody|none)\b|\bno(?:t\s+any)?\s+(?:[\w-]+\s+){0,3}?(?:other|else|but)\b|\bnot\b[^.;]{0,40}\bother\s+than\b",
+                       re.IGNORECASE),
+    "never": re.compile(r"\bnever\b|\bnot\b[^.;]{0,60}\b(?:ever|once|yet|any)\b|\b(?:no|none|nobody)\b", re.IGNORECASE),
+    "first": re.compile(r"\bfirst(?:ly)?\b", re.IGNORECASE),
+    "none": re.compile(r"\b(?:no|none|nobody|neither|nor)\b|\bnot\b[^.;]{0,40}\b(?:any|a\s+single|one)\b", re.IGNORECASE),
+}
 _ONLY_READ = re.compile(r"\b(?:reports?|documents?|sources?|texts?)(?:\s+that\s+were)?\s+read\b[^.;]{0,30}?\bmentions?\b", re.IGNORECASE)
 _SENTENCES = re.compile(r"(?<=[.;!?])\s+")
 _WORDS = re.compile(r"[^\W\d_]{4,}")
@@ -49,17 +57,36 @@ def _stems(text: str) -> set[str]:
 
 
 def exclusive_without_source(text: str, passages: Iterable[str]) -> bool:
-    """A sentence of the text says "only", "never", "the first" or the like, and no sentence of a passage says the same: the
-    same kind of claim, of something that has at least two words in common with it (one, when it has no more)."""
-    sources = [source for passage in passages for source in _sentences(passage)]
-    for said in _sentences(text):
-        if _ONLY_READ.search(said):
-            continue
-        words = _stems(said)
-        for rule in _EXCLUSIVE.values():
-            if rule.search(said) and not any(rule.search(source) and len(words & _stems(source)) >= min(2, len(words)) for source in sources):
-                return True
-    return False
+    """A sentence of the text says "only", "never", "the first" or the like, and no sentence of a passage says the same: a
+    claim of that kind, of something that has at least two words in common with it (one, when it has no more). The sentence
+    before counts for its words too, for "it" may stand for them."""
+    sources = _sources(passages)
+    return any(_is_without_source(said, sources) for said in _sentences(text))
+
+
+def _sources(passages: Iterable[str]) -> list[tuple[str, set[str]]]:
+    return [(source, _stems(" ".join(said[max(0, n - 1):n + 1]))) for said in map(_sentences, passages) for n, source in enumerate(said)]
+
+
+def _is_without_source(said: str, sources: Sequence[tuple[str, set[str]]]) -> bool:
+    if _ONLY_READ.search(said):
+        return False
+    words = _stems(said)
+    return any(rule.search(said) and not any(_SAID_BY[kind].search(source) and len(words & stems) >= min(2, len(words)) for source, stems in sources)
+               for kind, rule in _EXCLUSIVE.items())
+
+
+MENTION, MENTIONED = "The reports read mention: ", " (as far as the reports read mention)"
+
+
+def as_mentioned(text: str, passages: Iterable[str], is_cell: bool = False) -> str:
+    """The text with the owner's wording at each sentence that claims so without a source; the text itself when none does."""
+    sources = _sources(passages)
+    if is_cell:
+        return text + MENTIONED if any(_is_without_source(said, sources) for said in _sentences(text)) else text
+    pieces = re.split(r"((?<=[.;!?])\s+)", text)
+    return "".join((MENTION if n == 0 or pieces[n - 2].endswith((".", "!", "?")) else MENTION[0].lower() + MENTION[1:]) + piece
+                   if n % 2 == 0 and any(_is_without_source(said, sources) for said in _sentences(piece)) else piece for n, piece in enumerate(pieces))
 
 
 def passages(statements: Iterable[Mapping[str, Any]]) -> list[str]:
@@ -141,6 +168,12 @@ def names_idea(text: str, idea: str) -> bool:
     """The text uses the idea's own words, hyphens and plurals aside."""
     wanted = _phrase(idea)
     return bool(wanted.strip()) and wanted in _phrase(text)
+
+
+def may_name_idea(text: str, idea: str) -> bool:
+    """The text may speak of the idea in another form of its words: "acquires a major share" for "major acquisitions"."""
+    wanted = _stems(idea)
+    return names_idea(text, idea) or bool(wanted) and wanted <= _stems(text)
 
 
 def says_law_has(text: str, idea: str) -> bool:

@@ -27,7 +27,7 @@ STATEMENT = form.object_of(
     question=form.text_of(4), text=form.text_of(900), level=form.or_null(form.choice("law", "regulation", "guidance")),
     documents=form.list_of(form.NUMBER, 6, 1), article=form.or_null(form.text_of(120)),
     quotes=form.list_of(form.object_of(document=form.NUMBER, text=form.text_of(1_500), translation=form.or_null(form.text_of(2_500))), 4, 1),
-    figure=form.or_null(form.object_of(value=form.text_of(120), date=form.text_of(60), applies=form.choice(*APPLIES))),
+    figure=form.or_null(form.object_of(value=form.text_of(120), date=form.or_null(form.text_of(60)), applies=form.choice(*APPLIES))),
     grade_row=form.or_null(form.object_of(**{name: form.text_of(120) for name in _GRADE})))
 SCHEMA = form.object_of(
     statements=form.list_of(STATEMENT, 80),
@@ -51,14 +51,24 @@ class Found(check.Report):
 
 
 def _figure_rules(s: Mapping[str, Any], read: check._Read) -> list[str]:
-    """The figure stands in a quotation or its translation as it is written, with its unit; its date has a year and no
-    number that the documents do not hold."""
+    """The figure stands in a quotation or its translation as it is written, with its unit; its date, where it has one, has a
+    year and no number that the documents do not hold."""
     value, date = s["figure"]["value"], s["figure"]["date"]
     stands = claims.is_figure(value) and any(
         any(t.field_stands_at(value, run.flat, i, j) for run, i, j in read.quote_places(q)) or q["translation"] and t.field_stands(value, q["translation"])
         for q in s["quotes"])
-    dated = t.has_year(date) and not t.long_numbers(date) - read.numbers(s["documents"])
+    dated = date is None or t.has_year(date) and not t.long_numbers(date) - read.numbers(s["documents"])
     return [*([] if stands else ["field value"]), *([] if dated else ["field date"])]
+
+
+def figure_date(s: Mapping[str, Any], sources: Mapping[int, Mapping[str, Any]]) -> str | None:
+    """The date of a statement's figure as a reader is told it. A figure in a law or a regulation without a date of its own is
+    that of the version read, with that version's date when it is known."""
+    if s["figure"]["date"] or s["level"] not in ("law", "regulation"):
+        return s["figure"]["date"]
+    said = [(sources.get(q["document"]) or {}).get(name) for q in s["quotes"] for name in ("version", "text_date", "date")]
+    known = next((x for x in said if x and t.has_year(x)), None)
+    return "in the version read" + (f" ({known})" if known else "")
 
 
 def statement_holds(s: dict[str, Any], read: check._Read, found: Found, questions: Sequence[str]) -> bool:
@@ -77,7 +87,7 @@ def statement_holds(s: dict[str, Any], read: check._Read, found: Found, question
             s["article"] = None
             in_row.append("field article")
         if s["figure"] and (wrong := _figure_rules(s, read)):
-            s["figure"] = None
+            s["figure"] = None if "field value" in wrong else {**s["figure"], "date": None}  # without a date it is still the figure
             in_row += wrong
         if s["level"] in ("law", "regulation") and all(read.label(q["document"]) == "international" for q in s["quotes"]):
             s["level"] = None  # what an international body writes is no passage of the law

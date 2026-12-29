@@ -7,9 +7,11 @@ sentence by sentence, and the stored body.
 - `judged` goes from the sessions' answers to the checked report. The machine that reads the web runs it for the next
   session's draft, `store` runs it again on the sealed result and is the one that decides.
 - The owner's order of 2026-12-29: what the IMF, the World Bank and the FSB found and what changed stand in sections of their
-  own, which code builds from lists of their own; a line on a figure gives the figure; an idea of a standard that no passage
-  of the law names gets a sentence that says so; who creates, owns and supervises each body, and every figure that was
+  own, which code builds from lists of their own; a line on a figure gives the figure; an idea of a standard whose words no
+  quoted passage of the law uses gets a sentence that says so; who creates, owns and supervises each body, and every figure that was
   sought and not found, stand under "Not covered"; every name a reader sees is in Latin letters.
+- Where such a rule cannot tell, it marks and does not delete: a claim without its source stands as what the reports read
+  mention, what only another document says of the law is told as that, a figure code knows is added to the line.
 - `body` is what the page gets. What was doubted, left out or not found stands under `record`, which the page never shows.
 
 What it does not prove: that a sentence says what its statements say. A name at the start of a sentence is looked up only
@@ -32,6 +34,11 @@ from ingest.research.check import Refused
 INSTITUTIONS = {"the IMF": re.compile(r"\bIMF\b|International Monetary Fund", re.IGNORECASE), "the World Bank": re.compile(r"\bWorld Bank\b", re.IGNORECASE),
                 "the FSB": re.compile(r"\bFSB\b|Financial Stability Board", re.IGNORECASE)}
 _HOSTS = {"imf": "the IMF", "worldbank": "the World Bank", "fsb": "the FSB"}
+# A body of hosts.txt → its names, which are known where a document of its own is quoted
+_NAMES = {"imf": "IMF International Monetary Fund", "worldbank": "World Bank Group WB", "fsb": "FSB Financial Stability Board", "adb": "ADB Asian Development Bank",
+          "bis": "BIS Bank for International Settlements BCBS Basel Committee on Banking Supervision", "iadi": "IADI International Association of Deposit Insurers",
+          "eba": "EBA European Banking Authority", "ecb": "ECB European Central Bank", "ebrd": "EBRD European Bank for Reconstruction and Development",
+          "eu-law": "EU European Union"}
 _BASIS = form.list_of(form.text_of(5), 8, 1)
 _SENTENCE = form.object_of(text=form.text_of(700), rests_on=_BASIS)
 SCHEMA = form.object_of(
@@ -57,13 +64,15 @@ _FREE = frozenset("""
 _WORD = re.compile(r"[^\W\d_](?:[\w'’&-]*\w)?")
 _SENTENCE_START = re.compile(r"(?:^|[.!?:;]\s+|\n)[\"'(\[]*$")
 _SAYS_PRESS = re.compile(r"\b(?:press|reported(?:ly)?)\b", re.IGNORECASE)
-_CHANGES = re.compile(r"\b(?:recent|latest|new|last)\b.*\b(?:changes?|developments?|reforms?|amendments?|news|updates?)\b|\bwhat\s+(?:has\s+)?changed\b", re.IGNORECASE)
-_ASKS_CHANGES = re.compile(r"\b(?:chang(?:e[sd]?|ing)|amend\w*|reform\w*|recent(?:ly)?|latest|planned)\b", re.IGNORECASE)
-# A body as a text writes it: two or more words with a capital, the last a kind of body
-_BODY = re.compile(r"\b(?:[A-Z][\w'-]*\s+(?:(?:of|for|and|the|on)\s+){0,2}){1,6}(?:Fund|Agency|Authority|Commission|Committee|Council|Board|Bureau|Corporation|Facility|Office"
-                   r"|Bank|Service|Company|Inspectorate)\b")
+# A heading about changes as such, and a question about them: "The latest assessment" and "Who may change the rate?" are neither
+_CHANGES = re.compile(r"(?:the\s+)?(?:(?:most|recent|latest|new|last|main|key|planned|coming|legal|legislative|regulatory|and)\s+)*(?:changes?|developments?|reforms?|amendments?|news|updates?)"
+                      r"(?:\s+and\s+(?:changes|developments|reforms|amendments|plans|updates))?(?:\s+(?:to|in|of)\s+(?:the\s+)?(?:laws?|legislation|rules|regulations?))?"
+                      r"(?:\s+(?:since|in|from|after|over)\s+(?:the\s+(?:last|past)\s+[\w\s]{1,20}|(?:\w+\s+)?\d{4}(?:\s+(?:and|to)\s+\d{4})?))?|what\s+(?:has\s+|was\s+)?changed(?:\s+(?:since|in|recently|lately)\b.*)?", re.IGNORECASE)
+_ASKS_CHANGES = re.compile(r"^\W*(?:what|which)\s+(?:(?:has|have|was|were|is|are|been|the|recent|latest|main|new|legal|legislative|planned|major|important|key|further|other|recently|and)\s+){0,5}"
+                           r"(?:chang(?:es|ed)|amend(?:ed|ments)|reform(?:s|ed))\b", re.IGNORECASE)
+_A_RANK_COLUMN = re.compile(r"rank(?:ing)?|order|priority|place|position|step|class|no\.?|number|#|№", re.IGNORECASE)
+NOT_STATED = "not stated"
 _KINDS_OF_BODY = frozenset("national state central public fund agency authority commission committee council board bureau corporation facility office bank service company".split())
-_NOT_OF_THE_COUNTRY = re.compile(r"\b(?:International|World|European|Basel|Financial Stability Board)\b")
 _FILE_NAME = re.compile(r"\.(?:pdf|docx?|xlsx?|html?|aspx?|php|txt|zip)\b|\w_\w|%[0-9A-Fa-f]{2}", re.IGNORECASE)
 
 
@@ -103,10 +112,29 @@ def institution(address: str) -> str | None:
     return _HOSTS.get(hosts.body(fetch.host(fetch.plain(address))) or "")
 
 
+def _names_of(address: str) -> str:
+    """The names of the body a site belongs to: its short and its full one, or the words hosts.txt names it by."""
+    own = hosts.body(fetch.host(fetch.plain(address))) or ""
+    return _NAMES.get(own) or own.replace("-", " ")
+
+
+def _initials(name: str) -> str:
+    """The abbreviation a name of three words or more would have: "Example Savings Agency", "ESA"."""
+    found = "".join(word[0] for word in _WORD.findall(name) if word[0].isupper())
+    return found if len(found) >= 3 else ""
+
+
+def _called(name: str) -> tuple[str, list[str]]:
+    """A body's name without its bracketed part and its article, and its abbreviations."""
+    said = latin.shown(name)
+    whole = " ".join(re.sub(r"^the\s+", "", re.sub(r"\([^)]*\)", " ", said), flags=re.IGNORECASE).split())
+    return whole, [short for short in dict.fromkeys([*re.findall(r"\(\s*([A-Z][\w-]*[A-Z])\s*\)", said), _initials(whole)]) if short]
+
+
 def names_body(s: Mapping[str, Any], name: str) -> bool:
     """A statement or its quotations hold a word of the body's name that tells it from others, or its abbreviation; a name
     of common words only ("National Bank") is known by one of them."""
-    own = {_plain_word(word) for word in _WORD.findall(t.fold(name)) if len(word) >= 4 or word.isupper() and len(word) > 1}
+    own = {_plain_word(word) for word in [*_WORD.findall(t.fold(name)), *_called(name)[1]] if len(word) >= 4 or word.isupper() and len(word) > 1}
     return bool(((own - _KINDS_OF_BODY) or own) & _words([s["text"], *claims.passages([s])]))
 
 
@@ -119,12 +147,13 @@ class Basis:
     sources: Mapping[int, Mapping[str, Any]]  # document → what a session said of it, as checked
     documents: Mapping[int, check.Document]
     always: set[str]  # words of the request, and the country's official language
-    outside_law: tuple[str, ...] = ()  # ideas of a standard that no passage of the law names
+    outside_law: tuple[str, ...] = ()  # ideas of a standard whose words no quoted passage of the law uses
 
     def said(self, s: Mapping[str, Any]) -> list[str]:
         """Everything a sentence may repeat of a statement."""
         about = [value for n in s["documents"] for value in (self.sources.get(n) or {}).values() if value]
-        return [s["text"], *([f"Article {s['article']}"] if s["article"] else []), *(v for v in (s["row"] or {}).values() if v),
+        figure = [x for x in (s["figure"]["value"], findings.figure_date(s, self.sources)) if x] if s["figure"] else []  # its date may stand beside the quotation
+        return [s["text"], *figure, *(_names_of(self.documents[q["document"]].address) for q in s["quotes"]), *([f"Article {s['article']}"] if s["article"] else []), *(v for v in (s["row"] or {}).values() if v),
                 *(q["text"] for q in s["quotes"]), *(q["translation"] for q in s["quotes"] if q["translation"]), *about,
                 *(self.documents[n].title for n in s["documents"])]
 
@@ -147,20 +176,37 @@ class Basis:
             rules.append("absence wording")
         if not t.grades_hold(list(texts), True, {pair for s in basis for pair in check._grades_given(s)}):
             rules.append("grade in prose")
-        if any(claims.exclusive_without_source(text, claims.passages(basis)) for text in texts):
-            rules.append(check.EXCLUSIVE)
-        if any(claims.says_law_has(text, idea) for text in texts for idea in self.outside_law):
-            rules.append(check.NO_LAW)
-        if not all(latin.is_latin(latin.written(text)) for text in texts):
+        if not all(latin.shown(text) and latin.is_latin(latin.shown(text)) for text in texts):
             rules.append(check.NOT_LATIN)
         return rules
 
-    def in_law(self, idea: str) -> bool:
-        """A passage of a law or a regulation that stands in this report names the idea."""
-        return any(claims.names_idea(passage, idea) for s in self.statements.values() if s["level"] in ("law", "regulation") for passage in claims.passages([s]))
+    def of_the_law(self, rests_on: Iterable[str] | None = None) -> list[dict[str, Any]]:
+        """The statements on a law or a regulation, of all or of these."""
+        return [s for i, s in self.statements.items() if s["level"] in ("law", "regulation") and (rests_on is None or i in rests_on)]
+
+    def may_be_in_law(self, idea: str) -> bool:
+        """A statement on the law, or a passage it quotes, uses the idea's words in some form; or no law was quoted, and then
+        nothing can be said of it."""
+        law = self.of_the_law()
+        return not law or any(claims.may_name_idea(" ".join([s["text"], *claims.passages([s])]), idea) for s in law)
+
+    def marked(self, text: str, rests_on: Sequence[str], is_cell: bool = False) -> tuple[str, list[str]]:
+        """The text with a word before it where it says more than its statements' passages do, and the rules it was for."""
+        basis, rules, more = [self.statements[i] for i in rests_on], [], text
+        said = claims.as_mentioned(text, claims.passages(basis), is_cell)
+        if said != text:
+            rules.append(check.EXCLUSIVE)
+            more = said
+        if not self.of_the_law(rests_on) and any(claims.says_law_has(text, idea) for idea in self.outside_law):
+            rules.append(check.NO_LAW)
+            more = f"{more}{NOT_THE_LAW}" if is_cell else f"{BY_ANOTHER}{more}"
+        return more, rules
 
     def is_press_only(self, rests_on: Sequence[str]) -> bool:
         return all(self.statements[i]["press"] for i in rests_on)
+
+
+BY_ANOTHER, NOT_THE_LAW = "As a document other than the law tells it: ", " (told by a document other than the law)"
 
 
 @dataclass
@@ -176,6 +222,7 @@ class Report:
     given: int = 0  # sentences and rows the editor gave
     out: int = 0
     bodies: list[dict[str, Any]] = field(default_factory=list)  # who is behind each, as the editor told it
+    asked: frozenset[str] = frozenset()  # the questions a session was given
     international: tuple[str, ...] = ()  # the institutions whose findings stand in the report
     headings: int = 0  # headings that failed and were replaced
     rules: Counter[str] = field(default_factory=Counter)
@@ -195,10 +242,13 @@ def editor_draft(found: findings.Found, settled: doubts.Settled, questions: Sequ
         said = found.sources.get(n) or {}
         return {"source": n, **{name: said.get(name) for name in ("title", "date", "version")}}
 
+    def dated(s: Mapping[str, Any]) -> dict[str, Any] | None:
+        return {**s["figure"], "date": findings.figure_date(s, found.sources)} if s["figure"] else None
+
     return ({"questions": [{**{name: q[name] for name in ("id", "question", "title", "main", "figure")}, "has_its_answer": q["id"] in done}
                            for q in questions if q["id"] in there],
              "sources": [source(n) for n in sorted({n for s in settled.statements for n in s["documents"]})]},
-            [{**{name: s[name] for name in ("id", "question", "text", "level", "article", "figure", "press")}, "grade": s["row"],
+            [{**{name: s[name] for name in ("id", "question", "text", "level", "article", "press")}, "figure": dated(s), "grade": s["row"],
               "sources": list(s["documents"]),
               "passages": [q["translation"] or q["text"] for q in s["quotes"]]} for s in settled.statements])
 
@@ -215,9 +265,34 @@ def _kept(report: Report, basis: Basis, texts: Sequence[str], rests_on: Sequence
     return not rules
 
 
+def _sentences(report: Report, basis: Basis, given: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The sentences that hold, each with its mark where it needs one."""
+    return [{**s, "text": _marked(report, basis, s["text"], s["rests_on"])} for s in given if _kept(report, basis, [s["text"]], s["rests_on"])]
+
+
+def _marked(report: Report, basis: Basis, text: str, rests_on: Sequence[str], is_cell: bool = False) -> str:
+    said, rules = basis.marked(text, rests_on, is_cell)
+    report.rules.update(rules)
+    return said
+
+
+def _ranks(report: Report, block: Mapping[str, Any]) -> list[list[str]]:
+    """The cells of a table, with the rank where one only says "Next", or "not stated" where none can be told. A column that
+    holds no ranks keeps its words: "thereafter" may be a time."""
+    given, columns = [r["cells"] for r in block["rows"]], block["columns"]
+    ranked = {n for n, column in enumerate(columns) if _A_RANK_COLUMN.fullmatch(column.strip()) or any(claims.rank_after(cells[n]) for cells in given if n < len(cells))}
+    rows = claims.with_ranks(given)
+    for cells in rows:
+        for n in ranked & set(range(len(cells))):
+            if claims.stands_for_a_rank(cells[n]):
+                cells[n] = NOT_STATED
+                report.rules[check.RANK] += 1
+    return rows
+
+
 def _block(report: Report, basis: Basis, block: Mapping[str, Any]) -> dict[str, Any] | None:
     if block["kind"] == "text":
-        sentences = [s for s in block["sentences"] if _kept(report, basis, [s["text"]], s["rests_on"])]
+        sentences = _sentences(report, basis, block["sentences"])
         return {"kind": "text", "sentences": sentences} if sentences else None
     columns = block["columns"]
     if not 2 <= len(columns) <= 5:
@@ -226,10 +301,9 @@ def _block(report: Report, basis: Basis, block: Mapping[str, Any]) -> dict[str, 
         report.rules[check.TABLE_SHAPE] += 1
         return None
     rows = []
-    for r, cells in zip(block["rows"], claims.with_ranks([r["cells"] for r in block["rows"]]), strict=True):
-        extra = [*([] if len(cells) == len(columns) else [check.TABLE_SHAPE]), *([check.RANK] if any(map(claims.stands_for_a_rank, cells)) else [])]
-        if _kept(report, basis, r["cells"], r["rests_on"], True, extra):
-            rows.append({**r, "cells": cells})
+    for r, cells in zip(block["rows"], _ranks(report, block), strict=True):
+        if _kept(report, basis, r["cells"], r["rests_on"], True, [] if len(cells) == len(columns) else [check.TABLE_SHAPE]):
+            rows.append({**r, "cells": [_marked(report, basis, cell, r["rests_on"], True) for cell in cells]})
     if rows and (rules := basis.broken(columns, list(dict.fromkeys(i for r in rows for i in r["rests_on"])))):
         report.rules.update(rules)
         report.out += len(rows)
@@ -250,7 +324,7 @@ def edited(report: Report, answer: Any, basis: Basis) -> Report:
         raise Refused("shape", f"{roles.EDITOR}: {'; '.join(problems[:5])}")
     ideas = _outside_law(report, basis, answer["standard_ideas"])
     basis.outside_law = tuple(idea["idea"] for idea in ideas)
-    report.in_short = [s for s in answer["in_short"] if _kept(report, basis, [s["text"]], s["rests_on"])]
+    report.in_short = _sentences(report, basis, answer["in_short"])
     titles = {q["id"]: q["title"] for q in report.questions}
     lines: dict[str, dict[str, Any]] = {}
     for line in answer["glance"]:
@@ -258,20 +332,20 @@ def edited(report: Report, answer: Any, basis: Basis) -> Report:
         is_main = any(q["id"] == line["question"] and q["main"] for q in report.questions)
         length = t.words(line["answer"])  # of the editor's own words
         if about and is_main:
-            line = _with_later(line, basis, report.questions)
+            line = _with_figures(line, basis, report.questions)
         extra = [*([] if _gives_the_figure(line, basis, report.questions) else [check.NO_FIGURE]), *([] if about and is_main and line["question"] not in lines else [check.BASIS]), *([check.LENGTH] if length > GLANCE_WORDS else [])]
         if _kept(report, basis, [line["answer"]], line["rests_on"], True, extra):
-            lines[line["question"]] = {"question": titles[line["question"]], "answer": line["answer"], "rests_on": line["rests_on"]}
+            lines[line["question"]] = {"question": titles[line["question"]], "answer": _marked(report, basis, line["answer"], line["rests_on"]), "rests_on": line["rests_on"]}
     report.glance = [lines[q["id"]] for q in report.questions if q["id"] in lines]
     for section in answer["sections"]:
         blocks_given = section["blocks"]
-        if _CHANGES.search(section["heading"]):  # the changes have a list of their own: here too, only what serves a main question
+        if _CHANGES.fullmatch(section["heading"].strip()):  # the changes have a list of their own: here too, only what serves a main question
             blocks_given = [_serving(report, basis, given) for given in blocks_given]
         blocks = [block for given in blocks_given if (block := _block(report, basis, given))]
         if not blocks:
             continue
         heading, rests_on = section["heading"], _rested(blocks)
-        if rules := basis.broken([heading], rests_on):
+        if rules := [*basis.broken([heading], rests_on), *basis.marked(heading, rests_on)[1]]:
             report.headings += 1
             report.rules.update(rules)
             asked = {basis.statements[i]["question"] for i in rests_on}
@@ -279,7 +353,7 @@ def edited(report: Report, answer: Any, basis: Basis) -> Report:
         report.sections.append({"heading": heading, "blocks": blocks})
     if not any(b["kind"] == "text" for section in report.sections for b in section["blocks"]):
         raise Refused("conclusion_basis", report=report.found)
-    _name_what_the_law_does_not(report, ideas)
+    _name_what_the_law_does_not(report, basis, ideas)
     _changes(report, basis, answer["changes"])
     _international(report, basis, answer["international"])
     report.bodies = answer["bodies"]
@@ -296,45 +370,62 @@ def _asks(line: Mapping[str, Any], questions: Sequence[Mapping[str, Any]]) -> bo
 
 
 def _gives_the_figure(line: Mapping[str, Any], basis: Basis, questions: Sequence[Mapping[str, Any]]) -> bool:
-    """A line on a question that asks for a figure holds a figure of today that its own statements give."""
+    """A line on a question that asks for a figure holds one. Whether it is the one that was sought code cannot tell where no
+    statement gives it as the figure: then "Not covered" names what was sought beside the line."""
+    return not _asks(line, questions) or claims.is_figure(line["answer"]) or any(_holds(line, figure) for _, figure in _figures(line, basis, "now"))
+
+
+def _holds(line: Mapping[str, Any], figure: Mapping[str, Any]) -> bool:
+    return {*t.numbers(figure["value"])} <= {*t.numbers(line["answer"])}
+
+
+def _with_figures(line: Mapping[str, Any], basis: Basis, questions: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The line with what the editor left out: the figure of today, the version of the law it is read in, and the figures
+    adopted for a later date. What code adds is checked first, so that it never costs the line."""
     if not _asks(line, questions):
-        return True
-    said = {*t.numbers(line["answer"])}
-    return any(i in line["rests_on"] and {*t.numbers(figure["value"])} <= said for i, figure in _figures(line, basis, "now"))
+        return dict(line)
+    now, date = _figures(line, basis, "now"), {i: findings.figure_date(s, basis.sources) for i, s in basis.statements.items() if s["figure"]}
+    if now and not any(_holds(line, figure) for _, figure in now):
+        i, figure = next(((i, figure) for i, figure in now if date[i]), now[0])
+        line = _with(line, i, f"; the figure: {figure['value']}" + (f", {date[i]}" if date[i] else ""), basis)
+    for i, figure in now:
+        if not figure["date"] and date[i] and _holds(line, figure) and "version" not in line["answer"]:
+            line = _with(line, i, f", {date[i]}", basis)
+            break
+    for i, figure in _figures(line, basis, "later"):
+        if not _holds(line, figure):
+            when = re.sub(r"^from +", "", figure["date"] or "", flags=re.IGNORECASE)
+            line = _with(line, i, f"; already adopted: {figure['value']}" + (f" from {when}" if when else ""), basis)
+    return dict(line)
 
 
-def _with_later(line: Mapping[str, Any], basis: Basis, questions: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """The line with the figures that are adopted for a later date, where the editor left them out."""
-    line = dict(line)
-    for i, figure in _figures(line, basis, "later") if _asks(line, questions) else ():
-        more = f"{line['answer'].rstrip('. ')}; already adopted: {figure['value']} from {re.sub(r'^from +', '', figure['date'], flags=re.IGNORECASE)}"
-        rests_on = list(dict.fromkeys([*line["rests_on"], i]))
-        if not {*t.numbers(figure["value"])} <= {*t.numbers(line["answer"])} and len(more) <= MOST_ANSWER and len(rests_on) <= 10:
-            line.update(answer=more, rests_on=rests_on)
-    return line
+def _with(line: Mapping[str, Any], statement: str, more: str, basis: Basis) -> Mapping[str, Any]:
+    answer, rests_on = line["answer"].rstrip(". ") + more, list(dict.fromkeys([*line["rests_on"], statement]))
+    return line if len(answer) > MOST_ANSWER or len(rests_on) > 10 or basis.broken([answer], rests_on) else {**line, "answer": answer, "rests_on": rests_on}
 
 
 # ── the law and the standards ──────────────────────────────────────────────────────────────────────────────────────
 def _outside_law(report: Report, basis: Basis, given: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    """The ideas of a standard that no passage of the law names, each once; one whose own names do not hold is counted."""
+    """The ideas of a standard whose words no quoted passage of the law uses, each once; one that rests on the law itself is
+    the law's, and one whose own names do not hold is counted."""
     found: dict[str, Mapping[str, Any]] = {}
     for idea in given:
         if rules := basis.broken([idea["idea"], idea["standard"]], idea["rests_on"]):
             report.rules.update(rules)
-        elif not basis.in_law(idea["idea"]) and any(claims.names_idea(x, idea["idea"]) for i in idea["rests_on"] for x in basis.said(basis.statements[i])):
+        elif not basis.of_the_law(idea["rests_on"]) and not basis.may_be_in_law(idea["idea"]) and any(claims.names_idea(x, idea["idea"]) for i in idea["rests_on"] for x in basis.said(basis.statements[i])):
             found.setdefault(idea["idea"].casefold(), idea)
     return list(found.values())
 
 
-def _name_what_the_law_does_not(report: Report, ideas: Sequence[Mapping[str, Any]]) -> None:
+def _name_what_the_law_does_not(report: Report, basis: Basis, ideas: Sequence[Mapping[str, Any]]) -> None:
     """The report says it plainly, at the end of the first section that speaks of the idea; an idea the report does not use
-    needs no word."""
+    needs no word, nor does one that a sentence of the report rests on the law."""
     notes: dict[int, list[dict[str, Any]]] = {}
     for idea in ideas:
         at = next((n for n, section in enumerate(report.sections)
                    if any(claims.names_idea(text, idea["idea"]) for b in section["blocks"] for text in _texts_of(b))), None)
-        if at is not None:
-            notes.setdefault(at, []).append({"text": f'The law, as far as it was read, does not name "{idea["idea"]}": it is an idea of {idea["standard"]}.',
+        if at is not None and not any(basis.of_the_law(e["rests_on"]) for e in _all_entries(report) if any(claims.names_idea(text, idea["idea"]) for text in _said_in(e))):
+            notes.setdefault(at, []).append({"text": f'The passages quoted from the law do not use the words "{idea["idea"]}": it is an idea of {idea["standard"]}.',
                                              "rests_on": list(idea["rests_on"])})
     for at, sentences in notes.items():
         report.sections[at]["blocks"].append({"kind": "text", "sentences": sentences})
@@ -353,8 +444,9 @@ def _served(report: Report) -> dict[str, str]:
 
 
 def _serving(report: Report, basis: Basis, block: Mapping[str, Any]) -> dict[str, Any]:
-    """A block of a section on changes without the sentences and rows that serve no main question."""
-    served, kept = _served(report), {}
+    """A block of a section on changes without the sentences and rows that serve no main question. They name none, so one
+    that rests on the answer to any of the main questions stays, also to "what changed?"."""
+    served, kept = {q["id"] for q in report.questions if q["main"]}, {}
     for name in ("sentences", "rows"):
         kept[name] = [e for e in block[name] if any(basis.statements[i]["question"] in served for i in e["rests_on"] if i in basis.statements)]
         lost = len(block[name]) - len(kept[name])
@@ -366,7 +458,7 @@ def _serving(report: Report, basis: Basis, block: Mapping[str, Any]) -> dict[str
 
 def _changes(report: Report, basis: Basis, given: Sequence[Mapping[str, Any]]) -> None:
     served = _served(report)
-    rows = [{"cells": [e["text"], served[e["question"]]], "rests_on": e["rests_on"]} for e in given
+    rows = [{"cells": [_marked(report, basis, e["text"], e["rests_on"], True), served[e["question"]]], "rests_on": e["rests_on"]} for e in given
             if _kept(report, basis, [e["text"]], e["rests_on"], extra=[] if e["question"] in served else [check.NOT_SERVED])]
     if rows:
         report.sections.append({"heading": CHANGES_HEADING, "blocks": [{"kind": "table", "columns": ["What changed", "It matters for"], "rows": rows}]})
@@ -377,15 +469,16 @@ def _listed(said: Sequence[str]) -> str:
 
 
 def _international(report: Report, basis: Basis, given: Sequence[Mapping[str, Any]]) -> None:
-    """Each finding names its institution and rests on that institution's own document, or on another one that names it; never
-    on the press alone."""
+    """Each finding rests on that institution's own document, or on a statement or a passage that names it; code writes the
+    name before one that does not say whose it is. What only the press tells says so, as everywhere."""
     kept = []
     for e in given:
-        quotes = [q for i in e["rests_on"] if i in basis.statements for q in basis.statements[i]["quotes"] if basis.documents[q["document"]].label != "press"]
-        is_theirs = INSTITUTIONS[e["by"]].search(e["text"]) and any(
-            institution(basis.documents[q["document"]].address) == e["by"] or INSTITUTIONS[e["by"]].search(f"{q['text']} {q['translation'] or ''}") for q in quotes)
-        if _kept(report, basis, [e["text"]], e["rests_on"], extra=[] if is_theirs else [check.BASIS]):
-            kept.append(e)
+        known, own = [basis.statements[i] for i in e["rests_on"] if i in basis.statements], INSTITUTIONS[e["by"]]
+        is_theirs = any(institution(basis.documents[q["document"]].address) == e["by"] for s in known for q in s["quotes"]) or any(
+            own.search(x) for x in [*(s["text"] for s in known), *claims.passages(known)])
+        text = e["text"] if own.search(e["text"]) else f"{e['by'][0].upper()}{e['by'][1:]}: {e['text']}"
+        if _kept(report, basis, [text], e["rests_on"], extra=[] if is_theirs else [check.BASIS]):
+            kept.append({**e, "text": _marked(report, basis, text, e["rests_on"])})
     report.international = tuple(name for name in INSTITUTIONS if any(e["by"] == name for e in kept))
     if kept:
         report.sections.append({"heading": INTERNATIONAL_HEADING.format(_listed(report.international)),
@@ -395,53 +488,72 @@ def _international(report: Report, basis: Basis, given: Sequence[Mapping[str, An
 def _in_latin_letters(report: Report) -> Report:
     """What stays is written in Latin letters: a text whose letters cannot be was left out before."""
     def entry(e: Mapping[str, Any]) -> dict[str, Any]:
-        return {name: latin.written(value) if isinstance(value, str) else [latin.written(cell) for cell in value] if name == "cells" else value for name, value in e.items()}
+        return {name: latin.shown(value) if isinstance(value, str) else [latin.shown(cell) for cell in value] if name == "cells" else value for name, value in e.items()}
 
     def block(b: Mapping[str, Any]) -> dict[str, Any]:
         if b["kind"] == "text":
             return {**b, "sentences": [entry(e) for e in b["sentences"]]}
-        return {**b, "columns": [latin.written(c) for c in b["columns"]], "rows": [entry(e) for e in b["rows"]]}
+        return {**b, "columns": [latin.shown(c) for c in b["columns"]], "rows": [entry(e) for e in b["rows"]]}
 
     report.in_short, report.glance = [entry(e) for e in report.in_short], [entry(e) for e in report.glance]
-    report.sections = [{"heading": latin.written(section["heading"]), "blocks": [block(b) for b in section["blocks"]]} for section in report.sections]
+    report.sections = [{"heading": latin.shown(section["heading"]), "blocks": [block(b) for b in section["blocks"]]} for section in report.sections]
     return report
 
 
 # ── what is not covered ────────────────────────────────────────────────────────────────────────────────────────────
 def _behind(report: Report) -> dict[str, list[str]]:
-    """Each body or tool the report names → what of "who creates, owns and supervises it" no statement of the report tells. A
-    body the editor did not list is found by its name in the text, and then nothing of it is told."""
+    """Each body or tool the report names → what of "who creates, owns and supervises it" no statement of the report tells.
+    Only one the editor or the lead researcher listed as the country's own: a name in the text alone may be any body's."""
     known, entries = {s["id"]: s for s in report.settled.statements}, _all_entries(report)
-    text = t.flat(t.fold(" . ".join(x for e in entries for x in (e.get("text"), e.get("answer"), *e.get("cells", ())) if x)))
+    text = t.flat(t.fold(" . ".join(x for e in entries for x in _said_in(e))))
     used = {i for e in entries for i in e["rests_on"] if i in known}
-    found: dict[str, Mapping[str, Any]] = {}
+    answered = {s["question"] for s in report.settled.statements}
+    found: dict[str, list[str]] = {}
+    seen: set[str] = set()  # the names and abbreviations of the bodies so far
+
+    def add(name: str, missing: list[str]) -> None:
+        whole, short = _called(name)
+        same = {x.casefold() for x in (whole, *short)}
+        is_named = re.search(rf"(?<!\w){re.escape(t.flat(t.fold(whole)))}(?!\w)", text, re.IGNORECASE) or any(re.search(rf"\b{re.escape(x)}\b", text) for x in short)
+        if whole and t.is_plain(whole) and is_named and not same & seen and not any(own.search(name) for own in INSTITUTIONS.values()):
+            seen.update(same)
+            found[whole] = missing
+
     for b in report.bodies:
-        name = re.sub(r"^the\s+", "", latin.written(b["name"]), flags=re.IGNORECASE)
-        if t.is_plain(name) and t.flat(t.fold(name)).casefold() in text.casefold():
-            found[name] = b
-    for m in _BODY.finditer(text):
-        name = re.sub(r"^The\s+", "", re.split(r"\s(?:of|on|for)\s+the\s+", m[0])[-1])  # "Board of the Example Agency": the agency
-        if " " in name and not _NOT_OF_THE_COUNTRY.search(name) and not any(name.casefold() in other.casefold() or other.casefold() in name.casefold() for other in found):
-            found[name] = {"name": name, **{what: [] for what in plan.TELLS}}
-    return {name: missing for name, b in found.items()
-            if (missing := [what for what in plan.TELLS if not any(i in used and names_body(known[i], b["name"]) for i in b[what])])}
+        add(b["name"], [what for what in plan.TELLS if not any(i in used and names_body(known[i], b["name"]) for i in b[what])])
+    for q in report.questions:
+        if q["body"]:  # the lead researcher's: what an answer to code's question tells, only the editor could say
+            add(q["body"], [] if q["id"] in answered else [what for what in plan.TELLS if f"who {what} it" in q["question"]])
+    return {name: missing for name, missing in found.items() if missing}
 
 
 def not_covered(report: Report, record: check.Record) -> str | None:
     """The one line at the report's end: the questions without an answer, the main ones first, with the figure that was sought;
-    the institutions whose findings are missing; and what is not known of the bodies the report names."""
+    the institutions whose findings are missing; and what is not known of the bodies the report names. What no session was
+    asked is told as not asked, never as looked for."""
+    undated = {s["question"] for s in report.settled.statements if s["figure"] and s["figure"]["applies"] == "now"}
+
     def title(q: Mapping[str, Any]) -> str:
-        return q["title"] + (f" (the figure sought: {q['figure']})" if q["figure"] and q["figure"] != q["title"] else "")
+        more = [*([] if not q["figure"] else ["the date of the figure found"] if q["id"] in undated else [f"the figure sought, with its date: {q['figure']}"]),
+                *([] if q["id"] in report.asked else ["not asked"])]
+        return q["title"] + (f" ({'; '.join(more)})" if more else "")
+
+    def is_asked(name: str) -> bool:
+        return any(q["body"] and _called(q["body"])[0].casefold() == name.casefold() and q["id"] in report.asked for q in report.questions)
 
     behind = _behind(report)
-    missing = [title(q) for q in sorted(report.unanswered(), key=lambda q: not q["main"]) if q["body"] not in behind]
+    missing = [title(q) for q in sorted(report.unanswered(), key=lambda q: not q["main"]) if not q["body"] or _called(q["body"])[0] not in behind]
     refused = {institution(address) for address in record.refused}
-    without = [name for name in INSTITUTIONS if name not in report.international]
+    known = {s["id"]: s for s in report.settled.statements}
+    told = {institution(record.documents[q["document"]].address) for e in _all_entries(report) for i in e["rests_on"] if i in known for q in known[i]["quotes"]}
+    without = [name for name in INSTITUTIONS if name not in report.international and name not in told]
     if without:
         closed = _listed([name for name in without if name in refused])
-        missing.append(f"what {_listed(without)} found" + (f" (the site of {closed} could not be read, and no page read of the country's own authorities tells it)" if closed else ""))
-    lines = [*missing, *(f"{name}: {', '.join(f'who {what} it' for what in whats)}" for name, whats in behind.items())]
-    lines = [x if latin.is_latin(x) else "a question whose name cannot be written in Latin letters" for x in map(latin.written, lines)]
+        instead = "no page read of the country's own authorities tells it" if any(
+            q["title"].startswith(plan.FINDINGS) and q["id"] in report.asked for q in report.questions) else "the country's own authorities' pages were not asked for it"
+        missing.append(f"what {_listed(without)} found" + (f" (the site of {closed} could not be read, and {instead})" if closed else ""))
+    lines = [*missing, *(f"{name}: {', '.join(f'who {what} it' for what in whats)}" + ("" if is_asked(name) else " (no question of its own was asked)") for name, whats in behind.items())]
+    lines = [x if latin.is_latin(x) else "a question whose name cannot be written in Latin letters" for x in map(latin.shown, lines)]
     kept: list[str] = []
     for n, line in enumerate(lines):
         if len("; ".join([*kept, line])) > MOST_NOT_COVERED:
@@ -465,7 +577,8 @@ def judged(answers: Mapping[str, Any], given: Mapping[str, Sequence[str]], made:
     settled = doubts.settle(found.statements, [q["id"] for q in made.questions], answers, record)
     if not settled.statements:
         raise Refused("no_answer", "no statement stands", found)
-    return edited(Report(found, settled, made.questions), answers.get(roles.EDITOR), basis_of(found, settled, made, record, request))
+    asked = frozenset(q for ids in given.values() for q in ids)
+    return edited(Report(found, settled, made.questions, asked=asked), answers.get(roles.EDITOR), basis_of(found, settled, made, record, request))
 
 
 # ── the stored body ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -481,6 +594,10 @@ def _title(document: check.Document, said: Mapping[str, Any]) -> str:
     return f"{hosts.body(fetch.host(fetch.plain(document.address))) or PUBLISHERS[document.label]}: document"
 
 
+def _said_in(entry: Mapping[str, Any]) -> list[str]:
+    return [x for x in (entry.get("text"), entry.get("answer"), *entry.get("cells", ())) if x]
+
+
 def _date(said: str | None) -> str | None:
     written = latin.written(said) if said else None
     return written if written and latin.is_latin(written) else None
@@ -492,7 +609,7 @@ def _all_entries(report: Report) -> list[dict[str, Any]]:
 
 
 def words(report: Report) -> int:
-    said = [x for entry in _all_entries(report) for x in (entry.get("text"), entry.get("answer"), *entry.get("cells", ())) if x]
+    said = [x for entry in _all_entries(report) for x in _said_in(entry)]
     return sum(map(t.words, [*said, *(section["heading"] for section in report.sections)]))
 
 

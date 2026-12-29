@@ -7,6 +7,7 @@ write a letter otherwise. A script without a table here is not guessed at: `is_l
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 _GEORGIAN = dict(zip("აბგდევზთიკლმნოპჟრსტუფქღყშჩცძწჭხჯჰ",
@@ -42,6 +43,16 @@ def written(text: str) -> str:
     text = unicodedata.normalize("NFC", text)
     text = "".join(c.lower() if "Ა" <= c <= "Ჿ" else c for c in text)  # Georgian capitals, which are a way of printing
     return "".join(_letter(c, not text[n + 1:n + 2].isupper()) for n, c in enumerate(text))
+
+
+_ASIDE = re.compile(r"\s*(?:\([^()]*\)|\[[^\[\]]*\]|«[^«»]*»|“[^“”]*”|\"[^\"]*\")")
+
+
+def shown(text: str) -> str:
+    """The same, and an original name in brackets or quotation marks whose letters have no table here is taken out: the text
+    around it stays."""
+    said = written(text)
+    return said if is_latin(said) else _ASIDE.sub(lambda m: m[0] if is_latin(m[0]) else "", said).strip()
 
 
 def is_latin(text: str) -> bool:

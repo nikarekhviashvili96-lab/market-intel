@@ -28,6 +28,7 @@ MAIN = (6, 12)  # how many questions are main ones
 MOST_MORE = 10  # questions a later round may add
 MOST = 50  # questions of a kept plan: the first plan's, those a later round added and those code asks itself
 MOST_BODIES = 9  # bodies and tools code asks about after the first round
+FINDINGS = "Findings of "  # how the title of code's question about an international body's findings begins
 TELLS = ("creates", "owns", "supervises")  # what a reader must know of each
 MOVED, THERE_ALREADY = "questions moved to another session", "questions of a later round already in the plan"
 _NOTE = re.compile(rf"(?:{MOVED}|{THERE_ALREADY}): \d{{1,2}}")
@@ -200,7 +201,7 @@ def about_findings(plan: Plan, bodies: Sequence[str]) -> Plan:
     said = " and ".join([", ".join(bodies[:-1]), bodies[-1]] if len(bodies) > 1 else bodies)
     return _asked_by_code(plan, [{
         "question": f"What did {said} find on this topic, as the country's own authority tells it on its pages, their own sites having refused?",
-        "title": f"Findings of {said}, from the authority's own pages", "body": None, "where": ["authority page", "news"],
+        "title": f"{FINDINGS}{said}, from the authority's own pages", "body": None, "where": ["authority page", "news"],
         "search_en": [f"{body} assessment recommendations" for body in bodies][:3], "search_local": []}] if bodies else [])
 
 

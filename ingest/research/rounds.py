@@ -26,6 +26,7 @@ from ingest.research import check, doubts, findings, form, gaps, plan, reader, r
 TBILISI = dt.timezone(dt.timedelta(hours=4))
 PLAN, STATE = "plan.json", "rounds.json"
 MOST_THIN = 6  # answered questions the lead researcher may send out again
+MOST_AGAIN = 9  # questions of a session of the second round: with more, none gets its three searches
 _IDS = form.list_of(form.text_of(5), 4)
 LEAD_SECOND_SCHEMA = form.object_of(
     questions=plan.MORE_SCHEMA["properties"]["questions"], thin=form.list_of(form.text_of(4), MOST_THIN),
@@ -150,8 +151,11 @@ def second(folder: Path, country: str, now: dt.datetime) -> dict[str, list[str]]
     made = plan.about_findings(plan.about_bodies(made, bodies), refused_institutions(folder, found))
     _write(folder / PLAN, made.kept())
     done, still = gaps.answered(found.statements, made.questions), {gap.question for gap in still_open(folder, found, country)}
-    left = [q["id"] for q in made.questions[:before] if q["id"] in still or q["figure"] and q["id"] not in done]
-    ids = [*left, *(q["id"] for q in made.questions[added:]), *(q for q in thin if q not in left), *(q["id"] for q in made.questions[before:added])]
+    old, by_code = made.questions[:before], made.questions[added:]
+    no_figure = [q["id"] for q in old if q["figure"] and q["id"] not in done]
+    ids = _first_ones([*(q["id"] for q in old if q["main"] and q["id"] in still), *no_figure, *(q["id"] for q in old if q["id"] in still), *thin,
+                       *(q["id"] for q in made.questions[before:added]), *(q["id"] for q in by_code if q["body"] is None), *(q["id"] for q in by_code)],
+                      findings.unheard(found, given(folder)))
     shares = dict(zip(roles.AGAIN, gaps.split(ids, len(roles.AGAIN))))
     if not _has_room(folder, now, *shares):
         # a question nobody answered for costs the whole report (findings.final): one session for those, when one fits
@@ -160,6 +164,13 @@ def second(folder: Path, country: str, now: dt.datetime) -> dict[str, list[str]]
         shares = {roles.AGAIN[0]: [*first, *(q for q in ids if q not in first)][:most]} if first and _has_room(folder, now, roles.AGAIN[0]) else {}
     _send(folder, shares, {session: _material(folder, made, found, country, share, now) for session, share in shares.items()})
     return shares
+
+
+def _first_ones(ordered: Sequence[str], needed: Sequence[str]) -> list[str]:
+    """Each question once and in this order, as many as the two sessions can work through. A question that costs the whole
+    report when nobody answers for it always goes. The others are told as not asked (report.not_covered)."""
+    chosen = list(dict.fromkeys([*needed, *ordered]))[:max(len(needed), MOST_AGAIN * len(roles.AGAIN))]
+    return [q for q in dict.fromkeys(ordered) if q in chosen]
 
 
 def _bodies(said: Sequence[Mapping[str, Any]], found: findings.Found) -> list[dict[str, Any]]:

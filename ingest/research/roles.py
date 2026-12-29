@@ -46,8 +46,9 @@ MOST_A_PIECE = 20_000
 # Measured so far (runs 52379827666 and 52463320639, and the Overview of 2026-12-29): lead 0.18 to 0.23, readings 1.12 to
 # 2.23, lead-second 0.25 and 0.26, the second round 0.93 to 1.05, a reviewer 0.38 to 0.39 (0.55 for reading 33 pieces, without
 # an answer), correct 0.66 for 10 statements, without an answer, editor 0.65, measure 0.07.
-MOST_USD = {LEAD: 0.30, **dict.fromkeys(READING, 2.00), LEAD_SECOND: 0.40, **dict.fromkeys(AGAIN, 1.15), THIRD: 0.50,
-            **dict.fromkeys(REVIEWERS, 0.60), CORRECT: 1.20, REVIEWER_AGAIN: 0.25, EDITOR: 1.10, MEASURE: 0.15}
+# Without the lead researcher, a reviewer or the editor there is no report (NEEDED): their caps leave room above that.
+MOST_USD = {LEAD: 0.40, **dict.fromkeys(READING, 2.00), LEAD_SECOND: 0.30, **dict.fromkeys(AGAIN, 1.10), THIRD: 0.50,
+            **dict.fromkeys(REVIEWERS, 0.70), CORRECT: 1.00, REVIEWER_AGAIN: 0.25, EDITOR: 1.10, MEASURE: 0.15}
 MOST_USD_A_RUN = 20.00
 AFTER_THE_ROUNDS_USD = sum(MOST_USD[name] for name in (*REVIEWING, CORRECT, EDITOR, MEASURE))
 SONNET = (*REVIEWING, MEASURE)  # every other session runs on Opus

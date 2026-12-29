@@ -127,10 +127,16 @@ class Gap:
 
 def answered(statements: Iterable[Mapping[str, Any]], questions: Iterable[Mapping[str, Any]] = ()) -> frozenset[str]:
     """The questions that a statement names; give only statements that passed the check. One of `questions` that asks for a
-    figure is answered by a figure that applies now, and by nothing that only speaks about it."""
+    figure is answered by a figure that applies now, and by nothing that only speaks about it. The figure has its date; one in
+    a law or a regulation in force needs none of its own, for it is that of the version read."""
     found = list(statements)
     asked = {q["id"] for q in questions if q.get("figure")}
-    return frozenset(s["question"] for s in found if s["question"] not in asked or (s.get("figure") or {}).get("applies") == "now")
+
+    def is_there(s: Mapping[str, Any]) -> bool:
+        figure = s.get("figure") or {}
+        return figure.get("applies") == "now" and bool(figure["date"] or s["level"] in ("law", "regulation"))
+
+    return frozenset(s["question"] for s in found if s["question"] not in asked or is_there(s))
 
 
 def after(questions: Sequence[Mapping[str, Any]], statements: Iterable[Mapping[str, Any]], sessions: Iterable[Session], country: str) -> list[Gap]:

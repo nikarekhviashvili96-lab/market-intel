@@ -162,7 +162,8 @@ How to fill the answer, in English:
   rule, otherwise null.
 - `figure`: for a statement that gives an amount, a limit, a level or a size, otherwise null: `value` as it is written in the
   quotation or its translation, with its unit; `date` the day, month or year it is of or applies from, as a document you name
-  has it, always with the year; `applies` "now" for the figure of today, "later" for one that is adopted and applies from a later date.
+  has it, always with the year, or null when no document gives one: a figure in the law in force then counts as that of the
+  version you read, so give that version and its date under `sources`; `applies` "now" for the figure of today, "later" for one that is adopted and applies from a later date.
 - `grade_row`: only for an official grade of an international assessment: the principle's number, the grade as written, the
   assessment's date and the date of the standard's edition, both standing in a part you read of the same document. The
   quotation holds that one principle's number and its grade and no other. Otherwise null. Use the official grade words
@@ -244,7 +245,7 @@ and up to five in one turn. Write in English for a reader who knows finance and 
   answer to a main question: `question` is the id of that question. Leave out every other change, however new; write no section on changes.
 - `standard_ideas`: the ideas of an international standard your text uses, each with `idea` in the words of your text and
   `standard` its name. Do not write that the law has such an idea unless a statement of the law says so in its passage.
-- `bodies`: every body and tool of this country that your text names, with the ids of the statements of your text that say who
+- `bodies`: every body and tool of this country that your text names, under the name your text uses, with the ids of the statements of your text that say who
   creates it (`creates`), whose it is (`owns`) and who watches over it (`supervises`); an empty list where none says it. The
   text itself tells what they say.
 
@@ -256,7 +257,7 @@ say what follows from what, and explain a technical term once.
 - Write no quotation, no source, no address and no statement's id into the text: the page adds the sources.
 - Say nothing about the research itself: not what was searched, checked, doubted or not found. One wording is allowed: "the
   reports read mention ...". Use it in place of "only", "never", "the first", "no other", "none" and the like wherever no
-  passage says exactly that; code leaves out a sentence that has such a word without its source.
+  passage says exactly that; code writes "The reports read mention:" before a sentence that has such a word without its source.
 - Write every law, body and title in Latin letters, a law with its number and date.
 - What only the press says is told as "according to press reports" or "the press reported". A plan stays a plan. An
   official grade stands with its assessment and its date.

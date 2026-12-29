@@ -116,7 +116,7 @@ def test_the_lead_researcher_opens_no_page_and_its_second_look_searches_nothing(
     assert session.allowed_tools("again-1") == session.allowed_tools("reading-1") == session.allowed_tools("law")
     assert {*roles.ALL, roles.MEASURE} == set(roles.TOOLS) == set(roles.MOST_USD) == set(roles.TURNS) == set(roles.MINUTES) and not set(roles.ALL) & set(server.TOOLS)
     assert sum(roles.MOST_USD.values()) == pytest.approx(roles.MOST_USD_A_RUN)
-    assert roles.AFTER_THE_ROUNDS_USD == pytest.approx(4.50)
+    assert roles.AFTER_THE_ROUNDS_USD == pytest.approx(4.60)
 
 
 def test_a_plan_that_is_not_as_agreed_ends_the_run(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -248,7 +248,7 @@ def test_a_second_round_that_would_cost_the_report_its_time_does_not_start(folde
     assert rounds.second(folder, "Georgia", NOW + dt.timedelta(minutes=late)) == {"again-1": ["q2"], "again-2": ["q9"]}
 
 
-@pytest.mark.parametrize(("usd", "starts"), [(2.0, True), (2.05, True), (None, True), (2.1, False), (2.4, False)])
+@pytest.mark.parametrize(("usd", "starts"), [(2.0, True), (2.04, True), (None, True), (2.1, False), (2.4, False)])
 def test_a_second_round_that_would_cost_the_report_its_money_does_not_start(folder: Path, usd: float | None, starts: bool) -> None:
     """S3: it asked for time only. At every session's cap it still fits; a session may end a little above its cap."""
     answer_all(folder, but=("q2",))
@@ -283,7 +283,7 @@ def test_every_question_of_a_silent_reading_goes_out_with_the_one_session(folder
 
 def test_a_silent_reading_lifts_no_ceiling(folder: Path) -> None:
     answer_all(folder, silent=("reading-2",))
-    priced(folder, 0.23, 0.25, 2.33)  # 14.46: with one session, the review and the text it would be 20.06
+    priced(folder, 0.23, 0.25, 2.33)  # 14.46: with one session, the review and the text it would be 20.16
     assert rounds.second(folder, "Georgia", NOW) == {}
     assert set(rounds.given(folder)) == set(roles.READING)
 

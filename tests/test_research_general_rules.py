@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from ingest.research import check, claims, doubts, form, gaps, latin, plan, reader, report, roles, rounds, skills, store
+from ingest.research import check, claims, doubts, findings, form, gaps, latin, plan, reader, report, roles, rounds, skills, store
 from tests import research_answers as a
 from tests.research_web import Web, page
 from tests.test_research_doubts import corrected, reviewed, settled
@@ -19,7 +19,7 @@ from tests.test_research_report import FINE, PLAIN, edited, judged, kept_texts, 
 from tests.test_research_rounds import NOW, answer_all, folder, found, material, said, statement, write  # noqa: F401 — `folder` is a fixture
 
 
-def figure(value: str = "250 billion lari", date: str = "December 2025", applies: str = "now", **more: Any) -> dict[str, Any]:
+def figure(value: str = "250 billion lari", date: str | None = "December 2025", applies: str = "now", **more: Any) -> dict[str, Any]:
     """A statement of q1 with the figure of the stand-in assessment, document 3."""
     return statement("q1", "Total assets were 250 billion lari.", 3, a.Q_FIGURE, figure={"value": value, "date": date, "applies": applies}, **more)
 
@@ -61,7 +61,9 @@ def test_what_is_a_figure(value: str, is_one: bool) -> None:
 ])
 def test_a_figure_stands_as_written_with_its_unit_and_its_date(folder: Path, given: dict[str, str], rules: dict[str, int]) -> None:  # noqa: F811
     got = found(folder, figure(**given))
-    assert bool(got.statements[0]["figure"]) is not bool(rules) and got.rules == rules and got.failed == 0
+    kept = got.statements[0]["figure"]
+    assert got.rules == rules and got.failed == 0 and (kept is None) is ("field value" in rules)
+    assert kept is None or (kept["date"] is None) is ("field date" in rules)  # without a date that holds it is still the figure
 
 
 def test_a_statement_about_a_figure_leaves_the_question_open_however_often_it_was_searched(folder: Path) -> None:  # noqa: F811
@@ -84,10 +86,11 @@ def test_the_figure_of_today_answers_and_a_later_one_alone_does_not(folder: Path
 
 def test_not_covered_says_which_figure_was_sought_and_no_line_goes_around_it(ready: Path) -> None:  # noqa: F811
     marked(ready, "q1")
-    found_ = judged(ready, edited())  # its line gives a number, but no statement holds it as the figure
-    assert found_.glance == [] and found_.rules[check.NO_FIGURE] == 1
+    vague = judged(ready, edited(glance=[{"question": "q1", "answer": "Far from what is wanted", "rests_on": ["s1"]}]))
+    assert vague.glance == [] and vague.rules == {check.NO_FIGURE: 1}
+    assert len(judged(ready, edited()).glance) == 1  # a figure that no statement marks as the one sought: it stays, and what was sought is named
     body = row(result(ready)).body
-    assert body is not None and body["not_covered"].startswith("Not covered: Matter 0 (the figure sought: the assets today); ")
+    assert body is not None and body["not_covered"].startswith("Not covered: Matter 0 (the figure sought, with its date: the assets today); ")
 
 
 def test_the_line_holds_the_figure_itself_and_the_change_adopted_for_later(ready: Path) -> None:  # noqa: F811
@@ -102,8 +105,52 @@ def test_the_line_holds_the_figure_itself_and_the_change_adopted_for_later(ready
     told = {**line, "answer": "250 billion lari; 100 billion soms from 1 April 2024", "rests_on": ["s1", "s4"]}
     assert judged(ready, edited(glance=[told])).glance[0]["answer"] == told["answer"]  # not said twice
     vague = {**line, "answer": "Far from what is wanted"}
-    got = judged(ready, edited(glance=[vague]))
-    assert got.glance == [] and got.rules == {check.NO_FIGURE: 1}
+    assert judged(ready, edited(glance=[vague])).glance[0]["answer"].startswith("Far from what is wanted; the figure: 250 billion lari, December 2025; already adopted: 100")
+
+
+def test_a_date_beside_the_quotation_costs_no_line(ready: Path) -> None:  # noqa: F811
+    """Review of #352, C1: the quotation gives the later figure, another line of the same document its date."""
+    marked(ready, "q1")
+    later = statement("q1", "A fine of 1,500 lari is adopted.", quoted=a.Q_FINE, figure={"value": "1,500 lari", "date": "12 May 2020", "applies": "later"})
+    write(ready, "reading-1", said(figure(), statement("q7"), statement("q13"), later))
+    record = reader.Record(ready)
+    record.save()
+    reviewed(ready)
+    line = {"question": "q1", "answer": "250 billion lari", "rests_on": ["s1"]}
+    year = rounds.found_so_far(ready).statements[3]["figure"]["date"]
+    want = "250 billion lari; already adopted: 1,500 lari" + (f" from {year}" if year else "")
+    got = judged(ready, edited(glance=[line]))
+    assert [x["answer"] for x in got.glance] == [want] and got.out == 0
+
+
+def test_a_sentence_may_say_the_figures_own_date_and_what_code_adds_never_costs_the_line() -> None:
+    s = {**statement("q1", "It is 1,500 lari.", quoted=a.Q_FINE, figure={"value": "1,500 lari", "date": "1 May 2031", "applies": "later"}), "id": "s1", "row": None, "press": False}
+    now = {**s, "id": "s2", "text": "It is 250 lari.", "figure": {"value": "250 lari", "date": "2025", "applies": "now"}}
+    document = check.Document(1, "https://bank.example/1", "A law", "official", 10)
+    basis = report.Basis({"s1": s, "s2": now}, {}, {1: document}, set())
+    assert basis.broken(["It is 1,500 lari from 1 May 2031."], ["s1"]) == [] and basis.broken(["It is 1,500 lari from 1 May 2032."], ["s1"]) == ["numbers"]
+    asked = [{"id": "q1", "figure": "the fine"}]
+    line = {"question": "q1", "answer": "250 lari", "rests_on": ["s2"]}
+    assert report._with_figures(line, basis, asked)["answer"] == "250 lari; already adopted: 1,500 lari from 1 May 2031"
+    s["figure"] = {**s["figure"], "value": "1,500 <b>lari</b>"}  # an addition that breaks a rule stays away
+    assert report._with_figures(line, basis, asked) == line
+
+
+def test_a_figure_of_the_law_in_force_needs_no_date_of_its_own(ready: Path) -> None:  # noqa: F811
+    """Review of #352, C8."""
+    marked(ready, "q1")
+    fine = {"value": "1,500 lari", "date": None, "applies": "now"}
+    source = {"document": 1, "title": "Law on the Bank", "date": None, "version": None, "read": "original", "text_date": None}
+    write(ready, "reading-1", said(statement("q1", "A fine is up to 1,500 lari.", quoted=a.Q_FINE, level="law", figure=fine), statement("q7"), statement("q13"), sources=[source]))
+    reviewed(ready)
+    write(ready, roles.EDITOR, edited(glance=[{"question": "q1", "answer": "Up to 1,500 lari", "rests_on": ["s1"]}]))
+    body = row(result(ready)).body
+    assert body is not None and body["glance"][0]["answer"] == "Up to 1,500 lari, in the version read" and "Matter 0" not in body["not_covered"]
+    law = rounds.found_so_far(ready).statements[0]
+    assert findings.figure_date(law, {1: {"version": "as of 3 March 2024"}}) == "in the version read (as of 3 March 2024)"
+    write(ready, "reading-1", said(statement("q1", "A fine is up to 1,500 lari.", quoted=a.Q_FINE, figure=fine), statement("q7"), statement("q13")))
+    body = row(result(ready)).body  # no law: it stands, and only its date is said to be missing
+    assert body is not None and body["glance"][0]["answer"] == "Up to 1,500 lari" and "Matter 0 (the date of the figure found)" in body["not_covered"]
 
 
 # ── 2. who creates, owns and supervises ────────────────────────────────────────────────────────────────────────────
@@ -139,16 +186,61 @@ def test_the_questions_of_code_keep_to_the_plans_room_and_to_what_is_not_there(f
 def test_what_is_not_known_of_a_named_body_stands_under_not_covered(ready: Path) -> None:  # noqa: F811
     write(ready, roles.EDITOR, edited(bodies=[body_said("Bank", supervises=["s3"], owns=["s99"]), body_said("Never Named Fund")]))
     body = row(result(ready)).body
-    assert body is not None and body["not_covered"].endswith("; Bank: who creates it, who owns it.") and "Never" not in body["not_covered"]
+    assert body is not None and body["not_covered"].endswith("; Bank: who creates it, who owns it (no question of its own was asked).") and "Never" not in body["not_covered"]
     write(ready, roles.EDITOR, edited(bodies=[body_said("Bank", **{what: ["s3"] for what in plan.TELLS})]))
     body = row(result(ready)).body
     assert body is not None and "who" not in body["not_covered"]
 
 
-def test_a_body_the_editor_did_not_list_is_found_by_its_name(ready: Path) -> None:  # noqa: F811
-    write(ready, roles.EDITOR, edited(text_block(sentence("The law is the Law on the National Bank."), sentence())))
+def test_a_body_stands_there_only_when_somebody_listed_it_as_the_countrys(ready: Path) -> None:  # noqa: F811
+    """Review of #352, C9: a foreign bank or a "Supervisory Board" in the text is no body to explain."""
+    text = text_block(sentence("The law is the Law on the National Bank."), sentence())
+    write(ready, roles.EDITOR, edited(text))
     body = row(result(ready)).body
-    assert body is not None and body["not_covered"].endswith("; National Bank: who creates it, who owns it, who supervises it.")
+    assert body is not None and "who" not in body["not_covered"]
+    kept = plan.about_bodies(rounds.the_plan(ready), [{"name": "The National Bank (NB)", "local": None, "missing": ["owns"]}])
+    (ready / rounds.PLAN).write_text(json.dumps(kept.kept()), encoding="utf-8")
+    body = row(result(ready)).body
+    assert body is not None and body["not_covered"].endswith("; National Bank: who owns it (no question of its own was asked).")
+
+
+def test_a_body_is_known_without_its_bracket_and_by_its_abbreviation() -> None:
+    def behind(text: str, *bodies: dict[str, Any]) -> dict[str, list[str]]:
+        s = {"id": "s1", "question": "q1", "text": "The ESA is owned by the state.", "quotes": [], "figure": None}
+        there = report.Report(None, doubts.Settled([s]), (), in_short=[{"text": text, "rests_on": ["s1"]}], bodies=list(bodies))  # type: ignore[arg-type]
+        return report._behind(there)
+
+    listed = body_said("Example Savings Agency (ESA)", owns=["s1"])
+    want = {"Example Savings Agency": ["creates", "supervises"]}
+    assert behind("The Example Savings Agency pays.", listed) == behind("The ESA pays.", listed) == want
+    assert behind("The ESA pays.", body_said("Example Savings Agency", owns=["s1"])) == want
+    assert behind("The ESA and the Example Savings Agency pay.", listed, body_said("ESA")) == want  # one body, said once
+    assert behind("Another fund pays.", listed) == behind("The IMF pays.", body_said("IMF")) == {}
+
+
+def test_a_session_of_the_second_round_gets_what_it_can_work_through(folder: Path) -> None:  # noqa: F811
+    """Review of #352, C5: open main questions, missing figures, thin ones, new ones, bodies; the rest is told as not asked."""
+    answer_all(folder, but=("q3", "q10"))
+    marked(folder, "q17")
+    write(folder, roles.LEAD_SECOND, {**seen(*(body_said(f"{name} Fund") for name in "Red Blue Green White Black Brown Grey Pink".split())),
+                                      "questions": [question(n, main=False) for n in range(40, 48)], "thin": ["q5", "q6"]})
+    shares = rounds.second(folder, "Georgia", NOW)
+    assert [*shares["again-1"], *shares["again-2"]] == ["q3", "q17", "q10", "q5", "q6", *(f"q{n}" for n in range(19, 32))]
+    assert [len(ids) for ids in shares.values()] == [rounds.MOST_AGAIN] * 2 and len(rounds.the_plan(folder).questions) == 34
+
+
+def test_a_question_whose_silence_costs_the_report_always_goes() -> None:
+    ordered = [f"q{n}" for n in range(1, 31)]
+    assert rounds._first_ones(ordered, ["q30"]) == [*ordered[:17], "q30"] and rounds._first_ones(ordered, ordered[:20]) == ordered[:20]
+
+
+def test_what_nobody_was_asked_is_never_told_as_looked_for(ready: Path) -> None:  # noqa: F811
+    made = plan.about_findings(plan.more(rounds.the_plan(ready), {"questions": [question(40, main=False)]}), ["the IMF"])
+    (ready / rounds.PLAN).write_text(json.dumps(made.kept()), encoding="utf-8")
+    refusing(ready)
+    body = row(result(ready)).body
+    assert body is not None and "Matter 40 (not asked)" in body["not_covered"]
+    assert "the site of the IMF could not be read, and the country's own authorities' pages were not asked for it" in body["not_covered"]
 
 
 # ── 3. only, never, the first, no other ────────────────────────────────────────────────────────────────────────────
@@ -169,6 +261,17 @@ def test_what_is_no_claim_of_exclusivity(plain: str) -> None:
     assert not claims.exclusive(plain) and not claims.exclusive_without_source(plain, [])
 
 
+@pytest.mark.parametrize(("claim", "source"), [
+    ("The Bank is the only body that may withdraw a licence.", "A licence of a bank may be withdrawn only by the Bank."),
+    ("Only the Fund may pay the members.", "Members shall be paid only if the Fund decides so."),
+    ("None of the members paid the levy.", "No member has paid the levy."), ("The levy was never paid.", "The levy has not been paid at any time."),
+    ("The Bank alone sets the levy.", "The levy is set by no body other than the Bank."), ("The Fund is the only payer.", "The Fund was set up in 2020. It is the sole payer."),
+])
+def test_an_exact_source_in_other_words_is_a_source(claim: str, source: str) -> None:
+    """Review of #352, C2."""
+    assert claims.exclusive(claim) and not claims.exclusive_without_source(claim, [source])
+
+
 def test_the_same_word_about_another_thing_is_no_source() -> None:
     claim = "The Bank is the only supervisor of insurers."
     assert claims.exclusive_without_source(claim, ["The ministry is the only owner of the railway."])
@@ -178,26 +281,28 @@ def test_the_same_word_about_another_thing_is_no_source() -> None:
 ONLY = "The Bank is the only supervisor of commercial banks."
 
 
-def test_code_sends_an_exclusive_statement_back_and_a_correction_that_keeps_it_falls(ready: Path) -> None:  # noqa: F811
+def test_code_sends_an_exclusive_statement_back_and_marks_what_nobody_corrects(ready: Path) -> None:  # noqa: F811
     write(ready, "reading-1", said(statement("q1", ONLY), statement("q7"), statement("q13")))
     reviewed(ready)
     [piece] = rounds.for_the_corrections(ready, NOW)
     assert [s["id"] for s in piece["statements"]] == ["s1"] and "the reports read mention" in piece["statements"][0]["doubt"]
-    assert settled(ready).doubts == [{"id": "s1", "reason": "exclusive_wording", "other": None, "session": doubts.BY_CODE, "outcome": doubts.NOT_CORRECTED}]
+    assert settled(ready).doubts == [{"id": "s1", "reason": "exclusive_wording", "other": None, "session": doubts.BY_CODE, "outcome": doubts.MARKED}]
+    assert settled(ready).statements[0]["text"] == f"The reports read mention: {ONLY}" and settled(ready).lost() == 0
     record = reader.Record(ready)
     record.parts += [(roles.CORRECT, 1, 0, len(a.LAW))]
     record.save()
     write(ready, roles.REVIEWER_AGAIN, {"doubts": []})
     write(ready, roles.CORRECT, corrected("s1", statement("q1", "Commercial banks are supervised by the Bank alone.")))
-    assert settled(ready).doubts[0]["outcome"] == doubts.FAILED
+    assert settled(ready).doubts[0]["outcome"] == doubts.MARKED and settled(ready).statements[0]["text"].endswith(ONLY)
     write(ready, roles.CORRECT, corrected("s1", statement("q1", "The reports read mention the Bank as supervisor of commercial banks.")))
     assert settled(ready).doubts[0]["outcome"] == doubts.CORRECTED and settled(ready).lost() == 0
 
 
-def test_a_sentence_of_the_report_with_such_a_word_and_no_source_is_left_out(ready: Path) -> None:  # noqa: F811
+def test_a_sentence_of_the_report_with_such_a_word_and_no_source_is_marked(ready: Path) -> None:  # noqa: F811
     allowed = "The reports read mention the Bank as the only supervisor of commercial banks."
     got = judged(ready, edited(text_block(sentence(ONLY), sentence(allowed), sentence()), table(["Other supervisors", "None"], rests_on="s3")))
-    assert kept_texts(got) == [allowed, PLAIN] and got.rules == {check.EXCLUSIVE: 2} and len(got.sections[0]["blocks"]) == 1
+    assert kept_texts(got) == [f"The reports read mention: {ONLY}", allowed, PLAIN] and got.rules == {check.EXCLUSIVE: 2} and got.out == 0
+    assert got.sections[0]["blocks"][1]["rows"][0]["cells"][1] == "None (as far as the reports read mention)"
 
 
 # ── 4. an idea of a standard ───────────────────────────────────────────────────────────────────────────────────────
@@ -217,13 +322,28 @@ def test_what_an_international_body_writes_is_no_passage_of_the_law(ready: Path)
 
 
 def test_the_report_says_that_the_law_does_not_name_the_idea(ready: Path) -> None:  # noqa: F811
-    with_an_idea(ready)
+    with_an_idea(ready, statement("q1", "The Bank may withdraw a licence.", quoted=a.Q_POWER, level="law"))
     wrong, right = sentence("The law gives the Bank power over major acquisitions.", "s1"), sentence("The assessment looked at major acquisitions of banks.", "s1")
     got = judged(ready, edited(text_block(wrong, right), standard_ideas=[IDEA, {**IDEA, "standard": "Acme Rules"}], glance=[]))
-    assert kept_texts(got) == [right["text"], 'The law, as far as it was read, does not name "major acquisitions": it is an idea of Core Principles.']
+    assert kept_texts(got) == [f"As a document other than the law tells it: {wrong['text']}", right["text"],
+                               'The passages quoted from the law do not use the words "major acquisitions": it is an idea of Core Principles.']
     assert got.rules == {check.NO_LAW: 1, check.OTHER_NAME: 1}  # the sentence; and a standard nobody named
     unused = judged(ready, edited(standard_ideas=[IDEA]))
     assert kept_texts(unused) == [PLAIN]
+
+
+@pytest.mark.parametrize(("more", "rests_on"), [
+    ([], "s1"),  # no law was quoted at all
+    ([{"text": "Who acquires a major share of the Bank asks it.", "quoted": a.Q_POWER, "level": "law"}], "s1"),  # the law in another form of the words
+    ([{"text": "The Bank may withdraw a licence.", "quoted": a.Q_POWER, "level": "law"}], "s4"),  # the sentence itself rests on the law
+])
+def test_nothing_is_said_of_the_law_where_code_cannot_tell(ready: Path, more: list[dict[str, Any]], rests_on: str) -> None:  # noqa: F811
+    """Review of #352, C4."""
+    with_an_idea(ready, *(statement("q1", x["text"], quoted=x["quoted"], level=x["level"]) for x in more))
+    text = "Major acquisitions are looked at: the major acquisitions of banks."
+    got = judged(ready, edited(text_block(sentence("The assessment looked at major acquisitions of banks.", "s1"), sentence(text, "s1", *([rests_on] if rests_on != "s1" else []))),
+                               standard_ideas=[IDEA]))
+    assert not any("passages quoted" in x or "other than the law" in x for x in kept_texts(got)) and len(kept_texts(got)) == 2
 
 
 def test_an_idea_with_a_passage_of_the_law_is_the_laws(ready: Path) -> None:  # noqa: F811
@@ -264,6 +384,25 @@ def test_a_section_on_changes_of_the_editors_own_is_held_to_the_same(ready: Path
     answer["sections"][0]["heading"] = "Recent developments"
     got = judged(ready, answer)
     assert kept_texts(got) == [FINE] and got.rules == {check.NOT_SERVED: 1}  # s3 answers q13, which is no main question
+    answer["sections"][0]["heading"] = "The latest assessment and the reforms"
+    assert kept_texts(judged(ready, answer)) == [FINE, PLAIN]
+
+
+@pytest.mark.parametrize(("heading", "is_about"), [
+    ("Recent changes", True), ("What has changed since 2023", True), ("Latest amendments to the law", True), ("Changes and planned reforms", False), ("The latest assessment of the reforms", False),
+    ("Recent changes in who pays the losses of banks", False), ("How the new fund pays", False), ("New rules on licences", False),
+])
+def test_only_a_heading_about_changes_as_such(heading: str, is_about: bool) -> None:
+    """Review of #352, C7."""
+    assert bool(report._CHANGES.fullmatch(heading)) is is_about
+
+
+@pytest.mark.parametrize(("asked", "is_about"), [
+    ("What has changed in the last two years?", True), ("Which recent amendments were adopted?", True), ("What is the latest assessment?", False), ("Who may change the rate?", False),
+    ("What is planned for the fund?", False), ("What did the most recent review find?", False), ("How has the limit changed since 2020?", False),
+])
+def test_a_question_about_changes_as_such(asked: str, is_about: bool) -> None:
+    assert bool(report._ASKS_CHANGES.search(asked)) is is_about
 
 
 # ── 6. what the international institutions found ───────────────────────────────────────────────────────────────────
@@ -276,8 +415,20 @@ def test_their_findings_have_a_place_of_their_own(ready: Path) -> None:  # noqa:
     write(ready, roles.EDITOR, edited(text_block(sentence()), international=given))
     body = row(result(ready)).body
     assert body is not None and body["sections"][-1]["heading"] == "What the IMF found"
-    assert [s["text"] for s in body["sections"][-1]["blocks"][0]["sentences"]] == [given[0]["text"]]
+    assert [s["text"] for s in body["sections"][-1]["blocks"][0]["sentences"]] == [given[0]["text"], "The IMF: It counted 250 billion."]
     assert body["not_covered"].endswith("what the World Bank and the FSB found.")
+
+
+@pytest.mark.parametrize(("address", "name", "stands"), [
+    ("https://www.imf.org/r", "The IMF", True), ("https://www.imf.org/r", "The report of the International Monetary Fund", True), ("https://www.bis.org/r", "The Basel Committee", True),
+    ("https://bank.example/r", "The report of the IMF", False), ("https://www.imf.org/r", "The report of the FSB", False),
+])
+def test_whose_document_is_quoted_is_a_known_name(address: str, name: str, stands: bool) -> None:
+    """Review of #352, C3: a report says "the Fund" of itself, and the sentence says whose it is."""
+    s = {**statement("q1", "Supervision is weak.", 1), "id": "s1", "row": None, "press": False}
+    basis = report.Basis({"s1": s}, {}, {1: check.Document(1, address, "Country Report", "international", 10)}, set())
+    assert (basis.broken([f"{name} found that supervision is weak."], ["s1"]) == []) is stands
+    assert basis.broken(["The قانون says that supervision is weak."], ["s1"]) == [check.NOT_LATIN]
 
 
 def refusing(folder: Path) -> None:  # noqa: F811
@@ -298,7 +449,7 @@ def test_when_a_site_refuses_code_asks_for_the_findings_on_the_authoritys_own_pa
 def test_not_covered_says_whose_site_refused(ready: Path) -> None:  # noqa: F811
     refusing(ready)
     body = row(result(ready)).body
-    assert body is not None and "what the IMF, the World Bank and the FSB found (the site of the IMF could not be read" in body["not_covered"]
+    assert body is not None and "what the IMF, the World Bank and the FSB found (the site of the IMF could not be read, and the country's own authorities' pages were not asked for it)" in body["not_covered"]
 
 
 # ── 7. Latin letters, and a rank is a rank ─────────────────────────────────────────────────────────────────────────
@@ -328,6 +479,8 @@ def test_a_reader_meets_latin_letters_only(ready: Path) -> None:  # noqa: F811
 
 
 def test_letters_nobody_can_put_into_latin_ones_cost_the_sentence_and_the_title() -> None:
+    assert latin.shown("The Banking Law (قانون) No 5") == "The Banking Law No 5"  # an original name beside the English one costs only itself
+    assert latin.shown("The Banking Law (Закон) No 5") == "The Banking Law (Zakon) No 5" and not latin.is_latin(latin.shown("The قانون holds"))
     assert not latin.is_latin(latin.written("قانون 5"))
     document = check.Document(1, "https://bank.gov.uz/1", "قانون البنوك", "official", 10)
     assert report._title(document, {"title": None}).endswith(": document")
@@ -335,23 +488,27 @@ def test_letters_nobody_can_put_into_latin_ones_cost_the_sentence_and_the_title(
 
 @pytest.mark.parametrize(("cells", "kept"), [
     (["1", "2", "Next", "Next"], ["1", "2", "3", "4"]), (["1st", "next", "then"], ["1st", "2nd", "3rd"]), (["First", "Next in line"], ["First", "Second"]),
-    (["9.", "next"], ["9.", "10."]), (["Next", "Fees"], ["Fees"]), (["Owners", "Next"], ["Owners"]), (["1", "Fees"], ["1", "Fees"]),
+    (["9.", "next"], ["9.", "10."]), (["Next", "Fees"], ["not stated", "Fees"]), (["Owners", "Next"], ["Owners", "not stated"]), (["1", "Fees"], ["1", "Fees"]),
 ])
 def test_next_is_never_a_rank(ready: Path, cells: list[str], kept: list[str]) -> None:  # noqa: F811
     """"Next" came from the session's text: neither our code nor the page writes it. Code writes the rank where the row before
-    has one; else the row falls."""
+    has one; else the cell says "not stated", and the row stays."""
     write(ready, "reading-1", said(statement("q1", "Owners pay fees first.", quoted=a.Q_FINE), statement("q7"), statement("q13")))
     reviewed(ready)
     rows = [[cell, "Fees"] for cell in cells]
     got = judged(ready, edited(text_block(), table(*rows, columns=("Rank", "What")), glance=[]))
-    assert [r["cells"][0] for r in got.sections[0]["blocks"][1]["rows"]] == kept and got.rules[check.RANK] == len(cells) - len(kept)
+    assert [r["cells"][0] for r in got.sections[0]["blocks"][1]["rows"]] == kept and got.rules[check.RANK] == kept.count("not stated")
+    time = judged(ready, edited(text_block(), table(["Fees", "At once"], ["Fees", "Thereafter"], columns=("What", "When")), glance=[]))
+    assert [r["cells"][1] for r in time.sections[0]["blocks"][1]["rows"]] == ["At once", "Thereafter"]
 
 
 # ── 8. the caps, and what the methods say ──────────────────────────────────────────────────────────────────────────
-def test_the_session_that_corrects_has_twice_the_money_and_the_sum_is_the_same() -> None:
-    assert roles.MOST_USD[roles.CORRECT] == 1.20 and round(sum(roles.MOST_USD.values()), 2) == 20.00
+def test_the_session_that_corrects_has_more_money_and_the_sum_is_the_same() -> None:
+    assert roles.MOST_USD[roles.CORRECT] == 1.00 and round(sum(roles.MOST_USD.values()), 2) == 20.00
     used = {roles.LEAD: 0.23, roles.LEAD_SECOND: 0.26, "again-1": 1.05, "reviewer-1": 0.55, roles.EDITOR: 0.66, roles.MEASURE: 0.07}  # the most of any run so far
     assert all(roles.MOST_USD[name] > usd for name, usd in used.items())
+    # Review of #352, C6: a session without which there is no report has a quarter above the most it ever took
+    assert all(roles.MOST_USD[name] >= 1.25 * used[name] for name in used if name in roles.NEEDED)
 
 
 def test_no_method_names_the_country_or_the_things_the_rules_came_from() -> None:
