@@ -315,7 +315,7 @@ def test_every_rule_of_the_check_has_its_plain_words():
     """A rule without them would break the closed list of the first report it stands in."""
     source = inspect.getsource(check)
     named = {check.TABLE_QUOTE, check.QUOTE_NOT_READ, check.DOCUMENT_NOT_READ, check.PLAIN_TEXT, check.BASIS, check.LENGTH, check.NOT_GEORGIAN,
-             check.OTHER_QUESTION, check.OTHER_NAME, check.PRESS_NOT_SAID, check.TABLE_SHAPE}
+             check.OTHER_QUESTION, check.OTHER_NAME, check.PRESS_NOT_SAID, check.TABLE_SHAPE, check.EXCLUSIVE, check.NO_FIGURE, check.NO_LAW, check.RANK, check.NOT_LATIN, check.NOT_SERVED}
     named |= set(re.findall(r'broken(?:\.append\(| = \[)"([^"]+)"', source)) | {"row rests on press", "field article", "field value", "field date"}
     assert set(form.RULES) == named
 

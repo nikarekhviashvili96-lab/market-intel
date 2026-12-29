@@ -69,6 +69,15 @@ def test_the_versions_file_ends_with_each_method_as_it_stands(name: str):
 # What each version was when it was recorded. A line is added with a new version and never changed: a report names a
 # method by its version and hash, so an old version must stay what it was.
 FROZEN = {
+    ("legal-analyst", 2): "2622f09770d643342db7d4c7245d94e5a3882059830756d32c6e00c7be544492",
+    ("standards-assessor", 3): "2f4dafe2aa1f3d511814870f95b321e5ea7232a8e360dfc5a2d4c2eedd8ef1ad",
+    ("sector-analyst", 2): "baab3d40be8cfa5d087357619abe03562aa4e27a3b5d8991836d1c6ec64a81b8",
+    ("lead-researcher", 1): "144399f53b10c578310170f2abff25f11d0c61ac9d571ab903b1c37f427f023e",
+    ("passage-reviewer", 1): "5b11b455b855bf5b437b0af5e368f7471d81d3f01daabe2850cc722642348550",
+    ("report-editor", 1): "f7cade0b969a5c97717d31882e613363fc8f6456f3f7e48a7c864b06c3dff621",
+    ("lead-researcher", 2): "514a7c0a8355696cf3b32a523a091bea26db0d6ac00a7a679fbed61f8b32b6f4",
+    ("passage-reviewer", 2): "13e045383ddf3c4ccb78bb7b0fd079767313219de5b9d8fb3dbee9d05b6eac2c",
+    ("report-editor", 2): "cf7338a3edc685264cc709b96c34a802bad1b2c7da46723841fc679bcd2e678e",
     ("legal-analyst", 1): "2c6f0b6ca72630b999073c94fd07d32f5d8eda8191e49489c20566705ad645eb",
     ("standards-assessor", 1): "1be11fca80d9f463ed62fb96d5062c551a777be1127d0eec7bea83b04a90b6f2",
     ("standards-assessor", 2): "d83bc41a935d34a9e6dcb1bd1b922413e0566111772fc6fc31a76d4650a16eb5",

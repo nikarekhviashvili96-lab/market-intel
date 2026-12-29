@@ -17,15 +17,17 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from ingest.research import check, form, roles
+from ingest.research import check, claims, form, roles
 from ingest.research import text as t
 
 _GRADE = ("principle", "grade", "date", "edition")
+APPLIES = ("now", "later")  # a change already adopted for a later date is part of the answer, never the whole of it
 _SAID_OF_A_SOURCE = ("date", "version", "text_date")
 STATEMENT = form.object_of(
     question=form.text_of(4), text=form.text_of(900), level=form.or_null(form.choice("law", "regulation", "guidance")),
     documents=form.list_of(form.NUMBER, 6, 1), article=form.or_null(form.text_of(120)),
     quotes=form.list_of(form.object_of(document=form.NUMBER, text=form.text_of(1_500), translation=form.or_null(form.text_of(2_500))), 4, 1),
+    figure=form.or_null(form.object_of(value=form.text_of(120), date=form.text_of(60), applies=form.choice(*APPLIES))),
     grade_row=form.or_null(form.object_of(**{name: form.text_of(120) for name in _GRADE})))
 SCHEMA = form.object_of(
     statements=form.list_of(STATEMENT, 80),
@@ -48,6 +50,17 @@ class Found(check.Report):
         self.left_out[-1]["question"] = given["question"] if t.is_plain(given["question"]) else None  # it is stored
 
 
+def _figure_rules(s: Mapping[str, Any], read: check._Read) -> list[str]:
+    """The figure stands in a quotation or its translation as it is written, with its unit; its date has a year and no
+    number that the documents do not hold."""
+    value, date = s["figure"]["value"], s["figure"]["date"]
+    stands = claims.is_figure(value) and any(
+        any(t.field_stands_at(value, run.flat, i, j) for run, i, j in read.quote_places(q)) or q["translation"] and t.field_stands(value, q["translation"])
+        for q in s["quotes"])
+    dated = t.has_year(date) and not t.long_numbers(date) - read.numbers(s["documents"])
+    return [*([] if stands else ["field value"]), *([] if dated else ["field date"])]
+
+
 def statement_holds(s: dict[str, Any], read: check._Read, found: Found, questions: Sequence[str]) -> bool:
     """Checks one statement in place. False when it is left out."""
     s["documents"] = list(dict.fromkeys([*s["documents"], *(q["document"] for q in s["quotes"])]))
@@ -63,6 +76,12 @@ def statement_holds(s: dict[str, Any], read: check._Read, found: Found, question
         if s["article"] is not None and not check._article_stands(s["article"], s, read):
             s["article"] = None
             in_row.append("field article")
+        if s["figure"] and (wrong := _figure_rules(s, read)):
+            s["figure"] = None
+            in_row += wrong
+        if s["level"] in ("law", "regulation") and all(read.label(q["document"]) == "international" for q in s["quotes"]):
+            s["level"] = None  # what an international body writes is no passage of the law
+            in_row.append(check.NO_LAW)
         if s["row"]:
             in_row += check._grade_row(s, read)
             s["row"] = s["row"] if s["row"]["grade"] else None

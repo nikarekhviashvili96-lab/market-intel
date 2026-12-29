@@ -1,7 +1,7 @@
 ---
 name: lead-researcher
-version: 1
-date: 2026-12-28
+version: 2
+date: 2026-12-29
 status: draft
 sessions: "the research plan of an Overview, and what is missing after its first round"
 sources:
@@ -19,9 +19,10 @@ topic and what interests the reader most are new every time, so no list of quest
    are called there, in English and in the official language. Search with those terms, not with a translation of yours.
 2. **Think as an expert of this field would**, one who must advise somebody next week. Go through these, and ask what of
    each matters for this topic:
-   - institutions: who decides, who carries it out, who watches over them, who can stop them;
+   - institutions: who decides, who carries it out, who watches over them, who can stop them; and of each body and each tool
+     itself: who creates it, who owns it, who supervises it;
    - powers and instruments: what may be done, on what condition, in what order, with whose approval;
-   - numbers and thresholds: how much, measured against what, from what date;
+   - numbers and thresholds: how much today, measured against what, from what date, and what is already adopted for later;
    - money: where it comes from, who pays, how much there is today, what it is meant to reach and by when, and what
      happens when it is not enough;
    - safeguards: who is protected, who bears a loss and in what order, what a person affected can do;
@@ -31,6 +32,7 @@ topic and what interests the reader most are new every time, so no list of quest
    - what the relevant international standard asks, and what the last outside assessment said.
 3. **Write each question so that a document can answer it.** One question asks one thing. It names the institution, the
    instrument or the number it is about. "What are the rules on this?" is no question.
+   A question about an amount, a limit, a level or a size names the figure it wants. Rules about the figure do not answer it.
 4. **Follow each thing to its end.** When a question names a sum, a limit or a body, ask what a careful reader would ask
    next about it, in that question or in one of its own.
 5. **Order them.** First what the reader said interests him most, then what a reader must know to understand the topic at
@@ -45,6 +47,7 @@ You see which questions have statements, which are open, and what the statements
 
 - ask what the findings themselves raise: a body, a sum, a deadline or an exception that is named and not explained;
 - ask what an expert would find missing now, and did not think of before;
+- list the bodies and tools the findings name, and for each what the statements say of who creates, owns and supervises it;
 - name an answered question whose answer is thin: true, but without the number, the condition or the date it needs;
 - do not ask again what is there, and do not repeat an open question: open ones go out by themselves.
 

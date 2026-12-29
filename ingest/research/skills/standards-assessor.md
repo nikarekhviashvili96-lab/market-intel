@@ -1,7 +1,7 @@
 ---
 name: standards-assessor
-version: 2
-date: 2026-12-25
+version: 3
+date: 2026-12-29
 status: draft
 sessions: "overview: international assessments; comparison: every reading session of every chosen standard"
 sources:
@@ -100,6 +100,12 @@ or be given it in your requirement list, before you state it. Article numbers ar
 22. Ranking in insolvency, and the use of deposit guarantee schemes: Articles 108 and 109
 23. Penalties: Articles 110 to 114
 24. Cooperation with the European Banking Authority and the Commission: Article 128
+
+## An idea of the standard is not the law's
+
+A standard has ideas of its own, with names of its own. When the law does not name one of them, write that plainly: "the law
+read does not name it". Say what the law has in its own words beside it, if anything, and leave the reader to compare. A
+report that says the law has the idea is that report's word, not a passage of the law.
 
 ## Where official grades are found
 

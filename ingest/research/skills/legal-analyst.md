@@ -1,7 +1,7 @@
 ---
 name: legal-analyst
-version: 1
-date: 2026-12-25
+version: 2
+date: 2026-12-29
 status: draft
 sessions: "overview: law and powers; also given as the reading rules to the requirements-and-sector session and to every comparison reading session"
 sources:
@@ -30,7 +30,8 @@ good. There is no single official method for researching a country's law; this o
    - A consolidated (revised) text shows amendments built in; it may lag behind the latest amending act, and in some
      systems it has no legal force of its own. The text as first adopted is not the text in force once amended. Say
      which one you read.
-   - An act adopted but not yet applying is not the law in force. Give both dates.
+   - An act adopted but not yet applying is not the law in force. Give both dates. Where it changes a figure or a rule you
+     were asked about, it is part of the answer: today's rule first, then the adopted one with the date it applies from.
    - For EU member states a directive binds as to the result; the national law that transposes it is what applies
      inside the country. Read both and say which sentence comes from which.
 4. **Rank them:** constitution, law (parliament), regulation (government or the authority, issued under a law),
@@ -44,6 +45,13 @@ good. There is no single official method for researching a country's law; this o
      and the deciding body;
    - thresholds and requirements: the number as written, its unit, what it is measured against, from what date.
 7. **Check the date of each number** against the version in step 3.
+8. **For a body or a tool the law sets up:** the article that creates it, whose it is (its founder, its shareholder, whose
+   money it holds) and who supervises it. The three often stand in different articles or in the body's own charter.
+
+A law may use another word for an idea of an international standard, or none. Report the law's own words. Never write that
+the law has the idea because its effect looks alike; say that the law read does not name it.
+
+Name each law in Latin letters: its English title or the original transliterated, with its number and date unchanged.
 
 ## What you record for every statement
 

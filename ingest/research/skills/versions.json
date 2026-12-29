@@ -1,25 +1,31 @@
 {
   "legal-analyst": [
-    {"version": 1, "sha256": "2c6f0b6ca72630b999073c94fd07d32f5d8eda8191e49489c20566705ad645eb"}
+    {"version": 1, "sha256": "2c6f0b6ca72630b999073c94fd07d32f5d8eda8191e49489c20566705ad645eb"},
+    {"version": 2, "sha256": "2622f09770d643342db7d4c7245d94e5a3882059830756d32c6e00c7be544492"}
   ],
   "standards-assessor": [
     {"version": 1, "sha256": "1be11fca80d9f463ed62fb96d5062c551a777be1127d0eec7bea83b04a90b6f2"},
-    {"version": 2, "sha256": "d83bc41a935d34a9e6dcb1bd1b922413e0566111772fc6fc31a76d4650a16eb5"}
+    {"version": 2, "sha256": "d83bc41a935d34a9e6dcb1bd1b922413e0566111772fc6fc31a76d4650a16eb5"},
+    {"version": 3, "sha256": "2f4dafe2aa1f3d511814870f95b321e5ea7232a8e360dfc5a2d4c2eedd8ef1ad"}
   ],
   "sector-analyst": [
-    {"version": 1, "sha256": "757a081ae007f74c6022e2b73fc2dbfb3d5fba8fc954a361eeacbd691ea0e1dc"}
+    {"version": 1, "sha256": "757a081ae007f74c6022e2b73fc2dbfb3d5fba8fc954a361eeacbd691ea0e1dc"},
+    {"version": 2, "sha256": "baab3d40be8cfa5d087357619abe03562aa4e27a3b5d8991836d1c6ec64a81b8"}
   ],
   "skeptical-reviewer": [
     {"version": 1, "sha256": "b1e3f291220ebff459b950c28a32a7cfac1e0bf1a6c273d7d7ee4ad3cdc5c552"}
   ],
   "lead-researcher": [
-    {"version": 1, "sha256": "144399f53b10c578310170f2abff25f11d0c61ac9d571ab903b1c37f427f023e"}
+    {"version": 1, "sha256": "144399f53b10c578310170f2abff25f11d0c61ac9d571ab903b1c37f427f023e"},
+    {"version": 2, "sha256": "514a7c0a8355696cf3b32a523a091bea26db0d6ac00a7a679fbed61f8b32b6f4"}
   ],
   "passage-reviewer": [
-    {"version": 1, "sha256": "5b11b455b855bf5b437b0af5e368f7471d81d3f01daabe2850cc722642348550"}
+    {"version": 1, "sha256": "5b11b455b855bf5b437b0af5e368f7471d81d3f01daabe2850cc722642348550"},
+    {"version": 2, "sha256": "13e045383ddf3c4ccb78bb7b0fd079767313219de5b9d8fb3dbee9d05b6eac2c"}
   ],
   "report-editor": [
-    {"version": 1, "sha256": "f7cade0b969a5c97717d31882e613363fc8f6456f3f7e48a7c864b06c3dff621"}
+    {"version": 1, "sha256": "f7cade0b969a5c97717d31882e613363fc8f6456f3f7e48a7c864b06c3dff621"},
+    {"version": 2, "sha256": "cf7338a3edc685264cc709b96c34a802bad1b2c7da46723841fc679bcd2e678e"}
   ],
   "editor": [
     {"version": 1, "sha256": "544d9f80995070a911f48831a0e69d249b86feed91a78b2ed4b73075603917ab"}
