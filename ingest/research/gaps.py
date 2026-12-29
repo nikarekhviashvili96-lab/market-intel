@@ -1,7 +1,8 @@
 """What a round of reading left open (the owner's order of 2026-12-28, point 5): code says it, from the statements that hold
 and from the searches the hook saw, never from a session's word.
 
-A question is answered when a statement that passed the check names it. It is searched honestly when at least SEARCHES
+A question is answered when a statement that passed the check names it; one that asks for a figure only when such a statement
+holds the figure of today with its date (the owner's order of 2026-12-29, point 1). It is searched honestly when at least SEARCHES
 different searches stand behind it, one of them in the country's official language: the session names them in `open`, and
 only those count that stand in its own record (shown.queries). Every other question is open. All functions are pure.
 
@@ -124,15 +125,24 @@ class Gap:
     has_local: bool  # one of them is in the official language, or none is needed
 
 
-def answered(statements: Iterable[Mapping[str, Any]]) -> frozenset[str]:
-    """The questions that a statement names; give only statements that passed the check."""
-    return frozenset(s["question"] for s in statements)
+def answered(statements: Iterable[Mapping[str, Any]], questions: Iterable[Mapping[str, Any]] = ()) -> frozenset[str]:
+    """The questions that a statement names; give only statements that passed the check. One of `questions` that asks for a
+    figure is answered by a figure that applies now, and by nothing that only speaks about it. The figure has its date; one in
+    a law or a regulation in force needs none of its own, for it is that of the version read."""
+    found = list(statements)
+    asked = {q["id"] for q in questions if q.get("figure")}
+
+    def is_there(s: Mapping[str, Any]) -> bool:
+        figure = s.get("figure") or {}
+        return figure.get("applies") == "now" and bool(figure["date"] or s["level"] in ("law", "regulation"))
+
+    return frozenset(s["question"] for s in found if s["question"] not in asked or is_there(s))
 
 
 def after(questions: Sequence[Mapping[str, Any]], statements: Iterable[Mapping[str, Any]], sessions: Iterable[Session], country: str) -> list[Gap]:
     """The open questions after the sessions of one or more rounds, in the plan's order (the most important first). The
     searches of every session that had a question count together, each once. A question no session was given is open."""
-    done = answered(statements)
+    done = answered(statements, questions)
     found: dict[str, dict[frozenset[str], str]] = {q["id"]: {} for q in questions if q["id"] not in done}
     for session in sessions:
         mine = behind(session.named or (), session.record, [q for q in session.questions if q in found])

@@ -1,7 +1,7 @@
 ---
 name: report-editor
-version: 1
-date: 2026-12-28
+version: 2
+date: 2026-12-29
 status: draft
 sessions: "the text of an Overview with a research plan"
 sources:
@@ -25,7 +25,15 @@ checked, and nothing else. The reader wants to understand the topic, not to see 
    number stands with what it is a share of. "May" stays "may".
 5. **Put figures side by side in a table** only where the reader would compare them. A table does not repeat the text.
 6. **"In short" answers the topic by itself.** Whoever reads only these sentences knows the answer and the main weak place.
-7. **Two statements that differ:** tell which is the later or the law itself, and what the other says, when it matters.
+7. **A figure is the answer.** Where a question asks how much, the first thing the reader gets is the figure, then its date,
+   then what is already adopted for later; the rules about it come after.
+8. **A body is introduced once, whole:** what it is, who created it and by which law, whose it is, who supervises it, as far
+   as the statements say it.
+9. **An idea of an international standard stays the standard's.** Say whose idea it is. Tell what the law has in the law's
+   own words.
+10. **A change belongs in the report when it changes an answer.** Ask of each: would the reader decide otherwise because of
+   it? If not, it is left out.
+11. **Two statements that differ:** tell which is the later or the law itself, and what the other says, when it matters.
 
 ## Plain language
 
@@ -35,6 +43,9 @@ explained once, with its abbreviation if you use it again; the full name of an i
 ## You never
 
 - add a fact, a number, a date, a name or a link that no statement holds, however well you know it;
+- write "only", "never", "the first", "no other" or "none" where no passage says exactly that: write "the reports read
+  mention ..." instead;
+- write "Next" or "then" where a rank or a number belongs;
 - soften a gap or strengthen a finding, or call the report's own finding a grade;
 - write of the research, the statements, the check or what was not found;
 - write that something does not exist unless a statement says so.

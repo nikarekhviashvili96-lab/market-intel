@@ -22,6 +22,10 @@ PLAIN = "The Bank supervises commercial banks."
 FINE = "A breach costs up to 1,500 lari a day under Article 15."
 
 
+LISTS: dict[str, Any] = {"international": [], "changes": [], "standard_ideas": [], "bodies": []}  # empty ones hold
+NOBODY = "what the IMF, the World Bank and the FSB found"  # what "Not covered" says when no finding of theirs is there
+
+
 def sentence(text: str = PLAIN, *rests_on: str) -> dict[str, Any]:
     return {"text": text, "rests_on": list(rests_on or ("s3",))}
 
@@ -37,7 +41,7 @@ def table(*rows: list[str], columns: tuple[str, ...] = ("Measure", "Amount"), re
 def edited(*blocks: dict[str, Any], **more: Any) -> dict[str, Any]:
     """An editor's answer that holds: the blocks under test in the first section."""
     sections = [{"heading": "Who supervises", "blocks": list(blocks or (text_block(),))}, *({"heading": f"Part {'x' * n}", "blocks": [text_block()]} for n in range(1, 6))]
-    return {"in_short": [sentence() for _ in range(5)], "glance": [{"question": "q1", "answer": "Up to 1,500 lari a day", "rests_on": ["s1"]}], "sections": sections, **more}
+    return {"in_short": [sentence() for _ in range(5)], "glance": [{"question": "q1", "answer": "Up to 1,500 lari a day", "rests_on": ["s1"]}], "sections": sections, **LISTS, **more}
 
 
 @pytest.fixture
@@ -216,7 +220,7 @@ def test_from_the_folder_to_the_stored_report(ready: Path) -> None:
     assert body["evidence"] == {"s3": [{"source": 1, "article": None, "text": a.Q_LAW, "translation": None}],
                                 "s1": [{"source": 1, "article": "Article 15", "text": a.Q_FINE, "translation": None}]}
     titles = {q["id"]: q["title"] for q in rounds.the_plan(ready).questions}
-    assert body["not_covered"] == "Not covered: " + "; ".join(titles[q] for q in ("q2", "q7", "q8", "q14")) + "."  # the main ones first
+    assert body["not_covered"] == "Not covered: " + "; ".join(titles[q] for q in ("q2", "q7", "q8", "q14")) + f"; {NOBODY}."  # the main ones first
     counts = body["record"]["counts"]
     assert (counts["questions"], counts["questions_answered"], counts["doubted"], counts["lost_to_doubts"], counts["corrected"]) == (18, 14, 1, 1, 0)
     assert counts["usd"] == pytest.approx(0.5 * len(rounds.answers(ready))) and counts["words"] > 50
@@ -244,7 +248,7 @@ def test_sources_are_numbered_as_a_reader_meets_them_and_never_a_raw_address(rea
     body = row(result(ready)).body
     assert body is not None and [(s["n"], s["address"], s["publisher"]) for s in body["sources"]] == [
         (1, "https://daily.example/4", "Press"), (2, "https://bank.gov.uz/1", "Official")]
-    assert body["in_short"][0]["cites"] == [1] and body["in_short"][1]["cites"] == [2] and body["not_covered"] is None
+    assert body["in_short"][0]["cites"] == [1] and body["in_short"][1]["cites"] == [2] and body["not_covered"] == f"Not covered: {NOBODY}."
 
 
 def shape(value: Any) -> Any:
@@ -284,7 +288,7 @@ def test_the_pages_sample_has_the_shape_a_run_stores(ready: Path) -> None:
         line["question"] = f"q{n}"  # the stored line has the question's title
     for block in (b for s in plain["sections"] for b in s["blocks"]):
         block.update({name: block.get(name, []) for name in ("sentences", "columns", "rows")})
-    assert form.shape_problems(plain, report.SCHEMA) == []
+    assert form.shape_problems({**plain, **LISTS}, report.SCHEMA) == []
 
 
 @pytest.mark.parametrize(("title", "is_good"), [

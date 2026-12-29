@@ -5,6 +5,9 @@ statement with the whole article or paragraph around each of its quotations, may
   corrects, is handed. A passage is cut by code from the kept text (kept.Text.passage) and stands once in a piece.
 - `doubted` reads the reviewers' answers, `corrected` the corrections, `settle` decides what stands. A statement stays
   when nobody doubted it, or when its correction passes the whole check and is not doubted again.
+- Code doubts one thing itself: a statement that says "only", "never", "the first" or the like where none of its quotations
+  says so (the owner's order of 2026-12-29, point 3). It goes the same way. Without a correction it is not lost, for nobody
+  showed it to be wrong: it stands with the words "The reports read mention: ..." before it.
 - What is lost to doubts is counted apart from what the check left out, and is no part of its limit.
 - An operation that names no statement its reviewer was given does nothing and is counted. A reviewer without an answer
   ends the report: a report is never stored unreviewed. A second look without one costs the corrected statements only.
@@ -20,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from ingest.research import check, findings, form, gaps, kept, roles
+from ingest.research import check, claims, findings, form, gaps, kept, roles
 from ingest.research.check import Refused
 from ingest.research.roles import MOST_A_PIECE
 
@@ -30,7 +33,9 @@ CORRECT_SCHEMA = form.object_of(corrected=form.list_of(form.object_of(id=form.te
 MOST_A_STATEMENT = 8_000  # characters of the passages of one statement together
 MOST_TO_CORRECT = 3_000  # the same for the session that corrects: its task has it read the article again itself
 CORRECTED, NOT_CORRECTED, FAILED, AGAIN = "corrected", "not corrected", "the correction failed the check", "doubted again"
-_SHOWN = ("id", "text", "level", "article", "press")
+MARKED = "marked as what the reports mention"
+_SHOWN = ("id", "text", "level", "article", "figure", "press")
+BY_CODE = "check"  # who doubted, where no reviewer did
 
 
 @dataclass
@@ -42,7 +47,7 @@ class Settled:
     ignored: int = 0  # operations that named no statement of their session
 
     def lost(self) -> int:
-        return sum(d["outcome"] != CORRECTED for d in self.doubts)
+        return sum(d["outcome"] not in (CORRECTED, MARKED) for d in self.doubts)
 
 
 # ── who reviews what ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -154,7 +159,14 @@ def doubted(statements: Sequence[Mapping[str, Any]], questions: Sequence[str], a
         more, wrong = _operations(session, answers[session], ids)
         found |= more
         ignored += wrong
+    for s in statements:
+        if s["id"] not in found and _is_exclusive(s):
+            found[s["id"]] = {"id": s["id"], "reason": "exclusive_wording", "other": None, "session": BY_CODE}
     return found, ignored
+
+
+def _is_exclusive(s: Mapping[str, Any]) -> bool:
+    return claims.exclusive_without_source(s["text"], claims.passages([s]))
 
 
 def _read_by(record: check.Record, sessions: Sequence[str]) -> check._Read:
@@ -163,7 +175,7 @@ def _read_by(record: check.Record, sessions: Sequence[str]) -> check._Read:
 
 
 def _same(before: Mapping[str, Any], after: Mapping[str, Any]) -> bool:
-    return all(before[name] == after[name] for name in ("text", "quotes", "article", "level", "row"))
+    return all(before[name] == after[name] for name in ("text", "quotes", "article", "level", "row", "figure"))
 
 
 def corrected(statements: Sequence[Mapping[str, Any]], doubts: Mapping[str, Mapping[str, Any]], answer: Any,
@@ -185,7 +197,7 @@ def corrected(statements: Sequence[Mapping[str, Any]], doubts: Mapping[str, Mapp
         if before["session"] not in read:
             read[before["session"]] = _read_by(record, (before["session"], roles.CORRECT))
         if not findings.statement_holds(s, read[before["session"]], findings.Found(check.Request("overview"), []),
-                                        [before["question"]]):
+                                        [before["question"]]) or _is_exclusive(s):
             outcomes[before["id"]] = FAILED
         elif _same(before, s):
             outcomes[before["id"]] = NOT_CORRECTED
@@ -206,7 +218,10 @@ def settle(statements: Sequence[Mapping[str, Any]], questions: Sequence[str], an
             again, wrong = _operations(roles.REVIEWER_AGAIN, second, list(held))
             outcomes |= {i: AGAIN if i in again else CORRECTED for i in held}
             ignored += wrong
-    stand = [held.get(s["id"], s) for s in statements if s["id"] not in doubts or outcomes[s["id"]] == CORRECTED]
+    marked = {s["id"]: {**s, "text": claims.as_mentioned(s["text"], claims.passages([s]))} for s in statements
+              if s["id"] in doubts and doubts[s["id"]]["session"] == BY_CODE and outcomes[s["id"]] != CORRECTED}
+    outcomes |= dict.fromkeys(marked, MARKED)
+    stand = [marked.get(s["id"]) or held.get(s["id"], s) for s in statements if s["id"] not in doubts or outcomes[s["id"]] in (CORRECTED, MARKED)]
     order = {q: n for n, q in enumerate(questions)}
     stand.sort(key=lambda s: order[s["question"]])  # stable: within a question the order they were given in
     return Settled([copy.deepcopy(dict(s)) for s in stand], [{**doubts[i], "outcome": outcomes[i]} for i in doubts], ignored)

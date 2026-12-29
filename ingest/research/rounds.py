@@ -4,7 +4,10 @@ questions, what goes out again, and whether there is a third round.
 - What the lead researcher wrote is data. It reaches a later session only through `read_request` and `read_draft`, between
   the run's marks (security review of 2026-12-28, U1), from the files this module writes into the reader's folder.
 - After the first round every question goes out again that has neither an answer that held nor three honest searches
-  (gaps.py), with it what the lead researcher added and the answers it found thin.
+  (gaps.py), with it what the lead researcher added and the answers it found thin. A question that asks for a figure goes
+  out whenever the figure is not there, however often it was searched (the owner's order of 2026-12-29, point 1).
+- Code asks two things itself in that round: who creates, owns and supervises each body or tool the findings name, as far as
+  no statement says it (point 2), and what an international body found when its own site refused (point 6).
 - A third round there is only for main questions that are still open, and only while the job's time and the run's money
   allow what must follow it.
 - Nothing is printed here; `session.py` prints counts.
@@ -23,8 +26,12 @@ from ingest.research import check, doubts, findings, form, gaps, plan, reader, r
 TBILISI = dt.timezone(dt.timedelta(hours=4))
 PLAN, STATE = "plan.json", "rounds.json"
 MOST_THIN = 6  # answered questions the lead researcher may send out again
-LEAD_SECOND_SCHEMA = form.object_of(questions=plan.MORE_SCHEMA["properties"]["questions"], thin=form.list_of(form.text_of(4), MOST_THIN))
-_ASKED = ("id", "question", "main", "where", "search_en", "search_local")
+MOST_AGAIN = 9  # questions of a session of the second round: with more, none gets its three searches
+_IDS = form.list_of(form.text_of(5), 4)
+LEAD_SECOND_SCHEMA = form.object_of(
+    questions=plan.MORE_SCHEMA["properties"]["questions"], thin=form.list_of(form.text_of(4), MOST_THIN),
+    bodies=form.list_of(form.object_of(name=form.text_of(100), local=form.or_null(form.text_of(100)), **{what: _IDS for what in plan.TELLS}), plan.MOST_BODIES))
+_ASKED = ("id", "question", "main", "figure", "where", "search_en", "search_local")
 MOST_TITLE = 200
 
 
@@ -118,11 +125,11 @@ def draft_for_the_lead(folder: Path, country: str) -> tuple[dict[str, Any], list
     that held. No word of a page but what stands in a statement."""
     found = found_so_far(folder)
     left = {gap.question: gap for gap in still_open(folder, found, country)}
-    answers = [s["question"] for s in found.statements]
+    answers, done = [s["question"] for s in found.statements], gaps.answered(found.statements, the_plan(folder).questions)
     questions = [{**_asked(q), "statements": answers.count(q["id"]),
-                  "state": "open" if q["id"] in left else "answered" if q["id"] in answers else "searched, not found"} for q in the_plan(folder).questions]
+                  "state": "open" if q["id"] in left or q["figure"] and q["id"] not in done else "answered" if q["id"] in answers else "searched, not found"} for q in the_plan(folder).questions]
     return ({"questions": questions, "statements_left_out": found.failed},
-            [{name: s[name] for name in ("id", "question", "text", "level", "article", "press")} for s in found.statements])
+            [{name: s[name] for name in ("id", "question", "text", "level", "article", "figure", "press")} for s in found.statements])
 
 
 def second(folder: Path, country: str, now: dt.datetime) -> dict[str, list[str]]:
@@ -131,6 +138,7 @@ def second(folder: Path, country: str, now: dt.datetime) -> dict[str, list[str]]
     made, found = the_plan(folder), found_so_far(folder)
     answer, thin = _answer(folder, roles.LEAD_SECOND), []
     before = len(made.questions)
+    bodies: list[dict[str, Any]] = []
     if answer is not None and not form.shape_problems(answer, LEAD_SECOND_SCHEMA):
         answered = gaps.answered(found.statements)
         thin = [q["id"] for q in made.questions if q["id"] in answer["thin"] and q["id"] in answered]
@@ -138,9 +146,16 @@ def second(folder: Path, country: str, now: dt.datetime) -> dict[str, list[str]]
             made = plan.more(made, {"questions": answer["questions"]})
         except plan.PlanError:
             pass
-        _write(folder / PLAN, made.kept())
-    left = [gap.question for gap in still_open(folder, found, country) if gap.question in {q["id"] for q in made.questions[:before]}]
-    ids = [*left, *(q for q in thin if q not in left), *(q["id"] for q in made.questions[before:])]
+        bodies = _bodies(answer["bodies"], found)
+    added = len(made.questions)
+    made = plan.about_findings(plan.about_bodies(made, bodies), refused_institutions(folder, found))
+    _write(folder / PLAN, made.kept())
+    done, still = gaps.answered(found.statements, made.questions), {gap.question for gap in still_open(folder, found, country)}
+    old, by_code = made.questions[:before], made.questions[added:]
+    no_figure = [q["id"] for q in old if q["figure"] and q["id"] not in done]
+    ids = _first_ones([*(q["id"] for q in old if q["main"] and q["id"] in still), *no_figure, *(q["id"] for q in old if q["id"] in still), *thin,
+                       *(q["id"] for q in made.questions[before:added]), *(q["id"] for q in by_code if q["body"] is None), *(q["id"] for q in by_code)],
+                      findings.unheard(found, given(folder)))
     shares = dict(zip(roles.AGAIN, gaps.split(ids, len(roles.AGAIN))))
     if not _has_room(folder, now, *shares):
         # a question nobody answered for costs the whole report (findings.final): one session for those, when one fits
@@ -149,6 +164,29 @@ def second(folder: Path, country: str, now: dt.datetime) -> dict[str, list[str]]
         shares = {roles.AGAIN[0]: [*first, *(q for q in ids if q not in first)][:most]} if first and _has_room(folder, now, roles.AGAIN[0]) else {}
     _send(folder, shares, {session: _material(folder, made, found, country, share, now) for session, share in shares.items()})
     return shares
+
+
+def _first_ones(ordered: Sequence[str], needed: Sequence[str]) -> list[str]:
+    """Each question once and in this order, as many as the two sessions can work through. A question that costs the whole
+    report when nobody answers for it always goes. The others are told as not asked (report.not_covered)."""
+    chosen = list(dict.fromkeys([*needed, *ordered]))[:max(len(needed), MOST_AGAIN * len(roles.AGAIN))]
+    return [q for q in dict.fromkeys(ordered) if q in chosen]
+
+
+def _bodies(said: Sequence[Mapping[str, Any]], found: findings.Found) -> list[dict[str, Any]]:
+    """The bodies and tools the lead researcher saw, each with what no statement tells of it: a statement counts only when it
+    is there and names the body."""
+    known = {s["id"]: s for s in found.statements}
+    return [{"name": b["name"], "local": b["local"],
+             "missing": [what for what in plan.TELLS if not any(i in known and report.names_body(known[i], b["name"]) for i in b[what])]} for b in said]
+
+
+def refused_institutions(folder: Path, found: findings.Found) -> list[str]:
+    """Which of the IMF, the World Bank and the FSB refused to be read while no statement quotes a document of theirs."""
+    record = reader.checked(folder)
+    quoted = {report.institution(record.documents[q["document"]].address) for s in found.statements for q in s["quotes"]}
+    refused = {report.institution(address) for address in record.refused}
+    return [name for name in report.INSTITUTIONS if name in refused - quoted]
 
 
 def third(folder: Path, country: str, now: dt.datetime) -> list[str]:
@@ -189,7 +227,7 @@ def _material(folder: Path, made: plan.Plan, found: findings.Found, country: str
             gap = counted.get(q["id"])
             questions.append({**_asked(q), "searches_that_count": gap.searches if gap else 0,
                               "a_search_in_the_official_language_counts": gap.has_local if gap else False,
-                              "statements_there": [{"id": s["id"], "text": s["text"]} for s in found.statements if s["question"] == q["id"]]})
+                              "statements_there": [{"id": s["id"], "text": s["text"], "figure": s["figure"]} for s in found.statements if s["question"] == q["id"]]})
     questions.sort(key=lambda q: ids.index(q["id"]))
     record, documents = reader.Record(folder), reader.checked(folder).documents
     return {"today": _today(now), "official_language": made.official_language, "questions": questions,

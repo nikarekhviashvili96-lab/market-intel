@@ -19,14 +19,17 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ingest.research import form
+from ingest.research import claims, form
 from ingest.research import text as t
 
 SESSIONS = 6  # reading sessions of the first round
 MOST_OF_A_SESSION = 7
 MAIN = (6, 12)  # how many questions are main ones
 MOST_MORE = 10  # questions a later round may add
-MOST = 50  # questions of a kept plan: the first plan's and those of two later rounds
+MOST = 50  # questions of a kept plan: the first plan's, those a later round added and those code asks itself
+MOST_BODIES = 9  # bodies and tools code asks about after the first round
+FINDINGS = "Findings of "  # how the title of code's question about an international body's findings begins
+TELLS = ("creates", "owns", "supervises")  # what a reader must know of each
 MOVED, THERE_ALREADY = "questions moved to another session", "questions of a later round already in the plan"
 _NOTE = re.compile(rf"(?:{MOVED}|{THERE_ALREADY}): \d{{1,2}}")
 WHERE = ("law", "regulation", "authority page", "international report", "statistics", "news")
@@ -39,8 +42,9 @@ class PlanError(Exception):
 @dataclass(frozen=True)
 class Plan:
     official_language: str
-    # {id, question, title, main, where, search_en, search_local, session}, the most important first; the session is None
-    # for a question of a later round
+    # {id, question, title, main, figure, where, search_en, search_local, session, body}, the most important first; the
+    # session is None for a question of a later round. `figure`: what figure the answer must hold, None for a question that
+    # asks for none; `body`: the body or tool a question of code asks about (about_bodies)
     questions: tuple[dict[str, Any], ...]
     notes: tuple[str, ...] = ()  # what code put right, in fixed words and counts: it may stand in the public log
 
@@ -70,6 +74,7 @@ def _text(most: int) -> dict[str, Any]:
 
 _QUESTION = {
     "question": _text(300), "title": _text(80), "main": {"type": "boolean"},
+    "figure": {**_text(120), "type": ["string", "null"]},
     "where": _list({"type": "string", "enum": list(WHERE)}, 1, 4),
     "search_en": _list(_text(200), 1, 3), "search_local": _list(_text(200), 1, 3),
 }
@@ -78,7 +83,9 @@ SCHEMA = _object(official_language=_LANGUAGE,
                  questions=_list(_object(**_QUESTION, session={"type": "integer", "minimum": 1, "maximum": SESSIONS}), 15, 30))
 MORE_SCHEMA = _object(questions=_list(_object(**_QUESTION), 0, MOST_MORE))
 _KEPT = _object(official_language=_LANGUAGE, notes=_list(_text(100), 0, 4),
-                questions=_list(_object(id=_text(4), **_QUESTION, session={"type": ["integer", "null"], "minimum": 1, "maximum": SESSIONS}), 15, MOST))
+                questions=_list(_object(id=_text(4), **{**_QUESTION, "title": _text(160), "search_local": _list(_text(200), 0, 3)},
+                                        session={"type": ["integer", "null"], "minimum": 1, "maximum": SESSIONS},
+                                        body={**_text(100), "type": ["string", "null"]}), 15, MOST))
 
 
 # ── the rules ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -100,7 +107,7 @@ def _problems(questions: Sequence[Mapping[str, Any]]) -> list[str]:
     found = []
     seen: set[str] = set()
     for n, q in enumerate(questions):
-        if not all(map(_is_line, (q["question"], q["title"], *q["search_en"], *q["search_local"]))):
+        if not all(map(_is_line, (q["question"], q["title"], *q["search_en"], *q["search_local"], *(q[name] for name in ("figure", "body") if q.get(name))))):
             found.append(f"questions[{n}]: not plain text on one line")
         if _same(q["question"]) in seen:
             found.append(f"questions[{n}]: the same as an earlier one")
@@ -136,7 +143,7 @@ def first(answer: Any) -> Plan:
     before = [q["session"] for q in questions]
     after = _shared_out(before)
     moved = sum(a != b for a, b in zip(before, after, strict=True))
-    return Plan(answer["official_language"], tuple({"id": f"q{n}", **q, "session": s} for n, (q, s) in enumerate(zip(questions, after, strict=True), 1)),
+    return Plan(answer["official_language"], tuple({"id": f"q{n}", **_with_figure(q), "session": s, "body": None} for n, (q, s) in enumerate(zip(questions, after, strict=True), 1)),
                 (f"{MOVED}: {moved}",) if moved else ())
 
 
@@ -150,11 +157,52 @@ def more(plan: Plan, answer: Any) -> Plan:
             new.append(q)
             known.add(_same(q["question"]))
     _hold(_problems(new))
-    questions = (*plan.questions, *({"id": f"q{n}", **q, "session": None} for n, q in enumerate(new, len(plan.questions) + 1)))
+    questions = _added(plan, [{**_with_figure(q), "body": None} for q in new])
     if len(questions) > MOST:
         raise PlanError("plan: too many questions")
     again = len(answer["questions"]) - len(new)
     return Plan(plan.official_language, questions, (*plan.notes, *((f"{THERE_ALREADY}: {again}",) if again else ())))
+
+
+def _with_figure(q: Mapping[str, Any]) -> dict[str, Any]:
+    """A question that plainly asks for an amount, a limit or a size is marked as one, whatever the lead researcher said."""
+    return {**q, "figure": q["figure"] or (q["title"] if claims.asks_a_figure(q["question"]) else None)}
+
+
+def _added(plan: Plan, questions: Sequence[Mapping[str, Any]]) -> tuple[dict[str, Any], ...]:
+    return (*plan.questions, *({"id": f"q{n}", **q, "session": None} for n, q in enumerate(questions, len(plan.questions) + 1)))
+
+
+def _asked_by_code(plan: Plan, questions: Sequence[Mapping[str, Any]]) -> Plan:
+    """The plan with questions code writes itself; one that is there already, that does not hold or that finds no room is passed over."""
+    known, new = {_same(q["question"]) for q in plan.questions}, []
+    for q in questions:
+        whole = {"main": False, "figure": None, **q}
+        if _same(q["question"]) not in known and not _problems([whole]) and len(plan.questions) + len(new) < MOST:
+            known.add(_same(q["question"]))
+            new.append(whole)
+    return Plan(plan.official_language, _added(plan, new), plan.notes)
+
+
+def about_bodies(plan: Plan, bodies: Sequence[Mapping[str, Any]]) -> Plan:
+    """The owner's order of 2026-12-29, point 2: for each body or tool the findings name, a question about what is not yet
+    known of it. `bodies`: {name, local, missing}, missing being some of TELLS."""
+    def question(body: Mapping[str, Any]) -> dict[str, Any]:
+        name, asked = body["name"], [f"who {what} it" for what in body["missing"]]
+        return {"question": f"About {name}: {', '.join(asked)}, and by which law or decision?", "title": f"{name}: {', '.join(asked)}", "body": name,
+                "where": ["law", "authority page"], "search_en": [f"{name} established by law", f"{name} owner supervision"],
+                "search_local": [body["local"]] if body["local"] else []}
+
+    return _asked_by_code(plan, [question(body) for body in bodies if body["missing"]])
+
+
+def about_findings(plan: Plan, bodies: Sequence[str]) -> Plan:
+    """Point 6: the same findings looked for where they may be read, when the sites of these bodies refused."""
+    said = " and ".join([", ".join(bodies[:-1]), bodies[-1]] if len(bodies) > 1 else bodies)
+    return _asked_by_code(plan, [{
+        "question": f"What did {said} find on this topic, as the country's own authority tells it on its pages, their own sites having refused?",
+        "title": f"{FINDINGS}{said}, from the authority's own pages", "body": None, "where": ["authority page", "news"],
+        "search_en": [f"{body} assessment recommendations" for body in bodies][:3], "search_local": []}] if bodies else [])
 
 
 def read(found: Any) -> Plan:
@@ -168,6 +216,8 @@ def read(found: Any) -> Plan:
     if [q["id"] for q in questions] != [f"q{n}" for n in range(1, len(questions) + 1)]:
         problems.append("not the ids given here")
     planned = [q for q in questions if q["session"] is not None]
+    if any(q["body"] is not None or not q["search_local"] or len(q["title"]) > 80 for q in planned):
+        problems.append("a question of the first round of another form")
     if questions[:len(planned)] != planned or not 15 <= len(planned) <= 30:
         problems.append("not a first round and what was added to it")
     problems += _main_problems(planned)

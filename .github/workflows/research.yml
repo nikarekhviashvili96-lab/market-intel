@@ -631,7 +631,7 @@ jobs:
           claude_args: >-
             --model opus
             --max-turns 20
-            --max-budget-usd 0.40
+            --max-budget-usd 0.30
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
@@ -915,7 +915,7 @@ jobs:
           claude_args: >-
             --model opus
             --max-turns 60
-            --max-budget-usd 0.60
+            --max-budget-usd 1.00
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
@@ -999,7 +999,7 @@ jobs:
           claude_args: >-
             --model opus
             --max-turns 20
-            --max-budget-usd 1.40
+            --max-budget-usd 1.10
             --permission-mode default
             --setting-sources user
             --strict-mcp-config

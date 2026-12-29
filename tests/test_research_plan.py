@@ -18,7 +18,7 @@ MEASURE = "research_measure"
 
 
 def question(n: int, **other: Any) -> dict[str, Any]:
-    return {"question": f"What does the law say of matter {n}?", "title": f"Matter {n}", "main": n < 8, "where": ["law", "authority page"],
+    return {"question": f"What does the law say of matter {n}?", "title": f"Matter {n}", "main": n < 8, "figure": None, "where": ["law", "authority page"],
             "search_en": [f"matter {n} law"], "search_local": [f"საკითხი {n} კანონი"], **other}
 
 
@@ -36,7 +36,7 @@ def test_code_gives_the_ids_in_the_order_of_importance(count: int) -> None:
     given = answer(count)
     found = plan.first(given)
     assert [q["id"] for q in found.questions] == [f"q{n}" for n in range(1, count + 1)]
-    assert [{k: v for k, v in q.items() if k != "id"} for q in found.questions] == given["questions"]
+    assert [{k: v for k, v in q.items() if k not in ("id", "body")} for q in found.questions] == given["questions"]
     assert found.main() == [f"q{n}" for n in range(1, 9)] and found.notes == () and found.official_language == "Georgian"
     assert [q["id"] for q in found.of(1)][:3] == ["q1", "q7", "q13"]
     assert "id" not in given["questions"][0]  # the answer itself is left as it was

@@ -186,7 +186,8 @@ def schema(session: str) -> dict[str, Any]:
     """The strict schema of a session's answer: closed objects, every field named."""
     kind = _kind(session)
     if kind == "review":
-        reasons = [r for r in REVIEW_REASONS if r != "not_reviewed"]  # that one only code uses
+        # the first only code uses; the other two belong to the review of a report with a research plan (doubts.py)
+        reasons = [r for r in REVIEW_REASONS if r not in ("not_reviewed", "exclusive_wording", "standard_not_in_law")]
         return object_of(operations=list_of(object_of(op=choice("remove", "mark"), id=text_of(40), reason=choice(*reasons),
                                                 other=or_null(text_of(40)), topic=or_null(text_of(40))), 500))
     if kind == "conclusions":

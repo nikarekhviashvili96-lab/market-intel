@@ -37,6 +37,8 @@ PAGE_TEXTS = ("none_stated", "not_original", "ai_translation", "press_only", "ch
 TABLE_QUOTE = "quote from a table that could not be read"  # the rule's fixed word in `Report.problems`
 # The other rules by which a whole statement is left out; form.RULES holds each in plain words for the page.
 QUOTE_NOT_READ, DOCUMENT_NOT_READ, PLAIN_TEXT = "quotation not read", "document not read", "plain text"
+EXCLUSIVE, NO_FIGURE, NO_LAW = "exclusive wording", "no figure", "no passage of the law"  # the owner's order of 2026-12-29
+RANK, NOT_LATIN, NOT_SERVED = "a word for a rank", "not in Latin letters", "serves no question"
 OTHER_QUESTION = "question of another session"  # of a statement that follows a research plan (findings.py)
 OTHER_NAME, PRESS_NOT_SAID, TABLE_SHAPE = "names", "press not said", "table shape"  # of the editor's text (report.py)
 BASIS, LENGTH, NOT_GEORGIAN = "basis of a conclusion", "length of the conclusions", "not Georgian"
@@ -503,6 +505,9 @@ def _check_statement(s: dict[str, Any], read: _Read, report: Report) -> bool:
         s["law"]["warning"] = s["law"]["read"] != "original"
     if part["id"] == "c2" and not _not_press(s, read):
         s["requirement"]["mark"] = form.NOT_ESTABLISHED  # a mark rests on an official or international quote
+    if part["id"] == "c2" and s["requirement"]["mark"] in ("in place", "partly") and not any(read.label(q["document"]) == "official" for q in s["quotes"]):
+        s["requirement"]["mark"] = form.NOT_ESTABLISHED  # that the law has it is told by a passage of the law, not of a report
+        report.correct(s["id"], [NO_LAW], 1)
     return True
 
 

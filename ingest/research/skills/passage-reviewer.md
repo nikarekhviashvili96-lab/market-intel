@@ -1,7 +1,7 @@
 ---
 name: passage-reviewer
-version: 1
-date: 2026-12-28
+version: 2
+date: 2026-12-29
 status: draft
 sessions: "the review of an Overview with a research plan, and the second look at what was corrected"
 sources:
@@ -25,7 +25,13 @@ costs a correction or the statement; a doubt without a reason in the document ma
    `contradicts`, with the other statement's id. Doubt the one whose source is older or weaker, not both.
 5. Is an official grade told without its assessment, date and edition? `official_grade_without_assessment`
 6. Does it say that something does not exist, and the passage does not say so? `absence_wording`
-7. Is it marked as resting on the press alone, and its words hide that? `press_not_marked`
+7. Does it say "only", "never", "the first", "no other" or claim the same in other words, and the passage does not say exactly
+   that of the same thing? `exclusive_wording`
+8. Does it tell an idea of an international standard as if the law had it, and the passage is not the law's or does not name
+   it? `standard_not_in_law`
+9. Is its figure the one the passage gives, for this thing, with this unit and at this date, and is it really today's when it
+   says so? `quote_does_not_support`
+10. Is it marked as resting on the press alone, and its words hide that? `press_not_marked`
 
 When a passage is cut, or sends you to another article, open that place before you decide. When you have looked and cannot
 say that it is wrong, it is not a doubt.
