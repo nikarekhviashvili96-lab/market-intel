@@ -309,7 +309,7 @@ describe("the list", () => {
 
   it("no report yet, and a list that could not be read, are two plain sentences", () => {
     render(<ResearchList entries={[]} />);
-    expect(screen.getByTestId("research-empty").textContent).toBe("Your reports will stand here.");
+    expect(screen.getByTestId("research-empty").textContent).toBe("Your reports will appear here.");
     cleanup();
     render(<ResearchList entries={null} />);
     expect(screen.getByTestId("research-empty").textContent).toBe("No report can be shown: the stored reports could not be read.");

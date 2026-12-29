@@ -217,10 +217,11 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       const all = report.getByRole("button", { name: /^Sources? \d/ });
       const areas = await all.evaluateAll((els) => els.map((el) => {
         const c = getComputedStyle(el, "::after");
-        return { wide: parseFloat(c.width), high: parseFloat(c.height), gap: el.getBoundingClientRect().left - el.previousElementSibling!.getBoundingClientRect().right };
+        const word = [...el.previousElementSibling!.getClientRects()].at(-1)!;
+        return { wide: parseFloat(c.width), high: parseFloat(c.height), gap: Math.abs(el.getBoundingClientRect().left - word.right) };
       }));
       expect(areas.filter((x) => Math.min(x.high, x.wide) < (mobile ? 44 : 24) - 0.1), "areas too small").toEqual([]);
-      expect(areas.filter((x) => x.gap > 4), "no gap before a number").toEqual([]);
+      expect(areas.filter((x) => x.gap > 4), "right at the word: no gap, never on a line of their own").toEqual([]);
       const wrong: string[] = [];
       for (const one of await all.all()) {
         await (mobile ? one.tap() : one.click());
@@ -233,8 +234,8 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await numbers.first().scrollIntoViewIfNeeded();
       await press(0);
       await expect(panel(page)).toHaveCount(1);
-      await expect(panel(page).getByTestId("research-original")).toContainText("La Banque centrale de Meridia est l’autorité de résolution.");
-      await expect(panel(page).getByTestId("research-translation")).toContainText("The Central Bank of Meridia is the resolution authority.");
+      await expect(panel(page).getByTestId("research-original").first()).toContainText("La Banque centrale de Meridia est l’autorité de résolution.");
+      await expect(panel(page).getByTestId("research-translation").first()).toContainText("The Central Bank of Meridia is the resolution authority.");
       await expect(panel(page)).toContainText("Article 4");
       await expect(panel(page), "both sources of the sentence").toContainText("Organic Law on the Central Bank of Meridia");
       await expect(panel(page).getByRole("link", { name: "Open the document" }).first()).toHaveAttribute("href", "https://lois.gouv.meridia.example/banques/resolution");
@@ -243,8 +244,14 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       expect(box.x + box.width).toBeLessThanOrEqual(width);
       await scan(page, `an open source at ${width} px`);
       await pictures(page, "source", width);
+      await page.keyboard.press("Escape");
       await press(1);
+      await expect(panel(page)).toHaveCount(1);
+      await press(0); // it stands above the open panel
       await expect(panel(page), "one is open at a time").toHaveCount(1);
+      await expect(panel(page)).toContainText("Organic Law on the Central Bank of Meridia");
+      await page.keyboard.press("Escape");
+      await press(1);
       await expect(panel(page)).not.toContainText("Organic Law on the Central Bank of Meridia");
       await page.keyboard.press("Escape");
       await expect(panel(page)).toHaveCount(0);
@@ -252,7 +259,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       // by keyboard: open, on to its link, and past it
       await page.keyboard.press("Enter");
       await page.keyboard.press("Tab");
-      await expect(panel(page).getByRole("link")).toBeFocused();
+      await expect(panel(page).getByRole("link").first()).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(panel(page), "the keyboard moved on").toHaveCount(0);
       // in a table the panel is not cut by the table's own frame
@@ -273,6 +280,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       const list = page.getByTestId("research-sections");
       const button = list.getByRole("button", { name: "Sections" });
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+      await expect(list.locator("[aria-current]"), "at the title: the first one").toHaveText(["In short"]);
       await pictures(page, "report-top", width);
       if (mobile) {
         await expect(list.getByRole("link").first()).toBeHidden();
@@ -369,7 +377,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       const at = await site(page);
       await page.goto(LIST);
       const form = page.getByTestId("research-form");
-      await expect(page.getByTestId("research-empty")).toHaveText("Your reports will stand here.");
+      await expect(page.getByTestId("research-empty")).toHaveText("Your reports will appear here.");
       await expect(page.getByTestId("research-when")).toHaveText("Usually ready in about 45 minutes. You can leave the page.");
       await expect(form.getByRole("button", { name: /research|save|start/i }), "one button").toHaveText(["Start research"]);
       await expect(form, "a choice with one option is not shown").not.toContainText(/mode|language|overview|english/i);
@@ -519,7 +527,7 @@ test("a site that cannot start says so at the button, and its own routes agree",
   expect(await direct({ country: "Sampleland", topic: "aml", mode: "probe" })).toEqual([400, { error: "The request could not be read." }]);
   expect(await direct({ country: "Sampleland", topic: "aml" })).toEqual([503, { error: "Start is not set up on this site." }]);
   await page.reload();
-  await expect(page.getByTestId("research-empty"), "nothing was stored").toHaveText("Your reports will stand here.");
+  await expect(page.getByTestId("research-empty"), "nothing was stored").toHaveText("Your reports will appear here.");
 });
 
 test("viewer not found: neither page nor route says a word of Research, and the tables are not even asked", async ({ page, context }) => {

@@ -11,7 +11,7 @@ import DeleteResearch from "./DeleteResearch";
 function Country({ name }: { name: string }) {
   const flag = flagOfName(name);
   return (
-    <span className="inline-flex min-w-0 items-center gap-2 text-foreground">
+    <span className="inline-flex min-h-5 min-w-0 items-center gap-2 text-foreground">
       {flag ? <FlagMark flag={flag} height={14} /> : null}
       <span className="min-w-0 break-words">{name}</span>
     </span>
@@ -50,7 +50,7 @@ export default function ResearchList({ entries }: { entries: Entry[] | null }) {
         </ul>
       ) : (
         <p className="px-1 py-4 text-sm text-muted-foreground" data-testid="research-empty">
-          Your reports will stand here.
+          Your reports will appear here.
         </p>
       )}
       {folded.length ? (

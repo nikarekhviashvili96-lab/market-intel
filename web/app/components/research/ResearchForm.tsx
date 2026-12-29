@@ -13,7 +13,7 @@ import TopicField from "./TopicField";
 
 const CONTROL = cn(inputClass, "min-h-11 font-normal text-foreground sm:min-h-0");
 /** They fill the topic and start nothing. */
-const EXAMPLES = ["Stablecoins", "Open banking", "Who pays when a bank fails", "Cyber risk rules for banks", "Consumer credit limits"];
+const EXAMPLES = ["Stablecoins", "Open banking", "Cyber risk", "Consumer credit"];
 
 export type Asked = { country: string; topic: string; focus: string };
 type Props = {
