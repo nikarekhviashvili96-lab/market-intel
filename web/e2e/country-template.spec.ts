@@ -10,18 +10,11 @@
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { leave, open } from "./economy-record";
-import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL } from "./fake-supabase";
+import { logIn } from "./session";
 
 const SHOTS = path.resolve(__dirname, "../../docs/screens/new-look-2");
 const post = (p: string) => fetch(`${FAKE_URL}${p}`, { method: "POST" });
-
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 
 /** `key`: how many key figures the owner has. `rates`: the titles of the exchange-rate card's rows, or null without
  *  one (SPEC-0018 §9a: the next cards of the country's data then stand beside the main chart). */

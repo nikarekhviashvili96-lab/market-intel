@@ -8,20 +8,13 @@
 //   (b) "a viewer's raw answer": the page as it left the server for a viewer — the HTML and the data stream in it,
 //       not the drawn tiles — holds nothing of a source that is not shareable (the National Bank of Georgia in the
 //       sample data): no value, no series id and no credit line beyond the places the record gives them.
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { collect, leave, open, type Figure, type PageRecord } from "./economy-record";
-import { FAKE_URL, NOT_SHAREABLE_GEORGIA, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL, NOT_SHAREABLE_GEORGIA } from "./fake-supabase";
+import { logIn } from "./session";
 
 const US = "/economy/united-states";
 const GEORGIA = "/economy/georgia";
-
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 
 const post = (p: string) => fetch(`${FAKE_URL}${p}`, { method: "POST" });
 const figure = (r: PageRecord, id: string): Figure | undefined => r.figures.find((f) => f.href === `/series/${id}`);

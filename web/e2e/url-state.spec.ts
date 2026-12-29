@@ -6,7 +6,8 @@
 // A control whose data is already in the browser ("client") must also change without asking the server for the page
 // again (the spec's risk row). Production build, fake Supabase, the phone viewport of playwright.config.ts.
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL } from "./fake-supabase";
+import { logIn } from "./session";
 
 const DEMO_PORTFOLIO = "00000000-0000-4000-8000-0000000000d1";
 const ANALYTICS = `/portfolio/analytics?p=${DEMO_PORTFOLIO}`;
@@ -102,14 +103,6 @@ const CONTROLS: Control[] = [
   { n: 27, name: "Planner return model", start: `${ANALYTICS}&tab=planning`, ready: '[data-testid="planner"]', key: "model", mode: "replace", client: true, change: press("Return model", "Custom"), url: /model=normal$/, probe: pressed("Return model") },
   { n: 28, name: "Planner values", start: `${ANALYTICS}&tab=planning`, ready: '[data-testid="planner"]', key: "values", mode: "replace", client: true, change: press("Values", "Nominal"), url: /values=nominal$/, probe: pressed("Values") },
 ];
-
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 
 const pathOf = (page: Page) => new URL(page.url()).pathname;
 const withNonsense = (start: string, key: string) => `${start}${start.includes("?") ? "&" : "?"}${key}=zz-nonsense-9`;
