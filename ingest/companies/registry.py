@@ -1,0 +1,314 @@
+"""The registries of Companies (SPEC-0026 REQ-2616; ADR-0119 §1; PLAN-0017 T1): the lines, the measures and the names the SEC's
+data uses for our lines, each a versioned file beside this one. A measure has one definition, its `expression`, and
+ingest/companies/measures.py calculates exactly that; a file that is not whole, or that defines something twice, does not load.
+"""
+
+from __future__ import annotations
+
+import ast
+import datetime as dt
+import hashlib
+import json
+import re
+from collections.abc import Iterator
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from typing import Any
+
+FOLDER = Path(__file__).resolve().parent
+KINDS = ("ordinary", "financial")
+MEASURE_UNITS = ("money", "percent", "times")
+LINE_UNITS = ("money", "shares", "rate")
+ONE_OFFS = ("charge", "gain", "tax")
+# the words an expression may use → how many arguments each takes
+FUNCTIONS = {"opening": 1, "average": 1, "prior": 1, "average_growth": 2, "if_filed": 1, "tax_rate": 0, "latest": 1, "close": 0}
+_ID = re.compile(r"[a-z][a-z0-9_]*")
+_TAG = re.compile(r"(?:dei:)?[A-Z][A-Za-z0-9]*")
+
+
+class RegistryError(ValueError):
+    """A registry file is not whole, or says something twice."""
+
+
+@dataclass(frozen=True)
+class Line:
+    id: str
+    name: str
+    meaning: str
+    unit: str
+    statement: str
+    period: str  # "flow" or "date"
+    one_off: str | None = None
+    total: str | None = None  # the line the tax rule weighs where a filing gives this one-off item only inside that total
+
+
+@dataclass(frozen=True)
+class Measure:
+    id: str
+    version: int
+    label: str
+    words: str
+    expression: str
+    unit: str
+    fits: tuple[str, ...]
+    places: tuple[str, ...]
+    better: str
+    source: str
+    tree: ast.expr
+
+
+@dataclass(frozen=True)
+class Constant:
+    value: Decimal
+    since: dt.date  # for periods that begin on this day or later
+    source: str
+
+
+@dataclass(frozen=True)
+class Registry:
+    version: tuple[int, int]  # of the lines, of the measures
+    lines: dict[str, Line]
+    measures: dict[str, Measure]
+    constants: dict[str, Constant]
+    places: tuple[str, ...]
+
+    def at(self, place: str) -> list[Measure]:
+        """The measures of a block or an angle, in the file's order."""
+        if place not in self.places:
+            raise KeyError(place)
+        return [measure for measure in self.measures.values() if place in measure.places]
+
+    def fingerprint(self, measure_id: str) -> str:
+        """Of the whole definition, the measures it is made of included: it changes when any of them does."""
+        measure = self.measures[measure_id]
+        inner = [self.fingerprint(name) for name in sorted(names_in(measure.tree)) if name in self.measures]
+        whole = json.dumps([ast.unparse(measure.tree), measure.words, measure.unit, measure.better, measure.fits, inner])
+        return hashlib.sha256(whole.encode()).hexdigest()[:12]
+
+
+# ── reading a file ─────────────────────────────────────────────────────────────────────────────────────────────────
+def _once(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """json keeps the last of two equal names without a word; here it is an error."""
+    found: dict[str, Any] = {}
+    for name, value in pairs:
+        if name in found:
+            raise RegistryError(f"{name!r} stands twice in one place")
+        found[name] = value
+    return found
+
+
+def read(path: Path) -> dict[str, Any]:
+    try:
+        found = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_once)
+    except json.JSONDecodeError as exc:
+        raise RegistryError(f"{path.name} is not JSON: {exc}") from None
+    if not isinstance(found, dict) or type(found.get("version")) is not int or found["version"] < 1:
+        raise RegistryError(f"{path.name} has no version")
+    return found
+
+
+def _row(row: Any, needed: tuple[str, ...], optional: tuple[str, ...] = ()) -> None:
+    where = f"the row {row.get('id', '?')!r}" if isinstance(row, dict) else "a row"
+    if not isinstance(row, dict) or not isinstance(row.get("id"), str) or not _ID.fullmatch(row["id"]):
+        raise RegistryError(f"{where} has no proper id")
+    for name in needed:
+        if row.get(name) in (None, "", []) or isinstance(row[name], str) and not row[name].strip():
+            raise RegistryError(f"{where} lacks {name}")
+    if unknown := set(row) - set(needed) - set(optional) - {"id"}:
+        raise RegistryError(f"{where} has unknown fields: {', '.join(sorted(unknown))}")
+
+
+def _one_of(row: dict[str, Any], field: str, allowed: tuple[str, ...]) -> None:
+    for value in row[field] if isinstance(row[field], list) else [row[field]]:
+        if value not in allowed:
+            raise RegistryError(f"the row {row['id']!r}: {field} {value!r} is not one of {', '.join(allowed)}")
+
+
+def lines_of(found: dict[str, Any]) -> dict[str, Line]:
+    lines: dict[str, Line] = {}
+    for row in found["lines"]:
+        _row(row, ("name", "meaning", "unit", "statement", "period"), ("one_off", "total"))
+        _one_of(row, "unit", LINE_UNITS)
+        _one_of(row, "period", ("flow", "date"))
+        if "one_off" in row:
+            _one_of(row, "one_off", ONE_OFFS)
+        if row["id"] in lines or row["name"] in {line.name for line in lines.values()}:
+            raise RegistryError(f"the line {row['id']!r} is defined twice")
+        lines[row["id"]] = Line(**row)
+    for line in lines.values():
+        if line.total and (line.total not in lines or not line.one_off):
+            raise RegistryError(f"the line {line.id!r}: its total {line.total!r} is no line, or it is no one-off item")
+    return lines
+
+
+# ── the expressions ────────────────────────────────────────────────────────────────────────────────────────────────
+def names_in(tree: ast.AST) -> set[str]:
+    called = {id(node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
+    return {node.id for node in ast.walk(tree) if isinstance(node, ast.Name) and id(node) not in called}
+
+
+def expression(text: str, where: str) -> ast.expr:
+    """The tree of an expression that holds nothing but names, whole numbers, + - * / and the words of FUNCTIONS."""
+    try:
+        tree = ast.parse(text, mode="eval").body
+    except (SyntaxError, ValueError):
+        raise RegistryError(f"{where}: the expression cannot be read") from None
+    for node in _nodes(tree):
+        match node:
+            case ast.Name() | ast.BinOp(op=ast.Add() | ast.Sub() | ast.Mult() | ast.Div()) | ast.UnaryOp(op=ast.USub()):
+                pass
+            case ast.Constant(value=int() as value) if not isinstance(value, bool):
+                pass
+            case ast.Call(func=ast.Name(id=name), args=args, keywords=[]) if FUNCTIONS.get(name) == len(args):
+                if name in ("if_filed", "latest") and not isinstance(args[0], ast.Name):
+                    raise RegistryError(f"{where}: {name}() takes a line")
+                if name == "average_growth" and not (isinstance(args[1], ast.Constant) and type(args[1].value) is int and args[1].value > 0):
+                    raise RegistryError(f"{where}: average_growth() takes a number of years")
+            case _:
+                raise RegistryError(f"{where}: the expression holds something that is not allowed")
+    return tree
+
+
+def _nodes(tree: ast.expr) -> Iterator[ast.expr]:
+    yield tree
+    for child in ast.iter_child_nodes(tree):
+        if isinstance(child, ast.expr) and not (isinstance(tree, ast.Call) and child is tree.func):
+            yield from _nodes(child)
+
+
+def _check_names(measures: dict[str, Measure], lines: dict[str, Line]) -> None:
+    def flows(tree: ast.AST) -> bool:
+        """Whether something in it runs over a period: such a thing has no opening value."""
+        return any(isinstance(node, ast.Call) for node in ast.walk(tree)) or any(
+            lines[name].period == "flow" if name in lines else flows(measures[name].tree) for name in names_in(tree))
+
+    def walk(measure: Measure, above: tuple[str, ...]) -> bool:
+        if measure.id in above:
+            raise RegistryError(f"the measure {measure.id!r} is defined by itself")
+        rests = any(isinstance(node, ast.Call) and node.func.id == "tax_rate" for node in ast.walk(measure.tree))
+        for name in sorted(names_in(measure.tree)):
+            if name in measures:
+                rests |= walk(measures[name], (*above, measure.id))
+            elif name in lines:
+                rests = True
+            else:
+                raise RegistryError(f"the measure {measure.id!r} names {name!r}, which is neither a line nor a measure")
+        return rests
+
+    for measure in measures.values():
+        if not walk(measure, ()):
+            raise RegistryError(f"the measure {measure.id!r} rests on no line")
+        for node in ast.walk(measure.tree):
+            if isinstance(node, ast.Call):
+                name = node.func.id
+                if name in ("average", "opening") and flows(node.args[0]):
+                    raise RegistryError(f"the measure {measure.id!r}: {name}() takes only what stands at a day")
+                if name in ("if_filed", "latest") and node.args[0].id not in lines:
+                    raise RegistryError(f"the measure {measure.id!r}: {name}() takes a line")
+
+
+def measures_of(found: dict[str, Any], lines: dict[str, Line]) -> dict[str, Measure]:
+    places = tuple(found["places"])
+    measures: dict[str, Measure] = {}
+    for row in found["measures"]:
+        _row(row, ("version", "label", "words", "expression", "unit", "fits", "places", "better", "source"))
+        _one_of(row, "unit", MEASURE_UNITS)
+        _one_of(row, "fits", KINDS)
+        _one_of(row, "places", places)
+        _one_of(row, "better", ("high", "low", "none"))
+        if type(row["version"]) is not int or row["version"] < 1:
+            raise RegistryError(f"the row {row['id']!r} has no proper version")
+        if row["id"] in lines:
+            raise RegistryError(f"{row['id']!r} is a line and a measure")
+        if row["id"] in measures or row["label"] in {measure.label for measure in measures.values()}:
+            raise RegistryError(f"the measure {row['id']!r} is defined twice")
+        measures[row["id"]] = Measure(**{**row, "fits": tuple(row["fits"]), "places": tuple(row["places"])},
+                                      tree=expression(row["expression"], f"the measure {row['id']!r}"))
+    _check_names(measures, lines)
+    return measures
+
+
+def constants_of(found: dict[str, Any]) -> dict[str, Constant]:
+    constants = {}
+    for name, row in found.get("constants", {}).items():
+        try:
+            constants[name] = Constant(Decimal(row["value"]), dt.date.fromisoformat(row["from"]), row["source"])
+        except (KeyError, TypeError, ValueError, InvalidOperation):
+            raise RegistryError(f"the constant {name!r} lacks its value, its first day or its source") from None
+        if not isinstance(row["value"], str) or not row["source"].strip():
+            raise RegistryError(f"the constant {name!r} lacks its value, its first day or its source")
+    return constants
+
+
+def load(folder: Path = FOLDER) -> Registry:
+    line_file, measure_file = read(folder / "lines.json"), read(folder / "measures.json")
+    lines = lines_of(line_file)
+    return Registry((line_file["version"], measure_file["version"]), lines, measures_of(measure_file, lines),
+                    constants_of(measure_file), tuple(measure_file["places"]))
+
+
+# ── the names a source uses ────────────────────────────────────────────────────────────────────────────────────────
+Way = tuple[tuple[int, str], ...]  # (1, "Assets"), (-1, "Goodwill"): the tags or named parts of one way to a line, with their signs
+
+
+@dataclass(frozen=True)
+class Part:
+    """A named piece of a line, for example the short-term debt in the borrowings."""
+
+    name: str
+    ways: tuple[Way, ...]
+    may_be_absent: bool = False  # counts as none where the filing does not name it, once Mapping.absent_is_none is on
+    unless: tuple[str, ...] = ()  # tags that show the piece is there under another name
+    note: str = ""  # what must be said beside a figure it is a piece of
+
+
+@dataclass(frozen=True)
+class Mapping:
+    version: int
+    proof: str  # "unproven", or where and when the names were seen in real filings
+    ways: dict[str, tuple[Way, ...]]
+    parts: dict[str, Part]
+    notes: dict[str, str]  # tag → what must be said beside a figure taken from it
+    absent_is_none: bool  # the owner's question 1 of PLAN-0017; the one switch, in the file
+
+    def tags(self, ways: tuple[Way, ...]) -> set[str]:
+        """Every tag the ways can lead to."""
+        return {tag for way in ways for _, name in way for tag in (self.tags(self.parts[name].ways) if name in self.parts else {name})}
+
+
+def mapping(lines: dict[str, Line], path: Path = FOLDER / "us_gaap.json") -> Mapping:
+    found = read(path)
+    if not isinstance(found.get("proof"), str) or not found["proof"].strip():
+        raise RegistryError(f"{path.name} does not say whether its names are proven")
+    if wrong := set(found["lines"]) ^ set(lines):
+        raise RegistryError(f"{path.name} and the lines differ: {', '.join(sorted(wrong))}")
+    parts: dict[str, Part] = {}
+    for part, row in found.get("parts", {}).items():
+        if set(row) - {"name", "ways", "may_be_absent", "unless", "note"} or not row.get("name") or not _ID.fullmatch(part):
+            raise RegistryError(f"{path.name}: the part {part!r} is not whole")
+        parts[part] = Part(row["name"], _ways(row.get("ways"), part, parts), row.get("may_be_absent") is True, tuple(row.get("unless", ())), row.get("note", ""))
+    ways = {line: _ways(texts, line, parts) for line, texts in found["lines"].items()}
+    if type(found.get("absent_parts_count_as_none")) is not bool:
+        raise RegistryError(f"{path.name} does not say whether an absent part counts as none")
+    names = Mapping(found["version"], found["proof"], ways, parts, found.get("notes", {}), found["absent_parts_count_as_none"])
+    if unknown := set(names.notes) - set().union(*map(names.tags, ways.values())):
+        raise RegistryError(f"{path.name}: a note for a tag no line uses: {', '.join(sorted(unknown))}")
+    return names
+
+
+def _ways(texts: Any, line: str, parts: dict[str, Part]) -> tuple[Way, ...]:
+    if not texts or len(set(texts)) != len(texts):
+        raise RegistryError(f"{line!r} has no way, or one twice")
+    ways = tuple(_way(text, line) for text in texts)
+    if unknown := {name for way in ways for _, name in way if _ID.fullmatch(name)} - set(parts):
+        raise RegistryError(f"{line!r} names an unknown part: {', '.join(sorted(unknown))}")
+    return ways
+
+
+def _way(text: str, line: str) -> Way:
+    parts = text.split(" ")
+    tags, signs = parts[0::2], ["+", *parts[1::2]]
+    if len(tags) != len(signs) or not all(_TAG.fullmatch(tag) or _ID.fullmatch(tag) for tag in tags) or not set(signs) <= {"+", "-"} or len(set(tags)) != len(tags):
+        raise RegistryError(f"{line!r}: the way {text!r} cannot be read")
+    return tuple((1 if sign == "+" else -1, tag) for sign, tag in zip(signs, tags, strict=True))

@@ -260,4 +260,89 @@ said what the menu shows.
 
 ## გადახრები
 
-(Deviations — none yet; nothing is built.)
+Built on 2026-12-29 on invented figures only: T1 and T2 without the control numbers and without the three real
+companies, which wait for T0's run. Each line below is a choice where the specification left something open; the owner's
+word changes any of them (a new version of the row).
+
+- 2026-12-29 — T1, a choice of the builder: **a line the filing does not have empties the measure**, with the reason "not
+  reported by the company"; only non-controlling interests and preferred shares may be absent (the owner: "where the
+  filing has them"), and the cell's note says so. A company with no short-term investments therefore has no net debt, no
+  return on operating assets and no enterprise value until the owner decides otherwise.
+- 2026-12-29 — T1, a choice of the builder: **an eighth reason for an empty cell**, "no meaningful value, because it would
+  divide by zero or by a loss". None of the seven of REQ-2615 is true of growth after a year of loss, of net debt over a
+  negative EBITDA or of a price over a loss. It is a proposal; the specification is not changed.
+- 2026-12-29 — T1, a choice of the builder: **liabilities that carry no interest** are total liabilities less borrowings
+  (finance leases among them), and for the lease-adjusted figure less operating lease liabilities too. Pension and other
+  long-term obligations are so deducted from net operating assets as carrying no interest.
+- 2026-12-29 — T1, a choice of the builder: **"distorted by a one-off"** is tested item by item: the year's rate against the
+  rate without the item, the item taken out together with tax at the statutory rate, so that one taxed as usual moves
+  nothing. Tax items the filing separates are a change of law or rate, a changed valuation allowance and settlements. A
+  year with an income before tax of exactly zero uses the statutory rate too.
+- 2026-12-29 — T1, a choice of the builder: **growth over five years** is compounded over the four steps between the five
+  years shown.
+- 2026-12-29 — T1, a choice of the builder: **cash flow against profit** is operating cash flow divided by net income;
+  **price to earnings** and **free cash flow yield** use the market value of all shares; "the shares outstanding at the
+  stored close" are the last count reported up to that day. A share split between that count and the close is not seen.
+- 2026-12-29 — T1, a choice of the builder: **"Investment"** in "Where the cash went" is the statement's own investing total,
+  purchases of companies and of securities included; debt raised and debt repaid stand apart.
+- 2026-12-29 — T1, a choice of the builder: **"best"** is the lowest for enterprise value to EBITDA and to revenue, price to
+  earnings, net debt to EBITDA and the share of share-based pay, and the highest elsewhere.
+- 2026-12-29 — T1, a choice of the builder: **a fiscal year is named after the calendar year it ends in** (one of 52 or 53
+  weeks that ends in the first days of January belongs to the year before); no measure fits a financial company yet;
+  another value under another name of the source counts as the last reported one but is not called "restated".
+- 2026-12-29 — T1 and T2, a choice of the builder: **a value that rests on a failed check** stays on the company's page with
+  its mark (REQ-2604) and is an empty cell in Compare with that reason (REQ-2615).
+- 2026-12-29 — T2, a choice of the builder: **the subtotals checked** are those whose parts are complete by their meaning:
+  gross profit, net income with non-controlling interests, total assets, total liabilities, total equity. Which single
+  lines make up the current assets differs by company, so that sum is not checked. The unit of the tolerance is read from
+  the amounts of the check (millions, tenths of a million, thousands or one). Liabilities we worked out from the printed
+  total are not used to prove the balance; the assets are then compared with that total.
+- 2026-12-29 — T1: every name of the SEC's data in `ingest/companies/us_gaap.json` was written from memory and is marked
+  "unproven" there; T0's run corrects it.
+
+After the correctness review of 2026-12-29 (its points C1 to C10); where a line below differs from one above, it replaces it:
+
+- 2026-12-29 — T1, a choice of the builder (C1): **preferred shares** are taken at their liquidation preference; where a
+  filing gives only the balance-sheet amount, that is used and the note says so. In general a figure that needs such a
+  note never replaces one that does not, even from a newer filing.
+- 2026-12-29 — T1, a choice of the builder (C2, C6): **impairment of other assets** is the total less goodwill when the
+  filing gives both, or the lines without goodwill; a total alone gives an empty cell that says why. The combined line
+  "restructuring and asset impairment" is not read at all, so such an item is not seen until the names are proven. **Gains on
+  assets** and **on the sale of a business** are two items; whether a company's gain on assets already holds the gain on
+  a business is for T0's run to show.
+- 2026-12-29 — T1, a choice of the builder (C3): over the last twelve months **a one-off item** is taken from the reports that
+  name it, and the note names the others. When the full year does not name it, the first part of that year is not taken off:
+  the difference would be an item that never was.
+- 2026-12-29 — T1, a choice of the builder (C4): **a share count** older than the period's balance sheet is refused ("not
+  reported by the company", with both dates); so is a stored close older than it ("no stored price"). The note gives the
+  count's date.
+- 2026-12-29 — T2, a choice of the builder (C5): **a failed check** marks every report's figure with the same value, and
+  ends only when a later report runs the same check for the same period and passes.
+- 2026-12-29 — T1, a choice of the builder (C7, C9): **a period is the company's own** when more than half of revenue, net income
+  and operating cash flow (of those it reports) share it. When the newest report does not begin where the last stored year
+  ends, there are no last twelve months ("not enough history").
+- 2026-12-29 — T1, a choice of the builder (C8): **finance leases and debt.** Where the name of the debt line says it holds the
+  leases, nothing is added. Where it does not say so, the lease figure is added and the note says that it may be counted
+  twice. T0's run must show, for each company, under which names its debt lines stand and whether the printed total
+  equals them with or without the lease figure.
+- 2026-12-29 — T1, prepared for the owner's question 1 (C8): the switch `absent_parts_count_as_none` in `us_gaap.json`, **off**.
+  On, it counts as none, with a note: short-term investments, short-term debt and finance leases that a filing does not
+  name. Debt due within a year and interest on finance leases are not covered by it.
+- 2026-12-29 — T1, a choice of the builder: **interest expense** is the printed total, or interest on debt plus interest on
+  finance leases; one of the two alone gives an empty cell that names the other. An **average with a negative opening or
+  closing value** is not divided by, even when the average itself is positive.
+- 2026-12-29 — T1, a choice of the builder (C10): **"Where the cash went"** has three more rows than REQ-2608 names: short-term
+  borrowing net, "Everything else, net" and the change in cash, so that it adds up. A row the filing does not name stays
+  empty, its amount is in "Everything else", and the note there says so.
+
+After the second look of the review on 2026-12-29 (its points N1 to N4); these replace the lines above where they differ:
+
+- 2026-12-29 — T1 (N4, N3), replaces the sentence of C1 "in general a figure that needs such a note never replaces one that
+  does not" and the one that another name of the source is "not called restated": **the newest filing wins** (the owner's
+  question 9) and a changed value is marked "restated", under whatever name it stands. Only a stand-in never replaces the
+  figure itself: preferred shares at their balance-sheet amount, and a figure in which a part was counted as none (only
+  with the owner's switch on).
+- 2026-12-29 — T1, a choice of the builder (N1): where a filing gives impairments **only as one total**, the tax rule weighs the
+  whole total and the note says so; where not even that can be done over the twelve months, the note says it was not weighed.
+- 2026-12-29 — T1 (N2): over the last twelve months an item that one report gives **only inside a total** leaves the cell empty,
+  with the missing part named; "not named" is said only where the report has nothing of it.
