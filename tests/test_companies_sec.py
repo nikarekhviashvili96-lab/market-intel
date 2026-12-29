@@ -8,6 +8,7 @@ import logging
 import socket
 import time
 import traceback
+import tracemalloc
 from collections.abc import Callable
 from decimal import Decimal
 
@@ -189,6 +190,7 @@ def test_no_wait_is_added_when_time_has_passed_and_a_short_sleep_is_repeated() -
     "https://data.sec.gov:8443/submissions/CIK0000000001.json",
     "https://data.sec.gov/submissions/CIK1.json",
     "https://data.sec.gov/submissions/CIK000000000١.json",  # a digit of another script
+    "https://data.sec.gov/api/xbrl/companyfacts/CIK000000000١.json",
     "https://data.sec.gov/submissions/CIK0000000001.json\n",
     "https://data.sec.gov/submissions/CIK0000000001.json?x=1",
     "https://data.sec.gov/submissions/../api/xbrl/frames/",
@@ -276,6 +278,18 @@ def test_a_large_answer_is_refused_also_when_it_is_packed_small(monkeypatch: pyt
             Sec(lambda _, answer=answer: reply(**answer)).reader.get(RECORD)
     for answer in ({"content": b"0" * 1000}, packed(gzip.compress(b"0" * 1000))):
         assert len(Sec(lambda _, answer=answer: reply(**answer)).reader.get(RECORD)) == 1000
+
+
+def test_an_answer_packed_small_never_fills_the_memory(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(sec, "MAX_BYTES", 1000)
+    bomb = gzip.compress(b"0" * 30_000_000)
+    tracemalloc.start()
+    try:
+        with pytest.raises(sec.NotRead, match="larger"):
+            Sec(lambda _: reply(**packed(bomb))).reader.get(RECORD)
+        assert tracemalloc.get_traced_memory()[1] < 10_000_000
+    finally:
+        tracemalloc.stop()
 
 
 @pytest.mark.parametrize("answer, reason", [
