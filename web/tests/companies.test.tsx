@@ -150,6 +150,19 @@ describe("the stored rows on the page", () => {
     expect(html.match(/Conclusion and valuation come in stage 2/g)).toHaveLength(1);
   });
 
+  it("what rests on the stored close is shown once, for the newest period, with the day of the close", () => {
+    const priced = page.more.priced!;
+    expect(priced.rows.map((r) => [r.id, texts(r)])).toEqual([["market_value", ["23.82bn"]], ["enterprise_value", ["24.55bn"]]]);
+    expect(page.more.measures.map((r) => r.id)).not.toContain("market_value");
+    expect(html).toContain(`With the stored close of ${priced.day}`);
+    expect(priced.day).toMatch(/, 20\d\d$/);
+    const stored = tool();
+    for (const m of stored.measures.filter((one) => one.close_day !== null)) Object.assign(m, { close_day: null, close_price: null, value: null, reason: "no stored price" });
+    const without = buildPage(stored);
+    expect(without.more.priced, "without a close they say why").toBeNull();
+    expect(row(without.more.measures, "market_value").cells.at(-1)!.reason).toBe("no stored price");
+  });
+
   it("both returns on operating assets are named for what they are, and what needs a price is not on the page", () => {
     expect(page.quality.map((r) => r.label)).toEqual(expect.arrayContaining(["Return on operating assets, plain", "Return on operating assets, adjusted for leases"]));
     expect(page.more.measures.map((r) => r.id)).not.toEqual(expect.arrayContaining(["price_to_earnings"]));

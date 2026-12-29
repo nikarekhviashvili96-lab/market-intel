@@ -28,8 +28,8 @@ export const LINE_ORDER = [
 export const PICTURE = ["cash_from_business", "cash_to_investment", "cash_from_debt", "cash_to_debt", "cash_to_dividends", "cash_to_buybacks"];
 
 export type Period = { key: string; year: number | null; head: string; name: string; start: string | null; end: string };
-/** What stands behind one value: the figures it rests on, their reports, and all that must be said beside it. */
-/** The newest period comes first in `details`. */
+/** What stands behind one value: the figures it rests on, their reports, and all that must be said beside it. A row's details
+ *  begin with the newest period. */
 export type Detail = { period: string; text: string; empty: boolean; from: [line: string, value: string][]; reports: number[]; notes: string[] };
 export type Cell = { text: string; full: string; value: number | null; reason: string | null; restated: boolean; failed: string[] };
 export type Row = { id: string; label: string; words: string; cells: Cell[]; details: Detail[] };
@@ -51,6 +51,8 @@ export type Page = {
   checks: { report: number | null; passed: number; failed: FailedCheck[]; notRun: { name: string; because: string }[] };
   more: {
     measures: Row[];
+    /** What rests on the stored close, for the newest period only: one close beside five years would read as five closes. */
+    priced: { day: string; period: Period; rows: Row[] } | null;
     statements: { name: string; rows: Row[] }[];
     absent: string[];
     restated: { what: string; first: string; firstReport: number; last: string; lastReport: number }[];
@@ -207,6 +209,12 @@ export function buildPage(stored: Stored): Page {
   const rowOfLine = ordered.map((line) => ({ line, row: statementRow(line) }));
   const standing = rowOfLine.filter(({ row }) => row.cells.some((c) => c.reason === null));
 
+  // ── what stands under "More detail" as measures; the market multiples belong to Compare
+  const further = shown((d) => !d.places.every((p) => p === "market multiples" || p === "where the cash went"));
+  const closeOf = (d: Definition) => whole.find((m) => m.measure_id === d.id && m.close_day !== null)?.close_day ?? null;
+  const priced = further.filter((d) => closeOf(d) !== null);
+  const now = twelve ?? last;
+
   return {
     years, twelve, reports,
     summary: checkSummary(sentences) ? null : sentences,
@@ -226,8 +234,9 @@ export function buildPage(stored: Stored): Page {
       notRun: ofAnnual.filter((c) => c.status === "not checked").map((c) => ({ name: c.name, because: c.because ?? "" })),
     },
     more: {
-      // what needs a stored price belongs to Compare; the page's own blocks stand here again over all years
-      measures: rowsOf(shown((d) => !d.places.every((p) => p === "market multiples" || p === "where the cash went")), all),
+      // the page's own blocks stand here again, over all years
+      measures: rowsOf(further.filter((d) => !priced.includes(d)), all),
+      priced: priced.length && now ? { day: formatDate(closeOf(priced[0])!), period: now, rows: rowsOf(priced, [now]) } : null,
       statements: group(standing, ({ line }) => line.statement).map((same) => ({ name: same[0].line.statement, rows: same.map(({ row }) => row) })),
       absent: rowOfLine.filter((one) => !standing.includes(one)).map(({ line }) => line.name),
       restated: byLine.filter((same) => same[0].value !== same.at(-1)!.value).sort((a, b) => b[0].period_end.localeCompare(a[0].period_end) || place(LINE_ORDER, a[0].line_id) - place(LINE_ORDER, b[0].line_id)).map((same) => {

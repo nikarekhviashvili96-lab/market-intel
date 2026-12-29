@@ -9,7 +9,7 @@ import { ExplainButton } from "./Explain";
 function Value({ cell }: { cell: Cell }) {
   if (cell.reason !== null) {
     return (
-      <span className="type-meta inline-block leading-tight whitespace-normal text-ink-3" data-reason={cell.reason} title={cell.reason}>
+      <span className="type-meta inline-block font-sans leading-tight whitespace-normal text-ink-3" data-reason={cell.reason} title={cell.reason}>
         <span aria-hidden="true">{cell.text}</span>
         <span className="sr-only">{cell.reason}</span>
       </span>
@@ -26,7 +26,7 @@ function Value({ cell }: { cell: Cell }) {
           </>
         ) : null}
       </span>
-      {cell.restated ? <span className="type-meta block leading-tight text-ink-2">restated</span> : null}
+      {cell.restated ? <span className="type-meta block font-sans leading-tight text-ink-2">restated</span> : null}
     </span>
   );
 }
@@ -47,8 +47,11 @@ const HEAD = "type-meta font-semibold text-ink-2";
  *  every value has room. The roles are written out, because a grid row is no table row to every screen reader. */
 export function YearTable({ label, rows, periods }: { label: string; rows: Row[]; periods: Period[] }) {
   const wide = periods.length > 2;
-  const columns = { "--columns": periods.length } as React.CSSProperties;
-  const line = wide ? "max-sm:grid max-sm:grid-cols-[repeat(var(--columns),minmax(50px,1fr))]" : "";
+  // on a phone every column is as wide as the longest number of the table (13 px figures, 7.8 px each, and the †), so that numbers
+  // never run into each other; when the columns then need more than the card has, the table scrolls in its own box
+  const longest = Math.max(50, ...rows.flatMap((row) => row.cells.map((c) => (c.reason === null ? Math.ceil(c.text.length * 7.8) + (c.failed.length ? 9 : 3) : 0))));
+  const columns = { "--columns": periods.length, "--column": `${longest}px` } as React.CSSProperties;
+  const line = wide ? "max-sm:grid max-sm:grid-cols-[repeat(var(--columns),minmax(var(--column),1fr))]" : "";
   return (
     <ScrollHint className="max-sm:px-3">
       <table role="table" aria-label={label} className="relative w-full text-sm max-sm:text-[13px]" style={columns}>
@@ -74,7 +77,7 @@ export function YearTable({ label, rows, periods }: { label: string; rows: Row[]
                 </th>
                 {same ? (
                   <td role="cell" colSpan={periods.length} className={cn("py-2 pl-2 text-right sm:pl-4", wide && "max-sm:col-span-full max-sm:pt-0 max-sm:pl-0 max-sm:text-left")}>
-                    <span className="type-meta text-ink-3" data-reason={row.cells[0].reason}>
+                    <span className="type-meta font-sans text-ink-3" data-reason={row.cells[0].reason}>
                       {row.cells[0].full}
                     </span>
                   </td>
