@@ -108,7 +108,7 @@ def document_row(company: uuid.UUID, way: str = "sec", name: str = "annual-2025"
         "uploaded_at": NOW if pdf else None} | changed
 
 
-def figure_row(company: uuid.UUID, document_id: uuid.UUID, way: str = "sec", **changed: Any) -> dict[str, Any]:
+def figure_row(company: uuid.UUID, document_id: uuid.UUID, way: str = "sec", /, **changed: Any) -> dict[str, Any]:
     pdf = way == "pdf"
     return {
         "company_id": company, "document_id": document_id, "way": way, "mapping_version": MAPPING, "line_id": "revenue", "line_version": LINES,
@@ -163,11 +163,22 @@ def keep(s, company: uuid.UUID, result: M.Result, column: Column, ids: dict[Figu
         put(s, "measure_figures", *({"measure_id": row["id"], "figure_id": figure, "company_id": company} for figure in used))
 
 
+def shown(s, sql: str, params: tuple) -> list[tuple]:
+    """What a "newest rows" view shows. The job has no right on the views (it reads the tables), so the tables' owner looks;
+    afterwards the job goes on."""
+    s.refused(sql, params)
+    s.admin()
+    found = s.rows(sql, params)
+    s.role(JOB)
+    return found
+
+
 def load(s, company: uuid.UUID) -> tuple[Figures, dict[Figure, int]]:
     ids = {}
     for number, line, value, end, start, segment, place, note, *of in s.rows(
             "select f.id, f.line_id, f.value, f.period_end, f.period_start, f.segment, f.place, f.note, d.id::text, d.kind, d.filed, d.link, d.is_amendment,"
-            " d.way from companies.figures_current f join companies.documents d on d.id = f.document_id where f.company_id = %s order by f.id", (company,)):
+            " d.way from companies.figures f join companies.documents d on d.id = f.document_id where f.company_id = %s and f.mapping_version = %s"
+            " order by f.id", (company, MAPPING)):
         ids[Figure(line, value, end, Document(*of), place, start, segment, note or "")] = number
     return Figures(ids), ids
 
@@ -346,9 +357,9 @@ def test_three_ways_in_give_the_same_checks_and_the_same_measures(s) -> None:
     for way in WAYS:
         company = new_company(s)
         store(s, company, way)
-        checked[way] = s.rows("select name, period_end, status, difference from companies.checks_current where company_id = %s order by 1, 2, 3, 4", (company,))
-        calculated[way] = s.rows("select measure_id, fiscal_year, value, reason from companies.measures_current where company_id = %s order by 1, 2",
-                                 (company,))
+        checked[way] = shown(s, "select name, period_end, status, difference from companies.checks_current where company_id = %s order by 1, 2, 3, 4", (company,))
+        calculated[way] = shown(s, "select measure_id, fiscal_year, value, reason from companies.measures_current where company_id = %s order by 1, 2",
+                                (company,))
     assert checked["sec"] == checked["xbrl_org"] == checked["pdf"] and calculated["sec"] == calculated["xbrl_org"] == calculated["pdf"]
     assert len(calculated["sec"]) == 2 * len(REGISTRY.measures)
     of_2025 = {name: value for name, fiscal_year, value, _ in calculated["sec"] if fiscal_year == 2025}
@@ -386,7 +397,7 @@ def test_a_corrected_mapping_is_a_new_set_of_figures_beside_the_old_one(s) -> No
     put(s, "figures", figure_row(company, of), figure_row(company, of, line_id="net_income"))
     s.refused(*insert("figures", figure_row(company, of, value=Decimal(999))), error=E.UniqueViolation)  # one value per document and mapping
     put(s, "figures", figure_row(company, of, mapping_version=2, value=Decimal(999)))
-    assert s.rows("select line_id, value from companies.figures_current where company_id = %s", (company,)) == [("revenue", 999)]
+    assert shown(s, "select line_id, value from companies.figures_current where company_id = %s", (company,)) == [("revenue", 999)]
     assert s.rows("select count(*) from companies.figures where company_id = %s", (company,)) == [(3,)]
 
 
@@ -520,13 +531,13 @@ def test_the_newest_result_and_the_newest_details_are_shown(s) -> None:
     put(s, "company_details", {"company_id": company, "name": "New name", "year_end_month": 6, "kind": "financial",
                                "financial_kind": "bank", "accounting_rules": "ifrs"})
     put(s, "documents", document_row(company))
-    assert s.rows("select name, year_end_month, financial_kind, latest_filed from companies.company_list where id = %s", (company,)) == [
+    assert shown(s, "select name, year_end_month, financial_kind, latest_filed from companies.company_list where id = %s", (company,)) == [
         ("New name", 6, "bank", day("2026-02-01"))]
     twelve = {"basis": "last twelve months"}
     for number, changed in enumerate(({}, {"value": Decimal(1001)}, {**twelve, "period_end": day("2026-03-31")}, {**twelve, "period_end": day("2026-06-30")},
                                       {"fiscal_year": 2024})):
         put(s, "measures", measure_row(company, fingerprint=sha(number), **changed))
-    assert s.rows("select basis, fiscal_year, value, period_end from companies.measures_current where company_id = %s order by 1, 2", (company,)) == [
+    assert shown(s, "select basis, fiscal_year, value, period_end from companies.measures_current where company_id = %s order by 1, 2", (company,)) == [
         ("fiscal year", 2024, 1000, day("2025-12-31")), ("fiscal year", 2025, 1001, day("2025-12-31")),
         ("last twelve months", 2025, 1000, day("2026-06-30"))]
 
