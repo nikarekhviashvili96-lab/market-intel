@@ -96,6 +96,14 @@ def test_the_open_questions_are_shared_evenly_in_their_order(count: int, shares:
     assert [len(share) for share in gaps.split([*map(str, range(7))], 3)] == [3, 2, 2]
 
 
+@pytest.mark.parametrize(("weights", "shares"), [
+    ([1] * 7, [3, 2, 2]), ([9, 9, 9, 1, 1, 1], [1, 1, 4]), ([1, 1, 1, 9], [2, 1, 1]), ([1, 1, 1, 1, 1, 30], [3, 2, 1]), ([5], [1]), ([5, 1], [1, 1]), ([], [])])
+def test_questions_are_shared_evenly_by_their_weight_in_their_order(weights: list[int], shares: list[int]) -> None:
+    ids = [f"q{n}" for n in range(len(weights))]
+    found = gaps.split_by_weight(dict(zip(ids, weights)), 3)
+    assert [len(share) for share in found] == shares and [q for share in found for q in share] == ids
+
+
 @pytest.mark.parametrize(("country", "search", "is_local"), [
     ("Georgia", "საბანკო კანონი", True), ("Republic of Georgia", "MREL მოთხოვნა ბანკი", True), ("Georgia (country)", "ბანკი", True),
     ("Georgia", "Georgian banking law", False), ("Georgia", "закон о банках", False), ("Georgia", "bank resolution law ბანკი", False),

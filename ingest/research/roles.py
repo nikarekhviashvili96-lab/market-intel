@@ -39,9 +39,14 @@ TOOLS: dict[str, tuple[str, ...]] = {
     EDITOR: ("read_draft",),
     MEASURE: ("read_draft",),
 }
+# Characters of a draft that `read_draft` hands over at once. The client keeps an answer above 25,000 tokens from the session
+# (server.MOST_AN_ANSWER); a letter that is not Latin may be a token of its own, so a piece with its marks and names stays below.
+MOST_A_PIECE = 20_000
 # The most a session may cost, in US dollars at list prices: the literals of the workflow's `--max-budget-usd`.
-MOST_USD = {LEAD: 1.00, **dict.fromkeys(READING, 2.00), LEAD_SECOND: 0.50, **dict.fromkeys(AGAIN, 1.10), THIRD: 0.55,
-            **dict.fromkeys(REVIEWERS, 0.50), CORRECT: 0.50, REVIEWER_AGAIN: 0.20, EDITOR: 1.40, MEASURE: 0.15}
+# Measured so far (runs 52379827666 and 52463320639): lead 0.19 and 0.23, readings 1.45 to 2.23, lead-second 0.25, the second
+# round 0.93 and 1.00, measure 0.07; a reviewer 0.55 for reading 33 pieces, without an answer.
+MOST_USD = {LEAD: 0.40, **dict.fromkeys(READING, 2.00), LEAD_SECOND: 0.40, **dict.fromkeys(AGAIN, 1.10), THIRD: 0.50,
+            **dict.fromkeys(REVIEWERS, 0.70), CORRECT: 0.60, REVIEWER_AGAIN: 0.25, EDITOR: 1.40, MEASURE: 0.15}
 MOST_USD_A_RUN = 20.00
 AFTER_THE_ROUNDS_USD = sum(MOST_USD[name] for name in (*REVIEWING, CORRECT, EDITOR, MEASURE))
 SONNET = (*REVIEWING, MEASURE)  # every other session runs on Opus
@@ -72,4 +77,5 @@ class Limits:
 
 LIMITS = {**dict.fromkeys(READING, Limits(180_000)), **dict.fromkeys(AGAIN, Limits(90_000, seconds=1_100)), THIRD: Limits(90_000, seconds=600),
           CORRECT: Limits(60_000, seconds=840),
-          **dict.fromkeys(REVIEWERS, Limits(150_000)), REVIEWER_AGAIN: Limits(40_000)}  # a reviewer opens nothing, so its seconds are never used
+          # beside the passages it is given; it opens nothing, so its seconds are never used
+          **dict.fromkeys(REVIEWERS, Limits(60_000)), REVIEWER_AGAIN: Limits(40_000)}

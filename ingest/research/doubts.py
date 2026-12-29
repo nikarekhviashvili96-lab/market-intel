@@ -1,7 +1,7 @@
 """The review of a report made by a research plan (the owner's order of 2026-12-28, point 6): the reviewer gets every
 statement with the whole article or paragraph around each of its quotations, may only doubt, and a doubt goes back once.
 
-- `shares` deals the statements out over the reviewers by question; `pieces` is what one of them, or the session that
+- `shares` deals the statements out over the reviewers by question, evenly by what there is to read; `pieces` is what one of them, or the session that
   corrects, is handed. A passage is cut by code from the kept text (kept.Text.passage) and stands once in a piece.
 - `doubted` reads the reviewers' answers, `corrected` the corrections, `settle` decides what stands. A statement stays
   when nobody doubted it, or when its correction passes the whole check and is not doubted again.
@@ -22,12 +22,13 @@ from typing import Any
 
 from ingest.research import check, findings, form, gaps, kept, roles
 from ingest.research.check import Refused
+from ingest.research.roles import MOST_A_PIECE
 
 REASONS = tuple(r for r in form.REVIEW_REASONS if r not in ("missing_topic", "not_reviewed"))
 SCHEMA = form.object_of(doubts=form.list_of(form.object_of(id=form.text_of(5), reason=form.choice(*REASONS), other=form.or_null(form.text_of(5))), 250))
 CORRECT_SCHEMA = form.object_of(corrected=form.list_of(form.object_of(id=form.text_of(5), statement=form.or_null(findings.STATEMENT)), 250))
-MOST_A_PIECE = 12_000  # characters, as of a document's text
 MOST_A_STATEMENT = 8_000  # characters of the passages of one statement together
+MOST_TO_CORRECT = 3_000  # the same for the session that corrects: its task has it read the article again itself
 CORRECTED, NOT_CORRECTED, FAILED, AGAIN = "corrected", "not corrected", "the correction failed the check", "doubted again"
 _SHOWN = ("id", "text", "level", "article", "press")
 
@@ -47,18 +48,23 @@ class Settled:
 # ── who reviews what ───────────────────────────────────────────────────────────────────────────────────────────────
 def shares(statements: Sequence[Mapping[str, Any]], questions: Sequence[str]) -> dict[str, list[str]]:
     """Reviewer → the ids of its statements: whole questions, in the plan's order, so that what may contradict stands
-    before the same eyes."""
-    there = [q for q in questions if any(s["question"] == q for s in statements)]
+    before the same eyes, and as evenly as that allows. A question weighs its statements and their quotations: that stands
+    in the statements themselves, so `store`, which has no text of a document, deals the same shares."""
+    weights = {q: sum(1 + len(s["quotes"]) for s in statements if s["question"] == q) for q in questions}
     return {session: [s["id"] for q in ids for s in statements if s["question"] == q]
-            for session, ids in zip(roles.REVIEWERS, gaps.split(there, len(roles.REVIEWERS)))}
+            for session, ids in zip(roles.REVIEWERS, gaps.split_by_weight({q: w for q, w in weights.items() if w}, len(roles.REVIEWERS)))}
+
+
+_Entry = tuple[dict[str, Any], list[tuple[int, kept.Passage | None]]]  # a statement, and (document, passage) of each quotation
 
 
 def pieces(folder: Path, record: check.Record, statements: Sequence[Mapping[str, Any]], asked: Mapping[str, str],
-           why: Mapping[str, Mapping[str, Any]] | None = None) -> list[dict[str, Any]]:
-    """The statements for a reviewer, with the passages around their quotations; `why` adds the doubt to each."""
+           why: Mapping[str, Mapping[str, Any]] | None = None, most: int = MOST_A_STATEMENT) -> list[dict[str, Any]]:
+    """The statements for a reviewer, question by question, with the passages around their quotations; `why` adds the doubt
+    to each, `most` is what the passages of one statement may have together. Within a question the statements stand in the
+    order of the documents, so that those on one article come into one piece, where its passage stands once."""
     texts: dict[int, kept.Text] = {}
-    found: list[dict[str, Any]] = [{"passages": [], "statements": []}]
-    size, places = 0, {}
+    found: list[_Entry] = []
     for s in statements:
         cut = []
         for quote in s["quotes"]:
@@ -66,30 +72,59 @@ def pieces(folder: Path, record: check.Record, statements: Sequence[Mapping[str,
             if n not in texts:
                 texts[n] = kept.Text(folder, n, record.documents[n].address)
             read = [(p.start, p.start + len(p.text)) for p in record.parts if p.document == n and p.session in (s["session"], roles.CORRECT)]
-            place = texts[n].passage(quote["text"], read, s["article"], MOST_A_STATEMENT // len(s["quotes"]))
-            cut.append((n, place))
+            cut.append((n, texts[n].passage(quote["text"], read, s["article"], most // len(s["quotes"]))))
         entry = {**{name: s[name] for name in _SHOWN}, "question": asked[s["question"]], "grade": s["row"], "quotes": [dict(q) for q in s["quotes"]]}
         if why is not None:
             doubt = why[s["id"]]
             entry["doubt"] = form.REVIEW_REASONS[doubt["reason"]]["en"].format(other=doubt["other"])
             entry["other_statement"] = doubt.get("other_statement")
-        length = len(json.dumps(entry, ensure_ascii=False)) + sum(p.end - p.start for n, p in cut if p and (n, p.start, p.end) not in places)
-        if found[-1]["statements"] and size + length > MOST_A_PIECE:
-            found.append({"passages": [], "statements": []})
-            size, places = 0, {}
-            length = len(json.dumps(entry, ensure_ascii=False)) + sum(p.end - p.start for _, p in cut if p)
+        found.append((entry, cut))
+    questions = list(dict.fromkeys(entry["question"] for entry, _ in found))
+    found.sort(key=lambda e: (questions.index(e[0]["question"]), min(((n, p.start) for n, p in e[1] if p), default=(0, 0))))
+    groups: list[list[_Entry]] = [[]]
+    for one in found:
+        if groups[-1] and _length([*groups[-1], one], texts) > MOST_A_PIECE:
+            groups.append([])
+        groups[-1].append(one)
+    return [_piece(group, texts) for group in groups]
+
+
+def _together(entries: Sequence[_Entry]) -> list[tuple[int, kept.Passage]]:
+    """The passages of these statements, (document, passage): those that overlap are one, so that no text stands twice."""
+    found: list[tuple[int, kept.Passage]] = []
+    for n, p in sorted(((n, p) for _, cut in entries for n, p in cut if p), key=lambda x: (x[0], x[1].start, x[1].end)):
+        if found and found[-1][0] == n and p.start < found[-1][1].end:
+            before = found[-1][1]
+            found[-1] = n, dataclasses.replace(before, end=max(before.end, p.end), is_cut=before.is_cut and p.is_cut)
+        else:
+            found.append((n, p))
+    return found
+
+
+def _length(entries: Sequence[_Entry], texts: Mapping[int, kept.Text]) -> int:
+    """The characters of a piece as they are handed over, but for the few names around them."""
+    return (sum(len(json.dumps(entry, ensure_ascii=False)) for entry, _ in entries)
+            + sum(len(json.dumps(texts[n].text[p.start:p.end], ensure_ascii=False)) for n, p in _together(entries)))
+
+
+def _piece(entries: Sequence[_Entry], texts: Mapping[int, kept.Text]) -> dict[str, Any]:
+    """The passages, numbered in the order the statements come to them, and the statements that name them."""
+    joined = _together(entries)
+    numbers: dict[int, int] = {}  # the place in `joined` → the passage's number
+    passages: list[dict[str, Any]] = []
+    for entry, cut in entries:
         for quote, (n, p) in zip(entry["quotes"], cut):
             quote["passage"] = None
-            if p is not None:
-                key = (n, p.start, p.end)
-                if key not in places:
-                    places[key] = len(places) + 1
-                    found[-1]["passages"].append({"passage": places[key], "document": n, "from": p.start, "under": p.heading, "is_a_piece": p.is_cut,
-                                                  "text": texts[n].text[p.start:p.end]})
-                quote["passage"] = places[key]
-        found[-1]["statements"].append(entry)
-        size += length
-    return found
+            if p is None:
+                continue
+            at = next(i for i, (m, whole) in enumerate(joined) if m == n and whole.start <= p.start and p.end <= whole.end)
+            if at not in numbers:
+                numbers[at] = len(numbers) + 1
+                whole = joined[at][1]
+                passages.append({"passage": numbers[at], "document": n, "from": whole.start, "under": whole.heading, "is_a_piece": whole.is_cut,
+                                 "text": texts[n].text[whole.start:whole.end]})
+            quote["passage"] = numbers[at]
+    return {"passages": passages, "statements": [entry for entry, _ in entries]}
 
 
 # ── the answers ────────────────────────────────────────────────────────────────────────────────────────────────────

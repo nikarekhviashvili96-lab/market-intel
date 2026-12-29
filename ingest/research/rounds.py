@@ -210,7 +210,7 @@ def for_the_corrections(folder: Path, now: dt.datetime) -> list[dict[str, Any]]:
         "documents": [{"document": d.number, "title": _title(d, found)} for d in record.documents.values()]})
     said = {s["id"]: s["text"] for s in found.statements}
     why = {i: {**doubt, "other_statement": said.get(doubt["other"])} for i, doubt in doubted.items()}
-    return doubts.pieces(folder, record, [s for s in found.statements if s["id"] in doubted], asked, why)
+    return doubts.pieces(folder, record, [s for s in found.statements if s["id"] in doubted], asked, why, doubts.MOST_TO_CORRECT)
 
 
 def for_the_second_look(folder: Path) -> list[dict[str, Any]]:

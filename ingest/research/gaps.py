@@ -15,6 +15,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import combinations
 from typing import Any
 
 from ingest.research import shown
@@ -160,3 +161,17 @@ def split(questions: Sequence[str], sessions: int = 2) -> list[list[str]]:
         shares.append(list(questions[at:end]))
         at = end
     return [share for share in shares if share]
+
+
+def split_by_weight(weights: Mapping[str, int], sessions: int) -> list[list[str]]:
+    """The same by weight: question → how much there is of it. The questions stay in their order and whole; of all ways to
+    cut them the most even one, and of equal ones the one that gives the first sessions more. No session without one."""
+    questions, count = list(weights), min(sessions, len(weights))
+
+    def shares(cuts: tuple[int, ...]) -> list[list[str]]:
+        return [questions[a:b] for a, b in zip((0, *cuts), (*cuts, len(questions)))]
+
+    def unevenness(cuts: tuple[int, ...]) -> tuple[int, list[int]]:
+        return sum(sum(weights[q] for q in share) ** 2 for share in shares(cuts)), [-cut for cut in cuts]
+
+    return shares(min(combinations(range(1, len(questions)), count - 1), key=unevenness)) if count else []

@@ -367,7 +367,7 @@ def test_the_clients_own_plugins_are_switched_off_in_every_session() -> None:
 
 REAL_PROMPTS = {
     **{name: "Do the task of your instructions. Call the tool read_request first. Answer with the structured output only." for name in SESSIONS if name not in OTHER},
-    **{name: "Do the task of your instructions. Call the tool read_draft first, piece by piece. Answer with the structured output only." for name in OTHER},
+    **{name: "Do the task of your instructions. Call the tool read_draft first and read every piece. Answer with the structured output only." for name in OTHER},
 }
 INPUTS = ["claude_code_oauth_token", "github_token", "show_full_output", "display_report", "settings", "prompt", "claude_args"]
 

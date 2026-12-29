@@ -291,7 +291,7 @@ def test_step_order_the_check_stands_before_each_draft(tmp_path: Path, monkeypat
 def test_a_long_draft_is_cut_between_whole_statements() -> None:
     statements = [{"id": f"s{n}", "text": "x" * 5_000} for n in range(1, 8)]
     pieces = session._pieces({"withheld": 0}, statements)
-    assert [[s["id"] for s in piece["statements"]] for piece in pieces] == [["s1", "s2"], ["s3", "s4"], ["s5", "s6"], ["s7"]]
+    assert [[s["id"] for s in piece["statements"]] for piece in pieces] == [["s1", "s2", "s3"], ["s4", "s5", "s6"], ["s7"]]
     assert pieces[0]["withheld"] == 0 and all(set(piece) == {"statements"} for piece in pieces[1:])
     assert session._pieces({"withheld": 0}, [])[0] == {"withheld": 0, "statements": []}
 

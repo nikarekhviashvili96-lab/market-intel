@@ -116,7 +116,7 @@ def test_the_lead_researcher_opens_no_page_and_its_second_look_searches_nothing(
     assert session.allowed_tools("again-1") == session.allowed_tools("reading-1") == session.allowed_tools("law")
     assert {*roles.ALL, roles.MEASURE} == set(roles.TOOLS) == set(roles.MOST_USD) == set(roles.TURNS) == set(roles.MINUTES) and not set(roles.ALL) & set(server.TOOLS)
     assert sum(roles.MOST_USD.values()) == pytest.approx(roles.MOST_USD_A_RUN)
-    assert roles.AFTER_THE_ROUNDS_USD == pytest.approx(3.75)
+    assert roles.AFTER_THE_ROUNDS_USD == pytest.approx(4.50)
 
 
 def test_a_plan_that_is_not_as_agreed_ends_the_run(folder: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -244,7 +244,7 @@ def test_a_second_round_that_would_cost_the_report_its_time_does_not_start(folde
     assert rounds.second(folder, "Georgia", NOW + dt.timedelta(minutes=late)) == {"again-1": ["q2"]}
 
 
-@pytest.mark.parametrize(("usd", "starts"), [(2.0, True), (None, True), (2.4, False)])
+@pytest.mark.parametrize(("usd", "starts"), [(1.9, True), (None, True), (1.95, False), (2.4, False)])
 def test_a_second_round_that_would_cost_the_report_its_money_does_not_start(folder: Path, usd: float | None, starts: bool) -> None:
     """S3: it asked for time only. At every session's cap it still fits; a session may end a little above its cap."""
     answer_all(folder, but=("q2",))

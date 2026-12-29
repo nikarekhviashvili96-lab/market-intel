@@ -46,7 +46,6 @@ from typing import Any
 
 from ingest.research import check, form, joined, measure, plan, prepare, reader, review, roles, rounds, sealed, server, shown, skills, store
 
-PIECE = 12_000  # characters of a draft handed over in one call, as a document's text is
 PROBE_FILE = "probe.json"
 PROBE_TEXT = b"research probe: a fixed text, sealed on the research machine and opened by store"
 PROBE_SEARCHES = 1  # the cap the probe's session runs with; it is asked for two searches
@@ -265,12 +264,12 @@ def _answers(folder: Path, sessions: Sequence[str]) -> dict[str, Any]:
 
 
 def _pieces(head: Mapping[str, Any], statements: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
-    """The draft in pieces of about PIECE characters: the first holds what is not a statement, each whole statements."""
+    """The draft in pieces of about roles.MOST_A_PIECE characters: the first holds what is not a statement, each whole statements."""
     pieces: list[dict[str, Any]] = [{**head, "statements": []}]
     size = len(json.dumps(head, ensure_ascii=False))
     for s in statements:
         length = len(json.dumps(s, ensure_ascii=False))
-        if pieces[-1]["statements"] and size + length > PIECE:
+        if pieces[-1]["statements"] and size + length > roles.MOST_A_PIECE:
             pieces.append({"statements": []})
             size = 0
         pieces[-1]["statements"].append(s)
