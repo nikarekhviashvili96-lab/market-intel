@@ -38,6 +38,8 @@ export default defineConfig({
       // it whenever a check switches its data), and each run gets entries of its own — `.next/cache` outlives a run
       REVALIDATE_TOKEN: E2E_REVALIDATE_VALUE,
       E2E_CACHE_RUN: String(Date.now()),
+      // no start token, whatever the machine holds: no browser check can ever start a run on GitHub (PLAN-0017 T9)
+      GITHUB_DISPATCH_TOKEN: "",
     },
   },
 });

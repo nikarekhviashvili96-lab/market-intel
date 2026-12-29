@@ -84,7 +84,7 @@ export default function AddCompany({ said }: { said: Said | null }) {
           spellCheck={false}
           maxLength={40}
           // 16 px: under that a phone zooms into the box
-          className={cn(inputClass, "min-h-11 flex-1 text-base uppercase placeholder:normal-case sm:min-h-0")}
+          className={cn(inputClass, "min-h-11 flex-1 text-[16px] uppercase placeholder:normal-case sm:min-h-0")}
         />
         <PendingButton pending={sending || reading} pendingText="Adding…" className={buttonClass("primary", "transition-none")}>
           Add
