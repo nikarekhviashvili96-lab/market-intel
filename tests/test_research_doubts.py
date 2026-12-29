@@ -152,6 +152,19 @@ def test_two_cut_passages_of_one_long_article_are_one(ready: Path) -> None:
     assert mine[0]["text"] == text[mine[0]["from"]:mine[0]["from"] + len(mine[0]["text"])]
 
 
+@pytest.mark.parametrize(("spans", "merged"), [
+    ([(0, 100, False), (50, 200, True)], (0, 200, True)),  # the end is the cut one's
+    ([(0, 100, True), (50, 200, False)], (0, 200, True)),  # the beginning is
+    ([(0, 200, False), (50, 100, True)], (0, 200, False)), ([(0, 100, True), (0, 200, False)], (0, 200, False)),  # the whole one holds it
+    ([(0, 100, True), (50, 200, True)], (0, 200, True)), ([(0, 200, True), (50, 100, True)], (0, 200, True)),
+])
+def test_what_is_joined_is_a_piece_when_one_of_its_ends_is_cut(spans: list[tuple[int, int, bool]], merged: tuple[int, int, bool]) -> None:
+    """Review of #340, C2: a reviewer opens the document where a passage says that it is a piece."""
+    cut: list[tuple[int, kept.Passage | None]] = [(1, kept.Passage(start, end, "", is_cut)) for start, end, is_cut in spans]
+    [(_, found)] = doubts._together([({}, cut)])
+    assert (found.start, found.end, found.is_cut) == merged
+
+
 def test_the_correcting_session_gets_less_of_a_long_article_for_it_reads_again(ready: Path) -> None:
     [first] = long_law(ready, 1, 400)
     write(ready, "reading-1", said(statement("q1", first, quoted=first)))

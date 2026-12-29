@@ -92,10 +92,11 @@ def pieces(folder: Path, record: check.Record, statements: Sequence[Mapping[str,
 def _together(entries: Sequence[_Entry]) -> list[tuple[int, kept.Passage]]:
     """The passages of these statements, (document, passage): those that overlap are one, so that no text stands twice."""
     found: list[tuple[int, kept.Passage]] = []
-    for n, p in sorted(((n, p) for _, cut in entries for n, p in cut if p), key=lambda x: (x[0], x[1].start, x[1].end)):
+    for n, p in sorted(((n, p) for _, cut in entries for n, p in cut if p), key=lambda x: (x[0], x[1].start, -x[1].end)):
         if found and found[-1][0] == n and p.start < found[-1][1].end:
             before = found[-1][1]
-            found[-1] = n, dataclasses.replace(before, end=max(before.end, p.end), is_cut=before.is_cut and p.is_cut)
+            is_cut = before.is_cut or p.is_cut if p.end > before.end else before.is_cut and p.is_cut  # by whose the two ends are
+            found[-1] = n, dataclasses.replace(before, end=max(before.end, p.end), is_cut=is_cut)
         else:
             found.append((n, p))
     return found
