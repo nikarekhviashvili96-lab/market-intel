@@ -91,7 +91,7 @@ export default function SectionList({ parts }: { parts: Part[] }) {
                     setCurrent(part.id);
                   }}
                   className={cn(
-                    "flex min-h-11 items-center rounded-[6px] px-3 py-1.5 text-sm leading-snug break-words hover:text-foreground lg:-ml-px lg:min-h-0 lg:rounded-none lg:border-l-2 lg:text-[13px]",
+                    "flex min-h-11 items-center rounded-[6px] px-3 py-1.5 text-sm leading-snug break-words hover:text-foreground lg:-ml-px lg:min-h-0 lg:rounded-none lg:border-l lg:text-[13px]",
                     here ? "font-semibold text-foreground max-lg:bg-hover lg:border-accent" : "text-muted-foreground lg:border-transparent",
                     keepCase(part.label),
                   )}
