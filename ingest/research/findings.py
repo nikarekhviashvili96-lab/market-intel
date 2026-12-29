@@ -124,13 +124,18 @@ def check_answers(answers: Mapping[str, Any], record: check.Record, given: Mappi
     return found
 
 
+def unheard(found: Found, given: Mapping[str, Sequence[str]]) -> list[str]:
+    """The questions of the plan's first round whose every session so far ended without an answer."""
+    return [q for q in dict.fromkeys(q for session in roles.READING for q in given.get(session, ()))
+            if all(found.named[session] is None for session, ids in given.items() if q in ids)]
+
+
 def final(answers: Mapping[str, Any], record: check.Record, given: Mapping[str, Sequence[str]]) -> Found:
     """What the rounds found together, or no report: a question of the plan's first round whose every session failed, more
     than half of the statements left out, or no statement at all."""
     found = check_answers(answers, record, given)
-    for q in dict.fromkeys(q for session in roles.READING for q in given.get(session, ())):
-        if all(found.named[session] is None for session, ids in given.items() if q in ids):
-            raise check.Refused("no_answer", "a question", found)
+    if unheard(found, given):
+        raise check.Refused("no_answer", "a question", found)
     found.hold_the_limit()
     if not found.statements:
         raise check.Refused("no_answer", "no statement", found)

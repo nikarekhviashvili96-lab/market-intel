@@ -72,7 +72,10 @@ def test_the_editor_gets_what_stands_and_nothing_of_a_doubt(ready: Path, capsys:
     assert "doubted 2, lost to doubts 2, operations ignored 0" in out and "fine" not in out
     [piece] = json.loads(server.draft_file(ready, roles.EDITOR).read_text(encoding="utf-8"))["pieces"]
     assert "1,500" not in json.dumps(piece) and "doubt" not in json.dumps(piece)
-    assert "q1" not in [q["id"] for q in piece["questions"]] and piece["statements"][0]["sources"][0]["title"] == "Law on the National Bank"
+    assert "q1" not in [q["id"] for q in piece["questions"]] and "title" not in json.dumps(piece["statements"])
+    said_of = {source["source"]: source["title"] for source in piece["sources"]}  # a source is told once, not with every statement
+    assert said_of[piece["statements"][0]["sources"][0]] == "Law on the National Bank"
+    assert list(said_of) == sorted({n for s in piece["statements"] for n in s["sources"]})
     assert session.allowed_tools(roles.EDITOR) == {"mcp__reader__read_draft"}
 
 
