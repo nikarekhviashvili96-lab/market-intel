@@ -2,7 +2,6 @@
 // each with its title, link, source, category and date; plus each source's name and last run, for the notes under
 // the list. A viewer gets no rows for a non-shareable source (every source here is owner-only today, D-026).
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { readAllRows } from "./paged";
 import { lastSuccessAnswer, roleAnswer as askRole, sourcesAnswer as askSources } from "./role";
 import type { AppRole } from "./series-data";
 import { LOGO_FROM } from "./story-picture";
@@ -88,28 +87,9 @@ export async function loadFeed(
   return { kind: "readable", role, items: itemsAnswer.data as FeedItem[], sources };
 }
 
-/** A stored News headline as the page Today uses it (SPEC-0023): under a mover, and beside the main story. */
+/** A stored News headline as the page Today uses it (SPEC-0023): beside the main story. */
 export type Headline = Pick<FeedItem, "link" | "title" | "publisher" | "published_at" | "image_url">;
 const HEADLINE = "link, title, publisher, published_at, image_url";
-
-/** Every stored News headline since `since` (a calendar day), newest first, but the Emerging Markets country news (region
- *  "em", PLAN-0013): it is read on the country pages, not under a mover of the page Today (D-171). */
-export function loadNewsSince(supabase: SupabaseClient, since: string): Promise<Headline[]> {
-  return readAllRows<Headline>(
-    (from, to, counted) =>
-      supabase
-        .schema("markets")
-        .from("feed_items")
-        .select(HEADLINE, counted ? { count: "exact" } : undefined)
-        .eq("kind", "news")
-        .neq("region", "em")
-        .gte("published_at", since)
-        .order("published_at", { ascending: false })
-        .order("link")
-        .range(from, to),
-    "the headlines",
-  );
-}
 
 /** The stored News item with this address (the one a digest cites), or null. */
 export async function loadNewsItem(supabase: SupabaseClient, link: string): Promise<Headline | null> {

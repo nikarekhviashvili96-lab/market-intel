@@ -2,8 +2,6 @@
 // (stocks, funds, gold, portfolio). Economy figures and exchange rates are neutral grey with their sign, because higher
 // is not better there." One case per place that draws a change: SPY and GLD are coloured; VIX, the 10-year yield, CPI,
 // GEL per USD and the ^FTSE index are grey, and every one keeps its sign.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -118,17 +116,5 @@ describe("the watchlist's rows (WatchlistTable)", () => {
   it("the ^FTSE index is grey up and down, with its sign and no coloured dot", () => {
     expect(draw(row("^FTSE", true, 100, 101))).toEqual({ tone: "neutral", colour: "grey", sign: "+", dot: false });
     expect(draw(row("^FTSE", true, 100, 99))).toEqual({ tone: "neutral", colour: "grey", sign: "−", dot: false });
-  });
-});
-
-describe("Today's movers (app/page.tsx)", () => {
-  // the page is a server component that reads the database, so its one line is held by its text: the badge takes its
-  // colour from the same rule as the watchlist's row, by the mover's own "is an index" mark
-  it("the mover's badge asks the rule, with the mover's index mark", () => {
-    const src = readFileSync(join(import.meta.dirname, "..", "app", "page.tsx"), "utf8");
-    const line = src.split("\n").find((l) => l.includes('data-testid="mover-pct"'))!;
-    expect(line).toContain("badgeOf(tickerTone(m.isIndex), signOf(m.pct))");
-    expect(line).toContain("signedPct(m.pct)");
-    expect(line).not.toMatch(/variant=\{[^}]*\? "up" : "down"\}/);
   });
 });
