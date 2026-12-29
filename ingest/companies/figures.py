@@ -8,6 +8,7 @@ memory, as in ingest/companies/prove.py, until its first run.
 from __future__ import annotations
 
 import datetime as dt
+import re
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from decimal import Decimal
@@ -21,6 +22,14 @@ FOREIGN_FORMS = ("20-F", "20-F/A", "40-F", "40-F/A")  # the annual reports of co
 CORE = ("revenue", "net_income", "operating_cash_flow")  # the flows every report has: they say which periods are its own
 UNITS = {"money": "USD", "shares": "shares", "rate": "pure"}
 COUNTED_AS_NONE = "counted as none"
+# What one reading may bring at most: stored rows can never be deleted. Reckoned for a large company over seven years: one annual and
+# three quarterly reports a year are about 29, with amendments some 40; each gives our 34 lines over a period for at most four periods
+# and our 21 lines at a day for three days, about 200 figures, so about 6,000 in all; a sum of dollars has at most 13 digits.
+MOST_REPORTS = 100
+MOST_FIGURES = 30_000
+MOST_DIGITS = 15  # before the point: less than a thousand million million
+MOST_DECIMALS = 12  # after it: only rates have any
+_NUMBER = re.compile(r"[0-9]{10}-[0-9]{2}-[0-9]{6}")  # the SEC's number of a filing; it becomes a part of the link
 _DAY = dt.timedelta(days=1)
 _YEAR_DAYS = range(350, 381)  # a fiscal year has 52 or 53 weeks, or twelve months
 _ABOUT = dt.timedelta(days=10)  # how far the same quarter's end may move from year to year
@@ -219,6 +228,36 @@ def _rows(facts: dict[str, Any]) -> Iterator[tuple[str, str, str, dict[str, Any]
                     yield space, tag, unit, row
 
 
+class TooMuch(Exception):
+    """More, or a longer number, than seven years of reports can hold."""
+
+
+class TwoValues(ValueError):
+    """One report gives two values for one line and period; `name` is the source's own word."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"{name}: one document gives two values for one period")
+        self.name = name
+
+
+def until(facts: dict[str, Any], last: dt.date) -> tuple[dict[str, Any], int]:
+    """The answer without what was filed after `last`, and how many reports that leaves out: one with a wrong date to come would
+    stand before every later report for good."""
+    late: set[Any] = set()
+
+    def in_time(row: dict[str, Any]) -> bool:
+        filed = _date(row.get("filed"))
+        if filed is None or filed <= last:
+            return True
+        if row.get("form") in FORMS or row.get("form") in FOREIGN_FORMS:
+            late.add(str(row.get("accn")))
+        return False
+
+    kept = {space: {tag: {"units": {unit: [row for row in rows if in_time(row)] for unit, rows in about["units"].items()}} for tag, about in tags.items()}
+            for space, tags in facts["facts"].items()}
+    return {"facts": kept}, len(late)
+
+
 def accounting_rules(facts: dict[str, Any]) -> str | None:
     """By the newest annual or quarterly report: "us_gaap" for one stage 1 reads, "ifrs" or "other" for one of a company from
     another country, None when the figures come from no such report at all."""
@@ -240,16 +279,22 @@ def is_stand_in(place: str, note: str, names: Mapping) -> bool:
 def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Mapping, since: dt.date = dt.date.min) -> Figures:
     """The figures of the annual and quarterly reports. Within one document a line is taken the first way whose tags all
     stand there for the same period; a figure without a filing date, a form or a number is not taken at all. Where every way
-    lacks something, no figure is made, and the parts that are missing are kept by name. Reports filed before `since` are left out."""
+    lacks something, no figure is made, and the parts that are missing are kept by name. Reports filed before `since` are left out.
+    TooMuch when there is more of anything than the ceilings above."""
+    known = set().union(*map(names.tags, names.ways.values()))
     documents: dict[str, Document] = {}
     values: dict[tuple[str, str], dict[str, dict[tuple[dt.date | None, dt.date], Decimal]]] = {}  # (document, unit) → tag → period → value
     for space, tag, unit, row in _rows(facts):
+        name = tag if space == "us-gaap" else f"{space}:{tag}"
+        if name not in known:
+            continue
         document, period, value = _document(row, cik), _period(row), row.get("val")
         if document and document.filed >= since and period and isinstance(value, int | Decimal) and not isinstance(value, bool):
             documents[document.id] = document
-            name = tag if space == "us-gaap" else f"{space}:{tag}"
+            if len(documents) > MOST_REPORTS or not _of_a_size(Decimal(value)):
+                raise TooMuch
             if values.setdefault((document.id, unit), {}).setdefault(name, {}).setdefault(period, Decimal(value)) != value:
-                raise ValueError(f"{name}: one document gives two values for one period")
+                raise TwoValues(name)
     found, gaps = [], []
     for document in documents.values():
         for line in lines.values():
@@ -263,6 +308,8 @@ def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Map
                     found.append(Figure(line.id, got.value, end, document, place, start, note="; ".join(got.notes), stand_in=got.stand_in))
                 elif got.names:
                     gaps.append(Gap(line.id, start, end, document, got.names))
+                if len(found) + len(gaps) > MOST_FIGURES:
+                    raise TooMuch
     return Figures(found, gaps)
 
 
@@ -335,9 +382,15 @@ class _Reading:
         return inner or _Lacking((part.name,), any(got.some for got in lacking))
 
 
+def _of_a_size(value: Decimal) -> bool:
+    """Decimal reads 1E+400 too, and a number of a thousand digits."""
+    exponent = value.as_tuple().exponent
+    return value.is_finite() and isinstance(exponent, int) and exponent >= -MOST_DECIMALS and value.adjusted() < MOST_DIGITS
+
+
 def _document(row: dict[str, Any], cik: int) -> Document | None:
     number, form, filed = row.get("accn"), row.get("form"), _date(row.get("filed"))
-    if not isinstance(number, str) or not number or form not in FORMS or filed is None:
+    if not isinstance(number, str) or not _NUMBER.fullmatch(number) or form not in FORMS or filed is None:
         return None
     kind, amends = FORMS[form]
     return Document(number, kind, filed, f"https://www.sec.gov/Archives/edgar/data/{cik}/{number.replace('-', '')}/", amends, form=form)

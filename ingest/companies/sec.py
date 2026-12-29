@@ -259,6 +259,14 @@ def ticker_numbers(answer: Any) -> dict[str, int]:
             if isinstance(row, dict) and isinstance(row.get("ticker"), str) and type(row.get("cik_str")) is int and 0 < row["cik_str"] < 10**10}
 
 
+def is_about(answer: Any, cik: int) -> bool:
+    """Whether an answer names the number that was asked for; one that names none is about nobody."""
+    number = answer.get("cik") if isinstance(answer, dict) else None
+    if isinstance(number, str) and re.fullmatch(r"[0-9]{1,10}", number):  # the record writes it as a text, with leading zeros
+        number = int(number)
+    return type(number) is int and number == cik
+
+
 def record_of(answer: Any) -> Record:
     if not isinstance(answer, dict) or not isinstance(answer.get("name"), str) or not (name := _plain(answer["name"])):
         raise NotRead("the company's record has another shape than the one expected")

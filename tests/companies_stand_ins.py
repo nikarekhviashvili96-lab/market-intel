@@ -45,7 +45,7 @@ def put(facts: Facts, values: dict[str, Any], start: str, end: str, number: str,
 
 def filings(quarter: bool = True, **changed: Any) -> Facts:
     """Two annual reports, the second repeating the balance sheet of the first, and one quarterly report."""
-    facts: Facts = {"cik": 1, "entityName": "Invented", "facts": {}}
+    facts: Facts = {"entityName": "Invented", "facts": {}}  # Sec.company() gives it the number of its company
     put(facts, Y2024, "2024-01-01", "2024-12-31", "0000000001-25-000001", "2025-02-01", "10-K")
     put(facts, {**Y2025, **changed}, "2025-01-01", "2025-12-31", "0000000001-26-000001", "2026-02-01", "10-K")
     before = {line: value for line, value in Y2024.items() if REGISTRY.lines[line].period == "date"}
@@ -59,8 +59,8 @@ def filings(quarter: bool = True, **changed: Any) -> Facts:
     return facts
 
 
-def record(name: str = "Invented Company", tickers: Sequence[str] = ("INV",), **more: Any) -> dict[str, Any]:
-    return {"name": name, "tickers": list(tickers), "sic": "7372", "fiscalYearEnd": "1231", **more}
+def record(name: str = "Invented Company", cik: int = 11, tickers: Sequence[str] = ("INV",), **more: Any) -> dict[str, Any]:
+    return {"cik": f"{cik:010d}", "name": name, "tickers": list(tickers), "sic": "7372", "fiscalYearEnd": "1231", **more}
 
 
 class Sec:
@@ -74,8 +74,8 @@ class Sec:
 
     def company(self, cik: int, ticker: str = "INV", facts: Any = None, **more: Any) -> None:
         self.listed[ticker] = cik
-        self.answers[sec.submissions(cik)] = record(tickers=(ticker,), **more)
-        self.answers[sec.company_facts(cik)] = filings() if facts is None else facts
+        self.answers[sec.submissions(cik)] = record(**{"cik": cik, "tickers": (ticker,), **more})
+        self.answers[sec.company_facts(cik)] = {**filings(), "cik": cik} if facts is None else {"cik": cik, **facts} if isinstance(facts, dict) else facts
 
     def reader(self) -> sec.Reader:
         def sleep(seconds: float) -> None:

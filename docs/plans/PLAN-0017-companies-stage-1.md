@@ -406,3 +406,15 @@ invented SEC; the database tests had not run when this was written, and no real 
 - 2026-12-29 — T4: **the site's cache is not told** after a run: its fixed list of tags has none for Companies, and the call needs a third
   secret. T5 reads these rows without the cache, as Research does, or adds a tag and this step. The industry proposal is T6's,
   the peers' T7's; the job writes neither.
+- 2026-12-29 — T4, after the security review (S1): **a company with more than seven years can hold is refused whole**, before anything is
+  stored: over 100 reports, 30,000 figures (parts named as missing count too), 5,000 checks, or a value with more than 15 digits
+  before the point or 12 after it. Reckoned, not measured: about 29 reports in seven years, some 40 with amendments; about 200 figures
+  a report at most, 6,000 to 8,000 in all; about 1,000 checks; a sum in dollars has at most 13 digits. T0's run shows whether this holds.
+- 2026-12-29 — T4, after the security review (S2): **both answers of the SEC must name the company asked for**; one that names another
+  company, or none, is refused. The field's name (`cik`) is from memory until T0's run.
+- 2026-12-29 — T4, after the security review (S3): **a report dated later than tomorrow (UTC) is left out**, and the company's line in the
+  list says how many were. One that is only a day ahead is read, since the day begins earlier in Tbilisi.
+- 2026-12-29 — T4, after the security review (S5): **a filing's number is taken only in the SEC's own form** (10, 2 and 6 digits); a
+  figure with another one is not read.
+- 2026-12-29 — T4, after the security review (S6): **the sentence about contradicting figures names the line only when the SEC's word has
+  the form of a name**. Lines our mapping does not use are no longer looked at, so a contradiction in one of them refuses no company.
