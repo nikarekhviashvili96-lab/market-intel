@@ -2,9 +2,9 @@
 id: SPEC-0026
 type: spec
 title: Companies, stage 1 — a company's page with Business, Quality and debt and Peers, and the Compare page, for US non-financial companies from SEC filings, with audit checks, industry playbooks and a summary with no view on the price
-status: draft
+status: approved
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 intent: "[[intent]]"
 adrs:
   - "[[ADR-0119-company-figures-one-store-for-three-ways-in]]"

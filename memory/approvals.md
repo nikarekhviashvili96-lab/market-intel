@@ -84,3 +84,4 @@ status: living
 | 2026-12-27 16:42 +0400 | SPEC-0008 | draft → approved | docs/specs/SPEC-0008-ai-digest-and-news-sentiment.md | — |
 | 2026-12-29 14:05 +0400 | intent | draft → accepted | intent.md | — |
 | 2026-12-29 14:06 +0400 | ADR-0119 | proposed → accepted | docs/adr/ADR-0119-company-figures-one-store-for-three-ways-in.md | — |
+| 2026-12-29 14:06 +0400 | SPEC-0026 | draft → approved | docs/specs/SPEC-0026-companies-stage-1.md | — |
