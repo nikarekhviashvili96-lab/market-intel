@@ -8,7 +8,7 @@ memory, as in ingest/companies/prove.py, until its first run.
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -17,8 +17,10 @@ from ingest.companies.registry import Line, Mapping, Way
 
 FORMS = {"10-K": ("annual", False), "10-K/A": ("annual", True), "10-KT": ("annual", False), "10-KT/A": ("annual", True),  # KT: a change of the fiscal year
          "10-Q": ("quarterly", False), "10-Q/A": ("quarterly", True)}
+FOREIGN_FORMS = ("20-F", "20-F/A", "40-F", "40-F/A")  # the annual reports of companies from other countries
 CORE = ("revenue", "net_income", "operating_cash_flow")  # the flows every report has: they say which periods are its own
 UNITS = {"money": "USD", "shares": "shares", "rate": "pure"}
+COUNTED_AS_NONE = "counted as none"
 _DAY = dt.timedelta(days=1)
 _YEAR_DAYS = range(350, 381)  # a fiscal year has 52 or 53 weeks, or twelve months
 _ABOUT = dt.timedelta(days=10)  # how far the same quarter's end may move from year to year
@@ -32,6 +34,7 @@ class Document:
     link: str
     amends: bool = False
     way: str = "sec"  # ADR-0119: sec, xbrl_org, saras, pdf
+    form: str = ""  # the source's own word: 10-K, 10-Q/A
 
 
 @dataclass(frozen=True)
@@ -208,22 +211,45 @@ class Figures:
 
 
 # ── from the SEC's company facts ───────────────────────────────────────────────────────────────────────────────────
-def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Mapping) -> Figures:
-    """The figures of the annual and quarterly reports. Within one document a line is taken the first way whose tags all
-    stand there for the same period; a figure without a filing date, a form or a number is not taken at all. Where every way
-    lacks something, no figure is made, and the parts that are missing are kept by name."""
-    documents: dict[str, Document] = {}
-    values: dict[tuple[str, str], dict[str, dict[tuple[dt.date | None, dt.date], Decimal]]] = {}  # (document, unit) → tag → period → value
+def _rows(facts: dict[str, Any]) -> Iterator[tuple[str, str, str, dict[str, Any]]]:
     for space, tags in facts["facts"].items():
         for tag, about in tags.items():
             for unit, rows in about["units"].items():
                 for row in rows:
-                    document, period, value = _document(row, cik), _period(row), row.get("val")
-                    if document and period and isinstance(value, int | Decimal) and not isinstance(value, bool):
-                        documents[document.id] = document
-                        name = tag if space == "us-gaap" else f"{space}:{tag}"
-                        if values.setdefault((document.id, unit), {}).setdefault(name, {}).setdefault(period, Decimal(value)) != value:
-                            raise ValueError(f"{name}: one document gives two values for one period")
+                    yield space, tag, unit, row
+
+
+def accounting_rules(facts: dict[str, Any]) -> str | None:
+    """By the newest annual or quarterly report: "us_gaap" for one stage 1 reads, "ifrs" or "other" for one of a company from
+    another country, None when the figures come from no such report at all."""
+    ours, theirs = dt.date.min, (dt.date.min, "")
+    for space, _, _, row in _rows(facts):
+        filed = _date(row.get("filed"))
+        if filed and space == "us-gaap" and row.get("form") in FORMS:
+            ours = max(ours, filed)
+        elif filed and space != "dei" and row.get("form") in FOREIGN_FORMS:
+            theirs = max(theirs, (filed, "ifrs" if space == "ifrs-full" else "other"))
+    return "us_gaap" if ours > theirs[0] else theirs[1] or None
+
+
+def is_stand_in(place: str, note: str, names: Mapping) -> bool:
+    """`Figure.stand_in` of a stored figure, which has no column of its own: its place and its note tell it."""
+    return COUNTED_AS_NONE in note or any(tag in names.notes for tag in place.split())
+
+
+def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Mapping, since: dt.date = dt.date.min) -> Figures:
+    """The figures of the annual and quarterly reports. Within one document a line is taken the first way whose tags all
+    stand there for the same period; a figure without a filing date, a form or a number is not taken at all. Where every way
+    lacks something, no figure is made, and the parts that are missing are kept by name. Reports filed before `since` are left out."""
+    documents: dict[str, Document] = {}
+    values: dict[tuple[str, str], dict[str, dict[tuple[dt.date | None, dt.date], Decimal]]] = {}  # (document, unit) → tag → period → value
+    for space, tag, unit, row in _rows(facts):
+        document, period, value = _document(row, cik), _period(row), row.get("val")
+        if document and document.filed >= since and period and isinstance(value, int | Decimal) and not isinstance(value, bool):
+            documents[document.id] = document
+            name = tag if space == "us-gaap" else f"{space}:{tag}"
+            if values.setdefault((document.id, unit), {}).setdefault(name, {}).setdefault(period, Decimal(value)) != value:
+                raise ValueError(f"{name}: one document gives two values for one period")
     found, gaps = [], []
     for document in documents.values():
         for line in lines.values():
@@ -304,7 +330,7 @@ class _Reading:
                 return _Taken(got.value, got.tags, (*got.notes, part.note), got.stand_in) if part.note else got
             lacking.append(got)
         if lenient and part.may_be_absent and not (self.names.tags(part.ways) | set(part.unless)) & set(self.stand):
-            return _Taken(Decimal(0), (), (f"the filing names no {part.name}: counted as none",), True)
+            return _Taken(Decimal(0), (), (f"the filing names no {part.name}: {COUNTED_AS_NONE}",), True)
         inner = next((got for got in lacking if got.some and all(got.names)), None)
         return inner or _Lacking((part.name,), any(got.some for got in lacking))
 
@@ -314,7 +340,7 @@ def _document(row: dict[str, Any], cik: int) -> Document | None:
     if not isinstance(number, str) or not number or form not in FORMS or filed is None:
         return None
     kind, amends = FORMS[form]
-    return Document(number, kind, filed, f"https://www.sec.gov/Archives/edgar/data/{cik}/{number.replace('-', '')}/", amends)
+    return Document(number, kind, filed, f"https://www.sec.gov/Archives/edgar/data/{cik}/{number.replace('-', '')}/", amends, form=form)
 
 
 def _period(row: dict[str, Any]) -> tuple[dt.date | None, dt.date] | None:
