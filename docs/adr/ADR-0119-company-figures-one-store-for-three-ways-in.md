@@ -79,7 +79,8 @@ third way in adds a mapping file and a reader; it adds no table and changes no p
 
 The page shows stored results and calculates nothing. Why: one definition must give one number everywhere (the
 company's page, Compare, later the valuation); a second calculation in the site's own code would be a second
-definition. The control numbers the owner gives are compared with these stored results.
+definition. The control numbers — figures printed in annual reports, checked by the owner (intent §7, question 27) —
+are compared with these stored results.
 
 Stage 2's valuation is "made on the site for the company I open, not a stored result": its inputs are these stored
 figures and measures, and where its own calculation runs is stage 2's decision, in its own record. Nothing here blocks
@@ -128,8 +129,7 @@ link and the kind "stated by the company", so that decision changes no table.
 - (+) Every figure can show its source, its date and its place; restated and amended figures are both kept.
 - (+) An empty cell always has a stored reason.
 - (−) The mapping from a source's names to our lines is work for every new family of accounting rules, and a wrong
-  mapping gives a wrong figure with a right-looking source: the audit checks and the owner's control numbers are the
-  defence.
+  mapping gives a wrong figure with a right-looking source: the audit checks and the control numbers are the defence.
 - (−) Stored measures must be recalculated when a definition changes; the old results stay, marked with the old
   version, so the tables grow.
 - (−) The shape is fixed before ways (b) and (c) are verified ([[companies-sources]]); if one of them carries
