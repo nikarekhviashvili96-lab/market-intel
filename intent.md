@@ -2,9 +2,9 @@
 id: intent
 type: intent
 title: განზრახვა — რას ვაშენებთ, ვისთვის და რატომ
-status: draft
+status: accepted
 version: "0.9"
-updated: 2026-12-28
+updated: 2026-12-29
 kind: website
 related:
   - "[[plan]]"

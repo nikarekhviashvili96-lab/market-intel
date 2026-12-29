@@ -82,3 +82,4 @@ status: living
 | 2026-12-26 15:40 +0400 | SPEC-0023 | review → approved | docs/specs/SPEC-0023-today-home-page.md | — |
 | 2026-12-26 15:42 +0400 | SPEC-0016 | review → approved | docs/specs/SPEC-0016-design-batch-warm-desk.md | — |
 | 2026-12-27 16:42 +0400 | SPEC-0008 | draft → approved | docs/specs/SPEC-0008-ai-digest-and-news-sentiment.md | — |
+| 2026-12-29 14:05 +0400 | intent | draft → accepted | intent.md | — |
