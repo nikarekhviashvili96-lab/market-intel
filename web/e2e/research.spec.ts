@@ -50,7 +50,7 @@ async function site(page: Page, first: Partial<State> = {}, press: { status: num
 /** The page asks its state again when it comes back into view. */
 const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
 
-/** Both themes: the accessibility scan and no sideways scroll of the page. */
+/** Both themes: the accessibility scan and no sideways scroll of the page, on a phone at 320 px as well. */
 async function scan(page: Page, what: string) {
   for (const scheme of ["light", "dark"]) {
     await page.evaluate((t) => { document.documentElement.dataset.theme = t; }, scheme);
@@ -59,6 +59,11 @@ async function scan(page: Page, what: string) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${what}, ${scheme}: sideways`).toBeLessThanOrEqual(0);
   }
   await page.evaluate(() => { document.documentElement.dataset.theme = "light"; });
+  const size = page.viewportSize()!;
+  if (size.width !== 375) return;
+  await page.setViewportSize({ width: 320, height: size.height }); // the narrowest phone
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), `${what}: sideways at 320 px`).toBeLessThanOrEqual(320);
+  await page.setViewportSize(size);
 }
 
 test.beforeEach(async () => {
@@ -313,6 +318,7 @@ for (const [width, height, mobile] of [[375, 812, true], [1440, 900, false]] as 
       await expect(list.locator("[aria-current]")).toHaveText([middle]);
       if (mobile) await expect(list.getByRole("link").first(), "the list has closed").toBeHidden();
       else await expect(list.getByRole("link").first(), "the list stays in view").toBeInViewport();
+      if (!mobile) await page.mouse.move(5, 400); // the pointer rests on no section
       await pictures(page, "report-middle", width);
       await page.getByTestId("research-sources").evaluate((el) => window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 100, behavior: "instant" }));
       await expect(list.locator("[aria-current]"), "it follows the reader").toHaveText(["Sources"]);

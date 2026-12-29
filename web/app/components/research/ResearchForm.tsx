@@ -58,7 +58,7 @@ export default function ResearchForm({ refusal, usual, busy, onStart }: Props) {
         </Field>
         <TopicField value={topic} onValue={change(setTopic)} className={CONTROL} />
       </div>
-      <div role="group" aria-label="Example topics" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <div role="group" aria-label="Example topics" className="flex flex-wrap items-center gap-x-2 gap-y-3 text-xs text-muted-foreground sm:gap-y-2">
         <span>For example</span>
         {EXAMPLES.map((example) => (
           <button key={example} type="button" onClick={() => change(setTopic)(example)} className="min-h-9 rounded-full border bg-soft px-3 text-foreground transition-none hover:border-[var(--ctl-border-hover)] sm:min-h-7">
