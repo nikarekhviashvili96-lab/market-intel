@@ -26,6 +26,7 @@ export default function SectionList({ parts }: { parts: Part[] }) {
       watch = new IntersectionObserver((seen) => {
         const now = seen.find((entry) => entry.isIntersecting);
         if (now) setCurrent(now.target.id);
+        else if ((document.getElementById(parts[0].id)?.getBoundingClientRect().top ?? 0) > LINE) setCurrent(parts[0].id); // back at the title
       }, { rootMargin: `-${LINE}px 0px -${Math.max(0, window.innerHeight - LINE - 1)}px 0px` });
       for (const { id } of parts) {
         const part = document.getElementById(id);

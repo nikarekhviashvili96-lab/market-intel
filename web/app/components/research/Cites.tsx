@@ -99,16 +99,14 @@ export default function Cites({ cites, word }: { cites: Cite[]; word: string }) 
   return (
     <span ref={group} data-testid="research-cites">
       <span className="whitespace-nowrap">
-        <span className="whitespace-normal" data-testid="research-word">
-          {word}
-        </span>
+        <span data-testid="research-word">{word}</span>
         {numbers ? (
           <button
             type="button"
             aria-expanded={open}
             aria-label={`${quoted.length > 1 ? "Sources" : "Source"} ${numbers}`}
             onClick={() => setOpen(!open)}
-            className={`relative -top-[0.45em] ml-[3px] rounded-[3px] text-[11px] leading-none font-normal text-muted-foreground hover:text-primary aria-expanded:text-primary print:text-[7pt] print:text-inherit ${AREA}`}
+            className={`relative -top-[0.45em] ml-px rounded-[3px] text-[11px] leading-none font-normal text-muted-foreground hover:text-primary aria-expanded:text-primary print:text-[7pt] print:text-inherit ${AREA}`}
           >
             <span className="relative z-[1]">{numbers}</span>
           </button>
