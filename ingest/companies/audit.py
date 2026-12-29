@@ -127,9 +127,11 @@ class _Statements:
         differences, used = [], []
         for day, word in ((start - _DAY, " at the start of the period"), (end, " at its end")):
             stated, held = self.figure("cash_flow_cash", None, day, word), self.figure("cash", None, day, word)
-            difference = stated - held
-            if abs(difference) > rounding((stated, held)) and "Restricted" in self.by[("cash_flow_cash", None, day)].place:
+            difference, place = stated - held, self.by[("cash_flow_cash", None, day)].place
+            if abs(difference) > rounding((stated, held)) and "Restricted" in place:
                 difference -= self.figure("restricted_cash", None, day, word)  # the statement counts it, so the balance sheet's is counted too
+            if abs(difference) > rounding((stated, held)) and "DisposalGroup" in place:
+                difference -= self.figure(HELD_FOR_SALE, None, day, word)  # and so is the cash of a business held for sale, under this name
             differences.append(difference)
             used += [stated, held]
         change = self.figure("change_in_cash", start, end)
