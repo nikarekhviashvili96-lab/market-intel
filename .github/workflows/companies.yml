@@ -1,0 +1,74 @@
+# Companies (SPEC-0026; PLAN-0017 T0): the proof of the SEC's data on Microsoft, Walmart and Boeing. Started by hand only
+# (Actions → companies → Run workflow); no schedule, no database, no AI model. T4 adds a second mode to this file.
+#
+# It holds one secret, SEC_CONTACT: the line that tells the SEC who is asking, which its pages ask every script to send.
+# Only the one step that asks the SEC holds it, and the code refuses to start when it is empty.
+#
+# The repository, its run pages and its logs are public, and so is an artifact to anyone signed in to GitHub. The log
+# holds fixed words, counts and names of tags (ingest/companies/prove.py). GitHub hides a secret in its logs only, and
+# only in its own spelling, so the code looks before it saves or prints: for the line's email address, for its name of
+# several words, and for a longer single word of it, as they stand, with the usual escapes, and in base64. What is not
+# plain UTF-8 text is not saved. A short or everyday word of the line, or another way of hiding it, is not found.
+#
+# A run is never run again: "Re-run" would ask the SEC the same questions once more under an old start, and the last
+# answers would replace the first; a new start is one press. It also stops when GitHub's debug log is on, because that
+# public log shows more of a step than these comments promise.
+name: companies
+run-name: companies ${{ inputs.mode }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: prove asks the SEC about three companies and stores nothing on the site
+        type: choice
+        options: [prove]
+        default: prove
+
+cache-mode: none
+
+permissions:
+  contents: read
+
+concurrency:
+  group: companies
+  cancel-in-progress: false
+
+jobs:
+  prove:
+    if: inputs.mode == 'prove'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Stop when this is a run again (a Companies run is never run again)
+        if: github.run_attempt != 1
+        run: |
+          echo "companies: stopped, because a Companies run is never run again; start a new one"
+          exit 1
+      - name: Stop when GitHub's debug log is on (the log is public)
+        if: runner.debug == '1'
+        run: |
+          echo "companies: stopped, because debug logging is on; start a new run without it"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
+        with:
+          python-version: "3.12"
+      - name: The project's .venv from the pinned ingest/requirements.txt
+        run: bash scripts/setup_venv.sh
+      - name: Ask the SEC (at most 2 requests a second; a refusal ends the run)
+        id: ask
+        env:
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.companies.prove "$RUNNER_TEMP/companies-proof"'
+      # also after a proof with an open question: what came is what tells why
+      - name: Keep the SEC's answers as a file to download
+        if: ${{ !cancelled() && steps.ask.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: companies-proof
+          path: ${{ runner.temp }}/companies-proof
+          retention-days: 7
+          if-no-files-found: warn

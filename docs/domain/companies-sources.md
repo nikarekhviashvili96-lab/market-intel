@@ -1,9 +1,9 @@
 ---
 id: companies-sources
 type: domain
-title: Companies — what the sources' own pages say (the SEC, filings.xbrl.org, SARAS, Anthropic's financial skills), read on 2026-12-28
+title: Companies — what the sources' own pages say (the SEC, filings.xbrl.org, SARAS, Anthropic's financial skills) and the US statutory tax rate, read on 2026-12-28 and 2026-12-29
 status: living
-updated: 2026-12-28
+updated: 2026-12-29
 related:
   - "[[intent]]"
   - "[[SPEC-0026-companies-stage-1]]"
@@ -13,7 +13,7 @@ related:
 
 # Sources for Companies
 
-Every line below was read on **2026-12-28** on the publisher's own page, with a page-reading tool that returns the
+Every line below was read on **2026-12-28** (a line with another date says so) on the publisher's own page, with a page-reading tool that returns the
 page's text; the words in quotation marks are the page's own, and the address stands beside them. The tool passes the
 page through a small model that picks the sentences out, so a quoted sentence is to be opened once more by a person or
 a script before code is built on it — the plan's first task does that and records the result here. A line marked
@@ -172,10 +172,53 @@ Read at `https://github.com/anthropics/financial-services-plugins` (the page tha
 - The page also says that nothing in the repository is investment, legal, tax or accounting advice (the tool's
   summary of the README; the exact sentence was not returned).
 
-**Not verified:** the text of the `LICENSE` file itself and any notice file were not opened; the text of the single
-skills was not read, so "where they fit" is still to be judged skill by skill. Before a method file of ours is written
-from one of them, the plan's task reads the licence file and the skill, and records here what the licence asks of a
-copy (its notice and the statement of changes).
+**The licence file itself**, opened as plain text on **2026-12-29** at
+`https://raw.githubusercontent.com/anthropics/financial-services/main/LICENSE` (the file, not a tool's summary). It is
+the "Apache License Version 2.0, January 2004", with its copyright line left as the unfilled form "Copyright [yyyy]
+[name of copyright owner]". The repository has no `NOTICE` file (the address `…/main/NOTICE` answered 404, and the
+repository's list of files names none). Five parts carry a licence file of their own — four under
+`plugins/partner-built/spglobal/`, one in `financial-analysis/skills/skill-creator/` — which were not opened; none of
+them is a skill named for stage 1.
+
+- What it allows (section 2): "a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable copyright
+  license to reproduce, prepare Derivative Works of, publicly display, publicly perform, sublicense, and distribute the
+  Work and such Derivative Works in Source or Object form."
+- What it asks of whoever passes a copy or a changed version on (section 4): "(a) You must give any other recipients of
+  the Work or Derivative Works a copy of this License; and (b) You must cause any modified files to carry prominent
+  notices stating that You changed the files; and (c) You must retain, in the Source form of any Derivative Works that
+  You distribute, all copyright, patent, trademark, and attribution notices from the Source form of the Work". Point (d)
+  asks for the text of a "NOTICE" file "If the Work includes" one; here it does not.
+- What it does not give (section 6): "This License does not grant permission to use the trade names, trademarks, service
+  marks, or product names of the Licensor, except as required for reasonable and customary use in describing the origin
+  of the Work". Section 7: the work comes "on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND".
+- The README's sentence in full (`…/main/README.md`, read the same day): "Nothing in this repository constitutes
+  investment, legal, tax, or accounting advice."
+
+What follows for us: our repository is public, so a method file of ours that is written from one of these skills is
+passed on. Such a file says at its top from which skill it comes and that we changed it, and a copy of the licence
+lies beside it.
+
+**Not verified:** the text of the single skills was not read, so "where they fit" is still to be judged skill by skill
+(the plan's T12).
+
+## 7. The US federal statutory tax rate for corporations
+
+Read on **2026-12-29** at the U.S. Government Publishing Office, United States Code, 2024 Edition, title 26, section 11
+(`https://www.govinfo.gov/content/pkg/USCODE-2024-title26/html/USCODE-2024-title26-subtitleA-chap1-subchapA-partII-sec11.htm`):
+
+- "(a) Corporations in general A tax is hereby imposed for each taxable year on the taxable income of every
+  corporation. (b) Amount of tax The amount of the tax imposed by subsection (a) shall be 21 percent of taxable
+  income."
+- Since when (the note "Effective Date of 2017 Amendment" on the same page, Pub. L. 115–97, section 12001(c)): the
+  amendments "shall apply to taxable years beginning after December 31, 2017."
+
+Read the same day at the Internal Revenue Service, Publication 542 (01/2024)
+(`https://www.irs.gov/publications/p542`): "Corporations, including qualified personal service corporations, figure
+their tax by multiplying taxable income by 21% (0.21)."
+
+**Not verified:** a change of the law after these two editions. The 2025 edition was not there on 2026-12-29, and the
+current text at `uscode.house.gov` answered 404 to our two tries. The rate is the federal one only: state taxes are
+not in it.
 
 ## What this file does not hold
 
