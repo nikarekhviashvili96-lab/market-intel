@@ -148,6 +148,10 @@ def names_in(tree: ast.AST) -> set[str]:
     return {node.id for node in ast.walk(tree) if isinstance(node, ast.Name) and id(node) not in called}
 
 
+def calls(tree: ast.AST, function: str) -> bool:
+    return any(isinstance(node, ast.Call) and node.func.id == function for node in ast.walk(tree))
+
+
 def expression(text: str, where: str) -> ast.expr:
     """The tree of an expression that holds nothing but names, whole numbers, + - * / and the words of FUNCTIONS."""
     try:

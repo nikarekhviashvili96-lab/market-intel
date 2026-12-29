@@ -1,0 +1,125 @@
+"""The `companies` tables as the job uses them (ADR-0119; supabase/migrations/20261229170000_spec0026_companies.sql; PLAN-0017 T4):
+all SQL of the job stands here, and nothing is decided here. It only adds rows and reads tables: the job has no right on the
+views of that schema, and none to change, delete, date or number a row.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import uuid
+from collections.abc import Sequence
+from contextlib import AbstractContextManager
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any
+
+from ingest.companies.measures import Close
+
+FINISHED = ("stored", "unknown ticker", "already on the site")  # after any other end a company asked for is tried again
+_ROWS = 500  # in one statement
+Row = dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Asked:
+    """A company to read: one the owner asked for (`addition`), or one already on the site (`company`, `cik`)."""
+
+    ticker: str
+    addition: uuid.UUID | None = None
+    company: uuid.UUID | None = None
+    cik: int | None = None
+
+
+@dataclass(frozen=True)
+class Stored:
+    """A document that is stored, and the newest mapping its figures were read under."""
+
+    id: uuid.UUID
+    mapping_version: int
+
+
+class Store:
+    def __init__(self, conn: Any) -> None:
+        self.conn = conn  # autocommit: every transaction() is one of its own
+
+    def transaction(self) -> AbstractContextManager[Any]:
+        return self.conn.transaction()
+
+    def add(self, table: str, rows: Sequence[Row], returning: str = "", once: bool = False) -> list[tuple[Any, ...]]:
+        """Adds the rows (all with the same columns); `once` leaves out those that are there. The names come from the job's code only."""
+        found: list[tuple[Any, ...]] = []
+        for first in range(0, len(rows), _ROWS):
+            part = rows[first:first + _ROWS]
+            one = "(" + ", ".join(["%s"] * len(part[0])) + ")"
+            sql = (f"insert into companies.{table} ({', '.join(part[0])}) values {', '.join([one] * len(part))}"
+                   f"{' on conflict do nothing' if once else ''}{f' returning {returning}' if returning else ''}")
+            cursor = self.conn.execute(sql, [value for row in part for value in row.values()])
+            found += cursor.fetchall() if returning else []
+        return found
+
+    def _read(self, sql: str, *given: Any) -> list[tuple[Any, ...]]:
+        return self.conn.execute(sql, given).fetchall()
+
+    # ── what is to be read ──
+    def waiting(self) -> list[Asked]:
+        """The companies the owner asked for that have no finished reading, the oldest wish first."""
+        return [Asked(ticker, addition) for addition, ticker in self._read(
+            "select a.id, a.ticker from companies.additions a where not exists (select 1 from companies.readings r"
+            " where r.addition_id = a.id and r.outcome = any(%s)) order by a.created_at, a.id", list(FINISHED))]
+
+    def on_the_site(self) -> list[Asked]:
+        """The companies the SEC knows, the one read longest ago first."""
+        return [Asked(ticker or "", None, company, int(cik)) for company, cik, ticker in self._read(
+            "select c.id, c.cik, (select d.ticker from companies.company_details d where d.company_id = c.id order by d.as_of desc, d.id desc limit 1)"
+            " from companies.companies c where c.cik is not null"
+            " order by (select max(r.ended_at) from companies.readings r where r.company_id = c.id) nulls first, c.added_at, c.id")]
+
+    def company_of(self, cik: int) -> uuid.UUID | None:
+        return next((company for company, in self._read("select id from companies.companies where cik = %s", str(cik))), None)
+
+    def added_since(self, moment: dt.datetime) -> int:
+        return self._read("select count(distinct addition_id) from companies.readings where outcome = 'stored' and ended_at >= %s", moment)[0][0]
+
+    def refused_since(self, addition: uuid.UUID, moment: dt.datetime) -> bool:
+        """Whether this wish was already told of the day's limit."""
+        return bool(self._read("select 1 from companies.readings where addition_id = %s and outcome = 'day limit reached' and ended_at >= %s limit 1",
+                               addition, moment))
+
+    # ── what is stored ──
+    def rows(self, table: str, columns: Sequence[str], version: str, value: int) -> list[Row]:
+        """The rows of one of the two registries."""
+        return [dict(zip(columns, row, strict=True)) for row in self._read(f"select {', '.join(columns)} from companies.{table} where {version} = %s", value)]
+
+    def details(self, company: uuid.UUID, columns: Sequence[str]) -> Row | None:
+        found = self._read(f"select {', '.join(columns)} from companies.company_details where company_id = %s order by as_of desc, id desc limit 1", company)
+        return dict(zip(columns, found[0], strict=True)) if found else None
+
+    def documents(self, company: uuid.UUID) -> dict[str, Stored]:
+        """By the SEC's number of the filing."""
+        return {number: Stored(document, version) for number, document, version in self._read(
+            "select d.source_id, d.id, max(f.mapping_version) from companies.documents d join companies.figures f on f.document_id = d.id"
+            " where d.company_id = %s and d.way = 'sec' group by d.source_id, d.id", company)}
+
+    def figures(self, company: uuid.UUID) -> list[tuple[Any, ...]]:
+        """Each figure under the newest mapping of its document, as the view figures_current shows them."""
+        return self._read(
+            "select f.id, d.source_id, d.kind, d.filed, d.link, d.is_amendment, d.form, f.line_id, f.value, f.period_start, f.period_end, f.segment, f.place,"
+            " f.note from companies.figures f join companies.documents d on d.id = f.document_id where f.company_id = %s and d.way = 'sec'"
+            " and f.mapping_version = (select max(n.mapping_version) from companies.figures n where n.document_id = f.document_id) order by f.id", company)
+
+    def results(self, company: uuid.UUID) -> dict[tuple[str, str, int | None], list[str]]:
+        """(measure, basis, fiscal year) → the fingerprints of its stored results, the newest last, in the order of the view
+        measures_current; the last twelve months are one row whatever year they start from."""
+        found: dict[tuple[str, str, int | None], list[str]] = {}
+        for measure, basis, year, fingerprint in self._read(
+                "select measure_id, basis, case when basis = 'fiscal year' then fiscal_year end, fingerprint from companies.measures"
+                " where company_id = %s and segment is null order by calculated_at, id", company):
+            found.setdefault((measure, basis, year), []).append(fingerprint)
+        return found
+
+    def close(self, ticker: str) -> Close | None:
+        """The newest closing price the site stores for a ticker, as quoted, in US dollars. From markets.price_basis: it holds
+        only days that are over, and only prices, so no other series can be taken for a ticker."""
+        found = self._read("select b.observation_date, b.raw_close from markets.price_basis b join core.series s on s.id = b.series_id"
+                           " where b.series_id = %s and s.currency = 'USD' order by b.observation_date desc, b.as_of desc limit 1", ticker)
+        return Close(found[0][0], Decimal(found[0][1])) if found else None
