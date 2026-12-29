@@ -1,8 +1,19 @@
 # Companies (SPEC-0026; PLAN-0017 T0, T4). Started by hand only (Actions → companies → Run workflow); no schedule, no AI
 # model. Two modes, a job each:
 #   prove — the proof of the SEC's data on Microsoft, Walmart and Boeing; no database, the answers are a file to download
-#   read  — reads the companies the owner asked for and stores their figures, checks and measures; with `refresh` ticked,
-#           the companies already on the site too. No company is named here, in the inputs or in the log.
+#   read  — reads the companies the owner asked for on the site and stores their figures, checks and measures; with
+#           `tickers` filled in, those companies too (at most ten in one start); with `refresh` ticked, the companies
+#           already on the site too. No company is named in this file or in the log.
+#
+# `tickers` is the one input that takes a text, and the repository is public. So no line of this file uses it: not the
+# run's name, not a setting of a step (GitHub prints those in the log), not a script. The code reads it from the file
+# GitHub writes on the runner for every run (its name stands in GITHUB_EVENT_PATH, which GitHub sets by itself), checks
+# each ticker by the rule of the site's own table before the SEC is asked, and stops the run when one does not pass or
+# there are more than ten. A company added this way has no wish behind it; one already on the site is read again only
+# with `refresh`; an unknown ticker is only counted. The ten new companies of a Tbilisi day hold for the site's wishes
+# and these tickers together. The run writes with the same rights as before: it cannot add a wish, a peer or a choice
+# of the owner. NOT VERIFIED on GitHub itself: that its pages and its API show the inputs of a run to nobody but those
+# who may start one; its documents were not read for this.
 #
 # Both hold SEC_CONTACT, the line that tells the SEC who is asking, which its pages ask every script to send; "read" also
 # holds INGEST_DATABASE_URL, the address the daily job writes through. Each is given to the one step that needs it, and the
@@ -17,7 +28,7 @@
 # A run is never run again: "Re-run" would ask the SEC the same questions once more under an old start, and the last
 # answers would replace the first; a new start is one press. It also stops when GitHub's debug log is on, because that
 # public log shows more of a step than these comments promise. The log of "read" holds fixed words and counts only
-# (ingest/companies/job.py): never a company, a figure, an address or the text of an error.
+# (ingest/companies/job.py): never a company, a ticker, a figure, an address or the text of an error.
 name: companies
 run-name: companies ${{ inputs.mode }}
 
@@ -29,6 +40,10 @@ on:
         type: choice
         options: [prove, read]
         default: prove
+      tickers:
+        description: "Only with read: up to ten tickers to add, in capital letters, separated by commas or spaces"
+        type: string
+        default: ""
       refresh:
         description: "Only with read: also read again the companies already on the site"
         type: boolean

@@ -22,7 +22,8 @@ Row = dict[str, Any]
 
 @dataclass(frozen=True)
 class Asked:
-    """A company to read: one the owner asked for (`addition`), or one already on the site (`company`, `cik`)."""
+    """A company to read: one the owner asked for (`addition`), one already on the site (`company`, `cik`), or with neither a
+    ticker given by hand at the start of the run."""
 
     ticker: str
     addition: uuid.UUID | None = None
@@ -88,7 +89,10 @@ class Store:
         return next((company for company, in self._read("select id from companies.companies where cik = %s", str(cik))), None)
 
     def added_since(self, moment: dt.datetime) -> int:
-        return self._read("select count(distinct addition_id) from companies.readings where outcome = 'stored' and ended_at >= %s", moment)[0][0]
+        """The companies added since then, asked for on the site or given by hand: those whose first stored reading ended since."""
+        return self._read("select count(distinct r.company_id) from companies.readings r where r.outcome = 'stored' and r.ended_at >= %s"
+                          " and not exists (select 1 from companies.readings o where o.company_id = r.company_id and o.outcome = 'stored'"
+                          " and o.ended_at < %s)", moment, moment)[0][0]
 
     def refused_since(self, addition: uuid.UUID, moment: dt.datetime) -> bool:
         """Whether this wish was already told of the day's limit."""

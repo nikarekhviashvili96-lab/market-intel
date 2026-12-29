@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import json
 import logging
 import re
 import socket
@@ -33,13 +34,22 @@ def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(socket.socket, "connect", refuse)
 
 
+@pytest.fixture(autouse=True)
+def psycopg_logs_as_before() -> Any:
+    """The start silences psycopg's own log; no test leaves it so for the next one."""
+    logger = logging.getLogger("psycopg")
+    before = logger.level
+    yield
+    logger.setLevel(before)
+
+
 class World:
     def __init__(self) -> None:
         self.sec, self.db, self.now, self.names, self.registry = Sec(), Memory(), NOW, NAMES, REGISTRY
 
-    def run(self, refresh: bool = False) -> int:
+    def run(self, refresh: bool = False, hand: tuple[str, ...] = ()) -> int:
         self.sec.asked.clear()
-        return job.Job(self.db, self.sec.reader(), self.registry, self.names, lambda: self.now).run(refresh)
+        return job.Job(self.db, self.sec.reader(), self.registry, self.names, lambda: self.now).run(refresh, hand)
 
     def results(self, measure: str, basis: str = FY, year: int | None = 2025) -> list[dict[str, Any]]:
         return [row for row in self.db.tables["measures"] if (row["measure_id"], row["basis"]) == (measure, basis) and year in (None, row["fiscal_year"])]
@@ -336,6 +346,140 @@ def test_a_new_reading_does_not_count_and_is_not_held_back(world: World) -> None
     assert [end for end, _ in world.db.ends()] == ["stored"] * 20
 
 
+# ── tickers given by hand at the start of the run ──────────────────────────────────────────────────────────────────
+def event(tmp_path: Any, inputs: Any) -> str:
+    path = tmp_path / "event.json"
+    path.write_text(json.dumps({"inputs": inputs, "ref": "refs/heads/x"}), encoding="utf-8")
+    return str(path)
+
+
+@pytest.mark.parametrize("given, taken", [
+    ("TWO", ["TWO"]), ("TWO,THREE", ["TWO", "THREE"]), (" TWO  THREE,\nBRK.B ,", ["TWO", "THREE", "BRK.B"]), ("TWO, TWO BRK.B BRK-B", ["TWO", "BRK.B"]),
+    ("", []), (" , ", []), (None, []), (" ".join(f"T{number}" for number in range(10)), [f"T{number}" for number in range(10)])], ids=str)
+def test_the_tickers_given_by_hand_are_read_from_githubs_file(tmp_path: Any, given: str | None, taken: list[str]) -> None:
+    assert job.by_hand(event(tmp_path, {"mode": "read", "tickers": given, "refresh": False})) == taken
+
+
+def test_without_githubs_file_or_without_the_input_nothing_is_given_by_hand(tmp_path: Any) -> None:
+    assert job.by_hand(None) == job.by_hand("") == job.by_hand(event(tmp_path, {"mode": "read"})) == job.by_hand(event(tmp_path, None)) == []
+
+
+@pytest.mark.parametrize("given, why", [
+    ("two", job.NOT_TICKERS), ("TWO;THREE", job.NOT_TICKERS), ("TWO THR$E", job.NOT_TICKERS), ("-TWO", job.NOT_TICKERS), ("A" * 16, job.NOT_TICKERS),
+    ("TWO'--", job.NOT_TICKERS), ("(TWO)", job.NOT_TICKERS), ("\u0422WO", job.NOT_TICKERS),  # the last starts with a Cyrillic letter
+    (" ".join(f"T{number}" for number in range(11)), job.TOO_MANY), (["TWO"], job.NO_INPUTS), (5, job.NO_INPUTS)], ids=repr)
+def test_what_is_not_up_to_ten_tickers_stops_the_run_before_anything_is_asked(
+        tmp_path: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], given: Any, why: str) -> None:
+    def no(*_: object, **__: object) -> None:
+        raise AssertionError("the SEC or the database was asked")
+
+    with pytest.raises(job.Stop, match=re.escape(why)):
+        job.by_hand(event(tmp_path, {"tickers": given}))
+    monkeypatch.setattr(job, "connect", no)
+    monkeypatch.setattr(job.sec, "Reader", no)
+    start(monkeypatch, SEC_CONTACT=CONTACT, INGEST_DATABASE_URL=ADDRESS, GITHUB_EVENT_PATH=event(tmp_path, {"tickers": given}))
+    assert job.main() == 1
+    said = capsys.readouterr().out
+    assert said == f"companies: stopped, nothing was read: {why}\n" and "TWO" not in said and "T1" not in said
+
+
+@pytest.mark.parametrize("text", ["", "{", "[1]", '"x"', '{"inputs": [1]}', '{"inputs": "TWO"}'])
+def test_a_file_of_github_that_cannot_be_read_stops_the_run(tmp_path: Any, text: str) -> None:
+    path = tmp_path / "event.json"
+    path.write_text(text, encoding="utf-8")
+    for where in (str(path), str(tmp_path / "none.json")):
+        with pytest.raises(job.Stop, match=job.NO_INPUTS):
+            job.by_hand(where)
+
+
+def test_the_start_hands_the_tickers_of_githubs_file_to_the_run(tmp_path: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[Any] = []
+    monkeypatch.setattr(job, "connect", lambda url: contextlib.nullcontext(url))
+    monkeypatch.setattr(job.Job, "run", lambda self, refresh, hand=(): asked.append((refresh, hand)) or 0)
+    start(monkeypatch, SEC_CONTACT=CONTACT, INGEST_DATABASE_URL=ADDRESS, GITHUB_EVENT_PATH=event(tmp_path, {"tickers": "TWO, THREE"}))
+    monkeypatch.setenv("COMPANIES_TICKERS", "NOPE")  # no setting is read for them
+    assert job.main() == 0 and asked == [(False, ["TWO", "THREE"])]
+
+
+def test_a_company_given_by_hand_is_stored_whole_without_a_wish_and_the_wishes_are_read_too(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    world.sec.company(12, "TWO")
+    assert world.run(hand=("TWO",)) == 0
+    tables = world.db.tables
+    assert [(row["cik"], row["addition_id"] is None) for row in tables["companies"]] == [("11", False), ("12", True)]
+    assert [(row["outcome"], row["addition_id"] is None, row["company_id"]) for row in tables["readings"]] == [
+        ("stored", False, tables["companies"][0]["id"]), ("stored", True, tables["companies"][1]["id"])]
+    assert tables["company_details"][1]["ticker"] == "TWO" and len(world.results("net_debt")) == 2 and len(tables["additions"]) == 1
+    assert [row["company_id"] for row in tables["industries"]] == [row["id"] for row in tables["companies"]]
+    out = capsys.readouterr().out
+    assert out.splitlines() == ["companies: asked for 1, given by hand 1, to be read again 0", "companies: stored: 2"] and "TWO" not in out
+
+
+def test_a_second_start_with_the_same_ticker_adds_nothing_and_asks_only_for_the_list(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    world.sec.company(12, "TWO")
+    world.run(hand=("TWO",))
+    before = world.db.count()
+    capsys.readouterr()
+    assert world.run(hand=("TWO",)) == 0 and world.db.count() == before and world.sec.asked == [sec.TICKERS]
+    assert capsys.readouterr().out.splitlines() == ["companies: asked for 0, given by hand 1, to be read again 0", "companies: already on the site: 1"]
+
+
+def test_a_company_already_there_is_read_again_only_with_the_refresh_and_then_once(world: World) -> None:
+    world.run()
+    before = world.db.count()
+    assert world.run(hand=("INV",)) == 0 and world.db.count() == before  # no line for the company either
+    world.now += dt.timedelta(days=1)
+    assert world.run(refresh=True, hand=("INV",)) == 0
+    assert world.sec.asked == [sec.TICKERS, sec.submissions(11), sec.company_facts(11)]
+    assert world.db.count() == {**before, "readings": 2} and world.db.tables["readings"][1]["outcome"] == "stored"
+
+
+def test_a_ticker_that_is_also_a_wish_is_stored_once_under_the_wish(world: World) -> None:
+    world.sec.listed["INV-B"] = 11
+    assert world.run(hand=("INV", "INV.B")) == 0
+    [company], [reading] = world.db.tables["companies"], world.db.tables["readings"]
+    assert company["addition_id"] == world.db.tables["additions"][0]["id"] and reading["outcome"] == "stored"
+
+
+def test_by_hand_an_unknown_ticker_and_a_company_that_cannot_be_read_are_only_counted(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    world.db.tables["additions"].clear()
+    world.sec.company(12, "TWO", facts=TWICE)
+    assert world.run(hand=("NOPE", "TWO")) == 0
+    assert not any(world.db.tables[name] for name in ("companies", "readings", "additions", "company_details", "industries", "figures"))
+    out = capsys.readouterr().out
+    assert out.splitlines() == ["companies: asked for 0, given by hand 2, to be read again 0", "companies: failed: 1", "companies: unknown ticker: 1"]
+    assert "NOPE" not in out and "TWO" not in out and "Revenues" not in out
+
+
+def test_by_hand_a_refusal_of_the_sec_is_only_counted_and_a_fault_of_ours_makes_the_run_red(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    world.db.tables["additions"].clear()
+    world.sec.company(12, "TWO")
+    world.sec.company(13, "THREE")
+    world.db.broken = "figures"
+    assert world.run(hand=("TWO",)) == 1 and nothing_stored(world) and world.db.tables["readings"] == []
+    world.db.broken = None
+    world.sec.answers[sec.submissions(12)] = 429
+    assert world.run(hand=("TWO", "THREE")) == 0 and nothing_stored(world) and world.db.tables["readings"] == []
+    assert "companies: could not be refreshed: 2" in capsys.readouterr().out and sec.submissions(13) not in world.sec.asked
+
+
+def test_the_days_ten_hold_for_the_wishes_and_the_tickers_by_hand_together(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    for number in range(12, 24):
+        world.sec.company(number, f"T{number}")
+    for number in range(12, 16):
+        world.db.ask(f"T{number}")
+    hand = tuple(f"T{number}" for number in range(16, 23))
+    assert world.run(hand=hand) == 0  # the wish INV and four more, then five of the seven by hand
+    assert len(world.db.tables["companies"]) == 10 and [end for end, _ in world.db.ends()] == ["stored"] * 10
+    assert "companies: day limit reached: 2" in capsys.readouterr().out and sec.submissions(21) not in world.sec.asked
+    world.db.ask("T23")
+    world.now += dt.timedelta(hours=1)
+    assert world.run(refresh=True, hand=hand[-2:]) == 0  # a new reading of the ten does not count, and none of the three is added
+    assert len(world.db.tables["companies"]) == 10 and world.db.ends()[10:] == [("day limit reached", job.ENOUGH_TODAY)] + [("stored", None)] * 10
+    world.now = NOW.replace(hour=20, minute=1)  # after midnight in Tbilisi
+    assert world.run(hand=hand[-2:]) == 0
+    assert [row["addition_id"] is None for row in world.db.tables["companies"]] == [False] * 5 + [True] * 5 + [False] + [True] * 2
+
+
 # ── when something fails ───────────────────────────────────────────────────────────────────────────────────────────
 @pytest.mark.parametrize("status, why", [(403, "the SEC refused the request (HTTP 403)"), (429, "the SEC refused the request (HTTP 429)"),
                                          (503, "the SEC's server failed (HTTP 503)")])
@@ -576,12 +720,12 @@ def test_the_log_holds_words_and_counts_only(world: World, capsys: pytest.Captur
     world.sec.company(12, "TWO", facts=TWICE)
     world.db.ask("TWO", "NOPE")
     world.run()
-    assert capsys.readouterr().out.splitlines() == ["companies: asked for 3, to be read again 0", "companies: failed: 1", "companies: stored: 1",
+    assert capsys.readouterr().out.splitlines() == ["companies: asked for 3, given by hand 0, to be read again 0", "companies: failed: 1", "companies: stored: 1",
                                                     "companies: unknown ticker: 1"]
 
 
 def start(monkeypatch: pytest.MonkeyPatch, **settings: str) -> None:
-    for name in ("SEC_CONTACT", "INGEST_DATABASE_URL", "COMPANIES_REFRESH"):
+    for name in ("SEC_CONTACT", "INGEST_DATABASE_URL", "COMPANIES_REFRESH", "GITHUB_EVENT_PATH"):
         monkeypatch.setenv(name, settings.get(name, ""))
 
 
@@ -613,6 +757,6 @@ def test_a_database_that_does_not_answer_is_said_without_its_address(monkeypatch
 def test_the_input_decides_whether_all_are_read_again(monkeypatch: pytest.MonkeyPatch, ticked: str, again: bool) -> None:
     asked: list[bool] = []
     monkeypatch.setattr(job, "connect", lambda url: contextlib.nullcontext(url))
-    monkeypatch.setattr(job.Job, "run", lambda self, refresh: asked.append(refresh) or 0)
+    monkeypatch.setattr(job.Job, "run", lambda self, refresh, hand=(): asked.append(refresh) or 0)
     start(monkeypatch, SEC_CONTACT=CONTACT, INGEST_DATABASE_URL=ADDRESS, COMPANIES_REFRESH=ticked)
     assert job.main() == 0 and asked == [again]

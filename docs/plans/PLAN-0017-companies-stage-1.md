@@ -518,3 +518,20 @@ After the correctness review of T6 on 2026-12-29 (its points C1 to C6); where a 
   inventory `InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings`: added as a second way. All four of our lines are found where the
   company reports them; Walmart has no current customer advances and no research, Boeing no advertising.
 - 2026-12-29 — T6: the five files are version 2.
+
+Tickers by hand in the workflow (`.github/workflows/companies.yml`, `ingest/companies/job.py`), 2026-12-30; the owner's yes is his order of that
+night: "If a run started by hand may take tickers without loosening who may write, that is my yes." No migration and no new right.
+
+- 2026-12-30 — T4/T5: the mode "read" has one optional input `tickers`: up to ten, separated by commas or spaces, each checked by the rule of the
+  table of wishes (capital letters; a small letter stops the run). What does not pass, or an eleventh, stops the run before the SEC or the database
+  is asked, with a sentence that names no ticker. The wishes that wait are read in the same run, before the tickers.
+- 2026-12-30 — the repository is public, so no line of the workflow uses the input: the code reads it from the file GitHub names in
+  `GITHUB_EVENT_PATH`. `tests/test_companies_workflow.py` holds every use of the inputs in the file. **Not verified:** that GitHub's own pages and
+  API show the inputs of a run to nobody but those who may start one.
+- 2026-12-30 — a choice of the builder: **a company given by hand that is already on the site** is only counted ("already on the site") and gets no
+  line in the readings; it is read again only with `refresh`, as one of the companies on the site, so no company is asked twice in a run.
+- 2026-12-30 — a choice of the builder: **a ticker given by hand that becomes no company** (unknown, held back by the day's limit, bad data, a
+  refusal of the SEC) is only counted in the log, because a reading needs a wish or a company. So the site does not say why; the log gives the
+  count and the kind of end only. A fault of our own still makes the run red.
+- 2026-12-30 — replaces the T4 line "ten a day" in one point: the ten are the companies whose first stored reading ended since midnight in
+  Tbilisi, so the wishes and the tickers by hand count together (before, only wishes were counted).

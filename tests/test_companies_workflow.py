@@ -35,7 +35,7 @@ DATABASE = "INGEST_DATABASE_URL"
 def test_it_starts_by_hand_only_and_has_two_modes() -> None:
     events = HEAD.split("\non:\n")[1].split("\ncache-mode:")[0]
     assert re.findall(r"^  (\w+):", events, re.MULTILINE) == ["workflow_dispatch"] and "schedule" not in WORKFLOW and "cron" not in WORKFLOW
-    assert re.findall(r"^      (\w+):", events, re.MULTILINE) == ["mode", "refresh"]
+    assert re.findall(r"^      (\w+):", events, re.MULTILINE) == ["mode", "tickers", "refresh"]
     assert "        type: choice\n        options: [prove, read]\n        default: prove" in events
     assert re.search(r"      refresh:\n        description: .+\n        type: boolean\n        default: false\n", events + "\n")
     assert tuple(JOB) == MODES
@@ -43,9 +43,22 @@ def test_it_starts_by_hand_only_and_has_two_modes() -> None:
         assert JOB_HEAD[mode].startswith(f"    if: inputs.mode == '{mode}'\n") and JOB_HEAD[mode].count("if:") == 1
 
 
-def test_no_input_takes_a_text_so_no_company_can_be_named_in_public() -> None:
-    assert re.findall(r"^        type: (\w+)$", HEAD, re.MULTILINE) == ["choice", "boolean"]
+def test_the_one_input_that_takes_a_text_is_used_by_no_line_so_no_company_is_named_in_public() -> None:
+    assert re.findall(r"^        type: (\w+)$", HEAD, re.MULTILINE) == ["choice", "string", "boolean"]
+    assert '      tickers:\n        description: "Only with read: up to ten tickers' in HEAD and '        type: string\n        default: ""\n' in HEAD
     assert re.findall(r"^run-name: (.+)$", HEAD, re.MULTILINE) == ["companies ${{ inputs.mode }}"]
+    # every use of the inputs, each known: the text input, or the whole of the inputs or of the event, stands in none
+    assert sorted(set(re.findall(r"\binputs\b[\w.\[\]'\"-]*", WORKFLOW))) == ["inputs", "inputs.mode", "inputs.refresh"]
+    assert WORKFLOW.count("inputs:") == 1 and len(re.findall(r"\binputs\b", WORKFLOW)) == 5  # the block, the name, two jobs, the refresh
+    assert len(re.findall("tickers", WORKFLOW, re.IGNORECASE)) == 2  # its own name and its description
+    assert not any(word in WORKFLOW for word in ("github.event", "GITHUB_EVENT", "toJSON", "fromJSON", "format(", "join("))
+    assert WORKFLOW.count("${{") == 7  # the name; the proof's contact line and two of its kept file; the reading's two settings and the refresh
+
+
+def test_the_code_reads_the_tickers_from_githubs_file_and_from_no_setting() -> None:
+    code = (ROOT / "ingest" / "companies" / "job.py").read_text(encoding="utf-8")
+    assert 'EVENT = "GITHUB_EVENT_PATH"' in code and "by_hand(os.environ.get(EVENT))" in code
+    assert re.findall(r"environ\.get\((.+?)[,)]", code) == ["EVENT", '"INGEST_DATABASE_URL"', '"COMPANIES_REFRESH"'] and "environ[" not in code
 
 
 def test_one_at_a_time_and_a_time_limit_on_each() -> None:
