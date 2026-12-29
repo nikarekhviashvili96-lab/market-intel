@@ -418,3 +418,29 @@ invented SEC; the database tests had not run when this was written, and no real 
   figure with another one is not read.
 - 2026-12-29 — T4, after the security review (S6): **the sentence about contradicting figures names the line only when the SEC's word has
   the form of a name**. Lines our mapping does not use are no longer looked at, so a contradiction in one of them refuses no company.
+
+T6, first half (the five files, their loader, the sentence and the proposal, in Python; nothing on a page yet), choices of the builder
+of 2026-12-29. Built on invented figures; the database tests had not run when this was written:
+
+- 2026-12-29 — T6: **a level is only the span of published group figures.** The one source found is New York University's data by
+  US industry group ([[companies-sources]] §8). It gives groups added up, not thresholds, so each level is called "normal" and
+  runs from the lowest to the highest of the related groups. No good and no weak level is given anywhere. The Rule of 40 has none: for
+  the 40 itself only blogs and calculators were found.
+- 2026-12-29 — T6: **a published level must stand in its own quote**: the loader refuses a number that the quoted words do not hold.
+- 2026-12-29 — T6: **the formula has one home**, `measures.json`; a playbook repeats its words for the reader and any other wording is
+  refused. Eleven measures were added there, under the new place "industry", and four lines: research and development, advertising,
+  inventory, customer advances (due within a year only). Their names in the SEC's data are from memory, like the rest.
+- 2026-12-29 — T6: **the measures** (calculated) are five each for software, retail, and semiconductors and hardware, four each for
+  industrials and aerospace and for consumer staples. All are shares in percent: a "times" figure reads as a multiple, which the check
+  refuses. Seven more measures wait, with their reason, for the second half, because only a filing's text gives them.
+- 2026-12-29 — T6: "when it misleads" and "what to look at next" are **the builder's own words, with no source**, for the owner to read.
+- 2026-12-29 — T6: **the sentence speaks of the last fiscal year** and compares it with the earliest of the five years that has a value,
+  as both are shown, after rounding. It is not stored (T3); `tests/fixtures/companies_sentences.json` holds the worked cases
+  that a page in another language must give word for word.
+- 2026-12-29 — T6: **final** needs the day the owner read the file (`read_by_owner`); that alone is no new version, any other change is.
+- 2026-12-29 — T6: **the proposal** rests on the SEC's industry code (`industries.json`, from memory until T0's run). Carmakers go to
+  industrials and aerospace; restaurants, medicines, utilities and all others get none, and the list says so. A financial company gets none.
+- 2026-12-29 — T6: **a second playbook** needs a segment with a quarter of revenue whose name holds a word of another industry. The
+  SEC reader gives no segments today, so until that changes no second one is proposed; the owner can choose one.
+- 2026-12-29 — T6, replaces the sentence of T4 that the job does not write the industry proposal: it does, in the company's own
+  transaction, and only when it differs from the newest one. Once the owner has chosen, it writes none.

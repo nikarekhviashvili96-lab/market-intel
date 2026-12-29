@@ -23,7 +23,7 @@ from tests.companies_made_up import MILLION, REGISTRY, day
 from tests.companies_stand_ins import NAMES, NOW, Memory, Sec, filings
 
 JOB = "ingest_writer"
-WRITTEN = ("companies", "company_details", "readings", "lines", "measure_definitions", "documents", "figures", "checks", "measures", "measure_figures")
+WRITTEN = ("companies", "company_details", "readings", "lines", "measure_definitions", "documents", "figures", "checks", "measures", "measure_figures", "industries")
 # what both databases must hold, without the numbers each gives a row itself (and the fingerprints, which hold such numbers)
 SEEN = {
     "company_details": job.DETAILS, "readings": ("started_at", "ended_at", "outcome", "detail"),
@@ -32,6 +32,7 @@ SEEN = {
     "checks": ("mapping_version", "rules_version", "name", "period_start", "period_end", "status", "difference", "because"),
     "measures": ("measure_id", "measure_version", "unit", "basis", "fiscal_year", "period_start", "period_end", "value", "currency", "reason", "detail",
                  "notes", "restated", "failed_checks", "close_day", "close_price"),
+    "industries": ("playbook", "second_playbook", "reason"),
 }
 
 

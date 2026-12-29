@@ -16,7 +16,7 @@ import httpx
 
 from ingest.companies import registry, sec
 from ingest.companies.measures import Close
-from ingest.companies.store import FINISHED, Asked, Row, Store, Stored
+from ingest.companies.store import FINISHED, Asked, Industry, Row, Store, Stored
 from tests.companies_made_up import MILLION, REGISTRY, Y2024, Y2025
 
 CONTACT = "Invented Reader robot@invented.example"  # nobody's
@@ -111,7 +111,7 @@ class Memory(Store):
 
     def __init__(self) -> None:
         super().__init__(None)
-        self.tables: dict[str, list[Row]] = {name: [] for name in (*UNIQUE, "additions", "company_details", "readings")}
+        self.tables: dict[str, list[Row]] = {name: [] for name in (*UNIQUE, "additions", "company_details", "industries", "readings")}
         self.closes: dict[str, Close] = {}
         self.broken: str | None = None  # a table that refuses every row
         self._numbers = itertools.count(1)
@@ -186,6 +186,10 @@ class Memory(Store):
     def details(self, company: uuid.UUID, columns: Sequence[str]) -> Row | None:
         found = self._of("company_details", company_id=company)
         return {name: found[-1][name] for name in columns} if found else None
+
+    def industry(self, company: uuid.UUID) -> Industry | None:
+        found = sorted(self._of("industries", company_id=company), key=lambda row: (row.get("created_by") is not None, row["number"]))
+        return Industry(*(found[-1].get(name) for name in ("playbook", "second_playbook", "reason")), found[-1].get("created_by") is not None) if found else None
 
     def documents(self, company: uuid.UUID) -> dict[str, Stored]:
         return {row["source_id"]: Stored(row["id"], max(one["mapping_version"] for one in self._of("figures", document_id=row["id"])))

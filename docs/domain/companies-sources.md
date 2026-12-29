@@ -1,7 +1,7 @@
 ---
 id: companies-sources
 type: domain
-title: Companies — what the sources' own pages say (the SEC, filings.xbrl.org, SARAS, Anthropic's financial skills) and the US statutory tax rate, read on 2026-12-28 and 2026-12-29
+title: Companies — what the sources' own pages say (the SEC, filings.xbrl.org, SARAS, Anthropic's financial skills, New York University's industry data) and the US statutory tax rate, read on 2026-12-28 and 2026-12-29
 status: living
 updated: 2026-12-29
 related:
@@ -219,6 +219,33 @@ their tax by multiplying taxable income by 21% (0.21)."
 **Not verified:** a change of the law after these two editions. The 2025 edition was not there on 2026-12-29, and the
 current text at `uscode.house.gov` answered 404 to our two tries. The rate is the federal one only: state taxes are
 not in it.
+
+## 8. Figures by industry: Aswath Damodaran, New York University, Stern School of Business
+
+Read on **2026-12-29** as the pages themselves, not through a tool's summary; the source of every level in the five
+industry playbooks (`ingest/companies/playbooks/`).
+
+- The pages: `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html` and `…/datafile/wcdata.html`. Each
+  says "Data used is as of January 2026"; the first is titled "Margins by Sector (US)". A row is an industry group with its
+  number of firms.
+- May it be quoted: yes, with the source named. `…/New_Home_Page/guide.html`: "This is an open site with very few rules."
+  He asks "that you do not try to commercially exploit the data on this site by turning around and selling it" and "that
+  you acknowledge the parentage when you used the data from this site". His post of January 2026
+  (`https://aswathdamodaran.blogspot.com/2026/01/data-update-1-for-2026-push-and-pull-of.html`): "If you use my data, and
+  acknowledge me as a source, I thank you, but you do not need to explicitly ask me for permission. The data is in the
+  public domain to be used".
+- What a figure is: the whole group added up, not a typical company. The same post: "to compute aggregated values of
+  variable, and use these aggregated values to compute the representative statistics". A few very large companies
+  therefore weigh most.
+- What it is not: the two pages name no good, normal or weak level. That the playbooks call the span between the lowest and
+  the highest of the related groups "normal" is **our reading**, for the owner to accept or refuse.
+- In the playbooks the quoted words are a column's heading, the groups' names, their numbers of firms and their cells;
+  the punctuation between them is ours.
+- Left out on purpose: capital expenditure against depreciation (`…/datafile/capex.html` gives a negative amount for one
+  group of retailers, so it is not the figure we calculate) and "Lease Expense/Sales" (which leases it holds is not said).
+
+**Not verified:** that his R&D, inventory and share-based pay hold exactly what our lines hold; his raw data come from
+commercial data services.
 
 ## What this file does not hold
 

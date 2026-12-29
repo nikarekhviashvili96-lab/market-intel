@@ -67,5 +67,16 @@
  "return_on_operating_assets@3": "1065f094ff26",
  "return_on_operating_assets_leases@3": "d98a61944c58",
  "return_without_goodwill@3": "d555271dfbf7",
- "one_off_impairment@3": "bc4f0e1e4279"
+ "one_off_impairment@3": "bc4f0e1e4279",
+ "rule_of_40@1": "522b2d7bb543",
+ "rule_of_40_after_share_pay@1": "59862be3af79",
+ "research_share@1": "306ccfe216fc",
+ "inventory_share@1": "2b30a2854dc2",
+ "inventory_against_revenue@1": "0581c58fe497",
+ "operating_lease_cost_share@1": "dc5f6d9ed83c",
+ "capital_expenditure_share@1": "712a61dba636",
+ "capital_expenditure_to_depreciation@1": "c39b8b31d10a",
+ "customer_advances_share@1": "a46d0b5ee70f",
+ "advertising_share@1": "80b49c04b1d4",
+ "dividends_to_free_cash_flow@1": "7d6a0840a44f"
 }

@@ -23,8 +23,8 @@ CORE = ("revenue", "net_income", "operating_cash_flow")  # the flows every repor
 UNITS = {"money": "USD", "shares": "shares", "rate": "pure"}
 COUNTED_AS_NONE = "counted as none"
 # What one reading may bring at most: stored rows can never be deleted. Reckoned for a large company over seven years: one annual and
-# three quarterly reports a year are about 29, with amendments some 40; each gives our 34 lines over a period for at most four periods
-# and our 21 lines at a day for three days, about 200 figures, so about 6,000 in all; a sum of dollars has at most 13 digits.
+# three quarterly reports a year are about 29, with amendments some 40; each gives our 36 lines over a period for at most four periods
+# and our 23 lines at a day for three days, about 200 figures, so about 6,000 in all; a sum of dollars has at most 13 digits.
 MOST_REPORTS = 100
 MOST_FIGURES = 30_000
 MOST_DIGITS = 15  # before the point: less than a thousand million million
