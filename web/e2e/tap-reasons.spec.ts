@@ -8,7 +8,7 @@
 // (aria-describedby → role=tooltip); the opened box lies inside the screen and the page gets no sideways scroll.
 // The last check is the mouse's: at 1440 px, without touch, pointing at the label still opens it.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { logIn } from "./session";
 
 const DEMO = "00000000-0000-4000-8000-0000000000d1";
 const ANALYTICS = `/portfolio/analytics?p=${DEMO}`;
@@ -18,14 +18,6 @@ const METHODS = {
   "Tracking error": "Standard deviation of the daily active returns",
   "Information ratio": "Annualised active return",
 } as const;
-
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 
 const opened = (page: Page) => page.locator('[data-slot="tooltip-content"]').filter({ visible: true });
 

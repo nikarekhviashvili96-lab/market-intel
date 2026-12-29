@@ -16,7 +16,8 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { ADDED_RATE, ALLOWED_NEW, collect, enter, GONE_WITH_THE_FOLD, inTheNewTemplate, items, keyFirst, keyLine, leave, missing, NEW_CARD_HEADINGS, onRecordsClock, open, shape, STATE_NAMES, type OldPage, type PageRecord, type StateName, withoutAddedRate, withTodaysAddresses, withTwoTopics } from "./economy-record";
-import { ANALYSIS_BAD_LINKS, ANALYSIS_HEADLINE, ANALYSIS_MARK, ANALYSIS_OLD_MARK, FAKE_URL, POLICY_RATES, policyDay, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { ANALYSIS_BAD_LINKS, ANALYSIS_HEADLINE, ANALYSIS_MARK, ANALYSIS_OLD_MARK, FAKE_URL, POLICY_RATES, policyDay } from "./fake-supabase";
+import { logIn } from "./session";
 
 const RECORD =withTodaysAddresses((JSON.parse(readFileSync(path.resolve(__dirname, "../tests/fixtures/economy-before.json"), "utf-8")) as {
   states: Record<StateName, Record<OldPage, PageRecord>>;
@@ -85,14 +86,6 @@ const keyLineFaults = (page: Page, where = 'main [data-block="key"]') =>
     }
     return faults;
   });
-
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 
 test.afterEach(leave);
 

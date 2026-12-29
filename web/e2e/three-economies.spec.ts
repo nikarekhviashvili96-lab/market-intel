@@ -7,16 +7,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { leave, open } from "./economy-record";
-import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD, THREE_OWNER_ONLY, THREE_SHOWN } from "./fake-supabase";
+import { FAKE_URL, THREE_OWNER_ONLY, THREE_SHOWN } from "./fake-supabase";
+import { logIn } from "./session";
 
 const post = (p: string) => fetch(`${FAKE_URL}${p}`, { method: "POST" });
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 const NOT_FOUND = "could not be found";
 const ROW = ["Georgia", "United States", "Euro area", "United Kingdom", "Japan", "Emerging Markets"];
 const PERIOD = /^([A-Z][a-z]{2} \d{4}|Q[1-4] \d{4}|[A-Z][a-z]{2} \d{1,2}, \d{4})$/;

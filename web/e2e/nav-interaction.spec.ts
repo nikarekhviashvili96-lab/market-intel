@@ -9,7 +9,8 @@
 //            line; 375 px — the row scrolls, with a fade and an arrow only on a side that has more, and the selected
 //            pill is in view.
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
-import { FAKE_URL, TEST_EMAIL, TEST_PASSWORD } from "./fake-supabase";
+import { FAKE_URL } from "./fake-supabase";
+import { logIn } from "./session";
 
 const SCREENS = "test-results/screens";
 const DEMO_PORTFOLIO = "00000000-0000-4000-8000-0000000000d1";
@@ -42,14 +43,6 @@ const PAGES: [string, string][] = [
   [`${ANALYTICS}&tab=planning`, '[data-testid="planner"]'],
   [`/portfolio/analytics/factsheet?p=${DEMO_PORTFOLIO}`, '[data-testid="factsheet"]'],
 ];
-
-async function logIn(page: Page) {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(TEST_EMAIL);
-  await page.getByLabel("Password").fill(TEST_PASSWORD);
-  await page.getByRole("button", { name: "Log in" }).click();
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"));
-}
 
 const HYDRATION = /hydrat|did not match|Minified React error #(418|419|421|422|423|425)\b/i;
 
