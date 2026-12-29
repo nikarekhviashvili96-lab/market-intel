@@ -17,6 +17,7 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import logging
 import os
 import re
 import sys
@@ -27,10 +28,13 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from ingest.companies import audit, measures, registry, sec
-from ingest.companies.figures import CORE, Column, Document, Figure, Figures, accounting_rules, from_sec, is_stand_in
+from ingest.companies.figures import (
+    CORE, Column, Document, Figure, Figures, TooMuch, TwoValues, accounting_rules, from_sec, is_stand_in, until)
+from ingest.companies.prove import names as names_only
 from ingest.companies.store import Asked, Row, Store
 
 MOST_A_DAY = 10  # companies added (REQ-2602); a new reading of one that is there does not count
+MOST_CHECKS = 5_000  # of one reading: eight kinds over at most four periods of some 30 reports are about 1,000
 HISTORY = dt.timedelta(days=7 * 366)  # reports filed longer ago are not read: five years, and the years their growth needs
 TBILISI = ZoneInfo("Asia/Tbilisi")
 CURRENCY = "USD"
@@ -47,6 +51,9 @@ NOT_COVERED = "Not covered yet: the company does not file annual and quarterly r
 NO_LIST = "The SEC's list of tickers could not be used, so the company could not be looked up."
 NO_FIGURES = "The SEC has no figures in structured form for this company."
 NO_REPORT = "The SEC's figures hold no annual or quarterly report of the last seven years in US dollars."
+NOT_ABOUT_IT = "The SEC's answer names another company, or none; nothing of it was used."
+TOO_MUCH = "The SEC's figures hold more, or longer numbers, than seven years of a large company's reports can; nothing of them was stored."
+CONTRADICTION = "The SEC's figures contradict themselves: one report gives two values for one line and period."
 NO_INDUSTRY = "The SEC's record names no industry code, so it cannot be told whether this is a financial company."
 NO_YEAR_END = "The SEC's record does not say when the fiscal year ends."
 OTHER_SHAPE = "The SEC's figures have another shape than the one expected."
@@ -155,12 +162,18 @@ class Job:
                 if not self.store.refused_since(one.addition, midnight):
                     self.say(one, started, LIMIT, ENOUGH_TODAY)
                 return LIMIT
-        record = sec.record_of(sec.parsed(self.reader.get(sec.submissions(cik))))
+        about = sec.parsed(self.reader.get(sec.submissions(cik)))
+        if not sec.is_about(about, cik):
+            raise Refused(NOT_ABOUT_IT)
+        record = sec.record_of(about)
         try:
             body = self.reader.get(sec.company_facts(cik))
         except sec.NotThere:
             raise Refused(NO_FIGURES) from None
-        details, found = self.understood(record, sec.parsed(body), cik, ticker, one)
+        facts = sec.parsed(body)
+        if not sec.is_about(facts, cik):
+            raise Refused(NOT_ABOUT_IT)
+        details, found, late = self.understood(record, facts, cik, ticker, one)
         with self.store.transaction():
             company = one.company
             if company is None:
@@ -170,7 +183,7 @@ class Job:
                 self.store.add("company_details", [{"company_id": company, **details}])
             detail = self.figures(company, found, hashlib.sha256(body).hexdigest(), details["ticker"]) if found else (
                 BANKS if details["kind"] == "financial" else NOT_COVERED)
-            self.say(one, started, STORED, detail, company)
+            self.say(one, started, STORED, " ".join(filter(None, (detail, left_out(late)))) or None, company)
         return STORED
 
     def number(self, ticker: str) -> int | None:
@@ -181,32 +194,37 @@ class Job:
             raise Refused(NO_LIST)
         return self.numbers.get(ticker)
 
-    def understood(self, record: sec.Record, facts: Any, cik: int, ticker: str, one: Asked) -> tuple[Row, Figures | None]:
-        """What the company is, and its figures where stage 1 calculates with them (REQ-2622)."""
+    def understood(self, record: sec.Record, facts: Any, cik: int, ticker: str, one: Asked) -> tuple[Row, Figures | None, int]:
+        """What the company is, its figures where stage 1 calculates with them (REQ-2622), and how many reports were left out for their date."""
         if not record.industry_code:
             raise Refused(NO_INDUSTRY)
         financial = financial_kind(record.industry_code)
-        since = self.now().date() - HISTORY
+        today = self.now().date()  # in UTC; no place where a report is filed or read is more than a day ahead of it
         found = None
         try:
+            facts, late = until(facts, today + dt.timedelta(days=1))
             rules = accounting_rules(facts)
             if rules is None:
-                raise Refused(NO_REPORT)
+                raise Refused(" ".join(filter(None, (NO_REPORT, left_out(late)))))
             if rules == "us_gaap" and not financial:
-                found = from_sec(facts, cik, self.registry.lines, self.names, since)
+                found = from_sec(facts, cik, self.registry.lines, self.names, today - HISTORY)
         except (KeyError, TypeError, AttributeError):
             raise Refused(OTHER_SHAPE) from None
-        except ValueError as exc:  # one report gives two values for one line: which is right cannot be told
-            raise Refused(f"The SEC's figures contradict themselves: {''.join(filter(str.isprintable, str(exc)))}.") from None
+        except TwoValues as exc:  # which is right cannot be told
+            raise Refused(contradiction(exc.name)) from None
+        except TooMuch:
+            raise Refused(TOO_MUCH) from None
         if found is not None and not any(self.registry.lines[figure.line].unit == "money" for figure in found.all):
             raise Refused(NO_REPORT)
+        if found is not None and len(audit.run(found, self.registry.lines)) > MOST_CHECKS:
+            raise Refused(TOO_MUCH)
         month = record.year_end_month or (found.years[-1].end_month if found and found.years else None)
         if month is None:
             raise Refused(NO_YEAR_END)
         if one.company and ticker not in record.tickers:  # it was renamed; a ticker the owner has just typed is his word
             ticker = next((name for name in record.tickers if _TICKER.fullmatch(name)), ticker)
         return dict(zip(DETAILS, (record.name, ticker or None, month, "financial" if financial else "ordinary", financial, rules, record.industry_code),
-                        strict=True)), found
+                        strict=True)), found, late
 
     # ── its figures ──
     def figures(self, company: uuid.UUID, found: Figures, print_: str, ticker: str | None) -> str | None:
@@ -284,6 +302,15 @@ class Job:
         return registry.calls(tree, "close") or any(self.uses_close(name) for name in registry.names_in(tree) if name in self.registry.measures)
 
 
+def left_out(late: int) -> str:
+    return f"Reports left out because their filing date is still to come: {late}." if late else ""
+
+
+def contradiction(name: str) -> str:
+    """The source's word for the line only in the form of a name: it comes from outside and is shown to the owner."""
+    return f"{CONTRADICTION.removesuffix('.')} ({name})." if names_only([name]) else CONTRADICTION
+
+
 def first_day(column: Column | None) -> dt.date | None:
     """Of the twelve months themselves, not of the fiscal year they are worked out from."""
     if column is None:
@@ -312,6 +339,7 @@ def connect(url: str) -> Any:
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(encoding="utf-8")  # type: ignore[union-attr]  # L-001
+    logging.getLogger("psycopg").setLevel(logging.CRITICAL + 1)  # it writes the text of a failed rollback to stderr by itself
     try:
         reader = sec.Reader(sec.contact_line())
         url = os.environ.get("INGEST_DATABASE_URL", "").strip()

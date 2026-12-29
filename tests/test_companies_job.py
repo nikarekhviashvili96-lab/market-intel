@@ -3,16 +3,19 @@ database in memory (tests/companies_stand_ins.py). What only a real database sho
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
+import logging
 import re
 import socket
 from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
+import psycopg
 import pytest
 
-from ingest.companies import audit, job, measures, sec
+from ingest.companies import audit, figures, job, measures, sec
 from ingest.companies.figures import Document, Figure, accounting_rules, from_sec
 from ingest.companies.measures import Close
 from tests.companies_made_up import MILLION, REGISTRY, day
@@ -106,7 +109,7 @@ def test_the_stored_figures_are_read_back_as_they_were_read_from_the_sec(world: 
 
 def test_a_part_counted_as_none_is_known_as_a_stand_in_from_its_note() -> None:
     facts: dict[str, Any] = {"facts": {}}
-    put(facts, {"cash": 5}, "", "2025-12-31", "a", "2026-02-01", "10-K")
+    put(facts, {"cash": 5}, "", "2025-12-31", "0000000011-26-000009", "2026-02-01", "10-K")
     for figure in from_sec(facts, 1, REGISTRY.lines, replace(NAMES, absent_is_none=True)).all:
         assert job.is_stand_in(figure.place, figure.note, NAMES) == figure.stand_in, figure.line
 
@@ -278,7 +281,7 @@ def test_a_bank_gets_its_name_and_no_figure(world: World) -> None:
 @pytest.mark.parametrize("space, rules", [("ifrs-full", "ifrs"), ("us-gaap", "other")])
 def test_a_company_with_other_reports_is_named_and_not_calculated(world: World, space: str, rules: str) -> None:
     facts: dict[str, Any] = {"facts": {space: {"Revenue": {"units": {"EUR": [
-        {"start": "2025-01-01", "end": "2025-12-31", "val": 5, "accn": "a", "form": "20-F", "filed": "2026-03-01"}]}}}}}
+        {"start": "2025-01-01", "end": "2025-12-31", "val": 5, "accn": "0000000011-26-000009", "form": "20-F", "filed": "2026-03-01"}]}}}}}
     world.sec.company(11, facts=facts)
     assert world.run() == 0
     assert world.db.ends() == [("stored", job.NOT_COVERED)] and "Not covered yet" in job.NOT_COVERED
@@ -288,7 +291,7 @@ def test_a_company_with_other_reports_is_named_and_not_calculated(world: World, 
 def test_the_newest_report_decides_the_accounting_rules() -> None:
     def facts(ours: str, theirs: str) -> dict[str, Any]:
         def rows(form: str, filed: str) -> dict[str, Any]:
-            return {"units": {"USD": [{"end": "2020-12-31", "val": 1, "accn": "a", "form": form, "filed": filed}]}}
+            return {"units": {"USD": [{"end": "2020-12-31", "val": 1, "accn": "0000000011-26-000009", "form": form, "filed": filed}]}}
 
         return {"facts": {"us-gaap": {"Assets": rows("10-K", ours)}, "ifrs-full": {"Assets": rows("20-F", theirs)}}}
 
@@ -298,10 +301,10 @@ def test_the_newest_report_decides_the_accounting_rules() -> None:
 
 def test_reports_of_long_ago_are_not_read(world: World) -> None:
     facts = filings()
-    put(facts, {"revenue": 1, "total_assets": 1}, "2015-01-01", "2015-12-31", "old", "2016-02-01", "10-K")
+    put(facts, {"revenue": 1, "total_assets": 1}, "2015-01-01", "2015-12-31", "0000000011-16-000001", "2016-02-01", "10-K")
     world.sec.company(11, facts=facts)
     world.run()
-    assert "old" not in {row["source_id"] for row in world.db.tables["documents"]} and len(world.db.tables["documents"]) == 3
+    assert "0000000011-16-000001" not in {row["source_id"] for row in world.db.tables["documents"]} and len(world.db.tables["documents"]) == 3
 
 
 # ── the day's limit ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -352,14 +355,14 @@ def test_a_refusal_ends_the_asking_softly_and_what_is_stored_stays(world: World,
 TWICE = filings()
 TWICE["facts"]["us-gaap"]["Revenues"]["units"]["USD"].append({**TWICE["facts"]["us-gaap"]["Revenues"]["units"]["USD"][0], "val": 3})
 LATE: dict[str, Any] = {"facts": {}}
-put(LATE, {"revenue": 5}, "2026-01-01", "2026-12-31", "a", "2026-02-01", "10-K")
+put(LATE, {"revenue": 5}, "2026-01-01", "2026-12-31", "0000000011-26-000009", "2026-02-01", "10-K")
 SHARES: dict[str, Any] = {"facts": {}}
-put(SHARES, {"shares_outstanding": 5}, "", "2026-01-31", "a", "2026-02-01", "10-K")
+put(SHARES, {"shares_outstanding": 5}, "", "2026-01-31", "0000000011-26-000009", "2026-02-01", "10-K")
 
 
 @pytest.mark.parametrize("changed, why", [
-    ({"facts": TWICE}, "The SEC's figures contradict themselves: Revenues: one document gives two values for one period."),
-    ({"facts": {"facts": {"us-gaap": {"Assets": {"units": [1]}}}}}, job.OTHER_SHAPE), ({"facts": {}}, job.OTHER_SHAPE), ({"facts": []}, job.OTHER_SHAPE),
+    ({"facts": TWICE}, job.contradiction("Revenues")),
+    ({"facts": {"facts": {"us-gaap": {"Assets": {"units": [1]}}}}}, job.OTHER_SHAPE), ({"facts": {}}, job.OTHER_SHAPE), ({"facts": []}, job.NOT_ABOUT_IT),
     ({"facts": 404}, job.NO_FIGURES), ({"facts": b"<html>"}, "The SEC's answer could not be used: the answer is not JSON."),
     ({"facts": {"facts": {}}}, job.NO_REPORT), ({"facts": SHARES}, job.NO_REPORT), ({"facts": LATE}, "One of the reports holds only figures of days after it was filed."),
     ({"sic": ""}, job.NO_INDUSTRY), ({"sic": None}, job.NO_INDUSTRY),
@@ -393,10 +396,157 @@ def test_when_the_database_refuses_nothing_is_left_half_and_the_run_is_red(world
     assert world.run() == 0 and world.db.ends()[-1] == ("stored", None)
 
 
+# ── the points of the security review of 2026-12-29 ────────────────────────────────────────────────────────────────
+def nothing_stored(world: World) -> bool:
+    return not any(world.db.tables[name] for name in ("companies", "company_details", "documents", "figures", "checks", "measures"))
+
+
+def many(reports: int, periods: int = 1) -> dict[str, Any]:
+    """S1: that many annual reports in the last seven years, each with revenue for that many periods."""
+    facts: dict[str, Any] = {"facts": {}}
+    for report in range(reports):
+        for period in range(periods):
+            put(facts, {"revenue": 5}, f"{day('2020-01-01') - dt.timedelta(days=period)}", "2020-12-31", f"0000000011-21-{report:06d}", "2021-02-01", "10-K")
+    return facts
+
+
+def test_the_ceilings_leave_room_for_seven_years_of_a_large_company() -> None:
+    flows = sum(line.period == "flow" for line in REGISTRY.lines.values())
+    reports = 7 * 4 + 1
+    assert reports * 3 <= figures.MOST_REPORTS
+    assert reports * (4 * flows + 3 * (len(REGISTRY.lines) - flows)) * 4 <= figures.MOST_FIGURES
+    assert reports * 4 * (3 + len(audit.SUBTOTALS)) * 4 <= job.MOST_CHECKS
+    assert 9 * 10**12 < 10**figures.MOST_DIGITS
+
+
+@pytest.mark.parametrize("name, ceiling, facts", [("MOST_REPORTS", 3, many(4)), ("MOST_FIGURES", 3, many(1, 4)), ("MOST_CHECKS", 3, many(1))], ids=str)
+def test_a_company_above_a_ceiling_is_refused_before_anything_is_stored(world: World, monkeypatch: pytest.MonkeyPatch, name: str, ceiling: int,
+                                                                        facts: dict[str, Any]) -> None:
+    where = job if name == "MOST_CHECKS" else figures
+    monkeypatch.setattr(where, name, ceiling)
+    world.db.broken = "companies"  # were it reached, the end would be another one
+    world.sec.company(11, facts=facts)
+    assert world.run() == 0 and world.db.ends() == [("failed", job.TOO_MUCH)] and nothing_stored(world)
+
+
+def test_a_hundred_reports_are_read_and_one_more_is_not(world: World) -> None:
+    world.sec.company(11, facts=many(figures.MOST_REPORTS))
+    world.sec.company(12, "TWO", facts=many(figures.MOST_REPORTS + 1))
+    world.db.ask("TWO")
+    world.run()
+    assert world.db.ends() == [("stored", None), ("failed", job.TOO_MUCH)] and len(world.db.tables["documents"]) == figures.MOST_REPORTS
+
+
+@pytest.mark.parametrize("value, fits", [("999999999999999", True), ("1000000000000000", False), ("-1000000000000000", False), ("1E+400", False), ("0.034", True),
+                                         ("0.1234567890123", False), ("0", True), ("9" * 3000, False)])
+def test_a_number_longer_than_any_company_has_is_refused(world: World, value: str, fits: bool) -> None:
+    row = '{"start": "2025-01-01", "end": "2025-12-31", "val": %s, "accn": "0000000011-26-000001", "form": "10-K", "filed": "2026-02-01"}' % value
+    world.sec.company(11, facts=('{"cik": 11, "facts": {"us-gaap": {"Revenues": {"units": {"USD": [%s]}}}}}' % row).encode())
+    world.run()
+    assert world.db.ends() == [("stored", None) if fits else ("failed", job.TOO_MUCH)] and nothing_stored(world) != fits
+
+
+@pytest.mark.parametrize("which", [sec.submissions(11), sec.company_facts(11)])
+@pytest.mark.parametrize("number", [12, "0000000012", None, "", "11 ", True, 11.0, [11]], ids=str)
+def test_an_answer_about_another_company_or_none_is_refused(world: World, which: str, number: Any) -> None:
+    world.sec.answers[which] = {**world.sec.answers[which], "cik": number}
+    assert world.run() == 0 and world.db.ends() == [("failed", job.NOT_ABOUT_IT)] and nothing_stored(world)
+    del world.sec.answers[which]["cik"]
+    world.run()
+    assert world.db.ends()[-1] == ("failed", job.NOT_ABOUT_IT)
+
+
+@pytest.mark.parametrize("number", [11, "11", "0000000011"])
+def test_the_number_may_be_written_with_leading_zeros(number: Any) -> None:
+    assert sec.is_about({"cik": number}, 11) and not sec.is_about([], 11)
+
+
+def test_a_report_dated_in_the_future_is_left_out_and_said(world: World) -> None:
+    facts = filings()
+    put(facts, {"revenue": 1}, "2025-01-01", "2025-12-31", "0000000011-26-000007", "2026-06-02", "10-K/A")  # tomorrow: it may be
+    put(facts, {"revenue": 2, "total_assets": 2}, "2025-01-01", "2025-12-31", "0000000011-26-000008", "2026-06-03", "10-K/A")
+    facts["facts"]["ifrs-full"] = {"Revenue": {"units": {"USD": [
+        {"start": "2025-01-01", "end": "2025-12-31", "val": 5, "accn": "0000000011-99-000001", "form": "20-F", "filed": "2099-01-01"}]}}}
+    world.sec.company(11, facts=facts)
+    world.run()
+    assert world.db.ends() == [("stored", "Reports left out because their filing date is still to come: 2.")]
+    assert max(row["filed"] for row in world.db.tables["documents"]) == day("2026-06-02")
+    assert [row["value"] for row in world.results("revenue_shown")] == [MILLION]
+
+
+def test_when_every_report_is_dated_in_the_future_the_sentence_says_so(world: World) -> None:
+    facts: dict[str, Any] = {"facts": {}}
+    put(facts, {"revenue": 2}, "2025-01-01", "2025-12-31", "0000000011-26-000008", "2027-02-01", "10-K")
+    world.sec.company(11, facts=facts)
+    world.run()
+    assert world.db.ends() == [("failed", f"{job.NO_REPORT} {job.left_out(1)}")] and nothing_stored(world)
+
+
+@pytest.mark.parametrize("number", ["a", "", "0000000011-26-00001", "0000000011-26-000001/../x", " 0000000011-26-000001", "0000000011-26-000001\n",
+                                    "٠٠٠٠٠٠٠٠١١-26-000001", 11])
+def test_a_filing_number_in_another_form_is_not_taken(number: Any) -> None:
+    facts: dict[str, Any] = {"facts": {}}
+    put(facts, {"revenue": 5}, "2025-01-01", "2025-12-31", number, "2026-02-01", "10-K")
+    assert from_sec(facts, 11, REGISTRY.lines, NAMES).all == ()
+    put(facts, {"revenue": 5}, "2025-01-01", "2025-12-31", "0000000011-26-000001", "2026-02-01", "10-K")
+    [figure] = from_sec(facts, 11, REGISTRY.lines, NAMES).all
+    assert figure.document.link == "https://www.sec.gov/Archives/edgar/data/11/000000001126000001/"
+
+
+@pytest.mark.parametrize("name, shown", [("Revenues", True), ("dei:EntityCommonStockSharesOutstanding", True), ("<b>x</b>", False), ("Rev enues", False),
+                                         ("Revenues\n", False), ("", False), ("A" * 201, False)])
+def test_a_word_from_outside_stands_in_the_sentence_only_as_a_name(world: World, monkeypatch: pytest.MonkeyPatch, name: str, shown: bool) -> None:
+    def fails(*_: object, **__: object) -> None:
+        raise figures.TwoValues(name)
+
+    monkeypatch.setattr(job, "from_sec", fails)
+    world.run()
+    assert world.db.ends() == [("failed", f"{job.CONTRADICTION[:-1]} ({name})." if shown else job.CONTRADICTION)]
+
+
+class BrokenRollback(psycopg.Transaction):
+    """psycopg's own code for the end of a transaction, on a connection that is gone."""
+
+    def __init__(self) -> None:
+        pass
+
+    def __repr__(self) -> str:
+        return "<host=db.invented.example>"
+
+    def _rollback_gen(self, exc_val: BaseException | None) -> Any:
+        raise psycopg.OperationalError("connection to db.invented.example is lost")
+
+    def __enter__(self) -> None:
+        raise_ = psycopg.OperationalError("lost")
+        list(self._exit_gen(type(raise_), raise_, None))
+        raise raise_
+
+
+def test_a_failed_rollback_prints_nothing(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], caplog: pytest.LogCaptureFixture) -> None:
+    class Gone:
+        def transaction(self) -> BrokenRollback:
+            return BrokenRollback()
+
+    logger = logging.getLogger("psycopg")
+    before = logger.level
+    monkeypatch.setattr(job, "connect", lambda _: contextlib.nullcontext(Gone()))
+    start(monkeypatch, SEC_CONTACT=CONTACT, INGEST_DATABASE_URL=ADDRESS)
+    try:
+        with pytest.raises(psycopg.OperationalError), Gone().transaction():
+            pass
+        assert "db.invented.example" in caplog.text  # without the setting psycopg does say it
+        caplog.clear()
+        assert job.main() == 1
+    finally:
+        logger.setLevel(before)
+    said = capsys.readouterr()
+    assert caplog.records == [] and said.err == "" and said.out == "companies: stopped by a fault of this code or of the database (OperationalError)\n"
+
+
 # ── the record ─────────────────────────────────────────────────────────────────────────────────────────────────────
 def test_a_new_name_is_a_new_row_and_an_old_ticker_is_replaced(world: World) -> None:
     world.run()
-    world.sec.answers[sec.submissions(11)] = record("Renamed", ("bad ticker", "NEW"))
+    world.sec.answers[sec.submissions(11)] = record("Renamed", tickers=("bad ticker", "NEW"))
     world.run(refresh=True)
     world.run(refresh=True)
     assert [(row["name"], row["ticker"]) for row in world.db.tables["company_details"]] == [("Invented Company", "INV"), ("Renamed", "NEW")]
@@ -433,7 +583,7 @@ def start(monkeypatch: pytest.MonkeyPatch, **settings: str) -> None:
         monkeypatch.setenv(name, settings.get(name, ""))
 
 
-ADDRESS = "postgresql://invented:hidden@db.invented.example/x"
+ADDRESS = "postgresql://invented:hidden@db.invented.example/x"  # gitleaks:allow — made up for these tests, no real address or password
 
 
 def test_nothing_starts_without_its_settings(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
@@ -459,8 +609,6 @@ def test_a_database_that_does_not_answer_is_said_without_its_address(monkeypatch
 
 @pytest.mark.parametrize("ticked, again", [("true", True), ("false", False), ("", False)])
 def test_the_input_decides_whether_all_are_read_again(monkeypatch: pytest.MonkeyPatch, ticked: str, again: bool) -> None:
-    import contextlib
-
     asked: list[bool] = []
     monkeypatch.setattr(job, "connect", lambda url: contextlib.nullcontext(url))
     monkeypatch.setattr(job.Job, "run", lambda self, refresh: asked.append(refresh) or 0)

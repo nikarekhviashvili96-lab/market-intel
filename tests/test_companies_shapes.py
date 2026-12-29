@@ -27,8 +27,8 @@ CLOSE = Close(day("2026-03-02"), Decimal(120))
 Filing = dict[str, Any]
 
 
-def filing(tags: dict[str, int], start: str = "2025-01-01", end: str = "2025-12-31", filed: str = "2026-02-01", form: str = "10-K", number: str = "a") -> Filing:
-    return {"tags": tags, "start": start, "end": end, "about": {"accn": number, "form": form, "filed": filed}}
+def filing(tags: dict[str, int], start: str = "2025-01-01", end: str = "2025-12-31", filed: str = "2026-02-01", form: str = "10-K", number: int = 1) -> Filing:
+    return {"tags": tags, "start": start, "end": end, "about": {"accn": f"0000000011-26-{number:06d}", "form": form, "filed": filed}}
 
 
 def read(*filings: Filing, names: registry.Mapping = NAMES) -> Figures:
@@ -73,7 +73,7 @@ def test_a_balance_sheet_amount_of_preferred_shares_says_so_in_enterprise_value(
 
 def test_a_later_report_with_only_the_par_value_does_not_replace_what_is_owed() -> None:
     first = filing({**CORE, "PreferredStockLiquidationPreferenceValue": 700})
-    later = filing({"PreferredStockValue": 6}, filed="2026-05-01", form="10-Q", number="b")
+    later = filing({"PreferredStockValue": 6}, filed="2026-05-01", form="10-Q", number=2)
     assert amount("preferred_shares", read(first, later)) == amount("preferred_shares", read(later, first)) == 700
 
 
@@ -227,7 +227,7 @@ def test_a_half_year_that_does_not_touch_the_last_stored_year_gives_no_twelve_mo
 def test_a_moved_fiscal_year_is_read_and_gives_no_stale_twelve_months() -> None:
     first = filing(CORE)
     for form in ("10-KT", "10-KT/A"):
-        moved = read(first, filing({**CORE, "Revenues": 240}, "2026-01-01", "2026-03-31", "2026-06-01", form, "t"))
+        moved = read(first, filing({**CORE, "Revenues": 240}, "2026-01-01", "2026-03-31", "2026-06-01", form, 3))
         assert [column.end for column in moved.years] == [FY2025.end] and moved.last_twelve_months() is None
         assert moved.get("revenue", day("2026-01-01"), day("2026-03-31")).last.document.amends == form.endswith("/A")
 
@@ -350,7 +350,7 @@ def test_the_balance_check_and_enterprise_value_see_the_redeemable_interest() ->
 # ── a year recast by the next report ───────────────────────────────────────────────────────────────────────────────
 def test_a_recast_depreciation_is_shown_as_restated_with_both_values() -> None:
     first = filing({**CORE, "DepreciationAndAmortization": 60})
-    later = filing({"DepreciationAndAmortization": 50}, filed="2027-02-01", number="b")
+    later = filing({"DepreciationAndAmortization": 50}, filed="2027-02-01", number=2)
     found = of("ebitda", read(later, first))
     assert found.value == 250 * MILLION and found.restated
     [recast] = [reported for reported in found.figures if reported.restated]
@@ -405,7 +405,7 @@ WEIGHED = "impairment of other assets was weighed in the tax rate as the total o
 
 
 def half(tags: dict[str, int], end_year: int) -> Filing:
-    return filing({**TAXED, "IncomeTaxExpenseBenefit": 45, **tags}, f"{end_year}-01-01", f"{end_year}-06-30", f"{end_year}-08-01", "10-Q", f"h{end_year}")
+    return filing({**TAXED, "IncomeTaxExpenseBenefit": 45, **tags}, f"{end_year}-01-01", f"{end_year}-06-30", f"{end_year}-08-01", "10-Q", end_year)
 
 
 def test_n1_an_impairment_given_only_as_a_total_is_weighed_in_the_tax_rule() -> None:
@@ -452,7 +452,7 @@ def test_n2_a_part_given_only_as_a_total_empties_the_twelve_months_cell() -> Non
 def test_n3_a_part_counted_as_none_never_replaces_a_whole_figure() -> None:
     debt = {"ShortTermBorrowings": 20, "LongTermDebt": 330}
     first = filing({**CORE, **debt, "FinanceLeaseLiability": 50})
-    later = filing(debt, filed="2026-05-01", form="10-Q", number="b")
+    later = filing(debt, filed="2026-05-01", form="10-Q", number=2)
     for found in (read(first, later, names=YES), read(later, first, names=YES)):
         assert amount("borrowings", found) == 400 and not of("net_debt", found).restated
         assert not any("counted as none" in note for note in of("net_debt", found).notes)
@@ -461,7 +461,7 @@ def test_n3_a_part_counted_as_none_never_replaces_a_whole_figure() -> None:
 
 def test_n4_a_restated_figure_is_shown_also_when_it_carries_a_note() -> None:
     first = filing({**CORE, "DebtAndCapitalLeaseObligations": 400})
-    later = filing({"ShortTermBorrowings": 20, "LongTermDebt": 380, "FinanceLeaseLiability": 60}, filed="2027-02-01", number="b")
+    later = filing({"ShortTermBorrowings": 20, "LongTermDebt": 380, "FinanceLeaseLiability": 60}, filed="2027-02-01", number=2)
     found = read(first, later)
     debt = of("net_debt", found)
     assert amount("borrowings", found) == 460 and debt.value == 260 * MILLION and debt.restated and any(ADDED in note for note in debt.notes)
@@ -471,6 +471,6 @@ def test_n4_a_restated_figure_is_shown_also_when_it_carries_a_note() -> None:
 
 def test_n4_the_better_name_for_preferred_shares_is_no_restatement() -> None:
     first = filing({**CORE, "PreferredStockValue": 6})
-    later = filing({"PreferredStockLiquidationPreferenceValue": 700}, filed="2026-05-01", form="10-Q", number="b")
+    later = filing({"PreferredStockLiquidationPreferenceValue": 700}, filed="2026-05-01", form="10-Q", number=2)
     reported = read(first, later).get("preferred_shares", None, FY2025.end)
     assert reported is not None and reported.last.value == 700 * MILLION and not reported.restated
