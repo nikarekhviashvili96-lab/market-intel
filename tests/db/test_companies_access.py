@@ -33,6 +33,10 @@ VIEWS = ("company_list", "figures_current", "checks_current", "measures_current"
 JOB_ADDS = set(TABLES) - {"additions", "document_events"}
 CHOICES = {"additions": {"ticker", "created_by"}, "industries": {"company_id", "created_by", "playbook", "second_playbook"},
            "peers": {"company_id", "created_by", "place", "peer_id"}}
+# what the database gives a row itself, so that no writer can date or name it: its number and its time, and who chose
+OWN = {"companies": {"id", "added_at"}, "company_details": {"id", "as_of"}, "readings": {"id"}, "documents": {"id", "read_at"},
+       "figures": {"id", "as_of", "period"}, "checks": {"id", "checked_at"}, "measures": {"id", "calculated_at"},
+       "industries": {"id", "created_at", "created_by"}, "peers": {"id", "created_at", "created_by"}}
 LINES, MAPPING, RULES = REGISTRY.version[0], 1, 1
 NOW = dt.datetime(2026, 12, 29, 12, tzinfo=dt.UTC)
 WAYS = ("sec", "xbrl_org", "pdf")
@@ -283,6 +287,13 @@ def test_the_job_reads_what_it_needs_and_makes_no_choice_for_the_owner(s) -> Non
     s.refused(*insert("peers", {"company_id": company, "created_by": owner, "place": 2, "peer_id": company}))
 
 
+def test_the_job_cannot_date_a_row_or_give_it_a_number(s) -> None:
+    s.role(JOB)
+    for table, columns in OWN.items():
+        for column in columns:
+            s.refused(f"insert into companies.{table} ({column}) values (default)")
+
+
 # ---------------------------------------------------------------- the rights, exactly, from the catalogue
 
 
@@ -295,11 +306,14 @@ def test_the_rights_on_the_schema_are_exactly_these(s) -> None:
     # tables, views and sequences: a sequence with any right would show here
     assert set(s.rows(f"select c.relname, {who} from pg_class c {given.format('c.relacl')}"
                       " where c.relnamespace = 'companies'::regnamespace and a.grantee <> c.relowner")) == {
-        *((name, "authenticated", "SELECT") for name in (*TABLES, *VIEWS)), *((name, JOB, right) for name in JOB_ADDS for right in ("SELECT", "INSERT"))}
+        *((name, "authenticated", "SELECT") for name in (*TABLES, *VIEWS)), *((name, JOB, "SELECT") for name in JOB_ADDS)}
+    columns = set(s.rows("select c.relname, t.attname from pg_class c join pg_attribute t on t.attrelid = c.oid"
+                         " where c.relnamespace = 'companies'::regnamespace and c.relkind = 'r' and t.attnum > 0 and not t.attisdropped"))
     assert set(s.rows(f"select c.relname, t.attname, {who} from pg_class c join pg_attribute t on t.attrelid = c.oid {given.format('t.attacl')}"
                       " where c.relnamespace = 'companies'::regnamespace and a.grantee <> c.relowner")) == {
         *((table, column, "authenticated", "INSERT") for table, columns in CHOICES.items() for column in columns),
-        *(("additions", column, JOB, "SELECT") for column in ("id", "created_at", "ticker"))}
+        *(("additions", column, JOB, "SELECT") for column in ("id", "created_at", "ticker")),
+        *((table, column, JOB, "INSERT") for table, column in columns if table in JOB_ADDS and column not in OWN.get(table, set()))}
     assert s.rows("select * from pg_default_acl where defaclnamespace = 'companies'::regnamespace") == []
 
 
@@ -318,7 +332,7 @@ def test_the_function_runs_with_no_more_than_the_callers_rights_and_nobody_may_c
     s.admin()
     found = s.rows("select p.oid, p.prosecdef, p.proconfig from pg_proc p where p.pronamespace = 'companies'::regnamespace")
     assert [(definer, settings) for _, definer, settings in found] == [(False, ['search_path=""'])]
-    for role in ("anon", "authenticated", "ai_reader", JOB):
+    for role in ("anon", "authenticated", "ai_reader", "service_role", JOB):
         assert s.rows("select has_function_privilege(%s, %s::oid, 'EXECUTE')", (role, found[0][0])) == [(False,)], role
 
 
@@ -503,7 +517,7 @@ def test_the_newest_result_and_the_newest_details_are_shown(s) -> None:
     s.role(JOB)
     registries(s)
     company = new_company(s, "Old name")
-    put(s, "company_details", {"company_id": company, "as_of": NOW + dt.timedelta(days=9999), "name": "New name", "year_end_month": 6, "kind": "financial",
+    put(s, "company_details", {"company_id": company, "name": "New name", "year_end_month": 6, "kind": "financial",
                                "financial_kind": "bank", "accounting_rules": "ifrs"})
     put(s, "documents", document_row(company))
     assert s.rows("select name, year_end_month, financial_kind, latest_filed from companies.company_list where id = %s", (company,)) == [
@@ -533,6 +547,30 @@ def test_the_owners_choice_wins_over_a_later_proposal(s) -> None:
     assert [peer for peer, in s.rows(peers, (company,))] == others
     put(s, "peers", {"company_id": company, "created_by": owner, "place": 1, "peer_id": others[1]})  # a new set replaces the whole
     assert s.rows(peers, (company,)) == [(others[1],)]
+
+
+def test_nothing_enters_the_owners_set_at_his_own_time(s) -> None:
+    """The security review of 2026-12-29 (S1): a proposal with the very time of the owner's choice."""
+    owner, company = seed(s)
+    s.role(JOB)
+    his, other = new_company(s, "His peer"), new_company(s, "Not his peer")
+    s.user(owner)
+    chosen = put(s, "peers", {"company_id": company, "created_by": owner, "place": 1, "peer_id": his})["created_at"]
+    industry = put(s, "industries", {"company_id": company, "created_by": owner, "playbook": "retail"})["created_at"]
+    peer = {"company_id": company, "created_at": chosen, "place": 2, "peer_id": other}
+    playbook = {"company_id": company, "created_at": industry, "playbook": "software", "reason": "The same moment."}
+    s.role(JOB)
+    s.refused(*insert("peers", peer))
+    s.refused(*insert("industries", playbook))
+    s.admin()  # the views hold by themselves, whoever wrote such a row
+    put(s, "peers", peer)
+    put(s, "industries", playbook)
+    later = NOW + dt.timedelta(days=9999)
+    put(s, "peers", {**peer, "created_at": later})
+    put(s, "industries", {**playbook, "created_at": later})
+    s.user(owner)
+    assert s.rows("select peer_id, created_by from companies.peers_current where company_id = %s", (company,)) == [(his, owner)]
+    assert s.rows("select playbook, created_by from companies.industries_current where company_id = %s", (company,)) == [("retail", owner)]
 
 
 @pytest.mark.parametrize("table, wrong", [
