@@ -2,7 +2,8 @@
 subtotals add up. They run on every document and period, on the figures of that one document, and change no figure.
 
 A check passes when the difference is no more than one unit of the amounts as reported. One that lacks a figure is "not checked",
-with the missing line named; it is never counted as passed.
+with the missing line named; it is never counted as passed. One difference has a cause a document can name itself: opening cash and
+the change may miss the closing cash by exactly the cash of a business held for sale, where the document files that line (version 2).
 """
 
 from __future__ import annotations
@@ -15,7 +16,8 @@ from decimal import Decimal
 from ingest.companies.figures import Document, Figure, Figures
 from ingest.companies.registry import Line
 
-RULES_VERSION = 1  # raised when a check itself changes: every report is then checked again (companies.checks.rules_version)
+RULES_VERSION = 2  # raised when a check itself changes: every report is then checked again (companies.checks.rules_version)
+HELD_FOR_SALE = "cash_held_for_sale"
 PASSED, FAILED, NOT_CHECKED = "passed", "failed", "not checked"
 BALANCE = "the balance sheet balances"
 CASH_FLOWS = "the cash flows add up to the change in cash"
@@ -59,6 +61,7 @@ class _Statements:
 
     def __init__(self, document: Document, figures: list[Figure], lines: dict[str, Line]) -> None:
         self.document, self.lines = document, lines
+        self.said: dict[tuple[str, dt.date | None, dt.date], str] = {}  # what a check that passed has to say
         self.by = {(figure.line, figure.start, figure.end): figure for figure in figures}
         flows = [figure for figure in figures if figure.start]
         self.end = max((figure.end for figure in flows or figures))
@@ -81,7 +84,8 @@ class _Statements:
         except _Missing as missing:
             return Check(name, self.document, start, end, NOT_CHECKED, because=str(missing))
         worst = max(differences, key=abs)
-        return Check(name, self.document, start, end, PASSED if abs(worst) <= rounding(used) else FAILED, worst)
+        passed = abs(worst) <= rounding(used)
+        return Check(name, self.document, start, end, PASSED if passed else FAILED, worst, self.said.get((name, start, end), "") if passed else "")
 
     def _compare(self, name: str, start: dt.date | None, end: dt.date) -> tuple[list[Decimal], list[Decimal]]:
         """The differences that must be nothing, and the amounts they come from."""
@@ -129,7 +133,16 @@ class _Statements:
             differences.append(difference)
             used += [stated, held]
         change = self.figure("change_in_cash", start, end)
-        return [*differences, used[0] + change - used[2]], [*used, change]
+        left = used[0] + change - used[2]
+        if abs(left) > rounding((*used, change)):
+            # A business being sold keeps its cash on a line of its own, and the statement's change in cash counts what moved there.
+            # Only a difference that is that line, to the unit, at one of the two days is taken as explained.
+            apart = [found.value for day in (start - _DAY, end) if (found := self.by.get((HELD_FOR_SALE, None, day)))]
+            if abs(left) in apart:
+                self.said[(CASH_HELD, start, end)] = (f"opening cash and the change miss the closing cash by {abs(left):f}, which is "
+                                                      f"{self.lines[HELD_FOR_SALE].name.lower()} in this document")
+                left = Decimal(0)
+        return [*differences, left], [*used, change]
 
 
 def subtotal_name(line: Line) -> str:

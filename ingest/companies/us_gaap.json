@@ -1,5 +1,5 @@
 {
- "version": 4,
+ "version": 5,
  "proof": "2026-12-29, the SEC's answers for Microsoft, Walmart and Boeing (run 52543776715); name by name under `proven` and `unproven`",
  "about": "How the SEC's structured data (US accounting rules) name our lines. For a line, the first way whose tags all stand in one filing for one period is taken; a way of several tags is added up, and the figure says so. A plain name is a us-gaap tag, dei: is named in full. A name in small letters is one of `parts`: a named piece with its own ways (and only parts above it), so that an empty cell can say which piece is missing. A remainder below zero is not taken: the part was not in the total. `notes`, and the note of a part: what must be said beside a figure that uses it. A figure from a tag of `notes`, or with a part counted as none, is only a stand-in: it is used where no filing gives the figure itself, however old that one is. `shown_by`: tags that show a line is there although no way gives its amount; then it is a missing amount, never none.",
  "about_absent_parts": "THE OWNER'S DECISION of 2026-12-29 (PLAN-0017, question 1): a part a filing does not name counts as none only when the balance sheet still adds up without it. `adds_up` names the subtotals of `sums` that must do so; no tag of the part or of its `unless`, and none of `not_beside`, may stand in the filing for that day. A subtotal adds up when it equals, to the dollar, its `lines` (of each, the first name that stands there) plus any of `perhaps`: names that are a line of the sheet at one company and only a note at another. A line filed under a name that is not listed leaves the sum short, and the cell stays empty with its reason. Finance leases may lie inside an 'other' or 'accrued' line, as they do at Microsoft, so beside such a line the sum proves nothing about them.",
@@ -81,6 +81,8 @@
   "equity": ["StockholdersEquity"],
   "equity_all": ["StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"],
   "liabilities_and_equity": ["LiabilitiesAndStockholdersEquity"],
+  "cash_held_for_sale": ["DisposalGroupIncludingDiscontinuedOperationCashAndCashEquivalents"],
+  "weighted_shares": ["WeightedAverageNumberOfSharesOutstandingBasic", "WeightedAverageNumberOfShareOutstandingBasicAndDiluted", "WeightedAverageNumberOfDilutedSharesOutstanding"],
   "shares_outstanding": ["dei:EntityCommonStockSharesOutstanding"],
 
   "operating_cash_flow": ["NetCashProvidedByUsedInOperatingActivities"],
@@ -126,6 +128,7 @@
   "DeferredIncomeTaxesAndOtherLiabilitiesNoncurrent": "2026-12-29, WMT",
   "DefinedBenefitPensionPlanLiabilitiesNoncurrent": "2026-12-29, BA",
   "Depreciation": "2026-12-29, MSFT",
+  "DisposalGroupIncludingDiscontinuedOperationCashAndCashEquivalents": "2026-12-29, BA",
   "DepreciationAmortizationAndAccretionNet": "2026-12-29, WMT",
   "DepreciationDepletionAndAmortization": "2026-12-29, BA",
   "DividendsPayableCurrent": "2026-12-29, WMT BA",
@@ -208,6 +211,9 @@
   "StockholdersEquity": "2026-12-29, MSFT WMT BA",
   "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest": "2026-12-29, WMT BA",
   "UnbilledContractsReceivable": "2026-12-29, BA",
+  "WeightedAverageNumberOfDilutedSharesOutstanding": "2026-12-29, MSFT WMT BA",
+  "WeightedAverageNumberOfShareOutstandingBasicAndDiluted": "2026-12-29, BA",
+  "WeightedAverageNumberOfSharesOutstandingBasic": "2026-12-29, MSFT WMT BA",
   "dei:EntityCommonStockSharesOutstanding": "2026-12-29, MSFT WMT BA"
  },
  "unproven": [

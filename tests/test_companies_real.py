@@ -118,17 +118,20 @@ def measure(ticker: str, name: str, column: Column | None = None) -> Result:
     return calculate(REGISTRY, Company("ordinary", found, None, audit.failed(audit.run(found, REGISTRY.lines))), name, column or year(ticker))
 
 
+def printed_in(ticker: str, at: int) -> Printed:
+    """The printed figures of one year, `at` years back; KeyError or IndexError where a figure is not printed."""
+    def one(line: str) -> Decimal:
+        text = PRINTED[ticker][line][at]
+        if text is None:
+            raise KeyError(line)
+        return Decimal(text)
+    return one
+
+
 def by_hand(ticker: str, name: str, back: int = 0) -> Decimal | None:
     """None where a printed figure is missing, or is not a base to divide by."""
-    def printed(at: int) -> Printed:
-        def one(line: str) -> Decimal:
-            text = PRINTED[ticker][line][at]
-            if text is None:
-                raise KeyError(line)
-            return Decimal(text)
-        return one
     try:
-        return BY_HAND[name](printed(back), printed(back + 1))
+        return BY_HAND[name](printed_in(ticker, back), printed_in(ticker, back + 1))
     except (KeyError, IndexError):
         return None
 
@@ -148,21 +151,83 @@ def test_the_years_are_the_companies_own() -> None:
     assert [str(real(ticker).last_twelve_months().at) for ticker in PRINTED] == ["2026-09-30", "2026-10-31", "2026-09-30"]
 
 
-@pytest.mark.parametrize("ticker", list(PRINTED))
-def test_every_measure_is_what_the_printed_figures_give(ticker: str) -> None:
+# Where the second formula gives a number and our cell is empty on purpose: growth from a loss, and a ratio to a loss.
+NO_MEANING = {("BA", 0): {"operating_income_growth"}, ("BA", 1): {"operating_income_growth", "cash_against_profit", "net_debt_to_ebitda"}}
+
+
+@pytest.mark.parametrize("ticker, back, at_least", [("MSFT", 0, 14), ("WMT", 0, 14), ("BA", 0, 14), ("BA", 1, 13)])  # Boeing prints three years: 2024 over 2023 too
+def test_every_measure_is_what_the_printed_figures_give(ticker: str, back: int, at_least: int) -> None:
     compared = 0
     for name in BY_HAND:
-        want = by_hand(ticker, name)
+        want = by_hand(ticker, name, back)
         if want is None or ticker == "MSFT" and "ebitda" in name:  # its depreciation differs, as above
             continue
-        got = measure(ticker, name)
-        if name == "operating_income_growth" and ticker == "BA":
-            assert (got.value, got.reason) == (None, M.NO_MEANING)  # from a loss
+        got = measure(ticker, name, year(ticker, back))
+        if name in NO_MEANING.get((ticker, back), ()):
+            assert (got.value, got.reason) == (None, M.NO_MEANING)
             continue
         scale = MILLION if REGISTRY.measures[name].unit == "money" else 1
         assert got.value is not None and abs(got.value / scale - want) < Decimal("0.0000001"), (ticker, name, got)
         compared += 1
-    assert compared >= 14
+    assert compared >= at_least
+
+
+# ── the returns on operating assets, by hand from the printed figures ──────────────────────────────────────────────
+STATUTORY = Decimal("0.21")
+
+
+def operating_assets(p: Printed) -> Decimal:
+    return p("total_assets") - p("cash_and_investments") - (p("total_liabilities") - p("borrowings"))
+
+
+# (company, years back) → why the year's own rate is not used; None: it is used. What is said here was found by the rule, not typed to fit:
+# Boeing 2025: 397 of tax on 2,635 is 15.1%; without the gain of 9,672, taxed at 21%, it is -1,634 on -7,037, or 23.2%: moved by 8.2 points.
+RATES: dict[tuple[str, int], str | None] = {
+    ("MSFT", 0): None, ("WMT", 0): None,
+    ("BA", 0): "the year's own rate is moved by more than five points by a one-off item: gain or loss on disposals of assets",
+    # Boeing 2024: a benefit of 381 on a loss of 12,210 is 3.1%. The first run of this test expected that rate and was wrong: the SEC's data holds
+    # the tax note's 3,145 for a changed valuation allowance, which the control numbers do not print; without it the rate is 3,526 / 12,210 = 28.9%.
+    ("BA", 1): "the year's own rate is moved by more than five points by a one-off item: tax effect of a changed valuation allowance"}
+
+
+@pytest.mark.parametrize("ticker, back", list(RATES))
+def test_the_returns_on_operating_assets_are_what_the_printed_figures_give(ticker: str, back: int) -> None:
+    """Plain: operating income after tax over the average of the opening and closing net operating assets. Adjusted for leases: the
+    interest part of the lease cost (average lease liability times the printed discount rate) is added above, the lease liabilities below."""
+    p, q, column = printed_in(ticker, back), printed_in(ticker, back + 1), year(ticker, back)
+    own = p("income_tax") / p("pretax_income")
+    rate = measure(ticker, "tax_rate_used", column)
+    because = RATES[(ticker, back)]
+    want_rate = STATUTORY if because else own
+    assert 0 <= own <= Decimal("0.35")  # the rule's other two cases do not arise at these four
+    near = Decimal("0.0000001")
+    assert abs(rate.value - want_rate) < near, rate
+    assert [note for note in rate.notes if "statutory" in note] == ([f"US statutory tax rate of 21% used, because {because}"] if because else [])
+    average = (operating_assets(p) + operating_assets(q)) / 2
+    plain = measure(ticker, "return_on_operating_assets", column)
+    assert plain.value is not None and abs(plain.value - p("operating_income") * (1 - want_rate) / average) < near, plain
+    try:
+        leases, interest = (p("operating_lease_liabilities") + q("operating_lease_liabilities")) / 2, p("lease_discount_rate") / 100
+    except KeyError:
+        assert (ticker, back) == ("BA", 0)  # the release prints no leases
+        return
+    adjusted = measure(ticker, "return_on_operating_assets_leases", column)
+    want = (p("operating_income") + leases * interest) * (1 - want_rate) / (average + leases)
+    assert adjusted.value is not None and abs(adjusted.value - want) < near, adjusted
+
+
+@pytest.mark.parametrize("ticker, back, plain, adjusted", [
+    ("MSFT", 0, "0.30870", "0.29410"), ("WMT", 0, "0.16018", "0.14966"), ("BA", 0, "0.12567", None), ("BA", 1, "-0.39542", "-0.36006")])
+def test_the_returns_worked_out_on_paper(ticker: str, back: int, plain: str, adjusted: str | None) -> None:
+    """The same again as numbers typed from a calculator, to five places, so that the test above cannot agree with the code by sharing a slip.
+    Microsoft: 155,237 × (1 - 32,185 / 165,934) over the average of 472,432 and 338,237; with leases, 155,237 + 22,393 × 3.7% above and
+    22,393 more below. Boeing 2025 at 21%: 4,281 × 0.79 over the average of 30,155 and 23,668. Boeing 2024 at 21%: -10,707 × 0.79 over the
+    average of 23,668 and 19,114; with leases, -10,707 + 1,954 × 3.43% above and 1,954 more below. (At its own 3.1% the two would be -0.48492
+    and -0.44155.)"""
+    column = year(ticker, back)
+    for name, want in (("return_on_operating_assets", plain), ("return_on_operating_assets_leases", adjusted)):
+        if want is not None:
+            assert abs(measure(ticker, name, column).value - Decimal(want)) < Decimal("0.00005"), (ticker, name)
 
 
 # ── the audit checks ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -170,8 +235,10 @@ def test_every_measure_is_what_the_printed_figures_give(ticker: str) -> None:
 def test_the_checks_hold_and_the_newest_year_balances(ticker: str) -> None:
     checks = audit.run(real(ticker), REGISTRY.lines)
     failed = [(check.name, str(check.end), check.difference) for check in checks if check.status == audit.FAILED]
-    # the 41 million are filed as cash of a business held for sale, a line of its own that the check does not know
-    assert failed == ([(audit.CASH_HELD, "2026-09-30", 41 * MILLION)] if ticker == "BA" else [])
+    assert failed == []
+    # Boeing's report of 27 October 2026: 11,663 + (-2,081) misses the closing 9,541 by 41, the cash of a business held for sale at the opening day
+    explained = [(str(check.end), check.difference) for check in checks if "held for sale" in check.because]
+    assert explained == ([("2026-09-30", 0)] if ticker == "BA" else [])
     passed = {check.name for check in checks if check.status == audit.PASSED and check.end == year(ticker).end}
     assert audit.BALANCE in passed and len(passed) >= 3
 
@@ -190,6 +257,13 @@ def test_the_shares_come_from_the_cover_only() -> None:
     assert {row["val"] for row in filed} == {1012261159}
     counts = {figure.value for figure in real("BA").all if figure.line == "shares_outstanding"}
     assert counts and max(counts) < 800 * MILLION
+
+
+def test_the_covers_count_is_near_the_weighted_shares_at_all_three() -> None:
+    """None of the three has a second class of ordinary shares: every cover count of the cuts is taken, and none is refused."""
+    for ticker in PRINTED:
+        found = real(ticker)
+        assert len([figure for figure in found.all if figure.line == "shares_outstanding"]) >= 4 and not [gap for gap in found.gaps if gap.line == "shares_outstanding"]
 
 
 def test_interest_is_what_the_income_statement_says_not_the_note() -> None:

@@ -1,5 +1,5 @@
 {
- "version": 3,
+ "version": 4,
  "about": "Our names for the lines of a company's statements (ADR-0119 §1), whatever the way in. period: flow (over a period) or date (stands at a day). one_off: a named one-off item of intent §7 question 7; charge lowers the profit when positive, gain raises it, tax is a tax item that raises the tax when positive. total: the line the tax rule weighs instead where a filing gives this item only inside that total. How a source names each line is in us_gaap.json, never here.",
  "lines": [
   {"id": "revenue", "name": "Revenue", "meaning": "What the company earned from its customers in the period.", "unit": "money", "statement": "income", "period": "flow"},
@@ -45,6 +45,8 @@
   {"id": "equity", "name": "Shareholders' equity", "meaning": "What belongs to the company's own shareholders.", "unit": "money", "statement": "balance sheet", "period": "date"},
   {"id": "equity_all", "name": "Total equity", "meaning": "Equity with the non-controlling interests.", "unit": "money", "statement": "balance sheet", "period": "date"},
   {"id": "liabilities_and_equity", "name": "Total liabilities and equity", "meaning": "The printed total of the balance sheet's second side.", "unit": "money", "statement": "balance sheet", "period": "date"},
+  {"id": "cash_held_for_sale", "name": "Cash of a business held for sale", "meaning": "Cash that belongs to a business the company is selling; it stands apart from the balance sheet's cash, and no measure uses it: the audit check of the cash flow statement reads it.", "unit": "money", "statement": "balance sheet", "period": "date"},
+  {"id": "weighted_shares", "name": "Weighted average shares", "meaning": "The average number of ordinary shares over the period, as the report uses it for earnings per share; no measure uses it: the cover's count of shares is held against it.", "unit": "shares", "statement": "income", "period": "flow"},
   {"id": "shares_outstanding", "name": "Shares outstanding", "meaning": "How many ordinary shares are in owners' hands.", "unit": "shares", "statement": "cover", "period": "date"},
 
   {"id": "operating_cash_flow", "name": "Operating cash flow", "meaning": "Cash the business itself brought in.", "unit": "money", "statement": "cash flow", "period": "flow"},

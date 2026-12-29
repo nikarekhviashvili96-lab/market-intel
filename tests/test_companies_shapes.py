@@ -24,6 +24,8 @@ FLOWS = {tag for line in REGISTRY.lines.values() if line.period == "flow" for ta
 CORE = {"Revenues": 1000, "OperatingIncomeLoss": 200, "NetIncomeLoss": 130, "NetCashProvidedByUsedInOperatingActivities": 195,
         "DepreciationAndAmortization": 50, "Assets": 1500, "CashCashEquivalentsAndShortTermInvestments": 200}
 CLOSE = Close(day("2026-03-02"), Decimal(120))
+COUNT, AVERAGE = "dei:EntityCommonStockSharesOutstanding", "WeightedAverageNumberOfSharesOutstandingBasic"
+SHARES = {COUNT: 10, AVERAGE: 10}  # a cover count is taken only beside the weighted shares of the same report
 Filing = dict[str, Any]
 
 
@@ -57,6 +59,41 @@ def amount(line: str, found: Figures) -> Decimal | None:
     return reported.last.value / MILLION if reported else None
 
 
+# ── one class of shares never passes for the whole company ─────────────────────────────────────────────────────────
+@pytest.mark.parametrize("cover, average, taken", [
+    (10, 10, True), (10, 8, True), (9, 12, True),  # at five quarters and at three quarters of the average: still near
+    (6, 13, False), (10, 7, False), (5, 10, False),  # a class that holds half; a count far above
+    (10, None, False),  # nothing to hold it against
+])
+def test_the_covers_count_is_taken_only_near_the_weighted_shares_of_the_same_report(cover: int, average: int | None, taken: bool) -> None:
+    found = annual(**{COUNT: cover, "DebtAndCapitalLeaseObligations": 400}, **({AVERAGE: average} if average else {}))
+    cell, not_taken = of("market_value", found), [gap for gap in found.gaps if gap.line == "shares_outstanding"]
+    if taken:
+        assert cell.value == cover * 120 * MILLION and not not_taken
+        return
+    assert found.get("shares_outstanding", None, FY2025.end) is None and len(not_taken) == 1
+    assert (cell.value, cell.reason) == (None, M.NOT_REPORTED) and cell.detail.endswith("(part of: shares outstanding), 2025-12-31")
+    assert cell.detail.startswith("a count of the shares of the whole company: ")
+    assert ("may be one class of several" in cell.detail) == (average is not None) and ("no weighted average" in cell.detail) == (average is None)
+    for name in ("enterprise_value", "ev_to_revenue", "price_to_earnings", "free_cash_flow_yield"):
+        assert of(name, found).value is None, name
+
+
+def test_any_of_the_three_names_of_the_weighted_shares_will_do() -> None:
+    assert of("market_value", annual(**{COUNT: 10, "WeightedAverageNumberOfDilutedSharesOutstanding": 11})).value == 1200 * MILLION
+
+
+def test_an_older_count_never_stands_in_for_a_newer_one_that_was_not_taken() -> None:
+    quarter = {"Revenues": 300, "NetIncomeLoss": 40, "NetCashProvidedByUsedInOperatingActivities": 50, "Assets": 1500}
+    for first, second, value in ((10, 4, None), (4, 10, 1200 * MILLION), (10, 11, 1320 * MILLION)):
+        found = read(filing({**CORE, COUNT: first, AVERAGE: 10}),
+                     filing({**quarter, COUNT: second, AVERAGE: 10}, "2026-01-01", "2026-02-28", "2026-03-01", "10-Q", 2))
+        cell = of("market_value", found)
+        assert cell.value == value, (first, second)
+        if value is None:
+            assert cell.reason == M.NOT_REPORTED and "may be one class of several (part of: shares outstanding), 2026-02-28" in cell.detail
+
+
 # ── C1: preferred shares ───────────────────────────────────────────────────────────────────────────────────────────
 def test_preferred_shares_are_taken_at_what_their_holders_are_owed() -> None:
     found = annual(PreferredStockValue=6, PreferredStockLiquidationPreferenceValue=700)
@@ -64,7 +101,7 @@ def test_preferred_shares_are_taken_at_what_their_holders_are_owed() -> None:
 
 
 def test_a_balance_sheet_amount_of_preferred_shares_says_so_in_enterprise_value() -> None:
-    whole = {"DebtAndCapitalLeaseObligations": 400, "dei:EntityCommonStockSharesOutstanding": 10}
+    whole = {"DebtAndCapitalLeaseObligations": 400, **SHARES}
     par = of("enterprise_value", annual(PreferredStockValue=6, **whole))
     assert par.value == 1406 * MILLION and any("often par value only" in note for note in par.notes)  # 10 × 120 + 400 - 200 + 6
     owed = of("enterprise_value", annual(PreferredStockValue=6, PreferredStockLiquidationPreferenceValue=700, **whole))
@@ -72,7 +109,7 @@ def test_a_balance_sheet_amount_of_preferred_shares_says_so_in_enterprise_value(
 
 
 def test_preferred_shares_known_only_by_their_dividends_are_not_none() -> None:
-    whole = {"DebtAndCapitalLeaseObligations": 400, "dei:EntityCommonStockSharesOutstanding": 10}
+    whole = {"DebtAndCapitalLeaseObligations": 400, **SHARES}
     for tag in ("DividendsPreferredStock", "DividendsPreferredStockCash", "PreferredStockDividendsIncomeStatementImpact"):
         cell = of("enterprise_value", annual(**{tag: 5}, **whole))
         assert (cell.value, cell.reason) == (None, M.NOT_REPORTED) and "only the dividends (part of: preferred shares), 2025-12-31" in cell.detail
@@ -413,7 +450,7 @@ def test_the_balance_check_and_enterprise_value_see_the_redeemable_interest() ->
         return next(check for check in audit.run(annual(**{**OUTSIDE, "Liabilities": 900, **tags}), REGISTRY.lines) if check.name == audit.BALANCE)
 
     assert balance().status == audit.PASSED and balance(RedeemableNoncontrollingInterestEquityCarryingAmount=9).difference == -4 * MILLION
-    found = of("enterprise_value", annual(**OUTSIDE, **{"DebtAndCapitalLeaseObligations": 400, "dei:EntityCommonStockSharesOutstanding": 10}))
+    found = of("enterprise_value", annual(**OUTSIDE, **{"DebtAndCapitalLeaseObligations": 400, **SHARES}))
     assert found.value == 1430 * MILLION  # 1200 + 400 - 200 + 25 + 5
 
 
