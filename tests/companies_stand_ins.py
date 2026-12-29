@@ -1,0 +1,211 @@
+"""Stand-ins for the tests of the Companies job (PLAN-0017 T4): an SEC that answers with INVENTED companies and filings in the shape we
+expect of it, and a database kept in memory. No company, number or figure here is a real one."""
+
+from __future__ import annotations
+
+import contextlib
+import copy
+import datetime as dt
+import itertools
+import uuid
+from collections.abc import Iterator, Sequence
+from decimal import Decimal
+from typing import Any
+
+import httpx
+
+from ingest.companies import registry, sec
+from ingest.companies.measures import Close
+from ingest.companies.store import FINISHED, Asked, Row, Store, Stored
+from tests.companies_made_up import MILLION, REGISTRY, Y2024, Y2025
+
+CONTACT = "Invented Reader robot@invented.example"  # nobody's
+NAMES = registry.mapping(REGISTRY.lines)
+NOW = dt.datetime(2026, 6, 1, 12, tzinfo=dt.UTC)
+# our line → the one tag this SEC gives it under
+TAGS = {line: next(way[0][1] for way in ways if len(way) == 1 and way[0][1] not in NAMES.parts) for line, ways in NAMES.ways.items()
+        if any(len(way) == 1 and way[0][1] not in NAMES.parts for way in ways)}
+QUARTER = {"revenue": 250, "net_income": 30, "operating_cash_flow": 50, "operating_income": 52}
+QUARTER_BEFORE = {"revenue": 200, "net_income": 25, "operating_cash_flow": 40, "operating_income": 41}
+
+Facts = dict[str, Any]
+
+
+def put(facts: Facts, values: dict[str, Any], start: str, end: str, number: str, filed: str, form: str) -> None:
+    """The lines of one period in one filing, in millions."""
+    for line, value in values.items():
+        about = REGISTRY.lines[line]
+        space, _, tag = TAGS[line].rpartition(":")
+        unit = {"money": "USD", "shares": "shares", "rate": "pure"}[about.unit]
+        amount = Decimal(str(value)) if about.unit == "rate" else int(value * MILLION)
+        row = {"end": end, "val": float(amount) if about.unit == "rate" else amount, "accn": number, "form": form, "filed": filed}
+        rows = facts["facts"].setdefault(space or "us-gaap", {}).setdefault(tag, {"label": tag, "units": {}})["units"].setdefault(unit, [])
+        rows.append(row | ({"start": start} if about.period == "flow" else {}))
+
+
+def filings(quarter: bool = True, **changed: Any) -> Facts:
+    """Two annual reports, the second repeating the balance sheet of the first, and one quarterly report."""
+    facts: Facts = {"cik": 1, "entityName": "Invented", "facts": {}}
+    put(facts, Y2024, "2024-01-01", "2024-12-31", "0000000001-25-000001", "2025-02-01", "10-K")
+    put(facts, {**Y2025, **changed}, "2025-01-01", "2025-12-31", "0000000001-26-000001", "2026-02-01", "10-K")
+    before = {line: value for line, value in Y2024.items() if REGISTRY.lines[line].period == "date"}
+    put(facts, before, "", "2024-12-31", "0000000001-26-000001", "2026-02-01", "10-K")
+    put(facts, {"shares_outstanding": 10}, "", "2026-01-25", "0000000001-26-000001", "2026-02-01", "10-K")
+    if quarter:
+        later = ("0000000001-26-000002", "2026-05-01", "10-Q")
+        put(facts, QUARTER, "2026-01-01", "2026-03-31", *later)
+        put(facts, QUARTER_BEFORE, "2025-01-01", "2025-03-31", *later)
+        put(facts, {"total_assets": 1600, "shares_outstanding": 10}, "", "2026-03-31", *later)
+    return facts
+
+
+def record(name: str = "Invented Company", tickers: Sequence[str] = ("INV",), **more: Any) -> dict[str, Any]:
+    return {"name": name, "tickers": list(tickers), "sic": "7372", "fiscalYearEnd": "1231", **more}
+
+
+class Sec:
+    """The stand-in: `listed` is its ticker list, `answers` address → JSON, bytes or a status. It keeps what was asked."""
+
+    def __init__(self) -> None:
+        self.listed: dict[str, int] = {}
+        self.answers: dict[str, Any] = {}
+        self.asked: list[str] = []
+        self.clock = 0.0
+
+    def company(self, cik: int, ticker: str = "INV", facts: Any = None, **more: Any) -> None:
+        self.listed[ticker] = cik
+        self.answers[sec.submissions(cik)] = record(tickers=(ticker,), **more)
+        self.answers[sec.company_facts(cik)] = filings() if facts is None else facts
+
+    def reader(self) -> sec.Reader:
+        def sleep(seconds: float) -> None:
+            self.clock += seconds
+
+        return sec.Reader(CONTACT, transport=httpx.MockTransport(self._answer), clock=lambda: self.clock, sleep=sleep)
+
+    def _answer(self, request: httpx.Request) -> httpx.Response:
+        address = str(request.url)
+        self.asked.append(address)
+        listed = {str(n): {"cik_str": cik, "ticker": ticker, "title": "Invented"} for n, (ticker, cik) in enumerate(self.listed.items())}
+        answer = self.answers.get(address, listed if address == sec.TICKERS else 404)
+        if isinstance(answer, int):
+            return httpx.Response(answer, content=iter([b""]))
+        body = httpx.Response(200, json=answer).content if isinstance(answer, dict | list) else answer
+        return httpx.Response(200, content=iter([body]))
+
+
+class DatabaseRefuses(Exception):
+    """What a real database would raise."""
+
+
+UNIQUE = {
+    "companies": ("cik",), "documents": ("company_id", "way", "source_id"),
+    "figures": ("document_id", "mapping_version", "line_id", "segment", "period_start", "period_end"), "lines": ("id", "version"),
+    "measure_definitions": ("id", "version"), "checks": ("document_id", "mapping_version", "rules_version", "name", "period_start", "period_end"),
+    "measures": ("company_id", "measure_id", "basis", "fiscal_year", "segment", "fingerprint"), "measure_figures": ("measure_id", "figure_id"),
+}
+
+
+class Memory(Store):
+    """The tables as lists of rows, each with a number that grows. A transaction that fails leaves them as they were."""
+
+    def __init__(self) -> None:
+        super().__init__(None)
+        self.tables: dict[str, list[Row]] = {name: [] for name in (*UNIQUE, "additions", "company_details", "readings")}
+        self.closes: dict[str, Close] = {}
+        self.broken: str | None = None  # a table that refuses every row
+        self._numbers = itertools.count(1)
+
+    def ask(self, *tickers: str) -> None:
+        for ticker in tickers:
+            self.tables["additions"].append({"id": uuid.uuid4(), "ticker": ticker})
+
+    def ends(self) -> list[tuple[str, str | None]]:
+        return [(row["outcome"], row["detail"]) for row in self.tables["readings"]]
+
+    def count(self, *without: str) -> dict[str, int]:
+        return {name: len(rows) for name, rows in self.tables.items() if name not in without}
+
+    @contextlib.contextmanager
+    def transaction(self) -> Iterator[None]:
+        before = {name: copy.copy(rows) for name, rows in self.tables.items()}
+        try:
+            yield
+            named = {row["measure_id"] for row in self.tables["measure_figures"]}
+            if any(row["value"] is not None and row["number"] not in named for row in self.tables["measures"]):
+                raise DatabaseRefuses("a value names no figure")
+        except BaseException:
+            self.tables = before
+            raise
+
+    def add(self, table: str, rows: Sequence[Row], returning: str = "", once: bool = False) -> list[tuple[Any, ...]]:
+        if table == self.broken:
+            raise DatabaseRefuses("the address of the database, INV and 1000 stand in this text")
+        found = []
+        key = UNIQUE.get(table, ())
+        there = {tuple(row.get(name) for name in key) for row in self.tables[table]}
+        assert len({tuple(row) for row in rows}) <= 1, "the rows of one statement have the same columns"
+        for row in rows:
+            mark = tuple(row.get(name) for name in key)
+            if key and mark in there:
+                if once:
+                    continue
+                raise DatabaseRefuses(f"{table}: there already")
+            there.add(mark)
+            number = next(self._numbers)
+            new = {"id": uuid.uuid4() if table in ("companies", "documents") else number, **row, "number": number}
+            self.tables[table].append(new)
+            found.append(tuple(new[name] for name in returning.split(", ")) if returning else ())
+        return found if returning else []
+
+    def _of(self, table: str, **wanted: Any) -> list[Row]:
+        return [row for row in self.tables[table] if all(row.get(name) == value for name, value in wanted.items())]
+
+    def waiting(self) -> list[Asked]:
+        done = {row["addition_id"] for row in self.tables["readings"] if row["outcome"] in FINISHED}
+        return [Asked(row["ticker"], row["id"]) for row in self.tables["additions"] if row["id"] not in done]
+
+    def on_the_site(self) -> list[Asked]:
+        def read(row: Row) -> dt.datetime:
+            return max((one["ended_at"] for one in self._of("readings", company_id=row["id"])), default=dt.datetime.min.replace(tzinfo=dt.UTC))
+
+        return [Asked(self.details(row["id"], ["ticker"])["ticker"], None, row["id"], int(row["cik"])) for row in sorted(self.tables["companies"], key=read)]
+
+    def company_of(self, cik: int) -> uuid.UUID | None:
+        return next((row["id"] for row in self._of("companies", cik=str(cik))), None)
+
+    def added_since(self, moment: dt.datetime) -> int:
+        return len({row["addition_id"] for row in self._of("readings", outcome="stored") if row["addition_id"] and row["ended_at"] >= moment})
+
+    def refused_since(self, addition: uuid.UUID, moment: dt.datetime) -> bool:
+        return any(row["ended_at"] >= moment for row in self._of("readings", addition_id=addition, outcome="day limit reached"))
+
+    def rows(self, table: str, columns: Sequence[str], version: str, value: int) -> list[Row]:
+        return [{name: row[name] for name in columns} for row in self._of(table, **{version: value})]
+
+    def details(self, company: uuid.UUID, columns: Sequence[str]) -> Row | None:
+        found = self._of("company_details", company_id=company)
+        return {name: found[-1][name] for name in columns} if found else None
+
+    def documents(self, company: uuid.UUID) -> dict[str, Stored]:
+        return {row["source_id"]: Stored(row["id"], max(one["mapping_version"] for one in self._of("figures", document_id=row["id"])))
+                for row in self._of("documents", company_id=company)}
+
+    def figures(self, company: uuid.UUID) -> list[tuple[Any, ...]]:
+        newest, of = self.documents(company), {row["id"]: row for row in self._of("documents", company_id=company)}
+        found = []
+        for row in self._of("figures", company_id=company):
+            document = of[row["document_id"]]
+            if row["mapping_version"] == newest[document["source_id"]].mapping_version:
+                found.append((row["id"], *(document[name] for name in ("source_id", "kind", "filed", "link", "is_amendment", "form")),
+                              *(row[name] for name in ("line_id", "value", "period_start", "period_end", "segment", "place", "note"))))
+        return found
+
+    def results(self, company: uuid.UUID) -> dict[tuple[str, str, int | None], list[str]]:
+        found: dict[tuple[str, str, int | None], list[str]] = {}
+        for row in self._of("measures", company_id=company):
+            found.setdefault((row["measure_id"], row["basis"], row["fiscal_year"] if row["basis"] == "fiscal year" else None), []).append(row["fingerprint"])
+        return found
+
+    def close(self, ticker: str) -> Close | None:
+        return self.closes.get(ticker)
