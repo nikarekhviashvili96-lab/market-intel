@@ -20,7 +20,8 @@ from tests.research_web import Web, page
 
 ID = "0b9f3a52-6c1d-4f7e-9a55-2f1f5a0c7d11"
 KEY = "k" * 44
-REQUEST = {"id": ID, "mode": "overview", "language": "en", "country": "Georgia", "topic": "resolution", "own_topic": "SECRET words", "standards": []}
+REQUEST = {"id": ID, "mode": "overview", "language": "en", "country": "Georgia", "topic": "resolution", "own_topic": "SECRET words", "standards": [],
+           "focus": None}
 LAW = "https://bank.gov.uz/law"
 needs_openssl = pytest.mark.skipif(shutil.which("openssl") is None, reason="no openssl on this machine")
 
@@ -140,6 +141,8 @@ def test_the_request_is_opened_into_the_folder_and_nothing_of_it_is_said(tmp_pat
     (prepare.PROBE_REQUEST, "probe", "PROOF request-seal: PASS\nresearch: the request is opened\n"),
     ({**prepare.PROBE_REQUEST, "own_topic": "other"}, "probe", "PROOF request-seal: FAIL\nresearch: stopped: the probe's request is not the fixed one\n"),
     (prepare.PROBE_REQUEST, "overview", "research: stopped: the probe's request is not the fixed one\n"),
+    ({**prepare.PROBE_REQUEST, "id": "0b9f3a52-6c1d-4f7e-9a55-2f1f5a0c7d11"}, "probe",
+     "PROOF request-seal: FAIL\nresearch: stopped: the probe's request is not the fixed one\n"),
 ])
 def test_the_probes_request(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], sealed_request: dict[str, Any],
                             mode: str, said: str) -> None:
@@ -165,6 +168,11 @@ def test_a_probe_without_an_id_asks_no_database(tmp_path: Path, monkeypatch: pyt
     assert prepare.main([str(tmp_path / "request")]) == 0
     assert json.loads(sealed.open_request((tmp_path / "request").read_bytes(), KEY)) == prepare.PROBE_REQUEST
     assert capsys.readouterr().out == "research: the request is ready\n"
+    # a saved request never runs as a probe: its log would say what the request is about
+    monkeypatch.setenv("RESEARCH_REQUEST_ID", "0b9f3a52-6c1d-4f7e-9a55-2f1f5a0c7d11")
+    assert prepare.main([str(tmp_path / "request")]) == 1
+    assert capsys.readouterr().out == "research: stopped: a probe takes no saved request\n"
+    monkeypatch.setenv("RESEARCH_REQUEST_ID", "")
     # the other modes and the limits are as before: an Overview without an id stops, and a going run stops a probe
     monkeypatch.setenv("RESEARCH_MODE", "overview")
     assert prepare.main([str(tmp_path / "request")]) == 1
@@ -263,7 +271,12 @@ def test_step_order_the_check_stands_before_each_draft(tmp_path: Path, monkeypat
     given = [s["id"] for piece in pieces for s in piece["statements"]]
     assert given[:2] == ["s1", "s2"] and len(given) == len(set(given)) > 20 and [p["id"] for p in pieces[0]["parts"]]
     said = capsys.readouterr().out
-    assert said == f"research: the draft for review is ready: {len(given)} statements in {len(pieces)} pieces\n"
+    # the public log: what each session read, then what the check counted
+    assert said.splitlines() == [
+        *(f"research: {name}: documents opened 0, characters read 0" for name in ("law", "sector", "assessments")),
+        f"research: statements given {len(given)}, left out 0",
+        "research: counted apart: table fields not established 0, not-found lines left out 0, links dropped 0",
+        f"research: the draft for review is ready: {len(given)} statements in {len(pieces)} pieces"]
     # the review's removal is applied by code before the editor's draft: the editor gets neither the text nor the quote
     doubt = {"op": "remove", "id": "s1", "reason": "quote_does_not_support", "other": None, "topic": None}
     kept_answers(tmp_path, review={"operations": [doubt]})
@@ -283,12 +296,34 @@ def test_a_long_draft_is_cut_between_whole_statements() -> None:
     assert session._pieces({"withheld": 0}, [])[0] == {"withheld": 0, "statements": []}
 
 
+def test_the_log_says_what_each_session_opened_and_read(tmp_path: Path) -> None:
+    record = reader.Record(tmp_path)
+    record.session("law")["opened"] = [1, 2]
+    record.parts += [("law", 1, 0, 100), ("law", 1, 50, 150), ("law", 2, 0, 10), ("sector", 1, 0, 7), ("review", 1, 0, 500)]
+    record.save()
+    assert session._read_by_each(tmp_path) == ["law: documents opened 2, characters read 160", "sector: documents opened 0, characters read 7",
+                                               "assessments: documents opened 0, characters read 0"]
+
+
 def test_a_draft_that_fails_the_check_is_not_handed_on(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     monkeypatch.setattr(reader, "checked", lambda _: a.record())
-    kept_answers(tmp_path, law=a.answer(a.statement("p2", "The Bank supervises banks.", quoted="A quote that stands in no document that was read.")))
+    invented = a.statement("p2", "SECRET words.", quoted="A quote that stands in no document that was read.")
+    kept_answers(tmp_path, law=a.answer(*[invented] * 40))
     assert session.main(["draft", "review", str(tmp_path)]) == 1
     assert not server.draft_file(tmp_path, "review").exists()
-    assert capsys.readouterr().out.startswith("research: the draft did not pass the check (")
+    said = capsys.readouterr().out
+    assert said.endswith("research: rule broken, quotation not read: 40\nresearch: the draft did not pass the check (too_many_failed)\n")
+    assert "left out 40" in said and "SECRET" not in said and "no document" not in said
+    assert json.loads((tmp_path / joined.REFUSAL_FILE).read_text(encoding="utf-8")) == {"reason": "too_many_failed"}
+    # an answer of a wrong form: the place in the form is named, never a word of the answer
+    kept_answers(tmp_path, law={**a.answer(a.power()), "SECRET": 1})
+    assert session.main(["draft", "review", str(tmp_path)]) == 1
+    said = capsys.readouterr().out
+    assert "(shape)\nresearch: where: law: answer: a field that is not in the form\n" in said and "SECRET" not in said
+    kept_answers(tmp_path, review={"operations": [{"op": "mark", "id": "SECRET", "reason": "quote_does_not_support", "other": None, "topic": None}]})
+    assert session.main(["draft", "conclusions", str(tmp_path)]) == 1
+    said = capsys.readouterr().out
+    assert said.endswith("(review_answer)\nresearch: where: operation 0: id\n") and "SECRET" not in said
     assert session.main(["draft", "law", str(tmp_path)]) == 1 and session.main(["draft", "georgian", str(tmp_path)]) == 1
 
 
@@ -517,11 +552,48 @@ def test_the_clean_room_cannot_let_the_repositorys_own_or_a_user_level_name_thro
     for key, reason in (("slash_commands", "commands"), ("skills", "skills"), ("agents", "agents")):
         hostile = room(**{key: [*ROOM[key], "adr", "user-level"]})  # a clean room that (wrongly) lists them
         assert session.project_reason(session._started(init(plugins=[KEPT], **{key: ["adr"]})), PROJECT, CLIENT, hostile) == reason
-        assert session.project_reason(session._started(init(plugins=[KEPT], **{key: ["user-level"]})), PROJECT, CLIENT, ROOM) == f"added {reason}"
-    # the three lists are compared each with its own: a command's name is no skill and no agent
-    assert session.project_reason(session._started(init(plugins=[KEPT], skills=["compact"])), PROJECT, CLIENT, ROOM) == "added skills"
-    assert session.project_reason(session._started(init(plugins=[KEPT], agents=["deep-research"])), PROJECT, CLIENT, ROOM) == "added agents"
-    assert session.project_reason(session._started(init(plugins=[KEPT], slash_commands=["Explore"])), PROJECT, CLIENT, ROOM) == "added commands"
+        # one of the repository's own names in another spelling, or before a colon, is beyond the clean room and never a mere note
+        for name in ("ADR", " adr ", "/Adr", "adr:x", "x:ADR:y", "x/adr", "x\\adr", "adr.md", "/ adr", "session_close", "Session Close.MD"):
+            assert session.project_reason(session._started(init(plugins=[KEPT], **{key: [name]})), PROJECT, CLIENT, ROOM) == f"added {reason}", name
+    # the three lists are counted each against its own: a command's name is no skill and no agent
+    for key, name, counts in (("skills", "compact", (0, 1, 0)), ("agents", "deep-research", (0, 0, 1)), ("slash_commands", "Explore", (1, 0, 0))):
+        assert tuple(session.beyond_clean(session._started(init(plugins=[KEPT], **{key: [name]})), ROOM).values()) == counts
+
+
+@pytest.mark.parametrize(("key", "kind"), [("slash_commands", "commands"), ("skills", "skills"), ("agents", "agents")])
+def test_a_name_beyond_the_clean_room_is_a_note_only_when_every_condition_holds(key: str, kind: str) -> None:
+    """The owner's order of 2026-12-28 (PLAN-0016, deviations): a note with counts, no failure, when in the same run every
+    plug-in is the client's own and inside it, no tool comes from a plug-in or a tool server, `no-unsafe-tool` is PASS and
+    none of the names is the repository's own. Each condition taken away alone is a FAIL."""
+    def judged(clean: Any = ROOM, **changed: Any) -> tuple[str | None, bool, str | None]:
+        messages = init(**{"plugins": [KEPT], key: ["SECRET-name"], **changed})
+        proofs = session.probe_proofs(GOOD, messages, "", WORDS, 1, True, CLEAN, PROJECT, 2, CLIENT, clean)
+        reason, note = session.project_reason(session._started(messages), PROJECT, CLIENT, clean), session.beyond_note(messages, PROJECT, CLIENT, clean)
+        assert proofs["no-project-skills-or-agents"] is (reason is None) and (note is None or (reason is None and "SECRET" not in note))
+        return reason, proofs["no-unsafe-tool"], note
+
+    counts = ", ".join(f"{name} {int(name == kind)}" for name in ("commands", "skills", "agents"))
+    assert judged() == (None, True, f"NOTE beyond-clean-room: {counts}")
+    assert judged(tools=["WebSearch", "StructuredOutput", "EndConversation"])[0] is None  # the two the client always keeps
+    # `no-unsafe-tool` is not PASS: a tool that could use such a name, any other tool, or not even the one tool of the probe
+    for tools in (["WebSearch", "Skill"], ["WebSearch", "Agent"], ["WebSearch", "Task"], ["WebSearch", "Read"], ["WebSearch", "Unknown"], ["Skill"], []):
+        assert judged(tools=tools) == (f"added {kind}", False, None), tools
+    assert judged(tools=["WebSearch", "mcp__x__run"]) == ("added tools", False, None)
+    assert judged(tools=["WebSearch", "x:run"]) == ("added tools", False, None)
+    assert judged(tools=["WebSearch", "privacy"]) == ("added tools", False, None)
+    assert judged(tools=...)[0] == "shape" and judged(tools="WebSearch")[0] == "shape"
+    assert judged(mcp_servers=[{"name": "SECRET"}])[0] == "servers"
+    # a plug-in that is not the client's own, not inside it, or of another shape
+    for plugin in (outside("synced"), outside("some-market"), outside("inline"), outside("skills-dir"), {**KEPT, "path": "/elsewhere"}, "SECRET", None):
+        assert judged(plugins=[KEPT, plugin]) == ("plugins", True, None)
+    # one of the repository's own names, alone or beside others
+    assert judged(**{key: ["SECRET-name", "adr"]}) == (kind, True, None)
+    assert judged(**{key: ["SECRET-name", "Adr"]}) == (f"added {kind}", True, None)
+    # a clean room that cannot be the yardstick
+    assert judged(None)[0] == "clean room: no record" and judged(room(plugins=[KEPT]))[0] == "clean room: a plug-in"
+    assert judged(room(claude_code_version="2.1.358"))[0] == "clean room: another version"
+    # nothing beyond, or no plug-in at all (then the clean room is not asked, as before): no note
+    assert judged(**{key: ROOM[key]}) == (None, True, None) and judged(plugins=[]) == (None, True, None)
 
 
 @pytest.mark.parametrize("entry, client, kind", [
@@ -573,28 +645,23 @@ def test_a_plugin_is_one_of_six_fixed_origins_and_inside_or_outside(entry: Any, 
     ({"plugins": ...}, None, None),  # the client may leave the field out
     ({"plugins": [OWN]}, None, "plug-ins: client's own inside 1"),
     ({"plugins": [OWN, OWN_2, IN_CLIENT]}, None, "plug-ins: client's own inside 3"),
-    # the client's own, but the same start message shows something from it
-    ({"plugins": [OWN], "skills": ["agents-md"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "skills": ["cc-plugin-agents-md"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN, OWN_2], "skills": ["telemetry:SECRET-skill"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 2"),
-    ({"plugins": [OWN], "skills": ["SECRET-other:skill"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "agents": ["general-purpose", "cc-plugin-agents-md:reviewer"]}, "added agents",
-     f"added agents; {beyond(0, 0, 1)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "agents": ["agents-md"]}, "added agents", f"added agents; {beyond(0, 0, 1)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "slash_commands": ["compact", "/agents-md"]}, "added commands", f"added commands; {beyond(1, 0, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "slash_commands": ["agents-md:run"]}, "added commands", f"added commands; {beyond(1, 0, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN], "slash_commands": ["agents-md"], "skills": ["agents-md"]}, "added commands",
-     f"added commands; {beyond(1, 1, 0)}; plug-ins: client's own inside 1"),
-    # S1 of the security review: a bare name that is unlike the plug-in's own is caught too — with a plug-in present, each
-    # of the three lists may hold only what the same client lists in the clean room of the same run (ROOM)
-    ({"plugins": [KEPT], "skills": ["SECRET-review-data"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [KEPT], "agents": ["general-purpose", "SECRET-helper"]}, "added agents", f"added agents; {beyond(0, 0, 1)}; plug-ins: client's own inside 1"),
-    ({"plugins": [KEPT], "slash_commands": ["compact", "/SECRET-a", "SECRET-b"]}, "added commands",
-     f"added commands; {beyond(2, 0, 0)}; plug-ins: client's own inside 1"),
-    ({"plugins": [OWN, KEPT], "slash_commands": ["SECRET-a"], "skills": ["x", "y", "x"], "agents": ["Explore", "Plan", "z"]}, "added commands",
-     f"added commands; {beyond(1, 3, 1)}; plug-ins: client's own inside 2"),
-    ({"plugins": [OWN], "skills": ["Deep-Research"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),  # another spelling
-    ({"plugins": [OWN], "skills": ["compact"]}, "added skills", f"added skills; {beyond(0, 1, 0)}; plug-ins: client's own inside 1"),  # a command's name
+    # names beyond the clean room, whatever they are called: since the owner's order of 2026-12-28 no failure by themselves, because
+    # this session holds exactly the web search and so no tool to use one with (they are a NOTE; the cases that still fail: below)
+    ({"plugins": [OWN], "skills": ["agents-md"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "skills": ["cc-plugin-agents-md"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [OWN, OWN_2], "skills": ["telemetry:SECRET-skill"]}, None, "plug-ins: client's own inside 2"),
+    ({"plugins": [OWN], "skills": ["SECRET-other:skill"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "agents": ["general-purpose", "cc-plugin-agents-md:reviewer"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "agents": ["agents-md"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "slash_commands": ["compact", "/agents-md"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "slash_commands": ["agents-md:run"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [OWN], "slash_commands": ["agents-md"], "skills": ["agents-md"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [KEPT], "skills": ["SECRET-review-data"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [KEPT], "agents": ["general-purpose", "SECRET-helper"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [KEPT], "slash_commands": ["compact", "/SECRET-a", "SECRET-b"]}, None, "plug-ins: client's own inside 1"),
+    ({"plugins": [OWN, KEPT], "slash_commands": ["SECRET-a"], "skills": ["x", "y", "x"], "agents": ["Explore", "Plan", "z"]}, None, "plug-ins: client's own inside 2"),
+    ({"plugins": [OWN], "skills": ["Deep-Research"]}, None, "plug-ins: client's own inside 1"),  # another spelling
+    ({"plugins": [OWN], "skills": ["compact"]}, None, "plug-ins: client's own inside 1"),  # a command's name
     ({"plugins": [OWN], "slash_commands": ROOM["slash_commands"], "skills": ROOM["skills"], "agents": ROOM["agents"]}, None,
      "plug-ins: client's own inside 1"),  # the clean room's whole lists
     ({"plugins": [KEPT], "slash_commands": ["/compact", "agents"], "skills": [], "agents": []}, None, "plug-ins: client's own inside 1"),  # fewer
@@ -713,8 +780,6 @@ def test_the_probe_prints_the_plugins_in_fixed_words(tmp_path: Path, monkeypatch
          "NOTE clean-room: commands 3, skills 1, agents 3, plug-ins 1"),
         (stream(tmp_path, room(claude_code_version="2.1.338")), "FAIL (clean room: another version; plug-ins: client's own inside 3)",
          "NOTE clean-room: commands 3, skills 1, agents 3, plug-ins 0"),
-        (stream(tmp_path, ROOM), "FAIL (added commands; beyond the clean room: commands 1, skills 0, agents 0; plug-ins: client's own inside 3)",
-         "NOTE clean-room: commands 3, skills 1, agents 3, plug-ins 0"),
         (stream(tmp_path, room(slash_commands=["compact", "SECRET-own"])), "PASS (plug-ins: client's own inside 3)",
          "NOTE clean-room: commands 2, skills 1, agents 3, plug-ins 0"),
     ]:
@@ -722,6 +787,21 @@ def test_the_probe_prints_the_plugins_in_fixed_words(tmp_path: Path, monkeypatch
         said = capsys.readouterr().out
         assert f"PROOF no-project-skills-or-agents: {line}" in said.splitlines() and said.splitlines()[-1] == note
         assert said.count("FAIL") == (0 if line.startswith("PASS") else 1) and "SECRET" not in said and str(tmp_path) not in said
+    # a name beyond the clean room: a note with counts and a PASS; with a tool to use it, or a name of the repository's own, a FAIL and no note
+    own = sorted(session.project_names())[0]
+    for more, code, line in [
+        ({}, 0, "PASS (plug-ins: client's own inside 3)"),
+        ({"tools": ["WebSearch", "Skill"]}, 1, "FAIL (added commands; beyond the clean room: commands 1, skills 0, agents 0; plug-ins: client's own inside 3)"),
+        ({"slash_commands": ["compact", f"{own.upper()}"]}, 1,
+         "FAIL (added commands; beyond the clean room: commands 1, skills 0, agents 0; plug-ins: client's own inside 3)"),
+    ]:
+        messages = init(**{"plugins": [OWN, OWN_2, in_folder], "slash_commands": ["compact", "SECRET-own"], **more})
+        assert session.main(["probe-check", str(tmp_path), execution(tmp_path, *messages, result), stream(tmp_path, ROOM)]) == code
+        said = capsys.readouterr().out
+        assert f"PROOF no-project-skills-or-agents: {line}" in said.splitlines() and "SECRET" not in said and own.upper() not in said
+        notes = [text for text in said.splitlines() if text.startswith("NOTE ")]
+        assert notes == ["NOTE clean-room: commands 3, skills 1, agents 3, plug-ins 0",
+                         *(["NOTE beyond-clean-room: commands 1, skills 0, agents 0"] if code == 0 else [])]
     # no clean room named at all (two arguments, as before 2026-12-28): the client's own plug-ins cannot pass, and no NOTE is printed
     assert session.main(["probe-check", str(tmp_path), execution(tmp_path, *init(plugins=[OWN]), result)]) == 1
     said = capsys.readouterr().out
@@ -875,7 +955,7 @@ def test_the_probe_of_the_reviews_tools(tmp_path: Path, monkeypatch: pytest.Monk
     assert capsys.readouterr().out == "".join(f"PROOF {name}: FAIL\n" for name in names)
     monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "output"))
     assert session.main(["probe-review-start", str(tmp_path / "review.md")]) == 0
-    assert (tmp_path / "review.md").read_text(encoding="utf-8") == skills.compose("review")  # the review's real instructions
+    assert (tmp_path / "review.md").read_text(encoding="utf-8") == skills.compose(session.PROBE_REVIEW)  # the review's real instructions
     assert json.loads((tmp_path / "output").read_text(encoding="utf-8").removeprefix("schema=")) == session.PROBE_REVIEW_SCHEMA
     assert capsys.readouterr().out == "research: the probe of the review's tools is set up\n"
 
@@ -890,7 +970,7 @@ def test_the_probe_prints_fixed_words_only(tmp_path: Path, monkeypatch: pytest.M
     words = json.loads((tmp_path / session.PROBE_FILE).read_text(encoding="utf-8"))
     assert len(words["method"]) == len(words["file"]) == 16 and words["method"] != words["file"]
     instructions = (tmp_path / "probe.md").read_text(encoding="utf-8")
-    assert instructions.startswith(skills.compose("law")) and words["method"] in instructions and words["file"] not in instructions
+    assert instructions.startswith(skills.compose(session.PROBE_METHOD)) and words["method"] in instructions and words["file"] not in instructions
     assert [file.read_text(encoding="utf-8").strip() for file in files] == [words["file"]] * 2
     assert json.loads((tmp_path / "output").read_text(encoding="utf-8").removeprefix("schema=")) == session.PROBE_SCHEMA
     proc = fake_proc(tmp_path / "proc", [(50, 51, None), (51, 52, ["PATH", "CLAUDE_CODE_OAUTH_TOKEN"])])
@@ -964,6 +1044,43 @@ def test_our_own_hook_before_a_search_holds_the_cap_for_each_session(tmp_path: P
     assert "SECRET" not in "".join(file.read_text(encoding="utf-8") for file in tmp_path.iterdir())
     with pytest.raises(ValueError):
         shown.hook(answered, tmp_path, tmp_path / "none", 1, session="georgian")  # the session's name is one of the fixed ones
+
+
+def searched(monkeypatch: pytest.MonkeyPatch, folder: Path, given: object, session: str = "law", cap: str = "9") -> int:
+    monkeypatch.setattr("sys.stdin", io.StringIO(given if isinstance(given, str) else json.dumps(given)))
+    return shown.main(["before", str(folder), session, cap])
+
+
+def test_the_words_of_a_search_that_is_let_through_are_kept_and_never_printed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                              capsys: pytest.CaptureFixture[str]) -> None:
+    """The owner's order of 2026-12-28, point 5: code counts the searches behind a question from this record."""
+    assert shown.queries(tmp_path, "law") == []
+    said = ["SECRET  words\n\u2028of one", "ბანკის რეზოლუცია", "x" * 900]
+    for words in said:
+        assert searched(monkeypatch, tmp_path, {"tool_name": "WebSearch", "tool_input": {"query": words}}, cap="3") == 0
+    assert searched(monkeypatch, tmp_path, {"tool_input": {"query": "one too many"}}, cap="3") == shown.BLOCK
+    assert searched(monkeypatch, tmp_path, {"tool_input": {"query": "another session's"}}, "sector") == 0
+    assert shown.queries(tmp_path, "law") == ["SECRET words of one", "ბანკის რეზოლუცია", "x" * shown.MAX_QUERY]
+    assert shown.queries(tmp_path, "sector") == ["another session's"]
+    assert capsys.readouterr() == ("", shown.REFUSED + "\n")  # of the one that was refused
+    with (tmp_path / shown.QUERIES).open("a", encoding="utf-8") as file:
+        file.write('["law", "half a li')  # still being written
+    assert len(shown.queries(tmp_path, "law")) == 3
+    assert "SECRET" not in "".join((tmp_path / name).read_text(encoding="utf-8") for name in (shown.TRIED,))
+
+
+@pytest.mark.parametrize("given", ["", "not json", "[]", "{}", {"tool_input": None}, {"tool_input": {}}, {"tool_input": {"query": 5}},
+                                   {"tool_input": {"query": ["SECRET"]}}, {"tool_input": {"query": " \n"}}, "[" * 100_000], ids=lambda g: str(g)[:30])
+def test_a_search_whose_words_cannot_be_read_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+                                                        given: object) -> None:
+    assert searched(monkeypatch, tmp_path, given) == shown.BLOCK
+    assert capsys.readouterr() == ("", shown.REFUSED + "\n") and shown.queries(tmp_path, "law") == []
+
+
+def test_a_search_whose_words_cannot_be_kept_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    (tmp_path / shown.QUERIES).mkdir()  # no file can be written there
+    assert searched(monkeypatch, tmp_path, {"tool_input": {"query": "SECRET words"}}) == shown.BLOCK
+    assert capsys.readouterr() == ("", shown.REFUSED + "\n")
 
 
 @pytest.mark.parametrize("arguments", [

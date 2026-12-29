@@ -305,6 +305,39 @@ def test_a_request_outside_the_form_is_refused(s, fields: dict) -> None:
     s.refused(REQUEST, request(owner, **fields), error=WRONG)
 
 
+FOCUS = f"insert into {REQUESTS} (created_by, mode, country, topic, focus) values (%s, 'overview', 'Uzbekistan', 'supervision', %s) returning focus"
+
+
+@pytest.mark.parametrize("focus", [None, "x", "Who pays into the fund, and what happens when it is not enough?", "ვინ იხდის?", "x" * 400], ids=str)
+def test_what_interests_the_owner_most_is_stored_and_read_by_him_and_the_job(s, focus: str | None) -> None:
+    owner = become(s, "owner")
+    assert s.rows(FOCUS, (owner, focus)) == [(focus,)]
+    s.role(JOB)
+    assert s.rows(f"select focus from {REQUESTS}") == [(focus,)]
+
+
+@pytest.mark.parametrize("focus", ["", "   ", "x" * 401, "two\nlines", "a\ttab"], ids=ascii)
+def test_a_focus_outside_the_form_is_refused(s, focus: str) -> None:
+    s.refused(FOCUS, (become(s, "owner"), focus), error=WRONG)
+
+
+def test_the_focus_opens_nothing_new(s) -> None:
+    """The table's own rights cover the column: an outsider saves and reads none, and nobody changes one."""
+    owner, _ = saved(s)
+    for who in OUTSIDERS:
+        uid = become(s, who)
+        s.refused(FOCUS, (uid or owner, "mine"))
+        if who in NO_GRANT:
+            s.refused(f"select focus from {REQUESTS}")
+        else:
+            assert s.rows(f"select focus from {REQUESTS}") == []
+    s.user(owner)
+    s.refused(f"update {REQUESTS} set focus = 'other'")
+    s.admin()
+    s.refused(f"update {REQUESTS} set focus = 'other'", error=psycopg.errors.RaiseException)
+    assert s.rows("select count(*) from pg_attribute where attrelid = %s::regclass and attacl is not null", (REQUESTS,)) == [(0,)]
+
+
 def test_a_refused_report_has_one_reason_of_the_list_and_no_body(s) -> None:
     _, rid = saved(s)
     s.role(JOB)
@@ -340,7 +373,7 @@ def test_prepare_reads_a_request_with_its_real_sql(s) -> None:
     s.role(JOB)
     assert prepare.read_request(s.conn, str(rid), "overview") == {
         "id": str(rid), "mode": "overview", "language": "en", "country": "Uzbekistan", "topic": "supervision", "own_topic": None,
-        "standards": []}
+        "standards": [], "focus": None}
     with pytest.raises(prepare.Stop, match="no saved request"):
         prepare.read_request(s.conn, str(uuid.uuid4()), "overview")
     with pytest.raises(prepare.Stop, match="the other mode"):

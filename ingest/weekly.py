@@ -3,7 +3,8 @@ them for the regulatory kind, whose helpers and stored tables it uses.
 
     python -m ingest.weekly prepare <folder> <state.json>
         The run's request (ISSUE_KIND=weekly, ISSUE_ORIGIN, ISSUE_PERIOD, ISSUE_REQUEST from the environment; the period is
-        the week's Friday, YYYY-MM-DD, or empty for the last finished week), the week's facts, the candidates, the
+        the week's Friday, YYYY-MM-DD, or empty for the last finished week; a stored request of the site may hold the
+        owner's own dates instead, 3 to 31 days), the week's facts, the candidates, the
         reading; then the writer's files in <folder> and, outside it, <state.json> for the guard step.
     python -m ingest.weekly guard <state.json> <execution file> [<second execution file>] [--feedback <file>]
         With --feedback: check the first answer; if it gets the retry, write the list and set the output `retry=true`.
@@ -35,14 +36,16 @@ from ingest.newsletter_guard import sources_by_id
 from ingest.newsletter_sources import Reading, SourceRecord, SourcesRead, clean_text, read_sources
 from ingest.newsletter_terms import NOT_SUMMARISED
 from ingest.weekly_candidates import Candidates, Cause, Post, causes_for_writer, choose, load_items
-from ingest.weekly_facts import (Week, build, closes_are_stored, day_text, has_material, last_finished_week,
+from ingest.weekly_facts import (OwnDates, Week, build, closes_are_stored, day_text, has_material, last_finished_week,
                                  read_inputs as read_facts, release_links)
 from ingest.weekly_guard import Judgement, Weekly, judge, public_lines, write_feedback
 from ingest.weekly_render import body as render
 
 KIND = "weekly"
+Period = Week | OwnDates
 NO_MATERIAL = "no material"
 NOT_FINISHED = "the closes of the week's last trading day are not stored yet"
+NOT_STORED = "the closes are not stored up to the last day of the period yet"
 FIRST_ANSWER = "weekly-first-answer.json"  # as newsletter.FIRST_ANSWER: both attempts write one and the same file
 
 Json = dict[str, Any]
@@ -59,11 +62,12 @@ class Inputs:
 
 @dataclass(frozen=True)
 class Request:
-    """The stored row of markets.issue_requests that the run works from; its period is Saturday to Friday."""
+    """The stored row of markets.issue_requests that the run works from; its period is Saturday to Friday, or the
+    owner's own dates."""
 
     id: str
     origin: str
-    week: Week
+    week: Period
 
 
 def _week(friday: dt.date, now: dt.datetime) -> Week:
@@ -74,6 +78,22 @@ def _week(friday: dt.date, now: dt.datetime) -> Week:
     if week.end > now:
         raise Stop("the week of the period has not ended")
     return week
+
+
+def _stored_period(origin: str, first: dt.date, last: dt.date, now: dt.datetime) -> Period:
+    """What the two days of a stored request mean. Saturday to Friday of a week that is over is that week, however it
+    was chosen; any other pair is the owner's own dates, which only a `generated` request may hold."""
+    if last.weekday() == 4 and (last - first).days == 6 and Week(last).end <= now:
+        return Week(last)
+    if origin != "generated":
+        raise Stop("the stored request does not agree with the inputs")
+    try:
+        period = OwnDates(first, last)
+    except ValueError:
+        raise Stop("the stored dates are not a period of 3 to 31 days") from None
+    if last > now.date():
+        raise Stop("the last day of the period has not come yet")
+    return period
 
 
 def read_inputs(env: Mapping[str, str], now: dt.datetime) -> Inputs:
@@ -110,8 +130,8 @@ def open_request(conn: Any, inputs: Inputs, now: dt.datetime) -> Request:
     kind, origin, start, end, _, links, _ = row
     if (kind, origin) != (KIND, inputs.origin):
         raise Stop("the stored request does not agree with the inputs")
-    week = _week(end, now)
-    if start != week.start.date() or inputs.is_given and week != inputs.week:
+    week = _stored_period(origin, start, end, now)
+    if inputs.is_given and week != inputs.week:
         raise Stop("the stored request does not agree with the inputs")
     if links:
         raise Stop("the request holds links of the owner, which this version cannot read yet")
@@ -136,7 +156,8 @@ def save_state(path: Path, run: Run) -> None:
 def load_state(path: Path) -> Run:
     state = json.loads(path.read_text(encoding="utf-8"))
     request, chosen, sources = state["request"], state["chosen"], state["sources"]
-    week = Week(dt.date.fromisoformat(request["week"]["friday"]))
+    days = {name: dt.date.fromisoformat(day) for name, day in request["week"].items()}
+    week = Week(**days) if "friday" in days else OwnDates(**days)
     return Run(Request(request["id"], request["origin"], week), state["facts"], state["release_links"], state["items"],
                Candidates(tuple(Cause(**_dated(c)) for c in chosen["causes"]),
                           *(tuple(Post(**_dated(p)) for p in chosen[n]) for n in ("posts", "withheld"))),
@@ -176,7 +197,7 @@ def write_writer_files(folder: Path, run: Run) -> int:
         _write(folder / name, texts)
     has_market = bool(run.facts["series"])
     _write(folder / INDEX, {
-        "week": run.request.week.text,
+        "period" if isinstance(run.request.week, OwnDates) else "week": run.request.week.text,
         "parts": [*(["market"] if has_market else []), *(["ai"] if posts else [])],
         "facts": {name: run.facts[name] if has_market else [] for name in ("series", "releases")},
         "causes": causes_for_writer(run.chosen.causes) if has_market else [],
@@ -210,7 +231,7 @@ def store(conn: Any, run: Run, *, reason: str | None = None, model: str | None =
     used, week = set(used), run.request.week
     with conn.transaction():
         issue = conn.execute(SQL_ISSUE, (
-            run.request.id, KIND, week.start.date(), week.friday, run.request.origin,
+            run.request.id, KIND, week.first, week.last, run.request.origin,
             "ok" if reason is None else "rejected", reason, model, week.title, _json(body), _json(shortlist),
             _json(run.facts), facts_hash(run.facts) if run.facts is not None else None, _json(usage or {}))).fetchone()[0]
         for n, r in enumerate(records, 1):
@@ -251,7 +272,7 @@ def prepare(folder: Path, state: Path) -> int:
             found = read_facts(conn, run.request.week)
             run = replace(run, facts=build(found), release_links=release_links(found))
             if not closes_are_stored(found):
-                raise Stop(NOT_FINISHED)
+                raise Stop(NOT_STORED if isinstance(run.request.week, OwnDates) else NOT_FINISHED)
             items = load_items(conn, run.request.week)
         run = replace(run, items=len(items), chosen=choose(items))
         run = replace(run, sources=read_posts(run.chosen.posts))
@@ -264,6 +285,8 @@ def prepare(folder: Path, state: Path) -> int:
             raise Stop(NO_MATERIAL)
         files = write_writer_files(folder, run)
         save_state(state, run)
+        if isinstance(run.request.week, OwnDates):  # the workflow then adds ingest/weekly_own_dates.md to the instructions
+            _output("own_dates=true")
         print(f"weekly: {files} text files for the writer")
         return 0
     except Exception as exc:  # noqa: BLE001 — fail closed; see newsletter._why for what may be said
@@ -279,6 +302,12 @@ def _kind(run: Run) -> Weekly:
     return Weekly(run.facts, run.chosen.causes)
 
 
+def _output(line: str) -> None:
+    if out := os.environ.get("GITHUB_OUTPUT"):
+        with open(out, "a", encoding="utf-8") as f:
+            f.write(f"{line}\n")
+
+
 def _check_first(state: Path, run: Run, execution: str, feedback: Path) -> int:
     answer, _ = _answer(execution)
     result = judge([answer], sources_by_id(run.sources), _kind(run))
@@ -288,9 +317,7 @@ def _check_first(state: Path, run: Run, execution: str, feedback: Path) -> int:
     write_feedback(str(feedback), answer, result.verdict)
     Path(execution).replace(state.with_name(FIRST_ANSWER))
     print("first answer: " + "\n".join(public_lines(result.verdict)) + "\na second attempt gets the list")
-    if out := os.environ.get("GITHUB_OUTPUT"):
-        with open(out, "a", encoding="utf-8") as f:
-            f.write("retry=true\n")
+    _output("retry=true")
     return 0
 
 

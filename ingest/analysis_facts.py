@@ -5,6 +5,10 @@
   page shows only as a change or an amount it works out is not given. No number is computed here.
 - The headlines are those the page's own news block draws from, of the last 30 days, at most 30, and only of feeds
   marked "yes" (`WRITER_MAY_READ`; the record: section 5 of docs/domain/economy-central-asia-caucasus-sources.md).
+- A page whose own figures come from FRED and that has no news block (the United States, the euro area, the United
+  Kingdom, Japan; the owner's order of 2026-12-28, PLAN-0014's deviations) gets figures of other publishers, each to be said with its publisher ("from"), and
+  the headlines of its own authorities among the Radar's items ("newsSources"): only an authority whose terms are
+  marked "yes" for a writer (ingest/newsletter_terms.py), on its own site, and only what `official` lets through.
 - Before any call to the writer the run is refused when no figure may be given, or when the newest key figure is older
   than 18 months.
 
@@ -26,8 +30,9 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
-from ingest import country_news
+from ingest import country_news, newsletter_terms
 from ingest.digest_facts import item_id
 
 PAGES: dict[str, Any] = json.loads(
@@ -43,7 +48,6 @@ FEW_ITEMS = 3  # with fewer, the text says so
 MAX_AGE_MONTHS = 18
 
 # The one sentence about the news a text must hold, letter for letter; which one is true is decided here, by count.
-NOTE_NO_COUNTRY_NEWS = "No country news is stored for the United States."
 NOTE_NONE_STORED = "No country news was stored in the last 30 days."
 NOTE_NONE_USED = "No headline of the stored country news was used for this text."
 NOTE_FEW_STORED = "Little country news was stored in the last 30 days."
@@ -130,18 +134,40 @@ _GEORGIA_TOPICS = [
 ]
 
 
+# An authority's own release is about the economy, financial stability, the finance sector or central banking when the
+# country news' topic rule says so or one of these words stands in it; what concerns one person or one firm, a contest or
+# a calendar is left out, whatever its words.
+_OFFICIAL = re.compile(
+    r"\b(monetary policy|fomc|open market|economic projections|discount rate|beige book|stress tests?|capital|reserve balances"
+    r"|supervis\w+|financial stability|balance sheet|economy)\b", re.IGNORECASE)
+_NOT_NEWS = re.compile(
+    r"\b(enforcement (?:actions?|orders?)|approv\w+ of (?:the )?(?:applications?|notices?|proposals?) (?:by|from|of)|former employees?"
+    r"|winners?|challenge|schedules?|advisory council|(?:re)?appoint\w*|names?|holiday)\b", re.IGNORECASE)
+
+
+def official(title: str) -> bool:
+    return not _NOT_NEWS.search(title) and bool(_OFFICIAL.search(title) or country_news.classify(title, "")[1])
+
+
+def _may_give(country: str, item: Item) -> bool:
+    if COUNTRIES[country]["news"] == "official":
+        return (newsletter_terms.may_give_to_writer(item.source)
+                and newsletter_terms.covers(item.source, urlsplit(item.link).hostname or ""))
+    return may_give_to_writer(item.source)
+
+
 def _on_the_page(country: str, item: Item) -> bool:
     news = COUNTRIES[country]["news"]
     if news == "georgia":  # the page's two topics are the first two its rule tries, so either one matching is enough
         return (item.region == "georgia" and item.source in PAGES["georgiaNews"]["sources"]
                 and any(topic.search(item.title) for topic in _GEORGIA_TOPICS))
+    if news == "official":
+        return item.region == "global" and item.source in COUNTRIES[country]["newsSources"] and official(item.title)
     return (news == "country" and item.region == "em" and country in (item.countries or ())
             and item.topic_pass is True)
 
 
-def _note(country: str, given: int, withheld: int) -> str | None:
-    if COUNTRIES[country]["news"] == "none":
-        return NOTE_NO_COUNTRY_NEWS
+def _note(given: int, withheld: int) -> str | None:
     if given >= FEW_ITEMS:
         return None
     if given:
@@ -185,19 +211,21 @@ def build(country: str, rows: Sequence[Stored], items: Iterable[Item], now: dt.d
     since = now - dt.timedelta(days=NEWS_DAYS)
     shown = [i for i in items if i.published_at >= since and _on_the_page(country, i)]
     shown.sort(key=lambda i: (-i.published_at.timestamp(), i.link))
-    given = [i for i in shown if may_give_to_writer(i.source)][:MAX_ITEMS]
-    not_given = sum(not may_give_to_writer(i.source) for i in shown)
+    given = [i for i in shown if _may_give(country, i)][:MAX_ITEMS]
+    not_given = sum(not _may_give(country, i) for i in shown)
+    publisher = {f["id"]: f["from"] for f in page["figures"] if "from" in f}
     by_id = {item_id("n", i.link): i for i in given}
     facts = {
         "country": {"name": page["name"], "adjectives": page["adjectives"]},
         "figures": [
             {"id": id_, "name": r.name, "title": r.title, "units": r.units,
              "value_text": value_text(r.value, r.unit_symbol, digits), "period_text": period_text(r.day, r.frequency),
-             "frequency": frequency_text(r.frequency), "source": r.source_name, "forecast": forecast}
+             "frequency": frequency_text(r.frequency), "source": r.source_name, "forecast": forecast,
+             **({"say_source": publisher[id_]} if id_ in publisher else {})}
             for id_, r, digits, forecast in figures],
         "news": [{"id": id_, "title": i.title, "outlet": i.outlet, "date_text": day_text(i.published_at.astimezone(dt.UTC).date())}
                  for id_, i in by_id.items()],
-        "news_note": _note(country, len(by_id), not_given),
+        "news_note": _note(len(by_id), not_given),
     }
     keep = {
         "country": country,
@@ -228,6 +256,12 @@ SQL_NEWS = (
     " where kind = 'news' and region in ('em', 'georgia') and region = %s and published_at >= %s"
     " order by published_at desc, link"
 )
+# the authorities' own releases, stored for the Radar
+SQL_OFFICIAL = (
+    "select link, title, publisher, source_id, published_at, region, countries, topic_pass from markets.feed_items"
+    " where kind = 'radar' and region = 'global' and source_id = any(%s) and published_at >= %s"
+    " order by published_at desc, link"
+)
 _REGIONS = {"country": "em", "georgia": "georgia"}
 
 
@@ -236,11 +270,10 @@ def read(conn: Any, country: str, now: dt.datetime) -> tuple[list[Stored], list[
     forecasts = [f["id"] for f in page["forecasts"]]
     wanted = list(dict.fromkeys([*page["key"], *(f["id"] for f in page["figures"]), *forecasts]))
     rows = [Stored(*r[:9], float(r[9])) for r in conn.execute(SQL_FIGURES, (wanted, forecasts)).fetchall()]
-    region = _REGIONS.get(page["news"])
-    if region is None:
-        return rows, []
     since = now - dt.timedelta(days=NEWS_DAYS)
-    return rows, [Item(*r) for r in conn.execute(SQL_NEWS, (region, since)).fetchall()]
+    if page["news"] == "official":
+        return rows, [Item(*r) for r in conn.execute(SQL_OFFICIAL, (page["newsSources"], since)).fetchall()]
+    return rows, [Item(*r) for r in conn.execute(SQL_NEWS, (_REGIONS[page["news"]], since)).fetchall()]
 
 
 def _from_database(country: str, now: dt.datetime) -> Built:

@@ -11,6 +11,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from ingest.research import roles
+
 _HERE = Path(__file__).parent
 
 
@@ -26,6 +28,7 @@ LABELS: dict[str, dict[str, str]] = _FORM["labels"]
 TEXTS: dict[str, dict[str, str]] = _FORM["texts"]
 REVIEW_REASONS: dict[str, dict[str, str]] = _FORM["review_reasons"]
 REFUSALS: dict[str, dict[str, str]] = _FORM["refusals"]
+RULES: dict[str, dict[str, str]] = _FORM["rules"]  # the check's own names of its rules → plain words
 GLOSSARY: list[dict[str, str]] = _read("glossary.json")
 GRADES: dict[str, Any] = _read("grades.json")
 # What the form stores as a request's topic (web/lib/research-request.ts; a test holds the two lists together).
@@ -87,6 +90,12 @@ OVERVIEW_READING = ("law", "sector", "assessments")
 COMPARISON_READING = tuple(f"comparison-{n}" for n in range(1, 7))  # 1–3 the first standard's groups, 4–6 the second's
 COMPARISON_COLUMNS = ("requirement", "law_says", "article", "mark", "gap", "source")
 _OTHER = ("review", "conclusions", "georgian")
+# The chapters of tasks.md that make the task of a session with a research plan
+_PLANNED = {roles.LEAD: ("common", "lead"), roles.LEAD_SECOND: ("common", "lead-second"), **dict.fromkeys(roles.READING, ("common", "questions")),
+            **dict.fromkeys(roles.LATER, ("common", "questions", "later")),
+            **dict.fromkeys(roles.REVIEWERS, ("common", "doubts")), roles.REVIEWER_AGAIN: ("common", "doubts", "doubts-again"),
+            roles.CORRECT: ("common", "correct"), roles.EDITOR: ("common", "editor"),
+            roles.MEASURE: ("common", "measure")}
 _ROW_FIELDS = ("article", "value", "date", "principle", "grade", "edition")
 
 # TOPICS is the general list; a subject's own list stands under "subjects" in the same file and is read with `topics`.
@@ -117,57 +126,60 @@ def session_parts(session: str) -> list[str]:
 
 def task(session: str) -> str:
     """The fixed task text of a session: what is common, how a reading session answers, and its own part."""
-    kind = _kind(session)
     chapters = {}
     for chapter in (_HERE / "tasks.md").read_text(encoding="utf-8").split("\n## ")[1:]:
         name, text = chapter.split("\n", 1)
         chapters[name.strip()] = text.strip()
-    names = ["common", kind] if kind in _OTHER else ["common", "reading", kind]
+    if session in _PLANNED:
+        names = _PLANNED[session]
+    else:
+        kind = _kind(session)
+        names = ("common", kind) if kind in _OTHER else ("common", "reading", kind)
     return "\n\n".join(chapters[name] for name in names)
 
 
 # ── schemas ────────────────────────────────────────────────────────────────────────────────────────────────────────
-def _object(**properties: Any) -> dict[str, Any]:
+def object_of(**properties: Any) -> dict[str, Any]:
     return {"type": "object", "additionalProperties": False, "required": list(properties), "properties": properties}
 
 
-def _or_null(schema: dict[str, Any]) -> dict[str, Any]:
+def or_null(schema: dict[str, Any]) -> dict[str, Any]:
     return {**schema, "type": [schema["type"], "null"], **({"enum": [*schema["enum"], None]} if "enum" in schema else {})}
 
 
-def _text(limit: int) -> dict[str, Any]:
+def text_of(limit: int) -> dict[str, Any]:
     return {"type": "string", "minLength": 1, "maxLength": limit}
 
 
-def _choice(*values: str) -> dict[str, Any]:
+def choice(*values: str) -> dict[str, Any]:
     return {"type": "string", "enum": list(values)}
 
 
-def _list(items: dict[str, Any], most: int, least: int = 0) -> dict[str, Any]:
+def list_of(items: dict[str, Any], most: int, least: int = 0) -> dict[str, Any]:
     return {"type": "array", "items": items, "minItems": least, "maxItems": most}
 
 
-_NUMBER = {"type": "integer", "minimum": 1}
+NUMBER = {"type": "integer", "minimum": 1}
 
 
 def _reading_schema(session: str) -> dict[str, Any]:
     statement = {
-        "part": _choice(*session_parts(session)),
-        "text": _text(900),
-        "level": _or_null(_choice("law", "regulation", "guidance")),
-        "documents": _list(_NUMBER, 6, 1),
-        "quotes": _list(_object(document=_NUMBER, text=_text(1_500), translation=_or_null(_text(2_500))), 4),
-        "row": _or_null(_object(name=_text(200), **{f: _or_null(_text(120)) for f in _ROW_FIELDS})),
+        "part": choice(*session_parts(session)),
+        "text": text_of(900),
+        "level": or_null(choice("law", "regulation", "guidance")),
+        "documents": list_of(NUMBER, 6, 1),
+        "quotes": list_of(object_of(document=NUMBER, text=text_of(1_500), translation=or_null(text_of(2_500))), 4),
+        "row": or_null(object_of(name=text_of(200), **{f: or_null(text_of(120)) for f in _ROW_FIELDS})),
     }
     if _kind(session) == "comparison":
-        statement["requirement"] = _object(id=_or_null(_text(20)), title=_or_null(_text(200)), mark=_choice(*MARKS),
-                                           gap=_or_null(_text(600)))
+        statement["requirement"] = object_of(id=or_null(text_of(20)), title=or_null(text_of(200)), mark=choice(*MARKS),
+                                           gap=or_null(text_of(600)))
     else:
-        statement["law"] = _or_null(_object(
-            title=_text(300), date=_or_null(_text(60)), version=_or_null(_text(120)),
-            read=_choice("original", "official translation", "unofficial translation"), text_date=_or_null(_text(60))))
-    return _object(statements=_list(_object(**statement), 80, 1), links=_list(_NUMBER, 10),
-                   not_found=_list(_text(200), 20))
+        statement["law"] = or_null(object_of(
+            title=text_of(300), date=or_null(text_of(60)), version=or_null(text_of(120)),
+            read=choice("original", "official translation", "unofficial translation"), text_date=or_null(text_of(60))))
+    return object_of(statements=list_of(object_of(**statement), 80, 1), links=list_of(NUMBER, 10),
+                   not_found=list_of(text_of(200), 20))
 
 
 def schema(session: str) -> dict[str, Any]:
@@ -175,22 +187,22 @@ def schema(session: str) -> dict[str, Any]:
     kind = _kind(session)
     if kind == "review":
         reasons = [r for r in REVIEW_REASONS if r != "not_reviewed"]  # that one only code uses
-        return _object(operations=_list(_object(op=_choice("remove", "mark"), id=_text(40), reason=_choice(*reasons),
-                                                other=_or_null(_text(40)), topic=_or_null(_text(40))), 500))
+        return object_of(operations=list_of(object_of(op=choice("remove", "mark"), id=text_of(40), reason=choice(*reasons),
+                                                other=or_null(text_of(40)), topic=or_null(text_of(40))), 500))
     if kind == "conclusions":
-        return _object(sentences=_list(_object(text=_text(900), rests_on=_list(_text(40), 12, 1)), 40, 1))
+        return object_of(sentences=list_of(object_of(text=text_of(900), rests_on=list_of(text_of(40), 12, 1)), 40, 1))
     if kind == "georgian":
-        return _object(texts=_list(_object(id=_text(40), text=_text(2_000), gap=_or_null(_text(1_500))), 600, 1))
+        return object_of(texts=list_of(object_of(id=text_of(40), text=text_of(2_000), gap=or_null(text_of(1_500))), 600, 1))
     return _reading_schema(session)
 
 
-_TYPES = {"object": dict, "array": list, "string": str, "integer": int, "null": type(None)}
+_TYPES = {"object": dict, "array": list, "string": str, "integer": int, "boolean": bool, "null": type(None)}
 
 
 def shape_problems(value: Any, wanted: dict[str, Any], where: str = "answer") -> list[str]:
     """Where a value differs from a schema of this module. The places only: never a word of the answer."""
     types = wanted["type"] if isinstance(wanted["type"], list) else [wanted["type"]]
-    if not any(isinstance(value, _TYPES[t]) and not isinstance(value, bool) for t in types):
+    if not any(isinstance(value, _TYPES[t]) and isinstance(value, bool) == (t == "boolean") for t in types):  # Python's True is an int
         return [f"{where}: not {' or '.join(types)}"]
     if value is None:
         return []
@@ -201,6 +213,8 @@ def shape_problems(value: Any, wanted: dict[str, Any], where: str = "answer") ->
         found.append(f"{where}: length")
     if isinstance(value, int) and value < wanted.get("minimum", value):
         found.append(f"{where}: too small")
+    if isinstance(value, int) and value > wanted.get("maximum", value):
+        found.append(f"{where}: too large")
     if isinstance(value, list):
         if not wanted["minItems"] <= len(value) <= wanted["maxItems"]:
             found.append(f"{where}: number of entries")

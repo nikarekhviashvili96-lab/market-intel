@@ -82,7 +82,7 @@ written to a log, fixture or file**; all feed fixtures of this plan hold made-up
   [[economy-central-asia-caucasus-sources]] (new section "Re-checked for PLAN-0013"): status, format, how the date is
   written — no titles. A feed that does not answer or is refused is left out of T2 and T4 and the owner is told.
   (REQ-1808) — verify: `bash .claude/hooks/py.sh tools/context_graph.py check docs/domain/economy-central-asia-caucasus-sources.md`
-- [ ] T2 — **The migration** of §2. Failing test first: `tests/db/test_country_news.py` (CI) — the 11 sources and
+- [x] T2 — **The migration** of §2. Failing test first: `tests/db/test_country_news.py` (CI) — the 11 sources and
   their flags; the two columns refuse another country code; `ingest_writer` inserts; of the new sources' items a viewer reads only
   `eurasianet` and `rferl`; updating `timesca` to shareable is refused. **One existing assertion changes:** the exact set
   of source ids a viewer reads in `tests/db/test_access.py` gains the 11 ids — additions only. (The owner-only ids belong
@@ -121,7 +121,7 @@ written to a log, fixture or file**; all feed fixtures of this plan hold made-up
 
 ### PR 3 — the pages (`em-news-page`, after PR 2 and step B's pages)
 
-- [ ] T6 — **Stop if step B's five entries and the page order of pull request #188 are not on `main`.** **Country news
+- [x] T6 — **Stop if step B's five entries and the page order of pull request #188 are not on `main`.** **Country news
   on the five pages.** The entry's news may name a country code; the page reads `region='em'`,
   that code, `topic_pass`, last 30 days, newest 8, through the kept reader (by role, ADR-0104), **with the country code
   in its key** (`cachedFeed` in `web/lib/cached.ts` keys on kind, sources, limit and region only, and all five use `em`:
@@ -132,7 +132,7 @@ written to a log, fixture or file**; all feed fixtures of this plan hold made-up
   for two countries, and the test opens one after the other and finds only its own; `web/e2e/economy.spec.ts` "country
   news" (owner all three, viewer N1 only, nothing of N2/N3 in the viewer's raw answer). (REQ-1808, REQ-1809; AC-1810)
   — verify: `npm --prefix web run test -- economy-template`; `cd web && npm run --silent e2e -- e2e/economy.spec.ts`
-- [ ] T7 — **Stop if step B's entries and the page order of #188 are not on `main`.** **Georgia: two topics.** Its entry says which topics its country page shows ("Economy & finance",
+- [x] T7 — **Stop if step B's entries and the page order of #188 are not on `main`.** **Georgia: two topics.** Its entry says which topics its country page shows ("Economy & finance",
   "Banking"); News → Georgia unchanged; the page's description text says two topics; 30-day window, 5 shown, more read
   so that five can be found. The assertion on Georgia's recorded headlines in the "nothing lost" test changes as
   AC-1810 requires — named in the pull request; the record file is not edited. (REQ-1809; AC-1810) — verify:
@@ -210,5 +210,6 @@ Every task is ticked; CI green; `verifier` → `VERDICT: pass`; the owner has se
 - 2026-12-25 — T2: the migration is `20261225000700_spec0018_country_news.sql` (numbers 000400 to 000600 are kept for PLAN-0010, PLAN-0008 and PLAN-0012, so it merges after them). In three rows of §2 "Terms not found" reads "Terms not found on 2026-12-22": section 5 of [[economy-central-asia-caucasus-sources]] records that a rules page of Kursiv Media was found on 2026-12-25. Nothing else differs from §2, and no flag.
 - 2026-12-25 — T4: the country outlets are read as News → Investing's are (main changed after this plan was written, #210): https on the outlet's own site only, a size limit, 60 seconds an outlet and 75 seconds for all, and an item whose link is on another site is dropped and counted in the log line. So no country feed can take a regulator's row.
 - 2026-12-25 — T4: "the existing feed tests stay as they are" could not hold for three assertions that list every source of the run in order (`tests/test_google_news_store.py`, `tests/test_investing_feeds_parse.py`, `tests/test_investing_feeds_hostile.py`): the eleven ids are added at the end, and the stand-in database knows the new statement; nothing is taken out. `tests/test_feeds_run_unchanged.py` leaves the eleven ids out of its comparison; its record is untouched. A second record, of every source with Investing's included, was made from the code before the change and committed first (`tests/test_feeds_run_unchanged_country.py`).
+- 2026-12-28 — boxes ticked after the fact, each with its proof on `main` (the owner's order of the day, D-730): T2 — #217 (d85e5c5), eight sources after the owner's cut; T6 and T7 — #243 (b81798a). Left open: T5 (merged, #218; which outlets stored nothing is not written down), T8 (the owner's look).
 - 2026-12-25 — three outlets left out, the owner's words: "Country news: leave out APA, RFE/RL and Azatutyun. Take them out of the reader and also out of the migration before it is merged, with their tests and the plan's deviation line. Do not look for another way to read them." So eight outlets are read, not eleven, and one of them (Eurasianet) is shareable; wherever this plan says 11 sources, 12 addresses or names those three, read it so. The same day, after the review: Kursiv Media's row carries its rules page and its words ("strictly for personal and non-commercial purposes") instead of "Terms not found"; it stays owner only.
 - 2026-12-26 — **the owner's order "New design for the whole site" changes the look and the place of this plan's news block** ([the order, word for word](../../design/OWNER-ORDER-2026-12-26.md); "Record it there and in the plans that rely on them."): "COUNTRY PAGES, one template … Then the rest of the data in the same cards, then news, then sources." and "Every block is a card: card fill, 1 px line on all four sides, radius 14, padding 20-22 px, no shadow. … Rows inside a card are parted by a 1 px line." So the news still stands below the data and above the sources, now as a card of the new look (the line of 2026-12-25 above said "its look unchanged"; the order of 2026-12-26 is the later word). The feeds, the rule, what is stored and who sees it are not changed. The template is rebuilt in the order's pull request 2 (the three are tasks D-179, D-180 and D-181 in `tasks/todo.md`). SPEC-0018 was reopened the same day (REQ-1801) and waits for the owner's approval. No box of this plan is ticked or unticked by this line.

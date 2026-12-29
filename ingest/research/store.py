@@ -24,7 +24,7 @@ from typing import Any
 
 import httpx
 
-from ingest.research import check, extract, fetch, form, hosts, joined, prepare, review, sealed
+from ingest.research import check, extract, fetch, form, hosts, joined, measure, plan, prepare, report, review, roles, sealed, shown
 
 MAX_RESULT = 60_000_000  # bytes; a run hands its sessions at most some millions of characters
 # An Overview's three reading sessions open at most fetch.MAX_DOCUMENTS each (ADR-0116 §8): 36. The entries of the result's
@@ -35,8 +35,15 @@ MAX_REFUSED_MORE = 1_000_000  # the count of refused addresses that are not name
 MAX_TABLES = 20_000  # table stretches of one document: extract.MAX_ENTRIES
 # Characters of the stored body as JSON. The specification names no size for the body; this is about four times the
 # 720,000 characters an Overview's three reading sessions may read (3 × 240,000, ADR-0116 §8) — a body's quotes are words
-# of what was read, and its statements are shorter than their quotes.
+# of what was read, and its statements are shorter than their quotes. In the list of what the check left out a quote may be
+# invented, so there it is cut (check.MAX_LEFT_OUT_QUOTE).
 MAX_BODY = 3_000_000
+# The same for a run with a research plan: what its nine reading sessions and the one that corrects may open and read
+# (roles.LIMITS), 250 documents and 1,410,000 characters. A quotation stands twice in that body, in the page's part and in
+# the record, and each of its statements is shorter than its quotations: four times the characters again.
+MAX_PLANNED_DOCUMENTS = sum(roles.LIMITS[name].documents for name in (*roles.ROUNDS, roles.CORRECT))
+MAX_PLANNED_BODY = 4 * sum(roles.LIMITS[name].characters for name in (*roles.ROUNDS, roles.CORRECT))
+MAX_SEARCHES = 500  # of a whole run; the sessions' own caps allow under 250
 SQL_INSERT = (
     "insert into markets.research_reports (request_id, status, reason, model, body, documents)"
     " values (%s, %s, %s, %s, %s, %s)"
@@ -52,6 +59,7 @@ class Row:
     body: dict[str, Any] | None = None
     documents: list[dict[str, Any]] = field(default_factory=list)
     counts: str = ""
+    log: tuple[str, ...] = ()  # what the check counted, for the public log: fixed words and numbers (check.counted)
 
 
 # ── what was read ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -94,8 +102,8 @@ def _tables(value: Any, length: int) -> tuple[tuple[int, int], ...]:
     return tuple(found)
 
 
-def _record(result: Mapping[str, Any]) -> check.Record:
-    for name, most in (("documents", MAX_DOCUMENTS), ("unreadable", MAX_DOCUMENTS), ("refused", check.MAX_REFUSED)):
+def _record(result: Mapping[str, Any], most_documents: int = MAX_DOCUMENTS) -> check.Record:
+    for name, most in (("documents", most_documents), ("unreadable", most_documents), ("refused", check.MAX_REFUSED)):
         if not isinstance(result[name], list) or len(result[name]) > most:
             raise ValueError("more than a run can open")
     if _number(result["refused_more"], 0) > MAX_REFUSED_MORE:
@@ -138,6 +146,67 @@ def as_request(request: Mapping[str, Any]) -> check.Request:
                          {name: prepare.requirements(name) for name in request["standards"]}, request["topic"])
 
 
+def _opened_documents(result: Mapping[str, Any], record: check.Record) -> list[dict[str, Any]]:
+    times = {d["number"]: _time(d["opened_at"]) for d in result["documents"]}
+    return [{"address": d.address, "title": d.title, "time": times[n], "label": d.label, "language": d.language, "refused": d.refused}
+            for n, d in record.documents.items()]
+
+
+# ── a run with a research plan ─────────────────────────────────────────────────────────────────────────────────────
+def _given(value: Any, made: plan.Plan) -> dict[str, list[str]]:
+    """Who was given which questions: the first round exactly as the plan shares them out, later ones questions of it."""
+    known = {q["id"] for q in made.questions}
+    if not isinstance(value, dict) or not set(roles.READING) <= set(value) <= set(roles.ROUNDS):
+        raise ValueError("not the sessions of a run")
+    for session, ids in value.items():
+        if not isinstance(ids, list) or not all(isinstance(q, str) and q in known for q in ids) or len(set(ids)) != len(ids):
+            raise ValueError("not questions of the plan")
+    if any(value[session] != [q["id"] for q in made.of(n)] for n, session in enumerate(roles.READING, 1)):
+        raise ValueError("not as the plan shares them out")
+    return value
+
+
+def _queries(value: Any, ran: Mapping[str, Any]) -> dict[str, list[str]]:
+    if not isinstance(value, dict) or not set(value) <= set(ran) & set(roles.SEARCHING) or not all(isinstance(q, list) for q in value.values()):
+        raise ValueError("no searches of the sessions")
+    if sum(map(len, value.values())) > MAX_SEARCHES:
+        raise ValueError("more searches than a run can make")
+    return {session: [_text(search, shown.MAX_QUERY) for search in searches] for session, searches in value.items()}
+
+
+def _usage(value: Any, ran: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    if not isinstance(value, dict) or set(value) != set(ran):
+        raise ValueError("not the use of the sessions")
+    for used in value.values():
+        if not isinstance(used, dict) or set(used) != {"usd", "turns", "ms"} or any(
+                x is not None and (type(x) not in (int, float) or not 0 <= x < 1e9) for x in used.values()):
+            raise ValueError("no numbers")
+    return value
+
+
+def _planned(result: Mapping[str, Any], request: Mapping[str, Any]) -> Row:
+    """A report of form 2 (report.py). Its plan came from a machine that had read outside pages: it is checked again."""
+    answers = result["answers"]
+    if request["mode"] != "overview" or not isinstance(answers, dict) or not set(answers) <= set(roles.ALL):
+        raise ValueError("not the answers of such a run")
+    if result["methods"] != joined.methods_of(answers):
+        raise check.Refused("method_differs")
+    model = _text(result["model"], 200)
+    if not model:
+        raise ValueError("no model")
+    made = plan.read(result["plan"])
+    given, queries, usage = _given(result["given"], made), _queries(result["queries"], answers), _usage(result["usage"], answers)
+    record = _record(result, MAX_PLANNED_DOCUMENTS)
+    judged = report.judged(answers, given, made, record, request)
+    body = {**report.body(judged, record, made, given, queries, usage, request["country"]), "methods": result["methods"], "review": []}
+    body["record"]["measure"] = measure.checked(result["measure"])
+    if len(json.dumps(body, ensure_ascii=False)) > MAX_PLANNED_BODY:
+        raise ValueError("a body larger than a run can write")
+    counts = body["record"]["counts"]
+    said = f"questions {counts['questions_answered']} of {counts['questions']}, {counts['words']} words, {counts['documents']} documents"
+    return Row("ok", None, model, body, _opened_documents(result, record), said, tuple(report.counted(body)))
+
+
 def _report(result: Mapping[str, Any], request: Mapping[str, Any]) -> Row:
     asked = as_request(request)
     methods = joined.methods(request)
@@ -162,12 +231,10 @@ def _report(result: Mapping[str, Any], request: Mapping[str, Any]) -> Row:
     body["review"] = [{"session": session, **op} for session in joined.reviews(request) for op in answers[session]["operations"]]
     if len(json.dumps(body, ensure_ascii=False)) > MAX_BODY:
         raise ValueError("a body larger than a run can write")
-    times = {d["number"]: _time(d["opened_at"]) for d in result["documents"]}
-    documents = [{"address": d.address, "title": d.title, "time": times[n], "label": d.label, "language": d.language, "refused": d.refused}
-                 for n, d in record.documents.items()]
+    documents = _opened_documents(result, record)
     counts = (f"{read.total} statements given, {report.failed} left out by the check, {len(report.removed)} removed by the review,"
               f" {len(documents)} documents")
-    return Row("ok", None, model, body, documents, counts)
+    return Row("ok", None, model, body, documents, counts, tuple(check.counted(report)))
 
 
 def judge(result: Any, request: Mapping[str, Any], run: str) -> Row:
@@ -176,13 +243,14 @@ def judge(result: Any, request: Mapping[str, Any], run: str) -> Row:
         if (result["request"], result["run"]) != (request["id"], run):
             raise ValueError("the result of another request or run")
         if result["reason"] is not None:
-            if result["reason"] not in ("plan_limit", "no_answer"):
+            if result["reason"] not in form.REFUSALS:  # a draft that was refused hands its own reason on (joined.keep_refusal)
                 raise ValueError("no reason of a run")
             return Row("refused", result["reason"])
-        return _report(result, request)
+        return _planned(result, request) if "plan" in result else _report(result, request)
     except check.Refused as exc:
-        return Row("refused", exc.reason if exc.reason in form.REFUSALS else "check_fault")
-    except (LookupError, TypeError, ValueError, AttributeError, ArithmeticError, RecursionError, fetch.NotRead, httpx.InvalidURL, prepare.Stop):
+        return Row("refused", exc.reason if exc.reason in form.REFUSALS else "check_fault", log=tuple(check.counted(exc.report)) if exc.report else ())
+    except (LookupError, TypeError, ValueError, AttributeError, ArithmeticError, RecursionError, fetch.NotRead, httpx.InvalidURL, prepare.Stop,
+            plan.PlanError):
         return Row("refused", "check_fault")
 
 
@@ -218,6 +286,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     except Exception as exc:  # noqa: BLE001 — nothing is stored; see `why` for what may be said
         print(f"research: stopped: {prepare.why(exc)}")
         return 1
+    for line in row.log:
+        print(f"research: {line}")
     if row.status == "refused":
         print(f"research: refused: {row.reason}")
         return 1

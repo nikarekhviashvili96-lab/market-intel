@@ -11,7 +11,7 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
-from ingest.research import form
+from ingest.research import form, roles
 
 FOLDER = Path(__file__).parent / "skills"
 KEYS = {"name", "version", "date", "status", "sessions", "sources"}
@@ -25,6 +25,13 @@ SESSION_SKILLS: dict[str, tuple[str, ...]] = {
     "review": ("skeptical-reviewer",),
     "conclusions": ("editor",),
     "georgian": ("editor",),
+    **dict.fromkeys((roles.LEAD, roles.LEAD_SECOND), ("lead-researcher",)),
+    **dict.fromkeys(roles.REVIEWING, ("passage-reviewer",)),
+    roles.CORRECT: ("legal-analyst",),
+    roles.EDITOR: ("report-editor",),
+    roles.MEASURE: (),  # its task says all of it
+    # one task for all of them: which kind of source answers a question, no session knows before it has read
+    **dict.fromkeys(roles.ROUNDS, ("legal-analyst", "sector-analyst", "standards-assessor")),
 }
 
 

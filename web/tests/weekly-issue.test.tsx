@@ -5,6 +5,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import IssueList from "@/app/components/issues/IssueList";
 import WeeklyIssueView from "@/app/components/issues/WeeklyIssueView";
+import { OWN_DATES_SECTION } from "@/lib/weekly-own-dates";
 import { parseWeeklyBody, parseWeeklyRow, weeklyCard, weeklyMinutes } from "@/lib/weekly-issue";
 
 afterEach(cleanup);
@@ -55,6 +56,15 @@ describe("the letter's page", () => {
     expect(item.querySelector("strong")!.textContent).toBe("Sample opening.");
     expect(within(item).getByTestId("weekly-practical").textContent).toBe("What is practical: Sample advice.");
     expect(item.textContent).toContain("Added by you");
+  });
+
+  it("a letter over the owner's own dates is named by them once and calls no part of itself a week", () => {
+    const week = "December 9 – 18, 2026";
+    render(<WeeklyIssueView issue={parseWeeklyRow({ ...ROW, title: `Letter — ${week}`, origin: "generated", period_start: "2026-12-09", body: { ...BODY, week } })!} portfolio={OWN_DATES_SECTION} />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Letter — December 9 – 18, 2026");
+    expect(screen.queryByTestId("weekly-week"), "the title says the dates already").toBeNull();
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["The markets in this period", "Your portfolio against its benchmark"]);
+    expect(screen.getByTestId("weekly-issue").querySelector("header")!.textContent + screen.getByTestId("weekly-portfolio").textContent!).not.toMatch(/this week|the week/i);
   });
 
   it("every source is a link in a new tab; a paragraph without one has no source line", () => {
@@ -110,9 +120,7 @@ describe("the list", () => {
 
   it("no letter yet", () => {
     render(<IssueList kind="weekly" issues={[]} />);
-    expect(screen.getByTestId("issues-empty").textContent).toBe(
-      "The first letter comes on Saturday 9 January 2027. Generate opens after the newsletter of 3 January has been checked.",
-    );
+    expect(screen.getByTestId("issues-empty").textContent).toBe("No letter yet. Generate the first one. The automatic Saturday letter comes later.");
   });
 
   it("the regulatory newsletter's empty words are as they were", () => {

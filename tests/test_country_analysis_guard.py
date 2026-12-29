@@ -114,11 +114,91 @@ def test_a_good_text_with_events_passes() -> None:
     assert G.check(answer, facts).problems == []
 
 
-def test_a_good_text_of_the_united_states_says_that_no_country_news_is_stored() -> None:
-    facts = facts_of("us", "Federal Reserve Bank of St. Louis", note=A.NOTE_NO_COUNTRY_NEWS)
-    assert rules(good("the United States", A.NOTE_NO_COUNTRY_NEWS), facts) == []
-    assert rules(good("the United States", None), facts) == ["news note"]
-    answer = good("the United States", A.NOTE_NO_COUNTRY_NEWS)
+def united_states() -> tuple[dict[str, Any], dict[str, Any]]:
+    """Two of its figures are to be said with their publisher, because the page shows FRED's."""
+    facts = facts_of("us", "Board of Governors of the Federal Reserve System - statistical releases")
+    for n, publisher in ((0, "IMF"), (1, "Federal Reserve")):
+        facts["figures"][n]["say_source"] = publisher
+    answer = good("the United States")
+    answer["sentences"][0]["text"] = "Inflation in the United States was 9.8% in November 2026, according to the IMF."
+    answer["sentences"][1]["text"] = "The policy rate is 15.75% as of Dec 1, 2026, by the figures of the Federal Reserve."
+    return answer, facts
+
+
+@pytest.mark.parametrize(("n", "publisher"), [(0, ", according to the IMF"), (1, ", by the figures of the Federal Reserve")])
+def test_a_figure_that_is_not_the_pages_is_said_with_its_publisher(n: int, publisher: str) -> None:
+    answer, facts = united_states()
+    assert G.check(answer, facts).problems == []
+    said = answer["sentences"][n]
+    said["text"] = said["text"].replace(publisher, "")
+    verdict = G.check(answer, facts)
+    assert verdict.rules == ["source"] and not verdict.rejects, "one second attempt, then refused"
+
+
+@pytest.mark.parametrize("sentence", [
+    s("Inflation was 9.8% in November 2026, and the IMF forecast for growth in 2026 is 5.9%.", figures=("CPI", "GDPF:2026")),
+    s("Inflation was 9.8% in November 2026 according to the Federal Reserve, and the policy rate was 15.75% on Dec 1, 2026"
+      " according to the IMF.", figures=("CPI", "RATE")),
+    s("Inflation was 9.8% in November 2026, according to the World Bank.", figures=("CPI",)),
+], ids=["the forecast's words are no publisher", "two publishers changed over", "another publisher"])
+def test_the_publisher_said_is_the_figures_own(sentence: dict[str, Any]) -> None:
+    answer, facts = united_states()
+    facts["figures"][2]["say_source"] = "World Bank"
+    answer["sentences"][3] = s("Real GDP growth was 6.5% in 2025, according to the World Bank.", figures=("GDP",))
+    assert G.check(answer, facts).problems == []
+    answer["sentences"][0] = sentence
+    assert rules(answer, facts) == ["source"]
+
+
+@pytest.mark.parametrize(("text", "figures"), [
+    ("The Federal Reserve raised its policy rate.", ()), ("The Federal Reserve cares about prices.", ()),
+    ("The Federal Reserve set the policy rate at 15.75% on Dec 1, 2026.", ("RATE",)),
+])
+def test_a_publisher_is_named_for_its_figure_only_never_as_one_that_acts(text: str, figures: tuple[str, ...]) -> None:
+    answer, facts = united_states()
+    answer["sentences"].append(s(text, "figure" if figures else "meaning", figures=figures))
+    assert "outside event" in rules(answer, facts)
+
+
+EURO = [("ECBDEPOSITRATE", "ECB deposit facility rate", "Key ECB Interest Rate: Deposit Facility", "2.00%", "Dec 27, 2026",
+         "European Central Bank - Data Portal statistics", "ECB"),
+        ("IMFCPIYOYEMU", "Euro area CPI, YoY", "Harmonised Index of Consumer Prices of the Euro Area", "2.1%", "Nov 2026",
+         "International Monetary Fund", "IMF")]
+
+
+@pytest.mark.parametrize(("text", "wrong"), [
+    ("The ECB deposit facility rate was 2.00% on Dec 27, 2026, according to the ECB.", []),
+    ("According to the ECB, the deposit facility rate in the euro area was 2.00% on Dec 27, 2026.", []),
+    ("The ECB deposit facility rate was 2.00% on Dec 27, 2026.", []),  # its own name says whose it is
+    ("The ECB's deposit facility rate was 2.00% on Dec 27, 2026, according to the ECB.", []),
+    ("The deposit facility rate was 2.00% on Dec 27, 2026.", ["source"]),
+    ("According to the IMF, the ECB deposit facility rate was 2.00% on Dec 27, 2026.", ["source"]),
+    ("The ECB deposit facility rate was 2.00% on Dec 27, 2026, according to the IMF.", ["source"]),
+    ("The ECB deposit facility rate was cut to 2.00% on Dec 27, 2026, according to the ECB.", ["movement"]),
+    ("The ECB deposit facility rate was left unchanged at 2.00% on Dec 27, 2026.", ["movement"]),
+    ("The ECB kept the deposit facility rate at 2.00% on Dec 27, 2026, according to the ECB.", ["outside event"]),
+    ("The Bank of England keeps the rate at 2.00% as of Dec 27, 2026, according to the ECB.", ["unknown name"]),
+])
+def test_the_ecbs_own_rate_is_said_by_its_name_with_the_ecb_as_its_publisher(text: str, wrong: list[str]) -> None:
+    facts = {"country": {"name": "Euro area", "adjectives": ["European"]}, "news": [], "news_note": None, "figures": [
+        {"id": i, "name": name, "title": title, "units": "Percent", "value_text": value, "period_text": period, "frequency": "daily",
+         "source": source, "forecast": False, "say_source": say} for i, name, title, value, period, source, say in EURO]}
+    long = "The level of prices matters for what households in the euro area can buy with their income, and for what banks earn."
+    answer = {"sentences": [s(text, figures=("ECBDEPOSITRATE",)), *[s(long, "meaning") for _ in range(5)]]}
+    assert [r for r in rules(answer, facts) if r != "length"] == wrong
+
+
+def test_a_sentence_may_begin_with_according_only_where_a_publisher_is_to_be_said() -> None:
+    answer, facts = united_states()
+    answer["sentences"][0]["text"] = "According to the IMF, inflation in the United States was 9.8% in November 2026."
+    assert G.check(answer, facts).problems == []
+    answer = good("Kazakhstan")
+    answer["sentences"][0]["text"] = "According to the IMF, inflation was 9.8% in November 2026."
+    assert rules(answer) == ["unknown name"], "the other countries are as before"
+
+
+def test_a_text_of_the_united_states_reports_no_event_without_a_headline() -> None:
+    answer, facts = united_states()
     answer["sentences"].append(s("The Senate passed a budget.", "event"))
     assert "event without a headline" in rules(answer, facts)
 

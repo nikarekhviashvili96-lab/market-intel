@@ -142,9 +142,8 @@ def test_editor_draft_holds_no_doubted_text():
 
 def test_conclusion_cites_marked():
     found = reviewed(op("mark", "s1"))
-    with pytest.raises(Refused) as caught:
-        check.check_conclusions({"sentences": [{"text": "The Bank acts.", "rests_on": ["s1"]}]}, found, review.editor_ids(found))
-    assert caught.value.reason == "conclusion_basis"
+    after = check.check_conclusions({"sentences": [{"text": "The Bank acts.", "rests_on": ["s1"]}]}, found, review.editor_ids(found))
+    assert not after.conclusions and after.problems == ["k1: basis of a conclusion"]
 
 
 # ── what did not fit ───────────────────────────────────────────────────────────────────────────────────────────────

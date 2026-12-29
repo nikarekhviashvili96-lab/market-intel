@@ -1,13 +1,13 @@
 "use client";
 
 // "New report" on Regulatory → Research (SPEC-0025 REQ-2502, AC-2502), the owner's alone. The form has one working button,
-// "Save request": it stores what is asked and shows the request's id. Nothing is started: Start comes with PLAN-0016 T8.
+// "Save request": it stores what is asked and shows the request's id. Nothing is started: Start stands under its card.
 // Comparison and Georgian are not offered yet. The route checks every field again.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import PendingButton from "@/app/components/PendingButton";
 import { buttonClass, Field, inputClass } from "@/app/portfolio/ui";
-import { COUNTRY_MAX, OWN_TOPIC_MAX, readRequest, TOPICS } from "@/lib/research-request";
+import { COUNTRY_MAX, FOCUS_MAX, OWN_TOPIC_MAX, readRequest, TOPICS } from "@/lib/research-request";
 import { cn } from "@/lib/utils";
 
 const ROUTE = "/api/research/request";
@@ -34,12 +34,13 @@ function Form({ onSaved }: { onSaved: (id: string) => void }) {
   const [country, setCountry] = useState("");
   const [topic, setTopic] = useState("resolution");
   const [own, setOwn] = useState("");
+  const [focus, setFocus] = useState("");
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
-    const request = readRequest({ mode: "overview", language: "en", country, topic, own_topic: own });
+    const request = readRequest({ mode: "overview", language: "en", country, topic, own_topic: own, focus });
     if ("error" in request) return setProblem(request.error);
     setSaving(true);
     setProblem(null);
@@ -72,6 +73,9 @@ function Form({ onSaved }: { onSaved: (id: string) => void }) {
             <input value={own} onChange={(e) => setOwn(e.target.value)} maxLength={OWN_TOPIC_MAX} autoComplete="off" aria-required className={CONTROL} />
           </Field>
         ) : null}
+        <Field label="What interests me most (optional)">
+          <textarea value={focus} onChange={(e) => setFocus(e.target.value)} maxLength={FOCUS_MAX} rows={3} autoComplete="off" className={cn(inputClass, "h-auto resize-y py-2 leading-snug")} />
+        </Field>
         <p className="text-xs text-muted-foreground">What you type here is sent to a web search when the report is made. Write nothing private or internal.</p>
       </div>
       <Only legend="Mode" name="mode" label="Overview" />

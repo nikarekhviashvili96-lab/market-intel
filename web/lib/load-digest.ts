@@ -1,7 +1,7 @@
 // SPEC-0008 REQ-805: the AI Digest and the news sentiment, read as the logged-in user through row-level security
 // (owner only — anyone else gets no rows and the cards stay hidden). Only digests the guard passed (`status = 'ok'`)
 // are shown; a rejected one stays in the table for the record, and the site keeps the last good one. The card's numbers
-// (tiles, VIX band, breadth, sentiment counts and net score) are the engine's, stored with each digest under
+// (tiles, VIX band, breadth, sentiment counts and net score — the score is stored and shown nowhere, owner 2026-12-28) are the engine's, stored with each digest under
 // `body.engine` by ingest/digest_panel.py; Claude wrote only the headline, the section texts, "watch next", the Market
 // read and the full digest. One digest per data date (REQ-811).
 import type { SupabaseClient } from "@supabase/supabase-js";

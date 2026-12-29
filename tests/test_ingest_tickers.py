@@ -181,15 +181,12 @@ def test_without_private_tickers_there_is_no_total_line_and_without_any_basis_no
     assert count_lines([], {"MSFT"}) == []
 
 
-def test_a_run_that_restates_a_private_ticker_prints_no_per_ticker_line() -> None:
-    """A restatement on a known date would name the ticker by its ex-date, and a full history by its length; the
-    ordinary window line (already unnamed) stays, and a public ticker's line is always printed."""
-    private = {"MSFT"}
-    assert shows_run_line("MSFT", price_run(21, 0), private, full=False) is True
-    assert shows_run_line("MSFT", price_run(2520, 3, restated=True), private, full=False) is False
-    assert shows_run_line("MSFT", price_run(2520, 3), private, full=True) is False  # the weekly check, the backfill
-    assert shows_run_line("MSFT", price_run(0, 0, restated=True, result="failed"), private, full=False) is False
-    assert shows_run_line("SPY", price_run(2520, 3, restated=True), private, full=True) is True
+def test_a_private_ticker_never_gets_a_line_of_its_own() -> None:
+    """A restatement on a known date would name it by its ex-date, a full history by its length, and the place of a line
+    among the public ones by the alphabet (the seven of ALWAYS_FETCHED are known names); a public ticker's line is always
+    printed."""
+    assert shows_run_line("MSFT", {"MSFT"}) is False
+    assert shows_run_line("SPY", {"MSFT"}) is True
 
 
 def test_the_fmp_comparison_reports_each_ticker_and_never_names_a_private_one() -> None:

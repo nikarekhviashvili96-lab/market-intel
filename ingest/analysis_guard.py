@@ -10,7 +10,8 @@ the counts-only public lines and the feedback file are the Digest's and the news
 - a number or a date is that of a figure or a headline the sentence itself names, with its unit and its sign;
 - a movement ("fell", "is rising") is refused without a headline: the writer is given one value of each figure, so
   nothing it was given shows one;
-- a forecast is said with the words "IMF forecast"; a figure with its period; the sentence about the news is the fixed
+- a forecast is said with the words "IMF forecast"; a figure with its period, and with its publisher where the facts ask
+  for it (`say_source`: the page itself shows another publisher's figure); the sentence about the news is the fixed
   one the facts name, letter for letter.
 
 Only a text without a fault is stored. A text whose sole faults are format faults gets one second attempt. A refused
@@ -46,7 +47,7 @@ ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9:._-]{0,63}")  # the facts' own ids are a
 MAX_WORDS = 170
 MIN_WORDS = 100
 MIN_WORDS_LITTLE_NEWS = 60  # with fewer than three headlines the text "may be shorter" (REQ-1810)
-FORMAT_RULES = frozenset({"length", "one sentence", "period"})  # one second attempt; still there → refused
+FORMAT_RULES = frozenset({"length", "one sentence", "period", "source"})  # one second attempt; still there → refused
 
 CAUSE = re.compile(
     r"\b(because|due to|owing to|thanks to|as a result|after|following|led to|leading to|leads to|caused|causing"
@@ -57,7 +58,7 @@ RATE_MOVE = re.compile(r"\brate (?:cut|hike)s?\b", re.IGNORECASE)
 MOVEMENT = re.compile(
     r"\b(rose|risen|fell|fallen|increased|decreased|declined|dropped|climbed|jumped|surged|soared|plunged|slipped|eased"
     r"|slowed|accelerated|weakened|strengthened|improved|worsened|deteriorated|recovered|doubled|tripled|halved"
-    r"|picked up|cooled"
+    r"|picked up|cooled|(?:is|are|was|were|been) (?:cut|raised|lowered|hiked|kept|held|left unchanged)"
     r"|(?:is|are|was|were|been|keeps?|kept) (?:still |now |also )?(?:rising|falling|increasing|decreasing|declining"
     r"|dropping|climbing|easing|slowing|accelerating|weakening|strengthening|improving|worsening|cooling))\b",
     re.IGNORECASE)
@@ -119,6 +120,28 @@ def _names(facts: Mapping[str, Any]) -> list[str]:
     return sorted({f[key] for f in facts["figures"] for key in ("name", "title", "source")}, key=len, reverse=True)
 
 
+def _publishers(facts: Mapping[str, Any]) -> set[str]:
+    """The names a figure is to be said with: only where the page shows another publisher's figures."""
+    return {f["say_source"] for f in facts["figures"] if "say_source" in f}
+
+
+def _without_names(text: str, names: Iterable[str]) -> str:
+    """The text without the names of figures and sources, also where a name's first word has an "'s"."""
+    for name in names:
+        first, _, rest = name.partition(" ")
+        whole = rf"{re.escape(first)}(?:['’]s)?\s{re.escape(rest)}" if rest else re.escape(name)
+        text = re.sub(rf"(?<!\w){whole}(?!\w)", " ", text)
+    return text
+
+
+def _without_attribution(text: str, publishers: Iterable[str]) -> str:
+    """The text without "according to the Federal Reserve": there the publisher is named for its figure and does nothing."""
+    for name in publishers:
+        text = re.sub(rf"\b(?:according to|(?:figures?|data|estimates?) (?:of|from|by)) (?:the )?{re.escape(name)}(?!\w)", " ",
+                      text, flags=re.IGNORECASE)
+    return text
+
+
 def _known_words(facts: Mapping[str, Any]) -> frozenset[str]:
     country = facts["country"]
     return ALWAYS | {w for text in (country["name"], *country["adjectives"], *_names(facts)) for w in _WORD.findall(text)}
@@ -127,9 +150,9 @@ def _known_words(facts: Mapping[str, Any]) -> frozenset[str]:
 # ── the rules ──────────────────────────────────────────────────────────────────────────────────────────────────────
 def _check_without_headline(v: AnalysisVerdict, where: str, text: str, facts: Mapping[str, Any]) -> None:
     """Rule (a): whatever the label says, a sentence that names no headline reports nothing from outside the figures."""
-    blanked = text
-    for name in _names(facts):  # "Central Bank of Uzbekistan" as a source, not "the central bank"
-        blanked = re.sub(rf"(?<!\w){re.escape(name)}(?!\w)", " ", blanked)
+    publishers = _publishers(facts)
+    # "Central Bank of Uzbekistan" as a source, not "the central bank"
+    blanked = _without_names(_without_attribution(text, publishers), _names(facts))
     if m := RATE_MOVE.search(text) or OUTSIDE.search(blanked):
         v.fail("outside event", f"{where}: {m[0]!r} without a headline")
     if m := CAUSE.search(text) or CONNECTORS.search(blanked):
@@ -139,10 +162,11 @@ def _check_without_headline(v: AnalysisVerdict, where: str, text: str, facts: Ma
     if m := MOVEMENT.search(text):
         v.fail("movement", f"{where}: {m[0]!r}: one value of each figure is given, which shows no movement")
     known = _known_words(facts)
+    openers = OPENERS | {"According"} if publishers else OPENERS
     text = re.sub(r"\bU\.S\.", "US ", text)
     for m in _WORD.finditer(text):
         word, opens = m[0], re.fullmatch(r"\W*|.*[.!?]\s", text[:m.start()])
-        if word != word.lower() and word not in known and not (opens and word in OPENERS):
+        if word != word.lower() and word not in known and not (opens and word in openers):
             v.fail("unknown name", f"{where}: {word!r} is not a word of the facts, and no headline is named")
 
 
@@ -156,14 +180,26 @@ def _has_period(text: str, figure: Mapping[str, Any]) -> bool:
     return period.split()[-1] in re.findall(r"\d{4}", text)
 
 
-def _check_figures(v: AnalysisVerdict, where: str, text: str, figures: Sequence[Mapping[str, Any]]) -> None:
+def _check_figures(v: AnalysisVerdict, where: str, text: str, figures: Sequence[Mapping[str, Any]],
+                   publishers: Iterable[str]) -> None:
     said = {t.digits for t in tokens(_same_units(_shown(text)))}
+    own, asked = IMF_FORECAST.sub(" ", text), set()  # the "IMF" of "IMF forecast" is the forecast's, not another figure's
     for figure in figures:
         if figure["forecast"] and not IMF_FORECAST.search(text):
             v.fail("forecast", f"{where}: a forecast without the words \"IMF forecast\"")
         value = tokens(_same_units(_shown(figure["value_text"])))
         if value and value[0].digits in said and not _has_period(text, figure):
             v.fail("period", f"{where}: {figure['value_text']} is said without its period, {figure['period_text']}")
+        publisher = figure.get("say_source")
+        if publisher and value and value[0].digits in said:
+            asked.add(publisher)
+            if publisher not in own:
+                v.fail("source", f"{where}: {figure['value_text']} is said without its publisher, {publisher}")
+    beside = _without_names(own, [f["name"] for f in figures])  # "ECB deposit facility rate" names the ECB, and no one else
+    if asked and (others := sorted(p for p in publishers if p not in asked and re.search(rf"(?<!\w){re.escape(p)}(?!\w)", beside))):
+        v.fail("source", f"{where}: names {others[0]} beside a figure of {sorted(asked)[0]}")
+    elif len(asked) > 1:  # which figure is whose cannot be told by code
+        v.fail("source", f"{where}: figures of more than one publisher; say each publisher's in a sentence of its own")
 
 
 def _parse(v: AnalysisVerdict, answer: Any) -> list[dict[str, Any]]:
@@ -218,7 +254,7 @@ def check(answer: Any, facts: Mapping[str, Any]) -> AnalysisVerdict:
             _check_without_headline(v, where, text, facts)
         _check_text(v, where, text, _Given([*(t for f in named for t in _figure_texts(f)),
                                             *(t for i in from_news for t in (i["title"], i["date_text"]))]))
-        _check_figures(v, where, text, named)
+        _check_figures(v, where, text, named, _publishers(facts))
     if notes != (1 if facts["news_note"] else 0):
         v.fail("news note", f"the text must hold exactly this sentence, once: {facts['news_note']!r}"
                if facts["news_note"] else "there is enough news: the text holds no note")

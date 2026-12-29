@@ -9,6 +9,7 @@ import { parseIssueId, readIssue } from "@/lib/issues";
 import { roleAnswer } from "@/lib/role";
 import { createClient } from "@/lib/supabase/server";
 import { parseWeeklyRow } from "@/lib/weekly-issue";
+import { isOwnPeriod, OWN_DATES_SECTION } from "@/lib/weekly-own-dates";
 import { loadWeeklyPortfolio } from "@/lib/weekly-portfolio";
 
 type Params = Promise<{ id: string }>;
@@ -32,7 +33,7 @@ async function Letter({ params }: { params: Params }) {
   if (!letter) notFound();
   // REQ-2004 (PLAN-0011 T8): the week's two figures, computed and saved in this session the first time the week's
   // letter is opened — only here, after the role was found to be the owner's
-  const portfolio = await loadWeeklyPortfolio(supabase, letter.periodEnd, new Date());
+  const portfolio = isOwnPeriod(letter) ? OWN_DATES_SECTION : await loadWeeklyPortfolio(supabase, letter.periodEnd, new Date());
   return (
     <main className="flex flex-col gap-[var(--card-gap)]">
       <WeeklyIssueView issue={letter} portfolio={portfolio} />

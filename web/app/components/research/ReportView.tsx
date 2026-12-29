@@ -1,256 +1,152 @@
-// One stored Research report (SPEC-0025 REQ-2503 to REQ-2505, REQ-2514, REQ-2516; §4a). The body carries the parts, their
-// order, headings, columns and sentences, in the report's language; this file only lays them out (lib/research.ts reads
-// them). A table's row is a statement: its fields, and under them its sentence, quotes, marks and links.
+// One stored Research report as a reader gets it (the owner's order of 2026-12-28, points 2 and 3; PLAN-0016, deviations):
+// the title and the date, "In short", "At a glance", the sections, the sources, and at the very end what is not covered.
+// Nothing about how it was made. It has the newsletter's frame, look and paper (components/issues/IssueView.tsx,
+// `data-issue` in globals.css); the paper prints a source's title without its address (`data-quiet-links`).
 //
 // Everything here came from storage, most of it from a model and from other sites: all of it is a text node, and the only
 // addresses are the ones safeLink let through. Every link to a source opens in a new tab (lib/issue-look.ts SOURCE_LINK).
 import Link from "next/link";
-import { CARD } from "@/app/components/CardBlock";
-import { SOURCE_LINK } from "@/lib/issue-look";
+import { PAD, PANEL, PANEL_TITLE, Title } from "@/app/components/issues/IssueView";
+import SavePdfButton from "@/app/components/issues/SavePdfButton";
+import ScrollHint from "@/app/components/ScrollHint";
 import { keepCase } from "@/lib/keep-case";
-import { dayOf, MODES, NOT_ESTABLISHED, reportFacts, requestTitle, RESEARCH_PATH, type Part, type Report, type ReportBody, type Source, type Statement } from "@/lib/research";
+import { dayOf, requestTitle, RESEARCH_PATH, type Block, type Cite, type Report, type Sentence } from "@/lib/research";
+import Cites, { EvidenceFrame } from "./Cites";
 
-const LINK = "text-primary underline underline-offset-2 [overflow-wrap:anywhere]";
-const QUIET = "text-xs text-muted-foreground";
-const TEXT = "text-sm leading-relaxed break-words";
-const NONE = "—";
+const CARD = `${PANEL} ${PAD} flex min-w-0 flex-col`;
 
-/** What no check by code can know (SPEC-0025 §7). */
-const LIMITS =
-  "What the check cannot prove: that a linked document supports the sentence, that a translation is right, that the search found everything, that a copy at another address is the same text. Open the source before you rely on a statement.";
-
-/** A source's title as a link, and its label: "Official", "International body", "Press, blog or other". */
-function Sources({ sources }: { sources: Source[] }) {
-  return sources.map((s, i) => (
-    <span key={s.number}>
-      {i ? "; " : null}
-      {s.href ? (
-        <a href={s.href} {...SOURCE_LINK} className={LINK}>
-          {s.title}
-        </a>
-      ) : (
-        <span className="[overflow-wrap:anywhere]">{s.title}</span>
-      )}
-      {s.label ? ` · ${s.label}` : null}
-    </span>
-  ));
-}
-
-function Law({ law, texts }: { law: NonNullable<Statement["law"]>; texts: ReportBody["texts"] }) {
-  const facts = [law.title, `Date: ${law.date ?? texts.none_stated}`, `Version: ${law.version ?? texts.none_stated}`, ...(law.textDate ? [`Text read, dated: ${law.textDate}`] : [])];
+function Said({ sentence }: { sentence: Sentence }) {
+  const last = sentence.text.lastIndexOf(" ") + 1;
   return (
     <>
-      <p className="text-sm font-semibold break-words" data-testid="research-law">
-        {facts.join(" · ")}
-      </p>
-      {law.warning ? (
-        <p className="text-sm text-warn" data-testid="research-warning">
-          {texts.not_original}
-        </p>
-      ) : null}
+      {sentence.text.slice(0, last)}
+      <Cites cites={sentence.cites} word={sentence.text.slice(last)} />
     </>
   );
 }
 
-/** What stands under a statement: the review's marks, the quoted passages (each with its translation beside it) and the
- *  links. `bare`: the sentence and the links stand in the table's own cells. */
-function Evidence({ s, body, bare = false }: { s: Statement; body: ReportBody; bare?: boolean }) {
-  const extra = [s.row?.assessment ? `Assessment: ${s.row.assessment}` : null, body.language === "en" ? s.level : null].filter((x) => x !== null);
-  return (
-    <div className="flex min-w-0 flex-col gap-2">
-      {s.law ? <Law law={s.law} texts={body.texts} /> : null}
-      {!bare && s.text ? <p className={TEXT}>{s.text}</p> : null}
-      {s.marks.map((mark) => (
-        <p key={mark} className="rounded-tile bg-[var(--tint)] px-3 py-2 text-sm font-medium" data-testid="research-mark">
-          {mark}
-        </p>
-      ))}
-      {s.quotes.map((q, i) => (
-        <div key={i} className={`grid gap-x-6 gap-y-2 border-l pl-3 ${q.translation ? "sm:grid-cols-2" : ""}`}>
-          <blockquote className={`${TEXT} text-ink-2`} data-testid="research-original">
-            {q.text}
-          </blockquote>
-          {q.translation ? (
-            <p className={`${TEXT} text-ink-2`} data-testid="research-translation">
-              <span className="font-semibold">{body.texts.ai_translation}: </span>
-              {q.translation}
-            </p>
-          ) : null}
-          {s.sources.length > 1 && q.source ? <p className={`${QUIET} break-words`}>{q.source.title}</p> : null}
-        </div>
-      ))}
-      {s.press ? <p className="text-xs font-semibold text-warn">{body.texts.press_only}</p> : null}
-      <p className={`${QUIET} break-words`}>
-        {[s.id, ...extra].join(" · ")}
-        {!bare && s.sources.length ? (
-          <>
-            {" · "}
-            <Sources sources={s.sources} />
-          </>
-        ) : null}
-      </p>
-    </div>
-  );
-}
+/** Three to five columns do not fit a phone: the table keeps a readable width and scrolls inside its own frame. */
+const WIDTH: Record<number, string> = { 2: "", 3: "min-w-[440px]", 4: "min-w-[600px]", 5: "min-w-[720px]" };
 
-/** One field of a table's row; what is not there reads "could not be established". */
-function Cell({ field, s, body }: { field: string; s: Statement; body: ReportBody }) {
-  const missing = body.marks[NOT_ESTABLISHED] ?? NOT_ESTABLISHED;
-  if (field === "source") return s.sources.length ? <Sources sources={s.sources} /> : NONE;
-  if (field === "gap") return s.requirement?.gap ?? NONE;
-  if (field === "mark") {
-    const mark = s.requirement?.mark ?? "";
-    return Object.hasOwn(body.marks, mark) ? body.marks[mark] : missing; // "constructor" is a word every object carries
-  }
-  if (field === "law_says") return s.text ?? missing;
-  if (field === "requirement") return `${s.requirement?.title ?? NONE}${s.requirement?.chosenByAi ? ` (${body.texts.chosen_by_ai})` : ""}`;
-  const value = s.row && Object.hasOwn(s.row, field) ? s.row[field] : null;
-  return value ?? <span className="text-muted-foreground">{missing}</span>;
-}
-
-function Table({ part, rows, body }: { part: Part; rows: Statement[]; body: ReportBody }) {
-  const comparison = part.columns.some((c) => c.field === "requirement");
+function Table({ label, columns, rows }: { label: string; columns: string[]; rows: { cells: string[]; cites: Cite[] }[] }) {
   return (
-    // a wide table scrolls inside its own frame, by keyboard too
-    <div className="relative overflow-x-auto rounded-ctl border" role="region" aria-label={part.heading} tabIndex={0}>
-      <table className="w-full text-left text-sm">
+    <ScrollHint className="rounded-ctl border">
+      <table aria-label={label} className={`w-full text-left text-sm print:min-w-0 ${WIDTH[columns.length]}`}>
         <thead className="border-b text-xs text-muted-foreground">
           <tr>
-            {part.columns.map((c) => (
-              <th key={c.field} scope="col" className="px-3 py-2 font-semibold">
-                {c.heading}
+            {[...columns, "Source"].map((column, i) => (
+              <th key={i} scope="col" className="px-3 py-2 font-semibold break-words">
+                {column}
               </th>
             ))}
           </tr>
         </thead>
-        {rows.map((s) => (
-          // running text, not columns of figures: a table's own figures would widen every "." and ","
-          <tbody key={s.id} id={s.id} className="scroll-mt-24 border-b normal-nums last:border-b-0">
-            <tr className="align-top">
-              {part.columns.map((c, i) =>
+        {/* running text, not columns of figures: a table's own figures would widen every "." and "," */}
+        <tbody className="normal-nums">
+          {rows.map((row, r) => (
+            <tr key={r} className="border-b align-top last:border-b-0">
+              {row.cells.map((cell, i) =>
                 i === 0 ? (
-                  <th key={c.field} scope="row" className="px-3 pt-3 pb-2 font-semibold break-words">
-                    <Cell field={c.field} s={s} body={body} />
+                  <th key={i} scope="row" className="px-3 py-3 font-semibold break-words">
+                    {cell}
                   </th>
                 ) : (
-                  <td key={c.field} className="px-3 pt-3 pb-2 break-words">
-                    <Cell field={c.field} s={s} body={body} />
+                  <td key={i} className="px-3 py-3 break-words">
+                    {cell}
                   </td>
                 ),
               )}
+              <td className="w-20 min-w-20 px-3 py-3 whitespace-nowrap">
+                <Cites cites={row.cites} atEnd />
+              </td>
             </tr>
-            {comparison && !s.quotes.length && !s.marks.length ? null : (
-              <tr>
-                <td colSpan={part.columns.length} className="px-3 pb-3">
-                  <Evidence s={s} body={body} bare={comparison} />
-                </td>
-              </tr>
-            )}
-          </tbody>
-        ))}
+          ))}
+        </tbody>
       </table>
-    </div>
+    </ScrollHint>
   );
 }
 
-function PartView({ part, body }: { part: Part; body: ReportBody }) {
-  const inTable = (s: Statement) => part.columns.length > 0 && (s.row !== null || s.requirement !== null);
-  const [rows, prose] = [part.statements.filter(inTable), part.statements.filter((s) => !inTable(s))];
-  const known = new Set(body.parts.flatMap((p) => p.statements.map((s) => s.id)));
+function BlockView({ block, heading }: { block: Block; heading: string }) {
+  if (block.kind === "table") return <Table label={heading} columns={block.columns} rows={block.rows} />;
   return (
-    <section className={`${CARD} flex flex-col gap-4`} data-testid={`research-part-${part.id}`}>
-      <h2 className={`type-card-title ${body.language === "ka" ? "keep-case" : keepCase(part.heading)}`}>{part.heading}</h2>
-      {part.sentences.map((k, i) => (
-        <p key={i} className={`${TEXT} [overflow-wrap:anywhere]`}>
-          {k.text}
-          {k.restsOn.filter((id) => known.has(id)).map((id) => (
-            <span key={id} className="text-xs">
-              {" "}
-              <a href={`#${id}`} className="text-primary underline underline-offset-2">
-                {id}
-              </a>
-            </span>
-          ))}
-        </p>
+    <p className="text-sm leading-relaxed break-words">
+      {block.sentences.map((sentence, i) => (
+        <span key={i}>
+          {i ? " " : null}
+          <Said sentence={sentence} />
+        </span>
       ))}
-      {rows.length ? <Table part={part} rows={rows} body={body} /> : null}
-      {prose.length ? (
-        <div className="flex flex-col divide-y">
-          {prose.map((s) => (
-            <div key={s.id} id={s.id} className="scroll-mt-24 py-4 first:pt-0 last:pb-0">
-              <Evidence s={s} body={body} />
-            </div>
-          ))}
-        </div>
-      ) : null}
-      {part.documents.length ? (
-        <ul className="flex flex-col gap-2 text-sm">
-          {part.documents.map((d) => (
-            <li key={d.number} className="break-words">
-              <Sources sources={[d]} />
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {part.missing.map((sentence) => (
-        <p key={sentence} className="text-sm text-muted-foreground">
-          {sentence}
-        </p>
-      ))}
-    </section>
+    </p>
   );
 }
 
 export default function ReportView({ report }: { report: Report }) {
   const { body, request } = report;
-  const facts = [MODES[request.mode], dayOf(report.createdAt), ...reportFacts(body)].filter((f) => f !== null);
-  const methods = body.methods.map((m) => body.texts.method.replace("{name}", () => m.name).replace("{version}", String(m.version)));
+  const day = dayOf(report.createdAt);
   return (
-    <article className="flex max-w-[960px] flex-col gap-[var(--card-gap)]" data-testid="research-report" lang={body.language}>
-      <header className="flex flex-col gap-1.5">
-        <Link href={RESEARCH_PATH} className="inline-flex min-h-11 w-fit items-center text-sm text-primary underline underline-offset-2 sm:min-h-0">
-          All reports
-        </Link>
-        <h1 className="type-page-title break-words">{requestTitle(request)}</h1>
-        <p className={QUIET} data-testid="research-facts">
-          {facts.join(" · ")}
-        </p>
-        <div className="flex flex-col gap-0.5 pt-2 text-sm" data-testid="research-notes">
-          {body.notes.map((note) => (
-            <p key={note}>{note}</p>
-          ))}
-        </div>
-        <p className={QUIET} data-testid="research-limits">
-          {LIMITS}
-        </p>
-        {methods.length ? (
-          <p className={QUIET} data-testid="research-methods">
-            {methods.join(" · ")}
+    <EvidenceFrame sources={body.sources} passages={body.passages}>
+      <article className="relative flex max-w-[800px] flex-col gap-[var(--card-gap)]" data-issue data-quiet-links data-testid="research-report" lang="en">
+        <header className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+            <Link href={RESEARCH_PATH} className="inline-flex min-h-11 w-fit items-center text-sm text-primary underline underline-offset-2 sm:min-h-0">
+              All reports
+            </Link>
+            <SavePdfButton />
+          </div>
+          <h1 className="type-page-title break-words">{requestTitle(request)}</h1>
+          {day ? (
+            <p className="text-xs text-muted-foreground" data-testid="research-date">
+              {day}
+            </p>
+          ) : null}
+        </header>
+        {body.inShort.length ? (
+          <section className={`${CARD} gap-1`} data-testid="research-in-short">
+            <h2 className={PANEL_TITLE}>In short</h2>
+            <ul className="flex flex-col divide-y text-sm leading-relaxed">
+              {body.inShort.map((sentence, i) => (
+                <li key={i} className="py-2.5 break-words last:pb-0">
+                  <Said sentence={sentence} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+        {body.glance.length ? (
+          <section className={`${CARD} gap-3`} data-testid="research-glance">
+            <h2 className={PANEL_TITLE}>At a glance</h2>
+            <Table label="At a glance" columns={["Question", "Answer"]} rows={body.glance.map((line) => ({ cells: [line.question, line.answer], cites: line.cites }))} />
+          </section>
+        ) : null}
+        {body.sections.map((section, i) => (
+          <section key={i} className={`${CARD} gap-3`} data-testid="research-section">
+            <h2 className={`${PANEL_TITLE} break-words ${keepCase(section.heading)}`}>{section.heading}</h2>
+            {section.blocks.map((block, b) => (
+              <BlockView key={b} block={block} heading={section.heading} />
+            ))}
+          </section>
+        ))}
+        <section className={`${CARD} gap-1`} data-testid="research-sources">
+          <h2 className={PANEL_TITLE}>Sources</h2>
+          <ul className="flex flex-col divide-y text-sm leading-relaxed">
+            {body.sources.map((source) => (
+              <li key={source.number} className="flex gap-2.5 py-2.5 last:pb-0">
+                <span className="min-w-7 shrink-0 text-muted-foreground">[{source.number}]</span>
+                <span className="min-w-0 break-words">
+                  <Title title={source.title} href={source.href} />
+                  <span className="block text-xs text-muted-foreground">{[source.publisher, source.date].filter((x) => x !== null).join(" · ")}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        {body.notCovered ? (
+          <p className="text-sm break-words text-ink-2" data-testid="research-not-covered">
+            {body.notCovered}
           </p>
         ) : null}
-      </header>
-      {body.notice ? (
-        <p className={`${CARD} text-sm font-semibold`} data-testid="research-notice">
-          {body.notice}
-        </p>
-      ) : null}
-      {body.parts.map((part, i) => (
-        <PartView key={i} part={part} body={body} />
-      ))}
-      {body.removed ? (
-        <section className={`${CARD} flex flex-col gap-4`} data-testid="research-removed">
-          <h2 className={`type-card-title ${body.language === "ka" ? "keep-case" : ""}`}>{body.removed.heading}</h2>
-          <div className="flex flex-col divide-y">
-            {body.removed.statements.map((s) => (
-              // no address of its own: a removed row of a comparison stands in its table too, under the same id
-              <div key={s.id} className="flex flex-col gap-2 py-4 first:pt-0 last:pb-0">
-                {s.sentence ? <p className="text-sm font-medium">{s.sentence}</p> : null}
-                <Evidence s={s} body={body} />
-              </div>
-            ))}
-          </div>
-        </section>
-      ) : null}
-    </article>
+      </article>
+    </EvidenceFrame>
   );
 }

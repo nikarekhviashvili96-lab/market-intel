@@ -40,19 +40,21 @@
  {"id": "s14", "session": "sector", "part": "p12", "text": "A new banking act is planned for 2027.", "level": null, "documents": [4], "quotes": [{"document": 4, "text": "the ministry plans a new banking act in 2027, an official told the newspaper on Monday.", "translation": null}], "row": null, "law": null, "press": true}],
  "missing": []},
 {"id": "p13", "heading": "Useful links", "documents": [1, 4]},
-{"id": "p14", "heading": "What could not be found, and what was read at another address", "sentences": ["Could not be read: A scanned decree", "https://bank.example/2 refused; the text was read at https://lex.example/2. Whether the two texts are the same was not checked.", "Not found in this run: The 2025 report"]}
-],
-"notes": ["This is an analysis, not a legal opinion.", "Statements left out or corrected by the check: 1.", "The report has 143 words; the aim is 3,000 to 4,000."],
+{"id": "p14", "heading": "What could not be found, and what was read at another address", "sentences": ["Could not be read: A scanned decree", "https://bank.example/2 refused; the text was read at https://lex.example/2. Whether the two texts are the same was not checked.", "Not found in this run: The 2025 report"]}],
+"notes": ["This is an analysis, not a legal opinion.", "The report has 143 words; the aim is 3,000 to 4,000."],
 "marks": {"in place": "in place", "partly": "partly", "not in place": "not in place", "could not be established": "could not be established"},
 "texts": {"none_stated": "none stated", "not_original": "The original text of this law was not read, only a translation; an article may have changed since.", "ai_translation": "Unofficial translation by AI", "press_only": "Rests only on the press", "chosen_by_ai": "chosen by the AI", "method": "Method: {name}, version {version}"},
+"check_notice": "The check by code: 17 statements given, 1 left out.",
 "notice": null,
 "removed": {"heading": "What was removed by the review", "statements": [
  {"id": "s7", "session": "law", "part": "p2", "text": "The Bank supervises every company.", "level": null, "documents": [1], "quotes": [{"document": 1, "text": "The Bank supervises commercial banks and other credit institutions in the country.", "translation": null}], "row": null, "law": null, "press": false, "reason": "claim_stronger_than_source", "sentence": "The reviewer doubts this: it says more than its source."}]},
+"left_out": {"heading": "Left out by the check", "note": "Not reliable, and no part of the report. Each statement failed the rule named under it; it is shown only so that you can judge whether the statement or the check is wrong.", "statements": [
+ {"id": "s9", "part": "Who the authority is", "text": "The Bank supervises 4321 banks.", "fields": [], "quotes": [{"document": 1, "text": "The Bank supervises commercial banks and other credit institutions in the country.", "translation": null}], "documents": [1], "rules": ["It holds a number that does not stand in the documents or statements it rests on."]}]},
 "documents": [
- {"number": 1, "address": "https://law.example/1", "title": "Document 1", "label": "official", "label_text": "Official", "refused": null},
- {"number": 2, "address": "https://lex.example/2", "title": "Document 2", "label": "official", "label_text": "Official", "refused": "https://bank.example/2"},
- {"number": 3, "address": "https://fund.example/3", "title": "Document 3", "label": "international", "label_text": "International body", "refused": null},
- {"number": 4, "address": "https://daily.example/4", "title": "Document 4", "label": "press", "label_text": "Press, blog or other", "refused": null}],
+ {"number": 1, "listed": true, "address": "https://law.example/1", "title": "Document 1", "label": "official", "label_text": "Official", "refused": null},
+ {"number": 2, "listed": true, "address": "https://lex.example/2", "title": "Document 2", "label": "official", "label_text": "Official", "refused": "https://bank.example/2"},
+ {"number": 3, "listed": true, "address": "https://fund.example/3", "title": "Document 3", "label": "international", "label_text": "International body", "refused": null},
+ {"number": 4, "listed": true, "address": "https://daily.example/4", "title": "Document 4", "label": "press", "label_text": "Press, blog or other", "refused": null}],
 "methods": [
  {"session": "law", "name": "legal-analyst", "version": 1, "sha256": "0"},
  {"session": "sector", "name": "sector-analyst", "version": 1, "sha256": "0"},

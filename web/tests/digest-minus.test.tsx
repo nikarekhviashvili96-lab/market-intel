@@ -104,7 +104,7 @@ describe("the digest shows no hyphen as a minus sign", () => {
     expect(HYPHEN_SIGN.test(JSON.stringify(digest.body).replace(/"/g, " "))).toBe(true);
   });
 
-  it("the Overview card: headline, section texts, Market read, net score, watch next", () => {
+  it("the Overview card: headline, section texts, Market read, the headlines' counts without a net score, watch next", () => {
     const { container } = render(<DigestCard digest={digest} title="Today's digest" pageLink owner={false} />);
     const text = container.textContent ?? "";
     // the owner's order of 2026-12-27: the card leads to the digest's page and names no archive; no dated address
@@ -117,7 +117,15 @@ describe("the digest shows no hyphen as a minus sign", () => {
     expect(text).toContain("small caps fell −0.35%");
     expect(text).toContain("payrolls changed by −12K on 2026-11-14"); // the date keeps its hyphens
     expect(text).toContain("net sentiment is −50");
-    expect(text).toContain("net −50"); // the AI-scored headlines' net score
+    // the owner's order of 2026-12-28: the net score is stored but not shown; the headlines' counts stay
+    const news = container.querySelector("[data-testid=news-sentiment]")?.textContent ?? "";
+    expect(news).toContain("AI-scored headlines");
+    expect(news).toContain("Bullish 1");
+    expect(news).toContain("Neutral 1");
+    expect(news).toContain("Bearish 4");
+    expect(news).not.toMatch(/\bnet\b/i);
+    expect(news).not.toContain("50");
+    expect(text).not.toContain("net −50");
     expect(text).toContain("at −3 bp on the day, holds the 4.25-4.50% range"); // a range keeps its hyphen
     for (const node of container.querySelectorAll("h2, p, li, span, dd")) {
       expect(node.textContent ?? "", "a hyphen stands as a minus sign").not.toMatch(HYPHEN_SIGN);
@@ -133,9 +141,13 @@ describe("the digest shows no hyphen as a minus sign", () => {
     expect(text).toContain("the well-known year-over-year rate"); // words keep their hyphens
     expect(text).toContain("below −50K");
     const changes = container.querySelector("[data-testid=digest-changes]")?.textContent ?? "";
-    expect(changes).toContain("−18");
-    expect(changes).toContain("−50");
-    expect(changes).toContain("−32");
+    // the owner's order of 2026-12-28: no net score in "what changed" — the VIX band and breadth are its two rows
+    expect([...container.querySelectorAll("[data-testid=digest-changes] dt")].map((dt) => dt.textContent)).toEqual(["VIX band", "Breadth"]);
+    expect(changes).toContain("normal (16.20)");
+    expect(changes).toContain("7 of 13 up");
+    expect(changes).not.toMatch(/\bnet\b/i);
+    for (const score of ["−18", "−50", "−32"]) expect(changes).not.toContain(score);
+    expect(container.querySelector("[data-testid=news-sentiment]")?.textContent ?? "").not.toMatch(/\bnet\b/i);
     const card = container.querySelector("[data-testid=asset-card]")?.textContent ?? "";
     expect(card).toContain("Speculators net short −248,360 contracts");
     expect(card).toContain("Neutral (net −248,360)");
@@ -145,15 +157,20 @@ describe("the digest shows no hyphen as a minus sign", () => {
     }
   });
 
-  it("sentiment over time: the table of the same figures", () => {
+  it("sentiment over time: VIX and breadth only — no net-score chart and no such column (owner, 2026-12-28)", () => {
     const points = [
-      { date: "2026-11-27", label: "Nov 27", net: -18, vix: 16.2, up: 7, total: 13 },
-      { date: "2026-11-28", label: "Nov 28", net: -50, vix: 17.85, up: 4, total: 13 },
+      { date: "2026-11-27", label: "Nov 27", vix: 16.2, up: 7, total: 13 },
+      { date: "2026-11-28", label: "Nov 28", vix: 17.85, up: 4, total: 13 },
     ];
     const { container } = render(<DigestTrends points={points} />);
-    const cells = [...container.querySelectorAll("tbody td")].map((td) => td.textContent ?? "");
-    expect(cells).toContain("−18");
-    expect(cells).toContain("−50");
-    for (const cell of cells) expect(cell).not.toMatch(HYPHEN_SIGN);
+    expect(container.querySelector("[data-testid=trend-net]")).toBeNull();
+    expect(container.querySelector("[data-testid=trend-vix]")).not.toBeNull();
+    expect(container.querySelector("[data-testid=trend-breadth]")).not.toBeNull();
+    expect([...container.querySelectorAll("figcaption > span:first-child")].map((s) => s.textContent)).toEqual(["VIX", "Breadth"]);
+    expect([...container.querySelectorAll("thead th")].map((th) => th.textContent)).toEqual(["Close", "VIX", "Breadth"]);
+    expect(container.textContent ?? "").not.toMatch(/\bnet\b/i);
+    const rows = [...container.querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent ?? ""));
+    expect(rows).toEqual([["Nov 28", "17.85", "4 of 13 up"], ["Nov 27", "16.2", "7 of 13 up"]]);
+    for (const cell of rows.flat()) expect(cell).not.toMatch(HYPHEN_SIGN);
   });
 });

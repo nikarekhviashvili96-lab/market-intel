@@ -7,6 +7,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import re
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -80,8 +81,16 @@ GE = [
     row("GEOSTATGDPYOY", "2026-07-01", 7.2, "geostat", "Quarterly"), row("NBGGELUSD", "2026-12-25", 2.69123, "nbg", "Daily", ""),
     row("PFGNAV", "2026-12-24", 1e10, "pfg", "Daily", "₾"),
 ]
-US = [row("DFF", "2026-12-23", 3.6, "fred", "Daily"), row("UNRATE", "2026-11-01", 4.4, "fred"),
-      row("CPIAUCSL", "2026-11-01", 330.1, "fred"), row("PAYEMS", "2026-11-01", 159000, "fred")]
+FREDS = [row("DFF", "2026-12-23", 3.6, "fred", "Daily"), row("UNRATE", "2026-11-01", 4.4, "fred"),
+         row("CPIAUCSL", "2026-11-01", 330.1, "fred"), row("PAYEMS", "2026-11-01", 159000, "fred")]
+US = [row("IMFCPIYOYUSA", "2026-11-01", 3.677), row("FRBFEDFUNDS", "2026-12-24", 3.64, "frbdata", "Daily"),
+      row("WBGDPGROWTHUSA", "2025-01-01", 2.1, "wbdata", "Annual"), row("WBUNEMPUSA", "2025-01-01", 4.198, "wbdata", "Annual"),
+      row("IMFWEOGDPFUSA", "2026-01-01", 2.2, "imf", "Annual")]
+
+
+def fed(title: str, days_ago: float = 1, source: str = "fed", host: str = "www.federalreserve.gov") -> A.Item:
+    return A.Item(f"https://{host}/{abs(hash(title)) % 10**9}", title, "Federal Reserve", source,
+                  NOW - dt.timedelta(days=days_ago), "global", None, None)
 
 
 def build(country: str, rows: list[A.Stored], items: list[A.Item] = []) -> A.Built:  # noqa: B006 — never changed
@@ -152,16 +161,87 @@ def test_the_sentence_about_the_news_is_the_true_one(given: int, withheld: int, 
     assert build("ge", GE, items).facts["news_note"] == note
 
 
-def test_the_united_states_has_no_news_by_design() -> None:
-    # today every figure of it is withheld (the test below); this is the day the owner says "FRED yes"
-    built = A.build("us", US, [item("ocmedia", "US bank news", region="global")], NOW, withheld=frozenset())
-    assert built.refused is None
-    assert built.facts["news"] == [] and built.facts["news_note"] == A.NOTE_NO_COUNTRY_NEWS
-    assert {f["id"] for f in built.facts["figures"]} == {"DFF", "UNRATE"}, "never the raw index or payrolls level"
+def test_the_united_states_gets_other_publishers_figures_each_with_the_name_to_say() -> None:
+    built = build("us", [*FREDS, *US])
+    said = {f["id"]: (f["value_text"], f["period_text"], f.get("say_source")) for f in built.facts["figures"]}
+    assert said == {"FRBFEDFUNDS": ("3.64%", "Dec 24, 2026", "Federal Reserve"), "IMFCPIYOYUSA": ("3.7%", "Nov 2026", "IMF"),
+                    "WBGDPGROWTHUSA": ("2.1%", "2025", "World Bank"), "WBUNEMPUSA": ("4.2%", "2025", "World Bank"),
+                    "IMFWEOGDPFUSA:2026": ("2.2%", "2026", None)}, "nothing of FRED's"
+    assert built.facts["news_note"] == A.NOTE_NONE_STORED
+    assert not any("say_source" in f for f in build("kz", KZ).facts["figures"]), "the pages with figures of their own are as before"
+
+
+def registry(id_: str) -> str:
+    """The series' source, as the migrations have it."""
+    for path in sorted((Path(__file__).parents[1] / "supabase/migrations").glob("*.sql")):
+        if m := re.search(rf"\('{id_}', '(\w+)'", path.read_text(encoding="utf-8")):
+            return m[1]
+    raise AssertionError(id_)
+
+
+@pytest.mark.parametrize(("country", "said"), [
+    ("ea", {"ECBDEPOSITRATE": "ECB", "IMFCPIYOYEMU": "IMF", "WBGDPGROWTHEMU": "World Bank", "ECBUNEMPEA": "ECB"}),
+    ("gb", {"IMFCPIYOYGBR": "IMF", "WBGDPGROWTHGBR": "World Bank", "WBUNEMPGBR": "World Bank"}),
+    ("jp", {"IMFCPIYOYJPN": "IMF", "WBGDPGROWTHJPN": "World Bank", "WBUNEMPJPN": "World Bank"}),
+])
+def test_the_three_other_large_economies_get_figures_outside_fred_each_with_its_publisher(country: str, said: dict[str, str]) -> None:
+    page, sources = A.COUNTRIES[country], {"IMF": "imf", "World Bank": "wbdata", "ECB": "ecbdata"}
+    assert {f["id"]: f["from"] for f in page["figures"]} == said
+    assert {id_: registry(id_) for id_ in said} == {id_: sources[name] for id_, name in said.items()}, "the name said is the source's"
+    assert {registry(f["id"]) for f in page["forecasts"]} == {"imf"}
+    freds = [row(id_, "2026-11-01", 2.0, source="fred") for id_ in page["notGiven"]]
+    rows = [*freds, *(row(id_, "2026-11-01", 2.0, source=registry(id_)) for id_ in said)]
+    built = build(country, rows)
+    assert {f["id"]: f["say_source"] for f in built.facts["figures"]} == said, "nothing of FRED's"
+    assert build(country, freds).refused == A.REFUSED_NO_FIGURE
+
+
+def test_the_news_of_the_three_are_of_authorities_whose_terms_allow_it() -> None:
+    ecb = [replace(item(s, t, region="global"), link=f"https://{h}/{n}") for n, (s, t, h) in enumerate([
+        ("ecb", "Monetary policy decisions", "www.ecb.europa.eu"), ("ecb", "ECB selects design for new euro banknotes", "www.ecb.europa.eu"),
+        ("ecb", "ECB adopts opinions on appointment of its future President and two Executive Board members", "www.ecb.europa.eu"),
+        ("eba", "EU/EEA banks maintain strong profitability as lending growth continues at pace", "www.eba.europa.eu"),
+        ("srb", "Bank capital in resolution", "www.srb.europa.eu"), ("fed", "Federal Reserve issues FOMC statement", "www.federalreserve.gov")])]
+    rows = [row("IMFCPIYOYEMU", "2026-11-01", 2.1, source="imf")]
+    assert {n["title"] for n in build("ea", rows, ecb).facts["news"]} == {
+        "Monetary policy decisions", "EU/EEA banks maintain strong profitability as lending growth continues at pace"}
+    boe = [replace(item("boe", "Monetary policy summary and minutes", region="global"), link="https://www.bankofengland.co.uk/1")]
+    british = build("gb", [row("IMFCPIYOYGBR", "2026-11-01", 3.4, source="imf")], boe)
+    assert british.facts["news"] == [] and british.facts["news_note"] == A.NOTE_NONE_USED and british.keep["withheld"] == 1
+    japanese = build("jp", [row("IMFCPIYOYJPN", "2026-11-01", 2.9, source="imf")], [*ecb, *boe])
+    assert japanese.facts["news"] == [] and japanese.facts["news_note"] == A.NOTE_NONE_STORED
+
+
+# titles of the Federal Reserve's public feed, read on 2026-12-28
+GIVEN = ["Federal Reserve issues FOMC statement", "Minutes of the Federal Open Market Committee, October 27-28, 2026",
+         "Agencies issue final rules to modernize the regulatory capital framework and maintain the strength of the banking system",
+         "Minutes of the Board's discount rate meetings on October 19 and October 28, 2026"]
+NOT_GIVEN = ["Federal Reserve Board issues enforcement action with former employee of Heritage State Bank",
+             "Federal Reserve Board announces termination of enforcement action with Peoples-Marion Bancorp, Inc. and The Peoples Bank",
+             "Federal Reserve Board announces approval of application by First Bancorp",
+             "Federal Reserve announces College Fed Challenge winners",
+             "Federal Reserve Board announces reappointment of Reserve Bank presidents",
+             "Federal Reserve announces revised tentative schedule of Federal Open Market Committee meetings in 2027"]
+
+
+def test_the_united_states_news_are_the_federal_reserves_releases_that_matter() -> None:
+    items = [fed(t) for t in [*GIVEN, *NOT_GIVEN]]
+    items += [fed("Bank capital rules", days_ago=31), fed("Bank capital in Europe", source="ecb"), item("ocmedia", "US bank news", region="global")]
+    built = build("us", US, items)
+    assert {n["title"] for n in built.facts["news"]} == set(GIVEN)
+    assert built.facts["news_note"] is None and built.keep["withheld"] == 0
+
+
+def test_an_authoritys_release_is_given_only_under_its_own_terms(monkeypatch: pytest.MonkeyPatch) -> None:
+    built = build("us", US, [fed(GIVEN[0], host="www.federalreserve.gov.evil.test")])
+    assert built.facts["news"] == [] and built.keep["withheld"] == 1, "another site's terms were not read"
+    monkeypatch.setitem(A.COUNTRIES["us"], "newsSources", ["boe"])
+    built = build("us", US, [fed("Bank capital", source="boe", host="www.bankofengland.co.uk")])
+    assert built.facts["news"] == [] and built.facts["news_note"] == A.NOTE_NONE_USED, "the Bank of England's mark is no"
 
 
 def test_no_call_when_no_figure_may_be_given() -> None:
-    built = build("us", US)
+    built = build("us", FREDS)
     assert built.refused == "no figure may be given to the writer"
     assert built.facts == {} and built.keep == {}
 
@@ -198,7 +278,7 @@ class Conn:
     """Answers the two reads and remembers them."""
 
     def __init__(self, rows: list[A.Stored], items: list[A.Item]) -> None:
-        self.answers, self.asked = {A.SQL_FIGURES: rows, A.SQL_NEWS: items}, []
+        self.answers, self.asked = {A.SQL_FIGURES: rows, A.SQL_NEWS: items, A.SQL_OFFICIAL: items}, []
 
     def execute(self, sql: str, params: tuple[Any, ...]) -> Conn:
         self.asked.append((sql, params))
@@ -217,7 +297,9 @@ def test_the_reads_ask_for_the_pages_series_and_the_pages_news() -> None:
     assert set(figures[0]) == {"NBGPOLICYRATE", "GEOSTATCPIYOY", "GEOSTATGDPYOY", "GEOSTATUNEMP", "NBGGELUSD", "NBGGELEUR"}
     assert news == ("georgia", NOW - dt.timedelta(days=30))
     conn = Conn(US, [])
-    assert A.read(conn, "us", NOW)[1] == [] and len(conn.asked) == 1, "no read of news for a page without any"
+    assert A.read(conn, "us", NOW)[1] == []
+    assert not {"DFF", "UNRATE", "CPIAUCSL", "PAYEMS"} & set(conn.asked[0][1][0]), "FRED's are not even read"
+    assert conn.asked[1] == (A.SQL_OFFICIAL, (["fed"], NOW - dt.timedelta(days=30)))
 
 
 def test_the_log_holds_counts_only(tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch) -> None:
@@ -227,7 +309,7 @@ def test_the_log_holds_counts_only(tmp_path: Path, capsys: pytest.CaptureFixture
     out = capsys.readouterr().out
     assert out == "facts: 4 figures, 1 headlines given, 0 not given\n"
     assert json.loads(Path(files[0]).read_text(encoding="utf-8"))["country"]["name"] == "Georgia"
-    monkeypatch.setattr(A, "_from_database", lambda country, now: A.build(country, US, [], NOW))
+    monkeypatch.setattr(A, "_from_database", lambda country, now: A.build(country, FREDS, [], NOW))
     assert A.main(["us", str(tmp_path / "f2.json"), str(tmp_path / "k2.json")]) == 1
     assert capsys.readouterr().out == "stopped before the writer: no figure may be given to the writer\n"
     assert not (tmp_path / "f2.json").exists()

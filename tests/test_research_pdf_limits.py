@@ -12,7 +12,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from ingest.research import check, extract, fetch, reader, store
+from ingest.research import check, extract, fetch, reader, roles, store
 from tests import research_answers as a
 from tests.research_web import Web, page, pdf_page
 
@@ -42,8 +42,12 @@ def test_a_pdf_gets_300_seconds_and_every_limit_above_it_is_larger() -> None:
     assert extract.seconds_for("pdf") == 300
     # one `open`: the download and the reading together fit in one session's time, and that in a reading step's
     assert fetch.DOWNLOAD_SECONDS + extract.PDF_SECONDS <= fetch.SESSION_SECONDS == 720
-    steps = re.findall(r"^        timeout-minutes: (\d+)$", WORKFLOW.read_text(encoding="utf-8"), re.MULTILINE)
-    assert steps.count("30") == 3 and 30 * 60 >= fetch.SESSION_SECONDS
+    steps = dict(re.findall(r"^        id: (\w+)\n(?:        (?:if|continue-on-error): .*\n)*        timeout-minutes: (\d+)$",
+                            WORKFLOW.read_text(encoding="utf-8"), re.MULTILINE))
+    opening = [name for name, tools in roles.TOOLS.items() if "open" in tools]
+    assert len(opening) == 10  # six that read, three of the later rounds, the one that corrects
+    for name in opening:  # and five minutes are left to a session that used all of its reading time
+        assert fetch.DOWNLOAD_SECONDS + extract.PDF_SECONDS <= roles.LIMITS[name].seconds <= int(steps[name.replace("-", "_")]) * 60 - 300
 
 
 def test_a_pdf_never_gets_more_than_the_session_has_left(folder: Path) -> None:

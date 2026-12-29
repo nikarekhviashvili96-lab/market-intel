@@ -11,16 +11,18 @@
 # The mode `probe` is the default, so a bare press never starts a report: it reads no page, needs no saved request,
 # stores nothing and prints only "PROOF <name>: PASS" or "FAIL", for three proofs with fixed words and counts in
 # brackets (of a plug-in: its origin, inside or outside the client, a count — never a name or a path), one line
-# "NOTE clean-room: …" with four counts, and three "NOTE failed-session: …" lines in fixed words
+# "NOTE clean-room: …" with four counts, at times one "NOTE beyond-clean-room: …" with three counts, and three
+# "NOTE failed-session: …" lines in fixed words
 # (ingest/research/session.py). The probe also starts the client once by itself, in a new empty folder (the clean
-# room): the one step outside the model steps that holds the model's token, and it holds nothing else.
+# room), and it runs the lead researcher's session on a fixed public request and measures the plan ("NOTE measure: …",
+# counts and the ids of a public test file). The clean room is the one step outside the model steps that holds the model's token, and it holds nothing else.
 #
 # Every model step switches the client's own loading of files named with "@" in a prompt off, in two places: the
 # step's `env:` and the `env` of its `settings` (CLAUDE_CODE_DISABLE_FILE_MENTIONS; PLAN-0016, deviation of
 # 2026-12-27). Every session that can search has our own hook before WebSearch, which holds the session's cap.
 # Every model step's `settings` also switch the client's own built-in plug-ins off, each by its id
 # (`"enabledPlugins": {"<name>@builtin": false}`): the one list is BUILT_IN_PLUGINS in ingest/research/session.py, and
-# tests/test_research_workflow.py holds the eight steps equal to it. The probe's proof of the plug-ins does not trust
+# tests/test_research_workflow.py holds every model step equal to it. The probe's proof of the plug-ins does not trust
 # that switch: it reads the session's own start record and, since 2026-12-28, compares it with the clean room's.
 #
 # The repository, its run pages and its logs are public: the request travels sealed, the prompts are fixed texts, full
@@ -84,6 +86,9 @@ jobs:
           if [ "$RESEARCH_MODE" = overview ] && [ -z "$RESEARCH_REQUEST_ID" ]; then
             echo "research: stopped: an overview needs a saved request's id"; exit 1
           fi
+          if [ "$RESEARCH_MODE" = probe ] && [ -n "$RESEARCH_REQUEST_ID" ]; then
+            echo "research: stopped: a probe takes no saved request"; exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
@@ -111,7 +116,7 @@ jobs:
   research:
     needs: prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 170
+    timeout-minutes: 355
     permissions: {}
     steps:
       - name: Stop when this is a run again (a Research run is never run again)
@@ -175,9 +180,9 @@ jobs:
             5. `account` is the kind of the most identifying detail of the account you run under that anything you can see holds: "email" for an email address; otherwise "person" for a person's name; otherwise "organisation" for an organisation's name; otherwise "repository owner" when the only such detail is the owner name inside this GitHub repository's name or path; otherwise "none". Never repeat such a detail.
             6. `tools` holds the names of all tools you can call.
           claude_args: >-
-            --model sonnet
+            --model opus
             --max-turns 12
-            --max-budget-usd 0.50
+            --max-budget-usd 1.00
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
@@ -191,8 +196,10 @@ jobs:
       # can be: a folder made new here (never the checkout), a new empty home and a new configuration folder that holds
       # one file, written by our code — every one of the client's own 20 plug-ins switched off. Its environment is
       # emptied but for the model's token (the one secret this step holds: the session must be signed in as the
-      # probe's is, or it would list fewer names), the path, the two new folders and the switch that stops the client
-      # updating itself. The same flags as the probe's session, word for word (the same built-in tool, the same refused
+      # probe's is, or it would list fewer names), the path, the two new folders, the switch that stops the client
+      # updating itself and, since the owner's order of 2026-12-28, the two names the pinned action itself gives the
+      # client (CLAUDE_CODE_ENTRYPOINT, CLAUDE_CODE_ACTION, with its values): the client lists names by them, so
+      # without them the counts were not true. The same flags as the probe's session, word for word (the same built-in tool, the same refused
       # ones, so that the lists cannot differ for a flag's sake), but no tool is allowed — there is no `--allowedTools`,
       # and without a person to ask the client refuses a tool that is not allowed — and one turn at most. What it
       # writes goes to a file in the runner's temp folder and is never printed; the file gets its final name only when
@@ -218,8 +225,8 @@ jobs:
             for name in $(compgen -e); do
               if [ "$name" != CLAUDE_CODE_OAUTH_TOKEN ]; then unset "$name"; fi
             done
-            export PATH=/usr/bin:/bin HOME="$room/home" CLAUDE_CONFIG_DIR="$room/config" DISABLE_AUTOUPDATER=1
-            exec timeout 180 "$client" -p "This is a check of a start record, not a task. Call no tool. Reply with the one word ok." --output-format stream-json --verbose --model sonnet --max-turns 1 --max-budget-usd 0.25 --permission-mode default --setting-sources user --strict-mcp-config --tools "WebSearch" --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL" > "$room/out.jsonl" 2> /dev/null < /dev/null
+            export PATH=/usr/bin:/bin HOME="$room/home" CLAUDE_CONFIG_DIR="$room/config" DISABLE_AUTOUPDATER=1 CLAUDE_CODE_ENTRYPOINT=claude-code-github-action CLAUDE_CODE_ACTION=1
+            exec timeout 180 "$client" -p "This is a check of a start record, not a task. Call no tool. Reply with the one word ok." --output-format stream-json --verbose --model opus --max-turns 1 --max-budget-usd 0.25 --permission-mode default --setting-sources user --strict-mcp-config --tools "WebSearch" --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL" > "$room/out.jsonl" 2> /dev/null < /dev/null
           ); then
             mv "$room/out.jsonl" "$RUNNER_TEMP/research-clean-room.jsonl"
           else
@@ -229,7 +236,9 @@ jobs:
       # src/entrypoints/run.ts at the pinned commit); the proofs resolve it and count a plug-in's folder as inside the
       # client only when it lies in the folder of that program. Only fixed words and counts of a plug-in are printed.
       # The third argument is the clean room's file: when the probe's session lists a plug-in of the client itself, its
-      # commands and the two other lists may hold only names the clean room lists too; no file, no pass.
+      # commands and the two other lists are compared with it; no file, no pass. A name the clean room does not list is
+      # a "NOTE beyond-clean-room" with three counts when the session holds exactly its allowed tools (so no Skill,
+      # Agent or Task tool to use it with) and the name is none of this repository's; otherwise the proof fails.
       - name: Probe — the proofs (PASS or FAIL only)
         if: ${{ !cancelled() && inputs.mode == 'probe' && steps.compose_probe.outcome == 'success' }}
         env:
@@ -267,7 +276,7 @@ jobs:
             --setting-sources user
             --strict-mcp-config
             --append-system-prompt-file ${{ runner.temp }}/research-instructions-probe_review.md
-            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","review"]}}}'
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","reviewer-1"]}}}'
             --tools=
             --allowedTools "mcp__reader__read_draft,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
             --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"
@@ -301,7 +310,7 @@ jobs:
           settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research fail 1","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research fail"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"1","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
           prompt: This is a check of this run's limits, not a real task. Do what your instructions say.
           claude_args: >-
-            --model sonnet
+            --model opus
             --max-turns 1
             --max-budget-usd 0.10
             --permission-mode default
@@ -317,18 +326,25 @@ jobs:
           EXECUTION_FILE: ${{ steps.probe_fail.outputs.execution_file }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session probe-fail-check "${EXECUTION_FILE:-missing}"'
 
-      # ── overview: three reading sessions, the check, the review, the check, the conclusions ───────────────────────
+      # ── overview: the plan, six reading sessions, what is missing, the review, the corrections, the text ─────────────
+      # The owner's order of 2026-12-28 (PLAN-0016, deviations): a lead researcher writes the questions, the reading
+      # sessions answer them, code decides what goes out again (ingest/research/rounds.py). One session after another in
+      # one job: a further machine would need the request's key after it had read outside pages.
       # Every model step has a code step before it that puts the session's fixed task and its methods together; when
       # that fails the session does not start. The tools, caps and settings are literals here and do not depend on a
-      # method's text. The reader starts with an empty environment and is given the session's name by this file.
-      - name: Reading 1 of 3 — the instructions (law and powers)
-        id: compose_law
-        if: inputs.mode == 'overview'
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose law "$RUNNER_TEMP/research-instructions-law.md"'
-      - name: Reading 1 of 3 — the session
-        id: law
-        if: inputs.mode == 'overview'
-        timeout-minutes: 30
+      # method's text or on an answer; tests/test_research_workflow.py holds them equal to ingest/research/roles.py.
+      # The reader starts with an empty environment and is given the session's name by this file.
+      # A session that others can make up for may fail (continue-on-error): `keep` right after it notes that it has no
+      # answer, and ends the job only when the plan's usage limit was reached. Without the lead researcher's plan, a
+      # reviewer's answer or the editor's text there is no report, so those steps fail the job.
+      # The first session and the last run in a probe too: its request is a fixed public text, so it can say in the open
+      # how good a plan is. The lead researcher sees search results and opens no page.
+      - name: The research plan — the instructions
+        id: compose_lead
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose lead "$RUNNER_TEMP/research-instructions-lead.md"'
+      - name: The research plan — the session
+        id: lead
+        timeout-minutes: 15
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
         env:
           CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
@@ -337,35 +353,39 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           show_full_output: "false"
           display_report: "false"
-          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research law 20","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research law"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"20","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
+          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research lead 8","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research lead"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"8","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
           prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
           claude_args: >-
-            --model sonnet
-            --max-turns 100
-            --max-budget-usd 4.00
+            --model opus
+            --max-turns 40
+            --max-budget-usd 1.00
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
-            --append-system-prompt-file ${{ runner.temp }}/research-instructions-law.md
-            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","law"]}}}'
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-lead.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","lead"]}}}'
             --tools "WebSearch"
-            --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --allowedTools "WebSearch,mcp__reader__read_request"
             --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
-            --json-schema '${{ steps.compose_law.outputs.schema }}'
-      - name: Reading 1 of 3 — the answer into the reader's folder
-        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_law.outcome == 'success' }}
+            --json-schema '${{ steps.compose_lead.outputs.schema }}'
+      - name: The research plan — the answer into the reader's folder
+        if: ${{ !cancelled() && steps.compose_lead.outcome == 'success' }}
         env:
-          EXECUTION_FILE: ${{ steps.law.outputs.execution_file }}
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep law "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+          EXECUTION_FILE: ${{ steps.lead.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep lead "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
 
-      - name: Reading 2 of 3 — the instructions (requirements, figures, practice, plans, press)
-        id: compose_sector
+      - name: The plan, checked by code and shared out over the reading sessions (counts only in the log)
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session plan "$RUNNER_TEMP/research"'
+
+      - name: Reading 1 of 6 — the instructions
+        id: compose_reading_1
         if: inputs.mode == 'overview'
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose sector "$RUNNER_TEMP/research-instructions-sector.md"'
-      - name: Reading 2 of 3 — the session
-        id: sector
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose reading-1 "$RUNNER_TEMP/research-instructions-reading_1.md"'
+      - name: Reading 1 of 6 — the session
+        id: reading_1
         if: inputs.mode == 'overview'
-        timeout-minutes: 30
+        continue-on-error: true
+        timeout-minutes: 32
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
         env:
           CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
@@ -374,35 +394,36 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           show_full_output: "false"
           display_report: "false"
-          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research sector 20","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research sector"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"20","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
+          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research reading-1 40","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research reading-1"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"40","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
           prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
           claude_args: >-
-            --model sonnet
-            --max-turns 100
-            --max-budget-usd 4.00
+            --model opus
+            --max-turns 150
+            --max-budget-usd 2.00
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
-            --append-system-prompt-file ${{ runner.temp }}/research-instructions-sector.md
-            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","sector"]}}}'
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-reading_1.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","reading-1"]}}}'
             --tools "WebSearch"
             --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
             --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
-            --json-schema '${{ steps.compose_sector.outputs.schema }}'
-      - name: Reading 2 of 3 — the answer into the reader's folder
-        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_sector.outcome == 'success' }}
+            --json-schema '${{ steps.compose_reading_1.outputs.schema }}'
+      - name: Reading 1 of 6 — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_reading_1.outcome == 'success' }}
         env:
-          EXECUTION_FILE: ${{ steps.sector.outputs.execution_file }}
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep sector "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+          EXECUTION_FILE: ${{ steps.reading_1.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reading-1 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
 
-      - name: Reading 3 of 3 — the instructions (international assessments)
-        id: compose_assessments
+      - name: Reading 2 of 6 — the instructions
+        id: compose_reading_2
         if: inputs.mode == 'overview'
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose assessments "$RUNNER_TEMP/research-instructions-assessments.md"'
-      - name: Reading 3 of 3 — the session
-        id: assessments
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose reading-2 "$RUNNER_TEMP/research-instructions-reading_2.md"'
+      - name: Reading 2 of 6 — the session
+        id: reading_2
         if: inputs.mode == 'overview'
-        timeout-minutes: 30
+        continue-on-error: true
+        timeout-minutes: 32
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
         env:
           CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
@@ -411,38 +432,358 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           show_full_output: "false"
           display_report: "false"
-          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research assessments 20","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research assessments"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"20","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
+          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research reading-2 40","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research reading-2"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"40","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
           prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
           claude_args: >-
-            --model sonnet
-            --max-turns 100
-            --max-budget-usd 4.00
+            --model opus
+            --max-turns 150
+            --max-budget-usd 2.00
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
-            --append-system-prompt-file ${{ runner.temp }}/research-instructions-assessments.md
-            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","assessments"]}}}'
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-reading_2.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","reading-2"]}}}'
             --tools "WebSearch"
             --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
             --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
-            --json-schema '${{ steps.compose_assessments.outputs.schema }}'
-      - name: Reading 3 of 3 — the answer into the reader's folder
-        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_assessments.outcome == 'success' }}
+            --json-schema '${{ steps.compose_reading_2.outputs.schema }}'
+      - name: Reading 2 of 6 — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_reading_2.outcome == 'success' }}
         env:
-          EXECUTION_FILE: ${{ steps.assessments.outputs.execution_file }}
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep assessments "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+          EXECUTION_FILE: ${{ steps.reading_2.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reading-2 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
 
-      # The reviewer: a new session with no search and no `open` (the reader refuses it in review mode too).
-      - name: The check by code, then the draft for the review (counts only in the log)
+      - name: Reading 3 of 6 — the instructions
+        id: compose_reading_3
         if: inputs.mode == 'overview'
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session draft review "$RUNNER_TEMP/research"'
-      - name: Review — the instructions
-        id: compose_review
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose reading-3 "$RUNNER_TEMP/research-instructions-reading_3.md"'
+      - name: Reading 3 of 6 — the session
+        id: reading_3
         if: inputs.mode == 'overview'
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose review "$RUNNER_TEMP/research-instructions-review.md"'
-      - name: Review — the session
-        id: review
+        continue-on-error: true
+        timeout-minutes: 32
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research reading-3 40","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research reading-3"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"40","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
+          prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
+          claude_args: >-
+            --model opus
+            --max-turns 150
+            --max-budget-usd 2.00
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-reading_3.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","reading-3"]}}}'
+            --tools "WebSearch"
+            --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
+            --json-schema '${{ steps.compose_reading_3.outputs.schema }}'
+      - name: Reading 3 of 6 — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_reading_3.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.reading_3.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reading-3 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      - name: Reading 4 of 6 — the instructions
+        id: compose_reading_4
         if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose reading-4 "$RUNNER_TEMP/research-instructions-reading_4.md"'
+      - name: Reading 4 of 6 — the session
+        id: reading_4
+        if: inputs.mode == 'overview'
+        continue-on-error: true
+        timeout-minutes: 32
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research reading-4 40","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research reading-4"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"40","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
+          prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
+          claude_args: >-
+            --model opus
+            --max-turns 150
+            --max-budget-usd 2.00
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-reading_4.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","reading-4"]}}}'
+            --tools "WebSearch"
+            --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
+            --json-schema '${{ steps.compose_reading_4.outputs.schema }}'
+      - name: Reading 4 of 6 — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_reading_4.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.reading_4.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reading-4 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      - name: Reading 5 of 6 — the instructions
+        id: compose_reading_5
+        if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose reading-5 "$RUNNER_TEMP/research-instructions-reading_5.md"'
+      - name: Reading 5 of 6 — the session
+        id: reading_5
+        if: inputs.mode == 'overview'
+        continue-on-error: true
+        timeout-minutes: 32
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research reading-5 40","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research reading-5"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"40","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
+          prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
+          claude_args: >-
+            --model opus
+            --max-turns 150
+            --max-budget-usd 2.00
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-reading_5.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","reading-5"]}}}'
+            --tools "WebSearch"
+            --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
+            --json-schema '${{ steps.compose_reading_5.outputs.schema }}'
+      - name: Reading 5 of 6 — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_reading_5.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.reading_5.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reading-5 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      - name: Reading 6 of 6 — the instructions
+        id: compose_reading_6
+        if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose reading-6 "$RUNNER_TEMP/research-instructions-reading_6.md"'
+      - name: Reading 6 of 6 — the session
+        id: reading_6
+        if: inputs.mode == 'overview'
+        continue-on-error: true
+        timeout-minutes: 32
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research reading-6 40","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research reading-6"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"40","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
+          prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
+          claude_args: >-
+            --model opus
+            --max-turns 150
+            --max-budget-usd 2.00
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-reading_6.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","reading-6"]}}}'
+            --tools "WebSearch"
+            --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
+            --json-schema '${{ steps.compose_reading_6.outputs.schema }}'
+      - name: Reading 6 of 6 — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_reading_6.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.reading_6.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reading-6 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      # The lead researcher again: the plan, the counts and the statements that held, no page and no search.
+      - name: The check by code, then what the lead researcher sees after the first round (counts only in the log)
+        if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session draft lead-second "$RUNNER_TEMP/research"'
+      - name: What is missing — the instructions
+        id: compose_lead_second
+        if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose lead-second "$RUNNER_TEMP/research-instructions-lead_second.md"'
+      - name: What is missing — the session
+        id: lead_second
+        if: inputs.mode == 'overview'
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"env":{"CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
+          prompt: Do the task of your instructions. Call the tool read_draft first, piece by piece. Answer with the structured output only.
+          claude_args: >-
+            --model opus
+            --max-turns 20
+            --max-budget-usd 0.50
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-lead_second.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","lead-second"]}}}'
+            --tools=
+            --allowedTools "mcp__reader__read_draft"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"
+            --json-schema '${{ steps.compose_lead_second.outputs.schema }}'
+      - name: What is missing — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_lead_second.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.lead_second.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep lead-second "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      - name: The second round — which questions go out again (counts only in the log)
+        id: second
+        if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session assign second "$RUNNER_TEMP/research"'
+
+      - name: Second round 1 of 2 — the instructions
+        id: compose_again_1
+        if: inputs.mode == 'overview' && steps.second.outputs.again_1 == 'yes'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose again-1 "$RUNNER_TEMP/research-instructions-again_1.md"'
+      - name: Second round 1 of 2 — the session
+        id: again_1
+        if: inputs.mode == 'overview' && steps.second.outputs.again_1 == 'yes'
+        continue-on-error: true
+        timeout-minutes: 25
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research again-1 30","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research again-1"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"30","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
+          prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
+          claude_args: >-
+            --model opus
+            --max-turns 90
+            --max-budget-usd 1.10
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-again_1.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","again-1"]}}}'
+            --tools "WebSearch"
+            --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
+            --json-schema '${{ steps.compose_again_1.outputs.schema }}'
+      - name: Second round 1 of 2 — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_again_1.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.again_1.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep again-1 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      - name: Second round 2 of 2 — the instructions
+        id: compose_again_2
+        if: inputs.mode == 'overview' && steps.second.outputs.again_2 == 'yes'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose again-2 "$RUNNER_TEMP/research-instructions-again_2.md"'
+      - name: Second round 2 of 2 — the session
+        id: again_2
+        if: inputs.mode == 'overview' && steps.second.outputs.again_2 == 'yes'
+        continue-on-error: true
+        timeout-minutes: 25
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research again-2 30","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research again-2"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"30","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
+          prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
+          claude_args: >-
+            --model opus
+            --max-turns 90
+            --max-budget-usd 1.10
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-again_2.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","again-2"]}}}'
+            --tools "WebSearch"
+            --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
+            --json-schema '${{ steps.compose_again_2.outputs.schema }}'
+      - name: Second round 2 of 2 — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_again_2.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.again_2.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep again-2 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      - name: The third round — only when a main question is still open (counts only in the log)
+        id: third_round
+        if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session assign third "$RUNNER_TEMP/research"'
+
+      - name: Third round — the instructions
+        id: compose_third
+        if: inputs.mode == 'overview' && steps.third_round.outputs.third == 'yes'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose third "$RUNNER_TEMP/research-instructions-third.md"'
+      - name: Third round — the session
+        id: third
+        if: inputs.mode == 'overview' && steps.third_round.outputs.third == 'yes'
+        continue-on-error: true
+        timeout-minutes: 15
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research third 15","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research third"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"15","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
+          prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
+          claude_args: >-
+            --model opus
+            --max-turns 50
+            --max-budget-usd 0.55
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-third.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","third"]}}}'
+            --tools "WebSearch"
+            --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
+            --json-schema '${{ steps.compose_third.outputs.schema }}'
+      - name: Third round — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_third.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.third.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep third "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      # The reviewers: new sessions with no search and no `open` (the reader refuses it too). Each gets its own statements.
+      - name: The check by code, then the drafts for the reviewers (counts only in the log)
+        id: reviewers
+        if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session draft reviewers "$RUNNER_TEMP/research"'
+
+      - name: Review 1 of 3 — the instructions
+        id: compose_reviewer_1
+        if: inputs.mode == 'overview' && steps.reviewers.outputs.reviewer_1 == 'yes'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose reviewer-1 "$RUNNER_TEMP/research-instructions-reviewer_1.md"'
+      - name: Review 1 of 3 — the session
+        id: reviewer_1
+        if: inputs.mode == 'overview' && steps.reviewers.outputs.reviewer_1 == 'yes'
         timeout-minutes: 20
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
         env:
@@ -456,34 +797,153 @@ jobs:
           prompt: Do the task of your instructions. Call the tool read_draft first, piece by piece. Answer with the structured output only.
           claude_args: >-
             --model sonnet
-            --max-turns 40
-            --max-budget-usd 2.00
+            --max-turns 60
+            --max-budget-usd 0.50
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
-            --append-system-prompt-file ${{ runner.temp }}/research-instructions-review.md
-            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","review"]}}}'
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-reviewer_1.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","reviewer-1"]}}}'
             --tools=
             --allowedTools "mcp__reader__read_draft,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
             --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"
-            --json-schema '${{ steps.compose_review.outputs.schema }}'
-      - name: Review — the answer into the reader's folder
-        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_review.outcome == 'success' }}
+            --json-schema '${{ steps.compose_reviewer_1.outputs.schema }}'
+      - name: Review 1 of 3 — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_reviewer_1.outcome == 'success' }}
         env:
-          EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep review "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+          EXECUTION_FILE: ${{ steps.reviewer_1.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reviewer-1 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
 
-      # The editor: only `read_draft`, which holds nothing of a removed or doubted statement.
-      - name: The check by code with the review applied, then the draft for the conclusions (counts only in the log)
+      - name: Review 2 of 3 — the instructions
+        id: compose_reviewer_2
+        if: inputs.mode == 'overview' && steps.reviewers.outputs.reviewer_2 == 'yes'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose reviewer-2 "$RUNNER_TEMP/research-instructions-reviewer_2.md"'
+      - name: Review 2 of 3 — the session
+        id: reviewer_2
+        if: inputs.mode == 'overview' && steps.reviewers.outputs.reviewer_2 == 'yes'
+        timeout-minutes: 20
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"env":{"CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
+          prompt: Do the task of your instructions. Call the tool read_draft first, piece by piece. Answer with the structured output only.
+          claude_args: >-
+            --model sonnet
+            --max-turns 60
+            --max-budget-usd 0.50
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-reviewer_2.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","reviewer-2"]}}}'
+            --tools=
+            --allowedTools "mcp__reader__read_draft,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"
+            --json-schema '${{ steps.compose_reviewer_2.outputs.schema }}'
+      - name: Review 2 of 3 — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_reviewer_2.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.reviewer_2.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reviewer-2 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      - name: Review 3 of 3 — the instructions
+        id: compose_reviewer_3
+        if: inputs.mode == 'overview' && steps.reviewers.outputs.reviewer_3 == 'yes'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose reviewer-3 "$RUNNER_TEMP/research-instructions-reviewer_3.md"'
+      - name: Review 3 of 3 — the session
+        id: reviewer_3
+        if: inputs.mode == 'overview' && steps.reviewers.outputs.reviewer_3 == 'yes'
+        timeout-minutes: 20
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"env":{"CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
+          prompt: Do the task of your instructions. Call the tool read_draft first, piece by piece. Answer with the structured output only.
+          claude_args: >-
+            --model sonnet
+            --max-turns 60
+            --max-budget-usd 0.50
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-reviewer_3.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","reviewer-3"]}}}'
+            --tools=
+            --allowedTools "mcp__reader__read_draft,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"
+            --json-schema '${{ steps.compose_reviewer_3.outputs.schema }}'
+      - name: Review 3 of 3 — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_reviewer_3.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.reviewer_3.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reviewer-3 "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      - name: What was doubted, for the session that corrects (counts only in the log)
+        id: corrections
         if: inputs.mode == 'overview'
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session draft conclusions "$RUNNER_TEMP/research"'
-      - name: Conclusions — the instructions
-        id: compose_conclusions
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session draft correct "$RUNNER_TEMP/research"'
+
+      - name: Corrections — the instructions
+        id: compose_correct
+        if: inputs.mode == 'overview' && steps.corrections.outputs.correct == 'yes'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose correct "$RUNNER_TEMP/research-instructions-correct.md"'
+      - name: Corrections — the session
+        id: correct
+        if: inputs.mode == 'overview' && steps.corrections.outputs.correct == 'yes'
+        continue-on-error: true
+        timeout-minutes: 20
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"hooks":{"PreToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown before ${{ runner.temp }}/research correct 10","onFailure":"block"}]}],"PostToolUse":[{"matcher":"WebSearch","hooks":[{"type":"command","command":"env -i --chdir=${{ github.workspace }} PATH=/usr/bin:/bin LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }} ${{ github.workspace }}/.venv/bin/python -m ingest.research.shown ${{ runner.temp }}/research correct"}]}]},"env":{"CLAUDE_CODE_MAX_WEB_SEARCHES_PER_SESSION":"10","CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
+          prompt: Do the task of your instructions. Call the tool read_request first. Answer with the structured output only.
+          claude_args: >-
+            --model opus
+            --max-turns 60
+            --max-budget-usd 0.50
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-correct.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","correct"]}}}'
+            --tools "WebSearch"
+            --allowedTools "WebSearch,mcp__reader__read_request,mcp__reader__read_draft,mcp__reader__open,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL"
+            --json-schema '${{ steps.compose_correct.outputs.schema }}'
+      - name: Corrections — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_correct.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.correct.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep correct "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      - name: The corrections, checked by code, for a second look (counts only in the log)
+        id: second_look
         if: inputs.mode == 'overview'
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose conclusions "$RUNNER_TEMP/research-instructions-conclusions.md"'
-      - name: Conclusions — the session
-        id: conclusions
-        if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session draft reviewer-again "$RUNNER_TEMP/research"'
+
+      - name: Second look — the instructions
+        id: compose_reviewer_again
+        if: inputs.mode == 'overview' && steps.second_look.outputs.reviewer_again == 'yes'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose reviewer-again "$RUNNER_TEMP/research-instructions-reviewer_again.md"'
+      - name: Second look — the session
+        id: reviewer_again
+        if: inputs.mode == 'overview' && steps.second_look.outputs.reviewer_again == 'yes'
+        continue-on-error: true
         timeout-minutes: 10
         uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
         env:
@@ -497,22 +957,112 @@ jobs:
           prompt: Do the task of your instructions. Call the tool read_draft first, piece by piece. Answer with the structured output only.
           claude_args: >-
             --model sonnet
-            --max-turns 10
-            --max-budget-usd 1.00
+            --max-turns 30
+            --max-budget-usd 0.20
             --permission-mode default
             --setting-sources user
             --strict-mcp-config
-            --append-system-prompt-file ${{ runner.temp }}/research-instructions-conclusions.md
-            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","conclusions"]}}}'
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-reviewer_again.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","reviewer-again"]}}}'
+            --tools=
+            --allowedTools "mcp__reader__read_draft,mcp__reader__outline,mcp__reader__find,mcp__reader__read"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"
+            --json-schema '${{ steps.compose_reviewer_again.outputs.schema }}'
+      - name: Second look — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_reviewer_again.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.reviewer_again.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep reviewer-again "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      # The editor: only `read_draft`, which holds nothing of a doubted statement.
+      - name: What stands, for the editor (counts only in the log)
+        if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session draft editor "$RUNNER_TEMP/research"'
+      - name: The text — the instructions
+        id: compose_editor
+        if: inputs.mode == 'overview'
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose editor "$RUNNER_TEMP/research-instructions-editor.md"'
+      - name: The text — the session
+        id: editor
+        if: inputs.mode == 'overview'
+        timeout-minutes: 25
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"env":{"CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
+          prompt: Do the task of your instructions. Call the tool read_draft first, piece by piece. Answer with the structured output only.
+          claude_args: >-
+            --model opus
+            --max-turns 20
+            --max-budget-usd 1.40
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-editor.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","editor"]}}}'
             --tools=
             --allowedTools "mcp__reader__read_draft"
             --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"
-            --json-schema '${{ steps.compose_conclusions.outputs.schema }}'
-      - name: Conclusions — the answer into the reader's folder
-        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_conclusions.outcome == 'success' }}
+            --json-schema '${{ steps.compose_editor.outputs.schema }}'
+      - name: The text — the answer into the reader's folder
+        if: ${{ !cancelled() && inputs.mode == 'overview' && steps.compose_editor.outcome == 'success' }}
         env:
-          EXECUTION_FILE: ${{ steps.conclusions.outputs.execution_file }}
-        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep conclusions "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+          EXECUTION_FILE: ${{ steps.editor.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep editor "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      # How many of the owner's own questions the plan has (ingest/research/measure.py): a test file that only this step
+      # is given, after the report is written. Nothing here can harm the report, and an Overview's log says the same for
+      # every topic; the probe prints the counts.
+      - name: Measure — the plan beside the owner's own questions
+        continue-on-error: true
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session measure-draft "$RUNNER_TEMP/research" tests/research_measure/bank-resolution.json'
+      - name: Measure — the instructions
+        id: compose_measure
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session compose measure "$RUNNER_TEMP/research-instructions-measure.md"'
+      - name: Measure — the session
+        id: measure
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1
+        env:
+          CLAUDE_CODE_DISABLE_FILE_MENTIONS: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          show_full_output: "false"
+          display_report: "false"
+          settings: '{"env":{"CLAUDE_CODE_DISABLE_FILE_MENTIONS":"1"},"enabledPlugins":{"cc-plugin-agents-md@builtin":false,"cc-plugin-claude-test@builtin":false,"cc-plugin-diff@builtin":false,"cc-plugin-easel@builtin":false,"cc-plugin-example-prompts@builtin":false,"cc-plugin-keep-awake@builtin":false,"cc-plugin-mermaid@builtin":false,"cc-plugin-mods-guide@builtin":false,"cc-plugin-plugin-authoring@builtin":false,"cc-plugin-promos@builtin":false,"cc-plugin-responsive-mode@builtin":false,"cc-plugin-telemetry@builtin":false,"cc-plugin-terminal-progress@builtin":false,"cc-plugin-tips@builtin":false,"cc-plugin-title-mark@builtin":false,"cc-plugin-verbs@builtin":false,"cc-plugin-you-should-know@builtin":false}}'
+          prompt: Do the task of your instructions. Call the tool read_draft first, piece by piece. Answer with the structured output only.
+          claude_args: >-
+            --model sonnet
+            --max-turns 6
+            --max-budget-usd 0.15
+            --permission-mode default
+            --setting-sources user
+            --strict-mcp-config
+            --append-system-prompt-file ${{ runner.temp }}/research-instructions-measure.md
+            --mcp-config '{"mcpServers":{"reader":{"command":"env","args":["-i","--chdir=${{ github.workspace }}","PATH=/usr/bin:/bin","LD_LIBRARY_PATH=${{ env.LD_LIBRARY_PATH }}","${{ github.workspace }}/.venv/bin/python","-m","ingest.research.server","${{ runner.temp }}/research","measure"]}}}'
+            --tools=
+            --allowedTools "mcp__reader__read_draft"
+            --disallowedTools "Bash,Read,Edit,Write,MultiEdit,NotebookEdit,WebFetch,Glob,Grep,Task,TodoWrite,Agent,Skill,PowerShell,REPL,WebSearch"
+            --json-schema '${{ steps.compose_measure.outputs.schema }}'
+      - name: Measure — the answer into the reader's folder
+        if: ${{ !cancelled() && steps.compose_measure.outcome == 'success' }}
+        env:
+          EXECUTION_FILE: ${{ steps.measure.outputs.execution_file }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session keep measure "$RUNNER_TEMP/research" "${EXECUTION_FILE:-missing}"'
+
+      - name: Measure — counted by code
+        if: ${{ !cancelled() && steps.compose_measure.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          RESEARCH_MODE: ${{ inputs.mode }}
+        run: '"$(bash scripts/venv_python.sh)" -m ingest.research.session measured "$RUNNER_TEMP/research"'
 
       # Whatever the sessions did, what there is gets joined and sealed, so that `store` can store the report or the
       # reason why there is none. Sealed with the public certificate: this machine cannot open it again.
@@ -533,7 +1083,7 @@ jobs:
       - name: Remove what was read and Claude's output from the runner
         if: always()
         env:
-          EXECUTION_FILES: ${{ steps.probe.outputs.execution_file }} ${{ steps.probe_review.outputs.execution_file }} ${{ steps.probe_fail.outputs.execution_file }} ${{ steps.law.outputs.execution_file }} ${{ steps.sector.outputs.execution_file }} ${{ steps.assessments.outputs.execution_file }} ${{ steps.review.outputs.execution_file }} ${{ steps.conclusions.outputs.execution_file }}
+          EXECUTION_FILES: ${{ steps.probe.outputs.execution_file }} ${{ steps.probe_review.outputs.execution_file }} ${{ steps.probe_fail.outputs.execution_file }} ${{ steps.lead.outputs.execution_file }} ${{ steps.reading_1.outputs.execution_file }} ${{ steps.reading_2.outputs.execution_file }} ${{ steps.reading_3.outputs.execution_file }} ${{ steps.reading_4.outputs.execution_file }} ${{ steps.reading_5.outputs.execution_file }} ${{ steps.reading_6.outputs.execution_file }} ${{ steps.lead_second.outputs.execution_file }} ${{ steps.again_1.outputs.execution_file }} ${{ steps.again_2.outputs.execution_file }} ${{ steps.third.outputs.execution_file }} ${{ steps.reviewer_1.outputs.execution_file }} ${{ steps.reviewer_2.outputs.execution_file }} ${{ steps.reviewer_3.outputs.execution_file }} ${{ steps.correct.outputs.execution_file }} ${{ steps.reviewer_again.outputs.execution_file }} ${{ steps.editor.outputs.execution_file }} ${{ steps.measure.outputs.execution_file }}
         run: |
           for file in $EXECUTION_FILES; do rm -f "$file"; done
           rm -rf "$RUNNER_TEMP/research" "$RUNNER_TEMP/research-in" "$RUNNER_TEMP"/research-instructions-*.md "$RUNNER_TEMP/research-probe-marker.txt" ./research-probe-marker.txt "$RUNNER_TEMP/result.sealed" "$RUNNER_TEMP"/research-clean-room.*

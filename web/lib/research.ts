@@ -1,15 +1,16 @@
-// Stored Research reports (SPEC-0025 REQ-2501, REQ-2514, REQ-2516, REQ-2517; PLAN-0016 T6): the owner's requests and the
-// reports the run stored, read with the owner's own session — row-level security answers nobody else.
+// Stored Research reports (SPEC-0025 REQ-2501, REQ-2514, REQ-2516, REQ-2517; PLAN-0016 and its deviations of 2026-12-28): the
+// owner's requests and the reports the run stored, read with the owner's own session — row-level security answers nobody else.
 //
-// The body is what ingest/research/check.py `body` made: the parts in their order with their headings, tables, marks and
-// sentences. The page renders what it is given, so the form is corrected in one place (ingest/research/form). It is not
-// trusted here, as lib/issues.ts does not trust an issue's: every field is checked for its type, a broken one is left out
-// (one that would weaken a statement refuses the whole body, `honest`), nothing throws, and an address becomes a link only through safeLink. Every string is shown as a text node.
+// The page shows form 2 only, which ingest/research/report.py `body` makes: one text with its source numbers, the quotations
+// behind them and one list of sources. The queries name the parts of the page (PAGE_PARTS), so what the run counted,
+// doubted or left out (`record`, `methods`, `review`) is never even read here, and no statement's id leaves this file. The
+// body is not trusted: every field is checked for its type and length, and one that does not hold — a source number
+// without its source or its quotation above all — refuses the whole body. Nothing throws, an address becomes a link only
+// through safeLink, and every string is shown as a text node.
 //
 // Not in the cross-request cache, on purpose, as the issues are not. A read that fails never shows an error's text: the
 // list says that nothing could be read, a report is "not found".
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { WORDS_A_MINUTE } from "./issue-look";
 import { isRecord, parseIssueId, present, safeLink, text } from "./issues";
 import { isTopic, TOPICS } from "./research-request";
 
@@ -25,7 +26,7 @@ export const REFUSALS: Record<string, string> = {
   plain_text: "An answer held markup, a web address or hidden characters.",
   document_not_read: "A statement named a document that was not read for it.",
   quote_not_read: "A quotation does not stand in what was read.",
-  too_many_failed: "More than 1 in 10 statements failed the check.",
+  too_many_failed: "More than half of the statements failed the check.",
   conclusion_length: "The conclusions are too long.",
   conclusion_basis: "The conclusions do not rest on statements that passed.",
   comparison_rows: "The comparison does not have each requirement exactly once.",
@@ -36,196 +37,123 @@ export const REFUSALS: Record<string, string> = {
   check_fault: "The check itself failed, so nothing was accepted.",
 };
 
-export type Source = { number: number; title: string; href: string | null; address: string | null; label: string | null };
-export type Quote = { text: string; translation: string | null; source: Source | null };
-export type Statement = {
-  id: string;
-  text: string | null;
-  level: string | null;
-  sources: Source[];
-  quotes: Quote[];
-  press: boolean;
-  /** The sentences of the review at this statement: "The reviewer doubts this: …", "Not reviewed: …". */
-  marks: string[];
-  /** A table row's fields by name; null is a field that could not be established. */
-  row: Record<string, string | null> | null;
-  law: { title: string; date: string | null; version: string | null; textDate: string | null; warning: boolean } | null;
-  requirement: { title: string | null; mark: string | null; gap: string | null; chosenByAi: boolean } | null;
-};
-export type Part = {
-  id: string;
-  heading: string;
-  /** Sentences without a source of their own: the conclusions (each with the statements it rests on) and what code wrote. */
-  sentences: { text: string; restsOn: string[] }[];
-  statements: Statement[];
-  /** A table's columns: the field each shows and its heading. */
-  columns: { field: string; heading: string }[];
-  /** The topics the review missed in this part, as sentences. */
-  missing: string[];
-  documents: Source[];
-};
+/** A quotation as it was read, and its translation by the AI when it is not English. */
+export type Passage = { article: string | null; text: string; translation: string | null };
+export type Source = { number: number; title: string; publisher: string; date: string | null; href: string | null };
+/** One number in the text: the source it names and the quotations behind it, by their places in `passages`. */
+export type Cite = { source: number; passages: number[] };
+export type Sentence = { text: string; cites: Cite[] };
+export type Block = { kind: "text"; sentences: Sentence[] } | { kind: "table"; columns: string[]; rows: { cells: string[]; cites: Cite[] }[] };
 export type ReportBody = {
-  language: "en" | "ka";
-  parts: Part[];
-  notes: string[];
-  notice: string | null;
-  removed: { heading: string; statements: (Statement & { sentence: string | null })[] } | null;
+  inShort: Sentence[];
+  glance: { question: string; answer: string; cites: Cite[] }[];
+  sections: { heading: string; blocks: Block[] }[];
+  /** Each quotation once, however many sentences rest on it. */
+  passages: Passage[];
   sources: Source[];
-  methods: { name: string; version: number }[];
-  marks: Record<string, string>;
-  texts: typeof TEXTS;
+  notCovered: string | null;
 };
 export type Request = { id: string; createdAt: string | null; mode: Mode; country: string; topic: string };
 export type Report = { id: number; createdAt: string | null; request: Request; body: ReportBody };
-export type Card = { key: string; href: string | null; label: string; state: string | null; title: string; point: string | null; facts: string[] };
+/** `key` is the request's id; `reported` is false while it has no report, good or refused. */
+export type Card = { key: string; reported: boolean; href: string | null; label: string; state: string | null; title: string; point: string | null; facts: string[] };
 
-/** The sentences the page puts at a statement, when a stored body brings none: the form's own in English. */
-const TEXTS = {
-  none_stated: "none stated",
-  not_original: "The original text of this law was not read, only a translation; an article may have changed since.",
-  ai_translation: "Unofficial translation by AI",
-  press_only: "Rests only on the press",
-  chosen_by_ai: "chosen by the AI",
-  method: "Method: {name}, version {version}",
-};
-export const NOT_ESTABLISHED = "could not be established";
-
-// A body that is not the run's must not make the page huge: above these totals, over all parts and the removed list, it is
-// no report. A run stores far less (ingest/research/form/__init__.py): a Comparison with two standards has six sessions of at
-// most 80 statements with at most 4 quotes each, so 480 and 1,920, or 960 and 3,840 if every one were also removed.
-const MAX_STATEMENTS = 2000;
-const MAX_QUOTES = 8000;
-const MAX_ENTRIES = 100;
-const many = (v: unknown, most = MAX_ENTRIES): unknown[] => (Array.isArray(v) ? v.slice(0, most) : []);
-const strings = (v: unknown): string[] => many(v).map(text).filter(present);
 const time = (v: unknown): string | null => (typeof v === "string" && Number.isFinite(Date.parse(v)) ? v : null);
 
-function readSource(raw: unknown): Source | null {
-  if (!isRecord(raw) || typeof raw.number !== "number" || !Number.isSafeInteger(raw.number)) return null;
-  const [address, href] = [text(raw.address), safeLink(raw.address)];
-  return { number: raw.number, title: text(raw.title) ?? address ?? `Document ${raw.number}`, href, address, label: text(raw.label_text) };
+// ── form 2, read strictly ──────────────────────────────────────────────────────────────────────────────────────────
+// The limits stand a little above what the run can store (the SCHEMAs of ingest/research/report.py and findings.py).
+class Broken extends Error {}
+function insist(holds: boolean): asserts holds {
+  if (!holds) throw new Broken();
 }
-
-type Known = Map<unknown, Source>; // by number; asked with stored values
-/** The documents of these numbers, in the body's order: official and international first. */
-const sourcesOf = (known: Known, raw: unknown): Source[] => {
-  const wanted = new Set(many(raw));
-  return [...known.values()].filter((s) => wanted.has(s.number));
-};
-
-/** False when what weakens a statement — the reviewer's marks, "only the press", its documents — is there but cannot be
- *  read whole. Left out, it would show a doubted statement as a sound one, so such a body is refused. */
-function honest(s: Record<string, unknown>, known: Known): boolean {
-  const { marks, press, documents } = s;
-  return (
-    (marks === undefined || (Array.isArray(marks) && marks.length <= MAX_ENTRIES && marks.every((m) => isRecord(m) && text(m.sentence)))) &&
-    (press === undefined || typeof press === "boolean") &&
-    (documents === undefined || (Array.isArray(documents) && documents.length <= MAX_ENTRIES && documents.every((n) => known.has(n))))
-  );
+function said(v: unknown, most: number): string {
+  insist(typeof v === "string" && v.length <= most && v.trim() !== "");
+  return v.trim();
 }
-
-/** Every statement of the body is honest, and there are not more of them than a run could store. */
-function acceptable(raw: Record<string, unknown>, known: Known): boolean {
-  const holders = [...many(raw.parts), raw.removed].filter(isRecord);
-  const lists = holders.map((h) => (Array.isArray(h.statements) ? (h.statements as unknown[]) : []));
-  if (lists.reduce((n, l) => n + l.length, 0) > MAX_STATEMENTS) return false;
-  const statements = lists.flat().filter(isRecord);
-  if (statements.reduce((n, s) => n + (Array.isArray(s.quotes) ? s.quotes.length : 0), 0) > MAX_QUOTES) return false;
-  return statements.every((s) => honest(s, known));
+const maybe = (v: unknown, most: number): string | null => (v === null || v === undefined ? null : said(v, most));
+function each<T>(v: unknown, most: number, read: (entry: Record<string, unknown>) => T, least = 0): T[] {
+  insist(Array.isArray(v) && v.length >= least && v.length <= most);
+  return v.map((entry: unknown) => {
+    insist(isRecord(entry));
+    return read(entry);
+  });
 }
+function strings(v: unknown, least: number, most: number, length: number): string[] {
+  insist(Array.isArray(v) && v.length >= least && v.length <= most);
+  return v.map((entry) => said(entry, length));
+}
+const PUBLISHERS = ["Official", "International body", "Press"];
 
-function readStatement(raw: unknown, known: Known): Statement | null {
-  if (!isRecord(raw)) return null;
-  const id = text(raw.id);
-  if (!id || !/^[a-z]+[0-9]+$/.test(id)) return null; // it becomes an anchor of the page
-  const [law, requirement] = [isRecord(raw.law) ? raw.law : null, isRecord(raw.requirement) ? raw.requirement : null];
-  const lawTitle = text(law?.title);
-  return {
-    id,
-    text: text(raw.text),
-    level: text(raw.level),
-    sources: sourcesOf(known, raw.documents),
-    quotes: many(raw.quotes)
-      .map((q) => (isRecord(q) && text(q.text) ? { text: text(q.text)!, translation: text(q.translation), source: known.get(q.document) ?? null } : null))
-      .filter(present),
-    press: raw.press === true,
-    marks: many(raw.marks)
-      .map((m) => (isRecord(m) ? text(m.sentence) : null))
-      .filter(present),
-    row: isRecord(raw.row) ? Object.fromEntries(Object.entries(raw.row).map(([name, value]) => [name, text(value)])) : null,
-    law: law && lawTitle ? { title: lawTitle, date: text(law.date), version: text(law.version), textDate: text(law.text_date), warning: law.warning !== false } : null,
-    requirement: requirement
-      ? { title: text(requirement.title), mark: text(requirement.mark), gap: text(requirement.gap), chosenByAi: requirement.chosen_by_ai === true }
-      : null,
+function readBody(raw: Record<string, unknown>): ReportBody {
+  insist(raw.form === 2 && isRecord(raw.evidence));
+  const evidence = raw.evidence;
+  const sources = each(raw.sources, 300, (s): Source => {
+    insist(Number.isSafeInteger(s.n) && (s.n as number) > 0 && PUBLISHERS.includes(s.publisher as string) && typeof s.address === "string");
+    return { number: s.n as number, title: said(s.title, 600), publisher: s.publisher as string, date: maybe(s.date, 100), href: safeLink(s.address) };
+  });
+  const numbers = new Set(sources.map((s) => s.number));
+  insist(numbers.size === sources.length);
+
+  const passages: Passage[] = [];
+  const places = new Map<string, number>();
+  const placeOf = (passage: Passage): number => {
+    const key = JSON.stringify([passage.article, passage.text, passage.translation]);
+    const known = places.get(key);
+    if (known !== undefined) return known;
+    places.set(key, passages.length);
+    return passages.push(passage) - 1;
   };
-}
-
-const readStatements = (raw: unknown, known: Known) =>
-  many(raw, MAX_STATEMENTS)
-    .map((s) => readStatement(s, known))
-    .filter(present);
-
-function readPart(raw: unknown, known: Known): Part | null {
-  if (!isRecord(raw)) return null;
-  const [id, heading] = [text(raw.id), text(raw.heading)];
-  if (!id || !heading) return null;
-  const fields = many(raw.fields);
-  return {
-    id,
-    heading,
-    sentences: many(raw.sentences)
-      .map((s) => {
-        const words = isRecord(s) ? text(s.text) : text(s);
-        return words ? { text: words, restsOn: isRecord(s) ? strings(s.rests_on) : [] } : null;
-      })
-      .filter(present),
-    statements: readStatements(raw.statements, known),
-    columns: many(raw.columns)
-      .map((c, i) => ({ field: text(fields[i]), heading: text(c) }))
-      .filter((c): c is { field: string; heading: string } => c.field !== null && c.heading !== null),
-    missing: strings(raw.missing),
-    documents: sourcesOf(known, raw.documents),
+  const quoted = new Map<string, Cite[]>(); // a statement's quotations, read once
+  const quotesOf = (id: string): Cite[] => {
+    const known = quoted.get(id);
+    if (known) return known;
+    insist(Object.hasOwn(evidence, id)); // "constructor" is a word every object carries
+    const read = each(evidence[id], 10, (q): Cite => {
+      insist(numbers.has(q.source as number));
+      return { source: q.source as number, passages: [placeOf({ article: maybe(q.article, 200), text: said(q.text, 2000), translation: maybe(q.translation, 3000) })] };
+    }, 1);
+    quoted.set(id, read);
+    return read;
   };
-}
+  /** The numbers of a sentence are exactly the sources of the quotations it rests on: none without a quotation, none kept back. */
+  const citesOf = (entry: Record<string, unknown>): Cite[] => {
+    const quotes = strings(entry.rests_on, 1, 10, 10).flatMap(quotesOf);
+    const { cites } = entry;
+    insist(Array.isArray(cites) && new Set(cites).size === cites.length && cites.length === new Set(quotes.map((q) => q.source)).size);
+    return cites.map((source: unknown) => {
+      const behind = quotes.filter((q) => q.source === source);
+      insist(behind.length > 0);
+      return { source: source as number, passages: [...new Set(behind.flatMap((q) => q.passages))] };
+    });
+  };
+  const sentence = (s: Record<string, unknown>): Sentence => ({ text: said(s.text, 1000), cites: citesOf(s) });
 
-/** The stored body as the page shows it, or null when there is no report to show: it holds no part at all, or it is not
- *  `acceptable`. */
-export function parseReportBody(raw: unknown): ReportBody | null {
-  if (!isRecord(raw)) return null;
-  const sources = many(raw.documents, MAX_STATEMENTS).map(readSource).filter(present);
-  const known: Known = new Map<unknown, Source>(sources.map((s) => [s.number, s]));
-  if (!acceptable(raw, known)) return null;
-  const parts = many(raw.parts)
-    .map((p) => readPart(p, known))
-    .filter(present);
-  if (!parts.length) return null;
-  const removed = isRecord(raw.removed) ? raw.removed : null;
-  const methods = many(raw.methods)
-    .map((m) => (isRecord(m) && text(m.name) && typeof m.version === "number" ? { name: text(m.name)!.replaceAll("-", " "), version: m.version } : null))
-    .filter(present);
-  const given = isRecord(raw.texts) ? raw.texts : {};
   return {
-    language: raw.language === "ka" ? "ka" : "en",
-    parts,
-    notes: strings(raw.notes),
-    notice: text(raw.notice),
-    removed: removed
-      ? {
-          heading: text(removed.heading) ?? "What was removed by the review",
-          statements: many(removed.statements, MAX_STATEMENTS)
-            .map((s) => {
-              const statement = readStatement(s, known);
-              return statement && isRecord(s) ? { ...statement, sentence: text(s.sentence) } : null;
-            })
-            .filter(present),
-        }
-      : null,
+    inShort: each(raw.in_short, 10, sentence),
+    glance: each(raw.glance, 20, (line) => ({ question: said(line.question, 200), answer: said(line.answer, 400), cites: citesOf(line) })),
+    sections: each(raw.sections, 12, (section) => ({
+      heading: said(section.heading, 200),
+      blocks: each(section.blocks, 15, (block): Block => {
+        if (block.kind === "text") return { kind: "text", sentences: each(block.sentences, 15, sentence, 1) };
+        insist(block.kind === "table");
+        const columns = strings(block.columns, 2, 5, 120);
+        return { kind: "table", columns, rows: each(block.rows, 30, (row) => ({ cells: strings(row.cells, columns.length, columns.length, 400), cites: citesOf(row) }), 1) };
+      }, 1),
+    }), 1),
+    passages,
     sources,
-    // several sessions use one method: it is named once
-    methods: methods.filter((m, i) => methods.findIndex((o) => o.name === m.name && o.version === m.version) === i),
-    marks: isRecord(raw.marks) ? Object.fromEntries(Object.entries(raw.marks).flatMap(([k, v]) => (text(v) ? [[k, text(v)!]] : []))) : {},
-    texts: Object.fromEntries(Object.entries(TEXTS).map(([name, english]) => [name, text(given[name]) ?? english])) as typeof TEXTS,
+    notCovered: maybe(raw.not_covered, 6000),
   };
+}
+
+/** The stored body as the page shows it, or null when it is not form 2 whole. */
+export function parseReportBody(raw: unknown): ReportBody | null {
+  try {
+    return isRecord(raw) ? readBody(raw) : null;
+  } catch (e) {
+    if (e instanceof Broken) return null;
+    throw e;
+  }
 }
 
 export function parseRequest(raw: unknown): Request | null {
@@ -238,37 +166,35 @@ export function parseRequest(raw: unknown): Request | null {
 
 export const requestTitle = (r: Request) => `${r.country} — ${r.topic}`;
 
-const plural = (n: number, one: string, more: string) => `${n} ${n === 1 ? one : more}`;
-const words = (s: string | null) => (s ? s.split(/\s+/).filter(Boolean).length : 0);
-
-/** "5 pages read", "14 min read". A page counts when a statement or a link of the report rests on it, so each was really
- *  read; the original wording of a quote that has a translation is not counted into the minutes. */
-export function reportFacts(body: ReportBody): string[] {
-  const of = (s: Statement) => words(s.text) + words(s.row?.name ?? null) + words(s.requirement?.gap ?? null) + s.quotes.reduce((n, q) => n + words(q.translation ?? q.text), 0);
-  const total = body.parts.reduce((n, p) => n + p.sentences.reduce((m, s) => m + words(s.text), 0) + p.statements.reduce((m, s) => m + of(s), 0), 0);
-  return [plural(body.sources.length, "page read", "pages read"), `${Math.max(1, Math.ceil(total / WORDS_A_MINUTE))} min read`];
-}
-
 const DATE = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "Asia/Tbilisi" });
 /** The Tbilisi day a stored time falls on. */
 export const dayOf = (iso: string | null) => (iso ? DATE.format(new Date(iso)) : null);
 
-/** One card of the list. A request without a report says so and shows its id; a refused one shows its reason; neither
- *  has a page to open. */
+const FIRST_FORM = "Made with the first form of the report; not shown any more. You can delete it.";
+
+/** One card of the list. A request without a report says so and shows its id; a refused one shows its reason; one of the
+ *  first form says that it is not shown any more. None of these has a page to open. `stored` is a row of REPORT_COLUMNS. */
 export function cardOf(request: Request, stored: Record<string, unknown> | undefined): Card {
-  const head = { key: request.id, label: MODES[request.mode], title: requestTitle(request) };
-  const day = dayOf(request.createdAt);
-  const asked = day ? [`Asked ${day}`] : [];
+  const head = { key: request.id, reported: stored !== undefined, label: MODES[request.mode], title: requestTitle(request) };
+  const on = (what: string, iso: string | null) => (iso ? [`${what} ${dayOf(iso)}`] : []);
+  const asked = on("Asked", request.createdAt);
   if (!stored) return { ...head, href: null, state: "Not run yet", point: `Request ${request.id}`, facts: asked };
+  if (stored.status !== "ok") {
+    const reason = typeof stored.reason === "string" && Object.hasOwn(REFUSALS, stored.reason) ? REFUSALS[stored.reason] : "The stored report could not be shown.";
+    return { ...head, href: null, state: stored.status === "refused" ? "Refused" : null, point: reason, facts: asked };
+  }
+  const made = on("Made", time(stored.created_at));
+  if (stored.form === null || stored.form === undefined) return { ...head, href: null, state: null, point: FIRST_FORM, facts: made };
   const id = parseIssueId(String(stored.id));
-  const body = stored.status === "ok" ? parseReportBody(stored.body) : null;
-  if (body && id !== null) return { ...head, href: `${RESEARCH_PATH}/${id}`, state: null, point: body.parts[0].sentences.at(0)?.text ?? null, facts: reportFacts(body) };
-  const reason = typeof stored.reason === "string" && Object.hasOwn(REFUSALS, stored.reason) ? REFUSALS[stored.reason] : "The stored report could not be shown.";
-  return { ...head, href: null, state: stored.status === "refused" ? "Refused" : null, point: reason, facts: asked };
+  const body = parseReportBody(stored);
+  if (!body || id === null) return { ...head, href: null, state: null, point: "The stored report could not be shown.", facts: made };
+  return { ...head, href: `${RESEARCH_PATH}/${id}`, state: null, point: body.inShort.at(0)?.text ?? null, facts: made };
 }
 
 const REQUEST_COLUMNS = "id, created_at, mode, country, topic, own_topic";
-const REPORT_COLUMNS = "id, request_id, created_at, status, reason, body";
+/** The parts of a stored body that a page may show. Everything else of it stays in the database. */
+const PAGE_PARTS = ["form", "in_short", "glance", "sections", "evidence", "sources", "not_covered"];
+export const REPORT_COLUMNS = ["id", "request_id", "created_at", "status", "reason", ...PAGE_PARTS.map((part) => `${part}:body->${part}`)].join(", ");
 /** The newest requests a list shows; at two runs a day this is more than a month. */
 export const LIST_LIMIT = 100;
 
@@ -298,7 +224,7 @@ export async function loadReport(supabase: SupabaseClient, id: number): Promise<
   try {
     const stored = (await table(supabase, "research_reports").select(REPORT_COLUMNS).eq("id", id).eq("status", "ok").limit(1)) as Answer;
     const row = stored.error ? undefined : rowsOf(stored).at(0);
-    const body = row ? parseReportBody(row.body) : null;
+    const body = row ? parseReportBody(row) : null;
     if (!row || !body || typeof row.request_id !== "string") return null;
     const asked = (await table(supabase, "research_requests").select(REQUEST_COLUMNS).eq("id", row.request_id).limit(1)) as Answer;
     const request = asked.error ? null : parseRequest(rowsOf(asked).at(0));

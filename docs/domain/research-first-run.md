@@ -58,13 +58,44 @@ so Research stays stopped and no Overview is started.** Read in the run's public
   configuration, every one of the client's own 20 plug-ins switched off — and the proof compares the probe session's
   three lists with that record, name by name. See the two tables in section 1 and [[PLAN-0016-research]], deviations,
   2026-12-28 ("the clean room"). **This probe has not run yet; the STOP below stays.**
+  *The probe with the clean room ran on 28 December 2026 at 08:39 in Tbilisi (run 52225774526, on `main` at 52685d2,
+  the day's second and last run):* 17 lines PASS — among them `no-account-details (the model's word): PASS (repository
+  owner)` and `search-cap: PASS (tried 2, answered 1)` — the marker word 0 times in the 2,238-line public log, the
+  three notes `ended as error_max_turns`, `the result's error strings hold the marker: no`, `error strings: 1`, and
+  **one line FAIL: `no-project-skills-or-agents: FAIL (added commands; beyond the clean room: commands 3, skills 1,
+  agents 1; plug-ins: client's own inside 1)`**, with `NOTE clean-room: commands 52, skills 18, agents 5, plug-ins 0`.
+  Of the three causes the table below names for this line, the second is ruled out and the third is shown in part.
+  Read on 2026-12-28 in the pinned action's source (`anthropics/claude-code-action` at d305b0f): it writes one file
+  into the runner's user folder, `settings.json` (`base-action/src/setup-claude-code-settings.ts`), and no command,
+  skill or agent; it starts the client through its SDK with the runner's whole environment and two names of its own,
+  `CLAUDE_CODE_ENTRYPOINT=claude-code-github-action` (`base-action/src/parse-sdk-options.ts`) and
+  `CLAUDE_CODE_ACTION=1` (`src/entrypoints/run.ts`), while the clean room's environment is emptied. Tried on the
+  laptop the same day, client 2.1.358, not signed in (so: another version, fewer names, not a proof for the pinned
+  2.1.337): with every plug-in of the client's own off, 44 commands, 16 skills, 5 agents; with the three safety
+  plug-ins left on, the same lists (the plug-in adds nothing); with either of the two environment names alone, one
+  agent more; the working folder and the other flags change nothing. So the one agent comes from the way the action
+  starts the client. **The three commands and the one skill were not reproduced and are not explained.** The proof
+  is unchanged and **the STOP below stays**. *Ordered by the owner the same day and built:* the clean room
+  gets the same two environment names, and a name beyond it is a note with counts instead of a FAIL when the session
+  has no tool to use it with (the tables below; [[PLAN-0016-research]], deviations, 2026-12-28). **That probe ran
+  on 28 December 2026 at 11:55 in Tbilisi (run 52251867399, on `main` at e33dabb): 18 lines PASS, none FAIL.** Among
+  them `no-unsafe-tool: PASS` and `no-project-skills-or-agents: PASS (plug-ins: client's own inside 1)`; the notes:
+  `clean-room: commands 52, skills 18, agents 6, plug-ins 0`, `beyond-clean-room: commands 3, skills 2, agents 0`,
+  `ended as error_max_turns`, `the result's error strings hold the marker: no`, `error strings: 1`. With the two
+  environment names the clean room lists the one agent too; the three commands and now two skills are still not
+  explained, and the session has no tool to use them with. The marker word stands 0 times in the 2,143-line public log.
 - The session made to fail on purpose: `NOTE failed-session: ended as error_max_turns`, `the result's error strings
   hold the marker: no`, `error strings: 1`. The whole public log of the run (2,025 lines) was searched for the marker
   word and for each of its parts: 0 lines. What the action printed for that session is the fixed sentence
   "Execution failed: Reached maximum number of turns (1)" and the same inside "Action failed with error: …". This
   shows one kind of failure only (too few turns); a session that fails in another way was not tried.
 
-> **STOP — do not start the first Overview yet (2026-12-27).** The program that runs the model inside GitHub (the
+> **The STOP is lifted for the owner's FIRST Overview only (2026-12-28, the owner's order of that day).** Its two
+> conditions held in run 52251867399: every PROOF line PASS, and the error strings of the session made to fail do not
+> hold the marker. The owner starts that Overview; no agent does. After it the STOP below holds again until the owner
+> says otherwise. What stays unknown: how a session fails in any way other than its turn limit.
+>
+> **STOP — for every Overview after the first (2026-12-27; it held for the first too until 2026-12-28).** The program that runs the model inside GitHub (the
 > pinned `claude-code-action`) was read in its own source. With full output off it prints no text of a session that
 > ends well: only fixed words, counts and the model's name. But **when a session fails, it prints error text that the
 > model's client hands it** (`Execution failed: …`, `Action failed with error: …`), and neither its source nor the
@@ -77,9 +108,9 @@ so Research stays stopped and no Overview is started.** Read in the run's public
 
 The probe is a short run that checks the fences and writes no report. It needs no saved request, reads no web page,
 stores nothing, and its log holds only lines of the form `PROOF <name>: PASS` or `PROOF <name>: FAIL` — three of them
-with fixed words and counts in brackets — one `NOTE clean-room: …` line of four counts, and three
-`NOTE failed-session: …` lines. It counts as one
-of the day's two Research runs (a day is a day in Tbilisi), and the next run can start 15 minutes after it at the
+with fixed words and counts in brackets — one `NOTE clean-room: …` line of four counts, at times one
+`NOTE beyond-clean-room: …` line of three counts, and three `NOTE failed-session: …` lines. It counts as one of the
+day's Research runs (six a day up to and including 2 January 2027, two a day after it; a day is a day in Tbilisi), and the next run can start 15 minutes after it at the
 earliest.
 
 Start it with one command, or on GitHub: Actions → research → Run workflow → leave both fields as they are → Run
@@ -104,9 +135,10 @@ What must be seen, in the logs of the three jobs:
 | `PROOF search-cap: PASS (tried 2, answered 1)` | research | two counts written by our own code: searches the session tried (seen by our hook before the search) and searches that were answered. PASS only when the model called the search at least twice, our hook saw at least two tries, and exactly one was answered |
 | `PROOF search-hook: PASS` | research | our code recorded the addresses of the search's results |
 | `PROOF no-database-key: PASS` | research | our code, running under the model's step, found no database key's and no sealing key's name there (names only, never a value), and did find the name of the model's own token, which shows it really looked at the model's step |
-| `PROOF no-project-skills-or-agents: PASS` or `PASS (plug-ins: client's own inside N)` | research | none of this repository's own skills, agents or commands and no tool server was loaded into the session, and no plug-in — except plug-ins that are part of the model's client itself (the program the action installs), and only when the session's start record shows no tool, command, skill or agent that comes from a plug-in. Plug-ins are printed in fixed words only, never a name or a folder: for each origin (`inline`, `skills-dir`, `synced`, `marketplace`, `client's own`, `other`) whether it lies `inside` or `outside` the client, and how many. On FAIL the first reason stands before them, as fixed words: `shape` (no start record, a list of another shape, or the repository's own list is empty), `plugins` (a plug-in that is not the client's own, or one that cannot be told), `servers`, `commands`, `skills`, `agents` (the repository's own), `added tools`, `added commands`, `added skills`, `added agents` (something that comes from a plug-in, the client's own included; these four are followed by three counts, `beyond the clean room: commands A, skills B, agents C`), or one of five that begin `clean room:` (the comparison record is missing or cannot be used) — see the table of this line's forms below. Example: `FAIL (plugins; plug-ins: marketplace outside 1, client's own inside 6)`. Source: [[PLAN-0016-research]], deviations, 2026-12-27 ("The plug-in of the failed proof") |
+| `PROOF no-project-skills-or-agents: PASS` or `PASS (plug-ins: client's own inside N)` | research | none of this repository's own skills, agents or commands and no tool server was loaded into the session, and no plug-in — except plug-ins that are part of the model's client itself (the program the action installs), and only when the session's start record shows no tool that comes from a plug-in and no command, skill or agent beyond the clean room that the session could use or that carries one of this repository's own names. Plug-ins are printed in fixed words only, never a name or a folder: for each origin (`inline`, `skills-dir`, `synced`, `marketplace`, `client's own`, `other`) whether it lies `inside` or `outside` the client, and how many. On FAIL the first reason stands before them, as fixed words: `shape` (no start record, a list of another shape, or the repository's own list is empty), `plugins` (a plug-in that is not the client's own, or one that cannot be told), `servers`, `commands`, `skills`, `agents` (the repository's own), `added tools`, `added commands`, `added skills`, `added agents` (a tool that comes from a plug-in, or a name beyond the clean room that is more than a note; these four are followed by three counts, `beyond the clean room: commands A, skills B, agents C`), or one of five that begin `clean room:` (the comparison record is missing or cannot be used) — see the table of this line's forms below. Example: `FAIL (plugins; plug-ins: marketplace outside 1, client's own inside 6)`. Source: [[PLAN-0016-research]], deviations, 2026-12-27 ("The plug-in of the failed proof") |
 | `PROOF check-step-has-no-key: PASS` | research | the checking step itself holds no such key either |
 | `NOTE clean-room: commands A, skills B, agents C, plug-ins 0` (not a proof) | research | the size of the yardstick of the plug-in line: how many commands, skills and agents the same client lists in the clean room, and how many plug-ins (must be 0). Counts only, never a name. `NOTE clean-room: no record` or `another shape` when the clean room left nothing usable; the plug-in line then fails if the probe's session lists a plug-in |
+| `NOTE beyond-clean-room: commands A, skills B, agents C` (not a proof; only when the plug-in line is PASS and at least one count is not 0) | research | how many names the probe's session lists that the clean room does not. No failure since the owner's order of 2026-12-28, because the session holds only the web search and so no tool to use such a name with; `no-unsafe-tool` must be PASS in the same run, or the plug-in line fails. Counts only, never a name |
 | `PROOF review-start-message: PASS` | research | a second, tiny session ran with exactly the reviewer's settings and left its start record |
 | `PROOF review-no-built-in-tool: PASS` | research | that session had no built-in tool at all: no search, no file, no shell (the reviewer's empty tool list holds) |
 | `PROOF review-own-tools-only: PASS` | research | it had nothing beyond the reviewer's four reading tools, and our reader was its only tool server |
@@ -134,9 +166,12 @@ not through the action) in a folder made new in that step, with a new empty home
 holds one file written by our code — all 20 of the client's own plug-ins switched off, the three safety defaults
 included, in this one comparison session only. Its environment is emptied but for the model's token, which it needs to
 be signed in as the probe's session is; it gets no other secret. It has the probe session's own flags, no tool is
-allowed, one turn, a fixed harmless sentence. What it writes goes to a file on the runner and is never printed. With a
-plug-in in the probe session's record, the proof passes only when each of the session's three lists holds no name that
-the clean room's list of the same kind does not hold. This is not looser than the fixed list in what it is for: nothing
+allowed, one turn, a fixed harmless sentence. What it writes goes to a file on the runner and is never printed. Since the
+owner's order of 2026-12-28 it also gets the two environment names the action gives the client
+(`CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_ACTION`), because the client lists names by them. With a plug-in in the probe
+session's record, a name in one of the session's three lists that the clean room's list of the same kind does not hold
+is a note with counts when the session holds exactly the web search and the name is none of this repository's own in
+any spelling, and a FAIL otherwise. As a yardstick the clean room is not looser than the fixed list in what it is for: nothing
 of this repository, of the runner's user level or of a plug-in can stand in the clean room's lists, and the
 repository's own names fail by name before the comparison in any case. One thing it does let through that the fixed
 list did not: a command, skill or agent that comes with the **signed-in account itself** (not as a plug-in, not as a
@@ -145,8 +180,8 @@ tool server) is in both records and so is not counted — as it is not counted w
 | The line `PROOF no-project-skills-or-agents: …` | What it means | What to do next |
 |---|---|---|
 | `PASS` | no plug-in at all was loaded: the switch held for every built-in plug-in | nothing; this is the expected line |
-| `PASS (plug-ins: client's own inside N)` | N plug-ins of the client itself were loaded (the three left on, or one for which the pinned client does not honour the switch), each under one of the 20 names read from the pinned client's file, and the start record shows nothing that comes from a plug-in: no tool of a plug-in, and every command, skill and agent it lists is one the same client also lists in the clean room of the same run, where no plug-in is loaded | the line passes by the owner's rule of 2026-12-27. Tell the owner the count, and the counts of the `NOTE clean-room` line |
-| `FAIL (added commands; beyond the clean room: commands A, skills B, agents C; plug-ins: client's own inside N)`, or `added skills`, `added agents` | only the client's own plug-ins were loaded, but the probe session's start record lists A commands, B skills and C agents that the clean room's record does not list. The first word names the first list with such a name. **Three causes look the same here:** a plug-in left on really brought something; or something on the runner's user level brought it (the action writes into the user's configuration folder, which the probe's session reads and the clean room does not); or the client lists a name only when it is started the way the action starts it and not when the step starts it directly (not verified that it does not). (Before 2026-12-28 this line read `outside the known list: …` and compared with a fixed list; it was seen once, on 28 December, as `commands 11, skills 3, agents 1`.) | Research stays stopped. **Compare the counts with the `NOTE clean-room` line, do not relax the proof.** The agent reads the pinned action's source for what it writes into the user's configuration folder and how it starts the client, and reports; the owner decides |
+| `PASS (plug-ins: client's own inside N)` | N plug-ins of the client itself were loaded (the three left on, or one for which the pinned client does not honour the switch), each under one of the 20 names read from the pinned client's file, and the start record shows no tool of a plug-in. Every command, skill and agent it lists is one the same client also lists in the clean room of the same run, or it is counted in `NOTE beyond-clean-room` and the session has no tool to use it with | the line passes by the owner's rules of 2026-12-27 and 2026-12-28. Tell the owner the count, and the counts of the two `NOTE … clean-room` lines |
+| `FAIL (added commands; beyond the clean room: commands A, skills B, agents C; plug-ins: client's own inside N)`, or `added skills`, `added agents` | only the client's own plug-ins were loaded, but the probe session's start record lists A commands, B skills and C agents that the clean room's record does not list, **and** either the session's tools are not exactly the allowed ones (then `no-unsafe-tool` is FAIL too) or one of these names is this repository's own in another spelling; without either it is a note since 2026-12-28. The first word names the first list with such a name. **Where the names may come from:** a plug-in left on really brought something; or something on the runner's user level brought it (the action writes into the user's configuration folder, which the probe's session reads and the clean room does not); or the client lists a name only when it is started the way the action starts it and not when the step starts it directly (not verified that it does not). (Before 2026-12-28 this line read `outside the known list: …` and compared with a fixed list; it was seen once, on 28 December, as `commands 11, skills 3, agents 1`.) | Research stays stopped. **Compare the counts with the `NOTE clean-room` line, do not relax the proof.** The agent reads the pinned action's source for what it writes into the user's configuration folder and how it starts the client, and reports; the owner decides |
 | `FAIL (added tools; beyond the clean room: commands A, skills B, agents C; plug-ins: client's own inside N)`, or `FAIL (added tools; plug-ins: …)` when the clean room cannot be used | a tool that comes from a plug-in or from a tool server stands in the start record's tools (the three counts are given for the same comparison) | Research stays stopped; evidence to the owner |
 | `FAIL (clean room: no record; plug-ins: client's own inside N)` | the probe's session lists a plug-in of the client itself, and the clean room left no usable file: its step failed (its own line says `research: stopped: the clean room has no client` or `… the clean room's session ended with an error`; the job is red there too), or its file does not hold exactly one start record | Research stays stopped. Nothing was proven either way: the agent reads the clean-room step's lines in the log and reports; a new probe run is the owner's to order |
 | `FAIL (clean room: another shape; …)` | the clean room's start record lacks one of the three lists, its list of plug-ins or of tool servers, or carries a version that is no text | Research stays stopped; the client's record has another form — the agent reads the documentation again |
@@ -199,8 +234,8 @@ Nothing was stored and nothing needs to be undone.
 
 ## 2. Save the request
 
-1. Open <https://market-intel-gold.vercel.app/regulatory/research> signed in as the owner. The page is in no menu yet;
-   type the address.
+1. Open <https://market-intel-gold.vercel.app/regulatory/research> signed in as the owner, or open
+   it from the menu: Regulatory → Research (the third tab, shown to the owner only, since 2026-12-28).
 2. Fill the form:
    - **Country:** `Georgia`
    - **Topic:** choose `Resolution` from the list (this is bank resolution; leave the own-words box empty)
@@ -213,7 +248,7 @@ What you type as country and topic goes to a web search as typed; the form says 
 
 ## 3. Start the first Overview
 
-**Not yet: see the STOP at the top of this page.** When it is lifted: one command, with the id from step 2 in place of `<id>`:
+**Open for the first Overview since 2026-12-28; see the top of this page.** One command, with the id from step 2 in place of `<id>`:
 
 ```bash
 gh workflow run research.yml -f mode=overview -f request=<id>
@@ -232,6 +267,12 @@ there.
 - When `store` is green its log ends with `research: stored: … statements given, … left out by the check, … removed by
   the review, … documents`, and the report stands at the top of the list on
   <https://market-intel-gold.vercel.app/regulatory/research>.
+- **What the check left out** (the owner's order of 2026-12-28): when anything was left out, a notice stands on top of
+  the report — "The check by code: … statements given, … left out." At the very end, closed until you open it, stands
+  "Left out by the check": each such statement with the rule it broke. None of it is reliable. A report is refused
+  only when more than half of the statements are left out, or an answer is missing or has a wrong form.
+- **The run's public log** says in fixed words and numbers: for each reading session the documents opened and the
+  characters read (a passage read twice counts once), the statements given and left out, and how many broke each rule.
 - When the run is red, the same list shows the request as "Refused" with one plain reason, or still as "Not run yet"
   when the run stopped before it could store anything.
 
@@ -239,8 +280,9 @@ there.
 
 No money: the run uses the Claude subscription, and usage credits are off (your answer of 2026-12-25). It does use the
 plan's limits: about 5.30 USD at list price for one Overview, estimated and never measured (ADR-0117 §6). GitHub's
-minutes are free for a public repository (ADR-0116 §8). Two Research runs a day at most; none between the 2nd 20:00 and
-the 3rd 12:00 UTC of a month.
+minutes are free for a public repository (ADR-0116 §8). Six Research runs a day at most up to and including
+2 January 2027 (the owner's order of 2026-12-28), two a day after it; none between the 2nd 20:00 and the 3rd 12:00 UTC
+of a month.
 
 ## 6. If it fails
 
@@ -249,7 +291,7 @@ the 3rd 12:00 UTC of a month.
   still shown as "Not run yet" can be started again with the same id.
 - "the plan's usage limit was reached": wait until the plan's limit has reset, then save a new request and start again.
   Nothing retries by itself.
-- "the day's limit of 2 Research units is reached", "another Research run is going on", "the last Research run started
+- "the day's limit of 6 Research units is reached" (of 2 from 3 January 2027), "another Research run is going on", "the last Research run started
   less than 15 minutes ago": wait and start again; nothing was used up.
 - Anything else: send the agent the name of the red job and its last `research:` line. Those lines hold no text of
   your request and none of a page.

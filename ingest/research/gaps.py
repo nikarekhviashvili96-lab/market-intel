@@ -1,0 +1,162 @@
+"""What a round of reading left open (the owner's order of 2026-12-28, point 5): code says it, from the statements that hold
+and from the searches the hook saw, never from a session's word.
+
+A question is answered when a statement that passed the check names it. It is searched honestly when at least SEARCHES
+different searches stand behind it, one of them in the country's official language: the session names them in `open`, and
+only those count that stand in its own record (shown.queries). Every other question is open. All functions are pure.
+
+What it does not prove: that an answer is whole, or that a search was a good one. The language of a search is told by its
+script where the country's language has one of its own, else by its words, and a short search can be judged wrongly.
+"""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from ingest.research import shown
+from ingest.research import text as t
+
+SEARCHES = 3
+
+# ── the official language ──────────────────────────────────────────────────────────────────────────────────────────
+# A small table written from general knowledge, not from a source: it decides how a search is counted and nothing a
+# reader sees. A country that is missing here falls under the last rule, "not English".
+_SCRIPTS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {  # the script's name in Unicode → the countries
+    "georgian": (("GEORGIAN",), ("georgia",)),
+    "armenian": (("ARMENIAN",), ("armenia",)),
+    "greek": (("GREEK",), ("greece", "cyprus")),
+    "cyrillic": (("CYRILLIC",), ("russia", "russian federation", "ukraine", "belarus", "bulgaria", "north macedonia", "kazakhstan", "kyrgyzstan",
+                                 "kyrgyz republic", "tajikistan", "mongolia")),
+    "arabic": (("ARABIC",), ("saudi arabia", "united arab emirates", "uae", "egypt", "jordan", "kuwait", "qatar", "bahrain", "oman", "iraq", "yemen",
+                             "syria", "lebanon", "libya", "tunisia", "algeria", "morocco", "iran")),
+    "hebrew": (("HEBREW",), ("israel",)),
+    "chinese": (("CJK",), ("china", "people's republic of china", "taiwan")),
+    "japanese": (("CJK", "HIRAGANA", "KATAKANA"), ("japan",)),
+    "korean": (("HANGUL",), ("south korea", "korea", "north korea")),
+    "thai": (("THAI",), ("thailand",)),
+}
+_SCRIPT_OF = {country: names for names, countries in _SCRIPTS.values() for country in countries}
+_ENGLISH_SPEAKING = frozenset((
+    "united kingdom", "uk", "great britain", "britain", "england", "scotland", "wales", "united states", "united states of america", "usa", "us",
+    "ireland", "australia", "new zealand", "canada", "singapore", "malta", "hong kong", "india", "pakistan", "philippines", "nigeria", "ghana",
+    "kenya", "uganda", "tanzania", "south africa", "zambia", "zimbabwe", "botswana", "namibia", "malawi", "mauritius", "jamaica", "bahamas",
+    "barbados", "trinidad and tobago", "bermuda", "cayman islands", "gibraltar", "jersey", "guernsey", "isle of man"))
+# Words of an English search that text.is_english does not know: a search has few of the small words that function counts
+_ENGLISH = re.compile(
+    r"law|laws|legislation|regulations?|regulatory|authority|authorities|banks|banking|resolution|insurance|deposits?|depositors?|recovery|planning"
+    r"|requirements?|amendments?|amended|adopted|draft|framework|assessment|review|emergency|liquidity|assistance|lender|losses|creditors?"
+    r"|supervision|supervisory|committee|court|appeal|bridge|funds?|coverage|size|act|central|crisis|management|world|international|financial|stability|system|sector|news|latest|guarantee|report|annual|national|of|in|on|for|to|by|how|who|what", re.IGNORECASE)
+_NO_WORD = re.compile(r"[^:]:[^:]|.\.[^\W\d_]")  # in "site:nbg.gov.ge" and in a host's name, which are of no language
+
+
+def _country(name: str) -> str:
+    said = " ".join(t.fold(re.sub(r"\([^)]*\)", " ", name)).casefold().split())
+    return said.removeprefix("the ").removeprefix("republic of ")
+
+
+def needs_local_search(country: str) -> bool:
+    """English is no other language than the country's own: there no search in another one is asked for."""
+    return _country(country) not in _ENGLISH_SPEAKING
+
+
+def is_local(search: str, country: str) -> bool:
+    """The search is in the country's official language, as far as code can tell."""
+    said = " ".join(piece for piece in unicodedata.normalize("NFKC", search).split() if not _NO_WORD.search(piece))
+    scripts = _SCRIPT_OF.get(_country(country))
+    letters = [c for c in said if c.isalpha()]
+    if scripts:  # half of the letters: "MREL" and "IMF" stand in searches of every language
+        return bool(letters) and 2 * sum(unicodedata.name(c, "").startswith(scripts) for c in letters) >= len(letters)
+    own = set(_country(country).split())
+    # the country's name, "bank" and a short name in capitals are of no language: "Türkiye banking law" is English
+    words = [w for w in re.findall(r"[^\W\d_]+", said) if w.casefold() not in {*own, "bank"} and not (w.isupper() and 2 <= len(w) <= 5)]
+    if not words or t.is_english(said, None):
+        return False
+    return 2 * sum(bool(_ENGLISH.fullmatch(w)) for w in words) < len(words)
+
+
+# ── the searches behind a question ─────────────────────────────────────────────────────────────────────────────────
+def _key(search: str) -> frozenset[str]:
+    """What makes two searches one: case, spaces, marks and the order of words aside."""
+    said = t.fold(search[:shown.MAX_QUERY]).casefold()
+    return frozenset("".join(" " if unicodedata.category(c)[0] in "PSZ" else c for c in said).split())
+
+
+def behind(named: Iterable[Mapping[str, Any]], record: Sequence[str], questions: Iterable[str]) -> dict[str, list[str]]:
+    """Question → the different searches that count for it, as the record has them: a session's own words only point at one,
+    for what it says could hold more than was searched. `named`: a session's `open`, {question, searches}; `record`: the
+    searches of that same session; `questions`: those still without an answer. A search counts for one question only, the
+    first that names it."""
+    free = {key: search for search in reversed(record) if (key := _key(search))}
+    found: dict[str, list[str]] = {question: [] for question in questions}
+    for entry in named:
+        for search in entry["searches"]:
+            if entry["question"] in found and _key(search) in free:
+                found[entry["question"]].append(free.pop(_key(search)))
+    return found
+
+
+def is_searched(searches: Sequence[str], country: str) -> bool:
+    return len(searches) >= SEARCHES and (not needs_local_search(country) or any(is_local(search, country) for search in searches))
+
+
+# ── after a round ──────────────────────────────────────────────────────────────────────────────────────────────────
+@dataclass(frozen=True)
+class Session:
+    """What one session of a round was given and what it left."""
+
+    questions: Sequence[str]
+    named: Sequence[Mapping[str, Any]] | None  # its `open`; None when the session ended without an answer
+    record: Sequence[str]  # shown.queries
+
+
+@dataclass(frozen=True)
+class Gap:
+    """A question that is still open."""
+
+    question: str
+    main: bool
+    searches: int  # different ones that count so far
+    has_local: bool  # one of them is in the official language, or none is needed
+
+
+def answered(statements: Iterable[Mapping[str, Any]]) -> frozenset[str]:
+    """The questions that a statement names; give only statements that passed the check."""
+    return frozenset(s["question"] for s in statements)
+
+
+def after(questions: Sequence[Mapping[str, Any]], statements: Iterable[Mapping[str, Any]], sessions: Iterable[Session], country: str) -> list[Gap]:
+    """The open questions after the sessions of one or more rounds, in the plan's order (the most important first). The
+    searches of every session that had a question count together, each once. A question no session was given is open."""
+    done = answered(statements)
+    found: dict[str, dict[frozenset[str], str]] = {q["id"]: {} for q in questions if q["id"] not in done}
+    for session in sessions:
+        mine = behind(session.named or (), session.record, [q for q in session.questions if q in found])
+        for question, searches in mine.items():
+            for search in searches:
+                found[question].setdefault(_key(search), search)
+    gaps = []
+    for q in questions:
+        searches = list(found.get(q["id"], {}).values())
+        if q["id"] in found and not is_searched(searches, country):
+            gaps.append(Gap(q["id"], q["main"], len(searches), not needs_local_search(country) or any(is_local(s, country) for s in searches)))
+    return gaps
+
+
+def main_open(gaps: Iterable[Gap]) -> list[str]:
+    """The main questions that are still open: only they can ask for a third round."""
+    return [gap.question for gap in gaps if gap.main]
+
+
+def split(questions: Sequence[str], sessions: int = 2) -> list[list[str]]:
+    """The questions shared evenly over at most so many sessions, in their order; no session without one."""
+    size, rest = divmod(len(questions), sessions)
+    shares, at = [], 0
+    for n in range(sessions):
+        end = at + size + (n < rest)
+        shares.append(list(questions[at:end]))
+        at = end
+    return [share for share in shares if share]

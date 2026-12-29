@@ -111,3 +111,14 @@ def test_a_fourth_right_in_the_text_would_be_seen(more: str) -> None:
 ], ids=lambda sql: sql[:60])
 def test_a_fourth_row_rule_in_the_text_would_be_seen(more: str) -> None:
     assert policies(SQL + "\n" + more, JOB) != THREE
+
+
+# ── the focus column (the owner's order of 2026-12-28) ─────────────────────────────────────────────────────────────
+FOCUS = FILE.with_name("20261228003000_spec0025_research_focus.sql")
+
+
+def test_the_focus_migration_adds_one_column_that_may_be_empty_and_nothing_else() -> None:
+    [statement] = [part.strip() for part in code(FOCUS.read_text(encoding="utf-8")).split(";") if part.strip()]
+    assert re.fullmatch(rf"alter table {REQUESTS}\s+add column focus text check \(.+\)", statement, flags=re.S)
+    assert "not null" not in statement and "default" not in statement
+    assert FOCUS.name > FILE.name

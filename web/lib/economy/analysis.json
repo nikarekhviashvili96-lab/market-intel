@@ -1,5 +1,5 @@
 {
-  "about": "What the analysis \"What is happening\" may be written from (SPEC-0018 REQ-1810, ADR-0114 decision 6). Read by the job (ingest/analysis_facts.py) and by the site; kept equal to the pages' entries by web/tests/country-analysis-figures.test.ts. figures: shown on the page as stored; forecasts: shown as \"IMF forecast\", this year and the next; notGiven: shown only as a change or an amount worked out by the page, so never given; key: the key line, for the 18-month rule.",
+  "about": "What the analysis \"What is happening\" may be written from (SPEC-0018 REQ-1810, ADR-0114 decision 6). Read by the job (ingest/analysis_facts.py) and by the site; kept equal to the pages' entries by web/tests/country-analysis-figures.test.ts. figures: shown on the page as stored; forecasts: shown as \"IMF forecast\", this year and the next; notGiven: shown only as a change or an amount worked out by the page, or from FRED, so never given; key: the key line, for the 18-month rule. A figure with \"from\" is said with its publisher: the page beside the text shows FRED's figures, which no writer is given (the owner, 2026-12-28); newsSources: the authorities whose own releases may be read, each only under its own terms.",
   "withheldSources": ["fred", "fred-third-party"],
   "georgiaNews": {
     "sources": ["ocmedia", "jamnews", "netgazeti", "forbesge", "googlenews"],
@@ -125,14 +125,75 @@
       "slug": "united-states",
       "name": "United States",
       "adjectives": ["American"],
-      "key": ["CPIAUCSL", "DFF", "UNRATE", "PAYEMS"],
+      "key": ["IMFCPIYOYUSA", "FRBFEDFUNDS", "WBGDPGROWTHUSA"],
       "figures": [
-        { "id": "DFF", "digits": 2 },
-        { "id": "UNRATE", "digits": 1 }
+        { "id": "FRBFEDFUNDS", "digits": 2, "from": "Federal Reserve" },
+        { "id": "IMFCPIYOYUSA", "digits": 1, "from": "IMF" },
+        { "id": "WBGDPGROWTHUSA", "digits": 1, "from": "World Bank" },
+        { "id": "WBUNEMPUSA", "digits": 1, "from": "World Bank" }
       ],
-      "forecasts": [],
-      "notGiven": ["CPIAUCSL", "PAYEMS"],
-      "news": "none"
+      "forecasts": [
+        { "id": "IMFWEOGDPFUSA", "digits": 1 },
+        { "id": "IMFWEOCPIFUSA", "digits": 1 }
+      ],
+      "notGiven": ["CPIAUCSL", "DFF", "UNRATE", "PAYEMS"],
+      "news": "official",
+      "newsSources": ["fed"]
+    },
+    "ea": {
+      "slug": "euro-area",
+      "name": "Euro area",
+      "adjectives": ["European"],
+      "key": ["IMFCPIYOYEMU", "ECBDEPOSITRATE", "ECBUNEMPEA", "WBGDPGROWTHEMU"],
+      "figures": [
+        { "id": "ECBDEPOSITRATE", "digits": 2, "from": "ECB" },
+        { "id": "IMFCPIYOYEMU", "digits": 1, "from": "IMF" },
+        { "id": "WBGDPGROWTHEMU", "digits": 1, "from": "World Bank" },
+        { "id": "ECBUNEMPEA", "digits": 1, "from": "ECB" }
+      ],
+      "forecasts": [
+        { "id": "IMFWEOGDPFEMU", "digits": 1 },
+        { "id": "IMFWEOCPIFEMU", "digits": 1 }
+      ],
+      "notGiven": ["CP0000EZCCM086NEST", "ECBDFR", "CLVMNACSCAB1GQEA", "00XEFDEZCCM086NEST"],
+      "news": "official",
+      "newsSources": ["ecb", "eba", "esrb"]
+    },
+    "gb": {
+      "slug": "united-kingdom",
+      "name": "United Kingdom",
+      "adjectives": ["British"],
+      "key": ["IMFCPIYOYGBR", "WBGDPGROWTHGBR"],
+      "figures": [
+        { "id": "IMFCPIYOYGBR", "digits": 1, "from": "IMF" },
+        { "id": "WBGDPGROWTHGBR", "digits": 1, "from": "World Bank" },
+        { "id": "WBUNEMPGBR", "digits": 1, "from": "World Bank" }
+      ],
+      "forecasts": [
+        { "id": "IMFWEOGDPFGBR", "digits": 1 },
+        { "id": "IMFWEOCPIFGBR", "digits": 1 }
+      ],
+      "notGiven": ["IUDSOIA", "LRHUTTTTGBM156S", "NGDPRSAXDCGBQ", "IRLTLT01GBM156N"],
+      "news": "official",
+      "newsSources": ["boe"]
+    },
+    "jp": {
+      "slug": "japan",
+      "name": "Japan",
+      "adjectives": ["Japanese"],
+      "key": ["IMFCPIYOYJPN", "WBGDPGROWTHJPN"],
+      "figures": [
+        { "id": "IMFCPIYOYJPN", "digits": 1, "from": "IMF" },
+        { "id": "WBGDPGROWTHJPN", "digits": 1, "from": "World Bank" },
+        { "id": "WBUNEMPJPN", "digits": 1, "from": "World Bank" }
+      ],
+      "forecasts": [
+        { "id": "IMFWEOGDPFJPN", "digits": 1 },
+        { "id": "IMFWEOCPIFJPN", "digits": 1 }
+      ],
+      "notGiven": ["IRSTCI01JPM156N", "LRHUTTTTJPM156S", "JPNRGDPEXP", "IRLTLT01JPM156N"],
+      "news": "official",
+      "newsSources": []
     }
   }
 }

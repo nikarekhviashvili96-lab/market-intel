@@ -166,7 +166,7 @@ describe("the job's two refusals, before the dispatch (REQ-1810)", () => {
     expect(calls, "GitHub is not asked at all, so no run is used").toEqual([]);
   };
 
-  it("the United States today: every figure is FRED's", () => refused("us", NONE));
+  it("the United States while only FRED's figures are stored", () => refused("us", NONE));
   it("nothing stored", () => { tables.observations_latest = []; return refused("kz", NONE); });
   it("a value that is empty is no figure", () => { tables.observations_latest = [value("IMFCPIYOYKAZ", "2026-11-01", null)]; return refused("kz", NONE); });
   it("the newest key figure is older than 18 months, though another figure is new", () => {
@@ -195,7 +195,7 @@ describe("the job's two refusals, before the dispatch (REQ-1810)", () => {
 });
 
 describe("a start", () => {
-  it.each(Object.keys(analysis.countries).filter((c) => c !== "us"))("%s: one dispatch with the country, the mode of a real text and nothing else", async (country) => {
+  it.each(Object.keys(analysis.countries))("%s: one dispatch with the country, the mode of a real text and nothing else", async (country) => {
     const [first] = analysis.countries[country as "kz"].key;
     tables = { series: [series(first, "imf")], observations_latest: [value(first, "2026-11-01")] };
     const res = await press({ country, ref: "evil", inputs: { x: "y" } });

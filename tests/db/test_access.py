@@ -191,6 +191,7 @@ def test_viewer_reads_registry_status_and_shareable_rows_only(s) -> None:
         "eurasianet",  # SPEC-0018 step C (shareable), then the owner-only outlets' names
         "astanatimes", "kursiv", "cbunews", "newsam", "bne", "timesca", "kg24",
         "ecbdata",  # SPEC-0024 (the name only; its figures are owner-only)
+        "frbdata",  # PLAN-0014, 2026-12-28 (the name only; its figures are owner-only)
         "googleai", "mistral", "nvidia",  # SPEC-0020 REQ-2011 (names only; their posts are owner-only)
     }
     assert {"DGS10", "DGS2", "CPIAUCSL", "VIXCLS", "CLOSED1"} <= {r[0] for r in s.rows("select id from core.series")}

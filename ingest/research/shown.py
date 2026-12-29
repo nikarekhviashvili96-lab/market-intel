@@ -16,6 +16,9 @@ the session's fixed name and "let" or "refused", nothing of the search — and l
 of the session's cap can be taken; taking a place is one atomic file creation, so two searches asked for at once cannot
 both take the last one. A search that was let through uses its place whether it was answered or not. Whatever goes wrong
 inside it, the search is refused (exit code 2 and one fixed sentence): it fails closed.
+The words of a search it lets through it keeps in a file of the reader's folder before the search runs (the owner's order
+of 2026-12-28): code counts from them how many different searches stand behind a question (gaps.py). They are never
+printed, and a search whose words cannot be read or kept is refused.
 
 The shape of a WebSearch answer was read in this project's own session records on 2026-12-25; that the hook runs inside
 the GitHub action is proven only by the first run (PLAN-0016 T7).
@@ -31,12 +34,15 @@ from pathlib import Path
 
 import httpx
 
-from ingest.research import fetch
+from ingest.research import fetch, roles
 
 NAME = "shown.jsonl"
 SEARCHES = "searches"
 TRIED = "tried"
-SESSIONS = ("probe", "fail", "law", "sector", "assessments")  # the sessions that have WebSearch; a hook is given one of these names
+QUERIES = "queries.jsonl"  # the searches let through: the session's fixed name and the words
+MAX_QUERY = 400  # characters kept of a search
+SESSIONS = ("probe", "fail", *roles.SEARCHING)  # the sessions that have WebSearch; a hook is given one of these names
+_KNOWN = (*SESSIONS, "law", "sector", "assessments")  # with those of an Overview's first form, which no workflow starts any more
 MOST_CAP = 200  # the client's own default cap; ours is never above it
 REFUSED = "The search limit of this session is reached; go on with what you have."
 BLOCK = 2  # "Exit with code 2 to block the action" (https://code.claude.com/docs/en/hooks, read 2026-12-27)
@@ -136,7 +142,7 @@ def environment(folder: Path) -> list[tuple[str, int, str]]:
 
 
 def hook(given: str, folder: Path, proc: Path = Path("/proc"), pid: int | None = None, session: str | None = None) -> int:
-    if session is not None and session not in SESSIONS:
+    if session is not None and session not in _KNOWN:
         raise ValueError("no session of this name")
     seen = above(proc, os.getpid() if pid is None else pid)
     held = any(is_forbidden(name) for names in (set(os.environ), *seen) for name in names)
@@ -182,7 +188,7 @@ def _take_a_place(folder: Path, session: str, cap: int) -> bool:
 
 def before(folder: Path, session: str, cap: str) -> int:
     """The hook before WebSearch: 0 lets the search through, BLOCK refuses it. A fault goes up, and `main` refuses."""
-    if session not in SESSIONS or not (cap.isascii() and cap.isdecimal()) or not 1 <= int(cap) <= MOST_CAP or not folder.is_dir():
+    if session not in _KNOWN or not (cap.isascii() and cap.isdecimal()) or not 1 <= int(cap) <= MOST_CAP or not folder.is_dir():
         raise ValueError("the hook before a search was not started as the workflow starts it")
     let = searches(folder, session) < int(cap) and _take_a_place(folder, session, int(cap))
     with (folder / TRIED).open("a", encoding="utf-8", newline="\n") as file:
@@ -190,13 +196,38 @@ def before(folder: Path, session: str, cap: str) -> int:
     return 0 if let else BLOCK
 
 
+def query(given: str) -> str:
+    """The words of the search the client is about to run, on one line and cut at MAX_QUERY. A fault goes up when there
+    are none."""
+    said = " ".join(json.loads(given)["tool_input"]["query"].split())[:MAX_QUERY]
+    if not said:
+        raise ValueError("a search without words")
+    return said
+
+
+def _keep_query(folder: Path, session: str, said: str) -> None:
+    with (folder / QUERIES).open("a", encoding="utf-8", newline="\n") as file:
+        file.write(json.dumps([session, said]) + "\n")
+
+
+def queries(folder: Path, session: str) -> list[str]:
+    """The searches of one session that were let through, in their order."""
+    file = folder / QUERIES
+    if not file.exists():
+        return []
+    *lines, _ = file.read_text(encoding="utf-8").split("\n")  # the last may be a line the hook is still writing
+    return [said for name, said in map(json.loads, lines) if name == session]
+
+
 def main_before(arguments: Sequence[str]) -> int:
     """Fails closed: whatever goes wrong, the search is refused with the fixed sentence, and nothing else is said."""
     try:
         folder, session, cap = arguments
-        sys.stdin.read()  # the search itself is not looked at
+        said = query(sys.stdin.read())
         code = before(Path(folder), session, cap)
-    except BaseException:  # noqa: BLE001 — a hook that cannot count must not let a search through
+        if code == 0:
+            _keep_query(Path(folder), session, said)
+    except BaseException:  # noqa: BLE001 — a hook that cannot count or keep a search must not let it through
         code = BLOCK
     if code != 0:
         print(REFUSED, file=sys.stderr)

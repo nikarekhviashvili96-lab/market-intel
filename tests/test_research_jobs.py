@@ -19,9 +19,10 @@ from ingest.research import form, joined, prepare, sealed, skills, store
 from tests import research_answers as a
 
 ID = "0b9f3a52-6c1d-4f7e-9a55-2f1f5a0c7d11"
-NOW = dt.datetime(2026, 12, 25, 15, 0, tzinfo=dt.UTC)  # 19:00 in Tbilisi
+NOW = dt.datetime(2027, 1, 8, 15, 0, tzinfo=dt.UTC)  # 19:00 in Tbilisi, a day with the ordinary limit of 2 units
 KEY = "k" * 44
-OVERVIEW = {"mode": "overview", "language": "en", "country": "Georgia", "topic": None, "own_topic": "SECRET words of the owner", "standards": []}
+OVERVIEW = {"mode": "overview", "language": "en", "country": "Georgia", "topic": None, "own_topic": "SECRET words of the owner", "standards": [],
+            "focus": "SECRET interest"}
 ASKED = {"id": ID, **OVERVIEW}
 needs_openssl =pytest.mark.skipif(shutil.which("openssl") is None, reason="no openssl on this machine")
 
@@ -114,7 +115,42 @@ def test_the_days_limit(runs: list[Any], units: int, single: Any, may: bool):
             prepare.hold_the_limits(runs, units, single, NOW, own_number=10)
 
 
-@pytest.mark.parametrize(("day", "hour", "may"), [(2, 19, True), (2, 20, False), (3, 0, False), (3, 11, False), (3, 12, True), (4, 3, True)])
+@pytest.mark.parametrize(("day", "hour", "is_quiet"), [(2, 13, False), (2, 14, True), (2, 23, True), (3, 11, True), (3, 12, False), (4, 1, False)])
+def test_no_start_when_the_newsletter_may_need_the_plan(day: int, hour: int, is_quiet: bool):
+    """A run may take six hours: the last one starts at 13:59 UTC and is over before 20:00."""
+    assert prepare.is_quiet(dt.datetime(2027, 1, day, hour, 59 if hour == 13 else 0, tzinfo=dt.UTC)) is is_quiet
+
+
+@pytest.mark.parametrize(("at", "limit"), [
+    (dt.datetime(2026, 12, 28, 8, 0, tzinfo=dt.UTC), 6),
+    (dt.datetime(2027, 1, 2, 13, 59, tzinfo=dt.UTC), 6),  # the last start that is possible on 2 January, the last day with 6
+    (dt.datetime(2027, 1, 3, 12, 0, tzinfo=dt.UTC), 2),  # the first start that is possible on 3 January, the first day with 2
+    (dt.datetime(2027, 1, 4, 8, 0, tzinfo=dt.UTC), 2), (dt.datetime(2027, 12, 28, 8, 0, tzinfo=dt.UTC), 2),
+])
+def test_six_units_a_day_up_to_2_january_and_then_two_by_itself(at: dt.datetime, limit: int):
+    """The owner's order of 2026-12-28 (PLAN-0016, deviations): for a time, by the date in the code."""
+    def earlier(count: int) -> list[dict[str, Any]]:  # 20 minutes apart, the last one 20 minutes ago
+        starts = [at - dt.timedelta(minutes=20 * (n + 1)) for n in range(count)]
+        return [run(number=n + 1, created_at=f"{start:%Y-%m-%dT%H:%M:%SZ}", updated_at=f"{start:%Y-%m-%dT%H:%M:%SZ}") for n, start in enumerate(starts)]
+
+    assert prepare.units_a_day(at.astimezone(prepare.TBILISI).date()) == limit
+    prepare.hold_the_limits(earlier(limit - 1), 1, [], at, own_number=10)
+    with pytest.raises(prepare.Stop, match=f"the day's limit of {limit} Research units is reached"):
+        prepare.hold_the_limits(earlier(limit), 1, [], at, own_number=10)
+    # the other limits are what they were, on a day with 6 too
+    for held in ([run(created_at=f"{at - dt.timedelta(minutes=14):%Y-%m-%dT%H:%M:%SZ}")],  # under 15 minutes
+                 [run(status="in_progress", created_at=f"{at - dt.timedelta(hours=1):%Y-%m-%dT%H:%M:%SZ}")]):  # one run at a time
+        with pytest.raises(prepare.Stop):
+            prepare.hold_the_limits(held, 1, [], at, own_number=10)
+
+
+def test_the_day_of_the_limit_is_a_day_in_tbilisi():
+    midnight = dt.datetime(2027, 1, 2, 20, 0, tzinfo=dt.UTC)  # 00:00 on 3 January in Tbilisi
+    assert prepare.units_a_day((midnight - dt.timedelta(seconds=1)).astimezone(prepare.TBILISI).date()) == 6
+    assert prepare.units_a_day(midnight.astimezone(prepare.TBILISI).date()) == 2 == prepare.UNITS_A_DAY
+
+
+@pytest.mark.parametrize(("day", "hour", "may"), [(2, 13, True), (2, 14, False), (2, 20, False), (3, 0, False), (3, 11, False), (3, 12, True), (4, 3, True)])
 def test_no_run_around_the_third(day: int, hour: int, may: bool):
     now = dt.datetime(2027, 1, day, hour, 30 if hour == 11 else 0, tzinfo=dt.UTC)
     if may:
@@ -335,6 +371,19 @@ def test_store_knows_the_edges_of_a_part(tmp_path: Path, cut: int, holds: bool):
     assert bool(check._Read(record, "law").quote_places({"document": 1, "text": piece})) is holds
 
 
+def test_the_reason_of_a_refused_draft_reaches_the_page(tmp_path: Path):
+    """The first Overview (run 52254272352) was refused for its failed statements and the page said "no answer"."""
+    keep(tmp_path, OVERVIEW, review={"answer": None, "model": None, "limit": False}, conclusions={"answer": None, "model": None, "limit": False})
+    joined.keep_refusal(tmp_path, "too_many_failed")
+    result = joined.join(tmp_path, ASKED, "77")
+    assert result == {"request": ID, "run": "77", "reason": "too_many_failed"}
+    row = judged(result)
+    assert (row.status, row.reason, row.body) == ("refused", "too_many_failed", None)
+    assert judged({**result, "reason": "SECRET"}).reason == "check_fault"  # the form's codes only
+    joined.keep_answer(tmp_path, "review", {"answer": None, "model": None, "limit": True})
+    assert joined.join(tmp_path, ASKED, "77")["reason"] == "plan_limit"
+
+
 def test_a_session_that_never_ran_has_no_answer(tmp_path: Path):
     assert joined.join(tmp_path, ASKED, "77")["reason"] == "no_answer"
 
@@ -460,18 +509,34 @@ def test_the_stored_requests_subject_chooses_the_topics_the_review_may_name():
         ["The reviewer found nothing here on: licensing and its withdrawal."]]
 
 
-@pytest.mark.parametrize(("field", "value", "reason"), [
-    ("text", "The Bank <b>supervises</b> banks.", "plain_text"), ("text", "See https://evil.test/x for more.", "plain_text"),
-    ("quotes", [a.quote(1, a.Q_FINE.replace("1,500", "9,500"))], "quote_not_read")])
-def test_removed_statement_with_markup_or_an_altered_quote_refuses(field: str, value: Any, reason: str):
-    """Every statement is checked before an operation of the review is applied."""
-    changed = result_of([doubt("remove", "s3")])
+@pytest.mark.parametrize(("field", "value"), [
+    ("text", "The Bank <b>supervises</b> banks."), ("text", "See https://evil.test/x for more."), ("quotes", [a.quote(1, a.Q_FINE.replace("1,500", "9,500"))])])
+def test_a_statement_with_markup_or_an_altered_quote_reaches_neither_the_review_nor_the_report(field: str, value: Any):
+    """Every statement is checked before an operation of the review is applied: the reviewer was never given this one."""
+    changed = result_of()
     changed["answers"]["law"]["statements"][2][field] = value  # s3
-    assert judged(changed).reason == reason
+    row = judged(changed)
+    assert row.status == "ok" and [s["id"] for s in row.body["left_out"]["statements"]] == ["s3"]
+    assert "s3" not in [s["id"] for p in row.body["parts"] for s in p.get("statements", ())]
+    assert "evil.test" not in json.dumps(row.body) and "<b>" not in json.dumps(row.body)
+    changed["answers"]["review"] = {"operations": [doubt("remove", "s3")]}
+    assert judged(changed).reason == "review_answer"
 
 
-def test_a_conclusion_on_a_removed_statement_refuses():
-    assert judged(result_of([doubt("remove", "s2")])).reason == "conclusion_basis"
+def test_a_conclusion_on_a_removed_statement_is_left_out():
+    row = judged(result_of([doubt("remove", "s2")]))
+    [only] = row.body["left_out"]["statements"]
+    assert row.status == "ok" and row.body["parts"][0]["sentences"] == [] and only["id"].startswith("k")
+
+
+def test_more_than_half_left_out_is_refused_and_counted_in_the_log():
+    changed = result_of()
+    for session in form.OVERVIEW_READING:
+        for s in changed["answers"][session]["statements"]:
+            s["text"] = "SECRET, which does not exist."
+    row = judged(changed)
+    assert (row.status, row.reason, row.body) == ("refused", "too_many_failed", None)
+    assert row.log[0] == "statements given 24, left out 24" and "SECRET" not in str(row.log)
 
 
 @pytest.mark.parametrize("broken", [
@@ -518,7 +583,11 @@ def test_open_check_insert(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caps
     assert (request_id, status, reason, model) == (ID, "ok", None, "claude-sonnet")
     assert json.loads(body)["mode"] == "overview" and len(json.loads(documents)) == 4
     said = capsys.readouterr().out  # "counts only"
-    assert said == "research: stored: 24 statements given, 0 left out by the check, 1 removed by the review, 4 documents\n"
+    assert said == (
+        "research: statements given 24, left out 0\n"
+        "research: sentences of the conclusions given 1, left out 0\n"
+        "research: counted apart: table fields not established 0, not-found lines left out 0, links dropped 0\n"
+        "research: stored: 24 statements given, 0 left out by the check, 1 removed by the review, 4 documents\n")
 
 
 @needs_openssl

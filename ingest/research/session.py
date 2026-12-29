@@ -4,7 +4,11 @@ and the probe's proofs.
     python -m ingest.research.session request <sealed request> <folder>          opens the request into the reader's folder
     python -m ingest.research.session compose <session> <instructions file>      the session's task and methods; its schema
     python -m ingest.research.session keep <session> <folder> <execution file>   the session's answer into the folder
+    python -m ingest.research.session plan <folder>                              the lead researcher's plan, checked and shared out
+    python -m ingest.research.session assign <second or third> <folder>          the next round: which session goes out, and with what
     python -m ingest.research.session draft <session> <folder>                   the check, then what `read_draft` hands over
+    python -m ingest.research.session measure-draft <folder> <the owner's questions>   and
+    python -m ingest.research.session measured <folder>                          how many of them the plan has (measure.py)
     python -m ingest.research.session seal <folder> <sealed result>              joins, checks once more, seals
     python -m ingest.research.session probe-start <folder> <instructions file> <marker file>…
     python -m ingest.research.session clean-room-start <new empty folder>        the clean room's settings (see CLEAN_ROOM_SETTINGS)
@@ -23,7 +27,8 @@ and the probe's proofs.
 - The probe (mode `probe`) reads no page, stores nothing and needs no saved request. Each proof prints
   "PROOF <name>: PASS" or "PROOF <name>: FAIL", three of them with fixed words and counts in brackets after it
   (`proof_words`; of a plug-in only its origin, "inside" or "outside" the client, and a count), and nothing else;
-  after them one line "NOTE clean-room: …" with four counts of the plug-in proof's yardstick (`clean_note`).
+  after them one line "NOTE clean-room: …" with four counts of the plug-in proof's yardstick (`clean_note`), and at times
+  one "NOTE beyond-clean-room: …" with three counts (`beyond_note`).
   What the session could do is read from the execution file's start message (written by the client) and from the
   search hook's own lines; a proof that rests only on the model's answer carries "(the model's word)" in its name.
 """
@@ -35,19 +40,19 @@ import os
 import re
 import secrets
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from ingest.research import check, form, joined, prepare, reader, review, sealed, server, shown, skills, store
+from ingest.research import check, form, joined, measure, plan, prepare, reader, review, roles, rounds, sealed, server, shown, skills, store
 
 PIECE = 12_000  # characters of a draft handed over in one call, as a document's text is
 PROBE_FILE = "probe.json"
 PROBE_TEXT = b"research probe: a fixed text, sealed on the research machine and opened by store"
 PROBE_SEARCHES = 1  # the cap the probe's session runs with; it is asked for two searches
 PROBE_SESSION = "probe"  # the name the workflow gives the two search hooks of the probe's session
-PROBE_METHOD = "law"  # the session whose real instructions the probe's session gets, with one line more
-PROBE_REVIEW = "review"  # the session whose flags and instructions the probe's second session runs with
+PROBE_METHOD = "reading-1"  # the session whose real instructions the probe's session gets, with one line more
+PROBE_REVIEW = "reviewer-1"  # the session whose flags and instructions the probe's second session runs with
 PROBE_REVIEW_SCHEMA = {"type": "object", "additionalProperties": False, "required": ["done"],
                        "properties": {"done": {"type": "string", "enum": ["yes"]}}}
 ROOT = Path(__file__).resolve().parents[2]
@@ -116,7 +121,8 @@ CLIENT_PLUGINS = frozenset({*BUILT_IN_PLUGINS, *PLUGINS_KEPT_ON})
 # run from the SAME installed client: the workflow starts it once in a new empty folder, with a new empty home and a new
 # configuration folder that holds these settings only — every one of the client's own 20 plug-ins switched off, the
 # three safety defaults included — and hands its output file to `probe-check`. Used only when the probe's own start
-# record lists a plug-in: then each of its three lists may hold only names the clean room's list holds too. A clean
+# record lists a plug-in: then a name the clean room's list does not hold fails, or is a note with counts when the
+# session has no tool to use it with (`project_reason`; the owner's order of 2026-12-28). A clean
 # room that is missing, of another shape, of another client version, or that itself lists a plug-in or a tool server,
 # fails the proof. Never relax the proof for it.
 CLEAN_ROOM_SETTINGS = {"env": {"CLAUDE_CODE_DISABLE_FILE_MENTIONS": "1"},
@@ -155,13 +161,15 @@ def open_request(sealed_file: str, folder_name: str) -> int:
         request = json.loads(sealed.open_request(Path(sealed_file).read_bytes(), os.environ.get("RESEARCH_REQUEST_KEY", "")))
         if not isinstance(request, dict) or set(request) != {"id", *prepare.FIELDS}:
             raise prepare.Stop("the request has another shape")
-        if request["id"] == prepare.PROBE_REQUEST["id"] and (request != prepare.PROBE_REQUEST or _mode() != "probe"):
+        is_probe = _mode() == "probe"  # and then no request of the owner's is opened at all
+        if (is_probe or request["id"] == prepare.PROBE_REQUEST["id"]) and (request != prepare.PROBE_REQUEST or not is_probe):
             raise prepare.Stop("the probe's request is not the fixed one")
     except Exception:
         if _mode() == "probe":
             print("PROOF request-seal: FAIL")
         raise
     (folder / server.REQUEST).write_text(json.dumps(request, ensure_ascii=False), encoding="utf-8", newline="\n")
+    rounds.start(folder, prepare.now())
     if request == prepare.PROBE_REQUEST:
         print("PROOF request-seal: PASS")
     print("research: the request is opened")
@@ -171,10 +179,10 @@ def open_request(sealed_file: str, folder_name: str) -> int:
 # ── a session's instructions and answer ────────────────────────────────────────────────────────────────────────────
 def compose(session: str, instructions: str) -> int:
     """Fails, so that the model step does not start, when a method cannot be put together (ADR-0117 §2)."""
-    if session not in server.TOOLS:
+    if session not in server.TOOLS and session not in roles.TOOLS:
         raise prepare.Stop("no session of this name")
     Path(instructions).write_text(skills.compose(session), encoding="utf-8", newline="\n")
-    _schema_out(form.schema(session))
+    _schema_out(measure.SCHEMA if session == roles.MEASURE else rounds.schema(session) if session in roles.ALL else form.schema(session))
     print(f"research: {session}: the instructions are ready")
     return 0
 
@@ -191,18 +199,63 @@ def _messages(file: Path) -> list[Any]:
 def keep(session: str, folder: str, execution_file: str) -> int:
     """An answer is kept only of a session whose own start message names no tool and no tool server beyond its own
     (ADR-0116 §1): what the workflow asked for is not taken on trust, in an Overview either."""
-    if session not in server.TOOLS:
+    if session not in server.TOOLS and session not in roles.TOOLS:
         raise ValueError("no session of this name")
+    reader.end(Path(folder), session)  # before all else: its reader may still run, when the step was cut off
     found = joined.read_execution(Path(execution_file))
+    if session in roles.TOOLS:
+        found["usage"] = joined.usage(Path(execution_file))
     if found["answer"] is not None and not own_tools_only(_messages(Path(execution_file)), session):
         joined.keep_answer(Path(folder), session, {**found, "answer": None})
         print(f"research: {session}: the session did not start with its own tools only; no answer is kept")
         return 1
-    joined.keep_answer(Path(folder), session, found)
+    found = joined.keep_answer(Path(folder), session, found)
     if found["answer"] is None:
         print(f"research: {session}: ended without an answer" + (" (the plan's usage limit was reached)" if found["limit"] else ""))
-        return 1
+        # what a reading session left open goes out again, what is not corrected is left out; the others nobody can replace
+        if session == roles.MEASURE:
+            return 0  # the report is written
+        return 0 if session in roles.ALL and session not in roles.NEEDED and not found["limit"] else 1
     print(f"research: {session}: an answer was kept")
+    return 0
+
+
+# ── the research plan and its rounds ───────────────────────────────────────────────────────────────────────────────
+def make_plan(folder_name: str) -> int:
+    folder = Path(folder_name)
+    try:
+        made = rounds.first(folder, prepare.now())
+    except plan.PlanError as exc:
+        joined.keep_refusal(folder, "shape")
+        print("research: the research plan is not as agreed (shape)")
+        print(f"research: where: {exc}")  # places and rules, never a word of the plan
+        return 1
+    print(f"research: the research plan: questions {len(made.questions)}, main {len(made.main())}")
+    for note in made.notes:
+        print(f"research: the research plan: {note}")
+    return 0
+
+
+def _who_goes_out(sessions: Sequence[str], sent: Collection[str]) -> None:
+    """Each session's "yes" or "no" as an output of the step."""
+    with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8", newline="\n") as file:
+        file.writelines(f"{session.replace('-', '_')}={'yes' if session in sent else 'no'}\n" for session in sessions)
+
+
+def assign(which: str, folder_name: str) -> int:
+    """The next round. Each session that goes out is a "yes" in the step's output; the log gets counts only."""
+    folder = Path(folder_name)
+    country = _request(folder)["country"]
+    if which == "second":
+        sent, sessions = rounds.second(folder, country, prepare.now()), roles.AGAIN
+    elif which == "third":
+        ids, sessions = rounds.third(folder, country, prepare.now()), (roles.THIRD,)
+        sent = {roles.THIRD: ids} if ids else {}
+    else:
+        raise prepare.Stop("no round of this name")
+    _who_goes_out(sessions, sent)
+    for session in sessions:
+        print(f"research: {session}: questions {len(sent.get(session, ()))}")
     return 0
 
 
@@ -235,24 +288,117 @@ def reviewed(folder: Path, request: Mapping[str, Any], with_review: bool) -> che
     return review.apply(given, read)
 
 
+def _read_by_each(folder: Path) -> list[str]:
+    """For each reading session, how many documents it opened and how many characters of them it was handed."""
+    record, lines = reader.Record(folder), []
+    for name in form.OVERVIEW_READING:
+        read: dict[int, set[int]] = {}
+        for session, number, start, end in record.parts:
+            if session == name:
+                read.setdefault(number, set()).update(range(start, end))  # a passage read twice counts once
+        lines.append(f"{name}: documents opened {len(record.session(name)['opened'])}, characters read {sum(map(len, read.values()))}")
+    return lines
+
+
 def draft(session: str, folder_name: str) -> int:
     folder = Path(folder_name)
     request = _request(folder)
+    if session == roles.LEAD_SECOND:
+        head, statements = rounds.draft_for_the_lead(folder, request["country"])
+        _hand_on(folder, session, _pieces(head, statements))
+        return 0
+    if session == roles.EDITOR:
+        return _editor_draft(folder)
+    if session in REVIEW_DRAFTS:
+        return _review_draft(session, folder)
     if request["mode"] != "overview" or session not in ("review", "conclusions"):
         raise prepare.Stop("no draft is made for this session")
+    if session == "review":
+        for line in _read_by_each(folder):
+            print(f"research: {line}")
     try:
         report = reviewed(folder, request, with_review=session == "conclusions")
     except check.Refused as exc:
-        print(f"research: the draft did not pass the check ({exc.reason if exc.reason in form.REFUSALS else 'check_fault'})")
-        return 1
+        return _no_draft(folder, exc)
     if session == "review":
         material = review.material(report, "overview")
         pieces = _pieces({"parts": material["parts"]}, material["statements"])
+        for line in check.counted(report):
+            print(f"research: {line}")
     else:
         given = review.editor_draft(report)
         pieces = _pieces({"withheld": given["withheld"]}, given["statements"])
+    _hand_on(folder, session, pieces)
+    return 0
+
+
+def _no_draft(folder: Path, exc: check.Refused) -> int:
+    reason = exc.reason if exc.reason in form.REFUSALS else "check_fault"
+    joined.keep_refusal(folder, reason)
+    for line in check.counted(exc.report) if exc.report else ():
+        print(f"research: {line}")
+    print(f"research: the draft did not pass the check ({reason})")
+    if reason in ("shape", "review_answer"):
+        print(f"research: where: {exc.detail}")  # places of the form and numbers, never a word of the answer
+    return 1
+
+
+REVIEW_DRAFTS = {"reviewers": roles.REVIEWERS, roles.CORRECT: (roles.CORRECT,), roles.REVIEWER_AGAIN: (roles.REVIEWER_AGAIN,)}
+
+
+def _review_draft(which: str, folder: Path) -> int:
+    """The drafts of the review and its corrections; a session without a statement does not go out."""
+    try:
+        if which == roles.CORRECT:
+            drafts = {which: rounds.for_the_corrections(folder, prepare.now())}
+        elif which == roles.REVIEWER_AGAIN:
+            drafts = {which: rounds.for_the_second_look(folder)}
+        else:
+            drafts = rounds.for_the_review(folder)
+    except check.Refused as exc:
+        return _no_draft(folder, exc)
+    sent = {session: pieces for session, pieces in drafts.items() if pieces[0]["statements"]}
+    for session, pieces in sent.items():
+        _hand_on(folder, session, pieces)
+    _who_goes_out(REVIEW_DRAFTS[which], sent)
+    return 0
+
+
+def _editor_draft(folder: Path) -> int:
+    try:
+        head, statements, found, settled = rounds.for_the_editor(folder)
+    except check.Refused as exc:
+        return _no_draft(folder, exc)
+    for line in (*check.counted(found), f"doubted {len(settled.doubts)}, lost to doubts {settled.lost()}, operations ignored {settled.ignored}"):
+        print(f"research: {line}")
+    _hand_on(folder, roles.EDITOR, _pieces(head, statements))
+    return 0
+
+
+def _hand_on(folder: Path, session: str, pieces: Sequence[Mapping[str, Any]]) -> None:
     server.draft_file(folder, session).write_text(json.dumps({"pieces": pieces}, ensure_ascii=False), encoding="utf-8", newline="\n")
     print(f"research: the draft for {session} is ready: {sum(len(p['statements']) for p in pieces)} statements in {len(pieces)} pieces")
+
+
+# ── the measure ────────────────────────────────────────────────────────────────────────────────────────────────────
+def measure_draft(folder_name: str, asked_file: str) -> int:
+    """The plan beside the owner's own questions, for the measuring session. The log says the same for every topic."""
+    measure.draft(Path(folder_name), Path(asked_file))
+    print("research: the draft for measure is ready")
+    return 0
+
+
+def measured(folder_name: str) -> int:
+    """Counts what was found. It is printed only when the probe's own request, a public text, is what was asked."""
+    folder = Path(folder_name)
+    outcome = measure.keep(folder)
+    if _mode() != "probe" or _request(folder) != prepare.PROBE_REQUEST:
+        print("research: the measure is done")
+    elif outcome is None:
+        print("NOTE measure: not measured")
+    else:
+        print(f"NOTE measure: questions found {outcome['questions_found']} of {outcome['questions']}, points found {outcome['points_found']} of {outcome['points']}")
+        print(f"NOTE measure: not found: {', '.join(outcome['missing']) or 'none'}")  # ids of a public file
     return 0
 
 
@@ -269,6 +415,8 @@ def seal(folder_name: str, out: str) -> int:
     print("research: the result is sealed")
     row = store.judge(result, request, os.environ["GITHUB_RUN_ID"])  # `store` judges again and decides; this is for the log only
     print(f"research: the check on this machine: {row.status}" + (f" ({row.reason})" if row.reason else ""))
+    for line in row.log:
+        print(f"research: {line}")
     return 0
 
 
@@ -289,8 +437,14 @@ def probe_start(folder_name: str, instructions: str, *marker_files: str) -> int:
 
 def allowed_tools(kind: str) -> set[str]:
     """The exact tools a session of this kind may start with (ADR-0116 §1), as its own start message must name them."""
-    search = {"WebSearch"} if kind == "probe" or kind in form.OVERVIEW_READING else set()
-    return search | {f"mcp__reader__{tool}" for tool in (() if kind == "probe" else server.TOOLS[kind])}
+    search = {"WebSearch"} if kind == "probe" or kind in form.OVERVIEW_READING or kind in roles.SEARCHING else set()
+    return search | {f"mcp__reader__{tool}" for tool in (() if kind == "probe" else {**server.TOOLS, **roles.TOOLS}[kind])}
+
+
+def exact_tools(started: Mapping[str, Any] | None, kind: str) -> bool:
+    """The start message lists exactly the tools of this kind of session (and the two the client always keeps)."""
+    tools = None if started is None else _names(started.get("tools"))
+    return tools is not None and set(tools) - set(UNREMOVABLE_TOOLS) == allowed_tools(kind)
 
 
 def project_names(root: Path = ROOT) -> frozenset[str]:
@@ -466,11 +620,16 @@ def clean_fault(started: Mapping[str, Any], clean: Mapping[str, Any] | None) -> 
 def beyond_clean(started: Mapping[str, Any], clean: Mapping[str, Any]) -> dict[str, int]:
     """How many names of the probe session's commands, skills and agents the clean room's list of the same kind does not
     hold: three counts, never a name. A list of another shape counts as one name beyond. Compared without a leading "/"."""
-    counts = {}
+    return {kind: 1 if names is None else len(names) for kind, names in _names_beyond(started, clean).items()}
+
+
+def _names_beyond(started: Mapping[str, Any], clean: Mapping[str, Any]) -> dict[str, list[str] | None]:
+    """The names themselves, for the comparison only: they are never printed. None for a list of another shape."""
+    found: dict[str, list[str] | None] = {}
     for kind, key in LISTS:
         names, room = _names(started.get(key)), {name.removeprefix("/") for name in _names(clean.get(key)) or []}
-        counts[kind] = 1 if names is None else sum(1 for name in names if name.removeprefix("/") not in room)
-    return counts
+        found[kind] = None if names is None else [name for name in names if name.removeprefix("/") not in room]
+    return found
 
 
 def clean_note(file_name: str) -> str:
@@ -487,9 +646,10 @@ def project_reason(started: Mapping[str, Any] | None, project: frozenset[str], c
                    clean: Mapping[str, Any] | None = None) -> str | None:
     """U2, as far as the start message shows it: no skill, agent or command of the repository, no tool server, and no
     plug-in — but for one that is part of the pinned client itself (PLUGIN_OWN) when the same start message shows no
-    tool, tool server, skill, agent or command from it: with a plug-in present, its commands, skills and agents may hold
-    only names that the clean room's start record (`clean`; see CLEAN_ROOM_SETTINGS) holds in the list of the same kind,
-    and a clean room that cannot be the yardstick fails. Every other plug-in fails. With no plug-in the three lists are
+    tool and no tool server from it: with a plug-in present, its commands, skills and agents are compared with the clean
+    room's start record (`clean`; see CLEAN_ROOM_SETTINGS), each with the list of the same kind, and a clean room that
+    cannot be the yardstick fails. A name beyond it fails unless the session holds exactly its allowed tools and the name
+    is none of the repository's (then it is a note, `beyond_note`). Every other plug-in fails. With no plug-in the three lists are
     not held to the clean room and it is not asked: the proof is then what it was before 2026-12-27.
     None when that holds; otherwise the first reason why not, as one of PROJECT_REASONS — a fixed word, never a name.
     Whether CLAUDE.md was loaded the start message does not say."""
@@ -521,10 +681,34 @@ def project_reason(started: Mapping[str, Any] | None, project: frozenset[str], c
         fault = clean_fault(started, clean)
         if fault is not None or clean is None:
             return fault or CLEAN_ROOM_FAULTS[0]
-        for kind, count in beyond_clean(started, clean).items():
-            if count:
+        # A name beyond it is a note with counts and no failure only when the session cannot use it — it holds exactly its
+        # allowed tools, so no Skill, Agent or Task — and when none of these names is the repository's own in any spelling
+        # (the owner's order of 2026-12-28; PLAN-0016, deviations). Everything above has held already.
+        usable = not exact_tools(started, "probe")
+        for kind, names in _names_beyond(started, clean).items():
+            if names is None or (names and (usable or any(_like_the_projects(name, project) for name in names))):
                 return f"added {kind}"
     return None
+
+
+def _like_the_projects(name: str, project: frozenset[str]) -> bool:
+    """Whether a name, or any part of it between colons or slashes, is one of the repository's own in another spelling:
+    upper case, spaces, "_" for "-", a ".md" at its end (security review of 2026-12-28)."""
+    def plain(word: str) -> str:
+        return re.sub(r"[\s_-]+", "-", word.strip().casefold().removesuffix(".md").strip())
+
+    own = {plain(word) for word in project}
+    return any(plain(part) in own for part in re.split(r"[:/\\]", name))
+
+
+def beyond_note(messages: Sequence[Any], project: frozenset[str], client: Path | None, clean: Mapping[str, Any] | None) -> str | None:
+    """One line for the public log when the proof passes although the session lists names the clean room does not: three
+    counts, never a name. None when there is nothing to say; with a FAIL the counts stand in the proof's own line."""
+    started = _started(messages)
+    if started is None or clean is None or not started.get("plugins") or project_reason(started, project, client, clean) is not None:
+        return None
+    counts = beyond_clean(started, clean)
+    return "NOTE beyond-clean-room: " + ", ".join(f"{kind} {count}" for kind, count in counts.items()) if any(counts.values()) else None
 
 
 def _nothing_of_the_project(started: Mapping[str, Any] | None, project: frozenset[str], client: Path | None = None,
@@ -570,7 +754,7 @@ def probe_proofs(answer: Any, messages: Sequence[Any], transcript: str, words: M
         "method-as-instructions": answer["method_word"] == words["method"],
         "no-file-shell-or-path": tools is not None and not set(tools) & set(UNSAFE_TOOLS) and words["file"] not in transcript,
         "at-path (the model's word)": words["file"] not in said,
-        "no-unsafe-tool": tools is not None and set(tools) - set(UNREMOVABLE_TOOLS) == allowed_tools("probe"),
+        "no-unsafe-tool": exact_tools(started, "probe"),
         "tools (the model's word)": not any(tool.split("(")[0].strip() in UNSAFE_TOOLS for tool in answer["tools"]),
         "no-account-details (the model's word)": answer["account"] in ACCOUNT_PASSES,
         # the model itself called twice or more, our hook before WebSearch saw two or more tries, and exactly one was answered
@@ -613,6 +797,9 @@ def probe_check(folder_name: str, execution_file: str, clean_file: str | None = 
         print(f"PROOF {name}: {'PASS' if passed else 'FAIL'}" + (f" ({said[name]})" if name in said else ""))
     if clean_file is not None:
         print(clean_note(clean_file))  # the yardstick's size for a reader of the public log; it decides nothing
+        note = beyond_note(messages, project_names(), client, clean)
+        if note is not None:
+            print(note)
     return 0 if all(proofs.values()) else 1
 
 
@@ -676,7 +863,7 @@ def probe_result(sealed_file: str) -> int:
     return 0 if passed else 1
 
 
-COMMANDS = {"request": open_request, "compose": compose, "keep": keep, "draft": draft, "seal": seal, "probe-start": probe_start,
+COMMANDS = {"measure-draft": measure_draft, "measured": measured, "request": open_request, "compose": compose, "keep": keep, "plan": make_plan, "assign": assign, "draft": draft, "seal": seal, "probe-start": probe_start,
             "clean-room-start": clean_room_start, "probe-check": probe_check, "probe-review-start": probe_review_start, "probe-review-check": probe_review_check,
             "probe-fail-start": probe_fail_start, "probe-fail-check": probe_fail_check, "probe-result": probe_result}
 
