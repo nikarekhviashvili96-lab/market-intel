@@ -1,6 +1,6 @@
 {
  "playbook": "semiconductors-and-hardware",
- "version": 1,
+ "version": 2,
  "status": "draft",
  "title": "Semiconductors and hardware",
  "companies": "Companies that design or make chips, computers, devices and network equipment.",
@@ -14,21 +14,41 @@
     "revenue"
    ],
    "comes_from": "Calculated by us from the company's annual and quarterly reports: cost of revenue, revenue.",
-   "levels": [
-    {
-     "level": "normal",
-     "from": "0.3836",
-     "to": "0.5897",
-     "whom": "US chip and computer makers by group (January 2026)",
-     "source": {
-      "kind": "published",
-      "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group, January 2026",
-      "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
-      "date": "2026-12-29",
-      "quote": "Gross Margin: Computers/Peripherals (36 firms) 38.36%; Semiconductor (66 firms) 58.97%; Semiconductor Equip (31 firms) 46.32%"
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "reference": {
+    "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group",
+    "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+    "date": "2026-12-29",
+    "as_of": "January 2026",
+    "column": "Gross Margin",
+    "groups": [
+     {
+      "group": "Computers/Peripherals",
+      "firms": 36,
+      "cell": "38.36%"
+     },
+     {
+      "group": "Electronics (General)",
+      "firms": 114,
+      "cell": "26.76%"
+     },
+     {
+      "group": "Semiconductor",
+      "firms": 66,
+      "cell": "58.97%"
+     },
+     {
+      "group": "Semiconductor Equip",
+      "firms": 31,
+      "cell": "46.32%"
+     },
+     {
+      "group": "Telecom. Equipment",
+      "firms": 57,
+      "cell": "58.14%"
      }
-    }
-   ],
+    ]
+   },
    "misleads": "It moves with how full the factories are. A company that lets others make its chips is not like one that owns factories.",
    "next": "Inventory: stock written down lowers the margin now and lifts it later, if the goods find a customer after all.",
    "sentence": "After the direct cost of its goods and services, {value} of revenue was left in {year}"
@@ -42,22 +62,42 @@
     "revenue"
    ],
    "comes_from": "Calculated by us from the company's annual and quarterly reports: research and development, revenue.",
-   "levels": [
-    {
-     "level": "normal",
-     "from": "0.0708",
-     "to": "0.1536",
-     "whom": "US chip and computer makers by group (January 2026)",
-     "source": {
-      "kind": "published",
-      "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group, January 2026",
-      "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
-      "date": "2026-12-29",
-      "quote": "R&D/Sales: Computers/Peripherals (36 firms) 7.08%; Semiconductor (66 firms) 15.36%; Semiconductor Equip (31 firms) 10.72%"
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "reference": {
+    "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group",
+    "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+    "date": "2026-12-29",
+    "as_of": "January 2026",
+    "column": "R&D/Sales",
+    "groups": [
+     {
+      "group": "Computers/Peripherals",
+      "firms": 36,
+      "cell": "7.08%"
+     },
+     {
+      "group": "Electronics (General)",
+      "firms": 114,
+      "cell": "4.23%"
+     },
+     {
+      "group": "Semiconductor",
+      "firms": 66,
+      "cell": "15.36%"
+     },
+     {
+      "group": "Semiconductor Equip",
+      "firms": 31,
+      "cell": "10.72%"
+     },
+     {
+      "group": "Telecom. Equipment",
+      "firms": 57,
+      "cell": "14.36%"
      }
-    }
-   ],
-   "misleads": "In a weak year revenue falls and the share rises with no more work being done.",
+    ]
+   },
+   "misleads": "When revenue falls the share rises with no more work being done.",
    "next": "The amount itself over five years, and whether new products brought revenue.",
    "sentence": "Research and development took {value} of revenue in {year}"
   },
@@ -70,21 +110,41 @@
     "revenue"
    ],
    "comes_from": "Calculated by us from the company's annual and quarterly reports: inventory, revenue.",
-   "levels": [
-    {
-     "level": "normal",
-     "from": "0.0592",
-     "to": "0.2074",
-     "whom": "US chip and computer makers by group (January 2026)",
-     "source": {
-      "kind": "published",
-      "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group, January 2026",
-      "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/wcdata.html",
-      "date": "2026-12-29",
-      "quote": "Inventory/Sales: Computers/Peripherals (36 firms) 5.92%; Semiconductor (66 firms) 14.95%; Semiconductor Equip (31 firms) 20.74%"
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "reference": {
+    "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group",
+    "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/wcdata.html",
+    "date": "2026-12-29",
+    "as_of": "January 2026",
+    "column": "Inventory/Sales",
+    "groups": [
+     {
+      "group": "Computers/Peripherals",
+      "firms": 36,
+      "cell": "5.92%"
+     },
+     {
+      "group": "Electronics (General)",
+      "firms": 114,
+      "cell": "18.09%"
+     },
+     {
+      "group": "Semiconductor",
+      "firms": 66,
+      "cell": "14.95%"
+     },
+     {
+      "group": "Semiconductor Equip",
+      "firms": 31,
+      "cell": "20.74%"
+     },
+     {
+      "group": "Telecom. Equipment",
+      "firms": 57,
+      "cell": "10.12%"
      }
-    }
-   ],
+    ]
+   },
    "misleads": "Companies build up stock on purpose before a new product or when parts are scarce.",
    "next": "The growth of inventory less the growth of revenue, and purchase promises to suppliers in the notes.",
    "sentence": "Inventory equalled {value} of a year's revenue at the end of {year}"
@@ -98,10 +158,11 @@
     "revenue"
    ],
    "comes_from": "Calculated by us from the company's annual and quarterly reports: inventory, revenue.",
-   "no_level": "no level: no source found",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "no_reference": "no reference: no published figure found that is counted as ours is",
    "misleads": "Stock ordered for a launch rises before the revenue does.",
-   "next": "Two years in a row above zero, and stock at the company's customers, if the report speaks of it.",
-   "sentence": "Inventory growth less revenue growth, which is above zero when stock piles up, was {value} in {year}"
+   "next": "Two years in a row with a plus, and stock at the company's customers, if the report speaks of it.",
+   "sentence": "Inventory growth less revenue growth, a plus when stock grew faster than revenue, was {value} in {year}"
   },
   {
    "id": "capital_expenditure_share",
@@ -112,7 +173,8 @@
     "revenue"
    ],
    "comes_from": "Calculated by us from the company's annual and quarterly reports: capital expenditure, revenue.",
-   "no_level": "no level: no source found",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "no_reference": "no reference: no published figure found that is counted as ours is",
    "misleads": "Factories are paid for years before they earn. Government grants may lower the figure.",
    "next": "Free cash flow over five years, not in one, and when the new factories open.",
    "sentence": "Spending on buildings and equipment took {value} of revenue in {year}"
@@ -125,7 +187,7 @@
    "formula": "The part of revenue that comes from the largest single customer, as the report states it.",
    "comes_from": "A filing's text, in the company's own words; the data we read does not hold it.",
    "waits": "Not read yet: figures taken from a filing's text come with the second half of stage 1.",
-   "no_level": "no level: no source found",
+   "no_level": "no level: no source gives one, and the owner has set none",
    "misleads": "The customer named may be a distributor that serves many others.",
    "next": "Whether the share grows, and whether that customer is building its own chips."
   }

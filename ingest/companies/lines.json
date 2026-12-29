@@ -37,7 +37,7 @@
   {"id": "goodwill", "name": "Goodwill", "meaning": "What was paid for other companies above the worth of their single assets.", "unit": "money", "statement": "balance sheet", "period": "date"},
   {"id": "total_assets", "name": "Total assets", "meaning": "Everything the company owns.", "unit": "money", "statement": "balance sheet", "period": "date"},
   {"id": "current_liabilities", "name": "Current liabilities", "meaning": "What it owes within a year.", "unit": "money", "statement": "balance sheet", "period": "date"},
-  {"id": "customer_advances", "name": "Customer advances", "meaning": "What customers have paid, or owe already, for goods and services due to them within a year.", "unit": "money", "statement": "balance sheet", "period": "date"},
+  {"id": "customer_advances", "name": "Customer advances", "meaning": "What customers have paid, or owe already, for what they have not yet received, as far as the company lists it as current.", "unit": "money", "statement": "balance sheet", "period": "date"},
   {"id": "non_current_liabilities", "name": "Non-current liabilities", "meaning": "What it owes later than in a year.", "unit": "money", "statement": "balance sheet", "period": "date"},
   {"id": "total_liabilities", "name": "Total liabilities", "meaning": "Everything the company owes.", "unit": "money", "statement": "balance sheet", "period": "date"},
   {"id": "borrowings", "name": "Borrowings", "meaning": "Short-term and long-term debt including finance leases, operating leases left out.", "unit": "money", "statement": "balance sheet", "period": "date"},

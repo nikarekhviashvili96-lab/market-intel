@@ -51,7 +51,7 @@
   "cash": ["CashAndCashEquivalentsAtCarryingValue"],
   "restricted_cash": ["RestrictedCashAndCashEquivalentsAtCarryingValue + RestrictedCashAndCashEquivalentsNoncurrent", "RestrictedCashAndCashEquivalentsAtCarryingValue", "RestrictedCashAndCashEquivalentsNoncurrent"],
   "cash_and_investments": ["CashCashEquivalentsAndShortTermInvestments", "CashAndCashEquivalentsAtCarryingValue + short_term_investments"],
-  "inventory": ["InventoryNet"],
+  "inventory": ["InventoryNet", "InventoryNetOfAllowancesCustomerAdvancesAndProgressBillings"],
   "current_assets": ["AssetsCurrent"],
   "non_current_assets": ["AssetsNoncurrent"],
   "goodwill": ["Goodwill"],
