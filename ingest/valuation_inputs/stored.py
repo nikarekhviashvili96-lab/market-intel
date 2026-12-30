@@ -12,7 +12,7 @@ from ingest.companies import measures
 from ingest.companies.figures import Column, Figures
 from ingest.companies.registry import Registry
 
-from .rules import Stored, Year, exact
+from .rules import Stored, Year, exact, in_words
 
 MILLION = Decimal(1_000_000)
 MOST_YEARS = 7  # five growth rates need six years; one more is the opening balance sheet of the oldest
@@ -76,7 +76,7 @@ def from_company(registry: Registry, company: measures.Company, ticker: str, pla
         not_taken = tuple(sorted({gap.end for gap in figures.gaps if gap.line == "shares_outstanding" and gap.start is None}))
         return Stored(
             ticker=ticker, years=years, financial=False, playbooks=playbooks,
-            filing=f"{report.form or 'annual report'} filed {report.filed}, {report.id}" if report else "",
+            filing=f"{report.form or 'annual report'} filed {in_words(report.filed)}, {report.id}" if report else "",
             tax_reason=next((note for note in tax.notes if note.startswith(STATUTORY_NOTE)), ""),
             interest_expense=_at(figures, "interest_expense", last, True), borrowings=_at(figures, "borrowings", last, False),
             borrowings_opening=None if opening is None else opening.last.value / MILLION,
@@ -88,7 +88,7 @@ def from_company(registry: Registry, company: measures.Company, ticker: str, pla
             preferred_shares=None if preferred is None else preferred.last.value / MILLION,
             preferred_missing=preferred is None and bool(figures.missing("preferred_shares", None, last.end)),
             preferred_source="" if preferred is None else "; ".join(filter(None, (
-                f"{preferred.last.document.form} filed {preferred.last.document.filed}", preferred.last.note))),
+                f"{preferred.last.document.form} filed {in_words(preferred.last.document.filed)}", preferred.last.note))),
             minority_interests=_both(_at(figures, "non_controlling_interests", last, False), _at(figures, "redeemable_interests", last, False)),
             operating_lease_liabilities=_at(figures, "operating_lease_liabilities", last, False), net_income=_at(figures, "net_income", last, True),
             cover_shares=None if cover is None else cover.value / MILLION, cover_day=None if cover is None else cover.end, cover_refused=refused and cover is None,

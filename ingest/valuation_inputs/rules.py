@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Context, Decimal, DivisionByZero, FloatOperation, InvalidOperation, Overflow, localcontext
 from typing import Any
 
-from .settings import Refused, Settings
+from .settings import Refused, Settings, in_words
 
 CONTEXT = Context(prec=50, traps=[InvalidOperation, DivisionByZero, Overflow, FloatOperation])
 CASES = ("bear", "base", "bull")
@@ -72,14 +72,6 @@ def percent(value: Decimal, digits: int = 1) -> str:
 
 def money(value: Decimal) -> str:
     return shown(value, 0)
-
-
-MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
-
-
-def in_words(day: dt.date | None) -> str:
-    """A day as a sentence writes it: 27 February 2026. The `date` of a suggestion stays in the ISO form: it is data."""
-    return "no day" if day is None else f"{day.day} {MONTHS[day.month - 1]} {day.year}"
 
 
 # ------------------------------------------------------------------------------------------- what is stored
@@ -609,7 +601,7 @@ class _Work:
             if len(stored.playbooks) >= 2:
                 self.warn("two_playbooks", f"The company has two playbooks ({' and '.join(stored.playbooks[:2])}): the beta is that of the group of the first, {row.group}.")
         if group is None and len(stored.playbooks) >= 2:
-            self.warn("two_playbooks", f"The company has two playbooks ({' and '.join(stored.playbooks[:2])}).")
+            self.warn("two_playbooks", f"The company has two playbooks ({' and '.join(stored.playbooks[:2])}).")  # in an answer its note stands under the beta
         # E and D
         equity, debt = stored.market_value, stored.borrowings
         if equity is None and stored.diluted_average is not None and stored.price is not None:

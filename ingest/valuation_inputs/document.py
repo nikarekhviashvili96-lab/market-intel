@@ -32,8 +32,9 @@ MARKET = ("market_value", "newest_cover", "newest_cover_day", "price", "price_da
 MILLION = Decimal(1_000_000)
 _NUMBER, _DAY = re.compile(r"-?\d+(\.\d+)?(E[+-]?\d+)?"), re.compile(r"\d{4}-\d{2}-\d{2}")
 ALL_THREE = "all three"
-# The rules' warning → the note's id under which the engine leaves its own line out (ingest/valuation/model.py, Note)
-NOTE_IDS = {"investments_not_counted": "long_term_investments", "pension_not_counted": "pension_deficit"}
+# The rules' warning → the note's id. Under the first two the engine leaves its own line out (ingest/valuation/model.py, Note).
+# The page shows a note under an input's row when the note's id is that input's id: so the sentence of two playbooks stands under the beta.
+NOTE_IDS = {"investments_not_counted": "long_term_investments", "pension_not_counted": "pension_deficit", "two_playbooks": "beta_unlevered"}
 # One matter, one line: where the engine says it itself (its warning's id, how its sentence starts), the rules' line is left out
 SAID_BY_THE_ENGINE = {"margin_below_zero": ("margin_year_0", "The operating margin of year 0"), "no_price": ("price", "no stored price"),
                       "no_dilution_read": ("share_count", "The diluted and basic numbers of shares could not both be read")}

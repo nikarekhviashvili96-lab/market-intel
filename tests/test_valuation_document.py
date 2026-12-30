@@ -116,7 +116,7 @@ def year_changed(**change: Any) -> dict[str, Any]:
     (changed(borrowings="1,000"), "borrowings is not a number written as text."),
     (changed(financial=0), "financial is not yes or no."),
     (changed(ticker=None), "ticker is not text."),
-    (changed(cover_day="20 January 2026"), "cover_day is not a day written as year-month-day."),
+    (changed(cover_day="Jan 20, 2026"), "cover_day is not a day written as year-month-day."),
     (changed(cover_day="2026-02-30"), "cover_day is not a day written as year-month-day."),
     (changed(playbooks="software"), "playbooks is not a list."),
     (changed(playbooks=["software", 2]), "playbooks, row 2 is not text."),
@@ -147,8 +147,8 @@ def test_one_document_has_one_fingerprint_whatever_the_order_of_its_keys() -> No
 
 # ── the day's market put in: exactly what `from_company` gives with the same close and rate ─────────────────────────────────────
 def invented_company(refused: str | None = None) -> tuple[list[Any], list[Gap]]:
-    """The invented five years, with a count on the cover of the annual report (20 January 2026), one on a quarterly report after it
-    (20 April 2026) and one before the balance sheet (20 October 2025)."""
+    """The invented five years, with a count on the cover of the annual report (Jan 20, 2026), one on a quarterly report after it
+    (Apr 20, 2026) and one before the balance sheet (Oct 20, 2025)."""
     annual, quarter, before = made_up.document("annual-2025", "2026-02-01"), made_up.document("quarter-2026", "2026-05-01", "quarterly"), made_up.document("quarter-2025", "2025-11-01", "quarterly")
     found = made_up.five_years({"weighted_shares_diluted": 102, "weighted_shares_basic": 100})
     for of, day, count in ((annual, "2026-01-20", 100), (quarter, "2026-04-20", "97.5"), (before, "2025-10-20", 103)):
@@ -241,7 +241,7 @@ def test_the_answer_is_the_engines_own_for_the_rules_inputs_of_the_same_company(
         assert {key: ours[key] for key in ours if key != "warnings"} == {key: theirs[key] for key in theirs if key != "warnings"}, case
     assert got["answer"]["cases"]["base"]["per_share_price_day"]["text"]
     assert got["kind"] == {"name": "steady", "recommended": rules.DCF, "sentence": found.kind.sentence, "reasons": list(found.kind.reasons), "warned": False}
-    assert got["missing"] == list(found.missing) and got["price_day"] == "27 February 2026" and got["growth_cut"] is False
+    assert got["missing"] == list(found.missing) and got["price_day"] == "Feb 27, 2026" and got["growth_cut"] is False
     assert [(one["id"], one["case"], one["value"], one["why"]) for one in got["suggestions"]] == [(s.id, s.case, str(s.value), s.why) for s in found.suggestions]
     assert json.loads(json.dumps(got)) == got
 
@@ -270,6 +270,16 @@ def test_the_rules_warnings_stand_in_the_answers_notes_and_one_matter_is_said_on
     no_price = answer({"document": to_document(held_company()), "market": {**MARKET, "close": None, "close_day": None}}, invented.CONFIRMED)
     lines = [*(n["text"] for n in no_price["answer"]["notes"]), *(w["sentence"] for w in no_price["answer"]["warnings"])]
     assert len([line for line in lines if line.startswith("no stored price")]) == 1 and no_price["price_day"] is None
+
+
+def test_a_note_about_one_input_carries_that_inputs_id_so_that_the_page_shows_it_under_its_row() -> None:
+    two = asked(held_company(playbooks=("retail", "software"), pension_deficit=None))
+    by_id = {note["id"]: note["text"] for note in two["answer"]["notes"]}
+    assert by_id["beta_unlevered"].startswith("The company has two playbooks (retail and software): the beta is that of the group of the first")
+    assert by_id["pension_deficit"].startswith("pension and other retirement deficits are not taken off")
+    assert by_id["long_term_investments"].startswith("long-term investments are not counted")
+    assert not {"two_playbooks", "pension_not_counted", "investments_not_counted"} & set(by_id)
+    assert {"beta_unlevered", "pension_deficit", "long_term_investments"} <= set(two["answer"]["cases"]["base"]["inputs"])
 
 
 def test_a_financial_company_is_refused_in_the_engines_words() -> None:

@@ -7,6 +7,7 @@ import contextlib
 import copy
 import datetime as dt
 import itertools
+import json
 import uuid
 from collections.abc import Iterator, Sequence
 from decimal import Decimal
@@ -139,10 +140,11 @@ class Memory(Store):
 
     def __init__(self) -> None:
         super().__init__(None)
-        self.tables: dict[str, list[Row]] = {name: [] for name in (*UNIQUE, "additions", "company_details", "industries", "readings")}
+        self.tables: dict[str, list[Row]] = {name: [] for name in (*UNIQUE, "additions", "company_details", "industries", "readings", "valuation_inputs")}
         self.closes: dict[str, Close] = {}
         self.broken: str | None = None  # a table that refuses every row
         self._numbers = itertools.count(1)
+        self._own_numbers = itertools.count(1)  # of the valuation's inputs: the table has its own, as in the database
 
     def ask(self, *tickers: str) -> None:
         for ticker in tickers:
@@ -182,7 +184,7 @@ class Memory(Store):
                     continue
                 raise DatabaseRefuses(f"{table}: there already")
             there.add(mark)
-            number = next(self._numbers)
+            number = next(self._own_numbers if table == "valuation_inputs" else self._numbers)
             new = {"id": uuid.uuid4() if table in ("companies", "documents") else number, **row, "number": number}
             self.tables[table].append(new)
             found.append(tuple(new[name] for name in returning.split(", ")) if returning else ())
@@ -246,3 +248,9 @@ class Memory(Store):
 
     def close(self, ticker: str) -> Close | None:
         return self.closes.get(ticker)
+
+    def inputs_print(self, company: uuid.UUID) -> str | None:
+        return next((row["fingerprint"] for row in reversed(self._of("valuation_inputs", company_id=company))), None)
+
+    def as_json(self, document: dict[str, Any]) -> Any:
+        return json.loads(json.dumps(document))  # what a column of JSON takes, and nothing else

@@ -137,6 +137,21 @@ class Store:
             found.setdefault((measure, basis, year, segment), []).append(fingerprint)
         return found
 
+    # ── the inputs of the valuation (SPEC-0027; supabase/migrations/20261230130000_spec0027_valuation_inputs.sql) ──
+    def inputs_print(self, company: uuid.UUID) -> str | None:
+        """The fingerprint of the newest stored document of a company's inputs, in the order of the view valuation_inputs_current."""
+        return next((print_ for print_, in self._read(
+            "select fingerprint from companies.valuation_inputs where company_id = %s order by made_at desc, id desc limit 1", company)), None)
+
+    def add_inputs(self, company: uuid.UUID, shape: int, mapping: int, print_: str, document: dict[str, Any]) -> None:
+        self.add("valuation_inputs", [{"company_id": company, "shape_version": shape, "mapping_version": mapping, "fingerprint": print_,
+                                       "document": self.as_json(document)}])
+
+    def as_json(self, document: dict[str, Any]) -> Any:
+        from psycopg.types.json import Jsonb
+
+        return Jsonb(document)
+
     def close(self, ticker: str) -> Close | None:
         """The newest closing price the site stores for a ticker, as quoted, in US dollars. From markets.price_basis: it holds
         only days that are over, and only prices, so no other series can be taken for a ticker."""

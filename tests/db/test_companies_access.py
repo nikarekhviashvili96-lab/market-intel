@@ -13,10 +13,13 @@ from typing import Any
 
 import psycopg
 import pytest
+from psycopg.types.json import Jsonb
 
 from ingest.companies import audit
 from ingest.companies import measures as M
 from ingest.companies.figures import Column, Document, Figure, Figures
+from ingest.valuation_inputs import document as inputs_document
+from ingest.valuation_inputs.rules import Stored
 from tests.companies_made_up import REGISTRY, Y2024, Y2025, day, document, opening, year
 
 E = psycopg.errors
@@ -27,16 +30,16 @@ NO_GRANT = ("anon", "ai_reader")
 TABLES = {
     "additions": "ticker", "companies": "country", "company_details": "name", "readings": "outcome", "lines": "name", "measure_definitions": "label",
     "documents": "form", "figures": "value", "document_events": "event", "checks": "status", "measures": "value", "measure_figures": "company_id",
-    "industries": "playbook", "peers": "place",
+    "industries": "playbook", "peers": "place", "valuation_inputs": "fingerprint",
 }
-VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current")
+VIEWS = ("company_list", "figures_current", "checks_current", "measures_current", "industries_current", "peers_current", "valuation_inputs_current")
 JOB_ADDS = set(TABLES) - {"additions", "document_events"}
 CHOICES = {"additions": {"ticker", "created_by"}, "industries": {"company_id", "created_by", "playbook", "second_playbook"},
            "peers": {"company_id", "created_by", "place", "peer_id"}}
 # what the database gives a row itself, so that no writer can date or name it: its number and its time, and who chose
 OWN = {"companies": {"id", "added_at"}, "company_details": {"id", "as_of"}, "readings": {"id"}, "documents": {"id", "read_at"},
        "figures": {"id", "as_of", "period"}, "checks": {"id", "checked_at"}, "measures": {"id", "calculated_at"},
-       "industries": {"id", "created_at", "created_by"}, "peers": {"id", "created_at", "created_by"}}
+       "industries": {"id", "created_at", "created_by"}, "peers": {"id", "created_at", "created_by"}, "valuation_inputs": {"id", "made_at"}}
 LINES, MAPPING, RULES = REGISTRY.version[0], 1, 1
 NOW = dt.datetime(2026, 12, 29, 12, tzinfo=dt.UTC)
 WAYS = ("sec", "xbrl_org", "pdf")
@@ -203,12 +206,20 @@ def seed(s) -> tuple[uuid.UUID, uuid.UUID]:
     put(s, "measure_figures", {"measure_id": measure, "figure_id": figure, "company_id": company})
     put(s, "industries", {"company_id": company, "playbook": "software", "reason": "Its industry code is that of software."})
     put(s, "peers", {"company_id": company, "place": 1, "peer_id": peer})
+    put(s, "valuation_inputs", inputs_row(company))
     put(s, "readings", {"addition_id": addition, "company_id": company, "started_at": NOW, "ended_at": NOW, "outcome": "stored"})
     s.admin()
     put(s, "document_events", {"company_id": company, "document_id": paper, "event": "confirmed", "mapping_version": 1, "created_by": owner})
     s.conn.execute("set constraints all immediate")
     s.conn.execute("set constraints all deferred")
     return owner, company
+
+
+def inputs_row(company: uuid.UUID, **changed: Any) -> dict[str, Any]:
+    """The document of an invented company's inputs of the valuation, as the job writes it (PLAN-0018 T4)."""
+    plain = inputs_document.to_document(Stored("INV", (), financial=True)) | changed.pop("document", {})
+    return {"company_id": company, "shape_version": plain["shape"], "mapping_version": MAPPING, "fingerprint": inputs_document.fingerprint(plain),
+            "document": Jsonb(plain)} | changed
 
 
 def measure_row(company: uuid.UUID, **changed: Any) -> dict[str, Any]:
@@ -634,3 +645,34 @@ def test_a_run_says_how_it_ended(s, wrong: dict[str, Any]) -> None:
     s.refused(*insert("readings", {**row, **wrong}), error=E.CheckViolation)
     put(s, "readings", row)
     put(s, "readings", {**row, "company_id": None, "outcome": "unknown ticker"})
+
+
+# ---------------------------------------------------------------- the inputs of the valuation (PLAN-0018 T4; SPEC-0027 REQ-2703)
+
+
+def test_the_newest_document_of_a_companys_inputs_is_the_one_shown_and_the_older_ones_stay(s) -> None:
+    owner, company = seed(s)
+    s.role(JOB)
+    newer = put(s, "valuation_inputs", inputs_row(company, document={"ticker": "INV2"}), more="returning id, fingerprint")
+    s.user(owner)
+    assert s.rows("select count(*) from companies.valuation_inputs where company_id = %s", (company,)) == [(2,)]
+    assert s.rows("select id, fingerprint, document ->> 'ticker', document -> 'financial' from companies.valuation_inputs_current where company_id = %s",
+                  (company,)) == [(newer["id"], newer["fingerprint"], "INV2", True)]
+
+
+@pytest.mark.parametrize("wrong", [
+    {"shape_version": 2}, {"shape_version": 0}, {"mapping_version": 0}, {"fingerprint": "abc"}, {"document": [1]}, {"document": "text"},
+    {"document": {"ticker": "INV"}}, {"company_id": None},
+], ids=str)
+def test_a_document_of_inputs_that_does_not_say_what_it_is_is_refused(s, wrong: dict[str, Any]) -> None:
+    _, company = seed(s)
+    s.role(JOB)
+    error = E.NotNullViolation if "company_id" in wrong else E.CheckViolation
+    changed = {name: Jsonb(value) if name == "document" else value for name, value in wrong.items()}
+    s.refused(*insert("valuation_inputs", {**inputs_row(company), **changed}), error=error)
+
+
+def test_the_job_has_no_right_on_the_view_of_the_newest_inputs(s) -> None:
+    seed(s)
+    s.role(JOB)
+    s.refused("select * from companies.valuation_inputs_current")
