@@ -27,7 +27,7 @@ def stands(value: str, source: str, quoted: str | None = None) -> bool:
     ("4%", "The rate is 4 per cent of deposits."), ("4 per cent", "The rate is 4% of deposits."), ("4% of deposits", "It is 4 percent of all insured deposits."), ("4 percent", "Ставка составляет 4 процента."),
     ("1,500,000 lari", "It was 1 500 000 lari."), ("1,500,000 lari", "It was 1\u2009500\u2009000 lari."), ("1,500,000 lari", "It was 1\u202f500\u202f000 GEL."), ("1 500 000 lari", "It was 1.500.000 lari."),
     ("KZT 500 million", "The capital is 500 mln tenge."), ("500 million tenge", "The capital is KZT 500 million."), ("KZT 500 million", "Капитал составляет 500 млн тенге."),
-    ("KZT 500 million", "The capital is 500,000,000 tenge."), ("EUR 2.5 billion", "It held €2.5bn."), ("$5 million", "It paid USD 5m."), ("250 billion", "Assets were 250 billion lari."),
+    ("KZT 500 million", "The capital is 500,000,000 tenge."), ("EUR 2.5 billion", "It held €2.5bn."), ("USD 5 million", "It paid USD 5m."), ("250 billion", "Assets were 250 billion lari."),
     ("5% to 10%", "The rate lies between 5 and 10 per cent."), ("5-10%", "The rate is from 5% to 10% a year."), ("USD 5 to 10 million", "It takes 5 million to 10 million US dollars."),
     ("30 days", "It may be appealed within 30 days."), ("0.5%", "The fee is 0,5 % of assets."), ("at least 15%", "The ratio shall be no less than 15%."),
     ("5 billion soms", "5 миллиардов сомов"), ("100 percentage points", "It rose by 100 percentage points."),
@@ -168,3 +168,73 @@ def test_a_long_table_costs_no_time() -> None:
     assert figures.of_the_sentence("It has 999 staff members across country offices.", [(folded, last, len(folded))] * 80) is None
     assert figures.of_the_sentence("It has 413 staff members across country offices.", [(folded, last, len(folded))] * 80) is None
     assert time.perf_counter() - began < 3
+
+
+# ── what still stood after the repairs: a negation, a doubtful bracket, another country's dollar ─────────────────────
+@pytest.mark.parametrize(("value", "source"), [
+    ("40 banks", "12 of 40 insurers and banks"), ("40 banks", "40 insurers or banks"),
+    # a negation is part of the clause of the figure, on either side
+    ("not 4%", "The rate is 4%."), ("4%", "the rate is not 4%"), ("4%", "The rate isn't 4%."), ("4%", "The rate was never 4%."), ("4%", "Ставка не 4%."), ("USD 500", "It is not USD 500."),
+    # "(4%)" may be a negative amount of an account or an aside: doubtful
+    ("4%", "(4%) growth"), ("-4%", "(4%) growth"),
+    # "USD" is never read out of another country's dollar, nor a bare "$" out of one
+    ("USD 1,000", "The limit is CAD 1,000."), ("USD 1,000", "The limit is HK$1,000."), ("USD 1,000", "The limit is 1,000 Canadian dollars."), ("USD 1,000", "The limit is S$1,000."),
+    ("$1,000", "The limit is CAD 1,000."), ("$500", "HK$500"), ("$5 million", "It paid USD 5m."), ("1,000 dollars", "A$1,000"), ("5 billion som", "KGS 5 billion"),
+])
+def test_a_negation_a_doubtful_bracket_and_another_dollar_do_not_stand(value: str, source: str) -> None:
+    assert not stands(value, source)
+
+
+@pytest.mark.parametrize(("value", "source"), [
+    ("not 4%", "The rate is not 4%."), ("at least 15%", "The ratio shall be no less than 15%."), ("up to 15%", "It shall not exceed 15%."), ("up to USD 500", "not more than USD 500"),
+    ("-2.5%", "(2.5)%"), ("50 banks", "50 (fifty) banks"), ("GBP 85,000", "£85,000"), ("85,000 pounds", "GBP 85,000"), ("$1,000", "It is 1,000 dollars."),
+    # a bracket that says the number again in words, or holds only its currency, is passed over
+    ("KZT 500 million", "500 000 000 (five hundred million) tenge"), ("10%", "10 (ten) per cent"), ("30 days", "30 (thirty) days"), ("KZT 1 trillion", "1 trillion (KZT)"),
+    ("EUR 100,000", "100,000 (one hundred thousand) euros"), ("USD 50,000", "USD 50,000 (fifty thousand)"), ("50 basis points", "50 bp"), ("50 basis points", "50bps"),
+])
+def test_a_right_figure_stands_beside_those(value: str, source: str) -> None:
+    assert stands(value, source)
+
+
+def as_source(value: str, source: str) -> str | None:
+    folded = t.fold(source)
+    return figures.as_the_source(value, folded, 0, len(folded))
+
+
+@pytest.mark.parametrize(("value", "source", "shown"), [
+    ("USD 1,000", "The limit is $1,000.", "$1,000"), ("USD 1,000 per month", "The limit is $1,000 monthly.", "$1,000 per month"), ("USD 1,000", "It is 1,000 dollars.", "1,000 dollars"),
+    ("$1,000", "The limit is CAD 1,000.", "CAD 1,000"), ("$500", "It costs HK$500.", "HK$500"), ("$5 million", "It paid USD 5m.", "USD 5m"), ("5 billion som", "It is KGS 5 billion.", "KGS 5 billion"),
+    # never from another currency, number, scale or period
+    ("USD 1,000", "The limit is CAD 1,000.", None), ("USD 1,000", "The limit is HK$1,000.", None), ("USD 1,000", "The limit is $1,000 million.", None), ("USD 1,000", "The limit is $2,000.", None),
+    ("USD 1,000 per month", "The limit is $1,000 a year.", None), ("USD 1,000", "The limit is not $1,000.", None), ("USD 1,000", "The limit is EUR 1,000.", None), ("USD 1,000", "The limit is USD 1,000.", None),
+    ("USD 1,000", "Paid, $ | Fee\n1,000 | 5", None),
+])
+def test_the_source_s_own_currency_is_the_figure_and_none_is_guessed(value: str, source: str, shown: str | None) -> None:
+    assert as_source(value, source) == shown
+
+
+def checked(text: str, value: str, document: str) -> tuple[list[str], str]:
+    """The rules a statement's figure breaks, and the figure it is left with (findings._figure_rules)."""
+    from types import SimpleNamespace
+
+    from ingest.research import findings
+    folded = t.fold(document)
+    run = SimpleNamespace(folded=folded, flat=t.flat(folded))
+    read = SimpleNamespace(quote_places=lambda q: [(run, 0, len(folded))], numbers=lambda d: set(t.numbers(document)))
+    s = {"text": text, "quotes": [{"document": 1, "text": document, "translation": None}], "documents": [1], "figure": {"value": value, "date": None, "applies": "now"}}
+    return findings._figure_rules(s, read), s["figure"]["value"]
+
+
+@pytest.mark.parametrize(("text", "value", "document", "want"), [
+    # the letters stand, the figure does not
+    ("The rate is 4%.", "4%", "The rate is not 4%.", (["field value"], "4%")), ("Growth was 4%.", "4%", "(4%) growth", (["field value"], "4%")),
+    ("The limit is USD 100.", "USD 100", "The limit is USD 100 lakh.", (["field value"], "USD 100")), ("The rate is 12%.", "12%", "The rate is 8% to 12%.", (["field value"], "12%")),
+    # the source's form is shown
+    ("The limit is USD 1,000.", "USD 1,000", "The limit is $1,000.", ([], "$1,000")), ("The limit is $500.", "$500", "The limit is HK$500.", ([], "HK$500")),
+    ("The limit is USD 1,000.", "about a thousand", "The limit is $1,000.", ([], "$1,000")),
+    ("The limit is USD 1,000.", "USD 1,000", "The limit is CAD 1,000.", (["field value"], "USD 1,000")),
+    # and what stood before stands
+    ("The rate is 4%.", "4%", "The rate is 4%.", ([], "4%")), ("The limit is USD 1,000.", "USD 1,000", "The limit is USD 1,000.", ([], "USD 1,000")),
+])
+def test_the_letters_alone_do_not_carry_a_figure_through_the_check(text: str, value: str, document: str, want: tuple[list[str], str]) -> None:
+    assert checked(text, value, document) == want

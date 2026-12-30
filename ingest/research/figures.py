@@ -84,6 +84,9 @@ _COUNTED = re.compile(r"\b(?:number|count|quantity|количество|числ
 _TIMES = frozenset(("day", "week", "month", "quart", "year", "hour", "minut"))
 _JOINED = re.compile(r"\s*(?:-|to|до)\s*", re.IGNORECASE)
 _NON = re.compile(r"\bnon[-\s]", re.IGNORECASE)  # "non-bank" is one word, and not "bank"
+# "not 4%" is another statement than "4%"; "not more than 4%" is a bound, and those are taken away first
+_NOT = re.compile(r"\b(?:not|never|no|neither|nor|cannot|without)\b|n['’]t\b|\b(?:не|нет|ни|არ|არა|არც)\b", re.IGNORECASE)
+_TOGETHER = frozenset(("and", "or", "nor", "plus", "и", "или", "და", "ან"))  # "40 insurers and banks" are not 40 banks
 
 
 @dataclass(frozen=True)
@@ -97,6 +100,7 @@ class Amount:
     number_end: int
     mark: str = ""  # "." or "," when the number has that one mark with three digits behind it: 1,234 or 1.234
     other: tuple[int, Decimal] | None = None  # of a range: which end the other one is (0 the first), and its size
+    is_doubtful: bool = False  # "(4%)": a negative amount of an account, or an aside; nobody can tell
 
     @property
     def size(self) -> Decimal:
@@ -170,6 +174,7 @@ def amounts(said: str) -> list[Amount]:
             value = -value
         elif m[0][0].isdigit() and before.endswith("(") and after.startswith(")"):
             value, b, after = -value, b + 1, after[1:]  # "(300)" of an account, "(2.5)%"
+        is_doubtful = m[0][0].isdigit() and before.endswith("(") and bool(re.match(rf"\s?(?:{_SHARE.pattern})\s?\)", after, re.IGNORECASE))
         start, end, unit, scale = a, b, "", Decimal(1)
         lead = next((c for c in _CURRENCY.finditer(before) if re.fullmatch(r"\s?", before[c.end():]) or _SCALE.fullmatch(before[c.end():].strip())), None)
         if lead:
@@ -208,7 +213,7 @@ def amounts(said: str) -> list[Amount]:
             unit, end = _currency(named), named.end()
         elif not lead and repeated and repeated.unit:
             unit = repeated.unit
-        found.append(Amount(value, scale, unit, start, end, a, b, mark))
+        found.append(Amount(value, scale, unit, start, end, a, b, mark, is_doubtful=is_doubtful))
     for n in range(len(found) - 1, 0, -1):
         first, second = found[n - 1], found[n]
         if _JOINED.fullmatch(text[first.end:second.start]) or re.search(r"\bbetween\s*$", text[max(0, first.start - 10):first.start], re.IGNORECASE) and re.fullmatch(r"\s*and\s*", text[first.end:second.start]):
@@ -223,8 +228,14 @@ def amounts(said: str) -> list[Amount]:
 
 
 def _same_unit(wanted: str, there: str) -> bool:
-    """One currency under two names, or the shared name of one of its own. A shared name is never told as one country's."""
-    return wanted == there or there in _SHARED.get(wanted, ())
+    """One currency under two names, or a name only one currency has ("pounds" and GBP). A name several countries share is
+    never told as one of them, and none of them as the bare name: "$" is not "USD", nor "CAD" a bare "$"."""
+    return wanted == there or _SHARED.get(wanted) == {there}
+
+
+def _kin(wanted: str, there: str) -> bool:
+    """A shared name on one side and one of its currencies on the other: "USD" said of "$", "$" said of "CAD"."""
+    return wanted != there and (there in _SHARED.get(wanted, ()) or wanted in _SHARED.get(there, ()))
 
 
 # ── the heading of a cell ──────────────────────────────────────────────────────────────────────────────────────────
@@ -348,14 +359,27 @@ def _clause(text: str, x: Amount, low: int, high: int) -> str:
     return text[first:last.start() if last else high]
 
 
+def _negated(text: str, x: Amount, low: int, high: int) -> bool:
+    """A "not" stands with this number in its clause: before it with no other number between ("the rate is not 4%"), or
+    right behind it ("4% is not the rate"). The "not" of a bound ("not more than") is none."""
+    before, after = _until(text[max(low, x.start - _BESIDE):x.start], True), text[x.end:min(high, x.end + 20)]
+    for rule in _BOUNDS:
+        before = rule.sub(" ", before)
+    return bool(_NOT.search(before) or _NOT_BEHIND.match(after))
+
+
+_NOT_BEHIND = re.compile(r"\s*(?:(?:is|are|was|were|does|do|did|has|have|will|would|shall|should|can|could|may|must)\s*)?(?:not\b|n['’]t\b|never\b)", re.IGNORECASE)
+
+
 def _is_counted(after: str, things: Sequence[str]) -> bool:
     """One of these things is what the number before `after` counts: not what stands behind a preposition ("12 branches of
-    banks"), not an owner ("12 banks' employees") and not a word that only describes the next ("12 bank branches")."""
+    banks"), not an owner ("12 banks' employees"), not a word that only describes the next ("12 bank branches") and not one
+    of several things counted together ("40 insurers and banks")."""
     after = _NON.sub("non", after)
     words = list(re.finditer(r"[^\W\d_]{2,}", after))
     for n, word in enumerate(words):
         said = word[0].casefold()
-        if said in _PREPOSITIONS:
+        if said in _PREPOSITIONS or said in _TOGETHER:
             return False
         if _stem(said) not in things:
             continue
@@ -370,25 +394,61 @@ def _is_counted(after: str, things: Sequence[str]) -> bool:
 
 def stands(value: str, folded: str, start: int, end: int) -> bool:
     """The figure stands in the piece [start, end) of a folded text, whatever its way of writing."""
+    return _pairs(value, folded, start, end) is not None
+
+
+def as_the_source(value: str, folded: str, start: int, end: int) -> str | None:
+    """The figure with its amount as the source itself writes it, when all that parts them is a currency name that several
+    countries share: "USD 1,000" said where the source has "$1,000" is shown as "$1,000", and "$500" said where it has
+    "HK$500" as "HK$500". The currency is never guessed. None when the figure stands as it is, or differs in anything else."""
+    if stands(value, folded, start, end) or not (pairs := _pairs(value, folded, start, end, is_kin=True)):
+        return None
+    said, text = t.flat(t.fold(value)), _flat(folded)
+    for w, x in sorted(pairs, key=lambda pair: -pair[0].start):
+        said = said[:w.start] + text[x.start:x.end].rstrip(". ") + said[w.end:]
+    return said
+
+
+def denied(value: str, folded: str, start: int, end: int) -> bool:
+    """The piece has the number of this figure, and the figure does not stand there: another scale ("USD 100 lakh"), a "not",
+    one end of a range, a doubtful bracket, another country's dollar. Its letters may stand all the same; they do not count."""
+    wanted = amounts(t.flat(t.fold(value)))
+    if not wanted or stands(value, folded, start, end):
+        return False
+    text, first = _flat(folded), max(0, start - 80)
+    there = [x for x in _amounts(text, first, end + 60) if x.start + first >= start and x.end + first <= end]
+    return any(abs(x.value) == abs(w.value) for w in wanted for x in there)
+
+
+def _pairs(value: str, folded: str, start: int, end: int, is_kin: bool = False) -> list[tuple[Amount, Amount]] | None:
+    """Each amount of the figure with the amount of the piece that it is, or None when one of them is not there. With
+    `is_kin` a currency may be the shared name of the other one, and must then be written beside the number itself."""
     said, text = t.flat(t.fold(value)), _flat(folded)
     wanted, first = amounts(said), max(0, start - 80)
     if not wanted:
-        return False
+        return None
+    same = (lambda a, b: a == b or _kin(a, b)) if is_kin else _same_unit
     there = [replace(x, start=x.start + first, end=x.end + first, number_start=x.number_start + first, number_end=x.number_end + first) for x in _amounts(text, first, end + 60)]
     there = [x for x in there if x.start >= start and x.end <= end]
     quoted, things = text[start:end], _things(said)
     if any(rule.search(said) and not rule.search(quoted) for rule in _BOUNDS):
-        return False
+        return None
 
     def holds(w: Amount, x: Amount) -> bool:
+        if x.is_doubtful or w.is_doubtful:
+            return False
         if x.unit or x.scale != 1:
-            if w.size != x.size or w.unit and not _same_unit(w.unit, x.unit):
+            if w.size != x.size or w.unit and not same(w.unit, x.unit):
                 return False
+        elif is_kin:
+            return False  # the source's form is its own number with its own currency, not a heading's
         elif not x.value or w.size / x.value not in _SIZES:
             return False  # the headings of a bare number are looked for only when it may be the wanted one
         headings = _headings(folded, x.number_start, x.number_end)
         x = _with_heading(x, headings)
-        if w.size != x.size or w.unit and not _same_unit(w.unit, x.unit) or w.other != x.other or not _same_mark(w, x, folded):
+        if w.size != x.size or w.unit and not same(w.unit, x.unit) or w.other != x.other or not _same_mark(w, x, folded):
+            return False
+        if _negated(said, w, 0, len(said)) != _negated(text, x, start, end):
             return False
         if not _bound(said, w, 0, len(said)) <= _bound(text, x, start, end, headings):
             return False
@@ -414,7 +474,8 @@ def stands(value: str, folded: str, start: int, end: int) -> bool:
             return _is_counted(after, things) or _counts_rows(folded, x, things)
         return bool({*things} & {*_things(before), *(word for heading in headings for word in _things(heading))})
 
-    return all(any(holds(w, x) for x in there) for w in wanted)
+    pairs = [(w, next((x for x in there if holds(w, x)), None)) for w in wanted]
+    return None if any(x is None for _, x in pairs) else pairs  # type: ignore[return-value]
 
 
 _SIZES = frozenset(sign * Decimal(10) ** n for n in (0, 2, 3, 5, 6, 7, 9, 12) for sign in (1, -1))
@@ -437,7 +498,9 @@ def of_the_sentence(sentence: str, places: Iterable[tuple[str, int, int]]) -> st
     found = amounts(said)
     if len(found) != 1 or len(_WRITTEN.findall(_masked(said))) != 1:
         return None
-    return next((value for value in _tries(said, found[0]) if claims.is_figure(value) and any(stands(value, *place) for place in places)), None)
+    tries = [value for value in _tries(said, found[0]) if claims.is_figure(value)]
+    return next((value for value in tries if any(stands(value, *place) for place in places)), None) \
+        or next((shown for value in tries for place in places if (shown := as_the_source(value, *place))), None)
 
 
 def proved_otherwise(sentence: str, places: Iterable[tuple[str, int, int]]) -> set[str]:

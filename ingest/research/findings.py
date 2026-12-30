@@ -73,16 +73,18 @@ def _broken(s: Mapping[str, Any], read: check._Read) -> list[str]:
 
 def _figure_rules(s: Mapping[str, Any], read: check._Read) -> list[str]:
     """The figure stands in a quotation or its translation with its number and its unit, as it is written or in another way of
-    writing the same (figures.stands); where it does not, the one amount of the statement's own sentence that does is the
-    figure. Its date, where it has one, has a year and no number that the documents do not hold."""
+    writing the same (figures.stands). Its letters alone do not carry it: "4%" does not stand in "not 4%", nor "USD 100" in
+    "USD 100 lakh" (figures.denied). Where all that differs is a currency name that several countries share, the source's
+    own form is the figure ("$1,000", never a guessed "USD 1,000"); and where the field does not hold at all, the one amount
+    of the statement's own sentence that does. Its date, where it has one, has a year and no number that the documents do
+    not hold."""
     value, date = s["figure"]["value"], s["figure"]["date"]
+    there = _places(s, read)
     stands = claims.is_figure(value) and any(
-        any(t.field_stands_at(value, run.flat, i, j) for run, i, j in read.quote_places(q)) or q["translation"] and t.field_stands(value, q["translation"])
-        for q in s["quotes"])
+        t.field_stands_at(value, t.flat(folded), i, j) and not figures.denied(value, folded, i, j) or figures.stands(value, folded, i, j) for folded, i, j in there)
     if not stands:
-        there = _places(s, read)
-        stands = claims.is_figure(value) and any(figures.stands(value, *place) for place in there)
-        if not stands and (told := figures.of_the_sentence(s["text"], there)):
+        told = next((shown for place in there if (shown := figures.as_the_source(value, *place))), None) if claims.is_figure(value) else None
+        if told := told or figures.of_the_sentence(s["text"], there):
             s["figure"], stands = {**s["figure"], "value": told}, True
     dated = date is None or t.has_year(date) and not t.long_numbers(date) - read.numbers(s["documents"])
     return [*([] if stands else ["field value"]), *([] if dated else ["field date"])]
