@@ -162,6 +162,7 @@ ELSEWHERE = HEAD.replace("?>\n", '?>\n<!DOCTYPE xbrl SYSTEM "https://invented.ex
     (file(fact("planted")), "a figure is no number"),
     (file(fact("NaN")), "a figure is no number"),
     (file(fact("1" * 400)), "the file has a number, a date or a name that is too long"),
+    (file(fact(1), f'<x:y xmlns:x="{"a" * 400}"/>'), "the file has a number, a date or a name that is too long"),
     (file(fact(1, ("nobody:Axis", "inv:X"))), "the file uses a name it does not declare"),
     (file(fact(1, (SEG, "OneMember"))), "the file uses a name it does not declare"),
     (file(fact(1, ONE, TWO)), "a context names one axis twice"),

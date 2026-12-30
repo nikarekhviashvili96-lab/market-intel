@@ -87,6 +87,7 @@ jobs:
         run: bash scripts/setup_venv.sh
       - name: Ask the SEC (at most 2 requests a second; a refusal ends the run)
         id: ask
+        timeout-minutes: 7  # below the job's 10: a slow SEC fails this step, and the answers that came are still kept
         env:
           SEC_CONTACT: ${{ secrets.SEC_CONTACT }}
         run: '"$(bash scripts/venv_python.sh)" -m ingest.companies.prove "$RUNNER_TEMP/companies-proof"'
