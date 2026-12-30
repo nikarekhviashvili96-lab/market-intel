@@ -312,7 +312,7 @@ commercial data services.
 ## 10. A report's own data file (XBRL), and how it writes segments
 
 Read on **2026-12-30**. The question: the SEC's collected figures carry no segments (section 1); does the file of the single report? **By
-the rules below it must, when the company prints segments. That it does for Microsoft, Walmart and Boeing is not proven yet:** the
+the guide below it should, when the company prints segments; the guide is a draft and binds nobody. That it does for Microsoft, Walmart and Boeing is not proven yet:** the
 proof asks for the three files (`ingest/companies/prove.py`, its last part) and has not run since this was added.
 
 **Where the file is.** `https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data` (through the page-reading tool):
