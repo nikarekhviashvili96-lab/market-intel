@@ -64,7 +64,8 @@ None changes the live database except T2, and only if its note says so.
   preview deployment, called by the site's server; measured twenty times warm and three times after a pause; the
   signed request of ADR-0120 point 2 proved with four refusals (no signature, a wrong one, a right one over another
   body, one older than 60 seconds); which server-only value both sides already hold is named from the list of names
-  alone, no value is ever read. The result and the times are written under `## გადახრები`; if it cannot be done or a
+  alone, no value is ever read; it qualifies only as a random secret of at least 32 bytes that the platform does not
+  set by itself and that is not public, otherwise the owner adds one; the comparison is constant-time. The result and the times are written under `## გადახრები`; if it cannot be done or a
   warm answer is over one second, stop and ask the owner (ADR-0120, point 5). If a new value in the hosting account
   is needed after all, the owner is told so first and makes it himself, click by click. (b) The pages of
   [[companies-sources]] §9 opened once more; for each of the ten companies **one** industry group of the beta table

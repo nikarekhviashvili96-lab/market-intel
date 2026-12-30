@@ -40,13 +40,16 @@ numbers, two sets of formulas would have to stay equal for ever, and the page co
    **How a request that did not come through the site's server is refused.** The service has a public address like
    every part of the site, so it must be able to tell the site's server from anyone else, and that needs one value
    only the two of them know. The site's server signs each request — its body and the time — with a key (HMAC-SHA256);
-   the service checks the signature and refuses a request with none, with a wrong one, or with a time more than 60
-   seconds old. It gives no number and no reason beyond "refused". The key is derived, by a fixed label, from a
-   server-only value the project **already holds** in the hosting account for both to read, so the owner types no new
-   secret; T0 names which value, from the list of names only, never reading a value. If the proof shows that the two
-   cannot read one common value, the owner adds one: a random line made in his own window and pasted into the hosting
-   account's settings, told click by click, never shown to an agent and never in the repository. So the service does
-   hold one secret, the signing key, and nothing else: no data, no database key, no token of a person.
+   the service checks the signature with a constant-time comparison and refuses a request with none, with a wrong one,
+   or with a time more than 60 seconds old. It gives no number and no reason beyond "refused". The key is derived, by
+   a fixed label, from a server-only value the project **already holds** in the hosting account for both to read, so
+   the owner types no new secret; T0 names which value, from the list of names only, never reading a value. That base
+   value must be a random secret of at least 32 bytes: never a variable the platform sets by itself (a deployment's
+   address or id, a commit), and never a value that is public or sent to the browser. If no such value exists, or the
+   two cannot read one common value, the owner adds one: a random line of at least 32 bytes made in his own window and
+   pasted into the hosting account's settings, told click by click, never shown to an agent and never in the
+   repository. So the service reads one value, derives the key from it and uses it for nothing else; it holds no
+   data, and it does not use that value to reach a database or to act for a person.
    What the refusal protects is the plan's monthly allowance, not data: the service knows nothing it was not sent.
 3. **The site calculates and rounds nothing.** For every number the engine returns the exact value and the text to
    show, rounded by one rule in Python. The page prints that text. A test fails when a shown valuation figure is not
