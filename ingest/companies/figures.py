@@ -324,7 +324,7 @@ def from_sec(facts: dict[str, Any], cik: int, lines: dict[str, Line], names: Map
             for start, end in {period for tag in names.tags(names.ways[line.id]) for period in stand.get(tag, {})}:
                 if (start is not None) != (line.period == "flow"):
                     continue
-                got = _Reading({tag: at[(start, end)] for tag, at in stand.items() if (start, end) in at}, names).line(line.id)
+                got = _Reading({tag: at[(start, end)] for tag, at in stand.items() if (start, end) in at}, names, {*stand}).line(line.id)
                 if isinstance(got, _Taken):
                     place = " ".join(f"{'+' if sign > 0 else '-'} {tag}" for sign, tag in got.tags).removeprefix("+ ")
                     found.append(Figure(line.id, got.value, end, document, place, start, note="; ".join(got.notes), stand_in=got.stand_in, weak=got.unnamed))
@@ -384,10 +384,12 @@ class _Lacking:
 
 
 class _Reading:
-    """One document at one period: tag → value, read by the ways of the mapping."""
+    """One document at one period: tag → value, read by the ways of the mapping. `document`: every name the document gives for any
+    period. What a note says of "this filing" (it names no finance leases, no restricted cash) is judged over all of them: a report
+    that names the leases for one day and not for another does name them, and the other day is a missing amount."""
 
-    def __init__(self, stand: dict[str, Decimal], names: Mapping) -> None:
-        self.stand, self.names = stand, names
+    def __init__(self, stand: dict[str, Decimal], names: Mapping, document: set[str] | None = None) -> None:
+        self.stand, self.names, self.document = stand, names, {*stand, *(document or ())}
 
     def line(self, line: str) -> _Taken | _Lacking:
         lacking = []
@@ -430,12 +432,14 @@ class _Reading:
             note = (self.names.notes[name],) if name in self.names.notes else ()
             return _Taken(self.stand[name], ((1, name),), note, bool(note)) if name in self.stand else _Lacking(("",), False)
         part, lacking = self.names.parts[name], []
-        for way in part.ways if not (part.stand_in and {*part.unless} & {*self.stand}) else ():
+        for way in part.ways if not (part.stand_in and {*part.unless} & self.document) else ():
             got = self.way(way, lenient)
+            if isinstance(got, _Taken) and not all(self.adds_up(total, got.value) for total in part.within):
+                got = _Lacking((part.name,), True)  # the sum does not prove that the names of this way are the piece
             if isinstance(got, _Taken):
                 return replace(got, notes=(*got.notes, part.note), stand_in=got.stand_in or part.stand_in) if part.note else got
             lacking.append(got)
-        named = (self.names.tags(part.ways) | {*part.unless}) & set(self.stand)
+        named = (self.names.tags(part.ways) | {*part.unless}) & self.document
         if lenient and part.adds_up and not (self.names.tags(part.ways) | {*part.unless, *part.not_beside}) & set(self.stand) and all(map(self.adds_up, part.adds_up)):
             return _Taken(Decimal(0), (), (f"the filing names no {part.name}, and its balance sheet adds up without it: {COUNTED_AS_NONE}",), True)
         if lenient == UNNAMED and part.if_unnamed and not named:
@@ -445,13 +449,13 @@ class _Reading:
         inner = next((got for got in lacking if got.some and all(got.names)), None)
         return inner or _Lacking((part.name,), any(got.some for got in lacking))
 
-    def adds_up(self, total: str) -> bool:
-        """Whether the subtotal equals its named lines, to the dollar. One filed under a name we do not know leaves them short."""
+    def adds_up(self, total: str, more: Decimal = Decimal(0)) -> bool:
+        """Whether the subtotal equals its named lines, and `more`, to the dollar. One filed under a name we do not know leaves them short."""
         if total not in self.stand:
             return False
         lines = [next((self.stand[name] for name in names if name in self.stand), Decimal(0)) for names in self.names.sums[total].lines]
         perhaps = [self.stand[name] for name in self.names.sums[total].perhaps if self.stand.get(name)]
-        left = self.stand[total] - sum(lines)
+        left = self.stand[total] - sum(lines) - more
         return any(sum(some) == left for many in range(len(perhaps) + 1) for some in combinations(perhaps, many))
 
 

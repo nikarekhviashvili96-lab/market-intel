@@ -602,3 +602,22 @@ against their printed annual reports; what is proven is arithmetic inside one fi
 - 2026-12-30 — **the page** must know these notes as stand-ins, the last one as the weakest: "counted as none", "balance-sheet amount", "cash is taken
   from a name that would also hold restricted cash", "shareholders' equity is the total equity less the non-controlling interests", "short-term
   investments are the current debt securities plus the equity securities at fair value", and, below all of them, "not named in this filing".
+- 2026-12-30 — **the review's six points and the printed reports of the seven** (`tests/test_companies_shapes.py`, `tests/test_companies_seven.py`,
+  `tests/test_companies_measures.py`; the mapping is version 9). "Not named in this filing" and a stand-in part's `unless` are judged over every
+  period of the document, not the day of the figure: Meta's report of 2025 names its finance leases for the newest day only, so its debt at the
+  end of 2024 is a missing amount in that report (before: 28,826 with a false note), and the wider name of cash is not taken where the document
+  has the plain name or restricted cash for any day. The two kinds of securities are short-term investments only where the current assets equal
+  their lines plus both, to the dollar (`within`, in the rule). Among companies with net cash none is the better one: for the two measures of net
+  debt to EBITDA every value below zero is marked as the best (decided for the owner). Finance leases due within a year that stand beside
+  `DebtCurrent` are added, as a stand-in that says they may be counted twice.
+- 2026-12-30 — **Tesla's debt is read (8,376; 8,213, equal to print)** by a general rule with a proof: `LongTermDebt` is the part due later than in
+  a year where all liabilities equal the current ones plus it and the other later lines, to the dollar. **Depreciation alone** (Alphabet, Tesla) is
+  shown as a stand-in with its note, decided for the owner, who can overturn it. **Alphabet's convertible preferred shares** are read at their
+  balance-sheet amount. The printed figures, their addresses and pages, and the three differences: [[companies-first-comparison]], "The seven
+  further companies".
+- 2026-12-30 — **left as they were, and why:** the two kinds of failed checks named above (Tesla 2020's 51 of convertible notes between debt and
+  equity; Procter & Gamble's 676 and 569 under `LiabilitiesNoncurrent`). Each needs a change of the audit's rules and their version, and the time of
+  this piece did not hold it; neither touches a figure the page shows for the newest years. A sum with several optional lines (`within`, `adds_up`)
+  can in principle be met by chance; no such case is known among the ten.
+- 2026-12-30 — **the page** must also know these notes as stand-ins: "only depreciation is named in this filing", "if it does, they are counted
+  twice" (already among the debt notes). The note "long-term debt is taken as the part due later than in a year" is a proven reading, not a stand-in.

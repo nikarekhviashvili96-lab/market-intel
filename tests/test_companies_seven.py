@@ -1,12 +1,15 @@
 """PLAN-0017, the gaps of the ten named companies (2026-12-30): small cuts of the SEC's real answers for the seven further companies
 (public data of the SEC, tests/fixtures/companies_sec_*.json: the newest annual report and the newest quarterly one), read by our mapping.
 
-NOT COMPARED WITH PRINT. `FILED` holds what the SEC's data gives for the newest fiscal year, in millions of dollars; nobody has held these
-numbers against the printed annual reports yet, as tests/test_companies_real.py does for the first three. What is proven here is
-arithmetic inside one filing (a balance sheet that adds up to the dollar) and that a rule of the mapping does what it says."""
+COMPARED WITH PRINT on 2026-12-30. A reader took the figures of two fiscal years from the printed annual reports before seeing ours
+(the addresses and pages stand in docs/domain/companies-first-comparison.md, "The seven further companies"). `FILED` (the newest year)
+and `BEFORE` (the year before) hold the printed figures in millions of dollars; borrowings are the printed debt lines added, finance
+leases included. Where ours differs from print, `DIFFERENT` holds ours and the reason, and nothing else may differ. The pages were read
+as text, not looked at as pictures."""
 
 from __future__ import annotations
 
+import datetime as dt
 from decimal import Decimal
 from functools import cache
 from pathlib import Path
@@ -30,12 +33,12 @@ TWO_KINDS = "short-term investments are the current debt securities plus the equ
 WIDER_CASH = "cash is taken from a name that would also hold restricted cash; the filing names no restricted cash"
 LESS_OUTSIDE = "shareholders' equity is the total equity less the non-controlling interests; the filing names no line for it"
 
-# The newest fiscal year as the SEC's data gives it; None: our reading has no figure, and the test below says why.
+# The newest fiscal year as printed (and as the SEC's data gives it); None: print has no such line.
 FILED: dict[str, dict[str, str | None]] = {
     "AAPL": {"revenue": "478834", "operating_income": "158063", "net_income": "132175", "operating_cash_flow": "145097", "capital_expenditure": "9041",
              "borrowings": "81567", "cash": "36305", "cash_and_investments": "56722", "equity": "112093", "total_assets": "404548", "depreciation_amortisation": "13423"},
     "GOOGL": {"revenue": "402836", "operating_income": "129039", "net_income": "132170", "operating_cash_flow": "164713", "capital_expenditure": "91447",
-              "borrowings": "51043", "cash": "30708", "cash_and_investments": "126843", "equity": "415265", "total_assets": "595281", "depreciation_amortisation": None},
+              "borrowings": "51043", "cash": "30708", "cash_and_investments": "126843", "equity": "415265", "total_assets": "595281", "depreciation_amortisation": "21136"},
     "AMZN": {"revenue": "716924", "operating_income": "79975", "net_income": "77670", "operating_cash_flow": "139514", "capital_expenditure": "131819",
              "borrowings": "81137", "cash": "86810", "cash_and_investments": "123029", "equity": "411065", "total_assets": "818042", "depreciation_amortisation": "65756"},
     "META": {"revenue": "200966", "operating_income": "83276", "net_income": "60458", "operating_cash_flow": "115800", "capital_expenditure": "69691",
@@ -43,9 +46,36 @@ FILED: dict[str, dict[str, str | None]] = {
     "NVDA": {"revenue": "215938", "operating_income": "130387", "net_income": "120067", "operating_cash_flow": "102718", "capital_expenditure": "6042",
              "borrowings": "8468", "cash": "10605", "cash_and_investments": "62556", "equity": "157293", "total_assets": "206803", "depreciation_amortisation": "2843"},
     "TSLA": {"revenue": "94827", "operating_income": "4355", "net_income": "3794", "operating_cash_flow": "14747", "capital_expenditure": "8527",
-             "borrowings": None, "cash": "16513", "cash_and_investments": "44059", "equity": "82137", "total_assets": "137806", "depreciation_amortisation": None},
+             "borrowings": "8376", "cash": "16513", "cash_and_investments": "44059", "equity": "82137", "total_assets": "137806", "depreciation_amortisation": "6148"},
     "PG": {"revenue": "87032", "operating_income": "19748", "net_income": "16046", "operating_cash_flow": "19556", "capital_expenditure": "4409",
            "borrowings": "34138", "cash": "9942", "cash_and_investments": "9942", "equity": "54081", "total_assets": "126521", "depreciation_amortisation": "3160"},
+}
+# The year before, as printed in the same reports. Borrowings: Apple 7,979 + 12,350 + 78,328 + 538 + 692; Amazon 151 + 5,017 + 52,623 + 1,375 +
+# 9,227; Nvidia 8,463; Tesla 2,456 + 5,757; Procter & Gamble 9,513 + 24,995. Alphabet's commercial paper is printed only as "$2.3 billion"
+# and Meta's report of 2025 does not print the finance leases of 2024: those two are not held against print.
+BEFORE: dict[str, dict[str, str]] = {
+    "AAPL": {"revenue": "416161", "operating_income": "133050", "net_income": "112010", "operating_cash_flow": "111482", "total_assets": "359241", "equity": "73733",
+             "cash": "35934", "borrowings": "99887", "depreciation_amortisation": "11698"},
+    "GOOGL": {"revenue": "350018", "operating_income": "112390", "net_income": "100118", "operating_cash_flow": "125299", "total_assets": "450256", "equity": "325084",
+              "cash": "23466", "depreciation_amortisation": "15311"},
+    "AMZN": {"revenue": "637959", "operating_income": "68593", "net_income": "59248", "operating_cash_flow": "115877", "total_assets": "624894", "equity": "285970",
+             "cash": "78779", "borrowings": "68393", "depreciation_amortisation": "52795"},
+    "META": {"revenue": "164501", "operating_income": "69380", "net_income": "62360", "operating_cash_flow": "91328", "total_assets": "276054", "equity": "182637",
+             "cash": "43889", "depreciation_amortisation": "15498"},
+    "NVDA": {"revenue": "130497", "operating_income": "81453", "net_income": "72880", "operating_cash_flow": "64089", "total_assets": "111601", "equity": "79327",
+             "cash": "8589", "borrowings": "8463", "depreciation_amortisation": "1864"},
+    "TSLA": {"revenue": "97690", "operating_income": "7076", "net_income": "7091", "operating_cash_flow": "14923", "total_assets": "122070", "equity": "72913",
+             "cash": "16139", "borrowings": "8213", "depreciation_amortisation": "5368"},
+    "PG": {"revenue": "84284", "operating_income": "20451", "net_income": "15974", "operating_cash_flow": "17817", "total_assets": "125231", "equity": "52012",
+           "cash": "9556", "borrowings": "34508", "depreciation_amortisation": "2847"},
+}
+# Where ours is not the printed figure: (ticker, line, 0 for the newest year and 1 for the one before) → ours, and why.
+DIFFERENT: dict[tuple[str, str, int], str | None] = {
+    # Tesla prints one line, "Depreciation, amortization and impairment" (6,148; 5,368), which the SEC's data does not carry. It carries
+    # Depreciation alone, 1,118 and 1,248 less; ours shows that as a stand-in which says that amortisation is not in it.
+    ("TSLA", "depreciation_amortisation", 0): "5030", ("TSLA", "depreciation_amortisation", 1): "4120",
+    # Procter & Gamble's two printed lines, each rounded, add to 34,508; the names of the note, which ours adds, to 34,507.
+    ("PG", "borrowings", 1): "34507",
 }
 YEAR_ENDS = {"AAPL": "2026-09-26", "GOOGL": "2025-12-31", "AMZN": "2025-12-31", "META": "2025-12-31", "NVDA": "2026-01-25", "TSLA": "2025-12-31", "PG": "2026-06-30"}
 
@@ -81,8 +111,12 @@ def tag(ticker: str, name: str, form: str = "10-K") -> Decimal:
 @pytest.mark.parametrize("ticker", list(FILED))
 def test_the_newest_year_of_the_seven_as_the_secs_data_gives_it(ticker: str) -> None:
     assert f"{real(ticker).years[-1].end}" == YEAR_ENDS[ticker]
-    ours = {line: None if (got := reported(ticker, line)) is None else f"{got.last.value / MILLION:f}" for line in FILED[ticker]}
-    assert ours == FILED[ticker]
+    for back, printed in enumerate((FILED[ticker], BEFORE[ticker])):
+        year = real(ticker).years[-1 - back]
+        ours = {line: None if (got := real(ticker).get(line, year.start if REGISTRY.lines[line].period == "flow" else None, year.end)) is None
+                else f"{got.last.value / MILLION:f}" for line in printed}
+        assert ours == {line: DIFFERENT.get((ticker, line, back), value) for line, value in printed.items()}, back
+    assert not {key for key in DIFFERENT if key[0] == ticker and key[1] not in (FILED[ticker], BEFORE[ticker])[key[2]]}
     assert not [check for check in audit.run(real(ticker), REGISTRY.lines) if check.status == audit.FAILED]
 
 
@@ -143,12 +177,45 @@ def test_a_check_never_runs_on_a_figure_worked_out_from_the_same_filing() -> Non
 
 
 def test_what_stays_empty_says_why() -> None:
-    debt, tesla, alphabet = measure("TSLA", "net_debt"), measure("TSLA", "ebitda"), measure("GOOGL", "ebitda")
-    # Tesla files its debt as DebtCurrent and LongTermDebt: the second name is by its definition the whole long-term debt, the part due
-    # within a year included, so adding the two could count that part twice. No way of the mapping adds them.
-    assert (debt.value, debt.reason, debt.detail) == (None, M.NOT_REPORTED, "short-term debt (part of: borrowings), 2025-12-31")
-    for cell in (tesla, alphabet):  # only depreciation is filed for the newest year, no amortisation and no total
-        assert (cell.value, cell.reason, cell.detail) == (None, M.NOT_REPORTED, "Depreciation and amortisation, 2025-01-01 to 2025-12-31")
+    # Meta's report of 2025 names its finance leases for the newest day only: the day before is a missing amount, not "debt without leases"
+    year = real("META").years[-2]
+    assert real("META").get("borrowings", None, year.end) is None
+    assert [gap.missing for gap in real("META").gaps if (gap.line, gap.end) == ("borrowings", year.end)] == [("finance leases",)]
+
+
+ONLY_DEPRECIATION = "only depreciation is named in this filing; amortisation is not in it"
+TWICE = "finance leases due within a year were added to the debt due within a year, whose name does not say whether it already holds them; if it does, they are counted twice"
+LATER = "long-term debt is taken as the part due later than in a year: all liabilities equal the current ones plus it and the other later lines, to the dollar"
+
+
+def test_teslas_debt_equals_print_because_its_liabilities_prove_which_part_long_term_debt_is() -> None:
+    """Printed: current portion of debt and finance leases 1,640, net of current portion 6,736, together 8,376 (2024: 8,213). Filed: DebtCurrent
+    1,569, FinanceLeaseLiabilityCurrent 71, LongTermDebt 6,584, FinanceLeaseLiabilityNoncurrent 152. All liabilities 54,941 = current 31,714 +
+    6,584 + 152 + other 12,860 + deferred revenue 3,631, to the dollar: the 6,584 are not in the current ones."""
+    names = ("LiabilitiesCurrent", "LongTermDebt", "FinanceLeaseLiabilityNoncurrent", "OtherLiabilitiesNoncurrent", "ContractWithCustomerLiabilityNoncurrent")
+    assert sum(tag("TSLA", name) for name in names) == tag("TSLA", "Liabilities") == 54941
+    debt = reported("TSLA", "borrowings").last
+    assert debt.value == 8376 * MILLION == (tag("TSLA", "DebtCurrent") + tag("TSLA", "FinanceLeaseLiabilityCurrent") + 6584 + 152) * MILLION
+    assert debt.stand_in and not debt.weak and TWICE in debt.note and LATER in debt.note  # print settles it for Tesla; the names alone do not
+    assert measure("TSLA", "net_debt").value == (8376 - 44059) * MILLION
+    assert reported("TSLA", "redeemable_interests").last.value == 58 * MILLION and reported("TSLA", "non_controlling_interests").last.value == 670 * MILLION
+
+
+def test_depreciation_alone_is_shown_with_its_note_and_ebitda_carries_it() -> None:
+    """Alphabet prints one line, "Depreciation of property and equipment" (21,136), and no amortisation: ours equals it. Tesla: see DIFFERENT."""
+    for ticker in ("GOOGL", "TSLA"):
+        line, cell = reported(ticker, "depreciation_amortisation").last, measure(ticker, "ebitda")
+        assert line.stand_in and line.note == ONLY_DEPRECIATION and line.place == "Depreciation"
+        assert cell.value == reported(ticker, "operating_income").last.value + line.value and ONLY_DEPRECIATION in cell.notes
+    assert measure("GOOGL", "ebitda").value == (129039 + 21136) * MILLION
+
+
+def test_alphabets_preferred_shares_of_2026_are_read() -> None:
+    """Printed in the quarterly report to 30 September 2026: convertible preferred shares 18,023 inside the equity of 677,549."""
+    found = real("GOOGL")
+    shares = found.get("preferred_shares", None, dt.date(2026, 9, 30)).last
+    assert shares.value == 18023 * MILLION and shares.stand_in and "balance-sheet amount" in shares.note
+    assert not [gap for gap in found.gaps if gap.line == "preferred_shares"]
 
 
 def test_every_stored_figure_of_the_seven_is_known_again_as_what_it_is() -> None:

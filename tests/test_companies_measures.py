@@ -404,6 +404,28 @@ def test_a_negative_multiple_is_never_the_best() -> None:
         "net_debt_to_ebitda", "net_debt_to_ebitda_leases"]
 
 
+# The rows the site's rule is held against too (tests/fixtures/companies_best.json on the branch of the peers, in its shape).
+NET_CASH_ROWS = [
+    {"about": "two with more cash than debt: both, none is the better one", "measure": "net_debt_to_ebitda", "net_cash": True,
+     "row": [{"value": "-0.1"}, {"value": "-10"}, {"value": "2"}], "best": [0, 1]},
+    {"about": "the same adjusted for leases", "measure": "net_debt_to_ebitda_leases", "net_cash": True,
+     "row": [{"value": "-10"}, {"value": "3"}, {"value": "-0.1"}, {"value": None}], "best": [0, 2]},
+    {"about": "no net cash in the row: the lowest, as for any multiple", "measure": "net_debt_to_ebitda", "row": [{"value": "0.4"}, {"value": "0"}, {"value": "2"}], "best": [1]},
+    {"about": "one with net cash and nothing else: one value alone is not the best of anything", "measure": "net_debt_to_ebitda", "net_cash": True,
+     "row": [{"value": "-3"}, {"value": None}], "best": []},
+    {"about": "another multiple below zero is never the best, however many there are", "measure": "ev_to_ebitda",
+     "row": [{"value": "-0.1"}, {"value": "-10"}, {"value": "2"}, {"value": "5"}], "best": [2]},
+]
+
+
+@pytest.mark.parametrize("case", NET_CASH_ROWS, ids=lambda case: case["about"])
+def test_among_companies_with_net_cash_none_is_the_better_one(case: dict[str, Any]) -> None:
+    """100 of net cash on an EBITDA of 10 is -10, on one of 1,000 it is -0.1: "the lowest" would call the first a hundred times better."""
+    about = REGISTRY.measures[case["measure"]]
+    results = [M.Result(about.id, about.version, None, None if cell["value"] is None else Decimal(cell["value"])) for cell in case["row"]]
+    assert M.best(about, results) == case["best"]
+
+
 def test_net_debt_to_ebitda_below_zero_for_more_cash_than_debt_may_be_the_best_and_never_for_a_loss() -> None:
     """The owner, 2026-12-30. Net cash: borrowings of 400 against cash and investments of 500, so -100 over an EBITDA of 250 is -0.4; with
     780 of cash it is -380 / 250 = -1.52. A loss: operating income of -400 gives an EBITDA of -350, one of -50 an EBITDA of zero."""
@@ -415,7 +437,8 @@ def test_net_debt_to_ebitda_below_zero_for_more_cash_than_debt_may_be_the_best_a
     assert [(result.value, result.reason, result.detail) for result in row[2:]] == [(None, M.NO_MEANING, "EBITDA is zero or negative")] * 2  # no value: never the best
     assert M.NO_MEANING == "no meaningful value, because it would divide by zero or by a loss"  # the stored words: the database checks them, the site reads them
     two = M.compare(REGISTRY, {"cash": company(cash), "more": company(more_cash)}, "debt", False)
-    assert two.rows["net_debt_to_ebitda"][1].value == Decimal("-1.52") and two.best["net_debt_to_ebitda"] == [1]  # of two with net cash, the one with more of it for its EBITDA
+    # of two with net cash none is the better one: both are marked (the review of 2026-12-30, decided for the owner)
+    assert two.rows["net_debt_to_ebitda"][1].value == Decimal("-1.52") and two.best["net_debt_to_ebitda"] == [0, 1]
     # adjusted for leases: 400 + 100 - 780 = -280 over 250 + 30 = 280, so -1; against 400 + 100 - 500 = 0, which is no debt and no net cash
     assert two.rows["net_debt_to_ebitda_leases"][1].value == -1 and two.best["net_debt_to_ebitda_leases"] == [1]
     alone = M.compare(REGISTRY, {"loss": company(loss), "debt": company(debt)}, "debt", False)
