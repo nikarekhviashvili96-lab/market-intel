@@ -580,3 +580,35 @@ def test_nothing_in_the_package_reaches_a_database_or_the_network_and_no_float_i
     with pytest.raises(Exception):  # the context traps a float mixed into a calculation  # noqa: B017, PT011
         with rules.exact():
             D(1) + D(0.1) * 2.0  # type: ignore[operator]
+
+
+# ══ what the table of the real ten showed, each as an invented case ═════════════════════════════════════════════════
+def test_a_loss_without_a_risk_free_rate_names_the_spread_as_missing_instead_of_leaving_it_empty() -> None:
+    found = made(years=years(STEADY, ["20", "20", "20", "20", "20", "-5"]), risk_free=None, risk_free_day=None)
+    assert value(found, "debt_spread") is None and found.warned("debt_stand_in") == []
+    assert any(line.startswith("the spread of the cost of debt is missing: operating income is not above zero") for line in found.missing)
+
+
+def test_preferred_shares_are_not_measured_against_a_capital_whose_equity_is_missing() -> None:
+    assert made(preferred_shares=D(140), market_value=None, diluted_average=None).warned("preferred_large") == []
+
+
+def test_a_short_series_of_sales_to_capital_says_which_year_lacks_what() -> None:
+    no_assets = list(years(STEADY))
+    no_assets[2] = dataclasses.replace(no_assets[2], net_operating_assets=None)
+    found = made(years=tuple(no_assets))
+    assert found.drivers["sales_to_capital"].years == (2024, 2025) and value(found, "sales_to_capital", "base") is None
+    assert found.warned("few_values")[-1].endswith("net operating assets at the end of fiscal 2022 are not stored.")
+    partly = tuple(dataclasses.replace(year, long_term_investments=D(100), equity_method_investments=D(30) if year.fiscal_year >= 2024 else None) for year in years(STEADY))
+    stops = made(years=partly)  # the line less the equity-method amount: a year without that amount cannot be made the same way
+    assert stops.drivers["sales_to_capital"].years == (2025,)
+    assert "the investments that the bridge adds are not stored for the end of fiscal 2023" in stops.warned("few_values")[-1]
+
+
+def test_the_table_holds_the_inputs_and_no_value_per_share() -> None:
+    from ingest.valuation_inputs import table
+
+    text = table.markdown([inputs(company(ticker="BA"), HELD, use_proposed_groups=True), made(financial=True)], "Invented", ["a note"])
+    assert "| BA | steady | 1,611 (2025) | 20.0% | 10.0% / 10.0% / 10.0% | 20.0% / 20.0% / 20.0% | 2.10 / 2.10 / 2.10 | 25.0% |" in text
+    assert "PRELIMINARY" in text and "| MADE | financial |" in text
+    assert "per share" not in text.lower() and "a share" not in text.lower()

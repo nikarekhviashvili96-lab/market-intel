@@ -101,9 +101,15 @@ the rule gives **no figure**: Boeing's 33 stands inside its own line "Income fro
 it; Amazon's way of costs is not one of ours; the others file no amount. Print says: inside at Boeing; outside at Microsoft,
 Alphabet, Nvidia, Amazon, Meta and Walmart.
 
-**The rule for the bridge, for later (not built here):** income inside operating income → long-term investments less the
-equity-method amount; outside → the whole line; cannot be told → the whole line with a warning that names the equity-method
-amount. With what is stored today every one of the ten is "cannot be told".
+**The rule for the bridge** (built in `ingest/valuation_inputs/rules.py`; changed after the second review of 2026-12-30, the
+coordinating session's reading of "one asset in one place", **for the owner to know**): the whole line is added only where the
+income is proven outside operating income (`equity_method_income_inside` is a nought); where it is inside **or cannot be told**,
+step 3 adds long-term investments less the equity-method amount, and a warning names the amount left out and why (Boeing 51 of
+1,048; Microsoft 24,348 of 36,348, leaving out 12,000 until a way proves the income outside). `unlisted_equity_investments` is a
+part of the line at Nvidia, Alphabet and Microsoft and is never added to it; it counts only where the line is empty (Meta 20,076,
+Amazon 16,200), and the equity-method amount beside it follows the same rule (Meta 7,448 and Amazon 659 are left out). Whatever
+the bridge adds leaves invested capital and whatever it leaves out stays in it, in every year used for sales to capital. With
+what is stored today every one of the ten is "cannot be told".
 
 **Not verified:**
 - Alphabet also names 266 of long-term marketable securities at the end of 2024 (and up to 1,400 in the years before) beside its
@@ -256,6 +262,32 @@ exactly 8.5 is therefore Aa2/AA, and one above it Aaa/AAA. Operating income at o
 
 **Not verified:** the same points as [[companies-sources]] §9 (where "large" ends, how the beta was corrected for cash, his raw
 data); that the margin column holds operating income as our lines do; no figure was compared with a second source.
+
+## 9. What the rules give for the ten (second part of T2, 2026-12-30)
+
+Read by hand from one run of the rules over the saved answers and data files of the ten (the table is not in the repository; the
+tests on the repository's cuts are in `tests/test_valuation_stored.py`). **No stored close and no stored 10-year yield were at
+hand** (no database in this work), so the market value of the shares, the debt weight and the cost of capital were not made, and
+the run names them as missing.
+
+- **The tax rate of year 1** is stage 1's `tax_rate_used`, with no new rule (SPEC-0027 §4b). In the year of their gains outside
+  the business, fiscal 2025, it gives **Alphabet 16.78% and Amazon 19.61%: the year's own rate** (income tax ÷ income before tax).
+  Stage 1's rule takes the statutory 21% only when a *named one-off line* moves the rate by more than five points; the unrealised
+  gains on shares of private companies are no such line, so the rule does not see them. The gains are inside income before tax
+  and their tax inside income tax, so the rate is the rate on all profit; whether that is the right rate for operating profit
+  alone is the owner's to judge. The statutory rate is taken for Boeing 2025 (the gain on disposals), Meta 2025 and Tesla 2025
+  (a changed valuation allowance), each with stage 1's reason.
+- **Boeing 2025**: operating income 4,281 as reported, −5,391 without the gain of 9,672; margin of year 0 −6.0%; the kind is
+  "losses or a turn-round" (below zero in five of the last five years without the gains inside: −3,147, −3,525, −775, −10,753,
+  −5,391). Its own Base margin would be −5.3%, so the group's 8.65% stands in, marked.
+- **Sales to capital cannot be made for four of the ten**: Apple (the middle value is 39.13, above 10), Microsoft (the
+  equity-method amount is stored for two year ends only, so invested capital cannot be made the same way before that), Meta and
+  Procter & Gamble (stage 1 gives no net operating assets at the end of fiscal 2022 and of fiscal 2024). The page then asks the
+  owner to set the slider. **Not verified:** why stage 1 has no net operating assets for those two year ends.
+- **Nvidia**: the five growth rates are 61.4%, 0.2%, 125.9%, 114.2%, 65.5%; Bear, Base and Bull all stand at the limit of 25.0%,
+  and the last year is far above it (SPEC-0027 §4l). Its margin is not far outside.
+- **The cover's count of shares** is not stored for Alphabet and Meta; the diluted weighted average stands in, with its warning.
+- **Apple** stores no interest expense, so its cost of debt is the risk-free rate plus the spread of Baa2/BBB, with a warning.
 
 ## 7. For the reader of the printed reports
 

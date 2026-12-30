@@ -452,9 +452,22 @@ class _Work:
     def listed(self, driver: Driver, as_percent: bool = True) -> str:
         return ", ".join(f"{year} {percent(value) if as_percent else shown(value, 2)}" for year, value in zip(driver.years, driver.values, strict=True))
 
-    def few(self, driver: Driver, name: str) -> None:
+    def few(self, driver: Driver, name: str, because: str = "") -> None:
         if driver.n < 5:
-            self.warn("few_values", f"{name} rests on {driver.row} ({self.listed(driver, driver.id != 'sales_to_capital') or 'no value stored'}).")
+            self.warn("few_values", f"{name} rests on {driver.row} ({self.listed(driver, driver.id != 'sales_to_capital') or 'no value stored'}){because}.")
+
+    def capital_stops(self, driver: Driver) -> str:
+        """Why the series of sales to capital is no longer: which stored year lacks what."""
+        years = self.stored.years
+        at = next((index for index, year in enumerate(years) if driver.years and year.fiscal_year == driver.years[0]), len(years)) - 1
+        for index in (at, at - 1):
+            if index < 0:
+                return f"; no balance sheet is stored before fiscal {years[0].fiscal_year}"
+            if years[index].net_operating_assets is None:
+                return f"; net operating assets at the end of fiscal {years[index].fiscal_year} are not stored"
+            if investments_added(self.stored, years[index]) is None:
+                return f"; the investments that the bridge adds are not stored for the end of fiscal {years[index].fiscal_year}, so its invested capital cannot be made the same way"
+        return ""
 
     def growth(self) -> Driver:
         driver = self.driver("growth", lambda at: growth_of(self.stored.years, at), GROWTH_LIMITS)
@@ -498,7 +511,7 @@ class _Work:
 
     def sales_to_capital(self) -> Driver:
         driver = self.driver("sales_to_capital", lambda at: sales_to_capital_of(self.stored, at), None)
-        self.few(driver, "Sales to capital")
+        self.few(driver, "Sales to capital", self.capital_stops(driver))
         base = driver.used["base"]
         if base is None:
             self.lack("sales to capital", f"the history gives {driver.n} yearly value{'' if driver.n == 1 else 's'}, and the rule needs three: set the slider")
@@ -614,6 +627,9 @@ class _Work:
                             + (f" (its effective rate is {percent(effective, 2)})" if effective is not None else " (its effective rate could not be read: no opening borrowings)"))
                 self.warn("debt_stand_in", f"The synthetic rating is not used: operating income is {'zero' if income == 0 else 'negative'}. The cost of debt is {said}.")
                 self.suggest("debt_spread", spread, f"Operating income is not above zero, so the rating table is not used; the cost of debt is {said}.", source.words, source.data_as_of)
+            else:
+                spread_from = "not made: the stand-in for a company without operating profit needs the risk-free rate"
+                self.lack("the spread of the cost of debt", "operating income is not above zero, so the rating table is not used, and the stand-in needs the risk-free rate, which is missing")
         elif debt is not None:
             self.lack("the spread of the cost of debt", "operating income of year 0 is not stored")
         # what the parts give (the engine calculates this again)
@@ -699,7 +715,7 @@ class _Work:
             if typed:
                 self.warn("typed_from_print", f"The amount of the preferred shares, {money(stored.preferred_shares)}, is typed from print.")
             total = (capital.debt or Decimal(0)) + (capital.equity or Decimal(0)) + stored.preferred_shares
-            if total > 0 and stored.preferred_shares / total * HUNDRED > PREFERRED_SHARE:
+            if capital.equity is not None and total > 0 and stored.preferred_shares / total * HUNDRED > PREFERRED_SHARE:
                 self.warn("preferred_large", f"Preferred shares of {money(stored.preferred_shares)} are {percent(stored.preferred_shares / total * HUNDRED)} of the capital "
                                              f"(borrowings, the market value of the shares and the preferred shares): above {shown(PREFERRED_SHARE, 0)}%.")
         if stored.minority_interests is None:
