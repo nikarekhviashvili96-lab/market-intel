@@ -275,7 +275,9 @@ class Inputs:
                 "values": [{"id": s.id, "value": s.value, "whose": "suggestion", "case": s.case, "source": s.source, "date": s.date}
                            for s in self.suggestions],
                 # for §4j's warning of a return in year 10 above twice this median: the engine's side makes the sentence
-                "history": {"return_on_capital_median": self.year0.get("return_on_capital_median"), "return_on_capital_years": years, "return_on_capital_note": note}}
+                "history": {"return_on_capital_median": self.year0.get("return_on_capital_median"), "return_on_capital_years": years, "return_on_capital_note": note,
+                            # the yearly values behind the rule's sales to capital, for §4l's sentence on a last year far from their median
+                            "sales_to_capital_values": self.year0.get("sales_to_capital_values")}}
 
 
 # ------------------------------------------------------------------------------------------- the rules
@@ -865,8 +867,12 @@ def inputs(stored: Stored, settings: Settings, use_proposed_groups: bool = False
         ordered = sorted(returns)
         median = None if not ordered else ordered[len(ordered) // 2] if len(ordered) % 2 else (ordered[len(ordered) // 2 - 1] + ordered[len(ordered) // 2]) / 2
         year0["return_on_capital_median"], year0["return_on_capital_years"] = median, len(ordered)
+        # only where the rule itself takes its value from these years: with no suggestion there is no median "the rule takes"
+        year0["last_sales_to_capital"] = sales_to_capital_of(stored, len(stored.years) - 1)
+        year0["sales_to_capital_values"] = list(sales.values) if sales.used["base"] is not None else None
         figures = {"revenue": year0["revenue"], "operating_margin": year0["margin"], "invested_capital": year0["invested_capital"],
                    "balance_day": stored.years[-1].end.isoformat(), "price": stored.price, "price_day": stored.price_day and stored.price_day.isoformat(),
-                   "shares": shares, "operating_lease_liabilities": stored.operating_lease_liabilities, "last_growth": year0["last_growth"], "financial": False}
+                   "shares": shares, "operating_lease_liabilities": stored.operating_lease_liabilities, "last_growth": year0["last_growth"],
+                   "last_sales_to_capital": year0["last_sales_to_capital"], "financial": False}
         return Inputs(stored.ticker, kind, figures, tuple(work.suggestions), tuple(work.warnings), tuple(work.missing),
                       {"growth": growth, "margin": margin, "sales_to_capital": sales}, capital, bridge, far, year0, preliminary, tuple(work.reasons))

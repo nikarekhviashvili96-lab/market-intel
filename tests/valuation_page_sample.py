@@ -5,7 +5,9 @@ real engine) and written to web/tests/fixtures/valuation-sample.json with what w
 is a real one: the tickers are those of the site's other invented companies (tests/companies_site_sample.py), so that the block
 stands on a page that exists.
 ZZFORG is healthy; ZZLOSS is made like Boeing (losses, so Bear and Bull have no margin); ZZMILL has many warnings and a last
-year far outside its history; the others are one state each. Run it again after a change of the rules or the engine:
+year far outside its history; FARBELOW and FARABOVE have a Base more than 25% below and above the price (the list of the
+assumptions behind the distance); SLOWER has a last year's sales to capital far below the median of its five; the others are one
+state each. Run it again after a change of the rules or the engine:
 tests/test_valuation_page_sample.py is red until then.
 """
 
@@ -96,6 +98,11 @@ def companies() -> dict[str, tuple[rules.Stored, list[dict[str, Any]]]]:
         "GREW": (_stored("GREW", "1000 1080 1190 1260 1390 2100", "11.2 12.0 10.4 13.1 12.7 12.2", "2.4"), []),
         "FELL": (_stored("FELL", "1000 1080 1190 1260 1390 1430", "11.2 12.0 10.4 13.1 12.7 3.1", "2.4"), []),
         "LEAPT": (_stored("LEAPT", "1000 1080 1190 1260 1390 3900", "11.2 12.0 10.4 13.1 12.7 12.2", "2.4"), []),
+        # the steady company at a price far above and far below its Base: `gap`, and under the three values `keeps_return`
+        "FARBELOW": (_stored("FARBELOW", **steady, price=D("410.00")), [{"shared": {"return_new_capital": "12"}}]),
+        "FARABOVE": (_stored("FARABOVE", **steady, price=D("96.40")), []),
+        # twice the capital in the last year: its sales to capital is the lowest of the five and more than a quarter below their median
+        "SLOWER": (_stored("SLOWER", **steady, last={"net_operating_assets": D(7610) / D("2.1") * 2}), []),
         "FADES": (_stored("FADES", **{**steady, "margins": "4.1 4.4 3.9 4.2 4.0 4.3"}, ), []),
         "NODEBT": (_stored("NODEBT", **steady, borrowings=D(0), borrowings_opening=D(0), interest_expense=None), [{"shared": {"debt_spread": "2"}}]),
         "NORATE": (_stored("NORATE", **steady), []),

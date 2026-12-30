@@ -101,6 +101,7 @@ class Figures:
     shares: Any = None
     operating_lease_liabilities: Any = None  # shown in the bridge, never taken off (§4f step 5)
     last_growth: Any = None  # revenue growth of year 0 itself, in percent: §4l's "last year" (its margin is above)
+    last_sales_to_capital: Any = None  # sales to capital of year 0 itself: revenue for a dollar of average capital
     financial: Any = False
 
 
@@ -111,6 +112,8 @@ class History:
     return_on_capital_median: Any = None  # the company's own median return on invested capital, in percent
     return_on_capital_years: Any = None  # the number of years behind it
     return_on_capital_note: Any = None  # the builder's own sentence when they are fewer than five, or ""
+    # the yearly sales to capital behind the rule's value, oldest first, at most five; the last is year 0's own
+    sales_to_capital_values: Any = None
 
 
 @dataclass(frozen=True)
@@ -332,6 +335,21 @@ class AsIfDriver:
 
 
 @dataclass(frozen=True)
+class AsIfSales:
+    """§4l for sales to capital (owner, 2026-12-30): the last year is the lowest or the highest of the five yearly
+    values and lies more than a quarter of their median away from that median. Beside growth and margin, never
+    mixed into their sentence or into `both`."""
+
+    last: Num  # the last fiscal year's own sales to capital
+    median: Num  # of the five yearly values: what the rule takes
+    direction: str  # "below": the lowest of the five; "above": the highest
+    percent: Num  # (last / median - 1) x 100, signed
+    value: Num  # Base's value per share if the last year's figure stood in every year
+    base: Num  # Base as used
+    sentence: str
+
+
+@dataclass(frozen=True)
 class AsIf:
     """§4l. Base's, as used. `growth` and `margin` are None where the last year is not far outside."""
 
@@ -339,6 +357,68 @@ class AsIf:
     growth: AsIfDriver | None
     margin: AsIfDriver | None
     both: Num | None
+    sales_to_capital: AsIfSales | None = None
+
+
+@dataclass(frozen=True)
+class KeepsReturn:
+    """Beside the three values, never one of them: Base again with the return on new capital after the last
+    forecast year equal to the return on invested capital that Base itself shows in that year. With no value,
+    `reason` says why in words and every figure that cannot be made is None."""
+
+    value: Num | None = None  # per share, on the day of the price where Base's is
+    return_on_capital: Num | None = None  # of the last forecast year of Base, in percent: the return put in
+    return_used: Num | None = None  # the return on new capital Base itself uses, in percent
+    set_by: str | None = None  # whose `return_used` is: "rule", "mine" (the owner set it) or "setting"
+    base: Num | None = None  # Base as used, the value compared with
+    from_base: Num | None = None  # value - Base, dollars a share, signed
+    from_price: Num | None = None  # value - price, dollars a share, signed; None without a price of that day
+    sentence: str | None = None
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
+class GapLine:
+    """One assumption of Base changed alone, the rest as Base uses them."""
+
+    id: str  # return_new_capital, wacc_direct, growth, margin or sales_to_capital
+    name: str
+    unit: str  # "%" or ""
+    used: Num  # what Base uses
+    changed_to: Num
+    value: Num  # the value per share it gives
+    dollars: Num  # value - Base, signed
+    closes: Num  # by how many dollars the distance between Base and the price becomes smaller
+    sentence: str
+
+
+@dataclass(frozen=True)
+class GapReach:
+    """The first of cost of capital, margin and growth that alone gives the price inside the range searched."""
+
+    outcome: str  # "one", "none", or "not asked" when the caller's setting left the searches out
+    id: str | None = None
+    figure: Num | None = None  # the figure that alone gives the price
+    used: Num | None = None  # what Base uses
+    sentence: str | None = None
+
+
+@dataclass(frozen=True)
+class Gap:
+    """Only where Base stands more than 25% from the price: the assumptions that, each changed alone, close most of
+    the distance. Measured by running the engine again; nothing here enters a value of the three cases."""
+
+    direction: str  # Base stands "below" or "above" the price
+    base: Num
+    price: Num
+    percent: Num  # (Base / price - 1) x 100, signed
+    dollars: Num  # price - Base, signed
+    head: str
+    lines: tuple[GapLine, ...]  # at most three, the one that closes most first
+    together: Num | None  # the value per share with all the named changes at once; None with fewer than two
+    together_line: str | None
+    overlap: str  # the fixed sentence: the effects are measured, not added up
+    reach: GapReach
 
 
 @dataclass(frozen=True)
@@ -429,6 +509,8 @@ class Answer:
     peer_multiples: Any = None  # §4i
     notes: tuple[Note, ...] = ()  # the caller's own warnings, unchanged; the page shows them before `warnings`
     order: Order | None = None  # §4e: None when the values come out as Bear, Base, Bull
+    keeps_return: Any = None  # a KeepsReturn: Base if new capital kept the return of the last forecast year
+    gap: Any = None  # a Gap, only where Base stands more than 25% from the price
 
 
 def to_plain(node: Any) -> Any:

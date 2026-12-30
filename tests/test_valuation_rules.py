@@ -563,11 +563,16 @@ def test_a_warning_never_removes_a_value_only_a_missing_input_does() -> None:
 def test_the_request_carries_only_what_the_engine_takes() -> None:
     request = made().request()
     assert set(request) == {"figures", "values", "history"} and all(row["whose"] == "suggestion" for row in request["values"])
-    assert request["history"] == {"return_on_capital_median": made().year0["return_on_capital_median"], "return_on_capital_years": 5, "return_on_capital_note": ""}
+    yearly = list(made().drivers["sales_to_capital"].values)
+    assert len(yearly) == 5 and all(round(one, 9) == round(D(1000) / D("477.2727272727"), 9) or one > 2 for one in yearly)
+    assert request["history"] == {"return_on_capital_median": made().year0["return_on_capital_median"], "return_on_capital_years": 5, "return_on_capital_note": "",
+                                  "sales_to_capital_values": yearly}  # the five yearly values behind the rule, the last year's last
+    assert request["figures"]["last_sales_to_capital"] == yearly[-1] and None not in yearly
+    assert made(years=years(STEADY[-2:])).request()["history"]["sales_to_capital_values"] is None  # no value of the rule: no median to be far from
     short = made(years=years(STEADY[-4:])).request()["history"]
     assert (short["return_on_capital_years"], short["return_on_capital_note"]) == (3, "The median return on invested capital is of 3 years, fewer than five.")
     assert set(request["figures"]) == {"revenue", "operating_margin", "invested_capital", "balance_day", "price", "price_day", "shares",
-                                       "operating_lease_liabilities", "last_growth", "financial"}
+                                       "operating_lease_liabilities", "last_growth", "last_sales_to_capital", "financial"}
     assert {row["id"] for row in request["values"]}.isdisjoint({"share_count", "growth_forever", "return_new_capital", "equity_weight", "relever_debt_weight", "cost_of_debt", "wacc_direct", "timing"})
     assert all(isinstance(row["value"], D) for row in request["values"])
     assert request["figures"]["shares"] == {"cover": D(100), "cover_day": "2026-01-20", "diluted_average": D(102), "basic_average": D(100),

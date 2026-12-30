@@ -139,6 +139,49 @@ PEER_NAMES = {"ebitda": "EBITDA", "revenue": "revenue", "net_income": "net incom
               "non_controlling_interests": "the amount of the non-controlling interests",
               "redeemable_interests": "the amount of the redeemable interests", "share_count": "the number of shares"}
 
+# ---- beside the three values (owner, 2026-12-30): what Base would be if new capital kept its return, the
+# assumptions behind a distance of more than 25% from the price, and a last year's sales to capital far from the
+# median. They say what an assumption is and what it does to the value, never which of the two figures is right.
+KEEPS_RETURN = ("If new capital after year {n} kept earning what capital earns in year {n} of Base, {r}%, in place "
+                "of {used}, the value of Base would be {v} dollars a share instead of {b}: {d} dollars {more}.")
+KEEPS_PRICE = " The price is {p} dollars, {q} dollars {side} that figure."
+KEEPS_PRICE_EQUAL = " The price is {p} dollars, the same to the cent."
+KEEPS_USED = {"rule": "the {m}% the rule gives it, the cost of capital", "mine": "the {m}% you set",
+              "setting": "the {m}% of the hand examples' setting"}
+KEEPS_NO_BASE = "Base has no value per share, so there is nothing to compare this figure with."
+KEEPS_FINANCIAL = "A bank or an insurer is not valued by this method, so this figure is not made."
+KEEPS_NO_CAPITAL = "Year {n} of Base opens with no invested capital, so it shows no return to carry on."
+KEEPS_NOT_ABOVE_ZERO = "Capital earns {r}% in year {n} of Base: not above zero, so this figure is not made."
+KEEPS_BELOW_GROWTH = ("Capital earns {r}% in year {n} of Base, at or below the growth for ever of {g}%: such a "
+                      "return does not pay for that growth, so this figure is not made.")
+GAP_HEAD = ("Base stands {x}% {side} the price of {p} dollars. Each assumption below is changed alone, every other "
+            "one as Base uses it; those that bring the value nearest the price stand first.")
+GAP_HEAD_NONE = ("Base stands {x}% {side} the price of {p} dollars. None of the assumptions measured, changed alone, "
+                 "brings the value nearer the price.")
+GAP_LINE = ("{name}: Base uses {a}{unit}; with {b}{unit}, {what}, the value would be {v} dollars a share, {d} "
+            "dollars {more}.")
+GAP_NAMES = {"return_new_capital": "The return on new capital after year {n}", "wacc_direct": "The cost of capital",
+             "growth": "Revenue growth of years 1 to {m}", "margin": "The operating margin reached",
+             "sales_to_capital": "Sales to capital"}
+GAP_WHAT = {"return_new_capital": "what capital earns in year {n} of Base",
+            "wacc_direct": "one point {lower}, set directly",
+            "growth": "the last fiscal year's own growth",
+            "margin": "the last fiscal year's own margin, in every year from now on",
+            "sales_to_capital": "the last fiscal year's own figure"}
+GAP_TOGETHER = "All of these together: {v} dollars a share."
+GAP_OVERLAP = ("Each effect is measured by itself and they are not added up: the assumptions work on each other, so "
+               "the effects overlap.")
+GAP_REACH = ("{name} of {x}% alone, every other assumption as in Base, would give the price of {p} dollars; Base "
+             "uses {b}%.")
+GAP_REACH_NAMES = {"wacc_direct": "A cost of capital", "margin": "An operating margin reached",
+                   "growth": "Revenue growth of years 1 to {m}"}
+GAP_REACH_NONE = ("Neither the cost of capital ({c0}% to {c1}%) nor the operating margin reached ({m0}% to {m1}%) nor "
+                  "revenue growth ({g0}% to {g1}%), changed alone, gives the price of {p} dollars.")
+SALES_FAR = ("Last year's sales to capital of {l} is the {end} of this company's own five years and {x}% {side} "
+             "their median of {m}, which the rule takes; if {l} stood in every year from now on, every other "
+             "assumption unchanged, the value would be {v} dollars a share instead of {w} \u2014 an \"as if\" figure, "
+             "not a forecast.")
+
 # The name of each input inside a sentence of part two (§4m's table, "Name on the page", shortened).
 NAMES = {
     "growth": "Revenue growth", "margin": "The operating margin reached", "sales_to_capital": "Sales to capital",
