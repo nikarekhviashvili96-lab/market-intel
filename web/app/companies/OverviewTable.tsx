@@ -5,7 +5,7 @@
 // four companies are marked and compared. Every figure is a stored one; one that is missing says so, and why behind a tap.
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import FlagMark from "@/app/components/FlagMark";
 import { TickerLogo } from "@/app/components/Logo";
 import Sparkline from "@/app/components/Sparkline";
@@ -49,9 +49,9 @@ function Figure({ one, heading }: { one: Measured; heading: Heading }) {
 
 function Row({ row, headings, marked, mark }: { row: OverviewRow; headings: Headings; marked: boolean; mark: (key: string) => void }) {
   return (
-    <tr role="row" data-testid="company-row" data-company={row.key} className="grid grid-cols-[repeat(2,minmax(0,1fr))] content-start gap-x-4 gap-y-3 rounded-panel border bg-card p-[var(--card-pad)] xl:table-row xl:rounded-none xl:border-x-0 xl:border-t-0 xl:bg-transparent xl:p-0 xl:last:border-b-0">
+    <tr role="row" data-testid="company-row" data-company={row.key} className="grid grid-cols-[repeat(2,minmax(0,1fr))] content-start gap-x-4 gap-y-3 rounded-panel border bg-card p-[var(--card-pad)] max-xl:bg-card! xl:table-row xl:rounded-none xl:border-x-0 xl:border-t-0 xl:bg-transparent xl:p-0 xl:last:border-b-0">
       <td role="cell" className="order-1 col-span-2 xl:w-11 xl:py-1 xl:align-middle">
-        <label className="inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-2 text-sm xl:justify-center">
+        <label className="-ml-3 inline-flex min-h-12 min-w-11 cursor-pointer items-center gap-2 pl-3 text-sm xl:ml-0 xl:min-h-11 xl:justify-center xl:pl-0">
           <input type="checkbox" checked={marked} onChange={() => mark(row.key)} aria-label={`Compare ${row.name}`} className="size-5 shrink-0 accent-[var(--accent)]" />
           <span aria-hidden="true" className="xl:hidden">
             Compare
@@ -126,11 +126,28 @@ function Row({ row, headings, marked, mark }: { row: OverviewRow; headings: Head
   );
 }
 
+/** The address as it stands now. The framework's own hook follows Back only when its transition has ended, and two quick presses after a reload could
+ *  leave the rows of the view before under the new address. */
+const MOVED = "companies:view";
+const follow = (told: () => void) => {
+  for (const name of ["popstate", MOVED]) window.addEventListener(name, told);
+  return () => {
+    for (const name of ["popstate", MOVED]) window.removeEventListener(name, told);
+  };
+};
+function useAddress(): URLSearchParams {
+  const first = useSearchParams()?.toString() ?? "";
+  return new URLSearchParams(useSyncExternalStore(follow, () => window.location.search, () => first));
+}
+
 export default function OverviewTable({ rows, headings }: { rows: OverviewRow[]; headings: Headings }) {
-  const view = parseView(useSearchParams(), rows);
+  const view = parseView(useAddress(), rows);
   const [marked, setMarked] = useState<string[]>([]);
   const [full, setFull] = useState(false);
-  const go = (changed: Partial<View>) => window.history.pushState(null, "", viewAddress({ ...view, ...changed }));
+  const go = (changed: Partial<View>) => {
+    window.history.pushState(null, "", viewAddress({ ...view, ...changed }));
+    window.dispatchEvent(new Event(MOVED));
+  };
   const firstWay = (id: SortId) => SORTS.find((one) => one.id === id)!.first;
   const sortBy = (id: SortId) => go(id === view.sort ? { way: view.way === "asc" ? "desc" : "asc" } : { sort: id, way: firstWay(id) });
   const mark = (key: string) => {
@@ -157,7 +174,7 @@ export default function OverviewTable({ rows, headings }: { rows: OverviewRow[];
             ))}
           </select>
         </label>
-        <button type="button" onClick={() => sortBy(view.sort)} className={buttonClass("outline", "max-sm:basis-[calc(50%-6px)] xl:hidden")}>
+        <button type="button" onClick={() => sortBy(view.sort)} className={buttonClass("outline", "transition-none max-sm:basis-[calc(50%-6px)] xl:hidden")}>
           {view.way === "asc" ? up : down}
         </button>
         {filters.map(({ id, title, choices }) => (
@@ -173,16 +190,16 @@ export default function OverviewTable({ rows, headings }: { rows: OverviewRow[];
             </select>
           </label>
         ))}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:ml-auto">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:ml-auto" data-testid="companies-compare">
           <span role="status" className={cn("type-meta", full ? "text-down-text" : "text-ink-2")} data-testid="companies-marked">
             {full ? "Four companies can be compared at most: take one mark away first." : marked.length ? `Marked: ${marked.join(", ")}` : "Mark two to four companies to compare."}
           </span>
           {marked.length >= FEWEST_MARKED ? (
-            <Link href={compareMarked(marked)} className={buttonClass("primary")}>
+            <Link href={compareMarked(marked)} className={buttonClass("primary", "transition-none")}>
               Compare{count}
             </Link>
           ) : (
-            <button type="button" disabled className={buttonClass("primary")}>
+            <button type="button" disabled className={buttonClass("primary", "transition-none")}>
               Compare{count}
             </button>
           )}

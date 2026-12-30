@@ -32,12 +32,13 @@ function countryOf({ business_country: business, registered_country: registered 
 function measured(company: CompanyRow, results: Result[] | null, id: MeasureId, unit: Definition["unit"]): Measured {
   const year = Math.max(...(results ?? []).map((one) => one.year));
   const one = results?.find((r) => r.id === id && r.year === year);
+  const refused = company.kind === "financial" ? NO_FIT : company.accounting_rules !== "us_gaap" ? NOT_COVERED : null; // whatever is stored of it
   const detail = { period: one ? `Fiscal ${one.year}` : "No fiscal year", from: [], reports: [] };
-  if (one && one.value !== null) {
+  if (!refused && one && one.value !== null) {
     const failed = one.failed.length ? [`Audit check failed: ${one.failed.join(", ")}.`] : [];
     return { value: one.value, text: `${unit === "money" ? "$" : ""}${short(one.value, unit)}`, failed: failed.length > 0, detail: { ...detail, text: long(one.value, unit, "USD"), empty: false, notes: [...failed, "The figures it is made of and their reports stand on the company’s own page."] } };
   }
-  const reason = company.kind === "financial" ? NO_FIT : company.accounting_rules !== "us_gaap" ? NOT_COVERED : results === null ? NOT_READ : (one?.reason ?? NOT_CALCULATED);
+  const reason = refused ?? (results === null ? NOT_READ : (one?.reason ?? NOT_CALCULATED));
   return { value: null, text: SHORT_REASONS[reason] ?? reason, failed: false, detail: { ...detail, text: `${upper(reason)}.`, empty: true, notes: one?.detail ? [`${upper(plainDays(one.detail))}.`] : [] } };
 }
 
