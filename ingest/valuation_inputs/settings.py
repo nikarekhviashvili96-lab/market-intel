@@ -1,0 +1,190 @@
+"""The one versioned file of the held sources (SPEC-0027 REQ-2703, §4c), read and checked.
+
+`settings.json` beside this module holds the equity risk premium with its day, the rate it was solved against and
+its basis, the rows of the beta table, of the margin table and of the spread table, each with its address, the date
+of its data and the day read. Nothing here asks the network for anything.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+from typing import Any
+
+FILE = Path(__file__).resolve().parent / "settings.json"
+SOURCES = ("equity_premium", "betas", "margins", "spreads", "statutory_tax")  # each has an address and a day read
+PROPOSED = "the industry group {group} is proposed for {ticker} and not confirmed by the owner"
+NO_GROUP = "no industry group is named for {ticker}"
+
+
+class SettingsError(ValueError):
+    """The settings file is not what the rules may rest on."""
+
+
+@dataclass(frozen=True)
+class Source:
+    name: str
+    address: str
+    read: dt.date
+    data_as_of: str
+    domain: str
+
+    @property
+    def words(self) -> str:
+        return f"{self.name}, {self.data_as_of}, {self.address}, read {self.read}"
+
+
+@dataclass(frozen=True)
+class Premium:
+    value: Decimal
+    day: dt.date
+    solved_against: Decimal
+    basis: str
+    implied_return: Decimal
+    oldest_days: int
+    apart_points: Decimal
+    source: Source
+
+
+@dataclass(frozen=True)
+class GroupRow:
+    group: str
+    firms: int
+    value: Decimal
+
+
+@dataclass(frozen=True)
+class SpreadRow:
+    above: Decimal | None  # the cover must be above it; None is the last row, for every cover below the others
+    rating: str
+    spread: Decimal
+
+
+@dataclass(frozen=True)
+class Group:
+    group: str
+    confirmed: bool
+    confirmed_on: str = ""
+    beside_group: str = ""  # a second group shown for comparison only; it never enters a calculation
+    beside_sentence: str = ""
+
+
+@dataclass(frozen=True)
+class Refused:
+    """Why a company has no group the rules may use; `proposed` names the proposal, if there is one."""
+
+    reason: str
+    proposed: str | None = None
+
+
+@dataclass(frozen=True)
+class Settings:
+    version: int
+    premium: Premium
+    betas: dict[str, GroupRow]
+    betas_source: Source
+    betas_column: str
+    margins: dict[str, GroupRow]
+    margins_source: Source
+    spreads: tuple[SpreadRow, ...]
+    spreads_source: Source
+    spreads_part: str
+    floor_rating: str
+    statutory_tax: Decimal
+    statutory_source: Source
+    risk_free_credit: str
+    risk_free_oldest_days: int
+    groups: dict[str, Group]
+    typed_from_print: tuple[dict[str, Any], ...]
+
+    def group_of(self, ticker: str, use_proposed: bool = False) -> Group | Refused:
+        """The company's one industry group. A group the owner has not confirmed is refused (the plan's rule: no
+        Base beta without a confirmed group); `use_proposed` is for a preliminary table for our own eyes only, and
+        whoever sets it must mark every result as preliminary."""
+        found = self.groups.get(ticker)
+        if found is None:
+            return Refused(NO_GROUP.format(ticker=ticker))
+        if not found.confirmed and not use_proposed:
+            return Refused(PROPOSED.format(group=found.group, ticker=ticker), found.group)
+        return found
+
+    def spread_of(self, cover: Decimal) -> SpreadRow:
+        """The row of the synthetic rating: the first whose lower bound the cover reaches. The page's heading says "greater than", and it
+        prints each row up to just under the next bound (6.5 to 8.499999), so the bound itself belongs to the row that starts there."""
+        return next(row for row in self.spreads if row.above is None or cover >= row.above)
+
+    @property
+    def floor(self) -> SpreadRow:
+        return next(row for row in self.spreads if row.rating == self.floor_rating)
+
+
+def _number(text: Any, where: str) -> Decimal:
+    if not isinstance(text, str):
+        raise SettingsError(f"{where}: a number is written as text, so that it is exact")
+    try:
+        return Decimal(text)
+    except InvalidOperation as error:
+        raise SettingsError(f"{where}: {text!r} is not a number") from error
+
+
+def _day(text: Any, where: str) -> dt.date:
+    try:
+        return dt.date.fromisoformat(text)
+    except (TypeError, ValueError) as error:
+        raise SettingsError(f"{where}: {text!r} is not a day") from error
+
+
+def _source(row: dict[str, Any], where: str, data_as_of: str | None = None) -> Source:
+    for key in ("source", "address", "read", "domain"):
+        if not row.get(key):
+            raise SettingsError(f"{where}: no {key}")
+    if not row["address"].startswith("https://"):
+        raise SettingsError(f"{where}: the address is not an https address")
+    return Source(row["source"], row["address"], _day(row["read"], where), data_as_of or row.get("data_as_of") or "", row["domain"])
+
+
+def _groups(rows: Any, key: str, where: str) -> dict[str, GroupRow]:
+    found: dict[str, GroupRow] = {}
+    for row in rows:
+        if row["group"] in found:
+            raise SettingsError(f"{where}: {row['group']} stands twice")
+        found[row["group"]] = GroupRow(row["group"], int(row["firms"]), _number(row[key], f"{where}, {row['group']}"))
+    return found
+
+
+def load(path: Path = FILE) -> Settings:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        premium, spreads = raw["equity_premium"], raw["spreads"]
+        day = _day(premium["day"], "equity_premium.day")
+        rows = tuple(SpreadRow(None if row["above"] is None else _number(row["above"], "spreads"), row["rating"], _number(row["spread"], "spreads"))
+                     for row in spreads["rows"])
+        floors = [row.above for row in rows[:-1]]
+        if rows[-1].above is not None or None in floors or floors != sorted(floors, reverse=True):
+            raise SettingsError("spreads: the rows go from the highest cover down, and the last has no floor")
+        if spreads["floor_rating"] not in [row.rating for row in rows]:
+            raise SettingsError("spreads: the floor's rating is not a row of the table")
+        betas, margins = _groups(raw["betas"]["rows"], "beta", "betas"), _groups(raw["margins"]["rows"], "margin", "margins")
+        groups = {ticker: Group(row["group"], row["confirmed"] is True, row.get("confirmed_on", ""), row.get("beside", {}).get("group", ""),
+                                row.get("beside", {}).get("sentence", "")) for ticker, row in raw["groups"].items()}
+        for ticker, group in groups.items():
+            if group.group not in betas or (group.beside_group and group.beside_group not in betas):
+                raise SettingsError(f"groups: {ticker} names a group that is not a row of the beta table")
+            if group.confirmed and (raw["groups"][ticker].get("by") != "owner" or _day(group.confirmed_on, f"groups, {ticker}") is None):
+                raise SettingsError(f"groups: {ticker} is confirmed without the owner and the day")
+            if bool(group.beside_group) != bool(group.beside_sentence):
+                raise SettingsError(f"groups: {ticker} names a group for comparison without its sentence, or the sentence without the group")
+        return Settings(
+            int(raw["version"]),
+            Premium(_number(premium["value"], "equity_premium.value"), day, _number(premium["solved_against"], "equity_premium.solved_against"),
+                    premium["basis"], _number(premium["implied_return"], "equity_premium.implied_return"), int(premium["oldest_days"]),
+                    _number(premium["apart_points"], "equity_premium.apart_points"), _source(premium, "equity_premium", day.isoformat())),
+            betas, _source(raw["betas"], "betas"), raw["betas"]["column"], margins, _source(raw["margins"], "margins"),
+            rows, _source(spreads, "spreads"), spreads["part"], spreads["floor_rating"],
+            _number(raw["statutory_tax"]["value"], "statutory_tax"), _source(raw["statutory_tax"], "statutory_tax"),
+            raw["risk_free"]["credit"], int(raw["risk_free"]["oldest_days"]), groups, tuple(raw.get("typed_from_print", ())),
+        )
+    except KeyError as error:
+        raise SettingsError(f"the settings file has no {error}") from error

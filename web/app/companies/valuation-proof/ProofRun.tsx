@@ -37,7 +37,7 @@ export default function ProofRun() {
   return (
     <CardBlock title="Can Python calculate beside the site?">
       <p className="type-body text-ink-2">
-        One press makes the site ask a small calculation 21 times and measures each answer, then sends four requests that must be refused. It takes up to a minute and changes nothing.
+        One press makes the site ask a small calculation 21 times and measures each answer, then sends four requests that must be refused, and runs the real calculation four times on an invented company. It takes up to a minute and changes nothing.
       </p>
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <PendingButton type="button" onClick={run} pending={running} pendingText="Running…" className={buttonClass("primary")}>

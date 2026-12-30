@@ -1,5 +1,5 @@
 // PLAN-0018 T0 (a): the button of /companies/valuation-proof. The owner's press makes the site's server call the Python
-// calculation 25 times and answers with the report. Anyone else, and any place but a preview deployment: not found.
+// calculation 29 times and answers with the report. Anyone else, and any place but a preview deployment: not found.
 import { createClient } from "@/lib/supabase/server";
 import { baseValue, BASE_NAME, otherCookies, runProof } from "@/lib/valuation-proof";
 import { mayRunProof } from "@/lib/valuation-proof-access";
