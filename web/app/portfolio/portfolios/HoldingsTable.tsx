@@ -26,10 +26,10 @@ import { deleteLot, updateLot, type ActionState } from "../actions";
 import { ActionMessage, buttonClass, inputClass } from "../ui";
 import SellForm, { type SellContext } from "./SellForm";
 
-// ten columns in the page's width at 1440 px: tighter side padding than the old eight-column table
-const TH = "px-2 py-3 font-medium";
-const TD = "px-2 py-3 text-right whitespace-nowrap tabular-nums";
-const SMALL = "px-2 py-2 text-right whitespace-nowrap tabular-nums";
+// ten columns in the page's width at 1440 px: 6 px on each side, so that longer amounts still fit the card
+const TH = "px-1.5 py-3 font-medium";
+const TD = "px-1.5 py-3 text-right whitespace-nowrap tabular-nums";
+const SMALL = "px-1.5 py-2 text-right whitespace-nowrap tabular-nums";
 const COLUMNS = 10;
 
 const signClass = (v: number | null) => {
@@ -134,7 +134,7 @@ export default function HoldingsTable({
               <th scope="col" className={`${TH} text-right`}>Quantity</th>
               <th scope="col" className={`${TH} text-right`}>Latest close</th>
               <MoneyHeads />
-              <th scope="col" className="px-2 py-3"><span className="sr-only">Lots</span></th>
+              <th scope="col" className="px-1.5 py-3"><span className="sr-only">Lots</span></th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -145,7 +145,7 @@ export default function HoldingsTable({
               <Fragment key={h.symbol}>
                 <tr data-symbol={h.symbol}>
                   <td className={`${TD} pl-4 font-medium`}>{weightPct(weights[h.symbol] ?? null)}</td>
-                  <th scope="row" className="max-w-40 px-2 py-3 text-left font-normal">
+                  <th scope="row" className="max-w-40 px-1.5 py-3 text-left font-normal">
                     <span className="flex items-center gap-3">
                       <TickerLogo ticker={h.symbol} name={names[h.symbol]} profile={logos[h.symbol]} />
                       <span className="min-w-0">
@@ -171,7 +171,7 @@ export default function HoldingsTable({
                     ids
                     under={noBasis ? <span className="block text-xs text-muted-foreground">{BASIS_UNAVAILABLE}</span> : <Returns h={h} currency={ccy} />}
                   />
-                  <td className="py-3 pr-2 text-right">
+                  <td className="py-3 pr-1.5 text-right">
                     <span className="inline-flex items-center">
                       {h.quantity > 0 ? (
                         <button
@@ -279,7 +279,7 @@ function LotLine({ result, today, currency }: { result: LotResult; today: string
         {deleted && !deleted.ok ? <span className="block text-[var(--down-text)]" role="status">{deleted.message}</span> : null}
       </td>
       <MoneyCells lines={result.lines} cell={SMALL} />
-      <td className="px-2 py-2 text-right">
+      <td className="px-1.5 py-2 text-right">
         {confirming ? (
           <form action={remove} className="inline-flex gap-1">
             <input type="hidden" name="id" value={lot.id} />
