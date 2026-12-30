@@ -241,9 +241,9 @@ def test_the_addresses_it_needs_are_allowed() -> None:
     there = Sec()
     folder = [sec.report_file(789019, "0000000011-26-000001", name) for name in ("index.json", "inv-20251231_htm.xml")]
     assert folder[0] == "https://www.sec.gov/Archives/edgar/data/789019/000000001126000001/index.json"
-    for address in (sec.TICKERS, *sec.PAGES.values(), sec.submissions(789019), sec.company_facts(789019), *folder):
+    for address in (sec.TICKERS, sec.EXCHANGES, *sec.PAGES.values(), sec.submissions(789019), sec.company_facts(789019), *folder):
         there.reader.get(address)
-    assert {r.url.host for r in there.asked} == {"www.sec.gov", "data.sec.gov"} and len(there.asked) == len(sec.PAGES) + 5
+    assert {r.url.host for r in there.asked} == {"www.sec.gov", "data.sec.gov"} and len(there.asked) == len(sec.PAGES) + 6
 
 
 @pytest.mark.parametrize("to", ["https://invented.example/", "http://data.sec.gov/submissions/CIK0000000001.json", sec.submissions(2)])
