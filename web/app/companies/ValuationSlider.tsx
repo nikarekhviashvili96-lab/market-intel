@@ -13,9 +13,9 @@ import { cn } from "@/lib/utils";
 
 const PAUSE_MS = 250;
 
-type Props = { slider: Slider; /** The owner's own value, as he gave it. */ own: string | null; suggestion: Num | null; refused: string | null; onSet: (value: string | null) => void };
+type Props = { slider: Slider; /** The owner's own value, as he gave it. */ own: string | null; suggestion: Num | null; refused: string | null; onSet: (value: string | null) => void; /** False when a failure, not the switch, took this slider away. */ stands: () => boolean };
 
-export default function ValuationSlider({ slider, own, suggestion, refused, onSet }: Props) {
+export default function ValuationSlider({ slider, own, suggestion, refused, onSet, stands }: Props) {
   const { name, about, unit, said } = SLIDER_NAMES[slider];
   const range = RANGE[slider];
   const id = useId();
@@ -37,9 +37,9 @@ export default function ValuationSlider({ slider, own, suggestion, refused, onSe
       if (own !== null) onSet(null);
     } else if (value !== own) onSet(value);
   };
-  const latest = useRef(take);
+  const latest = useRef({ take, stands });
   useEffect(() => {
-    latest.current = take;
+    latest.current = { take, stands };
   });
 
   // the browser's own "change": once when a drag ends, once for each key (React's onChange is every step of the drag)
@@ -49,13 +49,14 @@ export default function ValuationSlider({ slider, own, suggestion, refused, onSe
     let wait: ReturnType<typeof setTimeout> | undefined;
     const done = () => {
       clearTimeout(wait);
-      wait = setTimeout(() => latest.current(), PAUSE_MS);
+      wait = setTimeout(() => latest.current.take(), PAUSE_MS);
     };
     element.addEventListener("change", done);
     return () => {
       clearTimeout(wait);
       element.removeEventListener("change", done);
-      latest.current(); // the switch took this slider away: what waits belongs to its own case and is not lost
+      // the switch took this slider away: what waits belongs to its own case and is not lost
+      if (latest.current.stands()) latest.current.take();
     };
   }, []);
 

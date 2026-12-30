@@ -22,9 +22,9 @@ const hard = ({ refusals }: Valuation): Line[] => refusals.filter(({ sentence })
 /** A change not accepted yet; `address`: it came with the address, not from a slider. */
 type Pending = Change & { address?: true };
 const sameSlider = (a: Change, b: Change) => a.slider === b.slider && (a.slider === "wacc_direct" || a.which === b.which);
-/** Does this refusal speak of this change? A driver's names it and its case; every other one ("Growth for ever is at or above the cost of
- *  capital") can come from the fourth slider alone. */
-const isOf = ({ id, case: of }: Line, { slider, which }: Change) => (slider === "wacc_direct" ? !SLIDERS.some((one) => one === id && one !== slider) : id === slider && (of === which || of === "all three"));
+/** Does this refusal speak of this change? A driver's names it and its case; one of the cost of capital, or of the growth for ever that is
+ *  at or above it, comes from the fourth slider. */
+const isOf = ({ id, case: of }: Line, { slider, which }: Change) => (slider === "wacc_direct" ? id === slider || id === "growth_forever" : id === slider && (of === which || of === "all three"));
 type Refused = { change: Pending; sentences: string[]; /** Other changes made with it are used. */ rest: boolean };
 type State = {
   phase: "asking" | "ready" | "failed";
@@ -84,10 +84,10 @@ function useValuation(company: string) {
     const fresh = (one: Valuation) => hard(one).filter(({ sentence }) => !known.has(sentence));
     const said = fresh(got);
     if (!said.length) return settle(target, got);
-    const refuse = (out: Pending[], rest: boolean): Refused[] =>
+    const refuse = (out: Pending[], by: Line[], rest: boolean): Refused[] =>
       out.map((change) => {
-        const its = said.filter((one) => isOf(one, change));
-        return { change, sentences: [...new Set((its.length ? its : said).map((one) => one.sentence))], rest };
+        const its = by.filter((one) => isOf(one, change));
+        return { change, sentences: [...new Set((its.length ? its : by).map((one) => one.sentence))], rest };
       });
     // one more question, so that a valid change is kept: without those the refusals speak of, or else without the newest
     const named = changes.filter((change) => said.some((one) => isOf(one, change)));
@@ -97,9 +97,11 @@ function useValuation(company: string) {
       const mine = withAll(accepted, kept);
       const second = await get(mine);
       if (!second) return;
-      if (nothingMine(mine) || !fresh(second).length) return settle(mine, second, refuse(out, true));
+      const again = fresh(second);
+      if (nothingMine(mine) || !again.length) return settle(mine, second, refuse(out, said, true));
+      return settle(accepted, before, [...refuse(kept, again, false), ...refuse(out, said, false)]);
     }
-    settle(accepted, before, refuse(changes, false));
+    settle(accepted, before, refuse(changes, said, false));
   }, [company]);
 
   useEffect(() => {
@@ -134,6 +136,8 @@ function useValuation(company: string) {
     change,
     returnAll: () => change(...changesOf(withAll(last.current.accepted, last.current.pending)).map((one) => ({ ...one, value: null }))),
     again: () => void ask(),
+    /** False once a failure has taken the values, and the sliders with them, off the page. */
+    stands: () => last.current.shown !== null,
   };
 }
 
@@ -374,6 +378,7 @@ function Sliders({ v, cases, cost }: { v: ReturnType<typeof useValuation>; cases
               suggestion={typeof suggestion === "string" ? null : suggestion}
               refused={here ? refusedLine(here) : null}
               onSet={(value) => v.change({ slider, which, value })}
+              stands={v.stands}
             />
           );
         })}

@@ -498,6 +498,48 @@ describe("the block", () => {
     expect(asked.slice(1)).toEqual([{ base: { growth: "12" } }, { base: { growth: "12" }, shared: { wacc_direct: "9" } }, { base: { growth: "12" } }]);
     for (const id of ["growth", "wacc_direct"] as const) expect(slider(id).getByTestId("valuation-refused").textContent).toMatch(/is not used\. The calculation has no result for these inputs\. The values are those from before\.$/);
   });
+  /** The engine's words for a set of changes, in place of the sample's. */
+  const answering = (refusals: (mine: Mine) => object[]) =>
+    vi.stubGlobal("fetch", vi.fn(async (_: string, init: RequestInit) => {
+      const { mine } = JSON.parse(init.body as string) as { mine: Mine };
+      asked.push(mine);
+      if (gate) await gate;
+      const all = sampleAnswer("ZZFORG") as { answer: { refusals: object[] } };
+      all.answer.refusals.push(...refusals(mine));
+      return Response.json(all);
+    }));
+  const two = async (first: [keyof typeof SLIDER_NAMES, string], second: [keyof typeof SLIDER_NAMES, string]) => {
+    await open();
+    gate = new Promise(() => {});
+    await type(...first);
+    gate = null;
+    await type(...second);
+  };
+  it("a refusal of the number of shares is no change's: the newest is tried without, not the cost of capital (L1)", async () => {
+    answering((mine) => (mine.base ? [{ id: "share_count", case: "all three", sentence: "The number of shares must be above zero." }] : []));
+    await two(["wacc_direct", "9"], ["growth", "12"]);
+    expect(asked.at(-1)).toEqual({ shared: { wacc_direct: "9" } });
+    expect(slider("growth").getByTestId("valuation-refused").textContent).toContain("Your other changes are used.");
+    expect(slider("wacc_direct").queryByTestId("valuation-refused")).toBeNull();
+  });
+  it("when the second question is refused too, each change carries the words of the answer that refused it (L3)", async () => {
+    answering((mine) => (mine.shared ? [{ id: "wacc_direct", case: "all three", sentence: "First words." }] : mine.base ? [{ id: "growth", case: "base", sentence: "Second words." }] : []));
+    await two(["growth", "12"], ["wacc_direct", "9"]);
+    expect(slider("wacc_direct").getByTestId("valuation-refused").textContent).toBe("Cost of capital of 9% is not used. First words. The values are those from before.");
+    expect(slider("growth").getByTestId("valuation-refused").textContent).toBe("Revenue growth of 12% is not used. Second words. The values are those from before.");
+  });
+  it("a number half typed when another change fails is not handed on (L2)", async () => {
+    await open();
+    let free = () => {};
+    gate = new Promise((done) => (free = done));
+    await type("wacc_direct", "9");
+    fireEvent.change(field("growth"), { target: { value: "1" } });
+    down = true;
+    free();
+    await settle(50);
+    expect(asked).toEqual([{}, { shared: { wacc_direct: "9" } }]);
+    expect(screen.getByTestId("valuation-failed")).toBeTruthy();
+  });
   it("a refusal the company's own suggestions have is not the change's, whichever case it names (C10)", async () => {
     vi.stubGlobal("fetch", vi.fn(async (_: string, init: RequestInit) => {
       const { mine } = JSON.parse(init.body as string) as { mine: Mine };
