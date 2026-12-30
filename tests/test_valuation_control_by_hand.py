@@ -5,11 +5,21 @@ from __future__ import annotations
 
 import importlib.util
 import json
-from decimal import Decimal
+from collections.abc import Iterator
+from decimal import Decimal, localcontext
 from pathlib import Path
 from types import ModuleType
 
+import pytest
+
 HERE = Path(__file__).parent
+
+
+@pytest.fixture(autouse=True)
+def own_precision() -> Iterator[None]:
+    """The script sets 50 digits for the whole process when it is loaded; here that ends with each test."""
+    with localcontext():
+        yield
 
 
 def by_hand() -> ModuleType:

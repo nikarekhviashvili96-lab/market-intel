@@ -17,8 +17,9 @@ related:
 This document is for a reader who knows finance and does not read code. For Microsoft, Walmart and Boeing it writes out
 the valuation of [[SPEC-0027-companies-stage-2-valuation]] step by step: every input with its filing, then the
 arithmetic of §4b to §4f, so that each line can be followed with a calculator. It was made by a builder who did not see
-the engine that the site will use, from the specification alone. A test will later compare the engine with the numbers
-here, to the cent per share. A difference means that one of the two is wrong and has to be found.
+the engine that the site will use, from the specification alone. A test (`tests/test_valuation_control.py`) puts the inputs of this document into the
+engine: on 30 December both gave the same value per share in all seven cases, far beyond the cent. If they ever differ,
+one of the two is wrong and has to be found.
 
 **These are values under the stated assumptions, on one day, by one fixed rule. They are not advice and not a forecast
 of a price.** Every assumption below is an assumption; the rule that made it is named beside it.
@@ -54,7 +55,7 @@ of a price.** Every assumption below is an assumption; the rule that made it is 
 
 The closes are not the site's stored closes: no stored close existed for the builder to read. When the site stores the
 close of 29 December 2026 the two must be equal; if they are not, the stored one decides and this document is
-recalculated.
+recalculated. The same holds for the risk-free rate: the specification takes the stored series from the Board's file.
 
 ## The rules, in one place
 
@@ -467,8 +468,9 @@ Close of 2026-12-29: 160.87 dollars. Difference from the price: (57.026491 ÷ 16
 1. The margin reached in year 5 moves it most: one point (4.18% to 5.18% or 3.18%) is 11.39 dollars, more than a
    quarter of the value. The margin of year 0 happens to be the median, so Base keeps it flat for ten years.
 2. The cost of capital: one point lower adds 6.76 dollars, one point higher takes 5.43 off.
-3. Revenue growth of years 1 to 5: one point is about 1.6 dollars. Growth adds little because each new dollar of
-   capital earns about 16% against a cost of 8.6% on a thin margin.
+3. Revenue growth of years 1 to 5: one point is about 1.6 dollars. Growth adds something because each new dollar of
+   capital earns about 16% against a cost of 8.6%; it adds little because one point lasts five years only, the margin is
+   thin, and new capital after year 10 earns no more than its cost.
 - The terminal value is 57.7% of the value of the operating assets: no warning.
 - The three scenarios lie within four dollars of each other, because five years of margins between 3.3% and 4.5% leave
   the rule little room. The distance to the price is far larger than the distance between the scenarios: under this
@@ -502,6 +504,32 @@ growth ÷ return = 3% ÷ cost of capital of its profit (28% to 35%), while year 
 17% of its profit after tax). The step is what the specification says; a reader should know it is there, because it
 lowers all three values.
 
+## Why all three values stand far below the close
+
+The reviewer of this document looked for an error that would explain it and found none: every table was calculated again
+from the text, the inputs from the SEC's answers. The gap comes from the assumptions the specification fixes. Each line
+changes only what it names (dollars a share on 29 December 2026).
+
+| | Microsoft | Walmart | Boeing |
+|---|---:|---:|---:|
+| Close | 461.84 | 124.61 | 160.87 |
+| Base | 340.76 | 40.18 | 57.03 |
+| New capital after year 10 keeps earning what it earns in year 10 (36.6%, 16.8%, 21.3%), not only its cost | 390.15 | 47.19 | 81.38 |
+| Cost of capital one point lower | 383.12 | 46.93 | 76.08 |
+| Both together | 453.45 | 58.65 | 114.31 |
+| One assumption that alone would give the close | cost of capital 8.4% | margin 11.6% (4.2% today) | margin 14.95% (8.65% used) |
+
+- **The first rule to question** is the return on new capital after year 10: the specification sets it equal to the cost
+  of capital for every company. That is the cautious choice, and it is worth 49, 7 and 24 dollars a share here.
+- **Then the beta**: 1.25 without debt for all software companies makes Microsoft's cost of capital 10.8%.
+- **Then the margin**: a median of five years takes Microsoft's margin below today's (about 17 dollars a share), and an
+  industry total stands in for Boeing.
+- **Walmart is different**: its price is about 46 times its yearly profit. No ordinary change of these assumptions
+  comes near the close.
+- Growth for ever, sales to capital and leases matter much less.
+
+Each of these is a value the owner can change on the page; none of them is a mistake in the calculation.
+
 ## Where the specification is unclear, and how it was read
 
 1. **The tax rate's path.** "Moves in equal steps to 21% in year 10": read as nine equal steps from year 1 to year 10
@@ -514,8 +542,8 @@ lowers all three values.
    assets with that year's own amount (Microsoft: 5,984 to 36,348; Boeing: the line less its equity-method part, 35 to
    80). Walmart has no such line.
 5. **Boeing's Bear and Bull.** The specification gives Bear and Bull for growth whenever there are five values, and
-   says nothing of a scenario whose margin has no value. By the owner's decision passed to the builder, Boeing gets
-   Base alone.
+   says nothing of a scenario whose margin has no value. **Chosen for the owner until they decide:** Boeing gets Base
+   alone.
 6. **"Return on invested capital of year 10 more than twice the company's five-year median".** The specification does
    not say which return makes the median. Read as: operating income used × (1 − tax rate used) ÷ average invested
    capital of each of the five years, shown in each history table. For Boeing the median is negative, and "more than
@@ -526,8 +554,9 @@ lowers all three values.
 9. **One point of the cost of capital**, in "What to notice": set directly as §4m, rule 2 says, so the return on new
    capital follows it and the value is carried to the day of the price at that same rate.
 10. **The pension line.** The specification takes off "pension and other retirement deficits … at the amount on the
-    balance sheet"; the stored line is the part due later than a year (6,378). By the owner's decision the part due
-    within a year (442) is taken off too, and a surplus (221) is only shown.
+    balance sheet"; the stored line is the part due later than a year (6,378). The part due within a year (442) is on
+    the balance sheet as well and is taken off too: the builder's reading, about 0.62 dollar a share. A surplus (221)
+    is only shown, by the owner's rule of 30 December.
 11. **Results a professional may not accept as they stand**, calculated as the specification says: losses carried at
     the start are nought, although Boeing has years of losses behind it; Boeing's margin comes from an industry total
     in which a few large companies weigh most; Microsoft's sales to capital is a median of a falling series; the step
@@ -551,6 +580,8 @@ lowers all three values.
   tested); the kinds used here are "Steady" for Microsoft and Walmart and "Losses or a turn-round" for Boeing.
 - Dividends per share of year 0, which step 12 shows for size, were not read from a filing. Dividends paid ÷ basic
   weighted shares gives about 3.56 dollars for Microsoft (26,445 ÷ 7,429) and 0.94 for Walmart (7,507 ÷ 7,983); Boeing
-  paid none on its common shares.
+  paid none on its common shares. The value of step 12 is too high by about the dividends paid since the balance-sheet
+  day.
+- The table "Why all three values stand far below the close" is the reviewer's calculation, not the script's.
 - The second and third way of checking use the same inputs and the same reading of the specification: they prove the
   arithmetic, not the reading. Only the comparison with the engine tests the reading.
