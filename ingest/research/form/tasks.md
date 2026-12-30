@@ -169,7 +169,7 @@ How to fill the answer, in English:
 - `article`: the number of the article the quotation stands in, or null. `level`: "law", "regulation" or "guidance" for a
   rule, otherwise null.
 - `figure`: for a statement that gives an amount, a limit, a level or a size, otherwise null: `value` is the number with
-  its unit as the quotation or its translation has them ("USD 1,000 per month", "12 licensed companies", "4%"), and nothing
+  its unit as the quotation or its translation has them ("USD 1,500 per quarter", "12 branches", "4%"), and nothing
   else: code looks for both in the quotation, or for the unit in the heading of its row or column; `date` the day, month or year it is of or applies from, as a document you name
   has it, always with the year, or null when no document gives one: a figure in the law in force then counts as that of the
   version you read, so give that version and its date under `sources`; `applies` "now" for the figure of today, "later" for one that is adopted and applies from a later date.

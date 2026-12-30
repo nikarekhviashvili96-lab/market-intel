@@ -22,8 +22,8 @@ def stands(value: str, source: str, quoted: str | None = None) -> bool:
 
 
 @pytest.mark.parametrize(("value", "source"), [
-    ("USD 1,000 per month", "A client may invest up to 1 000 US dollars a month."), ("up to USD 1,000 a month", "The monthly amount is not more than US$1,000."),
-    ("12 companies", "The register holds twelve licensed companies."), ("12 licensed companies", "Licensed companies: 12"), ("12 licences", "Number of licences | 12"),
+    ("USD 1,500 per quarter", "A bank may charge up to 1 500 US dollars a quarter."), ("up to USD 1,500 a quarter", "The quarterly fee is not more than US$1,500."),
+    ("12 branches", "The bank holds twelve rural branches."), ("12 rural branches", "Rural branches: 12"), ("12 vessels", "Number of vessels | 12"),
     ("4%", "The rate is 4 per cent of deposits."), ("4 per cent", "The rate is 4% of deposits."), ("4% of deposits", "It is 4 percent of all insured deposits."), ("4 percent", "Ставка составляет 4 процента."),
     ("1,500,000 lari", "It was 1 500 000 lari."), ("1,500,000 lari", "It was 1\u2009500\u2009000 lari."), ("1,500,000 lari", "It was 1\u202f500\u202f000 GEL."), ("1 500 000 lari", "It was 1.500.000 lari."),
     ("KZT 500 million", "The capital is 500 mln tenge."), ("500 million tenge", "The capital is KZT 500 million."), ("KZT 500 million", "Капитал составляет 500 млн тенге."),
@@ -37,7 +37,7 @@ def test_only_the_way_of_writing_differs(value: str, source: str) -> None:
 
 
 @pytest.mark.parametrize(("value", "source"), [
-    ("USD 1,000 per month", "A client may invest up to 1 000 US dollars a year."), ("USD 1,000 per year", "It is USD 1,000 a month, and per year USD 9,000."), ("USD 1,000 per month", "It is USD 1,000."),
+    ("USD 1,500 per quarter", "A bank may charge up to 1 500 US dollars a year."), ("USD 1,500 per year", "It is USD 1,500 a quarter, and per year USD 9,000."), ("USD 1,500 per quarter", "It is USD 1,500."),
     ("KZT 500 million", "The capital is 500 bln tenge."), ("KZT 500 million", "The capital is 500 tenge."), ("KZT 500", "The capital is KZT 500 million."), ("KZT 500 million", "The capital is USD 500 million."),
     ("USD 1,000", "It is $1,000."), ("USD 1,000", "It is 1,000 dollars."), ("USD 1,000", "It is 1,000."), ("KGS 5 billion", "It is 5 billion som."), ("USD 5", "It is 5 Canadian dollars."),
     ("4% of deposits", "It is 4% of loans; deposits grew."), ("4%", "It is 4 percentage points."), ("4%", "It is 4."), ("4 percentage points", "It is 4%."), ("4%", "It is 14%."), ("4%", "It is 0.4%."),
@@ -71,10 +71,10 @@ def test_the_unit_must_stand_in_the_quotation_or_its_heading_not_behind_it() -> 
 
 
 @pytest.mark.parametrize(("sentence", "source", "want"), [
-    ("Total assets were 250 billion lari.", "Total assets were GEL 250 bn at the end of 2025.", "250 billion lari"), ("On 1 May 2025 the register listed 12 licensed companies.", "Twelve licensed companies stood in it.", "12 licensed companies"),
-    ("The fund is 4% of insured deposits.", "It is 4 per cent of insured deposits.", "4% of insured deposits"), ("The limit is USD 1,000 per month.", "It is 1,000 US dollars a month.", "USD 1,000 per month"),
+    ("Total assets were 250 billion lari.", "Total assets were GEL 250 bn at the end of 2025.", "250 billion lari"), ("On 1 May 2025 the bank had 12 rural branches.", "Twelve rural branches stood in it.", "12 rural branches"),
+    ("The fund is 4% of insured deposits.", "It is 4 per cent of insured deposits.", "4% of insured deposits"), ("The fee is USD 1,500 per quarter.", "It is 1,500 US dollars a quarter.", "USD 1,500 per quarter"),
     ("The fund is 4% of insured deposits.", "It is 4 per cent of loans.", None), ("It rose from 200 to 250 billion lari.", "It rose from 200 to 250 billion lari.", None), ("It has 12 banks and 3 firms.", "It has 12 banks and 3 firms.", None),
-    ("The limit is USD 1,000 per month.", "It is 1,000 US dollars a year.", None), ("It is 250 million lari.", "It is 250 billion lari.", None), ("It grew.", "It grew by 4%.", None), ("Article 12 applies.", "Article 12 applies.", None)])
+    ("The fee is USD 1,500 per quarter.", "It is 1,500 US dollars a year.", None), ("It is 250 million lari.", "It is 250 billion lari.", None), ("It grew.", "It grew by 4%.", None), ("Article 12 applies.", "Article 12 applies.", None)])
 def test_the_one_amount_of_the_sentence_is_the_figure_when_the_field_fails(sentence: str, source: str, want: str | None) -> None:
     folded = t.fold(source)
     assert figures.of_the_sentence(sentence, [(folded, 0, len(folded))]) == want
@@ -98,3 +98,73 @@ def test_a_statement_keeps_its_figure_through_the_check(folder: Path) -> None:  
 def test_a_number_the_source_writes_otherwise_costs_no_statement(folder: Path, sentence: str, stands_there: bool) -> None:  # noqa: F811
     got = found(folder, {**figure(), "text": sentence, "figure": None})
     assert (got.failed == 0) is stands_there and got.rules == ({} if stands_there else {"numbers": 1})
+
+
+# ── the repairs of the two reviews of 2026-12-30: a wrong figure never stands ────────────────────────────────────────
+@pytest.mark.parametrize(("value", "source"), [
+    # one mark with three digits behind it, and the two sides use different marks: 1,234 is not 1.234
+    ("1,234 million tenge", "assets of 1.234 million tenge"), ("USD 1,250 million", "a fund of USD 1.250 million"), ("4,125%", "the rate is 4.125%"), ("12,345%", "rate 12.345%"),
+    ("1.234 million tenge", "assets of 1,234 million tenge"), ("1234 million tenge", "assets of 1.234 million tenge"), ("1.234 million tenge", "assets of 1234 million tenge"),
+    ("1,234 million tenge", "Bank: X | Assets, million tenge: 1.234"),
+    # a scale the number carries
+    ("USD 100", "The fee is USD 100k for each branch."), ("USD 100", "USD 100K"), ("USD 100", "USD 100 lakh"), ("USD 100", "USD 100 crore"), ("USD 100", "USD 100 hundred thousand"), ("EUR 5", "EUR 5 hundred"),
+    ("USD 3", "USD 3 zillion"), ("USD 2 million", "The hall is USD 2 m wide"), ("UZS 5 million", "5 ming so'm"),
+    # numbers in words, fractions
+    ("5 banks", "twenty five banks"), ("20 banks", "twenty-five banks"), ("20 banks", "twenty five banks"), ("2 banks", "1/2 of banks"), ("1 bank", "1/2 of banks"),
+    # a bound binds the number it stands with
+    ("at least 5%", "at least 3% and 5%"), ("up to 5%", "up to 3% and 5%"), ("at least 15%", "at most 15%, at least 10%"), ("at least 10%", "at least 15%, and 10% for others"),
+    ("up to 10%", "10% is due and up to 15% later"),
+    # the words that say which one, in the clause of the number
+    ("USD 1,000 for small firms", "USD 1,000 for large firms; small firms: USD 100"), ("USD 1,000 for small firms", "Large firms: USD 1,000 | Small firms: USD 100"),
+    ("12 licensed banks", "12 banks lost; none licensed"), ("12 banks", "12 non-bank lenders"), ("12 banks", "12 nonbank lenders"),
+    ("12 banks", "12 bank branches"), ("12 banks", "12 foreign bank branches"), ("12 banks", "12 applications by banks"), ("12 banks", "12 branches of banks"), ("12 banks", "12 banks' employees"),
+    # two figures of two years are no range, and one end of a range is not the figure
+    ("8-12%", "8% in 2020 and 12% in 2024"), ("8% to 12%", "12% to 8%"), ("USD 5", "USD 5-10"), ("10 million tenge", "5-10 million tenge"),
+    # the period and the thing after "per"
+    ("USD 1,000 per branch", "USD 1,000 per account"), ("USD 1,000 per month", "USD 1,000 per branch"),
+    ("4% of insured deposits", "4% of insured loans and deposits"),
+    # "AT1" is a name, and its "1" no amount
+    ("1 bank", "The AT1 capital of a bank rose."), ("2 banks", "AT2 and AT-2 instruments of banks"),
+])
+def test_a_wrong_figure_never_stands(value: str, source: str) -> None:
+    assert not stands(value, source)
+
+
+@pytest.mark.parametrize(("value", "source"), [
+    ("1,234 million tenge", "assets of 1,234 million tenge"), ("1.234 million tenge", "assets of 1.234 million tenge"), ("1,234 million tenge", "assets of 1234 million tenge"),
+    ("1,234 million tenge", "assets of 1 234 million tenge"), ("1234 tonnes", "It carried 1,234 tonnes."),
+    # the document itself shows that its point parts thousands
+    ("EUR 100,000", "The fund pays 100.000 € for a deposit; in all it holds 1.234.567,89 €."),
+    ("USD 100 thousand", "USD 100k"), ("EUR 100,000", "€100k"), ("EUR 1.5 million", "1.5m euros"), ("USD 1.5 million", "USD 1.5M"), ("USD 10 million", "USD 100 lakh"), ("EUR 500", "EUR 5 hundred"),
+    ("25 banks", "twenty-five banks"), ("25 banks", "twenty five banks"), ("at least 5%", "at least 5% and 3%"), ("minimum 10.5%", "at least 10.5%"), ("15% minimum", "It is 15% minimum."),
+    ("12 banks", "12 commercial banks"), ("12 licensed banks", "12 banks are licensed"), ("30 days", "30 calendar days"), ("8% to 12%", "from 8 to 12 percent"), ("8-12%", "8 % - 12 %"),
+    ("USD 1,000 per branch", "USD 1,000 per branch"), ("USD 1,000 per branch", "USD 1,000 for each branch"),
+    ("3.1%", "The ratio stood at 3.1% of assets."), ("3 banks", "The count stood at 3 banks."),
+])
+def test_a_right_figure_still_stands_beside_them(value: str, source: str) -> None:
+    assert stands(value, source)
+
+
+def test_the_sentence_gives_no_figure_whose_mark_differs() -> None:
+    folded = t.fold("the fund holds USD 1.250 million")
+    assert figures.of_the_sentence("The fund holds USD 1,250 million.", [(folded, 0, len(folded))]) is None
+    assert figures.proved_otherwise("The fund holds USD 1,250 million.", [(folded, 0, len(folded))]) == set()
+
+
+def test_a_cell_with_a_heading_of_its_own_never_takes_a_neighbours() -> None:
+    sheet = "Bank: A | Assets, million euros: 5\nBank: B | Branches: 7"
+    assert not stands("EUR 7 million", sheet, "Bank: B | Branches: 7") and stands("7 branches", sheet, "Bank: B | Branches: 7")
+    row = "Bank: A | Capital, thousand euros: 5 | Share: 3"
+    assert not stands("EUR 3 thousand", row) and stands("EUR 5 thousand", row)
+
+
+def test_a_long_table_costs_no_time() -> None:
+    """The review's case: one statement, 80 places of a read of 180,000 characters in rows of 60 cells, took 67 seconds."""
+    import time
+    row = " | ".join(f"H{n}: {n * 7}" for n in range(60))
+    folded = t.fold("\n".join([row] * (180_000 // len(row))))
+    last = folded.rfind("\n") + 1
+    began = time.perf_counter()
+    assert figures.of_the_sentence("It has 999 staff members across country offices.", [(folded, last, len(folded))] * 80) is None
+    assert figures.of_the_sentence("It has 413 staff members across country offices.", [(folded, last, len(folded))] * 80) is None
+    assert time.perf_counter() - began < 3
