@@ -103,7 +103,9 @@ new lines, on two branches: neither needs the other's code. On 2 and 3 January, 
 
 **The date sentence: all nine points fit by 12 January — about 30 spells against about 33 — on one condition:
 three spells a day for the valuation from 4 January, every day, beside the other work.** The margin is three
-spells; a spell that has to be done twice, or a late reading by the owner, uses it.
+spells; a spell that has to be done twice, or a late reading by the owner, uses it. The spells do not count each task's
+review and GitHub's check of 22 minutes. That the half-size plan gives three spells a day is **not measured**; it is
+checked on the evening of 4 January against that day's real count, and the owner is told.
 
 **If the condition fails** (two spells a day give about 24), scope goes in this order and nothing else does: first
 T10 (block 1's line, Compare's angle), then the other extras — the economic-profit reading on the page, peer
