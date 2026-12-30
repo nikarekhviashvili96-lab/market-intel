@@ -54,7 +54,10 @@ numbers, two sets of formulas would have to stay equal for ever, and the page co
 3. **The site calculates and rounds nothing.** For every number the engine returns the exact value and the text to
    show, rounded by one rule in Python. The page prints that text. A test fails when a shown valuation figure is not
    the engine's text.
-4. **Nothing of a result is stored.** The owner's changed assumptions live in the page's address.
+4. **Nothing of a result is stored.** The owner's changed assumptions live in the page's address, or in a case he
+   saves by name: inputs only, never a result ([[SPEC-0027-companies-stage-2-valuation]] §4m, REQ-2729). The site's
+   server reads a saved case, as it reads the stored figures, and sends its inputs with the request; the engine still
+   reads no database.
 5. **Proved before it is built on.** The first task of [[PLAN-0018-companies-stage-2-valuation]] puts a ten-line
    Python calculation beside the site on a preview and measures it. If it cannot be done on the present plan, or a warm
    answer takes longer than a second, this record is not followed and the owner is asked to choose the alternative

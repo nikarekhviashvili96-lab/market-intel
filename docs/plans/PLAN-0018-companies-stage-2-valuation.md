@@ -27,13 +27,17 @@ that each leave something whole: three values beside the price; then sliders; th
 price implies and the sensitivity table; then the checks beside the headline; then the ten companies; block 1's line
 and Compare last. Where the calculation runs is [[ADR-0120-valuation-is-calculated-by-python-beside-the-site]], proved
 in T0 before anything rests on it. Tables are those of
-[[ADR-0119-company-figures-one-store-for-three-ways-in]]; no new table is expected.
+[[ADR-0119-company-figures-one-store-for-three-ways-in]]; one new table is added, for the owner's saved cases (A9),
+with his yes after the security review.
 
 ### What fits by 12 January, said honestly
 
 The dates (owner, 2026-12-30): the large plan until 4 January, half of it until 12 January, and beside this work the
 agents, the Saturday letter and the measurement of the runs. The building can start on 3 or 4 January, so the large
 plan covers one or two days of it.
+
+(The table is the plan as it stood before the owner's nine points on inputs; what holds with them is said in the
+section after it.)
 
 | When | What | Depends on | Confidence |
 |---|---|---|---|
@@ -55,10 +59,57 @@ days and everything from T8 on falls.
 
 After 12 January, on the small plan, this feature costs no tokens to run: no AI model is in it.
 
+### The owner's nine points of 2026-12-30: what they cost, and whether 12 January holds
+
+"Every input has a default that the system worked out and explains, and I can change every one of them … If this
+moves the date of 12 January, tell me what you would leave out; my order of importance: 1, 5, 2, 6, 3, 9, 4, 8."
+(SPEC-0027 §4m, REQ-2721 to REQ-2729.)
+
+**It moves the date. Said plainly: not all nine fit by 12 January.** In days of one builder on the half-size plan:
+
+| Work | Days |
+|---|---|
+| The plan as it stood: T0 to T7 and T9 (T8 and T10 "if time is left") | about 8 |
+| The engine takes every input of §4m, with which value wins, typed years, three cases, effects, refusals in words (in T1) | + 1.5 |
+| A1, point 1: the cost of capital part by part | + 1 |
+| A5, point 5: "Assumptions", every input with suggestion, why, source, date, mine; back and return all; the phone | + 1 (it replaces half of T6, − 0.5) |
+| A2, point 2: year by year | + 1 |
+| A6, point 6: Bear, Base and Bull each by itself | + 0.5 |
+| A3, point 3: the terminal value's two inputs | + 0.25 |
+| A9, point 9: "Save my case", with the table, the security review and the owner's yes | + 2 |
+| A4, point 4: the bridge's amounts | + 0.5 |
+| A8, point 8: what each change did | + 0.5 |
+| **Together** | **about 16** |
+
+Nine calendar days are there (3 or 4 to 12 January), beside the agents, the Saturday letter and the measurement of
+the runs; merges are frozen from 1 January 12:00 UTC until the owner has seen the issue of 3 January, so nothing of
+this is merged before then; the laptop runs one heavy command at a time, so a second builder helps only where the
+engine and the page can be built apart (from T4 on).
+
+**What holds for 12 January:** the engine complete for every input (so nothing later needs a new design), the control
+calculations, the main view with four sliders and three values, and of the nine points **1, 5, 3 and 2** — in that
+order of building, because 3 is two rows of 5's list. About 12 days of work in nine: it holds only with a second
+builder on the page from 5 January and with stage 1 live by the 4th. **Point 6** comes next and is probable only if
+nothing before it slips.
+
+**What I would leave out, in the owner's order from the end:** **8** (what each change did), **4** (the bridge's
+amounts), **9** ("Save my case"), then **6** if the days run out. **Before any of them go**, from the earlier list:
+T10 (Compare's angle, block 1's number line), the economic-profit reading on the page, peer multiples as a headline
+to choose (the check itself stays on the page: dropping it needs the owner's yes), the margin as the implied driver,
+T6's charts. The engine already answers for 8, 4, 9 and 6 from T1 on (SPEC-0027 §4m, "The engine's interface"), so
+each is later a piece of page, and for 9 one table; none needs a formula changed.
+
+**The other way:** everything, the nine points whole, by about **19 January** — five more working days — which lies
+in the time of the small plan; that is the owner's choice, not the builder's.
+
+Never left out, as before: every identity and hand example, the examples of §4m by hand (a to d), the control
+calculations, the test that the page shows only the engine's text, the refusals in words, the access tests.
+
 ## 2. Tasks
 
 Every task writes its failing test first and is one pull request, merged only on green. No task installs a package.
-None changes the live database except T2, and only if its note says so.
+None changes the live database except T2, and only if its note says so, and A9, whose one table is the owner's yes
+after the security review.
 
 - [ ] T0 — **The proofs, before anything is built on them.** (a) A ten-line Python calculation beside the site on a
   preview deployment, called by the site's server; measured twenty times warm and three times after a pause; the
@@ -83,7 +134,11 @@ None changes the live database except T2, and only if its note says so.
   test for a last year far outside the history and the "as if the last year held" value** (REQ-2720, AC-2720: 39.60,
   33.31 and 64.92 against 20.56; the sentence itself is T4's), **the peer-multiple value by stage 1's own lines** (the function and its
   tests are here, so that AC-2705 and identity 9 are proved even if T8's page falls), the one rule that makes the text
-  of a shown number, and the refusal of a DCF for a financial company. Tests first: identities 1 to 12 of SPEC-0027
+  of a shown number, the refusal of a DCF for a financial company, and **the whole interface of SPEC-0027 §4m**:
+  every input of its table accepted from the first version, which value wins (rules 1 to 8), typed years, the three
+  cases with their own drivers, the effect of each change, every hard refusal in its own words and every warning of a
+  sensible range — so that a part of the page left out now comes later without a new design. The hand examples (a)
+  to (d) of §4m are tests here (9.581% and 18.45; 25.33; 19.02 and 22.27; +5.38, +4.77, +11.55). Tests first: identities 1 to 12 of SPEC-0027
   §4k (identity 13, the proof of a request, is T4's) and the hand examples (1,500.00 and 1,573.21; 2,304.319,
   2,405.780, 20.56, 21.21; the third, with its loss carried and used: 1,338.969 and 1,404.323; the cost of capital
   8.42%). At the end a command prints the whole valuation of the invented company as a table. (REQ-2702, REQ-2704,
@@ -125,6 +180,42 @@ None changes the live database except T2, and only if its note says so.
   the address; one call when the slider is let go; the waiting state, the failed state, "Back to Base". (REQ-2703,
   REQ-2712; AC-2703, AC-2712) — verify: the browser test with a slowed and a failed calculation; the database row
   counts before and after
+**The owner's nine points, in his order of importance (1, 5, 2, 6, 3, 9, 4, 8).** They are built after T5 in this
+order, except that A3 is built with A5 (it is two rows of A5's list). Each is page work on an engine that already
+answers for it (T1); each leaves the page whole.
+
+- [ ] A1 — **Point 1: the cost of capital, part by part.** The fields for the risk-free rate, beta without debt, the
+  debt weight for beta, the premium, the spread or the cost of debt, the tax rate, the two weights; the cost of equity
+  and WACC shown as calculated; the line when WACC is set directly; the lines for two debt weights and two tax rates.
+  (REQ-2721, REQ-2727; AC-2721, AC-2727) — verify: engine tests of §4m's examples (a) and (b); page test of the lines
+- [ ] A5 — **Point 5: "Assumptions".** One press opens every input of §4m's table in its groups, each with the
+  suggested value, the sentence why, source and date, and mine; "back to the suggestion" and "return all"; the long
+  list on a phone 375 points wide. It takes the place of T6's separate cost-of-capital and terminal tables.
+  (REQ-2725, REQ-2716; AC-2725, AC-2716) — verify: the test over every id (no empty slot); browser test at 375 points;
+  pictures to the owner
+- [ ] A2 — **Point 2: year by year.** Under "More detail", ten years of growth, margin and sales to capital for the
+  chosen case; a typed year marked and kept; clearing one year; the slider's label "{n} years set by me".
+  (REQ-2722; AC-2722) — verify: engine tests of example (c) and of the path formula; page test
+- [ ] A6 — **Point 6: Bear, Base and Bull, each by itself.** The switch on the main view; the three own drivers per
+  case; the fourth slider marked "shared by all three"; the table, the implied assumption and §4l's sentence marked
+  "Base". (REQ-2726; AC-2726) — verify: engine and page tests
+- [ ] A3 — **Point 3: the terminal value's two inputs**, as two rows of A5's list, with their refusals and warnings.
+  (REQ-2723, REQ-2708; AC-2723) — verify: engine tests of each refusal; page test
+- [ ] A9 — **Point 9: "Save my case".** First the security review of the table and its access rules
+  (`critic-security`), then **the owner's yes**, then the migration, alone in its pull request: one table that adds
+  only; the owner reads and adds, nobody updates or deletes, a viewer and nobody read 0 rows. Then saving, the list,
+  earlier versions, putting away, opening beside today's suggestion with "Since you saved this …", a renamed input,
+  a new version of the rules. The engine reads no database: the site's server reads the row and sends the inputs
+  (ADR-0120). (REQ-2729, REQ-2703; AC-2729) — verify: `tests/db/test_valuation_cases_access.py`; the test that no
+  saved row holds a result; page tests
+- [ ] A4 — **Point 4: the bridge's amounts.** Fields for cash, long-term investments, debt, the pension deficit,
+  preferred shares, minority interests and the share count, each marked "changed by me" where it feeds; the line when
+  the bridge's debt and the weights' debt differ. (REQ-2724; AC-2724) — verify: engine tests (21.56, 19.60); the row
+  counts of figures and measures before and after
+- [ ] A8 — **Point 8: what each change did.** The list of single effects, the line "All my changes together", the
+  fixed line that they need not add up. (REQ-2728; AC-2728) — verify: engine test of example (d): +5.38, +4.77,
+  +11.55
+
 - [ ] T6 — **The full working under "More detail".** The forecast year by year, each driver with its rule and the five
   years behind it, the cost of capital line by line with sources and dates, the terminal value with its share, the
   bridge with the line on operating leases, the value per share and its carrying to the day of the price; terminal
@@ -154,6 +245,10 @@ None changes the live database except T2, and only if its note says so.
 - Whenever T8's peer check would fall: his yes to a block with one method.
 - T2: a row in a live table, only if the new lines need one.
 - T3: his reading of the control calculations.
+- A9: his yes to the one new table, after he has the security review's result in plain words; a migration to the
+  live database is not undone by a revert.
+- Before any of points 6, 9, 4 or 8 is left out for the date: his word, with what was left out written under
+  `## გადახრები`.
 - T9: his reading of the ten companies' warnings.
 
 ## 3. Gates, tests and evals
@@ -199,6 +294,10 @@ site, on a laptop and on his phone.
 - 2026-12-30 — after the review: the peer-multiple function and identity 9 moved into T1, only its page stays in T8;
   dropping the peer check is a deviation for the owner; "depends on" beside the dates; T0 proves the signed request
   and proposes one beta group per company; T2 holds the premium's day and rate and the amount typed from print.
+- 2026-12-30 — the owner's answers to the eleven questions (T0, T1, T2, T4), and his nine points on inputs: the
+  engine's whole interface in T1; tasks A1, A5, A2, A6, A3, A9, A4, A8 in his order; what they cost (about 16 days
+  against nine), what holds for 12 January (points 1, 5, 3, 2), what is left out first (8, 4, 9, then 6) and what
+  goes before them; one new table, with his yes after the security review.
 
 ## გადახრები
 
