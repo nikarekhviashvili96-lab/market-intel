@@ -140,7 +140,7 @@ after the security review.
   the 10-year yield's stored row is read from the Federal Reserve Board's own file (the owner's answer 6; its own
   task, branch `ten-year-yield-board`): looked up, not built here; until it is, the page shows no value.
   (REQ-2702, REQ-2707; AC-2707) — verify: the measured times in this file; `bash .claude/hooks/py.sh tools/gates/gate.py --only graph`
-- [ ] T1 — **The engine, alone.** A pure Python package: the forecast, the tax with losses carried, the discounting
+- [x] T1 — **The engine, alone.** A pure Python package: the forecast, the tax with losses carried, the discounting
   with both timings, the terminal value with its limits, the bridge, Bear, Base and Bull given their drivers, the
   economic-profit form, the residual income on equity and the dividend discount value for the invented company of
   identity 2, the search for the implied driver with its three outcomes, the sensitivity table, the share count of the
@@ -163,7 +163,7 @@ after the security review.
   REQ-2729; AC-2704, AC-2705, AC-2708 to AC-2711, AC-2713, AC-2715, the engine part of AC-2718 and of AC-2720 to
   AC-2728) — verify:
   `python -m pytest tests/test_valuation_engine.py`; the printed table in the pull request
-- [ ] T2 — **The inputs from the stored figures.** The new lines of SPEC-0027 §4h (basic and diluted weighted shares
+- [x] T2 — **The inputs from the stored figures.** The new lines of SPEC-0027 §4h (basic and diluted weighted shares
   as two lines; long-term investments outside operations; pension and retirement deficits), each proven on the stored
   filings of Microsoft, Walmart and Boeing and compared with the printed reports in
   [[companies-first-comparison]], as stage 1's lines were. The rules for the kind of company, the Base, Bear and Bull
@@ -346,3 +346,10 @@ site, on a laptop and on his phone.
 ## გადახრები
 
 (Deviations — added during execution, old lines are never removed: `YYYY-MM-DD — what changed and why`)
+
+- 2026-12-30 — T1 is done in three pull requests, #376 (c949aea) and #380 (d207b78), its tests in three files (`tests/test_valuation_engine.py`, `_second.py`, `_third.py`) because one file grew too long. Beyond the text: peers left out are named, the quartile rule is said, and a caller may leave the slow searches out (`searches: false`), so that a slider answers in 0.03 s.
+- 2026-12-30 — A request that arrives as a document cannot set the number of years, the years of growth or the hand examples' return on new capital: they would give a value that is not the ten-year valuation without saying so.
+- 2026-12-30 — T2 is done in #373 (83cf784) and #378 (960f885). What stage 1's tax rate gives for Alphabet (16.78%) and Amazon (19.61%) stands in `docs/domain/companies-valuation-inputs.md`, not in the control document, which treats Microsoft, Walmart and Boeing only.
+- 2026-12-30 — Boeing gets Base alone: its five margins are all negative and the specification says nothing of a Bear or Bull without a margin. Chosen for the owner until they decide (D-755).
+- 2026-12-30 — T3 is written and merged (#379, d9aa161): the engine and our inputs give the control's value in all seven cases. The box stays open until the owner has read the document.
+- 2026-12-30 — T0 (b) waits for the owner's six steps on the hosting service; T4 and T5 are built on the branch `valuation-page` with sample data and are not merged before it (the owner's order D-755, point 3).
