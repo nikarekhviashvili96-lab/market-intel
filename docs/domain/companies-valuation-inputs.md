@@ -105,11 +105,41 @@ Alphabet, Nvidia, Amazon, Meta and Walmart.
 coordinating session's reading of "one asset in one place", **for the owner to know**): the whole line is added only where the
 income is proven outside operating income (`equity_method_income_inside` is a nought); where it is inside **or cannot be told**,
 step 3 adds long-term investments less the equity-method amount, and a warning names the amount left out and why (Boeing 51 of
-1,048; Microsoft 24,348 of 36,348, leaving out 12,000 until a way proves the income outside). `unlisted_equity_investments` is a
+1,048). `unlisted_equity_investments` is a
 part of the line at Nvidia, Alphabet and Microsoft and is never added to it; it counts only where the line is empty (Meta 20,076,
-Amazon 16,200), and the equity-method amount beside it follows the same rule (Meta 7,448 and Amazon 659 are left out). Whatever
-the bridge adds leaves invested capital and whatever it leaves out stays in it, in every year used for sales to capital. With
-what is stored today every one of the ten is "cannot be told".
+Amazon 16,200), and the equity-method amount beside it follows the same rule (Amazon's 659 is left out; Meta's 7,448 is added).
+Whatever the bridge adds leaves invested capital and whatever it leaves out stays in it, in every year used for sales to capital.
+
+**When the income is proven outside (mapping 14, 2026-12-30).** A company that names equity-method investments at a year's end
+(`EquityMethodInvestments`, without members, in the same data file) and names no income from them over that year has put that
+income into a line we do not know. Where its operating income adds up from revenue and single named costs with nothing left,
+no such line stands inside it: `equity_method_income_inside` is a nought, with the same warning as for the gains (an amount
+netted inside one of those costs would not be seen). For this, one more way of single costs is read: cost of revenue, research
+and development, selling and marketing, general and administrative (`SellingAndMarketingExpense`), the layout of Microsoft,
+Alphabet and Meta. Read from the thirty real data files of the ten (three annual reports each):
+
+| Company | Years told "nothing inside" | Print |
+|---|---|---|
+| Microsoft | fiscal 2024, 2025, 2026 (it holds 6,000, 6,000 and 12,000) | outside, "Other income (expense), net" (Notes 1 and 3) |
+| Alphabet | 2022, 2023, 2024 (1,500, 1,700, 2,000); 2025 names no amount, so nothing is told and nothing is taken off | outside, other income (expense), net (p. 37) |
+| Meta | 2022 to 2025 (17, 58, 52, 7,448) | outside, interest and other income, net (p. 78, 108) |
+| Boeing | not told: it names the income (33), and its sum closes only with a line under its own name (25) | inside, "Income from operating investments, net" |
+| Amazon | not told: its sum does not close with any way | outside, on its own line after tax |
+| the other five | they name no equity-method investments | — |
+
+So Microsoft's whole 36,348 is added and its five yearly values of sales to capital come back (2022 2.02, 2023 1.58, 2024 1.21,
+2025 0.97, 2026 0.87; Base 1.21), and Meta's 27,524 is added (20,076 + 7,448). No other figure of the ten moves. The chance
+test of the review (every other standard amount of a file passed off as the amount, 2,930 names over the thirty files, both
+rules): the new path gives a nought only, so it cannot make a false amount inside; the one chance closing it prints, at Boeing
+in 2022 for minus 10, comes from the older path of a line under the company's own name, which this change does not touch.
+
+**Amazon, for the owner to know.** Its operating income adds up as cost of sales + fulfillment + technology and infrastructure
++ sales and marketing + general and administrative + "other operating expense (income), net", in all five years. That is not
+taken as a way: the layout is one company's, and its last line is a net line of several things, in which an investment's income
+could stand unseen. Its 659 stays in the capital of the operations, with the warning. A way that is general and not taken
+either, because nothing needs it: cost of revenue + research and development + selling, general and administrative closes for
+Apple (every year), Nvidia (all but the year to January 2023) and Tesla (2023 only); none of them names equity-method
+investments or a gain on disposals.
 
 **Not verified:**
 - Alphabet also names 266 of long-term marketable securities at the end of 2024 (and up to 1,400 in the years before) beside its
@@ -222,7 +252,7 @@ line of operating income is the gain); years older than the three newest reports
 
 Nothing beyond what the nightly job writes itself. The job stores every line under the new version of the lines before any figure
 (`companies.lines`: unit, period and one-off are the same kinds as before), and the figures of a line are tied to that row. After
-the merge the first run reads every stored report again under mapping 13 (lines version 7), which adds the new lines' figures to the reports
+the merge the first run reads every stored report again under mapping 14 (lines version 7), which adds the new lines' figures to the reports
 already stored, and reads the data files again in the same run. No migration, no permission.
 
 ## 8. The held sources of the cost of capital: one versioned file (second part of T2)
@@ -286,8 +316,7 @@ the run names them as missing.
 - **Boeing 2025**: operating income 4,281 as reported, −5,391 without the gain of 9,672; margin of year 0 −6.0%; the kind is
   "losses or a turn-round" (below zero in five of the last five years without the gains inside: −3,147, −3,525, −775, −10,753,
   −5,391). Its own Base margin would be −5.3%, so the group's 8.65% stands in, marked.
-- **Sales to capital cannot be made for four of the ten**: Apple (the middle value is 39.13, above 10), Microsoft (the
-  equity-method amount is stored for two year ends only, so invested capital cannot be made the same way before that), Meta and
+- **Sales to capital cannot be made for three of the ten**: Apple (the middle value is 39.13, above 10), Meta and
   Procter & Gamble (stage 1 gives no net operating assets at the end of fiscal 2022 and of fiscal 2024). The page then asks the
   owner to set the slider. **Not verified:** why stage 1 has no net operating assets for those two year ends.
 - **Nvidia**: the five growth rates are 61.4%, 0.2%, 125.9%, 114.2%, 65.5%; Bear, Base and Bull all stand at the limit of 25.0%,
