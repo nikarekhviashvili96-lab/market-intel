@@ -5,6 +5,10 @@ docs/domain/companies-sources.md, and answers T0's questions as lines that begin
 and the names of tags and fields (each checked for its form first — the log is public). A "no" is an answer; "NOT ANSWERED"
 is not, and makes the exit code 1.
 
+After that, and only for the companies of SEGMENTS_OF, it asks for the newest annual report's own data file and looks for revenue and
+operating income by segment in it (ingest/companies/segments.py). This part comes last, when the rest is saved and answered, so nothing
+that happens in it can cost an answer of the ten companies. Which segments, with which amounts, stands in segments.json, not in the log.
+
 Every raw answer is saved in the folder as it came, and answers.json holds what the lines are too short for. Nothing
 that holds the contact line is saved or printed: the run stops instead.
 """
@@ -20,10 +24,16 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
-from ingest.companies import sec
+from ingest.companies import sec, segments
 
 # The three of T0, and the rest of the first ten the owner named: their answers are looked at before a figure of them is stored.
 COMPANIES = ("MSFT", "WMT", "BA", "AAPL", "GOOGL", "AMZN", "META", "NVDA", "TSLA", "PG")
+SEGMENTS_OF = ("MSFT", "WMT", "BA")  # their printed segments are typed in docs/domain/companies-control-numbers.md
+SEGMENT_LINES = {  # our line → the names it may have, the first with segments is taken; as in ingest/companies/us_gaap.json, and one more
+    "revenue": ("us-gaap:Revenues", "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax",
+                "us-gaap:RevenueFromContractWithCustomerIncludingAssessedTax"),
+    "operating income": ("us-gaap:OperatingIncomeLoss",),
+}
 STILL_USED = dt.timedelta(days=400)  # a tag's last filing is at most this much older than the company's last one
 
 # our words for a line → the tags whose names say it. Patterns, not a list from memory: the proof shows what is there.
@@ -185,6 +195,54 @@ def industry_answer(record: Any) -> str:
     return f"carried (fields {listed(fields)})" if fields else "not carried"
 
 
+# ── the newest annual report's own file ────────────────────────────────────────────────────────────────────────────
+def newest_annual(record: Any) -> tuple[str, str]:
+    """The number and the main document of the newest annual report (a 10-K, not a correction of one) in a company's record."""
+    try:
+        recent = record["filings"]["recent"]
+        rows = list(zip(recent["form"], recent["filingDate"], recent["accessionNumber"], recent["primaryDocument"], strict=True))
+        _, number, document = max((filed, number, document) for form, filed, number, document in rows if form == "10-K" and day(filed))
+    except (KeyError, TypeError, ValueError):
+        raise sec.NotRead("the record names no annual report in the shape expected") from None
+    if not (isinstance(number, str) and re.fullmatch(r"[0-9]{10}-[0-9]{2}-[0-9]{6}", number) and isinstance(document, str)):
+        raise sec.NotRead("the record names no annual report in the shape expected")
+    return number, document
+
+
+def data_file(listing: Any) -> str:
+    """The name of the one data file in the list of a report's files."""
+    try:
+        found = {row["name"]: str(row.get("size", "")) for row in listing["directory"]["item"] if row["name"].endswith("_htm.xml")}
+    except (KeyError, TypeError, AttributeError):
+        raise sec.NotRead("the list of the report's files has another shape than the one expected") from None
+    if len(found) != 1:
+        raise sec.NotRead(f"the list of the report's files names {len(found)} data files, not one")
+    [(name, size)] = found.items()
+    if re.fullmatch("[0-9]{1,15}", size) and int(size) > sec.MAX_BYTES:
+        raise sec.NotRead("the report's data file is larger than this reader takes")
+    return name
+
+
+def by_segment(tables: list[segments.Table]) -> str:
+    if not tables:
+        return "not found"
+    newest, with_total = tables[0], [table for table in tables if table.difference is not None]
+    exact = sum(table.difference == 0 for table in with_total)
+    unsure = sum(table.unsure for table in tables)
+    return (f"found (newest year: {len(newest.segments)} segments, {len(newest.items)} other items; the sum is the total in {exact} of {len(tables)} years, "
+            f"differs in {len(with_total) - exact}, has no total beside it in {len(tables) - len(with_total)}; amounts with two values: {unsure})")
+
+
+def kept_table(table: segments.Table) -> dict[str, Any]:
+    def text(values: dict[str, Any]) -> dict[str, str]:
+        return {name: str(value) for name, value in values.items()}
+
+    return {"name": table.tag, "from": str(table.start), "to": str(table.end), "currency": table.currency,
+            "total": None if table.total is None else str(table.total), "segments": text(table.segments), "other items": text(table.items),
+            "sums the company gives": text(table.subtotals), "difference": None if table.difference is None else str(table.difference),
+            "amounts with two values": table.unsure}
+
+
 # ── the SEC's pages ────────────────────────────────────────────────────────────────────────────────────────────────
 class _Paragraphs(HTMLParser):
     _INLINE = {"a", "abbr", "b", "code", "em", "font", "i", "mark", "small", "span", "strong", "sub", "sup", "u", "wbr"}
@@ -228,6 +286,7 @@ class Proof:
     def __init__(self, reader: sec.Reader, folder: Path) -> None:
         self.reader, self.folder = reader, folder
         self.answers: dict[str, Any] = {}
+        self.records: dict[str, Any] = {}  # of the companies of SEGMENTS_OF
         self.open = 0  # questions without an answer
         self.saved = 0
 
@@ -283,12 +342,47 @@ class Proof:
         self.save("answers.json", (json.dumps(self.answers, indent=1) + "\n").encode())
         self.say(f"NOTE files saved: {self.saved}")
         self.say(f"NOTE questions without an answer: {self.open}")
-        return 1 if self.open else 0
+        first, self.open, self.saved = self.open, 0, 0
+        self.annual_reports(numbers)
+        return 1 if first or self.open else 0
+
+    def annual_reports(self, numbers: dict[str, int]) -> None:
+        kept: dict[str, Any] = {}
+        for ticker in SEGMENTS_OF:
+            kept[ticker] = {}
+            self.ask(f"{ticker} annual report's data file", lambda ticker=ticker: self.report(ticker, numbers.get(ticker, 0), kept[ticker]))
+            for line, names_of_it in SEGMENT_LINES.items():
+                if "report" in kept[ticker]:
+                    self.say(f"PROOF {ticker} {line} by segment: {by_segment(next(filter(None, map(kept[ticker]['report'].get, names_of_it)), []))}")
+        for row in kept.values():
+            row["years by segment"] = [kept_table(table) for tables in row.pop("report", {}).values() for table in tables]
+        self.save("segments.json", (json.dumps(kept, indent=1) + "\n").encode())
+        self.say(f"NOTE files saved for the segments: {self.saved}")
+        self.say(f"NOTE questions without an answer about the segments: {self.open}")
+
+    def report(self, ticker: str, cik: int, kept: dict[str, Any]) -> str:
+        """Reads one company's file; what it finds goes to `kept`."""
+        if ticker not in self.records:
+            raise sec.NotRead("the company's record was not read")
+        number, document = newest_annual(self.records[ticker])
+        name, how = re.sub(r"\.htm$", "_htm.xml", document), "its name follows from the record"
+        try:
+            body = self.fetch(sec.report_file(cik, number, name), f"segments-{ticker}.xml")
+        except sec.NotThere:  # then the list of the folder says the name, at the price of two more requests
+            name, how = data_file(sec.parsed(self.fetch(sec.report_file(cik, number, "index.json"), f"files-{ticker}.json"))), "its name comes from the folder's list"
+            body = self.fetch(sec.report_file(cik, number, name), f"segments-{ticker}.xml")
+        kept |= {"number": number, "bytes": len(body), "name": how}
+        found = segments.read(body, cik, [tag for tags in SEGMENT_LINES.values() for tag in tags])
+        kept["axes beside the figures"] = {" + ".join(axes) or "none": count for axes, count in segments.axes(found).items()}
+        kept["report"] = {tag: segments.tables(found, tag) for tags in SEGMENT_LINES.values() for tag in tags}
+        return f"read ({len(body) / 1e6:.1f} MB; {how})"
 
     def company(self, ticker: str, cik: int) -> None:
         kept = self.answers[ticker] = {}
         record = self.data(f"{ticker} record", sec.submissions(cik), f"record-{ticker}.json")
         if record is not None:
+            if ticker in SEGMENTS_OF:
+                self.records[ticker] = record
             self.ask(f"{ticker} industry code", lambda: industry_answer(record))
         facts = self.data(f"{ticker} figures", sec.company_facts(cik), f"figures-{ticker}.json")
         if facts is None:

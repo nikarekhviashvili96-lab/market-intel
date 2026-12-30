@@ -542,3 +542,15 @@ night: "If a run started by hand may take tickers without loosening who may writ
   other seven are looked at in the proof's file before the mode "read" stores them. The same source, the same pace, no database.
 - 2026-12-30 — GitHub's check of #356 failed once on a test this branch does not touch: the width of Portfolio's holdings at 1440 px, 3 px too wide (`web/e2e/table-scroll-hint.spec.ts`). The same test passes on the agent's machine. The likely cause,
   not proven: it measures before the site's font has loaded, while its neighbours wait for it; the wait comes with the pull request of the company page.
+
+Figures by segment from a report's own data file (the owner's order of 2026-12-29, point 4): a proof only. Nothing is stored, no page, no migration.
+
+- 2026-12-30 — the mode "prove" ends with one more part: for Microsoft, Walmart and Boeing it asks for the newest annual report's own data file and
+  counts revenue and operating income by segment (`ingest/companies/segments.py`; what the axes mean: [[companies-sources]] §9). It comes after
+  the ten companies' answers are saved and counted, so a refusal there costs none of them. Three more requests; two more for a
+  company whose file has another name than expected.
+- 2026-12-30 — **a new address of the same source**: `www.sec.gov/Archives/edgar/data/<number>/<report>/`, and in it only `index.json` and a name that ends in `_htm.xml`.
+  The same reader, so the same contact line, pace, size limit and stop after a refusal. The mode "read" does not use it.
+- 2026-12-30 — a choice of the builder: the sum of the segments and the other items is laid beside the company's total of the same file; a difference is an
+  answer and is said, and a figure given twice with two values is counted and not used. The log holds counts only; names and amounts are in `segments.json`.
+- 2026-12-30 — **not run on the real files yet.** It waits for the security review of the new address.

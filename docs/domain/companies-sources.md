@@ -1,9 +1,9 @@
 ---
 id: companies-sources
 type: domain
-title: Companies — what the sources' own pages say (the SEC, filings.xbrl.org, SARAS, Anthropic's financial skills, New York University's industry data) and the US statutory tax rate, read on 2026-12-28 and 2026-12-29
+title: Companies — what the sources' own pages say (the SEC, filings.xbrl.org, SARAS, Anthropic's financial skills, New York University's industry data) and the US statutory tax rate, read on 2026-12-28 to 2026-12-30
 status: living
-updated: 2026-12-29
+updated: 2026-12-30
 related:
   - "[[intent]]"
   - "[[SPEC-0026-companies-stage-1]]"
@@ -61,7 +61,7 @@ five pages were saved whole, and the sentences of sections 1 to 3 that the proof
 - **Segments are not carried.** 0 of 33,058 figures of Microsoft, 0 of 25,528 of Walmart and 0 of 34,924 of Boeing name a segment. The
   service's page gives the reason: a fact must "Use a non-custom taxonomy (e.g. us-gaap, ifrs-full, dei, or srt)" and "Apply to the entire filing
   entity". So a figure a company files only under a name of its own, or only for a part of itself, is missing too. The owner's options
-  and our recommendation: [[companies-first-comparison]], "Segments". The page of the data sets says of them: "a new field 'segments' has been
+  and our recommendation: [[companies-first-comparison]], "Segments"; the report's own data file: section 9. The page of the data sets says of them: "a new field 'segments' has been
   added" (December 2024), and that they hold "the numeric data from the primary financial statements"; the data sets themselves were not opened.
 - **A company's record carries an industry code**: the fields `sic` and `sicDescription`. Microsoft 7372, Walmart 5331, Boeing 3721.
 - **Each figure carries its filing, form, period and filing date.** Its fields are `accn` (the filing's number), `form`, `start` and `end`
@@ -271,6 +271,64 @@ figure shown for comparison only) in the five industry playbooks (`ingest/compan
 **Not verified:** that the codes of his list are always those of the SEC's records (Applied Materials stands there under 3559);
 that his R&D, inventory and share-based pay hold exactly what our lines hold; his raw data come from
 commercial data services.
+
+## 9. A report's own data file (XBRL), and how it writes segments
+
+Read on **2026-12-30**. The question: the SEC's collected figures carry no segments (section 1); does the file of the single report? **By
+the rules below it must, when the company prints segments. That it does for Microsoft, Walmart and Boeing is not proven yet:** the
+proof asks for the three files (`ingest/companies/prove.py`, its last part) and has not run since this was added.
+
+**Where the file is.** `https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data` (through the page-reading tool):
+
+- The folder: "All the documents submitted for a given filing will be in this directory:", with "an intermediate accession-number
+  directory without dashes". So: `www.sec.gov/Archives/edgar/data/<company's number>/<report's number without dashes>/`.
+- Its list: "Directory browsing is allowed for CIK and accession-number directories." Each holds "index.json (a JSON structured
+  vision of the same content)". The fields inside `index.json` are from memory (`directory`, `item`, `name`, `size`).
+- The rules are those of section 2, word for word the same page: "Current max request rate: 10 requests/second."; "Please declare your
+  user agent in request headers:"; "Download only what you need and please moderate requests to minimize server load."
+
+**What it is called.** The SEC's "EDGAR XBRL Guide", November 2026
+(`https://www.sec.gov/files/edgar/filer-information/specifications/xbrl-guide.pdf`, read as text, not through a summary):
+
+- The company sends no separate data file: the figures are marked inside the report, and "EDGAR will not accept an Inline XBRL document that
+  includes a separate xBRL-XML document in the submission process". The marked documents are read together, "producing a single target
+  instance document". This is the file the SEC takes out itself.
+- A name of a file sent in has the form `[a-z0-9][a-z0-9\._-]*\.(htm,xml,xsd)` and is "32 characters or fewer".
+- **Seen, not written on a page we read:** the file taken out is named after the report, `x.htm` → `x_htm.xml`. Two folders were opened:
+  `…/data/1829118/000141057825000850/` (`tuya-20241231x20f.htm` of 4,385,908 bytes, `tuya-20241231x20f_htm.xml` of 3,030,284) and
+  `…/data/203596/000095017025067145/` (`wsbc-20250331.htm` of 8,925,953, `wsbc-20250331_htm.xml` of 12,994,996).
+- The report's name stands in the company's record that we already ask for (field `primaryDocument`; `msft-20260630.htm`, `wmt-20260131.htm`,
+  `ba-20251231.htm` in the answers of 2026-12-29). If the rule holds, one more request a company is enough, without the list.
+- The other files of a folder: `Financial_Report.xlsx` (the tables as sheets, 188,529 and 200,958 bytes) and `FilingSummary.xml`. No page we read describes
+  them, and a sheet holds labels, not axes. Not used.
+
+**How segments are written.** The accounting board's guide "Segment Reporting (After Adoption of Accounting Standards Update 2023-07)", version 1.0
+of January 27, 2025 (`https://xbrl.fasb.org/impguidance/SG1_TIG/segmentreporting.pdf`, read as text). It is a **draft for comment** and says of itself that it "is
+not authoritative"; whether a final version exists was not found (the board's page `https://www.fasb.org/segmentreporting_1` refused, 403, and was not asked again).
+
+- The segments axis is `StatementBusinessSegmentsAxis`. The members for a company's own segments are its own: "Extension member elements are entity specific".
+- "When there are no reconciling items between the segment amounts and consolidated totals, only the "Segments [Axis]" is intended to be used."
+- Otherwise two axes: the segment, and beside it `OperatingSegmentsMember` on `ConsolidationItemsAxis`.
+- Eliminations: `IntersegmentEliminationMember` on `ConsolidationItemsAxis`; "Generally, the value to be entered for the line-item element used with this member is a
+  negative value."
+- Corporate: `CorporateNonSegmentMember` on `ConsolidationItemsAxis`, "when corporate is not considered a segment. Values could be entered as positive or
+  negative values in XBRL." When corporate is a segment, it is a member of the segments axis.
+- Any other item: "extension member elements on the "Consolidation Items [Axis]" are intended to be used".
+- `OperatingSegmentsMember` alone "communicates the total segment amount": a subtotal, not one more part.
+- The check we use: "the "sum" of the values tagged with members on the "Consolidation Items [Axis]" should equal the consolidated total for that line-item element".
+- But: "Different line-item elements may be used for tagging the segment and consolidated amounts reported, and the reconciling items". So a profit by
+  segment can stand under another name than the company's operating income, and then our sum differs, which the reader says.
+- Products and countries have axes of their own (`ProductOrServiceAxis`, `StatementGeographicalAxis`, both seen with the prefix `srt` in filings a search showed).
+- A total has no axis at all: "The default member of a dimension MUST NOT appear in a <context>."
+  (`https://www.xbrl.org/specification/dimensions/rec-2012-01-25/dimensions-rec-2006-09-18+corrected-errata-2012-01-25-clean.html`, through the page-reading tool)
+
+**The other way, in bulk:** the SEC's "Financial Statement and Notes" data sets
+(`https://www.sec.gov/data-research/sec-markets-data/financial-statement-notes-data-sets`) hold "the text and detailed numeric information from all financial statements and
+their notes". "These data sets will be updated monthly." One month is large: 317.4 MB for November 2026, 53.48 MB for September. For a few
+companies the single file is the smaller load and comes the same day.
+
+**Not verified:** that the three files are there under the expected names; their sizes; whether each company's sums add up; how each
+writes its eliminations. The proof answers these.
 
 ## What this file does not hold
 

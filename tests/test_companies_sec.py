@@ -211,6 +211,20 @@ def test_no_wait_is_added_when_time_has_passed_and_a_short_sleep_is_repeated() -
     "https://data.sec.gov/submissions/../api/xbrl/frames/",
     "https://www.sec.gov/files/company_tickers_json",
     "https://www.sec.gov/Archives/edgar/data/1/",
+    "https://www.sec.gov/Archives/edgar/data/1/index.json",
+    "https://www.sec.gov/Archives/edgar/data/1/000000000126000001/",
+    sec.report_file(1, "0000000001-26-000001", "inv-20251231.htm"),  # the report itself, and every other file of its folder
+    sec.report_file(1, "0000000001-26-000001", "Financial_Report.xlsx"),
+    sec.report_file(1, "0000000001-26-000001", "../000000000126000002/a_htm.xml"),
+    sec.report_file(1, "0000000001-26-000001", "%2e%2e/a_htm.xml"),
+    sec.report_file(1, "0000000001-26-000001", "a_htm.xml?x=1"),
+    sec.report_file(1, "0000000001-26-000001", "a_htm.xml\n"),
+    sec.report_file(1, "0000000001-26-000001", "a.b_htm.xml"),
+    sec.report_file(1, "0000000001-26-000001", "a" * 61 + "_htm.xml"),
+    sec.report_file(1, "../0000000001", "index.json"),
+    sec.report_file(1, "000000000١-26-000001", "index.json"),  # a digit of another script
+    sec.report_file(0, "0000000001-26-000001", "index.json"),
+    sec.report_file(-1, "0000000001-26-000001", "index.json"),
     "https://efts.sec.gov/LATEST/search-index?q=x",
     "https://invented.example/",
     sec.company_facts(-1),
@@ -225,9 +239,11 @@ def test_no_other_address_is_asked(address: str) -> None:
 
 def test_the_addresses_it_needs_are_allowed() -> None:
     there = Sec()
-    for address in (sec.TICKERS, *sec.PAGES.values(), sec.submissions(789019), sec.company_facts(789019)):
+    folder = [sec.report_file(789019, "0000000011-26-000001", name) for name in ("index.json", "inv-20251231_htm.xml")]
+    assert folder[0] == "https://www.sec.gov/Archives/edgar/data/789019/000000001126000001/index.json"
+    for address in (sec.TICKERS, *sec.PAGES.values(), sec.submissions(789019), sec.company_facts(789019), *folder):
         there.reader.get(address)
-    assert {r.url.host for r in there.asked} == {"www.sec.gov", "data.sec.gov"} and len(there.asked) == len(sec.PAGES) + 3
+    assert {r.url.host for r in there.asked} == {"www.sec.gov", "data.sec.gov"} and len(there.asked) == len(sec.PAGES) + 5
 
 
 @pytest.mark.parametrize("to", ["https://invented.example/", "http://data.sec.gov/submissions/CIK0000000001.json", sec.submissions(2)])

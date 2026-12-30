@@ -11,6 +11,8 @@ a server's failure or silence stops this reader for good: every later question r
 FROM MEMORY, NOT FROM A PAGE WE READ: the addresses of the ticker list and of the two data services, and the names of the
 fields in their answers: of the ticker list and of a company's record in the last part of this file, of the figures in
 ingest/companies/figures.py; the proof's own questions are in ingest/companies/prove.py. Its first run shows whether they are right.
+The folder of a report and its list `index.json` are described on the SEC's page "accessing EDGAR data"; that the data file is named
+after the report ("x.htm" → "x_htm.xml") is seen in such folders and written on no page we read (docs/domain/companies-sources.md §9).
 """
 
 from __future__ import annotations
@@ -52,6 +54,8 @@ ALLOWED = tuple(map(re.compile, (
     *map(re.escape, (TICKERS, *PAGES.values())),
     r"https://data\.sec\.gov/submissions/CIK[0-9]{10}\.json",
     r"https://data\.sec\.gov/api/xbrl/companyfacts/CIK[0-9]{10}\.json",
+    # one report's folder: the list of its files, and the data file the SEC takes out of the report; no other file of it
+    r"https://www\.sec\.gov/Archives/edgar/data/[1-9][0-9]{0,9}/[0-9]{18}/(?:index\.json|[a-z0-9][a-z0-9_-]{0,59}_htm\.xml)",
 )))
 _EMAIL = re.compile(r"[^\s@<>()\[\],;:\"']+@[^\s@<>()\[\],;:\"']+")
 _ESCAPED = re.compile(r"\\+(?:u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|[nrt])")
@@ -103,6 +107,12 @@ def submissions(cik: int) -> str:
 
 def company_facts(cik: int) -> str:
     return f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
+
+
+def report_file(cik: int, accession: str, name: str) -> str:
+    """A file in the folder of one report; `accession` is the report's number as the SEC writes it, 0000000011-26-000001. The number
+    and the name come from an answer: what has another form makes an address the reader refuses."""
+    return f"https://www.sec.gov/Archives/edgar/data/{cik}/{accession.replace('-', '')}/{name}"
 
 
 # ── the reader ─────────────────────────────────────────────────────────────────────────────────────────────────────
