@@ -71,7 +71,7 @@ def newest(ticker: str, line: str, back: int = 0) -> tuple[str, str] | None:
 # ── the lines and their versions ───────────────────────────────────────────────────────────────────────────────────
 def test_the_new_lines_stand_in_the_registry_with_a_new_version_of_the_lines_and_of_the_mapping() -> None:
     lines = REGISTRY.lines
-    assert REGISTRY.version[0] == 7 and NAMES.version == 13
+    assert REGISTRY.version[0] == 7 and NAMES.version == 14
     assert [(lines[name].unit, lines[name].period, lines[name].statement) for name in (BASIC, DILUTED, INVESTMENTS, PENSION, INSIDE)] == [
         ("shares", "flow", "income"), ("shares", "flow", "income"), ("money", "date", "balance sheet"), ("money", "date", "balance sheet"), ("money", "flow", "income")]
     assert not any(lines[name].one_off for name in (BASIC, DILUTED, INVESTMENTS, PENSION, INSIDE))  # none is weighed by the tax rule
@@ -339,11 +339,11 @@ def test_only_the_lines_the_mapping_names_are_read_at_a_day_and_only_by_their_pl
 Y24, Y25 = (dt.date(2024, 1, 1), dt.date(2024, 12, 31)), (dt.date(2025, 1, 1), END)
 
 
-def years(*stands: dict[str, int], rule: registry.OperatingSum = RULE) -> list[tuple[Decimal, str, str] | None]:
+def years(*stands: dict[str, int], rule: registry.OperatingSum = RULE, held: tuple[int, ...] = ()) -> list[tuple[Decimal, str, str] | None]:
     """What the rule tells of each year of one file, the newest first."""
     periods = [(dt.date(2025 - back, 1, 1), dt.date(2025 - back, 12, 31)) for back in range(len(stands))]
     found = own_file.inside({period: {("own:" + tag[4:] if tag.startswith("own_") else "us-gaap:" + tag): Decimal(value) for tag, value in stand.items()}
-                             for period, stand in zip(periods, stands, strict=True)}, rule, NAMES)
+                             for period, stand in zip(periods, stands, strict=True)}, rule, NAMES, [periods[back][1] for back in held])
     return [found.get(period) for period in periods]
 
 
@@ -453,6 +453,44 @@ def test_the_income_from_equity_method_investments_is_told_by_the_same_sum() -> 
     assert told(**stand, OperatingIncomeLoss=180) is None  # and the rule of the gains says nothing of it
 
 
+FOUR_COSTS = {"Revenues": 1000, "CostOfRevenue": 400, "ResearchAndDevelopmentExpense": 150, "SellingAndMarketingExpense": 100, "GeneralAndAdministrativeExpense": 50}
+CLOSED_FOUR = "OperatingIncomeLoss - Revenues + CostOfRevenue + ResearchAndDevelopmentExpense + SellingAndMarketingExpense + GeneralAndAdministrativeExpense"
+
+
+def test_a_company_that_holds_equity_method_investments_and_names_no_income_from_them_is_told_by_a_sum_that_closes() -> None:
+    """Their income then stands in a line below operating income, under whatever name: nothing inside, with the warning that an amount
+    netted inside a cost would not be seen. Only where the report names the investments at that year's end, and never for the gains."""
+    assert EQUITY.held == "equity_method_investments" and RULE.held == ""
+    closed, open_ = FOUR_COSTS | {"OperatingIncomeLoss": 300}, FOUR_COSTS | {"OperatingIncomeLoss": 310}
+    assert years(closed, closed, rule=EQUITY, held=(0,)) == [(0, CLOSED_FOUR, EQUITY.outside), None]  # the older year: no investments named at its end
+    assert years(open_, rule=EQUITY, held=(0,)) == [None]  # a line we do not know stands in the sum: not proven
+    assert years(closed, rule=EQUITY) == [None]  # no investments held: nothing to tell
+    assert years(closed, held=(0,)) == [None]  # the rule of the gains has no such line
+    assert years({tag: value for tag, value in closed.items() if tag != "SellingAndMarketingExpense"}, rule=EQUITY, held=(0,)) == [None]
+    assert years(BOEING_2025, BOEING_2024, rule=EQUITY, held=(0, 1)) == [None, None]  # it names the income, and its sum closes only with a line of its own
+
+
+def test_selling_and_marketing_beside_general_and_administrative_is_one_more_way_of_single_costs() -> None:
+    stand = FOUR_COSTS | {"GainLossOnDispositionOfAssets": 40}
+    assert told(**stand, OperatingIncomeLoss=340) == (40, "GainLossOnDispositionOfAssets", "")
+    assert told(**stand, OperatingIncomeLoss=300) == (0, CLOSED_FOUR, RULE.outside)
+    goods = {("CostOfGoodsAndServicesSold" if tag == "CostOfRevenue" else tag): value for tag, value in stand.items()}
+    assert told(**goods, OperatingIncomeLoss=300) == (0, CLOSED_FOUR.replace("CostOfRevenue", "CostOfGoodsAndServicesSold"), RULE.outside)
+
+
+def test_the_investments_held_are_read_from_the_same_file_at_the_years_end_without_members() -> None:
+    def year(period: tuple[str, str], held: str, *members: tuple[str, str]) -> list[str]:
+        return [*(fact(value * 10**6, tag=f"us-gaap:{tag}", period=period) for tag, value in (FOUR_COSTS | {"OperatingIncomeLoss": 300}).items()),
+                fact(12_000 * 10**6, *members, tag=f"us-gaap:{held}", period=(period[1],))]
+
+    segment = ("us-gaap:StatementBusinessSegmentsAxis", "inv:OneMember")
+    report = segments.read(file(*year(Y2025, "EquityMethodInvestments"), *year(("2024-01-01", "2024-12-31"), "EquityMethodInvestments", segment),
+                                *year(("2023-01-01", "2023-12-31"), "LongTermInvestments")), CIK, None)
+    found = own_file.inside_operating_income(report, document("annual", "2026-02-01"), NAMES)
+    assert [(figure.line, f"{figure.end}", figure.value, figure.place, figure.note) for figure in found] == [
+        ("equity_method_income_inside", "2025-12-31", 0, CLOSED_FOUR, f"{EQUITY.outside}; {own_file.FROM_FILE}")]
+
+
 def test_the_amounts_of_each_year_of_a_file_are_told_from_the_whole_companys_amounts_of_that_year_only() -> None:
     def year(period: tuple[str, str], income: int, gain: int, *members: tuple[str, str]) -> list[str]:
         amounts = {"Revenues": 1000, "CostOfRevenue": 700, "SellingGeneralAndAdministrativeExpense": 150, "GainLossOnDispositionOfAssets": gain, "OperatingIncomeLoss": income}
@@ -549,3 +587,16 @@ def test_what_one_reading_found_in_the_files_is_gone_before_the_next_company_or_
     assert one.run(False, ()) == 0 and {figure.line for figure in one.own} == {PREFERRED, INSIDE}
     assert one.run(True, ()) == 0 and one.own == []
 
+
+
+def test_over_the_kinds_of_plan_only_pension_and_other_retirement_plans_are_added_never_another_member() -> None:
+    """The second review of 2026-12-30: a file may give one more member under the axis of plans (a subtotal, the plans of one country).
+    Added too, it would be counted twice. Only the two members named in the mapping are added; with neither of them there is no figure."""
+    other = ("us-gaap:RetirementPlanTypeAxis", "us-gaap:ForeignPlanMember")
+    both = [day_fact(1992 * 10**6, PLANS, tag=SURPLUS), day_fact(4213 * 10**6, RETIREES, tag=SURPLUS)]
+    assert [value for _, _, value, *_ in from_file(*both, day_fact(999 * 10**6, other, tag=SURPLUS))] == [6205]
+    assert from_file(day_fact(999 * 10**6, other, tag=SURPLUS)) == []
+    assert [value for _, _, value, *_ in from_file(both[0], day_fact(999 * 10**6, other, tag=SURPLUS))] == [1992]
+    assert NAMES.at_a_day["pension_surplus"].members == NAMES.at_a_day["pension_deficit_current"].members == (
+        "PensionPlansDefinedBenefitMember", "OtherPostretirementBenefitPlansDefinedBenefitMember")
+    assert NAMES.at_a_day[PREFERRED].members == ()  # the classes of shares are the company's own names: every one of them is added

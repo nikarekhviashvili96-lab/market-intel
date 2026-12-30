@@ -302,12 +302,45 @@ figures before the owner's answers to questions 5 to 7 of that specification; no
   above → rating, spread: 8.50 → Aaa/AAA 0.40%; 6.5 → Aa2/AA 0.55%; 5.5 → A1/A+ 0.70%; 4.25 → A2/A 0.78%; 3 → A3/A-
   0.89%; 2.5 → Baa2/BBB 1.11%; 2.25 → Ba1/BB+ 1.38%; 2 → Ba2/BB 1.84%; 1.75 → B1/B+ 2.75%; 1.5 → B2/B 3.21%; 1.25 →
   B3/B- 5.09%; 0.8 → Caa/CCC 8.85%; 0.65 → Ca2/CC 12.61%; 0.2 → C2/C 16.00%; below 0.2 → D2/D 19.00%. A second part
-  is "For financial service firms".
+  is "For financial service firms". The page's own bounds, read again from the saved copy on 2026-12-30: the columns
+  are headed "If interest coverage ratio is > … ≤ to", and the rows are printed as "-100000 0.199999 D2/D", "0.2 0.649999
+  C2/C", "0.65 0.799999 Ca2/CC" … "6.5 8.499999 Aa2/AA", "8.5 100000 Aaa/AAA": each row ends just under the next bound,
+  so the heading and the numbers disagree about a cover exactly at a bound. Our rule follows the numbers: the bound
+  itself belongs to the row that starts there.
 
 **Not verified:** how "large" is drawn (the page does not say; a table for smaller firms is not on it); which of the
 five premiums he himself uses in a valuation; how the unlevered beta was corrected for cash; that our industry groups
 of §8 match the rows of the beta table for each of the ten companies; the monthly file. His raw data come from
 commercial data services.
+
+### One group of the beta table for each of the ten companies: confirmed by the owner on 2026-12-30
+
+"I confirm the ten as you propose, with Amazon as Software (System & Application), because the cloud earns much of its profit.
+Beside Amazon's beta the page says in one sentence that it is two businesses, and gives the beta of Retail (General) for
+comparison." — **owner**, 2026-12-30. The proposal had Amazon under Retail (General), the group of Damodaran's own list of
+companies (`https://pages.stern.nyu.edu/~adamodar/pc/datasets/indname.xlsx`, read 2026-12-30 for PLAN-0018 T0); for the other
+nine the confirmed group is the group of that list. The figures are the rows of
+`https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/Betas.html` ("Data used is as of January 2026"), read again on
+2026-12-30, as printed. The valuation takes the column **"Unlevered beta corrected for cash"** (SPEC-0027 §4c); the column
+"Unlevered beta" stands beside it here because the two differ. The file in force is `ingest/valuation_inputs/settings.json`
+(version 2); a group that is not confirmed there gives no beta.
+
+| Company | Group, as printed | Unlevered beta corrected for cash | Unlevered beta | Number of firms |
+|---|---|---|---|---|
+| MSFT | Software (System & Application) | 1.25 | 1.23 | 309 |
+| WMT | Retail (General) | 0.78 | 0.76 | 23 |
+| BA | Aerospace/Defense | 0.87 | 0.85 | 79 |
+| AAPL | Computers/Peripherals | 1.32 | 1.31 | 36 |
+| GOOGL | Software (Entertainment) | 1.02 | 1.01 | 77 |
+| AMZN | Software (System & Application) | 1.25 | 1.23 | 309 |
+| META | Software (Entertainment) | 1.02 | 1.01 | 77 |
+| NVDA | Semiconductor | 1.50 | 1.49 | 66 |
+| TSLA | Auto & Truck | 1.31 | 1.27 | 33 |
+| PG | Household Products | 0.74 | 0.72 | 110 |
+
+Amazon's second group, shown beside its beta for comparison and never used in a calculation: Retail (General), 0.78 corrected
+for cash (0.76 uncorrected), 23 firms. **Not verified:** the points of the paragraph above this heading; no beta was compared
+with a second source.
 
 ## 10. A report's own data file (XBRL), and how it writes segments
 
