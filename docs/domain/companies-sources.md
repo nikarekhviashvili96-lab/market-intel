@@ -275,8 +275,8 @@ commercial data services.
 ## 9. A report's own data file (XBRL), and how it writes segments
 
 Read on **2026-12-30**. The question: the SEC's collected figures carry no segments (section 1); does the file of the single report? **By
-the guide below it should, when the company prints segments; the guide is a draft and binds nobody. That it does for Microsoft, Walmart and Boeing is not proven yet:** the
-proof asks for the three files (`ingest/companies/prove.py`, its last part) and has not run since this was added.
+the guide below it should, when the company prints segments; the guide is a draft and binds nobody.**
+**It does, for Microsoft, Walmart and Boeing** (run 52682456863, 2026-12-30): [[companies-first-comparison]], "The proof of 2026-12-30".
 
 **Where the file is.** `https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data` (through the page-reading tool):
 
@@ -327,8 +327,11 @@ not authoritative"; whether a final version exists was not found (the board's pa
 their notes". "These data sets will be updated monthly." One month is large: 317.4 MB for November 2026, 53.48 MB for September. For a few
 companies the single file is the smaller load and comes the same day.
 
-**Not verified:** that the three files are there under the expected names; their sizes; whether each company's sums add up; how each
-writes its eliminations. The proof answers these.
+**Seen in the run of 2026-12-30:** the three files stood under the expected names (10.9, 1.9 and 3.8 MB). Microsoft uses the segments axis alone, Walmart
+and Boeing both axes. For the part outside the segments both use a member of their own, not one of the list. Boeing puts the sales between
+segments on `IntersegmentEliminationMember` beside the segment, as a positive number: they are no elimination to add.
+
+**Not verified:** quarterly files, older reports, and any other company.
 
 ## What this file does not hold
 
