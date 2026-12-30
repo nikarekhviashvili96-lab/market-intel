@@ -9,7 +9,7 @@ import { NOT_CALCULATED, upper } from "./words";
 /** Whether /companies/compare exists (PLAN-0017 T8 built it): its address is `compareHref`, which lib/companies/compare.ts `parseChoice` reads. */
 export const COMPARE_PAGE: boolean = true;
 
-export type PeerColumn = { id: string; /** The ticker, or the name of a company without one. */ short: string; name: string; href: string; end: string };
+export type PeerColumn = { id: string; /** The ticker, or the name of a company without one. */ short: string; ticker: string | null; name: string; href: string; end: string };
 export type PeerCell = { text: string; value: number | null; reason: string | null; best: boolean; detail: Detail };
 export type PeerRow = { id: string; label: string; words: string; cells: PeerCell[] };
 export type Peers = {
@@ -74,7 +74,7 @@ export function buildPeers(own: Stored, page: Page, rows: PeerRows): Peers {
     company: own.company.id,
     columns: all.map((one) => {
       const end = one.page.years.at(-1)?.end;
-      return { id: one.company.id, short: short(one), name: one.company.name, href: `/companies/${encodeURIComponent(one.company.ticker ?? one.company.id)}`, end: end ? formatAxisDate(end) : "not read yet" };
+      return { id: one.company.id, short: short(one), ticker: one.company.ticker, name: one.company.name, href: `/companies/${encodeURIComponent(one.company.ticker ?? one.company.id)}`, end: end ? formatAxisDate(end) : "not read yet" };
     }),
     period: ends.size === 1 ? (page.years.at(-1)?.name ?? null) : null,
     rows: table.map(({ cells, ...row }) => ({ ...row, cells: cells.map(({ text, value, reason, best: top, detail }) => ({ text, value, reason, best: top, detail })) })),

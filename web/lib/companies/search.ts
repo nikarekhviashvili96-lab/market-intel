@@ -1,0 +1,35 @@
+// The companies suggested while the owner types (SPEC-0026 REQ-2602; the owner's order of 2026-12-30): only tickers of a list the site
+// has stored itself (companies.listings, filled by the job), so no outside service hears what is typed. Eight at most, in the order the
+// database gives: the ticker, the start of the name, the start of a word of it. `source` names the list; today there is the SEC's alone.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { CompanyAnswer } from "./ask";
+import { linkOf } from "./list";
+import { schema } from "./load";
+
+const MOST_LETTERS = 40;
+type Row = { source: string; ticker: string; name: string; exchange: string | null; site_id: string | null; site_ticker: string | null };
+
+/** What is typed, as it may reach the database: letters, digits and single spaces; everything else only parts two words. */
+export const cleanQuery = (raw: unknown): string =>
+  typeof raw === "string" ? raw.slice(0, MOST_LETTERS).toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim() : "";
+
+/** Before the migration has run there is no such function: then nothing is suggested, and the box works by the ticker as before. */
+const NOT_THERE = ["PGRST202", "42883"];
+
+export async function searchCompanies(supabase: SupabaseClient, raw: unknown): Promise<CompanyAnswer> {
+  const typed = cleanQuery(raw);
+  if (!typed) return { ok: true, suggestions: [] };
+  const { data, error } = await schema(supabase).rpc("search_listings", { p_query: typed });
+  if (error && NOT_THERE.includes(error.code)) return { ok: true, suggestions: [] };
+  if (error || !Array.isArray(data)) return { ok: false, message: "No suggestions just now: the stored list could not be read. Type the full ticker and press Add." };
+  return {
+    ok: true,
+    suggestions: (data as Row[]).map((row) => ({
+      source: row.source,
+      symbol: row.ticker,
+      name: row.name,
+      exchange: row.exchange,
+      site: row.site_id ? { href: linkOf({ id: row.site_id, name: row.name, ticker: row.site_ticker }).href, ticker: row.site_ticker } : null,
+    })),
+  };
+}

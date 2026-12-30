@@ -125,6 +125,17 @@ describe("the block on the page", () => {
     expect(peers.failed).toEqual(["ZZTOOL: Revenue growth over one year, Return on operating assets, plain", "ZZBOLT: Operating margin"]);
     expect(block.querySelector('[data-testid="peers-failed"]')!.textContent).toContain("never marked as best");
   });
+  it("every company has its tile, in the table's heads and on the phone's buttons; one without a ticker has initials and no picture", async () => {
+    const { block } = await opened({ ...six, company_list: six.company_list.map((c) => (c.ticker === "ZZPUMP" ? { ...c, ticker: null } : c)) });
+    const tiles = (all: NodeListOf<Element>) => [...all].map((el) => [el.querySelectorAll("[data-logo]").length, el.querySelectorAll("img").length]);
+    const heads = tiles(block.querySelectorAll('thead th[scope="col"]:not(:first-child)'));
+    expect(heads).toHaveLength(7);
+    expect(heads.filter(([tile]) => tile !== 1)).toEqual([]);
+    expect(heads.filter(([, picture]) => picture === 0)).toHaveLength(1);
+    const buttons = tiles(block.querySelectorAll("button[aria-pressed]"));
+    expect(buttons.length).toBeGreaterThan(0);
+    expect(buttons.filter(([tile]) => tile !== 1)).toEqual([]);
+  });
   it("every value is a stored one, with its own report; an empty cell gives its reason behind a tap", async () => {
     const { peers, page, block } = await opened(six);
     const stored = new Set(six.measures_current.map((m) => m.value));
@@ -144,10 +155,10 @@ describe("the block on the page", () => {
     const { peers, block } = await opened(six);
     expect(peers.period).toBeNull();
     expect(peers.columns.map((c) => c.end).slice(0, 4)).toEqual(["Jun 2026", "Jun 2026", "Dec 2025", "Sep 2026"]);
-    expect(block.querySelectorAll("thead th")[3].textContent).toBe("ZZBOLTDec 2025");
+    expect(block.querySelectorAll("thead th")[3].textContent).toBe("IBZZBOLTDec 2025");
     const same = await opened(chosen("ZZGEAR", "ZZPUMP"));
     expect(same.peers.period).toBe("Fiscal 2026, ended Jun 30, 2026");
-    expect(same.block.querySelectorAll("thead th")[2].textContent).toBe("ZZGEAR");
+    expect(same.block.querySelectorAll("thead th")[2].textContent).toBe("IGZZGEAR");
   });
   it("three on the site: those three, and that one is missing; none: the sentence, no table", async () => {
     const three = await opened(withPeers(companiesTables(), 3));

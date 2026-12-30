@@ -16,6 +16,22 @@ export function cleanTicker(raw: unknown): string | null {
   return TYPED.test(text) ? text.toUpperCase() : null;
 }
 
+/** The SEC and the stored rows write BRK-B where a person may write BRK.B. */
+export const sameTicker = (ticker: string): string => ticker.toUpperCase().replaceAll(".", "-");
+/** Whether a suggestion has exactly the ticker typed. */
+export const sameListing = (typed: string, symbol: string): boolean => sameTicker(typed.trim()) === sameTicker(symbol);
+
+export type CompanySuggestion = {
+  source: string;
+  symbol: string;
+  name: string;
+  /** Null when the list names none. */
+  exchange: string | null;
+  /** The page of the company when it is on the site already, and the ticker it has there. */
+  site: { href: string; ticker: string | null } | null;
+};
+export type CompanyAnswer = { ok: true; suggestions: CompanySuggestion[] } | { ok: false; message: string };
+
 export type CompanyLink = { href: string; name: string };
 /** The line under the box. `left`: the milliseconds the list still looks again by itself; null when nothing is on its way. */
 export type Said = { text: string; link: CompanyLink | null; bad: boolean; left: number | null };

@@ -427,7 +427,7 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
       test.setTimeout(120_000);
       await logIn(page);
       await page.goto("/companies");
-      const box = page.getByRole("textbox", { name: "Ticker" });
+      const box = page.getByRole("combobox", { name: "Ticker or company" });
       const button = page.getByRole("button", { name: "Add", exact: true });
       const said = page.getByTestId("add-said");
       const rows = page.getByTestId("company-row");
@@ -505,6 +505,39 @@ for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as c
   });
 }
 
+for (const [width, height, phone] of [[375, 812, true], [1440, 900, false]] as const) {
+  test.describe(`search, ${width} px`, () => {
+    test.use({ viewport: { width, height }, isMobile: phone, hasTouch: phone, deviceScaleFactor: phone ? 2 : 1 });
+    test.afterEach(() => fetch(`${FAKE_URL}/__fake/reset?quiet=1`, { method: "POST" }));
+
+    test(`search a company at ${width} px: the suggestions, and one that is on the site opens`, async ({ page }) => {
+      test.setTimeout(60_000);
+      await logIn(page);
+      const cik = ((await (await fetch(`${FAKE_URL}/__fake/companies`, { method: "POST", body: "{}" })).json()) as { tool: string }).tool;
+      await put({ listings: [
+        ["ZZTOOL", "INVENTED TOOLS COMPANY", "NYSE", cik], ["ZZTOOLP", "INVENTED TOOLS COMPANY", "NYSE", cik],
+        ["ZZMICRO", "INVENTED MICRO DEVICES AND VERY LONG NAMES INTERNATIONAL HOLDINGS CORP /DE/", "Nasdaq", "990501"], ["ZZOTC", "INVENTED OVER THE COUNTER INC", null, "990502"],
+      ] });
+      await page.goto("/companies");
+      const box = page.getByRole("combobox", { name: "Ticker or company" });
+      await expect(page.getByRole("button", { name: "Add", exact: true })).toBeEnabled();
+      await box.fill("invented");
+      const found = page.getByRole("option");
+      await expect(found).toHaveCount(4);
+      await expect(found.nth(0)).toContainText("On the site");
+      await expect(found.nth(1), "the other share class of it").toContainText("On the site");
+      await expect(found.nth(2)).not.toContainText("On the site");
+      for (let i = 0; i < 4; i++) await expect(found.nth(i).locator("[data-logo]")).toBeVisible();
+      expect((await found.nth(0).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      expect(await sideways(page)).toBe(0);
+      await look(page, "search", width, { scan: BOTH, whole: false });
+      await box.press("ArrowDown");
+      await box.press("Enter");
+      await page.waitForURL((u) => u.pathname === PAGE);
+    });
+  });
+}
+
 test("a viewer sees no box, and the route that adds is not there for him", async ({ page }) => {
   await logIn(page);
   await be("viewer");
@@ -512,6 +545,8 @@ test("a viewer sees no box, and the route that adds is not there for him", async
     const answer = await page.context().request.fetch("/api/companies/add", { method, data: method === "POST" ? { ticker: "ZZNEW" } : undefined });
     expect([answer.status(), await answer.json()], method).toEqual([404, { error: "Not found." }]);
   }
+  const search = await page.context().request.get("/api/companies/search?q=invented");
+  expect([search.status(), await search.json()]).toEqual([404, { error: "Not found." }]);
   expect((await put({})).additions).not.toContain("ZZNEW");
   expect(await (await page.context().request.get("/companies")).text()).not.toContain("add-company");
 });

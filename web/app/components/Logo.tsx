@@ -59,9 +59,11 @@ function Circle({ label, srcs, size, optimized, className, from }: { label: stri
 
 /** A ticker's logo — the one component every page uses for it (Watchlist, Portfolios, Overview, the company page), with
  *  the profile from lib/logos.ts logoProfileOf: `profile` (website, fund issuer) ties it to the company, `name` gives
- *  the initials. `data-logo-from` names the sources it tries, in order ("website issuer fmp"; empty: initials only). */
-export function TickerLogo({ ticker, name, profile, size = 28, className }: { ticker: string; name?: string | null; profile?: LogoProfile; size?: number; className?: string }) {
-  const sources = logoSources(ticker, profile);
+ *  the initials. `data-logo-from` names the sources it tries, in order ("website issuer fmp"; empty: initials only).
+ *  `pictured={false}`: the initials alone, and no picture is asked for — a list that changes with every letter typed would
+ *  spend one request of the image route on each company passed over. */
+export function TickerLogo({ ticker, name, profile, size = 28, className, pictured = true }: { ticker: string; name?: string | null; profile?: LogoProfile; size?: number; className?: string; pictured?: boolean }) {
+  const sources = pictured ? logoSources(ticker, profile) : [];
   const srcs = sources.map((s) => s.src);
   return (
     <Circle

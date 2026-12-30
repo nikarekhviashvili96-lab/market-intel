@@ -3,10 +3,10 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const router = vi.hoisted(() => ({ refresh: vi.fn() })); // one object, as Next's own
+const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() })); // one object, as Next's own
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 import AddCompany from "@/app/companies/AddCompany";
-import { BAD_TICKER, type Said } from "@/lib/companies/ask";
+import { BAD_TICKER, type CompanySuggestion, type Said } from "@/lib/companies/ask";
 import { listRows, saidOf } from "@/lib/companies/list";
 import type { CompanyRow, Listed, Reading } from "@/lib/companies/load";
 
@@ -14,11 +14,14 @@ const NOW = new Date("2026-12-29T18:00:00Z");
 const WAITS: Said = { text: "ZZNEW waits.", link: null, bad: false, left: 60_000 };
 const DONE: Said = { text: "ZZNEW is on the site.", link: { href: "/companies/ZZNEW", name: "Invented New Company" }, bad: false, left: null };
 let answer: Response;
-let sent: [string, RequestInit][];
+let sent: [string, RequestInit][]; // without the questions of the search
+let asked: string[]; // what the search was asked
+let known: CompanySuggestion[];
+const box = () => screen.getByRole("combobox", { name: "Ticker or company" }) as HTMLInputElement;
 const line = () => screen.getByTestId("add-said");
 const pass = (seconds: number) => act(() => vi.advanceTimersByTimeAsync(seconds * 1000));
 async function press(ticker: string) {
-  fireEvent.change(screen.getByRole("textbox", { name: "Ticker" }), { target: { value: ticker } });
+  fireEvent.change(box(), { target: { value: ticker } });
   await act(async () => { fireEvent.submit(screen.getByTestId("add-company")); });
   await pass(0);
 }
@@ -27,10 +30,18 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
   router.refresh.mockClear();
+  router.push.mockClear();
+  [asked, known] = [[], []];
   sent = [];
   answer = Response.json({ started: true }, { status: 202 });
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
-  vi.stubGlobal("fetch", vi.fn(async (address: string, init: RequestInit) => { sent.push([address, init]); return answer.clone(); }));
+  vi.stubGlobal("fetch", vi.fn(async (address: string, init: RequestInit) => {
+    if (address.startsWith("/api/companies/search?q=")) {
+      asked.push(decodeURIComponent(address.split("=")[1]));
+      return Response.json({ ok: true, suggestions: known });
+    }
+    sent.push([address, init]); return answer.clone();
+  }));
 });
 afterEach(() => {
   cleanup();
@@ -42,10 +53,10 @@ afterEach(() => {
 describe("one press", () => {
   it("sends the ticker alone, empties the box and has the list read again", async () => {
     render(<AddCompany said={null} />);
-    expect(line().textContent).toContain("A US company by its ticker, at most ten new ones a day.");
+    expect(line().textContent).toContain("A US company by its ticker or its name, at most ten new ones a day.");
     await press(" msft ");
     expect(sent.map(([address, init]) => [address, init.method, init.body])).toEqual([["/api/companies/add", "POST", '{"ticker":"MSFT"}']]);
-    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("");
+    expect(box().value).toBe("");
     expect(router.refresh).toHaveBeenCalledOnce();
   });
 
@@ -53,7 +64,7 @@ describe("one press", () => {
     render(<AddCompany said={null} />);
     await press("not a ticker");
     expect([line().textContent, line().getAttribute("role"), sent.length]).toEqual([BAD_TICKER, "alert", 0]);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Z" } });
+    fireEvent.change(box(), { target: { value: "Z" } });
     expect(line().getAttribute("role")).toBe("status");
   });
 
@@ -62,7 +73,7 @@ describe("one press", () => {
     answer = Response.json({ error: "Why not." }, { status: 429 });
     await press("ZZNEW");
     expect([line().textContent, line().getAttribute("role")]).toEqual(["Why not.", "alert"]);
-    expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("ZZNEW");
+    expect(box().value).toBe("ZZNEW");
     answer = Response.json({ error: "ZZTOOL is already on the site.", link: { href: "/companies/ZZTOOL", name: "Invented Tools Company" } }, { status: 409 });
     await press("ZZTOOL");
     expect([line().textContent, line().getAttribute("role")]).toEqual(["ZZTOOL is already on the site. Open Invented Tools Company", "status"]);
@@ -79,6 +90,66 @@ describe("one press", () => {
     expect(line().textContent).toBe("GitHub did not accept the start.");
     rerender(<AddCompany said={DONE} />);
     expect(line().textContent).toBe("ZZNEW is on the site. Open Invented New Company");
+  });
+});
+
+describe("search while typing (the owner's order of 2026-12-30)", () => {
+  const TOOLS: CompanySuggestion = { source: "sec", symbol: "ZZTOOL", name: "INVENTED TOOLS CO", exchange: "NYSE", site: { href: "/companies/ZZTOOL", ticker: "ZZTOOL" } };
+  const NEW: CompanySuggestion = { source: "sec", symbol: "ZZ-N", name: "INVENTED NEW CORP", exchange: null, site: null };
+  const type = async (text: string) => {
+    fireEvent.change(box(), { target: { value: text } });
+    await pass(0.3);
+  };
+
+  it("shows the name, ticker and exchange; one on the site is marked, and it alone has a picture asked for", async () => {
+    known = [TOOLS, NEW];
+    render(<AddCompany said={null} />);
+    await type("invented");
+    expect(asked).toEqual(["invented"]);
+    const rows = screen.getAllByRole("option");
+    expect(rows.map((row) => row.textContent)).toEqual(["ITINVENTED TOOLS COZZTOOL · NYSEOn the site", "INVENTED NEW CORPZZ-N"].map((text, i) => (i ? `IN${text}` : text)));
+    expect(rows.map((row) => [row.querySelector("[data-logo]") !== null, row.querySelectorAll("img").length])).toEqual([[true, 1], [true, 0]]);
+  });
+
+  it("a click on one that is on the site opens its page and asks for nothing", async () => {
+    known = [TOOLS, NEW];
+    render(<AddCompany said={null} />);
+    await type("invented");
+    await act(async () => { fireEvent.click(screen.getAllByRole("option")[0]); });
+    expect([router.push.mock.calls, sent]).toEqual([[["/companies/ZZTOOL"]], []]);
+  });
+
+  it("the arrows and Enter take another one, which is asked for by its ticker", async () => {
+    known = [TOOLS, NEW];
+    render(<AddCompany said={null} />);
+    await type("invented");
+    for (const name of ["ArrowDown", "ArrowDown"]) fireEvent.keyDown(box(), { key: name });
+    expect(box().getAttribute("aria-activedescendant")).toBe(screen.getAllByRole("option")[1].id);
+    await act(async () => { fireEvent.keyDown(box(), { key: "Enter" }); });
+    expect(sent.map(([, init]) => init.body)).toEqual(['{"ticker":"ZZ-N"}']);
+  });
+
+  it("Enter before the search has answered waits for it: a name is never asked for as a ticker", async () => {
+    known = [TOOLS, NEW];
+    render(<AddCompany said={null} />);
+    await press("invented");
+    expect([sent, asked]).toEqual([[], ["invented"]]);
+    expect(screen.getByTestId("search-note").textContent).toBe("No company has the ticker INVENTED: choose one of these.");
+    expect(screen.getAllByRole("option")).toHaveLength(2);
+  });
+
+  it("the ticker typed in full, with a dot too, is that company", async () => {
+    known = [NEW];
+    render(<AddCompany said={null} />);
+    await press("zz.n");
+    expect(sent.map(([, init]) => init.body)).toEqual(['{"ticker":"ZZ-N"}']);
+  });
+
+  it("without a stored list the box works by the ticker as before", async () => {
+    render(<AddCompany said={null} />);
+    await press("zznew");
+    expect(sent.map(([, init]) => init.body)).toEqual(['{"ticker":"ZZNEW"}']);
+    expect(screen.queryByRole("listbox")).toBeNull();
   });
 });
 
