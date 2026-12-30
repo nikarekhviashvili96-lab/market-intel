@@ -3,8 +3,9 @@ id: companies-sources
 type: domain
 title: Companies — what the sources' own pages say (the SEC, filings.xbrl.org, SARAS, Anthropic's financial skills, New York University's industry data) and the US statutory tax rate, read on 2026-12-28 and 2026-12-29
 status: living
-updated: 2026-12-29
+updated: 2026-12-30
 related:
+  - "[[SPEC-0027-companies-stage-2-valuation]]"
   - "[[intent]]"
   - "[[SPEC-0026-companies-stage-1]]"
   - "[[PLAN-0017-companies-stage-1]]"
@@ -270,6 +271,42 @@ figure shown for comparison only) in the five industry playbooks (`ingest/compan
 
 **Not verified:** that the codes of his list are always those of the SEC's records (Applied Materials stands there under 3559);
 that his R&D, inventory and share-based pay hold exactly what our lines hold; his raw data come from
+commercial data services.
+
+## 9. Inputs for a cost of capital: Damodaran's pages on the equity risk premium, betas and default spreads
+
+Read on **2026-12-30** for [[SPEC-0027-companies-stage-2-valuation]]: each page fetched once by a plain request with a
+generic client name, saved, its tags stripped by a script and the text read directly, not through a tool's summary.
+The terms are those of §8 (the same site: "an open site", the source named, not sold). Nothing is built on these
+figures before the owner's answers to questions 5 to 7 of that specification; no figure below is stored anywhere yet.
+
+- **Equity risk premium.** `https://pages.stern.nyu.edu/~adamodar/New_Home_Page/home.htm`: "Implied ERP on December 1,
+  2026 = 4.62% (Trailing 12 month, with adjusted payout); 3.97% (Trailing 12 month cash yield); 6.08% (Average CF yield
+  last 10 years); 3.58% (Net cash yield); 3.55% (Normalized Earnings & Payout) (with the US treasury rate of 4.96% used
+  as the riskfree rate in US dollars; increase each of the premiums by the default spread (0.22%)for the US, if you are
+  netting that out of the treasury to get to an adjusted dollar riskfree rate of 4.74%)". The page links a file of the
+  premium by month, `…/pc/implprem/ERPbymonth.xlsx` (not opened). The yearly table,
+  `…/New_Home_Page/datafile/histimpl.html` ("Date : January 2026"), ends with the row for 2025: T.Bond rate 4.18%,
+  "Implied ERP (FCFE)" 4.23%.
+- **Betas by industry.** `…/New_Home_Page/datafile/Betas.html`, "Betas by Sector (US)", "Data used is as of January
+  2026", "Data Used : Multiple data services". Columns: "Industry Name", "Number of firms", "Beta", "D/E Ratio",
+  "Effective Tax rate", "Unlevered beta", "Cash/Firm value", "Unlevered beta corrected for cash", "HiLo Risk",
+  "Standard deviation of equity", "Standard deviation in operating income (last 10 years)". Two rows as printed:
+  "Aerospace/Defense 79 0.95 15.56% 11.58% 0.85 2.61% 0.87"; "Software (System & Application) 309 1.28 5.58% 5.51% 1.23
+  1.83% 1.25". The number of firms differs from the list of §8 (5,994 US companies; there Software has 173 under one
+  code): the rows are groups, not industry codes.
+- **Default spreads by interest cover.** `…/New_Home_Page/datafile/ratings.html`, "Ratings, Interest Coverage Ratios
+  and Default Spread", "Data used is as of January 2026": "This is a table that relates the interest coverage ratio of
+  a firm to a "synthetic" rating and a default spread that goes with that rating … Adding that number to a riskfree
+  rate should yield the pre-tax cost of borrowing for a firm." The part "For large non-financial service firms", cover
+  above → rating, spread: 8.50 → Aaa/AAA 0.40%; 6.5 → Aa2/AA 0.55%; 5.5 → A1/A+ 0.70%; 4.25 → A2/A 0.78%; 3 → A3/A-
+  0.89%; 2.5 → Baa2/BBB 1.11%; 2.25 → Ba1/BB+ 1.38%; 2 → Ba2/BB 1.84%; 1.75 → B1/B+ 2.75%; 1.5 → B2/B 3.21%; 1.25 →
+  B3/B- 5.09%; 0.8 → Caa/CCC 8.85%; 0.65 → Ca2/CC 12.61%; 0.2 → C2/C 16.00%; below 0.2 → D2/D 19.00%. A second part
+  is "For financial service firms".
+
+**Not verified:** how "large" is drawn (the page does not say; a table for smaller firms is not on it); which of the
+five premiums he himself uses in a valuation; how the unlevered beta was corrected for cash; that our industry groups
+of §8 match the rows of the beta table for each of the ten companies; the monthly file. His raw data come from
 commercial data services.
 
 ## What this file does not hold
