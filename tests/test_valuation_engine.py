@@ -733,7 +733,9 @@ def test_no_input_makes_the_engine_raise():
     for i in ids:
         for g in GARBAGE:
             for case, year in (("all", None), ("base", None), ("base", 2), ("moon", None), ("base", "two")):
-                a = value(Request(figures=e2_figures(price="20"), settings=E2_SETTINGS, values=tuple(
+                # with a price only for the first three kinds of garbage: the search for the implied driver runs then
+                priced = e2_figures(price="20") if g in GARBAGE[:3] else e2_figures()
+                a = value(Request(figures=priced, settings=E2_SETTINGS, values=tuple(
                     suggestions(E2_SHARED, E2_DRIVERS) + [InputValue(i, g, whose="mine", case=case, year=year)])))
                 to_plain(a)
     for g in GARBAGE:

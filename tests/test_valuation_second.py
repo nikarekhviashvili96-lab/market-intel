@@ -5,6 +5,7 @@ independent review of the first spell. The expected figures are the specificatio
 from __future__ import annotations
 
 import ast
+from dataclasses import replace
 from decimal import Decimal as D
 
 import pytest
@@ -382,3 +383,143 @@ def test_ten_years_against_the_reviewers_own_calculation():
     assert numbers.text(c.per_share_balance_day.exact, 10) == "124.3820920704"
     assert numbers.text(c.per_share_price_day.exact, 10) == "129.8676006308"
     assert c.operating.used.exact == c.operating.mid_year.exact and len(c.years) == 10
+
+
+# ------------------------------------------------------------------------- §4g: what the price implies
+def priced(*changes, price="25", driver="growth", **more):
+    return e2(*changes, figures=e2_figures(price=price), settings=replace(E2_SETTINGS, implied_driver=driver), **more)
+
+
+@pytest.mark.parametrize("driver,price,shown", [("growth", "25", "17.0"), ("growth", "15", M + "3.8"),
+                                                ("margin", "25", "23.1"), ("margin", "12", "12.5")])
+def test_identity_7_the_implied_driver_put_back_gives_the_price(driver, price, shown):
+    i = priced(price=price, driver=driver).implied
+    assert (i.driver, i.outcome, [x.text for x in i.solutions]) == (driver, "one", [shown])
+    back = base(priced((driver, str(i.solutions[0].exact), "base"), price=price, driver=driver))
+    assert abs(back.per_share_price_day.exact - D(price)) < D("0.005")  # to within half a cent
+    assert back.difference.text == "0.0"
+
+
+def test_the_implied_growth_in_its_three_fixed_forms(monkeypatch):
+    one = priced().implied
+    assert one.sentence == ("At 25.00 dollars the price equals our value if revenue grows 17.0% a year for three "
+                            "years, the other assumptions unchanged; the Base assumption is 10.0%.")
+    assert (one.low.text, one.high.text, one.base.text, one.between) == (M + "20.0", "60.0", "10.0", None)
+    none = priced(price="1000").implied
+    assert (none.outcome, none.solutions) == ("none", ())
+    assert none.sentence == "No growth rate between \u221220% and +60% gives today's price with the other assumptions at Base"
+    assert (none.value_at_low.text, none.value_at_high.text) == ("9.56", "59.45")  # the values at both ends
+    from ingest.valuation import around
+
+    def two_roots(self, growth=None, margin=None, cost=None, forever=None):
+        return None if growth is None else 25 + (growth - D("3.14")) * (growth - 41) / 100
+
+    monkeypatch.setattr(around.Around, "again", two_roots)
+    several = priced().implied
+    assert (several.outcome, [x.text for x in several.solutions], several.between) == (
+        "several", ["3.1", "41.0"], "below")
+    assert several.sentence == ("Two growth rates give today's price with the other assumptions at Base: 3.1% and "
+                                "41.0%. Between them our value is below the price")
+
+
+def test_the_implied_driver_is_bases_as_used_and_says_when_there_is_no_price():
+    assert priced(("growth", "12", "base")).implied.base.text == "12.0"
+    assert priced(("growth", "12", "bull")).implied.base.text == "10.0"
+    moved = priced(("wacc_direct", "8")).implied  # the other assumptions as Base uses them, mine included
+    assert moved.solutions[0].exact < priced().implied.solutions[0].exact
+    nothing = e2().implied
+    assert (nothing.outcome, nothing.solutions, nothing.sentence) == ("no stored price", (), "no stored price")
+    no_day = e2(figures=e2_figures(price="25", price_day=None)).implied
+    assert (no_day.outcome, no_day.solutions) == ("no day of the price", ())
+    assert priced(("growth", "-100", "base")).implied is None  # Base refused: nothing to search
+    assert e2(settings=replace(E2_SETTINGS, implied_driver="beta")).refusals[0].id == "implied_driver"
+    typed = priced(*[("growth", "10", "base", t) for t in (1, 2, 3)]).implied
+    assert typed.outcome == "none"  # every year typed: the slider moves nothing
+
+
+def test_the_search_finds_every_crossing_lowest_first():
+    from ingest.valuation.around import solve
+
+    with numbers.exact():
+        two = solve(lambda x: (x - D("3.14")) * (x - D("41.07")), D(-20), D(60), 800, D("0.005"))
+        assert [numbers.text(x, 1) for x in two] == ["3.1", "41.1"]
+        assert all(abs((x - D("3.14")) * (x - D("41.07"))) < D("0.005") for x in two)
+        assert solve(lambda x: x - 5, D(-20), D(60), 800, D("0.005")) == [D(5)]  # exactly on a step: once
+        assert solve(lambda x: x + 20, D(-20), D(60), 800, D("0.005")) == [D(-20)]  # at the lower end
+        assert solve(lambda x: x - 60, D(-20), D(60), 800, D("0.005")) == [D(60)]  # at the upper end
+        assert solve(lambda x: x * x + 1, D(-20), D(60), 800, D("0.005")) == []
+        assert solve(lambda x: None, D(-20), D(60), 800, D("0.005")) == []  # no value anywhere: no solution
+
+
+def test_the_quick_run_of_base_equals_a_whole_run_of_the_engine():
+    from ingest.valuation import around
+
+    seen = []
+    original = around.Around.sensitivity
+
+    def keep(self):
+        seen.append(self)
+        return original(self)
+
+    for changes, figures in (((), e2_figures(price="25")), ((("growth", "0", "base", 2), ("timing", "end")),
+                                                             e2_figures(price="25")), ((), e2_figures())):
+        around.Around.sensitivity = keep
+        try:
+            a = e2(*changes, figures=figures, settings=Settings(years=10, growth_years=5, money_digits=3))
+        finally:
+            around.Around.sensitivity = original
+        whole = base(a).per_share_price_day or base(a).per_share_balance_day
+        with numbers.exact():
+            assert abs(seen[-1].again() - whole.exact) < D("1e-40")
+            for growth, margin in ((D(25), None), (None, D(35)), (D(-7), D(4))):
+                mine = [(i, str(v), "base") for i, v in (("growth", growth), ("margin", margin)) if v is not None]
+                full = base(e2(*changes, *mine, figures=figures, settings=Settings(years=10, growth_years=5)))
+                full = full.per_share_price_day or full.per_share_balance_day
+                assert abs(seen[-1].again(growth=growth, margin=margin) - full.exact) < D("1e-40")
+
+
+# ------------------------------------------------------------------------------- §4g: the sensitivity table
+def test_sensitivity_five_costs_of_capital_against_five_growth_rates_none_above_base():
+    t = priced().sensitivity
+    assert [x.text for x in t.costs_of_capital] == ["8.00", "8.50", "9.00", "9.50", "10.00"]
+    assert [x.text for x in t.growth_rates] == ["3.00", "2.50", "2.00", "1.50", "1.00"]
+    assert len(t.rows) == 5 and all(len(row) == 5 for row in t.rows)
+    centre = t.rows[2][0]
+    assert centre.value.text == base(priced()).per_share_price_day.text == "21.21"  # Base WACC and Base growth
+    low = priced(("risk_free", "2.4")).sensitivity
+    assert [x.text for x in low.growth_rates] == ["2.40", "1.90", "1.40", "0.90", "0.40"]
+    assert priced(("growth", "-100", "base")).sensitivity is None
+
+
+def test_sensitivity_cells_are_whole_runs_with_the_return_on_new_capital_held():
+    rule = Settings(years=3, growth_years=3, money_digits=3)  # the suggested return is the Base cost of capital, 9%
+    table = e2(("wacc_direct", "9"), figures=e2_figures(price="25"), settings=rule).sensitivity
+    for r, c, cost, forever in ((4, 0, "10", "3"), (0, 2, "8", "2"), (3, 4, "9.5", "1")):
+        whole = base(e2(("wacc_direct", cost), ("growth_forever", forever), ("return_new_capital", "9"),
+                        figures=e2_figures(price="25"), settings=rule))
+        with numbers.exact():
+            assert abs(table.rows[r][c].value.exact - whole.per_share_price_day.exact) < D("1e-40")
+        assert (table.rows[r][c].cost_of_capital.exact, table.rows[r][c].growth_forever.exact) == (D(cost), D(forever))
+    # on the parts the cost of capital moves and the value is still carried at the cost of equity
+    parts = priced().sensitivity.rows[2][2].value.exact
+    direct = priced(("wacc_direct", "9")).sensitivity.rows[2][2].value.exact
+    assert parts != direct
+    with numbers.exact():
+        assert abs(parts / direct - (D("1.10") / D("1.09")) ** (D(120) / D(365))) < D("1e-40")
+
+
+def test_sensitivity_marks_the_cell_nearest_the_price_and_leaves_a_broken_cell_empty_with_its_reason():
+    t = priced().sensitivity
+    marked = [(r, c) for r, row in enumerate(t.rows) for c, cell in enumerate(row) if cell.nearest_the_price]
+    assert marked == [(0, 1)] and t.rows[0][1].value.text == "24.95"
+    assert not [cell for row in e2().sensitivity.rows for cell in row if cell.nearest_the_price]  # no price
+    tight = priced(("wacc_direct", "3.9")).sensitivity
+    empty = tight.rows[0][0]
+    assert empty.value is None and empty.reason == (
+        "Growth for ever of 3.00% is at or above the cost of capital of 2.90%: the value would be without limit. "
+        "Lower the growth or raise the cost of capital.")
+    assert tight.rows[0][1].value is not None  # 2.50% under 2.90%
+    assert tight.rows[1][0].value is not None and tight.rows[2][0].value is not None
+    zero = priced(("wacc_direct", "0.9"), ("growth_forever", "-5")).sensitivity
+    assert zero.rows[0][0].reason == "The cost of capital must be above zero."
+    assert zero.rows[2][0].value is not None

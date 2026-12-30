@@ -134,6 +134,26 @@ class _Facts:
     newest_day: str = ""
 
 
+@dataclass
+class _State:
+    """What one case uses, kept so that `around.py` can value the same case again with one thing changed."""
+
+    sliders: dict[str, Any]
+    tax_start: Decimal
+    tax_end: Decimal
+    cost: Decimal
+    forever: Decimal
+    new_return: Decimal
+    amounts: dict[str, Decimal]
+    count: Decimal | None
+    carry_rate: Decimal | None
+    timing: str
+    direct: bool
+    each: bool = False  # a value per share is shown
+    priced: bool = False  # and it is carried to the day of the price
+    days: int | None = None
+
+
 def value(request: Request) -> Answer:
     """The whole valuation of one request. Never raises."""
     with exact():
@@ -334,10 +354,14 @@ def _value(request: Request) -> Answer:
     book.refusals.extend(refused)  # the refusals of the document's own shape arrive with the answer
     cases: dict[str, CaseAnswer] = {}
     for name in CASES:
+        one = _Case(name, book, facts, years, growth_years, money, fixed_return)
         try:
-            cases[name] = _Case(name, book, facts, years, growth_years, money, fixed_return).answer()
+            cases[name] = one.answer()
         except ArithmeticError:
             cases[name] = CaseAnswer(name=name, refusals=(Refusal("calculation", name, NO_RESULT),))
+            one.state = None
+        if name == "base":
+            base = one
     refusals: list[Refusal] = []
     warnings: list[Warning] = []
     for case in cases.values():
@@ -346,9 +370,10 @@ def _value(request: Request) -> Answer:
     price = None if facts.price is None else num(facts.price, PER_SHARE_DIGITS)
     from .around import Around  # here, not above: around.py builds on this file
 
-    around = Around(book, facts, years, growth_years, money, fixed_return, cases)
+    around = Around(book, facts, years, growth_years, money, fixed_return, cases, base, settings.implied_driver)
     return Answer(refusals=tuple(refusals), warnings=tuple(warnings), cases=cases, price=price,
-                  effects=around.effects(), as_if=around.as_if())
+                  effects=around.effects(), as_if=around.as_if(), implied=around.implied(),
+                  sensitivity=around.sensitivity())
 
 
 # ---------------------------------------------------------------------------------------------------- one case
@@ -360,6 +385,7 @@ class _Case:
         self.refusals: list[Refusal] = [r for r in book.refusals if r.case in (name, ALL_THREE)]
         self.warnings: list[Warning] = []
         self.rows: dict[str, InputAnswer] = {}
+        self.state: _State | None = None
 
     # -- small tools
     def refuse(self, rid: str, sentence: str) -> None:
@@ -599,6 +625,10 @@ class _Case:
         if cost - forever < 1:
             self.warn("growth_forever", NEAR_COST.format(g=text(forever, 2), w=text(cost, 2)))
 
+        self.state = _State(sliders=sliders, tax_start=tax_start, tax_end=tax_end, cost=cost, forever=forever,
+                            new_return=new_return, amounts=amounts, count=count, carry_rate=carry_rate,
+                            timing=timing, direct=direct is not None)
+
         # ------------------------------------------------------------------ the working: §4b, §4d, §4e, §4i
         rate = cost / HUNDRED
         rows, losses_left = core.forecast(
@@ -700,6 +730,7 @@ class _Case:
                 at_price = core.carried(each, carry_rate / HUNDRED, days)
                 if f.price is not None:
                     difference = num((at_price / f.price - 1) * HUNDRED, 1, signed=True)
+        self.state.each, self.state.priced, self.state.days = each is not None, at_price is not None, days
         return CaseAnswer(
             name=name, refusals=tuple(self.refusals), warnings=tuple(self.warnings), inputs=self.rows,
             cost_of_capital=capital_cost, years=tuple(lines), terminal=terminal,
