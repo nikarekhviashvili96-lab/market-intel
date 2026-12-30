@@ -398,10 +398,13 @@ describe("the shipped list", () => {
     expect(sources("/regulatory/radar")).toEqual([...RADAR_IDS].sort());
   });
 
-  it("a search of app and lib finds no section named Companies", () => {
+  it("a search of app and lib finds no way to Companies outside its own two folders, and none in the menu", () => {
     expect(CODE.length).toBeGreaterThan(100);
+    // PLAN-0017 T5 builds the section's pages "not in the menu": its own files name it, no other file links to it
+    const own = (name: string) => /^(app|lib)\/companies\//.test(name);
+    expect(CODE.filter((f) => own(f.name)).length).toBeGreaterThan(0);
     // the News topic "Companies" (lib/news-category.ts, and lib/news-topic.ts since D-739) is a category of headlines, not a section of the site
-    const found = CODE.filter((f) => /["'`]\/companies\b/.test(f.text) || (!["lib/news-category.ts", "lib/news-topic.ts"].includes(f.name) && /["'`>]Companies["'`<]/.test(f.text)));
+    const found = CODE.filter((f) => !own(f.name)).filter((f) => /["'`]\/companies\b/.test(f.text) || (!["lib/news-category.ts", "lib/news-topic.ts"].includes(f.name) && /["'`>]Companies["'`<]/.test(f.text)));
     expect(found.map((f) => f.name)).toEqual([]);
     expect(names(MENU)).not.toContain("Companies");
   });

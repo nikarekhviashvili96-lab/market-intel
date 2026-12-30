@@ -1,0 +1,148 @@
+{
+ "playbook": "consumer-staples",
+ "version": 2,
+ "status": "draft",
+ "title": "Consumer staples",
+ "companies": "Companies that make food, drinks, tobacco, cleaning and care products that people use every day.",
+ "measures": [
+  {
+   "id": "gross_margin",
+   "kind": "calculated from the filings",
+   "formula": "Revenue less the cost of revenue, divided by revenue.",
+   "lines": [
+    "cost_of_revenue",
+    "revenue"
+   ],
+   "comes_from": "Calculated by us from the company's annual and quarterly reports: cost of revenue, revenue.",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "reference": {
+    "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group",
+    "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+    "date": "2026-12-29",
+    "as_of": "January 2026",
+    "column": "Gross Margin",
+    "groups": [
+     {
+      "group": "Beverage (Alcoholic)",
+      "firms": 14,
+      "cell": "46.96%"
+     },
+     {
+      "group": "Beverage (Soft)",
+      "firms": 27,
+      "cell": "54.74%"
+     },
+     {
+      "group": "Food Processing",
+      "firms": 78,
+      "cell": "23.23%"
+     },
+     {
+      "group": "Household Products",
+      "firms": 110,
+      "cell": "51.04%"
+     },
+     {
+      "group": "Tobacco",
+      "firms": 10,
+      "cell": "64.31%"
+     }
+    ]
+   },
+   "misleads": "It moves with the cost of raw materials. Tobacco and drinks differ from packaged food by their nature.",
+   "next": "Whether higher prices or more goods brought the change.",
+   "sentence": "After the direct cost of its goods and services, {value} of revenue was left in {year}"
+  },
+  {
+   "id": "advertising_share",
+   "kind": "calculated from the filings",
+   "formula": "Advertising divided by revenue.",
+   "lines": [
+    "advertising",
+    "revenue"
+   ],
+   "comes_from": "Calculated by us from the company's annual and quarterly reports: advertising, revenue.",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "no_reference": "no reference: no published figure found that is counted as ours is",
+   "misleads": "Companies differ in what they call advertising, and discounts to shops are taken off revenue instead. Where only the annual report names it, the last twelve months stay empty.",
+   "next": "Gross margin and revenue two years later: a cut lifts profit at once and may harm the brand slowly.",
+   "sentence": "Advertising took {value} of revenue in {year}"
+  },
+  {
+   "id": "inventory_share",
+   "kind": "calculated from the filings",
+   "formula": "Inventory at the end of the period divided by the revenue of the period.",
+   "lines": [
+    "inventory",
+    "revenue"
+   ],
+   "comes_from": "Calculated by us from the company's annual and quarterly reports: inventory, revenue.",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "reference": {
+    "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group",
+    "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/wcdata.html",
+    "date": "2026-12-29",
+    "as_of": "January 2026",
+    "column": "Inventory/Sales",
+    "groups": [
+     {
+      "group": "Beverage (Alcoholic)",
+      "firms": 14,
+      "cell": "19.75%"
+     },
+     {
+      "group": "Beverage (Soft)",
+      "firms": 27,
+      "cell": "8.06%"
+     },
+     {
+      "group": "Food Processing",
+      "firms": 78,
+      "cell": "13.41%"
+     },
+     {
+      "group": "Household Products",
+      "firms": 110,
+      "cell": "11.55%"
+     },
+     {
+      "group": "Tobacco",
+      "firms": 10,
+      "cell": "21.47%"
+     }
+    ]
+   },
+   "misleads": "Harvests and holidays move it, and it is counted on one day.",
+   "next": "The growth of inventory beside that of revenue.",
+   "sentence": "Inventory equalled {value} of a year's revenue at the end of {year}"
+  },
+  {
+   "id": "dividends_to_free_cash_flow",
+   "kind": "calculated from the filings",
+   "formula": "Dividends paid divided by free cash flow; no value when free cash flow is not positive.",
+   "lines": [
+    "capital_expenditure",
+    "dividends",
+    "operating_cash_flow"
+   ],
+   "comes_from": "Calculated by us from the company's annual and quarterly reports: capital expenditure, dividends paid, operating cash flow.",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "no_reference": "no reference: no published figure found that is counted as ours is",
+   "misleads": "One poor year of cash flow makes it jump. Buybacks are not in it.",
+   "next": "Several years over 100%: the dividend is then paid from debt or from savings.",
+   "sentence": "Dividends took {value} of free cash flow in {year}"
+  },
+  {
+   "id": "organic_growth",
+   "kind": "stated by the company",
+   "label": "Organic growth",
+   "unit": "percent",
+   "formula": "Growth of revenue without purchases, sales of businesses and exchange rates, as the company defines it.",
+   "comes_from": "A filing's text, in the company's own words; the data we read does not hold it.",
+   "waits": "Not read yet: figures taken from a filing's text come with the second half of stage 1.",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "misleads": "Each company makes its own adjustments.",
+   "next": "How much came from higher prices and how much from more goods."
+  }
+ ]
+}

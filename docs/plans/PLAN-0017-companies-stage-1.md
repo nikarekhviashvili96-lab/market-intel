@@ -542,3 +542,102 @@ night: "If a run started by hand may take tickers without loosening who may writ
   other seven are looked at in the proof's file before the mode "read" stores them. The same source, the same pace, no database.
 - 2026-12-30 — GitHub's check of #356 failed once on a test this branch does not touch: the width of Portfolio's holdings at 1440 px, 3 px too wide (`web/e2e/table-scroll-hint.spec.ts`). The same test passes on the agent's machine. The likely cause,
   not proven: it measures before the site's font has loaded, while its neighbours wait for it; the wait comes with the pull request of the company page.
+
+T5, the list and the company's page (`web/app/companies/`, `web/lib/companies/`), choices of the builder of 2026-12-29. Built and looked
+at on three invented companies, written by the real job on an invented SEC (`tests/companies_site_sample.py`, to be run again by hand
+when the lines or measures change); no real company and no real database has been behind these pages:
+
+- 2026-12-29 — T5: **the pages read without the site's cache**, as Research does, so a finished run is seen at the next open.
+- 2026-12-29 — T5: **a tap on a row's name**, not on each cell, opens the measure's words, and for each period its value or the reason,
+  the figures behind it, and the reports with their dates and links. The reports stand as links under each block too.
+- 2026-12-29 — T5: **a narrow cell holds a short form of the reason** ("not reported", "too little history"); the whole one is read out
+  and stands in the window. A row empty for one reason in every period says it once, in full.
+- 2026-12-29 — T5: **a value that rests on a failed check** carries †, and a line under the table names the check.
+- 2026-12-29 — T5: **Quality and debt shows the last fiscal year and the one before**; all five years and the last twelve months stand
+  under "More detail". The twelve months are a column only where they are another period than the year.
+- 2026-12-29 — T5: **the picture of the cash** is six small ones on one scale (bars up: came in; down: went out), above the table.
+- 2026-12-29 — T5: **the market multiples are not on this page**; they are Compare's (T8). The market value and the enterprise value stand
+  under "More detail" once, for the newest period, with the day of the close: one close beside five years would read as five closes.
+- 2026-12-29 — T5: **in the summary** a failed check takes the place of the sentence on debt (three sentences at most), and the company's
+  name is never in it, because a name may hold a word the check refuses. A text the check refuses is not shown, and the page says so.
+- 2026-12-29 — T5: **not there yet, and said so on the page**: the industry ("not set yet", T6) and the peers (one sentence, T7). The box
+  to add a company is T9's. A company asked for and not on the site stands in the list with its state and, where the job gave one, its reason.
+- 2026-12-29 — T5: the order of the lines and measures is not stored in the tables, so the site keeps it, and a test holds it to
+  the registry files.
+- 2026-12-29 — T5: **an older test changed**: `web/tests/menu-list.test.tsx` forbade the name and address of Companies anywhere on the
+  site. Now the section's own two folders may hold them; every other file, and the menu, still may not.
+- 2026-12-29 — T5, after the correctness review (C1 to C10), replaces the lines above where they differ: **the summary** names every check
+  that stands as failed, a quarter's too; a sentence its check refuses is left out by itself, and the failed check is told in any
+  case; an amount under a million is there "less than $1 million", because whole dollars read as a price. **Elsewhere** an amount under
+  a million is written in whole dollars. A ticker the owner once asked for leads to its company after a renaming too.
+- 2026-12-29 — T5: **the invented sample** is made again with one command (`python -m tests.companies_site_sample`), and
+  `tests/test_companies_site_sample.py` is red while it is out of date.
+- 2026-12-29 — T5: on a phone the one table with six columns ("All measures") **scrolls inside its own box**; no other table does at 375 px.
+
+T6, second half (the playbooks on the company's page: `web/app/companies/Industry.tsx`, `IndustryChoice.tsx`, `actions.ts`,
+`web/lib/companies/playbooks.ts`), choices of the builder of 2026-12-29. Built and looked at on the invented company only; where a line
+differs from one of T5 above, it replaces it:
+
+- 2026-12-29 — T6: **the industry stands in Quality and debt**, last: the playbook, why it was proposed or "Your choice", and the button
+  "Change". It is no longer "not set yet" on the page. The list page still writes a proposal of `none` as the word "none".
+- 2026-12-29 — T6: **the owner's choice** opens in a window with the five playbooks, each with the companies it is for, and "No playbook"; a
+  second playbook is behind one more tap. It is a new row in his name; the role, the value and that the company is no bank are checked on
+  the server, and the database's own rule stands behind that. It cannot be handed back to the system: rows are never deleted.
+- 2026-12-29 — T6: **with two playbooks** a measure that stands in both is shown once, under the first.
+- 2026-12-29 — T6: **said once under the table, not at each measure**: that there is no level, why some have no comparison, and the source of
+  each comparison with its link and the day it was read.
+- 2026-12-29 — T6: **"draft"** stands beside the playbook's title, at each measure, at those notes, and on the playbook under "More detail".
+  It hangs on the file's status alone. There the owner reads the playbook of this company; the other four stand on companies that have them.
+- 2026-12-29 — T6: **a playbook has no field "meaning"**; what a measure means is read from its sentence with the figure left open
+  ("What it says: … took …% of revenue in the fiscal year").
+- 2026-12-29 — T6: **no playbook has a level, so the page has no place for one**; a test is red when the first one comes.
+- 2026-12-29 — T6: **percentages are rounded from the stored decimal itself**, everywhere on these pages, as Python does; before, a half could
+  fall the other way in a cell than in the sentence under it.
+- 2026-12-29 — T6: **the site's copy of the playbooks** (`web/lib/companies/playbooks/`, `industries.json`) is held equal to `ingest/companies/`
+  by a test; a changed file is copied by hand.
+- 2026-12-29 — T6: "Worked out from" lists the figures in the order of our lines, one line's newest period first.
+- 2026-12-29 — T6: **the invented company** now has inventory and research, and the industry code 3490, so that a comparison can be seen.
+- 2026-12-30 — T5 and T6, the owner's order of 2026-12-29 ("the figures are good, the page is again a protocol"): **the page is made
+  new**. On top the logo tile, name, ticker, industry with its "draft" and "Change", the day of the newest report, and four large
+  figures (revenue, operating margin, free cash flow, net debt to EBITDA), each with what it was the year before and a small line of
+  five years; then a failed audit check in one line, then "In short". Charts carry Business (revenue as bars with its growth, the
+  margins as lines), Quality and debt (operating cash flow against net income) and "Where the cash went". Every figure is a button
+  that opens its source, formula and notes, its own period first.
+- 2026-12-30 — a choice of the builder: **what left the main view** stands whole under "More detail": the audit checks that passed
+  or could not run (the block "Audit checks" is now the first part of "All audit checks", so AC-2606's order has one block less),
+  the lists of sources, the mark †, "restated", the reasons of an empty cell, the one-off items nobody reported, the notes of the
+  playbook, and every row without a figure in any of the five years. An empty cell on the main view says "no figure"; its reason is
+  read out, and stands behind the tap and under "More detail".
+- 2026-12-30 — a choice of the builder: **the few rows of Quality and debt** on the main view are operating cash flow against net
+  income, the two returns on operating assets, net debt, net debt to EBITDA and operating income to interest, with the one-off
+  items that have a figure; the lease-adjusted debt and the EBITDA margins stand under "More detail".
+- 2026-12-30 — the owner's answer of 2026-12-29: **net debt to EBITDA below zero** is written as "more cash than debt" when net debt
+  is below zero ("net cash" in a cell), and as "not meaningful" when it is not (EBITDA below zero); the stored number stays behind the tap.
+- 2026-12-30 — a choice of the builder: **the change in a large figure** is a stored figure, never worked out on the page: the stored
+  growth for revenue and free cash flow, and for the two others the figure of the year before beside the new one.
+- 2026-12-30 — a choice of the builder: **the logo** is the site's own tile, as on the Magnificent 7 and Portfolio: the picture comes
+  through the site's image route, the browser calls no other site, and without a picture the letters stay. The image route asks
+  the outside service once a month for a ticker; the tests cut that call, because an invented ticker has no logo.
+- 2026-12-30 — **not verified** on the day of building: the laptop was too slow to run a browser, so the new page was not looked at,
+  the pictures in `docs/screens/companies` are still those of the old page, and the phone's height (5,273 px before) was not measured.
+
+After the review of the new page on 2026-12-30 (its points C1 to C9):
+
+- 2026-12-30 — (C1) **net debt to EBITDA that would divide by a loss or by zero** reads "not meaningful" in the large figure and in a
+  cell of the main view, never "no figure"; for this measure alone that reason counts as something to show, so a company with five
+  years of losses keeps its fourth large figure and its row. Every other reason of an empty cell stays behind the tap.
+- 2026-12-30 — (C2) **what a failed check touches** is no longer told by the check's name alone: a period is named when one of its
+  measures carries the name and rests on a figure of the check's own report and day (`measure_figures`); the last twelve months are
+  named as such. The same check failed for another year is another line with its own years.
+- 2026-12-30 — (C3) a choice of the builder: **one-off items** are judged over all five years. One without a figure in any of them
+  stands in the sentence "One-off items not reported in any of these years: …" under "More detail"; one with a figure in the two
+  years of the main view stands there; one named only in an older year stands in the table of all years under "More detail".
+- 2026-12-30 — (C4 to C9) the window of a statement line names a failed check; a line that ends before the last year names the year
+  of its end figure; each amount and each growth in the revenue bars is a figure to tap, with 44 px to the finger on a phone; the
+  minus sign stands before the dollar sign in a large figure; with one single year a line's name stands under its dot; the head
+  says "No playbook fits" when that is stored or chosen, and "No industry yet" only when nothing is.
+- 2026-12-30 — T5 and T6, the first look at the new page in a browser, the agent's decisions: one table over the whole width under the two charts of Business, so no measure stands twice; "Change" stands at the heading
+  "Industry"; on a phone the industry's measures and sentences wait behind one tap, on a wide screen they are open; the † hangs beside its figure and takes no width (it made four tables under "More detail" scroll by 14 px at 375 px, the fault
+  GitHub's check of #355 had shown); a figure's spoken name holds the words that are seen.
+- 2026-12-30 — T5 and T6: the new page was run in a browser (375 and 1440 px, light and dark) and its pictures stand in `docs/screens/companies`, in place of those of the first version; a phone shows 3,503 px instead of 5,273. This ends
+  the "not verified" of the lines above about the browser and the pictures. Not seen yet: a real company on this page.

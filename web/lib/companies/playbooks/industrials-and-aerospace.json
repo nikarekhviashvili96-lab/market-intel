@@ -1,0 +1,189 @@
+{
+ "playbook": "industrials-and-aerospace",
+ "version": 2,
+ "status": "draft",
+ "title": "Industrials and aerospace",
+ "companies": "Companies that make machines, vehicles, aircraft, engines and defence equipment, often to order and over years.",
+ "measures": [
+  {
+   "id": "inventory_share",
+   "kind": "calculated from the filings",
+   "formula": "Inventory at the end of the period divided by the revenue of the period.",
+   "lines": [
+    "inventory",
+    "revenue"
+   ],
+   "comes_from": "Calculated by us from the company's annual and quarterly reports: inventory, revenue.",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "reference": {
+    "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group",
+    "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/wcdata.html",
+    "date": "2026-12-29",
+    "as_of": "January 2026",
+    "column": "Inventory/Sales",
+    "groups": [
+     {
+      "group": "Aerospace/Defense",
+      "firms": 79,
+      "cell": "28.94%"
+     },
+     {
+      "group": "Auto & Truck",
+      "firms": 33,
+      "cell": "9.91%"
+     },
+     {
+      "group": "Auto Parts",
+      "firms": 35,
+      "cell": "12.47%"
+     },
+     {
+      "group": "Building Materials",
+      "firms": 41,
+      "cell": "13.64%"
+     },
+     {
+      "group": "Construction Supplies",
+      "firms": 40,
+      "cell": "20.95%"
+     },
+     {
+      "group": "Electrical Equipment",
+      "firms": 112,
+      "cell": "20.25%"
+     },
+     {
+      "group": "Machinery",
+      "firms": 105,
+      "cell": "16.62%"
+     },
+     {
+      "group": "Oilfield Svcs/Equip.",
+      "firms": 97,
+      "cell": "8.20%"
+     }
+    ]
+   },
+   "misleads": "Aircraft under construction stay in stock for years. Money already paid by customers covers part of it.",
+   "next": "Customer advances beside it, and whether stock grows because deliveries are late.",
+   "sentence": "Inventory equalled {value} of a year's revenue at the end of {year}"
+  },
+  {
+   "id": "customer_advances_share",
+   "kind": "calculated from the filings",
+   "formula": "Customer advances at the end of the period divided by the revenue of the period.",
+   "lines": [
+    "customer_advances",
+    "revenue"
+   ],
+   "comes_from": "Calculated by us from the company's annual and quarterly reports: customer advances, revenue.",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "no_reference": "no reference: no published figure found that is counted as ours is",
+   "misleads": "It rises with new orders, but also when deliveries are late. Only what the company lists as current is in it; a maker with long orders lists advances for later years there too.",
+   "next": "Operating cash flow: advances bring cash now that later years will not see again.",
+   "sentence": "Money from customers for what is still to be delivered equalled {value} of revenue in {year}"
+  },
+  {
+   "id": "capital_expenditure_to_depreciation",
+   "kind": "calculated from the filings",
+   "formula": "Capital expenditure divided by depreciation and amortisation.",
+   "lines": [
+    "capital_expenditure",
+    "depreciation_amortisation"
+   ],
+   "comes_from": "Calculated by us from the company's annual and quarterly reports: capital expenditure, depreciation and amortisation.",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "no_reference": "no reference: no published figure found that is counted as ours is",
+   "misleads": "Amortisation of purchased companies makes the lower figure larger, so the share looks smaller. Prices of new machines are higher than those of the old ones.",
+   "next": "Several years together: a long time under 100% can mean that plants are getting old.",
+   "sentence": "Spending on buildings and equipment equalled {value} of depreciation and amortisation in {year}"
+  },
+  {
+   "id": "research_share",
+   "kind": "calculated from the filings",
+   "formula": "Research and development divided by revenue.",
+   "lines": [
+    "research_development",
+    "revenue"
+   ],
+   "comes_from": "Calculated by us from the company's annual and quarterly reports: research and development, revenue.",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "reference": {
+    "name": "Aswath Damodaran, New York University, Stern School of Business: data by US industry group",
+    "link": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+    "date": "2026-12-29",
+    "as_of": "January 2026",
+    "column": "R&D/Sales",
+    "groups": [
+     {
+      "group": "Aerospace/Defense",
+      "firms": 79,
+      "cell": "4.02%"
+     },
+     {
+      "group": "Auto & Truck",
+      "firms": 33,
+      "cell": "5.30%"
+     },
+     {
+      "group": "Auto Parts",
+      "firms": 35,
+      "cell": "4.95%"
+     },
+     {
+      "group": "Building Materials",
+      "firms": 41,
+      "cell": "1.26%"
+     },
+     {
+      "group": "Construction Supplies",
+      "firms": 40,
+      "cell": "2.43%"
+     },
+     {
+      "group": "Electrical Equipment",
+      "firms": 112,
+      "cell": "3.95%"
+     },
+     {
+      "group": "Machinery",
+      "firms": 105,
+      "cell": "2.03%"
+     },
+     {
+      "group": "Oilfield Svcs/Equip.",
+      "firms": 97,
+      "cell": "0.32%"
+     }
+    ]
+   },
+   "misleads": "Development paid for by a customer or a government may not be in it. The end of one large programme lowers it.",
+   "next": "Which programmes the money goes to, and their charges for cost overruns.",
+   "sentence": "Research and development took {value} of revenue in {year}"
+  },
+  {
+   "id": "order_backlog",
+   "kind": "stated by the company",
+   "label": "Order backlog",
+   "unit": "money",
+   "formula": "The orders the company has and has not yet delivered, as it states them.",
+   "comes_from": "A filing's text, in the company's own words; the data we read does not hold it.",
+   "waits": "Not read yet: figures taken from a filing's text come with the second half of stage 1.",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "misleads": "Orders can be cancelled or moved, and companies differ in what they count.",
+   "next": "The backlog in years of revenue, and orders that were cancelled."
+  },
+  {
+   "id": "book_to_bill",
+   "kind": "stated by the company",
+   "label": "New orders against deliveries",
+   "unit": "times",
+   "formula": "New orders of the period divided by the revenue of the period.",
+   "comes_from": "A filing's text, in the company's own words; the data we read does not hold it.",
+   "waits": "Not read yet: figures taken from a filing's text come with the second half of stage 1.",
+   "no_level": "no level: no source gives one, and the owner has set none",
+   "misleads": "One very large order makes a single year look strong.",
+   "next": "Several years taken together."
+  }
+ ]
+}

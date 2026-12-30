@@ -77,6 +77,7 @@ test("1440 px, Holdings: the note of Total gain stands on its own line under the
   const table = page.getByTestId("holdings");
   await expect(table).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("skeleton")).toHaveCount(0, { timeout: 30_000 });
+  await page.evaluate(() => document.fonts.ready); // the widths below are read in the fonts the page ends up with
   const rows = table.locator("tbody tr[data-symbol]");
   expect(await rows.count(), "the check itself: holdings are listed").toBeGreaterThan(0);
   for (const row of await rows.all()) {

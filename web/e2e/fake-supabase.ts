@@ -8,6 +8,7 @@ import { majorUnits } from "../lib/fx";
 import { parseFredAnswer } from "../lib/observations";
 import { DGS10 } from "../lib/registry";
 import { heldOn } from "../lib/wm/basis";
+import { companiesTables } from "./companies-sample";
 
 // Both ports come from the environment (E2E_FAKE_PORT, E2E_SITE_PORT) with these defaults, so that two runs of the
 // browser checks on one machine do not meet.
@@ -1204,6 +1205,9 @@ export const TABLES: Record<string, Record<string, unknown>[]> = {
   // SPEC-0018 step D / ADR-0114 (PLAN-0014 T7): the stored texts of "What is happening" — the owner's alone, as
   // row-level security answers (readableRows: nothing for a viewer or an account without a role)
   "markets.country_analyses": SAMPLE_ANALYSES,
+  // SPEC-0026 / ADR-0119 (PLAN-0017 T5): three invented companies, as the job stores them; the owner's alone, as row-level
+  // security answers (readableRows: nothing for a viewer or an account without a role)
+  ...Object.fromEntries(Object.entries(companiesTables()).map(([table, rows]) => [`companies.${table}`, rows])),
   "markets.quotes_latest": quotesOf(),
   // SPEC-0006: General holds the seven demo tickers, a second sample list holds two of them
   "portfolio.watchlists": [
@@ -1369,7 +1373,7 @@ function companyChart(symbol: string, params: URLSearchParams): unknown | null {
 const FAKE_NBG: Record<string, [number, number]> = { USD: [2.7, 1], EUR: [3.15, 1], GBP: [3.6, 1] };
 
 // the tables the add flow writes, as they start; POST /__fake/reset puts them back between tests
-const PRISTINE = { series: [...TABLES["core.series"]], watchlist: [...TABLES["portfolio.watchlist"]], sales: [...TABLES["portfolio.sales"]] };
+const PRISTINE = { series: [...TABLES["core.series"]], watchlist: [...TABLES["portfolio.watchlist"]], sales: [...TABLES["portfolio.sales"]], industries: [...TABLES["companies.industries_current"]] };
 /** PLAN-0003 T24: `portfolio.set_today_portfolio(p_portfolio)` as the database runs it — the flag leaves every other
  *  portfolio and lands on this one; null only clears it. false: not one of the account's portfolios (nothing changes). */
 function flagForToday(id: string | null): boolean {
@@ -1384,6 +1388,7 @@ function resetTables() {
   TABLES["portfolio.watchlist"] = [...PRISTINE.watchlist];
   TABLES["portfolio.sales"] = [...PRISTINE.sales];
   TABLES["portfolio.weekly_returns"] = [];
+  TABLES["companies.industries_current"] = [...PRISTINE.industries];
   for (const table of ["issues", "issue_requests", "issue_sources", "research_requests", "research_reports"]) TABLES[`markets.${table}`] = [];
   issueSeq = 0;
   researchMissing = false;
@@ -1888,6 +1893,19 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
     if (refusal) return send(req, res, 400, { ...(REFUSED_CHECK as object), message: refusal });
     TABLES["portfolio.sales"] = after;
     return send(req, res, req.method === "POST" ? 201 : 204);
+  }
+
+  // PLAN-0017 T6: the owner's choice of a playbook, as companies.industries and its rule decide it: his alone and in his own name, with
+  // no reason and no time given; the view industries_current then shows it in place of the proposal
+  if (req.method === "POST" && url.pathname === "/rest/v1/industries" && req.headers["content-profile"] === "companies") {
+    if (!authorized(req)) return send(req, res, 401, { code: "42501", message: "permission denied for table industries", details: null, hint: null });
+    const row = await readBody(req);
+    if (fakeRole !== "owner" || row.created_by !== USER.id || Object.keys(row).some((k) => !["company_id", "created_by", "playbook", "second_playbook"].includes(k))) {
+      return send(req, res, 403, { code: "42501", message: 'new row violates row-level security policy for table "industries"', details: null, hint: null });
+    }
+    const name = "companies.industries_current";
+    TABLES[name] = [...TABLES[name].filter((r) => r.company_id !== row.company_id), { second_playbook: null, ...row, reason: null }];
+    return send(req, res, 201);
   }
 
   // PLAN-0011 T8 (SPEC-0020 REQ-2004, ADR-0107): the insert of one week's two percentages, as the table and its
