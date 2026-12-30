@@ -269,3 +269,52 @@ def test_a_search_that_was_made_is_not_called_not_made(run: Kept) -> None:  # no
     body = sections(run, ("Matter", [text_block(sentence(BANK, ids[BANK]))]))
     assert "not searched" not in json.dumps(body["not_covered"])
     assert line_of(body, 1).endswith(f"; no search {report._listed([gaps.IN_ENGLISH, gaps.IN_THE_LANGUAGE, gaps.AT_THE_SITE])} was named for it)")
+
+
+# ── the small points of the two reviews: more pointers, "They" in the next block, the cap of "More" ──────────────────
+@pytest.mark.parametrize(("sentence_", "left"), [
+    ("Table 1 shows what the Bank supervises.", BANK), ("Below is a list of what the Bank supervises.", BANK), ("The Bank supervises the above banks.", BANK),
+    (f"{BANK[:-1]} (see the section on licences).", BANK), (f"As mentioned, {BANK[0].lower()}{BANK[1:]}", BANK), ("The Bank supervises the banks named above.", "The Bank supervises the banks."),
+    (f"{BANK[:-1]}; see the table of licences.", BANK),
+    # and what points to nothing stays
+    ("The Bank supervises banks listed below the national level.", "The Bank supervises banks listed below the national level."),
+    ("The Bank supervises banks with assets above the average.", "The Bank supervises banks with assets above the average."),
+    ("The Bank supervises banks as described in the law.", "The Bank supervises banks as described in the law."),
+    ("The Bank supervises commercial banks: it may inspect them.", "The Bank supervises commercial banks: it may inspect them.")])
+def test_the_pointers_the_review_named_do_not_stay_either(run: Kept, sentence_: str, left: str) -> None:  # noqa: F811
+    ids = ready(run)
+    cut = table((["Banks", "4321"], ids[BANK]), (["Licences", "4322"], ids[BANK]))
+    body = sections(run, ("Matter", [text_block(sentence(FINE, ids[FINE]), sentence(sentence_, ids[BANK])), cut]))
+    assert told(body) == [FINE, left]
+
+
+def test_they_at_the_head_of_the_next_block_does_not_stand_for_what_was_cut(run: Kept) -> None:  # noqa: F811
+    ids = ready(run)
+    body = sections(run, ("Matter", [text_block(sentence(BANK, ids[BANK]), sentence(FALSE, ids[BANK])), text_block(sentence("They may lose a licence.", ids[POWER]))]))
+    assert told(body) == [BANK, POWER]
+    body = sections(run, ("Matter", [text_block(sentence(FINE, ids[FINE])), table((["Banks", "4321"], ids[BANK])), text_block(sentence("These include commercial banks.", ids[BANK]))]))
+    assert told(body) == [FINE, BANK]
+
+
+def test_they_at_the_head_of_a_block_stays_where_nothing_before_it_was_cut(run: Kept) -> None:  # noqa: F811
+    ids = ready(run)
+    body = sections(run, ("Matter", [text_block(sentence(BANK, ids[BANK])), text_block(sentence("They may lose a licence.", ids[POWER]))]),
+                    ("Fines", [text_block(sentence(FINE, ids[FINE]), sentence(FALSE, ids[BANK]))]), ("Licences", [text_block(sentence("They may lose a licence.", ids[POWER]))]))
+    assert told(body) == [BANK, "They may lose a licence.", FINE, "They may lose a licence."]  # a cut in one section is none of the next
+
+
+def test_more_holds_no_more_lines_than_the_page_takes() -> None:
+    page_reads = (Path(__file__).parent.parent / "web" / "lib" / "research.ts").read_text(encoding="utf-8")
+    assert f"strings(raw.lines, 0, {report.MOST_LINES}, 300), strings(raw.more, 0, {report.MOST_MORE}, 300)" in page_reads and report.MOST_LINE <= 300
+    lines = [f"line {n}" for n in range(75)]
+    assert report._at_most(lines[:60], 60) == lines[:60]
+    assert report._at_most(lines, 60) == [*lines[:59], "and 16 more that are not listed here"]
+
+
+def test_not_covered_is_cut_to_what_the_page_takes(run: Kept, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    ids = ready(run)
+    whole = sections(run, ("Matter", [text_block(sentence(BANK, ids[BANK]))]))["not_covered"]["more"]
+    assert len(whole) > 3
+    monkeypatch.setattr(report, "MOST_MORE", 3)
+    more = sections(run, ("Matter", [text_block(sentence(BANK, ids[BANK]))]))["not_covered"]["more"]
+    assert more == [*whole[:2], f"and {len(whole) - 2} more that are not listed here"]

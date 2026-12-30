@@ -334,7 +334,9 @@ jobs:
       # method's text or on an answer; tests/test_research_workflow.py holds them equal to ingest/research/roles.py.
       # The reader starts with an empty environment and is given the session's name by this file.
       # Every session but the first may fail (continue-on-error): `keep` right after it notes that it has no answer, and
-      # ends the job only when the plan's usage limit was reached. A reviewer or the editor that fails skips no other: what
+      # ends the job only when the plan's usage limit was reached. A session that the step's time limit cut off before its
+      # start message was written leaves no tool list to check: `keep` records its tools as "not checked", says so in
+      # the log, and uses no answer of it. A reviewer or the editor that fails skips no other: what
       # was not reviewed, or not put into a text, is shown as that. Without the lead researcher's plan there is no report.
       # The first session runs in a probe too: its request is a fixed public text. The lead researcher sees search results
       # and opens no page.

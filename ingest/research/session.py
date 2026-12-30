@@ -61,6 +61,7 @@ UNSAFE_TOOLS = ("Bash", "Read", "Write", "Edit", "MultiEdit", "NotebookEdit", "G
 # `StructuredOutput`: NOT in the documentation, not verified; allowed because a tool of this name can only carry the answer
 # of `--json-schema`. Take it out here if the first probe shows no such name.
 UNREMOVABLE_TOOLS = ("EndConversation", "StructuredOutput")
+NOT_CHECKED = "not checked"  # of a session's tool list: it was cut off before the client wrote its start message
 _STRING_OR_NULL = {"type": ["string", "null"], "maxLength": 200}
 # The kind of the most identifying account detail the model says it can see, never the detail itself. The owner's name
 # inside this public repository's own name or path is no failure; an email, a person or an organisation is.
@@ -195,7 +196,9 @@ def _messages(file: Path) -> list[Any]:
 
 def keep(session: str, folder: str, execution_file: str) -> int:
     """An answer is kept only of a session whose own start message names no tool and no tool server beyond its own
-    (ADR-0116 §1): what the workflow asked for is not taken on trust, in an Overview either."""
+    (ADR-0116 §1): what the workflow asked for is not taken on trust, in an Overview either. A session that was cut off
+    before its start message was written had its tool list checked by nobody: it is recorded as "not checked", said so in
+    the log, and no answer of it is used."""
     if session not in server.TOOLS and session not in roles.TOOLS:
         raise ValueError("no session of this name")
     reader.end(Path(folder), session)  # before all else: its reader may still run, when the step was cut off
@@ -203,6 +206,9 @@ def keep(session: str, folder: str, execution_file: str) -> int:
     if session in roles.TOOLS:
         found["usage"] = joined.usage(Path(execution_file))
     messages = _messages(Path(execution_file))
+    is_checked = _started(messages) is not None
+    if not is_checked:
+        found["tools"] = NOT_CHECKED
     # without an answer too: a report may still be made after any of them
     if (found["answer"] is not None or session in roles.ALL and _started(messages) is not None) and not own_tools_only(messages, session):
         joined.keep_answer(Path(folder), session, {**found, "answer": None})
@@ -210,9 +216,9 @@ def keep(session: str, folder: str, execution_file: str) -> int:
             joined.keep_refusal(Path(folder), "no_answer")  # whatever it could do beside its own tools: nothing of this run is shown
         print(f"research: {session}: the session did not start with its own tools only; no answer is kept")
         return 1
-    found = joined.keep_answer(Path(folder), session, found)
+    found = joined.keep_answer(Path(folder), session, found if is_checked else {**found, "answer": None})
     if found["answer"] is None:
-        print(f"research: {session}: ended without an answer" + (" (the plan's usage limit was reached)" if found["limit"] else ""))
+        print(f"research: {session}: ended without an answer" + ("" if is_checked else f"; its tool list: {NOT_CHECKED}") + (" (the plan's usage limit was reached)" if found["limit"] else ""))
         # what a reading session left open goes out again, what is not reviewed or not put into a text is shown as that; the
         # plan nobody can replace, and at the limit no other session could start
         return 0 if session in roles.ALL and session != roles.LEAD and not found["limit"] else 1

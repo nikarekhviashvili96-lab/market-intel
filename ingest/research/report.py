@@ -94,6 +94,7 @@ ELSEWHERE = "its figure stands in another part of this report"
 NO_DATE, ONLY_LATER = "the date of its figure was not found", "the figure in force today was not found, only one for later"
 NOT_CONFIRMED = "its figure is in this report, but was not confirmed with its date"  # the entry shown holds a year: nobody may say that none was found
 MOST_LINES, MOST_LINE = 6, 280  # of "Not covered" that stand open, and characters of each
+MOST_MORE = 60  # lines behind "More": as many as the page takes (web/lib/research.ts, readNotCovered); one more and it refuses the report
 ANSWERED, PARTLY, OPEN = "answered", "partly answered", "open"
 # Words of a figure's description that do not tell it from another figure
 _NO_MARK = frozenset("the and for with its their his per one that which today present current latest total date size amount level number figure value limit cap ceiling threshold".split())
@@ -287,6 +288,7 @@ class Report:
     language: str = "en"  # the one that was asked for
     ways_left: Mapping[str, Sequence[str]] = field(default_factory=dict)  # question whose figure is missing → how it was not searched for (gaps.ways_left)
     asks_who: bool = False  # the request itself asks who created, owns or watches over a body (plan.asks_who)
+    after_a_cut: bool = False  # the last sentence or row of the block before this one was cut: "They ..." would stand for it
 
     def why(self) -> dict[str, str]:
         """What is missing and why, one plain line each, the owner's own first: a report with one of them is a partial one."""
@@ -449,7 +451,7 @@ def _sentences(report: Report, basis: Basis, given: Sequence[Mapping[str, Any]])
     """The sentences that hold, each with its mark where it needs one. One that leans on the sentence before it ("These ...")
     when that one was cut gives way to the plain statement it rests on."""
     kept: list[dict[str, Any]] = []
-    is_after_a_cut = False
+    is_after_a_cut = report.after_a_cut  # of the block before it, in the same section
     for s in given:
         if not _kept(report, basis, [s["text"]], s["rests_on"]):
             is_after_a_cut = True
@@ -459,16 +461,22 @@ def _sentences(report: Report, basis: Basis, given: Sequence[Mapping[str, Any]])
         else:
             kept.append({**s, "text": _marked(report, basis, s["text"], s["rests_on"])})
             is_after_a_cut = False
+    report.after_a_cut = is_after_a_cut
     return kept
 
 
 # ── what points to something that was cut ──────────────────────────────────────────────────────────────────────────
 _LEANS = re.compile(r"(?:these|those|this|they|both|such|it|its|their|the\s+(?:latter|former|same))\b", re.IGNORECASE)
-_SEEN = r"(?:shown|seen|see|set\s+out|described|listed|noted|explained|given|mentioned|summari[sz]ed|outlined|stated)"
+_SEEN = r"(?:shown|seen|see|set\s+out|described|listed|noted|explained|given|mentioned|summari[sz]ed|outlined|stated|named|discussed)"
 _PLACE = r"(?:table|list|section|paragraph|overview|chart)"
 _NEAR = re.compile(rf"\bthe\s+following\b(?!\s+(?:years?|days?|months?|quarters?|weeks?)\b)|\bas\s+follows\b|\bthese\s+(?:two|three|four|five|six|seven|eight|nine|ten)\b|\bthe\s+{_PLACE}\s+(?:shows|lists|gives|sets\s+out)\b|:\s*$", re.IGNORECASE)
-_FAR = re.compile(rf"\b{_SEEN}\s+(?:\w+\s+){{0,3}}(?:above|below|earlier\s+in\s+this\s+report)\b|\b{_PLACE}\s+(?:above|below)\b|\b(?:above|below)\s+{_PLACE}\b|\bthe\s+(?:next|previous|last)\s+{_PLACE}\b", re.IGNORECASE)
-_BEFORE = re.compile(r"^as\s+(?=[^,]*\b(?:above|below|shows?|lists?|gives?)\b)[^,.;:\d]{1,80},\s+", re.IGNORECASE)  # "As the table below shows, "
+# "listed below the national level" points to nothing; "Table 1 shows", "Below is a list of", "the above banks", "see the
+# section on ..." and "As mentioned, ..." do (the review of Part 1)
+_FAR = re.compile(rf"\b{_SEEN}\s+(?:\w+\s+){{0,3}}(?:(?:above|below)\b(?!\s+(?:the|a|an|its|their|\d))|earlier\s+in\s+this\s+report\b)|\b{_PLACE}\s+(?:above|below)\b|\b(?:above|below)\s+{_PLACE}\b"
+                  rf"|\bthe\s+(?:next|previous|last)\s+{_PLACE}\b|\b(?:table|chart|figure|box)\s+\d+\s+(?:shows?|lists?|gives?|sets?\s+out|summari[sz]es?|presents?|compares?)\b"
+                  rf"|\bbelow\s+(?:is|are)\b|\bthe\s+(?:above|afore)(?:[\s-]?(?:mentioned|named|listed|said))?\s+[^\W\d_]|\bsee\s+(?:also\s+)?(?:the\s+)?{_PLACE}\b"
+                  rf"|^as\s+(?:already\s+)?(?:mentioned|noted|said|stated|described|discussed|explained)(?:\s+(?:earlier|before|previously))?,", re.IGNORECASE)
+_BEFORE = re.compile(r"^as\s+(?=[^,]*\b(?:above|below|shows?|lists?|gives?|mentioned|noted|said|stated|described|discussed|explained)\b)[^,.;:\d]{1,80},\s+", re.IGNORECASE)  # "As the table below shows, "
 _BEHIND = re.compile(rf"(?:,\s*|\s+)(?:as\s+)?{_SEEN}\s+[^,.;:()\d]{{0,40}}\b(?:above|below)(?=\s*\.?\s*$)|\s*\((?:as\s+)?{_SEEN}\s+[^()\d]{{0,50}}\)", re.IGNORECASE)
 
 
@@ -553,19 +561,24 @@ def _block(report: Report, basis: Basis, block: Mapping[str, Any]) -> dict[str, 
         sentences = _sentences(report, basis, block["sentences"])
         return {"kind": "text", "sentences": sentences} if sentences else None
     columns = block["columns"]
+    report.after_a_cut = True  # until its last row is kept: a table that goes takes what "These ..." stood for
     if not 2 <= len(columns) <= 5:
         report.given += len(block["rows"])
         report.out += len(block["rows"])
         report.rules[check.TABLE_SHAPE] += 1
         return None
     rows = []
+    is_whole = True
     for r, cells in zip(block["rows"], _ranks(report, block), strict=True):
         if _kept(report, basis, r["cells"], r["rests_on"], [] if len(cells) == len(columns) else [check.TABLE_SHAPE]):
             rows.append({**r, "cells": [_marked(report, basis, cell, r["rests_on"], True) for cell in cells]})
+        else:
+            is_whole = False
     if rows and (rules := basis.broken(columns, list(dict.fromkeys(i for r in rows for i in r["rests_on"])))):
         report.rules.update(rules)
         report.out += len(rows)
         return None
+    report.after_a_cut = not is_whole
     return {"kind": "table", "columns": list(columns), "rows": rows} if rows else None
 
 
@@ -618,7 +631,7 @@ def edited(report: Report, answer: Any, basis: Basis) -> Report:
             lines[line["question"]] = {"question": titles[line["question"]], "answer": _marked(report, basis, line["answer"], line["rests_on"], most=MOST_CELL), "rests_on": line["rests_on"]}
     report.glance = [lines[q["id"]] for q in report.questions if q["id"] in lines]
     for section in answer["sections"]:
-        blocks_given, before = section["blocks"], report.out
+        blocks_given, before, report.after_a_cut = section["blocks"], report.out, False
         if _CHANGES.fullmatch(section["heading"].strip()):  # the changes have a list of their own: here too, only what serves a main question
             blocks_given = [_serving(report, basis, given) for given in blocks_given]
         blocks = [block for given in blocks_given if (block := _block(report, basis, given))]
@@ -887,7 +900,12 @@ def not_covered(report: Report, record: check.Record) -> dict[str, list[str]] | 
     more += [f"{name}: {', '.join(f'who {what} it' for what in whats)}" + ("" if is_asked(name) else " (no question of its own was asked)") for name, whats in behind.items()]
     lines = [_in_latin(x)[:MOST_LINE].rstrip() for x in (*main, *more)]
     first = min(len(main), MOST_LINES)
-    return {"lines": lines[:first], "more": lines[first:]} if lines else None
+    return {"lines": lines[:first], "more": _at_most(lines[first:], MOST_MORE)} if lines else None
+
+
+def _at_most(lines: Sequence[str], most: int) -> list[str]:
+    """As many lines as the page takes; where there are more, the last one says how many, so that none goes unsaid."""
+    return list(lines) if len(lines) <= most else [*lines[:most - 1], f"and {len(lines) - most + 1} more that are not listed here"]
 
 
 def _not_covered_or_so(report: Report, record: check.Record) -> dict[str, list[str]] | None:
