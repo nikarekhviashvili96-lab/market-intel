@@ -126,7 +126,7 @@ def beside(cik: int, scale: int, month: int, day: int, last: int, change: Any = 
         for of in range(max(year - 2, 2021), year + 1):
             flows, held = year_of(of)
             if change:
-                change(flows, held)
+                change(flows, held, of)
             flows, held = ({name: value * scale if isinstance(value, int) else value for name, value in one.items()} for one in (flows, held))
             put(facts, flows, (ends[of - 1] + dt.timedelta(days=1)).isoformat(), ends[of].isoformat(), *about)
             if of >= year - 1:
@@ -135,16 +135,25 @@ def beside(cik: int, scale: int, month: int, day: int, last: int, change: Any = 
     return facts
 
 
-def richer(flows: dict[str, Any], held: dict[str, Any]) -> None:
-    """A wider margin and hardly any debt: more cash than debt."""
+def balanced(held: dict[str, Any]) -> None:
+    """Without the tools company's failed check of 2025: assets equal liabilities and equity in every year."""
+    held["equity"] = held["total_assets"] - held["total_liabilities"]
+
+
+def richer(flows: dict[str, Any], held: dict[str, Any], of: int) -> None:
+    """A wider margin and hardly any debt: more cash than debt. Every check passes."""
+    balanced(held)
     more = round(flows["revenue"] * 0.06)
     flows |= {"cost_of_revenue": flows["cost_of_revenue"] - more, "gross_profit": flows["gross_profit"] + more, "operating_income": flows["operating_income"] + more,
               "pretax_income": flows["pretax_income"] + more, "income_tax": flows["income_tax"] + more}
     held["borrowings"] = 400
 
 
-def losing(flows: dict[str, Any], held: dict[str, Any]) -> None:
-    """An operating loss larger than depreciation: EBITDA below zero."""
+def losing(flows: dict[str, Any], held: dict[str, Any], of: int) -> None:
+    """An operating loss larger than depreciation: EBITDA below zero; a revenue that grows more slowly. Every check passes."""
+    balanced(held)
+    less = 400 * (of - 2021)
+    flows |= {"revenue": flows["revenue"] - less, "cost_of_revenue": flows["cost_of_revenue"] - less}
     loss = -flows["depreciation_amortisation"] - 150
     flows |= {"operating_income": loss, "pretax_income": loss - flows["interest_expense"], "income_tax": 0, "net_income": loss - flows["interest_expense"]}
 
@@ -199,15 +208,15 @@ def made() -> str:
 
 def made_beside() -> str:
     """Three more ordinary companies for Compare (PLAN-0017 T8), in a file of their own so that the list and Peers keep their three:
-    ZZFORG (the tools company's industry and year end; more cash than debt), ZZMILL (the same industry; its year ends in December and
-    its latest is 2025, the year of the failed check) and ZZLOSS (another industry, a year to September, an EBITDA below zero and no
-    stored close)."""
+    ZZFORG (the tools company's industry and year end; more cash than debt; no failed check), ZZMILL (the same industry; its year ends in
+    December and its latest is 2025, the year of the failed check; its close is of another day) and ZZLOSS (another industry, a year to
+    September, an EBITDA below zero, no failed check and no stored close)."""
     sec, db = Sec(), Memory()
     sec.company(990011, "ZZFORG", beside(990011, 3, 6, 30, 2026, richer), name="Invented Forge Works", sic="3490", fiscalYearEnd="0630")
     sec.company(990012, "ZZMILL", beside(990012, 2, 12, 31, 2025), name="Invented Rolling Mills", sic="3490", fiscalYearEnd="1231")
     sec.company(990013, "ZZLOSS", beside(990013, 1, 9, 30, 2026, losing), name="Invented Outlet Stores", sic="5311", fiscalYearEnd="0930")
     db.closes["ZZFORG"] = Close(dt.date(2026, 12, 24), Decimal("148.20"))
-    db.closes["ZZMILL"] = Close(dt.date(2026, 12, 24), Decimal("37.90"))
+    db.closes["ZZMILL"] = Close(dt.date(2026, 12, 23), Decimal("37.90"))
     db.ask("ZZFORG", "ZZMILL", "ZZLOSS")
     run(db, sec)
     return written(db, {name: columns for name, columns in COLUMNS.items() if name not in ("measure_definitions", "lines")}, 0xD0000000, 500_000)
