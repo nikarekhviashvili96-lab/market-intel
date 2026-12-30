@@ -78,7 +78,7 @@ export function NumberField({ field, draft, told, wide = false }: { field: Field
         onBlur={draft.take}
         className={cn(inputClass, "h-11 text-right font-semibold tabular-nums", wide ? "w-24" : "w-20")}
       />
-      <span aria-hidden="true" className={cn("type-body text-ink-2", wide ? "w-13" : "w-4")}>
+      <span aria-hidden="true" className={cn("type-body text-ink-2", /^\w/.test(unit) ? "w-13" : "w-4")}>
         {unit}
       </span>
     </form>
@@ -103,12 +103,14 @@ export default function ValuationField({ field, own, input, why, source, notes, 
   const draft = useDraft({ field, own, now: text(used), back: follows || typeof suggestion === "string" ? null : suggestion, onSet, stands });
   const id = useId();
   const told = draft.bad ? SAY.typeNumber : refused;
-  const suggested = suggestion === null ? null : `${SAY.suggested} ${field === "timing" ? SAY.timings.middle.toLowerCase() : withUnit(suggestion, unit)}`;
-  const marks = [origin === "follows" ? SAY.follows : suggested ?? SAY.noSuggestion, own === null ? null : SAY.mine, origin === "not used" ? SAY.notUsed : null].filter(Boolean).join(", ");
+  // the cost of capital set directly has no suggestion of its own: its reason says what stands in its place
+  const none = field === "wacc_direct" ? null : SAY.noSuggestion;
+  const suggested = suggestion === null ? none : `${SAY.suggested} ${field === "timing" ? SAY.timings.middle.toLowerCase() : withUnit(suggestion, unit)}`;
+  const marks = [origin === "follows" ? SAY.follows : suggested, own === null ? null : SAY.mine, origin === "not used" ? SAY.notUsed : null].filter(Boolean).join(", ");
   return (
     <div className="flex flex-col py-2.5" data-input={field}>
       <div className="flex items-center justify-between gap-3">
-        <span className="type-body min-w-0 font-medium">{name}</span>
+        <span className="type-body min-w-0 font-medium">{field === "wacc_direct" ? SAY.direct : name}</span>
         {fixed ? (
           <span className="type-body text-right font-medium whitespace-nowrap tabular-nums" data-used>
             {own !== null ? `${own.replace("-", "\u2212")}${unit}` : used === null ? SAY.notSet : withUnit(used, unit)}
@@ -119,12 +121,14 @@ export default function ValuationField({ field, own, input, why, source, notes, 
           <NumberField field={field} draft={draft} told={told ? `${id}told` : `${id}note`} wide />
         )}
       </div>
-      <div className="type-meta flex flex-wrap items-center gap-x-3 text-ink-2">
-        <span id={`${id}note`}>{marks}</span>
-        {own === null || fixed ? null : <Back name={name} onBack={() => onSet(null)} />}
-      </div>
-      <p className="type-meta max-w-prose break-words text-ink-2">{why}</p>
-      {source && !why.includes(source) ? <p className="type-meta max-w-prose break-words text-ink-3">{source}</p> : null}
+      <p className="type-meta mt-0.5 max-w-prose break-words text-ink-2">
+        <span id={`${id}note`}>{marks ? `${marks}.` : ""}</span> {why} {source ? <span className="text-ink-3">{source}.</span> : null}
+      </p>
+      {own === null || fixed ? null : (
+        <div className="type-meta">
+          <Back name={name} onBack={() => onSet(null)} />
+        </div>
+      )}
       {notes.map((one) => (
         <p key={one} className="type-body mt-1 max-w-prose break-words" data-note>
           {one}

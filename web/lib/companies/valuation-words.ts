@@ -54,9 +54,10 @@ export const GROUPS: { title: string; fields: Field[] }[] = [
 export function reasonOf(field: Field, which: Case, { cases, cost, reasons }: Pick<Valuation, "cases" | "cost" | "reasons">): { why: string; source: string } {
   const of = (id: Field) => reasons.find((one) => one.id === id && (one.case === which || one.case === "all"));
   const text = (id: Field) => { const used = cases?.[which].inputs[id].used ?? null; return used === null ? null : unit(used, FIELD_NAMES[id].unit); };
-  const from = (...ids: Field[]) => [...new Set(ids.flatMap((id) => { const one = of(id); return one ? [[(one.source ?? "").replace(/^Source: /, "").replace(/, https:\/\/[^\s,]+/g, ""), one.date].filter(Boolean).join(", ")] : []; }))].join("; ");
+  const from = (...ids: Field[]) => [...new Set(ids.flatMap((id) => { const one = of(id); return one ? [[whole(one.source ?? "").slice(0, -1).replace(/^Source: /, "").replace(/, https:\/\/[^\s,]+/g, ""), one.date].filter(Boolean).join(", ")] : []; }))].join("; ");
   const own = of(field);
-  if (own) return { why: whole(own.why), source: from(field) };
+  // a filing the reason names already, with its day, is not said twice
+  if (own) return { why: whole(own.why), source: [own.source, own.date].every((one) => one === null || own.why.includes(one)) ? "" : from(field) };
   const [rate, weight, parts] = [text("risk_free"), text("debt_weight"), cost.parts?.text];
   const direct = cases?.[which].inputs.wacc_direct.used != null;
   const follows: Partial<Record<Field, [string, Field[]]>> = {
@@ -190,8 +191,9 @@ export const SAY = {
   assumptions: "Assumptions",
   behind: (which: Case) => `What ${CASE_NAMES[which]} rests on`,
   behindNote: "Assumptions, not facts. Growth, margin and sales to capital are set by the sliders above, for one case; what is set here counts for all three.",
-  rule: "a rule of this method",
-  follows: "follows the other inputs",
+  rule: "A rule of this method",
+  follows: "Follows the other inputs",
+  direct: "Cost of capital, set directly",
   notUsed: "not used",
   notSet: "not set",
   timings: { middle: "Middle", end: "End" },

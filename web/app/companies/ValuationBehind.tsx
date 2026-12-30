@@ -7,6 +7,7 @@ import { GROUPS, OTHER_METHODS, reasonOf, SAY, SLIDER_NAMES, unit, warningLines 
 import ValuationField from "./ValuationField";
 
 const HEAD = "type-body font-semibold";
+const TITLE = "type-meta border-b pb-1.5 font-semibold text-ink-2";
 /** The two weights: while one is his, the other follows it. */
 const PARTNER: Partial<Record<Field, Field>> = { debt_weight: "equity_weight", equity_weight: "debt_weight" };
 
@@ -18,55 +19,57 @@ export default function ValuationBehind({ which, valuation, mine, refusedAt, onS
   const { inputs } = cases[which];
   const notesOf = (id: Field) => warningLines({ warnings: warnings.filter((one) => one.id === id && (one.case === which || one.case === "all three")) });
   const filed = inputs.debt.origin === "mine" && inputs.debt.suggestion !== null && typeof inputs.debt.suggestion !== "string" ? inputs.debt.suggestion : null;
+  const group = ({ title, fields }: (typeof GROUPS)[number]) => (
+    <section key={title} aria-label={title}>
+      <h4 className={TITLE}>{title}</h4>
+      {title === "Cost of capital" && cost.line ? (
+        <p className="type-body border-b py-2.5" data-testid="valuation-cost-line">
+          {cost.line}
+        </p>
+      ) : null}
+      <div className="flex flex-col divide-y divide-[var(--rule)]">
+        {fields.map((field) => (
+          <ValuationField
+            key={field}
+            field={field}
+            own={mineOf(mine, field, which) ?? null}
+            input={inputs[field]}
+            {...reasonOf(field, which, valuation)}
+            notes={field === "debt" && filed ? [...notesOf(field), SAY.bridgeDebt(filed.text)] : notesOf(field)}
+            refused={field in SLIDER_NAMES ? null : refusedAt(field)}
+            follows={PARTNER[field] !== undefined && mineOf(mine, PARTNER[field], which) !== undefined}
+            fixed={field in SLIDER_NAMES}
+            onSet={(value) => onSet(field, value)}
+            stands={stands}
+          />
+        ))}
+      </div>
+      {title === "Cost of capital" ? <Follows rows={[["beta", SAY.beta, cost.beta, ""], ["cost_of_equity", SAY.equity, cost.equity, "%"], ["wacc_parts", SAY.parts, cost.parts, "%"], ["wacc", SAY.used, cost.used, "%"]]} /> : null}
+    </section>
+  );
   return (
     <div className="flex flex-col gap-6 max-sm:px-3" data-testid="valuation-behind">
       <div>
         <h3 className={HEAD}>{SAY.behind(which)}</h3>
         <p className="type-meta mt-0.5 max-w-3xl text-ink-2">{SAY.behindNote}</p>
       </div>
-      <div className="gap-x-10 lg:columns-2">
-        {GROUPS.map(({ title, fields }) => (
-          <section key={title} aria-label={title} className="mb-6 min-w-0">
-            <h4 className="type-meta border-b pb-1.5 font-semibold text-ink-2">{title}</h4>
-            {title === "Cost of capital" && cost.line ? (
-              <p className="type-body border-b py-2.5" data-testid="valuation-cost-line">
-                {cost.line}
-              </p>
-            ) : null}
-            <div className="flex flex-col divide-y divide-[var(--rule)]">
-              {fields.map((field) => (
-                <div key={field} className="break-inside-avoid">
-                  <ValuationField
-                    field={field}
-                    own={mineOf(mine, field, which) ?? null}
-                    input={inputs[field]}
-                    {...reasonOf(field, which, valuation)}
-                    notes={field === "debt" && filed ? [...notesOf(field), SAY.bridgeDebt(filed.text)] : notesOf(field)}
-                    refused={field in SLIDER_NAMES ? null : refusedAt(field)}
-                    follows={PARTNER[field] !== undefined && mineOf(mine, PARTNER[field], which) !== undefined}
-                    fixed={field in SLIDER_NAMES}
-                    onSet={(value) => onSet(field, value)}
-                    stands={stands}
-                  />
-                </div>
+      <div className="grid gap-x-10 gap-y-7 lg:grid-cols-2">
+        {/* two columns that never share a group; on a phone one under the other */}
+        <div className="flex min-w-0 flex-col gap-7">{GROUPS.slice(0, 2).map(group)}</div>
+        <div className="flex min-w-0 flex-col gap-7">
+          {GROUPS.slice(2).map(group)}
+          <section aria-label={SAY.others} data-testid="valuation-methods">
+            <h4 className={TITLE}>{SAY.others}</h4>
+            <ul className="flex flex-col divide-y divide-[var(--rule)]">
+              {OTHER_METHODS.map(({ name, why }) => (
+                <li key={name} className="type-body py-2.5">
+                  <span className="font-medium">{name}</span>
+                  <span className="type-meta block text-ink-2">{why}</span>
+                </li>
               ))}
-            </div>
-            {title === "Cost of capital" ? <Follows rows={[["beta", SAY.beta, cost.beta, ""], ["cost_of_equity", SAY.equity, cost.equity, "%"], ["wacc_parts", SAY.parts, cost.parts, "%"], ["wacc", SAY.used, cost.used, "%"]]} /> : null}
+            </ul>
           </section>
-        ))}
-        <section aria-labelledby="valuation-methods" className="min-w-0 break-inside-avoid" data-testid="valuation-methods">
-          <h4 id="valuation-methods" className="type-meta border-b pb-1.5 font-semibold text-ink-2">
-            {SAY.others}
-          </h4>
-          <ul className="flex flex-col divide-y divide-[var(--rule)]">
-            {OTHER_METHODS.map(({ name, why }) => (
-              <li key={name} className="type-body py-2.5">
-                <span className="font-medium">{name}</span>
-                <span className="type-meta block text-ink-2">{why}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        </div>
       </div>
     </div>
   );
@@ -77,7 +80,7 @@ function Follows({ rows }: { rows: [id: string, name: string, value: Num | null,
   const known = rows.filter(([, , value]) => value !== null);
   if (!known.length) return null;
   return (
-    <div className="mt-2 break-inside-avoid rounded-ctl bg-soft px-4 py-3">
+    <div className="mt-2 rounded-ctl bg-soft px-4 py-3">
       <h5 className="type-meta font-semibold text-ink-2">{SAY.calculated}</h5>
       <dl className="mt-1 flex flex-col">
         {known.map(([id, name, value, of]) => (

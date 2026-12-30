@@ -32,7 +32,7 @@ LEFT_OUT = ("years", "bridge", "sensitivity", "effects", "economic_profit", "ter
 
 # One value or more of the list under "Assumptions", for all three cases: what is used, what is warned of, what is refused.
 ASSUMPTIONS: tuple[dict[str, str], ...] = (
-    {"beta_unlevered": "1.1"}, {"beta_unlevered": "-0.1"}, {"debt_weight": "30"}, {"debt_weight": "30", "equity_weight": "60"}, {"debt_weight": "100"},
+    {"beta_unlevered": "1.1"}, {"beta_unlevered": "-0.1"}, {"debt_weight": "30"}, {"debt_weight": "30", "equity_weight": "60"}, {"debt_weight": "100"}, {"debt_weight": "30", "equity_weight": "95.6"},
     {"relever_debt_weight": "20"}, {"debt_spread": "1"}, {"cost_of_debt": "6"}, {"debt_spread": "1", "cost_of_debt": "6", "cost_of_debt_from": "cost"},
     {"debt_spread": "2", "cost_of_debt": "6", "cost_of_debt_from": "spread"}, {"tax_capital": "25"}, {"growth_forever": "2"}, {"growth_forever": "9"},
     {"growth_forever": "8"}, {"growth_forever": "2", "beta_unlevered": "1.1"}, {"growth_forever": "10", "beta_unlevered": "1.1"}, {"return_new_capital": "0"},

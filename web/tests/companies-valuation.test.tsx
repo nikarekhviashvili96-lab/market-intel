@@ -645,7 +645,8 @@ describe("the block", () => {
         const { why, source } = reasonOf(field, which, v);
         expect(why, `${ticker} ${field}`).toMatch(/^[A-Z].*\.$/);
         expect(`${why} ${source}`, `${ticker} ${field}`).not.toMatch(/\{|\}|undefined|null|https?:|\(\)|, \./);
-        if (ticker === "ZZFORG") expect(source, field).not.toBe("");
+        // the source and its day: on their own, or inside the reason
+        if (ticker === "ZZFORG") expect(source || /filed Feb 10, 2026/.exec(why)?.[0], field).toBeTruthy();
       }
     }
     await open();
@@ -731,6 +732,10 @@ describe("the block", () => {
     expect(input("equity_weight").value).toBe("70.0");
     expect(shownValues()[1]).toBe(base({ shared: { debt_weight: "30" } }));
     expect(window.location.search).toBe("?debt_weight=30");
+    // the first suggestion typed while the other weight is his is a value of his, not the way back: it would follow to 70
+    await put("equity_weight", "95.6");
+    expect(asked.at(-1)).toEqual({ shared: { debt_weight: "30", equity_weight: "95.6" } });
+    expect(within(row("equity_weight")).getByTestId("valuation-refused").textContent).toContain("add up to 125.6%");
   });
 
   it.each<[Field, string, RegExp]>([
