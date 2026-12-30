@@ -8,7 +8,7 @@ import BackLink from "@/app/components/BackLink";
 import { CardBlock } from "@/app/components/CardBlock";
 import { PageTitle } from "@/app/components/PageTitle";
 import { RowsSkeleton } from "@/app/components/Skeleton";
-import { buildCompare, compareAddress, MOST, parseChoice, priceLines, type Choice } from "@/lib/companies/compare";
+import { buildCompare, compareAddress, MOST, overNote, parseChoice, priceLines, type Choice } from "@/lib/companies/compare";
 import { loadCompared } from "@/lib/companies/load";
 import { monthsBefore } from "@/lib/company/ranges";
 import { readCloses } from "@/lib/load-many";
@@ -35,7 +35,7 @@ async function Compared({ searchParams }: { searchParams: Asked }) {
   const { choice: asked, notes } = parseChoice(params);
   // the form that chooses sends one `companies` for each: the address becomes the one form every link of the page has
   if (Array.isArray(params.companies) && params.companies.length <= MOST && !notes.length) redirect(compareAddress(asked));
-  const loaded = await loadCompared(supabase, asked.companies);
+  const loaded = await loadCompared(supabase, asked.companies, MOST);
   return (
     <main className="flex flex-col gap-[var(--card-gap)]">
       <BackLink fallback="/companies" label="the list of companies" />
@@ -51,7 +51,7 @@ async function Compared({ searchParams }: { searchParams: Asked }) {
 
 async function Body({ asked, notes, loaded, supabase }: { asked: Choice; notes: string[]; loaded: NonNullable<Awaited<ReturnType<typeof loadCompared>>>; supabase: Awaited<ReturnType<typeof createClient>> }) {
   const compare = buildCompare(loaded.stored, asked.period);
-  const said = [...notes, ...loaded.unknown.map((name) => `${name} is not on the site, so it was left out.`)];
+  const said = [...notes, ...loaded.unknown.map((name) => `${name} is not on the site, so it was left out.`), ...(loaded.over.length ? [overNote(loaded.over)] : [])];
   let { angle } = asked;
   if (angle === "industry" && compare.industry === null) {
     angle = "growth";

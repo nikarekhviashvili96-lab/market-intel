@@ -1772,10 +1772,11 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   // (ZZLOSS has no stored price); /__fake/reset takes them away
   if (req.method === "POST" && url.pathname === "/__fake/compare") {
     putCompanies(withCompared(companiesTables()));
-    const closes = [["ZZTOOL", 60, 0.12, 71], ["ZZFORG", 140, 0.3, 72], ["ZZMILL", 40, -0.1, 73]] as const;
+    // the last number: how many of the newest closes are missing (ZZMILL's stopped six weeks ago, so its line ends early)
+    const closes = [["ZZTOOL", 60, 0.12, 71, 0], ["ZZFORG", 140, 0.3, 72, 0], ["ZZMILL", 40, -0.1, 73, 30]] as const;
     TABLES["markets.observations_latest"] = [
       ...TABLES["markets.observations_latest"].filter((row) => !String(row.series_id).startsWith("ZZ")),
-      ...closes.flatMap(([ticker, start, drift, seed]) => demoCloses(start, drift, seed).slice(-400).map((p) => ({ series_id: ticker, observation_date: p.date, value: p.value, as_of: "2026-11-29T03:00:00Z" }))),
+      ...closes.flatMap(([ticker, start, drift, seed, cut]) => demoCloses(start, drift, seed).slice(-400).slice(0, 400 - cut).map((p) => ({ series_id: ticker, observation_date: p.date, value: p.value, as_of: "2026-11-29T03:00:00Z" }))),
     ];
     return send(req, res, 204);
   }

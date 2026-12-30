@@ -653,3 +653,15 @@ T7, Peers, choices of the builder:
   beside the others through `/__fake/compare`.
 - 2026-12-30 — T8, not done: the angle's chart does not let the reader pick another measure of the table; the period of "Price over time" is one
   year and is not in the address; a company whose ticker would be COMPARE cannot have its own page under that address.
+- 2026-12-30 — T8, after the review: **each price line carries its own last day.** A line that ends before the newest one says "last stored close
+  <day>" in its cell, its window and under the picture. Without a day shared by all, the line that ends earliest is left out (on Markets'
+  Compare it is still the one with the fewest closes: `compareLines` got a third argument, its default is the old rule), and its cell says
+  "no shared day", with a reason of Compare's own, "no close on a day shared with the others". A second reason of Compare's own: a company
+  that is no bank but files under other accounting rules says "not covered yet", never the banks' sentence.
+- 2026-12-30 — T8, after the review: a row whose figures were made with two versions of one measure marks no best and says so in each figure's
+  window; multiples from closes of different days get one warning line that names each day; the fiscal years are one line that names every
+  company's year end; four companies are taken after unknown and doubled names are dropped, and a fifth is refused with a sentence.
+- 2026-12-30 — T8, after the review, the look: the amounts of one row stand in one unit, that of the largest (0.78bn beside −3.50bn); the small
+  pictures fill their row whatever their number; on a phone the small picture of the open angle is left out (the chart stands directly under
+  it), a table of three or four companies puts the measure's name on a line of its own over its values, and the sentences over the pictures
+  take three lines with the rest behind "Read all of it".

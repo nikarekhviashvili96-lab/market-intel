@@ -1,5 +1,5 @@
 // Compare (SPEC-0026 REQ-2614, REQ-2615, REQ-2621; PLAN-0017 T8), built as one page with a company's own: who is compared, with logo and
-// colour; four small pictures that answer at a glance who earns more, who grows, who owes and what costs more; then one angle at a time,
+// colour; small pictures that answer at a glance who earns more, who grows, who owes and what costs more; then one angle at a time,
 // its chart beside its small table. Every choice is a link or a plain form, so the address alone holds the view. Sources, restated
 // figures and notes stand behind a tap on a figure; the reports stand under "More detail". The page shows stored rows and calculates
 // nothing (lib/companies/compare.ts).
@@ -12,24 +12,27 @@ import { ANGLES, compareAddress, FEWEST, PERIODS, type AngleId, type Choice, typ
 import type { CompanyRow } from "@/lib/companies/load";
 import { cn } from "@/lib/utils";
 import { ExplainButton, ExplainFrame, FigureButton, ReportLine } from "../Explain";
+import CompareNotes from "./CompareNotes";
 import { Bars, PricePicture, Swatch } from "./ComparePictures";
 
 const PILL = "inline-flex min-h-11 min-w-11 items-center justify-center rounded-ctl px-3 text-[13px] hover:bg-hover aria-[current=page]:bg-hover aria-[current=page]:font-semibold aria-[current=page]:text-foreground text-ink-2";
-const NOTE = "type-body px-1 text-ink-2";
+/** The small pictures fill the row, however many there are. */
+const GLANCE_GRID = ["", "lg:grid-cols-1", "lg:grid-cols-2", "lg:grid-cols-3", "lg:grid-cols-4"];
 /** A company's column on a phone, where four must stand beside the names. */
 const WIDTH = ["", "", "max-sm:w-[27%]", "max-sm:w-[22%]", "max-sm:w-[19.5%]"];
 
 function Figure({ cell, row, column }: { cell: CompareCell; row: CompareRow; column: Column }) {
   return (
-    <FigureButton label={`${row.label}, ${column.short}`} words={row.words} details={[cell.detail]} period={cell.detail.period} shown={`${cell.best ? "best " : ""}${cell.text}`} className="inline-flex min-h-11 min-w-11 flex-col items-end justify-center gap-0.5 text-right hover:underline hover:decoration-ctl-border hover:underline-offset-4 sm:min-h-9 sm:flex-row sm:items-center sm:gap-1.5">
+    <FigureButton label={`${row.label}, ${column.short}`} words={row.words} details={[cell.detail]} period={cell.detail.period} shown={`${cell.best ? "best " : ""}${cell.text}${cell.note ? ` ${cell.note}` : ""}`} className="inline-flex min-h-11 min-w-11 flex-col items-end justify-center gap-0.5 text-right hover:underline hover:decoration-ctl-border hover:underline-offset-4 sm:min-h-9 sm:flex-row sm:items-center sm:gap-1.5">
       {cell.best ? <span className="type-meta rounded-ctl border px-1 font-sans leading-tight font-semibold text-foreground" data-best="">best</span> : null}
       {cell.best ? " " : null}
       {cell.value !== null ? (
         <span data-value={cell.value} className={cn(cell.best && "font-semibold")}>
           <span className="whitespace-nowrap">{cell.text}</span>
+          {cell.note ? <span className="type-meta block font-sans leading-tight font-normal text-ink-2" data-note=""> {cell.note}</span> : null}
         </span>
       ) : (
-        <span data-reason={cell.reason ?? cell.text} className="type-meta font-sans leading-tight text-ink-3 max-sm:tracking-tighter">
+        <span data-reason={cell.reason ?? cell.text} className="type-meta font-sans leading-tight text-ink-3">
           {cell.text}
         </span>
       )}
@@ -37,10 +40,50 @@ function Figure({ cell, row, column }: { cell: CompareCell; row: CompareRow; col
   );
 }
 
+/** On a phone, three or four companies: the measure's name on a line of its own over the full width, its values under it, one for each
+ *  company under the company's name (the owner, 2026-12-30): no name is broken into five lines, and no two cells touch. */
+function NarrowTable({ title, rows, columns, periods }: { title: string; rows: CompareRow[]; columns: Column[]; periods: boolean }) {
+  return (
+    <table aria-label={title} className="w-full table-fixed text-[13px] sm:hidden" data-testid="compare-table-narrow">
+      <thead>
+        <tr className="border-b">
+          {columns.map((column) => (
+            <th key={column.id} scope="col" title={column.name} className="type-meta px-1 py-2 text-right align-bottom font-semibold">
+              <span className="flex flex-col items-end gap-0.5">
+                <Swatch place={column.place} />
+                <span className="max-w-full break-words text-foreground">{column.short}</span>
+                {column.period && periods ? <span className="font-normal text-ink-2" data-period="">{column.period}</span> : null}
+              </span>
+            </th>
+          ))}
+        </tr>
+      </thead>
+      {rows.map((row) => (
+        <tbody key={row.id} data-row={row.id} className="border-b last:border-b-0">
+          <tr>
+            <th scope="rowgroup" colSpan={columns.length} className="pt-1 text-left font-normal">
+              <ExplainButton label={row.label} words={row.words} details={row.cells.map((c) => c.detail)} />
+            </th>
+          </tr>
+          <tr>
+            {row.cells.map((cell, i) => (
+              <td key={columns[i].id} className="px-1 pb-1 text-right align-top tabular-nums">
+                <Figure cell={cell} row={row} column={columns[i]} />
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      ))}
+    </table>
+  );
+}
+
 function Table({ title, rows, columns, periods }: { title: string; rows: CompareRow[]; columns: Column[]; /** The price has no fiscal period: its days stand over the chart. */ periods: boolean }) {
+  const narrow = columns.length > 2;
   return (
     <div className="min-w-0 max-sm:px-3">
-      <table aria-label={title} className="w-full table-fixed text-sm max-sm:text-[13px]" data-testid="compare-table">
+      {narrow ? <NarrowTable title={title} rows={rows} columns={columns} periods={periods} /> : null}
+      <table aria-label={title} className={cn("w-full table-fixed text-sm max-sm:text-[13px]", narrow && "max-sm:hidden")} data-testid="compare-table">
         <thead>
           <tr className="border-b">
             <th scope="col" className="type-meta py-2 text-left align-bottom font-semibold text-ink-2">
@@ -140,31 +183,24 @@ export default function CompareView({ compare, choice, companies, notes, price }
         </nav>
         <Choose companies={companies} choice={choice} open={few} />
       </div>
-      {notes.map((note) => (
-        <p key={note} className={NOTE} data-testid="compare-note">
-          {note}
-        </p>
-      ))}
+      <CompareNotes
+        lines={[
+          ...notes.map((text) => ({ text, testid: "compare-note" })),
+          ...(few ? [] : compare.warnings.map((text) => ({ text, testid: "compare-warning" }))),
+          ...(few || !compare.failed ? [] : [{ text: compare.failed, testid: "compare-failed" }]),
+        ]}
+      />
       {few ? (
         <p className="type-body px-1" data-testid="compare-few">
           Choose at least two companies to compare.
         </p>
       ) : (
         <>
-          {compare.warnings.map((warning) => (
-            <p key={warning} className={NOTE} data-testid="compare-warning">
-              {warning}
-            </p>
-          ))}
-          {compare.failed ? (
-            <p className={NOTE} data-testid="compare-failed">
-              {compare.failed}
-            </p>
-          ) : null}
           {compare.glance.length ? (
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4" data-testid="compare-glance">
+            <div className={cn("grid gap-2 sm:grid-cols-2 sm:max-lg:[&>:last-child:nth-child(odd)]:col-span-2", GLANCE_GRID[compare.glance.length])} data-testid="compare-glance">
               {compare.glance.map(({ angle: id, row }) => (
-                <Link key={row.id} href={to({ angle: id })} className={cn(CARD, "flex flex-col gap-2 hover:bg-ctl-hover max-sm:p-2.5")} data-glance={row.id}>
+                <Link key={row.id} href={to({ angle: id })} className={cn(CARD, "flex flex-col gap-2 hover:bg-ctl-hover max-sm:p-2.5", row.id === lead?.id && "max-sm:hidden")} data-glance={row.id}>
+                  {/* on a phone the picture of the open angle is the chart directly under this row: it is not drawn twice */}
                   <span className={KPI_LABEL}>{row.label}</span>
                   <Bars row={row} columns={columns} small />
                 </Link>
