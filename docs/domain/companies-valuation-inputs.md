@@ -10,6 +10,7 @@ related:
   - "[[companies-first-comparison]]"
   - "[[companies-control-numbers]]"
   - "[[companies-sources]]"
+  - "[[companies-valuation-control]]"
 ---
 
 # The new lines of the valuation, and how each was proven
