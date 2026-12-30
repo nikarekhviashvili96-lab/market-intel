@@ -624,6 +624,40 @@ def test_long_term_debt_under_the_name_of_the_whole_is_the_later_part_only_where
         assert amount("borrowings", annual(**sheet, **unproven)) is None, unproven
 
 
+def test_a_sum_that_would_also_fit_with_the_whole_debt_proves_nothing() -> None:
+    """The second review of 2026-12-30. LongTermDebt 310 is the WHOLE debt, 30 of it due within a year and inside the current 400 (DebtCurrent 50).
+    True liabilities 1,000 = current 400 + later debt 280 + finance leases 40 + other 250 + income taxes due later 30; true borrowings 20 + 310
+    + 40 = 370. Leaving the 30 out, 400 + 310 + 40 + 250 is 1,000 too, "to the dollar": that sum must not prove 400."""
+    sheet = {"DebtCurrent": 50, "LongTermDebt": 310, "FinanceLeaseLiabilityNoncurrent": 40, "LiabilitiesCurrent": 400, "OtherLiabilitiesNoncurrent": 250, "Liabilities": 1000}
+    assert amount("borrowings", annual(**sheet)) == 400  # nothing is left out: proven, as before
+    for left_out in (30, 50, 1):  # a line left out that is no more than the debt due within a year
+        assert amount("borrowings", annual(**sheet, AccruedIncomeTaxesNoncurrent=left_out)) is None, left_out
+    assert amount("borrowings", annual(**sheet, AccruedIncomeTaxesNoncurrent=51)) == 400  # more than could be due within a year: it is inside "other"
+    two = {"AccruedIncomeTaxesNoncurrent": 20, "DeferredIncomeTaxLiabilitiesNet": 25}  # the smallest amount they can add to is 20
+    assert amount("borrowings", annual(**{**sheet, "DebtCurrent": 19}, **two)) == 369 and amount("borrowings", annual(**{**sheet, "DebtCurrent": 20}, **two)) is None
+    # two choices fit (the leases 40, or the taxes 40): no proof, also where the debt due within a year is small
+    assert amount("borrowings", annual(**{**sheet, "DebtCurrent": 5}, AccruedIncomeTaxesNoncurrent=40)) is None
+    # the same for the two kinds of securities: current assets 315 fit with the unbilled 15 as well as with the prepaid 15
+    tags = {**PLAIN, "CashAndCashEquivalentsAtCarryingValue": 120, "DebtAndCapitalLeaseObligations": 400, "InventoryNet": 70, "ReceivablesNetCurrent": 30,
+            "DebtSecuritiesCurrent": 60, "EquitySecuritiesFvNi": 20, "AssetsCurrent": 300}
+    assert of("net_debt", read(filing(tags))).value == 200 * MILLION and of("net_debt", read(filing({**tags, "AssetsCurrent": 315, "PrepaidExpenseCurrent": 15, "UnbilledContractsReceivable": 15}))).value is None
+
+
+def test_temporary_equity_of_the_parent_is_left_out_of_liabilities_worked_out_and_of_the_outside_owners_shares() -> None:
+    """By hand: liabilities and equity 1,500, equity 570, non-controlling 25, the parent's temporary equity 5: liabilities 900. With a whole
+    temporary equity of 9, 4 are the outside owners', and liabilities are 1,500 - 570 - 25 - 4 - 5 = 896."""
+    sheet = {"LiabilitiesAndStockholdersEquity": 1500, "StockholdersEquity": 570, "MinorityInterest": 25, "TemporaryEquityCarryingAmountAttributableToParent": 5}
+    found = annual(**sheet)
+    assert amount("total_liabilities", found) == 900 and amount("temporary_equity", found) == 5 and found.get("redeemable_interests", None, FY2025.end) is None
+    whole = annual(**sheet, TemporaryEquityCarryingAmountIncludingPortionAttributableToNoncontrollingInterests=9)
+    assert amount("redeemable_interests", whole) == 4 and amount("total_liabilities", whole) == 896
+    for equity in ({"StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest": 595}, {"StockholdersEquity": 595, "MinorityInterest": 0}):
+        rest = {tag: value for tag, value in sheet.items() if tag not in ("StockholdersEquity", "MinorityInterest")}
+        assert amount("total_liabilities", annual(**rest, **equity)) == 900, equity
+    only = {tag: value for tag, value in sheet.items() if tag != "MinorityInterest"}
+    assert amount("total_liabilities", annual(**only)) == 925  # 1,500 - 570 - 5
+
+
 def test_convertible_preferred_shares_under_their_own_name_are_read_at_their_balance_sheet_amount() -> None:
     """Alphabet's shares of 2026 (18,023 inside its equity, as printed): without the name, enterprise value was short by them."""
     shares = annual(ConvertiblePreferredStockNonredeemableOrRedeemableIssuerOptionValue=18).get("preferred_shares", None, FY2025.end).last

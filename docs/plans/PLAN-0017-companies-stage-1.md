@@ -745,3 +745,9 @@ against their printed annual reports; what is proven is arithmetic inside one fi
   of total liabilities add up" cannot run for those days, with that reason. Non-current liabilities are in no measure. Proven both ways by hand
   (`tests/test_companies_shapes.py`, `tests/test_companies_audit.py`): a balance sheet that does not balance fails with the line and without
   it, and non-current liabilities wrong by 20 of 500, above their parts, are read and fail.
+- 2026-12-30 — **the second review of the fix: three points for companies beyond the ten** (mapping version 11; no figure of the ten changed). A sum
+  with optional lines proves only where exactly one choice of them fits, and `LongTermDebt` is not taken as the later part where optional lines left
+  out of the fit add to an amount above nothing and not above the debt due within a year: there the sum would fit as well with the whole debt
+  (by hand in `tests/test_companies_shapes.py`: 400 shown against a true 370). Liabilities worked out as a remainder also leave out the parent's
+  temporary equity, and the whole temporary equity less the parent's is the outside owners'. Meta's debt of 2024 is held against print (29,535)
+  on the cut of its report for 2024, `tests/fixtures/companies_sec_meta_2024.json`.

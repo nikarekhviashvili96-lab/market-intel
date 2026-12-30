@@ -435,7 +435,7 @@ class _Reading:
         part, lacking = self.names.parts[name], []
         for way in part.ways if not (part.stand_in and {*part.unless} & self.document) else ():
             got = self.way(way, lenient)
-            if isinstance(got, _Taken) and not all(self.adds_up(total, got.value) for total in part.within):
+            if isinstance(got, _Taken) and not all(self.proves(total, got.value, part.could_hold) for total in part.within):
                 got = _Lacking((part.name,), True)  # the sum does not prove that the names of this way are the piece
             if isinstance(got, _Taken) and (larger := next((tag for tag in part.not_below if self.stand.get(tag, 0) > got.value), None)):
                 place = " + ".join(tag for _, tag in got.tags)
@@ -453,14 +453,32 @@ class _Reading:
         inner = next((got for got in lacking if got.some and all(got.names)), None)
         return inner or _Lacking((part.name,), any(got.some for got in lacking))
 
-    def adds_up(self, total: str, more: Decimal = Decimal(0)) -> bool:
-        """Whether the subtotal equals its named lines, and `more`, to the dollar. One filed under a name we do not know leaves them short."""
-        if total not in self.stand:
+    def adds_up(self, total: str) -> bool:
+        """Whether the subtotal equals its named lines to the dollar. One filed under a name we do not know leaves them short."""
+        return bool(self._fits(total, Decimal(0)))
+
+    def proves(self, total: str, piece: Decimal, could_hold: tuple[str, ...]) -> bool:
+        """Whether the subtotal proves that `piece` is one of its lines: it equals its lines and the piece to the dollar with exactly one
+        choice of the optional lines, and the optional lines left out do not add to an amount the piece's name could also hold. If they
+        do, the sum would fit as well with that amount inside the piece and those lines inside the subtotal, and nothing is proven."""
+        fits = self._fits(total, piece)
+        if len(fits) != 1:
             return False
+        most = max((self.stand[name] for name in could_hold if name in self.stand), default=Decimal(0))
+        out = [value for n, value in enumerate(self._perhaps(total)) if n not in fits[0]]
+        return not any(0 < value <= most for value in out)  # amounts are positive: if several add to no more than it, each one does
+
+    def _perhaps(self, total: str) -> list[Decimal]:
+        return [self.stand[name] for name in self.names.sums[total].perhaps if self.stand.get(name)]
+
+    def _fits(self, total: str, more: Decimal) -> list[tuple[int, ...]]:
+        """Every choice of the optional lines with which the subtotal equals its lines and `more`."""
+        if total not in self.stand:
+            return []
         lines = [next((self.stand[name] for name in names if name in self.stand), Decimal(0)) for names in self.names.sums[total].lines]
-        perhaps = [self.stand[name] for name in self.names.sums[total].perhaps if self.stand.get(name)]
+        perhaps = self._perhaps(total)
         left = self.stand[total] - sum(lines) - more
-        return any(sum(some) == left for many in range(len(perhaps) + 1) for some in combinations(perhaps, many))
+        return [some for many in range(len(perhaps) + 1) for some in combinations(range(len(perhaps)), many) if sum(perhaps[n] for n in some) == left]
 
 
 def _of_a_size(value: Decimal) -> bool:

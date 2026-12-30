@@ -78,7 +78,7 @@ DIFFERENT: dict[tuple[str, str, int], str | None] = {
     # Procter & Gamble's two printed lines, each rounded, add to 34,508; the names of the note, which ours adds, to 34,507.
     ("PG", "borrowings", 1): "34507",
     # Meta's report of 2025, the only annual one in this cut, names its finance leases for the newest day only: for 2024 it gives no amount.
-    # The report of 2024 does, and over the SEC's whole answer ours is the printed 29,535 (the table of the ten, 2026-12-30).
+    # The report of 2024 does: there ours is the printed 29,535 (the test on that report's own cut, below).
     ("META", "borrowings", 1): None,
 }
 YEAR_ENDS = {"AAPL": "2026-09-26", "GOOGL": "2025-12-31", "AMZN": "2025-12-31", "META": "2025-12-31", "NVDA": "2026-01-25", "TSLA": "2025-12-31", "PG": "2026-06-30"}
@@ -185,6 +185,15 @@ def test_what_stays_empty_says_why() -> None:
     year = real("META").years[-2]
     assert real("META").get("borrowings", None, year.end) is None
     assert [gap.missing for gap in real("META").gaps if (gap.line, gap.end) == ("borrowings", year.end)] == [("finance leases",)]
+
+
+def test_metas_debt_of_2024_in_its_report_for_2024_is_the_printed_29535() -> None:
+    """Printed in Meta's own report for 2024: long-term debt 28,826, nothing due within a year, finance leases 76 + 633. The cut holds that
+    report's balance sheet of 31 December 2024 only (tests/fixtures/companies_sec_meta_2024.json)."""
+    facts = sec.parsed((FOLDER / "companies_sec_meta_2024.json").read_bytes())
+    debt = from_sec(facts, facts["cik"], REGISTRY.lines, NAMES).get("borrowings", None, dt.date(2024, 12, 31)).last
+    assert debt.value == 29535 * MILLION == (28826 + 76 + 633) * MILLION and debt.place == "LongTermDebt + FinanceLeaseLiability"
+    assert debt.note == f"{NO_SHORT_DEBT}; {ADDED}"
 
 
 ONLY_DEPRECIATION = "only depreciation is named in this filing; amortisation is not in it"
