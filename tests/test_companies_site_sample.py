@@ -8,3 +8,8 @@ from tests import companies_site_sample as sample
 def test_the_sites_sample_is_up_to_date() -> None:
     stored = sample.OUT.read_text(encoding="utf-8")
     assert stored == sample.made(), "out of date: run  python -m tests.companies_site_sample  and look at what changed on the pages"
+
+
+def test_the_companies_beside_them_in_compare_are_up_to_date() -> None:
+    stored = sample.BESIDE.read_text(encoding="utf-8")
+    assert stored == sample.made_beside(), "out of date: run  python -m tests.companies_site_sample  and look at what changed on Compare"
