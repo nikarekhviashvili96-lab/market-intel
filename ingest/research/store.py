@@ -13,6 +13,7 @@ a report or a refusal with one reason of the fixed list (form.REFUSALS).
 
 from __future__ import annotations
 
+import dataclasses
 import datetime as dt
 import json
 import os
@@ -24,7 +25,7 @@ from typing import Any
 
 import httpx
 
-from ingest.research import check, extract, fetch, form, hosts, joined, plan, prepare, report, review, roles, sealed, shown
+from ingest.research import banking, check, extract, fetch, form, hosts, joined, plan, prepare, report, review, roles, sealed, shown
 
 MAX_RESULT = 60_000_000  # bytes; a run hands its sessions at most some millions of characters
 # An Overview's three reading sessions open at most fetch.MAX_DOCUMENTS each (ADR-0116 §8): 36. The entries of the result's
@@ -175,6 +176,15 @@ def _queries(value: Any, ran: Mapping[str, Any]) -> dict[str, list[str]]:
     return {session: [_text(search, shown.MAX_QUERY) for search in searches] for session, searches in value.items()}
 
 
+def _refused_by(value: Any, given: Mapping[str, Any], record: check.Record) -> dict[str, list[str]]:
+    """Which session met which of the refusals: sessions of the run and addresses of its own list, nothing else."""
+    if not isinstance(value, dict) or not set(value) <= set(roles.ALL) or not all(isinstance(x, list) and len(x) <= check.MAX_REFUSED for x in value.values()):
+        raise ValueError("not who met a refusal")
+    if any(not isinstance(address, str) or address not in record.refused for addresses in value.values() for address in addresses):
+        raise ValueError("a refusal nobody met")
+    return {session: addresses for session, addresses in value.items() if session in given}
+
+
 def _usage(value: Any, ran: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     if not isinstance(value, dict) or set(value) != set(ran):
         raise ValueError("not the use of the sessions")
@@ -193,9 +203,11 @@ def _planned(result: Mapping[str, Any], request: Mapping[str, Any]) -> Row:
     if result["methods"] != joined.methods_of(answers):
         raise check.Refused("method_differs")
     model = _text(result["model"], 1_000)[:MAX_MODEL] or "not stated"  # what no session's file told costs no report
-    made = plan.read(result["plan"])
+    made = plan.read(result["plan"], banking.fixed(request))
     given, queries, usage = _given(result["given"], made), _queries(result["queries"], answers), _usage(result["usage"], answers)
     record = _record(result, MAX_PLANNED_DOCUMENTS)
+    if banking.is_asked(request):
+        record = dataclasses.replace(record, refused_by=_refused_by(result["refused_by"], given, record))
     if type(result["at_limit"]) is not bool:
         raise ValueError("at the limit or not")
     try:

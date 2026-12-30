@@ -19,7 +19,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from ingest.research import check, claims, figures, form, gaps, roles
+from ingest.research import banking, check, claims, fields, figures, form, gaps, roles
 from ingest.research import text as t
 
 _GRADE = ("principle", "grade", "date", "edition")
@@ -38,6 +38,10 @@ SCHEMA = form.object_of(
         read=form.choice("original", "official translation", "unofficial translation"), text_date=form.or_null(form.text_of(60))), 25),
     open=form.list_of(form.object_of(question=form.text_of(4), searches=form.list_of(form.text_of(400), 8, 1)), 40),
     not_found=form.list_of(form.text_of(200), 20))
+# The figures of the one topic that has tables of its own (banking.py). The schema stands in the run's public log, so it is the same
+# for every topic; an answer without them is whole.
+_WITHOUT_FIELDS = {**SCHEMA, "properties": dict(SCHEMA["properties"])}
+SCHEMA["properties"]["fields"] = fields.FIELDS
 
 
 @dataclass
@@ -46,6 +50,7 @@ class Found(check.Report):
 
     sources: dict[int, dict[str, Any]] = field(default_factory=dict)  # document → what a session said of it
     named: dict[str, list[dict[str, Any]] | None] = field(default_factory=dict)  # session → its `open`; None: no answer
+    bank: fields.Checked = field(default_factory=fields.Checked)  # the figures of a "Banking Sector Overview"
     checked: int = 0  # the statements that were checked: their ids count on from here, and a lost entry takes none
 
     def fail(self, given: Mapping[str, Any], rules: Sequence[str]) -> None:
@@ -184,13 +189,17 @@ def _holds(s: dict[str, Any], read: check._Read, found: Found, questions: Sequen
         return False
 
 
-def check_answers(answers: Mapping[str, Any], record: check.Record, given: Mapping[str, Sequence[str]]) -> Found:
-    """The answers of the sessions that ran, checked: `given` names each of them with the questions it had. The limit on how
+def check_answers(answers: Mapping[str, Any], record: check.Record, given: Mapping[str, Sequence[str]], with_fields: bool = False) -> Found:
+    """The answers of the sessions that ran, checked: `given` names each of them with the questions it had. `with_fields`: the plan is one of the topic with tables of its own, and only then are figures given as fields looked at.
+    The limit on how
     many statements may fall is no limit any more, but a line on the page (report.why)."""
     found = Found(check.Request("overview"), [])
     for session in (name for name in roles.ROUNDS if name in given):
         answer = answers.get(session)
-        is_whole = answer is not None and not form.shape_problems(answer, SCHEMA)
+        given_fields = answer.get("fields") if isinstance(answer, dict) else None
+        if isinstance(answer, dict):  # a figure of another form is a figure left out, never a lost answer
+            answer = {name: value for name, value in answer.items() if name != "fields"}
+        is_whole = answer is not None and not form.shape_problems(answer, _WITHOUT_FIELDS)
         if not is_whole and (answer := _readable(answer, found)) is None:
             found.named[session] = None
             continue
@@ -204,6 +213,8 @@ def check_answers(answers: Mapping[str, Any], record: check.Record, given: Mappi
             s = {"id": f"s{found.checked}", "session": session, **s}
             if _holds(s, read, found, given[session]):
                 found.statements.append(s)
+        if with_fields:
+            found.statements += banking.check_fields(given_fields, read, given[session], session, found.bank)
         for said in answer["sources"]:
             source = _source(said, read, found)
             if source and not (found.sources.get(said["document"]) or {}).get("title"):
@@ -237,7 +248,7 @@ def final(answers: Mapping[str, Any], record: check.Record, given: Mapping[str, 
     """What the rounds found together, or no report when no statement stands. How many were left out refuses nothing: with more
     than half of them the others are shown and the report says so (report.why; the owner's order of 2026-12-30, evening). A
     session that ended without an answer costs no more than its own questions."""
-    found = check_answers(answers, record, given)
+    found = check_answers(answers, record, given, with_fields=banking.holds(questions))
     count_the_main_questions(found.statements, questions, found, given, queries, country)
     hold_a_statement(found.statements, found)
     return found

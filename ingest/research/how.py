@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from ingest.research import plan, prepare, roles, rounds
+from ingest.research import banking, plan, prepare, roles, rounds
 
 FILE = Path(__file__).resolve().parents[2] / "web/lib/research-how.json"
 # An agent as a reader meets it → its sessions, in the order they run
@@ -29,6 +29,10 @@ def _closed() -> tuple[dict[str, int], dict[str, int]]:
     return {"day": first.day, "hour": first.hour}, {"day": after.day, "hour": after.hour}
 
 
+# What code calculates (bank_tables.py), as "How it works" names it; tests/test_research_how.py makes one of each and compares
+CALCULATED = {"assets_to_gdp": "ratios", "loans_to_deposits": "ratios", "bank_share": "shares", "top3_share": "shares", "top5_share": "shares", "assets_usd": "US dollars"}
+
+
 def facts() -> dict[str, Any]:
     closed_from, closed_until = _closed()
     return {
@@ -37,7 +41,8 @@ def facts() -> dict[str, Any]:
         "added_questions": plan.MOST_MORE, "last_questions": rounds.MOST_THIRD,
         "most_hours": round(roles.JOB_MINUTES / 60), "minutes_apart": int(prepare.APART.total_seconds() // 60),
         "reports_a_day": prepare.UNITS_A_DAY, "more_reports_a_day": prepare.UNITS_FOR_A_TIME, "last_day_of_more": prepare.LAST_DAY_OF_SIX.isoformat(),
-        "closed_from": closed_from, "closed_until": closed_until}
+        "closed_from": closed_from, "closed_until": closed_until,
+        "calculated_in": banking.TOPIC, "calculated": list(dict.fromkeys(CALCULATED.values()))}
 
 
 if __name__ == "__main__":

@@ -131,8 +131,8 @@ export default function HowText({ day, usual }: { day: string; usual: number }) 
           heading="Words"
           lines={[
             [PRESS_ONLY, "Rests only on the press or another unofficial site."],
-            ["Calculated", "Worked out from other figures. Research has none today."],
-            ["Not covered", "What was not answered, or only in part."],
+            ["Calculated", `By our program, in “${facts.calculated_in}”: ${facts.calculated.join(", ")}.`],
+            ["Not covered", "Not answered, or only in part."],
           ]}
         />
         <Terms
