@@ -32,7 +32,7 @@ from zoneinfo import ZoneInfo
 
 from ingest.companies import audit, industries, measures, playbooks, registry, sec
 from ingest.companies.figures import (
-    CORE, Column, Document, Figure, Figures, TooMuch, TwoValues, accounting_rules, from_sec, is_stand_in, until)
+    CORE, Column, Document, Figure, Figures, TooMuch, TwoValues, accounting_rules, from_sec, is_stand_in, is_weak, until)
 from ingest.companies.prove import names as names_only
 from ingest.companies.store import Asked, Row, Store
 
@@ -302,7 +302,7 @@ class Job:
         numbers, kept = {}, {}
         for number, source, kind, filed, link, amends, form, line, value, start, end, segment, place, note in self.store.figures(company):
             document = Document(source, kind, filed, link, amends, form=form)
-            figure = Figure(line, value, end, document, place, start, segment, note or "", is_stand_in(place, note or "", self.names))
+            figure = Figure(line, value, end, document, place, start, segment, note or "", is_stand_in(place, note or "", self.names), is_weak(note or "", self.names))
             numbers[figure] = number
             kept.setdefault(source, set()).add(figure)
         differ = sum(kept.get(document.id) != set(read) for document, read in of.items())

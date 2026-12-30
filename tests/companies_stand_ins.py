@@ -25,6 +25,8 @@ NOW = dt.datetime(2026, 6, 1, 12, tzinfo=dt.UTC)
 # our line → the one tag this SEC gives it under
 TAGS = {line: next(way[0][1] for way in ways if len(way) == 1 and way[0][1] not in NAMES.parts) for line, ways in NAMES.ways.items()
         if any(len(way) == 1 and way[0][1] not in NAMES.parts for way in ways)}
+# since mapping version 10 this line is read through a part, which refuses an amount below one of its own named parts
+TAGS["non_current_liabilities"] = NAMES.parts["later_liabilities"].ways[0][0][1]
 QUARTER = {"revenue": 250, "net_income": 30, "operating_cash_flow": 50, "operating_income": 52}
 QUARTER_BEFORE = {"revenue": 200, "net_income": 25, "operating_cash_flow": 40, "operating_income": 41}
 

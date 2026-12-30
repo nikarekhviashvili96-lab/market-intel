@@ -1,5 +1,5 @@
 {
- "version": 4,
+ "version": 5,
  "about": "Our names for the lines of a company's statements (ADR-0119 §1), whatever the way in. period: flow (over a period) or date (stands at a day). one_off: a named one-off item of intent §7 question 7; charge lowers the profit when positive, gain raises it, tax is a tax item that raises the tax when positive. total: the line the tax rule weighs instead where a filing gives this item only inside that total. How a source names each line is in us_gaap.json, never here.",
  "lines": [
   {"id": "revenue", "name": "Revenue", "meaning": "What the company earned from its customers in the period.", "unit": "money", "statement": "income", "period": "flow"},
@@ -43,6 +43,7 @@
   {"id": "borrowings", "name": "Borrowings", "meaning": "Short-term and long-term debt including finance leases, operating leases left out.", "unit": "money", "statement": "balance sheet", "period": "date"},
   {"id": "operating_lease_liabilities", "name": "Operating lease liabilities", "meaning": "What it still owes for what it rents under operating leases.", "unit": "money", "statement": "balance sheet", "period": "date"},
   {"id": "lease_discount_rate", "name": "Discount rate of operating leases", "meaning": "The average rate the company itself states for its operating leases, 0.04 for 4 percent.", "unit": "rate", "statement": "notes", "period": "date"},
+  {"id": "temporary_equity", "name": "Temporary equity", "meaning": "What stands between liabilities and equity and belongs to the company's own shareholders, for example the part of convertible notes that could be redeemed; it is in neither the liabilities nor the equity.", "unit": "money", "statement": "balance sheet", "period": "date"},
   {"id": "redeemable_interests", "name": "Redeemable non-controlling interests", "meaning": "Outside owners' shares in subsidiaries that stand between liabilities and equity.", "unit": "money", "statement": "balance sheet", "period": "date"},
   {"id": "non_controlling_interests", "name": "Non-controlling interests", "meaning": "Outside owners' shares in subsidiaries, inside equity.", "unit": "money", "statement": "balance sheet", "period": "date"},
   {"id": "preferred_shares", "name": "Preferred shares", "meaning": "Shares that are paid before the ordinary ones, at what their holders are owed first (the liquidation preference) where the filing gives it.", "unit": "money", "statement": "balance sheet", "period": "date"},

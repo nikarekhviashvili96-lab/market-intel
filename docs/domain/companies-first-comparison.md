@@ -277,6 +277,69 @@ until they are loaded.
 this filing" in the cell, instead of an empty cell. A stand-in is already marked as one and is never taken where a filing gives the figure itself.
 The other choice stays as it is: the whole block empty with its reason.
 
+**2026-12-30 — the owner decided: yes, and it is built.** His words: "Debt that is named, when finance leases are not named: show it, with the note
+behind the tap." Where a filing names no finance lease amount and the sums cannot prove that there are none, borrowings are the debt that is named;
+the figure, and every measure that rests on it (net debt, both net-debt multiples, net operating assets, the returns on them, enterprise value and its
+multiples), carries the note "finance leases are not named in this filing". It is a stand-in: it is never taken where any filing gives the same day's
+figure with its leases. A filing that names its finance leases in part (one of two halves) still gives an empty cell that names them, and so does every
+other missing line. So the three conditions above no longer empty the debt block; they put the note beside it. The figures of Microsoft, Walmart and
+Boeing in this document did not change: all three name their finance leases (`tests/test_companies_real.py`).
+
+**2026-12-30 — the seven further companies are not in this comparison.** Their figures were read from the SEC's answers of that day and checked
+only by arithmetic inside one filing (`tests/test_companies_seven.py`); none was held against a printed report. What was added to the mapping
+for them, and what stays empty, is in [[PLAN-0017-companies-stage-1]] under that date.
+
+## The seven further companies
+
+**2026-12-30 — held against print, two fiscal years each.** A reader took the figures from the printed annual reports before seeing ours; the
+pages were read as text taken out of the PDF files, not looked at as pictures. `tests/test_companies_seven.py` holds the printed figures
+(`FILED`, the newest year; `BEFORE`, the year before) and, in `DIFFERENT`, every place where ours is not the printed figure, with its reason.
+This replaces the paragraph of the same date above that says none of the seven was held against print.
+
+| Company | Report | Address | Pages (income, cash flow, balance sheet, notes) |
+|---|---|---|---|
+| Apple | Form 10-K 2026 | https://s2.q4cdn.com/470004039/files/doc_earnings/2026/q4/filing/10K-Q4-2026-as-filed.pdf | 35, 39, 37, 50 |
+| Alphabet | Form 10-K 2025 | https://s206.q4cdn.com/479360582/files/doc_financials/2025/q4/GOOG-10-K-2025.pdf | 50, 53, 49, 70 to 75 |
+| Amazon | Annual Report 2025 with the 10-K | https://s2.q4cdn.com/299287126/files/doc_financials/2026/ar/Amazon-2025-Annual-Report.pdf | 48, 47, 50, 66 to 73 |
+| Meta | Form 10-K 2025, a copy on a third-party site (secondary source; Meta's own file was not found), and Meta's own release for the three statements | https://fortune.com/company-assets/1548/quartr/annual-report-10-k-b7912-2026-01-29-11-26-03.pdf ; https://s21.q4cdn.com/399680738/files/doc_news/Meta-Reports-Fourth-Quarter-and-Full-Year-2025-Results-2026.pdf | 91, 94, 90, 110, 123; release 6 to 8 |
+| Nvidia | Annual Report 2026 with the 10-K | https://s201.q4cdn.com/141608511/files/doc_financials/2026/ar/2026-Annual-Report-Web.pdf | 167, 171, 169, 195 |
+| Tesla | Form 10-K 2025 | https://ir.tesla.com/_flysystem/s3/sec/000162828026003952/tsla-20251231-gen.pdf | 53, 56, 52, 76, 80 |
+| Procter & Gamble | Form 10-K 2026 | https://s204.q4cdn.com/332108499/files/doc_financials/2026/ar/2026_form_10k.pdf | 39, 42, 40, 64 to 67 |
+| Alphabet, quarter | Form 10-Q to 30 September 2026 | https://s206.q4cdn.com/479360582/files/doc_financials/2026/q3/GOOG-10-Q-Q3-2026.pdf | 5 |
+
+Held against print for both years: revenue, operating income, net income, cash from operations, total assets, shareholders' equity, cash,
+depreciation and amortisation, and borrowings (the printed debt lines added, finance leases included); for the newest year also capital
+expenditure and cash with short-term investments. Everything equals print but these:
+
+- **Tesla, depreciation: 5,030 and 4,120 against the printed 6,148 and 5,368.** Tesla prints one line, "Depreciation, amortization and
+  impairment", which the SEC's data does not carry; it carries depreciation alone, 1,118 and 1,248 less. Ours shows that as a stand-in with
+  the note "only depreciation is named in this filing; amortisation is not in it", and EBITDA carries the note.
+- **Procter & Gamble, borrowings to June 2025: 34,507 against 34,508.** The two printed lines, each rounded, add to 34,508; the names of the
+  note, which ours adds, to 34,507.
+- **The borrowings of 2024 of Alphabet and Meta, read by a second reader who did not know ours, equal ours.** Alphabet 15,859: commercial
+  paper "$2.3 billion", in words only and rounded, so this one rests on a rounded amount; current portion of long-term notes 999; long-term
+  debt 10,883; finance leases 235 + 1,442 (https://s206.q4cdn.com/479360582/files/doc_financials/2024/q4/goog-10-k-2024.pdf , p. 52, 73, 74).
+  Meta 29,535: long-term debt 28,826, nothing due within a year, finance leases 76 + 633
+  (https://s21.q4cdn.com/399680738/files/doc_financials/2024/ar/Meta-12-31-2024-10K-ARS.pdf , p. 88 and printed p. 107); read in the report
+  for 2024, not in the column for 2024 of the report for 2025, which gives no finance leases for that day, so ours takes the figure from the
+  report of 2024.
+
+What print settled, each as a general rule of the mapping and none for one company:
+
+- **Tesla's debt, 8,376 and 8,213, equals print.** It prints "Debt and finance leases, net of current portion" beside its own current line,
+  and files the later part under `LongTermDebt`, a name that by its definition holds the part due within a year too. The proof is in the
+  numbers: all liabilities equal the current ones plus that amount and the other later lines to the dollar (54,941 = 31,714 + 6,584 + 152 +
+  12,860 + 3,631, and so in every year from 2020), so the amount is not in the current ones. The finance leases due within a year (71) stand
+  beside `DebtCurrent` (1,569) and are added; because that name does not say whether it holds them already, the figure is a stand-in whose
+  note says that they may be counted twice. For Tesla print shows that they are not.
+- **Alphabet's depreciation, 21,136 and 15,311, equals print:** it prints one line, "Depreciation of property and equipment", and no
+  amortisation. Decided for the owner on 2026-12-30, they can overturn it: depreciation alone is shown as a stand-in with its note.
+- **Alphabet's convertible preferred shares of 2026, 18,023 at 30 September 2026, are read** (`ConvertiblePreferredStockNonredeemableOrRedeemableIssuerOptionValue`)
+  at their balance-sheet amount, as a stand-in; before, enterprise value was short by them.
+- **Tesla's redeemable interests (58 and 63) are read** beside its non-controlling interests (670 and 704), as printed.
+- **Amazon bought back no shares in 2023 to 2025** (said in words, p. 73). Our cell for 2025 stays empty with its reason: no general rule
+  turns words into a zero.
+
 ## Segments
 
 **The SEC's service carries no figure by segment:** 0 of 33,058 figures of Microsoft, 0 of 25,528 of Walmart and 0 of 34,924 of Boeing. This is by
